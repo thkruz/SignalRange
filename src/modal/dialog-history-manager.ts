@@ -5,6 +5,7 @@ import { DialogClip } from '@app/scenario-manager';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { Character, Emotion } from './character-enum';
 import { DialogManager } from './dialog-manager';
+import { fillDialogTokens } from './dialog-tokens';
 
 export interface DialogHistoryEntry {
   text: string;
@@ -95,7 +96,7 @@ export class DialogHistoryManager {
 
     // Add intro clip first if it exists
     if (dialogClips.intro) {
-      this.addEntry(dialogClips.intro.text, dialogClips.intro.character, dialogClips.intro.audioUrl, 'Introduction', dialogClips.intro.emotion);
+      this.addEntry(fillDialogTokens(dialogClips.intro.text), dialogClips.intro.character, dialogClips.intro.audioUrl, 'Introduction', dialogClips.intro.emotion);
     }
 
     // Add each completed objective's dialog clip in chronological order
@@ -108,7 +109,8 @@ export class DialogHistoryManager {
         const objective = objectives.find((obj) => obj.id === objectiveId);
         const title = objective?.title ?? objectiveId;
 
-        this.addEntry(dialogClip.text, dialogClip.character, dialogClip.audioUrl, title, dialogClip.emotion);
+        // Stamp tokens as show() does, or a replayed row would stamp a new time and add a duplicate
+        this.addEntry(fillDialogTokens(dialogClip.text), dialogClip.character, dialogClip.audioUrl, title, dialogClip.emotion);
       }
     }
   }

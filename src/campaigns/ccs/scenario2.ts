@@ -121,7 +121,7 @@ export const ccsScenario2Data: ScenarioData = {
     intro: {
       character: Character.NOTICE,
       audioUrl: '',
-      text: '<p>SANDSTORM shift notice. The ACU tabs point each dish and stage your entries until you press APPLY. The TX Chain tab holds the HPA and the two exciters: TX 1 is JAM-A and TX 2 is JAM-B, each keyed with its Transmit switch under Status & Control. EA Assessment shows whether the target link is denied.</p><p>Two exciters will trip tonight. The amplifier will not. Each recovery has a countdown, and a missed countdown costs points but the mission goes on.</p>',
+      text: '<p>SANDSTORM shift notice. The ACU tabs point each dish and stage your entries until you press APPLY. The TX Chain tab holds the HPA and the two exciters: TX 1 is JAM-A and TX 2 is JAM-B, each keyed with its Transmit switch under Status & Control. EA Assessment shows whether the target link is denied.</p><p>Expect equipment trouble tonight, and read the panel before you act. Each recovery has a countdown, and a missed countdown costs points but the mission goes on.</p>',
     },
   },
   objectives: [
@@ -167,7 +167,7 @@ export const ccsScenario2Data: ScenarioData = {
       nice: ['S0421', 'K1032'],
       title: 'Coordinate the Apertures',
       description:
-        "The jam antenna is already trained on COBALT-4. The monitor aperture was stowed for last night's wind hold - slew it back onto the bird (azimuth 175, elevation 50) so you have look-through for the whole window. On the ACU: X-Band 3m tab, step the values, then press APPLY: nothing moves until you apply.",
+        "The jam antenna is already trained on COBALT-4. The monitor aperture was stowed for last night's wind hold - slew it back onto the bird (azimuth 175, elevation 50) so you have look-through for the whole window. On the ACU: X-Band 3m tab, step the values, then press APPLY. Nothing moves until you apply.",
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['acknowledge-tasking'],
       conditions: [
@@ -180,7 +180,7 @@ export const ccsScenario2Data: ScenarioData = {
         {
           type: 'antenna-position',
           description: 'Monitor Antenna on Target (ACU: X-Band 3m tab, then APPLY)',
-          hint: 'Use the Az and El step buttons on the ACU: X-Band 3m tab to stage 175 and 50, then press APPLY. The ACU is a computer panel, so it stages your entry and waits for APPLY.',
+          hint: 'Use the Az and El step buttons on the ACU: X-Band 3m tab to stage 175 and 50, then press APPLY. Nothing moves until you press APPLY.',
           params: { equipmentIndex: 1, azimuth: 175, elevation: 50, tolerance: 3 },
           mustMaintain: true,
         },
@@ -274,13 +274,14 @@ export const ccsScenario2Data: ScenarioData = {
       nice: ['T0081', 'S0582', 'S0421'],
       title: 'Diagnose and Fail Over',
       description:
-        'Read the panel before you act: which module tripped? Keep the amplifier up, select the backup string (JAM-B, modem 2), key it, and restore DENIED before the adversary link recovers. You have 3:00. If the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
+        'Read the panel before you act: which module tripped? Keep the amplifier up, select the backup string (JAM-B, modem 2), key it, and restore DENIED before the adversary link recovers. Do it within 1:30 to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['detect-first-trip'],
       timeLimitSeconds: 180,
       timerStartTrigger: 'on-activate',
       timePenalty: {
         elapsedTimeThreshold: 90,
+        sinceActivation: true,
         pointsDeducted: 5,
         message: 'The adversary link was back up for over ninety seconds before you restored the effect.',
       },
@@ -382,13 +383,14 @@ export const ccsScenario2Data: ScenarioData = {
       nice: ['S0582', 'S0421'],
       title: 'Reset a String and Recover',
       description:
-        'Both exciters have tripped once. A tripped exciter stays latched until you run its FAULT RESET with the string un-keyed. Select a cooled string, clear its fault, key it, and restore DENIED. You have 2:30. If the timer runs out you lose 8 points, but the objective stays open and you can still finish it.',
+        'Both exciters have tripped once. A tripped exciter stays latched until you run its FAULT RESET with the string un-keyed. Select a cooled string, clear its fault, key it, and restore DENIED. Do it within 1:15 to keep every point: after that you lose 5. You have 2:30, and if the timer runs out you lose 8 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['detect-second-trip'],
       timeLimitSeconds: 150,
       timerStartTrigger: 'on-activate',
       timePenalty: {
         elapsedTimeThreshold: 75,
+        sinceActivation: true,
         pointsDeducted: 5,
         message: 'The adversary link recovered for over seventy-five seconds during the second lapse.',
       },

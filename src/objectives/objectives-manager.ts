@@ -1525,10 +1525,12 @@ export class ObjectivesManager {
 
         // Check for time penalty
         if (objectiveState.objective.timePenalty) {
-          const elapsedTime = this.getElapsedTime();
           const penalty = objectiveState.objective.timePenalty;
+          const limit = objectiveState.objective.timeLimitSeconds;
+          const sinceActivation = penalty.sinceActivation === true && limit !== undefined && objectiveState.timeRemainingSeconds !== undefined;
+          const elapsedTime = sinceActivation ? limit - (objectiveState.timeRemainingSeconds ?? 0) : this.getElapsedTime();
 
-          if (elapsedTime > penalty.elapsedTimeThreshold) {
+          if (elapsedTime > penalty.elapsedTimeThreshold && !(sinceActivation && objectiveState.timedOut)) {
             objectiveState.timePenaltyApplied = true;
             objectiveState.timePenaltyPoints = (objectiveState.timePenaltyPoints ?? 0) + penalty.pointsDeducted;
 

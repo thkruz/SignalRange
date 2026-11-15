@@ -242,13 +242,14 @@ export const ccsScenario1Data: ScenarioData = {
       nice: ['T0081', 'T1567'],
       title: 'Fail Over to the Backup String',
       description:
-        'The primary jam string (TX 1) trips about two and a half minutes into the mission and the blackout lapses. When it does, select the backup string (TX 2 on the TX Chain tab), turn on its Transmit switch, and restore DENIED. You have 3:00. If the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
+        'The primary jam string (TX 1) trips about two and a half minutes into the mission and the blackout lapses. When it does, select the backup string (TX 2 on the TX Chain tab), turn on its Transmit switch, and restore DENIED. Do it within 1:30 to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['deconfliction-check'],
       timeLimitSeconds: 180,
       timerStartTrigger: 'on-activate',
       timePenalty: {
         elapsedTimeThreshold: 90,
+        sinceActivation: true,
         pointsDeducted: 5,
         message: 'The adversary link recovered during the failover gap.',
       },
@@ -282,7 +283,7 @@ export const ccsScenario1Data: ScenarioData = {
       nice: ['K0645'],
       title: 'Cease Fire',
       description:
-        'Optional. When you are ready to stand down, stop the jam cleanly: disable the HPA before you stop the exciter, then turn off the TX 2 Transmit switch and confirm transmission has ceased.',
+        'Optional. When you are ready to stand down, stop the jam cleanly: turn off HPA Enable first, then the TX 2 Transmit switch and confirm transmission has ceased.',
       groundStation: 'SS-01',
       isOptional: true,
       prerequisiteObjectiveIds: ['failover-backup'],

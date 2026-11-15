@@ -1,3 +1,4 @@
+import { fillDialogTokens } from '@app/modal/dialog-tokens';
 import { Mock, vi } from 'vitest';
 import { EventBus } from '../../src/events/event-bus';
 import { Events } from '../../src/events/events';
@@ -254,6 +255,29 @@ describe('DialogHistoryManager', () => {
       expect(history.length).toBe(2);
       expect(history[0].title).toBe('Introduction');
       expect(history[0].text).toBe('Welcome!');
+    });
+
+    it('stamps tokens like show() so a resumed text-only clip is not duplicated by a replay', () => {
+      const dialogClips = {
+        objectives: {
+          'obj-1': { text: 'Dashboard clear at {{stationTime}}.', character: Character.CHARLIE_BROOKS, audioUrl: '' },
+          'obj-2': { text: 'Data layer verified.', character: Character.CHARLIE_BROOKS, audioUrl: '' },
+        },
+      };
+      const mk = (id: string, at: number) => ({ objective: { id, title: id, description: '', conditions: [] }, isCompleted: true, completedAt: at }) as any;
+      const objectives = [
+        { id: 'obj-1', title: 'One', description: '', conditions: [] },
+        { id: 'obj-2', title: 'Two', description: '', conditions: [] },
+      ];
+
+      historyManager.reconstructFromCompletedObjectives(dialogClips, [mk('obj-1', 1), mk('obj-2', 2)], objectives);
+
+      const history = historyManager.getHistory();
+      expect(history.length).toBe(2);
+      expect(history[0].text).not.toContain('{{');
+      // A replay re-shows the stored text through the same token fill, and must not add a row
+      historyManager.addEntry(fillDialogTokens(history[0].text), Character.CHARLIE_BROOKS, '', 'One');
+      expect(historyManager.getHistory().length).toBe(2);
     });
 
     it('should add completed objective dialogs in chronological order', () => {

@@ -244,6 +244,8 @@ describe('ccs scenario 2: objectives', () => {
       expect(objective.timeLimitSeconds, id).toBeGreaterThanOrEqual(120);
       expect(objective.timerStartTrigger, id).toBe('on-activate');
       expect(objective.timePenalty?.elapsedTimeThreshold, id).toBeLessThan(objective.timeLimitSeconds!);
+      // Measured from when the countdown starts, not from the scenario start (the faults trip minutes in)
+      expect(objective.timePenalty?.sinceActivation, id).toBe(true);
     }
   });
 

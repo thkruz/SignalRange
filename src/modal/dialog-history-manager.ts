@@ -32,8 +32,9 @@ export class DialogHistoryManager {
    * Add a dialog entry to the history
    */
   addEntry(text: string, character: Character, audioUrl: string, title: string, emotion?: Emotion): void {
-    // Don't add the same audioUrl twice
-    const isAlreadyInHistory = this.history.some((entry) => entry.audioUrl === audioUrl);
+    // Don't add the same clip twice. A clip with no audio file ('' audioUrl: text-only campaigns such
+    // as C4 and Frontline) is told apart by its text, or every line after the first would be dropped
+    const isAlreadyInHistory = this.history.some((entry) => entry.audioUrl === audioUrl && (audioUrl !== '' || entry.text === text));
     if (isAlreadyInHistory) {
       return;
     }

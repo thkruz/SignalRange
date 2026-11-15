@@ -96,6 +96,14 @@ describe('DialogHistoryManager', () => {
       expect(history[0].text).toBe('First message');
     });
 
+    it('keeps text-only clips (empty audioUrl) that have different text, and drops an exact repeat', () => {
+      historyManager.addEntry('Line one', Character.CHARLIE_BROOKS, '', 'One');
+      historyManager.addEntry('Line two', Character.CHARLIE_BROOKS, '', 'Two');
+      historyManager.addEntry('Line two', Character.CHARLIE_BROOKS, '', 'Two');
+
+      expect(historyManager.getHistory().map((entry) => entry.text)).toEqual(['Line one', 'Line two']);
+    });
+
     it('should emit DIALOG_HISTORY_CHANGED event', () => {
       const callback = vi.fn();
       eventBus.on(Events.DIALOG_HISTORY_CHANGED, callback);

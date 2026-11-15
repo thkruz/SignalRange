@@ -274,7 +274,7 @@ export const ccsScenario2Data: ScenarioData = {
       nice: ['T0081', 'S0582', 'S0421'],
       title: 'Diagnose and Fail Over',
       description:
-        'Read the panel before you act: which module tripped? Keep the amplifier up, select the backup string (JAM-B, modem 2), key it, and restore DENIED before the adversary link recovers. Do it within 1:30 to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
+        'Read the panel before you act: which module tripped? Select the backup string (JAM-B, modem 2), key it, and restore DENIED before the adversary link recovers. Do it within 1:30 to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['detect-first-trip'],
       timeLimitSeconds: 180,

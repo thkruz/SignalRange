@@ -73,7 +73,10 @@ export const ccsScenario1Data: ScenarioData = {
         groundStationId: 'SS-01',
         transmitterIndex: 0,
         modemNumber: 1,
-        startTime: 150,
+        // Anchored to the failover step so its countdown and the trip start together,
+        // however fast the player reached the step
+        startAfterObjectiveId: 'failover-backup',
+        startTime: 5,
         label: 'JAM-A exciter thermal trip',
       },
     ],
@@ -98,7 +101,7 @@ export const ccsScenario1Data: ScenarioData = {
       'failover-backup': {
         character: Character.NOTICE,
         audioUrl: '',
-        text: '<p>TX 1 is scheduled to trip, or already has. When its Fault light comes on, the exciter has failed and the amplifier is fine, so leave HPA Enable on. Press TX 2 in the Transmitter Modems card and turn on its Transmit switch. The status bar reads Transmitting once TX 2 is keyed, and EA Assessment returns to DENIED a few seconds later.</p>',
+        text: '<p>TX 1 is about to trip. When its Fault light comes on, the exciter has failed and the amplifier is fine, so leave HPA Enable on. Press TX 2 in the Transmitter Modems card and turn on its Transmit switch. The status bar reads Transmitting once TX 2 is keyed, and EA Assessment returns to DENIED a few seconds later.</p>',
       },
     },
   },
@@ -242,7 +245,7 @@ export const ccsScenario1Data: ScenarioData = {
       nice: ['T0081', 'T1567'],
       title: 'Fail Over to the Backup String',
       description:
-        'The primary jam string (TX 1) trips about two and a half minutes into the mission and the blackout lapses. When it does, select the backup string (TX 2 on the TX Chain tab), turn on its Transmit switch, and restore DENIED. Do it within 1:30 to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
+        'The primary jam string (TX 1) trips a few seconds after this step opens and the blackout lapses. When it does, select the backup string (TX 2 on the TX Chain tab), turn on its Transmit switch, and restore DENIED. Do it within 1:30 of this step opening to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['deconfliction-check'],
       timeLimitSeconds: 180,

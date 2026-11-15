@@ -89,6 +89,10 @@ const VIRAMA_SCRIPT: ReadonlyMap<string, RegExp> = new Map<string, RegExp>(
     ] as const
   ).map(([ch, sc]) => [ch, new RegExp(`^\\p{Script=${sc}}$`, 'u')] as [string, RegExp])
 );
+// Anything INVISIBLES strips. A joiner neighbour must never be one of these: the callback judges
+// neighbours on the original string while the same pass removes them, so an invisible neighbour
+// would let a chain of joiners vouch for each other.
+const INVISIBLE_ONE = /^[\p{Bidi_Control}\p{Default_Ignorable_Code_Point}\p{Cf}\u115F\u1160\u3164\uFFA0\u{E0000}-\u{E0FFF}]$/u;
 const INHERITED_MARK = /^(?=\p{Script=Inherited})\p{M}$/u;
 const LETTER_OR_MARK = /^[\p{L}\p{M}]$/u;
 const BRAILLE_BLANK = /\u2800/gu;
@@ -142,15 +146,16 @@ function baseBefore(s: string, offset: number): string {
 
 function isSameScriptJoin(before: string, after: string, baseOfBefore: string): boolean {
   // A virama is judged by isViramaJoin, which also checks the base it sits on.
-  if (VIRAMA_SCRIPT.has(before)) return false;
-  if (JOINER_SCRIPTS.some((re) => re.test(before) && re.test(after))) return true;
+  if (VIRAMA_SCRIPT.has(before) || INVISIBLE_ONE.test(after)) return false;
+  if (!INVISIBLE_ONE.test(before) && JOINER_SCRIPTS.some((re) => re.test(before) && re.test(after))) return true;
   // Inherited mark (Arabic vowel sign, shadda, ...) on an Arabic base, then the next letter.
-  if (INHERITED_MARK.test(before) && !VIRAMA_SCRIPT.has(baseOfBefore) && JOINER_SCRIPTS.some((re) => re.test(baseOfBefore) && re.test(after))) return true;
+  if (INHERITED_MARK.test(before) && !INVISIBLE_ONE.test(baseOfBefore) && !VIRAMA_SCRIPT.has(baseOfBefore) && JOINER_SCRIPTS.some((re) => re.test(baseOfBefore) && re.test(after)))
+    return true;
   return false;
 }
 
 /** Viramas that only ever precede a subscript consonant, so they get no word-end allowance. */
-const STACKING_ONLY = new Set<string>(['္', '្']);
+const STACKING_ONLY = new Set<string>(['\u1039', '\u17D2']);
 const SPACE_ONE = /^\s$/u;
 const PUNCT_ONE = /^\p{P}$/u;
 
@@ -164,7 +169,7 @@ function isViramaJoin(whole: string, viramaAt: number, after: string): boolean {
   const script = VIRAMA_SCRIPT.get(virama);
   if (!script) return false;
   const base = cpBefore(whole, viramaAt);
-  if (base === '' || VIRAMA_SCRIPT.has(base) || !script.test(base) || !LETTER_OR_MARK.test(base)) return false;
+  if (base === '' || INVISIBLE_ONE.test(base) || INVISIBLE_ONE.test(after) || VIRAMA_SCRIPT.has(base) || !script.test(base) || !LETTER_OR_MARK.test(base)) return false;
   if (script.test(after) && LETTER_OR_MARK.test(after)) return true;
   if (STACKING_ONLY.has(virama)) return false;
   return after === '' || SPACE_ONE.test(after) || PUNCT_ONE.test(after);

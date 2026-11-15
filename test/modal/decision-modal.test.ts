@@ -71,7 +71,7 @@ describe('DecisionModal placement and Escape', () => {
     expect(top).toBe(60);
   });
 
-  it('never lets a tall box run past the bottom edge', () => {
+  it('pins a box taller than the viewport to the top margin', () => {
     rowHeight = 300;
     EventBus.getInstance().emit(Events.DECISION_SHOW, show);
     const top = parseFloat(document.getElementById('decision-modal')!.style.top);
@@ -137,13 +137,41 @@ describe('DecisionModal placement and Escape', () => {
     expect(document.getElementById('decision-modal')!.style.display).not.toBe('none');
   });
 
-  it('Escape does not skip Continue after a correct answer', () => {
+  it('Escape acts as Continue after a correct answer', () => {
+    const resolved = vi.fn();
+    EventBus.getInstance().on(Events.DECISION_RESOLVED, resolved);
     EventBus.getInstance().emit(Events.DECISION_SHOW, show);
     EventBus.getInstance().emit(Events.DECISION_GRADED, graded(true));
     const event = esc();
     expect(event.defaultPrevented).toBe(true);
-    expect(document.getElementById('decision-modal')!.style.display).not.toBe('none');
-    expect(document.getElementById('decision-continue-btn')).not.toBeNull();
+    expect(document.getElementById('decision-modal')!.style.display).toBe('none');
+    expect(resolved).toHaveBeenCalledTimes(1);
+    EventBus.getInstance().off(Events.DECISION_RESOLVED, resolved);
+  });
+
+  it('a closed modal whose inner box keeps its z-index does not count as a popup above', () => {
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    const container = document.createElement('div');
+    container.style.display = 'none';
+    const inner = document.createElement('div');
+    inner.className = 'draggable-box';
+    inner.style.zIndex = '99999';
+    container.appendChild(inner);
+    document.body.appendChild(container);
+    const event = esc();
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.getElementById('decision-modal')!.style.display).toBe('none');
+  });
+
+  it('re-clamps the box after graded feedback grows it past the bottom edge', () => {
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    const box = document.getElementById('decision-modal')!;
+    box.style.top = '100px';
+    // 600 tall at top 100 in a 720 viewport overflows by 100 + 600 - 712 = -12 (fits), so grow it
+    rowHeight = 200;
+    EventBus.getInstance().emit(Events.DECISION_GRADED, graded(false));
+    // 800 tall: bottom limit 712, overflow 188, top pulled to max(8, 100 - 188) = 8
+    expect(parseFloat(box.style.top)).toBe(8);
   });
 
   it('Escape after a wrong answer dismisses the decision', () => {

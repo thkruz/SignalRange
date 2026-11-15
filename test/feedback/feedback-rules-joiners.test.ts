@@ -76,9 +76,11 @@ describe('feedback rules: joiner keep list follow-ups (#316)', () => {
     ['Sinhala rakaransaya ZWJ', 'ශ්\u200Dරී'],
     ['Syriac ZWNJ between letters', 'ܐ\u200Cܒ'],
     ['Myanmar ZWNJ after virama', 'က်\u200Cက'],
-    ['Myanmar ZWJ after virama at word end', 'က\u1039\u200D'],
+    ['Myanmar ZWJ after stacker mid-word', 'က\u1039\u200Dက'],
     ['Khmer ZWNJ between letters', 'ក\u200Cខ'],
-    ['Khmer ZWNJ after coeng', 'ក\u17D2\u200C'],
+    ['Khmer ZWNJ after coeng mid-word', 'ក\u17D2\u200Cខ'],
+    ['Devanagari ZWJ after halant before whitespace', 'क्\u200D क'],
+    ['Devanagari ZWNJ after halant before punctuation', 'क्\u200C,'],
     ['Mongolian ZWJ between letters', '\u1820\u200D\u1821'],
     ['Mongolian ZWNJ between letters', '\u1820\u200C\u1821'],
     ['N\u2019Ko ZWNJ between letters', '\u07CA\u200C\u07CB'],
@@ -99,10 +101,31 @@ describe('feedback rules: joiner keep list follow-ups (#316)', () => {
     ['Khmer letter into Latin', 'ក\u200Ca'],
     ['Mongolian into Latin', '\u1820\u200Da'],
     ['Syriac into Latin', 'ܐ\u200Ca'],
+    ['virama on a Latin base, joiner at end', 'a\u094D\u200D'],
+    ['virama on a Latin base, then space', 'a\u094D\u200D b'],
+    ['virama on a Latin base, mid-word (old hole)', 'a\u094D\u200Dक'],
+    ['Khmer coeng on a Latin base', 'a\u17D2\u200C'],
+    ['Myanmar stacker on a Latin base', 'a\u1039\u200D'],
+    ['bare virama and joiner at text start', '\u094D\u200D'],
+    ['Khmer coeng and joiner at word end', 'ក\u17D2\u200C'],
+    ['Myanmar stacker and joiner at word end', 'က\u1039\u200D'],
+    ['joiner after virama before a digit', 'क्\u200D1'],
+    ['joiner after virama before an emoji', 'क्\u200D\u{1F600}'],
+    ['second joiner after a virama', 'क्\u200D\u200Dक'],
+    ['Inherited mark on a Latin base, virama path', 'a\u0951\u094D\u200Dक'],
   ])('still strips and flags %s', (_n, s) => {
     const r = sanitizeText(s, 'player');
     expect(r.ok).toBe(true);
     expect(wasStripped(r.stripped)).toBe(true);
     if (r.ok) expect(r.text).not.toMatch(/[\u200C\u200D]/u);
+  });
+});
+
+describe('feedback rules: Inherited mark that is itself invisible', () => {
+  it('keeps the ZWNJ after a CGJ on an Arabic base, but flags the CGJ', () => {
+    const r = sanitizeText('ب\u034F\u200Cب', 'player');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.text).toBe('ب\u200Cب');
+    if (r.ok) expect(wasStripped(r.stripped)).toBe(true);
   });
 });

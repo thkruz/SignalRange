@@ -141,17 +141,33 @@ function baseBefore(s: string, offset: number): string {
 }
 
 function isSameScriptJoin(before: string, after: string, baseOfBefore: string): boolean {
+  // A virama is judged by isViramaJoin, which also checks the base it sits on.
+  if (VIRAMA_SCRIPT.has(before)) return false;
   if (JOINER_SCRIPTS.some((re) => re.test(before) && re.test(after))) return true;
   // Inherited mark (Arabic vowel sign, shadda, ...) on an Arabic base, then the next letter.
-  if (INHERITED_MARK.test(before) && JOINER_SCRIPTS.some((re) => re.test(baseOfBefore) && re.test(after))) return true;
+  if (INHERITED_MARK.test(before) && !VIRAMA_SCRIPT.has(baseOfBefore) && JOINER_SCRIPTS.some((re) => re.test(baseOfBefore) && re.test(after))) return true;
   return false;
 }
 
-/** Joiner after a virama in its own script: valid explicit halant or chillu, also at word end. */
-function isViramaJoin(before: string, after: string): boolean {
-  const script = VIRAMA_SCRIPT.get(before);
+/** Viramas that only ever precede a subscript consonant, so they get no word-end allowance. */
+const STACKING_ONLY = new Set<string>(['္', '្']);
+const SPACE_ONE = /^\s$/u;
+const PUNCT_ONE = /^\p{P}$/u;
+
+/**
+ * Joiner after a virama: valid explicit halant or chillu only when the virama sits on a letter of its
+ * own script, and then only at end of text, before whitespace or punctuation, or before a same-script
+ * letter. `viramaAt` is the index of the virama; the joiner follows it.
+ */
+function isViramaJoin(whole: string, viramaAt: number, after: string): boolean {
+  const virama = whole.charAt(viramaAt);
+  const script = VIRAMA_SCRIPT.get(virama);
   if (!script) return false;
-  return after === '' || !LETTER_OR_MARK.test(after) || script.test(after);
+  const base = cpBefore(whole, viramaAt);
+  if (base === '' || VIRAMA_SCRIPT.has(base) || !script.test(base) || !LETTER_OR_MARK.test(base)) return false;
+  if (script.test(after) && LETTER_OR_MARK.test(after)) return true;
+  if (STACKING_ONLY.has(virama)) return false;
+  return after === '' || SPACE_ONE.test(after) || PUNCT_ONE.test(after);
 }
 
 function stripInvisibles(input: string, counts: StripCounts): string {
@@ -166,7 +182,10 @@ function stripInvisibles(input: string, counts: StripCounts): string {
       if (prev === '\uFE0F' || prev === '\uFE0E') prev = cpBefore(whole, offset - 1);
       if ((PICTO_ONE.test(prev) || EMOJI_MODIFIER_ONE.test(prev)) && PICTO_ONE.test(cpAt(whole, offset + 1))) return ch;
     }
-    if ((ch === '\u200C' || ch === '\u200D') && (isSameScriptJoin(before, cpAt(whole, offset + 1), baseBefore(whole, offset)) || isViramaJoin(before, cpAt(whole, offset + 1))))
+    if (
+      (ch === '\u200C' || ch === '\u200D') &&
+      (isSameScriptJoin(before, cpAt(whole, offset + 1), baseBefore(whole, offset)) || isViramaJoin(whole, offset - 1, cpAt(whole, offset + 1)))
+    )
       return ch;
     if (VS_ONE.test(ch)) counts.variationSelectors += 1;
     else if (BIDI_ONE.test(ch)) counts.bidi += 1;

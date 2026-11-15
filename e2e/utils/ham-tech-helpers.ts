@@ -331,6 +331,49 @@ export async function connectPorts(page: Page, a: { device: string; port: string
   await (await reveal(page, tid('ham-port', a.device, a.port), [a.device])).dispatchEvent('click');
   await (await reveal(page, tid('ham-port', b.device, b.port), [b.device])).dispatchEvent('click');
 }
+/** Wait until the bench drawing has stopped moving (a docked window opening or closing shifts it) */
+export async function settleBench(page: Page): Promise<void> {
+  let last = '';
+  for (let i = 0; i < 40; i++) {
+    const now = await page.evaluate(() => {
+      const r = document.querySelector('.ham-bench-svg')?.getBoundingClientRect();
+
+      return r ? [r.x, r.y, r.width, r.height].map(Math.round).join(',') : '';
+    });
+    if (now !== '' && now === last) return;
+    last = now;
+    await page.waitForTimeout(120);
+  }
+}
+/**
+ * The centre of a connector's dot once a press there would reach it. An objective or Riley dialog can open a moment after the
+ * last one was dismissed and sit over the bench, swallowing the press; this clears it and measures again until the dot is on top.
+ */
+export async function pressablePortCentre(page: Page, p: { device: string; port: string }): Promise<{ x: number; y: number }> {
+  const dot = page
+    .getByTestId(tid('ham-port', p.device, p.port))
+    .first()
+    .locator('.bench-port-dot');
+  for (let i = 0; i < 20; i++) {
+    await dismissDialogIfPresent(page);
+    await settleBench(page);
+    const box = await dot.boundingBox();
+    if (box) {
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const hit = await page.evaluate(
+        ([x, y, dev, port]) =>
+          document
+            .elementFromPoint(x as number, y as number)
+            ?.closest('[data-port]')
+            ?.matches(`[data-dev="${dev}"][data-port="${port}"]`) ?? false,
+        [at.x, at.y, p.device, p.port]
+      );
+      if (hit) return at;
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`pressablePortCentre: ${p.device} ${p.port} stays covered or undrawn`);
+}
 export const inspectItem = (page: Page, id: string) => press(page, tid('ham-conn', id, 'inspect'), [id]);
 export const seatConnection = (page: Page, id: string) => press(page, tid('ham-conn', id, 'seat'), [id]);
 export const repairFault = (page: Page, faultId: string) => press(page, tid('ham-conn', faultId, 'repair'));

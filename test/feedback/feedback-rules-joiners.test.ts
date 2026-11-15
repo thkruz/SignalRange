@@ -64,3 +64,45 @@ describe('feedback rules: legitimate joiners and emoji', () => {
     expect(mixed.ok).toBe(true);
   });
 });
+
+describe('feedback rules: joiner keep list follow-ups (#316)', () => {
+  it.each([
+    ['Arabic ZWNJ after a vowel mark (mi-khahad)', 'می\u200Cخواهَ\u200Cم'],
+    ['Arabic ZWNJ after shadda', 'مدرسّ\u200Cه'],
+    ['Devanagari ZWNJ after halant at word end', 'क्\u200C'],
+    ['Devanagari ZWJ after halant at word end', 'क्\u200D'],
+    ['old Malayalam chillu encoding (n + virama + ZWJ) at word end', 'അവൻ'.replace('ൻ', 'ന്\u200D')],
+    ['old Malayalam chillu mid-word', 'ന്\u200Dഅ'],
+    ['Sinhala rakaransaya ZWJ', 'ශ්\u200Dරී'],
+    ['Syriac ZWNJ between letters', 'ܐ\u200Cܒ'],
+    ['Myanmar ZWNJ after virama', 'က်\u200Cက'],
+    ['Myanmar ZWJ after virama at word end', 'က\u1039\u200D'],
+    ['Khmer ZWNJ between letters', 'ក\u200Cខ'],
+    ['Khmer ZWNJ after coeng', 'ក\u17D2\u200C'],
+    ['Mongolian ZWJ between letters', '\u1820\u200D\u1821'],
+    ['Mongolian ZWNJ between letters', '\u1820\u200C\u1821'],
+    ['N\u2019Ko ZWNJ between letters', '\u07CA\u200C\u07CB'],
+  ])('keeps %s', (_n, s) => {
+    expect(intact(s)).toBe(true);
+  });
+
+  it.each([
+    ['Latin pair', 'a\u200Db'],
+    ['Latin pair ZWNJ', 'a\u200Cb'],
+    ['Latin before a virama-less Devanagari', 'a\u200Dक'],
+    ['Arabic letter into Latin', 'ب\u200Ca'],
+    ['Arabic vowel mark into Latin', 'بَ\u200Ca'],
+    ['Latin mark base then Arabic', 'aَ\u200Cب'],
+    ['joiner at word end after an Indic letter (no virama)', 'क\u200D'],
+    ['joiner after virama then Latin', 'क्\u200Da'],
+    ['Myanmar letter into Latin', 'က\u200Da'],
+    ['Khmer letter into Latin', 'ក\u200Ca'],
+    ['Mongolian into Latin', '\u1820\u200Da'],
+    ['Syriac into Latin', 'ܐ\u200Ca'],
+  ])('still strips and flags %s', (_n, s) => {
+    const r = sanitizeText(s, 'player');
+    expect(r.ok).toBe(true);
+    expect(wasStripped(r.stripped)).toBe(true);
+    if (r.ok) expect(r.text).not.toMatch(/[\u200C\u200D]/u);
+  });
+});

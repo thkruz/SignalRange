@@ -53,6 +53,11 @@ const EMOJI_MODIFIER_ONE = /^\p{Emoji_Modifier}$/u;
 // the rest stay stripped: a joiner there is only a carrier.
 const JOINER_SCRIPTS: readonly RegExp[] = [
   /^(?=\p{Script=Arabic})[\p{L}\p{M}]$/u,
+  /^(?=\p{Script=Syriac})[\p{L}\p{M}]$/u,
+  /^(?=\p{Script=Nko})[\p{L}\p{M}]$/u,
+  /^(?=\p{Script=Mongolian})[\p{L}\p{M}]$/u,
+  /^(?=\p{Script=Myanmar})[\p{L}\p{M}]$/u,
+  /^(?=\p{Script=Khmer})[\p{L}\p{M}]$/u,
   /^(?=\p{Script=Devanagari})[\p{L}\p{M}]$/u,
   /^(?=\p{Script=Bengali})[\p{L}\p{M}]$/u,
   /^(?=\p{Script=Gurmukhi})[\p{L}\p{M}]$/u,
@@ -64,6 +69,28 @@ const JOINER_SCRIPTS: readonly RegExp[] = [
   /^(?=\p{Script=Malayalam})[\p{L}\p{M}]$/u,
   /^(?=\p{Script=Sinhala})[\p{L}\p{M}]$/u,
 ];
+// Viramas (halants, coeng, myanmar virama) and the script each belongs to. A joiner right after
+// one is part of the encoding (explicit halant, old Malayalam chillu, Khmer coeng), even at word end.
+const VIRAMA_SCRIPT: ReadonlyMap<string, RegExp> = new Map<string, RegExp>(
+  (
+    [
+      ['\u094D', 'Devanagari'],
+      ['\u09CD', 'Bengali'],
+      ['\u0A4D', 'Gurmukhi'],
+      ['\u0ACD', 'Gujarati'],
+      ['\u0B4D', 'Oriya'],
+      ['\u0BCD', 'Tamil'],
+      ['\u0C4D', 'Telugu'],
+      ['\u0CCD', 'Kannada'],
+      ['\u0D4D', 'Malayalam'],
+      ['\u0DCA', 'Sinhala'],
+      ['\u1039', 'Myanmar'],
+      ['\u17D2', 'Khmer'],
+    ] as const
+  ).map(([ch, sc]) => [ch, new RegExp(`^\\p{Script=${sc}}$`, 'u')] as [string, RegExp])
+);
+const INHERITED_MARK = /^(?=\p{Script=Inherited})\p{M}$/u;
+const LETTER_OR_MARK = /^[\p{L}\p{M}]$/u;
 const BRAILLE_BLANK = /\u2800/gu;
 const BIDI_ONE = /^\p{Bidi_Control}$/u;
 const TAG_ONE = /^[\u{E0000}-\u{E0FFF}]$/u;
@@ -99,8 +126,32 @@ function cpAt(s: string, i: number): string {
   return String.fromCodePoint(cp);
 }
 
-function isSameScriptJoin(before: string, after: string): boolean {
-  return JOINER_SCRIPTS.some((re) => re.test(before) && re.test(after));
+/**
+ * The character a joiner's neighbour really belongs to. Arabic vowel marks and similar combining
+ * marks are Script=Inherited, so on the left side they are resolved to the base letter they sit on.
+ */
+function baseBefore(s: string, offset: number): string {
+  let i = offset;
+  let ch = cpBefore(s, i);
+  while (ch !== '' && INHERITED_MARK.test(ch)) {
+    i -= ch.length;
+    ch = cpBefore(s, i);
+  }
+  return ch;
+}
+
+function isSameScriptJoin(before: string, after: string, baseOfBefore: string): boolean {
+  if (JOINER_SCRIPTS.some((re) => re.test(before) && re.test(after))) return true;
+  // Inherited mark (Arabic vowel sign, shadda, ...) on an Arabic base, then the next letter.
+  if (INHERITED_MARK.test(before) && JOINER_SCRIPTS.some((re) => re.test(baseOfBefore) && re.test(after))) return true;
+  return false;
+}
+
+/** Joiner after a virama in its own script: valid explicit halant or chillu, also at word end. */
+function isViramaJoin(before: string, after: string): boolean {
+  const script = VIRAMA_SCRIPT.get(before);
+  if (!script) return false;
+  return after === '' || !LETTER_OR_MARK.test(after) || script.test(after);
 }
 
 function stripInvisibles(input: string, counts: StripCounts): string {
@@ -115,7 +166,8 @@ function stripInvisibles(input: string, counts: StripCounts): string {
       if (prev === '\uFE0F' || prev === '\uFE0E') prev = cpBefore(whole, offset - 1);
       if ((PICTO_ONE.test(prev) || EMOJI_MODIFIER_ONE.test(prev)) && PICTO_ONE.test(cpAt(whole, offset + 1))) return ch;
     }
-    if ((ch === '\u200C' || ch === '\u200D') && isSameScriptJoin(before, cpAt(whole, offset + 1))) return ch;
+    if ((ch === '\u200C' || ch === '\u200D') && (isSameScriptJoin(before, cpAt(whole, offset + 1), baseBefore(whole, offset)) || isViramaJoin(before, cpAt(whole, offset + 1))))
+      return ch;
     if (VS_ONE.test(ch)) counts.variationSelectors += 1;
     else if (BIDI_ONE.test(ch)) counts.bidi += 1;
     else if (TAG_ONE.test(ch)) counts.tags += 1;

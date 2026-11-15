@@ -99,4 +99,61 @@ describe('DecisionModal placement and Escape', () => {
     document.body.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
   });
+
+  const esc = (): KeyboardEvent => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    document.body.dispatchEvent(event);
+    return event;
+  };
+  const graded = (correct: boolean) => ({
+    objectiveId: 'call-the-path',
+    conditionIndex: 0,
+    optionIndex: 0,
+    correct,
+    evidenced: true,
+    missingEvidence: [],
+    attempts: 1,
+    pointsDeducted: correct ? 0 : 5,
+  });
+
+  it('Escape leaves the decision alone while a native dialog (pause menu) is open', () => {
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    const dlg = document.createElement('dialog');
+    dlg.setAttribute('open', '');
+    document.body.appendChild(dlg);
+    const event = esc();
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.getElementById('decision-modal')!.style.display).not.toBe('none');
+  });
+
+  it('Escape leaves the decision alone while a popup sits above it', () => {
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    const popup = document.createElement('div');
+    popup.className = 'draggable-box';
+    popup.style.zIndex = '99999';
+    document.body.appendChild(popup);
+    const event = esc();
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.getElementById('decision-modal')!.style.display).not.toBe('none');
+  });
+
+  it('Escape does not skip Continue after a correct answer', () => {
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    EventBus.getInstance().emit(Events.DECISION_GRADED, graded(true));
+    const event = esc();
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.getElementById('decision-modal')!.style.display).not.toBe('none');
+    expect(document.getElementById('decision-continue-btn')).not.toBeNull();
+  });
+
+  it('Escape after a wrong answer dismisses the decision', () => {
+    const dismissed = vi.fn<(d: DecisionDismissedData) => void>();
+    EventBus.getInstance().on(Events.DECISION_DISMISSED, dismissed);
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    EventBus.getInstance().emit(Events.DECISION_GRADED, graded(false));
+    esc();
+    expect(document.getElementById('decision-modal')!.style.display).toBe('none');
+    expect(dismissed).toHaveBeenCalledTimes(1);
+    EventBus.getInstance().off(Events.DECISION_DISMISSED, dismissed);
+  });
 });

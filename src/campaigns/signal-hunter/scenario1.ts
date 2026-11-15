@@ -134,7 +134,7 @@ export const signalHunterScenario1Data: ScenarioData = {
       nice: ['K0926', 'S0648'],
       title: 'Find the Carrier',
       description:
-        'The service carrier sits at 1365 MHz IF. Something else is inside the TP-1 passband and it is not there all the time - the max-hold trace on the RX Analysis view will keep it once it has shown up. Peak Search snaps to the service carrier, so leave the trace running until the burst keys up.',
+        'The service carrier sits at 1365 MHz IF. Something else is inside the TP-1 passband and it is not there all the time - the max-hold trace on the RX Analysis view will keep it once it has shown up. Peak Search always lands on the stronger service carrier, so leave the max-hold trace running until the burst shows, then put the marker on it by hand.',
       groundStation: 'PA-22',
       prerequisiteObjectiveIds: ['review-mission-brief'],
       conditions: [

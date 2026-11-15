@@ -109,15 +109,28 @@ export class DecisionModal extends DraggableBox {
   }
 
   /**
-   * Escape closes an unanswered decision (it comes back from Open Quiz). Handled in the
-   * capture phase and marked handled, so neither the pause menu nor another popup's
-   * Escape handler also reacts. A graded decision shows Continue; Escape does not skip it.
+   * Escape closes an unanswered decision (it comes back from Open Quiz). Marked handled
+   * with preventDefault so the game menu does not also open. It yields when something
+   * else already owns the key: a native dialog (pause menu, confirm), an earlier handler
+   * that took the event, or a popup stacked above this box. A graded decision shows
+   * Continue; Escape does not skip it.
    */
   private handleEscape_(e: KeyboardEvent): void {
     if (e.key !== 'Escape' || !this.boxEl || this.boxEl.style.display === 'none') return;
+    if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (this.hasPopupAbove_()) return;
     e.preventDefault();
-    e.stopPropagation();
     if (!this.isShowingFeedback_) this.close();
+  }
+
+  private hasPopupAbove_(): boolean {
+    if (!this.boxEl) return false;
+    const myZ = Number(this.boxEl.style.zIndex) || 0;
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('.draggable-box'))) {
+      if (el === this.boxEl || el.style.display === 'none') continue;
+      if ((Number(el.style.zIndex) || 0) > myZ) return true;
+    }
+    return false;
   }
 
   override close(): void {

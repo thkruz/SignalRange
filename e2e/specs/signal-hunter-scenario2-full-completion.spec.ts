@@ -17,7 +17,7 @@ import {
   setConsoleInput,
   waitForObjectiveComplete,
 } from '../utils/signal-hunter-helpers';
-import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerDecision, dismissDialogIfPresent, waitForDecisionToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /**
  * Signal Hunter (Campaign 5) Scenario 2 "Two Carriers" - full completion
@@ -136,6 +136,22 @@ test.describe('Signal Hunter Scenario 2 Full Completion', () => {
     await ensureOnWindowStart(ctx);
     await missionControl.selectTab('rx-analysis');
     await page.waitForTimeout(3500);
+    // The decision box fits the screen, closes with Close and with Escape (no pause menu), and reopens (issue 322)
+    const decisionBox = page.locator('#decision-modal');
+    await waitForDecisionToAppear(page);
+    const viewport = page.viewportSize()!;
+    const bounds = (await decisionBox.boundingBox())!;
+    expect(bounds.y, 'decision box starts on screen').toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height, 'decision box ends on screen').toBeLessThanOrEqual(viewport.height);
+    await decisionBox.locator('#decision-modal-close').click();
+    await expect(decisionBox).toBeHidden();
+    await page.locator('.pending-quiz-indicator__open-btn').click();
+    await expect(decisionBox.locator('.quiz-option-btn').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(decisionBox).toBeHidden();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await page.locator('.pending-quiz-indicator__open-btn').click();
+    await expect(decisionBox.locator('.quiz-option-btn').first()).toBeVisible();
     await answerDecision(page, 'The 1374 carrier is on the transponder', ['Cycling carrier on the trace', 'Continuous carrier on the trace']);
     await dismissDialogIfPresent(page);
     try {

@@ -37,6 +37,8 @@ export class DecisionModal extends DraggableBox {
   private overlayEl_: HTMLDivElement | null = null;
   private evidencePoll_: number | null = null;
   private lastGraded_: DecisionGradedData | null = null;
+  private isEscapeBound_ = false;
+  private readonly boundEscapeHandler_ = (e: KeyboardEvent): void => this.handleEscape_(e);
 
   private readonly boundShowHandler_: (data: DecisionShowData) => void;
   private readonly boundGradedHandler_: (data: DecisionGradedData) => void;
@@ -81,10 +83,41 @@ export class DecisionModal extends DraggableBox {
     if (!this.boxEl) return;
     showEl(this.boxEl);
     if (this.width) this.boxEl.style.minWidth = this.width;
-    this.boxEl.style.top = `${window.scrollY + (displayViewport().height - this.boxEl.offsetHeight) / 2}px`;
-    this.boxEl.style.left = `${(displayViewport().width - this.boxEl.offsetWidth) / 2}px`;
-    this.boxEl.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
+    // Render first: the box is centred by its real height. Centring the empty shell
+    // let the options grow off the bottom of the screen (issue 322, option D cut off).
     cb?.();
+    this.centre_();
+    this.boxEl.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
+    this.bindEscape_();
+  }
+
+  /** Centre in the viewport, never above the top edge or past the bottom edge */
+  private centre_(): void {
+    if (!this.boxEl) return;
+    const view = displayViewport();
+    const margin = 8;
+    const height = this.boxEl.offsetHeight;
+    const top = Math.max(margin, Math.min((view.height - height) / 2, view.height - height - margin));
+    this.boxEl.style.top = `${window.scrollY + top}px`;
+    this.boxEl.style.left = `${Math.max(0, (view.width - this.boxEl.offsetWidth) / 2)}px`;
+  }
+
+  private bindEscape_(): void {
+    if (this.isEscapeBound_) return;
+    this.isEscapeBound_ = true;
+    document.addEventListener('keydown', this.boundEscapeHandler_, true);
+  }
+
+  /**
+   * Escape closes an unanswered decision (it comes back from Open Quiz). Handled in the
+   * capture phase and marked handled, so neither the pause menu nor another popup's
+   * Escape handler also reacts. A graded decision shows Continue; Escape does not skip it.
+   */
+  private handleEscape_(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || !this.boxEl || this.boxEl.style.display === 'none') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!this.isShowingFeedback_) this.close();
   }
 
   override close(): void {
@@ -105,6 +138,8 @@ export class DecisionModal extends DraggableBox {
 
   dispose(): void {
     this.stopEvidencePoll_();
+    document.removeEventListener('keydown', this.boundEscapeHandler_, true);
+    this.isEscapeBound_ = false;
     const bus = EventBus.getInstance();
     bus.off(Events.DECISION_SHOW, this.boundShowHandler_);
     bus.off(Events.DECISION_GRADED, this.boundGradedHandler_);

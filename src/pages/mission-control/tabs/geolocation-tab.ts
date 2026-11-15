@@ -151,7 +151,7 @@ export class GeolocationTab extends BaseElement {
             <div class="card">
               <div class="card-header d-flex justify-content-between align-items-center">
                 <h3 class="card-title">Emitter Fix</h3>
-                <span id="geo-fix-summary" class="font-monospace small text-muted">No fix computed</span>
+                <span id="geo-fix-summary" class="font-monospace small text-muted">No fix yet. Capture, then press COMPUTE FIX</span>
               </div>
               <div class="card-body text-center">
                 <div id="geo-map-mount" class="geo-map-mount">${this.map_.outerHtml}</div>
@@ -323,7 +323,7 @@ export class GeolocationTab extends BaseElement {
       return;
     }
     if (!state.fix) {
-      summary.textContent = 'No fix computed';
+      summary.textContent = 'No fix yet. Capture, then press COMPUTE FIX';
       return;
     }
 

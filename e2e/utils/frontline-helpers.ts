@@ -723,7 +723,7 @@ export async function servicesTakeSample(
 }
 
 /**
- * Radio readings, taken the way a player would: pick the radio up off the kit tray, turn the channel knob to
+ * Radio readings, taken the way a player would: pick the radio up off the kit tray, turn the channel knob (a real mouse click) to
  * the party (the pilot for pilot reports, the remote operator for endpoint reports), step the question keys to
  * the service and layer, press PTT and read the answer off the call-log pad. Returns the logged reading.
  */
@@ -736,8 +736,10 @@ async function radioTakeSample(page: Page, serviceId: string, layer: ServiceLaye
   const knob = radio.locator('[data-radio-knob="channel"]');
   const channel = via === 'pilot-report' ? 'pilot' : 'operator';
   for (let i = 0; i < 12 && (await lcd.getAttribute('data-radio-channel')) !== channel; i++) {
-    await knob.focus();
-    await page.keyboard.press('ArrowRight');
+    // A real mouse press on the right half of the knob cap, as a player turns it (no focus or key shortcut)
+    const box = await knob.boundingBox();
+    expect(box, 'the channel knob is on screen').not.toBeNull();
+    await page.mouse.click(box!.x + box!.width * 0.8, box!.y + box!.height / 2);
   }
   await expect(lcd, `radio on the ${channel} channel`).toHaveAttribute('data-radio-channel', channel);
   const question = `${serviceId}|${layer}|`;

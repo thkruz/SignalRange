@@ -12,7 +12,7 @@ import {
   isNumericCheck,
   provenancesFor,
 } from '@app/pages/mission-control/tabs/field-service-panel';
-import { RADIO_TX_MS } from '@app/pages/mission-control/tabs/radio/radio-app';
+import { DRAG_DETENT_PX, RADIO_TX_MS } from '@app/pages/mission-control/tabs/radio/radio-app';
 import { callLog, radioChannels, replyText } from '@app/pages/mission-control/tabs/radio/radio-calls';
 import { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import type { PlantConfig } from '@app/physical/physical-plant-types';
@@ -253,11 +253,92 @@ describe('Phase 44 field radio', () => {
     expect(lcd().dataset.radioQuestion).toBe('skylink|provider|');
     knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(lcd().dataset.radioChannel).toBe('operator');
-    expect(knob.getAttribute('aria-valuetext')).toBe('Channel 2, Remote operator');
+    expect(knob.getAttribute('aria-valuetext')).toBe('CH2 REM OP');
     knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(lcd().dataset.radioChannel).toBe('endpoint:hq');
     panel.destroy();
+  });
+
+  describe('channel knob pointer and keys', () => {
+    const setup = () => {
+      const { model, now } = rig();
+      const host = document.createElement('div');
+      document.body.append(host);
+      const panel = new FieldServicePanel(host, () => model, now);
+      panel.setSource('pilot-report');
+      const knob = host.querySelector<HTMLElement>('[data-radio-knob="channel"]')!;
+      knob.getBoundingClientRect = () => ({ left: 100, top: 100, width: 40, height: 40, right: 140, bottom: 140, x: 100, y: 100, toJSON: () => ({}) });
+      const channel = () => host.querySelector<HTMLElement>('[data-radio-lcd]')!.dataset.radioChannel;
+      const ptr = (type: string, target: EventTarget, x: number, y: number) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }));
+      // What a real mouse click does: pointerdown, pointerup, then the click event
+      const press = (x: number, y: number, moveTo?: [number, number]) => {
+        ptr('pointerdown', knob, x, y);
+        if (moveTo) ptr('pointermove', window, moveTo[0], moveTo[1]);
+        ptr('pointerup', knob, moveTo?.[0] ?? x, moveTo?.[1] ?? y);
+        ptr('click', knob, moveTo?.[0] ?? x, moveTo?.[1] ?? y);
+      };
+
+      return { host, panel, knob, channel, press };
+    };
+
+    it('a real click on the right half steps up once and on the left half steps down once', () => {
+      const { host, panel, channel, press } = setup();
+      expect(channel()).toBe('pilot');
+      press(130, 120);
+      expect(channel()).toBe('operator');
+      press(130, 120);
+      expect(channel()).toBe('endpoint:hq');
+      press(110, 120);
+      expect(channel()).toBe('operator');
+      panel.destroy();
+      host.remove();
+    });
+
+    it('a click-and-turn drag steps one detent per drag distance, either way, with no click step on release', () => {
+      const { host, panel, channel, press } = setup();
+      press(120, 120, [120 + DRAG_DETENT_PX, 120]);
+      expect(channel()).toBe('operator');
+      press(120, 120, [120 + 2 * DRAG_DETENT_PX, 120]);
+      expect(channel()).toBe('pilot');
+      press(120, 120, [120, 120 - DRAG_DETENT_PX]);
+      expect(channel()).toBe('operator');
+      press(120, 120, [120 - DRAG_DETENT_PX, 120]);
+      expect(channel()).toBe('pilot');
+      panel.destroy();
+      host.remove();
+    });
+
+    it('the knob is a focusable slider whose value text names the channel, and arrows step it as the radio shows', () => {
+      const { host, panel, knob, channel } = setup();
+      expect(knob.getAttribute('role')).toBe('slider');
+      expect(knob.tabIndex).toBe(0);
+      expect(knob.getAttribute('aria-valuetext')).toBe('CH1 PILOT');
+      const key = (k: string) => knob.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      key('ArrowUp');
+      expect(channel()).toBe('operator');
+      expect(knob.getAttribute('aria-valuetext')).toBe('CH2 REM OP');
+      expect(knob.getAttribute('aria-valuenow')).toBe('2');
+      key('ArrowDown');
+      expect(channel()).toBe('pilot');
+      key('End');
+      expect(channel()).toBe('endpoint:hq');
+      key('Home');
+      expect(channel()).toBe('pilot');
+      panel.destroy();
+      host.remove();
+    });
+
+    it('prints a detent mark for every channel and lights the live one', () => {
+      const { host, panel, press } = setup();
+      const lit = () => [...host.querySelectorAll('[data-detent].frd-detent-on')].map((d) => (d as HTMLElement).dataset.detent);
+      expect(host.querySelectorAll('[data-detent]').length).toBe(3);
+      expect(lit()).toEqual(['0']);
+      press(130, 120);
+      expect(lit()).toEqual(['1']);
+      panel.destroy();
+      host.remove();
+    });
   });
 
   it('a second PTT press during TX takes one sample and PTT keeps focus (aria-disabled, not disabled)', () => {

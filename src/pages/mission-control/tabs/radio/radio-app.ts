@@ -27,6 +27,12 @@ export const RADIO_TX_MS = 700;
 /** Wheel travel that turns the channel knob one detent */
 export const WHEEL_DETENT_PX = 50;
 
+/** Pointer travel (px, either axis) of a click-and-turn drag that turns the channel knob one detent */
+export const DRAG_DETENT_PX = 24;
+
+/** A press that moves less than this is a click, not a turn */
+const DRAG_SLOP_PX = 4;
+
 export class FieldRadio {
   private channels_: RadioChannel[] = [];
   private channelIndex_ = 0;
@@ -37,6 +43,8 @@ export class FieldRadio {
   private reply_: { party: string; subject: string; text: string } | null = null;
   private page_: 'calls' | 'conversations' = 'calls';
   private wheelAcc_ = 0;
+  private drag_: { x: number; y: number; stepped: number; moved: boolean } | null = null;
+  private swallowClick_ = false;
   private timer_: number | null = null;
   /** Set by the owner so a press can reach the live model */
   modelForClick: (() => ServiceModel | null) | null = null;
@@ -51,12 +59,15 @@ export class FieldRadio {
     this.host_.addEventListener('click', this.onClick_);
     this.host_.addEventListener('keydown', this.onKey_);
     this.host_.addEventListener('wheel', this.onWheel_, { passive: false });
+    this.host_.addEventListener('pointerdown', this.onPointerDown_);
   }
 
   destroy(): void {
     this.host_.removeEventListener('click', this.onClick_);
     this.host_.removeEventListener('keydown', this.onKey_);
     this.host_.removeEventListener('wheel', this.onWheel_);
+    this.host_.removeEventListener('pointerdown', this.onPointerDown_);
+    this.endDrag_();
     if (this.timer_ !== null) window.clearTimeout(this.timer_);
   }
 
@@ -113,7 +124,8 @@ export class FieldRadio {
         <div class="frd-stage">
           <div class="frd-radio" data-radio-state="idle">
             <img class="frd-body" src="${radioPng}" alt="" draggable="false" />
-            <div class="frd-knob frd-knob-channel" role="slider" tabindex="0" aria-label="Channel knob" aria-valuemin="1" aria-valuemax="${max}" data-radio-knob="channel"><span class="frd-knob-grip"></span></div>
+            <div class="frd-knob frd-knob-channel" role="slider" tabindex="0" aria-label="Channel knob" aria-valuemin="1" aria-valuemax="${max}" aria-orientation="horizontal" data-radio-knob="channel"><span class="frd-knob-grip"></span></div>
+            <div class="frd-detents" aria-hidden="true" data-radio-detents>${this.detentsHtml_()}</div>
             <div class="frd-lcd" data-radio-lcd aria-live="polite">
               <div class="frd-lcd-top"><span class="frd-lcd-ch" data-radio="ch"></span><span class="frd-lcd-mode" data-radio="mode"></span></div>
               <div class="frd-lcd-q" data-radio="question"></div>
@@ -142,6 +154,15 @@ export class FieldRadio {
       </div>`;
   }
 
+  /** One tick per channel on the arc around the knob, like the detent marks printed on a real radio */
+  private detentsHtml_(): string {
+    const n = Math.max(1, this.channels_.length);
+
+    return this.channels_
+      .map((c, i) => `<span class="frd-detent" data-detent="${i}" style="--frd-tick: ${n === 1 ? 0 : -120 + (240 * i) / (n - 1)}deg"><i></i><b>${c.number}</b></span>`)
+      .join('');
+  }
+
   private el_(key: string): HTMLElement | null {
     return this.host_.querySelector<HTMLElement>(`[data-radio="${key}"]`);
   }
@@ -162,7 +183,9 @@ export class FieldRadio {
     const knob = this.host_.querySelector<HTMLElement>('[data-radio-knob="channel"]');
     if (knob && ch) {
       knob.setAttribute('aria-valuenow', String(ch.number));
-      knob.setAttribute('aria-valuetext', `Channel ${ch.number}, ${ch.party}`);
+      knob.setAttribute('aria-valuetext', `CH${ch.number} ${ch.tag}`);
+      knob.setAttribute('aria-valuemax', String(this.channels_.length));
+      for (const d of this.host_.querySelectorAll<HTMLElement>('[data-detent]')) d.classList.toggle('frd-detent-on', Number(d.dataset.detent) === this.channelIndex_);
       knob.style.setProperty('--frd-turn', `${-120 + (240 * this.channelIndex_) / Math.max(1, this.channels_.length - 1)}deg`);
     }
     this.setText_('ch', ch ? `CH${ch.number} ${ch.tag}` : 'NO NET');
@@ -293,6 +316,54 @@ export class FieldRadio {
     }, RADIO_TX_MS);
   }
 
+  /** Press on the knob: a short press steps toward the side that was pressed, a drag turns it one detent per DRAG_DETENT_PX */
+  private readonly onPointerDown_ = (e: PointerEvent): void => {
+    if (e.button !== 0 || !(e.target as HTMLElement).closest('[data-radio-knob="channel"]')) return;
+    this.endDrag_();
+    this.drag_ = { x: e.clientX, y: e.clientY, stepped: 0, moved: false };
+    window.addEventListener('pointermove', this.onPointerMove_);
+    window.addEventListener('pointerup', this.onPointerUp_);
+    window.addEventListener('pointercancel', this.endDrag_);
+    (e.target as HTMLElement).closest<HTMLElement>('[data-radio-knob="channel"]')?.focus();
+  };
+
+  private readonly onPointerMove_ = (e: PointerEvent): void => {
+    const d = this.drag_;
+    if (!d) return;
+    // Right or up turns up, left or down turns down, whichever way the hand travelled further
+    const dx = e.clientX - d.x;
+    const dy = d.y - e.clientY;
+    const travel = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+    if (Math.abs(travel) >= DRAG_SLOP_PX) d.moved = true;
+    const target = Math.trunc(travel / DRAG_DETENT_PX);
+    while (d.stepped !== target) {
+      const dir = target > d.stepped ? 1 : -1;
+      d.stepped += dir;
+      this.turnChannel(dir);
+    }
+  };
+
+  private readonly onPointerUp_ = (e: PointerEvent): void => {
+    const d = this.drag_;
+    this.endDrag_();
+    if (!d) return;
+    // The click event that follows this pointerup must not turn the knob a second time
+    this.swallowClick_ = true;
+    window.setTimeout(() => (this.swallowClick_ = false), 0);
+    if (d.moved) return;
+    const knob = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-radio-knob="channel"]') ?? this.host_.querySelector<HTMLElement>('[data-radio-knob="channel"]');
+    if (!knob) return;
+    const r = knob.getBoundingClientRect();
+    this.turnChannel(d.x < r.left + r.width / 2 ? -1 : 1);
+  };
+
+  private readonly endDrag_ = (): void => {
+    this.drag_ = null;
+    window.removeEventListener('pointermove', this.onPointerMove_);
+    window.removeEventListener('pointerup', this.onPointerUp_);
+    window.removeEventListener('pointercancel', this.endDrag_);
+  };
+
   private readonly onClick_ = (e: MouseEvent): void => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-radio-ptt]')) {
@@ -311,6 +382,12 @@ export class FieldRadio {
     }
     const knob = t.closest<HTMLElement>('[data-radio-knob="channel"]');
     if (knob) {
+      // A real press already turned the knob on pointerup (click or drag); only a bare click event (no pointer) steps here
+      if (this.swallowClick_) {
+        this.swallowClick_ = false;
+        knob.focus();
+        return;
+      }
       const r = knob.getBoundingClientRect();
       this.turnChannel(e.clientX < r.left + r.width / 2 ? -1 : 1);
       knob.focus();
@@ -326,6 +403,12 @@ export class FieldRadio {
     }
     const knob = (e.target as HTMLElement).closest('[data-radio-knob="channel"]');
     if (!knob) return;
+    if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const to = e.key === 'Home' ? 0 : this.channels_.length - 1;
+      if (to !== this.channelIndex_) this.turnChannel(to - this.channelIndex_);
+      return;
+    }
     const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
     if (step !== 0) {
       e.preventDefault();

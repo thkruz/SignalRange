@@ -43,7 +43,7 @@ export class FieldRadio {
   private reply_: { party: string; subject: string; text: string } | null = null;
   private page_: 'calls' | 'conversations' = 'calls';
   private wheelAcc_ = 0;
-  private drag_: { x: number; y: number; stepped: number; moved: boolean } | null = null;
+  private drag_: { x: number; y: number; stepped: number; moved: boolean; axis: 'x' | 'y' | null } | null = null;
   private swallowClick_ = false;
   private timer_: number | null = null;
   /** Set by the owner so a press can reach the live model */
@@ -183,7 +183,7 @@ export class FieldRadio {
     const knob = this.host_.querySelector<HTMLElement>('[data-radio-knob="channel"]');
     if (knob && ch) {
       knob.setAttribute('aria-valuenow', String(ch.number));
-      knob.setAttribute('aria-valuetext', `CH${ch.number} ${ch.tag}`);
+      knob.setAttribute('aria-valuetext', `Channel ${ch.number}, ${ch.party}`);
       knob.setAttribute('aria-valuemax', String(this.channels_.length));
       for (const d of this.host_.querySelectorAll<HTMLElement>('[data-detent]')) d.classList.toggle('frd-detent-on', Number(d.dataset.detent) === this.channelIndex_);
       knob.style.setProperty('--frd-turn', `${-120 + (240 * this.channelIndex_) / Math.max(1, this.channels_.length - 1)}deg`);
@@ -275,12 +275,22 @@ export class FieldRadio {
     this.afterRun?.();
   }
 
-  turnChannel(step: number): void {
-    if (this.busy_ || this.channels_.length === 0) return;
-    this.channelIndex_ = (this.channelIndex_ + step + this.channels_.length) % this.channels_.length;
+  /** The knob has end stops like a detented selector: it never wraps from the last channel to the first. Returns whether it moved. */
+  turnChannel(step: number): boolean {
+    if (this.busy_ || this.channels_.length === 0) return false;
+    const to = Math.max(0, Math.min(this.channels_.length - 1, this.channelIndex_ + step));
+    if (to === this.channelIndex_) return false;
+    this.channelIndex_ = to;
     this.questionIndex_ = 0;
     this.reply_ = null;
     this.afterRun?.();
+
+    return true;
+  }
+
+  /** A bare press on the knob: the half pressed steps that way; at an end stop it steps back toward the other end, so a press always moves a radio with 2+ channels */
+  private pressKnob_(side: 1 | -1): void {
+    if (!this.turnChannel(side)) this.turnChannel(-side);
   }
 
   stepQuestion(step: number): void {
@@ -316,11 +326,12 @@ export class FieldRadio {
     }, RADIO_TX_MS);
   }
 
-  /** Press on the knob: a short press steps toward the side that was pressed, a drag turns it one detent per DRAG_DETENT_PX */
+  /** Press on the knob: a drag turns it one detent per DRAG_DETENT_PX */
   private readonly onPointerDown_ = (e: PointerEvent): void => {
     if (e.button !== 0 || !(e.target as HTMLElement).closest('[data-radio-knob="channel"]')) return;
     this.endDrag_();
-    this.drag_ = { x: e.clientX, y: e.clientY, stepped: 0, moved: false };
+    this.swallowClick_ = false;
+    this.drag_ = { x: e.clientX, y: e.clientY, stepped: 0, moved: false, axis: null };
     window.addEventListener('pointermove', this.onPointerMove_);
     window.addEventListener('pointerup', this.onPointerUp_);
     window.addEventListener('pointercancel', this.endDrag_);
@@ -333,28 +344,30 @@ export class FieldRadio {
     // Right or up turns up, left or down turns down, whichever way the hand travelled further
     const dx = e.clientX - d.x;
     const dy = d.y - e.clientY;
-    const travel = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
-    if (Math.abs(travel) >= DRAG_SLOP_PX) d.moved = true;
+    if (!d.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= DRAG_SLOP_PX) d.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    if (!d.axis) return;
+    d.moved = true;
+    const travel = d.axis === 'x' ? dx : dy;
     const target = Math.trunc(travel / DRAG_DETENT_PX);
     while (d.stepped !== target) {
       const dir = target > d.stepped ? 1 : -1;
       d.stepped += dir;
       this.turnChannel(dir);
     }
+    // At an end stop the hand keeps going but the knob does not: re-anchor so turning back moves it at once
+    const last = this.channels_.length - 1;
+    if ((this.channelIndex_ === 0 && d.stepped < 0) || (this.channelIndex_ === last && d.stepped > 0)) {
+      d.stepped = 0;
+      d.x = e.clientX;
+      d.y = e.clientY;
+    }
   };
 
-  private readonly onPointerUp_ = (e: PointerEvent): void => {
+  private readonly onPointerUp_ = (): void => {
     const d = this.drag_;
     this.endDrag_();
-    if (!d) return;
-    // The click event that follows this pointerup must not turn the knob a second time
-    this.swallowClick_ = true;
-    window.setTimeout(() => (this.swallowClick_ = false), 0);
-    if (d.moved) return;
-    const knob = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-radio-knob="channel"]') ?? this.host_.querySelector<HTMLElement>('[data-radio-knob="channel"]');
-    if (!knob) return;
-    const r = knob.getBoundingClientRect();
-    this.turnChannel(d.x < r.left + r.width / 2 ? -1 : 1);
+    // A real drag ends in a click event on the knob that must not also step it; the next press clears the flag (no timer, so a late touch click is still caught)
+    this.swallowClick_ = d?.moved === true;
   };
 
   private readonly endDrag_ = (): void => {
@@ -382,14 +395,14 @@ export class FieldRadio {
     }
     const knob = t.closest<HTMLElement>('[data-radio-knob="channel"]');
     if (knob) {
-      // A real press already turned the knob on pointerup (click or drag); only a bare click event (no pointer) steps here
+      // A click that ends a drag has already been turned by the drag
       if (this.swallowClick_) {
         this.swallowClick_ = false;
         knob.focus();
         return;
       }
       const r = knob.getBoundingClientRect();
-      this.turnChannel(e.clientX < r.left + r.width / 2 ? -1 : 1);
+      this.pressKnob_(e.clientX < r.left + r.width / 2 ? -1 : 1);
       knob.focus();
     }
   };

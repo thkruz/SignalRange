@@ -735,11 +735,16 @@ async function radioTakeSample(page: Page, serviceId: string, layer: ServiceLaye
   const lcd = radio.locator('[data-radio-lcd]');
   const knob = radio.locator('[data-radio-knob="channel"]');
   const channel = via === 'pilot-report' ? 'pilot' : 'operator';
-  for (let i = 0; i < 12 && (await lcd.getAttribute('data-radio-channel')) !== channel; i++) {
-    // A real mouse press on the right half of the knob cap, as a player turns it (no focus or key shortcut)
+  // The knob has end stops (no wrap), so press the half that moves toward the target: pilot, operator, then the endpoints
+  const rank = (id: string | null) => (id === 'pilot' ? 0 : id === 'operator' ? 1 : 2);
+  for (let i = 0; i < 12; i++) {
+    const current = await lcd.getAttribute('data-radio-channel');
+    if (current === channel) break;
     const box = await knob.boundingBox();
     expect(box, 'the channel knob is on screen').not.toBeNull();
-    await page.mouse.click(box!.x + box!.width * 0.8, box!.y + box!.height / 2);
+    const toward = rank(channel) > rank(current) ? 0.8 : 0.2;
+    // A real mouse press on the half of the knob cap that turns it toward the party (no focus or key shortcut)
+    await page.mouse.click(box!.x + box!.width * toward, box!.y + box!.height / 2);
   }
   await expect(lcd, `radio on the ${channel} channel`).toHaveAttribute('data-radio-channel', channel);
   const question = `${serviceId}|${layer}|`;

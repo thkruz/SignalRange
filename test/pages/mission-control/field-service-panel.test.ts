@@ -38,7 +38,7 @@ const serviceCfg = (): ServiceModelConfig => ({
   endpoints: [{ id: 'hq', reachable: true }],
 });
 
-function rig() {
+function rig(twoChannel = false) {
   let t = 100;
   const cfg: PlantConfig = {
     parts: [
@@ -68,7 +68,9 @@ function rig() {
     env: () => ({ windMps: 0, rainMmH: 0, ambientC: 15 }),
     rng: () => ({ next: () => 0.5 }),
   });
-  const model = new ServiceModel(serviceCfg(), plant, undefined, { now: () => t });
+  const model = new ServiceModel(twoChannel ? { ...serviceCfg(), paths: serviceCfg().paths.map((p) => ({ ...p, endpointIds: [] })) } : serviceCfg(), plant, undefined, {
+    now: () => t,
+  });
   plant.update(1);
 
   return { plant, model, advance: (s: number) => (t += s), now: () => t };
@@ -253,16 +255,16 @@ describe('Phase 44 field radio', () => {
     expect(lcd().dataset.radioQuestion).toBe('skylink|provider|');
     knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(lcd().dataset.radioChannel).toBe('operator');
-    expect(knob.getAttribute('aria-valuetext')).toBe('CH2 REM OP');
+    expect(knob.getAttribute('aria-valuetext')).toBe('Channel 2, Remote operator');
     knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-    expect(lcd().dataset.radioChannel).toBe('endpoint:hq');
+    expect(lcd().dataset.radioChannel).toBe('pilot');
     panel.destroy();
   });
 
   describe('channel knob pointer and keys', () => {
-    const setup = () => {
-      const { model, now } = rig();
+    const setup = (twoChannel = false) => {
+      const { model, now } = rig(twoChannel);
       const host = document.createElement('div');
       document.body.append(host);
       const panel = new FieldServicePanel(host, () => model, now);
@@ -295,16 +297,50 @@ describe('Phase 44 field radio', () => {
       host.remove();
     });
 
-    it('a click-and-turn drag steps one detent per drag distance, either way, with no click step on release', () => {
+    it('a click-and-turn drag steps one detent per drag distance, either way, and stops at the ends', () => {
       const { host, panel, channel, press } = setup();
       press(120, 120, [120 + DRAG_DETENT_PX, 120]);
       expect(channel()).toBe('operator');
       press(120, 120, [120 + 2 * DRAG_DETENT_PX, 120]);
-      expect(channel()).toBe('pilot');
-      press(120, 120, [120, 120 - DRAG_DETENT_PX]);
+      expect(channel()).toBe('endpoint:hq');
+      press(120, 120, [120 + 3 * DRAG_DETENT_PX, 120]);
+      expect(channel()).toBe('endpoint:hq');
+      press(120, 120, [120, 120 + DRAG_DETENT_PX]);
       expect(channel()).toBe('operator');
       press(120, 120, [120 - DRAG_DETENT_PX, 120]);
       expect(channel()).toBe('pilot');
+      press(120, 120, [120 - 2 * DRAG_DETENT_PX, 120]);
+      expect(channel()).toBe('pilot');
+      panel.destroy();
+      host.remove();
+    });
+
+    it('two channels: end stops, so a long drag, paired keys and wheel all settle on CH2 and a press at an end steps back', () => {
+      const { host, panel, knob, channel, press } = setup(true);
+      expect(host.querySelectorAll('[data-detent]').length).toBe(2);
+      press(120, 120, [120 + 2 * DRAG_DETENT_PX, 120]);
+      expect(channel()).toBe('operator');
+      press(120, 120, [120 + 64, 120]);
+      expect(channel()).toBe('operator');
+      press(120, 120, [120 - 3 * DRAG_DETENT_PX, 120]);
+      expect(channel()).toBe('pilot');
+      const key = (k: string) => knob.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      key('ArrowUp');
+      key('ArrowRight');
+      expect(channel()).toBe('operator');
+      knob.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, bubbles: true, cancelable: true }));
+      expect(channel()).toBe('operator');
+      key('ArrowLeft');
+      key('ArrowLeft');
+      expect(channel()).toBe('pilot');
+      // A press on the right half at CH2, or on the left half at CH1, steps back toward the other end instead of doing nothing
+      press(110, 120);
+      expect(channel()).toBe('operator');
+      press(130, 120);
+      expect(channel()).toBe('pilot');
+      // One touch tap (pointerdown, pointerup, a late click) gives exactly one step
+      press(130, 120);
+      expect(channel()).toBe('operator');
       panel.destroy();
       host.remove();
     });
@@ -313,11 +349,11 @@ describe('Phase 44 field radio', () => {
       const { host, panel, knob, channel } = setup();
       expect(knob.getAttribute('role')).toBe('slider');
       expect(knob.tabIndex).toBe(0);
-      expect(knob.getAttribute('aria-valuetext')).toBe('CH1 PILOT');
+      expect(knob.getAttribute('aria-valuetext')).toBe('Channel 1, Pilot');
       const key = (k: string) => knob.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
       key('ArrowUp');
       expect(channel()).toBe('operator');
-      expect(knob.getAttribute('aria-valuetext')).toBe('CH2 REM OP');
+      expect(knob.getAttribute('aria-valuetext')).toBe('Channel 2, Remote operator');
       expect(knob.getAttribute('aria-valuenow')).toBe('2');
       key('ArrowDown');
       expect(channel()).toBe('pilot');
@@ -418,7 +454,7 @@ describe('Phase 44 field radio', () => {
     expect(lcd().dataset.radioChannel).toBe('pilot');
     wheel(10);
     expect(lcd().dataset.radioChannel).toBe('operator');
-    wheel(120);
+    wheel(-120);
     expect(lcd().dataset.radioChannel).toBe('pilot');
     panel.destroy();
   });

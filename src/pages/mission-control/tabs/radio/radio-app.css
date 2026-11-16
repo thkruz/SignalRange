@@ -73,7 +73,7 @@
   top: -14%;
   width: 2px;
   height: 11%;
-  background: #cfc9a8aa;
+  background: #8f8a70;
 }
 
 .frd-detent b {
@@ -81,18 +81,22 @@
   left: 50%;
   top: -42%;
   transform: translateX(-50%) rotate(calc(-1 * var(--frd-tick)));
-  font: 700 9px/1 monospace;
-  color: #cfc9a8cc;
+  font: 700 calc(var(--frd-h, 820px) * 0.017)/1 monospace;
+  color: #a7a287;
   text-shadow: 0 0 2px #000;
 }
 
 .frd-detent-on i {
-  background: #e1e69b;
-  box-shadow: 0 0 3px #e1e69b;
+  width: 3px;
+  left: calc(50% - 1.5px);
+  background: #fff6a8;
+  box-shadow: 0 0 5px 1px #fff6a8, 0 0 10px #e1e69b;
 }
 
 .frd-detent-on b {
-  color: #e1e69b;
+  color: #fff6a8;
+  font-size: 1.35em;
+  text-shadow: 0 0 6px #e1e69b, 0 0 2px #000;
 }
 
 .frd-knob-grip {

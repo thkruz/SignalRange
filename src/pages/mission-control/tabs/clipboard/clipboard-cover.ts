@@ -115,5 +115,8 @@ export class ClipboardCover {
       }
       if (focusedId && header.parentElement?.dataset.objectiveId === focusedId) header.focus({ preventScroll: true });
     }
+    // The sheet is a short scrolling page: bring the open row's "Next:" instruction fully onto the paper, or its tail sits cut off under the board edge
+    // (After layout: at construction the sheet is not on screen yet, so an immediate scroll does nothing.)
+    window.requestAnimationFrame(() => this.checklist_.querySelector<HTMLElement>('.objective-item.active .condition-next')?.scrollIntoView?.({ block: 'nearest' }));
   }
 }

@@ -9,6 +9,7 @@ import { Events } from '@app/events/events';
 import { InterferenceManager } from '@app/interference/interference-manager';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { SignalOrigin } from '@app/signal-origin';
+import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { gasAttenuationDb } from '@app/simulation/gas-loss';
 import { geoSlantRangeKm } from '@app/simulation/geo-geometry';
 import { noiseFigureToK, noiseRiseDb, noiseRiseToK, type SystemNoise, systemNoiseTemperature, thermalNoiseDbm } from '@app/simulation/noise-model';
@@ -402,7 +403,8 @@ export abstract class AntennaCore extends BaseEquipment {
       faultMessage: null,
     };
     // Override with any provided initial state
-    this.state = { ...this.state, ...initialState };
+    // A deep copy, so the antenna never writes into the authored scenario state (phase 51, #256 follow-up)
+    this.state = { ...this.state, ...clonePlainData(initialState) };
 
     // In manual mode, ensure targets match actual position to prevent unintended slewing
     // This handles cases where initialState provides position without matching targets
@@ -2838,14 +2840,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * @param aggregate include constellation sidelobe noise (defaults to `weather`; it is not weather, so the weather and
    *   rain loss readouts pass it to both sides)
    */
-  systemNoise(
-    frequency: number = this.noiseReferenceHz,
-    elevation: number = this.state.elevation,
-    weather = true,
-    sun = weather,
-    ice = weather,
-    aggregate = weather
-  ): SystemNoise {
+  systemNoise(frequency: number = this.noiseReferenceHz, elevation: number = this.state.elevation, weather = true, sun = weather, ice = weather, aggregate = weather): SystemNoise {
     const el = Math.max(1, elevation);
     const feedLossDb = this.feedLossAt_(frequency) + (ice ? this.state.iceAccumulation_dB : 0);
     const spilloverK = this.config.spilloverK ?? AntennaCore.DEFAULT_SPILLOVER_K[this.config.gainModel === 'fixed' ? 'fixed' : 'parabolic'];

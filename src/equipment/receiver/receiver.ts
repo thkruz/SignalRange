@@ -21,6 +21,7 @@ import {
   LOCK_HYSTERESIS_DB,
   Modcod,
   modcodFor,
+  raisedCosineIntegralHz,
   requiredCnDb as requiredCnForModcod,
   symbolRateHz,
 } from './modcod';
@@ -754,15 +755,16 @@ export class Receiver extends BaseEquipment {
     const effectiveNoiseFloor = 10 * Math.log10(thermalNoiseMw + interferenceMw);
     const cnRatio = signalLevel - effectiveNoiseFloor;
 
-    // Es/N0: matched filter, noise bandwidth = symbol rate; co-channel
-    // interference counted over the carrier's own occupied band. The symbol
-    // rate is the transmitted carrier's: an IF filter that clips the carrier
-    // takes power off it (already in signalLevel) but does not slow its symbols.
+    // Es/N0: matched filter, noise bandwidth = symbol rate. The symbol rate is
+    // the transmitted carrier's: an IF filter that clips the carrier takes
+    // power off it (already in signalLevel) but does not slow its symbols.
+    // Interference is what the root-raised-cosine matched filter passes of
+    // each interferer's flat PSD (phase 51 INTF-CI-01): a same-shape
+    // co-channel carrier passes I x Rs/B, a spike at the band edge half.
     const symbolRate = symbolRateHz(targetSignal.occupiedBandwidth ?? targetSignal.bandwidth, DVB_S2_ROLL_OFF);
     const noiseInRsDbm = spm.getNoiseFloorAt(TapPoint.RX_IF, symbolRate as Hertz).noiseFloorNoGain + totalGain;
     const n0DbmHz = spm.getNoiseFloorAt(TapPoint.RX_IF, 1 as Hertz).noiseFloorNoGain + totalGain;
-    const inCarrierInterference = this.calculateInterferencePower_(targetSignal, allSignals, targetSignal.bandwidth, targetSignal.frequency);
-    const inCarrierInterferenceMw = inCarrierInterference > -Infinity ? 10 ** (inCarrierInterference / 10) : 0;
+    const inCarrierInterferenceMw = Receiver.matchedFilterInterferenceMw_(targetSignal, allSignals, symbolRate);
     const esN0 = signalLevel - 10 * Math.log10(10 ** (noiseInRsDbm / 10) + upstreamN0Mw * symbolRate + inCarrierInterferenceMw);
     // C/N0 on the same footing as the C/N readout (nats-r3-s05-F3): thermal
     // plus upstream noise density plus the interference in the modem
@@ -1062,6 +1064,22 @@ export class Receiver extends BaseEquipment {
    * @param modemCenterHz - Modem's center frequency in Hz
    * @returns Total interference power in dBm, or -Infinity if no interference
    */
+  /**
+   * Interference power (mW) the carrier's root-raised-cosine matched filter passes: each other carrier's flat PSD
+   * (power over its bandwidth, the same model as calculateInterferencePower_) integrated against |H(f)|^2.
+   */
+  private static matchedFilterInterferenceMw_(targetSignal: IfSignal, allSignals: IfSignal[], symbolRate: number): number {
+    let totalMw = 0;
+    for (const signal of allSignals) {
+      if (signal.signalId === targetSignal.signalId || signal.bandwidth <= 0) continue;
+      const lo = signal.frequency - signal.bandwidth / 2 - targetSignal.frequency;
+      const hi = signal.frequency + signal.bandwidth / 2 - targetSignal.frequency;
+      totalMw += (10 ** (signal.power / 10) / signal.bandwidth) * raisedCosineIntegralHz(lo, hi, symbolRate, DVB_S2_ROLL_OFF);
+    }
+
+    return totalMw;
+  }
+
   private calculateInterferencePower_(targetSignal: IfSignal, allSignals: IfSignal[], modemBandwidthHz: number, modemCenterHz: number): dBm {
     const modemLow = modemCenterHz - modemBandwidthHz / 2;
     const modemHigh = modemCenterHz + modemBandwidthHz / 2;

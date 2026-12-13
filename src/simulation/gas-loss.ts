@@ -44,10 +44,10 @@ const MAX_TABLES = 256;
  */
 export const GAS_FREQUENCY_STEP_HZ = 1e5;
 
-function buildTable(frequencyHz: number, stationHeightKm: number): GasTable {
+function buildTable(frequencyHz: number, stationHeightKm: number, rhoGm3: number): GasTable {
   const n = ELEVATION_GRID_DEG.length;
   const lnA = new Float64Array(n);
-  for (let i = 0; i < n; i++) lnA[i] = Math.log(annex1(frequencyHz, ELEVATION_GRID_DEG[i], stationHeightKm));
+  for (let i = 0; i < n; i++) lnA[i] = Math.log(annex1(frequencyHz, ELEVATION_GRID_DEG[i], stationHeightKm, rhoGm3));
   // natural cubic spline, tridiagonal solve
   const x = ELEVATION_GRID_DEG;
   const y2 = new Float64Array(n);
@@ -64,17 +64,17 @@ function buildTable(frequencyHz: number, stationHeightKm: number): GasTable {
 }
 
 /** Direct P.676-13 Annex 1 ground-to-space attenuation (dB). Exact but about 3 ms per call. */
-export function annex1GasAttenuationDb(frequencyHz: number, elevationDeg: number, stationHeightKm: number): number {
-  return annex1(frequencyHz, elevationDeg, stationHeightKm);
+export function annex1GasAttenuationDb(frequencyHz: number, elevationDeg: number, stationHeightKm: number, rhoGm3 = GAS_SURFACE_WATER_VAPOUR_GM3): number {
+  return annex1(frequencyHz, elevationDeg, stationHeightKm, rhoGm3);
 }
 
-function annex1(frequencyHz: number, elevationDeg: number, stationHeightKm: number): number {
+function annex1(frequencyHz: number, elevationDeg: number, stationHeightKm: number, rhoGm3: number): number {
   return slantPathGasAttenuationP676Annex1({
     frequencyGHz: frequencyHz / 1e9,
     elevationDeg,
     lowerHeightKm: stationHeightKm,
     upperHeightKm: 100,
-    surfaceWaterVapourDensityGm3: GAS_SURFACE_WATER_VAPOUR_GM3,
+    surfaceWaterVapourDensityGm3: rhoGm3,
     layering: 'scaled',
   }).attenuationDb;
 }
@@ -91,7 +91,8 @@ export function clearGasTables(): void {
 
 /**
  * Clear-sky gaseous attenuation (dB) of a ground-to-space path: P.676-13 Annex 1, P.835-6 reference atmosphere
- * with 7.5 g/m^3 surface water vapour, from the station height to 100 km, tabulated per elevation and interpolated
+ * with the station's surface water-vapour density (default 7.5 g/m^3, the P.835-6 global mean; rounded to 0.01 for
+ * the table key), from the station height to 100 km, tabulated per elevation and interpolated
  * (natural cubic spline of ln A over the elevation grid).
  *
  * Domain: 1 GHz to 1000 GHz (P.676-13), elevation 0 to 90 degrees. Outside it this throws RangeError, except that
@@ -101,19 +102,21 @@ export function clearGasTables(): void {
  * wings and the dry continuum fall roughly with f^2, which would put 137 MHz near 0.02 dB at 1 degree), so 0 dB
  * understates by a few hundredths of a dB at worst. The old heuristic charged 0.01 to 0.03 dB there.
  */
-export function gasAttenuationDb(frequencyHz: number, elevationDeg: number, stationHeightKm = 0): number {
+export function gasAttenuationDb(frequencyHz: number, elevationDeg: number, stationHeightKm = 0, surfaceWaterVapourGm3 = GAS_SURFACE_WATER_VAPOUR_GM3): number {
   if (!Number.isFinite(frequencyHz) || frequencyHz <= 0) throw new RangeError(`gas attenuation needs a positive frequency, got ${frequencyHz}`);
+  if (!Number.isFinite(surfaceWaterVapourGm3) || surfaceWaterVapourGm3 < 0) throw new RangeError(`gas attenuation needs a non-negative water-vapour density, got ${surfaceWaterVapourGm3}`);
   if (!(elevationDeg >= -1e-9 && elevationDeg <= 90 + 1e-9)) throw new RangeError(`gas attenuation elevation must be 0-90 deg, got ${elevationDeg}`);
   if (frequencyHz < GAS_MIN_FREQUENCY_HZ - GAS_FREQUENCY_STEP_HZ) return 0;
   if (frequencyHz > GAS_MAX_FREQUENCY_HZ) throw new RangeError(`gas attenuation frequency above P.676-13 limit, got ${frequencyHz} Hz`);
   const el = Math.min(90, Math.max(0, elevationDeg));
   const fKey = Math.min(GAS_MAX_FREQUENCY_HZ, Math.max(GAS_MIN_FREQUENCY_HZ, Math.round(frequencyHz / GAS_FREQUENCY_STEP_HZ) * GAS_FREQUENCY_STEP_HZ));
   const hKm = Math.min(99, Math.max(0, Math.round(stationHeightKm * 1000) / 1000));
-  const key = `${fKey}|${hKm}`;
+  const rho = Math.round(surfaceWaterVapourGm3 * 100) / 100;
+  const key = `${fKey}|${hKm}|${rho}`;
   let table = tables.get(key);
   if (!table) {
     if (tables.size >= MAX_TABLES) tables.delete(tables.keys().next().value as string);
-    table = buildTable(fKey, hKm);
+    table = buildTable(fKey, hKm, rho);
     tables.set(key, table);
   }
   const x = ELEVATION_GRID_DEG;

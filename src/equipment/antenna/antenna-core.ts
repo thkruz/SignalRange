@@ -231,7 +231,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * GroundStation; required only for terrestrial-emitter reception (E1) -
    * without it the antenna simply hears no ground emitters, as before.
    */
-  protected stationLocation_: { latitude: number; longitude: number; elevationM: number } | null = null;
+  protected stationLocation_: { latitude: number; longitude: number; elevationM: number; surfaceWaterVapourGm3?: number } | null = null;
   /** Same location as an orbital observer; null until the station attaches */
   protected stationObserver_: OrbitalObserver | null = null;
   /** Phase 29 D8: the feed has been set to its target's skew once (seedPolarizationFromSlot_) */
@@ -2026,8 +2026,8 @@ export abstract class AntennaCore extends BaseEquipment {
     return isAntennaRepositioning(this.state);
   }
 
-  attachStationLocation(latitude: number, longitude: number, elevationM = 0): void {
-    this.stationLocation_ = { latitude, longitude, elevationM };
+  attachStationLocation(latitude: number, longitude: number, elevationM = 0, surfaceWaterVapourGm3?: number): void {
+    this.stationLocation_ = { latitude, longitude, elevationM, surfaceWaterVapourGm3 };
     this.stationObserver_ = observerFromLocation({ latitude, longitude, elevation: elevationM });
   }
 
@@ -2504,11 +2504,11 @@ export abstract class AntennaCore extends BaseEquipment {
   /**
    * Clear-sky gaseous attenuation in dB: ITU-R P.676-13 Annex 1 slant path from the ground station's height above
    * mean sea level (0 km when no station location is attached) to space, P.835-6 reference atmosphere with the global
-   * mean 7.5 g/m^3 surface water vapour. Tabulated per (frequency, height) and interpolated in elevation, see
+   * mean 7.5 g/m^3 surface water vapour unless the station sets `surfaceWaterVapourGm3`. Tabulated per (frequency, height) and interpolated in elevation, see
    * `src/simulation/gas-loss.ts`. Throws RangeError for elevations outside 0-90 degrees.
    */
   private calculateAtmosphericLoss_(frequencyHz: number, elevationAngleDeg: number = 45): number {
-    return gasAttenuationDb(frequencyHz, elevationAngleDeg, (this.stationLocation_?.elevationM ?? 0) / 1000);
+    return gasAttenuationDb(frequencyHz, elevationAngleDeg, (this.stationLocation_?.elevationM ?? 0) / 1000, this.stationLocation_?.surfaceWaterVapourGm3);
   }
 
   /**

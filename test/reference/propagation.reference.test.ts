@@ -139,8 +139,13 @@ describe('P.618-14 annual rain attenuation, section 2.2.1.1', () => {
 describe('ITU-R P.676-13 gaseous attenuation', () => {
   const rows = readItuCsv('ITURP676-13_A_gas.csv');
 
-  referenceCase(`slant-path A_gas within 0.1 dB on all ${rows.length} validation cases (38-40 GHz, el 45 deg)`, 'DEV-PROP-03', () => {
+  // Each validation case defines its own surface water-vapour density, so the station carries it. The cases also vary
+  // P and T, which the P.835 profile of Annex 1 does not take; with the case rho alone the model differs from the
+  // published values by up to 0.05 dB (D:/code/tmp/gas/RESULT.md), inside the 0.1 dB limit. The cases give no station
+  // height, so the station is at sea level.
+  referenceCase(`slant-path A_gas within 0.1 dB on all ${rows.length} validation cases (38-40 GHz, el 45 deg)`, undefined, () => {
     for (const row of rows) {
+      antenna.attachStationLocation(0, 0, 0, row.rho);
       expectWithinAbs(antenna.gas(row.f * 1e9, row.el), row.A_gas, 0.1);
     }
   });

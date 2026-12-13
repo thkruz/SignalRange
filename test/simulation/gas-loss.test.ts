@@ -43,6 +43,7 @@ describe('gasAttenuationDb (P.676-13 Annex 1, tabulated)', () => {
     expect(gasAttenuationDb(22.235e9, 30)).toBeGreaterThan(gasAttenuationDb(15e9, 30));
     expect(gasAttenuationDb(11.7e9, 5)).toBeGreaterThan(gasAttenuationDb(11.7e9, 30));
     expect(gasAttenuationDb(22.235e9, 30, 3)).toBeLessThan(gasAttenuationDb(22.235e9, 30, 0));
+    expect(gasAttenuationDb(22.235e9, 30, 0, 15)).toBeGreaterThan(gasAttenuationDb(22.235e9, 30, 0));
   });
 
   it('is insensitive to the 100 kHz carrier quantisation', () => {

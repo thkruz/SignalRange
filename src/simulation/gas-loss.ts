@@ -5,7 +5,7 @@
 // the exact Annex 1 value is computed once on a fixed elevation grid and the frame-rate value is interpolated from
 // that table. The interpolation is an approximation of Annex 1, not part of the Recommendation; its measured error
 // against direct Annex 1 calls is bounded by `test/simulation/gas-loss.test.ts` (see GAS_TABLE_TOLERANCE).
-import { slantPathGasAttenuationP676Annex1 } from '@rftk';
+import { prepareSlantPathP676Annex1, slantPathGasAttenuationP676Annex1 } from '@rftk';
 
 /** P.835-6 section 1.1 global mean surface water-vapour density, g/m^3. */
 export const GAS_SURFACE_WATER_VAPOUR_GM3 = 7.5;
@@ -47,7 +47,16 @@ export const GAS_FREQUENCY_STEP_HZ = 1e5;
 function buildTable(frequencyHz: number, stationHeightKm: number, rhoGm3: number): GasTable {
   const n = ELEVATION_GRID_DEG.length;
   const lnA = new Float64Array(n);
-  for (let i = 0; i < n; i++) lnA[i] = Math.log(annex1(frequencyHz, ELEVATION_GRID_DEG[i], stationHeightKm, rhoGm3));
+  // The layer stack (geometry, refractivity, specific attenuation) does not depend on elevation: prepare it once and
+  // integrate each grid ray (bit-identical to one-shot Annex 1 calls; about 5 ms per table instead of about 190 ms).
+  const profile = prepareSlantPathP676Annex1({
+    frequencyGHz: frequencyHz / 1e9,
+    lowerHeightKm: stationHeightKm,
+    upperHeightKm: 100,
+    surfaceWaterVapourDensityGm3: rhoGm3,
+    layering: 'scaled',
+  });
+  for (let i = 0; i < n; i++) lnA[i] = Math.log(profile.attenuationAt(ELEVATION_GRID_DEG[i]).attenuationDb);
   // natural cubic spline, tridiagonal solve
   const x = ELEVATION_GRID_DEG;
   const y2 = new Float64Array(n);

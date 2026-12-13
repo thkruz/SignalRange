@@ -107,7 +107,14 @@ export const scenario5Data: ScenarioData = {
             // was an authored 14) cost the carrier ~0.11 dB against the spike
             // (mean margin 0.44 -> 0.33, under the 0.5 dB re-acquire point, so the
             // browser modem never locked); 94.85 restores 0.28-0.78 dB, mean 0.45.
-            power: 94.85 as dBm,
+            // Phase 51 (polarization from angles): the ground uplink is no longer charged
+            // cos^2 of the feed angle against 0 deg (it was -0.47 dB at TM-1's +18.8 deg
+            // skew), so the carrier rose ~0.24 dB of margin (mean 0.69 at 94.85) and the
+            // notched link lost ~0.16 dB (measured; the mechanism was not isolated, the
+            // carrier is only stronger on the uplink). 95.1 gives 0.35-0.82 dB, mean 0.52, and keeps the notched link
+            // above 4.5 dB; 95.2 would match the old mean 0.44 but takes the notched
+            // link to 4.49 dB.
+            power: 95.1 as dBm,
             bandwidth: 1e6 as Hertz, // Narrowband spike
             modulation: 'QPSK' as ModulationType,
             fec: '3/4' as FECType,

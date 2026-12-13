@@ -169,8 +169,11 @@ describe('OMTModule', () => {
       omtModule.update();
 
       expect(omtModule.rxSignalsOut.length).toBe(1);
-      // Power should be reduced by cross-pol isolation
-      expect(omtModule.rxSignalsOut[0].power).toBe(-110); // -80 - 30 = -110
+      // A cross-polar carrier (no rotation: aligned to the feed, receive port 90 deg off) is down by the
+      // leakage floor L = 10^(-XPD/10) + 10^(-isolation/10) (XPD default 30 dB, isolation 30 dB):
+      // Malus's law at 90 deg leaves only L. Closed form: -80 + 10 log10(2e-3) = -106.99 dBm.
+      // (Before phase 51 only the isolation was charged here, -110, and the antenna charged the XPD separately.)
+      expect(omtModule.rxSignalsOut[0].power).toBeCloseTo(-80 + 10 * Math.log10(10 ** -3 + 10 ** -3), 6);
       expect(omtModule.rxSignalsOut[0].isDegraded).toBe(true);
       expect(omtModule.rxSignalsOut[0].origin).toBe(SignalOrigin.OMT_RX);
     });

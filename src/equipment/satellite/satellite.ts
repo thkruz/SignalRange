@@ -540,25 +540,53 @@ export class Satellite {
     // suffixed, strongest first, counting only arrivals a transponder takes:
     // another station's sidelobe copy never renames the main carrier, so the
     // modem locked on it does not see a new carrier (Phase 32 D3, nats-r7-s04-F2)
+    // Ground uplinks reach the satellite at an angle (rotation, plus 90 deg for a
+    // V carrier) and split between its two ports by that angle: H port at the
+    // satellite's skew, V port 90 deg from it. Each port's share goes to the
+    // transponder of that polarization. A carrier with no rotation, or a
+    // circular one, is routed by label alone.
+    const arrivals: { signal: RfSignal; isoPowerDbm: number; tp: Transponder }[] = [];
+    this.rxSignal.forEach((signal) => {
+      for (const port of this.portShares_(signal)) {
+        const tp = this.findTransponderByUplinkFrequency(signal.frequency, port.polarization);
+        if (!tp?.isActive) continue;
+        arrivals.push({ signal: port.signal, isoPowerDbm: port.signal.power as number, tp });
+      }
+    });
+    // Every arrival is its own carrier (phase 27, DEV-XPDR-07 closed): two
+    // stations radiating one carrier at once (a sloppy handover with both at
+    // full power) put two copies on one frequency, and each is the other's
+    // co-channel interference. A correct handover is break-before-make
+    // (TrafficControlManager.executeHandover), so the pair never overlaps.
+    // A repeated id gets a suffix so the receiver counts the copy as I. The
+    // strongest arrival keeps the bare id and only the weaker copies are
+    // suffixed, strongest first, counting only arrivals a transponder takes
+    // and only on the same transponder: another station's sidelobe copy never
+    // renames the main carrier, nor does the cross-polar copy on the other
+    // transponder, so the modem locked on it does not see a new carrier
+    // (Phase 32 D3, nats-r7-s04-F2)
     const copies = new Map<string, number[]>();
-    this.rxSignal.forEach((signal, index) => {
-      if (!this.findTransponderByUplinkFrequency(signal.frequency, signal.polarization)?.isActive) return;
-      copies.set(signal.signalId, [...(copies.get(signal.signalId) ?? []), index]);
+    arrivals.forEach((a, index) => {
+      const key = `${a.tp.id}|${a.signal.signalId}`;
+      copies.set(key, [...(copies.get(key) ?? []), index]);
     });
     const copyIds = new Map<number, string>();
-    for (const [signalId, indices] of copies) {
+    for (const [key, indices] of copies) {
+      const signalId = key.slice(key.indexOf('|') + 1);
       // Stable sort: equal powers keep arrival order
-      const ranked = [...indices].sort((a, b) => (this.rxSignal[b].power as number) - (this.rxSignal[a].power as number));
+      const ranked = [...indices].sort((a, b) => (arrivals[b].signal.power as number) - (arrivals[a].signal.power as number));
       ranked.forEach((index, rank) => {
         if (rank > 0) copyIds.set(index, `${signalId}#${rank + 1}`);
       });
     }
-    this.rxSignal.forEach((signal, index) => {
+    arrivals.forEach((a, index) => {
       const copyId = copyIds.get(index);
-      accept(copyId ? { ...signal, signalId: copyId } : signal, signal.power);
+      accept(copyId ? { ...a.signal, signalId: copyId } : a.signal, a.isoPowerDbm);
     });
     for (const signal of this.externalSignal) {
-      accept(signal, (signal.power as number) - freeSpaceLossDb(signal.frequency as number, externalRangeKm));
+      for (const port of this.portShares_(signal)) {
+        accept(port.signal, (port.signal.power as number) - freeSpaceLossDb(signal.frequency as number, externalRangeKm));
+      }
     }
 
     this.operatingPoints_.clear();
@@ -619,6 +647,44 @@ export class Satellite {
     }
 
     return processedSignals;
+  }
+
+  /**
+   * Cross-polar discrimination of the satellite's receive antenna, dB. The
+   * transponder config has no XPD field, so this is the typical 30 dB the
+   * ground antenna also defaults to (DEV-POL-01).
+   */
+  static readonly UPLINK_XPD_DB = 30;
+
+  /**
+   * Split an arriving linear carrier between the satellite's two receive
+   * ports: H at the satellite's skew, V 90 deg from it. Port coupling is
+   * cos^2(psi - theta) + L sin^2(psi - theta) with L = 10^(-XPD/10) (Malus's
+   * law with a cross-polar floor; Maral and Bousquet, Satellite Communications
+   * Systems). The port copy carries the port's label; the copy on the port
+   * the carrier is not labelled for gets a distinct id (the same carrier
+   * arriving on the other polarization, not the main carrier). A carrier with
+   * no rotation or a circular one passes unchanged to its own label.
+   */
+  private portShares_(signal: RfSignal): { polarization: RfSignal['polarization']; signal: RfSignal }[] {
+    if ((signal.polarization !== 'H' && signal.polarization !== 'V') || signal.rotation === undefined || !Number.isFinite(signal.rotation as number)) {
+      return [{ polarization: signal.polarization, signal }];
+    }
+    const psi = (signal.rotation as number) + (signal.polarization === 'V' ? 90 : 0);
+    const leak = 10 ** (-Satellite.UPLINK_XPD_DB / 10);
+    return (['H', 'V'] as const).map((port) => {
+      const d = ((psi - ((this.rotation as number) + (port === 'V' ? 90 : 0))) * Math.PI) / 180;
+      const coupling = Math.cos(d) ** 2 + leak * Math.sin(d) ** 2;
+      return {
+        polarization: port,
+        signal: {
+          ...signal,
+          polarization: port,
+          signalId: port === signal.polarization ? signal.signalId : `${signal.signalId}~xp`,
+          power: ((signal.power as number) + 10 * Math.log10(coupling)) as dBm,
+        },
+      };
+    });
   }
 
   /** A relayed carrier below this C/N in its own bandwidth at the transponder input is not relayed, dB */

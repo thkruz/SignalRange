@@ -198,6 +198,10 @@ export class LinkBudgetManager {
   static combineCnDb(...termsDb: number[]): number {
     let inv = 0;
     for (const t of termsDb) {
+      // An undefined term (unit error upstream) propagates; it is not an absent impairment (phase 51 FUND-DB-03)
+      if (Number.isNaN(t)) {
+        return Number.NaN;
+      }
       if (t === Number.NEGATIVE_INFINITY) {
         return Number.NEGATIVE_INFINITY;
       }

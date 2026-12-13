@@ -236,7 +236,7 @@ test.describe('nats-eu Scenario 14 Full Completion', () => {
 
   test('[log-the-ride-out] logs the ride-out with the feed loss it avoided', async () => {
     await closeWorkingDocumentIfOpen(page);
-    await answerSystemQuiz(page, 'Decoded at ~11 dB on zero feed loss');
+    await answerSystemQuiz(page, 'Decoded at ~12 dB on zero feed loss');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Log the Ride-Out');
   });

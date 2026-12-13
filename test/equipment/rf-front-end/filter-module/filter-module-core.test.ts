@@ -108,6 +108,7 @@ describe('IfFilterBankModuleCore', () => {
 
       expect(filterModule.outputSignals.length).toBe(1);
       expect(filterModule.outputSignals[0].bandwidth).toBe(20e6); // Clipped to 20 MHz
+      expect(filterModule.outputSignals[0].occupiedBandwidth).toBe(50e6); // transmitted width kept for the symbol rate
     });
 
     it('should not clip signal bandwidth if narrower than filter', () => {

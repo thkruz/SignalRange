@@ -155,7 +155,7 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
       const o = core.ops.pathLossOverride(e, nowS);
       if (o !== undefined) overrides[e.id] = o;
     }
-    const env = { noiseRiseDb: noise.riseDb + selfDesenseRiseDb(core, d.id, air), pathLossDb: overrides };
+    const env = { rfiNoiseDbm: noise.noiseDbm, noiseRiseDb: selfDesenseRiseDb(core, d.id, air), pathLossDb: overrides };
     const results = evaluateReception(view, terrestrial, env);
     if (viaSat.length > 0 && sat) {
       const satView: ReceiverView = { ...view, antennaGainDb: () => (ant ? antennaGainDbi(ant, fMHz, sat.az, sat.el) : 0) };

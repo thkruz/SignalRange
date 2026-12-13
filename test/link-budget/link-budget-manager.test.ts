@@ -33,7 +33,9 @@ it('grades the worksheet against the annual rain design case supplied by the sce
     rainRate001MmH: 26.48052,
     percent: 0.01,
   };
-  const expected = LinkBudgetManager.computeCNRDb(downlink) - 6.79807226654774;
+  // Published London attenuation (CG-3M3J-13 P.618-14) plus its sky-noise rise on the worksheet's system temperature
+  const A = 6.79807226654774;
+  const expected = LinkBudgetManager.computeCNRDb(downlink) - A - 10 * Math.log10((downlink.systemNoiseTempK + 275 * (1 - 10 ** (-A / 10))) / downlink.systemNoiseTempK);
   ScenarioManager.getInstance().settings = {
     ...natsEuSandboxData.settings,
     linkBudget: { thresholdCNRDb: 0, toleranceDb: 0.001, rainDesign: { downlink: london, expectedCNRDb: expected } },

@@ -19,7 +19,7 @@ import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
 import { Degrees } from 'ootk';
-import { specificRainDbPerKm } from '../../simulation/rain-loss';
+import { rainTiltDeg, specificRainDbPerKm } from '../../simulation/rain-loss';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
 import { type AntennaConfigId, AntennaRegistry } from './antenna-registry';
@@ -1505,7 +1505,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * weather model's finite-cell path factor. The rain rate comes from the
    * mission clock. Annual exceedance predictions use annualRainLossDb.
    */
-  rainAttenuation_dB(f_Hz: number, elevation_deg: number = this.state.elevation): number {
+  rainAttenuation_dB(f_Hz: number, elevation_deg: number = this.state.elevation, tilt_deg: number = this.feedRainTiltDeg_()): number {
     const R = this.state.rainRate_mmh;
     if (!(R > 0)) {
       return 0;
@@ -1513,13 +1513,28 @@ export abstract class AntennaCore extends BaseEquipment {
 
     const fGHz = Math.min(40, Math.max(1, f_Hz / 1e9));
     const elevation = Math.min(90, Math.max(5, elevation_deg));
-    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation, 0);
+    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation, tilt_deg);
     const elRad = (elevation * Math.PI) / 180;
     const slantKm = AntennaCore.RAIN_HEIGHT_KM / Math.sin(elRad);
     const groundKm = slantKm * Math.cos(elRad);
     const reduction = 1 / (1 + groundKm / (35 * Math.exp(-0.015 * R)));
 
     return gamma_dB_km * slantKm * reduction;
+  }
+
+  /**
+   * P.838-3 polarization tilt of the wave this feed is set up to receive, for rain figures that are not tied to
+   * one carrier (alarms, displays, sky noise): circular feeds 45 degrees, linear feeds their skew from horizontal.
+   */
+  private feedRainTiltDeg_(): number {
+    return this.config.polType === 'circular' ? 45 : (this.state.polarization as number);
+  }
+
+  /** P.838-3 tilt for one carrier; a carrier with no polarization recorded uses the feed's. */
+  private carrierRainTiltDeg_(polarization: string | null | undefined, rotation_deg: number | undefined): number {
+    return polarization === 'H' || polarization === 'V' || polarization === 'RHCP' || polarization === 'LHCP'
+      ? rainTiltDeg(polarization, rotation_deg ?? 0)
+      : this.feedRainTiltDeg_();
   }
 
   /** Rain attenuation at this antenna's band centre and current elevation (for alarms and displays). */
@@ -1888,7 +1903,10 @@ export abstract class AntennaCore extends BaseEquipment {
 
       // Frequency-dependent feed loss + ice accumulation on feed horn + rain
       // on the uplink path (Ku/Ka uplinks fade harder than the downlink)
-      const feedLoss = this.feedLossAt_(f_Hz) + this.state.iceAccumulation_dB + this.rainAttenuation_dB(f_Hz);
+      const feedLoss =
+        this.feedLossAt_(f_Hz) +
+        this.state.iceAccumulation_dB +
+        this.rainAttenuation_dB(f_Hz, this.state.elevation, this.carrierRainTiltDeg_(sig.polarization, sig.rotation));
 
       // Antenna gain with Ruze + blockage
       const antennaGain = this.antennaGain_dBi(sig.frequency);
@@ -2932,7 +2950,10 @@ export abstract class AntennaCore extends BaseEquipment {
     // Feed loss (frequency-dependent) + ice accumulation on feed horn + rain
     // on the path. Sun transit is not a loss: it raises the system noise
     // temperature (systemNoise), which is what costs the C/N.
-    const feedLoss = this.feedLossAt_(f_Hz) + this.state.iceAccumulation_dB + this.rainAttenuation_dB(f_Hz, pathEl_deg);
+    const feedLoss =
+      this.feedLossAt_(f_Hz) +
+      this.state.iceAccumulation_dB +
+      this.rainAttenuation_dB(f_Hz, pathEl_deg, this.carrierRainTiltDeg_(signal.polarization, signal.rotation));
 
     // Apply all losses to signal power
     const receivedPower = signal.power - fspl - atmosphericLoss - polarizationLoss - feedLoss + Grx_dBi;

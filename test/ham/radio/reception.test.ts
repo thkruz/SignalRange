@@ -1,6 +1,6 @@
 import { noiseFloorDbm } from '@app/ham/radio/link-model';
 import { noiseRiseAtReceiver, type RfiDevice } from '@app/ham/radio/noise-sources';
-import { evaluateReception, revealTranscript } from '@app/ham/radio/reception-model';
+import { combinedFloorDbm, evaluateReception, revealTranscript } from '@app/ham/radio/reception-model';
 import { describe, expect, it } from 'vitest';
 import { emission, HANDHELD_PROFILE, HF_RIG_PROFILE, receiver, SDR_PROFILE } from './fixtures';
 
@@ -97,9 +97,10 @@ describe('evaluateReception', () => {
     const rx = receiver(HANDHELD_PROFILE, { filterHz: 15000 });
     const floor = noiseFloorDbm(15000, 8);
     const supply = (energized: boolean): RfiDevice => ({ id: 'psu', position: { xKm: 0.003, yKm: 0, heightM: 1 }, energized, psdDbmHzAt1m: -125 });
-    const rise = (energized: boolean) => noiseRiseAtReceiver([supply(energized)], { position: rx.position }, 15000, floor).riseDb;
-    const clean = first(rx, [emission()], { ...weak, noiseRiseDb: rise(false) });
-    const noisy = first(rx, [emission()], { ...weak, noiseRiseDb: rise(true) });
+    const at = (energized: boolean) => noiseRiseAtReceiver([supply(energized)], { position: rx.position }, 15000, floor);
+    const rise = (energized: boolean) => at(energized).riseDb;
+    const clean = first(rx, [emission()], { ...weak, rfiNoiseDbm: at(false).noiseDbm });
+    const noisy = first(rx, [emission()], { ...weak, rfiNoiseDbm: at(true).noiseDbm });
     expect(rise(true)).toBeGreaterThan(10);
     expect(noisy.snrDb).toBeLessThan(clean.snrDb - 10);
     expect(noisy.intelligibility).toBeLessThan(clean.intelligibility);
@@ -133,5 +134,19 @@ describe('revealTranscript', () => {
     const mid = revealTranscript(text, 0.5, 7);
     expect(mid).toContain('…');
     expect(mid.split(' ').length).toBe(text.split(' ').length);
+  });
+});
+
+describe('combinedFloorDbm adds noise powers, not dB (phase 51 HAM-BAND-01)', () => {
+  const kTB = (bw: number) => noiseFloorDbm(bw, 0);
+
+  it('RFI equal to the NF-6 floor on a receiver running at NF 16 raises it to kTB + 10 log(10^1.6 + 10^0.6)', () => {
+    const rfi = noiseFloorDbm(1e4, 6);
+    expect(combinedFloorDbm(1e4, 16, rfi, []) - kTB(1e4)).toBeCloseTo(10 * Math.log10(10 ** 1.6 + 10 ** 0.6), 9);
+  });
+
+  it('two independent 3.01 dB rises combine to 4.77 dB, not 6.02', () => {
+    const r = 10 * Math.log10(2);
+    expect(combinedFloorDbm(1e4, 8, undefined, [r, r]) - noiseFloorDbm(1e4, 8)).toBeCloseTo(10 * Math.log10(3), 9);
   });
 });

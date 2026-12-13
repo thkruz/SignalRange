@@ -37,7 +37,9 @@ export interface ReceiverView {
 }
 
 export interface ReceptionEnv {
-  /** RFI noise rise over the receiver floor, dB (from noise-sources) */
+  /** RFI noise power in the receive filter, dBm (from noise-sources); adds to the floor actually in use */
+  rfiNoiseDbm?: number;
+  /** Floor rise over this receiver's own floor, dB (e.g. self-desense); converted to an equivalent noise power */
   noiseRiseDb?: number;
   /** Authored obstruction by emission id, dB */
   obstructionDb?: Readonly<Record<string, number>>;
@@ -180,8 +182,9 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
     });
   }
   const nf = isSdr ? effectiveNoiseFigureDb(rx.noiseFigureDb ?? defaultNoiseFigureDb(rx.profile.kind), s.rfGainDb) : (rx.noiseFigureDb ?? defaultNoiseFigureDb(rx.profile.kind));
-  const rfiRise = env.noiseRiseDb ?? 0;
-  const floorDbm = noiseFloorDbm(s.filterHz, nf, rfiRise + overloadDb);
+  const floorDbm = combinedFloorDbm(s.filterHz, nf, env.rfiNoiseDbm, [env.noiseRiseDb ?? 0, overloadDb]);
+  // External (RFI plus desense) rise over the floor in use, for the interference flag
+  const rfiRise = combinedFloorDbm(s.filterHz, nf, env.rfiNoiseDbm, [env.noiseRiseDb ?? 0]) - noiseFloorDbm(s.filterHz, nf);
 
   const inPassband = levels.map((l) => Math.abs(l.offsetHz) <= s.filterHz / 2);
   const threshold = squelchThresholdDbm(s.squelch);
@@ -317,4 +320,22 @@ export function revealTranscript(text: string, intelligibility: number, seed: nu
   const words = text.split(/\s+/u).filter((w) => w.length > 0);
 
   return words.map((w, i) => (q > 0.02 && hash01(seed, i) < q ? w : '…')).join(' ');
+}
+
+/**
+ * Receiver floor with external noise, dBm (phase 51 HAM-BAND-01). Noise powers add linearly (Friis; ITU-R P.372):
+ * N = kT0B F + N_rfi + sum of N_rx (10^(r_i/10) - 1), where each rise r_i is stated against the receiver's own floor
+ * N_rx = kT0B F at the noise figure in use. Rises are never summed in dB.
+ */
+export function combinedFloorDbm(bandwidthHz: number, noiseFigureDb: number, rfiNoiseDbm: number | undefined, risesDb: readonly number[]): number {
+  const rxMw = 10 ** (noiseFloorDbm(bandwidthHz, noiseFigureDb) / 10);
+  let totalMw = rxMw;
+  for (const r of risesDb) {
+    totalMw += rxMw * (10 ** (r / 10) - 1);
+  }
+  if (rfiNoiseDbm !== undefined && Number.isFinite(rfiNoiseDbm)) {
+    totalMw += 10 ** (rfiNoiseDbm / 10);
+  }
+
+  return 10 * Math.log10(totalMw);
 }

@@ -316,3 +316,18 @@ export function terminalDevice(
 export function swrMeterDevice(id: string): RfDevice {
   return { id, kind: 'swr-meter', ports: [rfPort('tx', 'TX', 'UHF', 'plug'), rfPort('ant', 'ANT', 'UHF', 'jack')] };
 }
+
+/**
+ * Fraction of the forward power that reaches the termination (and, by reciprocity, of the antenna's available
+ * power that reaches a matched radio): line loss times the load's own mismatch, 10^(-L/10) (1 - |Gamma_L|^2)
+ * (Pozar, Microwave Engineering, sec. 2.7). The wave the load reflects is dissipated in the line, so this is
+ * less than (1 - |Gamma_in|^2) 10^(-L/10). Discontinuities pass 1 - |Gamma_d|^2 each, first order like gammaBeyond.
+ */
+export function pathTransducerFactor(path: Pick<RfPath, 'elements' | 'loadGamma' | 'totalLossDb'>): number {
+  let factor = 10 ** (-path.totalLossDb / 10) * (1 - Math.min(1, cxAbs(path.loadGamma) ** 2));
+  for (const el of path.elements) {
+    for (const disc of el.discontinuities) factor *= 1 - Math.min(1, cxAbs(disc.gamma) ** 2);
+  }
+
+  return Math.max(0, factor);
+}

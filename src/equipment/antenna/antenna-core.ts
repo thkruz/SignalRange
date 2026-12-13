@@ -2792,8 +2792,17 @@ export abstract class AntennaCore extends BaseEquipment {
    * @param weather include rain and ice (false: clear-sky reference)
    * @param sun include sun-transit noise (defaults to `weather`)
    * @param ice include ice on the feed (defaults to `weather`)
+   * @param aggregate include constellation sidelobe noise (defaults to `weather`; it is not weather, so the weather and
+   *   rain loss readouts pass it to both sides)
    */
-  systemNoise(frequency: number = this.noiseReferenceHz, elevation: number = this.state.elevation, weather = true, sun = weather, ice = weather): SystemNoise {
+  systemNoise(
+    frequency: number = this.noiseReferenceHz,
+    elevation: number = this.state.elevation,
+    weather = true,
+    sun = weather,
+    ice = weather,
+    aggregate = weather
+  ): SystemNoise {
     const el = Math.max(1, elevation);
     const feedLossDb = this.feedLossAt_(frequency) + (ice ? this.state.iceAccumulation_dB : 0);
     const spilloverK = this.config.spilloverK ?? AntennaCore.DEFAULT_SPILLOVER_K[this.config.gainModel === 'fixed' ? 'fixed' : 'parabolic'];
@@ -2807,7 +2816,7 @@ export abstract class AntennaCore extends BaseEquipment {
       receiverK: this.receiverNoiseK_(),
     };
     // Constellation members outside the beam cone raise the noise (P3-D3); the clear-sky reference leaves them out
-    const aggregateK = weather ? this.aggregateNoiseK(frequency) : 0;
+    const aggregateK = aggregate ? this.aggregateNoiseK(frequency) : 0;
     const base = AntennaCore.withAggregate_(systemNoiseTemperature(inputs), aggregateK);
     const sunRiseDb = sun ? this.state.skyNoiseDegradation_dB : 0;
     if (!(sunRiseDb > 0)) {
@@ -2839,8 +2848,9 @@ export abstract class AntennaCore extends BaseEquipment {
    */
   weatherCnLossDb(frequency: number = this.noiseReferenceHz): number {
     const el = this.state.elevation;
-    const clear = this.systemNoise(frequency, el, false).systemK;
-    const wet = this.systemNoise(frequency, el, true, false).systemK;
+    // Both sides carry the constellation's sidelobe noise: it is there in any weather and is not the weather's cost
+    const clear = this.systemNoise(frequency, el, false, false, false, true).systemK;
+    const wet = this.systemNoise(frequency, el, true, false, true, true).systemK;
     const attenuation = this.rainAttenuation_dB(frequency, el) + this.state.iceAccumulation_dB;
 
     return attenuation + noiseRiseDb(clear, wet);
@@ -2853,8 +2863,8 @@ export abstract class AntennaCore extends BaseEquipment {
    */
   rainCnLossDb(frequency: number = this.noiseReferenceHz): number {
     const el = this.state.elevation;
-    const clear = this.systemNoise(frequency, el, false).systemK;
-    const wet = this.systemNoise(frequency, el, true, false, false).systemK;
+    const clear = this.systemNoise(frequency, el, false, false, false, true).systemK;
+    const wet = this.systemNoise(frequency, el, true, false, false, true).systemK;
 
     return this.rainAttenuation_dB(frequency, el) + noiseRiseDb(clear, wet);
   }

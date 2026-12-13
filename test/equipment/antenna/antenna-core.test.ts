@@ -2551,6 +2551,24 @@ describe('rain attenuation (phase 16 E5)', () => {
     expect(alarm?.message).toMatch(/^RAIN FADE \(\d\.\d dB\)$/u);
   });
 
+  it('does not count constellation sidelobe noise as weather or rain (phase 51)', () => {
+    const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER, { elevation: 30 as Degrees });
+    const f = antenna.noiseReferenceHz;
+    const aggregateK = 15; // the order of a 10k-member Ku constellation outside the beam (rf-narrowing rig: 14.7 K)
+    const clearNoAgg = antenna.systemNoise(f, 30, false).systemK;
+    vi.spyOn(antenna, 'aggregateNoiseK').mockReturnValue(aggregateK);
+
+    // Dry sky: the aggregate is real noise, but none of it is weather
+    expect(antenna.weatherCnLossDb()).toBeCloseTo(0, 9);
+    expect(antenna.rainCnLossDb()).toBeCloseTo(0, 9);
+
+    // Rain: attenuation plus the rise of the whole system temperature, aggregate on both sides
+    antenna.updateRainRate(25);
+    const wetNoAgg = antenna.systemNoise(f, 30, true, false, false, false).systemK;
+    const expected = antenna.rainAttenuation_dB(f, 30) + 10 * Math.log10((wetNoAgg + aggregateK) / (clearNoAgg + aggregateK));
+    expect(antenna.rainCnLossDb()).toBeCloseTo(expected, 9);
+  });
+
   it('raises the system noise temperature and a graded rain-fade alarm at Ku', () => {
     const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER, { elevation: 30 as Degrees });
     const dryTsys = antenna.testSystemTempK(12e9 as Hertz, 30 as Degrees);

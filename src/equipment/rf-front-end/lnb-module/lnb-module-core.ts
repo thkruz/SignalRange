@@ -60,6 +60,15 @@ export const LOOP_TRANSLATION_HZ = 2225e6;
  * -50 dBm at 60 dB gain. Rapp (s = 2) AM/AM on the LNB's total input.
  */
 export const LNB_OUTPUT_P1DB_DBM = 10;
+/**
+ * Gain ahead of the mixer, dB (phase 51, DEV-NOISE-09). An LNB's gain trim
+ * sits after its LNA, so the operator's gain setting moves the IF level, not
+ * the noise figure: Friis refers the mixer's noise through this fixed
+ * front-end gain, never through the trim. 40 dB is the bottom of the
+ * specified conversion-gain range (40-65 dB), the most mixer noise any
+ * in-spec LNB shows.
+ */
+export const LNB_FRONT_END_GAIN_DB = 40;
 /** Compression the LNB alarms on, dB */
 const LNB_COMPRESSION_ALARM_DB = 0.5;
 
@@ -357,9 +366,9 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
 
     const nfLnaLinear = 10 ** (this.state.lnaNoiseFigure / 10);
     const nfMixerLinear = 10 ** (this.state.mixerNoiseFigure / 10);
-    const gainLnaLinear = this.state.gain > 0 ? 10 ** (this.state.gain / 10) : 1;
+    const gainLnaLinear = 10 ** (LNB_FRONT_END_GAIN_DB / 10);
 
-    // Friis formula for cascaded stages
+    // Friis formula for cascaded stages: the gain trim comes after the front end and does not enter it
     const nfTotal = nfLnaLinear + (nfMixerLinear - 1) / gainLnaLinear;
 
     // Calculate nominal (fully stabilized) noise temperature

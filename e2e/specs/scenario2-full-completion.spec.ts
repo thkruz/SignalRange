@@ -214,7 +214,7 @@ const SCENARIO_2_OBJECTIVES: Scenario2Objective[] = [
     id: 'verify-lnb-restored-quiz',
     title: 'Verify LNB Restoration',
     type: 'quiz',
-    correctAnswer: 'LOCK shows LOCKED and noise temperature is back near 43 K',
+    correctAnswer: 'LOCK shows LOCKED and noise temperature is back near 44 K',
   },
 
   // ============================================================

@@ -60,7 +60,7 @@ const SCENARIO_1_OBJECTIVES: Scenario1Objective[] = [
     id: 'verify-lnb',
     title: 'Verify LNB Status',
     type: 'quiz',
-    correctAnswer: '43K - within spec (good receive sensitivity)',
+    correctAnswer: '44 K - within spec (good receive sensitivity)',
   },
   {
     id: 'verify-tap-points',

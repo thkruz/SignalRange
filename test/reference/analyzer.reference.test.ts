@@ -101,18 +101,21 @@ describe('analyzer noise floor', () => {
     expectWithinAbs(analyzer.state.noiseFloorNoGain, line, 0.05);
   });
 
-  referenceCase('with no line noise (LNB off) the trace sits at the instrument floor, not raised by the coupler (Phase 30 D7)', undefined, () => {
+  // Display in line terms: the coupler loss is an amplitude offset, so the analyzer's own floor (DANL, at its input
+  // connector) shows raised by |coupling| (Agilent AN 150, displayed average noise level). Phase 51 SA-RBW-01 replaced
+  // the Phase 30 D7 / nats-r5-s03-F4 expectation that the floor was not raised.
+  referenceCase('with no line noise (LNB off) the trace sits at the instrument floor raised by the coupling offset', undefined, () => {
     const analyzer = fakeAnalyzer({ rbw: 1e3, noiseFigureDb: 22, lineDbmPerHz: -300, couplingDb: -20 });
-    const instrument = BOLTZMANN_DBM_PER_K_HZ + 10 * Math.log10(290) + 22 + 10 * Math.log10(1e3 * GAUSSIAN_RBW_ENBW_FACTOR);
+    const danl = BOLTZMANN_DBM_PER_K_HZ + 10 * Math.log10(290) + 22 + 10 * Math.log10(1e3 * GAUSSIAN_RBW_ENBW_FACTOR);
 
-    expectWithinAbs(analyzer.state.noiseFloorNoGain, instrument, 0.05);
+    expectWithinAbs(analyzer.state.noiseFloorNoGain, danl + 20, 0.05);
   });
 
-  referenceCase('the instrument floor is about -92 dBm at 1 MHz RBW and scales 10 log(RBW) (nats-r5-s03-F4)', undefined, () => {
+  referenceCase('the instrument floor is about -92 dBm at the connector at 1 MHz RBW (-72 dBm line-referred through 20 dB) and scales 10 log(RBW)', undefined, () => {
     const at1MHz = fakeAnalyzer({ rbw: 1e6, noiseFigureDb: 22, lineDbmPerHz: -300, couplingDb: -20 }).state.noiseFloorNoGain;
     const at10kHz = fakeAnalyzer({ rbw: 10e3, noiseFigureDb: 22, lineDbmPerHz: -300, couplingDb: -20 }).state.noiseFloorNoGain;
 
-    expectWithinAbs(at1MHz, -91.7, 0.3);
+    expectWithinAbs(at1MHz, -91.7 + 20, 0.3);
     expectWithinAbs(at1MHz - at10kHz, 20, 0.05);
   });
 });

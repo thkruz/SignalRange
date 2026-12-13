@@ -41,7 +41,7 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * ramps; then hail (sleet), severe, 11:26 to 12:11. Ice on the feed builds to
  * 10 dB with a 12 min time constant while the heater is off and melts at
  * 1 dB/min once it is on: heater on before the sleet keeps the 11:45 pass at
- * its clear-sky ~11 dB; heater never on puts ~8.6 dB of ice on it at
+ * its clear-sky ~12 dB; heater never on puts ~8.6 dB of ice on it at
  * culmination and there is no lock. Both curves asserted in
  * test/campaigns/nats-eu-phase-c-validation.test.ts, along with the rain fade
  * on the Galway SAR-2 pass and the dry Shetland decode.
@@ -664,10 +664,10 @@ export const natsEuScenario14Data: ScenarioData = {
             question:
               'The heater went on at {{at:cond:protect-the-feed.0|11:24}}, the sleet starts at 11:26 and the pass is at 11:45. What does the feed carry at culmination? And what would it carry if the heater had waited for the first fade?',
             options: [
-              'On before the sleet: nothing accumulates, the pass sees ~11 dB. Off until the fade: about 8.6 dB of ice, melting at 1 dB a minute',
-              'The same either way: the heater clears ice in seconds, so the pass sees ~11 dB. Off until the fade: a minute of warm-up, then lock',
-              'On early: the feed runs hot and adds noise, so the pass sees under 11 dB. Off until the fade: ice shows, heater on, no loss',
-              'It does not matter: sleet does not stick to a Ku feed, so the pass sees ~11 dB. Off until the fade: the same ~11 dB, nothing to melt',
+              'On before the sleet: nothing accumulates, the pass sees ~12 dB. Off until the fade: about 8.6 dB of ice, melting at 1 dB a minute',
+              'The same either way: the heater clears ice in seconds, so the pass sees ~12 dB. Off until the fade: a minute of warm-up, then lock',
+              'On early: the feed runs hot and adds noise, so the pass sees under 12 dB. Off until the fade: ice shows, heater on, no loss',
+              'It does not matter: sleet does not stick to a Ku feed, so the pass sees ~12 dB. Off until the fade: the same ~12 dB, nothing to melt',
             ],
             correctIndex: 0,
             explanation:
@@ -709,7 +709,7 @@ export const natsEuScenario14Data: ScenarioData = {
           params: {
             character: Character.SYSTEM,
             question:
-              'The rain gives way to sleet at 11:26, and your heater is on. The 30 degree SAR-1 pass has about 11 dB of clear-sky C/N against a delivery standard of 8. What is your call on the 11:45 pass?',
+              'The rain gives way to sleet at 11:26, and your heater is on. The 30 degree SAR-1 pass has about 12 dB of clear-sky C/N against a delivery standard of 8. What is your call on the 11:45 pass?',
             options: [
               'Keep it at Galway: with the heater on the feed carries no ice, and 3 dB of margin covers what is left of the front',
               'Hand it to Shetland: 75 degrees there beats 30 degrees anywhere, and the extra elevation is margin you never have to measure',
@@ -718,7 +718,7 @@ export const natsEuScenario14Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'With the heater on, the feed carries no ice, so the pass keeps its clear-sky 11 dB, which is 3 dB over the delivery standard. Handing every window to Shetland would throw away capacity you still have, although if the heater had stayed off the answer would flip. The rain decided the P1 collect, but the P2 window is yours to decide, and the deciding number is the feed loss on the ACU, not the weather outside the window.',
+              'With the heater on, the feed carries no ice, so the pass keeps its clear-sky 12 dB, which is 4 dB over the delivery standard. Handing every window to Shetland would throw away capacity you still have, although if the heater had stayed off the answer would flip. The rain decided the P1 collect, but the P2 window is yours to decide, and the deciding number is the feed loss on the ACU, not the weather outside the window.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -823,10 +823,10 @@ export const natsEuScenario14Data: ScenarioData = {
             question:
               'The ACU feed-loss reading stayed at zero through the pass, with the heater on since {{at:cond:protect-the-feed.0|11:24}}. What goes in the log beside the decode?',
             options: [
-              'Decoded at ~11 dB on zero feed loss, heater on before the sleet; off, the feed would have carried about 8.6 dB at culmination',
-              'Decoded at ~11 dB, heater on from {{at:cond:protect-the-feed.0|11:24}}; the sleet never reached the horn, so the heater made no difference to the pass',
-              'Decoded at ~11 dB, the weather not as bad as forecast; the sleet cleared before culmination and the feed stayed dry',
-              'Decoded at ~11 dB, which proves the heater was unnecessary; a clean feed at zero loss means there was no ice to melt',
+              'Decoded at ~12 dB on zero feed loss, heater on before the sleet; off, the feed would have carried about 8.6 dB at culmination',
+              'Decoded at ~12 dB, heater on from {{at:cond:protect-the-feed.0|11:24}}; the sleet never reached the horn, so the heater made no difference to the pass',
+              'Decoded at ~12 dB, the weather not as bad as forecast; the sleet cleared before culmination and the feed stayed dry',
+              'Decoded at ~12 dB, which proves the heater was unnecessary; a clean feed at zero loss means there was no ice to melt',
             ],
             correctIndex: 0,
             explanation:
@@ -834,7 +834,7 @@ export const natsEuScenario14Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
-              '11:45Z MERIDIAN-SAR-1 GW-01 (P2): ride-out in sleet, feed heater on from {{at:cond:protect-the-feed.0|11:24}} (before onset 11:26), feed loss 0 dB, decoded at 30 deg, peak C/N ~11 dB. Heater off would have carried ~8.6 dB of ice at culmination: no lock.',
+              '11:45Z MERIDIAN-SAR-1 GW-01 (P2): ride-out in sleet, feed heater on from {{at:cond:protect-the-feed.0|11:24}} (before onset 11:26), feed loss 0 dB, decoded at 30 deg, peak C/N ~12 dB. Heater off would have carried ~8.6 dB of ice at culmination: no lock.',
           },
           mustMaintain: false,
         },

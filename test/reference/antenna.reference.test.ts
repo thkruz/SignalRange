@@ -6,8 +6,10 @@
  */
 
 import { vi } from 'vitest';
+import { slantPathGasAttenuationP676Annex1 } from '../../lib/rftk/src';
 import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore } from '../../src/equipment/antenna/antenna-core';
+import { clearSkyNoiseK, lossNoiseAtOutputK, skyWithRainK } from '../../src/simulation/noise-model';
 import type { RfSignal } from '../../src/types';
 import { CPI_9M_C_LINEAR, type DishAnchor, PRODELIN_1244_KU, S580_ENVELOPE_POINTS } from './anchors';
 import { expectWithinAbs, expectWithinRel, referenceCase } from './reference-helpers';
@@ -177,5 +179,72 @@ describe('main-lobe pointing loss', () => {
     const lossSouth = south.receivedDbm(f, 179.9, 30) - south.receivedDbm(f, 180.1, 30);
     expectWithinAbs(lossNorth, lossSouth, 1e-6);
     expect(lossNorth).toBeLessThan(1.5);
+  });
+});
+
+/**
+ * Phase 51: the clear-sky noise chain at one reference plane (the LNA input), re-derived here from the standards
+ * instead of from the engine's noise model. Attenuation comes from rftk's Annex 1 called directly (validated
+ * against the SG3 workbook in rftk), not from the engine's tables. Emission is the uniform-slab radiative transfer of
+ * P.618-14 section 3 / P.372-16: T = Tm (1 - t) + Tbg t with t = 10^(-A/10), Tm = 275 K (P.618 section 3), Tbg = the
+ * 2.725 K cosmic background (Fixsen 2009) plus median galactic noise, P.372-16 eq. Fa = 52 - 23 log f(MHz) dB above
+ * kT0 (T0 = 290 K). A passive feed of loss L at 290 K passes T t_L and adds 290 (1 - t_L) (Friis).
+ */
+describe('clear-sky noise chain at the LNA input, re-derived (phase 51)', () => {
+  const t = (db: number) => 10 ** (-db / 10);
+  const galacticK = (fHz: number) => 290 * 10 ** ((52 - 23 * Math.log10(fHz / 1e6)) / 10);
+  const annex1 = (fHz: number, el: number) =>
+    slantPathGasAttenuationP676Annex1({ frequencyGHz: fHz / 1e9, elevationDeg: el, lowerHeightKm: 0, upperHeightKm: 100, surfaceWaterVapourDensityGm3: 7.5, layering: 'scaled' })
+      .attenuationDb;
+  type Chain = { skyK: number; antennaK: number; antennaAtLnaK: number; receiverK: number; systemK: number };
+  type Probe = {
+    calculateAtmosphericLoss_: (f: number, el: number) => number;
+    systemNoise: (f: number, el: number, weather?: boolean) => Chain;
+    feedLossAt_: (f: number) => number;
+    antennaGain_dBi: (f: number) => number;
+    gOverT_dB_perK_: (f: number, el: number) => number;
+    config: { spilloverK?: number };
+  };
+  const SPILLOVER_DEFAULT_K = 5; // AntennaCore default for parabolic dishes; read back below, not assumed
+
+  for (const { key, anchor } of DISHES) {
+    const a = dish(key) as unknown as Probe;
+    const f = anchor.rxFrequencyHz;
+    for (const el of [5, 20, 40]) {
+      const gas = annex1(f, el);
+      const sky = 275 * (1 - t(gas)) + (2.725 + galacticK(f)) * t(gas);
+      const spill = a.config.spilloverK ?? SPILLOVER_DEFAULT_K;
+      const lf = a.feedLossAt_(f);
+      const atLna = (sky + spill) * t(lf) + 290 * (1 - t(lf));
+
+      referenceCase(`${key} ${el} deg: path gas attenuation equals direct Annex 1 within 0.2 %`, undefined, () => {
+        expectWithinRel(a.calculateAtmosphericLoss_(f, el), gas, 0.002);
+      });
+      referenceCase(`${key} ${el} deg: sky brightness is the slab emission of that attenuation over the background (0.05 K)`, undefined, () => {
+        expectWithinAbs(a.systemNoise(f, el, false).skyK, sky, 0.05);
+      });
+      referenceCase(`${key} ${el} deg: antenna temperature at the LNA input is sky + spillover through the feed (0.05 K)`, undefined, () => {
+        const n = a.systemNoise(f, el, false);
+        expectWithinAbs(n.antennaK, sky + spill, 0.05);
+        expectWithinAbs(n.antennaAtLnaK, atLna, 0.05);
+        expectWithinAbs(n.systemK, atLna + n.receiverK, 0.05);
+      });
+      referenceCase(`${key} ${el} deg: G/T is gain at the LNA input over the system temperature at the same plane (0.01 dB)`, undefined, () => {
+        const n = a.systemNoise(f, el, false);
+        expectWithinAbs(a.gOverT_dB_perK_(f, el), a.antennaGain_dBi(f) - lf - 10 * Math.log10(atLna + n.receiverK), 0.01);
+      });
+    }
+  }
+
+  // Limits: no absorber leaves the background untouched; an opaque one radiates at its own temperature.
+  referenceCase('zero gas loss gives the cosmic plus galactic background; zero feed loss adds nothing', undefined, () => {
+    expectWithinAbs(clearSkyNoiseK(11.725e9, 0), 2.725 + galacticK(11.725e9), 1e-9);
+    expectWithinAbs(lossNoiseAtOutputK(0), 0, 1e-12);
+  });
+  referenceCase('rain is a second slab over the clear sky: no rain changes nothing, opaque rain reads 275 K', undefined, () => {
+    expectWithinAbs(skyWithRainK(13.1, 0), 13.1, 1e-12);
+    expectWithinAbs(skyWithRainK(13.1, 200), 275, 1e-9);
+    // 6.13 dB of rain over a 13.1 K sky (S14 Galway): 13.1 t + 275 (1 - t)
+    expectWithinAbs(skyWithRainK(13.1, 6.13), 13.1 * t(6.13) + 275 * (1 - t(6.13)), 1e-9);
   });
 });

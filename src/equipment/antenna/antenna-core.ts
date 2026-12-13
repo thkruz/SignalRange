@@ -1904,9 +1904,7 @@ export abstract class AntennaCore extends BaseEquipment {
       // Frequency-dependent feed loss + ice accumulation on feed horn + rain
       // on the uplink path (Ku/Ka uplinks fade harder than the downlink)
       const feedLoss =
-        this.feedLossAt_(f_Hz) +
-        this.state.iceAccumulation_dB +
-        this.rainAttenuation_dB(f_Hz, this.state.elevation, this.carrierRainTiltDeg_(sig.polarization, sig.rotation));
+        this.feedLossAt_(f_Hz) + this.state.iceAccumulation_dB + this.rainAttenuation_dB(f_Hz, this.state.elevation, this.carrierRainTiltDeg_(sig.polarization, sig.rotation));
 
       // Antenna gain with Ruze + blockage
       const antennaGain = this.antennaGain_dBi(sig.frequency);
@@ -2951,9 +2949,7 @@ export abstract class AntennaCore extends BaseEquipment {
     // on the path. Sun transit is not a loss: it raises the system noise
     // temperature (systemNoise), which is what costs the C/N.
     const feedLoss =
-      this.feedLossAt_(f_Hz) +
-      this.state.iceAccumulation_dB +
-      this.rainAttenuation_dB(f_Hz, pathEl_deg, this.carrierRainTiltDeg_(signal.polarization, signal.rotation));
+      this.feedLossAt_(f_Hz) + this.state.iceAccumulation_dB + this.rainAttenuation_dB(f_Hz, pathEl_deg, this.carrierRainTiltDeg_(signal.polarization, signal.rotation));
 
     // Apply all losses to signal power
     const receivedPower = signal.power - fspl - atmosphericLoss - polarizationLoss - feedLoss + Grx_dBi;

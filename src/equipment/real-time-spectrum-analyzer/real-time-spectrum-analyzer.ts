@@ -128,7 +128,7 @@ export interface RealTimeSpectrumAnalyzerState {
   /**
    * Instrument noise figure, dB (no preamp: 20-25 dB typical). Its noise
    * kT0·B·F is referred to the line through the tap's coupling factor, as the
-   * analyzer's amplitude offset makes the display read line power.
+   * analyzer's amplitude offset makes the display read line power (phase 51 SA-RBW-01).
    */
   noiseFigureDb?: number;
   /** Video bandwidth, Hz; null = auto (RBW / 10) */
@@ -551,14 +551,18 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
       taps.push(coupler.state.tapPointB);
     }
 
-    // Displayed noise (Phase 19.2, Phase 30 D7): the line noise at each tap
-    // (k·T·B in the RBW's noise bandwidth, with the gain up to the tap) plus
-    // the instrument's own kT0·B·F, power-summed once. The instrument floor is
-    // NOT referred through the coupling factor: with no gain ahead of the tap
-    // (LNB off) the trace sits at the analyzer's own floor, about -92 dBm at
-    // 1 MHz RBW, scaling 10 log(RBW) (nats-r5-s03-F4)
+    // Displayed noise (Phase 19.2, Phase 30 D7, phase 51 SA-RBW-01): the line noise at each tap
+    // (k·T·B in the RBW's noise bandwidth, with the gain up to the tap) plus the instrument's own
+    // kT0·B·F, power-summed once. The display reads line power (the coupler loss is entered as an
+    // amplitude offset), so the instrument floor, fixed at the analyzer's input connector, is raised
+    // by the same offset: DANL + |coupling| (Agilent AN 150, displayed average noise level). With both
+    // taps enabled the smaller offset is used. A weak line signal at a heavily coupled tap therefore
+    // sits under the analyzer's own floor, as on a real unit.
     const nf = this.state.noiseFigureDb ?? DEFAULT_ANALYZER_NF_DB;
-    const instrumentDbm = thermalNoiseDbm(T0_K, enbw) + nf;
+    const couplingOffsetDb = Math.min(
+      ...[this.state.isUseTapA ? -coupler.state.couplingFactorA : Number.POSITIVE_INFINITY, this.state.isUseTapB ? -coupler.state.couplingFactorB : Number.POSITIVE_INFINITY]
+    );
+    const instrumentDbm = thermalNoiseDbm(T0_K, enbw) + nf + (Number.isFinite(couplingOffsetDb) ? couplingOffsetDb : 0);
     let lineMw = 0;
     for (const tapPoint of taps) {
       signals.push(...this.getSignalsAtTapPoint(tapPoint));

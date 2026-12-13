@@ -189,3 +189,29 @@ describe('transponder relay (phase 19.3)', () => {
     expect(maxStep).toBeLessThan(0.06);
   });
 });
+
+describe('satellite interference flag (phase 51 FUND-DB-02)', () => {
+  const withInterference = (on: boolean): Satellite => {
+    const sat = makeSat();
+    (sat as unknown as { degradationConfig: Record<string, unknown> }).degradationConfig.interference = on;
+    (sat as unknown as { degradationConfig: Record<string, unknown> }).degradationConfig.interferencePower = 40;
+    sat.rxSignal = [carrier({ power: isoAt(6) })];
+    sat.update();
+
+    return sat;
+  };
+
+  it('leaves the carrier power alone and radiates the interference as its own co-channel emission', () => {
+    const clean = relayed(withInterference(false))[0];
+    const sat = withInterference(true);
+    const carrierOut = sat.txSignal.find((s) => s.signalId === clean.signalId)!;
+    const interferer = sat.txSignal.find((s) => s.signalId === `${clean.signalId}~intf`);
+
+    // C/(N+I): interference adds to the noise-plus-interference term at the receiver, never to C (Maral and Bousquet sec. 5.9)
+    expect(carrierOut.power).toBeCloseTo(clean.power, 9);
+    expect(interferer).toBeDefined();
+    expect(interferer!.power).toBe(40);
+    expect(interferer!.frequency).toBe(clean.frequency);
+    expect(interferer!.bandwidth).toBe(clean.bandwidth);
+  });
+});

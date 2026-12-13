@@ -1,9 +1,19 @@
 import type { HamConnection, PortDef } from '@app/ham/ham-types';
 import { antennaGainDbi, antennaPolarization, antennaSwr, createAntenna, dipoleResonanceMHz, polarizationLossDb } from '@app/ham/rf/antenna-model';
-import { cxAbs } from '@app/ham/rf/complex';
+import { cx, cxAbs } from '@app/ham/rf/complex';
 import { type CoaxFault, coaxDcTest, coaxLossPer100ftDb, createCoax } from '@app/ham/rf/feedline';
 import { analyzerSweep, createDummyLoad, dummyLoadHeat, minSwrFrequency, readInlineSwrMeter, stepDummyLoad, transmitterRefusal } from '@app/ham/rf/instruments';
-import { adapterDevice, coaxDevice, type RfDevice, resolveRfPath, swrMeterDevice, terminalDevice, validateConnection } from '@app/ham/rf/rf-path';
+import {
+  adapterDevice,
+  coaxDevice,
+  pathTransducerFactor,
+  type RfDevice,
+  type RfPath,
+  resolveRfPath,
+  swrMeterDevice,
+  terminalDevice,
+  validateConnection,
+} from '@app/ham/rf/rf-path';
 import { foldbackFactor, txOutputPowerW, txPowerThroughPath } from '@app/ham/rf/tx-protection';
 import { describe, expect, it } from 'vitest';
 
@@ -54,6 +64,17 @@ describe('SWR meter, dummy load, crushed coax', () => {
     const tp = txPowerThroughPath(50, withAnt);
     expect(tp.foldedBack).toBe(true);
     expect(tp.outputW).toBeLessThan(50);
+  });
+
+  it('delivers P_fwd x line loss x (1 - |Gamma_L|^2) to a mismatched load, not net input x line loss (phase 51, LINE-PWR-01)', () => {
+    // Pozar sec. 2.7: 3 dB line, load SWR 3 (|Gamma_L| = 0.5): 0.501 x 0.75 = 0.376 of the forward power (-4.25 dB).
+    // The old form, (1 - |Gamma_in|^2) x 0.501 with |Gamma_in|^2 = 0.25 x 0.251, gave 0.470 (-3.28 dB): 0.97 dB high.
+    const path = { swrAtStart: 1.68, gammaAtStart: cx(0.5 * 10 ** -0.3), loadGamma: cx(0.5), totalLossDb: 3, elements: [] } as unknown as RfPath;
+    const tp = txPowerThroughPath(10, path);
+    expect(tp.foldback).toBe(1);
+    expect(tp.deliveredToLoadW / 10).toBeCloseTo(10 ** -0.3 * 0.75, 9);
+    // Receive is reciprocal: the same fraction of the antenna's available power reaches a matched radio
+    expect(pathTransducerFactor(path)).toBeCloseTo(10 ** -0.3 * 0.75, 9);
   });
 
   it('long lossy RG-58 hides a bad antenna at the radio but not at the antenna', () => {

@@ -3,8 +3,7 @@
  * @description Full power up to SWR 2, falling linearly to 25 percent at SWR 3 and beyond.
  */
 
-import { cxAbs } from './complex';
-import type { RfPath } from './rf-path';
+import { pathTransducerFactor, type RfPath } from './rf-path';
 
 export const FOLDBACK_START_SWR = 2;
 export const FOLDBACK_END_SWR = 3;
@@ -26,7 +25,7 @@ export interface TxPowerResult {
   outputW: number;
   /** Fraction of the set power allowed */
   foldback: number;
-  /** Power absorbed or radiated beyond the cable: output minus reflection at the radio, minus feedline loss, W */
+  /** Power absorbed or radiated by the load: forward power less feedline loss and the load's own reflection, W */
   deliveredToLoadW: number;
   /** True when the radio is folding back */
   foldedBack: boolean;
@@ -36,9 +35,7 @@ export interface TxPowerResult {
 export function txPowerThroughPath(setPowerW: number, path: RfPath): TxPowerResult {
   const foldback = foldbackFactor(path.swrAtStart);
   const outputW = setPowerW * foldback;
-  const g = cxAbs(path.gammaAtStart);
-  const accepted = outputW * (1 - g * g);
-  // Accepted power is the net power into the cable; the line loss comes off before the load.
-  const deliveredToLoadW = accepted * 10 ** (-path.totalLossDb / 10);
+  // Forward power less line loss and the load's own reflection (see pathTransducerFactor)
+  const deliveredToLoadW = outputW * pathTransducerFactor(path);
   return { outputW, foldback, deliveredToLoadW, foldedBack: foldback < 1 };
 }

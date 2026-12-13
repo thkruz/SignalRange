@@ -12,8 +12,8 @@ import { noiseRiseAtReceiver, type RfiDevice } from '../radio/noise-sources';
 import { rxTunedHz } from '../radio/radio-settings';
 import { evaluateReception, type ReceiverView, revealTranscript } from '../radio/reception-model';
 import { generateSpectrumRow } from '../radio/spectrum-bins';
-import { antennaGainDbi, mismatchLossDb } from '../rf/antenna-model';
-import { cxAbs } from '../rf/complex';
+import { antennaGainDbi } from '../rf/antenna-model';
+import { pathTransducerFactor } from '../rf/rf-path';
 import type { StationCore } from './station-core';
 import { isReceiverKind, polarizationLabel, profileOf, sdrUsbConnected } from './station-devices';
 import { wiredIsolationDb } from './station-tx';
@@ -124,7 +124,8 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
     const path = core.path(d.id, fMHz);
     const ant = path.antennaDeviceId ? core.inService(path.antennaDeviceId)?.antenna : undefined;
     const antennaPresent = path.valid && path.termination === 'antenna' && Boolean(ant);
-    const feedLossDb = path.totalLossDb + mismatchLossDb(cxAbs(path.gammaAtStart));
+    // Line loss and the antenna's own mismatch, reciprocal with the transmit side (phase 51, LINE-PWR-01)
+    const feedLossDb = -10 * Math.log10(Math.max(pathTransducerFactor(path), 1e-30));
     const position = core.positionOf(path.antennaDeviceId ?? d.id);
     const nf = defaultNoiseFigureDb(d.kind);
     const filterHz = d.radio.filterHz;

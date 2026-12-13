@@ -1671,6 +1671,13 @@ describe('Receiver class', () => {
       expect(info.requiredEsN0_dB).toBeCloseTo(THRESHOLD, 6);
       expect(info.cn0_dBHz).toBeCloseTo(THRESHOLD + 5, 6); // mock: same floor in 1 Hz
     });
+
+    it('takes the symbol rate from the transmitted carrier, not the width an IF filter clipped it to (phase 51)', () => {
+      // Rs = B_occupied / (1 + roll-off) (ETSI EN 302 307-1 section 5.6); a 36 MHz carrier clipped to 20 MHz still runs at 30 Msym/s
+      signal.occupiedBandwidth = 36e6 as Hertz;
+      settle(receiver);
+      expect(receiver.getSignalsInBandwidth().symbolRate_Hz).toBeCloseTo(36e6 / 1.2, 0);
+    });
   });
 
   describe('interference and the Hz/MHz fix (phase 19.5)', () => {

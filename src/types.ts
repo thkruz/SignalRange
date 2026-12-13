@@ -46,6 +46,11 @@ export interface BaseSignal {
   power: dBm;
   /** Bandwidth in Hz */
   bandwidth: Hertz;
+  /**
+   * Bandwidth the carrier was transmitted with, Hz, kept when a filter clips `bandwidth` to its passband.
+   * The symbol rate follows from this, not from the clipped width. Undefined: never clipped (equal to `bandwidth`).
+   */
+  occupiedBandwidth?: Hertz;
   /** Modulation type */
   modulation: ModulationType;
   /** Forward Error Correction type */

@@ -755,8 +755,10 @@ export class Receiver extends BaseEquipment {
     const cnRatio = signalLevel - effectiveNoiseFloor;
 
     // Es/N0: matched filter, noise bandwidth = symbol rate; co-channel
-    // interference counted over the carrier's own occupied band
-    const symbolRate = symbolRateHz(targetSignal.bandwidth, DVB_S2_ROLL_OFF);
+    // interference counted over the carrier's own occupied band. The symbol
+    // rate is the transmitted carrier's: an IF filter that clips the carrier
+    // takes power off it (already in signalLevel) but does not slow its symbols.
+    const symbolRate = symbolRateHz(targetSignal.occupiedBandwidth ?? targetSignal.bandwidth, DVB_S2_ROLL_OFF);
     const noiseInRsDbm = spm.getNoiseFloorAt(TapPoint.RX_IF, symbolRate as Hertz).noiseFloorNoGain + totalGain;
     const n0DbmHz = spm.getNoiseFloorAt(TapPoint.RX_IF, 1 as Hertz).noiseFloorNoGain + totalGain;
     const inCarrierInterference = this.calculateInterferencePower_(targetSignal, allSignals, targetSignal.bandwidth, targetSignal.frequency);

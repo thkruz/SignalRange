@@ -116,6 +116,7 @@ export abstract class IfFilterBankModuleCore extends RFFrontEndModule<IfFilterBa
       return {
         ...sig,
         bandwidth: clippedBandwidth,
+        occupiedBandwidth: sig.occupiedBandwidth ?? sig.bandwidth,
         power: (sig.power - this.state.insertionLoss - skirtLossDb) as dBm,
         origin: SignalOrigin.IF_FILTER_BANK,
       };

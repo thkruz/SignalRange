@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { freeSpacePathLossDb, rainAttenuationP618 } from '@rftk';
+import { describe, expect, it } from 'vitest';
 
 // Wiring check only: rftk validates its own math (lib/rftk, docs/reports/accuracy-report.md).
 describe('rftk submodule wiring', () => {

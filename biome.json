@@ -13,6 +13,7 @@
       "build/**/*.ts",
       "scripts/plugin/**/*.ts",
       "!src/engine/**",
+      "!!lib/**",
       "!src/vendor/keeptrack-embed/**",
       "!!src/private/**",
       "!src/plugins-external/**",

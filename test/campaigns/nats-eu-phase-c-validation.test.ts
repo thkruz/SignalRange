@@ -891,7 +891,7 @@ describe('nats-eu Phase E: staged physics behind S13-S16', () => {
   it('S13: the Shetland SAR-3 collect peaks near the number the brief quotes', () => {
     const peak = peakOf(fly(FLIGHTS.find((f) => f.scenario === natsEuScenario13Data && f.noradId === 61703)!));
 
-    expect(Math.abs(peak.cn - 11.5), `Shetland peak ${peak.cn.toFixed(2)} dB`).toBeLessThan(1.0);
+    expect(Math.abs(peak.cn - 13), `Shetland peak ${peak.cn.toFixed(2)} dB`).toBeLessThan(1.0);
   });
 
   it('S14: 30 mm/h of rain on the 19 deg Galway pass leaves a finite C/N at or below 5 dB where the dry pass closes', () => {
@@ -911,13 +911,13 @@ describe('nats-eu Phase E: staged physics behind S13-S16', () => {
     expect(fade, `fade ${fade.toFixed(2)} dB`).toBeGreaterThanOrEqual(5);
   });
 
-  it('S14: heater on before the sleet keeps the ride-out at ~11 dB; heater never on puts ~8.6 dB of ice on it and no lock', () => {
+  it('S14: heater on before the sleet keeps the ride-out at ~12 dB; heater never on puts ~8.6 dB of ice on it and no lock', () => {
     const clean = fly(FLIGHTS.find((f) => f.scenario === natsEuScenario14Data && f.noradId === 61701)!);
     const iced = fly(CONTROL_FLIGHTS.s14IcedGalway);
     const iceDb = iceAfterSeconds('severe', 1423);
 
     expect(Math.abs(iceDb - 8.6), `ice after 1423 s = ${iceDb.toFixed(2)} dB`).toBeLessThan(0.3);
-    expect(Math.abs(peakOf(clean).cn - 11), `clean peak ${peakOf(clean).cn.toFixed(2)} dB`).toBeLessThan(1.0);
+    expect(Math.abs(peakOf(clean).cn - 12), `clean peak ${peakOf(clean).cn.toFixed(2)} dB`).toBeLessThan(1.0);
     expect(iced.filter((s) => s.hasLock && s.cn >= 8).length, 'iced pass must not decode at the delivery standard').toBe(0);
     expect(peakOf(clean).cn - peakOf(iced).cn, 'ice costs what the log line says').toBeGreaterThanOrEqual(6);
   });

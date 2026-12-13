@@ -190,6 +190,10 @@ const mwToDbm = (mw: number): number => (mw > 0 ? 10 * Math.log10(mw) : Number.N
 export function combineCn0DbHz(...terms: number[]): number {
   let inv = 0;
   for (const t of terms) {
+    // An undefined term (unit error upstream) propagates; it is not an absent impairment (phase 51 FUND-DB-03)
+    if (Number.isNaN(t)) {
+      return Number.NaN;
+    }
     if (Number.isFinite(t)) {
       inv += 10 ** (-t / 10);
     } else if (t === Number.NEGATIVE_INFINITY) {

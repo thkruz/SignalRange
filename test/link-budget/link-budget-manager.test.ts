@@ -4,6 +4,7 @@
  * grading of downlink-only worksheets.
  */
 
+import { combineCn0DbHz } from '@app/equipment/satellite/transponder-model';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { natsEuSandboxData } from '../../src/campaigns/nats-eu/sandbox';
 import { EventBus } from '../../src/events/event-bus';
@@ -131,5 +132,13 @@ describe('LinkBudgetManager composite grading', () => {
     mgr.computeCNR(downlink);
     expect(mgr.isBudgetComputedCorrectly()).toBe(false);
     expect(mgr.state.computedUplinkCNRDb).toBeNull();
+  });
+});
+
+describe('C/N combiners with an undefined term (phase 51 FUND-DB-03)', () => {
+  it('propagates NaN instead of treating it as an absent impairment', () => {
+    expect(LinkBudgetManager.combineCnDb(10, Number.NaN)).toBeNaN();
+    expect(combineCn0DbHz(80, Number.NaN)).toBeNaN();
+    expect(LinkBudgetManager.combineCnDb(10, Number.POSITIVE_INFINITY)).toBeCloseTo(10, 9);
   });
 });

@@ -110,7 +110,9 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       lnb: LNBModuleCore.getDefaultState(),
       coupler: CouplerModule.getDefaultState(),
       gpsdo: defaultGpsdoState,
-      ...state,
+      // Each module gets its own copy of its authored state: modules write their state (the OMT stores its drawn
+      // unit isolation), and writing into the scenario's config object compounded on every rebuild (phase 51)
+      ...copyModuleStates_(state),
     };
 
     // Subclass creates appropriate module types
@@ -503,4 +505,15 @@ export function classifyRfAlarmSeverity(message: string): AlarmStatus['severity'
     return 'info';
   }
   return 'warning';
+}
+
+/** Shallow-copy each module's state object so the authored scenario config is never mutated */
+function copyModuleStates_<T extends object>(state: T | undefined): Partial<T> {
+  if (!state) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(state).map(([key, value]) => [key, value !== null && typeof value === 'object' && !Array.isArray(value) ? { ...value } : value])
+  ) as Partial<T>;
 }

@@ -87,7 +87,7 @@ test.describe('nats-eu Scenario 14 Full Completion', () => {
   test('[review-mission-brief] reads the weather brief and the fade magnitude', async () => {
     await missionControl.openMissionBrief();
     await missionControl.closeMissionBrief();
-    await answerSystemQuiz(page, 'Several dB, about 10 here');
+    await answerSystemQuiz(page, 'Several dB, about 6 here');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Read the Weather Brief');
   });
@@ -161,7 +161,7 @@ test.describe('nats-eu Scenario 14 Full Completion', () => {
   // quiz manager picks which comes first. A passed quiz holds the next one
   // until its objective completes, so finish whichever objective it was first.
   const DECODE_QUIZ = { questionHint: 'closes the loop with Erik', answerText: 'That the collect is captured' };
-  const FADE_QUIZ = { questionHint: 'Galway, 19 degrees', answerText: 'Rain: about 10 dB of attenuation' };
+  const FADE_QUIZ = { questionHint: 'Galway, 19 degrees', answerText: 'Rain: about 6 dB of attenuation' };
 
   const finishFade = async () => {
     await missionControl.selectGroundStation('GW-01');

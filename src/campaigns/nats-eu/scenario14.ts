@@ -12,7 +12,8 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *
  * A deep low crosses Ireland. Real Ku rain fade (phase 16, E5) sits on Galway
  * for the customer's priority-1 MERIDIAN-SAR-2 collect at 11:12: 30 mm/h on
- * a 19 degree pass is about 10 dB of path attenuation at 11.7 GHz, so the
+ * a 19 degree pass is about 6 dB of path attenuation at 11.7 GHz plus about
+ * 5 dB of sky-noise rise, a 10 dB C/N drop against 4.5 dB of margin, so the
  * collect cannot close from GW-01 and is reallocated to SH-02, which has sky,
  * and flown FROM the Shetland console. Galway is armed anyway so the operator
  * can watch the fade eat the same pass live. Behind the rain the front turns
@@ -199,14 +200,14 @@ export const natsEuScenario14Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'A 30 mm/h rain cell sits on a 19 degree pass at 11.7 GHz. About how big is the fade?',
             options: [
-              "Several dB, about 10 here: the link peaks near 8.5 dB clear, so the collect won't close from Galway",
-              'A fraction of a dB, as at C-band in Vermont: the link peaks near 8.5 dB clear, so the collect closes',
-              'About 1 dB, since rain only matters above 20 GHz: the link peaks near 8.5 dB clear, so the collect closes',
+              "Several dB, about 6 here, and the warmer sky costs as much again: the link peaks near 9 dB clear, so the collect won't close from Galway",
+              'A fraction of a dB, as at C-band in Vermont: the link peaks near 9 dB clear, so the collect closes',
+              'About 1 dB, since rain only matters above 20 GHz: the link peaks near 9 dB clear, so the collect closes',
               "Total, since rain blocks Ku entirely at 30 mm/h: the collect won't close from anywhere, whatever the link peaks at",
             ],
             correctIndex: 0,
             explanation:
-              "Rain attenuation rises steeply with frequency: a tenth of a dB at 4 GHz becomes whole decibels at 12 GHz, and a low pass drags the beam through more of the rain. That's about 10 dB here, against a link that only peaks at 8.5 dB, so the collect can't close from Galway. The rain also warms the sky, which adds noise on top. The collect is twelve minutes away and the shift clock starts now.",
+              "Rain attenuation rises steeply with frequency: a tenth of a dB at 4 GHz becomes whole decibels at 12 GHz, and a low pass drags the beam through more of the rain. That's about 6 dB here, and the rain also warms the sky, which raises the noise by about 5 dB more. Together that takes 10 dB off a link that only peaks near 9 dB, when the demodulator needs about 4 dB to lock, so the collect can't close from Galway. The collect is twelve minutes away and the shift clock starts now.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -582,14 +583,14 @@ export const natsEuScenario14Data: ScenarioData = {
             question:
               'At Galway, 19 degrees, 30 mm/h, the satellite Shetland is decoding at about 12.5 dB reads about -1 dB at the peak of the fade, with no lock, even though the pedestal is tracking cleanly. Where did the rest of the signal go?',
             options: [
-              'Rain: about 10 dB of attenuation along the slant path through the cell, plus a warmer sky raising the noise temperature',
+              'Rain: about 6 dB of attenuation along the slant path through the cell, plus a warmer sky raising the noise by about 5 dB',
               'Pointing: rain on the reflector defocuses the beam, and at 19 degrees the pedestal is chasing a low, fast target',
               'The LNB: water in the feed has raised its noise figure, and with the heater off the horn has been filling since 11:01',
               'Doppler: the demodulator lost the carrier in the rain, and at 19 degrees the range rate is near its highest of the pass',
             ],
             correctIndex: 0,
             explanation:
-              'The pointing is fine, because the pedestal is tracking cleanly, so the loss is rain. The clear-sky C/N for this geometry was only about 8.5 dB to begin with, and the slant path through the cell is 7.7 km. In ITU-R P.838, specific attenuation goes as k times the rain rate to the power alpha, and at 12 GHz k is a hundred times what it was at 4 GHz. A low pass makes it worse twice, with a longer path through the rain and less clear-sky margin to spend.',
+              'The pointing is fine, because the pedestal is tracking cleanly, so the loss is rain. The clear-sky C/N for this geometry was only about 9 dB to begin with, and the demodulator needs about 4 dB to lock, and the slant path through the cell is 7.7 km. In ITU-R P.838, specific attenuation goes as k times the rain rate to the power alpha, and at 12 GHz k is a hundred times what it was at 4 GHz. A low pass makes it worse twice, with a longer path through the rain and less clear-sky margin to spend.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -630,7 +631,7 @@ export const natsEuScenario14Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
-              '11:10Z MERIDIAN-SAR-2 (NMW P1 collect): reallocated to SH-02 before AOS, decoded at 34 deg with margin. GW-01 window flown unattended for the record: 30 mm/h rain, 19 deg, C/N faded to about -1 dB, no lock at the peak (about 10 dB of rain attenuation). Customer informed: collect captured.',
+              '11:10Z MERIDIAN-SAR-2 (NMW P1 collect): reallocated to SH-02 before AOS, decoded at 34 deg with margin. GW-01 window flown unattended for the record: 30 mm/h rain, 19 deg, C/N faded to about -1 dB, no lock at the peak (about 6 dB of rain attenuation plus about 5 dB of sky-noise rise). Customer informed: collect captured.',
           },
           mustMaintain: false,
         },

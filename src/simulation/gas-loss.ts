@@ -104,7 +104,8 @@ export function clearGasTables(): void {
  */
 export function gasAttenuationDb(frequencyHz: number, elevationDeg: number, stationHeightKm = 0, surfaceWaterVapourGm3 = GAS_SURFACE_WATER_VAPOUR_GM3): number {
   if (!Number.isFinite(frequencyHz) || frequencyHz <= 0) throw new RangeError(`gas attenuation needs a positive frequency, got ${frequencyHz}`);
-  if (!Number.isFinite(surfaceWaterVapourGm3) || surfaceWaterVapourGm3 < 0) throw new RangeError(`gas attenuation needs a non-negative water-vapour density, got ${surfaceWaterVapourGm3}`);
+  if (!Number.isFinite(surfaceWaterVapourGm3) || surfaceWaterVapourGm3 < 0)
+    throw new RangeError(`gas attenuation needs a non-negative water-vapour density, got ${surfaceWaterVapourGm3}`);
   if (!(elevationDeg >= -1e-9 && elevationDeg <= 90 + 1e-9)) throw new RangeError(`gas attenuation elevation must be 0-90 deg, got ${elevationDeg}`);
   if (frequencyHz < GAS_MIN_FREQUENCY_HZ - GAS_FREQUENCY_STEP_HZ) return 0;
   if (frequencyHz > GAS_MAX_FREQUENCY_HZ) throw new RangeError(`gas attenuation frequency above P.676-13 limit, got ${frequencyHz} Hz`);

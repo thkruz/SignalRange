@@ -64,6 +64,7 @@ Someone is jamming allied satellites. Find them using geolocation and advanced R
 # 1. Clone the repository
 git clone https://github.com/thkruz/SignalRange.git
 cd SignalRange
+git submodule update --init lib/rftk   # RF math library (public, required)
 
 # 2. Install dependencies
 pnpm install
@@ -81,6 +82,10 @@ pnpm run dev
 > **Note:** `src/private` is an optional, private git submodule (plans, design docs and internal
 > notes). Contributors do not need it and the build never reads it. Clone without
 > `--recurse-submodules`, or ignore the "permission denied" from that one submodule if you do.
+>
+> `lib/rftk` is required: it is [rftk](https://github.com/thkruz/rftk), the AGPL RF mathematics
+> library (propagation, link budgets, noise), imported as `@rftk`. Numerical changes are made and
+> validated in rftk, then adopted here by bumping the submodule pointer.
 
 The app will be available at `http://localhost:3000` (or the port shown in terminal).
 

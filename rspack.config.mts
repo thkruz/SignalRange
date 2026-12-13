@@ -57,6 +57,7 @@ const config: rspack.Configuration = {
     extensions: ['.ts', '.js'],
     alias: {
       '@app': path.resolve(__dirname, 'src'),
+      '@rftk': path.resolve(__dirname, 'lib/rftk/src/index.ts'),
       '@engine': path.resolve(__dirname, 'src/engine'),
       '@private': PRIVATE_APP_DIR,
       // External plugin clones (see scripts/plugin). The generated manifest

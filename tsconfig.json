@@ -21,6 +21,9 @@
       "@plugins-external/*": [
         "./src/plugins-external/*"
       ],
+      "@rftk": [
+        "./lib/rftk/src/index.ts"
+      ],
     },
     "moduleResolution": "bundler",
     "strict": false,

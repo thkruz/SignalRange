@@ -97,6 +97,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@app': path.resolve(__dirname, './src'),
+      '@rftk': path.resolve(__dirname, './lib/rftk/src/index.ts'),
       '@engine': path.resolve(__dirname, './src/engine'),
       '@plugins-external': path.resolve(__dirname, './src/plugins-external'),
     },

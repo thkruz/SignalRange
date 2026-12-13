@@ -10,6 +10,12 @@ inputs:
 runs:
   using: 'composite'
   steps:
+    # Workflows check out with submodules: false because src/private (Pro) is private.
+    # rftk (lib/rftk) is public AGPL and is part of the build, so fetch it explicitly.
+    - name: Fetch rftk submodule
+      shell: bash
+      run: git submodule update --init --depth 1 lib/rftk
+
     # pnpm must be on PATH before setup-node, otherwise `cache: pnpm` cannot
     # resolve the store directory. Version comes from `packageManager` in
     # package.json, so it stays in lockstep with local development.

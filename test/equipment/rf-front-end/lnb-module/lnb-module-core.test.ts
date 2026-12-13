@@ -449,6 +449,22 @@ describe('LNBModuleCore', () => {
 
       expect(lnbModule.state.noiseTemperature).toBe(290);
     });
+
+    it('does not move with the gain trim: the trim sits after the LNA (phase 51, DEV-NOISE-09)', () => {
+      // Friis with a fixed 40 dB front end: T = 290 (F_lna + (F_mix - 1) / G_fe - 1), NF 0.6 dB and 16 dB
+      const expectedK = 290 * (10 ** 0.06 + (10 ** 1.6 - 1) / 1e4 - 1); // 44.09 K
+      lnbModule.state.lnaNoiseFigure = 0.6;
+      lnbModule.state.mixerNoiseFigure = 16;
+      for (const gain of [65, 40, 20, 0]) {
+        lnbModule.handleGainChange(gain);
+        // The readout eases 0.5 % per update toward its target: 2000 updates leave 4e-5 of any step
+        for (let i = 0; i < 2000; i++) {
+          advanceSimTime(1000);
+          lnbModule.update();
+        }
+        expect(lnbModule.state.noiseTemperature).toBeCloseTo(expectedK, 1);
+      }
+    });
   });
 
   describe('sync', () => {

@@ -904,12 +904,12 @@ export const scenario2Data: ScenarioData = {
             options: [
               'Gain reads 65 dB, the factory default after power-up',
               'Noise temperature reads 0 K, so the LNB adds no noise at all',
-              'LOCK shows LOCKED and noise temperature is back near 43 K',
+              'LOCK shows LOCKED and noise temperature is back near 44 K',
               'The beacon appears on the analyzer, so the LNB panel can be ignored',
             ],
             correctIndex: 2,
             explanation:
-              'LOCK confirms the LNB local oscillator is locked to the GPSDO 10 MHz reference, so the downconversion lands on frequency. Noise temperature back near its normal 43 K shows the LNB is amplifying cleanly. Both readouts are on the LNB card, and the gain should read 60 dB after your change, not the 65 dB factory default.',
+              'LOCK confirms the LNB local oscillator is locked to the GPSDO 10 MHz reference, so the downconversion lands on frequency. Noise temperature back near its normal 44 K shows the LNB is amplifying cleanly. Both readouts are on the LNB card, and the gain should read 60 dB after your change, not the 65 dB factory default.',
             pointPenalty: 10,
             preserveOptionOrder: true,
           },

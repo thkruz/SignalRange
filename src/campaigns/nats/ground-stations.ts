@@ -104,7 +104,7 @@ export const vermontGroundStation = {
         mixerNoiseFigure: 16.0, // dB
         noiseTemperature: 43, // K - stable
         // Same LNB model as ME-02 (phase 27): a power cycle costs 90 s of warm-up.
-        // At start the LNB is already warm (noise 43 K, 28 degC), so this only
+        // At start the LNB is already warm (noise 44 K, 28 degC), so this only
         // bites after the operator cycles it
         noiseTemperatureStabilizationTime: 90, // seconds
         isExtRefLocked: true, // Locked to GPSDO 10 MHz

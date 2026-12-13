@@ -280,14 +280,14 @@ export const scenario1Data: ScenarioData = {
           params: {
             question: 'What is the LNB noise temperature reading, and is it within spec?',
             options: [
-              '43K - within spec (good receive sensitivity)',
+              '44 K - within spec (good receive sensitivity)',
               '150K - above spec (degraded receive sensitivity)',
               '290K - far above spec (major receiver problem)',
               'No reading - the LNB is offline or unpowered',
             ],
             correctIndex: 0,
             explanation:
-              'The LNB noise temperature of 43K is excellent, because a lower noise temperature means better receive sensitivity. Anything under 100K is acceptable for C-band, so 150K would already be a degraded LNB, and 290K would be a major problem.',
+              'The LNB noise temperature of 44 K is excellent, because a lower noise temperature means better receive sensitivity. Anything under 100K is acceptable for C-band, so 150K would already be a degraded LNB, and 290K would be a major problem.',
             pointPenalty: 10,
           },
           mustMaintain: false,

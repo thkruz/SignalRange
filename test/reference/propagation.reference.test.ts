@@ -1,6 +1,6 @@
 /**
  * Propagation reference cases (phase 19.1): free-space loss, ITU-R P.838-3
- * specific rain attenuation, ITU-R P.618-13 rain attenuation along the slant
+ * specific rain attenuation, ITU-R P.618-14 rain attenuation along the slant
  * path, ITU-R P.676-13 gaseous attenuation. Values from the Recommendations
  * and the ITU software validation examples (`data/README.md`).
  */
@@ -8,6 +8,8 @@
 import { vi } from 'vitest';
 import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore } from '../../src/equipment/antenna/antenna-core';
+import { LinkBudgetManager } from '../../src/link-budget/link-budget-manager';
+import { annualRainLossDb, specificRainDbPerKm } from '../../src/simulation/rain-loss';
 import { expectWithinAbs, expectWithinRel, fsplDb, readItuCsv, referenceCase } from './reference-helpers';
 
 vi.mock('../../src/simulation/simulation-manager', () => ({
@@ -48,16 +50,6 @@ class ReferenceAntenna extends AntennaCore {
   gas(frequencyHz: number, elevationDeg: number): number {
     return (this as unknown as { calculateAtmosphericLoss_: (f: number, el: number) => number }).calculateAtmosphericLoss_(frequencyHz, elevationDeg);
   }
-
-  rain(frequencyHz: number, rainRate: number, elevationDeg: number): number {
-    this.updateRainRate(rainRate);
-    return this.rainAttenuation_dB(frequencyHz, elevationDeg);
-  }
-
-  /** Specific attenuation (dB/km) the engine uses: zenith path through its 2.5 km layer, no reduction */
-  gamma(frequencyHz: number, rainRate: number): number {
-    return this.rain(frequencyHz, rainRate, 90) / 2.5;
-  }
 }
 
 const antenna = new ReferenceAntenna(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER, {}, 1, 1);
@@ -86,11 +78,11 @@ describe('ITU-R P.838-3 specific rain attenuation', () => {
   ];
 
   for (const row of table5) {
-    referenceCase(`k_H at ${row.fGHz} GHz matches Table 5 within 2 %`, 'DEV-PROP-01', () => {
-      expectWithinRel(antenna.gamma(row.fGHz * 1e9, 1), row.kH, 0.02);
+    referenceCase(`k_H at ${row.fGHz} GHz matches Table 5 within 2 %`, undefined, () => {
+      expectWithinRel(specificRainDbPerKm(row.fGHz, 1, 0, 0), row.kH, 0.02);
     });
-    referenceCase(`alpha_H at ${row.fGHz} GHz matches Table 5 within 0.01`, 'DEV-PROP-01', () => {
-      const alpha = Math.log10(antenna.gamma(row.fGHz * 1e9, 10) / antenna.gamma(row.fGHz * 1e9, 1));
+    referenceCase(`alpha_H at ${row.fGHz} GHz matches Table 5 within 0.01`, undefined, () => {
+      const alpha = Math.log10(specificRainDbPerKm(row.fGHz, 10, 0, 0) / specificRainDbPerKm(row.fGHz, 1, 0, 0));
       expectWithinAbs(alpha, row.alphaH, 0.01);
     });
   }
@@ -98,22 +90,49 @@ describe('ITU-R P.838-3 specific rain attenuation', () => {
   // ITU validation examples: gamma_R for the path's polarization tilt and elevation
   // The file repeats each case per site; keep the distinct (f, R, el) rows
   const rows = readItuCsv('ITURP838-3_rain_specific_attenuation.csv').filter((r, i, all) => all.findIndex((o) => o.f === r.f && o.R === r.R && o.el === r.el) === i);
-  referenceCase(`gamma_R within 5 % on all ${rows.length} validation cases (14.25 and 29 GHz, tilted paths)`, 'DEV-PROP-01', () => {
+  referenceCase(`gamma_R within 5 % on all ${rows.length} validation cases (14.25 and 29 GHz, tilted paths)`, undefined, () => {
     for (const row of rows) {
-      expectWithinRel(antenna.gamma(row.f * 1e9, row.R), row.gamma_r, 0.05);
+      expectWithinRel(specificRainDbPerKm(row.f, row.R, row.el, row.tau), row.gamma_r, 0.05);
     }
   });
 });
 
-describe('ITU-R P.618-13 rain attenuation exceeded 0.01 % of the year', () => {
-  // At p = 0.01 % the method takes the site's R0.01 directly, which is what the
-  // engine's instantaneous rain rate stands for.
-  const rows = readItuCsv('ITURP618-13_A_rain.csv').filter((r) => r.p === 0.01);
-
-  referenceCase(`A0.01 within 15 % on all ${rows.length} validation sites (14.25 and 29 GHz)`, 'DEV-PROP-01', () => {
+describe('P.618-14 annual rain attenuation, section 2.2.1.1', () => {
+  // Independent SG3 validation data in test/reference/data. Recover the rain
+  // height from the supplied geometric slant length, never from expected loss.
+  const rows = readItuCsv('ITURP618-13_A_rain.csv');
+  it('reproduces the published slant-path examples across sites and exceedance percentages', () => {
     for (const row of rows) {
-      expectWithinRel(antenna.rain(row.f * 1e9, row.R001, row.el), row.A_rain, 0.15);
+      const predicted = annualRainLossDb({
+        frequencyGHz: row.f,
+        latitudeDeg: row.lat,
+        elevationDeg: row.el,
+        tiltDeg: row.tau,
+        rainRate001MmH: row.R001,
+        percent: row.p,
+        stationHeightKm: row.hs,
+        rainHeightKm: row.hs + row.Ls * Math.sin((row.el * Math.PI) / 180),
+      });
+      expectWithinAbs(predicted, row.A_rain, 0.001);
     }
+  });
+  // CG-3M3J-13-ValEx-Rev8.3.0, 'P.618-14 A_Rain', C29:U29 (U29 is Ap in dB).
+  it('charges the published London 14.25 GHz rain allowance to the downlink budget', () => {
+    const inputs = { eirpDbm: 60, fsplDb: 195, rxGainDbi: 45, systemNoiseTempK: 100, bandwidthHz: 1e6 };
+    const wet = LinkBudgetManager.computeCNRDb({
+      ...inputs,
+      rainClimate: {
+        frequencyGHz: 14.25,
+        elevationDeg: 31.07699124,
+        tiltDeg: 0,
+        latitudeDeg: 51.5,
+        rainRate001MmH: 26.48052,
+        percent: 0.01,
+        stationHeightKm: 0.031382984,
+        rainHeightKm: 2.45273333333333,
+      },
+    });
+    expectWithinAbs(LinkBudgetManager.computeCNRDb(inputs) - wet, 6.79807226654774, 0.001);
   });
 });
 

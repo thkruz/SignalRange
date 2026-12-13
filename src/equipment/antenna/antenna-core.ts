@@ -19,6 +19,7 @@ import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
 import { Degrees } from 'ootk';
+import { specificRainDbPerKm } from '../../simulation/rain-loss';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
 import { type AntennaConfigId, AntennaRegistry } from './antenna-registry';
@@ -214,10 +215,6 @@ export interface AntennaState {
  * UI implementations extend this class and implement DOM-specific methods
  */
 export abstract class AntennaCore extends BaseEquipment {
-  /** ITU-R P.838-3 rain coefficients (H pol) sampled at these frequencies, GHz */
-  private static readonly RAIN_COEFF_F_GHZ = [1, 2, 4, 6, 8, 10, 12, 15, 20, 25, 30, 40];
-  private static readonly RAIN_COEFF_K = [0.0000387, 0.000154, 0.00065, 0.00175, 0.00454, 0.0101, 0.0188, 0.0367, 0.0751, 0.124, 0.187, 0.35];
-  private static readonly RAIN_COEFF_ALPHA = [0.912, 0.963, 1.121, 1.308, 1.327, 1.276, 1.217, 1.154, 1.099, 1.061, 1.021, 0.939];
   /** Mean rain height above the station for the mid/high-latitude sites in play, km */
   private static readonly RAIN_HEIGHT_KM = 2.5;
   /** Representative frequency per band for the rain-fade alarm */
@@ -1504,12 +1501,9 @@ export abstract class AntennaCore extends BaseEquipment {
   /**
    * Rain attenuation (dB) along the current slant path at frequency `f_Hz`.
    *
-   * ITU-R P.838 specific attenuation gamma = k * R^alpha (dB/km), coefficients
-   * interpolated log-log over 1-40 GHz (horizontal polarisation, the worse
-   * case), times an effective path length through a 2.5 km rain layer with the
-   * P.618 horizontal reduction factor. Typical results: 25 mm/h at 12 GHz is
-   * about 4 dB at 30 deg elevation and 8 dB at 10 deg; the same rain at 4 GHz
-   * is a tenth of a dB, which is why Campaign 1's C-band links never cared.
+   * Instantaneous scenario rain cell: P.838-3 specific loss and the authored
+   * weather model's finite-cell path factor. The rain rate comes from the
+   * mission clock. Annual exceedance predictions use annualRainLossDb.
    */
   rainAttenuation_dB(f_Hz: number, elevation_deg: number = this.state.elevation): number {
     const R = this.state.rainRate_mmh;
@@ -1518,17 +1512,9 @@ export abstract class AntennaCore extends BaseEquipment {
     }
 
     const fGHz = Math.min(40, Math.max(1, f_Hz / 1e9));
-    const F = AntennaCore.RAIN_COEFF_F_GHZ;
-    let i = 0;
-    while (i < F.length - 2 && fGHz > F[i + 1]) {
-      i++;
-    }
-    const t = (Math.log(fGHz) - Math.log(F[i])) / (Math.log(F[i + 1]) - Math.log(F[i]));
-    const k = Math.exp(Math.log(AntennaCore.RAIN_COEFF_K[i]) + t * (Math.log(AntennaCore.RAIN_COEFF_K[i + 1]) - Math.log(AntennaCore.RAIN_COEFF_K[i])));
-    const alpha = AntennaCore.RAIN_COEFF_ALPHA[i] + t * (AntennaCore.RAIN_COEFF_ALPHA[i + 1] - AntennaCore.RAIN_COEFF_ALPHA[i]);
-    const gamma_dB_km = k * R ** alpha;
-
-    const elRad = (Math.max(5, elevation_deg) * Math.PI) / 180;
+    const elevation = Math.min(90, Math.max(5, elevation_deg));
+    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation, 0);
+    const elRad = (elevation * Math.PI) / 180;
     const slantKm = AntennaCore.RAIN_HEIGHT_KM / Math.sin(elRad);
     const groundKm = slantKm * Math.cos(elRad);
     const reduction = 1 / (1 + groundKm / (35 * Math.exp(-0.015 * R)));

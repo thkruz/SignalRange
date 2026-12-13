@@ -64,6 +64,7 @@ import { sandboxData } from '@app/scenarios/sandbox';
 import { Rng, resolveScenarioSeed } from '@app/simulation/rng';
 import type { ConstellationRef } from '@app/simulation/satellite-registry';
 import type { Degrees } from 'ootk';
+import type { LinkBudgetConfig } from './link-budget/link-budget-manager';
 import { ScenarioData } from './ScenarioData';
 
 declare global {
@@ -312,21 +313,7 @@ export interface SimulationSettings {
   // corresponding manager modules (kept inline to avoid an import cycle).
 
   /** M1: link-budget / EIRP planning console. Starts LinkBudgetManager. */
-  linkBudget?: {
-    label?: string;
-    /**
-     * Ground-truth C/N (dB) the correct worksheet must yield; absent = the engine's clear-sky C/N (Phase 19.2).
-     * When the operator fills in the optional uplink half (Phase 19.3) the composite C/N is graded against it,
-     * so author the composite for a transponded link and the downlink C/N for a direct one.
-     */
-    expectedCNRDb?: number;
-    /** Tolerance (dB) for accepting the operator's computed C/N (default 1.0) */
-    toleranceDb?: number;
-    /** Demod C/N threshold (dB) the margin is measured against */
-    thresholdCNRDb: number;
-    /** Required margin (dB) above threshold for acceptance (default 3) */
-    requiredMarginDb?: number;
-  };
+  linkBudget?: LinkBudgetConfig;
 
   /** M2/M5: LEO uplink ops + command-link key ops. Starts CommandingManager. */
   commanding?: {

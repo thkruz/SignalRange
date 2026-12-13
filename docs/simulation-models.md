@@ -14,8 +14,8 @@ to show how far the engine is from each reference.
 | Quantity | Engine | Implements | Standard | Reference case | Deviation |
 |---|---|---|---|---|---|
 | Free-space path loss | `AntennaCore.calculateFreeSpacePathLoss_` | 32.45 + 20 log d_km + 20 log f_MHz | ITU-R P.525 | `propagation`: 3 cases, pass | |
-| Specific rain attenuation γ | `specificRainDbPerKm` | Frequency, path elevation and polarisation tilt | P.838-3 | Table 5 and SG3 specific attenuation examples | |
-| Annual slant-path rain attenuation | `annualRainLossDb` in the link budget | Site height, rain height, R0.01, geometry and annual exceedance percentage | P.618-14 §2.2.1.1 | SG3 London case and multi-site regression data | |
+| Specific rain attenuation γ | `specificRainDbPerKm` | Frequency, path elevation and polarisation tilt | P.838-3 (rftk) | Table 5 and SG3 specific attenuation examples; rftk SG3 8.3.0 workbook | |
+| Annual slant-path rain attenuation | `annualRainLossDb` in the link budget | Site height, rain height, R0.01, geometry and annual exceedance percentage | P.618-14 §2.2.1.1 (rftk) | SG3 London case and multi-site regression data; rftk SG3 8.3.0 workbook | |
 | Live rain fade | `AntennaCore.rainAttenuation_dB` | Instantaneous rate over a finite rain cell | Scenario weather | Galway Atlantic Low | DEV-PROP-01 |
 | Rain rate over time | `WeatherManager.rainRateAt` | trapezoid, severity defaults 4/12/30/50 mm/h | (authored weather) | | |
 | Gaseous attenuation | `AntennaCore.calculateAtmosphericLoss_` | piecewise-linear zenith loss × min(csc el, 3) | ITU-R P.676-13 | `propagation`: 11 validation slant paths | DEV-PROP-03 |

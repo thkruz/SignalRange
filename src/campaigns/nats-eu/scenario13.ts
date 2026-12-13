@@ -912,16 +912,16 @@ export const natsEuScenario13Data: ScenarioData = {
           description: 'Shetland Baseline Read',
           params: {
             character: Character.SYSTEM,
-            question: 'Shetland peaks near 12 dB at 32 degrees and 694 km with a 60 K LNB, while Galway gave 7 dB at 28 degrees and 762 km. Is Shetland the better station?',
+            question: 'Shetland peaks near 13 dB at 32 degrees and 694 km with a 60 K LNB, while Galway gave 7 dB at 28 degrees and 762 km. Is Shetland the better station?',
             options: [
               'No: 20 log(762 / 694) is 0.8 dB of geometry, so the rest of the gap is the Galway LNB',
-              'Yes: 5 dB better on the same class of satellite is a better station, whatever the geometry says',
+              'Yes: 6 dB better on the same class of satellite is a better station, whatever the geometry says',
               'Unknown: SAR-3 and SAR-1 are different spacecraft, so 762 km against 694 km is not the same pass',
               'No: Shetland is reading high because its 60 K LNB is cold, so the number will settle once it warms',
             ],
             correctIndex: 0,
             explanation:
-              'Shetland is a healthy station at its geometry, and Galway is a degraded one at its own. The difference in range explains only 0.8 dB of the 5 dB gap, so the rest is the Galway LNB. A site is underperforming only when its number is worse than its geometry predicts. Two measurements from two sites on one class of satellite make a trend report and not an opinion.',
+              'Shetland is a healthy station at its geometry, and Galway is a degraded one at its own. The difference in range explains only 0.8 dB of the 6 dB gap, so the rest is the Galway LNB. A site is underperforming only when its number is worse than its geometry predicts. Two measurements from two sites on one class of satellite make a trend report and not an opinion.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -962,7 +962,7 @@ export const natsEuScenario13Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Recommendation',
             documentLine:
-              'Recommendation: (1) Ops note - passes above ~80 deg carry a culmination outage, not a fault. (2) GW-01 derated 4 dB until LNB replaced; priority collects to SH-02 (13:52Z SAR-3 collect flown from SH-02, peak C/N ~12 dB at 32 deg). (3) Maintenance ticket: GW-01 LNB, noise temperature 250 K vs 60 K survey.',
+              'Recommendation: (1) Ops note - passes above ~80 deg carry a culmination outage, not a fault. (2) GW-01 derated 4 dB until LNB replaced; priority collects to SH-02 (13:52Z SAR-3 collect flown from SH-02, peak C/N ~13 dB at 32 deg). (3) Maintenance ticket: GW-01 LNB, noise temperature 250 K vs 60 K survey.',
           },
           mustMaintain: false,
         },

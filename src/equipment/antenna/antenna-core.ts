@@ -9,6 +9,7 @@ import { Events } from '@app/events/events';
 import { InterferenceManager } from '@app/interference/interference-manager';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { SignalOrigin } from '@app/signal-origin';
+import { gasAttenuationDb } from '@app/simulation/gas-loss';
 import { geoSlantRangeKm } from '@app/simulation/geo-geometry';
 import { noiseFigureToK, noiseRiseDb, noiseRiseToK, type SystemNoise, systemNoiseTemperature, thermalNoiseDbm } from '@app/simulation/noise-model';
 import { freeSpacePathLossDb, groundPath } from '@app/simulation/rf-geometry';
@@ -230,7 +231,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * GroundStation; required only for terrestrial-emitter reception (E1) -
    * without it the antenna simply hears no ground emitters, as before.
    */
-  protected stationLocation_: { latitude: number; longitude: number; elevationM: number } | null = null;
+  protected stationLocation_: { latitude: number; longitude: number; elevationM: number; surfaceWaterVapourGm3?: number } | null = null;
   /** Same location as an orbital observer; null until the station attaches */
   protected stationObserver_: OrbitalObserver | null = null;
   /** Phase 29 D8: the feed has been set to its target's skew once (seedPolarizationFromSlot_) */
@@ -2025,8 +2026,8 @@ export abstract class AntennaCore extends BaseEquipment {
     return isAntennaRepositioning(this.state);
   }
 
-  attachStationLocation(latitude: number, longitude: number, elevationM = 0): void {
-    this.stationLocation_ = { latitude, longitude, elevationM };
+  attachStationLocation(latitude: number, longitude: number, elevationM = 0, surfaceWaterVapourGm3?: number): void {
+    this.stationLocation_ = { latitude, longitude, elevationM, surfaceWaterVapourGm3 };
     this.stationObserver_ = observerFromLocation({ latitude, longitude, elevation: elevationM });
   }
 
@@ -2501,41 +2502,13 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   /**
-   * Calculate atmospheric loss in dB
-   * Accounts for atmospheric absorption, primarily from oxygen and water vapor
-   * Frequency dependent - higher at higher frequencies
-   * Elevation angle dependent - more atmosphere at low angles
-   *
-   * Simplified model for clear sky conditions
+   * Clear-sky gaseous attenuation in dB: ITU-R P.676-13 Annex 1 slant path from the ground station's height above
+   * mean sea level (0 km when no station location is attached) to space, P.835-6 reference atmosphere with the global
+   * mean 7.5 g/m^3 surface water vapour unless the station sets `surfaceWaterVapourGm3`. Tabulated per (frequency, height) and interpolated in elevation, see
+   * `src/simulation/gas-loss.ts`. Throws RangeError for elevations outside 0-90 degrees.
    */
   private calculateAtmosphericLoss_(frequencyHz: number, elevationAngleDeg: number = 45): number {
-    const frequencyGhz = frequencyHz / 1e9;
-
-    // Zenith attenuation (overhead path) varies by frequency
-    let zenithAttenuation = 0;
-
-    if (frequencyGhz < 1) {
-      zenithAttenuation = 0.01; // Very low at low frequencies
-    } else if (frequencyGhz < 10) {
-      // L-band to X-band: minimal atmospheric loss
-      zenithAttenuation = 0.02 + (frequencyGhz - 1) * 0.005;
-    } else if (frequencyGhz < 20) {
-      // Ku-band: moderate atmospheric loss
-      zenithAttenuation = 0.1 + (frequencyGhz - 10) * 0.02;
-    } else {
-      // Ka-band and above: significant atmospheric loss
-      zenithAttenuation = 0.3 + (frequencyGhz - 20) * 0.05;
-    }
-
-    // Elevation angle factor: lower elevation = more atmosphere
-    // sec(θ) approximation for slant path through atmosphere
-    const elevationRad = (elevationAngleDeg * Math.PI) / 180;
-    const slantPathFactor = 1 / Math.sin(elevationRad);
-
-    // Total atmospheric loss
-    const atmosphericLoss = zenithAttenuation * Math.min(slantPathFactor, 3); // Cap at 3x for low angles
-
-    return atmosphericLoss;
+    return gasAttenuationDb(frequencyHz, elevationAngleDeg, (this.stationLocation_?.elevationM ?? 0) / 1000, this.stationLocation_?.surfaceWaterVapourGm3);
   }
 
   /**

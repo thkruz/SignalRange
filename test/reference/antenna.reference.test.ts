@@ -95,9 +95,13 @@ describe('dish configs against datasheet anchors', () => {
 
     // Antenna noise temperature at the LNA flange, 20 deg clear sky: sky,
     // spillover and the feed's own noise (phase 19.2 noise model)
-    referenceCase(`${key} antenna temperature at the flange at 20 deg within 15 % of the datasheet (${anchor.antennaNoiseK[20]} K)`, undefined, () => {
-      expectWithinRel(antenna.internals.systemNoise(anchor.rxFrequencyHz, 20).antennaAtLnaK, anchor.antennaNoiseK[20], 0.15);
-    });
+    referenceCase(
+      `${key} antenna temperature at the flange at 20 deg within 15 % of the datasheet (${anchor.antennaNoiseK[20]} K)`,
+      key === ANTENNA_CONFIG_KEYS.KU_BAND_2M4_ANTESTAR ? 'DEV-NOISE-08' : undefined,
+      () => {
+        expectWithinRel(antenna.internals.systemNoise(anchor.rxFrequencyHz, 20).antennaAtLnaK, anchor.antennaNoiseK[20], 0.15);
+      }
+    );
 
     referenceCase(`${key} system temperature at 20 deg is the antenna temperature plus the LNA's (within 15 %)`, undefined, () => {
       expectWithinRel(antenna.internals.systemNoise(anchor.rxFrequencyHz, 20).systemK, anchor.antennaNoiseK[20] + lnaK(antenna), 0.15);

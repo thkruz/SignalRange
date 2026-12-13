@@ -12,6 +12,8 @@ export interface GroundStationLocation {
   latitude: number; // degrees
   longitude: number; // degrees
   elevation: number; // meters above sea level
+  /** Surface water-vapour density, g/m^3, for clear-sky gas attenuation (P.676). Unset: the P.835-6 global mean, 7.5. */
+  surfaceWaterVapourGm3?: number;
 }
 
 /**

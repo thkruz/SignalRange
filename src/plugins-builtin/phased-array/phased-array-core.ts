@@ -363,8 +363,8 @@ export class PhasedArrayCore extends AntennaCore {
     return zone ? zone.contains(this.normalizedAzimuth, this.state.elevation) : false;
   }
 
-  override attachStationLocation(latitude: number, longitude: number, elevationM = 0): void {
-    super.attachStationLocation(latitude, longitude, elevationM);
+  override attachStationLocation(latitude: number, longitude: number, elevationM = 0, surfaceWaterVapourGm3?: number): void {
+    super.attachStationLocation(latitude, longitude, elevationM, surfaceWaterVapourGm3);
     this.geoZone_ = null;
     this.geoZoneKey_ = '';
     this.scheduler_.invalidate();

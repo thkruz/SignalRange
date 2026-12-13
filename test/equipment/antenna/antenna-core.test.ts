@@ -1922,12 +1922,13 @@ describe('AntennaCore', () => {
       expect(loss).toBeGreaterThan(0.5);
     });
 
-    it('should cap path factor at low elevations', () => {
+    it('should follow the uncapped P.676-13 slant path towards the horizon', () => {
       const lossLow = antenna.testCalculateAtmosphericLoss(4e9, 5);
       const lossVeryLow = antenna.testCalculateAtmosphericLoss(4e9, 1);
 
-      // Both should be similar due to capping
-      expect(lossVeryLow / lossLow).toBeLessThan(2);
+      // Annex 1 has no 3x cap: 1 degree is about 3x the 5 degree loss at 4 GHz (about 0.3 dB against 0.1 dB).
+      expect(lossVeryLow / lossLow).toBeGreaterThan(2);
+      expect(lossVeryLow / lossLow).toBeLessThan(5);
     });
   });
 

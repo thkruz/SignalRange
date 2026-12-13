@@ -405,7 +405,8 @@ export class IQConstellationAdapter {
           { i: 0.707, q: -0.707 },
         ];
       case '16QAM': {
-        const v = 0.33;
+        // Unit average energy: levels +-1/sqrt(10), +-3/sqrt(10) (Proakis, E_avg = 10 d^2), matching the noise sigma
+        const v = 1 / Math.sqrt(10);
         const points: { i: number; q: number }[] = [];
         for (let ii = -1.5; ii <= 1.5; ii++) {
           for (let qq = -1.5; qq <= 1.5; qq++) {

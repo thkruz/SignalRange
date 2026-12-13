@@ -1,3 +1,6 @@
 [submodule "src/private"]
 	path = src/private
 	url = git@github.com:thkruz/signal-range-private.git
+[submodule "lib/rftk"]
+	path = lib/rftk
+	url = https://github.com/thkruz/rftk.git

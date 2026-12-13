@@ -23,6 +23,7 @@
 
 import { ScenarioManager } from '@app/scenario-manager';
 import type { LinkBudgetSnapshot } from '@app/sync/manager-state-types';
+import { annualRainLossDb, type RainClimatePath } from '../simulation/rain-loss';
 
 /** Boltzmann constant, J/K */
 const BOLTZMANN_J_PER_K = 1.380649e-23;
@@ -31,6 +32,8 @@ const BOLTZMANN_DBW_PER_K_HZ = 10 * Math.log10(BOLTZMANN_J_PER_K);
 
 /** settings.linkBudget */
 export interface LinkBudgetConfig {
+  /** Annual design case with an independently specified wet C/N grading target. */
+  rainDesign?: { downlink?: RainClimatePath; uplink?: RainClimatePath; expectedCNRDb: number };
   /** Human label for the planned link (e.g. "MERIDIAN-SAR-1 downlink, max-el pass") */
   label?: string;
   /**
@@ -63,6 +66,8 @@ export interface LinkBudgetInputs {
   bandwidthHz: number;
   /** Additional implementation / pointing / atmospheric losses, dB (default 0) */
   miscLossDb?: number;
+  /** Optional annual rain design case for this leg; miscLossDb excludes its rain allowance. */
+  rainClimate?: RainClimatePath;
 }
 
 /**
@@ -80,6 +85,8 @@ export interface UplinkBudgetInputs {
   bandwidthHz: number;
   /** Additional uplink losses (atmospheric, pointing), dB (default 0) */
   miscLossDb?: number;
+  /** Optional annual rain design case for this leg; miscLossDb excludes its rain allowance. */
+  rainClimate?: RainClimatePath;
   /** Carrier-to-intermodulation ratio at the transponder output, dB (omit for a single carrier / linear amplifier) */
   carrierToImDb?: number;
 }
@@ -153,7 +160,7 @@ export class LinkBudgetManager {
    * shared by the console UI.
    */
   static computeCNRDb(inputs: LinkBudgetInputs): number {
-    const rxPowerDbm = inputs.eirpDbm - inputs.fsplDb + inputs.rxGainDbi - (inputs.miscLossDb ?? 0);
+    const rxPowerDbm = inputs.eirpDbm - inputs.fsplDb + inputs.rxGainDbi - (inputs.miscLossDb ?? 0) - (inputs.rainClimate ? annualRainLossDb(inputs.rainClimate) : 0);
     // Thermal noise power in W -> dBm: 10log10(kTB) + 30
     const noiseW = BOLTZMANN_J_PER_K * inputs.systemNoiseTempK * inputs.bandwidthHz;
     const noiseDbm = 10 * Math.log10(noiseW) + 30;
@@ -166,7 +173,15 @@ export class LinkBudgetManager {
    * bandwidth: C/N_up = EIRP_up - FSPL_up - L + G/T - 10log10(k) - 10log10(B).
    */
   static computeUplinkCNRDb(inputs: UplinkBudgetInputs): number {
-    return inputs.uplinkEirpDbw - inputs.uplinkFsplDb - (inputs.miscLossDb ?? 0) + inputs.satGOverTDbK - BOLTZMANN_DBW_PER_K_HZ - 10 * Math.log10(inputs.bandwidthHz);
+    return (
+      inputs.uplinkEirpDbw -
+      inputs.uplinkFsplDb -
+      (inputs.miscLossDb ?? 0) -
+      (inputs.rainClimate ? annualRainLossDb(inputs.rainClimate) : 0) +
+      inputs.satGOverTDbK -
+      BOLTZMANN_DBW_PER_K_HZ -
+      10 * Math.log10(inputs.bandwidthHz)
+    );
   }
 
   /**
@@ -204,6 +219,13 @@ export class LinkBudgetManager {
    * without it the downlink alone (the pre-19.3 behaviour).
    */
   computeCNR(inputs: LinkBudgetInputs, uplink: UplinkBudgetInputs | null = null): number {
+    const design = this.config_?.rainDesign;
+    if (design?.downlink && !inputs.rainClimate) {
+      inputs = { ...inputs, rainClimate: design.downlink };
+    }
+    if (design?.uplink && uplink && !uplink.rainClimate) {
+      uplink = { ...uplink, rainClimate: design.uplink };
+    }
     const downlinkCNRDb = LinkBudgetManager.computeCNRDb(inputs);
     this.state_.computedDownlinkCNRDb = downlinkCNRDb;
 
@@ -265,7 +287,7 @@ export class LinkBudgetManager {
       return null;
     }
 
-    return this.config_.expectedCNRDb ?? this.enginePrediction_?.() ?? null;
+    return this.config_.rainDesign?.expectedCNRDb ?? this.config_.expectedCNRDb ?? this.enginePrediction_?.() ?? null;
   }
 
   /** Whether the operator's computed C/N matches the acceptance truth within tolerance. */

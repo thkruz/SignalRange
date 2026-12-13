@@ -22,6 +22,27 @@ afterEach(() => {
   EventBus.destroy();
 });
 
+it('grades the worksheet against the annual rain design case supplied by the scenario', () => {
+  const london = {
+    frequencyGHz: 14.25,
+    elevationDeg: 31.07699124,
+    tiltDeg: 0,
+    latitudeDeg: 51.5,
+    stationHeightKm: 0.031382984,
+    rainHeightKm: 2.45273333333333,
+    rainRate001MmH: 26.48052,
+    percent: 0.01,
+  };
+  const expected = LinkBudgetManager.computeCNRDb(downlink) - 6.79807226654774;
+  ScenarioManager.getInstance().settings = {
+    ...natsEuSandboxData.settings,
+    linkBudget: { thresholdCNRDb: 0, toleranceDb: 0.001, rainDesign: { downlink: london, expectedCNRDb: expected } },
+  };
+  const manager = LinkBudgetManager.getInstance();
+  expect(manager.computeCNR(downlink)).toBeCloseTo(expected, 4);
+  expect(manager.isBudgetComputedCorrectly()).toBe(true);
+});
+
 describe('LinkBudgetManager.combineCnDb', () => {
   it('matches the textbook two-hop result: 20 dB up and 15 dB down give 13.81 dB', () => {
     expect(LinkBudgetManager.combineCnDb(20, 15)).toBeCloseTo(13.81, 2);

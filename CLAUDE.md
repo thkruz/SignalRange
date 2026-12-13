@@ -230,6 +230,18 @@ When you use Plan Mode or create multi-step plans in this repo:
 
 - Never write plans or retrospectives into the home directory; always use project-relative paths.
 
+## RF math (`lib/rftk` submodule)
+
+`lib/rftk` is the public AGPL `thkruz/rftk` library, imported as `@rftk` (tsconfig, rspack and vitest
+aliases). RF formulas belong there, not in SignalRange; SignalRange owns state, equipment, scenarios,
+UI and grading.
+
+- Change math in rftk (its own PR, validation suite and accuracy report), then bump the pointer here
+  with `chore(rftk): :wrench: update rftk to <tag or sha>`. The bump commit names what changed
+  numerically (from rftk's accuracy report and CHANGELOG) and is checked with `REFERENCE_STRICT=1 npx vitest run test/reference`.
+- Never commit a pointer to an unpushed rftk commit. CI fetches only this submodule
+  (`.github/actions/setup-node-project`).
+
 ## Private Content (`src/private` submodule)
 
 `src/private` is the private `thkruz/signal-range-private` submodule. It holds plans, retros,

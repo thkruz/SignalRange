@@ -17,3 +17,5 @@ an implementation against the Recommendation.
 
 Hardware anchors (datasheets) are cited in `test/reference/anchors.ts` and
 `docs/simulation-models.md`.
+
+The London planning regression uses row 29 of the **P.618-14 A_Rain** sheet in [SG3 validation workbook revision 8.3.0](https://github.com/JuliaSatcomFramework/ITUPropagationModels.jl/blob/main/test/CG-3M3J-13-ValEx-Rev8.3.0.xlsx). Column K supplies rain height (km above sea level), L supplies R0.01 (mm/h) and U gives 6.79807226654774 dB. The older CSV supplies separate cross-edition regression cases.

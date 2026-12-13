@@ -159,7 +159,18 @@ export class OMTModule extends RFFrontEndModule<OMTState> {
     const isCircularMode = this.state.rxPolarization === 'LHCP' || this.state.rxPolarization === 'RHCP';
 
     const excessRxLoss = this.excessRxInsertionLossDb;
+    const angleCoupled = !isCircularMode && this.isLinearFeed_();
     this.rxSignalsOut = this.rxSignalsIn.map((sig) => {
+      if (angleCoupled && (sig.polarization === 'H' || sig.polarization === 'V')) {
+        // Linear carrier: all the polarization discrimination is here, from
+        // the carrier's angle and the receive port's angle (the antenna
+        // charges none), so nothing is counted twice
+        const coupling = this.rxLinearCoupling(sig);
+        const power = sig.power + 10 * Math.log10(coupling) - excessRxLoss;
+        // Past the point where the other port takes more power than this one
+        const mostlyCross = coupling < 0.5;
+        return mostlyCross ? { ...sig, power: power as dBm, isDegraded: true, origin: SignalOrigin.OMT_RX } : { ...sig, power: power as dBm };
+      }
       if (!isCircularMode && sig.polarization !== this.state.effectiveRxPol) {
         // Apply cross-pol isolation loss
         const isolatedPower = sig.power - this.state.crossPolIsolation - excessRxLoss;
@@ -187,6 +198,50 @@ export class OMTModule extends RFFrontEndModule<OMTState> {
     });
     this.txSignalsOut = this.txSignalsIn.map(toFeed);
     this.txDistortionOut = this.rfFrontEnd_.hpaModule.distortionSignals.map(toFeed);
+  }
+
+  private isLinearFeed_(): boolean {
+    return (this.rfFrontEnd_.antenna?.config?.polType ?? 'linear') === 'linear';
+  }
+
+  /** Feed angle (antenna polarization), deg; 0 with no antenna */
+  private feedAngleDeg_(): number {
+    return this.rfFrontEnd_.antenna?.state.polarization ?? 0;
+  }
+
+  /**
+   * Port angles relative to the feed angle: the H port is at the feed angle
+   * and the V port 90 deg from it. The switch (txPolarization 'V', the
+   * reverse setting) puts transmit on the V port and receive on the H port;
+   * otherwise transmit is on H and receive on V. This is the mapping the
+   * effective-polarization labels already followed.
+   */
+  get txPortOffsetDeg(): number {
+    return this.state.txPolarization === 'V' ? 90 : 0;
+  }
+
+  get rxPortOffsetDeg(): number {
+    return this.state.txPolarization === 'V' ? 0 : 90;
+  }
+
+  /**
+   * Fraction of a linear carrier's power that reaches the receive port:
+   * cos^2(psi - theta) + L sin^2(psi - theta), with psi the carrier's
+   * polarization angle (its rotation, plus 90 deg for a V carrier; a carrier
+   * with no rotation is taken as aligned to the feed), theta the receive port
+   * angle, and L the linear leakage floor 10^(-XPD/10) + 10^(-isolation/10).
+   * Malus's law with cross-polar leakage (Maral and Bousquet, Satellite
+   * Communications Systems, polarization mismatch). The antenna XPD default
+   * is 30 dB, as in the antenna's own default.
+   */
+  rxLinearCoupling(sig: { polarization: RfSignal['polarization']; rotation?: number }): number {
+    const feed = this.feedAngleDeg_();
+    const psi = (sig.rotation ?? feed) + (sig.polarization === 'V' ? 90 : 0);
+    const theta = feed + this.rxPortOffsetDeg;
+    const xpd = this.rfFrontEnd_.antenna?.config?.xpd_dB ?? 30;
+    const leak = 10 ** (-xpd / 10) + 10 ** (-this.state.crossPolIsolation / 10);
+    const d = ((psi - theta) * Math.PI) / 180;
+    return Math.cos(d) ** 2 + leak * Math.sin(d) ** 2;
   }
 
   /**

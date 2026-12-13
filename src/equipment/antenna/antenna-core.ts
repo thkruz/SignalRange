@@ -1895,12 +1895,18 @@ export abstract class AntennaCore extends BaseEquipment {
     return this.rfFrontEnd_.omtModule.txSignalsOut.map((sig: RfSignal) => {
       const f_Hz = sig.frequency as number;
 
-      // Calculate polarization mismatch loss using realistic model
-      const polLoss = this.polMismatchLoss_dB_(
-        sig.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
-        this.config.polType ?? 'linear',
-        Math.abs((sig.rotation ?? 0) - this.state.polarization) as Degrees
-      );
+      // A linear carrier leaves the feed at the feed angle (its H or V label
+      // adds the 90 deg of the V port) and is charged no polarization loss
+      // here: the satellite couples it into its own ports from the angle. A
+      // circular carrier keeps the handedness model.
+      const isLinear = this.isLinearCarrier_(sig);
+      const polLoss = isLinear
+        ? 0
+        : this.polMismatchLoss_dB_(
+            sig.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
+            this.config.polType ?? 'linear',
+            Math.abs((sig.rotation ?? 0) - this.state.polarization) as Degrees
+          );
 
       // Frequency-dependent feed loss + ice accumulation on feed horn + rain
       // on the uplink path (Ku/Ka uplinks fade harder than the downlink)
@@ -1916,8 +1922,44 @@ export abstract class AntennaCore extends BaseEquipment {
       return {
         ...sig,
         power: txPower,
+        ...(isLinear ? { rotation: this.state.polarization } : {}),
       };
     });
+  }
+
+  /**
+   * The polarization loss the tracked carrier actually gets: for a linear
+   * feed, the OMT's receive-port coupling of the target satellite's carrier
+   * nearest the metrics frequency (its beacon), at that carrier's angle.
+   * Without a target satellite the carrier is taken as aligned to the feed,
+   * leaving only the leakage floor. A circular feed keeps the handedness model.
+   */
+  private trackedPolLoss_dB_(frequency: Hertz): dB {
+    const omt = this.rfFrontEnd_?.omtModule;
+    if (!omt || (this.config.polType ?? 'linear') !== 'linear' || omt.state.rxPolarization === 'LHCP' || omt.state.rxPolarization === 'RHCP') {
+      return this.polMismatchLoss_dB_('H', this.config.polType ?? 'linear', this.state.polarization);
+    }
+    const sat =
+      this.state.targetSatelliteId === null || this.state.targetSatelliteId === undefined
+        ? undefined
+        : SimulationManager.getInstance().getSatByNoradId(this.state.targetSatelliteId);
+    let carrier: { polarization: RfSignal['polarization']; rotation?: number } = { polarization: 'V' };
+    if (sat) {
+      const view = this.satView_(sat);
+      const nearest = [...view.txSignal].sort((a, b) => Math.abs((a.frequency as number) - frequency) - Math.abs((b.frequency as number) - frequency))[0];
+      carrier = nearest
+        ? { polarization: nearest.polarization, rotation: nearest.rotation ?? (view.rotation as number) }
+        : { polarization: 'V', rotation: view.rotation as number };
+    }
+    if (carrier.polarization !== 'H' && carrier.polarization !== 'V') {
+      return this.polMismatchLoss_dB_('H', this.config.polType ?? 'linear', this.state.polarization);
+    }
+    return (-10 * Math.log10(omt.rxLinearCoupling(carrier))) as dB;
+  }
+
+  /** True for an H or V carrier on a linear feed: its polarization is handled by angle, once, at the receiving port */
+  private isLinearCarrier_(sig: { polarization: RfSignal['polarization'] }): boolean {
+    return (this.config.polType ?? 'linear') === 'linear' && (sig.polarization === 'H' || sig.polarization === 'V');
   }
 
   /**
@@ -2473,6 +2515,11 @@ export abstract class AntennaCore extends BaseEquipment {
           power: (sig.power - fspl - atmosphericLoss - offAxisDrop) as dBm,
           polarization: isWire && this.config.polType === 'circular' ? (this.state.circularHandedness ?? sig.polarization) : sig.polarization,
           origin: SignalOrigin.ANTENNA_TX,
+          // The feed angle is in this station's frame; the satellite's ports are
+          // at its reference skew, so shift by the station's skew difference
+          ...(sig.rotation !== undefined && Number.isFinite(view.rotation as number)
+            ? { rotation: ((sig.rotation as number) - ((view.rotation as number) - (sat.rotation as number))) as Degrees }
+            : {}),
         };
         sat.rxSignal.push(arrival);
         pushedIds.add(arrival);
@@ -2586,11 +2633,7 @@ export abstract class AntennaCore extends BaseEquipment {
       beamwidth_deg: this.beamwidth3dB_deg_(frequency),
       gOverT_dBK: this.gOverT_dB_perK_(frequency, elevation),
       tsys_K: noise.systemK,
-      polLoss_dB: this.polMismatchLoss_dB_(
-        'H', // Assume H-pol for display
-        this.config.polType ?? 'linear',
-        this.state.polarization
-      ),
+      polLoss_dB: this.trackedPolLoss_dB_(frequency),
       atmosLoss_dB: this.calculateAtmosphericLoss_(frequency, Math.max(1, elevation)),
       // Antenna temperature at the aperture: sky (with any rain), spillover
       // and the sun during a transit, as the operator would read it
@@ -2917,11 +2960,16 @@ export abstract class AntennaCore extends BaseEquipment {
     const atmosphericLoss = this.calculateAtmosphericLoss_(signal.frequency, pathEl_deg);
 
     // Calculate polarization mismatch loss using new realistic model
-    const polarizationLoss = this.polMismatchLoss_dB_(
-      signal.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
-      this.config.polType ?? 'linear',
-      Math.abs((signal.rotation ?? 0) - this.state.polarization) as Degrees
-    );
+    // A linear carrier is coupled into the OMT's receive port from its angle,
+    // once, in OMTModule.update (cos^2 of the angle plus the XPD and
+    // isolation leakage); charging it here too counted it twice.
+    const polarizationLoss = this.isLinearCarrier_(signal)
+      ? 0
+      : this.polMismatchLoss_dB_(
+          signal.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
+          this.config.polType ?? 'linear',
+          Math.abs((signal.rotation ?? 0) - this.state.polarization) as Degrees
+        );
 
     // The pattern is the whole pointing story: gain at the off-axis angle.
     // (Phase 19.4 removed a second 12 (theta/theta3)^2 "pointing loss" that

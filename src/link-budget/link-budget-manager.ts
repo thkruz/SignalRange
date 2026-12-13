@@ -23,6 +23,7 @@
 
 import { ScenarioManager } from '@app/scenario-manager';
 import type { LinkBudgetSnapshot } from '@app/sync/manager-state-types';
+import { T_MR_K } from '../simulation/noise-model';
 import { annualRainLossDb, type RainClimatePath } from '../simulation/rain-loss';
 
 /** Boltzmann constant, J/K */
@@ -160,9 +161,13 @@ export class LinkBudgetManager {
    * shared by the console UI.
    */
   static computeCNRDb(inputs: LinkBudgetInputs): number {
-    const rxPowerDbm = inputs.eirpDbm - inputs.fsplDb + inputs.rxGainDbi - (inputs.miscLossDb ?? 0) - (inputs.rainClimate ? annualRainLossDb(inputs.rainClimate) : 0);
+    const rainDb = inputs.rainClimate ? annualRainLossDb(inputs.rainClimate) : 0;
+    const rxPowerDbm = inputs.eirpDbm - inputs.fsplDb + inputs.rxGainDbi - (inputs.miscLossDb ?? 0) - rainDb;
+    // Rain attenuates the carrier and, as an absorber at the mean radiating temperature, adds sky noise:
+    // dT = T_mr (1 - 10^(-A/10)) (ITU-R P.618-14 sec. 3; Maral and Bousquet, downlink degradation)
+    const rainNoiseK = T_MR_K * (1 - 10 ** (-rainDb / 10));
     // Thermal noise power in W -> dBm: 10log10(kTB) + 30
-    const noiseW = BOLTZMANN_J_PER_K * inputs.systemNoiseTempK * inputs.bandwidthHz;
+    const noiseW = BOLTZMANN_J_PER_K * (inputs.systemNoiseTempK + rainNoiseK) * inputs.bandwidthHz;
     const noiseDbm = 10 * Math.log10(noiseW) + 30;
 
     return rxPowerDbm - noiseDbm;

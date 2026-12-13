@@ -132,7 +132,11 @@ describe('P.618-14 annual rain attenuation, section 2.2.1.1', () => {
         rainHeightKm: 2.45273333333333,
       },
     });
-    expectWithinAbs(LinkBudgetManager.computeCNRDb(inputs) - wet, 6.79807226654774, 0.001);
+    // The C/N loss is the published attenuation plus the rain's sky-noise rise on the 100 K system
+    // (P.618-14 sec. 3: dT = 275 (1 - 10^(-A/10)) K), phase 51 LINK-CN-01
+    const A = 6.79807226654774;
+    const noiseRiseDb = 10 * Math.log10((100 + 275 * (1 - 10 ** (-A / 10))) / 100);
+    expectWithinAbs(LinkBudgetManager.computeCNRDb(inputs) - wet, A + noiseRiseDb, 0.001);
   });
 });
 

@@ -83,8 +83,18 @@ describe('ElectronicAttackManager.assess', () => {
     const targetNorth = { azimuthDeg: 1, elevationDeg: 30 };
     const a = ElectronicAttackManager.assess([{ frequency: 8125e6, bandwidth: 5e6, power: 50 }], nearNorth, targetNorth, config);
 
-    // 358 vs 1 deg is a 3 deg separation, inside the 5 deg tolerance
-    expect(a.pointingErrorDeg).toBeCloseTo(3, 5);
+    // 358 vs 1 deg is 3 deg of azimuth at el 30: cos(psi) = sin^2(30) + cos^2(30) cos(3), psi = 2.598 deg
+    const d2r = Math.PI / 180;
+    const expected = Math.acos(Math.sin(30 * d2r) ** 2 + Math.cos(30 * d2r) ** 2 * Math.cos(3 * d2r)) / d2r;
+    expect(a.pointingErrorDeg).toBeCloseTo(expected, 5);
+    expect(a.isOnTarget).toBe(true);
+  });
+
+  it('measures pointing as the great-circle angle, so azimuth error shrinks with elevation (phase 51 INTF-EA-01)', () => {
+    // el 60, 8 deg of azimuth: cos(psi) = sin^2(60) + cos^2(60) cos(8) gives psi = 3.9976 deg, inside 5 deg
+    const high: JamAntennaState = { isPowered: true, azimuthDeg: 183, elevationDeg: 60 };
+    const a = ElectronicAttackManager.assess([{ frequency: 8125e6, bandwidth: 5e6, power: 50 }], high, { azimuthDeg: 175, elevationDeg: 60 }, config);
+    expect(a.pointingErrorDeg).toBeCloseTo(3.9976, 3);
     expect(a.isOnTarget).toBe(true);
   });
 

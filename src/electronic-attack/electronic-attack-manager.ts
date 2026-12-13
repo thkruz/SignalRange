@@ -20,6 +20,7 @@ import { SimClock } from '@app/simulation/sim-clock';
  * never instantiate it.
  */
 
+import { angularSeparationDeg } from '@app/components/sky-plot/sky-geometry';
 import { EventBus } from '@app/events/event-bus';
 import { Events, ProtectedFreqViolationData } from '@app/events/events';
 import { ScenarioManager } from '@app/scenario-manager';
@@ -73,13 +74,6 @@ export interface EaAssessment {
   isEffective: boolean;
   /** The in-band jam waveform being relayed (for injection), if any */
   activeJam: JamOutput | null;
-}
-
-/** Shortest angular separation between two azimuths, degrees (handles wrap) */
-function azimuthDiffDeg(a: number, b: number): number {
-  const d = Math.abs(a - b) % 360;
-
-  return d > 180 ? 360 - d : d;
 }
 
 /** Whether a signal's spectrum overlaps a [low, high] band, Hz */
@@ -162,9 +156,8 @@ export class ElectronicAttackManager {
     let pointingErrorDeg: number | null = null;
     let isOnTarget = false;
     if (antenna && target) {
-      const azErr = azimuthDiffDeg(antenna.azimuthDeg, target.azimuthDeg);
-      const elErr = Math.abs(antenna.elevationDeg - target.elevationDeg);
-      pointingErrorDeg = Math.hypot(azErr, elErr);
+      // Great-circle angle between boresight and target (phase 51 INTF-EA-01): an azimuth error shrinks by cos(el)
+      pointingErrorDeg = angularSeparationDeg(antenna.azimuthDeg, antenna.elevationDeg, target.azimuthDeg, target.elevationDeg);
       isOnTarget = antenna.isPowered && pointingErrorDeg <= (config.pointingToleranceDeg ?? 5);
     }
 

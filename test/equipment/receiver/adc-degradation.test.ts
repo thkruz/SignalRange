@@ -51,9 +51,9 @@ describe('adc-degradation (phase 19.5 quantization + clipping model)', () => {
       expect(narrow.quantizationSnr_dB - wide.quantizationSnr_dB).toBeCloseTo(10 * Math.log10(30), 6);
     });
 
-    it('scales with ENOB: two more bits buy 12 dB of quantization SNR', () => {
+    it('scales with ENOB: two more bits buy 12.04 dB of quantization SNR', () => {
       const tenBit: ADCConfig = { ...DEFAULT_ADC_CONFIG, enob: 10 };
-      expect(10 * Math.log10(quantizationSnrLinear(-40, 30e6, tenBit) / quantizationSnrLinear(-40, 30e6))).toBeCloseTo(12.04, 6);
+      expect(10 * Math.log10(quantizationSnrLinear(-40, 30e6, tenBit) / quantizationSnrLinear(-40, 30e6))).toBeCloseTo(12.0411998, 6); // 2 bits x 20 log10(2) = 20 log10(4) = 12.0411998 (exact ideal SQNR slope)
     });
   });
 

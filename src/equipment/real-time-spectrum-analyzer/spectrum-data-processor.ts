@@ -2,6 +2,7 @@ import { PHASE_NOISE_CORNER_HZ } from '@app/equipment/rf-front-end/lo-reference'
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { Rng, RngStream } from '@app/simulation/rng';
 import { Hertz } from '@app/types';
+import { erfc } from '@rftk';
 import { RealTimeSpectrumAnalyzer } from './real-time-spectrum-analyzer';
 
 /**
@@ -180,13 +181,9 @@ export class SpectrumDataProcessor {
     return (powerMw / symbolRate) * sigmaRbw * Math.sqrt(2 * Math.PI) * fraction;
   }
 
-  /** Standard normal CDF via erf (Abramowitz & Stegun 7.1.26, |error| < 1.5e-7) */
+  /** Standard normal CDF via the rftk erfc (series and continued fraction, below 1e-13 error) */
   private static normalCdf_(z: number): number {
-    const x = Math.abs(z) / Math.SQRT2;
-    const t = 1 / (1 + 0.3275911 * x);
-    const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
-
-    return z >= 0 ? 0.5 * (1 + erf) : 0.5 * (1 - erf);
+    return 0.5 * erfc(-z / Math.SQRT2);
   }
 
   /**
@@ -210,7 +207,8 @@ export class SpectrumDataProcessor {
   /**
    * Detection (Phase 19.2). Noise through a log detector is Rayleigh: its
    * power reading is exponential, which in dB has a 5.57 dB standard deviation
-   * and reads 2.51 dB under the true power. Video filtering (VBW below RBW)
+   * (rftk LOG_DETECTED_NOISE_STD_DB) and reads 2.51 dB under the true power
+   * (rftk LOG_DETECTED_NOISE_BIAS_DB = -2.5068). Video filtering (VBW below RBW)
    * averages N = RBW / VBW such readings in the log domain; the average
    * detector averages power instead (no bias). A pixel spans
    * M = (span / width) / RBW independent bins: the sample detector shows one,

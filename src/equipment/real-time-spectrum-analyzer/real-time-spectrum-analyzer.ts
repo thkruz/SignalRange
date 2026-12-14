@@ -8,7 +8,6 @@ import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { Logger } from '@app/logging/logger';
-import { T0_K, thermalNoiseDbm } from '@app/simulation/noise-model';
 import { Rng } from '@app/simulation/rng';
 import { dB, Hertz, IfSignal, RfSignal } from '@app/types';
 import { AnalyzerControlBox } from './analyzer-control-box';
@@ -17,7 +16,11 @@ import { findPeakPlateau } from './peak-plateau';
 import './real-time-spectrum-analyzer.css';
 import { SpectralDensityPlot } from '@app/equipment/real-time-spectrum-analyzer/rtsa-screen/spectral-density-plot';
 import { WaterfallDisplay } from '@app/equipment/real-time-spectrum-analyzer/rtsa-screen/waterfall-display';
+import { analyzerNoiseFloorDbm, GAUSSIAN_RBW_ENBW_FACTOR, gaussianRbwNoiseBandwidthHz } from '@rftk';
 import { SpectrumDataProcessor } from './spectrum-data-processor';
+
+/** Noise bandwidth of a Gaussian RBW filter relative to its -3 dB width (rftk) */
+export { GAUSSIAN_RBW_ENBW_FACTOR };
 
 /** Seeded draws for this module (see simulation/rng.ts). */
 const random = (): number => Rng.stream('display:analyzer').next();
@@ -25,9 +28,6 @@ const random = (): number => Rng.stream('display:analyzer').next();
 type MarkerPoint = { x: number; y: number; signal: number };
 
 export type SpectrumDetector = 'sample' | 'peak' | 'average';
-
-/** Noise bandwidth of a Gaussian RBW filter relative to its -3 dB width */
-export const GAUSSIAN_RBW_ENBW_FACTOR = Math.sqrt(Math.PI / (4 * Math.LN2));
 
 /** Default instrument noise figure (no preamp), dB */
 export const DEFAULT_ANALYZER_NF_DB = 22;
@@ -533,7 +533,7 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
 
   /** Noise bandwidth of the (Gaussian) RBW filter, Hz */
   get noiseBandwidthHz(): number {
-    return this.effectiveRbwHz * GAUSSIAN_RBW_ENBW_FACTOR;
+    return gaussianRbwNoiseBandwidthHz(this.effectiveRbwHz);
   }
 
   getInputSignals(): (IfSignal | RfSignal)[] {
@@ -562,7 +562,7 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
     const couplingOffsetDb = Math.min(
       ...[this.state.isUseTapA ? -coupler.state.couplingFactorA : Number.POSITIVE_INFINITY, this.state.isUseTapB ? -coupler.state.couplingFactorB : Number.POSITIVE_INFINITY]
     );
-    const instrumentDbm = thermalNoiseDbm(T0_K, enbw) + nf + (Number.isFinite(couplingOffsetDb) ? couplingOffsetDb : 0);
+    const instrumentDbm = analyzerNoiseFloorDbm({ noiseFigureDb: Math.max(0, nf), noiseBandwidthHz: enbw }) + (Number.isFinite(couplingOffsetDb) ? couplingOffsetDb : 0);
     let lineMw = 0;
     for (const tapPoint of taps) {
       signals.push(...this.getSignalsAtTapPoint(tapPoint));

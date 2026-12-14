@@ -52,6 +52,10 @@ const config: rspack.Configuration = {
     path: path.resolve(__dirname, 'dist'),
     clean: true,
     publicPath: '/',
+    // An AudioWorkletGlobalScope has no importScripts, so a worklet chunk must carry every module it needs.
+    // With chunk loading on, the dev server's client entries land in a separate vendor chunk the worklet
+    // can never load, and the processor never registers.
+    workerChunkLoading: false,
   },
   resolve: {
     extensions: ['.ts', '.js'],
@@ -69,6 +73,9 @@ const config: rspack.Configuration = {
   // matching keeptrack; dev keeps the reference for debuggability.
   devtool: isProduction ? 'hidden-source-map' : 'source-map',
   module: {
+    // Bundle `context.audioWorklet.addModule(new URL(...))` targets as separate worklet chunks
+    // (the FM receiver worklet, src/ham/audio/fm-receiver-audio.ts). The variable must be named `context`.
+    parser: { javascript: { worker: ['*context.audioWorklet.addModule()', '...'] } },
     rules: [
       {
         // Rust/SWC transpile, no type-check: `pnpm run typecheck` (tsgo) owns

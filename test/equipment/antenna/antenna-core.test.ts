@@ -2698,3 +2698,53 @@ describe('weather alarms keep one label for their life (nats-r4-s17-F3)', () => 
     expect(labels).toEqual(['ICE ON FEED', 'ICE ON FEED', 'ICE ON FEED']);
   });
 });
+
+describe('rain attenuation: elevation and sub-GHz handling (ANT-RAIN-01)', () => {
+  // Expected values: D:/code/tmp/rain-elev/ref.py, an independent python implementation of P.838-3 eqs 2-5 and this
+  // model's path steps with the P.618-14 step 2 slant length (curved earth, Re 8500 km, below 5 deg).
+  // R = 25 mm/h, 12 GHz, tilt 45, rain height 2.5 km.
+  const make = () => {
+    const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER);
+    antenna.updateRainRate(25);
+    return antenna;
+  };
+
+  it.each([
+    [0.1, 21.069038723959775],
+    [1, 19.315224707003672],
+    [4.99, 12.82271733391733],
+    [5, 12.922692913192071],
+    [5.01, 12.911027924422077],
+    [90, 2.464205356740759],
+  ])('elevation %f deg uses the true path (no 5 deg floor)', (el, expected) => {
+    expect(make().rainAttenuation_dB(12e9, el, 45)).toBeCloseTo(expected, 6);
+  });
+
+  it('steps by +0.87 percent (0.111 dB at 12 GHz) going from the curved to the flat form at 5 deg', () => {
+    // python: curved form at 5 deg 12.811444037338918 dB, flat form 12.922692913192071 dB. The 1.9 percent step in
+    // slant length is softened by the finite-cell reduction.
+    const at5 = make().rainAttenuation_dB(12e9, 5, 45);
+    const below = make().rainAttenuation_dB(12e9, 5 - 1e-9, 45);
+    expect(at5 - below).toBeCloseTo(0.11124887585315335, 6);
+    expect(below).toBeCloseTo(12.811444037338918, 5);
+  });
+
+  it.each([
+    [144e6, 0],
+    [440e6, 0],
+    [999e6, 0],
+    [1e9, 0.0022430657266313977],
+  ])('%d Hz at 30 deg: 0 below 1 GHz, the P.838 value from 1 GHz', (f, expected) => {
+    expect(make().rainAttenuation_dB(f, 30, 45)).toBeCloseTo(expected, 8);
+  });
+
+  it('is 0 at or below the horizon (no signal path), not a clamped low-elevation value', () => {
+    for (const el of [0, -0.5, -10]) {
+      expect(make().rainAttenuation_dB(12e9, el, 45)).toBe(0);
+    }
+  });
+
+  it('throws above 90 deg elevation (rftk domain) rather than clamping', () => {
+    expect(() => make().rainAttenuation_dB(12e9, 91, 45)).toThrow();
+  });
+});

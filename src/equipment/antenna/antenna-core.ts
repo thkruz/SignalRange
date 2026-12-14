@@ -31,6 +31,7 @@ import {
   halfPowerBeamwidthDeg,
   linearOnCircularLossDb,
   linearPolarizationLossWithXpdDb,
+  rainSlantPathLengthKmP618,
   ruzeEfficiency,
   SPEED_OF_LIGHT_M_PER_S,
 } from '@rftk';
@@ -234,6 +235,7 @@ export abstract class AntennaCore extends BaseEquipment {
   /** Mean rain height above the station for the mid/high-latitude sites in play, km */
   private static readonly RAIN_HEIGHT_KM = 2.5;
   private static readonly RAIN_MAX_FREQUENCY_GHZ = 55;
+  private static readonly RAIN_MIN_FREQUENCY_GHZ = 1;
   /** Representative frequency per band for the rain-fade alarm */
   /** Current antenna state */
   state: AntennaState;
@@ -1527,17 +1529,25 @@ export abstract class AntennaCore extends BaseEquipment {
       return 0;
     }
 
-    // P.618 slant-path method is valid to 55 GHz (ANT-RAIN-01); no carrier in the repo is above it. Sub-GHz carriers
-    // still read the 1 GHz value (the P.838-3 floor), unchanged: see the open question in the ANT-RAIN-01 notes.
+    // Below the horizon no signal is received (orbital satellites return no view, legacy ones are skipped at
+    // el <= 0), so there is no path to attenuate: 0 dB, not a clamp to some low elevation.
+    if (!(elevation_deg > 0)) {
+      return 0;
+    }
+
+    // P.618 slant-path method is valid to 55 GHz (ANT-RAIN-01); no carrier in the repo is above it.
     if (f_Hz / 1e9 > AntennaCore.RAIN_MAX_FREQUENCY_GHZ) {
       throw new RangeError(`rain attenuation is defined to ${AntennaCore.RAIN_MAX_FREQUENCY_GHZ} GHz, got ${f_Hz / 1e9} GHz`);
     }
-    const fGHz = Math.max(1, f_Hz / 1e9);
-    const elevation = Math.min(90, Math.max(5, elevation_deg));
-    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation, tilt_deg);
-    const elRad = (elevation * Math.PI) / 180;
-    const slantKm = AntennaCore.RAIN_HEIGHT_KM / Math.sin(elRad);
-    const groundKm = slantKm * Math.cos(elRad);
+    // Below the P.838-3 1 GHz floor the loss is taken as 0 (DEV-PROP-03 treats gas the same way; rftk stays strict).
+    if (f_Hz > 0 && f_Hz / 1e9 < AntennaCore.RAIN_MIN_FREQUENCY_GHZ) {
+      return 0;
+    }
+    const fGHz = f_Hz / 1e9;
+    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation_deg, tilt_deg);
+    // P.618-14 step 2 slant length (flat earth from 5 deg, curved earth below), at the authored rain height.
+    const slantKm = rainSlantPathLengthKmP618({ rainHeightAboveStationKm: AntennaCore.RAIN_HEIGHT_KM, elevationDeg: elevation_deg });
+    const groundKm = slantKm * Math.cos((elevation_deg * Math.PI) / 180);
     const reduction = 1 / (1 + groundKm / (35 * Math.exp(-0.015 * R)));
 
     return gamma_dB_km * slantKm * reduction;

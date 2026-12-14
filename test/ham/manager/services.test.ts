@@ -38,7 +38,10 @@ describe('HamStationManager satellite', () => {
   };
 
   it('an uncorrected uplink misses the window; a Doppler-corrected one is relayed', () => {
-    const h = harness(baseConfig({ satellite }), { geometry: () => geometry });
+    // A dual-band Yagi on the mobile, as a satellite station uses: the bench's 2 m vertical folds the radio back to
+    // about 1 W at 70 cm, which a 0 dBi satellite antenna at 900 km does not hear (phase 51 HAM-SATLINK-01)
+    const devices = baseDevices().map((d) => (d.id === 'mob-ant' ? { ...d, label: 'Dual-band Yagi', antenna: { kind: 'dual-band-yagi' as const } } : d));
+    const h = harness(baseConfig({ satellite, devices }), { geometry: () => geometry });
     h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { vfoMHz: 435.9, txToneHz: 67 } });
     h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'cq' }, holdS: 2 });
     h.advance(3);
@@ -48,6 +51,19 @@ describe('HamStationManager satellite', () => {
     h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'cq' }, holdS: 2 });
     h.advance(3);
     expect(h.m.events('sat:relayed').length).toBe(1);
+  });
+
+  it('the satellite hears with its own antenna, not a +12 dB allowance (phase 51 HAM-SATLINK-01)', () => {
+    // Bench 2 m vertical on 70 cm: the radio folds back to 13 dBm EIRP (txOk event). By hand at 900 km:
+    // FSPL 32.44 + 20 log 435.89 + 20 log 900 = 144.31 dB; 0 dBi satellite antenna; floor kTB(290 K) + 2 dB NF in the
+    // FM channel ~ -131 dBm, so SNR ~ 0 dB: not intelligible. The old +12 dB put it at ~12 dB and relayed it.
+    const h = harness(baseConfig({ satellite }), { geometry: () => geometry });
+    const corrected = Math.round((435.9 / geometry.dopplerFactor) * 1e5) / 1e5;
+    h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { vfoMHz: corrected, txToneHz: 67 } });
+    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'cq' }, holdS: 2 });
+    h.advance(3);
+    expect(h.m.events('sat:weak').length).toBe(1);
+    expect(h.m.events('sat:relayed').length).toBe(0);
   });
 
   it('nothing reaches the satellite below the horizon', () => {

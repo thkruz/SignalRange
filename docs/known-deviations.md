@@ -135,6 +135,17 @@ carry the Earth-rotation velocity.
 | DEV-PROP-05 | open | Cloud, fog and dust weather events do nothing. (Since 19.4 wind and storm events de-point the beam: `windSpeedMps`, or 8/14/22 m/s by severity, 10/18/26 for a storm, times the antenna's `windDePointingCoef_deg_per_mps`.) | Cloud and fog attenuate at Ka. | `weather-manager.ts` |
 | DEV-PROP-06 | open | The terrestrial path is FSPL only (no horizon, diffraction or clutter); no refraction or light-time. (Uplink Doppler to moving satellites is modelled since 19.3.) | P.452/P.526 for terrestrial paths. | `antenna-core.ts`; `orbital-satellite.ts` |
 
+## Ham satellite link (Campaign 3, phase 51)
+
+Phase 51 (HAM-SATLINK-01) audited the C3 satellite leg: the Doppler factor (ootk `dopplerFactor` = 1 − ṙ/c,
+uplink corrected as f / factor) and the free-space loss (32.44 + 20 log f[MHz] + 20 log d[km]) are right, and
+`erpDbm` on ham emissions is EIRP (antenna gains are dBi). The satellite's receiver had an unexplained +12 dB;
+it is now its antenna gain, a config field.
+
+| ID | Status | Deviation | Reality | Where |
+|---|---|---|---|---|
+| DEV-HAM-SAT-01 | kept | The satellite's receive antenna is a fixed 0 dBi (orientation-averaged whip or dipole on an unpointed bus), with no pattern, spin fading or polarization; its noise is kTB at 290 K (it looks at Earth) plus a 2 dB noise figure. | A real antenna pattern on a tumbling or spin-stabilised bus: deep nulls, Faraday rotation, spin fading at the ground station. | `satellite-link.ts` (`SATELLITE_RX_GAIN_DBI`); `station-core.ts` |
+
 ## Measurement models (19.8)
 
 | ID | Status | Deviation | Reality | Where |

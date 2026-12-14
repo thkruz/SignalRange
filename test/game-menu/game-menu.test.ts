@@ -213,4 +213,15 @@ describe('game menus', () => {
     expect(mocks.remove).toHaveBeenCalledWith('one');
     expect(mocks.reset).toHaveBeenCalledWith('one');
   });
+  it('opens only the settings on the experiment route, with no restart or return actions', () => {
+    history.replaceState({}, '', '/experiment/HTQRV');
+    GameMenu.getInstance().openMenu();
+    expect(document.querySelector('#game-menu h1')?.textContent).toBe('Settings');
+    expect(document.querySelector('#game-menu #setting-master')).not.toBeNull();
+    expect(document.querySelector('#game-menu [data-action="restart"]')).toBeNull();
+    expect(document.querySelector('#game-menu [data-action="leave"]')).toBeNull();
+    // Back closes the dialog instead of showing a pause screen
+    click('back');
+    expect(document.querySelector<HTMLDialogElement>('#game-menu')!.open).toBe(false);
+  });
 });

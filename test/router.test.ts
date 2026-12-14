@@ -3,7 +3,7 @@ import { CampaignManager } from '../src/campaigns/campaign-manager';
 import { EventBus } from '../src/events/event-bus';
 import { Events } from '../src/events/events';
 import { PluginManager } from '../src/plugins/plugin-manager';
-import { Router } from '../src/router';
+import { decodeExperimentCode, Router } from '../src/router';
 
 // Mock dependencies
 vi.mock('../src/campaigns/campaign-manager', () => ({
@@ -369,5 +369,22 @@ describe('Router', () => {
 
       expect(router.getCurrentPath()).toBe('/');
     });
+  });
+});
+
+describe('decodeExperimentCode', () => {
+  it('decodes escapes and passes plain codes through', () => {
+    expect(decodeExperimentCode('HTQRV')).toBe('HTQRV');
+    expect(decodeExperimentCode('ht%20qrv')).toBe('ht qrv');
+  });
+
+  it('returns undefined for a missing code', () => {
+    expect(decodeExperimentCode(undefined)).toBeUndefined();
+    expect(decodeExperimentCode('')).toBeUndefined();
+  });
+
+  it('does not throw on a malformed escape such as %E0', () => {
+    expect(() => decodeExperimentCode('%E0')).not.toThrow();
+    expect(decodeExperimentCode('%E0')).toBe('%E0');
   });
 });

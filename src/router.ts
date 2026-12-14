@@ -7,6 +7,7 @@ import { registerPerfHarness } from '@app/campaigns/perf/perf-constellation';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { CampaignSelectionPage } from '@app/pages/campaign-selection';
+import { ExperimentPage } from '@app/pages/experiment-page';
 import { Footer } from '@app/pages/layout/footer/footer';
 import { Header } from '@app/pages/layout/header/header';
 import { MissionControlPage } from '@app/pages/mission-control/mission-control-page';
@@ -28,6 +29,14 @@ export interface NavigationOptions {
   continueFromCheckpoint?: boolean;
   /** Skip showing completion modal for already-completed scenarios (for replay) */
   forceReplay?: boolean;
+  /**
+   * Run the mission page as an experiment session (src/experiments): no checkpoint load or save,
+   * no equipment-store sync, no opening scene, no completion check. `onReady` runs once the
+   * station is on screen.
+   */
+  experiment?: { onReady: () => void };
+  /** `/experiment/CODE` after the learner confirmed the code in a launcher field: start at once */
+  experimentConfirmed?: boolean;
 }
 
 /**
@@ -39,6 +48,21 @@ export interface ExtraRoute {
   pattern: RegExp;
   show: (params: Record<string, string>, path: string) => void;
   hide?: () => void;
+}
+
+/**
+ * Decode the code segment of /experiment/<code>. A malformed escape such as %E0 would make decodeURIComponent
+ * throw; the raw text is returned instead so the page shows its invalid-code entry.
+ */
+export function decodeExperimentCode(raw: string | undefined): string | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 /**
@@ -138,7 +162,7 @@ export class Router {
 
   /** Pages that build equipment or may be a plugin route wait for plugins. */
   private static needsPlugins_(path: string): boolean {
-    return path === '/sandbox' || /^\/campaigns\/[^/]+\/scenarios\/[^/]+$/u.test(path) || path === '/mission-control';
+    return path === '/sandbox' || /^\/campaigns\/[^/]+\/scenarios\/[^/]+$/u.test(path) || path === '/mission-control' || Router.EXPERIMENT_ROUTE.test(path);
   }
 
   /**
@@ -224,7 +248,15 @@ export class Router {
     }
 
     // Route pattern matching
-    if (path === '/') {
+    if (path === '/' && Router.experimentQueryCode_()) {
+      // `/?experiment=CODE` (a shared link): the experiment page asks before starting
+      globalThis.history.replaceState({}, '', Router.experimentPathFromQuery_());
+      this.handleRoute();
+      return;
+    } else if (Router.EXPERIMENT_ROUTE.test(path)) {
+      // `/experiment` and `/experiment/CODE`: no account or campaign progress needed
+      this.showPage('experiment', { experimentCode: Router.EXPERIMENT_ROUTE.exec(path)?.[1] });
+    } else if (path === '/') {
       // Root - show campaign selection
       this.showPage('campaigns');
     } else if (path === '/mission-control') {
@@ -305,6 +337,7 @@ export class Router {
       () => ScenarioSelectionPage.getInstance().hide(),
       () => SandboxPage.getInstance()?.hide(),
       () => MissionControlPage.getInstance()?.hide(),
+      () => ExperimentPage.getInstance().hide(),
       ...this.extraRoutes_.map((route) => () => route.hide?.()),
     ];
     for (const hide of hides) {
@@ -316,7 +349,7 @@ export class Router {
     }
   }
 
-  private showPage(pageName: string, params?: { campaignId?: string; scenarioId?: string }): void {
+  private showPage(pageName: string, params?: { campaignId?: string; scenarioId?: string; experimentCode?: string }): void {
     SimulationManager.destroy();
     switch (pageName) {
       case 'campaigns':
@@ -361,6 +394,17 @@ export class Router {
           }
         }
         break;
+      case 'experiment': {
+        Header.getInstance().makeSmall(true);
+        Footer.getInstance().makeSmall(true);
+        const rev = Number.parseInt(new URLSearchParams(globalThis.location.search).get('rev') ?? '', 10);
+        ExperimentPage.getInstance().show({
+          code: decodeExperimentCode(params?.experimentCode),
+          revision: Number.isFinite(rev) ? rev : undefined,
+          confirmed: this.navigationOptions_.experimentConfirmed === true,
+        });
+        break;
+      }
       case 'mission-control':
         // Mission Control interface
         Header.getInstance().makeSmall(true);
@@ -406,6 +450,21 @@ export class Router {
     if (!screen) return;
     // The first route has now sized the shell and mounted its loading/page UI.
     requestAnimationFrame(() => screen.remove());
+  }
+
+  /** `/experiment` or `/experiment/<code>` */
+  static readonly EXPERIMENT_ROUTE = /^\/experiment(?:\/([^/]+))?\/?$/u;
+
+  private static experimentQueryCode_(): string | null {
+    return new URLSearchParams(globalThis.location.search).get('experiment')?.trim() || null;
+  }
+
+  private static experimentPathFromQuery_(): string {
+    const params = new URLSearchParams(globalThis.location.search);
+    const code = params.get('experiment')?.trim() ?? '';
+    const rev = params.get('rev');
+
+    return `/experiment/${encodeURIComponent(code)}${rev ? `?rev=${encodeURIComponent(rev)}` : ''}`;
   }
 
   getCurrentPath(): string {

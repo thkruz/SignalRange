@@ -49,6 +49,7 @@ vi.mock('../../../src/pages/mission-control/asset-tree-sidebar', () => ({
     return {
       destroy: vi.fn(),
       refresh: vi.fn(),
+      refreshConsoleMap: vi.fn(),
     };
   }),
 }));
@@ -103,6 +104,7 @@ vi.mock('../../../src/simulation/simulation-manager', () => ({
     getInstance: vi.fn(() => ({
       groundStations: [],
       satellites: [],
+      sync: vi.fn(),
     })),
     destroy: vi.fn(),
   },
@@ -514,6 +516,19 @@ describe('MissionControlPage with logged in user', () => {
     vi.advanceTimersByTime(100);
 
     expect(Logger.info).toHaveBeenCalledWith(expect.stringContaining('Loading checkpoint for scenario'));
+  });
+
+  it('experiment session: no checkpoint load, no store sync, onReady runs', async () => {
+    const onReady = vi.fn();
+    const page = MissionControlPage.create({ experiment: { onReady } });
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(Logger.info).not.toHaveBeenCalledWith(expect.stringContaining('Loading checkpoint for scenario'));
+    expect(syncEquipmentWithStore).not.toHaveBeenCalled();
+    expect((page as unknown as { progressSaveManager_: unknown }).progressSaveManager_).toBeNull();
+    expect((Logger.error as Mock).mock.calls.map((c) => String(c[0]) + String(c[1]))).toEqual([]);
+    expect(onReady).toHaveBeenCalledTimes(1);
   });
 });
 

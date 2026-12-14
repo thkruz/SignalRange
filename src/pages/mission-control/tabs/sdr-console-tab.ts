@@ -899,8 +899,9 @@ export class SdrConsoleTab extends BaseElement {
       lockText = 'LOCKED';
     } else if (info.hasCarrier && (info.modulationMismatch || info.fecMismatch)) {
       lockText = 'MODE?';
-    } else if (info.hasCarrier && info.isBandwidthClipped) {
-      lockText = 'BW TOO WIDE';
+    } else if (info.hasCarrier && info.symbolRateMismatch) {
+      // The bandwidth setting gives the wrong symbol rate (phase 51: was the code-rate clip ratio)
+      lockText = info.symbolRateMismatch === 'wide' ? 'BW TOO WIDE' : 'BW TOO NARROW';
     } else if (info.hasCarrier && info.lockState === 'acquiring') {
       lockText = 'ACQUIRING';
     } else if (info.hasCarrier && (info.lockMargin_dB ?? 0) < 0) {

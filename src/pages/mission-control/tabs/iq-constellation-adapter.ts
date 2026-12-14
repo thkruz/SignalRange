@@ -206,7 +206,7 @@ export class IQConstellationAdapter {
       lockText += ' (CLIP)';
     } else if (adcStatus === 'low-level' || adcStatus === 'severe-low') {
       lockText += ' (LOW)';
-    } else if (state.isBandwidthClipped) {
+    } else if (state.symbolRateMismatch || state.isBandwidthClipped) {
       lockText += ' (BW)';
     }
     let lockClass: string;

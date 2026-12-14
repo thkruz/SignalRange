@@ -25,7 +25,9 @@ export type RxSignalQuality =
   | 'acquiring'
   /** Carrier present but its modulation/FEC labels differ from the modem's */
   | 'format-mismatch'
-  /** Carrier present but the IF filter has cut it below what the FEC tolerates */
+  /** Carrier present but the modem's set symbol rate is not the carrier's (bandwidth setting wrong) */
+  | 'symbol-rate-mismatch'
+  /** Carrier present, below threshold, and the IF filter cuts into it (its ISI is part of the shortfall) */
   | 'bandwidth-clipped'
   /** Carrier present, labels right, Es/N0 below what lock needs */
   | 'below-threshold';
@@ -38,11 +40,14 @@ export function classifyRxSignal(info: IQSignalInfo): RxSignalQuality {
   if (info.formatMismatch) {
     return 'format-mismatch';
   }
-  if (info.isBandwidthClipped) {
-    return 'bandwidth-clipped';
+  if (info.symbolRateMismatch) {
+    return 'symbol-rate-mismatch';
   }
   if (info.lockState === 'acquiring') {
     return 'acquiring';
+  }
+  if (info.isBandwidthClipped) {
+    return 'bandwidth-clipped';
   }
   return 'below-threshold';
 }
@@ -177,6 +182,7 @@ const QUALITY_BADGES: Record<RxSignalQuality, [string, string]> = {
   degraded: ['status-badge-degraded', 'Degraded'],
   acquiring: ['status-badge-degraded', 'Acquiring'],
   'format-mismatch': ['status-badge-error', 'Mismatch'],
+  'symbol-rate-mismatch': ['status-badge-error', 'Rate?'],
   'bandwidth-clipped': ['status-badge-error', 'Clipped'],
   'below-threshold': ['status-badge-error', 'No Lock'],
 };
@@ -248,12 +254,22 @@ export function rxModemVerdict(modemNumber: number, info: IQSignalInfo, payloadP
         severity: 'error',
         alarmMessage: 'No lock: format mismatch (modulation/FEC)',
       };
+    case 'symbol-rate-mismatch':
+      // The modem's bandwidth setting gives a symbol rate the carrier does not have
+      return {
+        grade,
+        badgeClass,
+        badgeText,
+        statusText: `Carrier present, no lock - Symbol rate mismatch: modem bandwidth set ${info.symbolRateMismatch === 'wide' ? 'wider' : 'narrower'} than the carrier (C/N: ${cnText} dB)`,
+        severity: 'error',
+        alarmMessage: 'No lock: modem symbol rate does not match the carrier',
+      };
     case 'bandwidth-clipped':
       return {
         grade,
         badgeClass,
         badgeText,
-        statusText: `Carrier present, no lock - Bandwidth clipped by the IF filter (C/N: ${cnText} dB)`,
+        statusText: `Carrier present, no lock - Carrier clipped by the IF filter (${esN0Text}) (C/N: ${cnText} dB)`,
         severity: 'error',
         alarmMessage: 'No lock: carrier clipped by the IF filter',
       };

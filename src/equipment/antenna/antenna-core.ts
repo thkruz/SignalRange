@@ -26,6 +26,7 @@ import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
 import { type AntennaConfigId, AntennaRegistry } from './antenna-registry';
 import { usableBeaconCn } from './beacon-cn';
+import { axialRatioFromCrossPolLoss, circularPolarizationLossDb } from './circular-polarization';
 import { StepTrackController } from './step-track-controller';
 import { isAntennaRepositioning } from './tracking-mode-label';
 
@@ -220,8 +221,6 @@ export abstract class AntennaCore extends BaseEquipment {
   /** Mean rain height above the station for the mid/high-latitude sites in play, km */
   private static readonly RAIN_HEIGHT_KM = 2.5;
   /** Representative frequency per band for the rain-fade alarm */
-  private static readonly BAND_CENTRE_HZ: Record<string, number> = { VHF: 0.15e9, UHF: 0.44e9, L: 1.5e9, S: 2.2e9, C: 4e9, X: 7.5e9, Ku: 12e9, Ka: 20e9, Q: 40e9, V: 40e9 };
-
   /** Current antenna state */
   state: AntennaState;
   protected lastRenderState: AntennaState;
@@ -1394,7 +1393,7 @@ export abstract class AntennaCore extends BaseEquipment {
     const beaconFreq =
       typeof lnb.calculateIfFrequency === 'function'
         ? (lnb.calculateIfFrequency(this.state.beaconFrequencyHz as RfFrequency) as number)
-        : lnb.state.loFrequency * 1e6 - this.state.beaconFrequencyHz;
+        : Math.abs(lnb.state.loFrequency * 1e6 - this.state.beaconFrequencyHz);
     const searchBw = this.state.beaconSearchBwHz;
 
     // Find signals within beacon search bandwidth (use AGC output for consistency with spectrum analyzer)
@@ -1540,9 +1539,13 @@ export abstract class AntennaCore extends BaseEquipment {
       : this.feedRainTiltDeg_();
   }
 
-  /** Rain attenuation at this antenna's band centre and current elevation (for alarms and displays). */
+  /**
+   * Rain attenuation at the middle of this antenna's receive band and its current elevation (for alarms and
+   * displays). Phase 51 FUND-FREQ-01: was a band-letter table (V at 40 GHz, Ka at 20 GHz) that ignored what the
+   * antenna actually receives.
+   */
   get rainAttenuationDb(): number {
-    return this.rainAttenuation_dB(AntennaCore.BAND_CENTRE_HZ[this.config.band] ?? 12e9);
+    return this.rainAttenuation_dB(this.noiseReferenceHz);
   }
 
   // ========================================================================
@@ -2665,9 +2668,9 @@ export abstract class AntennaCore extends BaseEquipment {
     // Convert dBm to dBW: dBW = dBm - 30
     const txPowerDbW = (txPowerDbm as number) - 30;
 
-    // EIRP = Pt + Gt - feed losses
-    // Note: Polarization loss is NOT included in EIRP (it's a path/receive-side metric)
-    return txPowerDbW + antennaGain - feedLoss;
+    // EIRP = Pt + Gt - feed-side losses, ice on the feed included as the radiated uplink charges it
+    // (phase 51 ANT-EIRP-01). Rain is path loss and polarization a receive-side match: neither is in EIRP.
+    return txPowerDbW + antennaGain - feedLoss - this.state.iceAccumulation_dB;
   }
 
   /**
@@ -2779,20 +2782,19 @@ export abstract class AntennaCore extends BaseEquipment {
    * Combines feed XPD floor and skew-dependent loss
    */
   private polMismatchLoss_dB_(signalPol: 'H' | 'V' | 'RHCP' | 'LHCP', _rxPol: 'linear' | 'circular', polarizationMismatch: Degrees): dB {
-    if (this.config.polType === 'circular' || signalPol === 'RHCP' || signalPol === 'LHCP') {
-      // Circular discrimination
-      if ((signalPol === 'RHCP' && this.config.polType === 'circular') || (signalPol === 'LHCP' && this.config.polType === 'circular')) {
-        // Switchable-feed antennas (circularHandedness set) discriminate by
-        // handedness; wrong-handed reception costs the configured cross-pol
-        // loss. Legacy circular antennas (handedness unset) keep the old
-        // matched-by-default behavior.
-        const handedness = this.state.circularHandedness;
-        if (handedness !== undefined && handedness !== signalPol) {
-          return (this.config.circularCrossPolLoss_dB ?? 3) as dB;
-        }
-        return 0.5 as dB; // Small imperfection
-      }
-      return 3 as dB; // Mismatched handedness
+    const antennaCircular = this.config.polType === 'circular';
+    const signalCircular = signalPol === 'RHCP' || signalPol === 'LHCP';
+    if (antennaCircular && signalCircular) {
+      // Phase 51 ANT-POL-01: matched and opposite-hand losses both follow from the feed's axial ratio, taken from
+      // its configured opposite-hand loss (else its XPD). Was a fixed 0.5 dB matched and a 3 dB default.
+      // Handedness unset is a dual-circular feed (a port per hand), so either hand arrives matched.
+      const r = axialRatioFromCrossPolLoss(this.config.circularCrossPolLoss_dB ?? this.config.xpd_dB ?? 30);
+      const handedness = this.state.circularHandedness;
+      return circularPolarizationLossDb(r, handedness === undefined || handedness === signalPol) as dB;
+    }
+    if (antennaCircular || signalCircular) {
+      // Linear on circular: half the power, 10 log 2
+      return circularPolarizationLossDb(Number.POSITIVE_INFINITY, true) as dB;
     }
 
     // Linear: loss ≈ 20*log10|cos(skew)| limited by XPD floor

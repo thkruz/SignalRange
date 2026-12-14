@@ -92,6 +92,10 @@ class TestableAntennaCore extends AntennaCore {
     return this.calculatePolarizationLoss_(txPolarization, rxPolarization, polarizationAngle);
   }
 
+  public testCalculateEirp(txPowerDbm: number, frequencyHz: number): number {
+    return (this as any).calculateEirp_(txPowerDbm, frequencyHz);
+  }
+
   public testPolMismatchLoss(signalPol: 'H' | 'V' | 'RHCP' | 'LHCP', rxPol: 'linear' | 'circular', polarizationMismatch: Degrees): number {
     return (this as any).polMismatchLoss_dB_(signalPol, rxPol, polarizationMismatch);
   }
@@ -1521,14 +1525,48 @@ describe('AntennaCore', () => {
     });
   });
 
+  describe('rain fade for alarms (phase 51 FUND-FREQ-01)', () => {
+    it('is evaluated at the middle of the antenna receive band, not a band-letter table', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      antenna.state.rainRate_mmh = 25;
+      antenna.state.elevation = 30 as Degrees;
+      // Ka receive 17.7-20.2 GHz: the middle is 18.95 GHz (the table said 20 GHz, the middle of the whole Ka letter band)
+      antenna.config.band = 'Ka' as any;
+      antenna.config.minRxFrequency = 17.7e9 as Hertz;
+      antenna.config.maxRxFrequency = 20.2e9 as Hertz;
+      expect(antenna.rainAttenuationDb).toBe(antenna.rainAttenuation_dB(18.95e9));
+      expect(antenna.rainAttenuationDb).not.toBeCloseTo(antenna.rainAttenuation_dB(20e9), 2);
+      // A Q/V gateway labelled V receives 37.5-42.5 GHz (its V-band leg is the uplink, 47.2-51.4 GHz)
+      antenna.config.band = 'V' as any;
+      antenna.config.minRxFrequency = 37.5e9 as Hertz;
+      antenna.config.maxRxFrequency = 42.5e9 as Hertz;
+      expect(antenna.rainAttenuationDb).toBe(antenna.rainAttenuation_dB(40e9));
+    });
+  });
+
+  describe('displayed EIRP (phase 51 ANT-EIRP-01)', () => {
+    it('charges ice on the feed, as the radiated uplink does: EIRP = P - 30 + G - feed loss - ice', () => {
+      const f = 6.2e9;
+      const g = antenna.antennaGain_dBi(f as Hertz);
+      const feed = antenna.testFeedLossAt(f);
+      antenna.state.iceAccumulation_dB = 0;
+      expect(antenna.testCalculateEirp(40, f)).toBeCloseTo(10 + g - feed, 9);
+      antenna.state.iceAccumulation_dB = 2;
+      expect(antenna.testCalculateEirp(40, f)).toBeCloseTo(8 + g - feed, 9);
+    });
+  });
+
   describe('polMismatchLoss_dB_', () => {
     it('should calculate small loss for matched circular polarization when config is circular', () => {
       // Set config to circular polarization type
       const originalPolType = antenna.config.polType;
       antenna.config.polType = 'circular';
 
+      // Phase 51 ANT-POL-01: from the feed's purity, not a fixed 0.5 dB. Matched and opposite-hand efficiencies of
+      // an ideal circular wave sum to 1, so with X dB of opposite-hand loss the matched loss is -10 log(1 - 10^(-X/10))
+      const x = antenna.config.circularCrossPolLoss_dB ?? antenna.config.xpd_dB ?? 30;
       const loss = antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(0.5);
+      expect(loss).toBeCloseTo(-10 * Math.log10(1 - 10 ** (-x / 10)), 9);
 
       antenna.config.polType = originalPolType;
     });
@@ -1536,7 +1574,7 @@ describe('AntennaCore', () => {
     it('should calculate 3 dB loss for circular pol signal on linear antenna', () => {
       // Default config is linear, so RHCP/LHCP signals have 3 dB mismatch
       const loss = antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(3);
+      expect(loss).toBeCloseTo(10 * Math.log10(2), 9);
     });
 
     it('should calculate loss for linear polarization with skew', () => {
@@ -2447,13 +2485,35 @@ describe('AntennaCore', () => {
       // Default config is linear
       antenna.config.polType = 'linear';
       const loss = antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(3);
+      expect(loss).toBeCloseTo(10 * Math.log10(2), 9);
     });
 
     it('should return small loss when antenna config is circular and receiving LHCP', () => {
       antenna.config.polType = 'circular';
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      // Handedness unset: a dual-circular feed, so LHCP arrives matched. 30 dB XPD: -10 log(0.999) = 4.3429 x 0.0010005 = 0.0043451 dB
+      antenna.config.xpd_dB = 30;
       const loss = antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(0.5);
+      expect(loss).toBeCloseTo(0.0043451, 6);
+    });
+
+    it('a single-hand feed loses its configured opposite-hand loss to the wrong hand and almost nothing to its own (phase 51 ANT-POL-01)', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      antenna.config.polType = 'circular';
+      antenna.config.circularCrossPolLoss_dB = 12;
+      antenna.state.circularHandedness = 'RHCP';
+      expect(antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees)).toBeCloseTo(12, 9);
+      // -10 log(1 - 10^-1.2) = -10 log(0.936904) = 0.2830 dB (was a fixed 0.5 dB)
+      expect(antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees)).toBeCloseTo(0.283, 3);
+    });
+
+    it('a single-hand feed with no opposite-hand loss configured falls back to its XPD, not 3 dB (phase 51 ANT-POL-01)', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      antenna.config.polType = 'circular';
+      antenna.config.circularCrossPolLoss_dB = undefined;
+      antenna.config.xpd_dB = 25;
+      antenna.state.circularHandedness = 'RHCP';
+      expect(antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees)).toBeCloseTo(25, 9);
     });
   });
 

@@ -62,7 +62,6 @@ export const frontlineGroundStation = {
         ...baseFrontEnd.lnb,
         isPowered: true,
         loFrequency: VSAT_LNB_LO_MHZ as MHz,
-        loInjection: 'low',
         gain: 55 as dB,
         lnaNoiseFigure: 0.8,
         noiseTemperature: 60,

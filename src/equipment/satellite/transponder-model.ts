@@ -144,7 +144,11 @@ function normalisedModel(amplifier: TransponderAmplifier): AmplifierModel {
   return amplifier === 'sspa' ? SSPA_NORMALISED : TWTA_NORMALISED;
 }
 
-/** Output back-off (dB, ≥ 0) for an input back-off (dB; negative = overdriven), single carrier */
+/**
+ * Output back-off (dB, ≥ 0) from single-carrier saturation, for an input back-off (dB; negative = overdriven), the
+ * transponder convention (Maral and Bousquet). The ground HPA's `outputBackoffDb` is from P1dB instead, the SSPA
+ * rating convention: a Saleh TWTA at P1dB reads 0 dB there and 4.12 dB here (phase 51 AMP-HPA-01).
+ */
 export function outputBackoffDb(amplifier: TransponderAmplifier, iboDb: number): number {
   const model = normalisedModel(amplifier);
   const r = Math.sqrt(10 ** (-iboDb / 10));

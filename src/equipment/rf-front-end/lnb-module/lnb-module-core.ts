@@ -1,6 +1,6 @@
 import { amplifierFromDatasheet, compressionDb } from '@app/equipment/rf-front-end/amplifier-models';
 import { carrierTransmission, transmissionLossDb } from '@app/equipment/rf-front-end/filter-response';
-import { combinePhaseNoiseDbcHz, FreeRunDrift, LO_PHASE_NOISE_DBC_HZ } from '@app/equipment/rf-front-end/lo-reference';
+import { combinePhaseNoiseDbcHz, FreeRunDrift, LO_PHASE_NOISE_DBC_HZ, loErrorHz } from '@app/equipment/rf-front-end/lo-reference';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule, RFFrontEndModuleState } from '@app/equipment/rf-front-end/rf-front-end-module';
 import { plantPowers } from '@app/physical/plant-bridge';
@@ -8,6 +8,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dB, dBm, Hertz, IfFrequency, IfSignal, MHz, RfFrequency, RfSignal } from '@app/types';
+import { downconvertIfFrequencyHz, downconvertInvertsSpectrum } from '@rftk';
 
 /**
  * Physical LO range an LNB model accepts, MHz. Covers C-band (about 5150 to
@@ -450,7 +451,7 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
     // fractional error (Phase 19.6 reference chain)
     if (this.isLoDisciplined_()) {
       this.drift_.stop();
-      this.state.frequencyError = this.rfFrontEnd_.gpsdoModule.fractionalFrequencyError() * loFrequencyHz;
+      this.state.frequencyError = loErrorHz(loFrequencyHz, this.rfFrontEnd_.gpsdoModule.fractionalFrequencyError());
       return;
     }
 
@@ -461,7 +462,7 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
     this.drift_.step(dtS);
     const tempDriftPpm = (this.state.temperature - 50) * 0.5;
 
-    this.state.frequencyError = ((this.drift_.ppm + tempDriftPpm) * loFrequencyHz) / 1e6;
+    this.state.frequencyError = loErrorHz(loFrequencyHz, (this.drift_.ppm + tempDriftPpm) / 1e6);
   }
 
   /**
@@ -558,7 +559,12 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
     // AMP-LNB-01; the sign used to come from an authored injection label, and a mismatch made the IF negative
     // and dropped the carrier). Which side is set by the LO against RF, and the image on the other side is
     // removed before the mixer by the feed's receive band (AntennaCore keeps only carriers in its RX band).
-    return Math.abs(rfFrequency - this.effectiveLoHz_()) as IfFrequency;
+    const loHz = this.effectiveLoHz_();
+    if (!(rfFrequency > 0 && loHz > 0)) {
+      return Math.abs(rfFrequency - loHz) as IfFrequency; // outside rftk's domain (a 0 Hz carrier or LO): the plain difference
+    }
+
+    return downconvertIfFrequencyHz({ rfHz: rfFrequency, loHz }) as IfFrequency;
   }
 
   /**
@@ -567,7 +573,12 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
    * signal so displays and frequency arithmetic can account for it. Direct sampling never inverts.
    */
   isSpectrumInverted(rfFrequency: RfFrequency): boolean {
-    return !this.state.isDirectSampling && this.effectiveLoHz_() > rfFrequency;
+    const loHz = this.effectiveLoHz_();
+    if (this.state.isDirectSampling || !(rfFrequency > 0 && loHz > 0)) {
+      return false;
+    }
+
+    return downconvertInvertsSpectrum({ rfHz: rfFrequency, loHz });
   }
 
   /** LO with its frequency error (the reference's when locked), Hz */

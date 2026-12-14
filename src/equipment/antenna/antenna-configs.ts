@@ -150,7 +150,7 @@ export const ANTENNA_CONFIGS: Record<ANTENNA_CONFIG_KEYS, AntennaConfig> = {
     feedLossModel: { a: 0.2, b: 0.1, c: 0.01 },
 
     // Pattern / pointing: the CPI datasheet prints the S.580-6 envelope
-    kBeamConst: 70,
+    kBeamConst: 63.6, // k = 0.53 deg * 9 m / lambda(4 GHz): CPI 9.0 m datasheet HPBW 0.53 deg (test/reference/anchors.ts)
     patternModel: 'S580',
     pointingSigma_deg: 0.02, // tight EOA pointing
     // Mechanical / environment
@@ -378,7 +378,7 @@ export const ANTENNA_CONFIGS: Record<ANTENNA_CONFIG_KEYS, AntennaConfig> = {
     // and 70 K.
     feedLossModel: { a: 0.1, b: 0.05, c: 0.002 },
 
-    kBeamConst: 70,
+    kBeamConst: 65.7, // k = 0.70 deg * 2.4 m / lambda(11.725 GHz): Prodelin 1244 datasheet HPBW 0.70 deg (test/reference/anchors.ts)
     pointingSigma_deg: 0.08,
     elRange_deg: [0, 90],
     azContinuous: true,

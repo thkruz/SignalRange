@@ -84,8 +84,9 @@ describe('Campaign 3: fixed-gain antenna model', () => {
     const gain = dish.gainAt(4e9);
     expect(gain).toBeGreaterThan(48);
     expect(gain).toBeLessThan(52);
-    // HPBW = k*lambda/D
-    expect(dish.beamwidthAt(4e9)).toBeCloseTo((70 * (3e8 / 4e9)) / 9.0, 6);
+    // HPBW = k*lambda/D, k = 63.6 for the CPI 9 m (datasheet 0.53 deg at 4 GHz)
+    // lambda = c / f with the exact c = 299792458 m/s (was 3e8)
+    expect(dish.beamwidthAt(4e9)).toBeCloseTo((63.6 * (299792458 / 4e9)) / 9.0, 6);
   });
 });
 

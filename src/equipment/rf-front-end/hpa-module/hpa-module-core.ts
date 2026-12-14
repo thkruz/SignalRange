@@ -4,6 +4,7 @@ import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-modul
 import { SignalOrigin } from '@app/signal-origin';
 import { SimClock } from '@app/simulation/sim-clock';
 import type { dB, dBm, dBW, Hertz, RfFrequency, RfSignal } from '@app/types';
+import { outputBackoffFromP1dbDb } from '@rftk';
 
 /**
  * High Power Amplifier module state
@@ -284,7 +285,8 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
 
     this.state.outputPower = compositeOut as dBm;
     this.state.gain = compositeGain as dB;
-    this.state.outputBackoffDb = this.p1db - compositeOut;
+    // Output back-off from P1dB (rating convention); the model's own P1dB, so a Saleh datasheet reads 0 dB at its P1dB
+    this.state.outputBackoffDb = outputBackoffFromP1dbDb(model, driveDbm);
     this.state.isOverdriven = this.state.outputBackoffDb < 3;
 
     // Two-tone C/IM3 at this drive (recomputed only when the drive moves)

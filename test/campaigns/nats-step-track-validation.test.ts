@@ -264,33 +264,39 @@ describe('C1 step-track lessons (phase 19.4)', { timeout: 30_000 }, () => {
     const sat = (scenario24Data.settings.satellites as Satellite[]).find((s) => s.name === 'AURORA-7')!;
     const rain = (scenario24Data.settings.weatherEvents ?? []).find((e) => e.id === 'vermont-rain-band')!;
     expect(rain.startAfterObjectiveId).toBe('pass-go-nogo-quiz');
-    const { antenna, fly } = chain(scenario24Data, 'VT-01', sat);
-
-    fly(120_000);
-    const ptBeacon = antenna.state.beaconCN!;
-    antenna.handleStepTrackToggle(true);
-    // The step-track step: engage, then the beacon held 15 s; the rain anchors to the next step
-    fly(15_000);
-    const dryBeacon = antenna.state.beaconCN!;
-    const skyDry = antenna.state.rfMetrics?.skyTemp_K ?? 0;
     // WeatherManager's ramp: min(300 s, 15 % of the duration), linear
     const rampS = Math.min(300, rain.duration * 0.15);
-    let minBeacon = Infinity;
-    let unlockedS = 0;
-    for (let t = 0; t < rampS + 120; t++) {
-      antenna.updateRainRate(rain.rainRateMmPerHour! * Math.min(1, t / rampS));
-      fly(1000);
-      minBeacon = Math.min(minBeacon, antenna.state.beaconCN ?? -Infinity);
-      if (!antenna.state.isBeaconLocked) {
-        unlockedS++;
+    // The same pass flown twice, dry and wet. Step-track is still converging through the ramp (about
+    // 1.5 dB with the 9 m dish's datasheet beamwidth), so the rain's cost is the wet beacon against the
+    // dry twin at the same instant, not against the beacon where the ramp starts.
+    const flyPass = (rainRateMmPerHour: number) => {
+      const { antenna, fly } = chain(scenario24Data, 'VT-01', sat);
+      fly(120_000);
+      const ptBeacon = antenna.state.beaconCN!;
+      antenna.handleStepTrackToggle(true);
+      // The step-track step: engage, then the beacon held 15 s; the rain anchors to the next step
+      fly(15_000);
+      const skyDry = antenna.state.rfMetrics?.skyTemp_K ?? 0;
+      let minBeacon = Infinity;
+      let unlockedS = 0;
+      for (let t = 0; t < rampS + 120; t++) {
+        antenna.updateRainRate(rainRateMmPerHour * Math.min(1, t / rampS));
+        fly(1000);
+        minBeacon = Math.min(minBeacon, antenna.state.beaconCN ?? -Infinity);
+        if (!antenna.state.isBeaconLocked) {
+          unlockedS++;
+        }
       }
-    }
+      return { antenna, ptBeacon, skyDry, minBeacon, unlockedS };
+    };
+    const dryBeacon = flyPass(0).antenna.state.beaconCN!;
+    const { antenna, ptBeacon, skyDry, minBeacon, unlockedS } = flyPass(rain.rainRateMmPerHour!);
     const wetBeacon = antenna.state.beaconCN!;
     const skyWet = antenna.state.rfMetrics?.skyTemp_K ?? 0;
     const rainAlarm = antenna.getStatusAlarms().find((a) => a.message.startsWith('RAIN FADE'));
 
     console.info(
-      `S24 VT-01 AURORA-7: program-track ${ptBeacon.toFixed(1)} dB | step-track dry ${dryBeacon.toFixed(1)} dB, sky ${skyDry.toFixed(0)} K | rain ${rain.rainRateMmPerHour} mm/h ${wetBeacon.toFixed(1)} dB (min ${minBeacon.toFixed(1)}), sky ${skyWet.toFixed(0)} K, attenuation ${antenna.rainAttenuationDb.toFixed(2)} dB, rain C/N loss ${antenna.rainCnLossDb().toFixed(2)} dB, alarm ${rainAlarm?.severity} "${rainAlarm?.message}"`
+      `S24 VT-01 AURORA-7: program-track ${ptBeacon.toFixed(1)} dB | dry twin ${dryBeacon.toFixed(1)} dB, sky ${skyDry.toFixed(0)} K | rain ${rain.rainRateMmPerHour} mm/h ${wetBeacon.toFixed(1)} dB (min ${minBeacon.toFixed(1)}), sky ${skyWet.toFixed(0)} K, attenuation ${antenna.rainAttenuationDb.toFixed(2)} dB, rain C/N loss ${antenna.rainCnLossDb().toFixed(2)} dB, alarm ${rainAlarm?.severity} "${rainAlarm?.message}"`
     );
 
     // The storm-hold quiz: about a dB of fade, Sky Temp up, still locked

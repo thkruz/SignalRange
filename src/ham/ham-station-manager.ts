@@ -12,6 +12,8 @@ import type { HamContactRecord, HamLocationId, HamMeasurement, RadioSettings, Tx
 import type { PacketAudioConfig, PacketRadioCtx, PacketState, PacketStationConfig } from './ops/packet';
 import { applySetting, recallMemory, returnToVfo, selectDmrChannel, storeMemory } from './radio/radio-settings';
 import type { AntennaState } from './rf/antenna-model';
+import type { CoaxTypeId } from './rf/feedline';
+import { buildAdd, buildCable, buildRemove, coaxSet } from './station/station-build';
 import { type ActionResult, done, type FaultRuntime, type HamStationState, refuse, type SatelliteGeometryProvider, StationCore } from './station/station-core';
 import { type DeviceRuntime, profileOf } from './station/station-devices';
 import { analyzerCalibrate, analyzerRun, batteryRead, coaxTest, meterMode, meterPlace, meterRead, meterSocket, swrRead } from './station/station-instruments';
@@ -53,6 +55,10 @@ export type HamAction =
   | { type: 'analyzer.sweep'; start: number; stop: number; points: number; deviceId?: string }
   | ({ type: 'antenna.adjust'; deviceId: string } & Partial<Pick<AntennaState, 'elementLengthsM' | 'orientation' | 'azDeg' | 'elDeg' | 'polAngleDeg'>>)
   | { type: 'coax.dcTest'; deviceId: string }
+  | { type: 'build.add'; partId: string }
+  | { type: 'build.remove'; deviceId: string }
+  | { type: 'build.cable'; a: PortRef; b: PortRef; coax?: { type?: CoaxTypeId; lengthM?: number }; withAdapters?: boolean }
+  | { type: 'coax.set'; deviceId: string; coaxType?: CoaxTypeId; lengthM?: number }
   | { type: 'packet.config'; patch: { audio?: Partial<PacketAudioConfig>; station?: Partial<PacketStationConfig> } }
   | { type: 'packet.connect' }
   | { type: 'packet.send'; text: string; ui?: boolean }
@@ -242,6 +248,14 @@ export class HamStationManager {
         return this.adjustAntenna_(a);
       case 'coax.dcTest':
         return coaxTest(c, a.deviceId);
+      case 'build.add':
+        return buildAdd(c, a.partId);
+      case 'build.remove':
+        return buildRemove(c, a.deviceId);
+      case 'build.cable':
+        return buildCable(c, a.a, a.b, a.coax, a.withAdapters);
+      case 'coax.set':
+        return coaxSet(c, a.deviceId, a.coaxType, a.lengthM);
       case 'packet.config':
       case 'packet.connect':
       case 'packet.send':

@@ -20,13 +20,25 @@ import { candidateSatellites } from '@app/simulation/sim-queries';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
+import {
+  apertureGainDbi,
+  axialRatioFromOppositeHandLossDb,
+  blockageEfficiency,
+  circularPolarizationLossDb,
+  dishPatternGainDbi,
+  firstSidelobeLevelDbi,
+  halfPowerBeamwidthDeg,
+  linearOnCircularLossDb,
+  linearPolarizationLossWithXpdDb,
+  ruzeEfficiency,
+  SPEED_OF_LIGHT_M_PER_S,
+} from '@rftk';
 import { Degrees } from 'ootk';
 import { rainTiltDeg, specificRainDbPerKm } from '../../simulation/rain-loss';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
 import { type AntennaConfigId, AntennaRegistry } from './antenna-registry';
 import { usableBeaconCn } from './beacon-cn';
-import { axialRatioFromCrossPolLoss, circularPolarizationLossDb } from './circular-polarization';
 import { StepTrackController } from './step-track-controller';
 import { isAntennaRepositioning } from './tracking-mode-label';
 
@@ -2692,15 +2704,13 @@ export abstract class AntennaCore extends BaseEquipment {
    */
   private apertureEfficiency_(f_Hz: number): number {
     const base = Math.max(0.01, Math.min(0.95, this.config.efficiency ?? 0.65));
-    const lambda = 3e8 / f_Hz;
 
-    // Ruze: η_surface = exp(-(4πσ/λ)²)
-    const sigma = this.config.surfaceRms_m ?? 0;
-    const eta_surface = Math.exp(-(((4 * Math.PI * sigma) / lambda) ** 2));
+    // Ruze: η_surface = exp(-(4πσ/λ)²) (rftk)
+    const eta_surface = ruzeEfficiency({ surfaceRmsM: this.config.surfaceRms_m ?? 0, frequencyHz: f_Hz });
 
-    // Blockage: simple (1 - ε)² approximation
+    // Blockage: (1 - ε)² (rftk); the 0.3 area clamp is SignalRange policy
     const eps = Math.max(0, Math.min(0.3, this.config.blockageFraction ?? 0));
-    const eta_block = (1 - eps) ** 2;
+    const eta_block = blockageEfficiency({ blockedAreaFraction: eps });
 
     return base * eta_surface * eta_block;
   }
@@ -2714,9 +2724,8 @@ export abstract class AntennaCore extends BaseEquipment {
       return this.config.fixedBeamwidth3dB_deg ?? 90;
     }
 
-    const k = this.config.kBeamConst ?? 70;
-    const lambda = 3e8 / f_Hz;
-    return (k * lambda) / this.config.diameter; // Result in degrees
+    // k = 70 is a documented approximation unless the config derives it from a datasheet (DEV-ANT-11)
+    return halfPowerBeamwidthDeg({ diameterM: this.config.diameter, frequencyHz: f_Hz, kFactorDeg: this.config.kBeamConst ?? 70 });
   }
 
   /**
@@ -2726,27 +2735,11 @@ export abstract class AntennaCore extends BaseEquipment {
    * ITU-R RR Appendix 8 near-in pattern.
    */
   private sidelobeParams_(f_Hz: number): { model: 'S580' | 'S465'; dOverLambda: number; g1: number } {
-    const dOverLambda = this.config.diameter / (3e8 / f_Hz);
+    const dOverLambda = (this.config.diameter * f_Hz) / SPEED_OF_LIGHT_M_PER_S;
     const model = this.config.patternModel ?? (dOverLambda > 50 ? 'S580' : 'S465');
-    return { model, dOverLambda, g1: 2 + 15 * Math.log10(Math.max(1, dOverLambda)) };
-  }
-
-  /**
-   * Co-polar sidelobe envelope, dBi, at theta degrees off axis:
-   * S.580-6: 29 - 25 log theta to 20 deg, -3.5 dBi to 26.3 deg, 32 - 25 log theta to 48 deg;
-   * S.465-6: 32 - 25 log theta to 48 deg; both -10 dBi beyond.
-   */
-  private static sidelobeEnvelope_dBi_(theta_deg: number, model: 'S580' | 'S465'): number {
-    const theta = Math.max(1e-3, theta_deg);
-    if (theta >= 48) {
-      return -10;
-    }
-    // (The standards' -10 dBi floor meets 32 - 25 log theta at 47.9 deg.)
-    if (model === 'S580') {
-      // -3.5 dBi from 20 deg until 32 - 25 log theta takes over at ~26.3 deg
-      return theta <= 20 ? 29 - 25 * Math.log10(theta) : Math.max(-10, Math.min(-3.5, 32 - 25 * Math.log10(theta)));
-    }
-    return Math.max(-10, 32 - 25 * Math.log10(theta));
+    // D/lambda below 1 is clamped (a dish smaller than a wavelength has no sidelobe plateau): SignalRange policy
+    const g1 = dOverLambda >= 1 ? firstSidelobeLevelDbi({ diameterM: this.config.diameter, frequencyHz: f_Hz }) : 2;
+    return { model, dOverLambda, g1 };
   }
 
   /**
@@ -2765,16 +2758,24 @@ export abstract class AntennaCore extends BaseEquipment {
   protected patternGain_dBi_(theta_deg: number, f_Hz: number): number {
     const Gmax = this.antennaGain_dBi(f_Hz as Hertz);
     const bw = this.beamwidth3dB_deg_(f_Hz);
-    const mainLobe = Gmax - 12 * (theta_deg / bw) ** 2;
 
     if (this.config.gainModel === 'fixed') {
+      const mainLobe = Gmax - 12 * (theta_deg / bw) ** 2;
       return Math.max(mainLobe, Gmax - (this.config.fixedFrontToBack_dB ?? 20));
     }
 
-    const { model, g1 } = this.sidelobeParams_(f_Hz);
-    const sidelobes = Math.min(g1, AntennaCore.sidelobeEnvelope_dBi_(theta_deg, model));
+    const { model } = this.sidelobeParams_(f_Hz);
+    // The 1e-3 deg floor on the envelope argument is SignalRange policy (rftk requires a positive angle)
+    const theta = theta_deg === 0 ? 0 : Math.max(1e-3, theta_deg);
 
-    return Math.min(Gmax, Math.max(mainLobe, sidelobes));
+    return dishPatternGainDbi({
+      peakGainDbi: Gmax,
+      offAxisDeg: theta,
+      beamwidthDeg: bw,
+      diameterM: this.config.diameter,
+      frequencyHz: f_Hz,
+      envelope: model === 'S580' ? 's580' : 's465',
+    });
   }
 
   /**
@@ -2788,20 +2789,22 @@ export abstract class AntennaCore extends BaseEquipment {
       // Phase 51 ANT-POL-01: matched and opposite-hand losses both follow from the feed's axial ratio, taken from
       // its configured opposite-hand loss (else its XPD). Was a fixed 0.5 dB matched and a 3 dB default.
       // Handedness unset is a dual-circular feed (a port per hand), so either hand arrives matched.
-      const r = axialRatioFromCrossPolLoss(this.config.circularCrossPolLoss_dB ?? this.config.xpd_dB ?? 30);
+      const crossLossDb = this.config.circularCrossPolLoss_dB ?? this.config.xpd_dB ?? 30;
+      // rftk throws below 3.0103 dB of rejection and returns Infinity at it; a feed that poor is linear (SignalRange policy)
+      const r = crossLossDb > 10 * Math.log10(2) ? axialRatioFromOppositeHandLossDb(crossLossDb) : Number.POSITIVE_INFINITY;
       const handedness = this.state.circularHandedness;
-      return circularPolarizationLossDb(r, handedness === undefined || handedness === signalPol) as dB;
+      return circularPolarizationLossDb({ axialRatio: r, hand: handedness === undefined || handedness === signalPol ? 'matched' : 'opposite' }) as dB;
     }
     if (antennaCircular || signalCircular) {
       // Linear on circular: half the power, 10 log 2
-      return circularPolarizationLossDb(Number.POSITIVE_INFINITY, true) as dB;
+      return linearOnCircularLossDb() as dB;
     }
 
     // Linear: loss ≈ 20*log10|cos(skew)| limited by XPD floor
     const xpd = this.config.xpd_dB ?? 30;
-    const cosTerm = Math.abs(Math.cos((polarizationMismatch * Math.PI) / 180));
-    const ideal = -20 * Math.log10(Math.max(1e-6, cosTerm)); // dB penalty
-    return Math.min(xpd, ideal) as dB;
+    // rftk's XPD form -10 log(cos^2 + L sin^2) never exceeds the XPD, so the old min(xpd, ideal) cap and the 1e-6 cos
+    // floor are not needed (DEV-ANT-12: the old form was 20 log|cos| capped at the XPD, a hard knee at the null).
+    return linearPolarizationLossWithXpdDb({ skewDeg: polarizationMismatch, xpdDb: xpd }) as dB;
   }
 
   // ========================================================================
@@ -3024,11 +3027,6 @@ export abstract class AntennaCore extends BaseEquipment {
     }
 
     // Use new aperture efficiency model (includes Ruze + blockage)
-    const lambda = 3e8 / f_Hz;
-    const k = Math.PI * (this.config.diameter / lambda);
-    const eta = this.apertureEfficiency_(f_Hz);
-    const G_linear = eta * (k * k);
-
-    return 10 * Math.log10(G_linear);
+    return apertureGainDbi({ diameterM: this.config.diameter, frequencyHz: f_Hz, efficiency: this.apertureEfficiency_(f_Hz) });
   }
 }

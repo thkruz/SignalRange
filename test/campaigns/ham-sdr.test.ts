@@ -85,7 +85,8 @@ describe('Campaign 3: fixed-gain antenna model', () => {
     expect(gain).toBeGreaterThan(48);
     expect(gain).toBeLessThan(52);
     // HPBW = k*lambda/D
-    expect(dish.beamwidthAt(4e9)).toBeCloseTo((70 * (3e8 / 4e9)) / 9.0, 6);
+    // lambda = c / f with the exact c = 299792458 m/s (was 3e8)
+    expect(dish.beamwidthAt(4e9)).toBeCloseTo((70 * (299792458 / 4e9)) / 9.0, 6);
   });
 });
 

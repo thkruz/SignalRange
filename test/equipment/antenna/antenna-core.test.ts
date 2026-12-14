@@ -1583,6 +1583,20 @@ describe('AntennaCore', () => {
       expect(loss).toBeLessThan(3); // cos(30°) gives ~1.25 dB
     });
 
+    it('couples a skewed linear carrier as cos^2 + L sin^2 with L = 10^(-XPD/10) (DEV-ANT-12)', () => {
+      const xpd = antenna.config.xpd_dB ?? 30;
+      const skew = 87;
+      const c = Math.cos((skew * Math.PI) / 180);
+      const s = Math.sin((skew * Math.PI) / 180);
+      // Closed form (Malus's law with a cross-polar leakage floor). By hand for 87 deg and a 35 dB XPD:
+      // cos^2 = 0.002739, L sin^2 = 0.000316 * 0.997261 = 0.000315, sum 0.003054, loss 25.15 dB. The old form
+      // -20 log|cos| (25.62 dB, under the XPD cap) ignored the leakage and was 0.47 dB higher.
+      const expected = -10 * Math.log10(c * c + 10 ** (-xpd / 10) * s * s);
+      const loss = antenna.testPolMismatchLoss('H', 'linear', skew as Degrees);
+      expect(loss).toBeCloseTo(expected, 9);
+      expect(loss).toBeLessThan(-20 * Math.log10(c) - 0.05);
+    });
+
     it('should limit loss to XPD floor for extreme skew', () => {
       const loss = antenna.testPolMismatchLoss('V', 'linear', 89 as Degrees);
       // Should be limited by XPD from config (may be 30-40 dB)

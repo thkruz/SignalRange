@@ -15,6 +15,7 @@ import { Transmitter } from '@app/equipment/transmitter/transmitter';
 import { EventBus } from '@app/events/event-bus';
 import { Events, HpaNoiseAmplificationData } from '@app/events/events';
 import { plantPostLnaLossDb } from '@app/physical/plant-bridge';
+import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { SignalPathManager } from '@app/simulation/signal-path-manager';
 import { SimClock } from '@app/simulation/sim-clock';
 import { Hertz, IfFrequency, RfFrequency } from '@app/types';
@@ -110,8 +111,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       lnb: LNBModuleCore.getDefaultState(),
       coupler: CouplerModule.getDefaultState(),
       gpsdo: defaultGpsdoState,
-      // Each module gets its own copy of its authored state: modules write their state (the OMT stores its drawn
-      // unit isolation), and writing into the scenario's config object compounded on every rebuild (phase 51)
+      // Each module gets its own deep copy of its authored state: modules write their state (the OMT stores its
+      // drawn unit isolation), and writing into the scenario's config compounded on every rebuild (phase 51, #256)
       ...copyModuleStates_(state),
     };
 
@@ -507,13 +508,11 @@ export function classifyRfAlarmSeverity(message: string): AlarmStatus['severity'
   return 'warning';
 }
 
-/** Shallow-copy each module's state object so the authored scenario config is never mutated */
+/**
+ * Deep-copy each module's authored state (arrays and plain objects at any depth) so neither the scenario config
+ * nor another station built from it shares a mutable container with this front end. Class instances and
+ * functions are kept by reference; authored configs are plain data.
+ */
 function copyModuleStates_<T extends object>(state: T | undefined): Partial<T> {
-  if (!state) {
-    return {};
-  }
-
-  return Object.fromEntries(
-    Object.entries(state).map(([key, value]) => [key, value !== null && typeof value === 'object' && !Array.isArray(value) ? { ...value } : value])
-  ) as Partial<T>;
+  return state ? clonePlainData(state as Partial<T>) : {};
 }

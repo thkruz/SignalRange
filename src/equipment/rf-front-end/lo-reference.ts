@@ -14,9 +14,17 @@
  * tracks everything inside its bandwidth (Rs × 10⁻⁴, at least 100 Hz); what
  * is left between that and Rs/2 is a phase jitter σ² that limits the SNR to
  * 1/σ². Its penalty is small for a locked LO and real for a free-running one.
+ *
+ * The jitter integral, SNR ceiling, power sum and Δf = y · f_LO are rftk's
+ * (`phaseNoiseResidualJitterRad2`, `phaseNoiseSnrLimitDb`, `combinePhaseNoiseDbcHz`,
+ * `loFrequencyErrorHz`). The class plateaus, the 10 kHz corner, the loop
+ * bandwidth (Rs × 10⁻⁴, 100 Hz floor), the f₂ = max(f₁, Rs/2) clamp, the
+ * zero returns for an absent plateau and the seeded free-run drift stay here
+ * (DEV-RF-08).
  */
 
 import type { RngStream } from '@app/simulation/rng';
+import { loFrequencyErrorHz, phaseNoiseResidualJitterRad2, combinePhaseNoiseDbcHz as rftkCombinePhaseNoiseDbcHz, phaseNoiseSnrLimitDb as rftkPhaseNoiseSnrLimitDb } from '@rftk';
 
 /** Phase-noise profile corner, Hz (plateau below, 1/f² above) */
 export const PHASE_NOISE_CORNER_HZ = 10e3;
@@ -43,40 +51,41 @@ export function residualPhaseJitterRad2(plateauDbcHz: number, symbolRateHz: numb
   if (!Number.isFinite(plateauDbcHz) || !(symbolRateHz > 0)) {
     return 0;
   }
-  const l0 = 10 ** (plateauDbcHz / 10);
-  const fc = PHASE_NOISE_CORNER_HZ;
-  const f1 = Math.max(MIN_CARRIER_LOOP_HZ, symbolRateHz * CARRIER_LOOP_FRACTION);
-  const f2 = Math.max(f1, symbolRateHz / 2);
-  // ∫ L(f) df from f1 to f2: plateau to the corner, then L0 (fc/f)²
-  let integral = 0;
-  if (f1 < fc) {
-    integral += l0 * (Math.min(fc, f2) - f1);
-  }
-  if (f2 > fc) {
-    const lo = Math.max(fc, f1);
-    integral += l0 * fc * fc * (1 / lo - 1 / f2);
-  }
 
-  return 2 * integral;
+  return phaseNoiseResidualJitterRad2({ plateauDbcHz, cornerHz: PHASE_NOISE_CORNER_HZ, ...jitterLimits_(symbolRateHz) });
 }
 
 /** SNR ceiling (dB) a phase-noise plateau puts on a carrier of this symbol rate. */
 export function phaseNoiseSnrLimitDb(plateauDbcHz: number, symbolRateHz: number): number {
-  const sigma2 = residualPhaseJitterRad2(plateauDbcHz, symbolRateHz);
+  // No plateau or no symbol rate leaves no jitter, so no ceiling (the old code returned 0 jitter here too)
+  if (!Number.isFinite(plateauDbcHz) || !(symbolRateHz > 0)) {
+    return Number.POSITIVE_INFINITY;
+  }
 
-  return sigma2 > 0 ? -10 * Math.log10(sigma2) : Number.POSITIVE_INFINITY;
+  return rftkPhaseNoiseSnrLimitDb({ plateauDbcHz, cornerHz: PHASE_NOISE_CORNER_HZ, ...jitterLimits_(symbolRateHz) });
+}
+
+/** Carrier-recovery loop bandwidth and the Rs/2 upper limit for a symbol rate, Hz */
+function jitterLimits_(symbolRateHz: number): { lowerHz: number; upperHz: number } {
+  const lowerHz = Math.max(MIN_CARRIER_LOOP_HZ, symbolRateHz * CARRIER_LOOP_FRACTION);
+
+  return { lowerHz, upperHz: Math.max(lowerHz, symbolRateHz / 2) };
 }
 
 /** Power sum of several phase-noise plateaus (dBc/Hz); undefined entries ignored. */
 export function combinePhaseNoiseDbcHz(...plateaus: Array<number | undefined>): number | undefined {
-  let sum = 0;
-  for (const p of plateaus) {
-    if (p !== undefined && Number.isFinite(p)) {
-      sum += 10 ** (p / 10);
-    }
-  }
+  const finite = plateaus.filter((p): p is number => p !== undefined && Number.isFinite(p));
 
-  return sum > 0 ? 10 * Math.log10(sum) : undefined;
+  return finite.length > 0 ? rftkCombinePhaseNoiseDbcHz(finite) : undefined;
+}
+
+/**
+ * LO frequency error, Hz, for a fractional error in parts per million (the
+ * free-running drift) or as a plain fraction (the reference's). A 0 Hz LO has
+ * no error (rftk requires a positive LO).
+ */
+export function loErrorHz(loHz: number, fractionalError: number): number {
+  return loHz > 0 ? loFrequencyErrorHz({ loHz, fractionalError }) : 0;
 }
 
 /**

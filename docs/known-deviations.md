@@ -190,6 +190,6 @@ its deviation closes:
   the drive, so a BUC de-rate is absorbed by the HPA's gain (the ALC's own alarm says when it
   runs out of range); with fixed gain (Campaign 2's GW-01 SSPA) the back-off is calibrated on the
   rated drive and a weak drive comes out weak. Either way input + gain = output, the back-off is
-  measured from P1dB, and the two-tone IM3 rises about 2 dB per dB of back-off given up.
+  measured from P1dB, and the two-tone IM3 rises about 2 dB per dB of back-off given up. The transponder's output back-off is from single-carrier saturation instead (the satellite convention), so the same word names two references: at P1dB a Saleh TWTA reads 0 dB on the HPA and 4.12 dB in the transponder convention (phase 51 AMP-HPA-01; rftk names will carry the reference). "Overdriven" (under 3 dB from P1dB) is an operating alarm, not a model quantity.
 - "Tsys is the LNB noise temperature" was retired in 19.2: Tsys = antenna (sky, spillover, feed)
   + LNB, so an LNB fault costs 10 log((T_ant + T_new) / (T_ant + T_old)), not 10 log(T_new / T_old).

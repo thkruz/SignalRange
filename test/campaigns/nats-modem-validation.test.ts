@@ -160,13 +160,13 @@ describe('C1 modem lessons (phase 19.5)', { timeout: 30_000 }, () => {
     expect(w.maxMargin).toBeLessThan(1);
   });
 
-  it('S5: with the notch on the spike (1515 MHz IF, 1 MHz, 40 dB) the link is back to a good margin', () => {
+  it('S5: with the notch on the spike (1525 MHz IF, 1 MHz, 40 dB) the link is back to a good margin', () => {
     const sat = (scenario5Data.settings.satellites as Satellite[]).find((s) => s.noradId === 61525)!;
     const { watch, fly, frontEnd } = chain(scenario5Data, 'VT-01', sat);
 
     const notch = frontEnd.notchFilterModule;
     notch.state.isPowered = true;
-    notch.state.notches[0] = { ...notch.state.notches[0], enabled: true, centerFrequency: 1515, bandwidth: 1, depth: 40 };
+    notch.state.notches[0] = { ...notch.state.notches[0], enabled: true, centerFrequency: 1525, bandwidth: 1, depth: 40 };
     fly(60_000);
     const w = watch(60_000);
     console.info(`S5 VT-01 TM-1 notched: margin ${w.minMargin.toFixed(2)}..${w.maxMargin.toFixed(2)} dB`);
@@ -175,8 +175,11 @@ describe('C1 modem lessons (phase 19.5)', { timeout: 30_000 }, () => {
     expect(w.degradedFraction).toBe(0);
     // Phase 27: VT-01's own carrier, not the stand-in. The spike still takes
     // its share of the transponder output and IM, which a ground notch cannot
-    // give back: ~4.7 dB of margin, comfortably out of "degraded"
-    expect(w.minMargin).toBeGreaterThan(4.5);
+    // give back, comfortably out of "degraded" (under 1 dB). Phase 51 (INTF-CI-01): with the spike in the carrier's
+    // flat region the 1 MHz notch removes 1/30 of the RRC matched-filter amplitude (Rs = 30 MHz), (1 - 1/30)^2 =
+    // -0.29 dB of carrier, where at the old edge position (RC weight 0.067) it cost 0.02 dB. Old ~4.7 dB less the
+    // 0.27 dB difference: ~4.43 dB expected (measured 4.46-4.58)
+    expect(w.minMargin).toBeGreaterThan(4.2);
   });
 
   it('S21: the jammer stands above the carrier on the analyzer and costs it most of its margin, without an outage', () => {

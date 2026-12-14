@@ -307,3 +307,30 @@ export function acquisitionTimeS(symbolRate: number, uniform: number): number {
   const base = symbolRate > 0 ? ACQUISITION_MIN_S + 2e6 / symbolRate : ACQUISITION_MAX_S;
   return Math.min(ACQUISITION_MAX_S, Math.max(ACQUISITION_MIN_S, base)) * (0.8 + 0.4 * uniform);
 }
+
+/**
+ * Integral of a raised-cosine response |H(f)|^2 (unit peak, noise bandwidth Rs) between two frequencies measured
+ * from the carrier centre, in Hz. A root-raised-cosine matched filter has this power response (Proakis, Digital
+ * Communications, sec. 9.2), so an interferer with a flat PSD S over [lo, hi] passes S x this. Over the whole
+ * band it is Rs. Closed form: flat to (1-a)Rs/2, then 0.5[1 + cos(pi/(a Rs) (|f| - (1-a)Rs/2))] to (1+a)Rs/2.
+ */
+export function raisedCosineIntegralHz(loHz: number, hiHz: number, symbolRate: number, rollOff = DVB_S2_ROLL_OFF): number {
+  const flatEdge = ((1 - rollOff) * symbolRate) / 2;
+  const skirt = rollOff * symbolRate;
+  const fromCentre = (f: number): number => {
+    const a = Math.abs(f);
+    let g: number;
+    if (a <= flatEdge) {
+      g = a;
+    } else if (skirt === 0 || a >= flatEdge + skirt) {
+      g = symbolRate / 2;
+    } else {
+      const k = Math.PI / skirt;
+      g = flatEdge + 0.5 * (a - flatEdge + Math.sin(k * (a - flatEdge)) / k);
+    }
+
+    return Math.sign(f) * g;
+  };
+
+  return Math.max(0, fromCentre(hiHz) - fromCentre(loHz));
+}

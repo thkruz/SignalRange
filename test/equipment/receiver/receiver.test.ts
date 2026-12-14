@@ -1735,3 +1735,81 @@ describe('Receiver class', () => {
     });
   });
 });
+
+describe('Es/N0 interference through the matched filter (phase 51 INTF-CI-01)', () => {
+  // The demodulator's filter is root-raised-cosine, matched to the carrier: |H(f)|^2 is a raised cosine of unit
+  // peak and noise bandwidth Rs (Proakis, Digital Communications, sec. 9.2). An interferer with a flat PSD S_I over
+  // its band passes integral(S_I |H|^2 df), and Es/(N0 + I0) = C / (N0 Rs + that). Expected values integrate the
+  // raised cosine numerically here (Simpson, 20 000 panels): an independent method, not the receiver's.
+  const ALPHA = 0.2;
+  const B = 20e6;
+  const RS = B / (1 + ALPHA);
+  const N0_DBM_HZ = -174;
+
+  const rc = (f: number): number => {
+    const a = Math.abs(f);
+    const f1 = ((1 - ALPHA) * RS) / 2;
+    const f2 = ((1 + ALPHA) * RS) / 2;
+    if (a <= f1) return 1;
+    if (a >= f2) return 0;
+    return 0.5 * (1 + Math.cos((Math.PI / (ALPHA * RS)) * (a - f1)));
+  };
+  const simpson = (lo: number, hi: number, n = 20_000): number => {
+    const h = (hi - lo) / n;
+    let s = rc(lo) + rc(hi);
+    for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * rc(lo + i * h);
+    return (s * h) / 3;
+  };
+  /** Es/N0 by hand: carrier C, interferers [{ powerDbm, offsetHz, bandwidthHz }] with flat PSDs */
+  const expectedEsN0 = (cDbm: number, intf: { powerDbm: number; offsetHz: number; bandwidthHz: number }[]): number => {
+    const noiseMw = 10 ** ((N0_DBM_HZ + 10 * Math.log10(RS)) / 10);
+    const passedMw = intf.reduce((sum, i) => sum + (10 ** (i.powerDbm / 10) / i.bandwidthHz) * simpson(i.offsetHz - i.bandwidthHz / 2, i.offsetHz + i.bandwidthHz / 2), 0);
+    return cDbm - 10 * Math.log10(noiseMw + passedMw);
+  };
+
+  const run = (intf: { powerDbm: number; offsetHz: number; bandwidthHz: number }[]): number => {
+    const target = createMockIfSignal({ signalId: 'target', power: -60 as dBm, bandwidth: B as Hertz });
+    const others = intf.map((i, n) =>
+      createMockIfSignal({
+        signalId: `intf-${n}`,
+        power: i.powerDbm as dBm,
+        bandwidth: i.bandwidthHz as Hertz,
+        frequency: (1400e6 + i.offsetHz) as RfFrequency,
+        modulation: 'null' as ModulationType,
+        fec: 'null' as FECType,
+      })
+    );
+    const fe = createMockRfFrontEnd([target, ...others], { totalRxGain: 0 });
+    fe.couplerModule.signalPathManager.getNoiseFloorAt = (_tap: TapPoint, bw: Hertz) => {
+      const n = N0_DBM_HZ + 10 * Math.log10(bw);
+      return { noiseFloorNoGain: n, noiseFloor: n, isInternalNoiseGreater: false };
+    };
+    document.body.innerHTML = '<div id="test-root"></div>';
+    const rx = new Receiver('test-root', []);
+    rx.connectRfFrontEnd(fe as any);
+    const esN0 = rx.getSignalsInBandwidth().esN0_dB;
+    document.body.innerHTML = '';
+
+    return esN0;
+  };
+
+  it('a same-shape co-channel interferer passes I x Rs / B, not all of I', () => {
+    const intf = [{ powerDbm: -70, offsetHz: 0, bandwidthHz: B }];
+    expect(run(intf)).toBeCloseTo(expectedEsN0(-60, intf), 6);
+  });
+
+  it('a narrow interferer at the carrier centre passes in full', () => {
+    const intf = [{ powerDbm: -70, offsetHz: 0, bandwidthHz: 1e6 }];
+    expect(run(intf)).toBeCloseTo(expectedEsN0(-60, intf), 6);
+  });
+
+  it('a narrow interferer in the roll-off passes only what the filter skirt lets through', () => {
+    const intf = [{ powerDbm: -70, offsetHz: 7.6e6, bandwidthHz: 1e6 }];
+    expect(run(intf)).toBeCloseTo(expectedEsN0(-60, intf), 6);
+  });
+
+  it('an interferer straddling the filter edge counts only its part inside the response', () => {
+    const intf = [{ powerDbm: -65, offsetHz: 9.5e6, bandwidthHz: 2e6 }];
+    expect(run(intf)).toBeCloseTo(expectedEsN0(-60, intf), 6);
+  });
+});

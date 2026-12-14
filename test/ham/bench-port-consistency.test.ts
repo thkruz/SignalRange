@@ -1,6 +1,6 @@
 import { createReadyReceiveBench } from '@app/campaigns/ham-sdr/tech/s01-station';
 import { portsFor } from '@app/ham/station/station-devices';
-import { EQUIPMENT_ART } from '@app/ham/ui/bench/bench-art';
+import { artRect, EQUIPMENT_ART } from '@app/ham/ui/bench/bench-art';
 import { layoutBench, portKey } from '@app/ham/ui/bench/bench-layout';
 import { deviceShape } from '@app/ham/ui/bench/bench-shapes';
 import { describe, expect, it } from 'vitest';
@@ -17,7 +17,7 @@ const spot = (deviceId: string, portId: string) => {
   return s;
 };
 
-/** Which half of the displayed picture a region's centre is in (the art may be drawn mirrored; regions are in displayed coordinates) */
+/** Which half of the picture a region's centre is in */
 const artHalf = (region: string): 'left' | 'right' => {
   const g = EQUIPMENT_ART.sdr.regions[region];
 
@@ -41,8 +41,66 @@ describe('bench layout and painted art agree on which end is which', () => {
     expect(spot('sdr', 'usb').x).toBeGreaterThan(centre);
   });
 
-  it('the SDR file has its USB plug on the left, so the art must be mirrored to put USB toward the laptop', () => {
-    expect(EQUIPMENT_ART.sdr.mirror).toBe(true);
+  it('the SDR picture already has SMA left and USB right, so it is drawn unmirrored', () => {
+    expect(EQUIPMENT_ART.sdr.mirror).toBeUndefined();
+    expect(layout.boxes.get('sdr')?.mirrored).toBe(false);
+    expect(EQUIPMENT_ART.sdr.connectors?.sma.side).toBe('left');
+    expect(EQUIPMENT_ART.sdr.connectors?.usb.side).toBe('right');
+  });
+
+  it('every port of a pictured device sits on its painted connector (cables meet the drawn jack, not the box edge)', () => {
+    const pictured = [
+      ['sdr', 'ant', 'sma'],
+      ['sdr', 'usb', 'usb'],
+      ['sdr-adapter', 'a', 'sma'],
+      ['sdr-adapter', 'b', 'uhf'],
+      ['sdr-ant', 'in', 'so239'],
+    ] as const;
+    for (const [dev, port, conn] of pictured) {
+      const box = layout.boxes.get(dev);
+      if (!box?.art) throw new Error(`${dev} is not drawn as a picture`);
+      const art = EQUIPMENT_ART[box.art];
+      const c = art.connectors?.[conn];
+      if (!c) throw new Error(`${box.art} has no ${conn}`);
+      const rect = artRect(box, art);
+      const fx = box.mirrored ? 1 - c.x : c.x;
+      expect(spot(dev, port).x, `${dev}.${port}`).toBeCloseTo(rect.x + fx * rect.w, 6);
+      expect(spot(dev, port).y, `${dev}.${port}`).toBeCloseTo(rect.y + c.y * rect.h, 6);
+    }
+  });
+
+  it('the pictured adapter screws straight onto the SDR jack: its SMA plug sits on the SDR SMA port, no cable between', () => {
+    expect(spot('sdr-adapter', 'a').x).toBeCloseTo(spot('sdr', 'ant').x, 6);
+    expect(spot('sdr-adapter', 'a').y).toBeCloseTo(spot('sdr', 'ant').y, 6);
+    expect(spot('sdr-coax', 'a').x).toBeLessThan(spot('sdr-adapter', 'b').x);
+  });
+
+  it('the antenna feed is at the hub of the ground plane, inside the drawing, not on the box edge', () => {
+    const box = layout.boxes.get('sdr-ant');
+    if (!box) throw new Error('no antenna box');
+    expect(box.art).toBe('groundPlane');
+    const s = spot('sdr-ant', 'in');
+    expect(s.x).toBeGreaterThan(box.x + box.w * 0.4);
+    expect(s.x).toBeLessThan(box.x + box.w * 0.6);
+    expect(s.y).toBeGreaterThan(box.y + box.h * 0.4);
+    expect(s.y).toBeLessThan(box.y + box.h * 0.7);
+  });
+
+  it('pictured parts take their bench size from the art data, keeping the picture aspect', () => {
+    for (const id of ['sdr', 'sdr-adapter', 'sdr-ant']) {
+      const box = layout.boxes.get(id);
+      if (!box?.art) throw new Error(`${id} is not drawn as a picture`);
+      const art = EQUIPMENT_ART[box.art];
+      expect([box.w, box.h], id).toEqual(art.size);
+      expect(box.w / box.h, id).toBeCloseTo(art.width / art.height, 1);
+    }
+  });
+
+  it('a pictured adapter turned round (SMA end facing left) is drawn mirrored', () => {
+    const box = layout.boxes.get('sdr-adapter');
+    if (!box) throw new Error('no adapter box');
+    expect(deviceShape({ ...box, mirrored: false }, { powered: false, passive: true })).not.toContain('scale(-1,1)');
+    expect(deviceShape({ ...box, mirrored: true }, { powered: false, passive: true })).toContain('scale(-1,1)');
   });
 
   it('the laptop USB port faces the SDR (left edge) and the laptop is right of the SDR', () => {
@@ -71,9 +129,10 @@ describe('bench layout and painted art agree on which end is which', () => {
     }
   });
 
-  it('the adapter drawing puts the narrow SMA end on the a side and the wide UHF body on the b side', () => {
-    const box = layout.boxes.get('sdr-adapter');
-    if (!box) throw new Error('no adapter box');
+  it('a drawn (unpictured) adapter puts the narrow SMA end on the a side and the wide UHF body on the b side', () => {
+    const pictured = layout.boxes.get('sdr-adapter');
+    if (!pictured) throw new Error('no adapter box');
+    const box = { ...pictured, art: undefined };
     const rects = (side: 'left' | 'right') =>
       [
         ...deviceShape(box, { powered: false, passive: true, adapterSideA: side }).matchAll(/<rect class="bd-metal" x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="([\d.]+)"/gu),

@@ -16,7 +16,7 @@ import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioPanel } from '../panels/radio-panel';
 import type { PanelContext, StationPanel } from '../station-panel';
 import { badge, button, h, PASSIVE_KINDS, PORTABLE_KINDS, RADIO_KINDS, Rebuilder, tid } from '../ui-kit';
-import { artForKind } from './bench-art';
+import { artKeyFor } from './bench-art';
 import type { BenchScene, BenchSelection } from './bench-scene';
 import { Faceplate } from './faceplate';
 import { INSTRUMENTS, InstrumentFace, PROGRAMS } from './instrument-face';
@@ -271,7 +271,7 @@ export class Closeup {
     this.instruments_.dataset.key = key;
     this.closeFace_();
     this.instruments_.replaceChildren();
-    if (dev && artForKind(dev.kind)) {
+    if (dev && artKeyFor(dev, m.ports(dev.id))) {
       this.instruments_.append(this.faceplate_.el);
       this.faceplate_.show(dev.id);
       this.faceplate_.update(m, true);

@@ -1,12 +1,12 @@
 /**
  * @file bench-shapes - Geometric stand-in drawings for each kind of station equipment
- * @description Radios, instruments, the supply and the SDR use painted cut-outs (bench-art.ts); every other device is drawn from rectangles, circles and lines
+ * @description Radios, instruments, the supply, the SDR, the ground-plane antenna and the SMA-UHF adapter use painted cut-outs (bench-art.ts); every other device is drawn from rectangles, circles and lines
  * so the player can recognise it and click it, the way C6 sites use pictures. Returns SVG markup
  * for the inside of one device group; colours come from `.ham-bench` CSS classes so both themes
  * work. No state and no DOM: the scene passes in what changes the drawing (power, screen text).
  */
 
-import { artForKind, type EquipmentArt } from './bench-art';
+import { artForKind, artRect, EQUIPMENT_ART, type EquipmentArt } from './bench-art';
 import type { DeviceBox } from './bench-layout';
 
 export interface ShapeState {
@@ -48,17 +48,16 @@ function display(x: number, y: number, w: number, h: number, st: ShapeState): st
 
 /** The painted picture fitted (aspect kept, centred) into the device box, with its screen text and LED on top */
 function artShape(b: DeviceBox, art: EquipmentArt, st: ShapeState): string {
-  const scale = Math.min(b.w / art.width, b.h / art.height);
-  const iw = art.width * scale;
-  const ih = art.height * scale;
-  const ix = b.x + (b.w - iw) / 2;
-  const iy = b.y + (b.h - ih) / 2;
+  const { x: ix, y: iy, w: iw, h: ih } = artRect(b, art);
+  // The layout may turn a two-ended part round (b.mirrored); regions are in the unturned picture, so they turn with it
   const at = (k: string) => {
     const g = art.regions[k];
+    if (!g) return null;
+    const gx = b.mirrored ? 1 - g.x - g.w : g.x;
 
-    return g ? { x: ix + g.x * iw, y: iy + g.y * ih, w: g.w * iw, h: g.h * ih } : null;
+    return { x: ix + gx * iw, y: iy + g.y * ih, w: g.w * iw, h: g.h * ih };
   };
-  const flip = art.mirror ? ` transform="translate(${(2 * ix + iw).toFixed(1)},0) scale(-1,1)"` : '';
+  const flip = Boolean(art.mirror) !== Boolean(b.mirrored) ? ` transform="translate(${(2 * ix + iw).toFixed(1)},0) scale(-1,1)"` : '';
   let out = `<image class="bd-art"${flip} href="${art.src}" x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
   const screen = at('screen');
   if (screen && st.powered && !st.passive && st.display && screen.h >= 8) {
@@ -73,7 +72,8 @@ function artShape(b: DeviceBox, art: EquipmentArt, st: ShapeState): string {
 
 /** SVG markup for the device body, in scene coordinates */
 export function deviceShape(b: DeviceBox, st: ShapeState): string {
-  const art = artForKind(b.kind);
+  // The layout chose the picture (b.art); a box built without the layout falls back to the kind's picture
+  const art = b.art ? EQUIPMENT_ART[b.art] : artForKind(b.kind);
   if (art) return artShape(b, art, st);
   const { x, y, w, h } = b;
   switch (b.kind) {

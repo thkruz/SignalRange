@@ -11,10 +11,15 @@
 
 import type { HamStationManager } from '../../ham-station-manager';
 import { h } from '../ui-kit';
-import { ART_FOR_KIND, type ArtBox, EQUIPMENT_ART, type EquipmentArt } from './bench-art';
+import { type ArtBox, artKeyFor, EQUIPMENT_ART, type EquipmentArt } from './bench-art';
+
 import './faceplate.css';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** The picture shown in the close-up: the part's nearer photo when it has one, else its bench picture */
+const faceArt = (key: string): EquipmentArt => EQUIPMENT_ART[key].closeup ?? EQUIPMENT_ART[key];
+
 const MAX_HEIGHT_PX = 220;
 const UPDATE_INTERVAL_MS = 200;
 const FLASH_MS = 1000;
@@ -128,14 +133,14 @@ export class Faceplate {
     const id = this.deviceId_;
     if (!id) return;
     const dev = m.device(id);
-    const artKey = dev ? ART_FOR_KIND[dev.kind] : undefined;
+    const artKey = dev ? artKeyFor(dev, m.ports(id)) : null;
     if (!dev || !artKey) {
       this.clear_();
 
       return;
     }
     if (artKey !== this.artKey_) {
-      this.build_(id, artKey, EQUIPMENT_ART[artKey]);
+      this.build_(id, artKey, faceArt(artKey));
       force = true;
     }
     const now = Date.now();
@@ -146,7 +151,7 @@ export class Faceplate {
     const sig = JSON.stringify(view);
     if (sig === this.sig_) return;
     this.sig_ = sig;
-    this.draw_(artKey, EQUIPMENT_ART[artKey], view);
+    this.draw_(artKey, faceArt(artKey), view);
   }
 
   // ---- state -------------------------------------------------------------------------------

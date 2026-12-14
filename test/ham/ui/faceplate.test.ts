@@ -15,11 +15,14 @@ interface Fake {
   volts?: number;
   amps?: number;
   sweep?: { minSwr: number; fMHz: number };
+  antenna?: { kind: string };
+  ports?: { id: string; label: string; family: string; gender: string; role: string }[];
 }
 
 function fakeManager(f: Fake): HamStationManager {
   return {
-    device: (id: string) => ({ id, kind: f.kind }),
+    device: (id: string) => ({ id, kind: f.kind, antenna: f.antenna }),
+    ports: () => f.ports ?? [],
     energized: () => f.energized,
     radio: () => f.radio,
     keyed: () => (f.keyed ? { deviceId: 'dev' } : null),
@@ -61,6 +64,34 @@ describe('Faceplate', () => {
       expect(fp.el.querySelectorAll('[data-testid^="ham-face-dev-"]').length).toBeGreaterThan(0);
       fp.dispose();
     }
+  });
+
+  it('the SDR, ground-plane antenna and SMA-UHF adapter close-ups show their nearer photos', () => {
+    const rf = (id: string, family: string, gender: string) => ({ id, label: id, family, gender, role: 'rf' });
+    const cases: [Fake, string][] = [
+      [{ kind: 'sdr', energized: true }, 'sdr-photo-face.webp'],
+      [{ kind: 'antenna', energized: false, antenna: { kind: 'quarter-wave-vertical' }, ports: [rf('in', 'UHF', 'jack')] }, 'antenna-vertical-face.webp'],
+      [{ kind: 'adapter', energized: false, ports: [rf('a', 'SMA', 'plug'), rf('b', 'UHF', 'jack')] }, 'adapter-sma-uhf-face.webp'],
+    ];
+    for (const [fake, file] of cases) {
+      const { fp } = make();
+      fp.show('dev');
+      fp.update(fakeManager(fake), true);
+      expect(fp.el.querySelector('img')?.getAttribute('src'), fake.kind).toContain(file);
+      expect(fp.el.querySelector('img')?.style.transform, fake.kind).toBe('');
+      fp.dispose();
+    }
+  });
+
+  it('a yagi or a UHF barrel adapter has no picture, so no faceplate', () => {
+    const { fp } = make();
+    fp.show('dev');
+    fp.update(
+      fakeManager({ kind: 'antenna', energized: false, antenna: { kind: 'dual-band-yagi' }, ports: [{ id: 'in', label: 'in', family: 'UHF', gender: 'jack', role: 'rf' }] }),
+      true
+    );
+    expect(fp.el.querySelector('img')).toBeNull();
+    fp.dispose();
   });
 
   it('radio screen follows the manager', () => {

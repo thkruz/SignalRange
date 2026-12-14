@@ -7,12 +7,22 @@
  */
 
 import { getAssetUrl } from '@app/utils/asset-url';
+import type { ConnectorFamily, ConnectorGender, PortDef } from '../../ham-types';
 
 export interface ArtBox {
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+/** A connector painted in the picture: the point a cable meets (fractions of the picture), what it is, and which way the cable leaves */
+export interface ArtConnector {
+  x: number;
+  y: number;
+  family: ConnectorFamily;
+  gender: ConnectorGender;
+  side: 'left' | 'right' | 'top' | 'bottom';
 }
 
 export interface EquipmentArt {
@@ -25,6 +35,12 @@ export interface EquipmentArt {
   mirror?: boolean;
   /** Named regions: screen, knobs, keys, jacks, connectors */
   regions: Record<string, ArtBox>;
+  /** Drawn size on the bench (w, h scene units), kept to the picture's aspect; without it the kind's default size is used */
+  size?: readonly [number, number];
+  /** Painted connectors the device's ports attach to, matched to ports by family and gender (see matchConnectors) */
+  connectors?: Record<string, ArtConnector>;
+  /** A nearer picture for the close-up panel, with its own regions */
+  closeup?: EquipmentArt;
 }
 
 /** Site-relative folder of the art; the pictures are served from the assets host (R2) in production, so URLs go through getAssetUrl */
@@ -124,16 +140,74 @@ export const EQUIPMENT_ART: Record<string, EquipmentArt> = {
     },
   },
   sdr: {
-    src: `${ART_ROOT}sdr.webp`,
-    width: 720,
-    height: 145,
-    // The file has the USB plug on the left and the SMA jack on the right. The bench puts RF on the left (toward the
-    // adapter and coax) and USB on the right (toward the laptop), so the picture is mirrored; it has no text or logo
-    mirror: true,
+    // Photo-look USB SDR: SMA jack on the left (toward the adapter and coax), USB plug on the right (toward the laptop)
+    src: `${ART_ROOT}sdr-photo.webp`,
+    width: 900,
+    height: 256,
+    size: [140, 40],
     regions: {
-      sma: box(0, 0.15, 0.21, 0.7),
-      led: box(0.22, 0.42, 0.04, 0.2),
-      usb: box(0.83, 0.1, 0.17, 0.8),
+      sma: box(0, 0.3, 0.08, 0.4),
+      led: box(0.191, 0.614, 0.026, 0.09),
+      usb: box(0.91, 0.25, 0.09, 0.5),
+    },
+    connectors: {
+      sma: { x: 0.0041, y: 0.5015, family: 'SMA', gender: 'jack', side: 'left' },
+      usb: { x: 0.9944, y: 0.5015, family: 'USB-A', gender: 'plug', side: 'right' },
+    },
+    closeup: {
+      src: `${ART_ROOT}sdr-photo-face.webp`,
+      width: 900,
+      height: 466,
+      regions: {
+        sma: box(0, 0.66, 0.14, 0.34),
+        led: box(0.285, 0.54, 0.031, 0.06),
+        usb: box(0.88, 0, 0.12, 0.25),
+      },
+    },
+  },
+  groundPlane: {
+    // Quarter-wave ground-plane vertical: whip, four drooping radials, SO-239 jack under the hub
+    src: `${ART_ROOT}antenna-vertical.webp`,
+    width: 569,
+    height: 900,
+    size: [95, 150],
+    regions: {
+      feed: box(0.44, 0.49, 0.17, 0.09),
+    },
+    connectors: {
+      so239: { x: 0.5237, y: 0.5397, family: 'UHF', gender: 'jack', side: 'right' },
+    },
+    closeup: {
+      src: `${ART_ROOT}antenna-vertical-face.webp`,
+      width: 900,
+      height: 900,
+      regions: {
+        feed: box(0.4, 0.6, 0.2, 0.15),
+      },
+    },
+  },
+  adapterSmaUhf: {
+    // SMA plug (gold coupling nut) on the right, UHF SO-239 jack body on the left; mirrored on the bench when the SMA end faces left
+    src: `${ART_ROOT}adapter-sma-uhf.webp`,
+    width: 640,
+    height: 379,
+    size: [56, 33],
+    regions: {
+      uhf: box(0, 0, 0.42, 1),
+      sma: box(0.7, 0.2, 0.3, 0.6),
+    },
+    connectors: {
+      uhf: { x: 0.0229, y: 0.4884, family: 'UHF', gender: 'jack', side: 'left' },
+      sma: { x: 0.9857, y: 0.4884, family: 'SMA', gender: 'plug', side: 'right' },
+    },
+    closeup: {
+      src: `${ART_ROOT}adapter-sma-uhf-face.webp`,
+      width: 900,
+      height: 701,
+      regions: {
+        uhf: box(0.04, 0.42, 0.32, 0.48),
+        sma: box(0.78, 0.12, 0.2, 0.3),
+      },
     },
   },
 };
@@ -208,4 +282,56 @@ export function artForKind(kind: string): EquipmentArt | null {
   const key = ART_FOR_KIND[kind];
 
   return key ? EQUIPMENT_ART[key] : null;
+}
+
+/** What the art choice needs to know about a device */
+export interface ArtDevice {
+  kind: string;
+  antenna?: { kind: string };
+}
+
+/**
+ * Pictures that fit only some devices of a kind: the ground-plane picture is a quarter-wave vertical, the adapter
+ * picture an SMA-plug to UHF-jack adapter. Other antennas and adapters keep their drawn shapes.
+ */
+const ART_FOR_DEVICE: readonly { kind: string; art: keyof typeof EQUIPMENT_ART; when: (d: ArtDevice) => boolean }[] = [
+  { kind: 'antenna', art: 'groundPlane', when: (d) => d.antenna?.kind === 'quarter-wave-vertical' },
+  { kind: 'adapter', art: 'adapterSmaUhf', when: () => true },
+];
+
+/**
+ * Which port goes to which painted connector: each port takes an unused connector of the same family and gender.
+ * Null when the picture has no connectors or a port has no match (the picture is then the wrong part).
+ */
+export function matchConnectors(art: EquipmentArt, ports: readonly PortDef[]): Map<string, ArtConnector> | null {
+  const conns = Object.values(art.connectors ?? {});
+  if (conns.length === 0) return null;
+  const used = new Set<ArtConnector>();
+  const out = new Map<string, ArtConnector>();
+  for (const p of ports) {
+    const c = conns.find((k) => !used.has(k) && k.family === p.family && k.gender === p.gender);
+    if (!c) return null;
+    used.add(c);
+    out.set(p.id, c);
+  }
+
+  return out;
+}
+
+/** The art key for one device, or null for a drawn shape. Device-specific pictures must match every port */
+export function artKeyFor(d: ArtDevice, ports: readonly PortDef[]): string | null {
+  const special = ART_FOR_DEVICE.find((r) => r.kind === d.kind && r.when(d) && matchConnectors(EQUIPMENT_ART[r.art], ports));
+  if (special) return special.art;
+  if (ART_FOR_DEVICE.some((r) => r.kind === d.kind)) return null;
+
+  return ART_FOR_KIND[d.kind] ?? null;
+}
+
+/** The picture fitted (aspect kept, centred) into a box: where it is drawn, in the box's units */
+export function artRect(b: { x: number; y: number; w: number; h: number }, art: EquipmentArt): ArtBox {
+  const scale = Math.min(b.w / art.width, b.h / art.height);
+  const w = art.width * scale;
+  const h = art.height * scale;
+
+  return { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h };
 }

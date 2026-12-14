@@ -8,7 +8,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dB, dBm, Hertz, IfFrequency, IfSignal, MHz, RfFrequency, RfSignal } from '@app/types';
-import { downconvertIfFrequencyHz, downconvertInvertsSpectrum } from '@rftk';
+import { downconvertIfFrequencyHz, downconvertInvertsSpectrum, thermalNoisePowerW } from '@rftk';
 
 /**
  * Physical LO range an LNB model accepts, MHz. Covers C-band (about 5150 to
@@ -466,15 +466,12 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
   }
 
   /**
-   * Calculate noise floor based on system noise temperature in dBm/Hz
+   * The LNB's own noise k·T_rx·B in `bandwidthHz`, dBm, referred to its input (rftk `thermalNoisePowerW`).
+   * T_rx is the receiver noise temperature only (with warm-up), not the system temperature: the
+   * antenna's sky, ground and feed noise are added by the signal path (`SignalPathManager.getNoiseFloorAt`).
    */
   getNoiseFloor(bandwidthHz: Hertz): number {
-    // Noise floor based on actual system noise temperature
-    // P_noise = k·T·B where k = Boltzmann constant (1.38e-23 J/K)
-    // In dBm/Hz: P = 10·log₁₀(k·T·B) + 30 = -198.6 + 10·log₁₀(T) + 10·log₁₀(B)
-    const T_sys = this.state.noiseTemperature; // Use actual system temperature (includes thermal stabilization)
-
-    return -198.6 + 10 * Math.log10(T_sys) + 10 * Math.log10(bandwidthHz);
+    return 10 * Math.log10(thermalNoisePowerW({ temperatureK: this.state.noiseTemperature, bandwidthHz })) + 30;
   }
 
   /**

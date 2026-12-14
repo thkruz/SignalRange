@@ -30,13 +30,26 @@ export interface DrawerPart {
   left: number;
   kind: HamDeviceKind;
   antennaKind?: string;
+  /** Shown instead of the count ("put away" for an authored part on the shelf) */
+  note?: string;
 }
 
 export const SLOT_W = 168;
 
-/** Where each slot sits in the open drawer (the scene hit-tests drops against the drawer rect, not slots) */
-export function slotRect(drawer: Rect, i: number): Rect {
-  return { x: drawer.x + 190 + i * (SLOT_W + 12), y: drawer.y + 16, w: SLOT_W, h: drawer.h - 26 };
+/**
+ * Where each slot sits in the open drawer (the scene hit-tests drops against the drawer rect, not slots). Slots run
+ * in one row while they fit, else in two shorter rows.
+ */
+export function slotRect(drawer: Rect, i: number, n = i + 1): Rect {
+  const avail = drawer.w - 190 - 8;
+  const rows = n * (SLOT_W + 12) > avail ? 2 : 1;
+  const perRow = Math.ceil(n / rows);
+  const w = Math.min(SLOT_W, avail / perRow - 8);
+  const h = (drawer.h - 26 - (rows - 1) * 6) / rows;
+  const row = Math.floor(i / perRow);
+  const col = i % perRow;
+
+  return { x: drawer.x + 190 + col * (w + 8), y: drawer.y + 16 + row * (h + 6), w, h };
 }
 
 /** The parts drawer along the bench edge. Closed it is a drawer front with a pull; open it shows a slot per part. */
@@ -56,35 +69,40 @@ export function drawerSvg(drawer: Rect, parts: readonly DrawerPart[], open: bool
     '</g>';
   if (open) {
     parts.forEach((p, i) => {
-      const s = slotRect(drawer, i);
+      const s = slotRect(drawer, i, parts.length);
       const id = tid('ham-bench-part', p.partId);
       const empty = p.left <= 0;
-      const icon = partIcon(p, { x: s.x + 8, y: s.y + 4, w: 64, h: s.h - 8 });
+      const compact = s.h < 70;
+      const iw = compact ? Math.min(36, s.h - 6) : 64;
+      const icon = partIcon(p, { x: s.x + 4, y: s.y + 3, w: iw, h: s.h - 6 });
+      const tx = s.x + iw + 10;
+      // Wrap the name to the slot's text width (about 0.55 em a character); the full name stays in the title and label
+      const [line0, line1] = slotLines(p.kind === 'adapter' ? p.label.replace(/ adapter$/u, '') : p.label, Math.floor((s.x + s.w - tx - 6) / (compact ? 6.6 : 7.7)));
+      const count = p.note ?? `${p.left} left`;
+      const y0 = compact ? s.y + 14 : s.y + 34;
+      const step = compact ? 12 : 18;
       out +=
-        `<g class="bench-part${empty ? ' is-empty' : ''}" id="${id}" data-testid="${id}" data-part="${esc(p.partId)}" role="button" tabindex="0" aria-disabled="${empty}" aria-label="${esc(`${p.label}, ${p.left} left. Drag onto the bench or press Enter to add.`)}">` +
+        `<g class="bench-part${empty ? ' is-empty' : ''}${compact ? ' is-compact' : ''}${p.note ? ' is-noted' : ''}" id="${id}" data-testid="${id}" data-part="${esc(p.partId)}" role="button" tabindex="0" aria-disabled="${empty}" aria-label="${esc(`${p.label}, ${count}. Drag onto the bench or press Enter.`)}">` +
         `<rect class="bench-part-slot" x="${f(s.x)}" y="${f(s.y)}" width="${f(s.w)}" height="${f(s.h)}" rx="5"/>` +
         icon +
-        `<text class="bench-part-label" x="${f(s.x + 78)}" y="${f(s.y + 34)}">${esc(shortLabel(p.label, 0))}</text>` +
-        `<text class="bench-part-label" x="${f(s.x + 78)}" y="${f(s.y + 52)}">${esc(shortLabel(p.label, 1))}</text>` +
-        `<text class="bench-part-count" x="${f(s.x + 78)}" y="${f(s.y + 80)}">${p.left} left</text>` +
-        '</g>';
+        `<text class="bench-part-label" x="${f(tx)}" y="${f(y0)}">${esc(line0)}</text>` +
+        `<text class="bench-part-label" x="${f(tx)}" y="${f(y0 + step)}">${esc(line1)}</text>` +
+        `<text class="bench-part-count" x="${f(tx)}" y="${f(y0 + step * 2 + (compact ? 0 : 10))}">${esc(count)}</text>` +
+        `<title>${esc(p.label)}</title></g>`;
     });
-    const hx = slotRect(drawer, parts.length).x;
-    if (hx + 150 < drawer.x + drawer.w) {
-      out += `<text class="bench-drawer-note" x="${f(hx)}" y="${f(drawer.y + 52)}">Drag from one connector</text><text class="bench-drawer-note" x="${f(hx)}" y="${f(drawer.y + 72)}">to another to lay coax.</text>`;
-    }
   }
 
   return `${out}</g>`;
 }
 
-/** Two lines of a part label for a narrow slot */
-function shortLabel(label: string, line: 0 | 1): string {
+/** Two lines of a part name for a slot `max` characters wide: words wrap, and a second line that is still too long ends in an ellipsis */
+function slotLines(label: string, max: number): [string, string] {
   const words = label.split(' ');
-  if (words.length < 2) return line === 0 ? label : '';
-  const cut = Math.ceil(words.length / 2);
+  let first = '';
+  while (words.length > 0 && (first === '' || `${first} ${words[0]}`.length <= max)) first = first ? `${first} ${words.shift()}` : (words.shift() ?? '');
+  const rest = words.join(' ');
 
-  return (line === 0 ? words.slice(0, cut) : words.slice(cut)).join(' ');
+  return [first, rest.length > max ? `${rest.slice(0, Math.max(1, max - 1)).trimEnd()}\u2026` : rest];
 }
 
 /** A part's picture fitted into a rect: the drawer slot, or the ghost while it is dragged out */
@@ -167,23 +185,33 @@ export function cableSvg(c: CableDraw, label: string): string {
 }
 
 /** Tag text size in scene units; the bench at 1366 x 768 draws about 0.75 px per unit */
-const TAG_FONT = 15;
+const TAG_FONT = 13;
+export const TAG_H = 22;
 
-/** The small paper tag tied to the cable at mid-span */
-export function tagSvg(coaxId: string, a: PortSpot, b: PortSpot, text: string, loose: boolean, ariaLabel: string): string {
+/** The tag's paper size for a text */
+export function tagSize(text: string): { w: number; h: number } {
+  return { w: Math.max(58, text.length * TAG_FONT * 0.56 + 22), h: TAG_H };
+}
+
+/**
+ * The small paper tag tied to the cable at mid-span. `at` is the paper's top-left when the scene moved it off a part
+ * or another tag; the string still runs to the cable's middle.
+ */
+export function tagSvg(coaxId: string, a: PortSpot, b: PortSpot, text: string, loose: boolean, ariaLabel: string, at?: { x: number; y: number }): string {
   const mid = cableMid(a, b);
-  const w = Math.max(70, text.length * TAG_FONT * 0.56 + 26);
-  const h = 28;
-  const tx = mid.x - w / 2;
-  const ty = mid.y + 16;
+  const { w, h } = tagSize(text);
+  const tx = at?.x ?? mid.x - w / 2;
+  const ty = at?.y ?? mid.y + 12;
+  const sy = ty > mid.y ? ty + 4 : ty + h - 4;
+  const sx = Math.min(tx + w - 4, Math.max(tx + 10, mid.x));
   const id = tid('ham-bench-tag', coaxId);
 
   return (
     `<g class="bench-tag${loose ? ' is-loose' : ''}" id="${id}" data-testid="${id}" data-tag="${esc(coaxId)}" role="button" tabindex="0" aria-label="${esc(ariaLabel)}">` +
-    `<line class="bench-tag-string" x1="${f(mid.x)}" y1="${f(mid.y)}" x2="${f(mid.x)}" y2="${f(ty + 4)}"/>` +
+    `<line class="bench-tag-string" x1="${f(mid.x)}" y1="${f(mid.y)}" x2="${f(sx)}" y2="${f(sy)}"/>` +
     `<path class="bench-tag-paper" d="M${f(tx + 8)},${f(ty)} H${f(tx + w)} V${f(ty + h)} H${f(tx + 8)} L${f(tx)},${f(ty + h / 2)} Z"/>` +
-    `<circle class="bench-tag-hole" cx="${f(tx + 9)}" cy="${f(ty + h / 2)}" r="3"/>` +
-    `<text class="bench-tag-text" x="${f(tx + 16 + (w - 16) / 2)}" y="${f(ty + h / 2 + 5)}" text-anchor="middle">${esc(text)}</text></g>`
+    `<circle class="bench-tag-hole" cx="${f(tx + 8)}" cy="${f(ty + h / 2)}" r="2.5"/>` +
+    `<text class="bench-tag-text" x="${f(tx + 14 + (w - 14) / 2)}" y="${f(ty + h / 2 + 4.5)}" text-anchor="middle">${esc(text)}</text></g>`
   );
 }
 

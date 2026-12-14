@@ -8,12 +8,12 @@
 
 import type { MeterMode, MeterPlacement, RedSocket } from './dc/multimeter';
 import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet } from './ham-station-config';
-import type { HamContactRecord, HamLocationId, HamMeasurement, RadioSettings, TxIntent } from './ham-types';
+import type { HamContactRecord, HamLocationId, HamMeasurement, PortDef, RadioSettings, TxIntent } from './ham-types';
 import type { PacketAudioConfig, PacketRadioCtx, PacketState, PacketStationConfig } from './ops/packet';
 import { applySetting, recallMemory, returnToVfo, selectDmrChannel, storeMemory } from './radio/radio-settings';
 import type { AntennaState } from './rf/antenna-model';
 import type { CoaxTypeId } from './rf/feedline';
-import { buildAdd, buildCable, buildRemove, coaxSet, lockedIds } from './station/station-build';
+import { buildAdd, buildCable, buildRemove, buildRestore, cableAdapterLabels, cableShortfall, coaxSet, lockedIds, partsLeft, stowedIds } from './station/station-build';
 import { type ActionResult, type BuiltDevice, done, type FaultRuntime, type HamStationState, refuse, type SatelliteGeometryProvider, StationCore } from './station/station-core';
 import { type DeviceRuntime, profileOf } from './station/station-devices';
 import { analyzerCalibrate, analyzerRun, batteryRead, coaxTest, meterMode, meterPlace, meterRead, meterSocket, swrRead } from './station/station-instruments';
@@ -57,6 +57,7 @@ export type HamAction =
   | { type: 'coax.dcTest'; deviceId: string }
   | { type: 'build.add'; partId: string }
   | { type: 'build.remove'; deviceId: string }
+  | { type: 'build.restore'; deviceId: string }
   | { type: 'build.cable'; a: PortRef; b: PortRef; coax?: { type?: CoaxTypeId; lengthM?: number }; withAdapters?: boolean }
   | { type: 'coax.set'; deviceId: string; coaxType?: CoaxTypeId; lengthM?: number }
   | { type: 'packet.config'; patch: { audio?: Partial<PacketAudioConfig>; station?: Partial<PacketStationConfig> } }
@@ -252,6 +253,8 @@ export class HamStationManager {
         return buildAdd(c, a.partId);
       case 'build.remove':
         return buildRemove(c, a.deviceId);
+      case 'build.restore':
+        return buildRestore(c, a.deviceId);
       case 'build.cable':
         return buildCable(c, a.a, a.b, a.coax, a.withAdapters);
       case 'coax.set':
@@ -605,6 +608,26 @@ export class HamStationManager {
   /** True when build mode may not remove or re-cut this device */
   isLocked(deviceId: string): boolean {
     return lockedIds(this.core_).has(deviceId);
+  }
+
+  /** Authored devices the player has put on the shelf (build benches) */
+  stowed(): string[] {
+    return stowedIds(this.core_);
+  }
+
+  /** Shelf stock left of a build part */
+  /** Why a new cable between two ports cannot come from the shelf's adapters, or null */
+  cableShortfall(a: PortDef, b: PortDef): string | null {
+    return cableShortfall(this.core_, a, b);
+  }
+
+  /** Shelf adapters (by name) a new cable between these ports would be fitted with */
+  cableAdapters(a: PortDef, b: PortDef): string[] {
+    return cableAdapterLabels(this.core_, a, b);
+  }
+
+  partsLeft(partId: string): number {
+    return partsLeft(this.core_, partId);
   }
 
   devices(): Readonly<DeviceRuntime>[] {

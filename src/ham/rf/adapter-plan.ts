@@ -1,7 +1,7 @@
 /**
  * @file adapter-plan - Which adapter (if any) lets two RF ports mate
  * @description Pure planner used by the bench builder. It never touches station state. RF
- * connectors (SMA, BNC, UHF, N) can be bridged by one adapter or gender changer; anything else
+ * connectors (SMA, MCX, BNC, UHF, N) can be bridged by one adapter or gender changer; anything else
  * (USB, DC, audio) has no adapter and is refused with a reason a player can read.
  */
 
@@ -21,9 +21,9 @@ export type AdapterPlan =
   | { ok: true; adapters: AdapterSides[]; offerOnly: boolean }
   | { ok: false; reason: string; code: 'not-rf' | 'adapters-off' | 'no-adapter' };
 
-const RF_FAMILIES: readonly ConnectorFamily[] = ['SMA', 'BNC', 'UHF', 'N'];
+const RF_FAMILIES: readonly ConnectorFamily[] = ['SMA', 'MCX', 'BNC', 'UHF', 'N'];
 const isRfFamily = (f: ConnectorFamily): boolean => RF_FAMILIES.includes(f);
-const FAMILY_NAME: Partial<Record<ConnectorFamily, string>> = { UHF: 'UHF', SMA: 'SMA', BNC: 'BNC', N: 'N' };
+const FAMILY_NAME: Partial<Record<ConnectorFamily, string>> = { UHF: 'UHF', SMA: 'SMA', MCX: 'MCX', BNC: 'BNC', N: 'N' };
 const opposite = (g: ConnectorGender): ConnectorGender => (g === 'plug' ? 'jack' : 'plug');
 const genderWord = (g: ConnectorGender): string => (g === 'plug' ? 'plug' : 'jack');
 

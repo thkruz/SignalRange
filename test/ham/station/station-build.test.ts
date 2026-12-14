@@ -72,7 +72,8 @@ describe('station build actions', () => {
 
   it('refuses locked devices, part counts, limits and busy ports', () => {
     const { h } = bareBench();
-    expect(h.actRefused({ type: 'build.remove', deviceId: 'sdr' }).refusal).toBe('locked');
+    expect(h.actRefused({ type: 'build.remove', deviceId: 'laptop' }).refusal).toBe('locked');
+    expect(h.actRefused({ type: 'build.remove', deviceId: 'sdr' }).refusal).toBe('last-receiver');
     expect(h.actRefused({ type: 'build.add', partId: 'nope' }).refusal).toBe('unknown-part');
     const ant = h.actOk({ type: 'build.add', partId: 'vertical' }).data?.deviceId as string;
     expect(h.actRefused({ type: 'build.add', partId: 'vertical' }).refusal).toBe('part-limit');

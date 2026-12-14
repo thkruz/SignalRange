@@ -62,9 +62,63 @@
 }
 
 .ham-bench {
+  position: relative;
   flex: 1 1 auto;
   display: flex;
   min-height: 0;
+}
+
+/* The bench's "Labels" switch: quiet, in the top-right corner */
+.ham-bench-labels {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 2px 10px;
+  border: 1px solid #3a4452;
+  border-radius: 4px;
+  background: rgb(13 17 23 / 0.7);
+  color: #8b949e;
+  font: 600 12px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.ham-bench-labels[aria-pressed='true'] {
+  color: #e6edf3;
+  border-color: #58a6ff;
+}
+
+.ham-bench-labels:hover,
+.ham-bench-labels:focus-visible {
+  color: #e6edf3;
+  outline: 2px solid #58a6ff;
+  outline-offset: 1px;
+}
+
+/* Labels off: names and tags stay hidden until the pointer or focus is on them */
+.ham-bench-svg.labels-off .bd-label,
+.ham-bench-svg.labels-off .bench-tag {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.ham-bench-svg.labels-off .bench-dev:hover .bd-label,
+.ham-bench-svg.labels-off .bench-dev:focus-visible .bd-label,
+.ham-bench-svg.labels-off .bench-dev.is-selected .bd-label,
+.ham-bench-svg.labels-off .bench-tag:hover,
+.ham-bench-svg.labels-off .bench-tag:focus-visible,
+.ham-bench-svg.labels-off .bench-wire-dev:hover .bench-tag,
+.ham-bench-svg.labels-off .bench-cable:hover + .bench-tag {
+  opacity: 1;
+}
+
+/* Any drag: names and tags fade so they never hide where a plug or part is going */
+.ham-bench-svg.is-dragging .bd-label,
+.ham-bench-svg.is-dragging .bench-tag,
+.ham-bench-svg.is-dragging .bench-inspect,
+.ham-bench-svg.is-dragging .bench-putaway {
+  opacity: 0.12;
+  pointer-events: none;
 }
 
 .ham-bench-svg {
@@ -82,6 +136,10 @@
 .ham-bench .bd-seam { stroke: #4a535c; stroke-width: 1.5; }
 .ham-bench .bd-element { stroke: #c9d1d9; stroke-width: 4; stroke-linecap: round; }
 .ham-bench .bd-radial { stroke: #8b949e; stroke-width: 3; stroke-linecap: round; }
+.ham-bench .bd-boom { stroke: #8b949e; stroke-width: 5; stroke-linecap: round; }
+.ham-bench .bd-mast { stroke: #6e7681; stroke-width: 5; }
+.ham-bench .bd-element.bd-driven { stroke: #e3b341; }
+.ham-bench .bd-whip { fill: #1c1f24; stroke: #3a3f47; stroke-width: 1.5; }
 .ham-bench .bd-coax { fill: none; stroke: #2d333b; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 1.5px rgb(201 209 217 / 0.7)); }
 .ham-bench .bd-dclead { fill: none; stroke: #b42318; stroke-width: 5; stroke-linecap: round; }
 .ham-bench .bd-cable-thick { fill: none; stroke: #2b3138; stroke-width: 6; }
@@ -856,6 +914,10 @@
   stroke: #8a7a4a;
 }
 
+.bench-note {
+  pointer-events: none;
+}
+
 .bench-note text {
   fill: #211d18;
   font: 600 13px system-ui, sans-serif;
@@ -876,6 +938,27 @@
 .bench-inspect:focus-visible rect,
 .bench-inspect:hover rect {
   fill: #23406a;
+}
+
+.bench-putaway {
+  cursor: pointer;
+}
+
+.bench-putaway rect {
+  fill: #2a1f14;
+  stroke: #d29922;
+  stroke-width: 1.5;
+}
+
+.bench-putaway text {
+  fill: #f0e6d2;
+  font: 600 13px system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.bench-putaway:focus-visible rect,
+.bench-putaway:hover rect {
+  fill: #5a3d12;
 }
 
 /* --- build bench: built coax, tags, drawer --- */
@@ -948,6 +1031,7 @@
 .ham-bench .bench-tag-string {
   stroke: #c9b98a;
   stroke-width: 1.5;
+  pointer-events: none;
 }
 
 .ham-bench .bench-tag-paper {
@@ -964,7 +1048,7 @@
 
 .ham-bench .bench-tag-text {
   fill: #211d18;
-  font: 600 15px system-ui, sans-serif;
+  font: 600 13px system-ui, sans-serif;
   pointer-events: none;
 }
 
@@ -1157,6 +1241,10 @@
   pointer-events: none;
 }
 
+.ham-bench .bench-part.is-compact .bench-part-label {
+  font-size: 12px;
+}
+
 .ham-bench .bench-part-count {
   fill: #c9b98a;
   font: 400 13px system-ui, sans-serif;
@@ -1295,4 +1383,21 @@
   stroke: #7ee787;
   stroke-width: 4;
   pointer-events: none;
+}
+
+/* The SDR program's device list (two receivers plugged in) */
+.sdr-titlebar .sdr-device-label {
+  margin-left: auto;
+  margin-right: 6px;
+  font-weight: 600;
+}
+
+.sdr-titlebar .sdr-device-pick {
+  max-width: 18rem;
+  padding: 0 4px;
+  border: 1px solid #9cc3e6;
+  border-radius: 2px;
+  background: #0a2a45;
+  color: #fff;
+  font: 600 12px system-ui, sans-serif;
 }

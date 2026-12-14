@@ -40,7 +40,7 @@ export class StationSdrAudioPort implements SdrAudioPort {
   /** onChange runs when the spoken phrase changes, so the view can redraw the caption at once */
   constructor(
     private readonly station_: StationAudioSource,
-    readonly deviceId: string,
+    public deviceId: string,
     readonly transmission: StationTransmission,
     onChange: () => void = () => undefined,
     rx?: StationReceiverAudio
@@ -49,6 +49,12 @@ export class StationSdrAudioPort implements SdrAudioPort {
     this.ranges_ = cueWordRanges(transmission.recording.captions);
     this.onChange_ = onChange;
     this.offCaption_ = this.rx.onCaption(() => this.onChange_());
+  }
+
+  /** Listen through another receiver on the same station (the SDR program picked a different dongle) */
+  setDevice(deviceId: string): void {
+    this.deviceId = deviceId;
+    this.rx.setDevice(deviceId);
   }
 
   /** The station this port listens to */

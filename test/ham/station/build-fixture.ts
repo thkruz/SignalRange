@@ -5,6 +5,12 @@ export const BUILD: BenchBuildConfig = {
   parts: [
     { partId: 'vertical', label: 'Vertical antenna', max: 1, template: { kind: 'antenna', antenna: { kind: 'quarter-wave-vertical' } } },
     { partId: 'dummy', label: 'Dummy load', max: 2, template: { kind: 'dummy-load', dummyLoad: { ratedW: 100, ratedSeconds: 300 } } },
+    {
+      partId: 'sma-uhf',
+      label: 'SMA plug to UHF jack adapter',
+      max: 2,
+      template: { kind: 'adapter', adapter: { a: { family: 'SMA', gender: 'plug' }, b: { family: 'UHF', gender: 'jack' } } },
+    },
   ],
   limits: { maxDevices: 6, minCoaxM: 0.5, maxCoaxM: 100 },
   coaxTypes: ['rg58', 'lmr400'],

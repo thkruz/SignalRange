@@ -15,6 +15,7 @@ export type HamMode = 'FM' | 'AM' | 'USB' | 'LSB' | 'CW' | 'DMR' | 'PKT' | 'FT8'
 export type ConnectorFamily =
   | 'SMA' // handheld antenna port, SDR input
   | 'BNC'
+  | 'MCX' // snap-on micro coax, older and smaller USB SDR dongles
   | 'UHF' // PL-259 plug / SO-239 jack
   | 'N'
   | 'USB-A'

@@ -49,6 +49,8 @@ export interface SdrAudioPort {
    * plays again with one audio instance. Ports without it cannot be stopped short of dispose().
    */
   stop?(): void;
+  /** Follow another receiver (the laptop program switched dongles); ports with no station ignore it */
+  setDevice?(deviceId: string): void;
   /** Play the current passage of the transmission again from its start */
   repeatPassage(): void;
   /** Stop audio and release every resource */

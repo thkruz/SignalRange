@@ -79,6 +79,29 @@ export function deviceShape(b: DeviceBox, st: ShapeState): string {
   switch (b.kind) {
     case 'antenna': {
       const cx = x + w / 2;
+      if (b.shape === 'yagi') {
+        // A Yagi seen from the side: a horizontal boom on a short mast, the driven element and its neighbours across it
+        // (reflector longest at the back, directors shorter toward the front), the feed box at the mast foot
+        const by = y + 26;
+        const x0 = x + 4;
+        const x1 = x + w - 4;
+        const els = [0, 0.22, 0.48, 0.74, 1].map((t, i) => {
+          const ex = x0 + (x1 - x0) * t;
+          const half = [22, 20, 17, 15, 13][i];
+          return l(ex, by - half, ex, by + half, i === 1 ? 'bd-element bd-driven' : 'bd-element');
+        });
+
+        return l(x0, by, x1, by, 'bd-boom') + els.join('') + l(cx, by, cx, y + h - 22, 'bd-mast') + r(cx - 9, y + h - 26, 18, 14, 'bd-body', 2);
+      }
+      if (b.shape === 'whip') {
+        // A handheld whip: a tapered rubber-covered rod on a short ferrule, the BNC at its base
+        return (
+          `<path class="bd-whip" d="M${(cx - 2).toFixed(1)},${(y + 10).toFixed(1)} L${(cx + 2).toFixed(1)},${(y + 10).toFixed(1)} L${(cx + 5).toFixed(1)},${(y + h - 34).toFixed(1)} L${(cx - 5).toFixed(1)},${(y + h - 34).toFixed(1)} Z"/>` +
+          c(cx, y + 10, 3, 'bd-whip') +
+          r(cx - 7, y + h - 34, 14, 10, 'bd-metal', 2) +
+          r(cx - 9, y + h - 26, 18, 14, 'bd-body', 2)
+        );
+      }
 
       return (
         l(cx, y + 6, cx, y + h - 22, 'bd-element') +

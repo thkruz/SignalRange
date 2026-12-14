@@ -252,7 +252,7 @@ export class StationReceiverAudio {
 
   constructor(
     readonly station: StationReceiverSource,
-    readonly deviceId: string,
+    public deviceId: string,
     readonly transmission: StationTransmission,
     deps: StationReceiverAudioDeps = {}
   ) {
@@ -266,6 +266,10 @@ export class StationReceiverAudio {
       onPageHide: deps.onPageHide ?? defaultOnPageHide,
     };
     this.params_ = this.derive_();
+  }
+  /** Follow another receiver on the same station: the next tick derives its parameters from that one */
+  setDevice(deviceId: string): void {
+    this.deviceId = deviceId;
   }
 
   /** The parameters last pushed (or that would be pushed) to the audio */

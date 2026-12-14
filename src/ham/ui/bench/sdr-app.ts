@@ -28,7 +28,7 @@ import { bestLive, liveStatus } from '../sdr/sdr-status';
 import { voiceTimingOf } from '../sdr/voice-timing';
 import type { PanelContext } from '../station-panel';
 import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-kit';
-import { sdrOnLaptop } from './bench-scene';
+import { sdrsOnLaptop } from './bench-scene';
 
 /** Receive filter presets. 500 Hz to 6 kHz and 12.5 to 25 kHz are used by Technician missions; 3 and 9 kHz added for FM experiments */
 export const SDR_FILTER_PRESETS = [500, 2400, 3000, 6000, 9000, 12500, 15000, 25000];
@@ -69,6 +69,9 @@ export class SdrApp {
   private readonly ctx_: PanelContext;
   private laptopId_ = '';
   private sdrId_: string | null = null;
+  /** The receiver picked in the program's device list when more than one is plugged in */
+  private chosen_: string | null = null;
+  private audioDevice_: string | null = null;
   private builtFor_ = '';
   private spectrum_ = new SpectrumPanel();
   private spectrumMounted_ = false;
@@ -173,15 +176,22 @@ export class SdrApp {
 
   update(m: HamStationManager): void {
     const laptop = m.device(this.laptopId_);
-    const sdr = laptop?.powered ? sdrOnLaptop(m, this.laptopId_) : null;
+    // The program uses whichever receiver's USB is in this laptop; with two, the one picked in its device list
+    const found = laptop?.powered ? sdrsOnLaptop(m, this.laptopId_) : [];
+    const sdr = this.chosen_ && found.includes(this.chosen_) ? this.chosen_ : (found[0] ?? null);
     const ready = sdr !== null && m.energized(sdr);
-    const key = `${this.laptopId_}|${laptop?.powered}|${sdr}|${ready}`;
+    const key = `${this.laptopId_}|${laptop?.powered}|${found.join(',')}|${sdr}|${ready}`;
     if (key !== this.builtFor_) {
       this.builtFor_ = key;
       this.sdrId_ = ready ? sdr : null;
+      // Receiver audio listens through the receiver the program is using
+      if (ready && sdr !== this.audioDevice_) {
+        this.audioDevice_ = sdr;
+        this.audio_.setDevice?.(sdr);
+      }
       // No receiver (laptop off, USB out, SDR unpowered): nothing reaches the speaker, so the playing audio goes quiet
       if (!ready && this.lastParams_) this.audio_.setParams({ ...this.lastParams_, signalPresent: false, squelchOpen: false, volume: 0 });
-      this.build_(m, laptop?.powered ?? false, sdr, ready);
+      this.build_(m, laptop?.powered ?? false, sdr, ready, found);
     }
     if (this.sdrId_) {
       const r = m.radio(this.sdrId_);
@@ -190,7 +200,7 @@ export class SdrApp {
     }
   }
 
-  private build_(m: HamStationManager, laptopOn: boolean, sdr: string | null, ready: boolean): void {
+  private build_(m: HamStationManager, laptopOn: boolean, sdr: string | null, ready: boolean, found: readonly string[] = []): void {
     this.syncs_ = [];
     if (this.spectrumMounted_) {
       this.spectrum_.dispose();
@@ -199,6 +209,21 @@ export class SdrApp {
     this.el.replaceChildren();
     this.el.classList.remove('sdr-ready');
     const title = h('div', { class: 'sdr-titlebar' }, h('span', { text: 'SkyWatcher SDR v0.9.4 beta' }));
+    // Device list, as SDR programs have: shown when more than one receiver is plugged in
+    if (found.length > 1 && sdr) {
+      const pick = h('select', { class: 'sdr-device-pick', id: 'ham-sdr-app-device', 'data-testid': 'ham-sdr-app-device', 'aria-label': 'Receiver device' }) as HTMLSelectElement;
+      found.forEach((id, i) => {
+        const o = h('option', { value: id, text: `${i}: ${m.device(id)?.label ?? id}` }) as HTMLOptionElement;
+        o.selected = id === sdr;
+        pick.append(o);
+      });
+      pick.addEventListener('change', () => {
+        this.chosen_ = pick.value;
+        this.update(this.ctx_.manager);
+        this.ctx_.feedback(`Receiver: ${m.device(pick.value)?.label ?? pick.value}.`, 'success');
+      });
+      title.append(h('label', { class: 'sdr-device-label', for: 'ham-sdr-app-device', text: 'Device' }), pick);
+    }
     this.el.append(title);
     if (!laptopOn) {
       this.el.append(h('div', { class: 'ham-sdr-empty', 'data-testid': 'ham-sdr-app-nodevice', text: 'The laptop is off.' }));

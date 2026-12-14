@@ -36,8 +36,13 @@ export interface BenchBuildConfig {
   lengthPresetsM?: number[];
   /** 'auto' adds the adapter a cable needs; 'offer' refuses with the plan until confirmed; 'off' refuses (default 'auto') */
   autoAdapter?: 'auto' | 'offer' | 'off';
-  /** Devices that cannot be removed or re-cut (default: every authored device) */
+  /**
+   * Authored devices that cannot be put away or re-cut. Default: every authored device whose kind is not in
+   * `stowKinds`. A guided bench (no `build` block) keeps every authored device fixed.
+   */
   lockedDeviceIds?: string[];
+  /** Kinds of authored device the player may put on the shelf (default coax, adapter, antenna and sdr; never the laptop) */
+  stowKinds?: HamDeviceKind[];
 }
 
 export type ConnectorEnd = { family: ConnectorFamily; gender: ConnectorGender };

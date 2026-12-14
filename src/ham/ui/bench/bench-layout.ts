@@ -21,6 +21,8 @@ export interface DeviceBox {
   art?: string;
   /** The picture is drawn mirrored so each end of a two-ended part faces what it is plugged into */
   mirrored?: boolean;
+  /** A drawn antenna that is not a vertical: a Yagi (boom and elements) or a handheld whip */
+  shape?: 'yagi' | 'whip';
 }
 
 export interface PortSpot {
@@ -210,11 +212,16 @@ export function layoutBench(
   const ports = new Map<string, PortSpot>();
   // Picture (if any) and drawn size of each device, decided once here; the box carries the art key to the drawing
   const artOf = new Map(devices.map((d) => [d.id, artKeyFor(d, portsOf(d.id))]));
-  const sizeOf = (d: { id: string; kind: HamDeviceKind }): [number, number] => deviceSize(d.kind, artOf.get(d.id));
-  const boxFor = (d: { id: string; kind: HamDeviceKind }, x: number, y: number, w: number, h: number): DeviceBox => {
+  // A Yagi lies on its side: wider and lower than a vertical
+  const sizeOf = (d: { id: string; kind: HamDeviceKind; antenna?: { kind: string } }): [number, number] =>
+    d.kind === 'antenna' && !artOf.get(d.id) && /yagi/u.test(d.antenna?.kind ?? '') ? [130, 120] : deviceSize(d.kind, artOf.get(d.id));
+  const boxFor = (d: { id: string; kind: HamDeviceKind; antenna?: { kind: string } }, x: number, y: number, w: number, h: number): DeviceBox => {
     const art = artOf.get(d.id);
+    const ak = d.kind === 'antenna' ? d.antenna?.kind : undefined;
+    const shape = ak === 'dual-band-yagi' || ak === 'df-yagi' ? 'yagi' : ak === 'rubber-duck' ? 'whip' : undefined;
+    const box: DeviceBox = art ? { id: d.id, kind: d.kind, x, y, w, h, art } : { id: d.id, kind: d.kind, x, y, w, h };
 
-    return art ? { id: d.id, kind: d.kind, x, y, w, h, art } : { id: d.id, kind: d.kind, x, y, w, h };
+    return shape && !art ? { ...box, shape } : box;
   };
   const main = devices.filter((d) => !SHELF_KINDS.includes(d.kind));
   const shelf = devices.filter((d) => SHELF_KINDS.includes(d.kind));

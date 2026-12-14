@@ -27,6 +27,8 @@ export interface DeviceRuntime {
   position?: LocalPosition;
   spare: boolean;
   removed: boolean;
+  /** Put away on the bench shelf (build benches): out of service until taken out again */
+  stowed?: boolean;
   dummyLoad?: DummyLoadState;
   fuseRatingA?: number;
 }
@@ -74,8 +76,9 @@ export function profileOf(d: DeviceRuntime | undefined): HamCapabilityProfile | 
 /** Port table for any device kind */
 export function portsFor(cfg: HamDeviceConfig): PortDef[] {
   const profile = cfg.profileId ? HAM_PROFILES[cfg.profileId] : undefined;
-  if (profile) return [...profile.ports];
   const c = cfg.connector;
+  // A receiver profile names its ports; `connector` swaps the antenna input for another model's (an MCX dongle)
+  if (profile) return profile.ports.map((p) => (c && p.role === 'rf' ? { ...p, family: c.family, gender: c.gender } : { ...p }));
   switch (cfg.kind) {
     case 'laptop':
       return [

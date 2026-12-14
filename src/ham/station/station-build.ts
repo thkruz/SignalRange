@@ -8,8 +8,8 @@
  * `resolveRfPath`, which is the only place the receive chain is derived.
  */
 
-import type { BenchBuildConfig, HamDeviceConfig } from '../ham-station-config';
-import type { PortDef } from '../ham-types';
+import type { BenchBuildConfig, ConnectorEnd, HamDeviceConfig } from '../ham-station-config';
+import type { HamDeviceKind, PortDef } from '../ham-types';
 import { type AdapterSides, planAdapter } from '../rf/adapter-plan';
 import { COAX_TYPES, type CoaxTypeId, ftFromM } from '../rf/feedline';
 import { canonicalConnectionId, orderedEnds } from './connection-id';
@@ -48,8 +48,32 @@ export function buildDefaults(build: BenchBuildConfig): BuildDefaults {
   return { coaxType: build.coaxTypes?.[0] ?? FALLBACK_TYPE, lengthM };
 }
 
+/** Authored parts a build bench lets the player put away unless the config says otherwise (never the laptop) */
+export const DEFAULT_STOW_KINDS: readonly HamDeviceKind[] = ['coax', 'adapter', 'antenna', 'sdr'];
+
+/**
+ * Authored devices that stay fixed: `lockedDeviceIds` when given, else every authored device whose kind is not in
+ * `stowKinds`. Without a build block everything authored is fixed.
+ */
 export function lockedIds(core: StationCore): ReadonlySet<string> {
-  return new Set(buildOf(core)?.lockedDeviceIds ?? core.cfg.devices.map((d) => d.id));
+  const build = buildOf(core);
+  if (!build) return new Set(core.cfg.devices.map((d) => d.id));
+  if (build.lockedDeviceIds) return new Set(build.lockedDeviceIds);
+  const kinds = build.stowKinds ?? DEFAULT_STOW_KINDS;
+
+  return new Set(core.cfg.devices.filter((d) => !kinds.includes(d.kind)).map((d) => d.id));
+}
+
+/** Shelf stock left of a part: its count less the ones on the bench */
+export function partsLeft(core: StationCore, partId: string): number {
+  const part = buildOf(core)?.parts.find((p) => p.partId === partId);
+
+  return part ? Math.max(0, part.max - builtList(core).filter((b) => b.partId === partId).length) : 0;
+}
+
+/** Authored devices put away on the shelf */
+export function stowedIds(core: StationCore): string[] {
+  return core.cfg.devices.filter((d) => core.state.devices[d.id]?.stowed).map((d) => d.id);
 }
 
 function gate(core: StationCore): ActionResult | null {
@@ -123,9 +147,10 @@ export function buildRemove(core: StationCore, deviceId: string): ActionResult {
   const blocked = gate(core);
   if (blocked) return blocked;
   const entry = builtList(core).find((b) => b.cfg.id === deviceId);
-  if (!core.device(deviceId)) return refuse(`There is no ${deviceId} on the bench.`, 'unknown-device');
-  if (lockedIds(core).has(deviceId)) return refuse(`${core.device(deviceId)?.label} is fixed to the bench.`, 'locked');
-  if (!entry) return refuse(`${core.device(deviceId)?.label} was not added by you.`, 'not-built');
+  const d = core.device(deviceId);
+  if (!d || d.removed || d.spare) return refuse(`There is no ${deviceId} on the bench.`, 'unknown-device');
+  if (lockedIds(core).has(deviceId)) return refuse(`${d.label} is fixed to the bench.`, 'locked');
+  if (!entry) return stow(core, deviceId);
   const gone = [
     deviceId,
     ...builtList(core)
@@ -136,6 +161,49 @@ export function buildRemove(core: StationCore, deviceId: string): ActionResult {
   core.bump();
 
   return done(`Removed ${entry.cfg.label}.`, { removed: gone });
+}
+
+const isSdrIn = (core: StationCore, id: string): boolean => {
+  const d = core.state.devices[id];
+
+  return !!d && d.kind === 'sdr' && !d.removed && !d.spare;
+};
+
+/** Another receiver dongle the player can use: on the bench, or a dongle part still on the shelf */
+function otherSdrAvailable(core: StationCore, deviceId: string): boolean {
+  if (Object.keys(core.state.devices).some((id) => id !== deviceId && isSdrIn(core, id))) return true;
+
+  return (buildOf(core)?.parts ?? []).some((p) => p.template.kind === 'sdr' && partsLeft(core, p.partId) > 0);
+}
+
+/** An authored part goes onto the shelf: unplugged, out of service, kept as it was so it can be taken out again */
+function stow(core: StationCore, deviceId: string): ActionResult {
+  const d = core.state.devices[deviceId];
+  if (d.kind === 'sdr' && !otherSdrAvailable(core, deviceId)) {
+    return refuse(`The ${d.label} is the only receiver here. Unplug it if you like, but it stays on the bench.`, 'last-receiver');
+  }
+  core.state.connections = core.state.connections.filter((c) => c.a.deviceId !== deviceId && c.b.deviceId !== deviceId);
+  d.removed = true;
+  d.stowed = true;
+  core.event(`build.stow:${deviceId}`);
+  core.bump();
+
+  return done(`Put the ${d.label} on the shelf.`, { removed: [deviceId], stowed: true });
+}
+
+/** Take an authored part back off the shelf onto the bench where the player is */
+export function buildRestore(core: StationCore, deviceId: string): ActionResult {
+  const blocked = gate(core);
+  if (blocked) return blocked;
+  const d = core.state.devices[deviceId];
+  if (!d?.stowed) return refuse(`The ${d?.label ?? deviceId} is not on the shelf.`, 'not-stowed');
+  d.removed = false;
+  d.stowed = false;
+  d.location = core.state.location;
+  core.event(`build.restore:${deviceId}`);
+  core.bump();
+
+  return done(`Took the ${d.label} off the shelf.`, { deviceId });
 }
 
 function endPort(core: StationCore, ref: PortRef): { port: PortDef } | ActionResult {
@@ -149,6 +217,49 @@ function endPort(core: StationCore, ref: PortRef): { port: PortDef } | ActionRes
 
   return { port };
 }
+
+interface StockAdapter {
+  /** The sides as needed: `a` toward the device, `b` toward the cable */
+  sides: AdapterSides;
+  label: string;
+  /** Shelf part it comes from (a new device is made) */
+  partId?: string;
+  /** Authored adapter put away on the shelf (taken out as it is) */
+  stowedId?: string;
+  /** The stowed adapter's side B faces the device */
+  flip?: boolean;
+  key: string;
+}
+
+const sameEnd = (x: ConnectorEnd, y: ConnectorEnd): boolean => x.family === y.family && x.gender === y.gender;
+
+/**
+ * An adapter the shelf actually holds for this need (either way round): a part with stock left, or an authored
+ * adapter the player put away. Null when the shelf has none; the cable is then refused, naming the part.
+ */
+function findStockAdapter(core: StationCore, need: AdapterSides, taken: ReadonlyMap<string, number>): StockAdapter | null {
+  const fits = (a: ConnectorEnd, b: ConnectorEnd): 'same' | 'flip' | null =>
+    sameEnd(a, need.a) && sameEnd(b, need.b) ? 'same' : sameEnd(a, need.b) && sameEnd(b, need.a) ? 'flip' : null;
+  for (const p of buildOf(core)?.parts ?? []) {
+    const ad = p.template.kind === 'adapter' ? p.template.adapter : undefined;
+    if (!ad || !fits(ad.a, ad.b)) continue;
+    if (partsLeft(core, p.partId) - (taken.get(p.partId) ?? 0) <= 0) continue;
+
+    return { sides: need, label: p.label, partId: p.partId, key: p.partId };
+  }
+  for (const id of stowedIds(core)) {
+    const cfg = core.cfg.devices.find((d) => d.id === id);
+    if (cfg?.kind !== 'adapter' || taken.has(id)) continue;
+    const [pa, pb] = portsFor(cfg);
+    const way = fits(pa, pb);
+    if (way) return { sides: need, label: cfg.label, stowedId: id, flip: way === 'flip', key: id };
+  }
+
+  return null;
+}
+
+/** "an SMA ...", "an N ...", "a UHF ...", "a BNC ..." (read as letters) */
+const article = (label: string): string => (/^(?:[AEIOUaeiou]|SMA|MCX|N\b)/u.test(label) ? 'an' : 'a');
 
 const isRefusal = (x: { port: PortDef } | ActionResult): x is ActionResult => 'ok' in x;
 
@@ -167,6 +278,44 @@ function mate(core: StationCore, a: PortRef, b: PortRef): string {
  * Lay a coax between two device ports. Needed adapters are made too ('auto'; with 'offer' they need
  * `withAdapters`). Everything is checked before anything is created.
  */
+/** The adapters a new cable between two ports takes from the shelf (null where none is needed), or the refusal */
+function stockForCable(core: StationCore, pa: PortDef, pb: PortDef, mode: BenchBuildConfig['autoAdapter']): (StockAdapter | null)[] | ActionResult {
+  const adapters: (StockAdapter | null)[] = [];
+  const taken = new Map<string, number>();
+  for (const p of [pa, pb]) {
+    const plan = planAdapter(p, CABLE_END_PORT, mode ?? 'auto');
+    if (plan.ok === false) return refuse(plan.reason, plan.code === 'adapters-off' ? 'adapters-off' : 'mismatch');
+    if (!plan.adapters.length) {
+      adapters.push(null);
+      continue;
+    }
+    const stock = findStockAdapter(core, plan.adapters[0], taken);
+    if (!stock) return refuse(`This cable needs ${article(plan.adapters[0].label)} ${plan.adapters[0].label}, and there is none left on the shelf.`, 'no-adapter-stock');
+    taken.set(stock.key, (taken.get(stock.key) ?? 0) + 1);
+    adapters.push(stock);
+  }
+
+  return adapters;
+}
+
+/** Why a new cable between these two ports cannot be laid from what is on the shelf, or null when it can */
+export function cableShortfall(core: StationCore, pa: PortDef, pb: PortDef): string | null {
+  const build = buildOf(core);
+  if (!build) return null;
+  const r = stockForCable(core, pa, pb, build.autoAdapter);
+
+  return Array.isArray(r) ? null : r.message;
+}
+
+/** Names of the shelf adapters a new cable between two ports would take (empty where none is needed or the shelf is short) */
+export function cableAdapterLabels(core: StationCore, pa: PortDef, pb: PortDef): string[] {
+  const build = buildOf(core);
+  if (!build) return [];
+  const r = stockForCable(core, pa, pb, build.autoAdapter);
+
+  return Array.isArray(r) ? r.flatMap((x) => (x ? [x.label] : [])) : [];
+}
+
 export function buildCable(core: StationCore, a: PortRef, b: PortRef, coax?: CableSpec, withAdapters = false): ActionResult {
   const blocked = gate(core);
   if (blocked) return blocked;
@@ -183,18 +332,13 @@ export function buildCable(core: StationCore, a: PortRef, b: PortRef, coax?: Cab
   if (badCoax) return badCoax;
 
   const mode = build.autoAdapter ?? 'auto';
-  const cableEnd = CABLE_END_PORT;
-  const adapters: (AdapterSides | null)[] = [];
-  for (const p of [ea.port, eb.port]) {
-    const plan = planAdapter(p, cableEnd, mode);
-    if (plan.ok === false) return refuse(plan.reason, plan.code === 'adapters-off' ? 'adapters-off' : 'mismatch');
-    adapters.push(plan.adapters.length ? plan.adapters[0] : null);
-  }
-  const needed = adapters.filter((x): x is AdapterSides => x !== null);
+  const adapters = stockForCable(core, ea.port, eb.port, mode);
+  if (!Array.isArray(adapters)) return adapters;
+  const needed = adapters.filter((x): x is StockAdapter => x !== null);
   if (needed.length && mode === 'offer' && !withAdapters) {
     return { ...refuse(`This cable needs: ${needed.map((n) => n.label).join(', ')}.`, 'adapter-needed'), data: { adapters: needed.map((n) => n.label) } };
   }
-  const limit = checkDeviceLimit(core, 1 + needed.length);
+  const limit = checkDeviceLimit(core, 1 + needed.filter((n) => n.partId).length);
   if (limit) return limit;
 
   const coaxCfg: HamDeviceConfig = {
@@ -217,10 +361,21 @@ export function buildCable(core: StationCore, a: PortRef, b: PortRef, coax?: Cab
       mates.push(mate(core, ref, { deviceId: coaxCfg.id, portId: coaxPort }));
       return;
     }
-    const adCfg: HamDeviceConfig = { id: nextId(core, 'adapter'), kind: 'adapter', label: ad.label, location: core.state.location, adapter: { a: ad.a, b: ad.b } };
-    register(core, adCfg, { autoFor: coaxCfg.id });
-    adapterIds.push(adCfg.id);
-    mates.push(mate(core, ref, { deviceId: adCfg.id, portId: 'a' }), mate(core, { deviceId: adCfg.id, portId: 'b' }, { deviceId: coaxCfg.id, portId: coaxPort }));
+    let adId: string;
+    let towardDevice = 'a';
+    if (ad.stowedId) {
+      // An adapter put away on the shelf is taken out and fitted, the way round its sides go
+      buildRestore(core, ad.stowedId);
+      adId = ad.stowedId;
+      towardDevice = ad.flip ? 'b' : 'a';
+    } else {
+      const adCfg: HamDeviceConfig = { id: nextId(core, 'adapter'), kind: 'adapter', label: ad.label, location: core.state.location, adapter: { a: ad.sides.a, b: ad.sides.b } };
+      register(core, adCfg, { autoFor: coaxCfg.id, ...(ad.partId ? { partId: ad.partId } : {}) });
+      adId = adCfg.id;
+    }
+    adapterIds.push(adId);
+    const towardCable = towardDevice === 'a' ? 'b' : 'a';
+    mates.push(mate(core, ref, { deviceId: adId, portId: towardDevice }), mate(core, { deviceId: adId, portId: towardCable }, { deviceId: coaxCfg.id, portId: coaxPort }));
   });
   core.bump();
 

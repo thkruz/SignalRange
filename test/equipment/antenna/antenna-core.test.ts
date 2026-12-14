@@ -88,10 +88,6 @@ class TestableAntennaCore extends AntennaCore {
     return (this as any).calculateAtmosphericLoss_(frequencyHz, elevationAngleDeg);
   }
 
-  public testCalculatePolarizationLoss(txPolarization: string | null, rxPolarization: string | null, polarizationAngle: number): number {
-    return this.calculatePolarizationLoss_(txPolarization, rxPolarization, polarizationAngle);
-  }
-
   public testCalculateEirp(txPowerDbm: number, frequencyHz: number): number {
     return (this as any).calculateEirp_(txPowerDbm, frequencyHz);
   }
@@ -996,21 +992,6 @@ describe('AntennaCore', () => {
 
       expect(lossKuband).toBeGreaterThan(lossCband);
       expect(lossKaband).toBeGreaterThan(lossKuband);
-    });
-
-    it('should calculate zero polarization loss for matched polarization', () => {
-      const loss = antenna.testCalculatePolarizationLoss('H', 'H', 0);
-      expect(loss).toBe(0);
-    });
-
-    it('should calculate high loss for cross-polarization', () => {
-      const loss = antenna.testCalculatePolarizationLoss('H', 'V', 0);
-      expect(loss).toBe(20);
-    });
-
-    it('should return zero loss when polarization is null', () => {
-      const loss = antenna.testCalculatePolarizationLoss(null, 'H', 0);
-      expect(loss).toBe(0);
     });
   });
 

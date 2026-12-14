@@ -26,3 +26,28 @@ describe('SkyWatcher Technician console', () => {
     expect(document.querySelector('[data-testid="ham-sdr-console"]')).toBeNull();
   });
 });
+
+describe('experiment menu in the SDR program', () => {
+  it('adds Reset and Leave only while an experiment session runs, and no Heard-earlier history by default', async () => {
+    const { ExperimentSession } = await import('../../../src/experiments/experiment-session');
+    const { fmVoiceReceiveBandwidth } = await import('../../../src/experiments/fm-voice-receive-bandwidth');
+    const { HamStationService } = await import('../../../src/ham/ham-station-service');
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    const plain = new HamSdrConsoleTab(m, 'canvas-content');
+    expect(document.querySelector('#ham-console-reset')).toBeNull();
+    plain.dispose();
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    ExperimentSession.start(fmVoiceReceiveBandwidth);
+    // The tab only treats its own station as the session's: stand in for the service
+    vi.spyOn(HamStationService, 'getInstance').mockReturnValue({ manager: m, flush: () => undefined } as unknown as ReturnType<typeof HamStationService.getInstance>);
+    const tab = new HamSdrConsoleTab(m, 'canvas-content');
+    expect(document.querySelector('#ham-console-reset')?.textContent).toBe('Reset experiment');
+    expect(document.querySelector('#ham-console-leave')?.textContent).toBe('Leave experiment');
+    expect(document.querySelector<HTMLInputElement>('#ham-sdr-sdr-describe')?.checked).toBe(false);
+    expect(document.querySelector('[data-testid="ham-sdr-sdr-heard"]')?.textContent).toBe('Nothing recorded yet.');
+    tab.dispose();
+    ExperimentSession.end();
+    vi.restoreAllMocks();
+  });
+});

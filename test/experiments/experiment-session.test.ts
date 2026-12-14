@@ -149,3 +149,30 @@ describe('existing stations unchanged by the factory refactor', () => {
     expect(a.devices[0]).not.toBe(b.devices[0]);
   });
 });
+
+describe('session host and reception descriptions', () => {
+  it('routes reset and leave requests to the registered host and drops them after', () => {
+    const calls: string[] = [];
+    ExperimentSession.setHost({ reset: () => calls.push('reset'), leave: () => calls.push('leave') });
+    ExperimentSession.requestReset();
+    ExperimentSession.requestLeave();
+    ExperimentSession.setHost(null);
+    ExperimentSession.requestReset();
+    expect(calls).toEqual(['reset', 'leave']);
+  });
+});
+
+describe('session reception settings', () => {
+  afterEach(() => ExperimentSession.end());
+
+  it('starts with descriptions off and no readings, and a reset starts over', () => {
+    const first = ExperimentSession.start(def);
+    expect(first.describeReception).toBe(false);
+    expect(first.recordedCount).toBe(0);
+    first.describeReception = true;
+    first.recordedCount = 3;
+    const again = first.reset();
+    expect(again.describeReception).toBe(false);
+    expect(again.recordedCount).toBe(0);
+  });
+});

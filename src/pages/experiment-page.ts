@@ -25,8 +25,10 @@ import { ExperimentSession } from '@app/experiments/experiment-session';
 import type { ExperimentDefinition, ExperimentView } from '@app/experiments/experiment-types';
 import { FmReceiverAudio } from '@app/ham/audio/fm-receiver-audio';
 import { HamStationService } from '@app/ham/ham-station-service';
+import { experimentControls } from '@app/ham/ui/experiment-controls';
 import { Body } from '@app/pages/layout/body/body';
 import { MissionControlPage } from '@app/pages/mission-control/mission-control-page';
+import { ImmersiveView } from '@app/presentation/immersive-view';
 import { Router } from '@app/router';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { AudioPreferences } from '@app/sound/audio-preferences';
@@ -84,6 +86,7 @@ export class ExperimentPage {
 
   /** Router.hideAll(): the mission page is torn down by the router, this ends the session */
   hide(): void {
+    ExperimentSession.setHost(null);
     this.session_ = null;
     ExperimentSession.end();
     this.dom_?.remove();
@@ -103,6 +106,7 @@ export class ExperimentPage {
 
   /** Leave the experiment for the campaign menu (leave button hook) */
   leaveExperiment(): void {
+    ImmersiveView.closeAll();
     Router.getInstance().navigate('/');
   }
 
@@ -153,6 +157,9 @@ export class ExperimentPage {
   private launch_(definition: ExperimentDefinition, previous: ExperimentSession | null = null): void {
     this.dom_?.remove();
     this.dom_ = null;
+    // A reset pressed inside the SDR window: put the laptop down first so the dialog does not outlive its page
+    ImmersiveView.closeAll();
+    ExperimentSession.setHost({ reset: () => this.resetExperiment(), leave: () => this.leaveExperiment() });
     this.tearDownMission_();
 
     const session = previous ? previous.reset() : ExperimentSession.start(definition);
@@ -189,18 +196,14 @@ export class ExperimentPage {
     tag.setAttribute('aria-label', 'Experiment controls');
     const title = document.createElement('span');
     title.textContent = `${session.definition.title} (${session.definition.code})`;
-    const reset = document.createElement('button');
-    reset.type = 'button';
-    reset.className = 'experiment-session-tag__reset';
-    reset.textContent = 'Reset';
-    reset.title = 'Put the station back to how the experiment starts';
-    reset.addEventListener('click', () => this.resetExperiment());
-    const leave = document.createElement('button');
-    leave.type = 'button';
-    leave.className = 'experiment-session-tag__leave';
-    leave.textContent = 'Leave';
-    leave.addEventListener('click', () => this.leaveExperiment());
-    tag.append(title, reset, leave);
+    const controls = experimentControls({
+      className: 'experiment-session-tag__controls',
+      buttonClass: 'experiment-session-tag__btn',
+      resetNeedsConfirm: () => session.recordedCount > 0,
+      onReset: () => this.resetExperiment(),
+      onLeave: () => this.leaveExperiment(),
+    });
+    tag.append(title, controls);
     document.body.append(tag);
     this.tag_ = tag;
   }

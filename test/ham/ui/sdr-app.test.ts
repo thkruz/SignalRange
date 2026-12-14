@@ -144,6 +144,95 @@ describe('SkyWatcher receiver view', () => {
   });
 });
 
+describe('experiment receiver view', () => {
+  const stoppable = (): SdrAudioPort & { running: boolean } => {
+    const port = {
+      running: false,
+      start: () => {
+        port.running = true;
+
+        return Promise.resolve(true);
+      },
+      stop: () => {
+        port.running = false;
+      },
+      setParams: () => undefined,
+      captionAt: () => 'words from the audio',
+      repeatPassage: () => undefined,
+      dispose: () => undefined,
+    } satisfies SdrAudioPort & { running: boolean };
+
+    return port;
+  };
+
+  it('says audio is off beside the button and on the status line until the learner starts it', async () => {
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    const tab = new HamSdrConsoleTab(m, 'canvas-content');
+    (tab as unknown as { app_: SdrApp }).app_.setAudioPort(stoppable());
+    EventBus.getInstance().emit(Events.HAM_STATION_UPDATED);
+    expect(document.querySelector('.sdr-audio-lamp')?.textContent).toBe('AUDIO OFF');
+    expect(document.querySelector('.sdr-audio-note')?.textContent).toContain('Press Start audio');
+    expect(q('ham-sdr-sdr-audio-start').classList.contains('is-cta')).toBe(true);
+    expect(q('ham-sdr-sdr-audio').textContent).toMatch(/^Audio is off\./u);
+    expect(document.querySelector('.sdr-live-numbers')?.textContent).toContain('audio off');
+    q('ham-sdr-sdr-audio-start').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.querySelector('.sdr-audio-lamp')?.textContent).toBe('AUDIO ON');
+    expect(q('ham-sdr-sdr-audio-start').classList.contains('is-cta')).toBe(false);
+    expect(q('ham-sdr-sdr-audio').textContent).not.toContain('Audio is off');
+    tab.dispose();
+  });
+
+  it('keeps a receiver with no audio quiet about audio state', () => {
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    const tab = new HamSdrConsoleTab(m, 'canvas-content');
+    expect(q('ham-sdr-sdr-audio').textContent).not.toContain('Audio is off');
+    expect((document.querySelector('.sdr-audio-lamp') as HTMLElement).hidden).toBe(true);
+    tab.dispose();
+  });
+
+  it('describes reception only while the setting is on (missions: on; an owner can start it off)', () => {
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    let on = false;
+    const app = new SdrApp(
+      { manager: m, journal: [], act: (a) => m.act(a), feedback: () => undefined },
+      { descriptions: { get: () => on, set: (v) => (on = v) }, history: 'recorded' }
+    );
+    document.body.append(app.el);
+    app.show(m.devices().find((d) => d.kind === 'laptop')!.id);
+    const status = (): string => q('ham-sdr-sdr-audio').textContent ?? '';
+    expect(status()).not.toMatch(/clear|muffled|readable|words/u);
+    const box = q<HTMLInputElement>('ham-sdr-sdr-describe');
+    expect(box.checked).toBe(false);
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect(on).toBe(true);
+    app.dispose();
+  });
+
+  it('starts "Heard earlier" empty and fills it only from recorded readings', () => {
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    const totals: number[] = [];
+    const app = new SdrApp({ manager: m, journal: [], act: (a) => m.act(a), feedback: () => undefined }, { history: 'recorded', onRecorded: (n) => totals.push(n) });
+    document.body.append(app.el);
+    app.show(m.devices().find((d) => d.kind === 'laptop')!.id);
+    // A perfect transcript the station has already collected must not show up by itself
+    (m.transcripts() as Record<string, { text: string; intelligibility: number }>).bulletin = { text: 'perfect words', intelligibility: 1 };
+    app.update(m);
+    expect(q('ham-sdr-sdr-heard').textContent).toBe('Nothing recorded yet.');
+    q('ham-sdr-sdr-record').click();
+    expect(totals).toEqual([1]);
+    expect(q('ham-sdr-sdr-heard').textContent).toContain('Reading 1');
+    expect(q('ham-sdr-sdr-heard').textContent).not.toContain('perfect words');
+    app.dispose();
+  });
+});
+
 describe('live status text', () => {
   const radio = { filterHz: 500, mode: 'FM', squelch: 0, volume: 6, monitor: false } as unknown as RadioSettings;
   const rx = (over: Partial<ReceptionResult>): ReceptionResult =>
@@ -164,6 +253,17 @@ describe('live status text', () => {
     const s = liveStatus(radio, [rx({ intelligibility: 0.02, impairments: ['filter-too-narrow'] })], () => 'Pine Ridge ARC');
     expect(s.text).toContain('no words come through');
     expect(s.text).toContain('500 Hz receive filter is narrower than the signal');
+  });
+
+  it('measurements only when descriptions are off: no verdict words, no percent, no reasons', () => {
+    const off = { describe: false };
+    const narrow = liveStatus(radio, [rx({ intelligibility: 0.02, impairments: ['filter-too-narrow'] })], () => 'Club', off).text;
+    expect(narrow).toBe('Now: Club, tuned on the carrier.');
+    expect(liveStatus({ ...radio, filterHz: 15000 }, [rx({ offsetHz: 2500 })], () => 'Club', off).text).toBe('Now: Club, tuned 2.5 kHz below the carrier.');
+    expect(liveStatus(radio, [rx({})], () => 'Club', { describe: false, betweenRepeats: true }).text).toBe('Now: Club, carrier only, between repeats.');
+    expect(liveStatus({ ...radio, squelch: 10 }, [rx({ audible: false, squelchOpen: false })], () => 'Club', off).text).toBe('Now: squelch closed (10/10), speaker silent.');
+    expect(liveStatus(radio, [], () => 'Club', off).text).toBe('Now: squelch open.');
+    expect(liveStatus(radio, [rx({})], () => 'Club', { describe: false, audio: 'off' }).text).toMatch(/^Audio is off\. Now: /u);
   });
 
   it('reports clear voice, closed squelch and zero volume', () => {

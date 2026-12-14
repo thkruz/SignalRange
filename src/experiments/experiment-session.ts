@@ -17,7 +17,14 @@ import type { ExperimentDefinition, ExperimentParams, ExperimentView } from './e
 /** Tab ids of the bench and of the SDR program in the mission-control canvas */
 export const EXPERIMENT_VIEW_TABS: Readonly<Record<ExperimentView, string>> = Object.freeze({ 'sdr-receiver': 'sdr-console', bench: 'ham-station' });
 
+/** What the hosting page offers the views inside a session (the SDR program has its own Reset and Leave) */
+export interface ExperimentHost {
+  reset(): void;
+  leave(): void;
+}
+
 export class ExperimentSession {
+  private static host_: ExperimentHost | null = null;
   private static current_: ExperimentSession | null = null;
   private static launches_ = 0;
 
@@ -26,6 +33,14 @@ export class ExperimentSession {
   /** Counts launches and resets in this page load; useful to tell sessions apart in logs and tests */
   readonly launchNumber: number;
   private readonly endListeners_ = new Set<() => void>();
+  /**
+   * Reception descriptions in the receiver ("voice clear", percent readable, quality words). Off in every new
+   * session so the learner judges reception from the instrument readouts; held for this session only, so a reset
+   * or a new launch starts off again.
+   */
+  describeReception = false;
+  /** Readings the learner took in this session (a reset would discard them, so it asks first) */
+  recordedCount = 0;
 
   private constructor(
     readonly definition: ExperimentDefinition,
@@ -47,6 +62,19 @@ export class ExperimentSession {
     ExperimentSession.current_ = session;
 
     return session;
+  }
+
+  /** The page that runs sessions registers itself so views inside a session can ask for a reset or a leave */
+  static setHost(host: ExperimentHost | null): void {
+    ExperimentSession.host_ = host;
+  }
+
+  static requestReset(): void {
+    ExperimentSession.host_?.reset();
+  }
+
+  static requestLeave(): void {
+    ExperimentSession.host_?.leave();
   }
 
   static current(): ExperimentSession | null {

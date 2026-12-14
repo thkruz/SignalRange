@@ -42,7 +42,7 @@ function reason(i: ReceptionImpairment | undefined, r: RadioSettings): string {
   }
 }
 
-export type LiveTone = 'voice' | 'rough' | 'hiss' | 'silent';
+export type LiveTone = 'voice' | 'rough' | 'hiss' | 'silent' | 'neutral';
 
 export interface LiveStatus {
   /** One line for the status strip */
@@ -64,15 +64,48 @@ export function bestLive(live: readonly ReceptionResult[]): ReceptionResult | nu
 export interface LiveStatusOptions {
   /** The heard station is in the pause between repeats of its transmission, sending carrier only */
   betweenRepeats?: boolean;
+  /**
+   * false = measurements only: no "voice clear", no percent of words, no quality words, no reasons. The learner judges
+   * reception from the readouts. Default true (missions keep the descriptions).
+   */
+  describe?: boolean;
+  /** Audio state of a receiver that can play sound; omitted for a receiver with no audio, which says nothing about it */
+  audio?: 'on' | 'off';
+}
+
+/** Offset of the tuning from the heard carrier, for the neutral status ("2.0 kHz above", "on the carrier") */
+function offsetWords(offsetHz: number): string {
+  if (Math.abs(offsetHz) < 50) return 'tuned on the carrier';
+  const khz = Math.abs(offsetHz) / 1000;
+
+  return `tuned ${khz.toFixed(khz < 10 ? 1 : 0)} kHz ${offsetHz > 0 ? 'below' : 'above'} the carrier`;
 }
 
 /** Live status line from this tick's reception */
 export function liveStatus(r: RadioSettings, live: readonly ReceptionResult[], label: (emitterId: string) => string, opts: LiveStatusOptions = {}): LiveStatus {
+  const status = liveStatusCore(r, live, label, opts);
+  if (opts.audio !== 'off') return status;
+
+  return { ...status, text: `Audio is off. ${status.text}` };
+}
+
+function liveStatusCore(r: RadioSettings, live: readonly ReceptionResult[], label: (emitterId: string) => string, opts: LiveStatusOptions): LiveStatus {
   const best = bestLive(live);
   const sqlOpen = live.some((x) => x.squelchOpen) || r.squelch === 0 || r.monitor;
   const heard = best?.audible ? best : null;
   const name = heard ? label(heard.emitterId ?? heard.emissionId.split('#')[0]) : '';
   const muted = r.volume <= 0 ? ' Volume is at zero, so the speaker is silent.' : '';
+  if (opts.describe === false) {
+    const quiet = r.volume <= 0 ? ' Volume is at zero, so the speaker is silent.' : '';
+    if (heard) {
+      const how = opts.betweenRepeats ? 'carrier only, between repeats' : offsetWords(heard.offsetHz);
+
+      return { text: `Now: ${name}, ${how}.${quiet}`, tone: 'neutral', best: heard };
+    }
+    if (!sqlOpen) return { text: `Now: squelch closed (${r.squelch}/10), speaker silent.`, tone: 'neutral', best };
+
+    return { text: `Now: squelch open.${quiet}`, tone: 'neutral', best };
+  }
   if (heard) {
     const pct = Math.round(heard.intelligibility * 100);
     const imp = heard.impairments.find((i) => SOUND[i] !== undefined);

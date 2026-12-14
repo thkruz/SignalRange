@@ -112,9 +112,14 @@ export function emitterLabel(m: HamStationManager, id: string): string {
  * These are the best copies ever received (the station log), not what the receiver hears now. `historical` labels
  * each entry as an earlier recording so it is never read as the current state (the SDR app shows live reception apart).
  */
-export function transcriptList(m: HamStationManager, host: HTMLElement, emptyText: string | null = 'Nothing heard yet.', opts: { historical?: boolean } = {}): void {
+export function transcriptList(
+  m: HamStationManager,
+  host: HTMLElement,
+  emptyText: string | null = 'Nothing heard yet.',
+  opts: { historical?: boolean /** false hides the percent readable */; percent?: boolean } = {}
+): void {
   const entries = Object.entries(m.transcripts());
-  const sig = JSON.stringify([opts.historical ?? false, entries]);
+  const sig = JSON.stringify([opts.historical ?? false, opts.percent ?? true, entries]);
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
   host.replaceChildren();
@@ -130,7 +135,10 @@ export function transcriptList(m: HamStationManager, host: HTMLElement, emptyTex
         { class: 'small mb-1', 'data-testid': tid('ham-rx', id) },
         h('strong', { text: `${emitterLabel(m, id)} ` }),
         opts.historical
-          ? h('span', { class: 'ham-rx-earlier', text: `Earlier recording, best copy ${Math.round(t.intelligibility * 100)}% readable` })
+          ? h('span', {
+              class: 'ham-rx-earlier',
+              text: opts.percent === false ? 'Earlier recording' : `Earlier recording, best copy ${Math.round(t.intelligibility * 100)}% readable`,
+            })
           : badge(`${Math.round(t.intelligibility * 100)}% readable`, t.intelligibility >= 0.6 ? 'success' : 'warning'),
         h('div', { class: 'font-monospace', text: t.text })
       )

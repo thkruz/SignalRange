@@ -22,7 +22,7 @@ import type { RadioSettings } from '../../ham-types';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { profileOf } from '../../station/station-devices';
 import { SpectrumPanel } from '../panels/spectrum-panel';
-import { NullSdrAudioPort, type SdrAudioPort } from '../sdr/sdr-audio-port';
+import { NullSdrAudioPort, type SdrAudioParams, type SdrAudioPort } from '../sdr/sdr-audio-port';
 import { digitAt, formatFilter, formatSpan, parseTypedFrequency, stepDigit, sUnits } from '../sdr/sdr-math';
 import { bestLive, liveStatus } from '../sdr/sdr-status';
 import { voiceTimingOf } from '../sdr/voice-timing';
@@ -37,8 +37,31 @@ export const SDR_SPAN_PRESETS = [25_000, 50_000, 100_000, 250_000, 500_000, 1_00
 /** Digit places shown, in Hz: 100 MHz down to 100 Hz */
 const PLACES = [1e8, 1e7, 1e6, 1e5, 1e4, 1e3, 1e2];
 
+/** One reading the learner took with "Record reading" (history mode 'recorded') */
+export interface RecordedReading {
+  n: number;
+  station: string;
+  tunedHz: number;
+  mode: string;
+  filterHz: number;
+  snrDb: number | null;
+  squelch: number;
+  caption: string;
+  /** 0..1, shown only while reception descriptions are on */
+  intelligibility: number | null;
+}
+
 export interface SdrAppOptions {
   audioPort?: SdrAudioPort;
+  /** Reception descriptions on or off, held by the owner (an experiment keeps it for its session). Omitted = on. */
+  descriptions?: { get: () => boolean; set: (on: boolean) => void };
+  /**
+   * What "Heard earlier" lists. 'station' (default) is the best copy ever received, from the station log.
+   * 'recorded' starts empty and lists only the readings recorded in this view with "Record reading".
+   */
+  history?: 'station' | 'recorded';
+  /** Told after each recorded reading (running total) */
+  onRecorded?: (total: number) => void;
 }
 
 export class SdrApp {
@@ -55,9 +78,15 @@ export class SdrApp {
   /** Start pressed and the port has not answered yet (the button already reads "Stop audio") */
   private audioStarting_ = false;
   private syncs_: ((r: RadioSettings, m: HamStationManager) => void)[] = [];
+  private describe_ = true;
+  /** Last parameters given to the audio port, so a view with no receiver can silence it (laptop off, USB out) */
+  private lastParams_: SdrAudioParams | null = null;
+  private readonly opts_: SdrAppOptions;
+  private readonly recorded_: RecordedReading[] = [];
 
   constructor(ctx: PanelContext, opts: SdrAppOptions = {}) {
     this.ctx_ = ctx;
+    this.opts_ = opts;
     this.audio_ = opts.audioPort ?? new NullSdrAudioPort();
     this.el = h('div', { class: 'ham-sdr-app', id: 'ham-sdr-app', 'data-testid': 'ham-sdr-app' });
   }
@@ -105,6 +134,32 @@ export class SdrApp {
     });
   }
 
+  /** "Heard earlier" in history mode 'recorded': the learner's own readings, newest last */
+  private renderRecorded_(host: HTMLElement, describe: boolean): void {
+    const sig = JSON.stringify([describe, this.recorded_]);
+    if (host.dataset.sig === sig) return;
+    host.dataset.sig = sig;
+    host.replaceChildren();
+    if (this.recorded_.length === 0) {
+      host.append(h('div', { class: 'text-secondary small', text: SDR_EMPTY_RECORDED }));
+
+      return;
+    }
+    for (const e of this.recorded_) {
+      const pct = describe && e.intelligibility !== null ? `, ${Math.round(e.intelligibility * 100)}% readable` : '';
+      const snr = e.snrDb !== null && e.snrDb > -100 ? `, SNR ${e.snrDb.toFixed(0)} dB` : '';
+      host.append(
+        h(
+          'div',
+          { class: 'small mb-1 ham-sdr-recorded', 'data-testid': `ham-sdr-recorded-${e.n}` },
+          h('strong', { text: `Reading ${e.n}: ` }),
+          h('span', { class: 'ham-rx-earlier', text: `${(e.tunedHz / 1e6).toFixed(3)} MHz ${e.mode}, ${formatFilter(e.filterHz)} filter${snr}${pct}` }),
+          h('div', { class: 'font-monospace', text: e.caption })
+        )
+      );
+    }
+  }
+
   show(laptopId: string): void {
     this.laptopId_ = laptopId;
     this.update(this.ctx_.manager);
@@ -124,6 +179,8 @@ export class SdrApp {
     if (key !== this.builtFor_) {
       this.builtFor_ = key;
       this.sdrId_ = ready ? sdr : null;
+      // No receiver (laptop off, USB out, SDR unpowered): nothing reaches the speaker, so the playing audio goes quiet
+      if (!ready && this.lastParams_) this.audio_.setParams({ ...this.lastParams_, signalPresent: false, squelchOpen: false, volume: 0 });
       this.build_(m, laptop?.powered ?? false, sdr, ready);
     }
     if (this.sdrId_) {
@@ -402,9 +459,35 @@ export class SdrApp {
     this.syncAudioButton_ = syncAudioButton;
     const repeat = button(tid('ham-sdr', id, 'audio-repeat'), 'Repeat passage', () => this.audio_.repeatPassage(), 'ham-sdr-tool sdr-audio-btn', 'Play the current passage again');
     let lastCaption = '';
+    const initialDescribe = this.opts_.descriptions ? this.opts_.descriptions.get() : this.describe_;
+    const audioLamp = h('span', { class: 'sdr-audio-lamp', role: 'img', 'aria-label': 'Audio state', hidden: true, text: 'AUDIO OFF' });
+    const describeBox = h('input', { type: 'checkbox', class: 'sdr-check', id: tid('ham-sdr', id, 'describe'), 'data-testid': tid('ham-sdr', id, 'describe') });
+    describeBox.checked = initialDescribe;
+    describeBox.addEventListener('change', () => {
+      this.describe_ = describeBox.checked;
+      this.opts_.descriptions?.set(describeBox.checked);
+      this.update(this.ctx_.manager);
+    });
+    const describeRow = h(
+      'label',
+      {
+        class: 'sdr-check-row sdr-describe',
+        for: describeBox.id,
+        title: 'Add plain-words descriptions of reception (clear, muffled, percent of words) to the status line and the recordings',
+      },
+      describeBox,
+      h('span', { text: 'Describe reception quality' })
+    );
     this.syncs_.push((r, mm) => {
       const live = mm.liveReception(id);
-      const st = liveStatus(r, live, (e) => emitterLabel(mm, e), { betweenRepeats: this.audio_.betweenRepeats?.() ?? false });
+      const describe = this.opts_.descriptions ? this.opts_.descriptions.get() : this.describe_;
+      const canPlay = this.audio_.stop !== undefined;
+      const audioOn = this.audio_.running || this.audioStarting_;
+      const st = liveStatus(r, live, (e) => emitterLabel(mm, e), {
+        betweenRepeats: this.audio_.betweenRepeats?.() ?? false,
+        describe,
+        audio: canPlay ? (audioOn ? 'on' : 'off') : undefined,
+      });
       const best = bestLive(live);
       if (audio.textContent !== st.text) audio.textContent = st.text;
       audio.className = `ham-sdr-audio sdr-live-status is-${st.tone}`;
@@ -412,7 +495,7 @@ export class SdrApp {
       levelBar.style.width = `${pct}%`;
       levelText.textContent = best ? `${sUnits(best.rssiDbm)} ${best.rssiDbm.toFixed(0)} dBm` : 'S0 noise';
       const sqlOpen = live.some((x) => x.squelchOpen) || r.squelch === 0 || r.monitor;
-      numbers.textContent = `${best ? `SNR ${best.snrDb.toFixed(0)} dB in ${formatFilter(r.filterHz)}` : 'No signal'} | squelch ${sqlOpen ? 'open' : 'closed'} | volume ${r.volume}/10`;
+      numbers.textContent = `${best ? `SNR ${best.snrDb.toFixed(0)} dB in ${formatFilter(r.filterHz)}` : 'No signal'} | squelch ${sqlOpen ? 'open' : 'closed'} | volume ${r.volume}/10${canPlay ? ` | audio ${audioOn ? 'on' : 'off'}` : ''}`;
       const heard = st.best?.audible ? st.best : null;
       const text = this.audio_.captionAt() ?? (heard?.liveText ? heard.liveText : heard ? '(no words recovered)' : sqlOpen ? '(hiss)' : '(silence)');
       if (text !== lastCaption) {
@@ -423,10 +506,18 @@ export class SdrApp {
       if (this.audio_.running && !this.audioNote_) {
         this.audioNote_ = 'Audio on.';
       }
-      audioNote.textContent = this.audioNote_;
+      // A receiver that can play sound but is not playing says so beside the button, in place of any older note
+      const silentCta = canPlay && !audioOn;
+      audioNote.textContent = silentCta && (!this.audioNote_ || this.audioNote_ === 'Audio on.') ? 'Audio is off. Press Start audio to hear the receiver.' : this.audioNote_;
+      audioNote.classList.toggle('is-cta', silentCta);
+      audioLamp.hidden = !canPlay;
+      audioLamp.textContent = audioOn ? 'AUDIO ON' : 'AUDIO OFF';
+      audioLamp.classList.toggle('is-on', audioOn);
+      startAudio.classList.toggle('is-cta', silentCta);
+      if (describeBox.checked !== describe) describeBox.checked = describe;
       repeat.disabled = !this.audio_.running;
       syncAudioButton();
-      this.audio_.setParams({
+      const params: SdrAudioParams = {
         deviceId: id,
         emitterId: heard ? (heard.emitterId ?? heard.emissionId.split('#')[0]) : null,
         tuningOffsetHz: heard ? heard.offsetHz : 0,
@@ -438,7 +529,9 @@ export class SdrApp {
         squelchOpen: sqlOpen,
         volume: r.volume,
         signalPresent: live.length > 0,
-      });
+      };
+      this.lastParams_ = params;
+      this.audio_.setParams(params);
     });
 
     const record = button(
@@ -446,13 +539,36 @@ export class SdrApp {
       'Record reading',
       () => {
         const best = bestLive(this.ctx_.manager.liveReception(id));
-        this.ctx_.act({ type: 'rx.record', deviceId: id, emitterId: best?.emissionId.split('#')[0] });
+        const result = this.ctx_.act({ type: 'rx.record', deviceId: id, emitterId: best?.emissionId.split('#')[0] });
+        if (this.opts_.history === 'recorded' && result.ok) {
+          const mm = this.ctx_.manager;
+          const rr = mm.radio(id);
+          const heardNow = best?.audible ? best : null;
+          this.recorded_.push({
+            n: this.recorded_.length + 1,
+            station: heardNow ? emitterLabel(mm, heardNow.emitterId ?? heardNow.emissionId.split('#')[0]) : 'no station',
+            tunedHz: rr ? rxTunedHz(rr) : 0,
+            mode: rr?.mode ?? '',
+            filterHz: rr?.filterHz ?? 0,
+            snrDb: best ? best.snrDb : null,
+            squelch: rr?.squelch ?? 0,
+            caption: lastCaption,
+            intelligibility: heardNow ? heardNow.intelligibility : null,
+          });
+          this.opts_.onRecorded?.(this.recorded_.length);
+          if (rr) for (const sy of this.syncs_) sy(rr, mm);
+        }
+        return result;
       },
       'ham-sdr-tool',
       'Record a signal reading'
     );
     const heard = h('div', { class: 'ham-sdr-heard', 'data-testid': tid('ham-sdr', id, 'heard') });
-    this.syncs_.push((_r, mm) => transcriptList(mm, heard, 'Nothing recorded yet.', { historical: true }));
+    this.syncs_.push((_r, mm) => {
+      const describe = this.opts_.descriptions ? this.opts_.descriptions.get() : this.describe_;
+      if (this.opts_.history === 'recorded') this.renderRecorded_(heard, describe);
+      else transcriptList(mm, heard, 'Nothing recorded yet.', { historical: true, percent: describe });
+    });
 
     // --- Layout
     const specHost = h('div', { class: 'ham-sdr-spectrum' });
@@ -469,14 +585,18 @@ export class SdrApp {
         numbers,
         h('div', { class: 'ham-sdr-tool-label', text: 'Live caption' }),
         caption,
-        h('div', { class: 'sdr-audio-row' }, startAudio, repeat),
-        audioNote
+        h('div', { class: 'sdr-audio-row' }, audioLamp, startAudio, repeat),
+        audioNote,
+        describeRow
       ),
       h(
         'section',
         { class: 'sdr-section sdr-earlier', 'aria-label': 'Heard earlier' },
         h('div', { class: 'sdr-section-header', text: 'HEARD EARLIER (RECORDED)' }),
-        h('div', { class: 'sdr-earlier-note', text: 'Best copy so far of each transmission. Not what the receiver hears now.' }),
+        h('div', {
+          class: 'sdr-earlier-note',
+          text: this.opts_.history === 'recorded' ? 'Only readings you record appear here.' : 'Best copy so far of each transmission. Not what the receiver hears now.',
+        }),
         heard,
         record
       )
@@ -491,6 +611,8 @@ export class SdrApp {
     if (r) for (const s of this.syncs_) s(r, m);
   }
 }
+
+const SDR_EMPTY_RECORDED = 'Nothing recorded yet.';
 
 function placeName(place: number): string {
   if (place >= 1e6) return `${place / 1e6} MHz`;

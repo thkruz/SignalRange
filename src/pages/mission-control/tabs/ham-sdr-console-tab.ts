@@ -3,7 +3,8 @@ import { Events } from '@app/events/events';
 import { ExperimentSession } from '@app/experiments/experiment-session';
 import type { HamStationManager } from '@app/ham/ham-station-manager';
 import { HamStationService } from '@app/ham/ham-station-service';
-import { SdrApp } from '@app/ham/ui/bench/sdr-app';
+import { SdrApp, type SdrAppOptions } from '@app/ham/ui/bench/sdr-app';
+import { experimentControls } from '@app/ham/ui/experiment-controls';
 import { NullSdrAudioPort, type SdrAudioPort } from '@app/ham/ui/sdr/sdr-audio-port';
 import { StationSdrAudioPort } from '@app/ham/ui/sdr/station-audio-port';
 import { button, h } from '@app/ham/ui/ui-kit';
@@ -52,7 +53,7 @@ export class HamSdrConsoleTab {
           this.feedback_.hidden = !message;
         },
       },
-      { audioPort: this.createAudioPort_() }
+      { audioPort: this.createAudioPort_(), ...this.sessionOptions_() }
     );
     this.dom = h(
       'div',
@@ -87,6 +88,36 @@ export class HamSdrConsoleTab {
     this.dom.remove();
   }
 
+  /** An experiment session: descriptions off until the learner asks, and "Heard earlier" starts empty and fills from recorded readings */
+  private sessionOptions_(): Pick<SdrAppOptions, 'descriptions' | 'history' | 'onRecorded'> {
+    const session = ExperimentSession.current();
+    if (!session || HamStationService.getInstance()?.manager !== this.manager_) return {};
+
+    return {
+      descriptions: { get: () => session.describeReception, set: (on) => (session.describeReception = on) },
+      history: 'recorded',
+      onRecorded: (total) => {
+        session.recordedCount = total;
+      },
+    };
+  }
+
+  /** Reset and Leave in the program's own menu bar: the laptop window is modal, so the bench tag is out of reach here */
+  private experimentMenu_(): HTMLElement | null {
+    const session = ExperimentSession.current();
+    if (!session || HamStationService.getInstance()?.manager !== this.manager_) return null;
+
+    return experimentControls({
+      className: 'ham-console-experiment',
+      buttonClass: 'ham-console-menu-btn',
+      idPrefix: 'ham-console',
+      labels: { reset: 'Reset experiment', leave: 'Leave experiment' },
+      resetNeedsConfirm: () => session.recordedCount > 0,
+      onReset: () => ExperimentSession.requestReset(),
+      onLeave: () => ExperimentSession.requestLeave(),
+    });
+  }
+
   /**
    * Receiver audio for an experiment whose transmission has a recording and whose station is this one;
    * every other ham scenario keeps the silent port. The audio ends with the session (reset, leave).
@@ -116,7 +147,8 @@ export class HamSdrConsoleTab {
   }
 
   private readonly refresh_ = (): void => {
-    if (!this.active_) return;
+    // Hidden (the learner is at the bench) with receiver audio playing: keep the receiver state flowing to the audio
+    if (!this.active_ && !this.sessionPort_) return;
     const laptops = this.manager_.devices().filter((d) => d.kind === 'laptop' && !d.removed && !d.spare && d.location === this.manager_.location);
     if (!laptops.some((d) => d.id === this.laptopId_)) this.laptopId_ = laptops[0]?.id ?? '';
     const key = JSON.stringify(laptops.map((d) => [d.id, d.label]));
@@ -135,6 +167,8 @@ export class HamSdrConsoleTab {
       } else if (laptops[0]) {
         this.sources_.append(h('span', { class: 'ham-console-menu-item ham-console-menu-name', text: laptops[0].label }));
       }
+      const experiment = this.experimentMenu_();
+      if (experiment) this.sources_.append(experiment);
       this.sources_.append(button('ham-console-bench', 'Station bench', () => EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'ham-station' }), 'ham-console-menu-btn'));
     }
     const picker = this.sources_.querySelector<HTMLSelectElement>('#ham-console-source');

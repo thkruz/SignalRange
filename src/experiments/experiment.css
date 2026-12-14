@@ -193,6 +193,13 @@
   transform: translateX(-50%);
 }
 
+.experiment-session-tag__controls,
+.experiment-session-tag__controls__ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .experiment-session-tag button {
   padding: 0.1rem 0.5rem;
   color: inherit;
@@ -200,4 +207,15 @@
   border: 1px solid #8a8270;
   border-radius: 2px;
   cursor: pointer;
+}
+
+.experiment-session-tag button:focus-visible {
+  outline: 2px solid #1a4fa0;
+  outline-offset: 2px;
+}
+
+.experiment-session-tag__controls__ask button.experiment-session-tag__controls__yes {
+  color: #fff;
+  background: #8a1f1f;
+  border-color: #8a1f1f;
 }

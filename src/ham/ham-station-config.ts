@@ -103,6 +103,8 @@ export interface AuthoredEmitter {
   position: LocalPosition;
   polarization: 'V' | 'H' | 'RHCP' | 'LHCP';
   bandwidthHz?: number;
+  /** FM peak deviation, Hz. Absent = derived from bandwidthHz by Carson with 3 kHz audio, else 5 kHz */
+  fmDeviationHz?: number;
   ctcssHz?: number | null;
   /** Absent = continuous */
   schedule?: EmitterSchedule;

@@ -1,4 +1,4 @@
-import { connectionSeated, eventHappened, faultCleared, heard, radioSetting, signalVisible, worksheetCorrect } from '@app/ham/ham-conditions';
+import { connectionSeated, eventHappened, faultCleared, heard, heardNow, radioSetting, signalVisible, worksheetCorrect } from '@app/ham/ham-conditions';
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { briefObjective, chain, locatedAt, quiz, riley, techSettings } from './s01-04-helpers';
@@ -15,7 +15,9 @@ import { s01Station } from './s01-station';
  * - The SDR boots on 146.200 MHz, 25 kHz filter, squelch 10, volume 5.
  * - Training transmission: 146.550 MHz FM, about 6.9 dB SNR with the plug loose and 18.6 dB seated.
  *   Squelch 10 (about -70 dBm) stays closed on it either way, which is the "audio path" lesson.
- * - Filter lesson: the 15 kHz preset is correct; below 12 kHz the FM voice clips (filter-too-narrow).
+ * - Filter lesson: the training signal is the reference FM voice transmission (5 kHz peak deviation, 3 kHz
+ *   audio, Carson occupied bandwidth about 16 kHz). The 12.5, 15 and 25 kHz presets pass it cleanly; the
+ *   500 Hz, 2.4 kHz and 6 kHz presets clip its deviation (filter-too-narrow) and the voice garbles.
  *
  * Evidence: rx:sdr:filter-too-narrow is a transition event logged by the receive loop the
  * first time that impairment appears on the training signal. The audio-path row is order-free: hearing
@@ -95,7 +97,9 @@ export const hamTechS01Data: ScenarioData = {
         points: 15,
         conditions: [
           eventHappened(NARROW, {}, 'Too-narrow filter heard'),
-          heard('training', 0.8, { deviceId: 'sdr', afterEvent: NARROW }, 'Clear audio after the filter change'),
+          // Live reception now, not the best transcript so far: a 100 percent transcript from before the narrow
+          // filter must not count as "clear again"
+          heardNow('training', 0.8, { deviceId: 'sdr', afterEvent: NARROW }, 'Clear audio after the filter change'),
           radioSetting('sdr', (s) => s.filterHz >= 12000 && s.filterHz <= 30000, 'Filter suited to FM voice'),
           quiz('S01-Q5'),
           quiz('S01-Q6'),

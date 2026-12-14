@@ -7,16 +7,35 @@
 
 import type { AuthoredEmitter } from '../ham-station-config';
 import type { OnAirEmission, ReceptionResult } from '../ham-types';
+import { carsonBandwidthHz, FM_VOICE_REFERENCE } from '../radio/fm-voice';
 import { defaultNoiseFigureDb, noiseFloorDbm } from '../radio/link-model';
 import { noiseRiseAtReceiver, type RfiDevice } from '../radio/noise-sources';
 import { rxTunedHz } from '../radio/radio-settings';
-import { evaluateReception, type ReceiverView, revealTranscript } from '../radio/reception-model';
-import { generateSpectrumRow } from '../radio/spectrum-bins';
+import { combinedFloorDbm, evaluateReception, type ReceiverView, revealTranscript } from '../radio/reception-model';
+import { generateSpectrumRow, SPECTRUM_DEFAULT_BINS } from '../radio/spectrum-bins';
 import { antennaGainDbi } from '../rf/antenna-model';
 import { pathTransducerFactor } from '../rf/rf-path';
 import type { StationCore } from './station-core';
 import { isReceiverKind, polarizationLabel, profileOf, sdrUsbConnected } from './station-devices';
 import { wiredIsolationDb } from './station-tx';
+
+/** Smallest deviation the Carson derivation may give; narrower than this falls back to the reference */
+const MIN_DERIVED_DEVIATION_HZ = 1000;
+
+/**
+ * Peak deviation of an authored FM emitter: its explicit field, else Carson inverted from its occupied
+ * bandwidth with the 3 kHz reference audio (11 kHz gives 2.5 kHz, the 16 kHz reference gives 5 kHz),
+ * else the 5 kHz reference.
+ */
+export function fmDeviationOf(e: { bandwidthHz?: number; fmDeviationHz?: number }): number {
+  if (e.fmDeviationHz !== undefined && e.fmDeviationHz > 0) return e.fmDeviationHz;
+  if (e.bandwidthHz !== undefined) {
+    const derived = e.bandwidthHz / 2 - FM_VOICE_REFERENCE.audioHighHz;
+    if (derived >= MIN_DERIVED_DEVIATION_HZ) return derived;
+  }
+
+  return FM_VOICE_REFERENCE.peakDeviationHz;
+}
 
 /** Authored emitter on the air at nowS, or null */
 export function authoredEmission(e: AuthoredEmitter, nowS: number): OnAirEmission | null {
@@ -35,7 +54,11 @@ export function authoredEmission(e: AuthoredEmitter, nowS: number): OnAirEmissio
     startS = (e.startS ?? 0) + offsetS + cycle * periodS;
     endS = startS + onS;
   }
-  const bw = e.bandwidthHz ?? (e.mode === 'FM' ? 15000 : e.mode === 'CW' ? 150 : e.mode === 'FT8' ? 50 : e.mode === 'DMR' ? 12500 : 2400);
+  // FM voice: 3 kHz audio; deviation from the emitter (see fmDeviationOf), 5 kHz for the 16 kHz Carson reference
+  const fm = e.mode === 'FM';
+  const fmBw = carsonBandwidthHz(FM_VOICE_REFERENCE.peakDeviationHz, FM_VOICE_REFERENCE.audioHighHz);
+  const fmDeviationHz = fm ? fmDeviationOf(e) : 0;
+  const bw = e.bandwidthHz ?? (fm ? fmBw : e.mode === 'CW' ? 150 : e.mode === 'FT8' ? 50 : e.mode === 'DMR' ? 12500 : 2400);
 
   return {
     id,
@@ -44,6 +67,7 @@ export function authoredEmission(e: AuthoredEmitter, nowS: number): OnAirEmissio
     freqHz: Math.round(e.freqMHz * 1e6),
     mode: e.mode,
     bandwidthHz: bw,
+    ...(fm ? { fmDeviationHz, audioHighHz: FM_VOICE_REFERENCE.audioHighHz } : {}),
     erpDbm: e.erpDbm,
     polarization: e.polarization,
     position: e.position,
@@ -161,6 +185,13 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
       const satView: ReceiverView = { ...view, antennaGainDb: () => (ant ? antennaGainDbi(ant, fMHz, sat.az, sat.el) : 0) };
       results.push(...evaluateReception(satView, viaSat, env));
     }
+    for (const r of results) {
+      const em = bySource.get(r.emissionId);
+      if (!em) continue;
+      r.emitterId = em.sourceId;
+      // Live caption: what this receiver recovers right now (the stored transcript keeps the best ever)
+      if (r.audible && r.intelligibility > 0 && em.payload.text) r.liveText = revealTranscript(em.payload.text, r.intelligibility, core.cfg.seed);
+    }
     latest[d.id] = results;
 
     let squelchOpen = false;
@@ -212,15 +243,19 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
         .map((r) => ({ r, e: bySource.get(r.emissionId) }))
         .filter((x): x is { r: ReceptionResult; e: OnAirEmission } => Boolean(x.e))
         .map(({ r, e }) => ({ freqHz: e.freqHz, bandwidthHz: e.bandwidthHz, mode: e.mode, rssiDbm: r.rssiDbm }));
+      // Noise density at the receiver: thermal (noise figure in use), RFI, desense and overload, counted once.
+      // The receive filter width does not enter the display; the floor per bin is this density times the RBW.
+      const density =
+        results.find((r) => r.noiseDensityDbmHz !== undefined)?.noiseDensityDbmHz ??
+        combinedFloorDbm(1, nf, noise.noiseDbm - 10 * Math.log10(Math.max(filterHz, 1)), [env.noiseRiseDb]);
       core.spectrum.set(
         d.id,
         generateSpectrumRow({
-          centerHz: rxTunedHz(d.radio),
+          centerHz: d.radio.displayCenterHz ?? rxTunedHz(d.radio),
           spanHz: d.radio.spanHz,
-          bins: 256,
+          bins: d.radio.spectrumBins ?? SPECTRUM_DEFAULT_BINS,
           emissions: rows,
-          noiseFloorDbm: noiseFloorDbm(filterHz, nf) + noise.riseDb,
-          noiseSourceRiseDb: noise.riseDb,
+          noiseDensityDbmHz: density,
           seed: core.cfg.seed + Math.floor(nowS),
         })
       );

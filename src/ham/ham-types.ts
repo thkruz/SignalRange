@@ -180,6 +180,10 @@ export interface RadioSettings {
   activeDmrChannel: number | null;
   /** SDR frequency correction, ppm */
   ppm: number;
+  /** SDR display centre, Hz. Default: the tuned receive frequency */
+  displayCenterHz?: number;
+  /** SDR spectrum bin count. Default 512 (resolution bandwidth = span / bins) */
+  spectrumBins?: number;
 }
 
 /** Where a device sits. Scenarios choose which locations exist. */
@@ -269,6 +273,10 @@ export interface OnAirEmission {
   mode: HamMode;
   /** Occupied bandwidth, Hz */
   bandwidthHz: number;
+  /** FM only: peak deviation, Hz (reference voice: 5000) */
+  fmDeviationHz?: number;
+  /** Highest modulating audio frequency, Hz (reference voice: 3000) */
+  audioHighHz?: number;
   /** Effective radiated power, dBm (after feed loss, mismatch and antenna gain) */
   erpDbm: number;
   polarization: 'V' | 'H' | 'RHCP' | 'LHCP';
@@ -304,6 +312,14 @@ export interface ReceptionResult {
   impairments: ReceptionImpairment[];
   /** True when audio is actually reaching the operator's ears */
   audible: boolean;
+  /** Emitter (source) id this emission belongs to; set by the station receive loop */
+  emitterId?: string;
+  /** Signal power that passes the receive filter (tuning offset included), dBm */
+  inFilterDbm?: number;
+  /** Total noise density at the receiver (thermal plus external, counted once), dBm/Hz */
+  noiseDensityDbmHz?: number;
+  /** Live caption: the payload text as recovered this tick at this intelligibility; set by the station receive loop */
+  liveText?: string;
 }
 
 export type ReceptionImpairment =

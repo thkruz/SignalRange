@@ -65,6 +65,20 @@ export function heard(
   );
 }
 
+/**
+ * The emitter is heard clearly right now (this tick's live reception, not the best transcript so far).
+ * With `afterEvent`, that event must have happened first.
+ */
+export function heardNow(emitterId: string, minIntelligibility: number, opts: { deviceId: string; afterEvent?: string }, description = `Hear ${emitterId} clearly now`): Condition {
+  return make(`heardNow:${emitterId}:${minIntelligibility}:${opts.deviceId}:${opts.afterEvent ?? ''}`, description, (m) => {
+    if (opts.afterEvent && after(m, opts.afterEvent) === null) return false;
+
+    return m
+      .liveReception(opts.deviceId)
+      .some((r) => (r.emissionId === emitterId || r.emissionId.startsWith(`${emitterId}#`)) && r.audible && r.intelligibility >= minIntelligibility);
+  });
+}
+
 /** The emitter is visible above the noise at a receiver right now (waterfall evidence, independent of audio) */
 export function signalVisible(emitterId: string, deviceId: string, minSnrDb: number, description = `See ${emitterId} in the waterfall`): Condition {
   const blocking = ['off-frequency', 'mode-mismatch', 'no-antenna', 'usb-disconnected', 'no-power'];

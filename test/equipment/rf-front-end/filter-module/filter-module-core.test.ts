@@ -150,6 +150,20 @@ describe('IfFilterBankModuleCore', () => {
       expect(filterModule.outputSignals[0].power).toBeCloseTo(-62, 3);
     });
 
+    it('takes the Butterworth skirt off a CW tone at its frequency (zero bandwidth)', () => {
+      const mockSignal: IfSignal = { frequency: 1405e6, bandwidth: 0 as Hertz, power: -40 as dBm, polarization: 'V', origin: SignalOrigin.LOW_NOISE_BLOCK, gainInPath: 0 };
+      vi.spyOn(filterModule, 'inputSignals', 'get').mockReturnValue([mockSignal]);
+
+      // 20 MHz, order 6, centred 1425 MHz: the tone is two half-widths off, |H|^2 = 1 / (1 + 2^12)
+      filterModule.state.bandwidth = 20 as MHz;
+      filterModule.state.order = 6;
+      filterModule.state.centerFrequency = 1425 as MHz;
+      filterModule.state.insertionLoss = 0;
+      filterModule.update();
+
+      expect(filterModule.outputSignals[0].power).toBeCloseTo(-40 - 10 * Math.log10(1 + 2 ** 12), 9);
+    });
+
     it('should set correct signal origin', () => {
       const mockSignal: IfSignal = {
         frequency: 1500e6,

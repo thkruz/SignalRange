@@ -31,6 +31,7 @@ import {
   halfPowerBeamwidthDeg,
   linearOnCircularLossDb,
   linearPolarizationLossWithXpdDb,
+  rainSlantPathLengthKmP618,
   ruzeEfficiency,
   SPEED_OF_LIGHT_M_PER_S,
 } from '@rftk';
@@ -233,6 +234,8 @@ export interface AntennaState {
 export abstract class AntennaCore extends BaseEquipment {
   /** Mean rain height above the station for the mid/high-latitude sites in play, km */
   private static readonly RAIN_HEIGHT_KM = 2.5;
+  private static readonly RAIN_MAX_FREQUENCY_GHZ = 55;
+  private static readonly RAIN_MIN_FREQUENCY_GHZ = 1;
   /** Representative frequency per band for the rain-fade alarm */
   /** Current antenna state */
   state: AntennaState;
@@ -1526,12 +1529,25 @@ export abstract class AntennaCore extends BaseEquipment {
       return 0;
     }
 
-    const fGHz = Math.min(40, Math.max(1, f_Hz / 1e9));
-    const elevation = Math.min(90, Math.max(5, elevation_deg));
-    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation, tilt_deg);
-    const elRad = (elevation * Math.PI) / 180;
-    const slantKm = AntennaCore.RAIN_HEIGHT_KM / Math.sin(elRad);
-    const groundKm = slantKm * Math.cos(elRad);
+    // Below the horizon no signal is received (orbital satellites return no view, legacy ones are skipped at
+    // el <= 0), so there is no path to attenuate: 0 dB, not a clamp to some low elevation.
+    if (!(elevation_deg > 0)) {
+      return 0;
+    }
+
+    // P.618 slant-path method is valid to 55 GHz (ANT-RAIN-01); no carrier in the repo is above it.
+    if (f_Hz / 1e9 > AntennaCore.RAIN_MAX_FREQUENCY_GHZ) {
+      throw new RangeError(`rain attenuation is defined to ${AntennaCore.RAIN_MAX_FREQUENCY_GHZ} GHz, got ${f_Hz / 1e9} GHz`);
+    }
+    // Below the P.838-3 1 GHz floor the loss is taken as 0 (DEV-PROP-03 treats gas the same way; rftk stays strict).
+    if (f_Hz > 0 && f_Hz / 1e9 < AntennaCore.RAIN_MIN_FREQUENCY_GHZ) {
+      return 0;
+    }
+    const fGHz = f_Hz / 1e9;
+    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation_deg, tilt_deg);
+    // P.618-14 step 2 slant length (flat earth from 5 deg, curved earth below), at the authored rain height.
+    const slantKm = rainSlantPathLengthKmP618({ rainHeightAboveStationKm: AntennaCore.RAIN_HEIGHT_KM, elevationDeg: elevation_deg });
+    const groundKm = slantKm * Math.cos((elevation_deg * Math.PI) / 180);
     const reduction = 1 / (1 + groundKm / (35 * Math.exp(-0.015 * R)));
 
     return gamma_dB_km * slantKm * reduction;
@@ -2322,6 +2338,16 @@ export abstract class AntennaCore extends BaseEquipment {
     this.updateRxSignals_();
   }
 
+  /**
+   * The carrier's C/N in its own bandwidth reaches the detection floor. A CW tone (zero bandwidth) has no noise
+   * bandwidth to compare against: it is carried, as the receiver's carrier gate does, while it has power.
+   */
+  private static clearsDetectionFloor_(sig: RfSignal, noiseK: number): boolean {
+    if (sig.bandwidth === 0) return (sig.power as number) > Number.NEGATIVE_INFINITY;
+
+    return (sig.power as number) - thermalNoiseDbm(noiseK, sig.bandwidth as number) >= AntennaCore.RX_DETECTION_FLOOR_DB;
+  }
+
   private updateRxSignals_() {
     // Get visible signals from the satellite and apply propagation effects,
     // then add any terrestrial emitters this antenna can hear (E1). Both go
@@ -2330,7 +2356,7 @@ export abstract class AntennaCore extends BaseEquipment {
     const noiseK = this.systemNoise(this.noiseReferenceHz).systemK;
     let receivedSignals = this.rxSignals
       .map(({ sat, signal, view }) => this.applyPropagationEffects_(sat, signal, view))
-      .filter((sig) => (sig.power as number) - thermalNoiseDbm(noiseK, Math.max(1, sig.bandwidth as number)) >= AntennaCore.RX_DETECTION_FLOOR_DB)
+      .filter((sig) => AntennaCore.clearsDetectionFloor_(sig, noiseK))
       .concat(this.terrestrialRxSignals_());
 
     // Apply interference and adjacency logic

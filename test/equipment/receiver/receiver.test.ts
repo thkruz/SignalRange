@@ -1840,3 +1840,104 @@ describe('Es/N0 interference through the matched filter (phase 51 INTF-CI-01)', 
     expect(run(intf)).toBeCloseTo(expectedEsN0(-60, intf), 6);
   });
 });
+
+describe('CW tone interference (zero bandwidth)', () => {
+  // The wanted carrier is -30 dBm in a 20 MHz modem at 1400 MHz; the noise floor is kTB-like, -110 dBm in 1 Hz
+  // plus 10 log10(B). Expected C/(N+I) is computed by hand: C - 10 log10(N + I) with I the tone's power times the
+  // filter response at its frequency. Es/N0 passes the tone through the matched filter's raised cosine.
+  const N_DBM_HZ = -110;
+  const run = (tones: { powerDbm: number; frequencyHz: number }[]) => {
+    const wanted = createMockIfSignal({ signalId: 'wanted', power: -30 as dBm });
+    const others = tones.map((t, n) =>
+      createMockIfSignal({
+        signalId: `cw-${n}`,
+        power: t.powerDbm as dBm,
+        bandwidth: 0 as Hertz,
+        frequency: t.frequencyHz as any,
+        modulation: 'null' as ModulationType,
+        fec: 'null' as FECType,
+      })
+    );
+    const fe = createMockRfFrontEnd([wanted, ...others], { totalRxGain: 0 }) as any;
+    fe.couplerModule.signalPathManager.getNoiseFloorAt = (_tap: TapPoint, bw: Hertz) => {
+      const n = N_DBM_HZ + 10 * Math.log10(bw);
+      return { noiseFloorNoGain: n, noiseFloor: n, isInternalNoiseGreater: false };
+    };
+    document.body.innerHTML = '<div id="test-root"></div>';
+    const rx = new Receiver('test-root', []);
+    rx.connectRfFrontEnd(fe);
+    const info = rx.getSignalsInBandwidth();
+    document.body.innerHTML = '';
+
+    return { info, modemBwHz: rx.state.modems[0].bandwidth * 1e6 };
+  };
+  const expectedCn = (modemBwHz: number, iDbm: number): number => {
+    const nMw = 10 ** ((N_DBM_HZ + 10 * Math.log10(modemBwHz)) / 10);
+    const iMw = Number.isFinite(iDbm) ? 10 ** (iDbm / 10) : 0;
+
+    return -30 - 10 * Math.log10(nMw + iMw);
+  };
+
+  it('a tone at the modem centre counts at its full power', () => {
+    const clean = run([]);
+    const jammed = run([{ powerDbm: -40, frequencyHz: 1400e6 }]);
+    expect(clean.info.cnRatio_dB).toBeCloseTo(expectedCn(clean.modemBwHz, -Infinity), 6);
+    expect(jammed.info.cnRatio_dB).toBeCloseTo(expectedCn(jammed.modemBwHz, -40), 6);
+    expect(jammed.info.interferencePower_dBm).toBeCloseTo(-40, 6);
+  });
+
+  it('a tone inside the modem band at the IF filter skirt counts at the power left after the Butterworth skirt', () => {
+    // Filter 20 MHz wide, order 6, centred 1425 MHz; tone at 1405 MHz is 2 half-widths off: |H|^2 = 1 / (1 + 2^12)
+    const skirtDb = 10 * Math.log10(1 + 2 ** 12);
+    const toneAfterFilterDbm = -40 - skirtDb;
+    const jammed = run([{ powerDbm: toneAfterFilterDbm, frequencyHz: 1405e6 }]);
+    expect(jammed.info.cnRatio_dB).toBeCloseTo(expectedCn(jammed.modemBwHz, toneAfterFilterDbm), 6);
+    // The skirt leaves the C/(N+I) within 0.01 dB of the clean value
+    expect(Math.abs(jammed.info.cnRatio_dB - run([]).info.cnRatio_dB)).toBeLessThan(0.05);
+  });
+
+  it('a tone outside the modem band adds nothing (as a wideband interferer outside it adds nothing)', () => {
+    const clean = run([]);
+    const far = run([{ powerDbm: -40, frequencyHz: 1450e6 }]);
+    expect(far.info.cnRatio_dB).toBeCloseTo(clean.info.cnRatio_dB, 9);
+  });
+
+  it('a lone CW carrier has no symbol rate: Es/N0 is -Infinity, not NaN', () => {
+    const cw = createMockIfSignal({ signalId: 'cw', power: -30 as dBm, bandwidth: 0 as Hertz });
+    const fe = createMockRfFrontEnd([cw], { totalRxGain: 0 }) as any;
+    fe.couplerModule.signalPathManager.getNoiseFloorAt = (_tap: TapPoint, bw: Hertz) => {
+      const n = N_DBM_HZ + 10 * Math.log10(bw);
+      return { noiseFloorNoGain: n, noiseFloor: n, isInternalNoiseGreater: false };
+    };
+    document.body.innerHTML = '<div id="test-root"></div>';
+    const rx = new Receiver('test-root', []);
+    rx.connectRfFrontEnd(fe);
+    expect(rx.getSignalsInBandwidth().esN0_dB).toBe(Number.NEGATIVE_INFINITY);
+    document.body.innerHTML = '';
+  });
+
+  it('a zero-power tone (-Infinity dBm) changes nothing', () => {
+    const clean = run([]);
+    const none = run([{ powerDbm: -Infinity, frequencyHz: 1400e6 }]);
+    expect(none.info.cnRatio_dB).toBeCloseTo(clean.info.cnRatio_dB, 9);
+    expect(none.info.esN0_dB).toBeCloseTo(clean.info.esN0_dB, 9);
+  });
+
+  it('Es/N0 passes a tone through the raised-cosine matched filter: full at the centre, the skirt value in the roll-off', () => {
+    const alpha = 0.2;
+    const rs = 20e6 / (1 + alpha);
+    const rcAt = (f: number): number => {
+      const a = Math.abs(f);
+      const f1 = ((1 - alpha) * rs) / 2;
+      if (a <= f1) return 1;
+      if (a >= ((1 + alpha) * rs) / 2) return 0;
+      return 0.5 * (1 + Math.cos((Math.PI / (alpha * rs)) * (a - f1)));
+    };
+    for (const offset of [0, 7.6e6]) {
+      const tone = -70;
+      const noiseMw = 10 ** ((N_DBM_HZ + 10 * Math.log10(rs)) / 10);
+      const expected = -30 - 10 * Math.log10(noiseMw + 10 ** (tone / 10) * rcAt(offset));
+      expect(run([{ powerDbm: tone, frequencyHz: 1400e6 + offset }]).info.esN0_dB).toBeCloseTo(expected, 6);
+    }
+  });
+});

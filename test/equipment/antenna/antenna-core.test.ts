@@ -2558,6 +2558,26 @@ describe('AntennaCore', () => {
 });
 
 describe('rain attenuation (phase 16 E5)', () => {
+  // ANT-RAIN-01. Expected values: D:/code/tmp/rftk-par/rain_check.py, an independent python reimplementation of
+  // P.838-3 eqs 2-5 (checked against the ITU SG3 ValEx fixture to 4e-15) and this model's path steps: slant =
+  // 2.5 km / sin(el), ground = slant cos(el), reduction = 1 / (1 + ground / (35 exp(-0.015 R))). R=25 mm/h, el=30, tilt 45.
+  it.each([
+    [40e9, 28.900055317728288],
+    [41.25e9, 29.908721903605414],
+    [42.5e9, 30.8873280256359],
+    [55e9, 39.019448099182846],
+  ])('uses the true frequency %d Hz up to 55 GHz (no 40 GHz cap)', (f, expected) => {
+    const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER);
+    antenna.updateRainRate(25);
+    expect(antenna.rainAttenuation_dB(f, 30, 45)).toBeCloseTo(expected, 6);
+  });
+
+  it('throws above the 55 GHz limit of the slant-path method', () => {
+    const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER);
+    antenna.updateRainRate(25);
+    expect(() => antenna.rainAttenuation_dB(56e9, 30, 45)).toThrow(RangeError);
+  });
+
   it('is zero when dry and grows with rain rate', () => {
     const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER);
     expect(antenna.rainAttenuation_dB(12e9, 30)).toBe(0);

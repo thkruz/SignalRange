@@ -233,6 +233,7 @@ export interface AntennaState {
 export abstract class AntennaCore extends BaseEquipment {
   /** Mean rain height above the station for the mid/high-latitude sites in play, km */
   private static readonly RAIN_HEIGHT_KM = 2.5;
+  private static readonly RAIN_MAX_FREQUENCY_GHZ = 55;
   /** Representative frequency per band for the rain-fade alarm */
   /** Current antenna state */
   state: AntennaState;
@@ -1526,7 +1527,12 @@ export abstract class AntennaCore extends BaseEquipment {
       return 0;
     }
 
-    const fGHz = Math.min(40, Math.max(1, f_Hz / 1e9));
+    // P.618 slant-path method is valid to 55 GHz (ANT-RAIN-01); no carrier in the repo is above it. Sub-GHz carriers
+    // still read the 1 GHz value (the P.838-3 floor), unchanged: see the open question in the ANT-RAIN-01 notes.
+    if (f_Hz / 1e9 > AntennaCore.RAIN_MAX_FREQUENCY_GHZ) {
+      throw new RangeError(`rain attenuation is defined to ${AntennaCore.RAIN_MAX_FREQUENCY_GHZ} GHz, got ${f_Hz / 1e9} GHz`);
+    }
+    const fGHz = Math.max(1, f_Hz / 1e9);
     const elevation = Math.min(90, Math.max(5, elevation_deg));
     const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation, tilt_deg);
     const elRad = (elevation * Math.PI) / 180;

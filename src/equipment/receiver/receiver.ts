@@ -15,7 +15,7 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBm, FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
-import { carrierToNoisePlusInterferenceDb, type DemodEqualizer, demodFilterDistortion, esN0DbFromCarrierPower, interferencePowerInBandW } from '@rftk';
+import { carrierToNoisePlusInterferenceDb, type DemodEqualizer, demodFilterDistortion, esN0DbFromCarrierPower, interferencePowerInBandW, raisedCosineSpectrum } from '@rftk';
 import { ADCDegradationResult, calculateADCDegradation } from './adc-degradation';
 import {
   acquisitionTimeS,
@@ -1145,7 +1145,12 @@ export class Receiver extends BaseEquipment {
   private static matchedFilterInterferenceMw_(targetSignal: IfSignal, allSignals: IfSignal[], symbolRate: number): number {
     let totalMw = 0;
     for (const signal of allSignals) {
-      if (signal.signalId === targetSignal.signalId || signal.bandwidth <= 0) continue;
+      if (signal.signalId === targetSignal.signalId || !(signal.bandwidth >= 0)) continue;
+      if (signal.bandwidth === 0) {
+        // A CW tone: its full power times the matched filter's |H(f)|^2 at its frequency
+        totalMw += 10 ** (signal.power / 10) * raisedCosineSpectrum({ offsetHz: signal.frequency - targetSignal.frequency, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF });
+        continue;
+      }
       const lo = signal.frequency - signal.bandwidth / 2 - targetSignal.frequency;
       const hi = signal.frequency + signal.bandwidth / 2 - targetSignal.frequency;
       totalMw += (10 ** (signal.power / 10) / signal.bandwidth) * raisedCosineIntegralHz(lo, hi, symbolRate, DVB_S2_ROLL_OFF);
@@ -1159,8 +1164,9 @@ export class Receiver extends BaseEquipment {
     let totalInterferenceW = 0;
 
     for (const signal of allSignals) {
-      // Skip the target signal; an unmodulated line (zero bandwidth) was never counted as interference here (SignalRange policy)
-      if (signal.signalId === targetSignal.signalId || !(signal.bandwidth > 0)) continue;
+      // Skip the target signal. A CW tone (zero bandwidth) counts at its full power when it is inside the modem's band
+      // (rftk); its power here already carries the IF filter and notch response at its frequency
+      if (signal.signalId === targetSignal.signalId || !(signal.bandwidth >= 0)) continue;
 
       totalInterferenceW += interferencePowerInBandW({
         interfererPowerW: 10 ** (signal.power / 10) / 1000,

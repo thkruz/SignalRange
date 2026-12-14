@@ -90,7 +90,11 @@ export interface SignalDegradationConfig {
   powerVariationRange: dBm;
   /** Enable interference simulation */
   interference: boolean;
-  /** Interference power level */
+  /**
+   * EIRP (dBm) of a co-channel interferer the satellite radiates with each relayed carrier, at the same reference
+   * plane as the carrier's own downlink EIRP. It is a separate emission, so the receiver counts it in N + I and
+   * never in C (phase 51 FUND-DB-02)
+   */
   interferencePower: dBm;
 }
 
@@ -623,7 +627,11 @@ export class Satellite {
           polarization: signal.polarization === 'H' ? 'V' : signal.polarization === 'V' ? 'H' : signal.polarization,
         };
 
-        processedSignals.push(this.applyDegradationEffects(txSignal));
+        const degraded = this.applyDegradationEffects(txSignal);
+        processedSignals.push(degraded);
+        if (this.degradationConfig.interference) {
+          processedSignals.push(this.interferenceEmission_(degraded));
+        }
       });
     }
 
@@ -749,7 +757,6 @@ export class Satellite {
     }
 
     if (this.degradationConfig.interference) {
-      power = this.applyInterference_inPlace(power);
       degradedSignal.isDegraded = true;
     }
 
@@ -798,17 +805,20 @@ export class Satellite {
   }
 
   /**
-   * Apply interference to the signal (in-place optimization).
-   * @param currentPower - Current power level in dBm
-   * @returns Updated power level in dBm
+   * The co-channel interferer radiated with a relayed carrier: same frequency, bandwidth, polarization and
+   * pointing, at the configured EIRP. C/(N+I) takes I in the noise-plus-interference term (Maral and Bousquet
+   * sec. 5.9), so it is its own emission; power-adding it into the carrier raised C instead (FUND-DB-02).
    */
-  private applyInterference_inPlace(currentPower: dBm): dBm {
-    // Calculate C/I (Carrier-to-Interference ratio)
-    const carrierPowerLinear = 10 ** (currentPower / 10);
-    const interferencePowerLinear = 10 ** (this.degradationConfig.interferencePower / 10);
-    const totalPowerLinear = carrierPowerLinear + interferencePowerLinear;
-
-    return (10 * Math.log10(totalPowerLinear)) as dBm;
+  private interferenceEmission_(carrier: RfSignal): RfSignal {
+    return {
+      ...carrier,
+      signalId: `${carrier.signalId}~intf`,
+      power: this.degradationConfig.interferencePower,
+      modulation: 'null',
+      fec: 'null' as RfSignal['fec'],
+      isDegraded: true,
+      upstreamCn0DbHz: undefined,
+    };
   }
 
   /**

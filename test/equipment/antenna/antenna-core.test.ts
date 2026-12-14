@@ -1527,8 +1527,11 @@ describe('AntennaCore', () => {
       const originalPolType = antenna.config.polType;
       antenna.config.polType = 'circular';
 
+      // Phase 51 ANT-POL-01: from the feed's purity, not a fixed 0.5 dB. Matched and opposite-hand efficiencies of
+      // an ideal circular wave sum to 1, so with X dB of opposite-hand loss the matched loss is -10 log(1 - 10^(-X/10))
+      const x = antenna.config.circularCrossPolLoss_dB ?? antenna.config.xpd_dB ?? 30;
       const loss = antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(0.5);
+      expect(loss).toBeCloseTo(-10 * Math.log10(1 - 10 ** (-x / 10)), 9);
 
       antenna.config.polType = originalPolType;
     });
@@ -1536,7 +1539,7 @@ describe('AntennaCore', () => {
     it('should calculate 3 dB loss for circular pol signal on linear antenna', () => {
       // Default config is linear, so RHCP/LHCP signals have 3 dB mismatch
       const loss = antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(3);
+      expect(loss).toBeCloseTo(10 * Math.log10(2), 9);
     });
 
     it('should calculate loss for linear polarization with skew', () => {
@@ -2447,13 +2450,32 @@ describe('AntennaCore', () => {
       // Default config is linear
       antenna.config.polType = 'linear';
       const loss = antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(3);
+      expect(loss).toBeCloseTo(10 * Math.log10(2), 9);
     });
 
     it('should return small loss when antenna config is circular and receiving LHCP', () => {
       antenna.config.polType = 'circular';
+      // Handedness unset: a dual-circular feed, so LHCP arrives matched. 30 dB XPD: -10 log(0.999) = 4.3429 x 0.0010005 = 0.0043451 dB
+      antenna.config.xpd_dB = 30;
       const loss = antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(0.5);
+      expect(loss).toBeCloseTo(0.0043451, 6);
+    });
+
+    it('a single-hand feed loses its configured opposite-hand loss to the wrong hand and almost nothing to its own (phase 51 ANT-POL-01)', () => {
+      antenna.config.polType = 'circular';
+      antenna.config.circularCrossPolLoss_dB = 12;
+      antenna.state.circularHandedness = 'RHCP';
+      expect(antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees)).toBeCloseTo(12, 9);
+      // -10 log(1 - 10^-1.2) = -10 log(0.936904) = 0.2830 dB (was a fixed 0.5 dB)
+      expect(antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees)).toBeCloseTo(0.283, 3);
+    });
+
+    it('a single-hand feed with no opposite-hand loss configured falls back to its XPD, not 3 dB (phase 51 ANT-POL-01)', () => {
+      antenna.config.polType = 'circular';
+      antenna.config.circularCrossPolLoss_dB = undefined;
+      antenna.config.xpd_dB = 25;
+      antenna.state.circularHandedness = 'RHCP';
+      expect(antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees)).toBeCloseTo(25, 9);
     });
   });
 

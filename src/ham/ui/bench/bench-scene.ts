@@ -131,6 +131,7 @@ export class BenchScene {
         powered: m.energized(d.id) || (d.kind === 'laptop' && d.powered),
         passive,
         screenActive: !!sdr && m.energized(sdr),
+        adapterSideA: layout.ports.get(portKey(d.id, 'a'))?.side === 'left' ? 'left' : 'right',
         display: d.kind === 'laptop' ? (sdr ? 'SDR app' : 'Desktop') : (m.radio(d.id)?.vfoMHz.toFixed(3) ?? (d.kind === 'power-supply' ? '13.8 V' : undefined)),
       });
       const id = tid('ham-bench-dev', d.id);
@@ -179,7 +180,9 @@ export class BenchScene {
       // On a large box (laptop, rig) side labels go inside it so they do not cover the neighbour's name
       const inside = (layout.boxes.get(p.deviceId)?.w ?? 0) >= 120 && (p.side === 'left' || p.side === 'right');
       const lx = p.side === 'left' ? p.x + (inside ? 12 : -10) : p.side === 'right' ? p.x + (inside ? -12 : 10) : p.x;
-      const ly = p.side === 'top' ? p.y - 10 : p.side === 'bottom' ? p.y + 20 : p.y + 4;
+      // A box too narrow for two inside labels side by side (the SDR) puts the right-hand one a line lower
+      const narrowInside = inside && (layout.boxes.get(p.deviceId)?.w ?? 0) < 150 && p.side === 'right';
+      const ly = p.side === 'top' ? p.y - 10 : p.side === 'bottom' ? p.y + 20 : p.y + (narrowInside ? 17 : 4);
       const anchor = p.side === 'left' ? (inside ? 'start' : 'end') : p.side === 'right' ? (inside ? 'end' : 'start') : 'middle';
       parts.push(
         `<g class="bench-port role-${def.role}${used ? ' is-used' : ''}${armed ? ' is-armed' : ''}" data-dev="${esc(p.deviceId)}" data-port="${esc(p.portId)}" id="${id}" data-testid="${id}" role="button" tabindex="0" aria-label="${esc(`${devLabel}: ${def.label}${used ? ' (in use)' : ''}`)}" aria-pressed="${armed}">` +

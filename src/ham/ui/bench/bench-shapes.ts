@@ -17,6 +17,8 @@ export interface ShapeState {
   display?: string;
   /** The laptop screen shows a live waterfall strip */
   screenActive?: boolean;
+  /** Adapter only: the edge its 'a' side (SMA plug in the receive bench) is on; the wide UHF jack body is drawn on the other edge */
+  adapterSideA?: 'left' | 'right';
 }
 
 const r = (x: number, y: number, w: number, h: number, cls: string, rx = 4): string =>
@@ -56,7 +58,8 @@ function artShape(b: DeviceBox, art: EquipmentArt, st: ShapeState): string {
 
     return g ? { x: ix + g.x * iw, y: iy + g.y * ih, w: g.w * iw, h: g.h * ih } : null;
   };
-  let out = `<image class="bd-art" href="${art.src}" x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+  const flip = art.mirror ? ` transform="translate(${(2 * ix + iw).toFixed(1)},0) scale(-1,1)"` : '';
+  let out = `<image class="bd-art"${flip} href="${art.src}" x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
   const screen = at('screen');
   if (screen && st.powered && !st.passive && st.display && screen.h >= 8) {
     out += txt(screen.x + screen.w / 2, screen.y + screen.h * 0.68, st.display, 'bd-art-screen-text');
@@ -93,8 +96,18 @@ export function deviceShape(b: DeviceBox, st: ShapeState): string {
 
       return `<path class="${cls}" d="${path}"/>${r(x, mid - 7, 16, 14, 'bd-plug', 3)}${r(x + w - 16, mid - 7, 16, 14, 'bd-plug', 3)}`;
     }
-    case 'adapter':
-      return r(x + 4, y + 4, w - 8, h - 8, 'bd-metal', 3) + l(x + w / 2, y + 4, x + w / 2, y + h - 4, 'bd-seam');
+    case 'adapter': {
+      // Narrow SMA plug end (barrel and nut) on side a, wide UHF jack (SO-239) body on side b, so each end can be told apart
+      const smaLeft = st.adapterSideA === 'left';
+      const uhfX = smaLeft ? x + w * 0.42 : x + 4;
+      const smaX = smaLeft ? x + 4 : x + w * 0.58;
+      const uhf = r(uhfX, y + 2, w * 0.58 - 4, h - 4, 'bd-metal', 3);
+      const sma = r(smaX, y + h * 0.3, w * 0.42 - 4, h * 0.4, 'bd-metal', 2);
+      const nutX = smaLeft ? x + w * 0.42 - 6 : x + w * 0.58 - 2;
+      const nut = l(nutX + 4, y + h * 0.3 - 1, nutX + 4, y + h * 0.7 + 1, 'bd-seam');
+
+      return sma + uhf + nut;
+    }
     case 'duplexer':
       return r(x, y, w, h, 'bd-metal', 6) + l(x + w / 2, y + 6, x + w / 2, y + h - 6, 'bd-seam');
     case 'sdr':

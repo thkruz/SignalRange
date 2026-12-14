@@ -219,6 +219,7 @@ export class Faceplate {
     img.src = art.src;
     img.alt = '';
     img.draggable = false;
+    if (art.mirror) img.style.transform = 'scaleX(-1)';
     const root = svg('svg', {
       class: 'ham-faceplate-svg',
       viewBox: `0 0 ${art.width} ${art.height}`,

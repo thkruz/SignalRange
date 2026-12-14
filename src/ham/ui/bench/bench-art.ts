@@ -21,6 +21,8 @@ export interface EquipmentArt {
   /** Pixel size of the picture, for the aspect ratio */
   width: number;
   height: number;
+  /** The picture is drawn mirrored left-right (the file has the connectors the wrong way round for the bench layout); regions are in the mirrored, displayed picture */
+  mirror?: boolean;
   /** Named regions: screen, knobs, keys, jacks, connectors */
   regions: Record<string, ArtBox>;
 }
@@ -125,10 +127,13 @@ export const EQUIPMENT_ART: Record<string, EquipmentArt> = {
     src: `${ART_ROOT}sdr.webp`,
     width: 720,
     height: 145,
+    // The file has the USB plug on the left and the SMA jack on the right. The bench puts RF on the left (toward the
+    // adapter and coax) and USB on the right (toward the laptop), so the picture is mirrored; it has no text or logo
+    mirror: true,
     regions: {
-      usb: box(0, 0.1, 0.17, 0.8),
-      led: box(0.74, 0.42, 0.04, 0.2),
-      sma: box(0.79, 0.15, 0.21, 0.7),
+      sma: box(0, 0.15, 0.21, 0.7),
+      led: box(0.22, 0.42, 0.04, 0.2),
+      usb: box(0.83, 0.1, 0.17, 0.8),
     },
   },
 };

@@ -147,7 +147,9 @@ export class GroundStation {
     // Create receivers
     const receiverCount = config.receivers?.length ?? 4;
     for (let i = 1; i <= receiverCount; i++) {
-      const rx = new Receiver(`gs-${this.uuid}-rx${i}-container`, this.antennas, config.receivers?.[i - 1], config.teamId || 1);
+      // Backyard (hobbyist SDR) receivers have no adaptive equalizer unless the config says so (phase 51)
+      const rxConfig = config.stationClass === 'backyard' ? { equalizer: 'none' as const, ...config.receivers?.[i - 1] } : config.receivers?.[i - 1];
+      const rx = new Receiver(`gs-${this.uuid}-rx${i}-container`, this.antennas, rxConfig, config.teamId || 1);
       this.receivers.push(rx);
     }
 

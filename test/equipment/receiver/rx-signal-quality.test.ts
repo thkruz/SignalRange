@@ -67,6 +67,10 @@ describe('rxModemVerdict (Phase 33 D4)', () => {
     const clipped = rxModemVerdict(1, info({ hasLock: false, isBandwidthClipped: true }), null);
     expect(clipped).toMatchObject({ badgeText: 'Clipped', severity: 'error' });
 
+    const rate = rxModemVerdict(1, info({ hasLock: false, symbolRateMismatch: 'narrow' }), null);
+    expect(rate).toMatchObject({ badgeText: 'Rate?', severity: 'error', alarmMessage: 'No lock: modem symbol rate does not match the carrier' });
+    expect(rate.statusText).toContain('narrower than the carrier');
+
     const below = rxModemVerdict(1, info({ hasLock: false, lockState: 'unlocked', effectiveEsN0_dB: 5.2 }), null);
     expect(below).toMatchObject({ badgeText: 'No Lock', severity: 'error', statusText: 'Signal no lock - Below threshold (Es/N0 5.2 dB, locks at 5.5 dB)' });
   });

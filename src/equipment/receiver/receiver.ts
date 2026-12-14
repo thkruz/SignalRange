@@ -4,7 +4,10 @@ import { qs } from '@app/engine/utils/query-selector';
 import { AntennaCore } from '@app/equipment/antenna';
 import { AlarmStatus, BaseEquipment } from '@app/equipment/base-equipment';
 import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
+import { DEFAULT_IF_FILTER_ORDER } from '@app/equipment/rf-front-end/filter-module/filter-module-core';
+import { butterworthBandpassPower } from '@app/equipment/rf-front-end/filter-response';
 import { phaseNoiseSnrLimitDb } from '@app/equipment/rf-front-end/lo-reference';
+import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
@@ -13,6 +16,7 @@ import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBm, FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
 import { ADCDegradationResult, calculateADCDegradation } from './adc-degradation';
+import { type DemodEqualizer, demodFilterDistortion } from './demod-filter-distortion';
 import {
   acquisitionTimeS,
   DEGRADED_MARGIN_DB,
@@ -88,6 +92,11 @@ export interface ReceiverState {
     feed: string;
     isDegraded: boolean;
   }[];
+  /**
+   * Demodulator equalization (phase 51 MODEM-BW-01): professional satellite modems run an adaptive MMSE
+   * equalizer (the default); hobbyist SDR software on backyard stations does not ('none')
+   */
+  equalizer?: DemodEqualizer;
 }
 
 /**
@@ -140,7 +149,12 @@ export interface IQSignalInfo {
   /** Usable bandwidth after IF filter clipping (Hz) */
   usableBandwidth_Hz?: number;
   /** True if bandwidth was significantly clipped by IF filter */
+  /** The IF filter's -3 dB passband cuts into the carrier's occupied band (phase 51: informational, the cost is in Es/N0) */
   isBandwidthClipped?: boolean;
+  /** The modem's set symbol rate is not the carrier's: 'wide' when the setting is higher. No timing loop pulls in a wrong rate */
+  symbolRateMismatch?: 'wide' | 'narrow';
+  /** Es/N0 the IF filter and notches cost at the decision point (ISI and noise shaping), dB; negative is a gain */
+  filterDistortion_dB?: number;
   /** Thermal noise floor in dBm (before adding interference) */
   thermalNoiseFloor_dBm?: number;
   /** Total interference power in modem bandwidth (dBm), undefined if no interference */
@@ -793,13 +807,22 @@ export class Receiver extends BaseEquipment {
     // ceiling 1/σ² that adds to the noise like any other impairment. Tiny for
     // locked converters; real when an LO has lost its reference.
     const phaseNoisePenaltyDb = Receiver.phaseNoisePenaltyDb_(esN0 - adcDegradation.totalPenalty_dB, targetSignal.phaseNoiseDbcHz, symbolRate);
-    const effectiveEsN0 = esN0 - adcDegradation.totalPenalty_dB - phaseNoisePenaltyDb;
-    const effectiveCnRatio = cnRatio - adcDegradation.totalPenalty_dB - phaseNoisePenaltyDb;
+    // IF filter and notches at the decision point (phase 51 MODEM-BW-01): truncation ISI, and the noise a notch
+    // takes with the signal, for this receiver's equalizer. Replaces the old code-rate clip ratios.
+    const filterDistortionDb = this.filterDistortionDb_(targetSignal, symbolRate, esN0);
+    const effectiveEsN0 = esN0 - adcDegradation.totalPenalty_dB - phaseNoisePenaltyDb - filterDistortionDb;
+    const effectiveCnRatio = cnRatio - adcDegradation.totalPenalty_dB - phaseNoisePenaltyDb - filterDistortionDb;
 
-    // The IF filter may have clipped the carrier below what the FEC tolerates
     const expectedBandwidth_Hz = modem.bandwidth * 1e6;
     const usableBandwidth_Hz = targetSignal.bandwidth;
-    const isBandwidthClipped = usableBandwidth_Hz / expectedBandwidth_Hz < this.getMinBandwidthRatioForFec_(targetSignal.fec);
+    // Informational: the IF filter's -3 dB passband cuts into the carrier (what it costs is in effectiveEsN0)
+    const isBandwidthClipped = usableBandwidth_Hz < (targetSignal.occupiedBandwidth ?? targetSignal.bandwidth);
+    // The modem's set symbol rate against the carrier's. A timing loop pulls in ppm offsets, not a wrong
+    // setting: 1 % absorbs rounding of a typed bandwidth and is far below any real setting error
+    const modemSymbolRate = symbolRateHz(expectedBandwidth_Hz, DVB_S2_ROLL_OFF);
+    const rateRatio = symbolRate > 0 ? modemSymbolRate / symbolRate : 1;
+    const symbolRateMismatch: 'wide' | 'narrow' | undefined =
+      rateRatio > 1 + Receiver.SYMBOL_RATE_TOLERANCE ? 'wide' : rateRatio < 1 - Receiver.SYMBOL_RATE_TOLERANCE ? 'narrow' : undefined;
 
     const frequencyOffset = targetSignal.frequency - modemCenterHz;
     const modulationMismatch = targetSignal.modulation !== modem.modulation;
@@ -811,7 +834,7 @@ export class Receiver extends BaseEquipment {
     const modcod = modcodFor(modem.modulation, modem.fec);
     const requiredEsN0 = modcod?.thresholdEsN0Db ?? Number.POSITIVE_INFINITY;
     const lockMargin = effectiveEsN0 - requiredEsN0;
-    const canAcquire = this.modemLive_(modem) && !formatMismatch && !isBandwidthClipped && isCentred && modcod !== null;
+    const canAcquire = this.modemLive_(modem) && !formatMismatch && !symbolRateMismatch && isCentred && modcod !== null;
     const lock = this.trackLock_(modem.modemNumber, targetSignal.signalId, canAcquire, lockMargin, symbolRate);
     this.noteLockState_(modem, lock.locked, targetSignal.signalId);
 
@@ -832,6 +855,8 @@ export class Receiver extends BaseEquipment {
       expectedBandwidth_Hz,
       usableBandwidth_Hz,
       isBandwidthClipped,
+      symbolRateMismatch,
+      filterDistortion_dB: filterDistortionDb,
       thermalNoiseFloor_dBm: thermalNoiseFloor,
       interferencePower_dBm: interferencePower > -Infinity ? interferencePower : undefined,
       interferenceCount: signalsInBand.length - 1,
@@ -1064,6 +1089,44 @@ export class Receiver extends BaseEquipment {
    * @param modemCenterHz - Modem's center frequency in Hz
    * @returns Total interference power in dBm, or -Infinity if no interference
    */
+  /** Relative symbol-rate error between the modem setting and the carrier beyond which it cannot lock */
+  private static readonly SYMBOL_RATE_TOLERANCE = 0.01;
+  private readonly filterDistortionCache_ = new Map<string, number>();
+
+  /**
+   * Es/N0 the IF filter bank and the notches cost the carrier at the decision point, dB (demod-filter-distortion).
+   * The chain's Es/N0 already charges the carrier the filters' power transmission T without lowering the noise,
+   * so the reference Es/N0 with no filter is esN0 / T, and the cost is esN0 less the model's SNR.
+   */
+  private filterDistortionDb_(target: IfSignal, symbolRate: number, esN0Db: number): number {
+    const filter = this.rfFrontEnd_?.filterModule?.state;
+    if (!filter || !(symbolRate > 0)) return 0;
+    const notchModule = this.rfFrontEnd_?.notchFilterModule?.state;
+    const notches = notchModule?.isPowered ? notchModule.notches.filter((n) => n.enabled) : [];
+    const equalizer: DemodEqualizer = this.state.equalizer ?? 'mmse';
+    const centreHz = filter.centerFrequency !== undefined ? filter.centerFrequency * 1e6 : target.frequency;
+    const order = filter.order ?? DEFAULT_IF_FILTER_ORDER;
+    const key = `${equalizer}|${target.frequency}|${symbolRate}|${filter.bandwidth}|${centreHz}|${order}|${JSON.stringify(notches)}|${esN0Db.toFixed(2)}`;
+    const cached = this.filterDistortionCache_.get(key);
+    if (cached !== undefined) return cached;
+
+    const response = (offsetHz: number): number => {
+      const f = target.frequency + offsetHz;
+      const h = butterworthBandpassPower(f, centreHz, filter.bandwidth * 1e6, order);
+      return notches.length > 0 ? h * NotchFilterModuleCore.responseAt(f, notches) : h;
+    };
+    // Reference Es/N0 with no filter: undo the transmission the chain charged the carrier
+    const unit = demodFilterDistortion(1, response, symbolRate, DVB_S2_ROLL_OFF, 'none');
+    const esN0RefLinear = 10 ** (esN0Db / 10) / Math.max(unit.noiseRel, 1e-30);
+    const d = demodFilterDistortion(esN0RefLinear, response, symbolRate, DVB_S2_ROLL_OFF, equalizer);
+    const costDb = d.snrLinear > 0 ? esN0Db - 10 * Math.log10(d.snrLinear) : 200;
+
+    if (this.filterDistortionCache_.size > 256) this.filterDistortionCache_.clear();
+    this.filterDistortionCache_.set(key, costDb);
+
+    return costDb;
+  }
+
   /**
    * Interference power (mW) the carrier's root-raised-cosine matched filter passes: each other carrier's flat PSD
    * (power over its bandwidth, the same model as calculateInterferencePower_) integrated against |H(f)|^2.
@@ -1194,34 +1257,6 @@ export class Receiver extends BaseEquipment {
     const isOffCentre = Math.abs(info.frequencyOffset_Hz) > activeModemData.bandwidth * 1e6 * 0.1;
 
     return [{ ...target, isDegraded: (info.isLowMargin ?? false) || isOffCentre }];
-  }
-
-  /**
-   * Get minimum bandwidth ratio required for a given FEC rate.
-   * Higher redundancy FEC codes can tolerate more bandwidth loss.
-   *
-   * FEC Rate | Redundancy   | Min BW Ratio
-   * 1/2      | Very high    | 40% (excellent tolerance)
-   * 2/3      | High         | 50% (very good)
-   * 3/4      | Solid        | 60% (good)
-   * 5/6      | Moderate     | 75% (moderate)
-   * 7/8      | Low          | 85% (fragile)
-   */
-  private getMinBandwidthRatioForFec_(fec: FECType): number {
-    switch (fec) {
-      case '1/2':
-        return 0.4;
-      case '2/3':
-        return 0.5;
-      case '3/4':
-        return 0.6;
-      case '5/6':
-        return 0.75;
-      case '7/8':
-        return 0.85;
-      default:
-        return 0.6;
-    }
   }
 
   private getModemStatusClass(modem: ReceiverModemState): string {

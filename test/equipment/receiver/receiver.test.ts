@@ -555,6 +555,31 @@ describe('Receiver class', () => {
     });
   });
 
+  describe('IF filter distortion at the demodulator (phase 51 MODEM-BW-01)', () => {
+    // 20 MHz carrier at 1400 MHz (Rs 16.7 MHz) through a 12 MHz sixth-order IF filter: well inside the occupied band
+    const withFilter = (signals: IfSignal[]) => ({ ...createMockRfFrontEnd(signals), filterModule: { state: { bandwidth: 12, order: 6 } } });
+
+    it('charges no distortion without a filter module', () => {
+      const rx = new Receiver('test-root', []);
+      rx.connectRfFrontEnd(createMockRfFrontEnd([createMockIfSignal({})]) as any);
+      expect(rx.getSignalsInBandwidth().filterDistortion_dB).toBe(0);
+    });
+
+    it('a clipping IF filter costs a matched-filter receiver more than an equalizing one, and lowers effective Es/N0 by that cost', () => {
+      const run = (equalizer: 'mmse' | 'none') => {
+        const rx = new Receiver('test-root', [], { equalizer });
+        rx.connectRfFrontEnd(withFilter([createMockIfSignal({})]) as any);
+        return rx.getSignalsInBandwidth();
+      };
+      const mmse = run('mmse');
+      const none = run('none');
+      expect(none.filterDistortion_dB as number).toBeGreaterThan((mmse.filterDistortion_dB as number) + 1);
+      for (const r of [mmse, none]) {
+        expect((r.esN0_dB as number) - (r.effectiveEsN0_dB as number)).toBeGreaterThanOrEqual((r.filterDistortion_dB as number) - 1e-9);
+      }
+    });
+  });
+
   describe('getSignalsInBandwidth with RF front-end', () => {
     beforeEach(() => {
       receiver = new Receiver('test-root', []);
@@ -704,10 +729,11 @@ describe('Receiver class', () => {
       expect(result.effectiveCnRatio_dB).toBeDefined();
     });
 
-    it('should detect bandwidth clipping', () => {
+    it('reports a modem set wider than the carrier as a symbol-rate mismatch, not clipping (phase 51 MODEM-BW-01)', () => {
+      // A 5 MHz carrier with the modem set to 20 MHz: nothing was filtered, the modem is set to 4x the symbol rate
       const signal = createMockIfSignal({
-        bandwidth: 5e6 as Hertz, // 5 MHz - only 25% of expected 20 MHz
-        fec: '7/8' as FECType, // Fragile FEC needs 85% bandwidth
+        bandwidth: 5e6 as Hertz,
+        fec: '7/8' as FECType,
       });
       receiver.state.modems[0].fec = '7/8' as FECType;
       const mockRfFrontEnd = createMockRfFrontEnd([signal]);
@@ -716,7 +742,8 @@ describe('Receiver class', () => {
 
       const result = receiver.getSignalsInBandwidth();
 
-      expect(result.isBandwidthClipped).toBe(true);
+      expect(result.symbolRateMismatch).toBe('wide');
+      expect(result.isBandwidthClipped).toBe(false);
       expect(result.hasLock).toBe(false);
     });
 
@@ -725,13 +752,13 @@ describe('Receiver class', () => {
         signalId: 'matching',
         modulation: 'QPSK' as ModulationType,
         fec: '1/2' as FECType,
-        bandwidth: 15e6 as Hertz,
+        bandwidth: 20e6 as Hertz, // the modem's symbol rate (phase 51: a narrower carrier is a rate mismatch)
       });
       const mismatchedSignal = createMockIfSignal({
         signalId: 'mismatched',
         modulation: '8QAM' as ModulationType,
         fec: '3/4' as FECType,
-        bandwidth: 20e6 as Hertz, // Larger bandwidth but wrong mod/FEC
+        bandwidth: 20e6 as Hertz, // same bandwidth but wrong mod/FEC
         power: -60 as dBm, // weak enough not to jam the wanted carrier (C/I 30 dB)
       });
       const mockRfFrontEnd = createMockRfFrontEnd([matchingSignal, mismatchedSignal]);
@@ -1721,8 +1748,8 @@ describe('Receiver class', () => {
     });
 
     it('decodes a carrier offset inside the passband and ignores one outside it (Hz compared with Hz)', () => {
-      // 20 MHz modem at 1400 MHz; a 10 MHz carrier 6 MHz off centre is inside
-      const inside = createMockIfSignal({ bandwidth: 10e6 as Hertz, frequency: 1406e6 as any });
+      // 20 MHz modem at 1400 MHz; a carrier at its symbol rate 6 MHz off centre is inside
+      const inside = createMockIfSignal({ bandwidth: 20e6 as Hertz, frequency: 1406e6 as any });
       receiver.connectRfFrontEnd(createMockRfFrontEnd([inside]) as any);
       settle(receiver);
       expect(receiver.getVisibleSignals()).toHaveLength(1);

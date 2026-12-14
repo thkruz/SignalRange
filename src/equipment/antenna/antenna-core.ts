@@ -1395,7 +1395,7 @@ export abstract class AntennaCore extends BaseEquipment {
     const beaconFreq =
       typeof lnb.calculateIfFrequency === 'function'
         ? (lnb.calculateIfFrequency(this.state.beaconFrequencyHz as RfFrequency) as number)
-        : lnb.state.loFrequency * 1e6 - this.state.beaconFrequencyHz;
+        : Math.abs(lnb.state.loFrequency * 1e6 - this.state.beaconFrequencyHz);
     const searchBw = this.state.beaconSearchBwHz;
 
     // Find signals within beacon search bandwidth (use AGC output for consistency with spectrum analyzer)

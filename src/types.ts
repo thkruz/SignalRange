@@ -100,8 +100,10 @@ export interface RfSignal extends BaseSignal {
 }
 
 export interface IfSignal extends BaseSignal {
-  /** RF frequency */
+  /** IF frequency */
   frequency: IfFrequency;
+  /** Downconverted with the LO above RF: the IF spectrum is mirrored (phase 51 AMP-LNB-01) */
+  isSpectrumInverted?: boolean;
 }
 
 export interface Satellite {

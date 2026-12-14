@@ -102,11 +102,6 @@ export interface LNBState extends RFFrontEndModuleState {
    */
   isDirectSampling?: boolean;
   /**
-   * LO injection (Phase 19.6): 'high' = LO above RF, IF = LO − RF (spectrum
-   * inverted; the default, every shipped station), 'low' = IF = RF − LO.
-   */
-  loInjection?: 'high' | 'low';
-  /**
    * Gain the LNB comes back at after a power cycle, dB (Phase 27 Q6). An LNB
    * whose gain trim is not held in non-volatile memory powers up at its
    * factory default, so an operator who runs it lower has to set it again.
@@ -245,6 +240,7 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
         frequency: ifFreq,
         power: (sig.power - lossDb - rxIfCableLoss) as dBm,
         phaseNoiseDbcHz: combinePhaseNoiseDbcHz(sig.phaseNoiseDbcHz, loPhaseNoise),
+        isSpectrumInverted: this.isSpectrumInverted(sig.frequency),
         origin: SignalOrigin.LOW_NOISE_BLOCK,
       } as IfSignal);
     }
@@ -558,11 +554,25 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
       return rfFrequency as number as IfFrequency;
     }
 
-    // Apply the LO's frequency error (the reference's when locked)
-    const effectiveLO = this.state.loFrequency * 1e6 + this.state.frequencyError;
+    // The mixer's difference product is |RF - LO| whichever side of the LO the carrier is on (phase 51
+    // AMP-LNB-01; the sign used to come from an authored injection label, and a mismatch made the IF negative
+    // and dropped the carrier). Which side is set by the LO against RF, and the image on the other side is
+    // removed before the mixer by the feed's receive band (AntennaCore keeps only carriers in its RX band).
+    return Math.abs(rfFrequency - this.effectiveLoHz_()) as IfFrequency;
+  }
 
-    // High-side injection (default): IF = LO − RF; low-side: IF = RF − LO
-    return (this.state.loInjection === 'low' ? rfFrequency - effectiveLO : effectiveLO - rfFrequency) as IfFrequency;
+  /**
+   * High-side injection (LO above RF) inverts the spectrum: the IF falls as RF rises. Demodulators detect it
+   * (DVB-S2 receivers resolve spectral inversion in acquisition), so it costs no lock; it is carried on the IF
+   * signal so displays and frequency arithmetic can account for it. Direct sampling never inverts.
+   */
+  isSpectrumInverted(rfFrequency: RfFrequency): boolean {
+    return !this.state.isDirectSampling && this.effectiveLoHz_() > rfFrequency;
+  }
+
+  /** LO with its frequency error (the reference's when locked), Hz */
+  private effectiveLoHz_(): number {
+    return this.state.loFrequency * 1e6 + this.state.frequencyError;
   }
 
   /**

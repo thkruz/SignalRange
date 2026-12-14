@@ -15,8 +15,8 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBm, FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
+import { type DemodEqualizer, demodFilterDistortion, esN0DbFromCarrierPower } from '@rftk';
 import { ADCDegradationResult, calculateADCDegradation } from './adc-degradation';
-import { type DemodEqualizer, demodFilterDistortion } from './demod-filter-distortion';
 import {
   acquisitionTimeS,
   DEGRADED_MARGIN_DB,
@@ -779,7 +779,13 @@ export class Receiver extends BaseEquipment {
     const noiseInRsDbm = spm.getNoiseFloorAt(TapPoint.RX_IF, symbolRate as Hertz).noiseFloorNoGain + totalGain;
     const n0DbmHz = spm.getNoiseFloorAt(TapPoint.RX_IF, 1 as Hertz).noiseFloorNoGain + totalGain;
     const inCarrierInterferenceMw = Receiver.matchedFilterInterferenceMw_(targetSignal, allSignals, symbolRate);
-    const esN0 = signalLevel - 10 * Math.log10(10 ** (noiseInRsDbm / 10) + upstreamN0Mw * symbolRate + inCarrierInterferenceMw);
+    // Noise density in the matched filter (mW/Hz): thermal, upstream and in-carrier interference, each over Rs
+    const matchedNoiseDensityMwHz = (10 ** (noiseInRsDbm / 10) + upstreamN0Mw * symbolRate + inCarrierInterferenceMw) / symbolRate;
+    const esN0 = esN0DbFromCarrierPower({
+      carrierPowerDbw: signalLevel - 30,
+      noiseDensityDbwPerHz: 10 * Math.log10(matchedNoiseDensityMwHz) - 30,
+      symbolRateHz: symbolRate,
+    });
     // C/N0 on the same footing as the C/N readout (nats-r3-s05-F3): thermal
     // plus upstream noise density plus the interference in the modem
     // bandwidth spread over it, C/(N0 + I0). So C/N0 - C/N = 10 log10(B_modem)
@@ -1094,13 +1100,13 @@ export class Receiver extends BaseEquipment {
   private readonly filterDistortionCache_ = new Map<string, number>();
 
   /**
-   * Es/N0 the IF filter bank and the notches cost the carrier at the decision point, dB (demod-filter-distortion).
+   * Es/N0 the IF filter bank and the notches cost the carrier at the decision point, dB (rftk demodFilterDistortion).
    * The chain's Es/N0 already charges the carrier the filters' power transmission T without lowering the noise,
    * so the reference Es/N0 with no filter is esN0 / T, and the cost is esN0 less the model's SNR.
    */
   private filterDistortionDb_(target: IfSignal, symbolRate: number, esN0Db: number): number {
     const filter = this.rfFrontEnd_?.filterModule?.state;
-    if (!filter || !(symbolRate > 0)) return 0;
+    if (!filter || !(symbolRate > 0) || !Number.isFinite(esN0Db)) return 0;
     const notchModule = this.rfFrontEnd_?.notchFilterModule?.state;
     const notches = notchModule?.isPowered ? notchModule.notches.filter((n) => n.enabled) : [];
     const equalizer: DemodEqualizer = this.state.equalizer ?? 'mmse';
@@ -1113,12 +1119,12 @@ export class Receiver extends BaseEquipment {
     const response = (offsetHz: number): number => {
       const f = target.frequency + offsetHz;
       const h = butterworthBandpassPower(f, centreHz, filter.bandwidth * 1e6, order);
-      return notches.length > 0 ? h * NotchFilterModuleCore.responseAt(f, notches) : h;
+      return Math.max(0, notches.length > 0 ? h * NotchFilterModuleCore.responseAt(f, notches) : h);
     };
     // Reference Es/N0 with no filter: undo the transmission the chain charged the carrier
-    const unit = demodFilterDistortion(1, response, symbolRate, DVB_S2_ROLL_OFF, 'none');
+    const unit = demodFilterDistortion({ esN0Linear: 1, powerResponse: response, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF, equalizer: 'none' });
     const esN0RefLinear = 10 ** (esN0Db / 10) / Math.max(unit.noiseRel, 1e-30);
-    const d = demodFilterDistortion(esN0RefLinear, response, symbolRate, DVB_S2_ROLL_OFF, equalizer);
+    const d = demodFilterDistortion({ esN0Linear: esN0RefLinear, powerResponse: response, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF, equalizer });
     const costDb = d.snrLinear > 0 ? esN0Db - 10 * Math.log10(d.snrLinear) : 200;
 
     if (this.filterDistortionCache_.size > 256) this.filterDistortionCache_.clear();

@@ -272,9 +272,9 @@ describe('LNBModuleCore', () => {
 
       const noiseFloor = lnbModule.getNoiseFloor(1e6 as Hertz);
 
-      // P = -198.6 + 10*log10(290) + 10*log10(1e6)
-      // P = -198.6 + 24.62 + 60 = -113.98
-      expect(noiseFloor).toBeCloseTo(-114, 0);
+      // [analytical] kTB with k = 1.380649e-23 J/K (CODATA 2018, exact): 10 log10(1.380649e-23 * 290 * 1e6) + 30 = -113.97519 dBm
+      // (the old -198.6 dBm/K/Hz rounding read -113.976). Float allowance only.
+      expect(noiseFloor).toBeCloseTo(-113.975_19, 4);
     });
 
     it('should scale with bandwidth', () => {

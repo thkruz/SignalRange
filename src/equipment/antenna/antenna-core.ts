@@ -2577,41 +2577,6 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   /**
-   * Calculate polarization mismatch loss between transmit and receive polarizations
-   */
-  calculatePolarizationLoss_(txPolarization: string | null, rxPolarization: string | null, polarizationAngle: number): number {
-    // If either polarization is null, assume matched (0 dB loss)
-    if (!txPolarization || !rxPolarization) {
-      return 0;
-    }
-
-    // Perfect match with no skew
-    if (txPolarization === rxPolarization && polarizationAngle === 0) {
-      return 0;
-    }
-
-    // Cross-polarization (H vs V, LHCP vs RHCP)
-    const isCrossPolarized =
-      (txPolarization === 'H' && rxPolarization === 'V') ||
-      (txPolarization === 'V' && rxPolarization === 'H') ||
-      (txPolarization === 'LHCP' && rxPolarization === 'RHCP') ||
-      (txPolarization === 'RHCP' && rxPolarization === 'LHCP');
-
-    if (isCrossPolarized) {
-      return 20; // 20 dB loss for cross-polarization
-    }
-
-    // Polarization loss due to skew (linear polarizations only)
-    if ((txPolarization === 'H' || txPolarization === 'V') && (rxPolarization === 'H' || rxPolarization === 'V')) {
-      const polarizationRad = (Math.abs(polarizationAngle) * Math.PI) / 180;
-      const polarizationLoss = -20 * Math.log10(Math.cos(polarizationRad));
-      return polarizationLoss;
-    }
-
-    return 0;
-  }
-
-  /**
    * The frequency the RF metrics are quoted at (phase 27, r2-s11-F2): the
    * tracked beacon of the target satellite, the frequency the ACU's tracking
    * receiver is tuned to, when it is in the receive band. Otherwise midband.

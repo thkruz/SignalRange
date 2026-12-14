@@ -16,10 +16,22 @@
  * with a = 10^(-A/10) the transmissivity of each absorbing layer and L the
  * feed (plus ice) loss as a power ratio. Pure functions only: the antenna owns
  * the inputs (attenuations, spillover, feed loss), the LNB owns T_rx.
+ * The radiative-transfer, attenuator and noise-figure formulas are rftk's
+ * (`link/noise`); the galactic fit and the sun-rise helpers stay here.
  */
 
-/** Reference temperature for noise figures, K */
-export const T0_K = 290;
+import {
+  BOLTZMANN_DBW_PER_K_HZ,
+  noiseFigureDbToTemperatureK,
+  noiseTemperatureKToNoiseFigureDb,
+  passiveLossNoiseTemperatureK,
+  REFERENCE_TEMPERATURE_K,
+  skyNoiseTemperatureK,
+  systemNoiseTemperatureK,
+} from '@rftk';
+
+/** Reference temperature for noise figures, K (rftk `REFERENCE_TEMPERATURE_K`) */
+export const T0_K = REFERENCE_TEMPERATURE_K;
 
 /** Cosmic microwave background, K */
 export const T_CMB_K = 2.725;
@@ -31,7 +43,7 @@ export const T_CMB_K = 2.725;
 export const T_MR_K = 275;
 
 /** 10 log10(k) + 30: thermal noise density at 1 K, dBm/Hz */
-export const BOLTZMANN_DBM_PER_K_HZ = 10 * Math.log10(1.380649e-23) + 30;
+export const BOLTZMANN_DBM_PER_K_HZ = BOLTZMANN_DBW_PER_K_HZ + 30;
 
 /** Transmissivity of a layer with attenuation `db` (power ratio, 0..1) */
 const transmissivity = (db: number): number => 10 ** (-Math.max(0, db) / 10);
@@ -54,31 +66,28 @@ export function galacticNoiseK(frequencyHz: number): number {
  * galactic background it attenuates.
  */
 export function clearSkyNoiseK(frequencyHz: number, gasAttenuationDb: number): number {
-  const a = transmissivity(gasAttenuationDb);
-
-  return T_MR_K * (1 - a) + (T_CMB_K + galacticNoiseK(frequencyHz)) * a;
+  return skyNoiseTemperatureK({ attenuationDb: Math.max(0, gasAttenuationDb), mediumTemperatureK: T_MR_K, backgroundTemperatureK: T_CMB_K + galacticNoiseK(frequencyHz) });
 }
 
 /** Sky temperature behind a rain layer of `rainAttenuationDb` (P.618 §3) */
 export function skyWithRainK(clearSkyK: number, rainAttenuationDb: number): number {
-  const a = transmissivity(rainAttenuationDb);
-
-  return clearSkyK * a + T_MR_K * (1 - a);
+  return skyNoiseTemperatureK({ attenuationDb: Math.max(0, rainAttenuationDb), mediumTemperatureK: T_MR_K, backgroundTemperatureK: clearSkyK });
 }
 
 /** Noise a lossy element at physical temperature `physicalK` adds at its output, K */
 export function lossNoiseAtOutputK(lossDb: number, physicalK: number = T0_K): number {
-  return physicalK * (1 - transmissivity(lossDb));
+  // rftk refers the attenuator's noise to its input, (L - 1) Tp; through its gain 1/L that is Tp (1 - 1/L) at the output
+  return passiveLossNoiseTemperatureK({ lossDb: Math.max(0, lossDb), physicalTemperatureK: physicalK }) * transmissivity(lossDb);
 }
 
 /** Receiver noise temperature from a noise figure, K */
 export function noiseFigureToK(noiseFigureDb: number): number {
-  return T0_K * (10 ** (noiseFigureDb / 10) - 1);
+  return noiseFigureDbToTemperatureK(noiseFigureDb);
 }
 
 /** Noise figure from a noise temperature, dB */
 export function noiseKToFigureDb(noiseK: number): number {
-  return 10 * Math.log10(1 + Math.max(0, noiseK) / T0_K);
+  return noiseTemperatureKToNoiseFigureDb(Math.max(0, noiseK));
 }
 
 /** Thermal noise power k·T·B, dBm */
@@ -130,7 +139,7 @@ export function systemNoiseTemperature(inputs: SystemNoiseInputs): SystemNoise {
   const antennaAtLnaK = antennaK * a + lossNoiseAtOutputK(inputs.feedLossDb, inputs.feedPhysicalK ?? T0_K);
   const receiverK = Math.max(0, inputs.receiverK);
 
-  return { skyK, antennaK, antennaAtLnaK, receiverK, systemK: antennaAtLnaK + receiverK };
+  return { skyK, antennaK, antennaAtLnaK, receiverK, systemK: systemNoiseTemperatureK({ antennaTemperatureK: antennaAtLnaK, receiverTemperatureK: receiverK }) };
 }
 
 /**

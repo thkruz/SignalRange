@@ -31,12 +31,7 @@
 
 import { type AmplifierModel, carrierToIm3Db, rappSmoothnessForGap } from '@app/equipment/rf-front-end/amplifier-models';
 import { BOLTZMANN_DBM_PER_K_HZ } from '@app/simulation/noise-model';
-import {
-  combineCarrierToNoiseDb,
-  inputBackoffFromLinearInterceptForOutputBackoffDb,
-  inputBackoffFromSaturationForOutputBackoffDb,
-  outputBackoffFromSaturationDb,
-} from '@rftk';
+import { combineCarrierToNoiseDb, inputBackoffFromLinearInterceptForOutputBackoffDb, inputBackoffFromSaturationForOutputBackoffDb, outputBackoffFromSaturationDb } from '@rftk';
 
 /** Speed of light, m/s */
 const C_M_S = 299_792_458;

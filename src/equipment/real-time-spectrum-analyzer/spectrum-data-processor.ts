@@ -196,9 +196,10 @@ export class SpectrumDataProcessor {
     const active = notchFilterState.notches.filter((notch) => notch.enabled);
     if (active.length === 0) return;
 
+    const response = NotchFilterModuleCore.response(active);
     for (let x = 0; x < this.width; x++) {
       const f = this.minFreq + (x + 0.5) * hzPerPixel;
-      const factor = NotchFilterModuleCore.responseAt(f, active);
+      const factor = response(f);
       this.signalMw_[x] *= factor;
       this.lineNoiseMw_[x] *= factor;
     }

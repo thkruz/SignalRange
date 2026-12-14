@@ -5,7 +5,7 @@ import { AntennaCore } from '@app/equipment/antenna';
 import { AlarmStatus, BaseEquipment } from '@app/equipment/base-equipment';
 import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
 import { DEFAULT_IF_FILTER_ORDER } from '@app/equipment/rf-front-end/filter-module/filter-module-core';
-import { butterworthBandpassPower } from '@app/equipment/rf-front-end/filter-response';
+import { bandpassPowerResponse } from '@app/equipment/rf-front-end/filter-response';
 import { phaseNoiseSnrLimitDb } from '@app/equipment/rf-front-end/lo-reference';
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
@@ -15,13 +15,7 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBm, FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
-import {
-  carrierToNoisePlusInterferenceDb,
-  type DemodEqualizer,
-  demodFilterDistortion,
-  esN0DbFromCarrierPower,
-  interferencePowerInBandW,
-} from '@rftk';
+import { carrierToNoisePlusInterferenceDb, type DemodEqualizer, demodFilterDistortion, esN0DbFromCarrierPower, interferencePowerInBandW } from '@rftk';
 import { ADCDegradationResult, calculateADCDegradation } from './adc-degradation';
 import {
   acquisitionTimeS,
@@ -1125,10 +1119,12 @@ export class Receiver extends BaseEquipment {
     const cached = this.filterDistortionCache_.get(key);
     if (cached !== undefined) return cached;
 
+    const bandpass = bandpassPowerResponse(centreHz, filter.bandwidth * 1e6, order);
+    const notchResponse = notches.length > 0 ? NotchFilterModuleCore.response(notches) : null;
     const response = (offsetHz: number): number => {
       const f = target.frequency + offsetHz;
-      const h = butterworthBandpassPower(f, centreHz, filter.bandwidth * 1e6, order);
-      return Math.max(0, notches.length > 0 ? h * NotchFilterModuleCore.responseAt(f, notches) : h);
+      const h = bandpass(f);
+      return Math.max(0, notchResponse ? h * notchResponse(f) : h);
     };
     // Reference Es/N0 with no filter: undo the transmission the chain charged the carrier
     const unit = demodFilterDistortion({ esN0Linear: 1, powerResponse: response, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF, equalizer: 'none' });

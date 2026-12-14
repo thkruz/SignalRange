@@ -2666,9 +2666,9 @@ export abstract class AntennaCore extends BaseEquipment {
     // Convert dBm to dBW: dBW = dBm - 30
     const txPowerDbW = (txPowerDbm as number) - 30;
 
-    // EIRP = Pt + Gt - feed losses
-    // Note: Polarization loss is NOT included in EIRP (it's a path/receive-side metric)
-    return txPowerDbW + antennaGain - feedLoss;
+    // EIRP = Pt + Gt - feed-side losses, ice on the feed included as the radiated uplink charges it
+    // (phase 51 ANT-EIRP-01). Rain is path loss and polarization a receive-side match: neither is in EIRP.
+    return txPowerDbW + antennaGain - feedLoss - this.state.iceAccumulation_dB;
   }
 
   /**

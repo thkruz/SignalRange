@@ -92,6 +92,10 @@ class TestableAntennaCore extends AntennaCore {
     return this.calculatePolarizationLoss_(txPolarization, rxPolarization, polarizationAngle);
   }
 
+  public testCalculateEirp(txPowerDbm: number, frequencyHz: number): number {
+    return (this as any).calculateEirp_(txPowerDbm, frequencyHz);
+  }
+
   public testPolMismatchLoss(signalPol: 'H' | 'V' | 'RHCP' | 'LHCP', rxPol: 'linear' | 'circular', polarizationMismatch: Degrees): number {
     return (this as any).polMismatchLoss_dB_(signalPol, rxPol, polarizationMismatch);
   }
@@ -1518,6 +1522,18 @@ describe('AntennaCore', () => {
     it('should have valid frequency ranges', () => {
       expect(antenna.config.minRxFrequency).toBeLessThan(antenna.config.maxRxFrequency);
       expect(antenna.config.minTxFrequency).toBeLessThan(antenna.config.maxTxFrequency);
+    });
+  });
+
+  describe('displayed EIRP (phase 51 ANT-EIRP-01)', () => {
+    it('charges ice on the feed, as the radiated uplink does: EIRP = P - 30 + G - feed loss - ice', () => {
+      const f = 6.2e9;
+      const g = antenna.antennaGain_dBi(f as Hertz);
+      const feed = antenna.testFeedLossAt(f);
+      antenna.state.iceAccumulation_dB = 0;
+      expect(antenna.testCalculateEirp(40, f)).toBeCloseTo(10 + g - feed, 9);
+      antenna.state.iceAccumulation_dB = 2;
+      expect(antenna.testCalculateEirp(40, f)).toBeCloseTo(8 + g - feed, 9);
     });
   });
 

@@ -101,13 +101,17 @@ async function putDownAll(page: Page): Promise<void> {
     await held.last().click();
 }
 
-/** Select a device or cable on the bench drawing; false when it is not drawn at this location */
+/**
+ * Inspect a device or cable on the bench drawing (a click only selects it; a double-click opens the close-up
+ * over the bench); false when it is not drawn at this location
+ */
 export async function benchSelect(page: Page, id: string): Promise<boolean> {
   await ensureBench(page);
   for (const kind of ['dev', 'conn']) {
     const el = page.getByTestId(tid(`ham-bench-${kind}`, id));
     if ((await el.count()) === 0) continue;
-    if ((await el.getAttribute('aria-pressed')) !== 'true') await el.dispatchEvent('click');
+    const open = await page.getByTestId('ham-station-side').isVisible();
+    if ((await el.getAttribute('aria-pressed')) !== 'true' || !open) await el.dispatchEvent('dblclick');
 
     return true;
   }

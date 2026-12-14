@@ -11,7 +11,8 @@
 
 import type { ExperimentDefinition, RetiredExperimentCode } from './experiment-types';
 import { fmVoiceReceiveBandwidth } from './fm-voice-receive-bandwidth';
+import { openBenchAntennas } from './open-bench-antennas';
 
-export const ACTIVE_EXPERIMENTS: readonly ExperimentDefinition[] = [fmVoiceReceiveBandwidth];
+export const ACTIVE_EXPERIMENTS: readonly ExperimentDefinition[] = [fmVoiceReceiveBandwidth, openBenchAntennas];
 
 export const RETIRED_EXPERIMENT_CODES: readonly RetiredExperimentCode[] = [];

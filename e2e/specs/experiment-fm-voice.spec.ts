@@ -178,7 +178,7 @@ test('Reset restores the starting receiver setup', async ({ page }) => {
   // Reset rebuilds the session: the SDR window reopens or the bench shows, depending on the saved view
   await expect.poll(async () => (await canvas.isVisible()) || (await laptop.isVisible()), { timeout: 30000 }).toBe(true);
   if (!(await canvas.isVisible())) {
-    await laptop.click();
+    await laptop.dblclick();
     await page.getByRole('button', { name: /Open SkyWatcher SDR/u }).click();
   }
   await expect(canvas).toBeVisible();

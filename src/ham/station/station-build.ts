@@ -21,6 +21,8 @@ export const NOT_ALLOWED_TEXT = 'This bench has fixed wiring. Nothing can be add
 const KEYED_TEXT = 'Release the PTT before changing the RF wiring.';
 /** Cable ends: the standard patch cable has a UHF plug (PL-259) at each end */
 const CABLE_END = { family: 'UHF', gender: 'plug' } as const;
+/** The end of a cable this module lays, as a port (what an adapter is planned against) */
+export const CABLE_END_PORT: Readonly<PortDef> = Object.freeze({ id: 'a', label: 'End', family: CABLE_END.family, gender: CABLE_END.gender, role: 'rf' });
 const FALLBACK_LENGTH_M = 3;
 const FALLBACK_TYPE: CoaxTypeId = 'rg58';
 
@@ -181,7 +183,7 @@ export function buildCable(core: StationCore, a: PortRef, b: PortRef, coax?: Cab
   if (badCoax) return badCoax;
 
   const mode = build.autoAdapter ?? 'auto';
-  const cableEnd: PortDef = { id: 'a', label: 'End', family: CABLE_END.family, gender: CABLE_END.gender, role: 'rf' };
+  const cableEnd = CABLE_END_PORT;
   const adapters: (AdapterSides | null)[] = [];
   for (const p of [ea.port, eb.port]) {
     const plan = planAdapter(p, cableEnd, mode);

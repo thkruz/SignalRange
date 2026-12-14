@@ -84,6 +84,7 @@ export class HamStationTab {
   private readonly slots_ = new Map<string, HTMLElement>();
   private readonly mounted_ = new Set<string>();
   private readonly boundUpdate_: () => void;
+  private readonly boundInspectKey_: (e: KeyboardEvent) => void;
   private readonly ctx_: PanelContext;
   private readonly scene_: BenchScene;
   private readonly closeup_: Closeup;
@@ -133,10 +134,19 @@ export class HamStationTab {
     this.announcer_ = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'data-testid': 'ham-station-announcer' });
     this.hintHost_ = h('aside', { class: 'ham-hint-strip', 'aria-label': "Riley's note" });
     this.notebook_ = h('div', { class: 'ham-notebook', id: 'ham-notebook', 'data-testid': 'ham-notebook' });
-    this.scene_ = new BenchScene(this.ctx_, (sel) => {
-      this.closeup_.select(sel);
-      if (sel) this.focusWork_();
-    });
+    // A click on the bench only selects (an outline); the close-up opens over the drawing on an explicit
+    // inspect (double-click, Enter, the Inspect tab), so the bench never moves or rescales under the pointer
+    this.scene_ = new BenchScene(
+      this.ctx_,
+      (sel) => {
+        this.closeup_.select(sel);
+        if (!sel) this.setInspecting_(false);
+      },
+      (sel) => {
+        this.closeup_.select(sel);
+        this.setInspecting_(!!sel);
+      }
+    );
     this.closeup_ = new Closeup(this.ctx_, this.scene_, devicePanels);
     this.kitTray_ = h('nav', { class: 'fk-tray ham-kit-tray', 'aria-label': 'Beside the bench' });
     for (const item of BENCH_KIT) {
@@ -149,6 +159,15 @@ export class HamStationTab {
       pick.addEventListener('click', () => this.pickUp_(item));
       this.kitTray_.append(pick);
     }
+    const closeTab = h('button', {
+      type: 'button',
+      class: 'ham-side-close',
+      'data-testid': 'ham-closeup-close',
+      'aria-label': 'Put the close-up away (Escape)',
+      title: 'Put the close-up away (Escape)',
+      text: 'Back to the bench',
+    });
+    closeTab.addEventListener('click', () => this.closeInspect_());
     this.root_ = h(
       'div',
       { class: 'ham-station-tab', id: 'ham-station-tab', 'data-testid': 'ham-station-tab' },
@@ -158,7 +177,7 @@ export class HamStationTab {
         'div',
         { class: 'ham-station-main' },
         h('div', { class: 'ham-station-scene' }, this.locationBar_, this.scene_.el),
-        h('div', { class: 'ham-station-side' }, h('div', { class: 'ham-side-body' }, this.closeup_.el))
+        h('div', { class: 'ham-station-side', 'data-testid': 'ham-station-side' }, closeTab, h('div', { class: 'ham-side-body' }, this.closeup_.el))
       ),
       this.kitTray_,
       h('div', { class: 'ham-notebook-shelf', hidden: true }, this.notebook_)
@@ -168,6 +187,8 @@ export class HamStationTab {
     parent.replaceChildren(this.root_);
     this.boundUpdate_ = this.refresh_.bind(this);
     EventBus.getInstance().on(Events.HAM_STATION_UPDATED, this.boundUpdate_);
+    this.boundInspectKey_ = (e: KeyboardEvent) => this.onInspectKey_(e);
+    document.addEventListener('keydown', this.boundInspectKey_);
     // A toast shown before an object is picked up would sit under its modal: it goes, and the announcer follows the top dialog
     this.unsubImmersive_ = ImmersiveView.onChange((dialog, change) => {
       if (change === 'open') {
@@ -365,6 +386,7 @@ export class HamStationTab {
     if (this.toastTimer_ !== null) window.clearTimeout(this.toastTimer_);
     if (DraggableBox.dockLeft === this.dockPolicy_) DraggableBox.dockLeft = null;
     EventBus.getInstance().off(Events.HAM_STATION_UPDATED, this.boundUpdate_);
+    document.removeEventListener('keydown', this.boundInspectKey_);
     this.scene_.dispose();
     this.closeup_.dispose();
     for (const p of this.panels_) if (this.mounted_.has(p.id)) p.dispose();
@@ -453,11 +475,29 @@ export class HamStationTab {
   }
 
   /** Lean over the bench: the drawing and the close-up of what was picked fill the screen */
-  private focusWork_(): void {
-    this.putDown_();
-    const work = this.root_.querySelector<HTMLElement>('.ham-station-main');
-    if (!work) return;
-    this.immersive_.open(work, 'Station equipment', 'equipment', () => this.immersive_.close());
+  /** Show or hide the close-up, which lies over the bench drawing (never beside it) */
+  private setInspecting_(on: boolean): void {
+    if (this.root_.classList.contains('is-inspecting') === on) return;
+    this.root_.classList.toggle('is-inspecting', on);
+    if (on) {
+      this.putDown_();
+      this.closeup_.el.querySelector<HTMLElement>('button, [tabindex="0"], input, select')?.focus();
+    }
+  }
+
+  /** Escape or the close tab puts the close-up away and returns focus to what was selected on the bench */
+  private closeInspect_(): void {
+    this.setInspecting_(false);
+    const sel = this.scene_.selection;
+    const id = sel ? (sel.kind === 'device' ? `ham-bench-dev-${sel.id}` : `ham-bench-conn-${sel.id}`) : '';
+    (document.querySelector<SVGElement>(`[data-testid="${id}"]`) ?? null)?.focus?.();
+  }
+
+  private onInspectKey_(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented || !this.root_.classList.contains('is-inspecting')) return;
+    if (document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    this.closeInspect_();
   }
 
   private act_(a: HamAction): ReturnType<HamStationManager['act']> {

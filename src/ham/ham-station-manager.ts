@@ -13,8 +13,8 @@ import type { PacketAudioConfig, PacketRadioCtx, PacketState, PacketStationConfi
 import { applySetting, recallMemory, returnToVfo, selectDmrChannel, storeMemory } from './radio/radio-settings';
 import type { AntennaState } from './rf/antenna-model';
 import type { CoaxTypeId } from './rf/feedline';
-import { buildAdd, buildCable, buildRemove, coaxSet } from './station/station-build';
-import { type ActionResult, done, type FaultRuntime, type HamStationState, refuse, type SatelliteGeometryProvider, StationCore } from './station/station-core';
+import { buildAdd, buildCable, buildRemove, coaxSet, lockedIds } from './station/station-build';
+import { type ActionResult, type BuiltDevice, done, type FaultRuntime, type HamStationState, refuse, type SatelliteGeometryProvider, StationCore } from './station/station-core';
 import { type DeviceRuntime, profileOf } from './station/station-devices';
 import { analyzerCalibrate, analyzerRun, batteryRead, coaxTest, meterMode, meterPlace, meterRead, meterSocket, swrRead } from './station/station-instruments';
 import { type BestReception, measurementSeq, type ReceptionLogEntry, type StationEvent } from './station/station-log';
@@ -595,6 +595,16 @@ export class HamStationManager {
 
   device(id: string): Readonly<DeviceRuntime> | undefined {
     return this.core_.device(id);
+  }
+
+  /** Devices the player added on a build bench (parts, cables and the adapters made for them) */
+  built(): readonly Readonly<BuiltDevice>[] {
+    return this.core_.state.built ?? [];
+  }
+
+  /** True when build mode may not remove or re-cut this device */
+  isLocked(deviceId: string): boolean {
+    return lockedIds(this.core_).has(deviceId);
   }
 
   devices(): Readonly<DeviceRuntime>[] {

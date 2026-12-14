@@ -8,7 +8,10 @@ import { fmVoiceReceiveBandwidth } from '@app/experiments/fm-voice-receive-bandw
 /** The public file agreed in the experiment contract */
 const CONTRACT_PUBLIC_METADATA = {
   schemaVersion: 1,
-  experiments: [{ id: 'fm-voice-receive-bandwidth', code: 'HTQRV', revision: 1, title: 'FM voice and receive bandwidth', labId: 'modulation' }],
+  experiments: [
+    { id: 'fm-voice-receive-bandwidth', code: 'HTQRV', revision: 1, title: 'FM voice and receive bandwidth', labId: 'modulation' },
+    { id: 'open-bench-antennas', code: 'PDKW4', revision: 1, title: 'Open bench: antennas and feedline', labId: 'antennas' },
+  ],
 };
 
 describe('normalizeExperimentCode', () => {

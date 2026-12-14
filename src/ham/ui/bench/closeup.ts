@@ -446,7 +446,7 @@ export class Closeup {
       host.append(h('div', { class: 'small text-secondary mt-1', text: 'This receiver has no knobs or screen. It is run from a program on the computer it is plugged into.' }));
       if (laptop)
         host.append(
-          button('ham-closeup-goto-laptop', `Look at the ${laptop.label}`, () => this.scene_.select({ kind: 'device', id: laptop.id }), 'btn btn-sm btn-outline-primary mt-1')
+          button('ham-closeup-goto-laptop', `Look at the ${laptop.label}`, () => this.scene_.inspect({ kind: 'device', id: laptop.id }), 'btn btn-sm btn-outline-primary mt-1')
         );
     }
     this.appendSpares_(m, d.kind);

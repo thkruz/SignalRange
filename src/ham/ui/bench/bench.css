@@ -33,10 +33,14 @@
   display: none;
 }
 
+/*
+ * The bench drawing always has the whole width. The close-up lies over it (right edge) while a part is inspected, so
+ * nothing on the bench moves, shrinks or reflows when a part is clicked or inspected.
+ */
 .ham-station-main {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -44,10 +48,6 @@
 @media (max-width: 1100px) {
   .ham-station-tab {
     overflow-y: auto;
-  }
-
-  .ham-station-main {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -160,11 +160,18 @@
   pointer-events: none;
 }
 
-/* --- side column --- */
+/* --- close-up, over the bench --- */
 .ham-station-side {
-  display: flex;
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 6;
+  width: min(30rem, 46%);
+  display: none;
   flex-direction: column;
   min-height: 0;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   border: 1px solid var(--mc-border, #2a3340);
   border-radius: 6px;
   background: var(--mc-surface-1, #141a22);
@@ -614,20 +621,12 @@
   padding: 0;
 }
 
-.mc-minimal-hud .ham-station-scene,
-.mc-minimal-hud .ham-station-side {
+.mc-minimal-hud .ham-station-scene {
   border: 0;
   border-radius: 0;
   background: transparent;
 }
 
-.mc-minimal-hud .ham-station-main:has(.ham-closeup-empty) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.mc-minimal-hud .ham-station-side:has(.ham-closeup-empty) {
-  display: none;
-}
 
 /*
  * A docked mission paper (the brief at half the screen) opens below Riley's note; the drawing moves over by the
@@ -747,3 +746,445 @@
 .ham-sdr-app.sdr-ready .sdr-audio-row { gap: 4px; }
 @keyframes sdr-audio-cta { 0%, 100% { box-shadow: 0 0 0 2px #f2c94c; } 50% { box-shadow: 0 0 0 5px #f2c94c55; } }
 @media (prefers-reduced-motion: reduce) { .ham-console .ham-sdr-tool.sdr-audio-btn.is-cta { animation: none; } }
+
+/* --- close-up over the bench (shown on inspect) --- */
+.ham-station-tab.is-inspecting .ham-station-side {
+  display: flex;
+  background: var(--mc-surface-1, #141a22);
+}
+
+.ham-side-close {
+  align-self: flex-end;
+  margin: 0.4rem 0.4rem 0;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--mc-border, #2a3340);
+  border-radius: 4px;
+  background: var(--mc-surface-2, #1b2330);
+  color: var(--mc-text-primary, #e6edf3);
+  font-size: 0.85rem;
+}
+
+/* --- free wiring: drag, glow, overlay --- */
+.ham-bench-svg {
+  touch-action: none;
+  user-select: none;
+}
+
+.ham-bench-svg image {
+  -webkit-user-drag: none;
+}
+
+.ham-bench-svg .bench-dev {
+  cursor: grab;
+}
+
+.ham-bench-svg.is-dragging,
+.ham-bench-svg.is-dragging .bench-dev {
+  cursor: grabbing;
+}
+
+.ham-bench-svg.is-panning {
+  cursor: move;
+}
+
+.bench-dev.is-lifted {
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.6));
+}
+
+.bench-port-glow {
+  fill: none;
+  stroke: none;
+  pointer-events: none;
+}
+
+.bench-port.is-target .bench-port-glow {
+  stroke: #3fb950;
+  stroke-width: 4;
+  animation: bench-glow 1.1s ease-in-out infinite;
+}
+
+.bench-port.is-snap .bench-port-glow {
+  stroke: #7ee787;
+  stroke-width: 6;
+}
+
+.bench-port.is-refused .bench-port-dot {
+  opacity: 0.35;
+}
+
+@keyframes bench-glow {
+  0%,
+  100% {
+    stroke-opacity: 0.35;
+  }
+  50% {
+    stroke-opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bench-port.is-target .bench-port-glow {
+    animation: none;
+    stroke-opacity: 1;
+    stroke-dasharray: 4 3;
+  }
+}
+
+.bench-drag-wire {
+  fill: none;
+  stroke: #1f2328;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.bench-drag-plug {
+  fill: #c9a227;
+  stroke: #1f2328;
+  stroke-width: 2;
+}
+
+.bench-drag-plug.is-snapped {
+  fill: #7ee787;
+}
+
+.bench-drag-ghost {
+  opacity: 0.8;
+}
+
+.bench-note rect {
+  fill: #fff8dc;
+  stroke: #8a7a4a;
+}
+
+.bench-note text {
+  fill: #211d18;
+  font: 600 13px system-ui, sans-serif;
+}
+
+.bench-inspect rect {
+  fill: #1b2330;
+  stroke: #79c0ff;
+  stroke-width: 1.5;
+}
+
+.bench-inspect text {
+  fill: #e6edf3;
+  font: 600 13px system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.bench-inspect:focus-visible rect,
+.bench-inspect:hover rect {
+  fill: #23406a;
+}
+
+/* --- build bench: built coax, tags, drawer --- */
+.ham-bench .bench-cable .bench-conn-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  cursor: grab;
+}
+
+.ham-bench .bench-cable-line {
+  fill: none;
+  stroke: #2d333b;
+  stroke-width: 6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1.5px rgb(201 209 217 / 0.7));
+  pointer-events: none;
+}
+
+.ham-bench .bench-cable:hover .bench-cable-line {
+  stroke: #3d444d;
+}
+
+.ham-bench .bench-cable.is-selected .bench-cable-line {
+  stroke: var(--mc-accent, #58a6ff);
+}
+
+.ham-bench .bench-cable.is-lifted {
+  opacity: 0.35;
+}
+
+.ham-bench .bench-barrel {
+  fill: #b9bcc0;
+  stroke: #4b4f55;
+  stroke-width: 1;
+}
+
+.ham-bench .bench-barrel-ring {
+  stroke: #6e7277;
+  stroke-width: 1.5;
+}
+
+.ham-bench .bench-plug {
+  cursor: grab;
+}
+
+.ham-bench .bench-plug-nut {
+  fill: #c8cbcf;
+  stroke: #3a3e44;
+  stroke-width: 2;
+}
+
+.ham-bench .bench-plug-pin {
+  fill: #d4a72c;
+  stroke: #6b5313;
+  stroke-width: 1;
+}
+
+.ham-bench .bench-plug.is-loose .bench-plug-nut {
+  stroke: #d29922;
+  stroke-dasharray: 3 2;
+}
+
+/* The paper tag on its string */
+.ham-bench .bench-tag {
+  cursor: pointer;
+  outline: none;
+}
+
+.ham-bench .bench-tag-string {
+  stroke: #c9b98a;
+  stroke-width: 1.5;
+}
+
+.ham-bench .bench-tag-paper {
+  fill: #efe3c2;
+  stroke: #8a7a4a;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.45));
+}
+
+.ham-bench .bench-tag-hole {
+  fill: #1e1e1e;
+  stroke: #8a7a4a;
+}
+
+.ham-bench .bench-tag-text {
+  fill: #211d18;
+  font: 600 15px system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.ham-bench .bench-tag.is-loose .bench-tag-paper {
+  fill: #ffe2b3;
+}
+
+.ham-bench .bench-tag:hover .bench-tag-paper,
+.ham-bench .bench-tag:focus-visible .bench-tag-paper {
+  stroke: #1f6feb;
+  stroke-width: 3;
+}
+
+/* The tag held up close */
+.ham-bench .bench-tagcard text {
+  fill: #211d18;
+  font-family: system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.ham-bench .bench-tagcard-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ham-bench .bench-tagcard-close {
+  cursor: pointer;
+  outline: none;
+}
+
+.ham-bench .bench-tagcard-close circle {
+  fill: #e2d4ad;
+  stroke: #8a7a4a;
+}
+
+.ham-bench .bench-tagcard-close path {
+  stroke: #211d18;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.ham-bench .bench-tagcard-type {
+  cursor: pointer;
+  outline: none;
+}
+
+.ham-bench .bench-tagcard-type rect {
+  fill: transparent;
+  stroke: #8a7a4a;
+  stroke-width: 1.5;
+}
+
+.ham-bench .bench-tagcard-type text {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ham-bench .bench-tagcard-type.is-on rect {
+  fill: #2b2620;
+  stroke: #2b2620;
+}
+
+.ham-bench .bench-tagcard-type.is-on text {
+  fill: #f3e9cf;
+}
+
+.ham-bench .bench-tagcard-step {
+  cursor: pointer;
+}
+
+.ham-bench .bench-tagcard-step circle {
+  fill: #e2d4ad;
+  stroke: #8a7a4a;
+  stroke-width: 1.5;
+}
+
+.ham-bench .bench-tagcard-step text {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ham-bench .bench-tagcard-len {
+  outline: none;
+}
+
+.ham-bench .bench-tagcard-lenbox {
+  fill: #f8f1de;
+  stroke: #8a7a4a;
+  stroke-width: 1.5;
+}
+
+.ham-bench .bench-tagcard-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.ham-bench .bench-tagcard-ruler-hit {
+  fill: transparent;
+  cursor: ew-resize;
+}
+
+.ham-bench .bench-tagcard-ruler {
+  stroke: #5c5138;
+  stroke-width: 2;
+}
+
+.ham-bench .bench-tagcard-mark {
+  stroke: #5c5138;
+  stroke-width: 1.5;
+}
+
+.ham-bench .bench-tagcard-marktext {
+  font-size: 12px;
+}
+
+.ham-bench .bench-tagcard-pointer {
+  fill: #b42318;
+  pointer-events: none;
+}
+
+.ham-bench .bench-tagcard-type:focus-visible rect,
+.ham-bench .bench-tagcard-close:focus-visible circle,
+.ham-bench .bench-tagcard-len:focus-visible .bench-tagcard-lenbox {
+  stroke: #1f6feb;
+  stroke-width: 3;
+}
+
+/* The parts drawer */
+.ham-bench .bench-drawer-body {
+  fill: #3a2f25;
+  stroke: #1d1712;
+  stroke-width: 2;
+}
+
+.ham-bench .bench-drawer-lip {
+  fill: #4b3d30;
+}
+
+.ham-bench .bench-drawer-handle {
+  cursor: pointer;
+  outline: none;
+}
+
+.ham-bench .bench-drawer-handle .bench-hit {
+  fill: transparent;
+}
+
+.ham-bench .bench-drawer-plate {
+  fill: #c9b27a;
+  stroke: #6b5a32;
+}
+
+.ham-bench .bench-drawer-title {
+  fill: #2b2216;
+  font: 700 16px system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+}
+
+.ham-bench .bench-drawer-pull {
+  fill: #b08d3c;
+  stroke: #5e4a1c;
+}
+
+.ham-bench .bench-drawer-hint,
+.ham-bench .bench-drawer-note {
+  fill: #d8ccb4;
+  font: 400 14px system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.ham-bench .bench-part {
+  cursor: grab;
+  outline: none;
+}
+
+.ham-bench .bench-part-slot {
+  fill: #2a221b;
+  stroke: #5a4a3a;
+  stroke-width: 1.5;
+}
+
+.ham-bench .bench-part:hover .bench-part-slot {
+  stroke: #a08a6a;
+}
+
+.ham-bench .bench-part-label {
+  fill: #efe3c2;
+  font: 600 14px system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.ham-bench .bench-part-count {
+  fill: #c9b98a;
+  font: 400 13px system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.ham-bench .bench-part.is-empty,
+.ham-bench .bench-part[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.ham-bench .bench-coil {
+  fill: none;
+  stroke: #3d444d;
+  stroke-width: 5;
+}
+
+.ham-bench .bench-coil-core {
+  fill: #1e1e1e;
+}
+
+.ham-bench .bench-part:focus-visible .bench-part-slot,
+.ham-bench .bench-drawer-handle:focus-visible .bench-drawer-plate {
+  stroke: #79c0ff;
+  stroke-width: 3;
+}
+
+.ham-bench-svg.is-over-drawer .bench-drawer-body {
+  fill: #5a3a25;
+}

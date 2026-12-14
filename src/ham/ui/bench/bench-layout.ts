@@ -37,6 +37,8 @@ export interface BenchLayout {
   ports: Map<string, PortSpot>;
   /** Content bounds with padding, for the scene viewBox */
   bounds: { x: number; y: number; w: number; h: number };
+  /** Top-left of each box before rigid parts were seated: where the device rests when nothing holds it */
+  placed: Map<string, { x: number; y: number }>;
 }
 
 export const portKey = (deviceId: string, portId: string): string => `${deviceId}::${portId}`;
@@ -186,7 +188,9 @@ function placePorts(box: DeviceBox, ports: readonly PortDef[], out: Map<string, 
 export function layoutBench(
   devices: readonly ({ id: string; kind: HamDeviceKind } & Omit<ArtDevice, 'kind'>)[],
   portsOf: (id: string) => readonly PortDef[],
-  links: readonly { a: { deviceId: string; portId: string }; b: { deviceId: string; portId: string } }[] = []
+  links: readonly { a: { deviceId: string; portId: string }; b: { deviceId: string; portId: string } }[] = [],
+  /** Player-moved positions (top-left), used instead of the column layout for those devices */
+  overrides: ReadonlyMap<string, { x: number; y: number }> = new Map()
 ): BenchLayout {
   const boxes = new Map<string, DeviceBox>();
   const ports = new Map<string, PortSpot>();
@@ -255,6 +259,15 @@ export function layoutBench(
     sx += w + COL_GAP;
     rowH = Math.max(rowH, hgt);
   }
+  const placed = new Map<string, { x: number; y: number }>();
+  for (const box of boxes.values()) {
+    const o = overrides.get(box.id);
+    if (o) {
+      box.x = o.x;
+      box.y = o.y;
+    }
+    placed.set(box.id, { x: box.x, y: box.y });
+  }
   for (const box of boxes.values()) {
     const facing = (portId: string): 'left' | 'right' | undefined => {
       const link = links.find((l) => (l.a.deviceId === box.id && l.a.portId === portId) || (l.b.deviceId === box.id && l.b.portId === portId));
@@ -267,7 +280,7 @@ export function layoutBench(
   }
   seatRigidParts(boxes, ports, links);
 
-  return { boxes, ports, bounds: fitBounds(boxes) };
+  return { boxes, ports, bounds: fitBounds(boxes), placed };
 }
 
 /** Kinds that bend: they bridge a gap with drawn cable. Anything else plugged into a pictured adapter is rigid. */

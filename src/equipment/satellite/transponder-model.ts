@@ -31,6 +31,7 @@
 
 import { type AmplifierModel, carrierToIm3Db, envelopeResponse, rappSmoothnessForGap } from '@app/equipment/rf-front-end/amplifier-models';
 import { BOLTZMANN_DBM_PER_K_HZ } from '@app/simulation/noise-model';
+import { combineCarrierToNoiseDb } from '@rftk';
 
 /** Speed of light, m/s */
 const C_M_S = 299_792_458;
@@ -192,20 +193,17 @@ const mwToDbm = (mw: number): number => (mw > 0 ? 10 * Math.log10(mw) : Number.N
 
 /** Combine C/N0 terms (dB-Hz) as noise powers add */
 export function combineCn0DbHz(...terms: number[]): number {
-  let inv = 0;
-  for (const t of terms) {
-    // An undefined term (unit error upstream) propagates; it is not an absent impairment (phase 51 FUND-DB-03)
-    if (Number.isNaN(t)) {
-      return Number.NaN;
-    }
-    if (Number.isFinite(t)) {
-      inv += 10 ** (-t / 10);
-    } else if (t === Number.NEGATIVE_INFINITY) {
-      return Number.NEGATIVE_INFINITY;
-    }
+  // The sum itself is rftk's combineCarrierToNoiseDb (a +Infinity term is an absent impairment). rftk throws on NaN
+  // and has no -Infinity case, so SignalRange keeps those two as policy: NaN propagates (phase 51 FUND-DB-03) and
+  // a -Infinity term (no carrier) gives -Infinity.
+  if (terms.some((t) => Number.isNaN(t))) {
+    return Number.NaN;
+  }
+  if (terms.some((t) => t === Number.NEGATIVE_INFINITY)) {
+    return Number.NEGATIVE_INFINITY;
   }
 
-  return inv > 0 ? -10 * Math.log10(inv) : Number.POSITIVE_INFINITY;
+  return terms.length === 0 ? Number.POSITIVE_INFINITY : combineCarrierToNoiseDb(terms);
 }
 
 /**

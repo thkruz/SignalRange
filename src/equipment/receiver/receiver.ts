@@ -15,6 +15,7 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBm, FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
+import { carrierToNoisePlusInterferenceDb, interferencePowerInBandW } from '@rftk';
 import { ADCDegradationResult, calculateADCDegradation } from './adc-degradation';
 import { type DemodEqualizer, demodFilterDistortion } from './demod-filter-distortion';
 import {
@@ -767,7 +768,11 @@ export class Receiver extends BaseEquipment {
     const thermalNoiseMw = 10 ** (thermalNoiseFloor / 10) + upstreamN0Mw * modemBandwidthHz;
     const interferenceMw = interferencePower > -Infinity ? 10 ** (interferencePower / 10) : 0;
     const effectiveNoiseFloor = 10 * Math.log10(thermalNoiseMw + interferenceMw);
-    const cnRatio = signalLevel - effectiveNoiseFloor;
+    // C/(N+I) (rftk). A carrier at -Infinity dBm has no defined ratio: it keeps the dB difference (-Infinity)
+    const cnRatio =
+      Number.isFinite(signalLevel) && thermalNoiseMw + interferenceMw > 0
+        ? carrierToNoisePlusInterferenceDb({ carrierW: 10 ** (signalLevel / 10) / 1000, noiseW: thermalNoiseMw / 1000, interferenceW: [interferenceMw / 1000] })
+        : signalLevel - 10 * Math.log10(thermalNoiseMw + interferenceMw);
 
     // Es/N0: matched filter, noise bandwidth = symbol rate. The symbol rate is
     // the transmitted carrier's: an IF filter that clips the carrier takes
@@ -929,18 +934,17 @@ export class Receiver extends BaseEquipment {
 
   /** Power (mW) of every carrier inside [lowHz, highHz], by bandwidth overlap */
   private inChannelCarrierMw_(signals: IfSignal[], lowHz: number, highHz: number): number {
-    let total = 0;
+    const receiver = { centerHz: (lowHz + highHz) / 2, bandwidthHz: highHz - lowHz };
+    let totalW = 0;
     for (const s of signals) {
-      const sigLow = s.frequency - s.bandwidth / 2;
-      const sigHigh = s.frequency + s.bandwidth / 2;
-      if (s.bandwidth <= 0) {
-        if (s.frequency >= lowHz && s.frequency <= highHz) total += 10 ** (s.power / 10);
-        continue;
-      }
-      const overlap = Math.max(0, Math.min(highHz, sigHigh) - Math.max(lowHz, sigLow));
-      total += 10 ** (s.power / 10) * (overlap / s.bandwidth);
+      totalW += interferencePowerInBandW({
+        interfererPowerW: 10 ** (s.power / 10) / 1000,
+        interferer: { centerHz: s.frequency, bandwidthHz: Math.max(0, s.bandwidth) },
+        receiver,
+      });
     }
-    return total;
+
+    return totalW * 1000;
   }
 
   /** What counts as a retune for the lock history: frequency, bandwidth, modulation, FEC */
@@ -1144,33 +1148,21 @@ export class Receiver extends BaseEquipment {
   }
 
   private calculateInterferencePower_(targetSignal: IfSignal, allSignals: IfSignal[], modemBandwidthHz: number, modemCenterHz: number): dBm {
-    const modemLow = modemCenterHz - modemBandwidthHz / 2;
-    const modemHigh = modemCenterHz + modemBandwidthHz / 2;
-
-    let totalInterferenceMw = 0;
+    const receiver = { centerHz: modemCenterHz, bandwidthHz: modemBandwidthHz };
+    let totalInterferenceW = 0;
 
     for (const signal of allSignals) {
-      // Skip the target signal
-      if (signal.signalId === targetSignal.signalId) continue;
+      // Skip the target signal; an unmodulated line (zero bandwidth) was never counted as interference here (SignalRange policy)
+      if (signal.signalId === targetSignal.signalId || !(signal.bandwidth > 0)) continue;
 
-      // Calculate signal frequency bounds (bandwidth is already in Hz)
-      const sigLow = signal.frequency - signal.bandwidth / 2;
-      const sigHigh = signal.frequency + signal.bandwidth / 2;
-
-      // Calculate overlap with modem bandwidth
-      const overlapLow = Math.max(modemLow, sigLow);
-      const overlapHigh = Math.min(modemHigh, sigHigh);
-      const overlapWidth = Math.max(0, overlapHigh - overlapLow);
-
-      if (overlapWidth === 0) continue;
-
-      // Proportional power contribution based on overlap
-      const overlapFraction = overlapWidth / signal.bandwidth;
-      const signalPowerMw = 10 ** (signal.power / 10);
-      totalInterferenceMw += signalPowerMw * overlapFraction;
+      totalInterferenceW += interferencePowerInBandW({
+        interfererPowerW: 10 ** (signal.power / 10) / 1000,
+        interferer: { centerHz: signal.frequency, bandwidthHz: signal.bandwidth },
+        receiver,
+      });
     }
 
-    return (totalInterferenceMw > 0 ? 10 * Math.log10(totalInterferenceMw) : -Infinity) as dBm;
+    return (totalInterferenceW > 0 ? 10 * Math.log10(totalInterferenceW * 1000) : -Infinity) as dBm;
   }
 
   private handleInputChange(e: Event): void {

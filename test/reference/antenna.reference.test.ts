@@ -138,7 +138,8 @@ describe('ITU-R S.580-6 sidelobe envelope', () => {
   });
 
   referenceCase('first sidelobe (ITU-R RR Appendix 8): the main lobe gives way to G1 = 2 + 15 log(D/lambda) and never rises again', undefined, () => {
-    const dOverLambda = 9 / (3e8 / f);
+    // lambda = c / f with the exact c = 299792458 m/s (was 3e8)
+    const dOverLambda = 9 / (299792458 / f);
     const g1 = 2 + 15 * Math.log10(dOverLambda);
     // Beyond the main lobe (1.2 theta3) nothing rises above the first sidelobe
     const theta3 = antenna.internals.beamwidth3dB_deg_(f);

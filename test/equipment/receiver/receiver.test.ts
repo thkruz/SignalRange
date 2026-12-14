@@ -1902,6 +1902,20 @@ describe('CW tone interference (zero bandwidth)', () => {
     expect(far.info.cnRatio_dB).toBeCloseTo(clean.info.cnRatio_dB, 9);
   });
 
+  it('a lone CW carrier has no symbol rate: Es/N0 is -Infinity, not NaN', () => {
+    const cw = createMockIfSignal({ signalId: 'cw', power: -30 as dBm, bandwidth: 0 as Hertz });
+    const fe = createMockRfFrontEnd([cw], { totalRxGain: 0 }) as any;
+    fe.couplerModule.signalPathManager.getNoiseFloorAt = (_tap: TapPoint, bw: Hertz) => {
+      const n = N_DBM_HZ + 10 * Math.log10(bw);
+      return { noiseFloorNoGain: n, noiseFloor: n, isInternalNoiseGreater: false };
+    };
+    document.body.innerHTML = '<div id="test-root"></div>';
+    const rx = new Receiver('test-root', []);
+    rx.connectRfFrontEnd(fe);
+    expect(rx.getSignalsInBandwidth().esN0_dB).toBe(Number.NEGATIVE_INFINITY);
+    document.body.innerHTML = '';
+  });
+
   it('a zero-power tone (-Infinity dBm) changes nothing', () => {
     const clean = run([]);
     const none = run([{ powerDbm: -Infinity, frequencyHz: 1400e6 }]);

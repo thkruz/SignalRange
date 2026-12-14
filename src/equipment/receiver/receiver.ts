@@ -785,11 +785,15 @@ export class Receiver extends BaseEquipment {
     const inCarrierInterferenceMw = Receiver.matchedFilterInterferenceMw_(targetSignal, allSignals, symbolRate);
     // Noise density in the matched filter (mW/Hz): thermal, upstream and in-carrier interference, each over Rs
     const matchedNoiseDensityMwHz = (10 ** (noiseInRsDbm / 10) + upstreamN0Mw * symbolRate + inCarrierInterferenceMw) / symbolRate;
-    const esN0 = esN0DbFromCarrierPower({
-      carrierPowerDbw: signalLevel - 30,
-      noiseDensityDbwPerHz: 10 * Math.log10(matchedNoiseDensityMwHz) - 30,
-      symbolRateHz: symbolRate,
-    });
+    // A CW target (zero bandwidth) has no symbol rate and so no Es/N0 (kTB at 0 Hz is -Infinity, not a 1 Hz floor)
+    const esN0 =
+      symbolRate > 0
+        ? esN0DbFromCarrierPower({
+            carrierPowerDbw: signalLevel - 30,
+            noiseDensityDbwPerHz: 10 * Math.log10(matchedNoiseDensityMwHz) - 30,
+            symbolRateHz: symbolRate,
+          })
+        : Number.NEGATIVE_INFINITY;
     // C/N0 on the same footing as the C/N readout (nats-r3-s05-F3): thermal
     // plus upstream noise density plus the interference in the modem
     // bandwidth spread over it, C/(N0 + I0). So C/N0 - C/N = 10 log10(B_modem)

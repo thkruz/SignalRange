@@ -85,13 +85,16 @@ export const scenario5Data: ScenarioData = {
           // Uplink signals - routed to transponders based on frequency and polarization
           {
             // Cross-pol interference: 1 MHz spike within TP-1's 36 MHz passband
-            // 5960 MHz uplink = 17 MHz above TP-1 center (5943 MHz)
-            // Falls within TP-1's passband (5925-5961 MHz)
+            // 5950 MHz uplink = 7 MHz above TP-1 center (5943 MHz), inside the flat
+            // part of the carrier's spectrum (phase 51 INTF-CI-01: at 5960, 17 MHz out
+            // in the roll-off, the modem's RRC matched filter passed only 6.7 % of it and
+            // the story of a degraded link no longer held). IF 1525 MHz, 7 MHz below the
+            // carrier's 1532 MHz (the downconversion inverts the spectrum)
             // Simulates polarization mismatch from another operator
             signalId: 'cross-pol-interference',
             serverId: 1,
             noradId: 61525,
-            frequency: 5960e6 as RfFrequency,
+            frequency: 5950e6 as RfFrequency,
             polarization: 'H',
             // Phase 27 (plan Q8): set against VT-01's own TP-1 carrier (the
             // stand-in composite is gone) for the customer's story - degraded,
@@ -506,10 +509,10 @@ export const scenario5Data: ScenarioData = {
           description: 'Record Frequency',
           params: {
             question: 'What is the approximate IF frequency of the interference spike?',
-            options: ['1515 MHz', '1532 MHz', '1520 MHz', '1500 MHz'],
+            options: ['1525 MHz', '1532 MHz', '1510 MHz', '1500 MHz'],
             correctIndex: 0,
             explanation:
-              "The spike is centered at approximately 1515 MHz IF, near the lower edge of our carrier, which is centered at 1532 MHz. You'll use that frequency to set the notch filter in the next steps.",
+              "The spike is centered at approximately 1525 MHz IF, inside our carrier and 7 MHz below its center at 1532 MHz. You'll use that frequency to set the notch filter in the next steps.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -538,7 +541,7 @@ export const scenario5Data: ScenarioData = {
             options: ['IF frequency', 'RF frequency'],
             correctIndex: 0,
             explanation:
-              "You set the notch filter with an IF frequency, because it operates on the intermediate frequency signal after downconversion. That's why the number to enter is the 1515 MHz you just read off the analyzer, not an RF frequency.",
+              "You set the notch filter with an IF frequency, because it operates on the intermediate frequency signal after downconversion. That's why the number to enter is the 1525 MHz you just read off the analyzer, not an RF frequency.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -606,7 +609,7 @@ export const scenario5Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "The AGC levels total power. With the spike in the passband its Input is a little higher, so its Gain sits a little lower to hold the Output at -30 dBm. The spike is worth well under a dB of gain: notch it and the Gain comes back by about 0.6 dB. That gain applies to our carrier and the noise alike, so on its own it can't change C/N. It's a symptom of more total power, not the cause of the loss. The C/N loss has two real causes. The spike's power lands inside our 36 MHz and the demodulator counts it as noise (C/(N+I)), and the spike shares the transponder's output power, so our carrier comes down weaker than before. The other options fail on the facts: the spike isn't on our center, since the analyzer puts it at 1515 MHz, near our lower edge, not 1532, and the LNB is nowhere near compression.",
+              "The AGC levels total power. With the spike in the passband its Input is a little higher, so its Gain sits a little lower to hold the Output at -30 dBm. The spike is worth well under a dB of gain: notch it and the Gain comes back by about 0.6 dB. That gain applies to our carrier and the noise alike, so on its own it can't change C/N. It's a symptom of more total power, not the cause of the loss. The C/N loss has two real causes. The spike's power lands inside our 36 MHz and the demodulator counts it as noise (C/(N+I)), and the spike shares the transponder's output power, so our carrier comes down weaker than before. The other options fail on the facts: the spike isn't on our center, since the analyzer puts it at 1525 MHz, 7 MHz below it, not 1532, and the LNB is nowhere near compression.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -640,7 +643,7 @@ export const scenario5Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "A notch filter is the surgical solution. It removes the narrow interference spike, plus a sliver of our own carrier's lower edge where the spike sits, while the rest of our 36 MHz signal passes untouched. A narrower bandpass would sacrifice our own bandwidth. Increasing power wouldn't help the C/N ratio and would violate coordination agreements. Contacting the operator is the long-term fix, and the only one that helps the ships, but waiting does nothing for our own receiver now.",
+              "A notch filter is the surgical solution. It removes the narrow interference spike, plus the 1 MHz slice of our own carrier where the spike sits, while the rest of our 36 MHz signal passes untouched. A narrower bandpass would sacrifice our own bandwidth. Increasing power wouldn't help the C/N ratio and would violate coordination agreements. Contacting the operator is the long-term fix, and the only one that helps the ships, but waiting does nothing for our own receiver now.",
             pointPenalty: 5,
             preserveOptionOrder: true,
           },
@@ -659,7 +662,7 @@ export const scenario5Data: ScenarioData = {
       nice: ['K0737', 'S0582', 'S0421'], // K0737: Knowledge of RF spectrum characteristics, S0582: Skill in troubleshooting RF systems, S0421: Skill in using test equipment
       title: 'Configure Notch Filter',
       description:
-        'Open the Notch Filter card on RX Analysis and set a notch that covers the spike you measured: center frequency 1515 MHz, bandwidth 1 MHz and a depth of at least 40 dB.',
+        'Open the Notch Filter card on RX Analysis and set a notch that covers the spike you measured: center frequency 1525 MHz, bandwidth 1 MHz and a depth of at least 40 dB.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['understand-mitigation-options'],
       timeLimitSeconds: 3 * 60,
@@ -675,7 +678,7 @@ export const scenario5Data: ScenarioData = {
           type: 'notch-filter-configured',
           description: 'Notch Filter Configured',
           params: {
-            notchCenterFrequency: 1515, // MHz - IF frequency of interference (5250 - 3735 = 1515)
+            notchCenterFrequency: 1525, // MHz - IF frequency of interference (5250 - 3725 = 1525)
             notchBandwidth: 1, // MHz - matches narrowband interference
             // Accepts 40-60 dB: the clips promise "at least 40 dB" and "40 dB ... below the noise floor"
             notchDepth: 50,
@@ -725,7 +728,7 @@ export const scenario5Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "The notch filter is working. It attenuates the interference spike by the notch depth you set, which effectively removes it from the receiver's passband. The rest of our wideband signal passes through, because the 1 MHz notch takes only the spike and a sliver of our carrier's lower edge.",
+              "The notch filter is working. It attenuates the interference spike by the notch depth you set, which effectively removes it from the receiver's passband. The rest of our wideband signal passes through, because the 1 MHz notch takes only the spike and the 1 MHz slice of our carrier under it.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -978,7 +981,7 @@ export const scenario5Data: ScenarioData = {
       'understand-mitigation-options': {
         text: `
         <p>
-          Right - a notch filter is the surgical solution. We configure it at exactly 1,515 megahertz with just enough bandwidth to cover the spike - probably 1 megahertz or so. The spike sits right at the lower edge of our carrier, so the notch takes the spike and a sliver of our own edge, and the rest of our 36 megahertz passes untouched.
+          Right - a notch filter is the surgical solution. We configure it at exactly 1,525 megahertz with just enough bandwidth to cover the spike - probably 1 megahertz or so. The spike sits inside our carrier, a little below its center, so the notch takes the spike and a 1 megahertz slice of our own signal, and the rest of our 36 megahertz passes untouched.
         </p>
         <p>
           With the spike notched out, its power no longer reaches the demodulator, so C/N comes back up - and the AGC gain rises again, because there's less total power to level.
@@ -1056,7 +1059,7 @@ export const scenario5Data: ScenarioData = {
       'phase-6-understand-cause': {
         text: `
         <p>
-          1515 MHz IF is our notch target. Now let's figure out what's putting it there. Work it from the evidence. Is it a carrier or a raised noise floor? Is it only in our downlink, or are the ships seeing it too?
+          1525 MHz IF is our notch target. Now let's figure out what's putting it there. Work it from the evidence. Is it a carrier or a raised noise floor? Is it only in our downlink, or are the ships seeing it too?
         </p>
         <p>
           And think about polarization. TP-1 takes our uplink on horizontal and sends it back down on vertical - that's why the OMT card reads TX H, RX V. The OMT is the orthomode transducer, the part of the feed that separates the two polarizations. Satellites often reuse the same frequencies on the orthogonal polarization, so another operator might be uplinking into that vertical slot.

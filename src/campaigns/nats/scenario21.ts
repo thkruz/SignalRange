@@ -201,7 +201,10 @@ export const scenario21Data: ScenarioData = {
         // (2026-10-07), ME-02 on its own TM-2 carrier: clean 12.9 dB C/N;
         // jammer on 6.1 dB (lock margin 1.4); jammer on + notch 9.0 dB
         // (margin 4.7); jammer off + notch 11.8 dB (margin 7.5).
-        power: 92.9, // uplink EIRP, 8.3 dB under the TM-2 composite's uplink (phase 19.3: was 12.7 dBm at the transponder input; a dB lower because it now also takes its share of the transponder output and adds IM)
+        // Phase 51 (INTF-CI-01): Es/N0 now counts what the modem's RRC matched filter passes of the jammer. It sits
+        // at -15..-9 MHz from the carrier centre, half in the filter's skirt, so less of it reaches Es/N0 than the
+        // old whole-band count charged (jammed margin 1.40-1.52 -> 1.63-1.75 dB at 92.9). 93.3 restores 1.38-1.50.
+        power: 93.3, // uplink EIRP, 7.9 dB under the TM-2 composite's uplink (phase 19.3: was 12.7 dBm at the transponder input; a dB lower because it now also takes its share of the transponder output and adds IM)
         polarization: 'H',
         startTime: 20,
         duration: 3600, // Persists across the scenario

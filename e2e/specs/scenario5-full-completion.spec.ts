@@ -116,7 +116,7 @@ const SCENARIO_5_OBJECTIVES: Scenario5Objective[] = [
     id: 'measure-interference-frequency',
     title: 'Record Interference Frequency',
     type: 'quiz',
-    correctAnswer: '1515 MHz',
+    correctAnswer: '1525 MHz',
   },
   {
     id: 'understand-notch-frequency-domain',
@@ -159,7 +159,7 @@ const SCENARIO_5_OBJECTIVES: Scenario5Objective[] = [
     title: 'Configure Notch Filter',
     type: 'configure-notch-filter',
     notchConfig: {
-      centerFrequency: 1515, // MHz - IF frequency of interference
+      centerFrequency: 1525, // MHz - IF frequency of interference
       bandwidth: 1, // MHz - matches narrowband interference
       depth: 40, // dB - sufficient attenuation
       notchIndex: 0, // Use first notch slot

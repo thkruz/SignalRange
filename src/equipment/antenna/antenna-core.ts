@@ -26,6 +26,7 @@ import {
   blockageEfficiency,
   circularPolarizationLossDb,
   dishPatternGainDbi,
+  eirpDbw,
   firstSidelobeLevelDbi,
   halfPowerBeamwidthDeg,
   linearOnCircularLossDb,
@@ -2682,7 +2683,11 @@ export abstract class AntennaCore extends BaseEquipment {
 
     // EIRP = Pt + Gt - feed-side losses, ice on the feed included as the radiated uplink charges it
     // (phase 51 ANT-EIRP-01). Rain is path loss and polarization a receive-side match: neither is in EIRP.
-    return txPowerDbW + antennaGain - feedLoss - this.state.iceAccumulation_dB;
+    const lossesDb = feedLoss + this.state.iceAccumulation_dB;
+    // rftk eirpDbw needs finite inputs; a dead transmitter (-Infinity dBW) keeps -Infinity
+    return Number.isFinite(txPowerDbW) && Number.isFinite(antennaGain) && lossesDb >= 0
+      ? eirpDbw({ txPowerDbw: txPowerDbW, antennaGainDbi: antennaGain, lossesDb })
+      : txPowerDbW + antennaGain - lossesDb;
   }
 
   /**

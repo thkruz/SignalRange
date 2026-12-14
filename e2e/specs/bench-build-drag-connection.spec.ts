@@ -34,7 +34,7 @@ test('dragging from the antenna to the adapter lays a cable and the receiver hea
   const s = await station(page);
   expect(s.connections).toContain(`${coax}.a~${ant}.in`);
   expect(s.connections).toContain(`${coax}.b~sdr-adapter.b`);
-  await expect(page.getByTestId(`ham-bench-tag-${coax}`)).toContainText('RG-58, 1 m');
+  await expect(page.getByTestId(`ham-bench-tag-${coax}`)).toContainText('RG-58, 3 m');
   await expect(page.getByTestId('ham-bench-live')).toContainText('Cable laid');
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
 });

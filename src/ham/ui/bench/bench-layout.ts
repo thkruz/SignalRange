@@ -39,7 +39,19 @@ export interface BenchLayout {
   bounds: { x: number; y: number; w: number; h: number };
   /** Top-left of each box before rigid parts were seated: where the device rests when nothing holds it */
   placed: Map<string, { x: number; y: number }>;
+  /** Parts seated on another (plugged straight in): child id to the part holding it and the mating */
+  parent: Map<string, SeatLink>;
 }
+
+export interface SeatLink {
+  parentId: string;
+  connId: string;
+  /** The child's connector and the parent's connector it sits on */
+  own: string;
+  host: string;
+}
+
+type Link = { id?: string; a: { deviceId: string; portId: string }; b: { deviceId: string; portId: string } };
 
 export const portKey = (deviceId: string, portId: string): string => `${deviceId}::${portId}`;
 
@@ -188,9 +200,11 @@ function placePorts(box: DeviceBox, ports: readonly PortDef[], out: Map<string, 
 export function layoutBench(
   devices: readonly ({ id: string; kind: HamDeviceKind } & Omit<ArtDevice, 'kind'>)[],
   portsOf: (id: string) => readonly PortDef[],
-  links: readonly { a: { deviceId: string; portId: string }; b: { deviceId: string; portId: string } }[] = [],
+  links: readonly Link[] = [],
   /** Player-moved positions (top-left), used instead of the column layout for those devices */
-  overrides: ReadonlyMap<string, { x: number; y: number }> = new Map()
+  overrides: ReadonlyMap<string, { x: number; y: number }> = new Map(),
+  /** Live matings that seat one part on another (default `links`); a part being pulled off is left out by the caller */
+  seatLinks: readonly Link[] = links
 ): BenchLayout {
   const boxes = new Map<string, DeviceBox>();
   const ports = new Map<string, PortSpot>();
@@ -278,43 +292,72 @@ export function layoutBench(
     };
     if (!placeArtPorts(box, portsOf(box.id), ports, facing)) placePorts(box, portsOf(box.id), ports, facing);
   }
-  seatRigidParts(boxes, ports, links);
+  const parent = seatMatings(boxes, ports, seatLinks);
 
-  return { boxes, ports, bounds: fitBounds(boxes), placed };
+  return { boxes, ports, bounds: fitBounds(boxes), placed, parent };
 }
 
-/** Kinds that bend: they bridge a gap with drawn cable. Anything else plugged into a pictured adapter is rigid. */
+/** Kinds that bend: they bridge a gap with drawn cable, so nothing is ever seated through them */
 const FLEXIBLE: readonly HamDeviceKind[] = ['coax', 'dc-lead'];
 
 /**
- * A pictured adapter has no cable: it screws straight onto the connector it mates with. Slide it (box and port spots) so
- * its connector sits on that connector; the cable on its other end then reaches the moved spot. Positions stay derived
- * from the art connector data, nothing here is a fixed bench position.
+ * Parts that plug straight into each other sit together: the dongle hangs off the laptop's USB port, the adapter
+ * sits on the dongle's SMA jack. In each group of directly mated parts the largest stays where it was put and every
+ * other part is slid (box and port spots) so its connector meets the one it is plugged into, outward from the
+ * largest. Returns who holds whom. Positions stay derived from the art connector data and the live matings.
  */
-function seatRigidParts(
-  boxes: Map<string, DeviceBox>,
-  ports: Map<string, PortSpot>,
-  links: readonly { a: { deviceId: string; portId: string }; b: { deviceId: string; portId: string } }[]
-): void {
-  for (const box of boxes.values()) {
-    if (box.kind !== 'adapter' || !box.art) continue;
-    const mate = links
-      .map((l) => (l.a.deviceId === box.id ? [l.a, l.b] : l.b.deviceId === box.id ? [l.b, l.a] : null))
-      .find((pair) => pair !== null && pair[1].deviceId !== box.id && !FLEXIBLE.includes(boxes.get(pair[1].deviceId)?.kind ?? 'coax'));
-    if (!mate) continue;
-    const own = ports.get(portKey(box.id, mate[0].portId));
-    const other = ports.get(portKey(mate[1].deviceId, mate[1].portId));
-    if (!own || !other) continue;
-    const dx = other.x - own.x;
-    const dy = other.y - own.y;
-    box.x += dx;
-    box.y += dy;
-    for (const spot of ports.values()) {
-      if (spot.deviceId !== box.id) continue;
-      spot.x += dx;
-      spot.y += dy;
+export function seatMatings(boxes: Map<string, DeviceBox>, ports: Map<string, PortSpot>, links: readonly Link[]): Map<string, SeatLink> {
+  const rigid = (id: string): boolean => {
+    const b = boxes.get(id);
+
+    return !!b && !FLEXIBLE.includes(b.kind);
+  };
+  const adj = new Map<string, { other: string; own: string; host: string; connId: string }[]>();
+  for (const l of links) {
+    if (l.a.deviceId === l.b.deviceId || !rigid(l.a.deviceId) || !rigid(l.b.deviceId)) continue;
+    const id = l.id ?? `${l.a.deviceId}.${l.a.portId}~${l.b.deviceId}.${l.b.portId}`;
+    adj.set(l.a.deviceId, [...(adj.get(l.a.deviceId) ?? []), { other: l.b.deviceId, own: l.a.portId, host: l.b.portId, connId: id }]);
+    adj.set(l.b.deviceId, [...(adj.get(l.b.deviceId) ?? []), { other: l.a.deviceId, own: l.b.portId, host: l.a.portId, connId: id }]);
+  }
+  const area = (id: string): number => {
+    const b = boxes.get(id) as DeviceBox;
+
+    return b.w * b.h;
+  };
+  const parent = new Map<string, SeatLink>();
+  const done = new Set<string>();
+  // Largest parts first, so each group grows out from its largest member
+  const order = [...adj.keys()].sort((p, q) => area(q) - area(p) || (p < q ? -1 : 1));
+  for (const root of order) {
+    if (done.has(root)) continue;
+    done.add(root);
+    const queue = [root];
+    while (queue.length > 0) {
+      const at = queue.shift() as string;
+      for (const e of adj.get(at) ?? []) {
+        if (done.has(e.other)) continue;
+        // e.own is at's connector, e.host the child's: the child slides so its connector meets at's
+        const host = ports.get(portKey(at, e.own));
+        const own = ports.get(portKey(e.other, e.host));
+        const box = boxes.get(e.other);
+        if (!host || !own || !box) continue;
+        done.add(e.other);
+        const dx = host.x - own.x;
+        const dy = host.y - own.y;
+        box.x += dx;
+        box.y += dy;
+        for (const spot of ports.values()) {
+          if (spot.deviceId !== e.other) continue;
+          spot.x += dx;
+          spot.y += dy;
+        }
+        parent.set(e.other, { parentId: at, connId: e.connId, own: e.host, host: e.own });
+        queue.push(e.other);
+      }
     }
   }
+
+  return parent;
 }
 
 /** Content bounds plus padding, never smaller than a minimum so a two-device bench is not blown up */

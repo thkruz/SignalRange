@@ -1188,3 +1188,111 @@
 .ham-bench-svg.is-over-drawer .bench-drawer-body {
   fill: #5a3a25;
 }
+
+/* --- W3: connectors read as connectors; parts mate by moving, wires are cables --- */
+/* A connector on a part: a socket ring painted on the connector. Pressing it runs a cable from here. */
+.ham-bench .bench-port {
+  cursor: crosshair;
+}
+
+.ham-bench .bench-port-dot {
+  fill: rgb(13 17 23 / 0.45);
+  stroke-width: 2.5;
+}
+
+.ham-bench .bench-port.is-jack .bench-port-dot {
+  fill: rgb(13 17 23 / 0.7);
+}
+
+.ham-bench .bench-port-pin {
+  fill: #d4a72c;
+  pointer-events: none;
+}
+
+.ham-bench .bench-port.is-used .bench-port-dot {
+  fill: rgb(89 99 110 / 0.5);
+}
+
+/* A cable's plug: the player grabs it (the drawn plug nut shows it, the ring stays out of the way) */
+.ham-bench .bench-port.is-plug-end {
+  cursor: grab;
+}
+
+.ham-bench .bench-port.is-plug-end .bench-port-dot {
+  fill: transparent;
+  stroke: transparent;
+}
+
+.ham-bench .bench-port.is-plug-end:hover .bench-port-dot,
+.ham-bench .bench-port.is-plug-end:focus-visible .bench-port-dot {
+  stroke: #d29922;
+}
+
+.ham-bench .bench-port.is-mated-end {
+  pointer-events: none;
+}
+
+.ham-bench .bench-port.is-mated-end .bench-port-dot {
+  display: none;
+}
+
+/* What the connector is, on hover and keyboard focus */
+.ham-bench .bench-port-tip {
+  display: none;
+  fill: #f0f6fc;
+  font: 600 11px system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: #0d1117;
+  stroke-width: 3px;
+  pointer-events: none;
+}
+
+.ham-bench .bench-port:hover .bench-port-tip,
+.ham-bench .bench-port:focus-visible .bench-port-tip {
+  display: inline;
+}
+
+/* Two connectors mated where they meet: a coupling nut, not a wire */
+.ham-bench .bench-joint-ring {
+  fill: none;
+  stroke: #9da5ae;
+  stroke-width: 3;
+}
+
+.ham-bench .bench-joint.role-usb-device .bench-joint-ring,
+.ham-bench .bench-joint.role-usb-host .bench-joint-ring {
+  stroke: #6e7681;
+}
+
+.ham-bench .bench-joint.is-selected .bench-joint-ring {
+  stroke: var(--mc-accent, #58a6ff);
+}
+
+.ham-bench .bench-joint.is-loose .bench-joint-ring {
+  stroke: var(--mc-status-caution, #eab308);
+  stroke-dasharray: 4 3;
+}
+
+/* An authored jumper: same wire and tag as a built cable, selected by a click */
+.ham-bench .bench-wire-dev {
+  cursor: pointer;
+}
+
+.ham-bench .bench-wire-dev .bench-conn-hit {
+  cursor: pointer;
+}
+
+/* A wire aimed at a part that plugs straight in: that part's connector glows (move the part instead) */
+.bench-port.is-mate .bench-port-glow {
+  stroke: #58a6ff;
+  stroke-width: 4;
+  stroke-dasharray: 3 3;
+}
+
+/* A dragged part about to plug in: the connector it snaps to */
+.bench-mate-glow {
+  fill: rgb(126 231 135 / 0.15);
+  stroke: #7ee787;
+  stroke-width: 4;
+  pointer-events: none;
+}

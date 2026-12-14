@@ -164,20 +164,28 @@ export interface BuiltCableView {
   type: CoaxTypeId;
   lengthM: number;
   ends: [CableEndView, CableEndView];
+  /** Part of the authored bench (fixed to it): drawn the same, but never re-laid or re-cut */
+  authored?: boolean;
 }
 
 const otherEnd = (c: Conn, deviceId: string, portId: string): PortRef | null =>
   c.a.deviceId === deviceId && c.a.portId === portId ? c.b : c.b.deviceId === deviceId && c.b.portId === portId ? c.a : null;
 
-/** Cables laid in build mode, each with its two ends traced through any adapter made for it */
+/**
+ * Every coax on the bench drawn as a wire: cables laid in build mode, each with its two ends traced through any
+ * adapter made for it, and the authored jumpers listed in `authored` (marked `authored`).
+ */
 export function builtCables(
   built: readonly BuiltEntry[],
   conns: readonly Conn[],
   coaxOf: (id: string) => { type: CoaxTypeId; lengthFt: number } | undefined,
-  labelOf: (id: string) => string = (id) => id
+  labelOf: (id: string) => string = (id) => id,
+  authored: readonly string[] = []
 ): BuiltCableView[] {
   const out: BuiltCableView[] = [];
-  for (const b of built) {
+  const authoredIds = new Set(authored);
+  const entries: BuiltEntry[] = [...authored.map((id) => ({ cfg: { id, kind: 'coax', label: id } })), ...built];
+  for (const b of entries) {
     if (b.cfg.kind !== 'coax' || b.partId) continue;
     const coax = coaxOf(b.cfg.id);
     if (!coax) continue;
@@ -202,7 +210,9 @@ export function builtCables(
 
       return { side, plug: { deviceId: b.cfg.id, portId: side }, adapterId: null, adapterLabel: null, mate: next, connId: at?.id ?? null };
     };
-    out.push({ coaxId: b.cfg.id, type: coax.type, lengthM: roundLength(coax.lengthFt * M_PER_FT), ends: [endOf('a'), endOf('b')] });
+    const view: BuiltCableView = { coaxId: b.cfg.id, type: coax.type, lengthM: roundLength(coax.lengthFt * M_PER_FT), ends: [endOf('a'), endOf('b')] };
+    if (authoredIds.has(b.cfg.id)) view.authored = true;
+    out.push(view);
   }
 
   return out;
@@ -368,4 +378,180 @@ export function remapRef(ref: PortRef, remap: ReadonlyMap<string, string>): Port
 
 export function remapId(id: string, remap: ReadonlyMap<string, string>): string {
   return remapRef({ deviceId: id, portId: '' }, remap).deviceId;
+}
+
+/* ---------------- Direct matings (parts that plug straight into each other) ---------------- */
+
+/** Scene units a seated part must be pulled before it comes off what it is plugged into */
+export const PULL_FREE = 24;
+/** A dragged part's connector within this many scene units of a free mating connector snaps onto it */
+export const MATE_SNAP_RADIUS = 40;
+
+/** A pulled part comes off once the pointer has travelled past the pull distance */
+export function pulledFree(start: { x: number; y: number }, now: { x: number; y: number }, threshold = PULL_FREE): boolean {
+  return Math.hypot(now.x - start.x, now.y - start.y) > threshold;
+}
+
+/** How a connector reads to the player: "SMA jack", "UHF jack (SO-239)", "USB-A plug" */
+export function connectorName(port: Pick<PortDef, 'family' | 'gender'>): string {
+  if (port.family === 'UHF') return port.gender === 'jack' ? 'UHF jack (SO-239)' : port.gender === 'plug' ? 'UHF plug (PL-259)' : 'UHF connector';
+  const family =
+    port.family === 'POWERPOLE'
+      ? 'Powerpole'
+      : port.family === 'TRS-3.5'
+        ? '3.5 mm audio'
+        : port.family === 'BINDING-POST'
+          ? 'binding post'
+          : port.family === 'BANANA'
+            ? 'banana'
+            : port.family === 'BATTERY-CONTACTS'
+              ? 'battery contacts'
+              : port.family === 'MINI-DIN-6'
+                ? 'mini-DIN'
+                : port.family;
+
+  return port.gender === 'genderless' ? `${family} connector` : `${family} ${port.gender}`;
+}
+
+/**
+ * What a wire drawn from one connector to another does. Two parts whose connectors mate directly (a dongle and a
+ * laptop USB port, an adapter and an SMA jack) are never joined by a drawn wire: the answer is `mate`, and the
+ * player moves the part instead. A cable end is a plug the player holds, so it plugs straight in.
+ */
+export function planWire(from: LinkEnd, to: LinkEnd, build?: BenchBuildConfig): LinkPlan | { ok: false; mate: true; reason: string } {
+  const plan = planLink(from, to, build);
+  if (plan.ok && plan.via === 'connect' && !from.cableEnd && !to.cableEnd) return { ok: false, mate: true, reason: 'That plugs straight in.' };
+
+  return plan;
+}
+
+/** The hint for a wire between two parts that plug straight into each other: move the smaller part to the larger */
+export function mateHint(a: { label: string; area: number }, b: { label: string; area: number }): string {
+  const [mover, host] = a.area <= b.area ? [a, b] : [b, a];
+
+  return `That plugs straight in. Drag the ${mover.label} to the ${host.label}.`;
+}
+
+export interface MateCandidate {
+  /** The dragged part's free connector */
+  own: PortRef;
+  /** The free connector it would plug into */
+  target: PortRef;
+  /** Where each connector is drawn, with the dragged part where the pointer has it now */
+  ownAt: { x: number; y: number };
+  targetAt: { x: number; y: number };
+}
+
+/**
+ * The mating a dragged part snaps to: the closest pair (dragged connector, other part's connector) within `radius`.
+ * The caller lists only pairs that may mate (free, compatible, neither a cable end, not the part's own group).
+ */
+export function mateSnap(pairs: readonly MateCandidate[], radius = MATE_SNAP_RADIUS): MateCandidate | null {
+  let best: MateCandidate | null = null;
+  let bestD = radius;
+  for (const c of pairs) {
+    const d = Math.hypot(c.targetAt.x - c.ownAt.x, c.targetAt.y - c.ownAt.y);
+    if (d <= bestD) {
+      best = c;
+      bestD = d;
+    }
+  }
+
+  return best;
+}
+
+/** Every part in the group of `id`: itself and everything seated on it, at any depth */
+export function groupOf(id: string, parent: ReadonlyMap<string, { parentId: string }>): Set<string> {
+  const out = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [child, p] of parent) {
+      if (out.has(p.parentId) && !out.has(child)) {
+        out.add(child);
+        grew = true;
+      }
+    }
+  }
+
+  return out;
+}
+
+/** The part at the top of `id`'s group (the one nothing holds) */
+export function rootOf(id: string, parent: ReadonlyMap<string, { parentId: string }>): string {
+  let at = id;
+  const seen = new Set<string>();
+  while (parent.has(at) && !seen.has(at)) {
+    seen.add(at);
+    at = (parent.get(at) as { parentId: string }).parentId;
+  }
+
+  return at;
+}
+
+/**
+ * Links between drawn parts with the hidden ones (cables and the adapters made for them) taken out: a path
+ * antenna - coax - adapter becomes antenna - adapter. Used to rank columns and face two-ended art, never to seat.
+ */
+export function collapseLinks(links: readonly Conn[], hidden: ReadonlySet<string>): Conn[] {
+  const at = (ref: PortRef): Conn | undefined =>
+    links.find((c) => (c.a.deviceId === ref.deviceId && c.a.portId === ref.portId) || (c.b.deviceId === ref.deviceId && c.b.portId === ref.portId));
+  const out: Conn[] = [];
+  const seen = new Set<string>();
+  const walk = (start: PortRef, via: Conn): PortRef | null => {
+    let ref = otherEnd(via, start.deviceId, start.portId);
+    let guard = 0;
+    while (ref && hidden.has(ref.deviceId) && guard < 16) {
+      guard += 1;
+      const across: PortRef = { deviceId: ref.deviceId, portId: ref.portId === 'a' ? 'b' : 'a' };
+      const next = at(across);
+      if (!next) return null;
+      ref = otherEnd(next, across.deviceId, across.portId);
+    }
+
+    return ref && !hidden.has(ref.deviceId) ? ref : null;
+  };
+  for (const c of links) {
+    for (const start of [c.a, c.b]) {
+      if (hidden.has(start.deviceId)) continue;
+      const far = walk(start, c);
+      if (!far) continue;
+      const id = [`${start.deviceId}.${start.portId}`, `${far.deviceId}.${far.portId}`].sort().join('~');
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, a: start, b: far });
+    }
+  }
+
+  return out;
+}
+
+/**
+ * The free spot nearest `r` that clears every box by `gap`, searched in widening rings, inside `area`.
+ * A dropped part that would land on another is nudged here instead.
+ */
+export function nearestFreeSpot(boxes: readonly Rect[], r: Rect, area: Rect, gap = 12): { x: number; y: number } {
+  const start = clampToArea(r, area);
+  const free = (x: number, y: number): boolean => !boxes.some((b) => overlaps({ x, y, w: r.w, h: r.h }, b, gap));
+  if (free(start.x, start.y)) return start;
+  const step = 16;
+  for (let ring = 1; ring <= 60; ring += 1) {
+    let best: { x: number; y: number; d: number } | null = null;
+    for (let i = -ring; i <= ring; i += 1) {
+      for (const [dx, dy] of [
+        [i, -ring],
+        [i, ring],
+        [-ring, i],
+        [ring, i],
+      ]) {
+        const p = clampToArea({ x: start.x + dx * step, y: start.y + dy * step, w: r.w, h: r.h }, area);
+        if (!free(p.x, p.y)) continue;
+        const d = Math.hypot(p.x - start.x, p.y - start.y);
+        if (!best || d < best.d) best = { ...p, d };
+      }
+    }
+    if (best) return { x: best.x, y: best.y };
+  }
+
+  return start;
 }

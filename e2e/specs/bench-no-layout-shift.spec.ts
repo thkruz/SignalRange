@@ -17,11 +17,14 @@ async function openBench(page: Page): Promise<void> {
   await expect(page.getByTestId('ham-bench-dev-laptop')).toBeVisible();
 }
 
-/** Every drawn part's on-screen box, rounded to whole pixels */
+/**
+ * Every drawn part's on-screen box, rounded to whole pixels. A coax jumper is a wire between its plugs, not a part
+ * box: its loose end hangs free when unplugged, so its extent is not a layout measure.
+ */
 const boxes = (page: Page): Promise<Record<string, string>> =>
   page.evaluate(() => {
     const out: Record<string, string> = {};
-    for (const e of document.querySelectorAll<SVGGraphicsElement>('[data-testid^="ham-bench-dev-"]')) {
+    for (const e of document.querySelectorAll<SVGGraphicsElement>('[data-testid^="ham-bench-dev-"]:not(.bench-wire-dev)')) {
       const b = e.getBoundingClientRect();
       out[e.dataset.testid ?? ''] = [b.x, b.y, b.width, b.height].map((v) => Math.round(v)).join(',');
     }
@@ -39,7 +42,7 @@ async function centre(page: Page, testId: string): Promise<{ x: number; y: numbe
 test('clicking, inspecting, connecting and disconnecting never move a bench part', async ({ page }) => {
   await openBench(page);
   const start = await boxes(page);
-  expect(Object.keys(start).length).toBeGreaterThanOrEqual(5);
+  expect(Object.keys(start).length).toBeGreaterThanOrEqual(4);
 
   // Click selects (an outline) and nothing else
   const sdr = await centre(page, 'ham-bench-dev-sdr');

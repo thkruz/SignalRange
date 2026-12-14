@@ -18,7 +18,8 @@ export const OPEN_BENCH_BUILD: BenchBuildConfig = {
   ],
   limits: { maxDevices: 8, minCoaxM: 0.3, maxCoaxM: 60 },
   coaxTypes: ['rg58', 'rg8x', 'lmr400'],
-  lengthPresetsM: [1, 3, 10, 15, 30],
+  // First listed preset is the length a new cable starts at
+  lengthPresetsM: [3, 1, 10, 15, 30],
   autoAdapter: 'auto',
 };
 

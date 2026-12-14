@@ -6,7 +6,7 @@
  */
 
 import { createReadyReceiveBench, createReceiveStation } from '@app/campaigns/ham-sdr/tech/s01-station';
-import type { AuthoredEmitter } from '@app/ham/ham-station-config';
+import type { AuthoredEmitter, BenchBuildConfig } from '@app/ham/ham-station-config';
 import { EXPERIMENT_SCHEMA_VERSION, type ExperimentDefinition, type ExperimentReceiverPreset, type ExperimentTransmission } from './experiment-types';
 import { PINE_RIDGE_BULLETIN_RECORDING } from './pine-ridge-bulletin-audio';
 
@@ -61,6 +61,18 @@ export function createPineRidgeBulletinEmitter(): AuthoredEmitter {
   };
 }
 
+/**
+ * Coax only: a wire drawn between two RF connectors is a real cable (type, length, tag). No parts drawer; every
+ * authored device stays fixed, so the start state and Reset are the authored bench.
+ */
+export const htqrvBuild = (): BenchBuildConfig => ({
+  parts: [],
+  limits: { maxDevices: 8, minCoaxM: 0.3, maxCoaxM: 60 },
+  coaxTypes: ['rg58', 'rg8x', 'lmr400'],
+  lengthPresetsM: [3, 1, 10, 15, 30],
+  autoAdapter: 'auto',
+});
+
 export const fmVoiceReceiveBandwidth: ExperimentDefinition = {
   id: 'fm-voice-receive-bandwidth',
   code: 'HTQRV',
@@ -70,8 +82,8 @@ export const fmVoiceReceiveBandwidth: ExperimentDefinition = {
   labId: 'modulation',
   parameters: [],
   defaultParams: {},
-  stationFactory: () =>
-    createReceiveStation({
+  stationFactory: () => ({
+    ...createReceiveStation({
       pauseOnQuiz: false,
       seed: 4101,
       bench: createReadyReceiveBench({
@@ -89,6 +101,8 @@ export const fmVoiceReceiveBandwidth: ExperimentDefinition = {
       worksheets: [],
       cards: [],
     }),
+    build: htqrvBuild(),
+  }),
   transmissionId: transmission.id,
   transmission,
   receiver,

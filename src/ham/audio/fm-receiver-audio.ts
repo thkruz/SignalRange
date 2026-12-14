@@ -20,6 +20,7 @@ import { AudioPreferences, type VolumeChannel } from '@app/sound/audio-preferenc
 import type { CaptionCue, CaptionTrack } from './caption-track';
 import { type FmModulation, type FmModulationOptions, type FmReceiverOptions, type FmReceiverParams, type FmReceiverStatus, prepareFmModulation } from './fm-receiver-core';
 import { FM_RECEIVER_PROCESSOR_NAME, type FmFromWorkletMessage, type FmStatusMessage, type FmToWorkletMessage } from './fm-receiver-messages';
+import { createReceiverContext, FM_IQ_SAMPLE_RATE } from './receiver-context';
 
 /** Volume source; AudioPreferences satisfies it. */
 export interface VolumeSource {
@@ -48,7 +49,7 @@ export interface SpeechSource {
 }
 
 /** IQ (and audio) rate the receiver runs at when it creates its own context. */
-export const FM_IQ_SAMPLE_RATE = 48000;
+export { FM_IQ_SAMPLE_RATE };
 
 const loadedContexts_ = new WeakMap<BaseAudioContext, Promise<void>>();
 
@@ -94,7 +95,10 @@ export class FmReceiverAudio {
     FmReceiverAudio.active_?.dispose();
     const ownsContext = !options.context;
     // 48 kHz complex IQ covers +-24 kHz; the browser resamples to the device rate.
-    const ctx = options.context ?? new AudioContext({ latencyHint: 'interactive', sampleRate: FM_IQ_SAMPLE_RATE });
+    const ctx = options.context ?? createReceiverContext();
+    if (!ctx) {
+      throw new Error('Web Audio is not available');
+    }
     // Resume inside the gesture, before any await.
     const resumed = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
     const self = new FmReceiverAudio(ctx, ownsContext, params, options);
@@ -219,7 +223,16 @@ export class FmReceiverAudio {
     let loading = loadedContexts_.get(ctx);
     if (!loading) {
       const context = ctx;
-      loading = url ? context.audioWorklet.addModule(url) : context.audioWorklet.addModule(new URL('./fm-receiver.worklet.ts', import.meta.url));
+      const load = (): Promise<void> => (url ? context.audioWorklet.addModule(url) : context.audioWorklet.addModule(new URL('./fm-receiver.worklet.ts', import.meta.url)));
+      // One retry, then a loud error: a hashed chunk answered with the app's HTML page (stale deploy, dev rebuild)
+      // fails addModule with a MIME-type error, and a silent failure here looks like "audio is broken"
+      loading = load()
+        .catch(() => load())
+        .catch((err: unknown) => {
+          const detail = err instanceof Error ? err.message : String(err);
+          console.error(`Receiver worklet module failed to load twice (${detail}). The page may be out of date: reload it.`);
+          throw err;
+        });
       loadedContexts_.set(ctx, loading);
     }
 

@@ -35,8 +35,9 @@ import { rxTunedHz } from '@app/ham/radio/radio-settings';
 import { squelchThresholdDbm } from '@app/ham/radio/reception-model';
 import { type PauseReason, SimClock, type SimClockChange } from '@app/simulation/sim-clock';
 import { type CaptionCue, CaptionTrack } from './caption-track';
-import { FM_IQ_SAMPLE_RATE, FmReceiverAudio, type FmReceiverAudioOptions, type SpeechSource } from './fm-receiver-audio';
+import { FmReceiverAudio, type FmReceiverAudioOptions, type SpeechSource } from './fm-receiver-audio';
 import type { FmReceiverParams } from './fm-receiver-core';
+import { createReceiverContext, FM_IQ_SAMPLE_RATE } from './receiver-context';
 
 /** A recorded transmission and its caption cues (seconds into the recording). */
 export interface TransmissionRecording {
@@ -257,7 +258,7 @@ export class StationReceiverAudio {
   ) {
     this.captions_ = new CaptionTrack(transmission.recording.captions);
     this.deps_ = {
-      createContext: deps.createContext ?? (() => new AudioContext({ latencyHint: 'interactive', sampleRate: FM_IQ_SAMPLE_RATE })),
+      createContext: deps.createContext ?? createReceiverContext,
       loadRecording: deps.loadRecording ?? defaultLoadRecording,
       startAudio: deps.startAudio ?? ((source, params, options) => FmReceiverAudio.start(source, params, options)),
       subscribeStation: deps.subscribeStation ?? defaultSubscribeStation,

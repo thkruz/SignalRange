@@ -222,6 +222,10 @@ const config: rspack.Configuration = {
         directory: 'node_modules/.cache/rspack',
       },
     },
+  // Dev lazy compilation builds a module (the receiver worklet entry, dynamic imports) when first requested. That
+  // rebuild gives the worklet chunk a new hash after the page already holds the first build's name, so the
+  // request fell through to the HTML fallback and audio failed on every cold start (observed 5 of 5).
+  lazyCompilation: false,
   devServer: {
     static: {
       directory: path.join(__dirname, 'public'),
@@ -233,8 +237,10 @@ const config: rspack.Configuration = {
       rewrites: [
         // Don't redirect auth callback - serve the actual HTML file
         { from: /^\/auth\/callback/u, to: '/auth/callback.html' },
-        // All other routes go to index.html
-        { from: /./u, to: '/index.html' },
+        // Extensionless routes go to index.html. A path with a file extension (a stale hashed chunk, a missing
+        // hot-update manifest) is NOT rewritten: it must 404, because HTML answered for a JS module shows up as
+        // "Unexpected token '<'" in the HMR client and a MIME error in addModule.
+        { from: /^[^.]*$/u, to: '/index.html' },
       ],
     },
     liveReload: false,

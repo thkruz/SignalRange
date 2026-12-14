@@ -221,8 +221,6 @@ export abstract class AntennaCore extends BaseEquipment {
   /** Mean rain height above the station for the mid/high-latitude sites in play, km */
   private static readonly RAIN_HEIGHT_KM = 2.5;
   /** Representative frequency per band for the rain-fade alarm */
-  private static readonly BAND_CENTRE_HZ: Record<string, number> = { VHF: 0.15e9, UHF: 0.44e9, L: 1.5e9, S: 2.2e9, C: 4e9, X: 7.5e9, Ku: 12e9, Ka: 20e9, Q: 40e9, V: 40e9 };
-
   /** Current antenna state */
   state: AntennaState;
   protected lastRenderState: AntennaState;
@@ -1541,9 +1539,13 @@ export abstract class AntennaCore extends BaseEquipment {
       : this.feedRainTiltDeg_();
   }
 
-  /** Rain attenuation at this antenna's band centre and current elevation (for alarms and displays). */
+  /**
+   * Rain attenuation at the middle of this antenna's receive band and its current elevation (for alarms and
+   * displays). Phase 51 FUND-FREQ-01: was a band-letter table (V at 40 GHz, Ka at 20 GHz) that ignored what the
+   * antenna actually receives.
+   */
   get rainAttenuationDb(): number {
-    return this.rainAttenuation_dB(AntennaCore.BAND_CENTRE_HZ[this.config.band] ?? 12e9);
+    return this.rainAttenuation_dB(this.noiseReferenceHz);
   }
 
   // ========================================================================

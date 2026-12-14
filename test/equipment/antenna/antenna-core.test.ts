@@ -1525,6 +1525,25 @@ describe('AntennaCore', () => {
     });
   });
 
+  describe('rain fade for alarms (phase 51 FUND-FREQ-01)', () => {
+    it('is evaluated at the middle of the antenna receive band, not a band-letter table', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      antenna.state.rainRate_mmh = 25;
+      antenna.state.elevation = 30 as Degrees;
+      // Ka receive 17.7-20.2 GHz: the middle is 18.95 GHz (the table said 20 GHz, the middle of the whole Ka letter band)
+      antenna.config.band = 'Ka' as any;
+      antenna.config.minRxFrequency = 17.7e9 as Hertz;
+      antenna.config.maxRxFrequency = 20.2e9 as Hertz;
+      expect(antenna.rainAttenuationDb).toBe(antenna.rainAttenuation_dB(18.95e9));
+      expect(antenna.rainAttenuationDb).not.toBeCloseTo(antenna.rainAttenuation_dB(20e9), 2);
+      // A Q/V gateway labelled V receives 37.5-42.5 GHz (its V-band leg is the uplink, 47.2-51.4 GHz)
+      antenna.config.band = 'V' as any;
+      antenna.config.minRxFrequency = 37.5e9 as Hertz;
+      antenna.config.maxRxFrequency = 42.5e9 as Hertz;
+      expect(antenna.rainAttenuationDb).toBe(antenna.rainAttenuation_dB(40e9));
+    });
+  });
+
   describe('displayed EIRP (phase 51 ANT-EIRP-01)', () => {
     it('charges ice on the feed, as the radiated uplink does: EIRP = P - 30 + G - feed loss - ice', () => {
       const f = 6.2e9;
@@ -2471,6 +2490,7 @@ describe('AntennaCore', () => {
 
     it('should return small loss when antenna config is circular and receiving LHCP', () => {
       antenna.config.polType = 'circular';
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
       // Handedness unset: a dual-circular feed, so LHCP arrives matched. 30 dB XPD: -10 log(0.999) = 4.3429 x 0.0010005 = 0.0043451 dB
       antenna.config.xpd_dB = 30;
       const loss = antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees);
@@ -2478,6 +2498,7 @@ describe('AntennaCore', () => {
     });
 
     it('a single-hand feed loses its configured opposite-hand loss to the wrong hand and almost nothing to its own (phase 51 ANT-POL-01)', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
       antenna.config.polType = 'circular';
       antenna.config.circularCrossPolLoss_dB = 12;
       antenna.state.circularHandedness = 'RHCP';
@@ -2487,6 +2508,7 @@ describe('AntennaCore', () => {
     });
 
     it('a single-hand feed with no opposite-hand loss configured falls back to its XPD, not 3 dB (phase 51 ANT-POL-01)', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
       antenna.config.polType = 'circular';
       antenna.config.circularCrossPolLoss_dB = undefined;
       antenna.config.xpd_dB = 25;

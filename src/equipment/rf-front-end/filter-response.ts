@@ -11,7 +11,14 @@
  * 1 / (1 + ((f - f₀) / (W/2))^(2n)) (the lowpass prototype mapped to the band,
  * a good approximation for W ≪ f₀). A notch of depth D dB is the complement of
  * the same shape: |H|² = 1 - (1 - 10^(-D/10)) · bandpass(f).
+ *
+ * The two power responses are rftk's (`butterworthBandpassPowerRatio`,
+ * `notchPowerRatio`). SignalRange keeps the raised-cosine overlap integral
+ * (96-point midpoint rule over the carrier, DEV-RF-09 territory: a numerical
+ * signal-model choice rftk does not port), the zero-bandwidth guards, and the
+ * 200 dB skirt clamp in the filter module (DEV-FILT-01).
  */
+import { butterworthBandpassPowerRatio, notchPowerRatio } from '@rftk';
 
 /** Carrier spectral roll-off (DVB-S2 0.2; the analyzer and the modem use the same) */
 export const CARRIER_ROLL_OFF = 0.2;
@@ -23,9 +30,8 @@ export function butterworthBandpassPower(f: number, centreHz: number, bandwidthH
   if (!(bandwidthHz > 0)) {
     return 0;
   }
-  const x = (f - centreHz) / (bandwidthHz / 2);
 
-  return 1 / (1 + Math.abs(x) ** (2 * order));
+  return butterworthBandpassPowerRatio({ frequencyHz: f, centreHz, bandwidthHz, order });
 }
 
 /** Raised-cosine power spectral density (unnormalised) of a carrier of occupied bandwidth B at offset d from its centre. */
@@ -67,9 +73,11 @@ export function carrierTransmission(centreHz: number, occupiedBandwidthHz: numbe
 
 /** Notch power response at f: depth D dB across a Butterworth band of the given order. */
 export function notchPower(f: number, centreHz: number, bandwidthHz: number, depthDb: number, order: number): number {
-  const floor = 10 ** (-Math.max(0, depthDb) / 10);
+  if (!(bandwidthHz > 0)) {
+    return 1;
+  }
 
-  return 1 - (1 - floor) * butterworthBandpassPower(f, centreHz, bandwidthHz, order);
+  return notchPowerRatio({ frequencyHz: f, centreHz, bandwidthHz, order, depthDb: Math.max(0, depthDb) });
 }
 
 /** Loss in dB for a transmission fraction (0 → +Infinity). */

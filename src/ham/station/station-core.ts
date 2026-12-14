@@ -5,6 +5,7 @@
  * No EventBus or ScenarioManager here so it runs headless in tests.
  */
 
+import { SATELLITE_RX_GAIN_DBI } from '@app/ham/ops/satellite-link';
 import { type BoardState, CircuitBoard } from '../dc/circuit-board';
 import { DcPowerSystem, type DcSystemState, SUPPLY_LIMIT_A } from '../dc/dc-power-system';
 import { type MeterState, Multimeter } from '../dc/multimeter';
@@ -301,7 +302,9 @@ export class StationCore {
     if (sat && listenerId === sat.id) {
       const g = this.ops.satGeometry();
       if (!g?.isAboveHorizon) return { snrDb: -99, decoded: false };
-      const snr = e.erpDbm - fsplDb(g.rangeKm, e.freqHz) + 12 - noiseFloorDbm(bw, 2);
+      // Phase 51 HAM-SATLINK-01: the satellite's own receive antenna gain (was an unexplained +12 dB). It looks
+      // at a 290 K Earth, so the floor is kTB at 290 K plus its receiver noise figure. `erpDbm` is EIRP (dBi gains).
+      const snr = e.erpDbm - fsplDb(g.rangeKm, e.freqHz) + (sat.rxGainDbi ?? SATELLITE_RX_GAIN_DBI) - noiseFloorDbm(bw, 2);
       return { snrDb: snr, decoded: snrToIntelligibility(snr, e.mode) >= 0.5 };
     }
     const l = this.ops.listeners.get(listenerId);

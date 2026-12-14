@@ -12,6 +12,12 @@
 import type { HamContactRecord, LocalPosition, OnAirEmission, TxIntent } from '../ham-types';
 import { clone, type HearsFn, Outbox, type OutboxState, sameCall } from './ops-common';
 
+/**
+ * A small FM satellite's receive antenna: a whip or dipole on an unpointed, tumbling or slowly spinning bus, so
+ * no direction is favoured; 0 dBi is its orientation-averaged gain (phase 51 HAM-SATLINK-01, DEV-HAM-SAT-01).
+ */
+export const SATELLITE_RX_GAIN_DBI = 0;
+
 export interface SatGeometry {
   az: number;
   el: number;
@@ -37,6 +43,8 @@ export interface SatLinkConfig {
   accessToneHz: number;
   uplinkWindowHz: number;
   downlinkErpDbm: number;
+  /** Gain of the satellite's receive antenna toward the ground, dBi (default SATELLITE_RX_GAIN_DBI) */
+  rxGainDbi?: number;
   groundStation: SatGroundStation;
   /** Optional downlink beacon (the reference signal to find before transmitting) and its period */
   beaconText?: string;

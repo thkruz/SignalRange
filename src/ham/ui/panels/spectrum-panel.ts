@@ -1,47 +1,166 @@
 /**
- * @file spectrum-panel - SDR spectrum trace and waterfall with click-to-tune
- * @description Draws `manager.spectrum(deviceId)` rows (dBm bins across the SDR span) as a trace
- * plus a scrolling waterfall. Clicking the canvas retunes the SDR to that frequency.
+ * @file spectrum-panel - SDR spectrum trace and waterfall, the main workspace of the SkyWatcher receiver
+ * @description Shows `manager.spectrum(deviceId)` (the simulated mean power per bin, one measurement per tick) the
+ * way an SDR program does: a display synthesiser (sdr/spectrum-synth.ts) draws a fresh FFT power estimate about 30
+ * times a second, the trace is lightly averaged, and the waterfall scrolls about 20 rows a second. Voice FM widens
+ * and flickers with syllables and collapses to a carrier in pauses. Rendering runs on `Events.DRAW`, pauses with the
+ * simulation and when the panel is hidden, and drops to 4 frames a second for reduced motion. The receive passband
+ * is shaded around the VFO line. Direct manipulation, as in common SDR programs:
+ * - click the spectrum or waterfall to tune there (snapped to the channel raster), drag the passband to move the VFO;
+ * - drag a passband edge to change the receive filter width;
+ * - drag the frequency scale to pan the observed range; the mouse wheel over the display tunes by one snap step.
+ * Tuning stays inside the displayed span: the display centre (`RadioSettings.displayCenterHz`) stays put and the signals
+ * stay still while the passband moves; tuning past an edge re-centres. Waterfall history survives tuning, filter,
+ * volume and squelch changes; it shifts sideways on a pan (columns scrolling in stay blank) and clears on a span change.
+ * Keyboard (canvas focused): Left/Right tune 1 kHz (Shift: 10 kHz), Up/Down widen/narrow the filter, PageUp/PageDown pan,
+ * Home re-centres on the VFO.
  * Test ids: ham-spectrum-<dev>-canvas, ham-spectrum-<dev>-readout, ham-spectrum-select.
- * Mounted only by the SDR app (bench/sdr-app.ts); it is no longer a Station tab panel.
+ * Canvas data: center-hz, span-hz, filter-hz, tuned-hz, rows (waterfall rows held), and once a second fps,
+ * rows-per-s and frame-ms (measured display rate and paint time).
+ * Mounted only by the SDR app (bench/sdr-app.ts).
  */
 
+import { EventBus } from '@app/events/event-bus';
+import { Events } from '@app/events/events';
+import { type PauseReason, SimClock } from '@app/simulation/sim-clock';
 import type { HamStationManager } from '../../ham-station-manager';
+import type { RadioSettings } from '../../ham-types';
+import { rxTunedHz } from '../../radio/radio-settings';
+import { SPECTRUM_DEFAULT_BINS, spectrumFloorDbm, spectrumRbwHz } from '../../radio/spectrum-bins';
+import {
+  centreAfterTune,
+  filterFromEdgeDrag,
+  formatFilter,
+  formatMHz,
+  formatSpan,
+  gridStepHz,
+  hitTest,
+  hzToX,
+  passbandEdges,
+  type SdrGrab,
+  type SdrView,
+  scaleBottomDbm,
+  snapHz,
+  xToHz,
+} from '../sdr/sdr-math';
+import {
+  buildDisplayMean,
+  cueSpeaking,
+  DISPLAY_AVERAGING,
+  DISPLAY_OVERSAMPLE,
+  genericSpeaking,
+  panShiftBins,
+  REDUCED_MOTION_FPS,
+  Rng,
+  SPECTRUM_FPS,
+  SpectrumSynth,
+  simSignalFromRow,
+  speechEnvelope,
+  type VoiceSignal,
+  WATERFALL_ROWS_PER_S,
+} from '../sdr/spectrum-synth';
+import type { VoiceTiming } from '../sdr/voice-timing';
+import { WATERFALL_BLANK, WaterfallRaster, waterfallRgb } from '../sdr/waterfall-raster';
 import type { PanelContext, StationPanel } from '../station-panel';
-import { card, h, Rebuilder, select, tid } from '../ui-kit';
+import { h, Rebuilder, select, tid } from '../ui-kit';
 
-const FLOOR_DBM = -130;
-const CEIL_DBM = -50;
-const WATERFALL_ROWS = 200;
-const TRACE_H = 120;
+/** dB shown above the scale bottom in the trace */
+const TRACE_RANGE_DB = 70;
+/** Waterfall colour range: bottom this far below the mean floor, then this many dB up */
+const WF_BELOW_FLOOR_DB = 9;
+const WF_RANGE_DB = 65;
+const SCALE_H = 20;
+/** Waterfall rows kept (one row per CSS pixel line) */
+const WF_CAPACITY = 720;
+/** Peak hold decay, dB per frame */
+const PEAK_DECAY_DB = 0.15;
+const PAUSE_REASONS: readonly PauseReason[] = ['scenario', 'quiz', 'hidden', 'loading', 'menu'];
 
-/** Dark blue -> light blue -> yellow -> red gradient for a dBm value */
-export function spectrumColor(dbm: number): [number, number, number] {
-  const n = Math.max(0, Math.min(1, (dbm - FLOOR_DBM) / (CEIL_DBM - FLOOR_DBM))) ** 1.6;
-  if (n < 0.35) return [0, Math.round(40 + n * 300), Math.round(80 + n * 400)];
-  if (n < 0.7) {
-    const t = (n - 0.35) / 0.35;
+/** Colour of a dBm value on the waterfall map between `lo` and `hi` */
+export function spectrumColor(dbm: number, lo = -130, hi = -50): [number, number, number] {
+  return waterfallRgb(dbm, lo, hi);
+}
 
-    return [Math.round(255 * t), Math.round(145 + 110 * t), Math.round(220 * (1 - t))];
-  }
-  const t = (n - 0.7) / 0.3;
+/** Snap step for click and drag tuning: the 2.5 kHz channel raster for FM and AM, 100 Hz otherwise */
+export function tuneSnapHz(mode: string): number {
+  return mode === 'FM' || mode === 'AM' || mode === 'PKT' ? 2500 : 100;
+}
 
-  return [255, Math.round(255 * (1 - t)), 0];
+interface Drag {
+  grab: SdrGrab | 'pan';
+  startX: number;
+  /** Hz under the pointer at the start minus the VFO (keeps the grab point under the pointer) */
+  offsetHz: number;
+  startCenterHz: number;
+  moved: boolean;
+}
+
+/** Display state that outlives a rebuilt panel (bench round trip): synthesiser and waterfall */
+interface SdrDisplay {
+  deviceId: string;
+  synth: SpectrumSynth;
+  raster: WaterfallRaster;
+  view: SdrView | null;
+}
+
+/** Display of the last disposed panel per station, so a rebuilt panel (bench round trip) keeps its waterfall */
+const keptDisplay_ = new WeakMap<HamStationManager, SdrDisplay>();
+
+function newDisplay(deviceId: string, bins: number): SdrDisplay {
+  return { deviceId, synth: new SpectrumSynth(bins, (Math.random() * 0xffffffff) >>> 0), raster: new WaterfallRaster(bins, WF_CAPACITY), view: null };
 }
 
 export class SpectrumPanel implements StationPanel {
   readonly id = 'spectrum';
   readonly title = 'Spectrum & waterfall';
+  /** Keep the VFO in the middle of the display (re-centre on every retune) instead of tuning inside the span */
+  centreTuning = false;
+  /** Hold the highest trace level per bin (decaying) */
+  peakHold = false;
+  /** Speech timing of the voice transmission being listened to (from the audio port), when known */
+  voiceSource: (() => VoiceTiming | null) | null = null;
+  /** Called after each draw with the time it took from the last control change, ms (latency probe) */
+  onPaint: ((ms: number) => void) | null = null;
   private ctx_!: PanelContext;
   private root_: HTMLElement | null = null;
   private body_!: HTMLElement;
-  private readonly rebuild_ = new Rebuilder();
+  private rebuild_ = new Rebuilder();
   private selected_ = '';
   private canvas_: HTMLCanvasElement | null = null;
   private readout_: HTMLElement | null = null;
-  private rows_: Float32Array[] = [];
+  private display_: SdrDisplay | null = null;
+  private drag_: Drag | null = null;
+  private pending_: Partial<RadioSettings> | null = null;
+  private raf_ = 0;
+  private hover_: SdrGrab = 'none';
+  private changeAt_ = 0;
+  private recentring_ = false;
+  // Mean spectrum recovered from the station row
   private lastRow_: Float32Array | undefined;
-  private tuningKey_ = '';
+  private sig_ = new Float64Array(0);
+  private floorDbm_ = -140;
+  private floorMw_ = 0;
+  private mean_ = new Float32Array(0);
+  private scratch_ = new Float32Array(0);
+  private peak_ = new Float32Array(0);
+  private readonly voiceRng_ = new Rng(0x51f15e);
+  private readonly voices_: VoiceSignal[] = [];
+  // Trace column mapping for the current canvas width
+  private colW_ = -1;
+  private colA_ = new Int32Array(0);
+  private colB_ = new Int32Array(0);
+  private colT_ = new Float32Array(0);
+  // Render loop
+  private subscribed_ = false;
+  private dirty_ = true;
+  private lastFrameAt_ = 0;
+  private lastDrawEventAt_ = -1e9;
+  private rowDebt_ = 0;
+  private reducedMotion_: MediaQueryList | null = null;
+  private statAt_ = 0;
+  private statFrames_ = 0;
+  private statRows_ = 0;
+  private statMs_ = 0;
 
   constructor(private readonly deviceId_?: string) {}
 
@@ -58,44 +177,159 @@ export class SpectrumPanel implements StationPanel {
 
   mount(host: HTMLElement, ctx: PanelContext): void {
     this.ctx_ = ctx;
-    const c = card('ham-spectrum-card', this.title);
-    this.root_ = c.root;
-    this.body_ = h('div');
-    c.body.append(this.body_);
-    host.append(c.root);
+    this.body_ = h('div', { class: 'sdr-spectrum-body' });
+    this.root_ = h('div', { class: 'sdr-spectrum', 'data-testid': 'ham-spectrum-card', id: 'ham-spectrum-card' }, this.body_);
+    host.append(this.root_);
+    this.reducedMotion_ = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    if (!this.subscribed_) {
+      EventBus.getInstance().on(Events.DRAW, this.onDraw_);
+      this.subscribed_ = true;
+    }
     this.update(ctx.manager);
+  }
+
+  /** The observed range for a radio: the stored display centre, or the tuned frequency when none is stored yet */
+  static viewOf(r: RadioSettings): SdrView {
+    return { centerHz: r.displayCenterHz ?? rxTunedHz(r), spanHz: r.spanHz };
   }
 
   update(m: HamStationManager): void {
     const ids = this.deviceId_ ? [this.deviceId_] : SpectrumPanel.sdrs_(m);
     this.rebuild_.run(this.body_, ids.join('|'), () => this.build_(m, ids));
-    const settings = m.radio(this.selected_);
-    const tuningKey = `${this.selected_}|${settings?.vfoMHz}|${settings?.spanHz}`;
-    if (tuningKey !== this.tuningKey_) {
-      this.tuningKey_ = tuningKey;
-      this.rows_ = [];
-      this.lastRow_ = undefined;
+    const r = this.radio_();
+    if (r) {
+      this.keepVfoInView_(r);
     }
-    const row = this.selected_ ? m.spectrum(this.selected_) : undefined;
-    if (row && row !== this.lastRow_) {
-      this.lastRow_ = row;
-      this.rows_.unshift(row.slice());
-      if (this.rows_.length > WATERFALL_ROWS) this.rows_.pop();
+    this.syncDom_(m);
+    this.dirty_ = true;
+    // No render loop running (no DRAW events, e.g. tests or a stopped simulation): paint the current state now
+    if (performance.now() - this.lastDrawEventAt_ > 500) {
+      this.paint_(false, 0);
     }
-    this.draw_(m);
   }
 
   dispose(): void {
+    if (this.raf_) {
+      cancelAnimationFrame(this.raf_);
+    }
+    this.raf_ = 0;
+    if (this.subscribed_) {
+      EventBus.getInstance().off(Events.DRAW, this.onDraw_);
+      this.subscribed_ = false;
+    }
     this.root_?.remove();
     this.root_ = null;
     this.canvas_ = null;
-    this.rows_ = [];
+    // The station keeps the display: a panel built again for the same station and SDR (bench round trip) continues it
+    const manager = this.ctx_?.manager;
+    if (manager && this.display_) {
+      keptDisplay_.set(manager, this.display_);
+    }
+    this.display_ = null;
+    this.selected_ = '';
+    this.lastRow_ = undefined;
+    this.rebuild_ = new Rebuilder();
   }
+
+  // ---- tuning (also used by the SDR app's frequency display and typed entry) ----
+
+  /** Tune the receiver to `hz` (receive frequency), keeping the display still unless the new frequency is outside it */
+  tuneTo(hz: number): void {
+    const r = this.radio_();
+    if (!r) {
+      return;
+    }
+    this.set_(this.tunePatch_(r, hz));
+  }
+
+  /** Move the observed range by `deltaHz` without retuning */
+  pan(deltaHz: number): void {
+    const r = this.radio_();
+    if (!r) {
+      return;
+    }
+    this.set_({ displayCenterHz: Math.round(SpectrumPanel.viewOf(r).centerHz + deltaHz) });
+  }
+
+  /** Put the VFO back in the middle of the display */
+  centre(): void {
+    const r = this.radio_();
+    if (r) {
+      this.set_({ displayCenterHz: rxTunedHz(r) });
+    }
+  }
+
+  /** Mark the start of a control change (for the latency probe) */
+  markChange(): void {
+    this.changeAt_ = performance.now();
+  }
+
+  private radio_(): RadioSettings | undefined {
+    return this.selected_ ? this.ctx_.manager.radio(this.selected_) : undefined;
+  }
+
+  private tunePatch_(r: RadioSettings, hz: number): Partial<RadioSettings> {
+    const target = Math.max(0, Math.round(hz));
+    // vfoMHz is the dial; the receive frequency can differ (RIT, repeater reverse). Keep that difference.
+    const dialHz = Math.round(r.vfoMHz * 1e6) + (target - rxTunedHz(r));
+    const view = SpectrumPanel.viewOf(r);
+
+    return { vfoMHz: dialHz / 1e6, displayCenterHz: centreAfterTune(view, target, this.centreTuning) };
+  }
+
+  /** Apply a patch now (keys, buttons) */
+  private set_(patch: Partial<RadioSettings>): void {
+    if (!this.selected_) {
+      return;
+    }
+    this.markChange();
+    this.ctx_.act({ type: 'radio.set', deviceId: this.selected_, patch });
+  }
+
+  /** Coalesce pointer-drag patches to one per animation frame */
+  private setSoon_(patch: Partial<RadioSettings>): void {
+    this.pending_ = { ...this.pending_, ...patch };
+    if (this.raf_) {
+      return;
+    }
+    this.markChange();
+    this.raf_ = requestAnimationFrame(() => {
+      this.raf_ = 0;
+      const p = this.pending_;
+      this.pending_ = null;
+      if (p && this.selected_) {
+        this.ctx_.act({ type: 'radio.set', deviceId: this.selected_, patch: p });
+      }
+    });
+  }
+
+  /** Something else retuned the receiver outside the display (a memory recall, a reset): re-centre once */
+  private keepVfoInView_(r: RadioSettings): void {
+    if (this.recentring_ || r.displayCenterHz === undefined || this.drag_) {
+      return;
+    }
+    const tuned = rxTunedHz(r);
+    if (Math.abs(tuned - r.displayCenterHz) <= r.spanHz / 2) {
+      return;
+    }
+    this.recentring_ = true;
+    queueMicrotask(() => {
+      this.recentring_ = false;
+      const cur = this.radio_();
+      if (cur && cur.displayCenterHz !== undefined && Math.abs(rxTunedHz(cur) - cur.displayCenterHz) > cur.spanHz / 2) {
+        this.centre();
+      }
+    });
+  }
+
+  // ---- building ----
 
   private build_(m: HamStationManager, ids: string[]): void {
     if (!ids.includes(this.selected_)) {
       this.selected_ = ids[0] ?? '';
-      this.rows_ = [];
+      const kept = keptDisplay_.get(m);
+      this.display_ = kept && kept.deviceId === this.selected_ ? kept : null;
+      keptDisplay_.delete(m);
       this.lastRow_ = undefined;
     }
     if (ids.length > 1) {
@@ -108,114 +342,543 @@ export class SpectrumPanel implements StationPanel {
       sel.classList.add('w-auto', 'mb-2');
       sel.addEventListener('change', () => {
         this.selected_ = sel.value;
-        this.rows_ = [];
+        this.display_ = null;
         this.lastRow_ = undefined;
         this.build_(this.ctx_.manager, ids);
       });
       this.body_.append(sel);
     }
-    if (!this.selected_) return;
+    if (!this.selected_) {
+      return;
+    }
     const id = this.selected_;
     const canvas = h('canvas', {
-      width: 768,
-      height: TRACE_H + WATERFALL_ROWS,
-      class: 'w-100 border rounded',
-      style: 'cursor: crosshair; image-rendering: pixelated',
+      width: 1024,
+      height: 480,
+      class: 'sdr-spectrum-canvas',
       id: tid('ham-spectrum', id, 'canvas'),
       'data-testid': tid('ham-spectrum', id, 'canvas'),
       role: 'slider',
-      'aria-label': `${m.device(id)?.label ?? id} spectrum tuning. Click to tune or use left and right arrow keys.`,
+      'aria-label': `${m.device(id)?.label ?? id} spectrum and waterfall. Click to tune, drag the passband or its edges. Left and right arrows tune, up and down change the filter, Page Up and Page Down pan.`,
       tabindex: 0,
     });
-    canvas.addEventListener('click', (ev) => this.tune_(ev, id));
-    canvas.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
-      ev.preventDefault();
-      const r = this.ctx_.manager.radio(id);
-      if (r) this.ctx_.act({ type: 'radio.set', deviceId: id, patch: { vfoMHz: r.vfoMHz + (ev.key === 'ArrowLeft' ? -0.001 : 0.001) } });
+    canvas.addEventListener('pointerdown', this.onDown_);
+    canvas.addEventListener('pointermove', this.onMove_);
+    canvas.addEventListener('pointerup', this.onUp_);
+    canvas.addEventListener('pointercancel', this.onUp_);
+    canvas.addEventListener('pointerleave', () => {
+      this.hover_ = 'none';
     });
+    canvas.addEventListener('wheel', this.onWheel_, { passive: false });
+    canvas.addEventListener('keydown', this.onKey_);
     this.canvas_ = canvas;
-    this.readout_ = h('div', { class: 'small font-monospace mt-1', 'data-testid': tid('ham-spectrum', id, 'readout'), 'aria-live': 'off' });
+    this.readout_ = h('div', { class: 'sdr-spectrum-readout font-monospace', 'data-testid': tid('ham-spectrum', id, 'readout'), 'aria-live': 'off' });
     this.body_.append(canvas, this.readout_);
   }
 
-  private tune_(ev: MouseEvent, id: string): void {
-    const canvas = this.canvas_;
-    const r = this.ctx_.manager.radio(id);
-    if (!canvas || !r) return;
-    const rect = canvas.getBoundingClientRect();
-    const frac = rect.width > 0 ? (ev.clientX - rect.left) / rect.width : 0.5;
-    const mhz = r.vfoMHz + ((Math.max(0, Math.min(1, frac)) - 0.5) * r.spanHz) / 1e6;
-    this.ctx_.act({ type: 'radio.set', deviceId: id, patch: { vfoMHz: Math.round(mhz * 1e5) / 1e5 } });
+  // ---- pointer and keyboard ----
+
+  private geom_(): { x: number; y: number; w: number } | null {
+    const c = this.canvas_;
+    if (!c) {
+      return null;
+    }
+    const rect = c.getBoundingClientRect();
+
+    return { x: rect.left, y: rect.top, w: rect.width || c.width };
   }
 
-  private draw_(m: HamStationManager): void {
-    const canvas = this.canvas_;
-    const r = this.selected_ ? m.radio(this.selected_) : undefined;
-    if (canvas && r) {
-      canvas.setAttribute('aria-valuenow', String(r.vfoMHz));
-      canvas.setAttribute('aria-valuetext', `${r.vfoMHz.toFixed(4)} MHz`);
+  private readonly onDown_ = (ev: PointerEvent): void => {
+    const r = this.radio_();
+    const g = this.geom_();
+    if (!r || !g || ev.button !== 0) {
+      return;
     }
-    if (this.readout_ && r) this.readout_.textContent = `${r.vfoMHz.toFixed(4)} MHz  span ${(r.spanHz / 1000).toFixed(0)} kHz  (click to tune)`;
-    if (!canvas || this.rows_.length === 0) return;
+    const x = ev.clientX - g.x;
+    const y = ev.clientY - g.y;
+    const view = SpectrumPanel.viewOf(r);
+    const tuned = rxTunedHz(r);
+    const at = xToHz(x, view, g.w);
+    let grab: Drag['grab'] = y < SCALE_H ? 'pan' : hitTest(x, tuned, r.filterHz, view, g.w);
+    let offsetHz = at - tuned;
+    if (grab === 'none') {
+      // Click tunes there and keeps hold of the VFO, so a press-and-drag keeps tuning
+      this.set_(this.tunePatch_(r, snapHz(at, tuneSnapHz(r.mode))));
+      grab = 'vfo';
+      offsetHz = 0;
+    }
+    this.drag_ = { grab, startX: x, offsetHz, startCenterHz: view.centerHz, moved: false };
+    this.canvas_?.setPointerCapture?.(ev.pointerId);
+    this.canvas_?.focus({ preventScroll: true });
+    ev.preventDefault();
+  };
+
+  private readonly onMove_ = (ev: PointerEvent): void => {
+    const g = this.geom_();
+    const r = this.radio_();
+    if (!g || !r) {
+      return;
+    }
+    const x = ev.clientX - g.x;
+    const d = this.drag_;
+    if (!d) {
+      this.hover_ = ev.clientY - g.y < SCALE_H ? 'none' : hitTest(x, rxTunedHz(r), r.filterHz, SpectrumPanel.viewOf(r), g.w);
+      if (this.canvas_) {
+        this.canvas_.style.cursor =
+          ev.clientY - g.y < SCALE_H ? 'grab' : this.hover_ === 'low-edge' || this.hover_ === 'high-edge' ? 'ew-resize' : this.hover_ === 'vfo' ? 'grab' : 'crosshair';
+      }
+
+      return;
+    }
+    if (Math.abs(x - d.startX) > 2) {
+      d.moved = true;
+    }
+    if (!d.moved) {
+      return;
+    }
+    const view = SpectrumPanel.viewOf(r);
+    if (d.grab === 'pan') {
+      const dHz = ((d.startX - x) / g.w) * view.spanHz;
+      // Pan in whole bins so the waterfall history shifts instead of clearing
+      const bin = view.spanHz / (r.spectrumBins ?? SPECTRUM_DEFAULT_BINS);
+      this.setSoon_({ displayCenterHz: Math.round(d.startCenterHz + snapHz(dHz, bin)) });
+
+      return;
+    }
+    const at = xToHz(x, view, g.w);
+    if (d.grab === 'vfo') {
+      const hz = snapHz(at - d.offsetHz, tuneSnapHz(r.mode));
+      // Dragging never re-centres mid-gesture: clamp to the visible range
+      const lo = view.centerHz - view.spanHz / 2;
+      const hi = view.centerHz + view.spanHz / 2;
+      const target = Math.max(lo, Math.min(hi, hz));
+      this.setSoon_({ vfoMHz: (Math.round(r.vfoMHz * 1e6) + (target - rxTunedHz(r))) / 1e6, displayCenterHz: this.centreTuning ? target : view.centerHz });
+    } else if (d.grab === 'low-edge' || d.grab === 'high-edge') {
+      this.setSoon_({ filterHz: filterFromEdgeDrag(rxTunedHz(r), at, Math.min(view.spanHz, 250_000)) });
+    }
+  };
+
+  private readonly onUp_ = (ev: PointerEvent): void => {
+    if (!this.drag_) {
+      return;
+    }
+    this.drag_ = null;
+    this.canvas_?.releasePointerCapture?.(ev.pointerId);
+  };
+
+  private readonly onWheel_ = (ev: WheelEvent): void => {
+    const r = this.radio_();
+    if (!r) {
+      return;
+    }
+    ev.preventDefault();
+    const step = tuneSnapHz(r.mode);
+    this.tuneTo(snapHz(rxTunedHz(r), step) + (ev.deltaY < 0 ? step : -step));
+  };
+
+  private readonly onKey_ = (ev: KeyboardEvent): void => {
+    const r = this.radio_();
+    if (!r) {
+      return;
+    }
+    const tuned = rxTunedHz(r);
+    const view = SpectrumPanel.viewOf(r);
+    switch (ev.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        this.tuneTo(tuned + (ev.key === 'ArrowLeft' ? -1 : 1) * (ev.shiftKey ? 10_000 : 1000));
+        break;
+      case 'ArrowUp':
+      case 'ArrowDown':
+        this.set_({ filterHz: Math.max(200, r.filterHz + (ev.key === 'ArrowUp' ? 1 : -1) * (r.filterHz > 3000 ? 500 : 100)) });
+        break;
+      case 'PageUp':
+      case 'PageDown':
+        this.pan((ev.key === 'PageUp' ? 1 : -1) * (view.spanHz / 4));
+        break;
+      case 'Home':
+        this.centre();
+        break;
+      default:
+        return;
+    }
+    ev.preventDefault();
+  };
+
+  // ---- display ----
+
+  /** Noise floor per bin, dBm: from the receiver's noise density and the RBW, else from the row itself */
+  private floorOf_(m: HamStationManager, r: RadioSettings, row: Float32Array): number {
+    const density = m.liveReception(this.selected_).find((x) => x.noiseDensityDbmHz !== undefined)?.noiseDensityDbmHz;
+    if (density !== undefined) {
+      return spectrumFloorDbm({ spanHz: r.spanHz, bins: row.length, noiseDensityDbmHz: density });
+    }
+    const sorted = Array.from(row).sort((a, b) => a - b);
+
+    return sorted[Math.floor(sorted.length * 0.3)] ?? -140;
+  }
+
+  /** DOM state that follows the station (not the display frame rate) */
+  private syncDom_(m: HamStationManager): void {
+    const canvas = this.canvas_;
+    const r = this.radio_();
+    if (!canvas || !r) {
+      return;
+    }
+    const tuned = rxTunedHz(r);
+    const view = SpectrumPanel.viewOf(r);
+    canvas.setAttribute('aria-valuenow', String(tuned / 1e6));
+    canvas.setAttribute('aria-valuetext', `${formatMHz(tuned)} MHz`);
+    // Geometry for tests and probes: what the canvas shows, in Hz
+    canvas.dataset.centerHz = String(view.centerHz);
+    canvas.dataset.spanHz = String(view.spanHz);
+    canvas.dataset.filterHz = String(r.filterHz);
+    canvas.dataset.tunedHz = String(tuned);
+    canvas.dataset.rows = String(this.display_?.raster.rows ?? 0);
+    const row = m.spectrum(this.selected_);
+    const bins = row?.length ?? r.spectrumBins ?? SPECTRUM_DEFAULT_BINS;
+    const floor = row ? this.floorOf_(m, r, row) : this.floorDbm_;
+    if (this.readout_) {
+      const rbw = spectrumRbwHz({ spanHz: view.spanHz, bins });
+      const lo = view.centerHz - view.spanHz / 2;
+      const hi = view.centerHz + view.spanHz / 2;
+      this.readout_.textContent = `View ${formatMHz(lo, 3)} to ${formatMHz(hi, 3)} MHz | span ${formatSpan(view.spanHz)} | RBW ${Math.round(rbw)} Hz | floor ${Math.round(floor)} dBm/bin`;
+    }
+  }
+
+  private paused_(): boolean {
+    return PAUSE_REASONS.some((p) => SimClock.isPaused(p));
+  }
+
+  /** Render loop tick (Events.DRAW, every animation frame): a new display frame at the display rate */
+  private readonly onDraw_ = (): void => {
+    const now = performance.now();
+    this.lastDrawEventAt_ = now;
+    const c = this.canvas_;
+    if (!c?.isConnected || !this.selected_) {
+      return;
+    }
+    // A hidden panel or tab paints nothing
+    if (c.clientWidth === 0 || c.clientHeight === 0 || document.hidden) {
+      return;
+    }
+    const reduced = this.reducedMotion_?.matches === true;
+    const interval = 1000 / (reduced ? REDUCED_MOTION_FPS : SPECTRUM_FPS);
+    if (now - this.lastFrameAt_ >= interval - 4 && !this.paused_()) {
+      const dtS = Math.min(0.25, (now - this.lastFrameAt_) / 1000);
+      this.lastFrameAt_ = now;
+      this.rowDebt_ = Math.min(3, this.rowDebt_ + dtS * (reduced ? REDUCED_MOTION_FPS : WATERFALL_ROWS_PER_S));
+      const t0 = performance.now();
+      this.paint_(true, dtS);
+      this.statMs_ += performance.now() - t0;
+      this.statFrames_++;
+    } else if (this.dirty_) {
+      this.paint_(false, 0);
+    }
+    if (now - this.statAt_ >= 1000) {
+      const s = (now - this.statAt_) / 1000;
+      if (this.statAt_ > 0) {
+        c.dataset.fps = (this.statFrames_ / s).toFixed(1);
+        c.dataset.rowsPerS = (this.statRows_ / s).toFixed(1);
+        c.dataset.frameMs = (this.statFrames_ > 0 ? this.statMs_ / this.statFrames_ : 0).toFixed(2);
+        c.dataset.rows = String(this.display_?.raster.rows ?? 0);
+      }
+      this.statAt_ = now;
+      this.statFrames_ = 0;
+      this.statRows_ = 0;
+      this.statMs_ = 0;
+    }
+  };
+
+  /** Voice FM signals in view this frame, with their modulation envelope */
+  private collectVoices_(m: HamStationManager, r: RadioSettings, view: SdrView, simBins: number): void {
+    this.voices_.length = 0;
+    const binHz = view.spanHz / simBins;
+    const lo = view.centerHz - view.spanHz / 2;
+    const vt = this.voiceSource?.() ?? null;
+    if (vt) {
+      const pos = vt.positionS();
+      const speaking = pos !== null && cueSpeaking(pos, vt.cues);
+      this.voices_.push({ carrierBin: (vt.carrierHz - lo) / binHz - 0.5, envelope: speechEnvelope(pos ?? m.nowS, speaking) });
+
+      return;
+    }
+    // No speech timing (a radio without the audio seam): FM signals get a generic speech rhythm
+    if (r.mode !== 'FM') {
+      return;
+    }
+    const tuned = rxTunedHz(r);
+    const live = m.liveReception(this.selected_);
+    for (let i = 0; i < live.length; i++) {
+      const salt = 1 + i * 7.3;
+      const t = m.nowS;
+      this.voices_.push({ carrierBin: (tuned + live[i].offsetHz - lo) / binHz - 0.5, envelope: speechEnvelope(t, genericSpeaking(t, salt), salt) });
+    }
+  }
+
+  /** Trace column mapping: peak of the bins under a pixel when bins outnumber pixels, else interpolation */
+  private columns_(w: number, bins: number): void {
+    if (this.colW_ === w && this.colA_.length === w && this.colB_.length === w && this.colT_.length === w && this.colBins_ === bins) {
+      return;
+    }
+    this.colW_ = w;
+    this.colBins_ = bins;
+    this.colA_ = new Int32Array(w);
+    this.colB_ = new Int32Array(w);
+    this.colT_ = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      if (bins >= w) {
+        const a = Math.floor((x / w) * bins);
+        this.colA_[x] = a;
+        this.colB_[x] = Math.min(bins, Math.max(a + 1, Math.floor(((x + 1) / w) * bins)));
+      } else {
+        const p = Math.max(0, Math.min(bins - 1, ((x + 0.5) / w) * bins - 0.5));
+        const a = Math.min(bins - 2, Math.floor(p));
+        this.colA_[x] = a;
+        this.colB_[x] = -1;
+        this.colT_[x] = p - a;
+      }
+    }
+  }
+
+  private colBins_ = 0;
+
+  private paint_(advance: boolean, _dtS: number): void {
+    const m = this.ctx_?.manager;
+    const canvas = this.canvas_;
+    const r = this.radio_();
+    if (!m || !canvas || !r) {
+      return;
+    }
+    this.dirty_ = false;
+    const tuned = rxTunedHz(r);
+    const view = SpectrumPanel.viewOf(r);
+    const row = m.spectrum(this.selected_);
+    const simBins = row?.length ?? r.spectrumBins ?? SPECTRUM_DEFAULT_BINS;
+    const dBins = simBins * DISPLAY_OVERSAMPLE;
+    if (this.sig_.length !== simBins) {
+      this.sig_ = new Float64Array(simBins);
+      this.lastRow_ = undefined;
+    }
+    if (this.mean_.length !== dBins) {
+      this.mean_ = new Float32Array(dBins);
+      this.scratch_ = new Float32Array(dBins);
+      this.peak_ = new Float32Array(dBins).fill(-999);
+    }
+    let d = this.display_;
+    if (!d || d.synth.bins !== dBins || d.deviceId !== this.selected_) {
+      d = newDisplay(this.selected_, dBins);
+      this.display_ = d;
+    }
+    if (row && row !== this.lastRow_) {
+      this.lastRow_ = row;
+      this.floorDbm_ = this.floorOf_(m, r, row);
+      this.floorMw_ = simSignalFromRow(row, this.floorDbm_, this.sig_);
+    }
+    // Follow the view: a pan moves the picture and its history, a span change starts over
+    if (d.view && d.view.spanHz !== view.spanHz) {
+      d.synth.reset();
+      d.raster.clear();
+      this.peak_.fill(-999);
+    } else if (d.view && d.view.centerHz !== view.centerHz) {
+      const s = panShiftBins(view.centerHz - d.view.centerHz, view.spanHz, dBins);
+      d.synth.shift(s, this.floorMw_);
+      d.raster.shift(s);
+      this.peak_.fill(-999);
+    }
+    d.view = { centerHz: view.centerHz, spanHz: view.spanHz };
+    const wfLo = this.floorDbm_ - WF_BELOW_FLOOR_DB;
+    if (row && (advance || !d.synth.primed)) {
+      this.collectVoices_(m, r, view, simBins);
+      buildDisplayMean(this.sig_, this.floorMw_, this.voices_, this.voiceRng_, this.mean_, this.scratch_);
+      d.synth.frame(this.mean_, DISPLAY_AVERAGING);
+      // After a stall, scroll at most a few rows rather than backfilling the gap
+      this.rowDebt_ = Math.min(this.rowDebt_, 3);
+      while (this.rowDebt_ >= 1) {
+        d.raster.push(d.synth.takeRow(), wfLo, wfLo + WF_RANGE_DB);
+        this.rowDebt_ -= 1;
+        this.statRows_++;
+      }
+      if (this.peakHold) {
+        for (let i = 0; i < dBins; i++) {
+          this.peak_[i] = Math.max(this.peak_[i] - PEAK_DECAY_DB, d.synth.traceDb[i]);
+        }
+      }
+    }
+
     let g: CanvasRenderingContext2D | null = null;
     try {
       g = canvas.getContext('2d');
     } catch {
       g = null;
     }
-    if (!g) return;
-    const w = canvas.width;
-    g.fillStyle = '#10141a';
-    g.fillRect(0, 0, w, canvas.height);
-    g.strokeStyle = '#303740';
-    g.fillStyle = '#86929e';
-    g.font = '11px monospace';
-    for (let db = -120; db <= -60; db += 20) {
-      const y = TRACE_H - ((db - FLOOR_DBM) / (CEIL_DBM - FLOOR_DBM)) * TRACE_H;
+    if (!g) {
+      return;
+    }
+    // Match the backing store to the displayed size (sharp text, true pixel hit testing)
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = Math.round(canvas.clientWidth || canvas.width);
+    const cssH = Math.round(canvas.clientHeight || canvas.height);
+    if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+    }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = cssW;
+    const traceH = Math.max(90, Math.round((cssH - SCALE_H) * 0.42));
+    const wfY = SCALE_H + traceH;
+    const wfH = cssH - wfY;
+    const bottom = scaleBottomDbm(this.floorDbm_);
+    g.fillStyle = '#0b0f14';
+    g.fillRect(0, 0, w, wfY);
+
+    // Frequency scale strip (drag to pan)
+    g.fillStyle = '#1c232c';
+    g.fillRect(0, 0, w, SCALE_H);
+    g.font = '11px "Courier New", monospace';
+    g.textBaseline = 'middle';
+    const step = gridStepHz(view.spanHz);
+    const first = Math.ceil((view.centerHz - view.spanHz / 2) / step) * step;
+    g.lineWidth = 1;
+    for (let f = first; f <= view.centerHz + view.spanHz / 2; f += step) {
+      const x = Math.round(hzToX(f, view, w)) + 0.5;
+      g.strokeStyle = '#1f2832';
+      g.beginPath();
+      g.moveTo(x, SCALE_H);
+      g.lineTo(x, wfY);
+      g.stroke();
+      g.strokeStyle = '#8b98a5';
+      g.beginPath();
+      g.moveTo(x, SCALE_H - 5);
+      g.lineTo(x, SCALE_H);
+      g.stroke();
+      g.fillStyle = '#c9d1d9';
+      const label = formatMHz(f, step >= 1000 ? 3 : 4);
+      const tw = g.measureText(label).width;
+      if (x - tw / 2 > 2 && x + tw / 2 < w - 2) {
+        g.fillText(label, x - tw / 2, SCALE_H / 2 - 1);
+      }
+    }
+
+    // dB grid
+    g.textBaseline = 'alphabetic';
+    for (let db = bottom + 10; db < bottom + TRACE_RANGE_DB; db += 10) {
+      const y = Math.round(wfY - ((db - bottom) / TRACE_RANGE_DB) * traceH) + 0.5;
+      g.strokeStyle = '#1f2832';
       g.beginPath();
       g.moveTo(0, y);
       g.lineTo(w, y);
       g.stroke();
-      g.fillText(`${db} dBm`, 4, y - 3);
+      g.fillStyle = '#7d8a98';
+      g.fillText(`${db}`, 4, y - 2);
     }
-    const top = this.rows_[0];
-    g.strokeStyle = '#7CFC00';
-    g.beginPath();
-    for (let x = 0; x < w; x++) {
-      const v = top[Math.floor((x / w) * top.length)] ?? FLOOR_DBM;
-      const y = TRACE_H - 1 - Math.max(0, Math.min(1, (v - FLOOR_DBM) / (CEIL_DBM - FLOOR_DBM))) * (TRACE_H - 2);
-      if (x === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.stroke();
-    const img = g.createImageData(w, this.rows_.length);
-    this.rows_.forEach((row, y) => {
-      for (let x = 0; x < w; x++) {
-        const [rr, gg, bb] = spectrumColor(row[Math.floor((x / w) * row.length)] ?? FLOOR_DBM);
-        const o = (y * w + x) * 4;
-        img.data[o] = rr;
-        img.data[o + 1] = gg;
-        img.data[o + 2] = bb;
-        img.data[o + 3] = 255;
-      }
-    });
-    g.putImageData(img, 0, TRACE_H);
-    if (r) {
-      const passband = Math.max(2, (r.filterHz / r.spanHz) * w);
-      g.fillStyle = '#4ade8025';
-      g.fillRect((w - passband) / 2, 0, passband, canvas.height);
-      g.strokeStyle = '#4ade80';
+    g.fillStyle = '#7d8a98';
+    g.fillText('dBm', 4, SCALE_H + 12);
+
+    // Trace: averaged FFT estimate, line with a soft fill
+    if (row && d.synth.primed) {
+      this.columns_(w, dBins);
+      const tr = d.synth.traceDb;
+      const yOf = (v: number): number => wfY - 1 - Math.max(0, Math.min(1, (v - bottom) / TRACE_RANGE_DB)) * (traceH - 2);
+      const level = (src: Float32Array, x: number): number => {
+        const a = this.colA_[x];
+        const b = this.colB_[x];
+        if (b < 0) {
+          return src[a] + (src[a + 1] - src[a]) * this.colT_[x];
+        }
+        let v = -999;
+        for (let i = a; i < b; i++) {
+          if (src[i] > v) {
+            v = src[i];
+          }
+        }
+
+        return v;
+      };
       g.beginPath();
-      g.moveTo(w / 2, 0);
-      g.lineTo(w / 2, canvas.height);
-      g.stroke();
-      g.fillStyle = '#c9d1d9';
-      for (let i = 1; i < 6; i++) {
-        const x = (i / 6) * w;
-        const mhz = r.vfoMHz + ((i / 6 - 0.5) * r.spanHz) / 1e6;
-        g.fillText(mhz.toFixed(3), x - 24, TRACE_H - 5);
+      g.moveTo(0, wfY);
+      for (let x = 0; x < w; x++) {
+        g.lineTo(x + 0.5, yOf(level(tr, x)));
       }
+      g.lineTo(w, wfY);
+      g.closePath();
+      g.fillStyle = 'rgba(60, 130, 255, 0.22)';
+      g.fill();
+      g.strokeStyle = '#dceaff';
+      g.stroke();
+      if (this.peakHold) {
+        g.beginPath();
+        for (let x = 0; x < w; x++) {
+          g.lineTo(x + 0.5, yOf(level(this.peak_, x)));
+        }
+        g.strokeStyle = 'rgba(255, 200, 60, 0.7)';
+        g.stroke();
+      }
+    }
+
+    // Waterfall: one row per CSS pixel line, newest at the top
+    g.fillStyle = WATERFALL_BLANK;
+    g.fillRect(0, wfY, w, wfH);
+    d.raster.draw(g, 0, wfY + 1, w, wfH - 1, Math.min(WF_CAPACITY, Math.max(1, Math.round(wfH - 1))));
+    g.strokeStyle = '#3a4654';
+    g.beginPath();
+    g.moveTo(0, wfY + 0.5);
+    g.lineTo(w, wfY + 0.5);
+    g.stroke();
+
+    // Passband: shaded, edges as handles, VFO line
+    const [plo, phi] = passbandEdges(tuned, r.filterHz);
+    const xl = hzToX(plo, view, w);
+    const xh = hzToX(phi, view, w);
+    const xv = hzToX(tuned, view, w);
+    const dragging = this.drag_?.grab;
+    g.fillStyle = 'rgba(255, 255, 255, 0.11)';
+    g.fillRect(xl, SCALE_H, Math.max(1, xh - xl), traceH);
+    g.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    g.fillRect(xl, wfY, Math.max(1, xh - xl), wfH);
+    const edgeHot = (e: SdrGrab): boolean => dragging === e || (!dragging && this.hover_ === e);
+    for (const [x, e] of [
+      [xl, 'low-edge'],
+      [xh, 'high-edge'],
+    ] as const) {
+      g.strokeStyle = edgeHot(e) ? '#ffd84a' : 'rgba(255, 255, 255, 0.55)';
+      g.lineWidth = edgeHot(e) ? 2 : 1;
+      g.beginPath();
+      g.moveTo(Math.round(x) + 0.5, SCALE_H);
+      g.lineTo(Math.round(x) + 0.5, cssH);
+      g.stroke();
+    }
+    g.lineWidth = 1;
+    g.strokeStyle = '#ff4d4d';
+    g.beginPath();
+    g.moveTo(Math.round(xv) + 0.5, SCALE_H);
+    g.lineTo(Math.round(xv) + 0.5, cssH);
+    g.stroke();
+    // VFO flag on the scale
+    if (xv >= 0 && xv <= w) {
+      g.fillStyle = '#ff4d4d';
+      g.beginPath();
+      g.moveTo(xv - 5, SCALE_H - 6);
+      g.lineTo(xv + 5, SCALE_H - 6);
+      g.lineTo(xv, SCALE_H);
+      g.closePath();
+      g.fill();
+      const tag = formatFilter(r.filterHz);
+      g.font = '11px Verdana, sans-serif';
+      const tw = g.measureText(tag).width;
+      const tx = Math.max(2, Math.min(w - tw - 6, xv - tw / 2 - 3));
+      g.fillStyle = 'rgba(11, 15, 20, 0.8)';
+      g.fillRect(tx, SCALE_H + 3, tw + 6, 15);
+      g.fillStyle = '#ffffff';
+      g.fillText(tag, tx + 3, SCALE_H + 14);
+    } else {
+      g.fillStyle = '#ff4d4d';
+      g.font = '11px Verdana, sans-serif';
+      g.fillText(xv < 0 ? '< VFO' : 'VFO >', xv < 0 ? 4 : w - 44, SCALE_H + 14);
+    }
+    if (this.changeAt_ > 0) {
+      this.onPaint?.(performance.now() - this.changeAt_);
+      this.changeAt_ = 0;
     }
   }
 }

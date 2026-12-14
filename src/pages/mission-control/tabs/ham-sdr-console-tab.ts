@@ -1,12 +1,21 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { ExperimentSession } from '@app/experiments/experiment-session';
 import type { HamStationManager } from '@app/ham/ham-station-manager';
 import { HamStationService } from '@app/ham/ham-station-service';
 import { SdrApp } from '@app/ham/ui/bench/sdr-app';
+import { NullSdrAudioPort, type SdrAudioPort } from '@app/ham/ui/sdr/sdr-audio-port';
+import { StationSdrAudioPort } from '@app/ham/ui/sdr/station-audio-port';
 import { button, h } from '@app/ham/ui/ui-kit';
 import '@app/ham/ui/bench/bench.css';
 import './sdr-console-tab.css';
 import './ham-sdr-console-tab.css';
+
+/**
+ * Receiver audio per experiment session. It outlives the SDR view (rebuilt on every visit from the bench) so the
+ * receiver keeps playing while the learner works at the bench, and it ends with the session (reset, leave, new launch).
+ */
+const sessionAudio_ = new WeakMap<ExperimentSession, StationSdrAudioPort>();
 
 /** SkyWatcher workspace backed by the Technician station's actual USB receiver. */
 export class HamSdrConsoleTab {
@@ -17,6 +26,7 @@ export class HamSdrConsoleTab {
   private laptopId_ = '';
   private sourceKey_ = '';
   private active_ = true;
+  private sessionPort_: StationSdrAudioPort | null = null;
 
   constructor(
     private readonly manager_: HamStationManager,
@@ -24,23 +34,26 @@ export class HamSdrConsoleTab {
   ) {
     this.feedback_ = h('div', { class: 'ham-console-feedback', role: 'status', hidden: true });
     this.sources_ = h('div', { class: 'ham-console-sources', role: 'toolbar', 'aria-label': 'SkyWatcher menu' });
-    this.app_ = new SdrApp({
-      manager: manager_,
-      journal: [],
-      act: (action) => {
-        const result = manager_.act(action);
-        this.feedback_.textContent = result.message;
-        this.feedback_.hidden = !result.message;
-        const service = HamStationService.getInstance();
-        if (service?.manager === manager_) service.flush();
-        this.refresh_();
-        return result;
+    this.app_ = new SdrApp(
+      {
+        manager: manager_,
+        journal: [],
+        act: (action) => {
+          const result = manager_.act(action);
+          this.feedback_.textContent = result.message;
+          this.feedback_.hidden = !result.message;
+          const service = HamStationService.getInstance();
+          if (service?.manager === manager_) service.flush();
+          this.refresh_();
+          return result;
+        },
+        feedback: (message) => {
+          this.feedback_.textContent = message;
+          this.feedback_.hidden = !message;
+        },
       },
-      feedback: (message) => {
-        this.feedback_.textContent = message;
-        this.feedback_.hidden = !message;
-      },
-    });
+      { audioPort: this.createAudioPort_() }
+    );
     this.dom = h(
       'div',
       { class: 'sdr-console-tab ham-console', 'data-testid': 'ham-sdr-console' },
@@ -64,9 +77,42 @@ export class HamSdrConsoleTab {
   }
 
   dispose(): void {
+    if (this.sessionPort_) {
+      this.app_.detachAudioPort();
+      this.sessionPort_.setOnChange(() => undefined);
+      this.sessionPort_ = null;
+    }
     EventBus.getInstance().off(Events.HAM_STATION_UPDATED, this.refresh_);
     this.app_.dispose();
     this.dom.remove();
+  }
+
+  /**
+   * Receiver audio for an experiment whose transmission has a recording and whose station is this one;
+   * every other ham scenario keeps the silent port. The audio ends with the session (reset, leave).
+   */
+  private createAudioPort_(): SdrAudioPort {
+    const session = ExperimentSession.current();
+    const def = session?.definition;
+    const recording = def?.transmission.recording;
+    if (!session || !def || !recording || HamStationService.getInstance()?.manager !== this.manager_) return new NullSdrAudioPort();
+    let port = sessionAudio_.get(session);
+    if (!port || port.station !== this.manager_) {
+      // The station was rebuilt under the same session: stop the old port instead of leaving it to the session end
+      port?.dispose();
+      const t = def.transmission;
+      const created = new StationSdrAudioPort(this.manager_, def.receiver.deviceId, { emitterId: t.id, carrierHz: t.frequencyHz, recording, schedule: t.schedule });
+      sessionAudio_.set(session, created);
+      session.onEnd(() => {
+        sessionAudio_.delete(session);
+        created.dispose();
+      });
+      port = created;
+    }
+    port.setOnChange(() => this.refresh_());
+    this.sessionPort_ = port;
+
+    return port;
   }
 
   private readonly refresh_ = (): void => {

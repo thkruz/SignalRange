@@ -28,6 +28,7 @@ import {
   REFERENCE_TEMPERATURE_K,
   skyNoiseTemperatureK,
   systemNoiseTemperatureK,
+  thermalNoisePowerW,
 } from '@rftk';
 
 /** Reference temperature for noise figures, K (rftk `REFERENCE_TEMPERATURE_K`) */
@@ -90,9 +91,12 @@ export function noiseKToFigureDb(noiseK: number): number {
   return noiseTemperatureKToNoiseFigureDb(Math.max(0, noiseK));
 }
 
-/** Thermal noise power k·T·B, dBm */
+/**
+ * Thermal noise power k·T·B, dBm (rftk `thermalNoisePowerW`). Zero temperature or zero bandwidth is -Infinity dBm;
+ * a negative or non-finite input throws. Callers with a zero-bandwidth signal decide what that means themselves.
+ */
 export function thermalNoiseDbm(temperatureK: number, bandwidthHz: number): number {
-  return BOLTZMANN_DBM_PER_K_HZ + 10 * Math.log10(Math.max(temperatureK, 1e-3)) + 10 * Math.log10(Math.max(bandwidthHz, 1));
+  return 10 * Math.log10(thermalNoisePowerW({ temperatureK, bandwidthHz })) + 30;
 }
 
 export interface SystemNoiseInputs {

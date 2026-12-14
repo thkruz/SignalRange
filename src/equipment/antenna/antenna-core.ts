@@ -2338,6 +2338,16 @@ export abstract class AntennaCore extends BaseEquipment {
     this.updateRxSignals_();
   }
 
+  /**
+   * The carrier's C/N in its own bandwidth reaches the detection floor. A CW tone (zero bandwidth) has no noise
+   * bandwidth to compare against: it is carried, as the receiver's carrier gate does, while it has power.
+   */
+  private static clearsDetectionFloor_(sig: RfSignal, noiseK: number): boolean {
+    if (sig.bandwidth === 0) return (sig.power as number) > Number.NEGATIVE_INFINITY;
+
+    return (sig.power as number) - thermalNoiseDbm(noiseK, sig.bandwidth as number) >= AntennaCore.RX_DETECTION_FLOOR_DB;
+  }
+
   private updateRxSignals_() {
     // Get visible signals from the satellite and apply propagation effects,
     // then add any terrestrial emitters this antenna can hear (E1). Both go
@@ -2346,7 +2356,7 @@ export abstract class AntennaCore extends BaseEquipment {
     const noiseK = this.systemNoise(this.noiseReferenceHz).systemK;
     let receivedSignals = this.rxSignals
       .map(({ sat, signal, view }) => this.applyPropagationEffects_(sat, signal, view))
-      .filter((sig) => (sig.power as number) - thermalNoiseDbm(noiseK, Math.max(1, sig.bandwidth as number)) >= AntennaCore.RX_DETECTION_FLOOR_DB)
+      .filter((sig) => AntennaCore.clearsDetectionFloor_(sig, noiseK))
       .concat(this.terrestrialRxSignals_());
 
     // Apply interference and adjacency logic

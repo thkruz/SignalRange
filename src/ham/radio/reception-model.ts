@@ -7,9 +7,11 @@
  */
 
 import type { HamCapabilityProfile, HamMode, LocalPosition, OnAirEmission, RadioSettings, ReceptionImpairment, ReceptionResult } from '../ham-types';
+import { FM_VOICE_REFERENCE, fmVoiceIntelligibility } from './fm-voice';
 import { defaultNoiseFigureDb, linkLoss, noiseFloorDbm, polarizationMismatchDb, receivedPowerDbm } from './link-model';
 import { effectiveNoiseFigureDb, overloadRiseDb } from './noise-sources';
 import { rxTunedHz } from './radio-settings';
+import { emissionPowerFraction } from './spectrum-bins';
 
 export type ReceiverSettings = Pick<RadioSettings, 'vfoMHz' | 'mode' | 'filterHz' | 'squelch' | 'volume' | 'rfGainDb' | 'rxToneHz' | 'monitor' | 'ritHz' | 'ritOn'> &
   Partial<Pick<RadioSettings, 'memories' | 'activeMemory' | 'codeplug' | 'activeDmrChannel' | 'offset' | 'offsetKHz' | 'txToneHz' | 'ppm'>>;
@@ -168,7 +170,17 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
       rxFeedLossDb: rx.feedLossDb ?? 0,
     });
 
-    return { e, rssiDbm, offsetHz: e.freqHz - tunedHz };
+    const offsetHz = e.freqHz - tunedHz;
+    // Signal power that passes the receive filter. FM family: integrate the emission's spectrum over the
+    // passband (tuning offset included). Other modes keep the in/out passband test for now.
+    const fmFamily = isFmFamily(e.mode) && isFmFamily(s.mode);
+    let passFraction = Math.abs(offsetHz) <= s.filterHz / 2 ? 1 : 0;
+    if (fmFamily) {
+      passFraction = emissionPowerFraction(e, tunedHz - s.filterHz / 2, tunedHz + s.filterHz / 2);
+    }
+    const inFilterDbm = passFraction > 0 ? rssiDbm + 10 * Math.log10(passFraction) : -200;
+
+    return { e, rssiDbm, offsetHz, fmFamily, passFraction, inFilterDbm };
   });
 
   // SDR front-end overload from strong signals anywhere in the passband
@@ -186,14 +198,17 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
   // External (RFI plus desense) rise over the floor in use, for the interference flag
   const rfiRise = combinedFloorDbm(s.filterHz, nf, env.rfiNoiseDbm, [env.noiseRiseDb ?? 0]) - noiseFloorDbm(s.filterHz, nf);
 
-  const inPassband = levels.map((l) => Math.abs(l.offsetHz) <= s.filterHz / 2);
+  const noiseDensityDbmHz = floorDbm - 10 * Math.log10(Math.max(s.filterHz, 1));
+  // Less than 0.1 percent of the power inside the filter (-30 dB) counts as outside the passband
+  const inPassband = levels.map((l) => l.passFraction >= 1e-3);
   const threshold = squelchThresholdDbm(s.squelch);
   const dmrChannel = s.mode === 'DMR' && s.activeDmrChannel != null ? s.codeplug?.[s.activeDmrChannel] : undefined;
 
   return levels.map((l, i) => {
-    const { e, rssiDbm, offsetHz } = l;
+    const { e, rssiDbm, offsetHz, inFilterDbm } = l;
     const impairments: ReceptionImpairment[] = [];
-    const snrDb = rssiDbm - floorDbm;
+    // SNR at the detector: signal power that passes the filter over the noise in the filter width
+    const snrDb = inFilterDbm - floorDbm;
     const out = (intelligibility: number, squelchOpen: boolean, audible: boolean): ReceptionResult => ({
       emissionId: e.id,
       rssiDbm,
@@ -203,6 +218,8 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
       intelligibility: clamp01(intelligibility),
       impairments,
       audible,
+      inFilterDbm,
+      noiseDensityDbmHz,
     });
 
     if (!inPassband[i]) {
@@ -212,7 +229,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
     }
 
     // Squelch gating: level, then access tone, then DMR addressing
-    let open = s.monitor || rssiDbm >= threshold;
+    let open = s.monitor || inFilterDbm >= threshold;
     let toneClosed = false;
     if (!s.monitor && s.rxToneHz && e.ctcssHz !== s.rxToneHz) {
       toneClosed = true;
@@ -227,7 +244,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
     }
 
     // Intelligibility
-    let q = snrToIntelligibility(snrDb, s.mode);
+    let q = l.fmFamily ? fmQuality(e, s.filterHz, offsetHz, rssiDbm - noiseDensityDbmHz, impairments) : snrToIntelligibility(snrDb, s.mode);
     if (snrDb < 6) {
       impairments.push('weak-signal');
     }
@@ -238,14 +255,19 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
     } else if (compat === 'close') {
       q *= 0.85;
     }
-    if (s.filterHz < spec.needHz) {
+    if (l.fmFamily) {
+      // Filter clipping and mistuning are already in fmQuality
+      if (s.filterHz > spec.wideHz) {
+        impairments.push('filter-too-wide');
+      }
+    } else if (s.filterHz < spec.needHz) {
       q *= (s.filterHz / spec.needHz) ** 1.5;
       impairments.push('filter-too-narrow');
     } else if (s.filterHz > spec.wideHz) {
       impairments.push('filter-too-wide');
     }
     const tuneErr = Math.abs(offsetHz);
-    if (tuneErr > spec.tuneTolHz) {
+    if (!l.fmFamily && tuneErr > spec.tuneTolHz) {
       q *= clamp01(1 - (tuneErr - spec.tuneTolHz) / Math.max(s.filterHz / 2 - spec.tuneTolHz, 1));
       impairments.push('off-frequency');
     }
@@ -274,14 +296,36 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
   });
 }
 
-/** Co-channel interference among emissions inside the same passband; adjusts q for emission i */
-function collide(i: number, q: number, levels: { e: OnAirEmission; rssiDbm: number }[], inPassband: boolean[], mode: HamMode, impairments: ReceptionImpairment[]): number {
+const isFmFamily = (m: HamMode): boolean => m === 'FM' || m === 'PKT';
+
+/**
+ * FM voice quality through the receive filter: noise (in-filter CNR), deviation clipped by a narrow
+ * filter and mistuning, all continuous (see fm-voice). Flags 'filter-too-narrow' when the filter alone
+ * distorts the voice audibly (noiseless SINAD under FM_FILTER_DISTORTION_SINAD_DB) and 'off-frequency'
+ * when the tuning offset distorts it beyond that.
+ */
+function fmQuality(e: OnAirEmission, filterHz: number, offsetHz: number, cn0DbHz: number, impairments: ReceptionImpairment[]): number {
+  const dev = e.fmDeviationHz ?? FM_VOICE_REFERENCE.peakDeviationHz;
+  const audio = e.audioHighHz ?? FM_VOICE_REFERENCE.audioHighHz;
+  const est = fmVoiceIntelligibility({ filterWidthHz: filterHz, tuningOffsetHz: offsetHz, peakDeviationHz: dev, audioBandwidthHz: audio, cn0DbHz });
+  if (est.filterTooNarrow) {
+    impairments.push('filter-too-narrow');
+  }
+  if (est.mistuned) {
+    impairments.push('off-frequency');
+  }
+
+  return est.intelligibility;
+}
+
+/** Co-channel interference among emissions inside the same passband (compared by power inside the filter); adjusts q for emission i */
+function collide(i: number, q: number, levels: { e: OnAirEmission; inFilterDbm: number }[], inPassband: boolean[], mode: HamMode, impairments: ReceptionImpairment[]): number {
   let result = q;
   for (let j = 0; j < levels.length; j++) {
     if (j === i || !inPassband[j] || levels[j].e.id === levels[i].e.id) {
       continue;
     }
-    const diff = levels[i].rssiDbm - levels[j].rssiDbm;
+    const diff = levels[i].inFilterDbm - levels[j].inFilterDbm;
     const fm = mode === 'FM' || mode === 'PKT' || mode === 'DMR';
     if (Math.abs(diff) < 6) {
       result *= 0.1;

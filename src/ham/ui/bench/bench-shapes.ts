@@ -1,12 +1,12 @@
 /**
  * @file bench-shapes - Geometric stand-in drawings for each kind of station equipment
- * @description Radios, instruments, the supply and the SDR use painted cut-outs (bench-art.ts); every other device is drawn from rectangles, circles and lines
+ * @description Radios, instruments, the supply, the SDR, the ground-plane antenna and the SMA-UHF adapter use painted cut-outs (bench-art.ts); every other device is drawn from rectangles, circles and lines
  * so the player can recognise it and click it, the way C6 sites use pictures. Returns SVG markup
  * for the inside of one device group; colours come from `.ham-bench` CSS classes so both themes
  * work. No state and no DOM: the scene passes in what changes the drawing (power, screen text).
  */
 
-import { artForKind, type EquipmentArt } from './bench-art';
+import { artForKind, artRect, EQUIPMENT_ART, type EquipmentArt } from './bench-art';
 import type { DeviceBox } from './bench-layout';
 
 export interface ShapeState {
@@ -17,6 +17,8 @@ export interface ShapeState {
   display?: string;
   /** The laptop screen shows a live waterfall strip */
   screenActive?: boolean;
+  /** Adapter only: the edge its 'a' side (SMA plug in the receive bench) is on; the wide UHF jack body is drawn on the other edge */
+  adapterSideA?: 'left' | 'right';
 }
 
 const r = (x: number, y: number, w: number, h: number, cls: string, rx = 4): string =>
@@ -46,17 +48,17 @@ function display(x: number, y: number, w: number, h: number, st: ShapeState): st
 
 /** The painted picture fitted (aspect kept, centred) into the device box, with its screen text and LED on top */
 function artShape(b: DeviceBox, art: EquipmentArt, st: ShapeState): string {
-  const scale = Math.min(b.w / art.width, b.h / art.height);
-  const iw = art.width * scale;
-  const ih = art.height * scale;
-  const ix = b.x + (b.w - iw) / 2;
-  const iy = b.y + (b.h - ih) / 2;
+  const { x: ix, y: iy, w: iw, h: ih } = artRect(b, art);
+  // The layout may turn a two-ended part round (b.mirrored); regions are in the unturned picture, so they turn with it
   const at = (k: string) => {
     const g = art.regions[k];
+    if (!g) return null;
+    const gx = b.mirrored ? 1 - g.x - g.w : g.x;
 
-    return g ? { x: ix + g.x * iw, y: iy + g.y * ih, w: g.w * iw, h: g.h * ih } : null;
+    return { x: ix + gx * iw, y: iy + g.y * ih, w: g.w * iw, h: g.h * ih };
   };
-  let out = `<image class="bd-art" href="${art.src}" x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+  const flip = Boolean(art.mirror) !== Boolean(b.mirrored) ? ` transform="translate(${(2 * ix + iw).toFixed(1)},0) scale(-1,1)"` : '';
+  let out = `<image class="bd-art"${flip} href="${art.src}" x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
   const screen = at('screen');
   if (screen && st.powered && !st.passive && st.display && screen.h >= 8) {
     out += txt(screen.x + screen.w / 2, screen.y + screen.h * 0.68, st.display, 'bd-art-screen-text');
@@ -70,12 +72,36 @@ function artShape(b: DeviceBox, art: EquipmentArt, st: ShapeState): string {
 
 /** SVG markup for the device body, in scene coordinates */
 export function deviceShape(b: DeviceBox, st: ShapeState): string {
-  const art = artForKind(b.kind);
+  // The layout chose the picture (b.art); a box built without the layout falls back to the kind's picture
+  const art = b.art ? EQUIPMENT_ART[b.art] : artForKind(b.kind);
   if (art) return artShape(b, art, st);
   const { x, y, w, h } = b;
   switch (b.kind) {
     case 'antenna': {
       const cx = x + w / 2;
+      if (b.shape === 'yagi') {
+        // A Yagi seen from the side: a horizontal boom on a short mast, the driven element and its neighbours across it
+        // (reflector longest at the back, directors shorter toward the front), the feed box at the mast foot
+        const by = y + 26;
+        const x0 = x + 4;
+        const x1 = x + w - 4;
+        const els = [0, 0.22, 0.48, 0.74, 1].map((t, i) => {
+          const ex = x0 + (x1 - x0) * t;
+          const half = [22, 20, 17, 15, 13][i];
+          return l(ex, by - half, ex, by + half, i === 1 ? 'bd-element bd-driven' : 'bd-element');
+        });
+
+        return l(x0, by, x1, by, 'bd-boom') + els.join('') + l(cx, by, cx, y + h - 22, 'bd-mast') + r(cx - 9, y + h - 26, 18, 14, 'bd-body', 2);
+      }
+      if (b.shape === 'whip') {
+        // A handheld whip: a tapered rubber-covered rod on a short ferrule, the BNC at its base
+        return (
+          `<path class="bd-whip" d="M${(cx - 2).toFixed(1)},${(y + 10).toFixed(1)} L${(cx + 2).toFixed(1)},${(y + 10).toFixed(1)} L${(cx + 5).toFixed(1)},${(y + h - 34).toFixed(1)} L${(cx - 5).toFixed(1)},${(y + h - 34).toFixed(1)} Z"/>` +
+          c(cx, y + 10, 3, 'bd-whip') +
+          r(cx - 7, y + h - 34, 14, 10, 'bd-metal', 2) +
+          r(cx - 9, y + h - 26, 18, 14, 'bd-body', 2)
+        );
+      }
 
       return (
         l(cx, y + 6, cx, y + h - 22, 'bd-element') +
@@ -93,8 +119,18 @@ export function deviceShape(b: DeviceBox, st: ShapeState): string {
 
       return `<path class="${cls}" d="${path}"/>${r(x, mid - 7, 16, 14, 'bd-plug', 3)}${r(x + w - 16, mid - 7, 16, 14, 'bd-plug', 3)}`;
     }
-    case 'adapter':
-      return r(x + 4, y + 4, w - 8, h - 8, 'bd-metal', 3) + l(x + w / 2, y + 4, x + w / 2, y + h - 4, 'bd-seam');
+    case 'adapter': {
+      // Narrow SMA plug end (barrel and nut) on side a, wide UHF jack (SO-239) body on side b, so each end can be told apart
+      const smaLeft = st.adapterSideA === 'left';
+      const uhfX = smaLeft ? x + w * 0.42 : x + 4;
+      const smaX = smaLeft ? x + 4 : x + w * 0.58;
+      const uhf = r(uhfX, y + 2, w * 0.58 - 4, h - 4, 'bd-metal', 3);
+      const sma = r(smaX, y + h * 0.3, w * 0.42 - 4, h * 0.4, 'bd-metal', 2);
+      const nutX = smaLeft ? x + w * 0.42 - 6 : x + w * 0.58 - 2;
+      const nut = l(nutX + 4, y + h * 0.3 - 1, nutX + 4, y + h * 0.7 + 1, 'bd-seam');
+
+      return sma + uhf + nut;
+    }
     case 'duplexer':
       return r(x, y, w, h, 'bd-metal', 6) + l(x + w / 2, y + 6, x + w / 2, y + h - 6, 'bd-seam');
     case 'sdr':

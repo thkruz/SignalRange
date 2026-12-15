@@ -7,6 +7,7 @@
 import { boardTestPointNode } from '../dc/circuit-board';
 import type { HamConnection, HamLocationId } from '../ham-types';
 import { validateConnection } from '../rf/rf-path';
+import { canonicalConnectionId, orderedEnds } from './connection-id';
 import { type ActionResult, done, type FaultRuntime, refuse, type StationCore } from './station-core';
 import { connectionAt, isPortable } from './station-devices';
 import { measurementSeq } from './station-log';
@@ -42,8 +43,9 @@ export function connect(core: StationCore, a: PortRef, b: PortRef): ActionResult
   if (!pa || !pb) return refuse('Unknown port.', 'unknown-port');
   const check = validateConnection(pa, pb);
   if (check.ok === false) return refuse(check.reason, 'mismatch');
-  const id = `${a.deviceId}.${a.portId}~${b.deviceId}.${b.portId}`;
-  const c: HamConnection = { id, a: { ...a }, b: { ...b }, seated: true };
+  const [first, second] = orderedEnds(core, a, b, pa, pb);
+  const id = canonicalConnectionId(first, second);
+  const c: HamConnection = { id, a: { ...first }, b: { ...second }, seated: true };
   core.state.connections.push(c);
   core.bump();
   core.event(`connect:${id}`);

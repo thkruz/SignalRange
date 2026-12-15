@@ -41,8 +41,9 @@ describe('evaluateReception', () => {
   it('a narrow FM filter hurts and restoring it recovers; a huge one adds noise', () => {
     const narrow = first(receiver(HANDHELD_PROFILE, { filterHz: 6000 }));
     expect(narrow.impairments).toContain('filter-too-narrow');
-    expect(narrow.intelligibility).toBeGreaterThan(0.25);
-    expect(narrow.intelligibility).toBeLessThan(0.55);
+    // Continuous FM clipping model (fm-voice): about 0.44 at 6 kHz on a strong signal, was 0.35 from the old (6/12)^1.5 step
+    expect(narrow.intelligibility).toBeGreaterThan(0.38);
+    expect(narrow.intelligibility).toBeLessThan(0.5);
     const ok = first(receiver(HANDHELD_PROFILE, { filterHz: 15000 }));
     expect(ok.intelligibility).toBeGreaterThan(0.95);
     const wide = first(receiver(HANDHELD_PROFILE, { filterHz: 200000 }));

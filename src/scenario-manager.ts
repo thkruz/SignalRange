@@ -573,6 +573,17 @@ export class ScenarioManager {
       throw new Error(`Scenario ${scenarioId} not found`);
     }
   }
+
+  /**
+   * Run a scenario that is not in SCENARIOS (an experiment session, src/experiments). Its settings
+   * are used exactly as given: no sandbox loadout, stored or from the URL, is applied.
+   */
+  loadDetachedScenario(scenario: ScenarioData): void {
+    this.settings = scenario.settings;
+    this.data = scenario;
+    FieldTabPolicy.reset();
+    Rng.setSeed(resolveScenarioSeed(scenario.id, scenario.seed));
+  }
 }
 
 export const SCENARIOS: ScenarioData[] = [

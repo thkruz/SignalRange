@@ -89,7 +89,7 @@ export abstract class BasePage extends BaseElement {
     const scenario = ScenarioManager.getInstance();
 
     // Check if scenario is already complete (skip if continuing from checkpoint or replaying)
-    if (!this.navigationOptions_.continueFromCheckpoint && !this.navigationOptions_.forceReplay) {
+    if (!this.navigationOptions_.continueFromCheckpoint && !this.navigationOptions_.forceReplay && !this.navigationOptions_.experiment) {
       const savedProgress = await this.checkScenarioAlreadyComplete_();
       if (savedProgress) {
         this.showAlreadyCompleteModal_(savedProgress);

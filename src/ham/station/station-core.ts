@@ -9,7 +9,7 @@ import { SATELLITE_RX_GAIN_DBI } from '@app/ham/ops/satellite-link';
 import { type BoardState, CircuitBoard } from '../dc/circuit-board';
 import { DcPowerSystem, type DcSystemState, SUPPLY_LIMIT_A } from '../dc/dc-power-system';
 import { type MeterState, Multimeter } from '../dc/multimeter';
-import { HAM_STATION_SCHEMA, type HamFaultConfig, type HamStationConfig } from '../ham-station-config';
+import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamFaultConfig, type HamStationConfig } from '../ham-station-config';
 import type { HamConnection, HamLocationId, HamMeasurement, LocalPosition, OnAirEmission, PortDef, ReceptionResult, TxIntent } from '../ham-types';
 import { fsplDb } from '../ops/hf-propagation';
 import type { SatGeometry } from '../ops/satellite-link';
@@ -68,6 +68,17 @@ export interface HamStationState {
   ops: StationOpsState;
   resetCounts: Record<string, number>;
   emSeq: number;
+  /** Parts added at run time by `build.*` (absent until the first one) */
+  built?: BuiltDevice[];
+  buildSeq?: number;
+}
+
+export interface BuiltDevice {
+  /** Full device config, ports are regenerated from it through `portsFor` */
+  cfg: HamDeviceConfig;
+  partId?: string;
+  /** Adapter made for this cable; removed with it */
+  autoFor?: string;
 }
 
 export interface ActionResult {
@@ -348,6 +359,8 @@ export class StationCore {
   restore(s: HamStationState): void {
     const c = JSON.parse(JSON.stringify(s)) as HamStationState;
     this.state = c;
+    for (const id of Object.keys(this.ports)) if (!this.cfg.devices.some((d) => d.id === id)) delete this.ports[id];
+    for (const b of c.built ?? []) this.ports[b.cfg.id] = portsFor(b.cfg);
     this.log = new StationLog(c.log);
     for (const [id, dc] of this.dcSystems) if (c.dc[id]) dc.state = c.dc[id];
     for (const [id, b] of this.boards) if (c.boards[id]) b.state = c.boards[id];

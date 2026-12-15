@@ -19,6 +19,32 @@ import type { CoaxFault, CoaxTypeId } from './rf/feedline';
 
 export const HAM_STATION_SCHEMA = 'c3-tech-v1';
 
+export interface BenchPartSpec {
+  partId: string;
+  label: string;
+  /** Most of this part that may exist at once */
+  max: number;
+  template: Omit<HamDeviceConfig, 'id' | 'location'>;
+}
+
+/** Free bench wiring. Absent on a station = the authored wiring is the whole station (no build actions). */
+export interface BenchBuildConfig {
+  parts: BenchPartSpec[];
+  /** `maxDevices` counts devices the player has built (parts, cables and adapters) */
+  limits?: { maxDevices?: number; maxCoaxM?: number; minCoaxM?: number };
+  coaxTypes?: CoaxTypeId[];
+  lengthPresetsM?: number[];
+  /** 'auto' adds the adapter a cable needs; 'offer' refuses with the plan until confirmed; 'off' refuses (default 'auto') */
+  autoAdapter?: 'auto' | 'offer' | 'off';
+  /**
+   * Authored devices that cannot be put away or re-cut. Default: every authored device whose kind is not in
+   * `stowKinds`. A guided bench (no `build` block) keeps every authored device fixed.
+   */
+  lockedDeviceIds?: string[];
+  /** Kinds of authored device the player may put on the shelf (default coax, adapter, antenna and sdr; never the laptop) */
+  stowKinds?: HamDeviceKind[];
+}
+
 export type ConnectorEnd = { family: ConnectorFamily; gender: ConnectorGender };
 
 export interface HamDeviceConfig {
@@ -103,6 +129,8 @@ export interface AuthoredEmitter {
   position: LocalPosition;
   polarization: 'V' | 'H' | 'RHCP' | 'LHCP';
   bandwidthHz?: number;
+  /** FM peak deviation, Hz. Absent = derived from bandwidthHz by Carson with 3 kHz audio, else 5 kHz */
+  fmDeviationHz?: number;
   ctcssHz?: number | null;
   /** Absent = continuous */
   schedule?: EmitterSchedule;
@@ -198,4 +226,6 @@ export interface HamStationConfig {
   hints?: Record<string, string | string[]>;
   /** Seat refused while a powered radio/receiver is on that connection */
   seatRequiresPowerOff?: boolean;
+  /** Free bench wiring: enables the `build.*` and `coax.set` actions */
+  build?: BenchBuildConfig;
 }

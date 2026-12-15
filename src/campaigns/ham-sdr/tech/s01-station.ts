@@ -8,9 +8,107 @@
  * - the SMA connector at the SDR is partly seated (fault `loose-sma`); seating needs the SDR
  *   powered down (`seatRequiresPowerOff`). A USB SDR has no switch: pull its USB plug.
  * - the USB cable starts unplugged; the player connects `sdr.usb` to `laptop.usb1`
+ *
+ * The bench itself comes from `createReceiveBench()`, which the experiment runtime
+ * (src/experiments) also uses to build a ready-to-operate copy of the same equipment.
  */
 
-import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet } from '@app/ham/ham-station-config';
+import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamStationConfig, type Worksheet } from '@app/ham/ham-station-config';
+import type { HamConnection, RadioSettings } from '@app/ham/ham-types';
+import type { CoaxTypeId } from '@app/ham/rf/feedline';
+
+/** Feed line between the SMA adapter and the antenna. */
+export interface ReceiveBenchFeedLine {
+  type: CoaxTypeId;
+  length: number;
+  unit: 'ft' | 'm';
+}
+
+/** The receive bench's variable parts. Everything else (devices, ports, labels) is fixed. */
+export interface ReceiveBenchOptions {
+  /** SDR radio settings at boot */
+  radio: Partial<RadioSettings>;
+  /** SMA plug at the SDR threaded fully onto the adapter */
+  smaSeated: boolean;
+  /** SDR USB plug in laptop USB port 1 (the SDR is powered from it) */
+  usbConnected: boolean;
+  /** Default: 3 m of RG-58 */
+  feedLine?: ReceiveBenchFeedLine;
+}
+
+/** Id the station core gives a USB connection the player makes; an authored one uses the same id. */
+export const RECEIVE_BENCH_USB_CONNECTION_ID = 'sdr.usb~laptop.usb1';
+
+/** Settings of a receive bench ready to listen on 146.550 MHz FM. */
+export const READY_RECEIVE_RADIO: Readonly<Partial<RadioSettings>> = Object.freeze({ vfoMHz: 146.55, mode: 'FM', filterHz: 15000, spanHz: 100000, squelch: 0, volume: 6 });
+
+/**
+ * Laptop, USB SDR, SMA-to-UHF adapter, coax jumper and quarter-wave vertical. Every call builds
+ * new objects, so a caller may mutate the result without touching any other station.
+ */
+export function createReceiveBench(opts: ReceiveBenchOptions): Pick<HamStationConfig, 'devices' | 'connections'> {
+  const feed = opts.feedLine ?? { type: 'rg58', length: 3, unit: 'm' };
+  const devices: HamDeviceConfig[] = [
+    { id: 'laptop', kind: 'laptop', label: 'Laptop', location: 'bench', powered: true },
+    { id: 'sdr', kind: 'sdr', label: 'USB SDR receiver', location: 'bench', profileId: 'usb-sdr', powered: true, radio: { ...opts.radio } },
+    { id: 'sdr-adapter', kind: 'adapter', label: 'SMA adapter', location: 'bench' },
+    { id: 'sdr-coax', kind: 'coax', label: 'Short coax jumper', location: 'bench', coax: { type: feed.type, length: feed.length, unit: feed.unit } },
+    { id: 'sdr-ant', kind: 'antenna', label: 'Simple vertical antenna', location: 'bench', antenna: { kind: 'quarter-wave-vertical' } },
+  ];
+  const connections: HamConnection[] = [
+    { id: 'sdr-sma', a: { deviceId: 'sdr', portId: 'ant' }, b: { deviceId: 'sdr-adapter', portId: 'a' }, seated: opts.smaSeated },
+    { id: 'sdr-adp-coax', a: { deviceId: 'sdr-adapter', portId: 'b' }, b: { deviceId: 'sdr-coax', portId: 'a' }, seated: true },
+    { id: 'sdr-feed', a: { deviceId: 'sdr-coax', portId: 'b' }, b: { deviceId: 'sdr-ant', portId: 'in' }, seated: true },
+  ];
+
+  if (opts.usbConnected) {
+    connections.push({ id: RECEIVE_BENCH_USB_CONNECTION_ID, a: { deviceId: 'sdr', portId: 'usb' }, b: { deviceId: 'laptop', portId: 'usb1' }, seated: true });
+  }
+
+  return { devices, connections };
+}
+
+/** The bench with everything powered, connected and seated, tuned to the receive preset. */
+export function createReadyReceiveBench(overrides: { radio?: Partial<RadioSettings>; feedLine?: ReceiveBenchFeedLine } = {}): Pick<HamStationConfig, 'devices' | 'connections'> {
+  return createReceiveBench({ radio: { ...READY_RECEIVE_RADIO, ...overrides.radio }, smaSeated: true, usbConnected: true, feedLine: overrides.feedLine });
+}
+
+export interface ReceiveStationOptions {
+  pauseOnQuiz: boolean;
+  seed: number;
+  bench: Pick<HamStationConfig, 'devices' | 'connections'>;
+  faults: HamStationConfig['faults'];
+  emitters: HamStationConfig['emitters'];
+  worksheets: Worksheet[];
+  cards: HamStationConfig['cards'];
+  hints?: HamStationConfig['hints'];
+}
+
+/** A receive-only bench station: one bench location, unlicensed operator, seating needs the SDR off. */
+export function createReceiveStation(opts: ReceiveStationOptions): HamStationConfig {
+  const station: HamStationConfig = {
+    schema: HAM_STATION_SCHEMA,
+    pauseOnQuiz: opts.pauseOnQuiz,
+    seed: opts.seed,
+    operator: { license: 'none', callsign: 'KF0SRT', name: 'You' },
+    locations: [{ id: 'bench', label: 'Bench', description: 'Workbench with the receiver and laptop', position: { xKm: 0, yKm: 0, heightM: 4 } }],
+    startLocation: 'bench',
+    stationPosition: { xKm: 0, yKm: 0, heightM: 4 },
+    seatRequiresPowerOff: true,
+    devices: opts.bench.devices,
+    connections: opts.bench.connections,
+    faults: opts.faults,
+    emitters: opts.emitters,
+    worksheets: opts.worksheets,
+    cards: opts.cards,
+  };
+
+  if (opts.hints) {
+    station.hints = opts.hints;
+  }
+
+  return station;
+}
 
 export const S01_MESSAGE = 'Club training net tonight at seven, check in on one four six five five zero';
 
@@ -60,35 +158,11 @@ const messageSheet: Worksheet = {
   wrongFeedback: { text: 'Listen again and compare each word of the transcript with the options.' },
 };
 
-export const s01Station: HamStationConfig = {
-  schema: HAM_STATION_SCHEMA,
+export const s01Station: HamStationConfig = createReceiveStation({
   pauseOnQuiz: true,
   seed: 101,
-  operator: { license: 'none', callsign: 'KF0SRT', name: 'You' },
-  locations: [{ id: 'bench', label: 'Bench', description: 'Workbench with the receiver and laptop', position: { xKm: 0, yKm: 0, heightM: 4 } }],
-  startLocation: 'bench',
-  stationPosition: { xKm: 0, yKm: 0, heightM: 4 },
-  seatRequiresPowerOff: true,
-  devices: [
-    { id: 'laptop', kind: 'laptop', label: 'Laptop', location: 'bench', powered: true },
-    {
-      id: 'sdr',
-      kind: 'sdr',
-      label: 'USB SDR receiver',
-      location: 'bench',
-      profileId: 'usb-sdr',
-      powered: true,
-      radio: { vfoMHz: 146.2, mode: 'FM', filterHz: 25000, squelch: 10, volume: 5 },
-    },
-    { id: 'sdr-adapter', kind: 'adapter', label: 'SMA adapter', location: 'bench' },
-    { id: 'sdr-coax', kind: 'coax', label: 'Short coax jumper', location: 'bench', coax: { type: 'rg58', length: 3, unit: 'm' } },
-    { id: 'sdr-ant', kind: 'antenna', label: 'Simple vertical antenna', location: 'bench', antenna: { kind: 'quarter-wave-vertical' } },
-  ],
-  connections: [
-    { id: 'sdr-sma', a: { deviceId: 'sdr', portId: 'ant' }, b: { deviceId: 'sdr-adapter', portId: 'a' }, seated: false },
-    { id: 'sdr-adp-coax', a: { deviceId: 'sdr-adapter', portId: 'b' }, b: { deviceId: 'sdr-coax', portId: 'a' }, seated: true },
-    { id: 'sdr-feed', a: { deviceId: 'sdr-coax', portId: 'b' }, b: { deviceId: 'sdr-ant', portId: 'in' }, seated: true },
-  ],
+  // The S1 lesson starts with the SDR mistuned, the SMA plug finger-loose and the USB cable unplugged
+  bench: createReceiveBench({ radio: { vfoMHz: 146.2, mode: 'FM', filterHz: 25000, squelch: 10, volume: 5 }, smaSeated: false, usbConnected: false }),
   faults: [
     {
       id: 'loose-sma',
@@ -137,9 +211,9 @@ export const s01Station: HamStationConfig = {
       'Squelch keeps the speaker shut until a signal is strong enough. Slide it down to zero.',
     ],
     'compare-filter-settings': [
-      'An FM voice signal is about 12 kHz wide. Pick a bandwidth well under that and watch the speaker line.',
+      'This FM voice signal is about 16 kHz wide. Pick a bandwidth well under that and watch the speaker line.',
       'Try 6 kHz: the voice comes through clipped. Then go back to 15 kHz and listen until it is clear.',
     ],
     'recover-message': ['Write down what the training transmission said. The heard list in the SDR program keeps the words.'],
   },
-};
+});

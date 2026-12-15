@@ -8,6 +8,7 @@
  */
 
 import type { HamDeviceKind, PortDef } from '../../ham-types';
+import { type ArtDevice, artKeyFor, artRect, EQUIPMENT_ART, matchConnectors } from './bench-art';
 
 export interface DeviceBox {
   id: string;
@@ -16,6 +17,12 @@ export interface DeviceBox {
   y: number;
   w: number;
   h: number;
+  /** EQUIPMENT_ART key when the device is drawn as a picture */
+  art?: string;
+  /** The picture is drawn mirrored so each end of a two-ended part faces what it is plugged into */
+  mirrored?: boolean;
+  /** A drawn antenna that is not a vertical: a Yagi (boom and elements) or a handheld whip */
+  shape?: 'yagi' | 'whip';
 }
 
 export interface PortSpot {
@@ -32,11 +39,25 @@ export interface BenchLayout {
   ports: Map<string, PortSpot>;
   /** Content bounds with padding, for the scene viewBox */
   bounds: { x: number; y: number; w: number; h: number };
+  /** Top-left of each box before rigid parts were seated: where the device rests when nothing holds it */
+  placed: Map<string, { x: number; y: number }>;
+  /** Parts seated on another (plugged straight in): child id to the part holding it and the mating */
+  parent: Map<string, SeatLink>;
 }
+
+export interface SeatLink {
+  parentId: string;
+  connId: string;
+  /** The child's connector and the parent's connector it sits on */
+  own: string;
+  host: string;
+}
+
+type Link = { id?: string; a: { deviceId: string; portId: string }; b: { deviceId: string; portId: string } };
 
 export const portKey = (deviceId: string, portId: string): string => `${deviceId}::${portId}`;
 
-/** Drawn size of each kind, scene units */
+/** Drawn size of each kind, scene units; a picture with its own size (EquipmentArt.size) overrides this */
 const SIZE: Partial<Record<HamDeviceKind, [number, number]>> = {
   antenna: [70, 150],
   coax: [150, 46],
@@ -76,8 +97,38 @@ const COL_GAP = 34;
 const ROW_GAP = 34;
 const SHELF_GAP = 70;
 
-export function deviceSize(kind: HamDeviceKind): [number, number] {
-  return SIZE[kind] ?? [100, 56];
+export function deviceSize(kind: HamDeviceKind, artKey?: string | null): [number, number] {
+  const own = artKey ? EQUIPMENT_ART[artKey]?.size : undefined;
+
+  return own ? [own[0], own[1]] : (SIZE[kind] ?? [100, 56]);
+}
+
+const OPPOSITE: Record<PortSpot['side'], PortSpot['side']> = { left: 'right', right: 'left', top: 'top', bottom: 'bottom' };
+
+/**
+ * Ports on a picture sit on its painted connectors (EquipmentArt.connectors, fractions of the picture). A two-ended
+ * part is mirrored when an end would otherwise face away from what it is plugged into. False when the picture's
+ * connectors do not match the ports, so the caller falls back to edge placement.
+ */
+function placeArtPorts(box: DeviceBox, ports: readonly PortDef[], out: Map<string, PortSpot>, facing: (portId: string) => 'left' | 'right' | undefined): boolean {
+  const art = box.art ? EQUIPMENT_ART[box.art] : undefined;
+  const match = art ? matchConnectors(art, ports) : null;
+  if (!art || !match) return false;
+  const turned = (portId: string, side: PortSpot['side']): boolean => {
+    const f = facing(portId);
+
+    return f !== undefined && (side === 'left' || side === 'right') && f !== side;
+  };
+  box.mirrored = TWO_ENDED.includes(box.kind) && ports.some((p) => turned(p.id, (match.get(p.id) as { side: PortSpot['side'] }).side));
+  const rect = artRect(box, art);
+  for (const p of ports) {
+    const c = match.get(p.id);
+    if (!c) continue;
+    const fx = box.mirrored ? 1 - c.x : c.x;
+    out.set(portKey(box.id, p.id), { deviceId: box.id, portId: p.id, x: rect.x + fx * rect.w, y: rect.y + c.y * rect.h, side: box.mirrored ? OPPOSITE[c.side] : c.side });
+  }
+
+  return true;
 }
 
 const TWO_ENDED: readonly HamDeviceKind[] = ['coax', 'dc-lead', 'adapter', 'duplexer'];
@@ -125,7 +176,7 @@ function placePorts(box: DeviceBox, ports: readonly PortDef[], out: Map<string, 
         x = side === 'left' ? box.x : box.x + box.w;
         y = box.y + box.h * t;
         if (box.kind === 'antenna') {
-          // The feed connector is on the feed box at the base of the mast (see bench-shapes), so
+          // Drawn (not pictured) antenna: the feed connector is on the feed box at the base of the mast (see bench-shapes), so
           // the coax visibly plugs into the antenna instead of floating beside it
           x = box.x + box.w / 2 + (side === 'left' ? -9 : 9);
           y = box.y + box.h - 19 + 8 * (t - 0.5);
@@ -149,12 +200,29 @@ function placePorts(box: DeviceBox, ports: readonly PortDef[], out: Map<string, 
  * @param links the scenario's starting connections (stable across play)
  */
 export function layoutBench(
-  devices: readonly { id: string; kind: HamDeviceKind }[],
+  devices: readonly ({ id: string; kind: HamDeviceKind } & Omit<ArtDevice, 'kind'>)[],
   portsOf: (id: string) => readonly PortDef[],
-  links: readonly { a: { deviceId: string; portId: string }; b: { deviceId: string; portId: string } }[] = []
+  links: readonly Link[] = [],
+  /** Player-moved positions (top-left), used instead of the column layout for those devices */
+  overrides: ReadonlyMap<string, { x: number; y: number }> = new Map(),
+  /** Live matings that seat one part on another (default `links`); a part being pulled off is left out by the caller */
+  seatLinks: readonly Link[] = links
 ): BenchLayout {
   const boxes = new Map<string, DeviceBox>();
   const ports = new Map<string, PortSpot>();
+  // Picture (if any) and drawn size of each device, decided once here; the box carries the art key to the drawing
+  const artOf = new Map(devices.map((d) => [d.id, artKeyFor(d, portsOf(d.id))]));
+  // A Yagi lies on its side: wider and lower than a vertical
+  const sizeOf = (d: { id: string; kind: HamDeviceKind; antenna?: { kind: string } }): [number, number] =>
+    d.kind === 'antenna' && !artOf.get(d.id) && /yagi/u.test(d.antenna?.kind ?? '') ? [130, 120] : deviceSize(d.kind, artOf.get(d.id));
+  const boxFor = (d: { id: string; kind: HamDeviceKind; antenna?: { kind: string } }, x: number, y: number, w: number, h: number): DeviceBox => {
+    const art = artOf.get(d.id);
+    const ak = d.kind === 'antenna' ? d.antenna?.kind : undefined;
+    const shape = ak === 'dual-band-yagi' || ak === 'df-yagi' ? 'yagi' : ak === 'rubber-duck' ? 'whip' : undefined;
+    const box: DeviceBox = art ? { id: d.id, kind: d.kind, x, y, w, h, art } : { id: d.id, kind: d.kind, x, y, w, h };
+
+    return shape && !art ? { ...box, shape } : box;
+  };
   const main = devices.filter((d) => !SHELF_KINDS.includes(d.kind));
   const shelf = devices.filter((d) => SHELF_KINDS.includes(d.kind));
   const kindOf = new Map(main.map((d) => [d.id, d.kind]));
@@ -182,15 +250,15 @@ export function layoutBench(
   const ranks = [...new Set(rank.values())].sort((p, q) => p - q);
   const columns = ranks.map((r) => main.filter((d) => rank.get(d.id) === r));
   // Column widths from the widest device; each column centred on the tallest one
-  const colW = columns.map((list) => Math.max(...list.map((d) => deviceSize(d.kind)[0])));
-  const colH = columns.map((list) => list.reduce((t, d) => t + deviceSize(d.kind)[1], 0) + Math.max(0, list.length - 1) * ROW_GAP);
+  const colW = columns.map((list) => Math.max(...list.map((d) => sizeOf(d)[0])));
+  const colH = columns.map((list) => list.reduce((t, d) => t + sizeOf(d)[1], 0) + Math.max(0, list.length - 1) * ROW_GAP);
   const mainH = Math.max(0, ...colH);
   let x = 0;
   columns.forEach((list, c) => {
     let y = (mainH - colH[c]) / 2;
     for (const d of list) {
-      const [w, hgt] = deviceSize(d.kind);
-      boxes.set(d.id, { id: d.id, kind: d.kind, x: x + (colW[c] - w) / 2, y, w, h: hgt });
+      const [w, hgt] = sizeOf(d);
+      boxes.set(d.id, boxFor(d, x + (colW[c] - w) / 2, y, w, hgt));
       y += hgt + ROW_GAP;
     }
     x += colW[c] + COL_GAP;
@@ -202,15 +270,24 @@ export function layoutBench(
   let sy = mainH + (main.length > 0 ? SHELF_GAP : 0);
   let rowH = 0;
   for (const d of shelf) {
-    const [w, hgt] = deviceSize(d.kind);
+    const [w, hgt] = sizeOf(d);
     if (sx > 0 && sx + w > shelfW) {
       sx = 0;
       sy += rowH + ROW_GAP;
       rowH = 0;
     }
-    boxes.set(d.id, { id: d.id, kind: d.kind, x: sx, y: sy, w, h: hgt });
+    boxes.set(d.id, boxFor(d, sx, sy, w, hgt));
     sx += w + COL_GAP;
     rowH = Math.max(rowH, hgt);
+  }
+  const placed = new Map<string, { x: number; y: number }>();
+  for (const box of boxes.values()) {
+    const o = overrides.get(box.id);
+    if (o) {
+      box.x = o.x;
+      box.y = o.y;
+    }
+    placed.set(box.id, { x: box.x, y: box.y });
   }
   for (const box of boxes.values()) {
     const facing = (portId: string): 'left' | 'right' | undefined => {
@@ -220,10 +297,74 @@ export function layoutBench(
       if (!other || other.id === box.id) return undefined;
       return other.x + other.w / 2 < box.x + box.w / 2 ? 'left' : 'right';
     };
-    placePorts(box, portsOf(box.id), ports, facing);
+    if (!placeArtPorts(box, portsOf(box.id), ports, facing)) placePorts(box, portsOf(box.id), ports, facing);
+  }
+  const parent = seatMatings(boxes, ports, seatLinks);
+
+  return { boxes, ports, bounds: fitBounds(boxes), placed, parent };
+}
+
+/** Kinds that bend: they bridge a gap with drawn cable, so nothing is ever seated through them */
+const FLEXIBLE: readonly HamDeviceKind[] = ['coax', 'dc-lead'];
+
+/**
+ * Parts that plug straight into each other sit together: the dongle hangs off the laptop's USB port, the adapter
+ * sits on the dongle's SMA jack. In each group of directly mated parts the largest stays where it was put and every
+ * other part is slid (box and port spots) so its connector meets the one it is plugged into, outward from the
+ * largest. Returns who holds whom. Positions stay derived from the art connector data and the live matings.
+ */
+export function seatMatings(boxes: Map<string, DeviceBox>, ports: Map<string, PortSpot>, links: readonly Link[]): Map<string, SeatLink> {
+  const rigid = (id: string): boolean => {
+    const b = boxes.get(id);
+
+    return !!b && !FLEXIBLE.includes(b.kind);
+  };
+  const adj = new Map<string, { other: string; own: string; host: string; connId: string }[]>();
+  for (const l of links) {
+    if (l.a.deviceId === l.b.deviceId || !rigid(l.a.deviceId) || !rigid(l.b.deviceId)) continue;
+    const id = l.id ?? `${l.a.deviceId}.${l.a.portId}~${l.b.deviceId}.${l.b.portId}`;
+    adj.set(l.a.deviceId, [...(adj.get(l.a.deviceId) ?? []), { other: l.b.deviceId, own: l.a.portId, host: l.b.portId, connId: id }]);
+    adj.set(l.b.deviceId, [...(adj.get(l.b.deviceId) ?? []), { other: l.a.deviceId, own: l.b.portId, host: l.a.portId, connId: id }]);
+  }
+  const area = (id: string): number => {
+    const b = boxes.get(id) as DeviceBox;
+
+    return b.w * b.h;
+  };
+  const parent = new Map<string, SeatLink>();
+  const done = new Set<string>();
+  // Largest parts first, so each group grows out from its largest member
+  const order = [...adj.keys()].sort((p, q) => area(q) - area(p) || (p < q ? -1 : 1));
+  for (const root of order) {
+    if (done.has(root)) continue;
+    done.add(root);
+    const queue = [root];
+    while (queue.length > 0) {
+      const at = queue.shift() as string;
+      for (const e of adj.get(at) ?? []) {
+        if (done.has(e.other)) continue;
+        // e.own is at's connector, e.host the child's: the child slides so its connector meets at's
+        const host = ports.get(portKey(at, e.own));
+        const own = ports.get(portKey(e.other, e.host));
+        const box = boxes.get(e.other);
+        if (!host || !own || !box) continue;
+        done.add(e.other);
+        const dx = host.x - own.x;
+        const dy = host.y - own.y;
+        box.x += dx;
+        box.y += dy;
+        for (const spot of ports.values()) {
+          if (spot.deviceId !== e.other) continue;
+          spot.x += dx;
+          spot.y += dy;
+        }
+        parent.set(e.other, { parentId: at, connId: e.connId, own: e.host, host: e.own });
+        queue.push(e.other);
+      }
+    }
   }
 
-  return { boxes, ports, bounds: fitBounds(boxes) };
+  return parent;
 }
 
 /** Content bounds plus padding, never smaller than a minimum so a two-device bench is not blown up */

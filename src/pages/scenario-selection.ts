@@ -4,6 +4,7 @@ import { getReleaseStage, renderReleaseCallout } from '@app/campaigns/release-st
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs, qsa } from '@app/engine/utils/query-selector';
+import { ExperimentCodeField } from '@app/experiments/experiment-code-field';
 import { Logger } from '@app/logging/logger';
 import { campaignEpilogue, campaignFinale } from '@app/presentation/campaign-epilogue';
 import { type SceneData, SceneModal } from '@app/presentation/scene-modal';
@@ -37,6 +38,7 @@ export class ScenarioSelectionPage extends BasePage {
   id = 'scenario-selection-page';
   private static instance_: ScenarioSelectionPage;
   private readonly scenarioCheckpoints_: Map<string, boolean> = new Map();
+  private experimentCodeField_: ExperimentCodeField | null = null;
   /** Scenarios with completedAt set - used for prerequisite checks (ever completed) */
   private completedScenarioIds_: string[] = [];
   /** Scenarios with score > 0 - used for UI display (currently showing as completed) */
@@ -277,6 +279,22 @@ export class ScenarioSelectionPage extends BasePage {
     const briefing = detail.querySelector('.selection-briefing');
     if (briefing) briefing.scrollTop = scroll;
     this.attachScenarioCardListeners_();
+    this.attachExperimentCodeField_(detail, scenario);
+  }
+
+  /**
+   * The discreet "Enter experiment code" field under a sandbox's actions. One instance per page,
+   * re-attached after each re-render so a half-typed code survives a progress refresh. Checking a
+   * code changes nothing; Start opens `/experiment/CODE`, which leaves the sandbox save alone.
+   */
+  private attachExperimentCodeField_(detail: HTMLElement, scenario: ScenarioData | undefined): void {
+    const actions = detail.querySelector<HTMLElement>('.selection-actions');
+    if (!actions || scenario?.missionType !== 'Sandbox') return;
+    this.experimentCodeField_ ??= new ExperimentCodeField({
+      replaceNotice: 'Opens a separate bench. Your sandbox, saves and campaign progress stay as they are.',
+      onStart: (_experiment, code) => Router.getInstance().navigate(`/experiment/${code}`, { experimentConfirmed: true }),
+    });
+    actions.append(this.experimentCodeField_.element);
   }
 
   private handleSelection_(event: Event): void {

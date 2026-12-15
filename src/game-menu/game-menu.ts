@@ -87,6 +87,12 @@ export class GameMenu {
 
   openMenu(): void {
     if (this.reporting_) return;
+    if (/^\/experiment(\/|$)/u.test(location.pathname)) {
+      // An experiment session has no mission to pause, restart or leave: the watch's Pause opens only the sound and display settings
+      this.openSettings();
+
+      return;
+    }
     if (!this.inMission_() && !this.inSelection_()) return;
     this.settingsFromPause_ = true;
     this.open_('pause');

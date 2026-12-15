@@ -41,3 +41,9 @@
   .ham-console-body { grid-template-columns: 1fr; }
   .ham-console-controls { order: 2; }
 }
+.ham-console-sources .ham-console-experiment { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.ham-console-sources .ham-console-experiment .ham-console-menu-btn { margin-left: 0; }
+.ham-console-sources .ham-console-experiment + .ham-console-menu-btn { margin-left: 4px; }
+.ham-console-experiment__ask { display: flex; align-items: center; gap: 4px; }
+.ham-console-experiment__question { color: #111; font: 12px Verdana, sans-serif; }
+.ham-console-sources .ham-console-experiment__yes { color: #fff; background: #7a1d1d; border-color: #c46a6a #3a0d0d #3a0d0d #c46a6a; }

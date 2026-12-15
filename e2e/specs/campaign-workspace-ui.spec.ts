@@ -121,16 +121,19 @@ test('C3 exposes a dedicated, working SDR workspace', async ({ page, missionCont
   await page.keyboard.press('Escape');
   await expect(pauseMenu).toHaveCount(0);
   // Escape while holding equipment puts it down first; the next Escape pauses
-  await page.getByTestId('ham-bench-dev-sdr').dispatchEvent('click');
-  await expect(page.locator('.immersive-view[open]')).toBeVisible();
+  // A click only selects; a double-click opens the close-up over the bench, and the bench does not move
+  const sdrBox = await page.getByTestId('ham-bench-dev-sdr').boundingBox();
+  await page.getByTestId('ham-bench-dev-sdr').dispatchEvent('dblclick');
+  await expect(page.getByTestId('ham-station-side')).toBeVisible();
+  expect(await page.getByTestId('ham-bench-dev-sdr').boundingBox()).toEqual(sdrBox);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.immersive-view[open]')).toHaveCount(0);
+  await expect(page.getByTestId('ham-station-side')).toBeHidden();
   await expect(pauseMenu).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(pauseMenu).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(pauseMenu).toHaveCount(0);
-  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('click');
+  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
   await page.getByTestId('ham-open-sdr').click();
   await expect(page.getByRole('dialog', { name: 'Laptop', exact: true })).toBeVisible();
   const console = page.getByTestId('ham-sdr-console');

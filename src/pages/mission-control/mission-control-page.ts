@@ -173,8 +173,9 @@ export class MissionControlPage extends BasePage {
     this.tabbedCanvas_ = new TabbedCanvas('tabbed-canvas-container');
     this.openHamStation_();
 
-    // Initialize progress save manager
-    this.initProgressSaveManager_();
+    // Initialize progress save manager. An experiment session saves nothing: no checkpoint,
+    // no completion handler, no periodic or pagehide save.
+    if (!this.navigationOptions_.experiment) this.initProgressSaveManager_();
 
     // Initialize equipment and objectives asynchronously
     void this.initializeAsync_().catch((error) => {
@@ -234,12 +235,18 @@ export class MissionControlPage extends BasePage {
     AlarmService.getInstance();
     SoundEvents.start();
 
-    // Load checkpoint from backend and write to local storage (before sync)
-    await this.loadCheckpointIfExists_();
-    if (this.disposed_) return;
+    if (this.navigationOptions_.experiment) {
+      // Experiment: authored state only. Never read or write the shared equipment store
+      // (__APP_STORE__) or a checkpoint; just let the equipment UIs read their own state.
+      SimulationManager.getInstance().sync();
+    } else {
+      // Load checkpoint from backend and write to local storage (before sync)
+      await this.loadCheckpointIfExists_();
+      if (this.disposed_) return;
 
-    // Sync equipment with storage - will read checkpoint state from local storage if loaded
-    syncEquipmentWithStore(null, this.groundStations_);
+      // Sync equipment with storage - will read checkpoint state from local storage if loaded
+      syncEquipmentWithStore(null, this.groundStations_);
+    }
 
     // Constellation scenarios: hold the loading screen until the propagation worker
     // has delivered the first grid points (no-op for scenarios without constellations)
@@ -256,11 +263,12 @@ export class MissionControlPage extends BasePage {
     SimClock.resume('loading');
     MenuMusic.getInstance().setActive(false);
     SoundEvents.arm(ScenarioManager.getInstance().settings.groundStations);
+    this.navigationOptions_.experiment?.onReady();
   }
 
   protected override async prepareMissionOpening_(): Promise<boolean> {
     if (this.disposed_) return false;
-    if (this.navigationOptions_.continueFromCheckpoint || ScenarioManager.getInstance().data.number === 0) return true;
+    if (this.navigationOptions_.experiment || this.navigationOptions_.continueFromCheckpoint || ScenarioManager.getInstance().data.number === 0) return true;
     const opening = missionOpening(ScenarioManager.getInstance().data);
     if (!opening) return true;
     const returnPath = /^\/campaigns\/[^/]+/u.exec(globalThis.location.pathname)?.[0] ?? '/';

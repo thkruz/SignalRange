@@ -52,6 +52,11 @@ const config: rspack.Configuration = {
     path: path.resolve(__dirname, 'dist'),
     clean: true,
     publicPath: '/',
+    // An AudioWorkletGlobalScope has no importScripts, so a worklet chunk must carry every module it needs.
+    // With chunk loading on, the dev server's client entries land in a separate vendor chunk the worklet
+    // can never load, and the processor never registers. With it off, no worker or worklet can load a
+    // split chunk either, so optimization.splitChunks below keeps every worker entry chunk whole.
+    workerChunkLoading: false,
   },
   resolve: {
     extensions: ['.ts', '.js'],
@@ -69,6 +74,9 @@ const config: rspack.Configuration = {
   // matching keeptrack; dev keeps the reference for debuggability.
   devtool: isProduction ? 'hidden-source-map' : 'source-map',
   module: {
+    // Bundle `context.audioWorklet.addModule(new URL(...))` targets as separate worklet chunks
+    // (the FM receiver worklet, src/ham/audio/fm-receiver-audio.ts). The variable must be named `context`.
+    parser: { javascript: { worker: ['*context.audioWorklet.addModule()', '...'] } },
     rules: [
       {
         // Rust/SWC transpile, no type-check: `pnpm run typecheck` (tsgo) owns
@@ -187,7 +195,12 @@ const config: rspack.Configuration = {
       ],
     }),
   ],
-  optimization: isProduction
+  optimization: {
+    // Default 'async' splitting, minus worker and worklet entry chunks (the async chunks that carry their own
+    // runtime). With workerChunkLoading off they cannot load a split-out chunk: the propagation worker's
+    // shared ootk vendor chunk was never fetched, so the worker never started.
+    splitChunks: { chunks: (chunk) => !chunk.canBeInitial() && !chunk.hasRuntime() },
+    ...(isProduction
     ? {
       minimizer: [
         new rspack.SwcJsMinimizerRspackPlugin({
@@ -199,7 +212,8 @@ const config: rspack.Configuration = {
         new rspack.LightningCssMinimizerRspackPlugin({}),
       ],
     }
-    : undefined,
+    : {}),
+  },
   // Persistent filesystem cache makes local rebuilds near-instant. Skipped in
   // CI, where a cold runner would write a cache it never reads.
   cache: process.env.CI
@@ -215,6 +229,10 @@ const config: rspack.Configuration = {
         directory: 'node_modules/.cache/rspack',
       },
     },
+  // Dev lazy compilation builds a module (the receiver worklet entry, dynamic imports) when first requested. That
+  // rebuild gives the worklet chunk a new hash after the page already holds the first build's name, so the
+  // request fell through to the HTML fallback and audio failed on every cold start (observed 5 of 5).
+  lazyCompilation: false,
   devServer: {
     static: {
       directory: path.join(__dirname, 'public'),
@@ -226,8 +244,10 @@ const config: rspack.Configuration = {
       rewrites: [
         // Don't redirect auth callback - serve the actual HTML file
         { from: /^\/auth\/callback/u, to: '/auth/callback.html' },
-        // All other routes go to index.html
-        { from: /./u, to: '/index.html' },
+        // Extensionless routes go to index.html. A path with a file extension (a stale hashed chunk, a missing
+        // hot-update manifest) is NOT rewritten: it must 404, because HTML answered for a JS module shows up as
+        // "Unexpected token '<'" in the HMR client and a MIME error in addModule.
+        { from: /^[^.]*$/u, to: '/index.html' },
       ],
     },
     liveReload: false,

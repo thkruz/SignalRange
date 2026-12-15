@@ -112,8 +112,9 @@ fixtureTest('C3 ham-tech S1: picking up a bench device closes the brief window',
   await page.locator('[data-field-kit="logbook"]').click();
   await page.locator('.field-kit-sheets [data-field-mission="brief"]').click();
   await expect(page.locator('#draggable-html-box-mission-brief')).toBeVisible();
-  // Click a device on the bench (the SVG hit layer): the station equipment view opens and the brief goes
-  await page.locator('.ham-station-scene g.bench-dev[data-dev]').first().click();
-  await expect(page.locator('.immersive-view[open]')).toHaveCount(1);
+  // Inspect a device on the bench (double-click on the SVG hit layer; a single click only selects): the
+  // close-up opens over the bench drawing (in the tab, not an ImmersiveView dialog) and the brief goes
+  await page.locator('.ham-station-scene g.bench-dev[data-dev]').first().dblclick();
+  await expect(page.locator('.is-inspecting')).toHaveCount(1);
   await expect(page.locator('#draggable-html-box-mission-brief')).toBeHidden();
 });

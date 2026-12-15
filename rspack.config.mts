@@ -54,7 +54,8 @@ const config: rspack.Configuration = {
     publicPath: '/',
     // An AudioWorkletGlobalScope has no importScripts, so a worklet chunk must carry every module it needs.
     // With chunk loading on, the dev server's client entries land in a separate vendor chunk the worklet
-    // can never load, and the processor never registers.
+    // can never load, and the processor never registers. With it off, no worker or worklet can load a
+    // split chunk either, so optimization.splitChunks below keeps every worker entry chunk whole.
     workerChunkLoading: false,
   },
   resolve: {
@@ -194,7 +195,12 @@ const config: rspack.Configuration = {
       ],
     }),
   ],
-  optimization: isProduction
+  optimization: {
+    // Default 'async' splitting, minus worker and worklet entry chunks (the async chunks that carry their own
+    // runtime). With workerChunkLoading off they cannot load a split-out chunk: the propagation worker's
+    // shared ootk vendor chunk was never fetched, so the worker never started.
+    splitChunks: { chunks: (chunk) => !chunk.canBeInitial() && !chunk.hasRuntime() },
+    ...(isProduction
     ? {
       minimizer: [
         new rspack.SwcJsMinimizerRspackPlugin({
@@ -206,7 +212,8 @@ const config: rspack.Configuration = {
         new rspack.LightningCssMinimizerRspackPlugin({}),
       ],
     }
-    : undefined,
+    : {}),
+  },
   // Persistent filesystem cache makes local rebuilds near-instant. Skipped in
   // CI, where a cold runner would write a cache it never reads.
   cache: process.env.CI

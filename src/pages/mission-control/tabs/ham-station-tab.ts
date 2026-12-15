@@ -481,6 +481,8 @@ export class HamStationTab {
     this.root_.classList.toggle('is-inspecting', on);
     if (on) {
       this.putDown_();
+      // The close-up is a held view like any picked-up object, but not an ImmersiveView: take the brief window away here
+      missionItemBridge.closeBrief();
       this.closeup_.el.querySelector<HTMLElement>('button, [tabindex="0"], input, select')?.focus();
     }
   }

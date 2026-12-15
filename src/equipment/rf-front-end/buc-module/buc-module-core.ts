@@ -1,11 +1,12 @@
 import { type AmplifierModel, amplifierFromDatasheet, compressionDb, outputPowerDbm } from '@app/equipment/rf-front-end/amplifier-models';
-import { FreeRunDrift, LO_PHASE_NOISE_DBC_HZ } from '@app/equipment/rf-front-end/lo-reference';
+import { FreeRunDrift, LO_PHASE_NOISE_DBC_HZ, loErrorHz } from '@app/equipment/rf-front-end/lo-reference';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule, RFFrontEndModuleState } from '@app/equipment/rf-front-end/rf-front-end-module';
 import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dB, dBm, Hertz, IfFrequency, IfSignal, MHz, RfFrequency, RfSignal } from '@app/types';
+import { mixerSidebandFrequencyHz } from '@rftk';
 import { ThermalTrendLog } from '../thermal-trend';
 
 /** BUC thermal time constant (an outdoor unit's finned heatsink), s */
@@ -350,8 +351,10 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
     const effectiveLO = this.state.isExtRefLocked && this.isExtRefWarmedUp() ? loFrequencyHz : loFrequencyHz + this.state.frequencyError;
 
     // Mixer produces both sidebands
-    const upperSideband = effectiveLO + ifFrequency; // LO + IF
-    const lowerSideband = effectiveLO - ifFrequency; // LO - IF
+    // (rftk `mixerSidebandFrequencyHz`; a sideband at or below 0 Hz, or an IF of 0, is outside its domain and is never in band)
+    const mixes = effectiveLO > 0 && ifFrequency > 0;
+    const upperSideband = mixes ? mixerSidebandFrequencyHz({ ifHz: ifFrequency, loHz: effectiveLO, sideband: 'upper' }) : effectiveLO + ifFrequency; // LO + IF
+    const lowerSideband = mixes && effectiveLO > ifFrequency ? mixerSidebandFrequencyHz({ ifHz: ifFrequency, loHz: effectiveLO, sideband: 'lower' }) : effectiveLO - ifFrequency; // LO - IF
 
     // Bandpass filter selects the in-band signal
     const upperInBand = this.isInPassband_(upperSideband);
@@ -483,13 +486,13 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
 
     if (this.state.isExtRefLocked && this.isExtRefWarmedUp()) {
       this.drift_.stop();
-      this.state.frequencyError = this.rfFrontEnd_.gpsdoModule.fractionalFrequencyError() * loFrequencyHz;
+      this.state.frequencyError = loErrorHz(loFrequencyHz, this.rfFrontEnd_.gpsdoModule.fractionalFrequencyError());
       return;
     }
 
     this.drift_.start();
     this.drift_.step(dtS);
-    this.state.frequencyError = (this.drift_.ppm * loFrequencyHz) / 1e6;
+    this.state.frequencyError = loErrorHz(loFrequencyHz, this.drift_.ppm / 1e6);
   }
 
   /**

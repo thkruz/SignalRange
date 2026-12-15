@@ -88,8 +88,8 @@ class TestableAntennaCore extends AntennaCore {
     return (this as any).calculateAtmosphericLoss_(frequencyHz, elevationAngleDeg);
   }
 
-  public testCalculatePolarizationLoss(txPolarization: string | null, rxPolarization: string | null, polarizationAngle: number): number {
-    return this.calculatePolarizationLoss_(txPolarization, rxPolarization, polarizationAngle);
+  public testCalculateEirp(txPowerDbm: number, frequencyHz: number): number {
+    return (this as any).calculateEirp_(txPowerDbm, frequencyHz);
   }
 
   public testPolMismatchLoss(signalPol: 'H' | 'V' | 'RHCP' | 'LHCP', rxPol: 'linear' | 'circular', polarizationMismatch: Degrees): number {
@@ -993,21 +993,6 @@ describe('AntennaCore', () => {
       expect(lossKuband).toBeGreaterThan(lossCband);
       expect(lossKaband).toBeGreaterThan(lossKuband);
     });
-
-    it('should calculate zero polarization loss for matched polarization', () => {
-      const loss = antenna.testCalculatePolarizationLoss('H', 'H', 0);
-      expect(loss).toBe(0);
-    });
-
-    it('should calculate high loss for cross-polarization', () => {
-      const loss = antenna.testCalculatePolarizationLoss('H', 'V', 0);
-      expect(loss).toBe(20);
-    });
-
-    it('should return zero loss when polarization is null', () => {
-      const loss = antenna.testCalculatePolarizationLoss(null, 'H', 0);
-      expect(loss).toBe(0);
-    });
   });
 
   describe('antennaNoiseFloor', () => {
@@ -1521,14 +1506,48 @@ describe('AntennaCore', () => {
     });
   });
 
+  describe('rain fade for alarms (phase 51 FUND-FREQ-01)', () => {
+    it('is evaluated at the middle of the antenna receive band, not a band-letter table', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      antenna.state.rainRate_mmh = 25;
+      antenna.state.elevation = 30 as Degrees;
+      // Ka receive 17.7-20.2 GHz: the middle is 18.95 GHz (the table said 20 GHz, the middle of the whole Ka letter band)
+      antenna.config.band = 'Ka' as any;
+      antenna.config.minRxFrequency = 17.7e9 as Hertz;
+      antenna.config.maxRxFrequency = 20.2e9 as Hertz;
+      expect(antenna.rainAttenuationDb).toBe(antenna.rainAttenuation_dB(18.95e9));
+      expect(antenna.rainAttenuationDb).not.toBeCloseTo(antenna.rainAttenuation_dB(20e9), 2);
+      // A Q/V gateway labelled V receives 37.5-42.5 GHz (its V-band leg is the uplink, 47.2-51.4 GHz)
+      antenna.config.band = 'V' as any;
+      antenna.config.minRxFrequency = 37.5e9 as Hertz;
+      antenna.config.maxRxFrequency = 42.5e9 as Hertz;
+      expect(antenna.rainAttenuationDb).toBe(antenna.rainAttenuation_dB(40e9));
+    });
+  });
+
+  describe('displayed EIRP (phase 51 ANT-EIRP-01)', () => {
+    it('charges ice on the feed, as the radiated uplink does: EIRP = P - 30 + G - feed loss - ice', () => {
+      const f = 6.2e9;
+      const g = antenna.antennaGain_dBi(f as Hertz);
+      const feed = antenna.testFeedLossAt(f);
+      antenna.state.iceAccumulation_dB = 0;
+      expect(antenna.testCalculateEirp(40, f)).toBeCloseTo(10 + g - feed, 9);
+      antenna.state.iceAccumulation_dB = 2;
+      expect(antenna.testCalculateEirp(40, f)).toBeCloseTo(8 + g - feed, 9);
+    });
+  });
+
   describe('polMismatchLoss_dB_', () => {
     it('should calculate small loss for matched circular polarization when config is circular', () => {
       // Set config to circular polarization type
       const originalPolType = antenna.config.polType;
       antenna.config.polType = 'circular';
 
+      // Phase 51 ANT-POL-01: from the feed's purity, not a fixed 0.5 dB. Matched and opposite-hand efficiencies of
+      // an ideal circular wave sum to 1, so with X dB of opposite-hand loss the matched loss is -10 log(1 - 10^(-X/10))
+      const x = antenna.config.circularCrossPolLoss_dB ?? antenna.config.xpd_dB ?? 30;
       const loss = antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(0.5);
+      expect(loss).toBeCloseTo(-10 * Math.log10(1 - 10 ** (-x / 10)), 9);
 
       antenna.config.polType = originalPolType;
     });
@@ -1536,13 +1555,27 @@ describe('AntennaCore', () => {
     it('should calculate 3 dB loss for circular pol signal on linear antenna', () => {
       // Default config is linear, so RHCP/LHCP signals have 3 dB mismatch
       const loss = antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(3);
+      expect(loss).toBeCloseTo(10 * Math.log10(2), 9);
     });
 
     it('should calculate loss for linear polarization with skew', () => {
       const loss = antenna.testPolMismatchLoss('H', 'linear', 30 as Degrees);
       expect(loss).toBeGreaterThan(0);
       expect(loss).toBeLessThan(3); // cos(30°) gives ~1.25 dB
+    });
+
+    it('couples a skewed linear carrier as cos^2 + L sin^2 with L = 10^(-XPD/10) (DEV-ANT-12)', () => {
+      const xpd = antenna.config.xpd_dB ?? 30;
+      const skew = 87;
+      const c = Math.cos((skew * Math.PI) / 180);
+      const s = Math.sin((skew * Math.PI) / 180);
+      // Closed form (Malus's law with a cross-polar leakage floor). By hand for 87 deg and a 35 dB XPD:
+      // cos^2 = 0.002739, L sin^2 = 0.000316 * 0.997261 = 0.000315, sum 0.003054, loss 25.15 dB. The old form
+      // -20 log|cos| (25.62 dB, under the XPD cap) ignored the leakage and was 0.47 dB higher.
+      const expected = -10 * Math.log10(c * c + 10 ** (-xpd / 10) * s * s);
+      const loss = antenna.testPolMismatchLoss('H', 'linear', skew as Degrees);
+      expect(loss).toBeCloseTo(expected, 9);
+      expect(loss).toBeLessThan(-20 * Math.log10(c) - 0.05);
     });
 
     it('should limit loss to XPD floor for extreme skew', () => {
@@ -2447,13 +2480,35 @@ describe('AntennaCore', () => {
       // Default config is linear
       antenna.config.polType = 'linear';
       const loss = antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(3);
+      expect(loss).toBeCloseTo(10 * Math.log10(2), 9);
     });
 
     it('should return small loss when antenna config is circular and receiving LHCP', () => {
       antenna.config.polType = 'circular';
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      // Handedness unset: a dual-circular feed, so LHCP arrives matched. 30 dB XPD: -10 log(0.999) = 4.3429 x 0.0010005 = 0.0043451 dB
+      antenna.config.xpd_dB = 30;
       const loss = antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees);
-      expect(loss).toBe(0.5);
+      expect(loss).toBeCloseTo(0.0043451, 6);
+    });
+
+    it('a single-hand feed loses its configured opposite-hand loss to the wrong hand and almost nothing to its own (phase 51 ANT-POL-01)', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      antenna.config.polType = 'circular';
+      antenna.config.circularCrossPolLoss_dB = 12;
+      antenna.state.circularHandedness = 'RHCP';
+      expect(antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees)).toBeCloseTo(12, 9);
+      // -10 log(1 - 10^-1.2) = -10 log(0.936904) = 0.2830 dB (was a fixed 0.5 dB)
+      expect(antenna.testPolMismatchLoss('RHCP', 'circular', 0 as Degrees)).toBeCloseTo(0.283, 3);
+    });
+
+    it('a single-hand feed with no opposite-hand loss configured falls back to its XPD, not 3 dB (phase 51 ANT-POL-01)', () => {
+      antenna.config = { ...antenna.config }; // the config object is shared module data: never mutate it in place
+      antenna.config.polType = 'circular';
+      antenna.config.circularCrossPolLoss_dB = undefined;
+      antenna.config.xpd_dB = 25;
+      antenna.state.circularHandedness = 'RHCP';
+      expect(antenna.testPolMismatchLoss('LHCP', 'circular', 0 as Degrees)).toBeCloseTo(25, 9);
     });
   });
 
@@ -2503,6 +2558,26 @@ describe('AntennaCore', () => {
 });
 
 describe('rain attenuation (phase 16 E5)', () => {
+  // ANT-RAIN-01. Expected values: D:/code/tmp/rftk-par/rain_check.py, an independent python reimplementation of
+  // P.838-3 eqs 2-5 (checked against the ITU SG3 ValEx fixture to 4e-15) and this model's path steps: slant =
+  // 2.5 km / sin(el), ground = slant cos(el), reduction = 1 / (1 + ground / (35 exp(-0.015 R))). R=25 mm/h, el=30, tilt 45.
+  it.each([
+    [40e9, 28.900055317728288],
+    [41.25e9, 29.908721903605414],
+    [42.5e9, 30.8873280256359],
+    [55e9, 39.019448099182846],
+  ])('uses the true frequency %d Hz up to 55 GHz (no 40 GHz cap)', (f, expected) => {
+    const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER);
+    antenna.updateRainRate(25);
+    expect(antenna.rainAttenuation_dB(f, 30, 45)).toBeCloseTo(expected, 6);
+  });
+
+  it('throws above the 55 GHz limit of the slant-path method', () => {
+    const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER);
+    antenna.updateRainRate(25);
+    expect(() => antenna.rainAttenuation_dB(56e9, 30, 45)).toThrow(RangeError);
+  });
+
   it('is zero when dry and grows with rain rate', () => {
     const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER);
     expect(antenna.rainAttenuation_dB(12e9, 30)).toBe(0);
@@ -2621,5 +2696,55 @@ describe('weather alarms keep one label for their life (nats-r4-s17-F3)', () => 
     });
 
     expect(labels).toEqual(['ICE ON FEED', 'ICE ON FEED', 'ICE ON FEED']);
+  });
+});
+
+describe('rain attenuation: elevation and sub-GHz handling (ANT-RAIN-01)', () => {
+  // Expected values: D:/code/tmp/rain-elev/ref.py, an independent python implementation of P.838-3 eqs 2-5 and this
+  // model's path steps with the P.618-14 step 2 slant length (curved earth, Re 8500 km, below 5 deg).
+  // R = 25 mm/h, 12 GHz, tilt 45, rain height 2.5 km.
+  const make = () => {
+    const antenna = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_4M_LEO_TRACKER);
+    antenna.updateRainRate(25);
+    return antenna;
+  };
+
+  it.each([
+    [0.1, 21.069038723959775],
+    [1, 19.315224707003672],
+    [4.99, 12.82271733391733],
+    [5, 12.922692913192071],
+    [5.01, 12.911027924422077],
+    [90, 2.464205356740759],
+  ])('elevation %f deg uses the true path (no 5 deg floor)', (el, expected) => {
+    expect(make().rainAttenuation_dB(12e9, el, 45)).toBeCloseTo(expected, 6);
+  });
+
+  it('steps by +0.87 percent (0.111 dB at 12 GHz) going from the curved to the flat form at 5 deg', () => {
+    // python: curved form at 5 deg 12.811444037338918 dB, flat form 12.922692913192071 dB. The 1.9 percent step in
+    // slant length is softened by the finite-cell reduction.
+    const at5 = make().rainAttenuation_dB(12e9, 5, 45);
+    const below = make().rainAttenuation_dB(12e9, 5 - 1e-9, 45);
+    expect(at5 - below).toBeCloseTo(0.11124887585315335, 6);
+    expect(below).toBeCloseTo(12.811444037338918, 5);
+  });
+
+  it.each([
+    [144e6, 0],
+    [440e6, 0],
+    [999e6, 0],
+    [1e9, 0.0022430657266313977],
+  ])('%d Hz at 30 deg: 0 below 1 GHz, the P.838 value from 1 GHz', (f, expected) => {
+    expect(make().rainAttenuation_dB(f, 30, 45)).toBeCloseTo(expected, 8);
+  });
+
+  it('is 0 at or below the horizon (no signal path), not a clamped low-elevation value', () => {
+    for (const el of [0, -0.5, -10]) {
+      expect(make().rainAttenuation_dB(12e9, el, 45)).toBe(0);
+    }
+  });
+
+  it('throws above 90 deg elevation (rftk domain) rather than clamping', () => {
+    expect(() => make().rainAttenuation_dB(12e9, 91, 45)).toThrow();
   });
 });

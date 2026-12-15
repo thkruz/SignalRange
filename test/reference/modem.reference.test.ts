@@ -12,7 +12,8 @@
  * Gray 16QAM needs about 13.4 dB Eb/N0 for 1e-5 (Proakis, Digital
  * Communications, 5th ed., Fig. 4.3-8).
  *
- * ADC: an ideal N-bit quantizer's SNR for a full-scale sine is 6.02 N + 1.76 dB
+ * ADC: an ideal N-bit quantizer's SNR for a full-scale sine is 6.0206 N + 1.7609 dB
+ * (20 log10(2) N + 10 log10(1.5); 8 bit: 48.1648 + 1.7609 = 49.9257 dB)
  * over the Nyquist band (Kester, "Taking the Mystery out of the Infamous
  * Formula", ADI MT-001). Clipping: a hard-clipped Gaussian's output is
  * a x + d with a the Bussgang gain and d uncorrelated distortion; the test
@@ -169,11 +170,11 @@ describe('IQ constellation scatter', () => {
 });
 
 describe('ADC quantization and clipping', () => {
-  referenceCase('quantization SNR of a full-scale sine over the Nyquist band = 6.02 N + 1.76 dB (8 bits: 49.92 dB)', undefined, () => {
+  referenceCase('quantization SNR of a full-scale sine over the Nyquist band = 20 log10(2) N + 10 log10(1.5) dB (8 bits: 49.9257 dB)', undefined, () => {
     const config = { targetLevel_dBFS: -8, clipThreshold_dBFS: -2, quantizationThreshold_dBFS: -20, fullScale_dBm: -22, enob: 8, sampleRate_Hz: 200e6 } as const;
-    expectWithinAbs(10 * Math.log10(quantizationSnrLinear(0, 100e6, config as never)), 6.02 * 8 + 1.76, 1e-9);
+    expectWithinAbs(10 * Math.log10(quantizationSnrLinear(0, 100e6, config as never)), 49.9257119, 1e-6);
     // A carrier occupying a tenth of the Nyquist band sees a tenth of the noise
-    expectWithinAbs(10 * Math.log10(quantizationSnrLinear(0, 10e6, config as never)), 6.02 * 8 + 1.76 + 10, 1e-9);
+    expectWithinAbs(10 * Math.log10(quantizationSnrLinear(0, 10e6, config as never)), 49.9257119 + 10, 1e-6);
   });
 
   referenceCase('clipping distortion of a Gaussian composite matches a numerical Bussgang integral', undefined, () => {

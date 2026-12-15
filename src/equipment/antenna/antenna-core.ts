@@ -20,6 +20,21 @@ import { candidateSatellites } from '@app/simulation/sim-queries';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
+import {
+  apertureGainDbi,
+  axialRatioFromOppositeHandLossDb,
+  blockageEfficiency,
+  circularPolarizationLossDb,
+  dishPatternGainDbi,
+  eirpDbw,
+  firstSidelobeLevelDbi,
+  halfPowerBeamwidthDeg,
+  linearOnCircularLossDb,
+  linearPolarizationLossWithXpdDb,
+  rainSlantPathLengthKmP618,
+  ruzeEfficiency,
+  SPEED_OF_LIGHT_M_PER_S,
+} from '@rftk';
 import { Degrees } from 'ootk';
 import { rainTiltDeg, specificRainDbPerKm } from '../../simulation/rain-loss';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
@@ -219,9 +234,9 @@ export interface AntennaState {
 export abstract class AntennaCore extends BaseEquipment {
   /** Mean rain height above the station for the mid/high-latitude sites in play, km */
   private static readonly RAIN_HEIGHT_KM = 2.5;
+  private static readonly RAIN_MAX_FREQUENCY_GHZ = 55;
+  private static readonly RAIN_MIN_FREQUENCY_GHZ = 1;
   /** Representative frequency per band for the rain-fade alarm */
-  private static readonly BAND_CENTRE_HZ: Record<string, number> = { VHF: 0.15e9, UHF: 0.44e9, L: 1.5e9, S: 2.2e9, C: 4e9, X: 7.5e9, Ku: 12e9, Ka: 20e9, Q: 40e9, V: 40e9 };
-
   /** Current antenna state */
   state: AntennaState;
   protected lastRenderState: AntennaState;
@@ -1394,7 +1409,7 @@ export abstract class AntennaCore extends BaseEquipment {
     const beaconFreq =
       typeof lnb.calculateIfFrequency === 'function'
         ? (lnb.calculateIfFrequency(this.state.beaconFrequencyHz as RfFrequency) as number)
-        : lnb.state.loFrequency * 1e6 - this.state.beaconFrequencyHz;
+        : Math.abs(lnb.state.loFrequency * 1e6 - this.state.beaconFrequencyHz);
     const searchBw = this.state.beaconSearchBwHz;
 
     // Find signals within beacon search bandwidth (use AGC output for consistency with spectrum analyzer)
@@ -1514,12 +1529,25 @@ export abstract class AntennaCore extends BaseEquipment {
       return 0;
     }
 
-    const fGHz = Math.min(40, Math.max(1, f_Hz / 1e9));
-    const elevation = Math.min(90, Math.max(5, elevation_deg));
-    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation, tilt_deg);
-    const elRad = (elevation * Math.PI) / 180;
-    const slantKm = AntennaCore.RAIN_HEIGHT_KM / Math.sin(elRad);
-    const groundKm = slantKm * Math.cos(elRad);
+    // Below the horizon no signal is received (orbital satellites return no view, legacy ones are skipped at
+    // el <= 0), so there is no path to attenuate: 0 dB, not a clamp to some low elevation.
+    if (!(elevation_deg > 0)) {
+      return 0;
+    }
+
+    // P.618 slant-path method is valid to 55 GHz (ANT-RAIN-01); no carrier in the repo is above it.
+    if (f_Hz / 1e9 > AntennaCore.RAIN_MAX_FREQUENCY_GHZ) {
+      throw new RangeError(`rain attenuation is defined to ${AntennaCore.RAIN_MAX_FREQUENCY_GHZ} GHz, got ${f_Hz / 1e9} GHz`);
+    }
+    // Below the P.838-3 1 GHz floor the loss is taken as 0 (DEV-PROP-03 treats gas the same way; rftk stays strict).
+    if (f_Hz > 0 && f_Hz / 1e9 < AntennaCore.RAIN_MIN_FREQUENCY_GHZ) {
+      return 0;
+    }
+    const fGHz = f_Hz / 1e9;
+    const gamma_dB_km = specificRainDbPerKm(fGHz, R, elevation_deg, tilt_deg);
+    // P.618-14 step 2 slant length (flat earth from 5 deg, curved earth below), at the authored rain height.
+    const slantKm = rainSlantPathLengthKmP618({ rainHeightAboveStationKm: AntennaCore.RAIN_HEIGHT_KM, elevationDeg: elevation_deg });
+    const groundKm = slantKm * Math.cos((elevation_deg * Math.PI) / 180);
     const reduction = 1 / (1 + groundKm / (35 * Math.exp(-0.015 * R)));
 
     return gamma_dB_km * slantKm * reduction;
@@ -1540,9 +1568,13 @@ export abstract class AntennaCore extends BaseEquipment {
       : this.feedRainTiltDeg_();
   }
 
-  /** Rain attenuation at this antenna's band centre and current elevation (for alarms and displays). */
+  /**
+   * Rain attenuation at the middle of this antenna's receive band and its current elevation (for alarms and
+   * displays). Phase 51 FUND-FREQ-01: was a band-letter table (V at 40 GHz, Ka at 20 GHz) that ignored what the
+   * antenna actually receives.
+   */
   get rainAttenuationDb(): number {
-    return this.rainAttenuation_dB(AntennaCore.BAND_CENTRE_HZ[this.config.band] ?? 12e9);
+    return this.rainAttenuation_dB(this.noiseReferenceHz);
   }
 
   // ========================================================================
@@ -2306,6 +2338,16 @@ export abstract class AntennaCore extends BaseEquipment {
     this.updateRxSignals_();
   }
 
+  /**
+   * The carrier's C/N in its own bandwidth reaches the detection floor. A CW tone (zero bandwidth) has no noise
+   * bandwidth to compare against: it is carried, as the receiver's carrier gate does, while it has power.
+   */
+  private static clearsDetectionFloor_(sig: RfSignal, noiseK: number): boolean {
+    if (sig.bandwidth === 0) return (sig.power as number) > Number.NEGATIVE_INFINITY;
+
+    return (sig.power as number) - thermalNoiseDbm(noiseK, sig.bandwidth as number) >= AntennaCore.RX_DETECTION_FLOOR_DB;
+  }
+
   private updateRxSignals_() {
     // Get visible signals from the satellite and apply propagation effects,
     // then add any terrestrial emitters this antenna can hear (E1). Both go
@@ -2314,7 +2356,7 @@ export abstract class AntennaCore extends BaseEquipment {
     const noiseK = this.systemNoise(this.noiseReferenceHz).systemK;
     let receivedSignals = this.rxSignals
       .map(({ sat, signal, view }) => this.applyPropagationEffects_(sat, signal, view))
-      .filter((sig) => (sig.power as number) - thermalNoiseDbm(noiseK, Math.max(1, sig.bandwidth as number)) >= AntennaCore.RX_DETECTION_FLOOR_DB)
+      .filter((sig) => AntennaCore.clearsDetectionFloor_(sig, noiseK))
       .concat(this.terrestrialRxSignals_());
 
     // Apply interference and adjacency logic
@@ -2561,41 +2603,6 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   /**
-   * Calculate polarization mismatch loss between transmit and receive polarizations
-   */
-  calculatePolarizationLoss_(txPolarization: string | null, rxPolarization: string | null, polarizationAngle: number): number {
-    // If either polarization is null, assume matched (0 dB loss)
-    if (!txPolarization || !rxPolarization) {
-      return 0;
-    }
-
-    // Perfect match with no skew
-    if (txPolarization === rxPolarization && polarizationAngle === 0) {
-      return 0;
-    }
-
-    // Cross-polarization (H vs V, LHCP vs RHCP)
-    const isCrossPolarized =
-      (txPolarization === 'H' && rxPolarization === 'V') ||
-      (txPolarization === 'V' && rxPolarization === 'H') ||
-      (txPolarization === 'LHCP' && rxPolarization === 'RHCP') ||
-      (txPolarization === 'RHCP' && rxPolarization === 'LHCP');
-
-    if (isCrossPolarized) {
-      return 20; // 20 dB loss for cross-polarization
-    }
-
-    // Polarization loss due to skew (linear polarizations only)
-    if ((txPolarization === 'H' || txPolarization === 'V') && (rxPolarization === 'H' || rxPolarization === 'V')) {
-      const polarizationRad = (Math.abs(polarizationAngle) * Math.PI) / 180;
-      const polarizationLoss = -20 * Math.log10(Math.cos(polarizationRad));
-      return polarizationLoss;
-    }
-
-    return 0;
-  }
-
-  /**
    * The frequency the RF metrics are quoted at (phase 27, r2-s11-F2): the
    * tracked beacon of the target satellite, the frequency the ACU's tracking
    * receiver is tuned to, when it is in the receive band. Otherwise midband.
@@ -2665,9 +2672,13 @@ export abstract class AntennaCore extends BaseEquipment {
     // Convert dBm to dBW: dBW = dBm - 30
     const txPowerDbW = (txPowerDbm as number) - 30;
 
-    // EIRP = Pt + Gt - feed losses
-    // Note: Polarization loss is NOT included in EIRP (it's a path/receive-side metric)
-    return txPowerDbW + antennaGain - feedLoss;
+    // EIRP = Pt + Gt - feed-side losses, ice on the feed included as the radiated uplink charges it
+    // (phase 51 ANT-EIRP-01). Rain is path loss and polarization a receive-side match: neither is in EIRP.
+    const lossesDb = feedLoss + this.state.iceAccumulation_dB;
+    // rftk eirpDbw needs finite inputs; a dead transmitter (-Infinity dBW) keeps -Infinity
+    return Number.isFinite(txPowerDbW) && Number.isFinite(antennaGain) && lossesDb >= 0
+      ? eirpDbw({ txPowerDbw: txPowerDbW, antennaGainDbi: antennaGain, lossesDb })
+      : txPowerDbW + antennaGain - lossesDb;
   }
 
   /**
@@ -2689,15 +2700,13 @@ export abstract class AntennaCore extends BaseEquipment {
    */
   private apertureEfficiency_(f_Hz: number): number {
     const base = Math.max(0.01, Math.min(0.95, this.config.efficiency ?? 0.65));
-    const lambda = 3e8 / f_Hz;
 
-    // Ruze: η_surface = exp(-(4πσ/λ)²)
-    const sigma = this.config.surfaceRms_m ?? 0;
-    const eta_surface = Math.exp(-(((4 * Math.PI * sigma) / lambda) ** 2));
+    // Ruze: η_surface = exp(-(4πσ/λ)²) (rftk)
+    const eta_surface = ruzeEfficiency({ surfaceRmsM: this.config.surfaceRms_m ?? 0, frequencyHz: f_Hz });
 
-    // Blockage: simple (1 - ε)² approximation
+    // Blockage: (1 - ε)² (rftk); the 0.3 area clamp is SignalRange policy
     const eps = Math.max(0, Math.min(0.3, this.config.blockageFraction ?? 0));
-    const eta_block = (1 - eps) ** 2;
+    const eta_block = blockageEfficiency({ blockedAreaFraction: eps });
 
     return base * eta_surface * eta_block;
   }
@@ -2711,9 +2720,8 @@ export abstract class AntennaCore extends BaseEquipment {
       return this.config.fixedBeamwidth3dB_deg ?? 90;
     }
 
-    const k = this.config.kBeamConst ?? 70;
-    const lambda = 3e8 / f_Hz;
-    return (k * lambda) / this.config.diameter; // Result in degrees
+    // k = 70 is a documented approximation unless the config derives it from a datasheet (DEV-ANT-11)
+    return halfPowerBeamwidthDeg({ diameterM: this.config.diameter, frequencyHz: f_Hz, kFactorDeg: this.config.kBeamConst ?? 70 });
   }
 
   /**
@@ -2723,27 +2731,11 @@ export abstract class AntennaCore extends BaseEquipment {
    * ITU-R RR Appendix 8 near-in pattern.
    */
   private sidelobeParams_(f_Hz: number): { model: 'S580' | 'S465'; dOverLambda: number; g1: number } {
-    const dOverLambda = this.config.diameter / (3e8 / f_Hz);
+    const dOverLambda = (this.config.diameter * f_Hz) / SPEED_OF_LIGHT_M_PER_S;
     const model = this.config.patternModel ?? (dOverLambda > 50 ? 'S580' : 'S465');
-    return { model, dOverLambda, g1: 2 + 15 * Math.log10(Math.max(1, dOverLambda)) };
-  }
-
-  /**
-   * Co-polar sidelobe envelope, dBi, at theta degrees off axis:
-   * S.580-6: 29 - 25 log theta to 20 deg, -3.5 dBi to 26.3 deg, 32 - 25 log theta to 48 deg;
-   * S.465-6: 32 - 25 log theta to 48 deg; both -10 dBi beyond.
-   */
-  private static sidelobeEnvelope_dBi_(theta_deg: number, model: 'S580' | 'S465'): number {
-    const theta = Math.max(1e-3, theta_deg);
-    if (theta >= 48) {
-      return -10;
-    }
-    // (The standards' -10 dBi floor meets 32 - 25 log theta at 47.9 deg.)
-    if (model === 'S580') {
-      // -3.5 dBi from 20 deg until 32 - 25 log theta takes over at ~26.3 deg
-      return theta <= 20 ? 29 - 25 * Math.log10(theta) : Math.max(-10, Math.min(-3.5, 32 - 25 * Math.log10(theta)));
-    }
-    return Math.max(-10, 32 - 25 * Math.log10(theta));
+    // D/lambda below 1 is clamped (a dish smaller than a wavelength has no sidelobe plateau): SignalRange policy
+    const g1 = dOverLambda >= 1 ? firstSidelobeLevelDbi({ diameterM: this.config.diameter, frequencyHz: f_Hz }) : 2;
+    return { model, dOverLambda, g1 };
   }
 
   /**
@@ -2762,16 +2754,24 @@ export abstract class AntennaCore extends BaseEquipment {
   protected patternGain_dBi_(theta_deg: number, f_Hz: number): number {
     const Gmax = this.antennaGain_dBi(f_Hz as Hertz);
     const bw = this.beamwidth3dB_deg_(f_Hz);
-    const mainLobe = Gmax - 12 * (theta_deg / bw) ** 2;
 
     if (this.config.gainModel === 'fixed') {
+      const mainLobe = Gmax - 12 * (theta_deg / bw) ** 2;
       return Math.max(mainLobe, Gmax - (this.config.fixedFrontToBack_dB ?? 20));
     }
 
-    const { model, g1 } = this.sidelobeParams_(f_Hz);
-    const sidelobes = Math.min(g1, AntennaCore.sidelobeEnvelope_dBi_(theta_deg, model));
+    const { model } = this.sidelobeParams_(f_Hz);
+    // The 1e-3 deg floor on the envelope argument is SignalRange policy (rftk requires a positive angle)
+    const theta = theta_deg === 0 ? 0 : Math.max(1e-3, theta_deg);
 
-    return Math.min(Gmax, Math.max(mainLobe, sidelobes));
+    return dishPatternGainDbi({
+      peakGainDbi: Gmax,
+      offAxisDeg: theta,
+      beamwidthDeg: bw,
+      diameterM: this.config.diameter,
+      frequencyHz: f_Hz,
+      envelope: model === 'S580' ? 's580' : 's465',
+    });
   }
 
   /**
@@ -2779,27 +2779,28 @@ export abstract class AntennaCore extends BaseEquipment {
    * Combines feed XPD floor and skew-dependent loss
    */
   private polMismatchLoss_dB_(signalPol: 'H' | 'V' | 'RHCP' | 'LHCP', _rxPol: 'linear' | 'circular', polarizationMismatch: Degrees): dB {
-    if (this.config.polType === 'circular' || signalPol === 'RHCP' || signalPol === 'LHCP') {
-      // Circular discrimination
-      if ((signalPol === 'RHCP' && this.config.polType === 'circular') || (signalPol === 'LHCP' && this.config.polType === 'circular')) {
-        // Switchable-feed antennas (circularHandedness set) discriminate by
-        // handedness; wrong-handed reception costs the configured cross-pol
-        // loss. Legacy circular antennas (handedness unset) keep the old
-        // matched-by-default behavior.
-        const handedness = this.state.circularHandedness;
-        if (handedness !== undefined && handedness !== signalPol) {
-          return (this.config.circularCrossPolLoss_dB ?? 3) as dB;
-        }
-        return 0.5 as dB; // Small imperfection
-      }
-      return 3 as dB; // Mismatched handedness
+    const antennaCircular = this.config.polType === 'circular';
+    const signalCircular = signalPol === 'RHCP' || signalPol === 'LHCP';
+    if (antennaCircular && signalCircular) {
+      // Phase 51 ANT-POL-01: matched and opposite-hand losses both follow from the feed's axial ratio, taken from
+      // its configured opposite-hand loss (else its XPD). Was a fixed 0.5 dB matched and a 3 dB default.
+      // Handedness unset is a dual-circular feed (a port per hand), so either hand arrives matched.
+      const crossLossDb = this.config.circularCrossPolLoss_dB ?? this.config.xpd_dB ?? 30;
+      // rftk throws below 3.0103 dB of rejection and returns Infinity at it; a feed that poor is linear (SignalRange policy)
+      const r = crossLossDb > 10 * Math.log10(2) ? axialRatioFromOppositeHandLossDb(crossLossDb) : Number.POSITIVE_INFINITY;
+      const handedness = this.state.circularHandedness;
+      return circularPolarizationLossDb({ axialRatio: r, hand: handedness === undefined || handedness === signalPol ? 'matched' : 'opposite' }) as dB;
+    }
+    if (antennaCircular || signalCircular) {
+      // Linear on circular: half the power, 10 log 2
+      return linearOnCircularLossDb() as dB;
     }
 
     // Linear: loss ≈ 20*log10|cos(skew)| limited by XPD floor
     const xpd = this.config.xpd_dB ?? 30;
-    const cosTerm = Math.abs(Math.cos((polarizationMismatch * Math.PI) / 180));
-    const ideal = -20 * Math.log10(Math.max(1e-6, cosTerm)); // dB penalty
-    return Math.min(xpd, ideal) as dB;
+    // rftk's XPD form -10 log(cos^2 + L sin^2) never exceeds the XPD, so the old min(xpd, ideal) cap and the 1e-6 cos
+    // floor are not needed (DEV-ANT-12: the old form was 20 log|cos| capped at the XPD, a hard knee at the null).
+    return linearPolarizationLossWithXpdDb({ skewDeg: polarizationMismatch, xpdDb: xpd }) as dB;
   }
 
   // ========================================================================
@@ -3022,11 +3023,6 @@ export abstract class AntennaCore extends BaseEquipment {
     }
 
     // Use new aperture efficiency model (includes Ruze + blockage)
-    const lambda = 3e8 / f_Hz;
-    const k = Math.PI * (this.config.diameter / lambda);
-    const eta = this.apertureEfficiency_(f_Hz);
-    const G_linear = eta * (k * k);
-
-    return 10 * Math.log10(G_linear);
+    return apertureGainDbi({ diameterM: this.config.diameter, frequencyHz: f_Hz, efficiency: this.apertureEfficiency_(f_Hz) });
   }
 }

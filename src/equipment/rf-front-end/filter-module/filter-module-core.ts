@@ -1,4 +1,4 @@
-import { butterworthBandpassPower, carrierTransmission, transmissionLossDb } from '@app/equipment/rf-front-end/filter-response';
+import { bandpassPowerResponse, carrierTransmission, transmissionLossDb } from '@app/equipment/rf-front-end/filter-response';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-module';
 import { SignalOrigin } from '@app/signal-origin';
@@ -105,7 +105,7 @@ export abstract class IfFilterBankModuleCore extends RFFrontEndModule<IfFilterBa
 
     this.outputSignals = this.inputSignals.map((sig: IfSignal) => {
       const centreHz = fixedCentreHz ?? sig.frequency;
-      const transmission = carrierTransmission(sig.frequency, sig.bandwidth, (f) => butterworthBandpassPower(f, centreHz, filterBandwidthHz, order));
+      const transmission = carrierTransmission(sig.frequency, sig.bandwidth, bandpassPowerResponse(centreHz, filterBandwidthHz, order));
       const skirtLossDb = Math.min(200, transmissionLossDb(transmission));
 
       // The part of the carrier inside the -3 dB passband

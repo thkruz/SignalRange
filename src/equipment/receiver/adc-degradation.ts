@@ -1,6 +1,6 @@
 import { dB, dBFS, dBm } from '@app/types';
+import { adcClippingSdrLinear, adcQuantizationSnrInBandDb } from '@rftk';
 import { ADCConfig, DEFAULT_ADC_CONFIG, dBmToDbfs } from './adc-constants';
-import { erfc } from './modcod';
 
 /**
  * ADC status indicating where the signal level falls relative to the sweet spot.
@@ -48,25 +48,19 @@ const PENALTY_SEVERE_DB = 3;
  * g^2 = 2 / 10^(level / 10).
  */
 export function clippingSdrLinear(level_dBFS: number): number {
-  const g = Math.sqrt(2 * 10 ** (-level_dBFS / 10));
-  const tail = erfc(g / Math.SQRT2); // P(|x| > A)
-  const a = 1 - tail; // erf(g / sqrt 2)
-  // E[y^2] / sigma^2 for a clipped Gaussian
-  const outPower = a - g * Math.sqrt(2 / Math.PI) * Math.exp((-g * g) / 2) + g * g * tail;
-  const distortion = outPower - a * a;
-  if (distortion <= 1e-300) return Number.POSITIVE_INFINITY;
-  return (a * a) / distortion;
+  return adcClippingSdrLinear({ compositeLevelDbfs: level_dBFS });
 }
 
 /**
  * Carrier-to-quantization-noise ratio (linear) in the carrier's symbol-rate
- * bandwidth: quantization noise is 6.02 N + 1.76 dB below a full-scale sine,
+ * bandwidth: quantization noise is 6.0206 N + 1.7609 dB (rftk, exact) below a full-scale sine,
  * white over fs/2.
  */
 export function quantizationSnrLinear(carrierLevel_dBFS: number, symbolRate_Hz: number, config: ADCConfig = DEFAULT_ADC_CONFIG): number {
-  const sqnrFullScaleDb = 6.02 * config.enob + 1.76;
-  const inBandFraction = Math.min(1, symbolRate_Hz / (config.sampleRate_Hz / 2));
-  return 10 ** ((carrierLevel_dBFS + sqnrFullScaleDb) / 10) / inBandFraction;
+  if (!(symbolRate_Hz > 0)) return Number.POSITIVE_INFINITY;
+  // rftk throws when Rs > fs / 2; SignalRange keeps the whole-band share (clamp to 1, DEV-MODEM-07)
+  const inBandRate = Math.min(symbolRate_Hz, config.sampleRate_Hz / 2);
+  return 10 ** (adcQuantizationSnrInBandDb({ carrierLevelDbfs: carrierLevel_dBFS, bits: config.enob, symbolRateHz: inBandRate, sampleRateHz: config.sampleRate_Hz }) / 10);
 }
 
 const toDb = (x: number): number => (Number.isFinite(x) ? 10 * Math.log10(x) : Number.POSITIVE_INFINITY);

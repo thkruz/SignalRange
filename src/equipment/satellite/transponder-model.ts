@@ -29,8 +29,9 @@
  * (+ C/I from relayed co-channel carriers, which arrive as carriers of their own).
  */
 
-import { type AmplifierModel, carrierToIm3Db, envelopeResponse, rappSmoothnessForGap } from '@app/equipment/rf-front-end/amplifier-models';
+import { type AmplifierModel, carrierToIm3Db, rappSmoothnessForGap } from '@app/equipment/rf-front-end/amplifier-models';
 import { BOLTZMANN_DBM_PER_K_HZ } from '@app/simulation/noise-model';
+import { combineCarrierToNoiseDb, inputBackoffFromLinearInterceptForOutputBackoffDb, inputBackoffFromSaturationForOutputBackoffDb, outputBackoffFromSaturationDb } from '@rftk';
 
 /** Speed of light, m/s */
 const C_M_S = 299_792_458;
@@ -144,38 +145,36 @@ function normalisedModel(amplifier: TransponderAmplifier): AmplifierModel {
   return amplifier === 'sspa' ? SSPA_NORMALISED : TWTA_NORMALISED;
 }
 
-/** Output back-off (dB, ≥ 0) for an input back-off (dB; negative = overdriven), single carrier */
+/**
+ * Output back-off (dB, ≥ 0) from single-carrier saturation, for an input back-off (dB; negative = overdriven), the
+ * transponder convention (Maral and Bousquet): rftk `outputBackoffFromSaturationDb` on the normalised model, whose
+ * input reference (Saleh saturating input for the TWTA, linear intercept with Psat for the SSPA) is 0 dBm, so the
+ * input power is -IBO. The ground HPA's `outputBackoffDb` is from P1dB instead (rftk `outputBackoffFromP1dbDb`), the
+ * SSPA rating convention: a Saleh TWTA at P1dB reads 0 dB there and 4.115 dB here (phase 51 AMP-HPA-01).
+ * SignalRange clamps the result at 0 (a Rapp curve cannot exceed Psat; Saleh overdrive still reads as output below Psat).
+ */
 export function outputBackoffDb(amplifier: TransponderAmplifier, iboDb: number): number {
-  const model = normalisedModel(amplifier);
-  const r = Math.sqrt(10 ** (-iboDb / 10));
-  const { amplitude } = envelopeResponse(model, r);
-  if (!(amplitude > 0)) {
+  if (iboDb === Number.POSITIVE_INFINITY) {
     return Number.POSITIVE_INFINITY;
   }
 
-  return Math.max(0, -10 * Math.log10(amplitude * amplitude));
+  return Math.max(0, outputBackoffFromSaturationDb(normalisedModel(amplifier), -iboDb));
 }
 
 /**
  * Input back-off that gives an output back-off on the rising part of the
- * curve (bisection; ≥ 0). The ALC and the EIRP migration use it.
+ * curve (≥ 0). The ALC and the EIRP migration use it. Closed form
+ * (rftk `inputBackoffFromSaturationForOutputBackoffDb` for the TWTA, whose
+ * reference is the saturating input; `inputBackoffFromLinearInterceptForOutputBackoffDb`
+ * for the SSPA, which never peaks).
  */
 export function inputBackoffForOutputDb(amplifier: TransponderAmplifier, oboDb: number): number {
   if (oboDb <= 0) {
     return 0;
   }
-  let lo = 0;
-  let hi = 80;
-  for (let i = 0; i < 80; i++) {
-    const mid = (lo + hi) / 2;
-    if (outputBackoffDb(amplifier, mid) < oboDb) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
+  const model = normalisedModel(amplifier);
 
-  return (lo + hi) / 2;
+  return amplifier === 'sspa' ? inputBackoffFromLinearInterceptForOutputBackoffDb(model, oboDb) : inputBackoffFromSaturationForOutputBackoffDb(model, oboDb);
 }
 
 /** Two-tone C/IM3 (dB) at an input back-off */
@@ -188,20 +187,17 @@ const mwToDbm = (mw: number): number => (mw > 0 ? 10 * Math.log10(mw) : Number.N
 
 /** Combine C/N0 terms (dB-Hz) as noise powers add */
 export function combineCn0DbHz(...terms: number[]): number {
-  let inv = 0;
-  for (const t of terms) {
-    // An undefined term (unit error upstream) propagates; it is not an absent impairment (phase 51 FUND-DB-03)
-    if (Number.isNaN(t)) {
-      return Number.NaN;
-    }
-    if (Number.isFinite(t)) {
-      inv += 10 ** (-t / 10);
-    } else if (t === Number.NEGATIVE_INFINITY) {
-      return Number.NEGATIVE_INFINITY;
-    }
+  // The sum itself is rftk's combineCarrierToNoiseDb (a +Infinity term is an absent impairment). rftk throws on NaN
+  // and has no -Infinity case, so SignalRange keeps those two as policy: NaN propagates (phase 51 FUND-DB-03) and
+  // a -Infinity term (no carrier) gives -Infinity.
+  if (terms.some((t) => Number.isNaN(t))) {
+    return Number.NaN;
+  }
+  if (terms.some((t) => t === Number.NEGATIVE_INFINITY)) {
+    return Number.NEGATIVE_INFINITY;
   }
 
-  return inv > 0 ? -10 * Math.log10(inv) : Number.POSITIVE_INFINITY;
+  return terms.length === 0 ? Number.POSITIVE_INFINITY : combineCarrierToNoiseDb(terms);
 }
 
 /**

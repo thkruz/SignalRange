@@ -84,8 +84,9 @@ describe('Campaign 3: fixed-gain antenna model', () => {
     const gain = dish.gainAt(4e9);
     expect(gain).toBeGreaterThan(48);
     expect(gain).toBeLessThan(52);
-    // HPBW = k*lambda/D
-    expect(dish.beamwidthAt(4e9)).toBeCloseTo((70 * (3e8 / 4e9)) / 9.0, 6);
+    // HPBW = k*lambda/D, k = 63.6 for the CPI 9 m (datasheet 0.53 deg at 4 GHz)
+    // lambda = c / f with the exact c = 299792458 m/s (was 3e8)
+    expect(dish.beamwidthAt(4e9)).toBeCloseTo((63.6 * (299792458 / 4e9)) / 9.0, 6);
   });
 });
 
@@ -95,8 +96,9 @@ describe('Campaign 3: circular polarization handedness', () => {
       circularHandedness: 'RHCP',
     });
 
-    expect(yagi.polLoss('RHCP')).toBe(0.5); // matched
-    expect(yagi.polLoss('LHCP')).toBe(18); // wrong handedness: circularCrossPolLoss_dB
+    // matched (phase 51 ANT-POL-01): -10 log(1 - 10^-1.8) = -10 log(0.984151) = 0.0694 dB, was a fixed 0.5
+    expect(yagi.polLoss('RHCP')).toBeCloseTo(0.0694, 4);
+    expect(yagi.polLoss('LHCP')).toBeCloseTo(18, 9); // wrong handedness: circularCrossPolLoss_dB
   });
 
   it('switches discrimination with the handedness state', () => {
@@ -106,17 +108,17 @@ describe('Campaign 3: circular polarization handedness', () => {
 
     yagi.handleCircularHandednessChange('LHCP');
     expect(yagi.state.circularHandedness).toBe('LHCP');
-    expect(yagi.polLoss('LHCP')).toBe(0.5);
-    expect(yagi.polLoss('RHCP')).toBe(18);
+    expect(yagi.polLoss('LHCP')).toBeCloseTo(0.0694, 4);
+    expect(yagi.polLoss('RHCP')).toBeCloseTo(18, 9);
   });
 
-  it('preserves legacy circular behavior when handedness is not set', () => {
-    // X_BAND_3M_ANTESTAR_RS: circular polType, no circularCrossPolLoss_dB, no
-    // handedness in state -> any circular signal is matched (0.5 dB), as before
+  it('a feed with no handedness set is dual-circular: either hand arrives matched', () => {
+    // X_BAND_3M_ANTESTAR_RS: circular polType, no circularCrossPolLoss_dB, xpd_dB 30, no handedness in state.
+    // Phase 51 ANT-POL-01: -10 log(1 - 10^-3) = 0.0043451 dB per hand (was a fixed 0.5 dB)
     const legacy = new TestableAntenna(ANTENNA_CONFIG_KEYS.X_BAND_3M_ANTESTAR_RS);
 
-    expect(legacy.polLoss('RHCP')).toBe(0.5);
-    expect(legacy.polLoss('LHCP')).toBe(0.5);
+    expect(legacy.polLoss('RHCP')).toBeCloseTo(0.0043451, 6);
+    expect(legacy.polLoss('LHCP')).toBeCloseTo(0.0043451, 6);
   });
 });
 

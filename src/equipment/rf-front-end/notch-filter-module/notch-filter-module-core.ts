@@ -1,4 +1,4 @@
-import { carrierTransmission, notchPower, transmissionLossDb } from '@app/equipment/rf-front-end/filter-response';
+import { carrierTransmission, notchPowerResponse, transmissionLossDb } from '@app/equipment/rf-front-end/filter-response';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule, RFFrontEndModuleState } from '@app/equipment/rf-front-end/rf-front-end-module';
 import { SignalOrigin } from '@app/signal-origin';
@@ -105,12 +105,21 @@ export abstract class NotchFilterModuleCore extends RFFrontEndModule<NotchFilter
 
   /** Power response of a set of notches at f (product of each notch's) */
   static responseAt(f: number, notches: NotchConfig[]): number {
-    let h = 1;
-    for (const notch of notches) {
-      h *= notchPower(f, notch.centerFrequency * 1e6, notch.bandwidth * 1e6, notch.depth, NOTCH_ORDER);
-    }
+    return NotchFilterModuleCore.response(notches)(f);
+  }
 
-    return h;
+  /** Power response of a set of notches as a function of f, each notch validated once: for sweeps and integrals */
+  static response(notches: NotchConfig[]): (f: number) => number {
+    const each = notches.map((notch) => notchPowerResponse(notch.centerFrequency * 1e6, notch.bandwidth * 1e6, notch.depth, NOTCH_ORDER));
+
+    return (f: number): number => {
+      let h = 1;
+      for (const r of each) {
+        h *= r(f);
+      }
+
+      return h;
+    };
   }
 
   /**
@@ -125,7 +134,7 @@ export abstract class NotchFilterModuleCore extends RFFrontEndModule<NotchFilter
       return 0;
     }
 
-    return Math.min(200, transmissionLossDb(carrierTransmission(frequencyHz, bandwidthHz, (f) => NotchFilterModuleCore.responseAt(f, notches))));
+    return Math.min(200, transmissionLossDb(carrierTransmission(frequencyHz, bandwidthHz, NotchFilterModuleCore.response(notches))));
   }
 
   /**

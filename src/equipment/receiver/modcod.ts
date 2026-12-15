@@ -21,6 +21,23 @@
  */
 
 import { FECType, ModulationType } from '@app/types';
+import {
+  bpskBitErrorRate,
+  codeRateValue,
+  DVB_S2_QEF_ES_N0_DB,
+  type Dvbs2CodeRate,
+  dvbS2QefEsN0Db,
+  esN0DbFromCnDb,
+  mpskBitErrorRateApprox,
+  qpskBitErrorRate,
+  raisedCosinePowerIntegralHz,
+  informationRateBps as rftkInformationRateBps,
+  requiredCnDb as rftkRequiredCnDb,
+  squareQamBitErrorRateApprox,
+  symbolRateFromOccupiedBandwidthHz,
+} from '@rftk';
+
+export { erfc, qFunction } from '@rftk';
 
 /** DVB-S2 roll-off the engine's carriers use (the analyzer draws them with alpha 0.2 too) */
 export const DVB_S2_ROLL_OFF = 0.2;
@@ -43,47 +60,10 @@ export const FECFRAME_BITS = 64_800;
 export type Dvbs2Family = 'QPSK' | '8PSK' | '16APSK' | '32APSK';
 
 /**
- * EN 302 307-1 V1.2.1 Table 13: ideal Es/N0 (dB) for QEF operation, AWGN,
- * normal FECFRAME, no pilots.
+ * EN 302 307-1 Table 13: ideal Es/N0 (dB) for QEF operation, AWGN, normal FECFRAME, no pilots. The values live in
+ * rftk (checked against V1.4.1; they equal V1.2.1).
  */
-export const DVB_S2_TABLE_13: Readonly<Record<Dvbs2Family, Readonly<Record<string, number>>>> = {
-  QPSK: {
-    '1/4': -2.35,
-    '1/3': -1.24,
-    '2/5': -0.3,
-    '1/2': 1.0,
-    '3/5': 2.23,
-    '2/3': 3.1,
-    '3/4': 4.03,
-    '4/5': 4.68,
-    '5/6': 5.18,
-    '8/9': 6.2,
-    '9/10': 6.42,
-  },
-  '8PSK': {
-    '3/5': 5.5,
-    '2/3': 6.62,
-    '3/4': 7.91,
-    '5/6': 9.35,
-    '8/9': 10.69,
-    '9/10': 10.98,
-  },
-  '16APSK': {
-    '2/3': 8.97,
-    '3/4': 10.21,
-    '4/5': 11.03,
-    '5/6': 11.61,
-    '8/9': 12.89,
-    '9/10': 13.13,
-  },
-  '32APSK': {
-    '3/4': 12.73,
-    '4/5': 13.64,
-    '5/6': 14.28,
-    '8/9': 15.69,
-    '9/10': 16.05,
-  },
-};
+export const DVB_S2_TABLE_13: Readonly<Record<Dvbs2Family, Readonly<Record<string, number>>>> = DVB_S2_QEF_ES_N0_DB;
 
 /** How a MODCOD's threshold was obtained */
 export type ModcodSource = 'table' | 'interpolated' | 'extrapolated';
@@ -108,15 +88,14 @@ const BITS_PER_SYMBOL: Partial<Record<ModulationType, number>> = { BPSK: 1, QPSK
 const FAMILY_OF: Partial<Record<ModulationType, Dvbs2Family>> = { BPSK: 'QPSK', QPSK: 'QPSK', '8QAM': '8PSK', '16QAM': '16APSK' };
 
 function parseRate(rate: string): number {
-  const [num, den] = rate.split('/').map(Number);
-  return num / den;
+  return codeRateValue(rate as Dvbs2CodeRate);
 }
 
 /** Ideal Es/N0 for a code rate in a family: the table entry, or linear in code rate between/beyond the nearest two. */
 function idealEsN0For(family: Dvbs2Family, codeRate: number, fecLabel: string): { esN0: number; source: ModcodSource } {
   const table = DVB_S2_TABLE_13[family];
   if (table[fecLabel] !== undefined) {
-    return { esN0: table[fecLabel], source: 'table' };
+    return { esN0: dvbS2QefEsN0Db({ family, codeRate: fecLabel as Dvbs2CodeRate }), source: 'table' };
   }
   const points = Object.entries(table)
     .map(([r, v]) => ({ r: parseRate(r), v }))
@@ -178,62 +157,39 @@ export function modcodFor(modulation: ModulationType | string, fec: FECType | st
 
 /** Symbol rate (Hz) of a carrier occupying `occupiedBandwidthHz` with the DVB-S2 roll-off. */
 export function symbolRateHz(occupiedBandwidthHz: number, rollOff = DVB_S2_ROLL_OFF): number {
-  return occupiedBandwidthHz / (1 + rollOff);
+  if (!(occupiedBandwidthHz > 0)) return 0;
+  return symbolRateFromOccupiedBandwidthHz({ occupiedBandwidthHz, rollOff });
 }
 
 /** Es/N0 (dB) from C/N (dB) measured in `noiseBandwidthHz`, for a carrier at `symbolRate`. */
 export function esN0FromCnDb(cnDb: number, noiseBandwidthHz: number, symbolRate: number): number {
-  return cnDb + 10 * Math.log10(noiseBandwidthHz / symbolRate);
+  return esN0DbFromCnDb({ cnDb, noiseBandwidthHz, symbolRateHz: symbolRate });
 }
 
 /** Required C/N (dB) in `noiseBandwidthHz` for a MODCOD's lock threshold. Content quotes this figure. */
 export function requiredCnDb(modcod: Modcod, noiseBandwidthHz: number, symbolRate: number): number {
-  return modcod.thresholdEsN0Db - 10 * Math.log10(noiseBandwidthHz / symbolRate);
+  return rftkRequiredCnDb({ requiredEsN0Db: modcod.thresholdEsN0Db, noiseBandwidthHz, symbolRateHz: symbolRate });
 }
 
 /**
- * Complementary error function, Numerical Recipes `erfcc` (Chebyshev fit,
- * fractional error below 1.2e-7 everywhere), so tail probabilities stay
- * accurate down to the 1e-12 the curves use.
- */
-export function erfc(x: number): number {
-  const z = Math.abs(x);
-  const t = 1 / (1 + 0.5 * z);
-  const r =
-    t *
-    Math.exp(
-      -z * z -
-        1.26551223 +
-        t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))
-    );
-  return x >= 0 ? r : 2 - r;
-}
-
-/** Gaussian tail Q(x) */
-export function qFunction(x: number): number {
-  return 0.5 * erfc(x / Math.SQRT2);
-}
-
-/**
- * Uncoded (pre-FEC) bit-error rate at a given Es/N0 (dB), Gray coding, AWGN:
- * BPSK Q(sqrt(2 Es/N0)); QPSK Q(sqrt(Es/N0)) per bit; 8PSK (2/3) Q(sqrt(2 Es/N0) sin(pi/8));
- * 16-ary as square 16QAM, (3/4) Q(sqrt(Es / 5 N0)). Clamped to [1e-15, 0.5].
+ * Uncoded (pre-FEC) bit-error rate at a given Es/N0 (dB), Gray coding, AWGN, from the rftk error-rate functions:
+ * BPSK Q(sqrt(2 Es/N0)) (Es = Eb); QPSK Q(sqrt(Es/N0)) per bit; 8QAM label as 8PSK, SER / 3; 16QAM label as
+ * square 16QAM, SER / 4. SignalRange clamps the result to [1e-15, 0.5] (DEV-MODEM-06).
  */
 export function uncodedBer(esN0Db: number, modulation: ModulationType | string): number {
-  const esN0 = 10 ** (esN0Db / 10);
   let ber: number;
   switch (modulation) {
     case 'BPSK':
-      ber = qFunction(Math.sqrt(2 * esN0));
+      ber = bpskBitErrorRate({ ebN0Db: esN0Db });
       break;
     case '8QAM':
-      ber = (2 / 3) * qFunction(Math.sqrt(2 * esN0) * Math.sin(Math.PI / 8));
+      ber = mpskBitErrorRateApprox({ esN0Db, m: 8 });
       break;
     case '16QAM':
-      ber = (3 / 4) * qFunction(Math.sqrt(esN0 / 5));
+      ber = squareQamBitErrorRateApprox({ esN0Db, m: 16 });
       break;
     default:
-      ber = qFunction(Math.sqrt(esN0));
+      ber = qpskBitErrorRate({ esN0Db });
       break;
   }
   return Math.max(1e-15, Math.min(0.5, ber));
@@ -285,7 +241,7 @@ export function decodedBer(esN0Db: number, modcod: Modcod): number {
 
 /** Information bit rate (bit/s) of a carrier: Rs x bits/symbol x code rate. */
 export function informationRateBps(symbolRate: number, modcod: Modcod): number {
-  return symbolRate * modcod.bitsPerSymbol * modcod.codeRate;
+  return rftkInformationRateBps({ symbolRateHz: symbolRate, bitsPerSymbol: modcod.bitsPerSymbol, codeRate: modcod.codeRate });
 }
 
 /** FECFRAMEs per second at a symbol rate (coded bits / 64 800). */
@@ -310,27 +266,10 @@ export function acquisitionTimeS(symbolRate: number, uniform: number): number {
 
 /**
  * Integral of a raised-cosine response |H(f)|^2 (unit peak, noise bandwidth Rs) between two frequencies measured
- * from the carrier centre, in Hz. A root-raised-cosine matched filter has this power response (Proakis, Digital
- * Communications, sec. 9.2), so an interferer with a flat PSD S over [lo, hi] passes S x this. Over the whole
- * band it is Rs. Closed form: flat to (1-a)Rs/2, then 0.5[1 + cos(pi/(a Rs) (|f| - (1-a)Rs/2))] to (1+a)Rs/2.
+ * from the carrier centre, in Hz. An RRC matched filter has this power response, so an interferer with a flat PSD S
+ * over [lo, hi] passes S x this; over the whole band it is Rs (rftk closed form). A reversed span reads 0.
  */
 export function raisedCosineIntegralHz(loHz: number, hiHz: number, symbolRate: number, rollOff = DVB_S2_ROLL_OFF): number {
-  const flatEdge = ((1 - rollOff) * symbolRate) / 2;
-  const skirt = rollOff * symbolRate;
-  const fromCentre = (f: number): number => {
-    const a = Math.abs(f);
-    let g: number;
-    if (a <= flatEdge) {
-      g = a;
-    } else if (skirt === 0 || a >= flatEdge + skirt) {
-      g = symbolRate / 2;
-    } else {
-      const k = Math.PI / skirt;
-      g = flatEdge + 0.5 * (a - flatEdge + Math.sin(k * (a - flatEdge)) / k);
-    }
-
-    return Math.sign(f) * g;
-  };
-
-  return Math.max(0, fromCentre(hiHz) - fromCentre(loHz));
+  if (hiHz <= loHz) return 0;
+  return raisedCosinePowerIntegralHz({ lowOffsetHz: loHz, highOffsetHz: hiHz, symbolRateHz: symbolRate, rollOff });
 }

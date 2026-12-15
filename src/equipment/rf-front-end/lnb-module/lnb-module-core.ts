@@ -1,6 +1,6 @@
 import { amplifierFromDatasheet, compressionDb } from '@app/equipment/rf-front-end/amplifier-models';
 import { carrierTransmission, transmissionLossDb } from '@app/equipment/rf-front-end/filter-response';
-import { combinePhaseNoiseDbcHz, FreeRunDrift, LO_PHASE_NOISE_DBC_HZ } from '@app/equipment/rf-front-end/lo-reference';
+import { combinePhaseNoiseDbcHz, FreeRunDrift, LO_PHASE_NOISE_DBC_HZ, loErrorHz } from '@app/equipment/rf-front-end/lo-reference';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule, RFFrontEndModuleState } from '@app/equipment/rf-front-end/rf-front-end-module';
 import { plantPowers } from '@app/physical/plant-bridge';
@@ -8,6 +8,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dB, dBm, Hertz, IfFrequency, IfSignal, MHz, RfFrequency, RfSignal } from '@app/types';
+import { downconvertIfFrequencyHz, downconvertInvertsSpectrum, thermalNoisePowerW } from '@rftk';
 
 /**
  * Physical LO range an LNB model accepts, MHz. Covers C-band (about 5150 to
@@ -101,11 +102,6 @@ export interface LNBState extends RFFrontEndModuleState {
    * block-downconversion path is unchanged.
    */
   isDirectSampling?: boolean;
-  /**
-   * LO injection (Phase 19.6): 'high' = LO above RF, IF = LO − RF (spectrum
-   * inverted; the default, every shipped station), 'low' = IF = RF − LO.
-   */
-  loInjection?: 'high' | 'low';
   /**
    * Gain the LNB comes back at after a power cycle, dB (Phase 27 Q6). An LNB
    * whose gain trim is not held in non-volatile memory powers up at its
@@ -245,6 +241,7 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
         frequency: ifFreq,
         power: (sig.power - lossDb - rxIfCableLoss) as dBm,
         phaseNoiseDbcHz: combinePhaseNoiseDbcHz(sig.phaseNoiseDbcHz, loPhaseNoise),
+        isSpectrumInverted: this.isSpectrumInverted(sig.frequency),
         origin: SignalOrigin.LOW_NOISE_BLOCK,
       } as IfSignal);
     }
@@ -454,7 +451,7 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
     // fractional error (Phase 19.6 reference chain)
     if (this.isLoDisciplined_()) {
       this.drift_.stop();
-      this.state.frequencyError = this.rfFrontEnd_.gpsdoModule.fractionalFrequencyError() * loFrequencyHz;
+      this.state.frequencyError = loErrorHz(loFrequencyHz, this.rfFrontEnd_.gpsdoModule.fractionalFrequencyError());
       return;
     }
 
@@ -465,19 +462,16 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
     this.drift_.step(dtS);
     const tempDriftPpm = (this.state.temperature - 50) * 0.5;
 
-    this.state.frequencyError = ((this.drift_.ppm + tempDriftPpm) * loFrequencyHz) / 1e6;
+    this.state.frequencyError = loErrorHz(loFrequencyHz, (this.drift_.ppm + tempDriftPpm) / 1e6);
   }
 
   /**
-   * Calculate noise floor based on system noise temperature in dBm/Hz
+   * The LNB's own noise k·T_rx·B in `bandwidthHz`, dBm, referred to its input (rftk `thermalNoisePowerW`).
+   * T_rx is the receiver noise temperature only (with warm-up), not the system temperature: the
+   * antenna's sky, ground and feed noise are added by the signal path (`SignalPathManager.getNoiseFloorAt`).
    */
   getNoiseFloor(bandwidthHz: Hertz): number {
-    // Noise floor based on actual system noise temperature
-    // P_noise = k·T·B where k = Boltzmann constant (1.38e-23 J/K)
-    // In dBm/Hz: P = 10·log₁₀(k·T·B) + 30 = -198.6 + 10·log₁₀(T) + 10·log₁₀(B)
-    const T_sys = this.state.noiseTemperature; // Use actual system temperature (includes thermal stabilization)
-
-    return -198.6 + 10 * Math.log10(T_sys) + 10 * Math.log10(bandwidthHz);
+    return 10 * Math.log10(thermalNoisePowerW({ temperatureK: this.state.noiseTemperature, bandwidthHz })) + 30;
   }
 
   /**
@@ -558,11 +552,35 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
       return rfFrequency as number as IfFrequency;
     }
 
-    // Apply the LO's frequency error (the reference's when locked)
-    const effectiveLO = this.state.loFrequency * 1e6 + this.state.frequencyError;
+    // The mixer's difference product is |RF - LO| whichever side of the LO the carrier is on (phase 51
+    // AMP-LNB-01; the sign used to come from an authored injection label, and a mismatch made the IF negative
+    // and dropped the carrier). Which side is set by the LO against RF, and the image on the other side is
+    // removed before the mixer by the feed's receive band (AntennaCore keeps only carriers in its RX band).
+    const loHz = this.effectiveLoHz_();
+    if (!(rfFrequency > 0 && loHz > 0)) {
+      return Math.abs(rfFrequency - loHz) as IfFrequency; // outside rftk's domain (a 0 Hz carrier or LO): the plain difference
+    }
 
-    // High-side injection (default): IF = LO − RF; low-side: IF = RF − LO
-    return (this.state.loInjection === 'low' ? rfFrequency - effectiveLO : effectiveLO - rfFrequency) as IfFrequency;
+    return downconvertIfFrequencyHz({ rfHz: rfFrequency, loHz }) as IfFrequency;
+  }
+
+  /**
+   * High-side injection (LO above RF) inverts the spectrum: the IF falls as RF rises. Demodulators detect it
+   * (DVB-S2 receivers resolve spectral inversion in acquisition), so it costs no lock; it is carried on the IF
+   * signal so displays and frequency arithmetic can account for it. Direct sampling never inverts.
+   */
+  isSpectrumInverted(rfFrequency: RfFrequency): boolean {
+    const loHz = this.effectiveLoHz_();
+    if (this.state.isDirectSampling || !(rfFrequency > 0 && loHz > 0)) {
+      return false;
+    }
+
+    return downconvertInvertsSpectrum({ rfHz: rfFrequency, loHz });
+  }
+
+  /** LO with its frequency error (the reference's when locked), Hz */
+  private effectiveLoHz_(): number {
+    return this.state.loFrequency * 1e6 + this.state.frequencyError;
   }
 
   /**

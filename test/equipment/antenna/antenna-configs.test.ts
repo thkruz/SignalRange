@@ -225,7 +225,8 @@ describe('ANTENNA_CONFIGS', () => {
       });
 
       it('should have pointing parameters', () => {
-        expect(config.kBeamConst).toBe(70);
+        // k = HPBW * D * f / c from the CPI 9.0 m datasheet (0.53 deg at 4 GHz): 0.53 * 9 * 4e9 / 299792458 = 63.64
+        expect(config.kBeamConst).toBe(63.6);
         expect(config.patternModel).toBe('S580');
         expect(config.pointingSigma_deg).toBeDefined();
       });

@@ -121,6 +121,20 @@ describe('LNBModuleCore', () => {
       // Locked LO: the reference's few parts in 10^12 (19.6) - millihertz
       expect(lnbModule.ifSignals[0].frequency).toBeCloseTo(1200e6, 0);
       expect(lnbModule.ifSignals[0].origin).toBe(SignalOrigin.LOW_NOISE_BLOCK);
+      expect(lnbModule.ifSignals[0].isSpectrumInverted).toBe(true);
+    });
+
+    it('a carrier above the LO comes out at RF - LO, upright, instead of vanishing (phase 51 AMP-LNB-01)', () => {
+      // Ku-style low-side plan: 11.2 GHz with a 9.75 GHz LO. By hand IF = 11200 - 9750 = 1450 MHz, in 950-2150
+      const ku: RfSignal = { frequency: 11200e6 as RfFrequency, bandwidth: 1e6 as Hertz, power: -80 as dBm, polarization: 'V', origin: SignalOrigin.OMT_RX, gainInPath: 30 as dBi };
+      vi.spyOn(lnbModule, 'rxSignalsIn', 'get').mockReturnValue([ku]);
+      lnbModule.state.loFrequency = 9750 as MHz;
+      lnbModule.state.frequencyError = 0;
+      lnbModule.update();
+
+      expect(lnbModule.ifSignals.length).toBe(1);
+      expect(lnbModule.ifSignals[0].frequency).toBeCloseTo(1450e6, 0);
+      expect(lnbModule.ifSignals[0].isSpectrumInverted).toBe(false);
     });
 
     it('should not attenuate a carrier fully inside the IF passband', () => {
@@ -192,25 +206,33 @@ describe('LNBModuleCore', () => {
     });
   });
 
-  describe('calculateIfFrequency', () => {
-    it('should calculate IF frequency correctly', () => {
+  describe('calculateIfFrequency (phase 51 AMP-LNB-01: the mixer gives |RF - LO| on either side of the LO)', () => {
+    it('LO below RF (low-side): IF = RF - LO, spectrum upright', () => {
       lnbModule.state.loFrequency = 6080 as MHz;
       lnbModule.state.frequencyError = 0;
 
-      const ifFreq = lnbModule.calculateIfFrequency(7500e6 as RfFrequency);
-
-      // IF = LO - RF = 6080e6 - 7500e6 = -1420e6
-      expect(ifFreq).toBe(-1420e6);
+      // IF = 7500e6 - 6080e6 = +1420e6 (was -1420e6, and the carrier vanished)
+      expect(lnbModule.calculateIfFrequency(7500e6 as RfFrequency)).toBe(1420e6);
+      expect(lnbModule.isSpectrumInverted(7500e6 as RfFrequency)).toBe(false);
     });
 
-    it('should include frequency error in calculation', () => {
+    it('LO above RF (high-side): IF = LO - RF, spectrum inverted', () => {
+      lnbModule.state.loFrequency = 5150 as MHz;
+      lnbModule.state.frequencyError = 0;
+
+      expect(lnbModule.calculateIfFrequency(4000e6 as RfFrequency)).toBe(1150e6);
+      expect(lnbModule.isSpectrumInverted(4000e6 as RfFrequency)).toBe(true);
+    });
+
+    it('LO error moves the IF down on the low side and up on the inverted high side', () => {
       lnbModule.state.loFrequency = 6080 as MHz;
       lnbModule.state.frequencyError = 1000; // 1 kHz drift
+      // IF = RF - (LO + error) = 7500e6 - 6080.001e6
+      expect(lnbModule.calculateIfFrequency(7500e6 as RfFrequency)).toBe(1419999000);
 
-      const ifFreq = lnbModule.calculateIfFrequency(7500e6 as RfFrequency);
-
-      // IF = (LO + error) - RF = (6080e6 + 1000) - 7500e6
-      expect(ifFreq).toBe(-1419999000);
+      lnbModule.state.loFrequency = 5150 as MHz;
+      // IF = (LO + error) - RF = 5150.001e6 - 4000e6
+      expect(lnbModule.calculateIfFrequency(4000e6 as RfFrequency)).toBe(1150001000);
     });
   });
 
@@ -250,9 +272,9 @@ describe('LNBModuleCore', () => {
 
       const noiseFloor = lnbModule.getNoiseFloor(1e6 as Hertz);
 
-      // P = -198.6 + 10*log10(290) + 10*log10(1e6)
-      // P = -198.6 + 24.62 + 60 = -113.98
-      expect(noiseFloor).toBeCloseTo(-114, 0);
+      // [analytical] kTB with k = 1.380649e-23 J/K (CODATA 2018, exact): 10 log10(1.380649e-23 * 290 * 1e6) + 30 = -113.97519 dBm
+      // (the old -198.6 dBm/K/Hz rounding read -113.976). Float allowance only.
+      expect(noiseFloor).toBeCloseTo(-113.975_19, 4);
     });
 
     it('should scale with bandwidth', () => {
@@ -516,7 +538,6 @@ describe('LNBModuleCore', () => {
       lnbModule.state.gain = 60 as dB;
       // The normal receive LO: the loop translator, not an LO retune, brings the loop in (Phase 28 D3)
       lnbModule.state.loFrequency = 5250 as MHz;
-      lnbModule.state.loInjection = 'high';
       lnbModule.state.frequencyError = 0;
       lnbModule.update();
     };

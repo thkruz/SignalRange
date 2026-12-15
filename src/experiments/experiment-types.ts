@@ -85,6 +85,11 @@ export interface ExperimentDefinition {
   /** Ham Lab lab this experiment belongs to */
   labId: string;
   /**
+   * Left out of the public metadata the companion app reads, while the code still opens the
+   * experiment. For an experiment that has no companion instructions yet.
+   */
+  unlisted?: boolean;
+  /**
    * Builds the whole station config. Must return new objects on every call: launch and reset
    * both call it, and nothing from a previous session may be shared with the next one.
    */

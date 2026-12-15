@@ -8,10 +8,7 @@ import { fmVoiceReceiveBandwidth } from '@app/experiments/fm-voice-receive-bandw
 /** The public file agreed in the experiment contract */
 const CONTRACT_PUBLIC_METADATA = {
   schemaVersion: 1,
-  experiments: [
-    { id: 'fm-voice-receive-bandwidth', code: 'HTQRV', revision: 1, title: 'FM voice and receive bandwidth', labId: 'modulation' },
-    { id: 'open-bench-antennas', code: 'PDKW4', revision: 1, title: 'Open bench: antennas and feedline', labId: 'antennas' },
-  ],
+  experiments: [{ id: 'fm-voice-receive-bandwidth', code: 'HTQRV', revision: 1, title: 'FM voice and receive bandwidth', labId: 'modulation' }],
 };
 
 describe('normalizeExperimentCode', () => {
@@ -107,6 +104,17 @@ describe('ExperimentRegistry lookup', () => {
     const def = registry.getById('fm-voice-receive-bandwidth');
     expect(Object.isFrozen(def)).toBe(true);
     expect(Object.isFrozen(def?.receiver)).toBe(true);
+  });
+});
+
+describe('unlisted experiments', () => {
+  it('opens the open bench by code while leaving it out of the public metadata', () => {
+    const registry = experimentRegistry();
+
+    const found = registry.lookup('PDKW4');
+
+    expect(found.status).toBe('found');
+    expect(registry.publicMetadata().experiments.map((e) => e.code)).not.toContain('PDKW4');
   });
 });
 

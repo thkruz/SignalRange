@@ -76,6 +76,8 @@ export const openBenchAntennas: ExperimentDefinition = {
   schemaVersion: EXPERIMENT_SCHEMA_VERSION,
   title: 'Open bench: antennas and feedline',
   labId: 'antennas',
+  // No companion instructions yet: reachable by code, not listed for the companion app
+  unlisted: true,
   parameters: [],
   defaultParams: {},
   stationFactory: () => ({

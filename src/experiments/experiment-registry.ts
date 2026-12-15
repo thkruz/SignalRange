@@ -115,11 +115,11 @@ export class ExperimentRegistry {
   }
 
   publicMetadata(): PublicExperimentMetadata {
-    const schemaVersion = Math.max(1, ...this.active.map((e) => e.schemaVersion));
+    const schemaVersion = Math.max(1, ...this.active.filter((e) => !e.unlisted).map((e) => e.schemaVersion));
 
     return {
       schemaVersion,
-      experiments: this.active.map((e) => ({ id: e.id, code: e.code, revision: e.revision, title: e.title, labId: e.labId })),
+      experiments: this.active.filter((e) => !e.unlisted).map((e) => ({ id: e.id, code: e.code, revision: e.revision, title: e.title, labId: e.labId })),
     };
   }
 }

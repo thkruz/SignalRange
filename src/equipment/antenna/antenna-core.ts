@@ -1548,6 +1548,12 @@ export abstract class AntennaCore extends BaseEquipment {
     // P.618-14 step 2 slant length (flat earth from 5 deg, curved earth below), at the authored rain height.
     const slantKm = rainSlantPathLengthKmP618({ rainHeightAboveStationKm: AntennaCore.RAIN_HEIGHT_KM, elevationDeg: elevation_deg });
     const groundKm = slantKm * Math.cos((elevation_deg * Math.PI) / 180);
+    // Authored rain-cell model. Origin: ITU-R P.530-12 section 2.4.1 eqs (32)-(33), the terrestrial distance factor
+    // r = 1/(1 + d/d0), d0 = 35 exp(-0.015 R0.01) with R0.01 capped at 100 mm/h, for long-term statistics at 0.01 % of
+    // time (later P.530 revisions replace it). Departures: R is the instantaneous rate, not R0.01, and is not capped;
+    // the factor is applied to a slant path's ground projection; the result is one rain cell's attenuation. rftk
+    // excludes this adaptation (matrix row PROP-RAIN-03b, owner decision 2026-12-16) and offers only the published
+    // statistical methods (terrestrialRainAttenuationP530, rainAttenuationP618).
     const reduction = 1 / (1 + groundKm / (35 * Math.exp(-0.015 * R)));
 
     return gamma_dB_km * slantKm * reduction;

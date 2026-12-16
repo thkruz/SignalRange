@@ -618,7 +618,7 @@ export class GlobalCommandBar {
     document.addEventListener(
       'keydown',
       (event) => {
-        if (event.key === 'Escape' && !panel.hidden) {
+        if (event.key === 'Escape' && !event.defaultPrevented && !panel.hidden) {
           event.preventDefault();
           event.stopPropagation();
           setOpen(false, true);

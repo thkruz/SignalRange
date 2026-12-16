@@ -20,10 +20,12 @@ export class DraggableHtmlBox extends DraggableBox {
   /**
    * Escape closes the topmost open popup (brief, checklist, working document).
    * Keys pressed inside the brief's cross-origin iframe never reach this
-   * page, so the player clicks the title bar first (nats-s06-F5).
+   * page, so the player clicks the title bar first (nats-s06-F5). A key another
+   * owner already handled (a decision above this box, a confirm dialog) is left
+   * alone, so one press closes one thing.
    */
   private static handleEscape_(e: KeyboardEvent): void {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
     let top: DraggableHtmlBox | null = null;
     let topZ = -Infinity;
     for (const box of DraggableHtmlBox.instances_) {

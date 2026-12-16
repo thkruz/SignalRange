@@ -516,9 +516,9 @@ export class SdrApp {
       const best = bestLive(live);
       if (audio.textContent !== st.text) audio.textContent = st.text;
       audio.className = `ham-sdr-audio sdr-live-status is-${st.tone}`;
-      const pct = best ? Math.max(2, Math.min(100, ((best.rssiDbm + 140) / 90) * 100)) : 2;
+      const pct = best ? Math.max(2, Math.min(100, (((best.meterDbm ?? best.rssiDbm) + 140) / 90) * 100)) : 2;
       levelBar.style.width = `${pct}%`;
-      levelText.textContent = best ? `${sUnits(best.rssiDbm)} ${best.rssiDbm.toFixed(0)} dBm` : 'S0 noise';
+      levelText.textContent = best ? `${sUnits(best.meterDbm ?? best.rssiDbm)} ${(best.meterDbm ?? best.rssiDbm).toFixed(0)} dBm` : 'S0 noise';
       const sqlOpen = live.some((x) => x.squelchOpen) || r.squelch === 0 || r.monitor;
       numbers.textContent = `${best ? `SNR ${best.snrDb.toFixed(0)} dB in ${formatFilter(r.filterHz)}` : 'No signal'} | squelch ${sqlOpen ? 'open' : 'closed'} | volume ${r.volume}/10${canPlay ? ` | audio ${audioOn ? 'on' : 'off'}` : ''}`;
       const heard = st.best?.audible ? st.best : null;

@@ -9,7 +9,7 @@
 import type { HamCapabilityProfile, HamMode, LocalPosition, OnAirEmission, RadioSettings, ReceptionImpairment, ReceptionResult } from '../ham-types';
 import { FM_VOICE_REFERENCE, fmVoiceIntelligibility } from './fm-voice';
 import { defaultNoiseFigureDb, linkLoss, noiseFloorDbm, polarizationMismatchDb, receivedPowerDbm } from './link-model';
-import { effectiveNoiseFigureDb, overloadRiseDb } from './noise-sources';
+import { dbmToMw, effectiveNoiseFigureDb, mwToDbm, overloadRiseDb } from './noise-sources';
 import { rxTunedHz } from './radio-settings';
 import { emissionPowerFraction } from './spectrum-bins';
 
@@ -219,6 +219,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
       impairments,
       audible,
       inFilterDbm,
+      meterDbm: mwToDbm(dbmToMw(inFilterDbm) + dbmToMw(floorDbm)),
       noiseDensityDbmHz,
     });
 

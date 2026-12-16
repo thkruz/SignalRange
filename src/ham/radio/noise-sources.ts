@@ -56,8 +56,8 @@ export function rfiPsdAtDistance(psdAt1m: number, distanceM: number): number {
   return psdAt1m - 20 * Math.log10(Math.max(distanceM, NEAR_FIELD_MIN_DISTANCE_M));
 }
 
-const dbmToMw = (dbm: number): number => 10 ** (dbm / 10);
-const mwToDbm = (mw: number): number => 10 * Math.log10(mw);
+export const dbmToMw = (dbm: number): number => 10 ** (dbm / 10);
+export const mwToDbm = (mw: number): number => 10 * Math.log10(mw);
 
 /** Lobes (direct plus reflection) a device presents to the receiver */
 function lobes(dev: RfiDevice, rx: NoiseReceiver, bandwidthHz: number): NoiseContribution[] {

@@ -264,6 +264,19 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
   core.state.latest = latest;
 }
 
+/**
+ * What the meter needs when no emission result exists: is the antenna input connected, and the receiver's own noise
+ * inside its filter, dBm (thermal floor plus external rise, the density the spectrum trace is drawn from)
+ */
+export function receiverInput(core: StationCore, deviceId: string): { antennaConnected: boolean; floorDbm: number } | null {
+  const noise = receiverNoise(core, deviceId);
+  if (!noise) return null;
+  const path = core.path(deviceId, core.rxFreqMHz(deviceId));
+  const ant = path.antennaDeviceId ? core.inService(path.antennaDeviceId)?.antenna : undefined;
+
+  return { antennaConnected: path.valid && path.termination === 'antenna' && Boolean(ant), floorDbm: noise.floorDbm };
+}
+
 /** Noise floor and rise a receiver sees right now (instrument readings and the DF exercise) */
 export function receiverNoise(core: StationCore, deviceId: string): { floorDbm: number; riseDb: number; rfiOn: Record<string, boolean> } | null {
   const d = core.state.devices[deviceId];

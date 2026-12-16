@@ -452,3 +452,70 @@ describe('ccs scenario 2: diagnosis objectives do not state the quiz answer', ()
     expect(text).not.toMatch(/Still Enabled/iu);
   });
 });
+
+describe('ccs scenario 2: no pre-quiz text carries the words that set the correct answer apart', () => {
+  const objectives = ccsScenario2Data.objectives ?? [];
+
+  const STOP_WORDS = new Set(
+    'a an and are as at be by for from has have if in into is it its of on or so than that the then there this to up was with without while which what when will you your they them their not no only any all can does did but also each both either'.split(
+      ' '
+    )
+  );
+  // Equipment vocabulary the briefing and panel labels cannot avoid (the player has to be told which
+  // equipment exists). Each word is carried by the correct option only because the wrong options name
+  // the same part with another word. A word is allowed everywhere ('*') or only in named sources.
+  const ALLOWED_WORDS: Record<string, string[] | '*'> = {
+    amplifier: '*', // equipment name; the wrong options write "HPA" for the same unit
+    enabled: '*', // the HPA rows of the hold objectives ("Jam HPA Held Enabled"): the rule for the whole shift, set before any trip
+    switch: ['intro notice'], // the panel's own "Transmit switch" control
+    'jam-b': ['scenario description', 'intro notice'], // the spare exciter is introduced by name in the briefing; no objective text may use it
+  };
+
+  const words = (text: string): string[] => (text.toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/gu) ?? []).filter((w) => w.length > 2 && !STOP_WORDS.has(w));
+
+  const stripHtml = (html: string): string => html.replace(/<[^>]*>/gu, ' ');
+
+  // Everything the player can read while a quiz is open: the scenario text, the intro notice, and every
+  // objective's title, description and row labels, locked objectives included. Quiz questions, options
+  // and explanations are left out: they are the quiz itself.
+  const visibleStrings = (): Array<{ source: string; text: string }> => [
+    { source: 'scenario description', text: ccsScenario2Data.description ?? '' },
+    { source: 'intro notice', text: stripHtml(ccsScenario2Data.dialogClips?.intro?.text ?? '') },
+    ...objectives.flatMap((o) =>
+      [o.title ?? '', o.description ?? '', ...(o.conditions ?? []).map((c) => c.description ?? '')].map((text) => ({ source: `objective ${o.id}`, text }))
+    ),
+  ];
+
+  // The rules-of-engagement quiz is a knowledge check whose answer the briefing is meant to teach, so only
+  // the two diagnosis quizzes are held to the rule.
+  const DIAGNOSIS_OBJECTIVES = ['failover-backup', 'recover-string'];
+  const quizzes = objectives.flatMap((o) =>
+    (o.conditions ?? [])
+      .filter((c) => c.type === 'status-check' && DIAGNOSIS_OBJECTIVES.includes(o.id))
+      .map((c) => ({
+        label: `${o.id}: ${c.description ?? ''}`,
+        options: (c.params as { options: string[] }).options,
+        correctIndex: (c.params as { correctIndex: number }).correctIndex,
+      }))
+  );
+
+  it('finds the two diagnosis quizzes', () => {
+    expect(quizzes.map((q) => q.label)).toEqual(['failover-backup: Fault Isolation', 'recover-string: Recovery Procedure']);
+  });
+
+  for (const quiz of quizzes) {
+    it(`${quiz.label}`, () => {
+      const wrong = new Set(quiz.options.filter((_, i) => i !== quiz.correctIndex).flatMap(words));
+      const distinguishing = [...new Set(words(quiz.options[quiz.correctIndex]))].filter((w) => !wrong.has(w) && ALLOWED_WORDS[w] !== '*');
+      const leaks: string[] = [];
+      for (const { source, text } of visibleStrings()) {
+        const present = new Set(words(text));
+        for (const w of distinguishing) {
+          const allowedIn = ALLOWED_WORDS[w];
+          if (present.has(w) && !(Array.isArray(allowedIn) && allowedIn.includes(source))) leaks.push(`"${w}" in ${source}: "${text.slice(0, 60)}"`);
+        }
+      }
+      expect(leaks).toEqual([]);
+    });
+  }
+});

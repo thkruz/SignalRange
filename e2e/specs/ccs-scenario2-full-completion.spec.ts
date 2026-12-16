@@ -159,7 +159,7 @@ test.describe('ccs Scenario 2 Full Completion', () => {
 
     await expectNoMissionFail(page);
     try {
-      await waitForObjectiveComplete(missionControl, 'Diagnose and Fail Over', 30000);
+      await waitForObjectiveComplete(missionControl, 'Diagnose the Trip', 30000);
     } catch (err) {
       console.log('[failover-backup] debugObjective:', JSON.stringify(await debugObjective(page, 'failover-backup')));
       throw err;
@@ -172,7 +172,7 @@ test.describe('ccs Scenario 2 Full Completion', () => {
 
     await missionControl.selectTab('ea-assessment');
     await missionControl.dismissDialogIfPresent();
-    await waitForObjectiveComplete(missionControl, 'Hold on the Backup', 160000);
+    await waitForObjectiveComplete(missionControl, 'Hold the Denial', 160000);
     await expectNoMissionFail(page);
   });
 
@@ -208,7 +208,7 @@ test.describe('ccs Scenario 2 Full Completion', () => {
 
     await expectNoMissionFail(page);
     try {
-      await waitForObjectiveComplete(missionControl, 'Reset a String and Recover', 30000);
+      await waitForObjectiveComplete(missionControl, 'Recover the Effect', 30000);
     } catch (err) {
       console.log('[recover-string] debugObjective:', JSON.stringify(await debugObjective(page, 'recover-string')));
       throw err;

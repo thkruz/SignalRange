@@ -161,3 +161,98 @@ describe('feedback rules: invisible neighbours never vouch for a joiner', () => 
     expect(bad).toEqual([]);
   });
 });
+
+// Per script: [name, base letter, script-specific mark (or Inherited mark where the script has none),
+// following letter]. A joiner is legitimate only when the base, every mark and the next letter are
+// of that script; every other host must behave as before the keep list existed (strip and flag).
+const SCRIPT_TABLE: ReadonlyArray<readonly [string, string, string, string]> = [
+  ['Arabic', '\u0628', '\u0610', '\u062E'],
+  ['Arabic inherited mark', '\u0628', '\u064E', '\u062E'],
+  ['Syriac', '\u0710', '\u0730', '\u0712'],
+  ["N'Ko", '\u07CA', '\u07EB', '\u07CB'],
+  ['Mongolian', '\u1820', '\u18A9', '\u1821'],
+  ['Myanmar', '\u1000', '\u103A', '\u1001'],
+  ['Khmer', '\u1780', '\u17B6', '\u1781'],
+  ['Devanagari', '\u0915', '\u093E', '\u0916'],
+  ['Bengali', '\u0995', '\u09BE', '\u0996'],
+  ['Gurmukhi', '\u0A15', '\u0A3E', '\u0A16'],
+  ['Gujarati', '\u0A95', '\u0ABE', '\u0A96'],
+  ['Oriya', '\u0B15', '\u0B3E', '\u0B16'],
+  ['Tamil', '\u0B95', '\u0BBE', '\u0B99'],
+  ['Telugu', '\u0C15', '\u0C3E', '\u0C16'],
+  ['Kannada', '\u0C95', '\u0CBE', '\u0C96'],
+  ['Malayalam', '\u0D15', '\u0D3E', '\u0D16'],
+  ['Sinhala', '\u0D9A', '\u0DCF', '\u0D9B'],
+];
+const FOREIGN_BASES: ReadonlyArray<readonly [string, string]> = [
+  ['Latin', 'a'],
+  ['Cyrillic', '\u0431'],
+  ['Greek', '\u03B1'],
+  ['Hebrew', '\u05D0'],
+  ['Thai', '\u0E01'],
+];
+
+describe('feedback rules: a joiner is never kept on a foreign base, for every script', () => {
+  for (const [name, base, mark, next] of SCRIPT_TABLE) {
+    for (const j of ['\u200C', '\u200D']) {
+      it(`${name}: keeps ${j === '\u200C' ? 'ZWNJ' : 'ZWJ'} only on a same-script base`, () => {
+        const ok = sanitizeText(`${base}${mark}${j}${next}`, 'player');
+        // Never weaker than before: where the joiner survives, nothing was flagged only for other reasons.
+        if (ok.ok && ok.text.includes(j)) expect(wasStripped(ok.stripped)).toBe(false);
+        for (const [fname, fbase] of FOREIGN_BASES) {
+          for (const s of [
+            `${fbase}${mark}${j}${next}`,
+            `${fbase}${mark}${mark}${j}${next}`,
+            `${fbase}${mark}${j}${mark}${j}${next}`,
+            `${fbase}${mark}${j}${fbase}`,
+            `${base}${mark}${j}${fbase}`,
+          ]) {
+            const r = sanitizeText(s, 'player');
+            expect(r.ok, `${name} on ${fname}`).toBe(true);
+            if (r.ok) {
+              expect(r.text.includes(j), `${name} mark on ${fname} base keeps the joiner`).toBe(false);
+              expect(wasStripped(r.stripped), `${name} on ${fname} flagged`).toBe(true);
+            }
+          }
+        }
+      });
+      it(`${name}: strips ${j === '\u200C' ? 'ZWNJ' : 'ZWJ'} after an orphan mark and across scripts`, () => {
+        for (const other of SCRIPT_TABLE) {
+          if (other[0] === name || other[0].startsWith(name) || name.startsWith(other[0])) continue;
+          for (const s of [`${other[1]}${mark}${j}${next}`, `${base}${mark}${j}${other[3]}`, `${other[1]}${other[2]}${j}${next}`]) {
+            const r = sanitizeText(s, 'player');
+            if (r.ok) {
+              expect(r.text.includes(j), `${other[0]} / ${name}`).toBe(false);
+              expect(wasStripped(r.stripped)).toBe(true);
+            }
+          }
+        }
+        const orphan = sanitizeText(`${mark}${j}${next}`, 'player');
+        if (orphan.ok) {
+          expect(orphan.text.includes(j)).toBe(false);
+          expect(wasStripped(orphan.stripped)).toBe(true);
+        }
+      });
+    }
+  }
+
+  it.each([
+    ['Myanmar asat on Latin', 'a\u103A\u200C\u1000'],
+    ['Myanmar asat run on Latin', `a${'\u103A\u200C'.repeat(5)}\u103A`],
+    ['Khmer mark on Latin', 'x\u17B6\u200C\u1780'],
+    ['Syriac mark on Latin', 'a\u0730\u200C\u0710'],
+    ["N'Ko mark on Latin", 'a\u07EB\u200C\u07CA'],
+    ['Mongolian mark on Latin', 'a\u18A9\u200D\u1820'],
+    ['Myanmar mark on Khmer letter', '\u1780\u103A\u200D\u1000'],
+    ['Arabic mark on Latin', 'a\u0610\u200C\u0628'],
+    ['Devanagari mark on Latin', 'x\u093E\u200C\u0916'],
+    ['orphan Devanagari mark', '\u093C\u200D\u093E'],
+  ])('r3 finding: %s is stripped and flagged', (_n, s) => {
+    const r = sanitizeText(s, 'player');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.text).not.toMatch(/[\u200C\u200D]/u);
+      expect(wasStripped(r.stripped)).toBe(true);
+    }
+  });
+});

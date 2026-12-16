@@ -94,6 +94,7 @@ const VIRAMA_SCRIPT: ReadonlyMap<string, RegExp> = new Map<string, RegExp>(
 // would let a chain of joiners vouch for each other.
 const INVISIBLE_ONE = /^[\p{Bidi_Control}\p{Default_Ignorable_Code_Point}\p{Cf}\u115F\u1160\u3164\uFFA0\u{E0000}-\u{E0FFF}]$/u;
 const INHERITED_MARK = /^(?=\p{Script=Inherited})\p{M}$/u;
+const MARK_ONE = /^\p{M}$/u;
 const LETTER_OR_MARK = /^[\p{L}\p{M}]$/u;
 const BRAILLE_BLANK = /\u2800/gu;
 const BIDI_ONE = /^\p{Bidi_Control}$/u;
@@ -131,27 +132,27 @@ function cpAt(s: string, i: number): string {
 }
 
 /**
- * The character a joiner's neighbour really belongs to. Arabic vowel marks and similar combining
- * marks are Script=Inherited, so on the left side they are resolved to the base letter they sit on.
+ * A joiner is kept only when the letter right after it belongs to one of the JOINER_SCRIPTS scripts
+ * and everything before it is that script too: walk back through every combining mark (Inherited
+ * marks are free, script-specific marks must be of the same script) to the base, which must be a
+ * visible letter of that script. Anything else (a Latin base, a base of another script, an orphan
+ * mark at text start) is stripped and flagged.
  */
-function baseBefore(s: string, offset: number): string {
-  let i = offset;
-  let ch = cpBefore(s, i);
-  while (ch !== '' && INHERITED_MARK.test(ch)) {
-    i -= ch.length;
-    ch = cpBefore(s, i);
-  }
-  return ch;
-}
-
-function isSameScriptJoin(before: string, after: string, baseOfBefore: string): boolean {
+function isSameScriptJoin(whole: string, offset: number, before: string, after: string): boolean {
   // A virama is judged by isViramaJoin, which also checks the base it sits on.
-  if (VIRAMA_SCRIPT.has(before) || INVISIBLE_ONE.test(after)) return false;
-  if (!INVISIBLE_ONE.test(before) && JOINER_SCRIPTS.some((re) => re.test(before) && re.test(after))) return true;
-  // Inherited mark (Arabic vowel sign, shadda, ...) on an Arabic base, then the next letter.
-  if (INHERITED_MARK.test(before) && !INVISIBLE_ONE.test(baseOfBefore) && !VIRAMA_SCRIPT.has(baseOfBefore) && JOINER_SCRIPTS.some((re) => re.test(baseOfBefore) && re.test(after)))
-    return true;
-  return false;
+  if (before === '' || VIRAMA_SCRIPT.has(before) || INVISIBLE_ONE.test(after)) return false;
+  const script = JOINER_SCRIPTS.find((re) => re.test(after));
+  if (!script) return false;
+  let i = offset;
+  let ch = before;
+  while (ch !== '' && MARK_ONE.test(ch)) {
+    // Invisible script marks (Khmer inherent vowels, Mongolian FVS) never vouch; CGJ and variation
+    // selectors are Inherited and resolve to their base.
+    if (!INHERITED_MARK.test(ch) && (INVISIBLE_ONE.test(ch) || !script.test(ch))) return false;
+    i -= ch.length;
+    ch = cpBefore(whole, i);
+  }
+  return ch !== '' && !INVISIBLE_ONE.test(ch) && !VIRAMA_SCRIPT.has(ch) && script.test(ch);
 }
 
 /** Viramas that only ever precede a subscript consonant, so they get no word-end allowance. */
@@ -187,10 +188,7 @@ function stripInvisibles(input: string, counts: StripCounts): string {
       if (prev === '\uFE0F' || prev === '\uFE0E') prev = cpBefore(whole, offset - 1);
       if ((PICTO_ONE.test(prev) || EMOJI_MODIFIER_ONE.test(prev)) && PICTO_ONE.test(cpAt(whole, offset + 1))) return ch;
     }
-    if (
-      (ch === '\u200C' || ch === '\u200D') &&
-      (isSameScriptJoin(before, cpAt(whole, offset + 1), baseBefore(whole, offset)) || isViramaJoin(whole, offset - 1, cpAt(whole, offset + 1)))
-    )
+    if ((ch === '\u200C' || ch === '\u200D') && (isSameScriptJoin(whole, offset, before, cpAt(whole, offset + 1)) || isViramaJoin(whole, offset - 1, cpAt(whole, offset + 1))))
       return ch;
     if (VS_ONE.test(ch)) counts.variationSelectors += 1;
     else if (BIDI_ONE.test(ch)) counts.bidi += 1;

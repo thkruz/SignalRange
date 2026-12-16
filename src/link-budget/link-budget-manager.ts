@@ -23,7 +23,7 @@
 
 import { ScenarioManager } from '@app/scenario-manager';
 import type { LinkBudgetSnapshot } from '@app/sync/manager-state-types';
-import { BOLTZMANN_DBW_PER_K_HZ, BOLTZMANN_J_PER_K, skyNoiseTemperatureK, thermalNoisePowerW } from '@rftk';
+import { BOLTZMANN_DBW_PER_K_HZ, BOLTZMANN_J_PER_K, combineCarrierToNoiseDb, skyNoiseTemperatureK, thermalNoisePowerW } from '@rftk';
 import { T_MR_K } from '../simulation/noise-model';
 import { annualRainLossDb, type RainClimatePath } from '../simulation/rain-loss';
 
@@ -202,7 +202,7 @@ export class LinkBudgetManager {
    * +Infinity.
    */
   static combineCnDb(...termsDb: number[]): number {
-    let inv = 0;
+    const finite: number[] = [];
     for (const t of termsDb) {
       // An undefined term (unit error upstream) propagates; it is not an absent impairment (phase 51 FUND-DB-03)
       if (Number.isNaN(t)) {
@@ -212,11 +212,12 @@ export class LinkBudgetManager {
         return Number.NEGATIVE_INFINITY;
       }
       if (Number.isFinite(t)) {
-        inv += 10 ** (-t / 10);
+        finite.push(t);
       }
     }
 
-    return inv > 0 ? -10 * Math.log10(inv) : Number.POSITIVE_INFINITY;
+    // rftk throws on an empty list; no impairment at all is an unlimited C/N here
+    return finite.length > 0 ? combineCarrierToNoiseDb(finite) : Number.POSITIVE_INFINITY;
   }
 
   /** Uplink, downlink and composite C/N of a bent-pipe relay, dB */

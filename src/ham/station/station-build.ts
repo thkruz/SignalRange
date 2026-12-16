@@ -109,8 +109,9 @@ function checkDeviceLimit(core: StationCore, extra: number): ActionResult | null
   return null;
 }
 
-function checkCoax(build: BenchBuildConfig, type: CoaxTypeId, lengthM: number): ActionResult | null {
+function checkCoax(build: BenchBuildConfig, type: CoaxTypeId, lengthM: number, typeOnly = false): ActionResult | null {
   if (!COAX_TYPES[type] || (build.coaxTypes && !build.coaxTypes.includes(type))) return refuse(`${type} coax is not available.`, 'bad-coax-type');
+  if (typeOnly) return null;
   const { minCoaxM, maxCoaxM } = build.limits ?? {};
   if (!Number.isFinite(lengthM) || lengthM <= 0) return refuse('Coax length must be more than zero.', 'bad-length');
   if (minCoaxM !== undefined && lengthM < minCoaxM) return refuse(`Coax cannot be shorter than ${minCoaxM} m.`, 'bad-length');
@@ -158,6 +159,13 @@ export function buildRemove(core: StationCore, deviceId: string): ActionResult {
       .map((b) => b.cfg.id),
   ];
   for (const id of gone) dropDevice(core, id);
+  // An authored adapter this cable took off the shelf goes back there
+  for (const [id, rt] of Object.entries(core.state.devices)) {
+    if (rt.fittedFor !== undefined && gone.includes(rt.fittedFor)) {
+      rt.fittedFor = undefined;
+      stow(core, id);
+    }
+  }
   core.bump();
 
   return done(`Removed ${entry.cfg.label}.`, { removed: gone });
@@ -367,6 +375,7 @@ export function buildCable(core: StationCore, a: PortRef, b: PortRef, coax?: Cab
       // An adapter put away on the shelf is taken out and fitted, the way round its sides go
       buildRestore(core, ad.stowedId);
       adId = ad.stowedId;
+      core.state.devices[adId].fittedFor = coaxCfg.id;
       towardDevice = ad.flip ? 'b' : 'a';
     } else {
       const adCfg: HamDeviceConfig = { id: nextId(core, 'adapter'), kind: 'adapter', label: ad.label, location: core.state.location, adapter: { a: ad.sides.a, b: ad.sides.b } };
@@ -392,7 +401,7 @@ export function coaxSet(core: StationCore, deviceId: string, coaxType?: CoaxType
   if (lockedIds(core).has(deviceId)) return refuse(`${d.label} is fixed to the bench.`, 'locked');
   const type = coaxType ?? d.coax.type;
   const len = lengthM ?? d.coax.lengthFt * 0.3048;
-  const bad = checkCoax(build, type, len);
+  const bad = checkCoax(build, type, lengthM ?? 1, lengthM === undefined);
   if (bad) return bad;
   d.coax.type = type;
   if (lengthM !== undefined) d.coax.lengthFt = ftFromM(lengthM);

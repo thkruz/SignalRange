@@ -285,6 +285,18 @@ describe('station receiver audio: lifecycle', () => {
     k.c.dispose();
   });
 
+  it('switching receiver forgets the old receiver C/N0', () => {
+    const h = bench();
+    const k = controller(h.m);
+    const mem = () => (k.c as unknown as { lastCn0_: number | null }).lastCn0_;
+    expect(mem()).not.toBeNull();
+    k.c.setDevice('not-a-receiver');
+    k.c.update();
+    expect(mem()).toBeNull();
+    expect(k.c.params.signalPresent).toBe(false);
+    k.c.dispose();
+  });
+
   it('game pause pauses the audio and resume realigns it', async () => {
     const h = bench();
     const k = controller(h.m);

@@ -337,7 +337,7 @@ export const ccsScenario2Data: ScenarioData = {
     {
       id: 'hold-backup',
       nice: ['T0153', 'K0740'],
-      title: 'Hold the Denial',
+      title: 'Keep the Link Denied',
       description: 'The effect is back. Hold J/S at or above 6 dB for another two continuous minutes.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['failover-backup'],
@@ -364,13 +364,13 @@ export const ccsScenario2Data: ScenarioData = {
       id: 'detect-second-trip',
       nice: ['S0648', 'T0081'],
       title: 'Second Trip',
-      description: 'Stay on the assessment. If the string now carrying the effect drops as well, the window is not over.',
+      description: 'Stay on the EA Assessment tab. If the string now carrying the effect drops as well, the window is not over.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['hold-backup'],
       conditions: [
         {
           type: 'tx-modem-not-transmitting',
-          description: 'Second String (Modem 2) Down',
+          description: 'Second String Down',
           params: { modemNumber: 2 },
           mustMaintain: false,
         },
@@ -383,7 +383,7 @@ export const ccsScenario2Data: ScenarioData = {
       nice: ['S0582', 'S0421'],
       title: 'Recover the Effect',
       description:
-        'Both exciters have now tripped. On the TX Chain tab, work out what clears the fault, then restore DENIED. Do it within 1:15 to keep every point: after that you lose 5. You have 2:30, and if the timer runs out you lose 8 points, but the objective stays open and you can still finish it.',
+        'Both strings are now down. On the TX Chain tab, work out what clears the fault, then restore DENIED. Do it within 1:15 to keep every point: after that you lose 5. You have 2:30, and if the timer runs out you lose 8 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['detect-second-trip'],
       timeLimitSeconds: 150,

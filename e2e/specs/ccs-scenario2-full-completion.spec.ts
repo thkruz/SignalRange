@@ -172,7 +172,7 @@ test.describe('ccs Scenario 2 Full Completion', () => {
 
     await missionControl.selectTab('ea-assessment');
     await missionControl.dismissDialogIfPresent();
-    await waitForObjectiveComplete(missionControl, 'Hold the Denial', 160000);
+    await waitForObjectiveComplete(missionControl, 'Keep the Link Denied', 160000);
     await expectNoMissionFail(page);
   });
 

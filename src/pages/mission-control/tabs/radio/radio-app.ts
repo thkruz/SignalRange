@@ -288,9 +288,9 @@ export class FieldRadio {
     return true;
   }
 
-  /** A bare press on the knob: the half pressed steps that way; at an end stop it steps back toward the other end, so a press always moves a radio with 2+ channels */
+  /** A bare press on the knob: the half pressed steps that way; at an end stop it does nothing, like a real detented selector */
   private pressKnob_(side: 1 | -1): void {
-    if (!this.turnChannel(side)) this.turnChannel(-side);
+    this.turnChannel(side);
   }
 
   stepQuestion(step: number): void {
@@ -346,12 +346,13 @@ export class FieldRadio {
     const dy = d.y - e.clientY;
     if (!d.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= DRAG_SLOP_PX) d.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
     if (!d.axis) return;
-    d.moved = true;
     const travel = d.axis === 'x' ? dx : dy;
     const target = Math.trunc(travel / DRAG_DETENT_PX);
     while (d.stepped !== target) {
       const dir = target > d.stepped ? 1 : -1;
       d.stepped += dir;
+      // Only a press that reached a detent is a drag; a wobble short of one is still a click
+      d.moved = true;
       this.turnChannel(dir);
     }
     // At an end stop the hand keeps going but the knob does not: re-anchor so turning back moves it at once

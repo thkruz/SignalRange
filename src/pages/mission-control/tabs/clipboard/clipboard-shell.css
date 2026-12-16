@@ -318,8 +318,3 @@
   color: var(--cbk-pencil);
 }
 
-/* An open objective on the printed sheet never clips its rows at the web accordion's 1000px cap */
-.cbk-checklist .objective-item:not(.collapsed) .objective-content {
-  max-height: none;
-  overflow: visible;
-}

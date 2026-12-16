@@ -297,6 +297,17 @@ describe('Phase 44 field radio', () => {
       host.remove();
     });
 
+    it('a press that wobbles short of one detent is a click, not a dead knob', () => {
+      const { host, panel, channel, press } = setup();
+      expect(DRAG_DETENT_PX).toBeGreaterThan(10);
+      press(130, 120, [130, 110]);
+      expect(channel()).toBe('operator');
+      press(130, 120, [138, 120]);
+      expect(channel()).toBe('endpoint:hq');
+      panel.destroy();
+      host.remove();
+    });
+
     it('a click-and-turn drag steps one detent per drag distance, either way, and stops at the ends', () => {
       const { host, panel, channel, press } = setup();
       press(120, 120, [120 + DRAG_DETENT_PX, 120]);
@@ -315,7 +326,7 @@ describe('Phase 44 field radio', () => {
       host.remove();
     });
 
-    it('two channels: end stops, so a long drag, paired keys and wheel all settle on CH2 and a press at an end steps back', () => {
+    it('two channels: end stops, so a long drag, paired keys and wheel all settle on CH2 and a press toward an end stop does nothing', () => {
       const { host, panel, knob, channel, press } = setup(true);
       expect(host.querySelectorAll('[data-detent]').length).toBe(2);
       press(120, 120, [120 + 2 * DRAG_DETENT_PX, 120]);
@@ -333,14 +344,18 @@ describe('Phase 44 field radio', () => {
       key('ArrowLeft');
       key('ArrowLeft');
       expect(channel()).toBe('pilot');
-      // A press on the right half at CH2, or on the left half at CH1, steps back toward the other end instead of doing nothing
+      // At an end stop a press toward the stop does nothing (no bounce, no wrap); the other half works normally
       press(110, 120);
-      expect(channel()).toBe('operator');
-      press(130, 120);
       expect(channel()).toBe('pilot');
-      // One touch tap (pointerdown, pointerup, a late click) gives exactly one step
+      press(110, 120);
+      expect(channel()).toBe('pilot');
       press(130, 120);
       expect(channel()).toBe('operator');
+      press(130, 120);
+      expect(channel()).toBe('operator');
+      // One tap (pointerdown, pointerup, click in the order a mouse gives them) gives exactly one step
+      press(110, 120);
+      expect(channel()).toBe('pilot');
       panel.destroy();
       host.remove();
     });

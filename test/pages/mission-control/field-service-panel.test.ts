@@ -272,7 +272,12 @@ describe('Phase 44 field radio', () => {
       const knob = host.querySelector<HTMLElement>('[data-radio-knob="channel"]')!;
       knob.getBoundingClientRect = () => ({ left: 100, top: 100, width: 40, height: 40, right: 140, bottom: 140, x: 100, y: 100, toJSON: () => ({}) });
       const channel = () => host.querySelector<HTMLElement>('[data-radio-lcd]')!.dataset.radioChannel;
-      const ptr = (type: string, target: EventTarget, x: number, y: number) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }));
+      const ptr = (type: string, target: EventTarget, x: number, y: number, opts: { id?: number; buttons?: number } = {}) => {
+        const ev = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, buttons: opts.buttons ?? (type === 'pointerup' || type === 'click' ? 0 : 1) });
+        Object.defineProperty(ev, 'pointerId', { value: opts.id ?? 1 });
+
+        return target.dispatchEvent(ev);
+      };
       // What a real mouse click does: pointerdown, pointerup, then the click event
       const press = (x: number, y: number, moveTo?: [number, number]) => {
         ptr('pointerdown', knob, x, y);
@@ -281,7 +286,7 @@ describe('Phase 44 field radio', () => {
         ptr('click', knob, moveTo?.[0] ?? x, moveTo?.[1] ?? y);
       };
 
-      return { host, panel, knob, channel, press };
+      return { host, panel, knob, channel, press, ptr };
     };
 
     it('a real click on the right half steps up once and on the left half steps down once', () => {
@@ -358,6 +363,83 @@ describe('Phase 44 field radio', () => {
       expect(channel()).toBe('pilot');
       panel.destroy();
       host.remove();
+    });
+
+    it('turning back at an end stop works in the free direction within the same drag', () => {
+      const { host, panel, channel, ptr } = setup();
+      ptr('pointerdown', host.querySelector('[data-radio-knob="channel"]')!, 120, 120);
+      ptr('pointermove', window, 120 - 3 * DRAG_DETENT_PX, 120);
+      expect(channel()).toBe('pilot');
+      // Held at the stop, then the hand turns back: the knob moves at once, not after the lost travel
+      ptr('pointermove', window, 120 - 3 * DRAG_DETENT_PX + DRAG_DETENT_PX, 120);
+      expect(channel()).toBe('operator');
+      ptr('pointerup', window, 120, 120);
+      panel.destroy();
+      host.remove();
+    });
+
+    it('a drag during TX is ignored', () => {
+      vi.useFakeTimers();
+      try {
+        const { host, panel, knob, channel, press } = setup();
+        host.querySelector<HTMLButtonElement>('[data-radio-ptt]')!.click();
+        expect(host.querySelector('[data-radio="mode"]')?.textContent).toBe('TX');
+        press(120, 120, [120 + 2 * DRAG_DETENT_PX, 120]);
+        expect(channel()).toBe('pilot');
+        knob.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        expect(channel()).toBe('pilot');
+        vi.advanceTimersByTime(RADIO_TX_MS);
+        panel.destroy();
+        host.remove();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a move with no button held ends the drag, so a lost release does not leave the knob following the mouse', () => {
+      const { host, panel, knob, channel, ptr } = setup();
+      ptr('pointerdown', knob, 120, 120);
+      ptr('pointermove', window, 120 + DRAG_DETENT_PX, 120);
+      expect(channel()).toBe('operator');
+      ptr('pointermove', window, 120 + 2 * DRAG_DETENT_PX, 120, { buttons: 0 });
+      ptr('pointermove', window, 120 + 3 * DRAG_DETENT_PX, 120);
+      expect(channel()).toBe('operator');
+      panel.destroy();
+      host.remove();
+    });
+
+    it('moves of another pointer do not drive the drag, and a lost pointer capture ends it', () => {
+      const { host, panel, knob, channel, ptr } = setup();
+      ptr('pointerdown', knob, 120, 120, { id: 1 });
+      ptr('pointermove', window, 120 + DRAG_DETENT_PX, 120, { id: 2 });
+      expect(channel()).toBe('pilot');
+      ptr('pointermove', window, 120 + DRAG_DETENT_PX, 120, { id: 1 });
+      expect(channel()).toBe('operator');
+      const lost = new MouseEvent('lostpointercapture', { bubbles: false });
+      Object.defineProperty(lost, 'pointerId', { value: 1 });
+      knob.dispatchEvent(lost);
+      ptr('pointermove', window, 120 + 2 * DRAG_DETENT_PX, 120, { id: 1 });
+      expect(channel()).toBe('operator');
+      panel.destroy();
+      host.remove();
+    });
+
+    it('a drag that ends off the knob does not swallow a later keyboard or assistive click', () => {
+      vi.useFakeTimers();
+      try {
+        const { host, panel, knob, channel, ptr } = setup();
+        ptr('pointerdown', knob, 120, 120);
+        ptr('pointermove', window, 120 + DRAG_DETENT_PX, 120);
+        ptr('pointerup', document.body, 300, 300);
+        expect(channel()).toBe('operator');
+        vi.advanceTimersByTime(1000);
+        ptr('click', knob, 130, 120);
+        expect(channel()).toBe('endpoint:hq');
+        panel.destroy();
+        host.remove();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('the knob is a focusable slider whose value text names the channel, and arrows step it as the radio shows', () => {

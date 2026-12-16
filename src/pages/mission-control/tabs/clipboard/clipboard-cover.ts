@@ -121,9 +121,15 @@ export class ClipboardCover {
     // Only when that line is new (another open row or new Next text): a row the player folds or unfolds re-renders the markup but never moves the paper.
     const nextEl = this.checklist_.querySelector<HTMLElement>('.objective-item.active .condition-next');
     const nextKey = nextEl ? `${nextEl.closest<HTMLElement>('.objective-item')?.dataset.objectiveId ?? ''}|${nextEl.textContent ?? ''}` : '';
+    // A folded active row hides its Next line: leave the key unset so unfolding it brings the line into view
+    const hidden = !nextEl || nextEl.closest('.objective-item')?.classList.contains('collapsed');
+    if (hidden) {
+      if (!nextEl) this.lastNextKey_ = '';
+
+      return;
+    }
     if (nextKey === this.lastNextKey_) return;
     this.lastNextKey_ = nextKey;
-    if (!nextEl) return;
     // (After layout: at construction the sheet is not on screen yet, so an immediate scroll does nothing.)
     window.requestAnimationFrame(() => {
       if (nextEl.isConnected) nextEl.scrollIntoView?.({ block: 'nearest' });

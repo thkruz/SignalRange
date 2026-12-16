@@ -103,12 +103,23 @@ export interface PageProblems {
   placeholderCards: string[];
 }
 
+/** True only for the exact path `/favicon.ico` (any host), never another file with a similar name */
+function isFaviconUrl(url: string): boolean {
+  try {
+    return new URL(url).pathname === '/favicon.ico';
+  } catch {
+    return false;
+  }
+}
+
 /** Start collecting problems the spec fails on at the end. Call before the first navigation. */
 export function collectPageProblems(page: Page): PageProblems {
   const p: PageProblems = { pageErrors: [], consoleErrors: [], failedImages: [], placeholderCards: [] };
   page.on('pageerror', (e) => p.pageErrors.push(e.message.slice(0, 300)));
   page.on('console', (m) => {
     if (m.type() === 'error') {
+      // The browser asks for /favicon.ico on its own and the app ships none; ignore only that exact path
+      if (/failed to load resource/iu.test(m.text()) && isFaviconUrl(m.location().url)) return;
       p.consoleErrors.push(m.text().slice(0, 300));
     }
   });

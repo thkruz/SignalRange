@@ -52,4 +52,21 @@ describe('ClipboardCover Next-line scrolling', () => {
     expect(scrolls).toBe(3);
     cover.dispose();
   });
+
+  it('brings a Next line that changed while its row was folded into view when the row is unfolded', () => {
+    html = row('b', 'active', 'Turn the knob');
+    const cover = new ClipboardCover();
+    document.body.append(cover.element);
+    vi.advanceTimersByTime(1);
+    expect(scrolls).toBe(1);
+    html = row('b', 'active collapsed', 'Turn the knob');
+    vi.advanceTimersByTime(1001);
+    html = row('b', 'active collapsed', 'Press the key');
+    vi.advanceTimersByTime(1001);
+    expect(scrolls).toBe(1);
+    html = row('b', 'active', 'Press the key');
+    vi.advanceTimersByTime(1001);
+    expect(scrolls).toBe(2);
+    cover.dispose();
+  });
 });

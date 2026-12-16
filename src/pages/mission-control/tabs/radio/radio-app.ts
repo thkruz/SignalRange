@@ -32,6 +32,8 @@ export const DRAG_DETENT_PX = 24;
 
 /** A press that moves less than this is a click, not a turn */
 const DRAG_SLOP_PX = 4;
+/** How long after a drag release the knob's own click is swallowed; the browser sends that click at once */
+const SWALLOW_CLICK_MS = 400;
 
 export class FieldRadio {
   private channels_: RadioChannel[] = [];
@@ -43,8 +45,9 @@ export class FieldRadio {
   private reply_: { party: string; subject: string; text: string } | null = null;
   private page_: 'calls' | 'conversations' = 'calls';
   private wheelAcc_ = 0;
-  private drag_: { x: number; y: number; stepped: number; moved: boolean; axis: 'x' | 'y' | null } | null = null;
+  private drag_: { x: number; y: number; stepped: number; moved: boolean; axis: 'x' | 'y' | null; pointerId: number; knob: HTMLElement | null } | null = null;
   private swallowClick_ = false;
+  private swallowTimer_: number | null = null;
   private timer_: number | null = null;
   /** Set by the owner so a press can reach the live model */
   modelForClick: (() => ServiceModel | null) | null = null;
@@ -68,6 +71,7 @@ export class FieldRadio {
     this.host_.removeEventListener('wheel', this.onWheel_);
     this.host_.removeEventListener('pointerdown', this.onPointerDown_);
     this.endDrag_();
+    this.clearSwallowTimer_();
     if (this.timer_ !== null) window.clearTimeout(this.timer_);
   }
 
@@ -331,16 +335,30 @@ export class FieldRadio {
     if (e.button !== 0 || !(e.target as HTMLElement).closest('[data-radio-knob="channel"]')) return;
     this.endDrag_();
     this.swallowClick_ = false;
-    this.drag_ = { x: e.clientX, y: e.clientY, stepped: 0, moved: false, axis: null };
+    const knob = (e.target as HTMLElement).closest<HTMLElement>('[data-radio-knob="channel"]');
+    this.drag_ = { x: e.clientX, y: e.clientY, stepped: 0, moved: false, axis: null, pointerId: e.pointerId, knob };
+    // Capture the pointer so the release reaches us even off the knob; a lost capture ends the drag
+    try {
+      knob?.setPointerCapture?.(e.pointerId);
+    } catch {
+      // A pointer that is already gone cannot be captured; the buttons check in the move handler still ends the drag
+    }
+    knob?.addEventListener('lostpointercapture', this.onLostCapture_);
     window.addEventListener('pointermove', this.onPointerMove_);
     window.addEventListener('pointerup', this.onPointerUp_);
     window.addEventListener('pointercancel', this.endDrag_);
-    (e.target as HTMLElement).closest<HTMLElement>('[data-radio-knob="channel"]')?.focus();
+    knob?.focus();
   };
 
   private readonly onPointerMove_ = (e: PointerEvent): void => {
     const d = this.drag_;
-    if (!d) return;
+    if (!d || e.pointerId !== d.pointerId) return;
+    // A release we never heard of (window lost focus mid-drag): a move with no button held ends the drag
+    if (e.buttons === 0) {
+      this.endDrag_();
+
+      return;
+    }
     // Right or up turns up, left or down turns down, whichever way the hand travelled further
     const dx = e.clientX - d.x;
     const dy = d.y - e.clientY;
@@ -364,14 +382,33 @@ export class FieldRadio {
     }
   };
 
-  private readonly onPointerUp_ = (): void => {
+  private readonly onPointerUp_ = (e: PointerEvent): void => {
     const d = this.drag_;
+    if (d && e.pointerId !== d.pointerId) return;
     this.endDrag_();
-    // A real drag ends in a click event on the knob that must not also step it; the next press clears the flag (no timer, so a late touch click is still caught)
+    // A real drag ends in a click event on the knob that must not also step it. That click follows the release at once,
+    // so the flag expires soon after: a later keyboard or assistive activation (no press before it) is not swallowed
     this.swallowClick_ = d?.moved === true;
+    this.clearSwallowTimer_();
+    if (this.swallowClick_) {
+      this.swallowTimer_ = window.setTimeout(() => {
+        this.swallowTimer_ = null;
+        this.swallowClick_ = false;
+      }, SWALLOW_CLICK_MS);
+    }
   };
 
+  private readonly onLostCapture_ = (e: PointerEvent): void => {
+    if (this.drag_ && e.pointerId === this.drag_.pointerId) this.endDrag_();
+  };
+
+  private clearSwallowTimer_(): void {
+    if (this.swallowTimer_ !== null) window.clearTimeout(this.swallowTimer_);
+    this.swallowTimer_ = null;
+  }
+
   private readonly endDrag_ = (): void => {
+    this.drag_?.knob?.removeEventListener('lostpointercapture', this.onLostCapture_);
     this.drag_ = null;
     window.removeEventListener('pointermove', this.onPointerMove_);
     window.removeEventListener('pointerup', this.onPointerUp_);

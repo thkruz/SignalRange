@@ -174,6 +174,43 @@ describe('DecisionModal placement and Escape', () => {
     expect(parseFloat(box.style.top)).toBe(8);
   });
 
+  it('a held Escape (auto-repeat) does not dismiss the decision', () => {
+    const dismissed = vi.fn<(d: DecisionDismissedData) => void>();
+    EventBus.getInstance().on(Events.DECISION_DISMISSED, dismissed);
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    const event = new KeyboardEvent('keydown', { key: 'Escape', repeat: true, cancelable: true, bubbles: true });
+    document.body.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.getElementById('decision-modal')!.style.display).not.toBe('none');
+    expect(dismissed).not.toHaveBeenCalled();
+    EventBus.getInstance().off(Events.DECISION_DISMISSED, dismissed);
+  });
+
+  it('Escape hands focus back to the control that had it before the decision opened', () => {
+    const openQuiz = document.createElement('button');
+    openQuiz.textContent = 'Open Quiz';
+    document.body.appendChild(openQuiz);
+    openQuiz.focus();
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    document.querySelector<HTMLButtonElement>('#decision-modal .quiz-option-btn')!.focus();
+    expect(document.activeElement).not.toBe(openQuiz);
+    esc();
+    expect(document.activeElement).toBe(openQuiz);
+  });
+
+  it('Escape drops focus out of the hidden box when the opener is gone', () => {
+    const openQuiz = document.createElement('button');
+    document.body.appendChild(openQuiz);
+    openQuiz.focus();
+    EventBus.getInstance().emit(Events.DECISION_SHOW, show);
+    openQuiz.remove();
+    const closeBtn = document.getElementById('decision-modal-close')!;
+    closeBtn.focus();
+    expect(document.activeElement).toBe(closeBtn);
+    esc();
+    expect(document.getElementById('decision-modal')!.contains(document.activeElement)).toBe(false);
+  });
+
   it('Escape after a wrong answer dismisses the decision', () => {
     const dismissed = vi.fn<(d: DecisionDismissedData) => void>();
     EventBus.getInstance().on(Events.DECISION_DISMISSED, dismissed);

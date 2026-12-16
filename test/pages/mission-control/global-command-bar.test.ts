@@ -104,6 +104,21 @@ describe('GlobalCommandBar', () => {
       expect(panel.hidden).toBe(true);
     });
 
+    it('leaves the alarm panel open when another owner already handled the Escape (issue 301)', () => {
+      const summary = document.querySelector<HTMLButtonElement>('#alarm-summary')!;
+      const panel = document.querySelector<HTMLElement>('#mission-alarm-panel')!;
+      summary.click();
+      expect(panel.hidden).toBe(false);
+      // The decision box takes Escape in the capture phase and marks it handled
+      const takeIt = (e: KeyboardEvent): void => e.preventDefault();
+      document.addEventListener('keydown', takeIt, true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      document.removeEventListener('keydown', takeIt, true);
+      expect(panel.hidden).toBe(false);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      expect(panel.hidden).toBe(true);
+    });
+
     it('keeps the open alarm list current when alarms clear', () => {
       document.querySelector<HTMLButtonElement>('#alarm-summary')!.click();
       const handler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.ALARM_STATE_CHANGED)?.[1];

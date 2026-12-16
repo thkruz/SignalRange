@@ -206,8 +206,10 @@ export class GeolocationTab extends BaseElement {
       this.syncDomWithState_();
     });
     this.cache_('geo-compute-btn')?.addEventListener('click', () => {
+      // With no captures for the selected pair there is nothing that failed to solve; keep "No fix yet"
+      const hasCaptures = this.core_.pairMeasurements.length > 0;
       this.core_.computeFix();
-      this.solveFailed_ = this.core_.state.fix === null;
+      this.solveFailed_ = hasCaptures && this.core_.state.fix === null;
       this.syncDomWithState_();
       this.renderMap_();
     });

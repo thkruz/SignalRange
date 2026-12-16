@@ -8,6 +8,8 @@
  * The manager should apply `getEmissionPathLossDb(emissionId)` when the player
  * receives an emission produced here (the generic VHF budget does not apply).
  */
+
+import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
 import type { HamContactRecord, LocalPosition, OnAirEmission, TxIntent } from '../ham-types';
 import { clone, distanceKm, Outbox, type OutboxState, sameCall } from './ops-common';
 
@@ -71,8 +73,16 @@ export const HF_BACKGROUND = [
   { id: 'hf-bg-ft8', freqMHz: 28.074, mode: 'FT8' as const, text: 'CQ N0FTX EM38', callsign: 'N0FTX', km: 2200 },
 ];
 
+/**
+ * Free-space loss, dB, with a 0.1 km distance floor. Argument order is (km, Hz), the reverse of
+ * the shared freeSpacePathLossDb. In-domain results come from the validated rftk formula (the old
+ * 32.44 constant was 32.447783 exactly). Out-of-domain input (NaN distance, zero or negative
+ * frequency) keeps the old expression so NaN and -Infinity results are unchanged.
+ */
 export function fsplDb(distKm: number, freqHz: number): number {
-  return 32.44 + 20 * Math.log10(freqHz / 1e6) + 20 * Math.log10(Math.max(distKm, 0.1));
+  const km = Math.max(distKm, 0.1);
+  if (Number.isFinite(freqHz) && freqHz > 0 && Number.isFinite(km)) return freeSpacePathLossDb(freqHz, km);
+  return 32.44 + 20 * Math.log10(freqHz / 1e6) + 20 * Math.log10(km);
 }
 
 export class HfPropagation {

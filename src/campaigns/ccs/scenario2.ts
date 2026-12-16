@@ -274,7 +274,7 @@ export const ccsScenario2Data: ScenarioData = {
       nice: ['T0081', 'S0582', 'S0421'],
       title: 'Diagnose and Fail Over',
       description:
-        'Read the panel before you act: which module tripped? Select the backup string (JAM-B, modem 2), key it, and restore DENIED before the adversary link recovers. Do it within 1:30 to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
+        'Read the panel before you act: which module tripped, and what brings the effect back? Restore DENIED before the adversary link recovers. Do it within 1:30 to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['detect-first-trip'],
       timeLimitSeconds: 180,
@@ -308,19 +308,19 @@ export const ccsScenario2Data: ScenarioData = {
         },
         {
           type: 'hpa-enabled',
-          description: 'Jam HPA Still Enabled',
+          description: 'HPA State Checked',
           params: { equipmentIndex: 0 },
           mustMaintain: false,
         },
         {
           type: 'tx-active-modem',
-          description: 'Backup String (JAM-B, Modem 2) Selected',
+          description: 'Backup String Selected',
           params: { modemNumber: 2 },
           mustMaintain: false,
         },
         {
           type: 'tx-modem-transmitting',
-          description: 'JAM-B Keyed',
+          description: 'Jam String Keyed',
           params: { modemNumber: 2 },
           mustMaintain: false,
         },
@@ -383,7 +383,7 @@ export const ccsScenario2Data: ScenarioData = {
       nice: ['S0582', 'S0421'],
       title: 'Reset a String and Recover',
       description:
-        'Both exciters have tripped once. A tripped exciter stays latched until you run its FAULT RESET with the string un-keyed. Select a cooled string, clear its fault, key it, and restore DENIED. Do it within 1:15 to keep every point: after that you lose 5. You have 2:30, and if the timer runs out you lose 8 points, but the objective stays open and you can still finish it.',
+        'Both exciters have now tripped. Work out what clears a latched exciter, then restore DENIED. Do it within 1:15 to keep every point: after that you lose 5. You have 2:30, and if the timer runs out you lose 8 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['detect-second-trip'],
       timeLimitSeconds: 150,
@@ -417,7 +417,7 @@ export const ccsScenario2Data: ScenarioData = {
         },
         {
           type: 'hpa-enabled',
-          description: 'Jam HPA Still Enabled',
+          description: 'HPA State Checked',
           params: { equipmentIndex: 0 },
           mustMaintain: false,
         },

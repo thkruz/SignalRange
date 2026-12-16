@@ -431,3 +431,24 @@ describe('ccs scenario 2: fault behaviour (headless)', () => {
     expect(ElectronicAttackManager.assess([], antenna, target, ea).isEffective).toBe(false);
   });
 });
+
+describe('ccs scenario 2: diagnosis objectives do not state the quiz answer', () => {
+  const objectives = ccsScenario2Data.objectives ?? [];
+  const labelsOf = (id: string): string[] => (objectives.find((o) => o.id === id)?.conditions ?? []).map((c) => c.description ?? '');
+
+  it('failover-backup text and rows name neither the backup string nor the amplifier state', () => {
+    const objective = objectives.find((o) => o.id === 'failover-backup');
+    const text = [objective?.description ?? '', ...labelsOf('failover-backup')].join('\n');
+
+    expect(text).not.toMatch(/JAM-B|modem 2|backup string \(/iu);
+    expect(text).not.toMatch(/Still Enabled|keep the amplifier/iu);
+  });
+
+  it('recover-string text and rows do not state the reset procedure', () => {
+    const objective = objectives.find((o) => o.id === 'recover-string');
+    const text = [objective?.description ?? '', ...labelsOf('recover-string')].join('\n');
+
+    expect(text).not.toMatch(/cooled string|FAULT RESET|un-keyed/iu);
+    expect(text).not.toMatch(/Still Enabled/iu);
+  });
+});

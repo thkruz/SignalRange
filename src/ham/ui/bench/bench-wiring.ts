@@ -162,7 +162,10 @@ export interface CableEndView {
 export interface BuiltCableView {
   coaxId: string;
   type: CoaxTypeId;
+  /** Length read to 0.1 m, for tags and steps */
   lengthM: number;
+  /** The stored length, unrounded: what undo and re-laying put back */
+  exactLengthM: number;
   ends: [CableEndView, CableEndView];
   /** Part of the authored bench (fixed to it): drawn the same, but never re-laid or re-cut */
   authored?: boolean;
@@ -210,7 +213,13 @@ export function builtCables(
 
       return { side, plug: { deviceId: b.cfg.id, portId: side }, adapterId: null, adapterLabel: null, mate: next, connId: at?.id ?? null };
     };
-    const view: BuiltCableView = { coaxId: b.cfg.id, type: coax.type, lengthM: roundLength(coax.lengthFt * M_PER_FT), ends: [endOf('a'), endOf('b')] };
+    const view: BuiltCableView = {
+      coaxId: b.cfg.id,
+      type: coax.type,
+      lengthM: roundLength(coax.lengthFt * M_PER_FT),
+      exactLengthM: coax.lengthFt * M_PER_FT,
+      ends: [endOf('a'), endOf('b')],
+    };
     if (authoredIds.has(b.cfg.id)) view.authored = true;
     out.push(view);
   }

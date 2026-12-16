@@ -29,6 +29,8 @@ export interface DeviceRuntime {
   removed: boolean;
   /** Put away on the bench shelf (build benches): out of service until taken out again */
   stowed?: boolean;
+  /** Authored adapter taken off the shelf to fit this laid cable: it goes back when the cable is removed */
+  fittedFor?: string;
   dummyLoad?: DummyLoadState;
   fuseRatingA?: number;
 }

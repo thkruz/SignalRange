@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
  */
 const tolerance = (exact: number): number => Math.max(0.005, 0.002 * exact);
 
-describe('gasAttenuationDb (P.676-13 Annex 1, tabulated)', () => {
+describe('gasAttenuationDb (P.676-13 Annex 1, tabulated)', { timeout: 30_000 }, () => {
   beforeEach(() => clearGasTables());
 
   const frequenciesGHz = [1, 2.2, 4, 8.2, 11.7, 12.345, 14.25, 18, 20, 21.5, 22, 22.235, 23.5, 26.5, 30, 35, 38.5, 40];

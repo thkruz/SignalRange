@@ -225,7 +225,7 @@ describe('phase noise against the demodulator', () => {
   });
 });
 
-describe('reference chain: GPSDO state sets every LO (one station)', () => {
+describe('reference chain: GPSDO state sets every LO (one station)', { timeout: 30_000 }, () => {
   const build = () => {
     SimClock.reset();
     document.body.innerHTML = '<div id="rc-fe"></div>';

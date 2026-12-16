@@ -269,6 +269,7 @@ export class StationReceiverAudio {
   }
   /** Follow another receiver on the same station: the next tick derives its parameters from that one */
   setDevice(deviceId: string): void {
+    if (deviceId !== this.deviceId) this.lastCn0_ = null;
     this.deviceId = deviceId;
   }
 

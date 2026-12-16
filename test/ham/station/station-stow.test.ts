@@ -6,8 +6,8 @@ import { planAdapter } from '../../../src/ham/rf/adapter-plan';
 import { validateConnection } from '../../../src/ham/rf/rf-path';
 import { portsFor } from '../../../src/ham/station/station-devices';
 import { sdrsOnLaptop } from '../../../src/ham/ui/bench/bench-scene';
-import { harness } from '../manager/harness';
-import { bareBench } from './build-fixture';
+import { baseConfig, harness } from '../manager/harness';
+import { BUILD, bareBench } from './build-fixture';
 
 const rf = (family: PortDef['family'], gender: PortDef['gender']): PortDef => ({ id: 'x', label: 'x', family, gender, role: 'rf' });
 
@@ -130,6 +130,60 @@ describe('adapters only from shelf stock', () => {
     expect(c1.data?.adapterIds).toHaveLength(1);
     h.advance(2);
     expect(snr(h.m, 'sdr')).not.toBeNull();
+  });
+});
+
+describe('adapter taken off the shelf for a cable', () => {
+  it('goes back on the shelf when the cable is removed', () => {
+    const h = openBench();
+    h.actOk({ type: 'build.remove', deviceId: 'sdr-coax' });
+    h.actOk({ type: 'build.remove', deviceId: 'sdr-adapter' });
+    h.actOk({ type: 'build.add', partId: 'sma-uhf' });
+    expect(h.m.partsLeft('sma-uhf')).toBe(0);
+    const c1 = h.actOk({ type: 'build.cable', a: { deviceId: 'sdr', portId: 'ant' }, b: { deviceId: 'sdr-ant', portId: 'in' }, withAdapters: true });
+    expect(c1.data?.adapterIds).toEqual(['sdr-adapter']);
+    h.actOk({ type: 'build.remove', deviceId: c1.data?.coaxId as string });
+    expect(h.m.stowed().sort()).toEqual(['sdr-adapter', 'sdr-coax']);
+    expect(h.m.connections().some((c) => c.a.deviceId === 'sdr-adapter' || c.b.deviceId === 'sdr-adapter')).toBe(false);
+  });
+
+  it('keeps an authored adapter that was on the bench before the cable', () => {
+    const h = openBench();
+    h.actOk({ type: 'build.remove', deviceId: 'sdr-coax' });
+    h.actOk({ type: 'build.remove', deviceId: 'sdr-adapter' });
+    h.actOk({ type: 'build.restore', deviceId: 'sdr-adapter' });
+    const c1 = h.actOk({ type: 'build.cable', a: { deviceId: 'sdr-adapter', portId: 'b' }, b: { deviceId: 'sdr-ant', portId: 'in' }, withAdapters: false });
+    h.actOk({ type: 'build.remove', deviceId: c1.data?.coaxId as string });
+    expect(h.m.stowed()).toEqual(['sdr-coax']);
+    expect(h.m.device('sdr-adapter')?.removed).toBe(false);
+  });
+});
+
+describe('coax.set validates only what it changes', () => {
+  const longRun = () => {
+    const end = { family: 'UHF', gender: 'plug' } as const;
+    const cfg = baseConfig({
+      devices: [
+        { id: 'long', kind: 'coax', label: 'Long run', location: 'bench', powered: true, coax: { type: 'rg58', length: 150, unit: 'm', endA: { ...end }, endB: { ...end } } },
+      ],
+      connections: [],
+      build: BUILD,
+    });
+
+    return harness(cfg);
+  };
+
+  it('changes the type of an authored cable longer than the bench limit, leaving its length', () => {
+    const h = longRun();
+    h.actOk({ type: 'coax.set', deviceId: 'long', coaxType: 'lmr400' });
+    expect(h.m.device('long')?.coax).toMatchObject({ type: 'lmr400' });
+    expect(h.m.device('long')?.coax?.lengthFt).toBeCloseTo(150 / 0.3048, 3);
+  });
+
+  it('still refuses a new length outside the limits, and an unavailable type', () => {
+    const h = longRun();
+    expect(h.m.act({ type: 'coax.set', deviceId: 'long', lengthM: 150 }).refusal).toBe('bad-length');
+    expect(h.m.act({ type: 'coax.set', deviceId: 'long', coaxType: 'rg8x' }).refusal).toBe('bad-coax-type');
   });
 });
 

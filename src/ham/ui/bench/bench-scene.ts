@@ -18,7 +18,7 @@
  */
 
 import type { BenchBuildConfig } from '../../ham-station-config';
-import type { HamStationManager } from '../../ham-station-manager';
+import type { HamAction, HamStationManager } from '../../ham-station-manager';
 import type { PortDef } from '../../ham-types';
 import type { CoaxTypeId } from '../../rf/feedline';
 import { validateConnection } from '../../rf/rf-path';
@@ -954,7 +954,13 @@ export class BenchScene {
     }
     const ops: UndoOp[] = [];
     const fail = (): boolean => {
-      for (const op of [...ops].reverse()) this.invert_(op);
+      for (const op of [...ops].reverse()) {
+        const bad = this.invert_(op);
+        if (bad) {
+          this.announce(bad.reason);
+          break;
+        }
+      }
 
       return false;
     };
@@ -974,7 +980,7 @@ export class BenchScene {
       if (!unplugBusy()) return fail();
       const removed = this.removeCable_(v, ops);
       if (!removed) return fail();
-      done = this.ctx_.act({ type: 'build.cable', a: held.builtOther, b: target, coax: { type: v.type, lengthM: v.lengthM }, withAdapters: true });
+      done = this.ctx_.act({ type: 'build.cable', a: held.builtOther, b: target, coax: { type: v.type, lengthM: v.exactLengthM }, withAdapters: true });
       if (!done.ok) return fail();
       ops.push({ op: 'cable', coaxId: String(done.data?.coaxId) });
       label = 're-lay the cable';
@@ -1030,7 +1036,7 @@ export class BenchScene {
       a: v.ends[0].mate,
       b: v.ends[1].mate,
       type: v.type,
-      lengthM: v.lengthM,
+      lengthM: v.exactLengthM,
       adapterIds: [v.ends[0].adapterId, v.ends[1].adapterId],
     });
     this.loose_.delete(`${v.coaxId}:a`);
@@ -1161,7 +1167,7 @@ export class BenchScene {
       return;
     }
     if (!this.tagEntry_ || this.undo_.peek() !== this.tagEntry_) {
-      this.tagEntry_ = { label: 'change the cable', ops: [{ op: 'coax', deviceId: coaxId, type: v.type, lengthM: v.lengthM }] };
+      this.tagEntry_ = { label: 'change the cable', ops: [{ op: 'coax', deviceId: coaxId, type: v.type, lengthM: v.exactLengthM }] };
       this.undo_.push(this.tagEntry_);
     }
     const now = m.device(coaxId)?.coax;
@@ -1226,32 +1232,54 @@ export class BenchScene {
       return;
     }
     if (this.tagEntry_ === e) this.tagEntry_ = null;
-    for (const op of [...e.ops].reverse()) this.invert_(op);
+    const ops = [...e.ops].reverse();
+    for (const [i, op] of ops.entries()) {
+      const bad = this.invert_(op);
+      if (!bad) continue;
+      // Refused by the station: keep what has not been undone so Ctrl+Z can try again, and say why
+      const rest = bad.retry ? e.ops.slice(0, e.ops.length - i) : e.ops.slice(0, e.ops.length - i - 1);
+      if (rest.length) this.undo_.push({ label: e.label, ops: rest });
+      this.render(this.ctx_.manager, true);
+      this.ctx_.feedback(`Could not undo ${e.label}: ${bad.reason}`, 'warning');
+      this.announce(`Could not undo ${e.label}: ${bad.reason}`);
+
+      return;
+    }
     this.render(this.ctx_.manager, true);
     this.ctx_.feedback(`Undone: ${e.label}.`, 'info');
     this.announce(`Undone: ${e.label}.`);
   }
 
-  private invert_(op: UndoOp): void {
+  /** Run the inverse of one step; a station refusal comes back (retry when nothing of the step was done yet) */
+  private invert_(op: UndoOp): { reason: string; retry: boolean } | null {
     const m = this.ctx_.manager;
     const map = this.remap_;
+    let bad: { reason: string; retry: boolean } | null = null;
+    let acts = 0;
+    const act = (a: HamAction): HamActionResult => {
+      const r = this.ctx_.act(a);
+      acts++;
+      if (!r.ok && !bad) bad = { reason: r.message, retry: acts === 1 };
+
+      return r;
+    };
     switch (op.op) {
       case 'add':
-        this.ctx_.act({ type: 'build.remove', deviceId: remapId(op.deviceId, map) });
+        act({ type: 'build.remove', deviceId: remapId(op.deviceId, map) });
         this.pins_.delete(remapId(op.deviceId, map));
         break;
       case 'cable':
-        this.ctx_.act({ type: 'build.remove', deviceId: remapId(op.coaxId, map) });
+        act({ type: 'build.remove', deviceId: remapId(op.coaxId, map) });
         break;
       case 'remove-part': {
         this.pendingPin_ = op.pin;
-        const r = this.ctx_.act({ type: 'build.add', partId: op.partId });
+        const r = act({ type: 'build.add', partId: op.partId });
         this.pendingPin_ = null;
         if (!r.ok) break;
         const id = String(r.data?.deviceId);
         map.set(op.deviceId, id);
         if (op.pin) this.pins_.set(id, op.pin);
-        for (const c of op.conns) this.ctx_.act({ type: 'connect', a: remapRef(c.a, map), b: remapRef(c.b, map) });
+        for (const c of op.conns) act({ type: 'connect', a: remapRef(c.a, map), b: remapRef(c.b, map) });
         break;
       }
       case 'remove-cable': {
@@ -1259,7 +1287,7 @@ export class BenchScene {
           this.announce('That cable had a loose end, so it cannot be laid again by undo. Drag a new one.');
           break;
         }
-        const r = this.ctx_.act({ type: 'build.cable', a: remapRef(op.a, map), b: remapRef(op.b, map), coax: { type: op.type, lengthM: op.lengthM }, withAdapters: true });
+        const r = act({ type: 'build.cable', a: remapRef(op.a, map), b: remapRef(op.b, map), coax: { type: op.type, lengthM: op.lengthM }, withAdapters: true });
         if (!r.ok) break;
         map.set(op.coaxId, String(r.data?.coaxId));
         const fresh = builtCables(m.built(), m.connections(), (id) => m.device(id)?.coax).find((c) => c.coaxId === r.data?.coaxId);
@@ -1272,14 +1300,14 @@ export class BenchScene {
       case 'connect': {
         const a = remapRef(op.a, map);
         const c = m.connectionAt(a.deviceId, a.portId);
-        if (c) this.ctx_.act({ type: 'disconnect', connectionId: c.id });
+        if (c) act({ type: 'disconnect', connectionId: c.id });
         break;
       }
       case 'disconnect':
-        this.ctx_.act({ type: 'connect', a: remapRef(op.a, map), b: remapRef(op.b, map) });
+        act({ type: 'connect', a: remapRef(op.a, map), b: remapRef(op.b, map) });
         break;
       case 'coax':
-        this.ctx_.act({ type: 'coax.set', deviceId: remapId(op.deviceId, map), coaxType: op.type, lengthM: op.lengthM });
+        act({ type: 'coax.set', deviceId: remapId(op.deviceId, map), coaxType: op.type, lengthM: op.lengthM });
         break;
       case 'move':
         if (op.from) this.pins_.set(remapId(op.deviceId, map), op.from);
@@ -1290,19 +1318,21 @@ export class BenchScene {
         else this.loose_.delete(op.key);
         break;
       case 'restore': {
-        const r = this.ctx_.act({ type: 'build.restore', deviceId: op.deviceId });
+        const r = act({ type: 'build.restore', deviceId: op.deviceId });
         if (!r.ok) break;
         if (op.pin) this.pins_.set(op.deviceId, op.pin);
-        for (const c of op.conns) this.ctx_.act({ type: 'connect', a: remapRef(c.a, map), b: remapRef(c.b, map) });
+        for (const c of op.conns) act({ type: 'connect', a: remapRef(c.a, map), b: remapRef(c.b, map) });
         break;
       }
       case 'stow':
-        this.ctx_.act({ type: 'build.remove', deviceId: op.deviceId });
+        act({ type: 'build.remove', deviceId: op.deviceId });
         this.pins_.delete(op.deviceId);
         break;
       default:
         break;
     }
+
+    return bad;
   }
 
   /* ---------------- Pointer ---------------- */

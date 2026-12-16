@@ -1,7 +1,7 @@
 import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { dB, dBm, Hertz, RfSignal } from '@app/types';
-import { thermalNoiseDbm } from './noise-model';
+import { lossNoiseAtOutputK, T0_K, thermalNoiseDbm } from './noise-model';
 
 /**
  * Manages signal path calculations including cumulative noise floor and gain.
@@ -106,9 +106,13 @@ export class SignalPathManager {
     if (!(excessDb > 0)) {
       return antennaK;
     }
-    const a = 10 ** (-excessDb / 10);
+    // rftk throws on a non-finite loss; an infinite excess loss passes nothing and leaves only the 290 K it adds
+    if (excessDb === Number.POSITIVE_INFINITY) {
+      return T0_K;
+    }
 
-    return antennaK * a + 290 * (1 - a);
+    // Loss L at 290 K adds (L - 1) 290 K at its input (rftk), 290 (1 - a) K at its output; the antenna's noise is attenuated by a
+    return antennaK * 10 ** (-excessDb / 10) + lossNoiseAtOutputK(excessDb);
   }
 
   /** Signals at the point they exit the OMT */

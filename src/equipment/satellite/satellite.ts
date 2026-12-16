@@ -3,6 +3,7 @@ import { Events } from '@app/events/events';
 import { SignalOrigin } from '@app/signal-origin';
 import { type GeoSite, geoLongitudeFromAzimuth, geoLookAngles, geoPolarizationSkewDeg, geoSlantRangeKm } from '@app/simulation/geo-geometry';
 import { PerlinNoise } from '@app/simulation/perlin-noise';
+import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
 import { Rng, type RngStream } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
@@ -10,9 +11,9 @@ import { dBi, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
 import { Degrees } from 'ootk';
 import { DEFAULT_TRANSPONDER_PHYSICS, operateTransponder, type TransponderOperatingPoint, type TransponderPhysics } from './transponder-model';
 
-/** Free-space path loss, dB (ITU-R P.525) */
+/** Free-space path loss, dB (ITU-R P.525); range floored at 1 m. */
 function freeSpaceLossDb(frequencyHz: number, distanceKm: number): number {
-  return 32.45 + 20 * Math.log10(Math.max(1e-3, distanceKm)) + 20 * Math.log10(frequencyHz / 1e6);
+  return freeSpacePathLossDb(frequencyHz, Math.max(1e-3, distanceKm));
 }
 
 /**

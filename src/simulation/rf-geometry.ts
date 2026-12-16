@@ -4,10 +4,19 @@
  * antenna model and the ham terrestrial link model.
  */
 
-/** Free-space path loss, dB: 32.45 + 20log10(d_km) + 20log10(f_MHz) */
+import { freeSpacePathLossDb as rftkFreeSpacePathLossDb } from '@rftk';
+
+/**
+ * Free-space path loss, dB, via the validated rftk formula 20log10(4 pi d f / c).
+ * Takes Hz and km (callers' units). rftk throws for non-finite or non-positive input;
+ * this wrapper keeps the pre-rftk behaviour there (+/-Infinity or NaN from the old
+ * 32.45 + 20log10(d_km) + 20log10(f_MHz) expression) so callers see no new exceptions.
+ */
 export function freeSpacePathLossDb(frequencyHz: number, distanceKm: number): number {
-  const frequencyMhz = frequencyHz / 1e6;
-  return 32.45 + 20 * Math.log10(distanceKm) + 20 * Math.log10(frequencyMhz);
+  if (Number.isFinite(frequencyHz) && Number.isFinite(distanceKm) && frequencyHz > 0 && distanceKm > 0) {
+    return rftkFreeSpacePathLossDb({ distanceM: distanceKm * 1000, frequencyHz });
+  }
+  return 32.45 + 20 * Math.log10(distanceKm) + 20 * Math.log10(frequencyHz / 1e6);
 }
 
 /** Great-circle initial bearing (deg true) and distance (km) between two WGS-84 points */

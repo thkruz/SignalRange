@@ -178,8 +178,6 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     this.couplerModule.update();
     this.gpsdoModule.update();
 
-    this.updateSystemNoiseFigure_();
-
     // Check for safety violations (causes scenario failure)
     this.checkHpaNoiseAmplification_();
 
@@ -374,17 +372,6 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     }
 
     this.lastRenderState = JSON.stringify(this.state);
-  }
-
-  private updateSystemNoiseFigure_(): number {
-    // Friis formula for cascaded noise figure
-    // F_total = F1 + (F2-1)/G1 + (F3-1)/(G1*G2) + ...\n    // For RX: Filter → LNB
-    const filterNfLinear = 10 ** (this.state.filter.insertionLoss / 10);
-    const lnbNfLinear = 10 ** (this.state.lnb.lnaNoiseFigure / 10);
-    // const lnbGainLinear = Math.pow(10, (this.state.lnb.gain / 10));
-
-    const totalNfLinear = filterNfLinear + (lnbNfLinear - 1) / filterNfLinear;
-    return 10 * Math.log10(totalNfLinear);
   }
 
   /**

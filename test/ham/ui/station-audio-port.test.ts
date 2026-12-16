@@ -50,17 +50,21 @@ describe('StationSdrAudioPort (audio not started)', () => {
     port.dispose();
   });
 
-  it('6 kHz drops words from the phrase; 3 kHz and no antenna give no caption from the port', () => {
+  it('keeps the timed source transcript at narrow filter widths without inventing speech in pauses', () => {
     const { h, port } = setup();
     h.advance(2);
-    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { filterHz: 6000 } });
-    const six = port.captionAt() ?? '';
-    expect(six).toContain('…');
-    expect(six.split(' ').length).toBe(tx.recording.captions[0].text.split(' ').length);
-    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { filterHz: 3000 } });
+    for (const filterHz of [15000, 12500, 9000, 6000, 3000]) {
+      h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { filterHz } });
+      expect(port.captionAt()).toBe(tx.recording.captions[0].text);
+    }
+    h.advance(3);
+    expect(port.captionAt()).toBe('(pause)');
+    h.advance(1);
+    expect(port.captionAt()).toBe(tx.recording.captions[1].text);
+    h.advance(10);
+    expect(port.captionAt()).toBe(CARRIER_ONLY_CAPTION);
+    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { vfoMHz: 147 } });
     expect(port.captionAt()).toBeNull();
-    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { filterHz: 15000 } });
-    expect(port.captionAt()).toBe(tx.recording.captions[0].text);
     port.dispose();
   });
 });

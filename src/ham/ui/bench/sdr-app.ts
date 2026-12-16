@@ -466,7 +466,9 @@ export class SdrApp {
     });
     const liveTag = h('span', { class: 'sdr-live-tag', text: 'LIVE' });
     const numbers = h('div', { class: 'sdr-live-numbers font-monospace' });
-    const caption = h('div', { class: 'sdr-caption', 'data-testid': tid('ham-sdr', id, 'caption'), 'aria-live': 'polite', 'aria-label': 'Live caption' });
+    const sourceCaptions = this.audio_.sourceCaptions === true;
+    const captionLabel = sourceCaptions ? 'Source transcript' : 'Live caption';
+    const caption = h('div', { class: 'sdr-caption', 'data-testid': tid('ham-sdr', id, 'caption'), 'aria-live': 'polite', 'aria-label': captionLabel });
     const audioNote = h('div', { class: 'sdr-audio-note' });
     // One toggle: "Start audio" while silent, "Stop audio" while the port runs (a port without stop() never
     // offers Stop). The label carries the state, so the button has no aria-pressed (a pressed "Stop audio"
@@ -498,7 +500,9 @@ export class SdrApp {
       {
         class: 'sdr-check-row sdr-describe',
         for: describeBox.id,
-        title: 'Add plain-words descriptions of reception (clear, muffled, percent of words) to the status line and the recordings',
+        title: sourceCaptions
+          ? 'Describe how the receiver settings affect the sound'
+          : 'Add plain-words descriptions of reception (clear, muffled, percent of words) to the status line and the recordings',
       },
       describeBox,
       h('span', { text: 'Describe reception quality' })
@@ -509,6 +513,7 @@ export class SdrApp {
       const canPlay = this.audio_.stop !== undefined;
       const audioOn = this.audio_.running || this.audioStarting_;
       const st = liveStatus(r, live, (e) => emitterLabel(mm, e), {
+        sourceCaptions,
         betweenRepeats: this.audio_.betweenRepeats?.() ?? false,
         describe,
         audio: canPlay ? (audioOn ? 'on' : 'off') : undefined,
@@ -526,12 +531,14 @@ export class SdrApp {
       const sqlOpen = live.some((x) => x.squelchOpen) || r.squelch === 0 || r.monitor;
       numbers.textContent = `${best ? `SNR ${best.snrDb.toFixed(0)} dB in ${formatFilter(r.filterHz)}` : 'No signal'} | squelch ${sqlOpen ? 'open' : 'closed'} | volume ${r.volume}/10${canPlay ? ` | audio ${audioOn ? 'on' : 'off'}` : ''}`;
       const heard = st.best?.audible ? st.best : null;
-      const text = this.audio_.captionAt() ?? (heard?.liveText ? heard.liveText : heard ? '(no words recovered)' : sqlOpen ? '(hiss)' : '(silence)');
+      const cue = this.audio_.captionAt();
+      const fallback = !sourceCaptions && heard ? heard.liveText || '(no words recovered)' : sqlOpen ? '(hiss)' : '(silence)';
+      const text = cue ?? fallback;
       if (text !== lastCaption) {
         caption.textContent = text;
         lastCaption = text;
       }
-      caption.classList.toggle('is-empty', !heard?.liveText);
+      caption.classList.toggle('is-empty', !cue && !heard?.liveText);
       if (this.audio_.running && !this.audioNote_) {
         this.audioNote_ = 'Audio on.';
       }
@@ -581,8 +588,8 @@ export class SdrApp {
             filterHz: rr?.filterHz ?? 0,
             snrDb: best ? best.snrDb : null,
             squelch: rr?.squelch ?? 0,
-            caption: lastCaption,
-            intelligibility: heardNow ? heardNow.intelligibility : null,
+            caption: sourceCaptions && heardNow ? `Source transcript: ${lastCaption}` : lastCaption,
+            intelligibility: heardNow && !sourceCaptions ? heardNow.intelligibility : null,
           });
           this.opts_.onRecorded?.(this.recorded_.length);
           if (rr) for (const sy of this.syncs_) sy(rr, mm);
@@ -612,7 +619,7 @@ export class SdrApp {
         'RECEPTION NOW',
         h('div', { class: 'sdr-live-head' }, liveTag, audio),
         numbers,
-        h('div', { class: 'ham-sdr-tool-label', text: 'Live caption' }),
+        h('div', { class: 'ham-sdr-tool-label', text: captionLabel }),
         caption,
         h('div', { class: 'sdr-audio-row' }, audioLamp, startAudio, repeat),
         audioNote,

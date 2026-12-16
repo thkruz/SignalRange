@@ -3,11 +3,10 @@
  * @description Thin adapter from the SDR view's audio seam (sdr-audio-port.ts) to StationReceiverAudio
  * (src/ham/audio/station-receiver-audio.ts). The controller derives every audio parameter from the
  * station itself, so setParams() only tells it to recompute now. Captions follow the recording
- * position (the audio position while it plays, the on-air schedule otherwise) and carry the same
- * dropped words as the simulated live transcript, so caption, status and sound agree.
+ * position (the audio position while it plays, the on-air schedule otherwise) and show the source
+ * transcript independently of the simulated word recovery score.
  */
 
-import type { CaptionCue } from '@app/ham/audio/caption-track';
 import { StationReceiverAudio, type StationTransmission } from '@app/ham/audio/station-receiver-audio';
 import type { ReceptionResult } from '@app/ham/ham-types';
 import type { SdrAudioParams, SdrAudioPort } from './sdr-audio-port';
@@ -17,22 +16,9 @@ export type StationAudioSource = ConstructorParameters<typeof StationReceiverAud
 
 export const CARRIER_ONLY_CAPTION = '(carrier only, between repeats)';
 
-/** Word ranges of each cue inside the full transmission text */
-function cueWordRanges(cues: readonly CaptionCue[]): Array<[number, number]> {
-  const ranges: Array<[number, number]> = [];
-  let at = 0;
-  for (const c of cues) {
-    const n = c.text.split(/\s+/u).filter((w) => w.length > 0).length;
-    ranges.push([at, at + n]);
-    at += n;
-  }
-
-  return ranges;
-}
-
 export class StationSdrAudioPort implements SdrAudioPort {
   readonly rx: StationReceiverAudio;
-  private readonly ranges_: Array<[number, number]>;
+  readonly sourceCaptions = true;
   private readonly offCaption_: () => void;
   private onChange_: () => void;
   private disposed_ = false;
@@ -46,7 +32,6 @@ export class StationSdrAudioPort implements SdrAudioPort {
     rx?: StationReceiverAudio
   ) {
     this.rx = rx ?? new StationReceiverAudio(station_, deviceId, transmission);
-    this.ranges_ = cueWordRanges(transmission.recording.captions);
     this.onChange_ = onChange;
     this.offCaption_ = this.rx.onCaption(() => this.onChange_());
   }
@@ -107,18 +92,8 @@ export class StationSdrAudioPort implements SdrAudioPort {
     if (this.rx.betweenRepeats()) {
       return CARRIER_ONLY_CAPTION;
     }
-    if (!heard.liveText) {
-      return null;
-    }
-    const cues = this.transmission.recording.captions;
-    let i = cues.findIndex((c) => pos < c.endS);
-    if (i < 0) {
-      i = cues.length - 1;
-    }
-    const words = heard.liveText.split(/\s+/u).filter((w) => w.length > 0);
-    const [a, b] = this.ranges_[i];
-
-    return words.slice(a, b).join(' ') || null;
+    // A filter can distort speech without making the words unintelligible to every listener.
+    return this.rx.captionAt(pos)?.text ?? '(pause)';
   }
 
   /** Stop the sound and close its audio context; captions keep following the schedule */

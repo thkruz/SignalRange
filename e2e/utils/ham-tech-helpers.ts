@@ -344,6 +344,7 @@ export async function settleBench(page: Page): Promise<void> {
     last = now;
     await page.waitForTimeout(120);
   }
+  throw new Error(`settleBench: the bench kept moving after 40 polls (last box ${last || 'none'})`);
 }
 /**
  * The centre of a connector's dot once a press there would reach it. An objective or Riley dialog can open a moment after the

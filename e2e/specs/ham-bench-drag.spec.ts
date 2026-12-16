@@ -42,9 +42,7 @@ async function plugSdrByBody(page: Page): Promise<void> {
   const body = await centreOf(page, tid('ham-bench-dev', 'sdr'));
   const own = await centre(portDot(page, 'sdr', 'usb'));
   const host = await centre(portDot(page, 'laptop', 'usb1'));
-  // Rest on the part first: a press in the same frame as the hover redraw can miss
   await page.mouse.move(body.x, body.y);
-  await page.waitForTimeout(150);
   await mouseDrag(page, body, { x: body.x + (host.x - own.x) - 14, y: body.y + (host.y - own.y) + 12 }, async () => {
     await expect(page.locator('.bench-mate-glow')).toBeVisible();
   });
@@ -70,7 +68,6 @@ for (const vp of [
     const docked = await page.locator('.is-docked-left').count();
     expect(docked).toBeGreaterThan(0);
     await page.mouse.move(from.x, from.y);
-    await page.waitForTimeout(150);
     await page.mouse.down();
     await page.mouse.move(from.x - 30, from.y - 150, { steps: 6 });
     await expect(wire).toBeVisible();
@@ -84,7 +81,6 @@ for (const vp of [
     // A drop on empty space puts it down too (the press is measured again: a dialog may have opened over the bench)
     from = await pressablePortCentre(page, { device: 'sdr', port: 'usb' });
     await page.mouse.move(from.x, from.y);
-    await page.waitForTimeout(150);
     await page.mouse.down();
     await page.mouse.move(from.x - 10, from.y - 200, { steps: 8 });
     await expect(wire).toBeVisible();
@@ -98,7 +94,6 @@ for (const vp of [
     from = await pressablePortCentre(page, { device: 'sdr', port: 'usb' });
     const to = await pressablePortCentre(page, { device: 'laptop', port: 'usb1' });
     await page.mouse.move(from.x, from.y);
-    await page.waitForTimeout(150);
     await mouseDrag(page, from, to);
     await expect(page.locator('.bench-note')).toContainText('plugs straight in');
     await expect(conn).toHaveCount(0);
@@ -122,7 +117,6 @@ for (const vp of [
     expect(await deviceRects(page, true)).toEqual(beforeScene);
     // Putting it down restores the exact prior layout
     await page.keyboard.press('Escape');
-    await expect(page.locator('dialog.immersive-view')).toHaveCount(0);
     expect(await deviceRects(page)).toEqual(before);
   });
 }

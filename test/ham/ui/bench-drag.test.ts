@@ -23,9 +23,9 @@ class FakePoint {
 }
 vi.stubGlobal('DOMPoint', FakePoint);
 
-function setup() {
-  // The SDR chain with its USB lead unplugged: sdr.usb and laptop.usb1 are free
-  const cfg = baseConfig({ connections: baseConnections().filter((c) => c.id !== 'sdr-usb') });
+function setup(unplug: string[] = ['sdr-usb']) {
+  // By default the SDR chain with its USB lead unplugged: sdr.usb and laptop.usb1 are free
+  const cfg = baseConfig({ connections: baseConnections().filter((c) => !unplug.includes(c.id)) });
   const h = harness(cfg);
   const feedback: string[] = [];
   let scene: BenchScene;
@@ -114,11 +114,47 @@ describe('bench drag to plug', () => {
     expect(m.connectionAt('sdr', 'usb')).toBeFalsy();
   });
 
-  it('a gesture that starts on a wired port is not a plug drag (that click selects the cable)', () => {
+  it('a gesture that starts on a wired port is not a plug drag (the press becomes a drag of the part, so no wire is pulled)', () => {
     const { svg, layout } = setup();
     const from = layout.ports.get(portKey('sdr', 'ant')) as PortSpot;
     fire(svg, 'pointerdown', from.x, from.y, port(svg, 'sdr', 'ant'));
     fire(svg, 'pointermove', from.x + 50, from.y + 50);
+    expect(wireOf(svg)).toBeNull();
+  });
+
+  it('a free coax end pulled onto a port it fits snaps to it and plugs in on release', () => {
+    const { m, svg, layout, scene } = setup(['sdr-usb', 'sdr-adp-coax']);
+    expect(m.connectionAt('sdr-coax', 'a')).toBeFalsy();
+    const from = layout.ports.get(portKey('sdr-coax', 'a')) as PortSpot;
+    const dot = svg.querySelector('[data-testid="ham-port-sdr-adapter-b"] .bench-port-dot') as Element;
+    const to = { x: Number(dot.getAttribute('cx')), y: Number(dot.getAttribute('cy')) };
+    fire(svg, 'pointerdown', from.x, from.y, port(svg, 'sdr-coax', 'a'));
+    fire(svg, 'pointermove', from.x + 30, from.y + 30);
+    expect(wireOf(svg)).not.toBeNull();
+    expect(svg.querySelector('.bench-drag-plug.is-snapped')).toBeNull();
+    fire(svg, 'pointermove', to.x + 2, to.y + 2);
+    expect(svg.querySelector('.bench-drag-plug.is-snapped')).not.toBeNull();
+    expect(port(svg, 'sdr-adapter', 'b').classList.contains('is-snap')).toBe(true);
+    fire(svg, 'pointerup', to.x + 2, to.y + 2);
+    expect(m.connectionAt('sdr-coax', 'a')).toBeTruthy();
+    expect(m.connectionAt('sdr-adapter', 'b')).toBeTruthy();
+    expect(wireOf(svg)).toBeNull();
+  });
+
+  it('a free coax end dropped on a port it cannot fit does not snap and connects nothing', () => {
+    const { m, svg, layout } = setup(['sdr-usb', 'sdr-adp-coax']);
+    const from = layout.ports.get(portKey('sdr-coax', 'a')) as PortSpot;
+    const dot = svg.querySelector('[data-testid="ham-port-laptop-usb1"] .bench-port-dot') as Element;
+    const to = { x: Number(dot.getAttribute('cx')), y: Number(dot.getAttribute('cy')) };
+    fire(svg, 'pointerdown', from.x, from.y, port(svg, 'sdr-coax', 'a'));
+    fire(svg, 'pointermove', from.x + 30, from.y + 30);
+    fire(svg, 'pointermove', to.x, to.y);
+    expect(wireOf(svg)).not.toBeNull();
+    expect(svg.querySelector('.bench-drag-plug.is-snapped')).toBeNull();
+    expect(port(svg, 'laptop', 'usb1').classList.contains('is-snap')).toBe(false);
+    fire(svg, 'pointerup', to.x, to.y);
+    expect(m.connectionAt('sdr-coax', 'a')).toBeFalsy();
+    expect(m.connectionAt('laptop', 'usb1')).toBeFalsy();
     expect(wireOf(svg)).toBeNull();
   });
 

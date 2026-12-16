@@ -1198,6 +1198,89 @@ describe('ObjectivesManager', () => {
     });
   });
 
+  describe('Time Penalty since activation', () => {
+    const build = () => [
+      createTestObjective({
+        id: 'late-obj',
+        timeLimitSeconds: 1000,
+        timerStartTrigger: 'on-activate',
+        timePenalty: { elapsedTimeThreshold: 90, pointsDeducted: 5, sinceActivation: true },
+      }),
+    ];
+
+    it('costs nothing for a prompt response long after the scenario started', () => {
+      const penaltyCallback = vi.fn();
+      eventBus.on(Events.TIME_PENALTY_APPLIED, penaltyCallback);
+      ObjectivesManager.initialize(build(), 600);
+      const manager = ObjectivesManager.getInstance();
+
+      // Scenario elapsed is far past the 90 s threshold before the player responds
+      advanceSimTime(400000, { emitUpdate: true });
+      manager.getObjectiveState('late-obj')!.timeRemainingSeconds = 1000;
+      advanceSimTime(10000, { emitUpdate: true });
+      ObjectivesManager.registerOpenedBox('mission-brief-1');
+      eventBus.emit(Events.UPDATE, 16);
+
+      expect(manager.getObjectiveState('late-obj')?.isCompleted).toBe(true);
+      expect(penaltyCallback).not.toHaveBeenCalled();
+      expect(manager.getObjectiveState('late-obj')?.timePenaltyPoints ?? 0).toBe(0);
+    });
+
+    it('costs points when the response itself is slow', () => {
+      const penaltyCallback = vi.fn();
+      eventBus.on(Events.TIME_PENALTY_APPLIED, penaltyCallback);
+      ObjectivesManager.initialize(build(), 600);
+      const manager = ObjectivesManager.getInstance();
+
+      manager.getObjectiveState('late-obj')!.timeRemainingSeconds = 500;
+      ObjectivesManager.registerOpenedBox('mission-brief-1');
+      eventBus.emit(Events.UPDATE, 16);
+
+      expect(penaltyCallback).toHaveBeenCalledWith(expect.objectContaining({ objectiveId: 'late-obj', pointsDeducted: 5 }));
+    });
+
+    it('charges only the timeout penalty when the countdown ran out before the objective was finished', () => {
+      const penaltyCallback = vi.fn();
+      eventBus.on(Events.TIME_PENALTY_APPLIED, penaltyCallback);
+      ObjectivesManager.initialize(
+        [
+          createTestObjective({
+            id: 'late-obj',
+            points: 20,
+            timeLimitSeconds: 100,
+            timerStartTrigger: 'on-activate',
+            timePenalty: { elapsedTimeThreshold: 90, pointsDeducted: 5, sinceActivation: true },
+          }),
+        ],
+        600
+      );
+      const manager = ObjectivesManager.getInstance();
+
+      advanceSimTime(105000, { emitUpdate: true });
+      expect(manager.getObjectiveState('late-obj')?.timedOut).toBe(true);
+
+      ObjectivesManager.registerOpenedBox('mission-brief-1');
+      eventBus.emit(Events.UPDATE, 16);
+
+      const state = manager.getObjectiveState('late-obj')!;
+      expect(state.isCompleted).toBe(true);
+      expect(penaltyCallback).toHaveBeenCalledTimes(1);
+      expect(state.timePenaltyPoints).toBe(10);
+    });
+
+    it('falls back to scenario-elapsed time when the objective has no countdown', () => {
+      const penaltyCallback = vi.fn();
+      eventBus.on(Events.TIME_PENALTY_APPLIED, penaltyCallback);
+      ObjectivesManager.initialize([createTestObjective({ id: 'late-obj', timePenalty: { elapsedTimeThreshold: 90, pointsDeducted: 5, sinceActivation: true } })], 600);
+
+      advanceSimTime(120000, { emitUpdate: true });
+      ObjectivesManager.registerOpenedBox('mission-brief-1');
+      eventBus.emit(Events.UPDATE, 16);
+
+      expect(penaltyCallback).toHaveBeenCalledWith(expect.objectContaining({ objectiveId: 'late-obj', pointsDeducted: 5 }));
+    });
+  });
+
   describe('Condition Logic (AND/OR)', () => {
     it('should complete objective with AND logic when all conditions met', () => {
       const objectives = [

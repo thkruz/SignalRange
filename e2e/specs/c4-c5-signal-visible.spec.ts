@@ -85,10 +85,6 @@ test.describe('Analyzer trace shows the authored carrier', () => {
   test('C4 scenario 1: the COBALT-4 service downlink stands above the noise floor at 1450 MHz IF', async ({ page }) => {
     await openAnalysis(page, 'ccs', 'ccs-scenario1', 'SS-01');
 
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await page.waitForTimeout(4000);
-    await page.screenshot({ path: 'shots/c4-s1-analysis.png' });
-
     // TP-X1 downlink gain is authored for about 10 dB C/N on the 5 m JAM chain the analyzer reads
     await expect.poll(() => readMarginAt(page, 'SS-01', 1450e6), { timeout: 30000 }).toBeGreaterThan(8);
   });

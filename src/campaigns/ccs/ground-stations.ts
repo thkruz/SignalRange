@@ -328,12 +328,12 @@ export const sandstormGroundStation = {
   ],
   spectrumAnalyzers: [
     {
-      referenceLevel: -50 as dBm,
+      referenceLevel: -20 as dBm,
       centerFrequency: 1450e6 as Hertz, // TP-X1 downlink RX IF on the JAM chain (7475 MHz RF through the 8925 MHz LNB LO); 1125 MHz is the uplink IF, empty on the RX tap
       span: 60e6 as Hertz,
       rbw: 1e6 as Hertz,
       minAmplitude: -110 as dBm,
-      maxAmplitude: -40 as dBm,
+      maxAmplitude: -20 as dBm,
       scaleDbPerDiv: 10 as dB,
       screenMode: 'both',
       inputUnit: 'MHz',

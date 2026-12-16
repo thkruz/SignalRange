@@ -8,7 +8,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dB, dBm, Hertz, IfFrequency, IfSignal, MHz, RfFrequency, RfSignal } from '@app/types';
-import { downconvertIfFrequencyHz, downconvertInvertsSpectrum, thermalNoisePowerW } from '@rftk';
+import { cascadeNoise, downconvertIfFrequencyHz, downconvertInvertsSpectrum, noiseFigureDbToTemperatureK, thermalNoisePowerW } from '@rftk';
 
 /**
  * Physical LO range an LNB model accepts, MHz. Covers C-band (about 5150 to
@@ -361,15 +361,8 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
       return;
     }
 
-    const nfLnaLinear = 10 ** (this.state.lnaNoiseFigure / 10);
-    const nfMixerLinear = 10 ** (this.state.mixerNoiseFigure / 10);
-    const gainLnaLinear = 10 ** (LNB_FRONT_END_GAIN_DB / 10);
-
     // Friis formula for cascaded stages: the gain trim comes after the front end and does not enter it
-    const nfTotal = nfLnaLinear + (nfMixerLinear - 1) / gainLnaLinear;
-
-    // Calculate nominal (fully stabilized) noise temperature
-    const nominalNoiseTemp = 290 * (nfTotal - 1);
+    const nominalNoiseTemp = this.nominalNoiseTemperatureK_();
 
     // Calculate target temperature (accounting for power-on warmup)
     let targetNoiseTemp = nominalNoiseTemp;
@@ -400,6 +393,23 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
     // Fast response (0.1) for large changes, slow (0.005) for small changes
     const smoothingFactor = tempDelta > 100 ? 0.1 : 0.005;
     this.state.noiseTemperature += (targetNoiseTemp - this.state.noiseTemperature) * smoothingFactor;
+  }
+
+  /**
+   * Nominal (stabilized) noise temperature of LNA + mixer by Friis, K, referred to the LNA input. rftk throws on a
+   * negative or non-finite noise figure, which the old arithmetic turned into a number or NaN; those inputs keep it.
+   */
+  private nominalNoiseTemperatureK_(): number {
+    const { lnaNoiseFigure, mixerNoiseFigure } = this.state;
+    if (Number.isFinite(lnaNoiseFigure) && lnaNoiseFigure >= 0 && Number.isFinite(mixerNoiseFigure) && mixerNoiseFigure >= 0) {
+      return cascadeNoise([
+        { gainDb: LNB_FRONT_END_GAIN_DB, noiseTemperatureK: noiseFigureDbToTemperatureK(lnaNoiseFigure) },
+        { gainDb: 0, noiseTemperatureK: noiseFigureDbToTemperatureK(mixerNoiseFigure) },
+      ]).noiseTemperatureK;
+    }
+    const nfTotal = 10 ** (lnaNoiseFigure / 10) + (10 ** (mixerNoiseFigure / 10) - 1) / 10 ** (LNB_FRONT_END_GAIN_DB / 10);
+
+    return 290 * (nfTotal - 1);
   }
 
   /**

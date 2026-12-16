@@ -23,13 +23,9 @@
 
 import { ScenarioManager } from '@app/scenario-manager';
 import type { LinkBudgetSnapshot } from '@app/sync/manager-state-types';
+import { BOLTZMANN_DBW_PER_K_HZ, BOLTZMANN_J_PER_K, skyNoiseTemperatureK, thermalNoisePowerW } from '@rftk';
 import { T_MR_K } from '../simulation/noise-model';
 import { annualRainLossDb, type RainClimatePath } from '../simulation/rain-loss';
-
-/** Boltzmann constant, J/K */
-const BOLTZMANN_J_PER_K = 1.380649e-23;
-/** Boltzmann constant, dBW/K/Hz (about -228.6) */
-const BOLTZMANN_DBW_PER_K_HZ = 10 * Math.log10(BOLTZMANN_J_PER_K);
 
 /** settings.linkBudget */
 export interface LinkBudgetConfig {
@@ -165,9 +161,19 @@ export class LinkBudgetManager {
     const rxPowerDbm = inputs.eirpDbm - inputs.fsplDb + inputs.rxGainDbi - (inputs.miscLossDb ?? 0) - rainDb;
     // Rain attenuates the carrier and, as an absorber at the mean radiating temperature, adds sky noise:
     // dT = T_mr (1 - 10^(-A/10)) (ITU-R P.618-14 sec. 3; Maral and Bousquet, downlink degradation)
-    const rainNoiseK = T_MR_K * (1 - 10 ** (-rainDb / 10));
-    // Thermal noise power in W -> dBm: 10log10(kTB) + 30
-    const noiseW = BOLTZMANN_J_PER_K * (inputs.systemNoiseTempK + rainNoiseK) * inputs.bandwidthHz;
+    // rftk returns the total after the medium; a zero-K background leaves only the rain increment. rftk throws on
+    // a negative or non-finite attenuation, which the old formula turned into a number or NaN: keep that for those inputs.
+    const rainNoiseK =
+      Number.isFinite(rainDb) && rainDb >= 0
+        ? skyNoiseTemperatureK({ attenuationDb: rainDb, mediumTemperatureK: T_MR_K, backgroundTemperatureK: 0 })
+        : T_MR_K * (1 - 10 ** (-rainDb / 10));
+    // Thermal noise power in W -> dBm: 10log10(kTB) + 30. rftk throws on a negative or non-finite temperature or
+    // bandwidth (operator fields can hold them); those keep the old arithmetic (NaN, +/-Infinity).
+    const noiseTempK = inputs.systemNoiseTempK + rainNoiseK;
+    const noiseW =
+      Number.isFinite(noiseTempK) && noiseTempK >= 0 && Number.isFinite(inputs.bandwidthHz) && inputs.bandwidthHz >= 0
+        ? thermalNoisePowerW({ temperatureK: noiseTempK, bandwidthHz: inputs.bandwidthHz })
+        : BOLTZMANN_J_PER_K * noiseTempK * inputs.bandwidthHz;
     const noiseDbm = 10 * Math.log10(noiseW) + 30;
 
     return rxPowerDbm - noiseDbm;

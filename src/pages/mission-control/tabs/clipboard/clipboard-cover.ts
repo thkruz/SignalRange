@@ -11,6 +11,8 @@ export class ClipboardCover {
   readonly element: HTMLElement;
   private readonly checklist_: HTMLElement;
   private lastHtml_ = '';
+  /** The open row and Next text the sheet last scrolled to: folding or unfolding a row re-renders but must not move the paper */
+  private lastNextKey_ = '';
   private timer_: number | null = null;
   private readonly written_: boolean;
   private readonly boundClick_: (e: Event) => void = (e) => this.onClick_(e);
@@ -115,5 +117,22 @@ export class ClipboardCover {
       }
       if (focusedId && header.parentElement?.dataset.objectiveId === focusedId) header.focus({ preventScroll: true });
     }
+    // The sheet is a short scrolling page: bring the open row's "Next:" instruction fully onto the paper, or its tail sits cut off under the board edge.
+    // Only when that line is new (another open row or new Next text): a row the player folds or unfolds re-renders the markup but never moves the paper.
+    const nextEl = this.checklist_.querySelector<HTMLElement>('.objective-item.active .condition-next');
+    const nextKey = nextEl ? `${nextEl.closest<HTMLElement>('.objective-item')?.dataset.objectiveId ?? ''}|${nextEl.textContent ?? ''}` : '';
+    // A folded active row hides its Next line: leave the key unset so unfolding it brings the line into view
+    const hidden = !nextEl || nextEl.closest('.objective-item')?.classList.contains('collapsed');
+    if (hidden) {
+      if (!nextEl) this.lastNextKey_ = '';
+
+      return;
+    }
+    if (nextKey === this.lastNextKey_) return;
+    this.lastNextKey_ = nextKey;
+    // (After layout: at construction the sheet is not on screen yet, so an immediate scroll does nothing.)
+    window.requestAnimationFrame(() => {
+      if (nextEl.isConnected) nextEl.scrollIntoView?.({ block: 'nearest' });
+    });
   }
 }

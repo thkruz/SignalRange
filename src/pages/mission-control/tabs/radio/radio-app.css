@@ -34,7 +34,7 @@
   pointer-events: none;
 }
 
-/* Channel knob: the big knob on top, turned by click (left half back, right half on), arrows or wheel */
+/* Channel knob: the big knob on top, turned by click (left half back, right half on), click-and-turn drag, arrows or wheel */
 .frd-knob {
   position: absolute;
   left: 38.5%;
@@ -42,7 +42,61 @@
   width: 18%;
   aspect-ratio: 1;
   border-radius: 50%;
-  cursor: ew-resize;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.frd-knob:active {
+  cursor: grabbing;
+}
+
+/* Detent marks printed on the body around the knob: one tick and channel number per position, the live one lit */
+.frd-detents {
+  position: absolute;
+  left: 38.5%;
+  top: 9.5%;
+  width: 18%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.frd-detent {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--frd-tick));
+}
+
+.frd-detent i {
+  position: absolute;
+  left: calc(50% - 1px);
+  top: -14%;
+  width: 2px;
+  height: 11%;
+  background: #8f8a70;
+}
+
+.frd-detent b {
+  position: absolute;
+  left: 50%;
+  top: -42%;
+  transform: translateX(-50%) rotate(calc(-1 * var(--frd-tick)));
+  font: 700 calc(var(--frd-h, 820px) * 0.017)/1 monospace;
+  color: #a7a287;
+  text-shadow: 0 0 2px #000;
+}
+
+.frd-detent-on i {
+  width: 3px;
+  left: calc(50% - 1.5px);
+  background: #fff6a8;
+  box-shadow: 0 0 5px 1px #fff6a8, 0 0 10px #e1e69b;
+}
+
+.frd-detent-on b {
+  color: #fff6a8;
+  font-size: 1.35em;
+  text-shadow: 0 0 6px #e1e69b, 0 0 2px #000;
 }
 
 .frd-knob-grip {

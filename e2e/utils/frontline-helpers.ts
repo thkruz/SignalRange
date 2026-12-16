@@ -103,12 +103,23 @@ export interface PageProblems {
   placeholderCards: string[];
 }
 
+/** True only for the exact path `/favicon.ico` (any host), never another file with a similar name */
+function isFaviconUrl(url: string): boolean {
+  try {
+    return new URL(url).pathname === '/favicon.ico';
+  } catch {
+    return false;
+  }
+}
+
 /** Start collecting problems the spec fails on at the end. Call before the first navigation. */
 export function collectPageProblems(page: Page): PageProblems {
   const p: PageProblems = { pageErrors: [], consoleErrors: [], failedImages: [], placeholderCards: [] };
   page.on('pageerror', (e) => p.pageErrors.push(e.message.slice(0, 300)));
   page.on('console', (m) => {
     if (m.type() === 'error') {
+      // The browser asks for /favicon.ico on its own and the app ships none; ignore only that exact path
+      if (/failed to load resource/iu.test(m.text()) && isFaviconUrl(m.location().url)) return;
       p.consoleErrors.push(m.text().slice(0, 300));
     }
   });
@@ -723,7 +734,7 @@ export async function servicesTakeSample(
 }
 
 /**
- * Radio readings, taken the way a player would: pick the radio up off the kit tray, turn the channel knob to
+ * Radio readings, taken the way a player would: pick the radio up off the kit tray, turn the channel knob (a real mouse click) to
  * the party (the pilot for pilot reports, the remote operator for endpoint reports), step the question keys to
  * the service and layer, press PTT and read the answer off the call-log pad. Returns the logged reading.
  */
@@ -735,9 +746,16 @@ async function radioTakeSample(page: Page, serviceId: string, layer: ServiceLaye
   const lcd = radio.locator('[data-radio-lcd]');
   const knob = radio.locator('[data-radio-knob="channel"]');
   const channel = via === 'pilot-report' ? 'pilot' : 'operator';
-  for (let i = 0; i < 12 && (await lcd.getAttribute('data-radio-channel')) !== channel; i++) {
-    await knob.focus();
-    await page.keyboard.press('ArrowRight');
+  // The knob has end stops (no wrap), so press the half that moves toward the target: pilot, operator, then the endpoints
+  const rank = (id: string | null) => (id === 'pilot' ? 0 : id === 'operator' ? 1 : 2);
+  for (let i = 0; i < 12; i++) {
+    const current = await lcd.getAttribute('data-radio-channel');
+    if (current === channel) break;
+    const box = await knob.boundingBox();
+    expect(box, 'the channel knob is on screen').not.toBeNull();
+    const toward = rank(channel) > rank(current) ? 0.8 : 0.2;
+    // A real mouse press on the half of the knob cap that turns it toward the party (no focus or key shortcut)
+    await page.mouse.click(box!.x + box!.width * toward, box!.y + box!.height / 2);
   }
   await expect(lcd, `radio on the ${channel} channel`).toHaveAttribute('data-radio-channel', channel);
   const question = `${serviceId}|${layer}|`;

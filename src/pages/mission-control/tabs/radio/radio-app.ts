@@ -27,6 +27,14 @@ export const RADIO_TX_MS = 700;
 /** Wheel travel that turns the channel knob one detent */
 export const WHEEL_DETENT_PX = 50;
 
+/** Pointer travel (px, either axis) of a click-and-turn drag that turns the channel knob one detent */
+export const DRAG_DETENT_PX = 24;
+
+/** A press that moves less than this is a click, not a turn */
+const DRAG_SLOP_PX = 4;
+/** How long after a drag release the knob's own click is swallowed; the browser sends that click at once */
+const SWALLOW_CLICK_MS = 400;
+
 export class FieldRadio {
   private channels_: RadioChannel[] = [];
   private channelIndex_ = 0;
@@ -37,6 +45,9 @@ export class FieldRadio {
   private reply_: { party: string; subject: string; text: string } | null = null;
   private page_: 'calls' | 'conversations' = 'calls';
   private wheelAcc_ = 0;
+  private drag_: { x: number; y: number; stepped: number; moved: boolean; axis: 'x' | 'y' | null; pointerId: number; knob: HTMLElement | null } | null = null;
+  private swallowClick_ = false;
+  private swallowTimer_: number | null = null;
   private timer_: number | null = null;
   /** Set by the owner so a press can reach the live model */
   modelForClick: (() => ServiceModel | null) | null = null;
@@ -51,12 +62,16 @@ export class FieldRadio {
     this.host_.addEventListener('click', this.onClick_);
     this.host_.addEventListener('keydown', this.onKey_);
     this.host_.addEventListener('wheel', this.onWheel_, { passive: false });
+    this.host_.addEventListener('pointerdown', this.onPointerDown_);
   }
 
   destroy(): void {
     this.host_.removeEventListener('click', this.onClick_);
     this.host_.removeEventListener('keydown', this.onKey_);
     this.host_.removeEventListener('wheel', this.onWheel_);
+    this.host_.removeEventListener('pointerdown', this.onPointerDown_);
+    this.endDrag_();
+    this.clearSwallowTimer_();
     if (this.timer_ !== null) window.clearTimeout(this.timer_);
   }
 
@@ -113,7 +128,8 @@ export class FieldRadio {
         <div class="frd-stage">
           <div class="frd-radio" data-radio-state="idle">
             <img class="frd-body" src="${radioPng}" alt="" draggable="false" />
-            <div class="frd-knob frd-knob-channel" role="slider" tabindex="0" aria-label="Channel knob" aria-valuemin="1" aria-valuemax="${max}" data-radio-knob="channel"><span class="frd-knob-grip"></span></div>
+            <div class="frd-knob frd-knob-channel" role="slider" tabindex="0" aria-label="Channel knob" aria-valuemin="1" aria-valuemax="${max}" aria-orientation="horizontal" data-radio-knob="channel"><span class="frd-knob-grip"></span></div>
+            <div class="frd-detents" aria-hidden="true" data-radio-detents>${this.detentsHtml_()}</div>
             <div class="frd-lcd" data-radio-lcd aria-live="polite">
               <div class="frd-lcd-top"><span class="frd-lcd-ch" data-radio="ch"></span><span class="frd-lcd-mode" data-radio="mode"></span></div>
               <div class="frd-lcd-q" data-radio="question"></div>
@@ -142,6 +158,15 @@ export class FieldRadio {
       </div>`;
   }
 
+  /** One tick per channel on the arc around the knob, like the detent marks printed on a real radio */
+  private detentsHtml_(): string {
+    const n = Math.max(1, this.channels_.length);
+
+    return this.channels_
+      .map((c, i) => `<span class="frd-detent" data-detent="${i}" style="--frd-tick: ${n === 1 ? 0 : -120 + (240 * i) / (n - 1)}deg"><i></i><b>${c.number}</b></span>`)
+      .join('');
+  }
+
   private el_(key: string): HTMLElement | null {
     return this.host_.querySelector<HTMLElement>(`[data-radio="${key}"]`);
   }
@@ -163,6 +188,8 @@ export class FieldRadio {
     if (knob && ch) {
       knob.setAttribute('aria-valuenow', String(ch.number));
       knob.setAttribute('aria-valuetext', `Channel ${ch.number}, ${ch.party}`);
+      knob.setAttribute('aria-valuemax', String(this.channels_.length));
+      for (const d of this.host_.querySelectorAll<HTMLElement>('[data-detent]')) d.classList.toggle('frd-detent-on', Number(d.dataset.detent) === this.channelIndex_);
       knob.style.setProperty('--frd-turn', `${-120 + (240 * this.channelIndex_) / Math.max(1, this.channels_.length - 1)}deg`);
     }
     this.setText_('ch', ch ? `CH${ch.number} ${ch.tag}` : 'NO NET');
@@ -252,12 +279,22 @@ export class FieldRadio {
     this.afterRun?.();
   }
 
-  turnChannel(step: number): void {
-    if (this.busy_ || this.channels_.length === 0) return;
-    this.channelIndex_ = (this.channelIndex_ + step + this.channels_.length) % this.channels_.length;
+  /** The knob has end stops like a detented selector: it never wraps from the last channel to the first. Returns whether it moved. */
+  turnChannel(step: number): boolean {
+    if (this.busy_ || this.channels_.length === 0) return false;
+    const to = Math.max(0, Math.min(this.channels_.length - 1, this.channelIndex_ + step));
+    if (to === this.channelIndex_) return false;
+    this.channelIndex_ = to;
     this.questionIndex_ = 0;
     this.reply_ = null;
     this.afterRun?.();
+
+    return true;
+  }
+
+  /** A bare press on the knob: the half pressed steps that way; at an end stop it does nothing, like a real detented selector */
+  private pressKnob_(side: 1 | -1): void {
+    this.turnChannel(side);
   }
 
   stepQuestion(step: number): void {
@@ -293,6 +330,91 @@ export class FieldRadio {
     }, RADIO_TX_MS);
   }
 
+  /** Press on the knob: a drag turns it one detent per DRAG_DETENT_PX */
+  private readonly onPointerDown_ = (e: PointerEvent): void => {
+    if (e.button !== 0 || !(e.target as HTMLElement).closest('[data-radio-knob="channel"]')) return;
+    this.endDrag_();
+    this.swallowClick_ = false;
+    const knob = (e.target as HTMLElement).closest<HTMLElement>('[data-radio-knob="channel"]');
+    this.drag_ = { x: e.clientX, y: e.clientY, stepped: 0, moved: false, axis: null, pointerId: e.pointerId, knob };
+    // Capture the pointer so the release reaches us even off the knob; a lost capture ends the drag
+    try {
+      knob?.setPointerCapture?.(e.pointerId);
+    } catch {
+      // A pointer that is already gone cannot be captured; the buttons check in the move handler still ends the drag
+    }
+    knob?.addEventListener('lostpointercapture', this.onLostCapture_);
+    window.addEventListener('pointermove', this.onPointerMove_);
+    window.addEventListener('pointerup', this.onPointerUp_);
+    window.addEventListener('pointercancel', this.endDrag_);
+    knob?.focus();
+  };
+
+  private readonly onPointerMove_ = (e: PointerEvent): void => {
+    const d = this.drag_;
+    if (!d || e.pointerId !== d.pointerId) return;
+    // A release we never heard of (window lost focus mid-drag): a move with no button held ends the drag
+    if (e.buttons === 0) {
+      this.endDrag_();
+
+      return;
+    }
+    // Right or up turns up, left or down turns down, whichever way the hand travelled further
+    const dx = e.clientX - d.x;
+    const dy = d.y - e.clientY;
+    if (!d.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= DRAG_SLOP_PX) d.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    if (!d.axis) return;
+    const travel = d.axis === 'x' ? dx : dy;
+    const target = Math.trunc(travel / DRAG_DETENT_PX);
+    while (d.stepped !== target) {
+      const dir = target > d.stepped ? 1 : -1;
+      d.stepped += dir;
+      // Only a press that reached a detent is a drag; a wobble short of one is still a click
+      d.moved = true;
+      this.turnChannel(dir);
+    }
+    // At an end stop the hand keeps going but the knob does not: re-anchor so turning back moves it at once
+    const last = this.channels_.length - 1;
+    if ((this.channelIndex_ === 0 && d.stepped < 0) || (this.channelIndex_ === last && d.stepped > 0)) {
+      d.stepped = 0;
+      d.x = e.clientX;
+      d.y = e.clientY;
+    }
+  };
+
+  private readonly onPointerUp_ = (e: PointerEvent): void => {
+    const d = this.drag_;
+    if (d && e.pointerId !== d.pointerId) return;
+    this.endDrag_();
+    // A real drag ends in a click event on the knob that must not also step it. That click follows the release at once,
+    // so the flag expires soon after: a later keyboard or assistive activation (no press before it) is not swallowed
+    this.swallowClick_ = d?.moved === true;
+    this.clearSwallowTimer_();
+    if (this.swallowClick_) {
+      this.swallowTimer_ = window.setTimeout(() => {
+        this.swallowTimer_ = null;
+        this.swallowClick_ = false;
+      }, SWALLOW_CLICK_MS);
+    }
+  };
+
+  private readonly onLostCapture_ = (e: PointerEvent): void => {
+    if (this.drag_ && e.pointerId === this.drag_.pointerId) this.endDrag_();
+  };
+
+  private clearSwallowTimer_(): void {
+    if (this.swallowTimer_ !== null) window.clearTimeout(this.swallowTimer_);
+    this.swallowTimer_ = null;
+  }
+
+  private readonly endDrag_ = (): void => {
+    this.drag_?.knob?.removeEventListener('lostpointercapture', this.onLostCapture_);
+    this.drag_ = null;
+    window.removeEventListener('pointermove', this.onPointerMove_);
+    window.removeEventListener('pointerup', this.onPointerUp_);
+    window.removeEventListener('pointercancel', this.endDrag_);
+  };
+
   private readonly onClick_ = (e: MouseEvent): void => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-radio-ptt]')) {
@@ -311,8 +433,14 @@ export class FieldRadio {
     }
     const knob = t.closest<HTMLElement>('[data-radio-knob="channel"]');
     if (knob) {
+      // A click that ends a drag has already been turned by the drag
+      if (this.swallowClick_) {
+        this.swallowClick_ = false;
+        knob.focus();
+        return;
+      }
       const r = knob.getBoundingClientRect();
-      this.turnChannel(e.clientX < r.left + r.width / 2 ? -1 : 1);
+      this.pressKnob_(e.clientX < r.left + r.width / 2 ? -1 : 1);
       knob.focus();
     }
   };
@@ -326,6 +454,12 @@ export class FieldRadio {
     }
     const knob = (e.target as HTMLElement).closest('[data-radio-knob="channel"]');
     if (!knob) return;
+    if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const to = e.key === 'Home' ? 0 : this.channels_.length - 1;
+      if (to !== this.channelIndex_) this.turnChannel(to - this.channelIndex_);
+      return;
+    }
     const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
     if (step !== 0) {
       e.preventDefault();

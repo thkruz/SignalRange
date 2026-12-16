@@ -313,7 +313,7 @@ jobs:
         uses: ./.github/actions/setup-node-project
 
       - name: Audit (Critical Only)
-        run: pnpm audit --audit-level=critical
+        run: pnpm audit --audit-level=high
         continue-on-error: false
 
       - name: Audit Report (All Levels)

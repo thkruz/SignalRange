@@ -5,6 +5,7 @@
  * Polarization angle convention: 0 deg = vertical, 90 deg = horizontal.
  */
 
+import { mismatchFromReflection } from '@rftk';
 import { type Cx, cxAbs, gammaFromZ, swrFromGamma } from './complex';
 
 export type AntennaKind = 'rubber-duck' | 'quarter-wave-vertical' | 'adjustable-dipole' | 'ten-meter-dipole' | 'dual-band-yagi' | 'df-yagi';
@@ -92,7 +93,8 @@ export const antennaSwr = (a: AntennaState, fMHz: number): number => swrFromGamm
 /** Loss from reflection: -10 log10(1 - |G|^2), dB */
 export function mismatchLossDb(gammaMag: number): number {
   const m = Math.min(Math.max(gammaMag, 0), 0.99);
-  return -10 * Math.log10(1 - m * m);
+  if (!Number.isFinite(m)) return Number.NaN; // rftk throws on NaN; the local formula returned NaN
+  return mismatchFromReflection(m).mismatchLossDb;
 }
 
 export const antennaMismatchLossDb = (a: AntennaState, fMHz: number): number => mismatchLossDb(cxAbs(antennaGamma(a, fMHz)));

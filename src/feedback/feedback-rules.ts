@@ -95,6 +95,7 @@ const VIRAMA_SCRIPT: ReadonlyMap<string, RegExp> = new Map<string, RegExp>(
 const INVISIBLE_ONE = /^[\p{Bidi_Control}\p{Default_Ignorable_Code_Point}\p{Cf}\u115F\u1160\u3164\uFFA0\u{E0000}-\u{E0FFF}]$/u;
 const INHERITED_MARK = /^(?=\p{Script=Inherited})\p{M}$/u;
 const MARK_ONE = /^\p{M}$/u;
+const LETTER_ONE = /^\p{L}$/u;
 const LETTER_OR_MARK = /^[\p{L}\p{M}]$/u;
 const BRAILLE_BLANK = /\u2800/gu;
 const BIDI_ONE = /^\p{Bidi_Control}$/u;
@@ -131,20 +132,20 @@ function cpAt(s: string, i: number): string {
   return String.fromCodePoint(cp);
 }
 
+/** Viramas that only ever precede a subscript consonant, so they get no word-end allowance. */
+const STACKING_ONLY = new Set<string>(['\u1039', '\u17D2']);
+const SPACE_ONE = /^\s$/u;
+const PUNCT_ONE = /^\p{P}$/u;
+
 /**
- * A joiner is kept only when the letter right after it belongs to one of the JOINER_SCRIPTS scripts
- * and everything before it is that script too: walk back through every combining mark (Inherited
- * marks are free, script-specific marks must be of the same script) to the base, which must be a
- * visible letter of that script. Anything else (a Latin base, a base of another script, an orphan
- * mark at text start) is stripped and flagged.
+ * The one base check every kept script joiner goes through. Walk back from index `at` through every
+ * combining mark (viramas included): Inherited marks resolve to their base, script-specific marks must
+ * be visible and of `script`. True only when the walk ends on a visible letter of `script`; a Latin or
+ * other foreign base, a mark at text start, or an invisible base fails.
  */
-function isSameScriptJoin(whole: string, offset: number, before: string, after: string): boolean {
-  // A virama is judged by isViramaJoin, which also checks the base it sits on.
-  if (before === '' || VIRAMA_SCRIPT.has(before) || INVISIBLE_ONE.test(after)) return false;
-  const script = JOINER_SCRIPTS.find((re) => re.test(after));
-  if (!script) return false;
-  let i = offset;
-  let ch = before;
+function restsOnLetterOf(whole: string, at: number, script: RegExp): boolean {
+  let i = at;
+  let ch = cpBefore(whole, i);
   while (ch !== '' && MARK_ONE.test(ch)) {
     // Invisible script marks (Khmer inherent vowels, Mongolian FVS) never vouch; CGJ and variation
     // selectors are Inherited and resolve to their base.
@@ -152,28 +153,30 @@ function isSameScriptJoin(whole: string, offset: number, before: string, after: 
     i -= ch.length;
     ch = cpBefore(whole, i);
   }
-  return ch !== '' && !INVISIBLE_ONE.test(ch) && !VIRAMA_SCRIPT.has(ch) && script.test(ch);
+  return ch !== '' && LETTER_ONE.test(ch) && !INVISIBLE_ONE.test(ch) && script.test(ch);
 }
 
-/** Viramas that only ever precede a subscript consonant, so they get no word-end allowance. */
-const STACKING_ONLY = new Set<string>(['\u1039', '\u17D2']);
-const SPACE_ONE = /^\s$/u;
-const PUNCT_ONE = /^\p{P}$/u;
-
 /**
- * Joiner after a virama: valid explicit halant or chillu only when the virama sits on a letter of its
- * own script, and then only at end of text, before whitespace or punctuation, or before a same-script
- * letter. `viramaAt` is the index of the virama; the joiner follows it.
+ * ZWNJ or ZWJ at `offset` is kept only when restsOnLetterOf accepts the text before it for the script
+ * that justifies the join:
+ * - right after a virama, the virama's script (explicit halant, old Malayalam chillu, Khmer coeng); the
+ *   joiner may then precede a same-script letter or mark, or, except after a stacking-only virama,
+ *   end of text, whitespace or punctuation;
+ * - otherwise the script of the letter or mark right after it, which must be one of JOINER_SCRIPTS.
  */
-function isViramaJoin(whole: string, viramaAt: number, after: string): boolean {
-  const virama = whole.charAt(viramaAt);
-  const script = VIRAMA_SCRIPT.get(virama);
-  if (!script) return false;
-  const base = cpBefore(whole, viramaAt);
-  if (base === '' || INVISIBLE_ONE.test(base) || INVISIBLE_ONE.test(after) || VIRAMA_SCRIPT.has(base) || !script.test(base) || !LETTER_OR_MARK.test(base)) return false;
-  if (script.test(after) && LETTER_OR_MARK.test(after)) return true;
-  if (STACKING_ONLY.has(virama)) return false;
-  return after === '' || SPACE_ONE.test(after) || PUNCT_ONE.test(after);
+function keepsScriptJoiner(whole: string, offset: number): boolean {
+  const before = cpBefore(whole, offset);
+  const after = cpAt(whole, offset + 1);
+  if (INVISIBLE_ONE.test(after)) return false;
+  const viramaScript = VIRAMA_SCRIPT.get(before);
+  if (viramaScript) {
+    if (!restsOnLetterOf(whole, offset, viramaScript)) return false;
+    if (viramaScript.test(after) && LETTER_OR_MARK.test(after)) return true;
+    if (STACKING_ONLY.has(before)) return false;
+    return after === '' || SPACE_ONE.test(after) || PUNCT_ONE.test(after);
+  }
+  const script = JOINER_SCRIPTS.find((re) => re.test(after));
+  return script !== undefined && restsOnLetterOf(whole, offset, script);
 }
 
 function stripInvisibles(input: string, counts: StripCounts): string {
@@ -188,8 +191,7 @@ function stripInvisibles(input: string, counts: StripCounts): string {
       if (prev === '\uFE0F' || prev === '\uFE0E') prev = cpBefore(whole, offset - 1);
       if ((PICTO_ONE.test(prev) || EMOJI_MODIFIER_ONE.test(prev)) && PICTO_ONE.test(cpAt(whole, offset + 1))) return ch;
     }
-    if ((ch === '\u200C' || ch === '\u200D') && (isSameScriptJoin(whole, offset, before, cpAt(whole, offset + 1)) || isViramaJoin(whole, offset - 1, cpAt(whole, offset + 1))))
-      return ch;
+    if ((ch === '\u200C' || ch === '\u200D') && keepsScriptJoiner(whole, offset)) return ch;
     if (VS_ONE.test(ch)) counts.variationSelectors += 1;
     else if (BIDI_ONE.test(ch)) counts.bidi += 1;
     else if (TAG_ONE.test(ch)) counts.tags += 1;

@@ -256,3 +256,191 @@ describe('feedback rules: a joiner is never kept on a foreign base, for every sc
     }
   });
 });
+
+const VIRAMA_OF: Readonly<Record<string, string>> = {
+  Myanmar: '\u1039',
+  Khmer: '\u17D2',
+  Devanagari: '\u094D',
+  Bengali: '\u09CD',
+  Gurmukhi: '\u0A4D',
+  Gujarati: '\u0ACD',
+  Oriya: '\u0B4D',
+  Tamil: '\u0BCD',
+  Telugu: '\u0C4D',
+  Kannada: '\u0CCD',
+  Malayalam: '\u0D4D',
+  Sinhala: '\u0DCA',
+};
+
+const fbase0 = 'x';
+
+const strippedAndFlagged = (s: string, label: string) => {
+  const r = sanitizeText(s, 'player');
+  if (!r.ok) return;
+  expect(r.text, label).not.toMatch(/[\u200C\u200D]/u);
+  expect(wasStripped(r.stripped), `${label} flagged`).toBe(true);
+};
+
+describe('feedback rules: a virama joiner walks back through marks to a same-script letter', () => {
+  it.each([
+    ['Latin, Khmer nikahit, coeng, ZWJ, Khmer KA', 'a\u17C6\u17D2\u200D\u1780'],
+    ['no base: Khmer vowel E, coeng, ZWJ, Khmer KA', '\u17C1\u17D2\u200D\u1780'],
+    ['Latin, Myanmar vowel I, virama, ZWJ, Myanmar KA', 'a\u102D\u1039\u200D\u1000'],
+    ['no base: Myanmar vowel I, virama, ZWNJ, Myanmar KA', '\u102D\u1039\u200C\u1000'],
+    ['Latin, Devanagari vowel I, virama, ZWJ, space', 'x\u093F\u094D\u200D '],
+    ['Latin, nukta, virama, ZWJ at end', 'x\u093C\u094D\u200D'],
+    ['no base: nukta, virama, ZWNJ, full stop', '\u093C\u094D\u200C.'],
+    ['Latin, Malayalam vowel AA, virama, ZWJ at end', 'x\u0D3E\u0D4D\u200D'],
+  ])('r4 finding: %s is stripped and flagged', (n, s) => {
+    const r = sanitizeText(s, 'player');
+    expect(r.ok).toBe(true);
+    strippedAndFlagged(s, n);
+  });
+
+  for (const [name, , mark, next] of SCRIPT_TABLE) {
+    const virama = VIRAMA_OF[name];
+    if (!virama) continue;
+    it(`${name}: foreign or missing base under mark + virama + joiner is stripped`, () => {
+      for (const j of ['\u200C', '\u200D']) {
+        for (const tail of [next, '', ' ', '.']) {
+          for (const [fname, fbase] of FOREIGN_BASES) strippedAndFlagged(`${fbase}${mark}${virama}${j}${tail}`, `${name} on ${fname}`);
+          strippedAndFlagged(`${mark}${virama}${j}${tail}`, `${name} with no base`);
+          strippedAndFlagged(`${fbase0}${mark}${mark}${virama}${j}${tail}`, `${name} two marks on Latin`);
+        }
+      }
+    });
+  }
+});
+
+// Script of one code point, written apart from the production rules: 'Common' and 'Inherited' are not
+// script-specific; anything outside the listed scripts gets a name of its own.
+const SCRIPT_NAMES = [
+  'Latin',
+  'Greek',
+  'Cyrillic',
+  'Hebrew',
+  'Thai',
+  'Arabic',
+  'Syriac',
+  'Nko',
+  'Mongolian',
+  'Myanmar',
+  'Khmer',
+  'Devanagari',
+  'Bengali',
+  'Gurmukhi',
+  'Gujarati',
+  'Oriya',
+  'Tamil',
+  'Telugu',
+  'Kannada',
+  'Malayalam',
+  'Sinhala',
+  'Gothic',
+  'Han',
+  'Hangul',
+  'Common',
+  'Inherited',
+] as const;
+const SCRIPT_RES = SCRIPT_NAMES.map((n) => [n, new RegExp(`^\\p{Script=${n}}$`, 'u')] as const);
+const scriptOf = (c: string): string => SCRIPT_RES.find(([, re]) => re.test(c))?.[0] ?? `other-${c.codePointAt(0)?.toString(16)}`;
+const isMark = (c: string) => /^\p{M}$/u.test(c);
+const isVisibleLetter = (c: string) => /^\p{L}$/u.test(c) && !/^[\p{Default_Ignorable_Code_Point}\p{Cf}]$/u.test(c);
+const hex = (s: string) => Array.from(s, (c) => `U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`).join(' ');
+const jcount = (t: string) => Array.from(t.matchAll(/[\u200C\u200D]/gu)).length;
+const keptCount = (s: string) => {
+  const r = sanitizeText(s, 'developer');
+  return r.ok ? jcount(r.text) : 0;
+};
+
+/** Mulberry32: fixed seed, same strings on every run. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe('feedback rules: generated strings never keep a joiner off a same-script letter', () => {
+  it('holds for every kept joiner in 6000 seeded strings', () => {
+    const scriptPools = SCRIPT_TABLE.map(([name, base, mark, next]) => [base, mark, next, ...(VIRAMA_OF[name] ? [VIRAMA_OF[name]] : [])]);
+    const joiners = ['‌', '‍'];
+    const shared = [
+      'a',
+      'x',
+      'Z',
+      '0',
+      '7',
+      ' ',
+      '\u00A0',
+      '\u3000',
+      '.',
+      ',',
+      '!',
+      '-',
+      '\u200C',
+      '\u200D',
+      '\u200C',
+      '\u200D',
+      '\uFE00',
+      '\uFE0F',
+      '\u{E0100}',
+      '\u034F',
+      '\u0301',
+      '\u093C',
+      '\u{10330}',
+      ...scriptPools.flat(),
+    ];
+    const next = rng(0x5eed);
+    const pick = <T>(a: readonly T[]): T => a[Math.floor(next() * a.length)] as T;
+    const failures: string[] = [];
+    let generated = 0;
+    let checked = 0;
+    for (let n = 0; n < 6000; n++) {
+      // Most of every string comes from one focus script plus joiners, so same-script joins occur often.
+      const focus = pick(scriptPools);
+      const len = 2 + Math.floor(next() * 6);
+      let raw = '';
+      for (let k = 0; k < len; k++) {
+        const r = next();
+        raw += r < 0.5 ? pick(focus) : r < 0.7 ? pick(joiners) : pick(shared);
+      }
+      generated += 1;
+      const s = raw.normalize('NFC');
+      const cps = Array.from(s);
+      // Kept joiners among the first k: each decision reads only the text before the joiner and one
+      // code point after it, so the prefix up to the joiner plus one code point decides the same way.
+      let prevKept = 0;
+      let total = 0;
+      for (let k = 0; k < cps.length; k++) {
+        if (cps[k] !== '\u200C' && cps[k] !== '\u200D') continue;
+        const upTo = keptCount(cps.slice(0, k + 2).join(''));
+        const kept = upTo > prevKept;
+        prevKept = upTo;
+        if (!kept) continue;
+        total += 1;
+        checked += 1;
+        let b = k - 1;
+        while (b >= 0 && isMark(cps[b] as string)) b -= 1;
+        const letter = b >= 0 ? (cps[b] as string) : '';
+        const scripts = new Set(
+          cps
+            .slice(Math.max(b, 0), k)
+            .map(scriptOf)
+            .filter((sc) => sc !== 'Common' && sc !== 'Inherited')
+        );
+        if (letter === '' || !isVisibleLetter(letter) || scripts.size !== 1) failures.push(`${hex(s)} (joiner #${k})`);
+      }
+      if (total !== keptCount(s)) failures.push(`${hex(s)} (prefix count ${total} vs whole ${keptCount(s)})`);
+    }
+    expect(failures).toEqual([]);
+    expect(generated).toBe(6000);
+    // The run is only meaningful if it reaches the keep paths often.
+    expect(checked).toBeGreaterThan(300);
+    console.info(`joiner invariant: ${generated} strings, ${checked} kept joiners checked`);
+  });
+});

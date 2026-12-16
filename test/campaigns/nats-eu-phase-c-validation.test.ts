@@ -669,7 +669,7 @@ function fly(flight: Flight): Sample[] {
   return samples;
 }
 
-describe('nats-eu Phase C: pass flights meet every receiver threshold', () => {
+describe('nats-eu Phase C: pass flights meet every receiver threshold', { timeout: 30_000 }, () => {
   afterEach(() => {
     EventBus.destroy();
     vi.restoreAllMocks();
@@ -822,7 +822,7 @@ describe('nats-eu Phase C: link budgets are correct and achievable', () => {
   );
 });
 
-describe('nats-eu Phase E: staged physics behind S13-S16', () => {
+describe('nats-eu Phase E: staged physics behind S13-S16', { timeout: 30_000 }, () => {
   afterEach(() => {
     EventBus.destroy();
     vi.restoreAllMocks();

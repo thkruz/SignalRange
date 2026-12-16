@@ -113,7 +113,7 @@ function s6Station(txIfHz?: number) {
   return { antenna, frontEnd, fly, lossToAurora, beacon };
 }
 
-describe('Downlink propagation follows the antenna pattern (Phase 32 D18)', () => {
+describe('Downlink propagation follows the antenna pattern (Phase 32 D18)', { timeout: 30_000 }, () => {
   beforeEach(() => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
   });

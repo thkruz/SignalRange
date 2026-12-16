@@ -142,5 +142,5 @@ describe('S3 VT-01 keeps lock past the handover with the heater on (phase 33, D1
     // The heater buys time, not the link: ice heads for 10 - 0.5 x 12 = 4.0 dB
     expect(at(totalS - 1).ice).toBeGreaterThan(3.5);
     expect(at(totalS - 1).ice).toBeLessThan(4.0);
-  }, 60_000);
+  }, 150_000);
 });

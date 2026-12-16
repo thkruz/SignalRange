@@ -34,6 +34,8 @@ export interface SdrAudioParams {
 }
 
 export interface SdrAudioPort {
+  /** Timed transcript of the transmission, independent of simulated word recovery. */
+  readonly sourceCaptions?: boolean;
   /** Start audio output. Must be called from a user gesture (browser autoplay rules). Resolves true when sound runs. */
   start(): Promise<boolean>;
   /** True once `start` succeeded and until `dispose` */

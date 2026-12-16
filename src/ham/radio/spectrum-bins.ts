@@ -12,6 +12,7 @@
 
 import type { HamMode } from '../ham-types';
 import { fmPsdSigmaHz, normalCdf } from './fm-voice';
+import { dbmToMw } from './noise-sources';
 
 export interface SpectrumEmission {
   freqHz: number;
@@ -60,8 +61,6 @@ function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-const dbmToMw = (dbm: number): number => 10 ** (dbm / 10);
 
 /** Frequency span [lo, hi] an emission occupies, Hz */
 export function occupiedRangeHz(e: Pick<SpectrumEmission, 'freqHz' | 'bandwidthHz' | 'mode'>): [number, number] {

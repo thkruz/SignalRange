@@ -516,9 +516,13 @@ export class SdrApp {
       const best = bestLive(live);
       if (audio.textContent !== st.text) audio.textContent = st.text;
       audio.className = `ham-sdr-audio sdr-live-status is-${st.tone}`;
-      const pct = best ? Math.max(2, Math.min(100, ((best.rssiDbm + 140) / 90) * 100)) : 2;
+      // Antenna input open: the meter shows the receiver's own noise in the filter (what the trace shows), labelled, not a signal
+      const input = mm.receiverInput(id);
+      const open = input !== null && !input.antennaConnected && !best;
+      const level = open ? input.floorDbm : best ? (best.meterDbm ?? best.rssiDbm) : null;
+      const pct = level !== null ? Math.max(2, Math.min(100, ((level + 140) / 90) * 100)) : 2;
       levelBar.style.width = `${pct}%`;
-      levelText.textContent = best ? `${sUnits(best.rssiDbm)} ${best.rssiDbm.toFixed(0)} dBm` : 'S0 noise';
+      levelText.textContent = open ? `No antenna | noise ${input.floorDbm.toFixed(0)} dBm` : level !== null ? `${sUnits(level)} ${level.toFixed(0)} dBm` : 'S0 noise';
       const sqlOpen = live.some((x) => x.squelchOpen) || r.squelch === 0 || r.monitor;
       numbers.textContent = `${best ? `SNR ${best.snrDb.toFixed(0)} dB in ${formatFilter(r.filterHz)}` : 'No signal'} | squelch ${sqlOpen ? 'open' : 'closed'} | volume ${r.volume}/10${canPlay ? ` | audio ${audioOn ? 'on' : 'off'}` : ''}`;
       const heard = st.best?.audible ? st.best : null;

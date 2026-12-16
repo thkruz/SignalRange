@@ -20,7 +20,7 @@ import { analyzerCalibrate, analyzerRun, batteryRead, coaxTest, meterMode, meter
 import { type BestReception, measurementSeq, type ReceptionLogEntry, type StationEvent } from './station/station-log';
 import { boardSwitch, connect, disconnect, faultClue, faultLocated, fuseAction, go, inspect, install, move, type PortRef, power, repair, seat } from './station/station-physical';
 import { recordReceiver } from './station/station-record';
-import { evaluateReceivers } from './station/station-rx';
+import { evaluateReceivers, receiverInput } from './station/station-rx';
 import { endTx, isPrepared, prepareTx, ptt, stepPower } from './station/station-tx';
 
 export type { ActionResult, HamStationState } from './station/station-core';
@@ -700,6 +700,11 @@ export class HamStationManager {
 
   rfPath(deviceId: string, freqMHz: number, portId = 'ant') {
     return this.core_.path(deviceId, freqMHz, portId);
+  }
+
+  /** Antenna connected or not, and the receiver's own in-filter noise (dBm), for the meter when no signal result exists */
+  receiverInput(deviceId: string) {
+    return receiverInput(this.core_, deviceId);
   }
 
   energy(): { totalWh: number; remainingWh: number; reserveWh: number; satisfied: boolean } | null {

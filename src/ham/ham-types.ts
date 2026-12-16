@@ -317,6 +317,8 @@ export interface ReceptionResult {
   emitterId?: string;
   /** Signal power that passes the receive filter (tuning offset included), dBm */
   inFilterDbm?: number;
+  /** Power inside the receive filter, signal plus noise: what a signal meter reads. */
+  meterDbm?: number;
   /** Total noise density at the receiver (thermal plus external, counted once), dBm/Hz */
   noiseDensityDbmHz?: number;
   /** Live caption: the payload text as recovered this tick at this intelligibility; set by the station receive loop */

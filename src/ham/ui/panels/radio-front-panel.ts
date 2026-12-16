@@ -829,14 +829,16 @@ export class TransceiverFront {
     dialKnob?.show(r.vfoMHz);
     // While keyed the receiver hears nothing (the engine reports -200): show TX, not the sentinel
     const live = keyed ? [] : m.liveReception(this.id).filter((x) => x.rssiDbm > HEARD_FLOOR_DBM);
-    const best = live.reduce<(typeof live)[number] | null>((a, x) => (!a || x.rssiDbm > a.rssiDbm ? x : a), null);
-    get('smeter').textContent = best ? fmt(best.rssiDbm, 1) : '-';
+    // The meter reads power inside the receive filter (signal plus filter noise), not the emitter's total power
+    const level = (x: (typeof live)[number]): number => x.meterDbm ?? x.rssiDbm;
+    const best = live.reduce<(typeof live)[number] | null>((a, x) => (!a || level(x) > level(a) ? x : a), null);
+    get('smeter').textContent = best ? fmt(level(best), 1) : '-';
     get('snr').textContent = best ? fmt(best.snrDb, 1) : '-';
     get('readout').hidden = keyed;
     const open = live.some((x) => x.squelchOpen);
     get('sql').textContent = keyed ? 'TX' : open ? 'SQL open' : 'SQL closed';
     get('sql').classList.toggle('is-open', open);
-    const lit = best && on ? Math.round(Math.max(0, Math.min(1, (best.rssiDbm + 130) / 80)) * S_SEGMENTS) : 0;
+    const lit = best && on ? Math.round(Math.max(0, Math.min(1, (level(best) + 130) / 80)) * S_SEGMENTS) : 0;
     [...get('segs').children].forEach((seg, i) => seg.classList.toggle('is-lit', i < lit));
     const memName = this.domCache_.get('memName') as HTMLInputElement | undefined;
     if (memName && (force || !isFocused(memName)) && memName.value === '') memName.placeholder = this.memName_(this.memSlot_()) || 'name tag';

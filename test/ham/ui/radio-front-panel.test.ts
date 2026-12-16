@@ -133,6 +133,31 @@ describe('TransceiverFront', () => {
     tab.dispose();
   });
 
+  it('S-meter reads power inside the receive filter: tuned off the signal it shows the floor, not the transmitter power', () => {
+    const { h, tab } = setup();
+    pickOnBench('mobile');
+    q('ham-radio-mobile-operate').click();
+    const refresh = (): void => {
+      h.advance(2);
+      EventBus.getInstance().emit(Events.HAM_STATION_UPDATED, { stateVersion: 100 + h.m.nowS, nowS: h.m.nowS });
+    };
+    const smeter = (): number => Number(q('ham-radio-mobile-smeter').textContent);
+    const heard = () => h.m.liveReception('mobile').find((x) => x.emissionId.startsWith('training'));
+    refresh();
+    const on = heard();
+    expect(on?.meterDbm).toBeDefined();
+    expect(smeter()).toBeCloseTo(on?.meterDbm ?? Number.NaN, 1);
+    h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { vfoMHz: 146.6 } });
+    refresh();
+    const off = heard();
+    // The emitter's total power is unchanged by tuning; the meter must not follow it
+    expect(off?.rssiDbm).toBeCloseTo(on?.rssiDbm ?? Number.NaN, 1);
+    expect(smeter()).toBeCloseTo(off?.meterDbm ?? Number.NaN, 1);
+    expect(smeter()).toBeLessThan((on?.rssiDbm ?? 0) - 30);
+    expect(q('ham-radio-mobile-smeter').textContent).not.toBe((off?.rssiDbm ?? 0).toFixed(1));
+    tab.dispose();
+  });
+
   it('keeps the front panel live when the radio list changes while operating', () => {
     const { h, tab } = setup();
     pickOnBench('mobile');

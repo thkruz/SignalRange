@@ -1,5 +1,5 @@
 import { dB, dBFS, dBm } from '@app/types';
-import { adcClippingSdrLinear, adcQuantizationSnrInBandDb } from '@rftk';
+import { adcClippingSdrLinear, adcQuantizationSnrInBandDb, dbToPowerRatio, esN0PenaltyDb, powerRatioToDb } from '@rftk';
 import { ADCConfig, DEFAULT_ADC_CONFIG, dBmToDbfs } from './adc-constants';
 
 /**
@@ -60,10 +60,26 @@ export function quantizationSnrLinear(carrierLevel_dBFS: number, symbolRate_Hz: 
   if (!(symbolRate_Hz > 0)) return Number.POSITIVE_INFINITY;
   // rftk throws when Rs > fs / 2; SignalRange keeps the whole-band share (clamp to 1, DEV-MODEM-07)
   const inBandRate = Math.min(symbolRate_Hz, config.sampleRate_Hz / 2);
-  return 10 ** (adcQuantizationSnrInBandDb({ carrierLevelDbfs: carrierLevel_dBFS, bits: config.enob, symbolRateHz: inBandRate, sampleRateHz: config.sampleRate_Hz }) / 10);
+  return dbToPowerRatio(adcQuantizationSnrInBandDb({ carrierLevelDbfs: carrierLevel_dBFS, bits: config.enob, symbolRateHz: inBandRate, sampleRateHz: config.sampleRate_Hz }));
 }
 
-const toDb = (x: number): number => (Number.isFinite(x) ? 10 * Math.log10(x) : Number.POSITIVE_INFINITY);
+const toDb = (x: number): number => (Number.isFinite(x) ? powerRatioToDb(x) : Number.POSITIVE_INFINITY);
+
+/**
+ * Es/N0 the carrier loses to independent distortion terms (linear SNRs), dB, never negative.
+ * rftk combines the terms in dB and throws on a non-finite Es/N0 or a zero/NaN term; the
+ * linear fallback keeps the result the same for those inputs.
+ */
+function penaltyDb(esN0Db: number, ...distortionSnr: number[]): number {
+  const termsDb = distortionSnr.map(toDb);
+  if (Number.isFinite(esN0Db) && distortionSnr.every((x) => !Number.isNaN(x)) && termsDb.every((d) => Number.isFinite(d) || d === Number.POSITIVE_INFINITY)) {
+    return Math.max(0, esN0PenaltyDb({ esN0Db, distortionSnrDb: termsDb }));
+  }
+  const snr = Number.isNaN(esN0Db) ? Number.NaN : dbToPowerRatio(esN0Db);
+  let inverse = 1 / snr;
+  for (const x of distortionSnr) inverse += 1 / x;
+  return Math.max(0, esN0Db - toDb(1 / inverse));
+}
 
 /**
  * ADC impairments for a carrier inside a composite at the ADC input. The
@@ -85,15 +101,10 @@ export function calculateADCDegradation(compositeLevel_dBm: dBm, carrier?: ADCCa
   const carrierLevel_dBFS = level_dBFS + (carrierPower - compositeLevel_dBm);
   const snrq = quantizationSnrLinear(carrierLevel_dBFS, symbolRate, config);
   const sdr = clippingSdrLinear(level_dBFS);
-  const snr = 10 ** (esN0Db / 10);
 
-  const withQ = 1 / (1 / snr + 1 / snrq);
-  const withClip = 1 / (1 / snr + 1 / sdr);
-  const withBoth = 1 / (1 / snr + 1 / snrq + 1 / sdr);
-
-  const quantizationPenalty = Math.max(0, esN0Db - toDb(withQ)) as dB;
-  const clipPenalty = Math.max(0, esN0Db - toDb(withClip)) as dB;
-  const totalPenalty = Math.max(0, esN0Db - toDb(withBoth)) as dB;
+  const quantizationPenalty = penaltyDb(esN0Db, snrq) as dB;
+  const clipPenalty = penaltyDb(esN0Db, sdr) as dB;
+  const totalPenalty = penaltyDb(esN0Db, snrq, sdr) as dB;
 
   return {
     inputLevel_dBFS: level_dBFS,
@@ -120,11 +131,10 @@ const STATUS_REFERENCE_SYMBOL_RATE_HZ = 30e6;
  * readouts, but -8 dBFS reads OPTIMAL there as on the live downlink.
  */
 export function adcStatusForLevel(level_dBFS: number, config: ADCConfig = DEFAULT_ADC_CONFIG): ADCStatus {
-  const snr = 10 ** (STATUS_REFERENCE_ESN0_DB / 10);
   const snrq = quantizationSnrLinear(level_dBFS, STATUS_REFERENCE_SYMBOL_RATE_HZ, config);
   const sdr = clippingSdrLinear(level_dBFS);
-  const clipPenalty = Math.max(0, STATUS_REFERENCE_ESN0_DB - toDb(1 / (1 / snr + 1 / sdr)));
-  const quantizationPenalty = Math.max(0, STATUS_REFERENCE_ESN0_DB - toDb(1 / (1 / snr + 1 / snrq)));
+  const clipPenalty = penaltyDb(STATUS_REFERENCE_ESN0_DB, sdr);
+  const quantizationPenalty = penaltyDb(STATUS_REFERENCE_ESN0_DB, snrq);
 
   if (clipPenalty >= PENALTY_SEVERE_DB) {
     return 'severe-clipping';

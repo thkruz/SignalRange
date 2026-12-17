@@ -6,9 +6,14 @@
 
 import { thermalNoiseDbm } from '@app/simulation/noise-model';
 import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
+import { linearOnCircularLossDb, linearPolarizationLossWithXpdDb, maxLineOfSightDistanceM } from '@rftk';
 import type { HamDeviceKind, LocalPosition } from '../ham-types';
 
 export const MIN_LINK_DISTANCE_KM = 0.01;
+/** Cross-polar isolation of the linear antennas, dB: crossed linear (V vs H) and opposite circular both lose this much */
+const CROSS_POL_XPD_DB = 20;
+/** Effective Earth radius factor of the standard atmosphere */
+const STANDARD_EARTH_RADIUS_FACTOR = 4 / 3;
 /** Fixed diffraction penalty once the path is beyond the radio horizon, dB */
 export const BEYOND_HORIZON_BASE_DB = 20;
 /** Additional loss per km beyond the radio horizon, dB/km */
@@ -33,9 +38,13 @@ export interface LinkLoss {
   diffractionDb: number;
 }
 
-/** Radio horizon between two antenna heights, km: 4.12 (sqrt(h1) + sqrt(h2)) */
+/** Radio horizon between two antenna heights, km: sqrt(2 k a h1) + sqrt(2 k a h2) with k = 4/3 (ITU-R P.834 standard atmosphere), a = 6371 km (about 4.1218 sqrt(h)) */
 export function radioHorizonKm(h1M: number, h2M: number): number {
-  return 4.12 * (Math.sqrt(Math.max(h1M, 0)) + Math.sqrt(Math.max(h2M, 0)));
+  const h1 = Math.max(h1M, 0);
+  const h2 = Math.max(h2M, 0);
+  if (!Number.isFinite(h1) || !Number.isFinite(h2)) return Number.NaN; // rftk throws on non-finite heights
+
+  return maxLineOfSightDistanceM({ antenna1HeightM: h1, antenna2HeightM: h2, effectiveEarthRadiusFactor: STANDARD_EARTH_RADIUS_FACTOR }) / 1000;
 }
 
 /** Bearing from one local position to another, deg true (0 = north, clockwise) */
@@ -67,13 +76,13 @@ export function polarizationMismatchDb(txPol: Polarization, rxPol: Polarization)
   }
   const circular = (p: Polarization): boolean => p === 'RHCP' || p === 'LHCP';
   if (circular(txPol) && circular(rxPol)) {
-    return 20;
+    return CROSS_POL_XPD_DB;
   }
   if (circular(txPol) || circular(rxPol)) {
-    return 3;
+    return linearOnCircularLossDb();
   }
 
-  return 20;
+  return linearPolarizationLossWithXpdDb({ skewDeg: 90, xpdDb: CROSS_POL_XPD_DB });
 }
 
 export interface ReceivedPowerInput {

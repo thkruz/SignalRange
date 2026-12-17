@@ -9,18 +9,11 @@
  * `src/ham/audio/fm-intelligibility`) that the receiver audio uses too.
  */
 
+import { standardNormalCdf } from '@rftk';
 import { estimateFmIntelligibility, type FmIntelligibilityEstimate, type FmIntelligibilityInput } from '../audio/fm-intelligibility';
 
 /** Reference amateur FM voice transmission */
 export const FM_VOICE_REFERENCE: Readonly<{ peakDeviationHz: number; audioLowHz: number; audioHighHz: number }> = { peakDeviationHz: 5000, audioLowHz: 300, audioHighHz: 3000 };
-
-/**
- * Carson's rule occupied bandwidth (about 98 percent of the power), Hz.
- * TODO(rftk): general modulation helper, belongs in rftk.
- */
-export function carsonBandwidthHz(peakDeviationHz: number, audioHighHz: number): number {
-  return 2 * (peakDeviationHz + audioHighHz);
-}
 
 /** Two-sided z for 98 percent of a Gaussian */
 const Z98 = 2.326;
@@ -28,24 +21,6 @@ const Z98 = 2.326;
 /** Standard deviation of the Gaussian-like FM voice power spectrum whose 98 percent width is the Carson width, Hz */
 export function fmPsdSigmaHz(occupiedBandwidthHz: number): number {
   return Math.max(occupiedBandwidthHz, 1) / (2 * Z98);
-}
-
-/**
- * Error function, Abramowitz and Stegun 7.1.26 (absolute error below 1.5e-7).
- * TODO(rftk): numeric helper, belongs in rftk core.
- */
-export function erf(x: number): number {
-  const s = x < 0 ? -1 : 1;
-  const a = Math.abs(x);
-  const t = 1 / (1 + 0.3275911 * a);
-  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
-
-  return s * y;
-}
-
-/** Standard normal CDF */
-export function normalCdf(z: number): number {
-  return 0.5 * (1 + erf(z / Math.SQRT2));
 }
 
 export type { FmIntelligibilityEstimate, FmIntelligibilityInput } from '../audio/fm-intelligibility';
@@ -63,7 +38,11 @@ export function fmPowerInFilterFraction(filterWidthHz: number, tuningOffsetHz: n
   const half = Math.max(filterWidthHz, 0) / 2;
   const off = Math.abs(tuningOffsetHz);
 
-  return Math.max(0, normalCdf((half - off) / s) - normalCdf((-half - off) / s));
+  const hi = (half - off) / s;
+  const lo = (-half - off) / s;
+  if (Number.isNaN(hi) || Number.isNaN(lo)) return Number.NaN; // rftk throws on NaN bounds
+
+  return Math.max(0, standardNormalCdf(hi) - standardNormalCdf(lo));
 }
 
 /**

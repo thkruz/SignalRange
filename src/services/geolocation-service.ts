@@ -1,4 +1,5 @@
 import { Rng } from '@app/simulation/rng';
+import { SPEED_OF_LIGHT_M_PER_S } from '@rftk';
 /**
  * @file GeolocationService - Two-satellite TDOA/FDOA interference geolocation
  * @description Implements the adjacent-satellite geolocation technique used to
@@ -91,7 +92,7 @@ interface EpochGeometry {
   adjacentMinus: Ecef;
 }
 
-const SPEED_OF_LIGHT_KM_S = 299792.458;
+const SPEED_OF_LIGHT_KM_S = SPEED_OF_LIGHT_M_PER_S / 1000;
 /** WGS-84 semi-major axis, km */
 const WGS84_A_KM = 6378.137;
 /** WGS-84 first eccentricity squared */

@@ -18,6 +18,7 @@ import {
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
+import { impliedSeriesCarrierToNoiseDb } from '@rftk';
 
 /**
  * ReceiverAdapter - Bridges Receiver equipment class to modern Mission Control UI
@@ -890,8 +891,10 @@ export class ReceiverAdapter {
    * when Effective is not below Raw.
    */
   static converterCeilingDb(rawCn_dB: number, effectiveCn_dB: number): number {
-    const inverse = 10 ** (-effectiveCn_dB / 10) - 10 ** (-rawCn_dB / 10);
-    return inverse > 0 ? -10 * Math.log10(inverse) : Number.NaN;
+    if (rawCn_dB === Number.POSITIVE_INFINITY && Number.isFinite(effectiveCn_dB)) return effectiveCn_dB;
+    return Number.isFinite(rawCn_dB) && Number.isFinite(effectiveCn_dB) && effectiveCn_dB < rawCn_dB
+      ? impliedSeriesCarrierToNoiseDb({ totalDb: effectiveCn_dB, knownDb: rawCn_dB })
+      : Number.NaN;
   }
 
   /** `40` or `39.5`: rounded to the nearest 0.5 dB */

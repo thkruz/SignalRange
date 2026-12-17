@@ -7,6 +7,7 @@
  */
 
 import type { LocalPosition } from '../ham-types';
+import { dbmToMw, dbToPowerRatioSafe, mwToDbm, powerRatioToDbSafe, txPowerDbm } from './db-convert';
 import { bearingBetweenDeg } from './link-model';
 
 export interface RfiDevice {
@@ -53,11 +54,12 @@ const MAX_CONDUCTED_BOOST_DB = 40;
 
 /** Radiated PSD at distance, dBm/Hz: -20 dB/decade from 1 m, bounded at 1 m on the near side */
 export function rfiPsdAtDistance(psdAt1m: number, distanceM: number): number {
-  return psdAt1m - 20 * Math.log10(Math.max(distanceM, NEAR_FIELD_MIN_DISTANCE_M));
+  const d = Math.max(distanceM, NEAR_FIELD_MIN_DISTANCE_M);
+
+  return psdAt1m - powerRatioToDbSafe(d * d);
 }
 
-export const dbmToMw = (dbm: number): number => 10 ** (dbm / 10);
-export const mwToDbm = (mw: number): number => 10 * Math.log10(mw);
+export { dbmToMw, dbToPowerRatioSafe, mwToDbm, powerRatioToDbSafe, txPowerDbm };
 
 /** Lobes (direct plus reflection) a device presents to the receiver */
 function lobes(dev: RfiDevice, rx: NoiseReceiver, bandwidthHz: number): NoiseContribution[] {
@@ -69,7 +71,7 @@ function lobes(dev: RfiDevice, rx: NoiseReceiver, bandwidthHz: number): NoiseCon
   const dy = (dev.position.yKm - rx.position.yKm) * 1000;
   const distanceM = Math.sqrt(dx * dx + dy * dy);
   const boost = conducted ? Math.min(dev.conductedBoostDb ?? DEFAULT_CONDUCTED_BOOST_DB, MAX_CONDUCTED_BOOST_DB) : 0;
-  const base = rfiPsdAtDistance(dev.psdDbmHzAt1m, distanceM) + 10 * Math.log10(bandwidthHz) + boost;
+  const base = rfiPsdAtDistance(dev.psdDbmHzAt1m, distanceM) + powerRatioToDbSafe(bandwidthHz) + boost;
   const directBearing = bearingBetweenDeg(rx.position, dev.position);
   const gain = (b: number): number => (conducted ? 0 : (rx.antennaGainDb?.(b) ?? 0));
   const out: NoiseContribution[] = [{ deviceId: dev.id, noiseDbm: base + gain(directBearing), bearingDeg: directBearing, conducted }];

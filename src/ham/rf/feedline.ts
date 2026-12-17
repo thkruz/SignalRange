@@ -4,6 +4,7 @@
  * loss only. Faults expose a local discontinuity (reflection) for rf-path to use.
  */
 
+import { lineLossSplitFromTwoPointsDb, scaleLineLossDb } from '@rftk';
 import { type Cx, cx } from './complex';
 
 export type CoaxTypeId = 'rg58' | 'rg8x' | 'lmr400';
@@ -51,10 +52,35 @@ export function createCoax(type: CoaxTypeId, length: number, unit: 'ft' | 'm' = 
   return { type, lengthFt: unit === 'ft' ? length : ftFromM(length), fault };
 }
 
-/** Matched-line loss per 100 ft at fMHz (power law through the 150 and 450 MHz points, about sqrt(f)) */
+type LossSplit = { conductorLossDb: number; dielectricLossDb: number } | null;
+const lossSplitCache = new Map<CoaxTypeId, LossSplit>();
+
+/** Conductor (sqrt f) and dielectric (f) parts at 150 MHz from the two catalogue points; null if the points imply a negative part */
+function coaxLossSplit(type: CoaxTypeId): LossSplit {
+  if (lossSplitCache.has(type)) return lossSplitCache.get(type) ?? null;
+  const t = COAX_TYPES[type];
+  let split: LossSplit;
+  try {
+    split = lineLossSplitFromTwoPointsDb({ f1Hz: 150e6, loss1Db: t.lossAt150, f2Hz: 450e6, loss2Db: t.lossAt450 });
+  } catch {
+    split = null;
+  }
+  lossSplitCache.set(type, split);
+
+  return split;
+}
+
+/** Matched-line loss per 100 ft at fMHz: conductor (sqrt f) plus dielectric (f) terms fitted through the 150 and 450 MHz points */
 export function coaxLossPer100ftDb(type: CoaxTypeId, fMHz: number): number {
   const t = COAX_TYPES[type];
+  const fHz = Math.max(fMHz, 0.1) * 1e6;
+  const split = coaxLossSplit(type);
+  if (split && Number.isFinite(fHz)) {
+    return scaleLineLossDb({ frequencyHz: fHz, referenceFrequencyHz: 150e6, referenceConductorLossDb: split.conductorLossDb, referenceDielectricLossDb: split.dielectricLossDb });
+  }
+  // Points that imply a negative term (or a NaN frequency): the earlier power law through the two points
   const p = Math.log(t.lossAt450 / t.lossAt150) / Math.log(3);
+
   return t.lossAt150 * (Math.max(fMHz, 0.1) / 150) ** p;
 }
 

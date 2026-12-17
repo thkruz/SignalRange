@@ -131,8 +131,8 @@ describe('payload readouts (phase 29 D4)', () => {
     const adapter = new TxPayloadAdapter(root, 'gs', transmitterWith({}));
 
     expect(text(root, 'tx-payload-data-rate')).toBe('30.000 Mbps');
-    // 20 Msps x 2 bits / 64 800-bit FECFRAME
-    expect(text(root, 'tx-payload-frames-sec')).toBe('617');
+    // 20 Msps / 32 490-symbol PLFRAME (QPSK normal FECFRAME plus the 90-symbol PLHEADER, no pilots)
+    expect(text(root, 'tx-payload-frames-sec')).toBe('616');
     adapter.dispose();
   });
 

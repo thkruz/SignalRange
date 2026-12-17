@@ -21,14 +21,18 @@
  */
 
 import {
+  addedNoiseTemperatureForRiseK,
   BOLTZMANN_DBW_PER_K_HZ,
+  dbToPowerRatio,
   noiseFigureDbToTemperatureK,
   noiseTemperatureKToNoiseFigureDb,
   passiveLossNoiseTemperatureK,
   REFERENCE_TEMPERATURE_K,
+  noiseRiseDb as rftkNoiseRiseDb,
   skyNoiseTemperatureK,
   systemNoiseTemperatureK,
   thermalNoisePowerW,
+  wattsToDbm,
 } from '@rftk';
 
 /** Reference temperature for noise figures, K (rftk `REFERENCE_TEMPERATURE_K`) */
@@ -47,7 +51,12 @@ export const T_MR_K = 275;
 export const BOLTZMANN_DBM_PER_K_HZ = BOLTZMANN_DBW_PER_K_HZ + 30;
 
 /** Transmissivity of a layer with attenuation `db` (power ratio, 0..1) */
-const transmissivity = (db: number): number => 10 ** (-Math.max(0, db) / 10);
+const transmissivity = (db: number): number => {
+  const loss = Math.max(0, db);
+
+  // rftk throws on NaN where the plain power returned NaN; keep the old result
+  return Number.isNaN(loss) ? Number.NaN : dbToPowerRatio(-loss);
+};
 
 /**
  * Median galactic noise temperature (ITU-R P.372-16 §5, Fig. 2): Fa = 52 - 23 log f(MHz) dB
@@ -58,7 +67,7 @@ export function galacticNoiseK(frequencyHz: number): number {
   const fMHz = Math.max(1, frequencyHz / 1e6);
   const faDb = 52 - 23 * Math.log10(fMHz);
 
-  return T0_K * 10 ** (faDb / 10);
+  return T0_K * dbToPowerRatio(faDb);
 }
 
 /**
@@ -96,7 +105,7 @@ export function noiseKToFigureDb(noiseK: number): number {
  * a negative or non-finite input throws. Callers with a zero-bandwidth signal decide what that means themselves.
  */
 export function thermalNoiseDbm(temperatureK: number, bandwidthHz: number): number {
-  return 10 * Math.log10(thermalNoisePowerW({ temperatureK, bandwidthHz })) + 30;
+  return wattsToDbm(thermalNoisePowerW({ temperatureK, bandwidthHz }));
 }
 
 export interface SystemNoiseInputs {
@@ -156,10 +165,23 @@ export function noiseRiseToK(systemK: number, riseDb: number): number {
     return 0;
   }
 
-  return systemK * (10 ** (riseDb / 10) - 1);
+  if (!(systemK > 0) || !Number.isFinite(systemK) || !Number.isFinite(riseDb)) {
+    // outside rftk's domain: keep the plain formula's result
+    return systemK * (10 ** (riseDb / 10) - 1);
+  }
+
+  return addedNoiseTemperatureForRiseK({ baseTemperatureK: systemK, riseDb });
 }
 
 /** C/N cost (dB) of raising the system temperature from `baseK` to `newK` */
 export function noiseRiseDb(baseK: number, newK: number): number {
-  return 10 * Math.log10(Math.max(newK, 1e-9) / Math.max(baseK, 1e-9));
+  const base = Math.max(baseK, 1e-9);
+  const next = Math.max(newK, 1e-9);
+
+  if (next >= base && Number.isFinite(base) && Number.isFinite(next)) {
+    return rftkNoiseRiseDb({ baseTemperatureK: base, addedTemperatureK: next - base });
+  }
+
+  // a fall in noise (negative rise) or a non-finite input is outside rftk's domain
+  return 10 * Math.log10(next / base);
 }

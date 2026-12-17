@@ -8,6 +8,8 @@ import { Rng, type RngStream } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { dBi, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
+import { linearPowerToDb } from '@app/utils/rftk-db';
+import { linearPolarizationLossWithXpdDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { DEFAULT_TRANSPONDER_PHYSICS, operateTransponder, type TransponderOperatingPoint, type TransponderPhysics } from './transponder-model';
 
@@ -608,7 +610,7 @@ export class Satellite {
         const relayed = point.carriers[i];
         // Under the uplink noise by more than 10 dB in its own bandwidth: not
         // a carrier anyone downstream can see (it still loaded the transponder)
-        if (relayed.cn0UpDbHz - 10 * Math.log10(Math.max(1, signal.bandwidth as number)) < Satellite.RELAY_FLOOR_CN_DB) {
+        if (relayed.cn0UpDbHz - linearPowerToDb(Math.max(1, signal.bandwidth as number)) < Satellite.RELAY_FLOOR_CN_DB) {
           return;
         }
 
@@ -680,17 +682,17 @@ export class Satellite {
       return [{ polarization: signal.polarization, signal }];
     }
     const psi = (signal.rotation as number) + (signal.polarization === 'V' ? 90 : 0);
-    const leak = 10 ** (-Satellite.UPLINK_XPD_DB / 10);
     return (['H', 'V'] as const).map((port) => {
-      const d = ((psi - ((this.rotation as number) + (port === 'V' ? 90 : 0))) * Math.PI) / 180;
-      const coupling = Math.cos(d) ** 2 + leak * Math.sin(d) ** 2;
+      const skewDeg = psi - ((this.rotation as number) + (port === 'V' ? 90 : 0));
+      // rftk throws on a non-finite angle; an unset satellite rotation keeps giving NaN power as before
+      const couplingDb = Number.isFinite(skewDeg) ? -linearPolarizationLossWithXpdDb({ skewDeg, xpdDb: Satellite.UPLINK_XPD_DB }) : Number.NaN;
       return {
         polarization: port,
         signal: {
           ...signal,
           polarization: port,
           signalId: port === signal.polarization ? signal.signalId : `${signal.signalId}~xp`,
-          power: ((signal.power as number) + 10 * Math.log10(coupling)) as dBm,
+          power: ((signal.power as number) + couplingDb) as dBm,
         },
       };
     });

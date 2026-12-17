@@ -27,6 +27,7 @@ import type { BreakMark, MeasuredSource } from '@app/sdr/engine/engine-client';
 import { type PauseReason, SimClock } from '@app/simulation/sim-clock';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
+import { dbmToMw } from '../../radio/db-convert';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { SPECTRUM_DEFAULT_BINS, spectrumFloorDbm, spectrumRbwHz } from '../../radio/spectrum-bins';
 import {
@@ -970,7 +971,7 @@ export class SpectrumPanel implements StationPanel {
         this.measuredSeq_ = real.spectrumSeq;
         // Ease the scale toward the measured noise floor so the trace does not jump with every spectrum
         this.floorDbm_ = d.synth.primed ? this.floorDbm_ + 0.1 * (median - this.floorDbm_) : median;
-        this.floorMw_ = 10 ** (this.floorDbm_ / 10);
+        this.floorMw_ = dbmToMw(this.floorDbm_);
         d.synth.measured(this.mean_);
         // Strongest display bin of the measured picture, for the canvas read-out below
         let peak = 0;

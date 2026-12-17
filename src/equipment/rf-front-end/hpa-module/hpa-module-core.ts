@@ -4,7 +4,8 @@ import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-modul
 import { SignalOrigin } from '@app/signal-origin';
 import { SimClock } from '@app/simulation/sim-clock';
 import type { dB, dBm, dBW, Hertz, RfFrequency, RfSignal } from '@app/types';
-import { outputBackoffFromP1dbDb } from '@rftk';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
+import { im3ProductsDbm, outputBackoffFromP1dbDb } from '@rftk';
 
 /**
  * High Power Amplifier module state
@@ -208,9 +209,9 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
 
   /** Composite power of the carriers driving the HPA, dBm (−Infinity: none) */
   get compositeInputDbm(): number {
-    const mw = this.inputSignals.reduce((sum, sig) => sum + 10 ** (sig.power / 10), 0);
+    const mw = this.inputSignals.reduce((sum, sig) => sum + dbToLinearPower(sig.power), 0);
 
-    return mw > 0 ? 10 * Math.log10(mw) : Number.NEGATIVE_INFINITY;
+    return mw > 0 ? linearPowerToDb(mw) : Number.NEGATIVE_INFINITY;
   }
 
   /**
@@ -332,7 +333,15 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
     }
 
     const used = [...carriers].sort((a, b) => b.power - a.power).slice(0, MAX_IM_CARRIERS);
-    const perToneEq = compositeOutDbm - 10 * Math.log10(2);
+    const perToneEq = compositeOutDbm + linearPowerToDb(0.5);
+    // rftk's im3ProductsDbm needs finite inputs; a carrier at -Infinity dBm keeps the plain arithmetic
+    if (used.every((c) => Number.isFinite(c.frequency) && Number.isFinite(c.power) && c.bandwidth >= 0)) {
+      return im3ProductsDbm({
+        carriers: used.map((c) => ({ frequencyHz: c.frequency, bandwidthHz: c.bandwidth, powerDbm: c.power })),
+        perToneEquivalentDbm: perToneEq,
+        carrierToIm3Db: cToIm3Db,
+      }).map((p) => make(used[p.i], `im3-${used[p.j].signalId}`, p.frequencyHz, p.bandwidthHz, p.powerDbm));
+    }
     const imEq = perToneEq - cToIm3Db;
     const products: RfSignal[] = [];
     for (const ci of used) {
@@ -378,11 +387,11 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
       return ambient;
     }
     const efficiency = EFFICIENCY_AT_SAT[this.state.amplifierType === 'sspa' ? 'sspa' : 'twta'];
-    const psatW = 10 ** ((this.psatDbm - 30) / 10);
+    const psatW = dbToLinearPower(this.psatDbm - 30);
     const dcAtSatW = psatW / efficiency;
     const idleW = IDLE_FRACTION * dcAtSatW;
     const thermalResistance = (this.state.thermalRiseAtSatC ?? 45) / (idleW + dcAtSatW - psatW);
-    const outW = this.outputSignals.length > 0 ? 10 ** ((this.state.outputPower - 30) / 10) : 0;
+    const outW = this.outputSignals.length > 0 ? dbToLinearPower(this.state.outputPower - 30) : 0;
     const dcW = idleW + dcAtSatW * Math.sqrt(Math.min(1, outW / psatW));
 
     return ambient + thermalResistance * Math.max(0, dcW - outW);

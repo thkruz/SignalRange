@@ -3,6 +3,7 @@ import { BOLTZMANN_DBM_PER_K_HZ, thermalNoiseDbm } from '@app/simulation/noise-m
 import type { PropagationSample } from '@app/simulation/propagation/propagation-service';
 import { getRfTemplate, type RfBandEnvelope, type RfEnvelope } from '@app/simulation/satellite-rf-templates';
 import type { TierScheduler } from '@app/simulation/tier-scheduler';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
 
 /**
  * RF candidate narrowing (Phase 3, P3-WP5, plan 2.4 and P3-D3).
@@ -315,8 +316,8 @@ export class RfSelector {
           atmCache.set(key, atm);
         }
         const psd =
-          band.maxEirpDbm - 10 * Math.log10(band.carrierBwHz) + env.aggregateDutyDb - port.fsplDb(f, rangeKm) - atm - port.feedLossDb(f) + port.patternGainDbi(thetaDeg, f);
-        const k = 10 ** ((psd - BOLTZMANN_DBM_PER_K_HZ) / 10);
+          band.maxEirpDbm - linearPowerToDb(band.carrierBwHz) + env.aggregateDutyDb - port.fsplDb(f, rangeKm) - atm - port.feedLossDb(f) + port.patternGainDbi(thetaDeg, f);
+        const k = dbToLinearPower(psd - BOLTZMANN_DBM_PER_K_HZ);
         const id = `${band.loHz}-${band.hiHz}`;
         const entry = acc.get(id);
         if (entry) entry.k += k;

@@ -31,6 +31,7 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import type { RadioSettings, ReceptionResult } from '@app/ham/ham-types';
 import { defaultNoiseFigureDb } from '@app/ham/radio/link-model';
+import { powerRatioToDbSafe } from '@app/ham/radio/noise-sources';
 import { rxTunedHz } from '@app/ham/radio/radio-settings';
 import { squelchThresholdDbm } from '@app/ham/radio/reception-model';
 import { type PauseReason, SimClock, type SimClockChange } from '@app/simulation/sim-clock';
@@ -142,7 +143,7 @@ export function deriveStationReceiverParams(
   if (antenna && heard && heard.rssiDbm > -199 && heard.noiseDensityDbmHz !== undefined) {
     cn0 = heard.rssiDbm - heard.noiseDensityDbmHz;
   }
-  const squelchDb = settings.squelch <= 0 ? 0 : Math.max(MIN_CLOSED_SQUELCH_DB, squelchThresholdDbm(settings.squelch) - (n0 + 10 * Math.log10(filterHz)));
+  const squelchDb = settings.squelch <= 0 ? 0 : Math.max(MIN_CLOSED_SQUELCH_DB, squelchThresholdDbm(settings.squelch) - (n0 + powerRatioToDbSafe(filterHz)));
 
   return {
     params: {

@@ -9,7 +9,9 @@
  *
  * Also models desense/isolation between the HT uplink and the SDR downlink path.
  */
+
 import type { HamContactRecord, LocalPosition, OnAirEmission, TxIntent } from '../ham-types';
+import { txPowerDbm } from '../radio/noise-sources';
 import { clone, type HearsFn, Outbox, type OutboxState, sameCall } from './ops-common';
 
 /**
@@ -131,14 +133,14 @@ export class SatelliteLink {
 
   /** Uplink power arriving at the SDR and what the manager should do about it */
   evaluateIsolation(txPowerW: number): IsolationResult {
-    const txPowerDbm = 10 * Math.log10(Math.max(txPowerW, 1e-6) * 1000);
-    const arrivalDbm = txPowerDbm - this.isolationDb_;
+    const txDbm = txPowerDbm(txPowerW);
+    const arrivalDbm = txDbm - this.isolationDb_;
     const over = this.cfg_.overloadDbm ?? -20;
     const dmg = this.cfg_.damageDbm ?? 10;
     const status: IsolationStatus = arrivalDbm >= dmg ? 'unsafe' : arrivalDbm >= over ? 'desense' : 'ok';
     return {
       isolationDb: this.isolationDb_,
-      txPowerDbm,
+      txPowerDbm: txDbm,
       arrivalDbm,
       status,
       sdrNoiseRaiseDb: status === 'ok' ? 0 : Math.min(40, arrivalDbm - over + 10),

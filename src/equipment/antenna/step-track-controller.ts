@@ -1,4 +1,5 @@
 import { SimClock } from '@app/simulation/sim-clock';
+import { dbToPowerRatio, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { AntennaCore } from './antenna-core';
 
@@ -190,14 +191,17 @@ export class StepTrackController {
     if (cn === null) {
       this.sawNoBeacon_ = true;
     } else {
-      this.sumLinear_ += 10 ** (cn / 10);
+      // rftk throws on NaN; it passes through as before
+      this.sumLinear_ += Number.isNaN(cn) ? Number.NaN : dbToPowerRatio(cn);
       this.samples_++;
     }
     if (now - this.dwellStartMs_ < StepTrackController.DWELL_MS) {
       return;
     }
 
-    const measured = this.samples_ > 0 && !this.sawNoBeacon_ ? 10 * Math.log10(this.sumLinear_ / this.samples_) : null;
+    const meanLinear = this.sumLinear_ / this.samples_;
+    const meanDb = Number.isFinite(meanLinear) ? powerRatioToDb(meanLinear) : meanLinear;
+    const measured = this.samples_ > 0 && !this.sawNoBeacon_ ? meanDb : null;
     this.lastMeasuredCn_ = measured;
     this.onMeasurement_(measured);
   }

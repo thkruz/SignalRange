@@ -8,7 +8,8 @@ import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dB, dBm, Hertz, IfFrequency, IfSignal, MHz, RfFrequency, RfSignal } from '@app/types';
-import { cascadeNoise, downconvertIfFrequencyHz, downconvertInvertsSpectrum, noiseFigureDbToTemperatureK, thermalNoisePowerW } from '@rftk';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
+import { cascadeNoise, downconvertIfFrequencyHz, downconvertInvertsSpectrum, noiseFigureDbToTemperatureK, thermalNoisePowerW, wattsToDbm } from '@rftk';
 
 /**
  * Physical LO range an LNB model accepts, MHz. Covers C-band (about 5150 to
@@ -331,11 +332,11 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
     if (this.state.isDirectSampling || inputs.length === 0) {
       return 0;
     }
-    const totalMw = inputs.reduce((sum, sig) => sum + 10 ** ((sig.power as number) / 10), 0);
+    const totalMw = inputs.reduce((sum, sig) => sum + dbToLinearPower(sig.power as number), 0);
     if (!(totalMw > 0)) {
       return 0;
     }
-    const totalDbm = 10 * Math.log10(totalMw);
+    const totalDbm = linearPowerToDb(totalMw);
     // Far under P1dB: linear (skip the model on every normal frame)
     if (totalDbm + this.state.gain < LNB_OUTPUT_P1DB_DBM - 20) {
       return 0;
@@ -481,7 +482,7 @@ export abstract class LNBModuleCore extends RFFrontEndModule<LNBState> {
    * antenna's sky, ground and feed noise are added by the signal path (`SignalPathManager.getNoiseFloorAt`).
    */
   getNoiseFloor(bandwidthHz: Hertz): number {
-    return 10 * Math.log10(thermalNoisePowerW({ temperatureK: this.state.noiseTemperature, bandwidthHz })) + 30;
+    return wattsToDbm(thermalNoisePowerW({ temperatureK: this.state.noiseTemperature, bandwidthHz }));
   }
 
   /**

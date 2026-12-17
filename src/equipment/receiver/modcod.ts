@@ -26,9 +26,11 @@ import {
   codeRateValue,
   DVB_S2_QEF_ES_N0_DB,
   type Dvbs2CodeRate,
+  dvbS2PlFrameRateHz,
   dvbS2QefEsN0Db,
   esN0DbFromCnDb,
   mpskBitErrorRateApprox,
+  powerRatioToDb,
   qpskBitErrorRate,
   raisedCosinePowerIntegralHz,
   informationRateBps as rftkInformationRateBps,
@@ -138,7 +140,7 @@ export function modcodFor(modulation: ModulationType | string, fec: FECType | st
     const codeRate = parseRate(String(fec));
     const { esN0, source } = idealEsN0For(family, codeRate, String(fec));
     // BPSK: one bit per symbol at the QPSK code's Eb/N0, so 3.01 dB less Es/N0
-    const idealEsN0Db = modulation === 'BPSK' ? esN0 - 10 * Math.log10(2) : esN0;
+    const idealEsN0Db = modulation === 'BPSK' ? esN0 + powerRatioToDb(0.5) : esN0;
     result = {
       name: `${modulation} ${fec}`,
       family,
@@ -244,9 +246,12 @@ export function informationRateBps(symbolRate: number, modcod: Modcod): number {
   return rftkInformationRateBps({ symbolRateHz: symbolRate, bitsPerSymbol: modcod.bitsPerSymbol, codeRate: modcod.codeRate });
 }
 
-/** FECFRAMEs per second at a symbol rate (coded bits / 64 800). */
+/** DVB-S2 normal PLFRAMEs per second at a symbol rate (EN 302 307-1 Table 11: header included, no pilots). */
 export function framesPerSecond(symbolRate: number, modcod: Modcod): number {
-  return (symbolRate * modcod.bitsPerSymbol) / FECFRAME_BITS;
+  // rftk needs a positive symbol rate and a DVB-S2 family's own bits per symbol: a zero, negative or NaN rate, and BPSK
+  // (1 bit on the QPSK family, not a DVB-S2 constellation), keep the plain coded-bits quotient
+  if (!(symbolRate > 0) || modcod.modulation === 'BPSK') return (symbolRate * modcod.bitsPerSymbol) / FECFRAME_BITS;
+  return dvbS2PlFrameRateHz({ symbolRateHz: symbolRate, family: modcod.family, frame: 'normal', pilots: false });
 }
 
 /** Shortest and longest demodulator acquisition, s */

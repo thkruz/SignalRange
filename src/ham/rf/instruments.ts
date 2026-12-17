@@ -5,6 +5,7 @@
  */
 
 import type { HamConnection } from '../ham-types';
+import { dbToPowerRatioSafe } from '../radio/db-convert';
 import { type Cx, cxAbs, cxAdd, cxMul, cxPolar, cxScale, swrFromGamma, zFromGamma } from './complex';
 import { gammaBeyond, type RfDevice, type RfPath, type RfTermination, resolveRfPath, TX_REFUSALS } from './rf-path';
 
@@ -33,7 +34,7 @@ export interface SwrMeterReading {
 /** Read the inline meter in `path` for a transmitter output of txOutW at the path start */
 export function readInlineSwrMeter(path: RfPath, txOutW: number, spec: SwrMeterSpec = DEFAULT_SWR_METER): SwrMeterReading {
   if (!path.swrMeter) return { forwardW: 0, reflectedW: 0, swr: 1, unreliable: true, reasons: ['no-meter'] };
-  const forwardW = txOutW * 10 ** (-path.swrMeter.lossToMeterDb / 10);
+  const forwardW = txOutW * dbToPowerRatioSafe(-path.swrMeter.lossToMeterDb);
   const g = cxAbs(path.swrMeter.gamma);
   const reasons: SwrMeterReading['reasons'] = [];
   if (path.freqMHz < spec.minMHz || path.freqMHz > spec.maxMHz) reasons.push('frequency-out-of-range');

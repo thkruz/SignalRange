@@ -2,7 +2,7 @@ import { PHASE_NOISE_CORNER_HZ } from '@app/equipment/rf-front-end/lo-reference'
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { Rng, RngStream } from '@app/simulation/rng';
 import { Hertz } from '@app/types';
-import { erfc } from '@rftk';
+import { dbToPowerRatio, fieldRatioToDb, phaseNoiseProfileLevelDbcHz, standardNormalCdf } from '@rftk';
 import { RealTimeSpectrumAnalyzer } from './real-time-spectrum-analyzer';
 
 /**
@@ -97,8 +97,8 @@ export class SpectrumDataProcessor {
     }
     this.signalMw_.fill(0);
 
-    const totalMw = 10 ** (this.specA.state.noiseFloorNoGain / 10);
-    const lineMw = Number.isFinite(this.specA.lineNoiseDbm) ? 10 ** (this.specA.lineNoiseDbm / 10) : 0;
+    const totalMw = dbToPowerRatio(this.specA.state.noiseFloorNoGain);
+    const lineMw = Number.isFinite(this.specA.lineNoiseDbm) ? dbToPowerRatio(this.specA.lineNoiseDbm) : 0;
     this.instrumentNoiseMw_ = Math.max(0, totalMw - lineMw);
     this.lineNoiseMw_.fill(lineMw);
 
@@ -113,7 +113,9 @@ export class SpectrumDataProcessor {
     const notchInView = this.specA.isNotchInView;
 
     for (const signal of this.specA.inputSignals) {
-      const powerMw = 10 ** ((signal.power + (notchInView ? (signal.notchLossDb ?? 0) : 0)) / 10);
+      const powerDbm = signal.power + (notchInView ? (signal.notchLossDb ?? 0) : 0);
+      // A NaN level is skipped below, as before (rftk throws on it)
+      const powerMw = Number.isNaN(powerDbm) ? 0 : dbToPowerRatio(powerDbm);
       if (!(powerMw > 0)) {
         continue;
       }
@@ -150,15 +152,27 @@ export class SpectrumDataProcessor {
     if (plateauDbcHz === undefined || plateauDbcHz < SpectrumDataProcessor.SKIRT_MIN_DBC_HZ) {
       return;
     }
-    const l0 = 10 ** (plateauDbcHz / 10);
+    const l0 = Number.isNaN(plateauDbcHz) ? Number.NaN : dbToPowerRatio(plateauDbcHz);
     const enbw = this.specA.noiseBandwidthHz;
+    // Plateau L0 to the corner (game model, DEV-RF-08), then -20 dB/decade out to the farthest offset in view
+    const farHz = Math.max(Math.abs(this.minFreq - centreHz), Math.abs(this.maxFreq - centreHz)) - halfBandwidthHz;
+    const profile =
+      Number.isFinite(plateauDbcHz) && farHz > PHASE_NOISE_CORNER_HZ
+        ? [
+            { offsetHz: PHASE_NOISE_CORNER_HZ, levelDbcHz: plateauDbcHz },
+            { offsetHz: farHz, levelDbcHz: plateauDbcHz - fieldRatioToDb(farHz / PHASE_NOISE_CORNER_HZ) },
+          ]
+        : null;
     for (let x = 0; x < this.width; x++) {
       const f = this.minFreq + (x + 0.5) * hzPerPixel;
       const offset = Math.abs(f - centreHz) - halfBandwidthHz;
       if (offset <= 0) {
         continue;
       }
-      const l = offset <= PHASE_NOISE_CORNER_HZ ? l0 : l0 * (PHASE_NOISE_CORNER_HZ / offset) ** 2;
+      let l = l0;
+      if (offset > PHASE_NOISE_CORNER_HZ) {
+        l = profile ? dbToPowerRatio(phaseNoiseProfileLevelDbcHz({ points: profile, offsetHz: Math.min(offset, farHz) })) : l0 * (PHASE_NOISE_CORNER_HZ / offset) ** 2;
+      }
       this.signalMw_[x] += powerMw * l * enbw;
     }
   }
@@ -176,14 +190,9 @@ export class SpectrumDataProcessor {
       return powerMw * (sigmaRbw / sigma) * Math.exp(-(d * d) / (2 * sigma * sigma));
     }
     const half = symbolRate / 2;
-    const fraction = SpectrumDataProcessor.normalCdf_((d + half) / sigma) - SpectrumDataProcessor.normalCdf_((d - half) / sigma);
+    const fraction = standardNormalCdf((d + half) / sigma) - standardNormalCdf((d - half) / sigma);
 
     return (powerMw / symbolRate) * sigmaRbw * Math.sqrt(2 * Math.PI) * fraction;
-  }
-
-  /** Standard normal CDF via the rftk erfc (series and continued fraction, below 1e-13 error) */
-  private static normalCdf_(z: number): number {
-    return 0.5 * erfc(-z / Math.SQRT2);
   }
 
   /**

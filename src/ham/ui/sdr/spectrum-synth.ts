@@ -14,6 +14,8 @@
  * Pure (no DOM): everything here runs in vitest.
  */
 
+import { dbmToMw } from '../../radio/noise-sources';
+
 /** Spectrum trace frames per second (display rate, independent of the 1 s simulation tick) */
 export const SPECTRUM_FPS = 30;
 /** Waterfall rows per second */
@@ -39,7 +41,7 @@ export const LEAKAGE_KERNEL: readonly number[] = (() => {
 export const SIM_JITTER_MEAN = ((10 ** 0.2 - 1) / (0.2 * Math.LN10)) ** 3 * 10 ** -0.3;
 export const SIM_JITTER_MAX = 10 ** 0.3;
 
-export const dbmToMw = (dbm: number): number => 10 ** (dbm / 10);
+export { dbmToMw };
 
 /**
  * Mean signal power per bin (mW, floor removed) from a station spectrum row. Bins that sit inside the station's

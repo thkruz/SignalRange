@@ -6,6 +6,7 @@
  */
 
 import type { OnAirEmission, TxIntent } from '../ham-types';
+import { powerRatioToDbSafe } from '../radio/noise-sources';
 import { txFrequencyMHz } from '../radio/radio-settings';
 import { attemptTransmit, type TxAntennaPath } from '../radio/transmit';
 import { antennaGainDbi, isDirectional } from '../rf/antenna-model';
@@ -44,8 +45,8 @@ export function prepareTx(core: StationCore, deviceId: string, intent: TxIntent)
   const ant = path.antennaDeviceId ? core.inService(path.antennaDeviceId)?.antenna : undefined;
   const tp = txPowerThroughPath(d.radio.txPowerW, path);
   const feedLossDb = path.totalLossDb;
-  const mismatch = Math.max(0, 10 * Math.log10(Math.max(tp.outputW, 1e-9) / Math.max(tp.deliveredToLoadW, 1e-9)) - feedLossDb);
-  const foldLossDb = 10 * Math.log10(Math.max(d.radio.txPowerW, 1e-9) / Math.max(tp.outputW, 1e-9));
+  const mismatch = Math.max(0, powerRatioToDbSafe(Math.max(tp.outputW, 1e-9) / Math.max(tp.deliveredToLoadW, 1e-9)) - feedLossDb);
+  const foldLossDb = powerRatioToDbSafe(Math.max(d.radio.txPowerW, 1e-9) / Math.max(tp.outputW, 1e-9));
   let antenna: TxAntennaPath;
   if (path.termination === 'antenna' && ant) {
     const gain = isDirectional(ant) ? antennaGainDbi(ant, fMHz, ant.azDeg, ant.elDeg) : antennaGainDbi(ant, fMHz, 0, 0);

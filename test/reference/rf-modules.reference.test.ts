@@ -165,7 +165,11 @@ describe('filter and notch overlap integrals', () => {
   });
 
   referenceCase('Butterworth passband is -3 dB at its edges', undefined, () => {
-    expectWithinAbs(10 * Math.log10(butterworthBandpassPower(1070 * MHZ, 1050 * MHZ, 40 * MHZ, 6)), -3.01, 0.01);
+    // Exact low-pass to band-pass transform (rftk): the edges are 40 MHz apart with geometric mean 1050 MHz, so the
+    // upper edge is 20 + sqrt(1050^2 + 20^2) MHz, a little above 1070.
+    const upperEdgeMhz = 20 + Math.hypot(1050, 20);
+    expectWithinAbs(10 * Math.log10(butterworthBandpassPower(upperEdgeMhz * MHZ, 1050 * MHZ, 40 * MHZ, 6)), -3.01, 0.01);
+    expectWithinAbs(10 * Math.log10(butterworthBandpassPower((upperEdgeMhz - 40) * MHZ, 1050 * MHZ, 40 * MHZ, 6)), -3.01, 0.01);
   });
 
   referenceCase('a 36 MHz carrier centred in a 40 MHz 6th-order filter loses under 0.25 dB', undefined, () => {

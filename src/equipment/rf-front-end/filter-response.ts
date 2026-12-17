@@ -18,7 +18,7 @@
  * signal-model choice rftk does not port), the zero-bandwidth guards, and the
  * 200 dB skirt clamp in the filter module (DEV-FILT-01).
  */
-import { butterworthBandpassPowerRatio, notchPowerRatio, prepareButterworthBandpass, prepareNotch } from '@rftk';
+import { butterworthBandpassPowerRatio, prepareButterworthBandpass } from '@rftk';
 
 /** Carrier spectral roll-off (DVB-S2 0.2; the analyzer and the modem use the same) */
 export const CARRIER_ROLL_OFF = 0.2;
@@ -90,7 +90,13 @@ export function notchPowerResponse(centreHz: number, bandwidthHz: number, depthD
     return () => 1;
   }
 
-  return prepareNotch({ centreHz, bandwidthHz, order, depthDb: Math.max(0, depthDb) });
+  // rftk's notch became a second-order notch with no order (rftk develop, 2026-12). Until the notch module is moved to
+  // that model this keeps the response the module was tuned with: the complement of rftk's Butterworth band-pass shape,
+  // 1 - (1 - 10^(-D/10)) |H_bp(f)|^2.
+  const shape = prepareButterworthBandpass({ centreHz, bandwidthHz, order });
+  const notchFraction = 1 - 10 ** (-Math.max(0, depthDb) / 10);
+
+  return (f: number): number => 1 - notchFraction * shape(f);
 }
 
 /** Notch power response at f: depth D dB across a Butterworth band of the given order. */
@@ -99,7 +105,7 @@ export function notchPower(f: number, centreHz: number, bandwidthHz: number, dep
     return 1;
   }
 
-  return notchPowerRatio({ frequencyHz: f, centreHz, bandwidthHz, order, depthDb: Math.max(0, depthDb) });
+  return notchPowerResponse(centreHz, bandwidthHz, depthDb, order)(f);
 }
 
 /** Loss in dB for a transmission fraction (0 → +Infinity). */

@@ -97,6 +97,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@app': path.resolve(__dirname, './src'),
+      '@rftk/dsp-types': path.resolve(__dirname, './lib/rftk/packages/dsp-types/src/index.ts'),
+      '@rftk/dsp-kernels': path.resolve(__dirname, './lib/rftk/packages/dsp/src/kernels.ts'),
+      '@rftk/iq-hackrf': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
+      '@rftk/rf-env': path.resolve(__dirname, './lib/rftk/packages/rf-env/src/index.ts'),
       '@rftk': path.resolve(__dirname, './lib/rftk/src/index.ts'),
       '@engine': path.resolve(__dirname, './src/engine'),
       '@plugins-external': path.resolve(__dirname, './src/plugins-external'),

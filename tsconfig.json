@@ -24,6 +24,18 @@
       "@rftk": [
         "./lib/rftk/src/index.ts"
       ],
+      "@rftk/dsp-types": [
+        "./lib/rftk/packages/dsp-types/src/index.ts"
+      ],
+      "@rftk/dsp-kernels": [
+        "./lib/rftk/packages/dsp/src/kernels.ts"
+      ],
+      "@rftk/iq-hackrf": [
+        "./lib/rftk/packages/iq-sources/src/hackrf-webusb.ts"
+      ],
+      "@rftk/rf-env": [
+        "./lib/rftk/packages/rf-env/src/index.ts"
+      ],
     },
     "moduleResolution": "bundler",
     "strict": false,

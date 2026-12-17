@@ -9,7 +9,7 @@
  * `src/ham/audio/fm-intelligibility`) that the receiver audio uses too.
  */
 
-import { standardNormalCdf } from '@rftk';
+import { normalIntervalProbability } from '@rftk';
 import { estimateFmIntelligibility, type FmIntelligibilityEstimate, type FmIntelligibilityInput } from '../audio/fm-intelligibility';
 
 /** Reference amateur FM voice transmission */
@@ -42,7 +42,7 @@ export function fmPowerInFilterFraction(filterWidthHz: number, tuningOffsetHz: n
   const lo = (-half - off) / s;
   if (Number.isNaN(hi) || Number.isNaN(lo)) return Number.NaN; // rftk throws on NaN bounds
 
-  return Math.max(0, standardNormalCdf(hi) - standardNormalCdf(lo));
+  return Math.max(0, normalIntervalProbability(lo, hi));
 }
 
 /**

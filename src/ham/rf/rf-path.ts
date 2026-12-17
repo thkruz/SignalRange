@@ -4,11 +4,11 @@
  * reflections (complex, with phase) and termination safety. Pure and deterministic.
  */
 
-import { lossyLineInputReflection, SPEED_OF_LIGHT_M_PER_S } from '@rftk';
+import { abcdToS, cascadeAbcd, lossyLineAbcd, SPEED_OF_LIGHT_M_PER_S, sToAbcd, type TwoPortAbcd } from '@rftk';
 import type { HamConnection, PortDef } from '../ham-types';
 import { dbToPowerRatioSafe } from '../radio/db-convert';
 import { type AntennaState, antennaGamma } from './antenna-model';
-import { type Cx, cx, cxAbs, cxAdd, cxMul, cxPolar, swrFromGamma } from './complex';
+import { type Cx, cx, cxAbs, cxAdd, cxDiv, cxMul, cxScale, cxSub, swrFromGamma } from './complex';
 import { type CoaxState, coaxDiscontinuity, coaxElectricalLengthM, coaxLossDb } from './feedline';
 
 export type RfDeviceKind = 'radio' | 'coax' | 'adapter' | 'swr-meter' | 'dummy-load' | 'cal-load' | 'analyzer' | 'antenna' | 'duplexer' | 'sdr';
@@ -150,41 +150,88 @@ function loadGammaFor(d: RfDevice, fMHz: number): Cx {
   }
 }
 
-/**
- * A reflection of coefficient `gamma` seen through a lossy line of one-way matched loss `lossDb` and electrical length
- * `betaL` rad: gamma 10^(-L/10) exp(-j 2 beta l) (rftk `lossyLineInputReflection`). rftk throws on |gamma| above 1, a
- * negative loss or length and non-finite input; those cases keep the earlier arithmetic.
- */
-function reflectedThroughLine(gamma: Cx, lossDb: number, betaL: number): Cx {
-  if (cxAbs(gamma) <= 1 && lossDb >= 0 && betaL >= 0 && Number.isFinite(lossDb) && Number.isFinite(betaL)) {
-    return lossyLineInputReflection({ loadReflection: gamma, matchedLossDb: lossDb, electricalLengthRad: betaL });
-  }
+/** Reference impedance of every SignalRange feed line and of the reflection coefficients stored on discontinuities, ohm */
+const PATH_Z0_OHM = 50;
+/** Largest section loss given to rftk (alpha l = 700 Np is about 6080 dB); longer or invalid sections are clamped here */
+const MAX_SECTION_LOSS_DB = 6000;
 
-  return cxMul(gamma, cxPolar(dbToPowerRatioSafe(-lossDb), -2 * betaL));
+/** One-way cumulative loss beyond which nothing further down the path can reach the input (600 dB round trip), dB */
+const INVISIBLE_LOSS_DB = 300;
+
+/** Clamp to [0, max]; +Infinity is the clamp (total loss), NaN and negatives are 0 */
+const sanitize = (v: number, max: number): number => (Number.isNaN(v) ? 0 : Math.min(Math.max(v, 0), max));
+
+/** Chain matrix of a line section of one-way matched loss `lossDb` and electrical length `betaL` rad (rftk `lossyLineAbcd`) */
+function lineSection(lossDb: number, betaL: number): TwoPortAbcd {
+  return lossyLineAbcd({ characteristicOhms: PATH_Z0_OHM, matchedLossDb: sanitize(lossDb, MAX_SECTION_LOSS_DB), electricalLengthRad: sanitize(betaL, 1e9) });
 }
 
 /**
- * Gamma seen looking into `elements[fromIndex..]` from the plane before fromIndex,
- * with the termination `loadGamma` at the end. Single-bounce model: each discontinuity
- * and the load reflect once, attenuated by 2x the cable loss to them, with round-trip phase.
+ * Lossless reciprocal two-port that reflects `gamma` against the 50 ohm line on both sides (a bump in the line: a crushed
+ * section, a loose connector). Derivation: S11 = S22 = g, S12 = S21 = t. Unitarity of a lossless two-port requires
+ * |t|^2 = 1 - |g|^2 and S11 conj(S21) + S21 conj(S22) = 0. With t = j sqrt(1 - |g|^2) e^(j arg g) the cross term is
+ * g (-j s e^(-j arg g)) + j s e^(j arg g) conj(g) = -j s |g| + j s |g| = 0 for any complex g, so reflected plus
+ * transmitted power is exactly 1 and the element agrees with `pathTransducerFactor` (it passes 1 - |g|^2). A resistor
+ * with the same reflection would absorb power ((1 - |g|)^2 transmitted) and could hide an open end behind it.
+ * Converted to a chain matrix with rftk `sToAbcd`. Null when |g| is about 1 or more (nothing is transmitted).
+ */
+function discontinuityTwoPort(gamma: Cx): TwoPortAbcd | null {
+  const finite = Number.isFinite(gamma.re) && Number.isFinite(gamma.im);
+  const mag = finite ? cxAbs(gamma) : 1;
+  if (!finite || mag >= 0.999999) return null;
+  const transmitted = Math.sqrt(1 - mag * mag);
+  // j * e^(j arg g) = j * g / |g|; any phase works at g = 0 (no reflection, pure transmission)
+  const unit = mag > 0 ? cxScale(gamma, 1 / mag) : cx(1);
+  const t = cxScale(cxMul(cx(0, 1), unit), transmitted);
+  return sToAbcd({ s: { s11: gamma, s12: t, s21: t, s22: gamma }, z0: PATH_Z0_OHM });
+}
+
+/**
+ * Gamma seen looking into `elements[fromIndex..]` from the plane before fromIndex, with the termination `loadGamma` at
+ * the end. Exact multiple-bounce model: every line section is a lossy-line two-port, every discontinuity a lossless two-port,
+ * the chain is cascaded (rftk `cascadeAbcd`, `lossyLineAbcd`) and the load is applied to its S parameters
+ * (Gin = S11 + S12 S21 GL / (1 - S22 GL)). A blocking or total-reflection discontinuity ends the path: nothing beyond it is seen.
  */
 export function gammaBeyond(path: Pick<RfPath, 'elements' | 'loadGamma' | 'freqMHz'>, fromIndex: number): Cx {
-  let sum = cx(0);
-  let cumLoss = 0;
-  let cumLen = 0;
+  const stages: TwoPortAbcd[] = [];
+  let load = path.loadGamma;
   const k = (2 * Math.PI * path.freqMHz * 1e6) / SPEED_OF_LIGHT_M_PER_S;
-  for (let i = fromIndex; i < path.elements.length; i += 1) {
-    const el = path.elements[i];
-    for (const disc of el.discontinuities) {
-      const loss = cumLoss + disc.pos * el.lossDb;
-      const len = cumLen + disc.pos * el.electricalLengthM;
-      sum = cxAdd(sum, reflectedThroughLine(disc.gamma, loss, k * len));
-      if (disc.blocking) return sum;
+  let ended = false;
+  let cumulativeLossDb = 0;
+  // Adds a line section unless the loss so far already hides everything beyond it; an infinite or huge loss then ends the
+  // path matched (the stages before it are still seen, the rest is invisible) instead of overflowing the chain matrix.
+  const addSection = (lossDb: number, betaL: number): void => {
+    cumulativeLossDb += sanitize(lossDb, MAX_SECTION_LOSS_DB);
+    if (cumulativeLossDb > INVISIBLE_LOSS_DB) {
+      load = cx(0);
+      ended = true;
+      return;
     }
-    cumLoss += el.lossDb;
-    cumLen += el.electricalLengthM;
+    stages.push(lineSection(lossDb, betaL));
+  };
+  for (let i = fromIndex; i < path.elements.length && !ended; i += 1) {
+    const el = path.elements[i];
+    let doneFrac = 0;
+    for (const disc of el.discontinuities) {
+      const frac = Math.min(Math.max(disc.pos, doneFrac), 1);
+      addSection((frac - doneFrac) * el.lossDb, k * (frac - doneFrac) * el.electricalLengthM);
+      if (ended) break;
+      doneFrac = frac;
+      const two = disc.blocking ? null : discontinuityTwoPort(disc.gamma);
+      if (two === null) {
+        load = disc.gamma;
+        ended = true;
+        break;
+      }
+      stages.push(two);
+    }
+    if (!ended) addSection((1 - doneFrac) * el.lossDb, k * (1 - doneFrac) * el.electricalLengthM);
   }
-  return cxAdd(sum, reflectedThroughLine(path.loadGamma, cumLoss, k * cumLen));
+  if (stages.length === 0) return load;
+  const s = abcdToS({ abcd: cascadeAbcd(stages), z0: PATH_Z0_OHM });
+  const num = cxMul(cxMul(s.s12, s.s21), load);
+  const den = cxSub(cx(1), cxMul(s.s22, load));
+  return cxAdd(s.s11, cxDiv(num, den));
 }
 
 export interface ResolveOptions {
@@ -331,7 +378,7 @@ export function swrMeterDevice(id: string): RfDevice {
  * Fraction of the forward power that reaches the termination (and, by reciprocity, of the antenna's available
  * power that reaches a matched radio): line loss times the load's own mismatch, 10^(-L/10) (1 - |Gamma_L|^2)
  * (Pozar, Microwave Engineering, sec. 2.7). The wave the load reflects is dissipated in the line, so this is
- * less than (1 - |Gamma_in|^2) 10^(-L/10). Discontinuities pass 1 - |Gamma_d|^2 each, first order like gammaBeyond.
+ * less than (1 - |Gamma_in|^2) 10^(-L/10). Discontinuities pass 1 - |Gamma_d|^2 each, the transmitted fraction of the lossless two-port gammaBeyond uses.
  */
 export function pathTransducerFactor(path: Pick<RfPath, 'elements' | 'loadGamma' | 'totalLossDb'>): number {
   let factor = dbToPowerRatioSafe(-path.totalLossDb) * (1 - Math.min(1, cxAbs(path.loadGamma) ** 2));

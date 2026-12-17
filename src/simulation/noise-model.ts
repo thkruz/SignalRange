@@ -22,11 +22,11 @@
 
 import {
   addedNoiseTemperatureForRiseK,
+  antennaTemperatureAtReceiverInputK,
   BOLTZMANN_DBW_PER_K_HZ,
   dbToPowerRatio,
   noiseFigureDbToTemperatureK,
   noiseTemperatureKToNoiseFigureDb,
-  passiveLossNoiseTemperatureK,
   REFERENCE_TEMPERATURE_K,
   noiseRiseDb as rftkNoiseRiseDb,
   skyNoiseTemperatureK,
@@ -49,14 +49,6 @@ export const T_MR_K = 275;
 
 /** 10 log10(k) + 30: thermal noise density at 1 K, dBm/Hz */
 export const BOLTZMANN_DBM_PER_K_HZ = BOLTZMANN_DBW_PER_K_HZ + 30;
-
-/** Transmissivity of a layer with attenuation `db` (power ratio, 0..1) */
-const transmissivity = (db: number): number => {
-  const loss = Math.max(0, db);
-
-  // rftk throws on NaN where the plain power returned NaN; keep the old result
-  return Number.isNaN(loss) ? Number.NaN : dbToPowerRatio(-loss);
-};
 
 /**
  * Median galactic noise temperature (ITU-R P.372-16 §5, Fig. 2): Fa = 52 - 23 log f(MHz) dB
@@ -86,8 +78,16 @@ export function skyWithRainK(clearSkyK: number, rainAttenuationDb: number): numb
 
 /** Noise a lossy element at physical temperature `physicalK` adds at its output, K */
 export function lossNoiseAtOutputK(lossDb: number, physicalK: number = T0_K): number {
-  // rftk refers the attenuator's noise to its input, (L - 1) Tp; through its gain 1/L that is Tp (1 - 1/L) at the output
-  return passiveLossNoiseTemperatureK({ lossDb: Math.max(0, lossDb), physicalTemperatureK: physicalK }) * transmissivity(lossDb);
+  // rftk's feed-chain form with a zero antenna temperature is the element's own noise, Tp (1 - a), through gain a = 1/L
+  return feedChainK(0, lossDb, physicalK);
+}
+
+/** Antenna temperature through a feed of `feedLossDb` at `physicalK`, referred to the LNA input (rftk `antennaTemperatureAtReceiverInputK`) */
+function feedChainK(antennaK: number, feedLossDb: number, physicalK: number): number {
+  // rftk throws on NaN where the plain power returned NaN; keep the old result
+  if (Number.isNaN(feedLossDb) || Number.isNaN(antennaK) || Number.isNaN(physicalK)) return Number.NaN;
+
+  return antennaTemperatureAtReceiverInputK({ antennaTemperatureK: antennaK, feedLossDb: Math.max(0, feedLossDb), feedPhysicalTemperatureK: physicalK });
 }
 
 /** Receiver noise temperature from a noise figure, K */
@@ -148,8 +148,7 @@ export function systemNoiseTemperature(inputs: SystemNoiseInputs): SystemNoise {
   const clear = clearSkyNoiseK(inputs.frequencyHz, inputs.gasAttenuationDb);
   const skyK = skyWithRainK(clear, inputs.rainAttenuationDb ?? 0);
   const antennaK = skyK + Math.max(0, inputs.spilloverK) + Math.max(0, inputs.sunK ?? 0);
-  const a = transmissivity(inputs.feedLossDb);
-  const antennaAtLnaK = antennaK * a + lossNoiseAtOutputK(inputs.feedLossDb, inputs.feedPhysicalK ?? T0_K);
+  const antennaAtLnaK = feedChainK(antennaK, inputs.feedLossDb, inputs.feedPhysicalK ?? T0_K);
   const receiverK = Math.max(0, inputs.receiverK);
 
   return { skyK, antennaK, antennaAtLnaK, receiverK, systemK: systemNoiseTemperatureK({ antennaTemperatureK: antennaAtLnaK, receiverTemperatureK: receiverK }) };

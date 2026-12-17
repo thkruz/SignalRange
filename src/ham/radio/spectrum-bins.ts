@@ -10,7 +10,7 @@
  * integrates to the emission's total power. Noise is a deterministic seeded pseudo-noise.
  */
 
-import { gaussianRbwNoiseBandwidthHz, standardNormalCdf } from '@rftk';
+import { gaussianRbwNoiseBandwidthHz, normalIntervalProbability } from '@rftk';
 import type { HamMode } from '../ham-types';
 import { powerRatioToDbSafe } from './db-convert';
 import { fmPsdSigmaHz } from './fm-voice';
@@ -119,7 +119,7 @@ export function emissionPowerFraction(e: Pick<SpectrumEmission, 'freqHz' | 'band
     const lo = (loHz - e.freqHz) / s;
     if (Number.isNaN(hi) || Number.isNaN(lo)) return Number.NaN; // rftk throws on NaN bounds
 
-    return Math.max(0, standardNormalCdf(hi) - standardNormalCdf(lo));
+    return Math.max(0, normalIntervalProbability(lo, hi));
   }
   const [eLo, eHi] = occupiedRangeHz(e);
   const w = Math.max(eHi - eLo, 1);

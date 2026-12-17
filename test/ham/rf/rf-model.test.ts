@@ -6,6 +6,7 @@ import { analyzerSweep, createDummyLoad, dummyLoadHeat, minSwrFrequency, readInl
 import {
   adapterDevice,
   coaxDevice,
+  gammaBeyond,
   pathTransducerFactor,
   type RfDevice,
   type RfPath,
@@ -209,5 +210,67 @@ describe('dummy load heat and foldback', () => {
     expect(foldbackFactor(1.5)).toBe(1);
     expect(foldbackFactor(2.5)).toBeCloseTo(0.625, 5);
     expect(foldbackFactor(5)).toBe(0.25);
+  });
+  it('gammaBeyond cascades a lossless discontinuity and the load exactly (multiple bounces)', () => {
+    // Hand calc: lossless symmetric element S11 = S22 = g = 0.4, S12 S21 = -(1 - g^2) = -0.84 (zero length, so no line phase).
+    // Load GL = 0.5: Gin = g + S12 S21 GL / (1 - S22 GL) = 0.4 - 0.84 * 0.5 / (1 - 0.2) = 0.4 - 0.525 = -0.125.
+    // The earlier resistor model gave 0.625; it absorbed power and disagreed with pathTransducerFactor.
+    const el = { deviceId: 'c', kind: 'coax' as const, lossDb: 0, electricalLengthM: 0, discontinuities: [{ pos: 0, gamma: cx(0.4), blocking: false }] };
+    const g = gammaBeyond({ elements: [el], loadGamma: cx(0.5), freqMHz: 100 }, 0);
+    expect(g.re).toBeCloseTo(-0.125, 9);
+    expect(g.im).toBeCloseTo(0, 9);
+    // Power balance: matched load sees only the bump (Gin = g); transmitted fraction 1 - g^2 = 0.84 matches pathTransducerFactor
+    const matched = gammaBeyond({ elements: [el], loadGamma: cx(0), freqMHz: 100 }, 0);
+    expect(matched.re).toBeCloseTo(0.4, 9);
+    expect(pathTransducerFactor({ elements: [el], loadGamma: cx(0), totalLossDb: 0 })).toBeCloseTo(0.84, 9);
+    // A blocking discontinuity hides everything beyond it
+    const blocked = gammaBeyond({ elements: [{ ...el, discontinuities: [{ pos: 0.5, gamma: cx(-1), blocking: true }] }], loadGamma: cx(0.5), freqMHz: 100 }, 0);
+    expect(blocked.re).toBeCloseTo(-1, 9);
+  });
+
+  it('an open end behind a fault reflects totally on a lossless line at every length', () => {
+    // Lossless two-port into |GL| = 1 gives |Gin| = 1 (energy conservation), whatever the line length and fault.
+    for (const len of [0, 0.3, 0.77, 1.9, 5.123]) {
+      for (const gamma of [cx(0.4), cx(-0.6), cx(0.2, 0.5)]) {
+        const el = { deviceId: 'c', kind: 'coax' as const, lossDb: 0, electricalLengthM: len, discontinuities: [{ pos: 0.4, gamma, blocking: false }] };
+        const g = gammaBeyond({ elements: [el], loadGamma: cx(1), freqMHz: 146 }, 0);
+        expect(cxAbs(g)).toBeCloseTo(1, 9);
+      }
+    }
+  });
+
+  it('a complex reflection does not hide the load and conserves power', () => {
+    const el = { deviceId: 'c', kind: 'coax' as const, lossDb: 0, electricalLengthM: 0, discontinuities: [{ pos: 0, gamma: cx(0, 0.5), blocking: false }] };
+    // g = j0.5: t^2 = -(1 - 0.25) e^(2j arg g) = +0.75. Gin = j0.5 + 0.75 GL / (1 - j0.5 GL).
+    const open = gammaBeyond({ elements: [el], loadGamma: cx(1), freqMHz: 100 }, 0);
+    const shorted = gammaBeyond({ elements: [el], loadGamma: cx(0), freqMHz: 100 }, 0);
+    expect(shorted.im).toBeCloseTo(0.5, 9);
+    expect(cxAbs(open)).toBeCloseTo(1, 9);
+    expect(cxAbs(open)).not.toBeCloseTo(0.5, 3);
+  });
+
+  it('reflected plus delivered power equals incident power through a fault and a lossy load', () => {
+    const el = { deviceId: 'c', kind: 'coax' as const, lossDb: 0, electricalLengthM: 0, discontinuities: [{ pos: 0, gamma: cx(0.4), blocking: false }] };
+    // Hand calc, g = 0.4, GL = 0.5: Gin = -0.125, reflected |Gin|^2 = 0.015625. The load receives |t|^2 / |1 - g GL|^2 = 0.84 / 0.64 = 1.3125
+    // of the incident power and absorbs (1 - 0.25) of it = 0.984375 = 1 - 0.015625, so nothing is lost in the bump.
+    const gin = gammaBeyond({ elements: [el], loadGamma: cx(0.5), freqMHz: 100 }, 0);
+    expect(1 - cxAbs(gin) ** 2).toBeCloseTo(0.984375, 9);
+    // pathTransducerFactor is the single-pass value 0.84 (the bump's transmitted fraction, same as gammaBeyond's |S21|^2) times 0.75; it omits the load/bump re-bounce.
+    expect(pathTransducerFactor({ elements: [el], loadGamma: cx(0.5), totalLossDb: 0 })).toBeCloseTo(0.63, 9);
+  });
+
+  it('an infinite or huge section loss is total loss: nothing behind it is seen, nothing throws', () => {
+    const base = { deviceId: 'c', kind: 'coax' as const, electricalLengthM: 3, discontinuities: [] };
+    const inf = gammaBeyond({ elements: [{ ...base, lossDb: Number.POSITIVE_INFINITY }], loadGamma: cx(1), freqMHz: 146 }, 0);
+    expect(cxAbs(inf)).toBeLessThan(1e-6);
+    const many = Array.from({ length: 6 }, () => ({ ...base, lossDb: 5000 }));
+    const g = gammaBeyond({ elements: many, loadGamma: cx(1), freqMHz: 146 }, 0);
+    expect(cxAbs(g)).toBeLessThan(1e-6);
+    // a normal path ahead of the lossy one is still seen
+    const ahead = gammaBeyond(
+      { elements: [{ ...base, electricalLengthM: 0, lossDb: 0, discontinuities: [{ pos: 0, gamma: cx(0.4), blocking: false }] }, ...many], loadGamma: cx(1), freqMHz: 146 },
+      0
+    );
+    expect(ahead.re).toBeCloseTo(0.4, 6);
   });
 });

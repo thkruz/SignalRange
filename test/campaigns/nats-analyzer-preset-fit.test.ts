@@ -51,6 +51,7 @@ import { scenario24Data } from '@app/campaigns/nats/scenario24';
 import { autoRbwHz, minRbwForSpanHz } from '@app/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectrumDataProcessor } from '@app/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
 import type { ScenarioData } from '@app/ScenarioData';
+import { gaussianRbwRaisedCosineTraceDbm } from '@rftk';
 
 const SCENARIOS: ScenarioData[] = [
   scenario1Data,
@@ -114,9 +115,18 @@ function displayedDbm(carrier: LedgerCarrier, rbwHz: number, freqHz: number): nu
   const sigmaRbw = rbwHz / (2 * Math.sqrt(2 * Math.LN2));
   const sigmaShape = (0.2 * symbolRate) / 2.56;
   const sigma = Math.sqrt(sigmaRbw ** 2 + sigmaShape ** 2);
-  const mw = SpectrumDataProcessor.rbwResponse(powerMw, carrier.ifMHz * 1e6, symbolRate, sigmaRbw, sigma, freqHz);
+  if (isCw) {
+    return 10 * Math.log10(SpectrumDataProcessor.rbwResponse(powerMw, carrier.ifMHz * 1e6, symbolRate, sigmaRbw, sigma, freqHz));
+  }
 
-  return 10 * Math.log10(mw);
+  // A modulated carrier is drawn by the exact raised cosine through the Gaussian RBW (rftk trace)
+  return gaussianRbwRaisedCosineTraceDbm({
+    signalPowerDbm: carrier.peakRxIfDbm as number,
+    symbolRateHz: symbolRate,
+    rollOff: 0.2,
+    rbwHz,
+    offsetsHz: [freqHz - carrier.ifMHz * 1e6],
+  })[0];
 }
 
 interface Window {

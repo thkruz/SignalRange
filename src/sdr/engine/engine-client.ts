@@ -8,10 +8,12 @@
 import { DEFAULT_BANDWIDTH_HZ } from '@rftk/demod';
 import type { ContinuitySummary, LatencyEstimate } from './engine-math';
 import { chooseCentre, demodModeFor, HACKRF_LOSS_OBSERVABILITY, latencyFromProbe, mapSpectrum, summariseContinuity, TEST_SIGNAL_LOSS_OBSERVABILITY } from './engine-math';
+import { type ReceiveGains, snapGains } from './gains';
 import {
   type AudioControl,
   type AudioStats,
   COARSE_SPAN_HZ,
+  clampRxCentreHz,
   DEFAULT_ENGINE_CONFIG,
   DEFAULT_SCENE,
   type Discontinuity,
@@ -50,6 +52,8 @@ export interface MeasuredSource {
   takeBreakMarks?(): BreakMark[];
   /** The filter width the receiver really uses for these settings, Hz: what a display should draw and name. */
   receiveFilterHz?(mode: string, tunedHz: number, filterHz: number): number;
+  /** Where the passband sits against the tuned frequency in this mode; absent means centred. Each receiver has its own geometry. */
+  passbandSide?(mode: string): { side: 'upper' | 'lower' | 'centred'; offsetHz: number };
 }
 
 /** A stream break as the waterfall needs it: what, and between which two moments (ms since the epoch). */
@@ -204,6 +208,10 @@ export interface EngineDiagnostics {
   /** The most recent stream breaks, oldest first, and how many older ones were dropped from the list. */
   discontinuities: Discontinuity[];
   discontinuitiesDropped: number;
+  /** Receive gains in force, dB, as sent to the radio. */
+  gains: ReceiveGains;
+  /** Fraction (0 to 1) of raw 8-bit values at full scale in the latest report, or null when unknown. */
+  fullScaleFraction: number | null;
 }
 
 export class SdrEngine implements MeasuredSource {
@@ -247,6 +255,9 @@ export class SdrEngine implements MeasuredSource {
   private vfoSent_ = '';
   private scene_: SceneSettings = DEFAULT_SCENE;
   private sceneSent_ = '';
+  /** Programme audio held for each station, so a restarted worker can be given it again. */
+  private readonly sceneAudio_ = new Map<string, { samples: Float32Array; audioRateHz: number; label: string }>();
+  private readonly sceneAudioSent_ = new Set<string>();
   private discontinuities_: Discontinuity[] = [];
   private discontinuitiesDropped_ = 0;
   private marks_: BreakMark[] = [];
@@ -283,7 +294,7 @@ export class SdrEngine implements MeasuredSource {
     return this.spectrumSeq_;
   }
 
-  follow(s: { tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number }, nowMs: number): void {
+  follow(s: { tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number; squelch?: number }, nowMs: number): void {
     // The receiver listens where the program is tuned. Inside the received band this never touches the hardware.
     const mode = demodModeFor(s.mode, s.tunedHz);
     this.vfo_ = {
@@ -291,6 +302,7 @@ export class SdrEngine implements MeasuredSource {
       mode,
       bandwidthHz: mode !== 'wfm' && Number.isFinite(s.filterHz) && s.filterHz > 0 ? s.filterHz : null,
       enabled: this.audioWanted_ && this.audio_ !== null,
+      ...(s.squelch ? { squelch: s.squelch } : {}),
     };
     this.sendVfo_();
     const gain = (Math.max(0, Math.min(10, s.volume)) / 10) ** 2;
@@ -301,7 +313,9 @@ export class SdrEngine implements MeasuredSource {
     if (this.state_ !== 'running' || this.retunePending_ !== null || nowMs - this.lastRetuneAt_ < RETUNE_INTERVAL_MS) {
       return;
     }
-    const want = chooseCentre(s.view, this.config_.centerFrequencyHz, this.config_.sampleRateHz);
+    const chosen = chooseCentre(s.view, this.config_.centerFrequencyHz, this.config_.sampleRateHz);
+    // A real radio takes centres from 1 MHz to 6 GHz only; asking for one outside would repeat every interval
+    const want = this.config_.source === 'hackrf' ? clampRxCentreHz(chosen) : chosen;
     if (want !== this.config_.centerFrequencyHz) {
       this.lastRetuneAt_ = nowMs;
       this.retunePending_ = want;
@@ -318,6 +332,13 @@ export class SdrEngine implements MeasuredSource {
 
     // The channel path carries at most this much, whatever is asked for
     return Math.min(m === 'wfm' || !(filterHz > 0) ? DEFAULT_BANDWIDTH_HZ[m] : filterHz, 2 * COARSE_SPAN_HZ);
+  }
+
+  /** The engine's sideband channel starts 300 Hz from the carrier (`channelHalfWidthHz`); CW and the rest are centred */
+  passbandSide(mode: string): { side: 'upper' | 'lower' | 'centred'; offsetHz: number } {
+    const m = demodModeFor(mode, 0);
+
+    return { side: m === 'usb' ? 'upper' : m === 'lsb' ? 'lower' : 'centred', offsetHz: 300 };
   }
 
   takeBreakMarks(): BreakMark[] {
@@ -381,7 +402,8 @@ export class SdrEngine implements MeasuredSource {
     // The test signal's stations are placed from the frequency asked for, wherever the hardware centre ends up
     this.config_.testReferenceHz = this.config_.centerFrequencyHz;
     if (view) {
-      this.config_.centerFrequencyHz = chooseCentre(view, this.config_.centerFrequencyHz, this.config_.sampleRateHz);
+      const chosen = chooseCentre(view, this.config_.centerFrequencyHz, this.config_.sampleRateHz);
+      this.config_.centerFrequencyHz = source === 'hackrf' ? clampRxCentreHz(chosen) : chosen;
     }
     this.message_ = '';
     // Opened here, inside the gesture; reception does not wait for it
@@ -453,18 +475,43 @@ export class SdrEngine implements MeasuredSource {
     this.changed_();
   }
 
+  /** True while the receiver's squelch passes audio (also with the squelch off); same form as the prototype receiver's. */
+  get squelchOpen(): boolean {
+    return this.dspStats_?.receiver.squelchOpen ?? true;
+  }
+
   /** True while the receiver's audio is going to the sound card. */
   get audioRunning(): boolean {
     return this.audioWanted_ && this.audio_ !== null && this.audio_.running() && this.state_ === 'running';
   }
 
-  setGain(lnaGainDb: number, vgaGainDb: number): void {
-    this.config_.lnaGainDb = lnaGainDb;
-    this.config_.vgaGainDb = vgaGainDb;
-    if (this.state_ === 'running') {
-      this.send_({ type: 'gain', lnaGainDb, vgaGainDb });
+  /**
+   * Sets the two receive gains. Any value is clamped and snapped to what the radio accepts (see gains.ts). While the
+   * radio runs this sends one `gain` command: the driver issues the LNA and VGA gain requests with the stream still
+   * running (no stop, no restart). Remembered for the next start. The RF amplifier and antenna port power have no
+   * setting here.
+   */
+  setGains(want: { lnaDb?: unknown; vgaDb?: unknown }): ReceiveGains {
+    const g = snapGains(want, this.gains);
+    const changed = g.lnaDb !== this.config_.lnaGainDb || g.vgaDb !== this.config_.vgaGainDb;
+    this.config_.lnaGainDb = g.lnaDb;
+    this.config_.vgaGainDb = g.vgaDb;
+    if (changed && this.state_ === 'running' && this.config_.source === 'hackrf') {
+      this.send_({ type: 'gain', lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
     }
     this.changed_();
+
+    return g;
+  }
+
+  /** What the engine is set to read from. */
+  get source(): EngineSourceKind {
+    return this.config_.source;
+  }
+
+  /** The gains in force: as last sent to the radio (the driver's reply only says accepted, it does not repeat the value). */
+  get gains(): ReceiveGains {
+    return { lnaDb: this.config_.lnaGainDb, vgaDb: this.config_.vgaGainDb };
   }
 
   diagnostics(): EngineDiagnostics {
@@ -491,6 +538,8 @@ export class SdrEngine implements MeasuredSource {
       latency: this.latency_,
       discontinuities: this.discontinuities_.slice(),
       discontinuitiesDropped: this.discontinuitiesDropped_,
+      gains: this.gains,
+      fullScaleFraction: this.ioContinuity_?.fullScaleFraction ?? null,
     };
   }
 
@@ -510,6 +559,7 @@ export class SdrEngine implements MeasuredSource {
     this.audioAttached_ = false;
     this.vfoSent_ = '';
     this.sceneSent_ = '';
+    this.sceneAudioSent_.clear();
     this.state_ = 'idle';
   }
 
@@ -534,6 +584,7 @@ export class SdrEngine implements MeasuredSource {
         this.attachAudio_();
         this.vfoSent_ = '';
         this.sceneSent_ = '';
+        this.sceneAudioSent_.clear();
         this.sendVfo_();
         this.send_({ type: 'start', config: this.config_ });
       })
@@ -582,6 +633,7 @@ export class SdrEngine implements MeasuredSource {
       this.audioAttached_ = false;
       this.vfoSent_ = '';
       this.sceneSent_ = '';
+      this.sceneAudioSent_.clear();
     });
 
     return this.dspReady_;
@@ -662,14 +714,62 @@ export class SdrEngine implements MeasuredSource {
    * receiver keeps its tuning and the audio is not restarted.
    */
   setScene(scene: SceneSettings): void {
-    this.scene_ = { hardwareEnabled: scene.hardwareEnabled, transmitters: scene.transmitters.map((t) => ({ ...t })) };
+    // A caller that does not mention the audio keeps what is loaded
+    this.scene_ = {
+      hardwareEnabled: scene.hardwareEnabled,
+      transmitters: scene.transmitters.map((t) => ({ ...t, audio: t.audio === undefined ? (this.audioLabel_(t.id) ?? undefined) : t.audio })),
+    };
     this.sendScene_();
+  }
+
+  private audioLabel_(id: string): { label: string; seconds: number } | null {
+    const a = this.sceneAudio_.get(id);
+
+    return a ? { label: a.label, seconds: a.samples.length / a.audioRateHz } : null;
+  }
+
+  /**
+   * Gives a simulated station programme audio (mono, in [-1, 1], at SCENE_AUDIO_RATE_HZ), or takes it away with null
+   * and the station goes back to its tone. The engine keeps the samples and sends them again to a restarted worker.
+   */
+  setSceneAudio(id: string, samples: Float32Array | null, audioRateHz: number, label: string): void {
+    this.sceneAudioSent_.delete(id);
+    if (samples === null) {
+      this.sceneAudio_.delete(id);
+    } else {
+      this.sceneAudio_.set(id, { samples, audioRateHz, label });
+    }
+    const info = this.audioLabel_(id);
+    this.scene_ = { hardwareEnabled: this.scene_.hardwareEnabled, transmitters: this.scene_.transmitters.map((t) => (t.id === id ? { ...t, audio: info } : t)) };
+    this.sendScene_();
+  }
+
+  private sendSceneAudio_(): void {
+    if (!this.dsp_) {
+      return;
+    }
+    for (const t of this.scene_.transmitters) {
+      const a = this.sceneAudio_.get(t.id);
+      if (this.sceneAudioSent_.has(t.id)) {
+        continue;
+      }
+      this.sceneAudioSent_.add(t.id);
+      if (a) {
+        // A copy is transferred; the held samples stay for a restart
+        const copy = a.samples.slice();
+        this.dsp_.postMessage({ type: 'scene-audio', id: t.id, audioRateHz: a.audioRateHz, samples: copy, label: a.label } satisfies DspCommand, [copy.buffer]);
+      } else {
+        this.dsp_.postMessage({ type: 'scene-audio', id: t.id, samples: null } satisfies DspCommand);
+      }
+    }
   }
 
   private sendScene_(): void {
     if (!this.dsp_) {
       return;
     }
+    // Audio first, so the scene that names it finds it already there
+    this.sendSceneAudio_();
     const key = JSON.stringify(this.scene_);
     if (key !== this.sceneSent_) {
       this.sceneSent_ = key;

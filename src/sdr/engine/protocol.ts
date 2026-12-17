@@ -18,6 +18,19 @@ import type { DemodMode } from '@rftk/demod';
 
 export type EngineSourceKind = 'hackrf' | 'test-signal';
 
+/**
+ * Range of centre frequencies a real HackRF accepts, Hz (the driver refuses anything else: 1 MHz to 6 GHz). Defined once
+ * here: the page checks typed frequencies against it and the I/O worker clamps the centre to it, so a tuning outside
+ * the range can never end a session.
+ */
+export const RX_CENTRE_MIN_HZ = 1_000_000;
+export const RX_CENTRE_MAX_HZ = 6_000_000_000;
+
+/** A centre frequency the radio will take: a whole number of Hz, held to the range above (NaN becomes the minimum, infinity the nearer end). */
+export function clampRxCentreHz(hz: number): number {
+  return Number.isNaN(hz) ? RX_CENTRE_MIN_HZ : Math.min(RX_CENTRE_MAX_HZ, Math.max(RX_CENTRE_MIN_HZ, Math.round(hz)));
+}
+
 export interface EngineConfig {
   source: EngineSourceKind;
   sampleRateHz: number;
@@ -129,6 +142,11 @@ export interface IoContinuity {
   deviceSentMinusHostBytes: number | null;
   deviceError: number | null;
   counterReadFailures: number;
+  /**
+   * Fraction (0 to 1) of the 8-bit sample values at full scale (-128 or 127) in the blocks seen since the previous
+   * status report, or null before any block. Counted in the I/O worker on the raw block. Optional for old readings.
+   */
+  fullScaleFraction?: number | null;
   /** Stream breaks by cause since the session started (the `start` break itself is not counted). */
   breaks: Record<DiscontinuityCause, number>;
 }
@@ -202,6 +220,8 @@ export interface VfoSettings {
   bandwidthHz: number | null;
   /** False silences the channel and stops its processing. */
   enabled: boolean;
+  /** Squelch slider position, 0 to 10: dB above the channel noise is 2 per step; 0 or absent is off (always open). */
+  squelch?: number;
 }
 
 export type DspCommand =
@@ -209,7 +229,26 @@ export type DspCommand =
   | { type: 'init'; wasmBaseUrl: string }
   | { type: 'audio-port'; port: MessagePort | null }
   | { type: 'vfo'; vfo: VfoSettings }
-  | { type: 'scene'; scene: SceneSettings };
+  | { type: 'scene'; scene: SceneSettings }
+  | SceneAudioCommand;
+
+/**
+ * Programme audio for one simulated station, or its removal. Kept out of SceneSettings so that stays small and
+ * comparable: the samples travel once, by transfer, and the engine client re-sends them after a worker restart.
+ */
+export type SceneAudioCommand = { type: 'scene-audio'; id: string; audioRateHz: number; samples: Float32Array; label: string } | { type: 'scene-audio'; id: string; samples: null };
+
+/**
+ * The rate the page resamples programme audio to. 48 kHz is the sound card's usual rate, covers the 15 kHz of
+ * broadcast FM audio with room, and is far below every stream rate in use, so one fixed value keeps the contract simple.
+ */
+export const SCENE_AUDIO_RATE_HZ = 48_000;
+/** Longest clip kept, seconds; a longer one is cut and the status says so. 120 s of mono float is under 23 MB. */
+export const SCENE_AUDIO_MAX_SECONDS = 120;
+/** Peak deviation of broadcast FM, Hz, used for a station that carries audio. */
+export const SCENE_AUDIO_DEVIATION_HZ = 75_000;
+/** Audio bandwidth of broadcast FM, Hz, used in Carson's rule for such a station. */
+export const SCENE_AUDIO_BANDWIDTH_HZ = 15_000;
 
 // ---- scene: what the receiver hears --------------------------------------------------------------------------------
 
@@ -228,6 +267,8 @@ export interface SceneTransmitter {
   /** Peak deviation and modulating tone, Hz. */
   deviationHz: number;
   toneHz: number;
+  /** Programme audio loaded for this station (label and length only; the samples are sent apart). Absent or null: the tone. */
+  audio?: { label: string; seconds: number } | null;
 }
 
 /** The contributors to the composite stream. Each switches on and off alone; none restarts the engine. */
@@ -256,6 +297,8 @@ export interface SceneStatus {
     reason: string;
     frequencyHz: number;
     levelDbfs: number;
+    /** Programme audio state; null when none was sent. loaded is true while it is what the station transmits. */
+    audio: { loaded: boolean; label: string; seconds: number; cut: boolean; reason: string; peakDeviationHz: number } | null;
   }[];
 }
 
@@ -306,6 +349,17 @@ export interface ChannelStatus {
   /** Delay through the channel and demodulator filters, ms. */
   filterDelayMs: number;
   audioSamplesSent: number;
+  /** True while the squelch passes audio (always true with the squelch off). */
+  squelchOpen: boolean;
+  /** Squelch opening threshold, dBFS (channel noise plus the slider's dB); null with the squelch off. */
+  squelchThresholdDbfs: number | null;
+  /** Noise in the channel bandwidth, dBFS: the figure the squelch uses (same arithmetic); null with no channel. */
+  noiseDbfs: number | null;
+  /**
+   * True when `noiseDbfs` rests on a measured floor (or, with the radio's contribution off, on the exact stand-in
+   * noise level). False while it is the default figure: the squelch then stays open and the page can say "measuring".
+   */
+  noiseMeasured: boolean;
 }
 
 export type DspEvent =

@@ -7,7 +7,8 @@ import type { DspError, IqFrame } from '@rftk/dsp-types';
 import { HackrfWebusbSource, type UsbDeviceLike } from '@rftk/iq-hackrf';
 import { BreakLedger } from './breaks';
 import { type TestTone, testSignalBlock, testSignalTones } from './engine-math';
-import { type BlockAck, type BlockMessage, type EngineConfig, type IoCommand, type IoContinuity, type IoEvent, MAX_BLOCKS_WAITING } from './protocol';
+import { snapGains } from './gains';
+import { type BlockAck, type BlockMessage, clampRxCentreHz, type EngineConfig, type IoCommand, type IoContinuity, type IoEvent, MAX_BLOCKS_WAITING } from './protocol';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 const post = (e: IoEvent): void => ctx.postMessage(e);
@@ -32,6 +33,10 @@ let testTones: TestTone[] = [];
 let testTemplate: Int8Array | null = null;
 let statusTimer: ReturnType<typeof setInterval> | null = null;
 let running = false;
+/** Raw 8-bit values at full scale (-128 or 127) and values seen, since the last status report. */
+let windowFullScale = 0;
+let windowValues = 0;
+let fullScaleFraction: number | null = null;
 /** Start and stop requests run one at a time, in the order they arrive. */
 let chain: Promise<void> = Promise.resolve();
 
@@ -58,6 +63,9 @@ function resetCounters(): void {
   firstAt = 0;
   lastAt = 0;
   samplesSinceFirst = 0;
+  windowFullScale = 0;
+  windowValues = 0;
+  fullScaleFraction = null;
   nextIndex = 0n;
   counterReadsSeen = 0;
   overrunsSeen = 0;
@@ -83,6 +91,19 @@ function sendBlock(buffer: ArrayBuffer, byteOffset: number, bytes: number, start
     samplesSinceFirst += samples;
   }
   lastAt = now;
+  if (config?.source === 'hackrf') {
+    // Overload: count the raw values at full scale. One pass over the block, no copy.
+    const raw = new Int8Array(buffer, byteOffset, bytes);
+    let full = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const v = raw[i];
+      if (v === 127 || v === -128) {
+        full++;
+      }
+    }
+    windowFullScale += full;
+    windowValues += raw.length;
+  }
   const breaks = ledger.takeForBlock(startSample);
   for (const d of breaks) {
     post({ type: 'discontinuity', discontinuity: d });
@@ -118,6 +139,7 @@ function continuity(): IoContinuity {
     deviceSentMinusHostBytes: c?.deviceSentMinusHostBytes ?? null,
     deviceError: c?.deviceError ?? null,
     counterReadFailures: c?.counterReadFailures ?? 0,
+    fullScaleFraction,
     breaks: ledger.counts,
   };
 }
@@ -286,6 +308,10 @@ async function start(c: EngineConfig): Promise<void> {
   if (running) {
     await stop(false);
   }
+  // Whatever the page sent, the radio only ever gets legal receive gains
+  const g = snapGains({ lnaDb: c.lnaGainDb, vgaDb: c.vgaGainDb });
+  // The radio refuses a centre outside 1 MHz to 6 GHz: held to it here, so that a start never fails on the number
+  c = { ...c, lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb, ...(c.source === 'hackrf' ? { centerFrequencyHz: clampRxCentreHz(c.centerFrequencyHz) } : {}) };
   config = { ...c };
   resetCounters();
   resetDsp(c, true);
@@ -296,7 +322,17 @@ async function start(c: EngineConfig): Promise<void> {
     } else {
       startTestSignal(c);
     }
-    statusTimer = setInterval(() => post({ type: 'status', continuity: continuity() }), STATUS_MS);
+    statusTimer = setInterval(() => {
+      if (windowValues > 0) {
+        fullScaleFraction = windowFullScale / windowValues;
+        windowFullScale = 0;
+        windowValues = 0;
+      } else {
+        // No blocks in this window: the last figure is not a reading of now
+        fullScaleFraction = null;
+      }
+      post({ type: 'status', continuity: continuity() });
+    }, STATUS_MS);
   } catch (e) {
     await fail(e instanceof Error ? e.message : String(e));
   }
@@ -333,10 +369,12 @@ async function stop(report: boolean): Promise<void> {
   }
 }
 
-async function retune(hz: number): Promise<void> {
+async function retune(requestedHz: number): Promise<void> {
   if (!running || !config) {
     return;
   }
+  // A real radio refuses a centre outside its range, and a refused retune would end the session: clamp instead
+  const hz = hackrf ? clampRxCentreHz(requestedHz) : requestedHz;
   const fromHz = config.centerFrequencyHz;
   config.centerFrequencyHz = hz;
   ledger.atNextBlock('retune', { lostSamples: 0, lostSamplesKind: 'none', fromHz, toHz: hz, detail: `The hardware was retuned from ${fromHz} Hz to ${hz} Hz.` });
@@ -371,9 +409,10 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
       } else if (m.type === 'retune') {
         await retune(m.centerFrequencyHz);
       } else if (m.type === 'gain' && running && config) {
-        config.lnaGainDb = m.lnaGainDb;
-        config.vgaGainDb = m.vgaGainDb;
-        await hackrf?.setGain({ lnaGainDb: m.lnaGainDb, vgaGainDb: m.vgaGainDb });
+        const g = snapGains({ lnaDb: m.lnaGainDb, vgaDb: m.vgaGainDb }, { lnaDb: config.lnaGainDb, vgaDb: config.vgaGainDb });
+        config.lnaGainDb = g.lnaDb;
+        config.vgaGainDb = g.vgaDb;
+        await hackrf?.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
       }
     })
     .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));

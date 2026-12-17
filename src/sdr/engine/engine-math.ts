@@ -440,3 +440,147 @@ export function latencyFromProbe(
 
   return { hostMs, antennaToSpeakerMs: hostMs + p.blockMs + filterDelayMs };
 }
+
+// ---- squelch -----------------------------------------------------------------------------------------------------------
+
+/** Squelch threshold per slider step, dB above the noise in the receive filter: the prototype receiver's mapping (real-receiver.ts). */
+export const SQUELCH_DB_PER_STEP = 2;
+/** The gate closes this far below the opening threshold, dB, so a signal sitting on the threshold does not chatter. */
+export const SQUELCH_HYSTERESIS_DB = 3;
+/** The gate stays open this long after the level drops below the closing threshold, ms: rides over fades and gaps in speech. */
+export const SQUELCH_HANG_MS = 250;
+/** Time for the audio gain to travel between silent and full, ms. Short enough to be inaudible as a delay, long enough not to click. */
+export const SQUELCH_FADE_MS = 5;
+/** The attack: the gate opens on the first block whose level is above the threshold, so it is one block (about 16 ms) at most and no speech is clipped. */
+export const SQUELCH_ATTACK_BLOCKS = 1;
+
+/** The slider position (0 to 10; 0 is off) as dB of signal above the noise; 0 means the squelch is off. */
+export function squelchThresholdDb(step: number): number {
+  return Number.isFinite(step) && step > 0 ? step * SQUELCH_DB_PER_STEP : 0;
+}
+
+/**
+ * Noise power in a channel of `bandwidthHz`, dBFS. `floorDbfs` is the noise over the whole sampled band (complex
+ * samples at `sampleRateHz`, so the band is `sampleRateHz` wide). White noise power is proportional to bandwidth, so
+ * the channel's share is floor + 10 log10(bandwidth / sampleRate).
+ */
+export function channelNoiseDbfs(floorDbfs: number, bandwidthHz: number, sampleRateHz: number): number {
+  return floorDbfs + 10 * Math.log10(Math.max(1, bandwidthHz) / Math.max(1, sampleRateHz));
+}
+
+/** Carrier squelch gate: opens above the threshold, closes below it minus the hysteresis after the hang time. */
+export class SquelchGate {
+  private open_ = false;
+  private hangMs_ = 0;
+  private gain_ = 0;
+
+  get open(): boolean {
+    return this.open_;
+  }
+
+  /** Forget the state (new channel): closed and silent, so the first block decides. */
+  reset(): void {
+    this.open_ = false;
+    this.hangMs_ = 0;
+    this.gain_ = 0;
+  }
+
+  /**
+   * One block's decision. `excessDb` is channel power over channel noise, `thresholdDb` from `squelchThresholdDb`
+   * (0 = off, always open), `blockMs` the block's duration.
+   */
+  update(excessDb: number, thresholdDb: number, blockMs: number): boolean {
+    if (thresholdDb <= 0) {
+      // Off: everything passes untouched, from the first sample
+      this.open_ = true;
+      this.hangMs_ = 0;
+      this.gain_ = 1;
+
+      return true;
+    }
+    if (excessDb >= thresholdDb) {
+      this.open_ = true;
+      this.hangMs_ = SQUELCH_HANG_MS;
+    } else if (this.open_ && excessDb < thresholdDb - SQUELCH_HYSTERESIS_DB) {
+      this.hangMs_ -= blockMs;
+      if (this.hangMs_ <= 0) {
+        this.open_ = false;
+        this.hangMs_ = 0;
+      }
+    } else if (this.open_) {
+      // Between the two thresholds: the state holds, and the hang time is not running
+      this.hangMs_ = SQUELCH_HANG_MS;
+    }
+
+    return this.open_;
+  }
+
+  /** Scales `audio` in place toward the gate's state, moving at most 1/fade per sample, so open and close are ramps. */
+  applyGain(audio: Float32Array, audioRateHz: number): void {
+    const target = this.open_ ? 1 : 0;
+    const step = 1 / Math.max(1, Math.round((audioRateHz * SQUELCH_FADE_MS) / 1000));
+    let g = this.gain_;
+    for (let i = 0; i < audio.length; i++) {
+      g = g < target ? Math.min(target, g + step) : Math.max(target, g - step);
+      audio[i] *= g;
+    }
+    this.gain_ = g;
+  }
+}
+
+/**
+ * Largest |pre-emphasised audio| of a looped clip, in units of audio full scale, as rftk's FmAudioSource reads it from
+ * its cubic through the pre-emphasised samples (y = x + c (x - previous), cyclic, c = tau times the audio rate). The
+ * source's peak deviation is its nominal deviation times this. Computed on the fly: no tables and no copy of the clip.
+ */
+export function preemphasisPeak(samples: Float32Array, c: number): number {
+  const n = samples.length;
+  if (n === 0) {
+    return 0;
+  }
+  const y = (j0: number): number => {
+    const j = j0 < 0 || j0 >= n ? ((j0 % n) + n) % n : j0;
+    const cur = samples[j] as number;
+    const prev = samples[j > 0 ? j - 1 : n - 1] as number;
+
+    return cur + c * (cur - prev);
+  };
+  let x0 = y(-1);
+  let x1 = y(0);
+  let x2 = y(1);
+  let x3 = y(2);
+  let peak = 0;
+  for (let k = 0; k < n; k++) {
+    // Catmull-Rom segment between x1 and x2: a + b f + cc f^2 + d f^3
+    const b = 0.5 * (x2 - x0);
+    const cc = x0 - 2.5 * x1 + 2 * x2 - 0.5 * x3;
+    const d = -0.5 * x0 + 1.5 * x1 - 1.5 * x2 + 0.5 * x3;
+    peak = Math.max(peak, Math.abs(x1), Math.abs(x2));
+    const qa = 3 * d;
+    const qb = 2 * cc;
+    let f1 = Number.NaN;
+    let f2 = Number.NaN;
+    if (Math.abs(qa) < 1e-300) {
+      f1 = qb !== 0 ? -b / qb : Number.NaN;
+    } else {
+      const disc = qb * qb - 4 * qa * b;
+      if (disc >= 0) {
+        const sq = Math.sqrt(disc);
+        f1 = (-qb + sq) / (2 * qa);
+        f2 = (-qb - sq) / (2 * qa);
+      }
+    }
+    if (f1 > 0 && f1 < 1) {
+      peak = Math.max(peak, Math.abs(x1 + f1 * (b + f1 * (cc + f1 * d))));
+    }
+    if (f2 > 0 && f2 < 1) {
+      peak = Math.max(peak, Math.abs(x1 + f2 * (b + f2 * (cc + f2 * d))));
+    }
+    x0 = x1;
+    x1 = x2;
+    x2 = x3;
+    x3 = y(k + 3);
+  }
+
+  return peak;
+}

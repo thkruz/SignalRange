@@ -1,8 +1,13 @@
 import { type EngineAudio, type EngineDeps, SdrEngine } from '@app/sdr/engine/engine-client';
 import {
+  channelNoiseDbfs,
   chooseCentre,
   HACKRF_LOSS_OBSERVABILITY,
   mapSpectrum,
+  SQUELCH_HANG_MS,
+  SQUELCH_HYSTERESIS_DB,
+  SquelchGate,
+  squelchThresholdDb,
   summariseContinuity,
   testSignalBlock,
   testSignalTones,
@@ -462,7 +467,7 @@ const audioStats = (over: Partial<AudioStats> = {}): AudioStats => ({
   ...over,
 });
 
-const program = (over: Partial<{ tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number }> = {}) => ({
+const program = (over: Partial<{ tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number; squelch: number }> = {}) => ({
   tunedHz: 98.1e6,
   mode: 'FM',
   filterHz: 200e3,
@@ -511,6 +516,15 @@ describe('SdrEngine receiver tuning', () => {
       r.engine.follow(program({ tunedHz: 100.2e6, mode, filterHz }), 0);
       expect(vfoCommands(r).at(-1)?.vfo).toEqual({ frequencyHz: 100.2e6, mode: expected, bandwidthHz: filterHz, enabled: false });
     }
+  });
+  it('carries the squelch slider to the vfo, and reads the gate state from the receiver status', async () => {
+    const r = rig();
+    await r.run();
+    r.engine.follow(program({ squelch: 4 }), 0);
+    expect(vfoCommands(r).at(-1)?.vfo.squelch).toBe(4);
+    r.engine.follow(program({ squelch: 0 }), 10);
+    expect(vfoCommands(r).at(-1)?.vfo.squelch).toBeUndefined();
+    expect(r.engine.squelchOpen).toBe(true);
   });
   it('does not send an unchanged tuning twice', async () => {
     const r = rig();
@@ -788,5 +802,95 @@ describe('SdrEngine scene', () => {
     expect(sceneCommands(r)).toHaveLength(0);
     await r.run();
     expect(sceneCommands(r).at(-1)?.scene.transmitters).toEqual([station]);
+  });
+
+  describe('programme audio', () => {
+    type AudioCmd = { type: 'scene-audio'; id: string; samples: Float32Array | null; audioRateHz?: number; label?: string };
+    const audioCommands = (r: { dspW: FakeWorker }): AudioCmd[] => r.dspW.sent.filter((m): m is AudioCmd => (m as { type: string }).type === 'scene-audio');
+    const clip = (): Float32Array => Float32Array.from({ length: 480 }, (_, i) => Math.sin((2 * Math.PI * 1000 * i) / 48_000));
+
+    it('sends the samples once, apart from the scene, and names them in the scene settings', async () => {
+      const r = rig();
+      await r.run();
+      r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+      r.engine.setSceneAudio('sim-fm-1', clip(), 48_000, 'tune');
+      const sent = audioCommands(r).filter((c) => c.samples !== null);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ id: 'sim-fm-1', audioRateHz: 48_000, label: 'tune' });
+      expect(sent[0].samples?.length).toBe(480);
+      expect(sceneCommands(r).at(-1)?.scene.transmitters[0].audio).toEqual({ label: 'tune', seconds: 0.01 });
+      // A later scene change from a caller that does not mention the audio keeps it, and does not send the samples again
+      r.engine.setScene({ hardwareEnabled: true, transmitters: [{ ...station, enabled: false }] });
+      expect(r.engine.scene.transmitters[0].audio).toEqual({ label: 'tune', seconds: 0.01 });
+      expect(audioCommands(r).filter((c) => c.samples !== null)).toHaveLength(1);
+    });
+
+    it('holds the audio and sends it again to a restarted worker, and the removal as null', async () => {
+      const r = rig();
+      await r.run();
+      r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+      r.engine.setSceneAudio('sim-fm-1', clip(), 48_000, 'tune');
+      r.engine.stop();
+      r.ioW.emit({ type: 'stopped', continuity: io() });
+      const before = audioCommands(r).length;
+      await r.run();
+      const again = audioCommands(r).slice(before);
+      expect(again).toHaveLength(1);
+      expect(again[0].samples?.length).toBe(480);
+      r.engine.setSceneAudio('sim-fm-1', null, 48_000, '');
+      expect(audioCommands(r).at(-1)).toMatchObject({ id: 'sim-fm-1', samples: null });
+      expect(r.engine.scene.transmitters[0].audio).toBeNull();
+    });
+  });
+});
+
+describe('squelch mapping and gate', () => {
+  it('maps the slider as the prototype receiver does: 2 dB per step, 0 is off', () => {
+    expect(squelchThresholdDb(0)).toBe(0);
+    expect(squelchThresholdDb(-1)).toBe(0);
+    expect(squelchThresholdDb(Number.NaN)).toBe(0);
+    expect(squelchThresholdDb(1)).toBe(2);
+    expect(squelchThresholdDb(10)).toBe(20);
+  });
+
+  it('scales the floor over the sampled band to the channel width', () => {
+    // 12.5 kHz of an 8 MHz band: 10 log10(12.5e3 / 8e6) = -28.06 dB
+    expect(channelNoiseDbfs(-35, 12_500, 8_000_000)).toBeCloseTo(-63.06, 1);
+    expect(channelNoiseDbfs(-35, 8_000_000, 8_000_000)).toBeCloseTo(-35, 6);
+  });
+
+  it('opens at the threshold, holds inside the hysteresis band, and closes after the hang', () => {
+    const g = new SquelchGate();
+    expect(g.update(9, 10, 16)).toBe(false);
+    expect(g.update(10, 10, 16)).toBe(true);
+    expect(g.update(10 - SQUELCH_HYSTERESIS_DB + 0.1, 10, 16)).toBe(true);
+    for (let t = 0; t < SQUELCH_HANG_MS * 4; t += 16) {
+      expect(g.update(10 - SQUELCH_HYSTERESIS_DB + 0.1, 10, 16)).toBe(true);
+    }
+    let ms = 0;
+    while (g.update(0, 10, 16)) {
+      ms += 16;
+      expect(ms).toBeLessThan(SQUELCH_HANG_MS + 32);
+    }
+    expect(ms).toBeGreaterThanOrEqual(SQUELCH_HANG_MS - 16);
+    expect(g.open).toBe(false);
+  });
+
+  it('is always open with the threshold at zero, and ramps rather than steps', () => {
+    const g = new SquelchGate();
+    expect(g.update(Number.NEGATIVE_INFINITY, 0, 16)).toBe(true);
+    const a = new Float32Array(100).fill(1);
+    g.applyGain(a, 50_000);
+    expect(a.every((v) => v === 1)).toBe(true);
+    const c = new SquelchGate();
+    c.update(0, 10, 16);
+    const b = new Float32Array(500).fill(1);
+    c.applyGain(b, 50_000);
+    expect(b.every((v) => v === 0)).toBe(true);
+    c.update(20, 10, 16);
+    c.applyGain(b.fill(1), 50_000);
+    expect(b[0]).toBeCloseTo(1 / 250, 6);
+    expect(b[249]).toBeCloseTo(1, 6);
+    expect(b[499]).toBe(1);
   });
 });

@@ -1,6 +1,6 @@
 // The whole receive path outside the browser: the built-in test signal as 8-bit samples, through the committed rftk
 // WebAssembly builds and DspCore, to demodulated audio, then through the audio worklet's elastic buffer.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BreakLedger } from '@app/sdr/engine/breaks';
 import { CHANNEL_TAPS, DspCore, type DspOutputs } from '@app/sdr/engine/dsp-core';
@@ -12,6 +12,8 @@ import {
   demodModeFor,
   latencyFromProbe,
   mapSpectrum,
+  preemphasisPeak,
+  squelchThresholdDb,
   testSignalBlock,
   testSignalTones,
 } from '@app/sdr/engine/engine-math';
@@ -22,13 +24,18 @@ import {
   CHANNEL_RATE_HZ,
   type Discontinuity,
   type DspEvent,
+  SCENE_AUDIO_BANDWIDTH_HZ,
+  SCENE_AUDIO_DEVIATION_HZ,
+  SCENE_AUDIO_MAX_SECONDS,
+  SCENE_AUDIO_RATE_HZ,
   type SceneSettings,
   type SceneTransmitter,
   type VfoSettings,
 } from '@app/sdr/engine/protocol';
 import { sinad } from '@rftk/demod';
 import { WasmBackend } from '@rftk/dsp-wasm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { FmAudioSource } from '@rftk/signal-synth';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ElasticBuffer } from '../../public/sdr/audio-worklet.js';
 
 const FS = 8_000_000;
@@ -359,7 +366,7 @@ describe('hybrid scene: the radio stream plus one simulated FM station', () => {
     expect(heard(r, 15, 1000)).toBeGreaterThanOrEqual(40);
     expect(r.core.stats().scene).toEqual({
       hardwareEnabled: true,
-      transmitters: [{ id: 'sim-fm-1', enabled: true, rendering: true, reason: '', frequencyHz: SIM_HZ, levelDbfs: -18 }],
+      transmitters: [{ id: 'sim-fm-1', enabled: true, rendering: true, reason: '', frequencyHz: SIM_HZ, levelDbfs: -18, audio: null }],
     });
     // It is in the shared spectrum too: a broad signal around its frequency, far above the noise next to it
     const sp = r.spectra.at(-1);
@@ -512,7 +519,7 @@ describe('hybrid scene: the radio stream plus one simulated FM station', () => {
     expect(d[d.length >> 1] + 10 * Math.log10(4096 / 1.5)).toBeCloseTo(-49, 0);
   });
 
-  it('scales a simulated signal exactly: 8 dB more level is 8.00 dB more in the stream', () => {
+  it('scales a simulated signal exactly: 8 dB more level is 8 dB more in the stream', () => {
     const level = (dbfs: number): number => {
       const r = rig(null);
       // An unmodulated carrier on a spectrum bin centre, radio contribution off
@@ -524,7 +531,8 @@ describe('hybrid scene: the radio stream plus one simulated FM station', () => {
     };
     const lo = level(-40);
     const hi = level(-32);
-    expect(hi - lo).toBeCloseTo(8, 2);
+    // The same noise sits under the carrier in both runs (a function of the sample index), which moves the bin by a few thousandths of a dB
+    expect(hi - lo).toBeCloseTo(8, 1);
     // And the level itself is what was asked for
     expect(Math.abs(lo - -40)).toBeLessThan(0.1);
   });
@@ -869,5 +877,556 @@ describe('ElasticBuffer (audio worklet)', () => {
     // Arrived at page time 100 ms, heard at 180 ms: 80 ms inside the computer, plus the block and the filters
     expect(latency?.hostMs).toBeCloseTo(80, 6);
     expect(latency?.antennaToSpeakerMs).toBeCloseTo(80 + 16.384 + 3.8, 6);
+  });
+});
+
+describe('hybrid scene: the simulated station carries loaded audio', () => {
+  const SIM_HZ = CENTRE - 1_500_000;
+  const sim = (): SceneTransmitter => ({ id: 'sim-fm-1', enabled: true, frequencyHz: SIM_HZ, levelDbfs: -18, deviationHz: 30_000, toneHz: 1000 });
+  const scene: SceneSettings = { hardwareEnabled: true, transmitters: [sim()] };
+  const wfm = (frequencyHz: number): VfoSettings => ({ frequencyHz, mode: 'wfm', bandwidthHz: null, enabled: true });
+  /** One second of the given tones at 48 kHz: a whole number of cycles, so the loop is seamless. */
+  const clip = (tones: [number, number][]): Float32Array =>
+    Float32Array.from({ length: SCENE_AUDIO_RATE_HZ }, (_, i) => tones.reduce((a, [hz, amp]) => a + amp * Math.sin((2 * Math.PI * hz * i) / SCENE_AUDIO_RATE_HZ), 0));
+  const tail = (r: Rig, blocks: number): Float32Array => {
+    const parts = r.audio.slice(-blocks);
+    const all = new Float32Array(parts.reduce((a, b) => a + b.length, 0));
+    let o = 0;
+    for (const p of parts) {
+      all.set(p, o);
+      o += p.length;
+    }
+
+    return all;
+  };
+  /** Power of one frequency in the audio, by a single-bin transform. */
+  const power = (x: Float32Array, hz: number): number => {
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < x.length; i++) {
+      const a = (2 * Math.PI * hz * i) / AUDIO_RATE_HZ;
+      re += x[i] * Math.cos(a);
+      im -= x[i] * Math.sin(a);
+    }
+
+    return (re * re + im * im) / (x.length * x.length);
+  };
+  // The shared wasm backend has a memory budget: free each rig's pipelines when its test ends
+  const made: Rig[] = [];
+  const mk = (): Rig => {
+    const r = rig(wfm(SIM_HZ));
+    made.push(r);
+
+    return r;
+  };
+  afterEach(() => {
+    for (const r of made.splice(0)) {
+      r.core.dispose();
+    }
+  });
+  const status = (r: Rig) => r.core.stats().scene.transmitters[0];
+
+  it('receives a 1 kHz sine clip at 40 dB SINAD or better, with the audio reported loaded', () => {
+    const r = mk();
+    r.core.setScene(scene);
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples: clip([[1000, 0.5]]), label: 'sine' });
+    r.run(30);
+    expect(sinad(tail(r, 15), AUDIO_RATE_HZ, 1000)).toBeGreaterThanOrEqual(40);
+    expect(status(r)).toMatchObject({ rendering: true, audio: { loaded: true, label: 'sine', seconds: 1, cut: false, reason: '' } });
+  });
+
+  it('shows both tones of a two-tone clip and nothing at a frequency between them', () => {
+    const r = mk();
+    r.core.setScene(scene);
+    r.core.setSceneAudio({
+      type: 'scene-audio',
+      id: 'sim-fm-1',
+      audioRateHz: SCENE_AUDIO_RATE_HZ,
+      samples: clip([
+        [1000, 0.3],
+        [3000, 0.3],
+      ]),
+      label: 'two',
+    });
+    r.run(30);
+    const x = tail(r, 15);
+    const between = power(x, 2000);
+    expect(power(x, 1000) / between).toBeGreaterThan(1e4);
+    expect(power(x, 3000) / between).toBeGreaterThan(1e4);
+  });
+
+  it('plays the same audio after the station was off, and after a hardware retune, as it does uninterrupted', () => {
+    const load = (r: Rig): void => {
+      r.core.setScene(scene);
+      r.core.setSceneAudio({
+        type: 'scene-audio',
+        id: 'sim-fm-1',
+        audioRateHz: SCENE_AUDIO_RATE_HZ,
+        samples: clip([
+          [1000, 0.3],
+          [3000, 0.3],
+        ]),
+        label: 'two',
+      });
+    };
+    const a = mk();
+    load(a);
+    a.run(50);
+    const reference = tail(a, 8);
+
+    const off = mk();
+    load(off);
+    off.run(20);
+    off.core.setScene({ hardwareEnabled: true, transmitters: [{ ...sim(), enabled: false }] });
+    off.run(10);
+    off.core.setScene(scene);
+    off.run(20);
+    const afterOff = tail(off, 8);
+
+    const moved = mk();
+    load(moved);
+    moved.run(20);
+    moved.retune(CENTRE - 1_000_000);
+    moved.run(30);
+    const afterRetune = tail(moved, 8);
+
+    expect(afterOff.length).toBe(reference.length);
+    expect(afterRetune.length).toBe(reference.length);
+    let peak = 0;
+    for (const v of reference) {
+      peak = Math.max(peak, Math.abs(v));
+    }
+    for (const other of [afterOff, afterRetune]) {
+      let worst = 0;
+      for (let i = 0; i < reference.length; i++) {
+        worst = Math.max(worst, Math.abs(reference[i] - other[i]));
+      }
+      expect(worst).toBeLessThan(0.02 * peak);
+    }
+    expect(status(moved)).toMatchObject({ rendering: true, audio: { loaded: true } });
+  });
+
+  /** The clip's real peak deviation, as the modulator reports it, for a nominal 75 kHz. */
+  const peakOf = (samples: Float32Array, fs: number): number => {
+    const src = new FmAudioSource({ sampleRateHz: fs, offsetHz: 0, deviationHz: SCENE_AUDIO_DEVIATION_HZ, amplitude: 1, audioRateHz: SCENE_AUDIO_RATE_HZ, preemphasisS: 75e-6 });
+    src.setAudio(samples, 0n, true);
+
+    return src.peakDeviationHz;
+  };
+  const bright = (): Float32Array => clip([[15_000, 0.95]]);
+
+  /** The limit on a clip's peak deviation: 75 kHz nominal times the headroom (1.2). */
+  const PEAK_LIMIT_HZ = SCENE_AUDIO_DEVIATION_HZ * 1.2;
+  const noiseClip = (): Float32Array => {
+    // Seeded white noise at full scale: the brightest programme there is
+    let seed = 12345;
+
+    return Float32Array.from({ length: SCENE_AUDIO_RATE_HZ }, () => {
+      seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
+
+      return (seed / 0x7fffffff - 1) * 0.9999;
+    });
+  };
+
+  it('puts a bright clip on the air with its peak deviation at or below 90 kHz, and says so', () => {
+    for (const [name, samples] of [
+      ['10 kHz tone at full scale', clip([[10_000, 1]])],
+      ['white noise at full scale', noiseClip()],
+      ['15 kHz tone', bright()],
+    ] as [string, Float32Array][]) {
+      const r = mk();
+      r.core.setScene(scene);
+      // The unlimited peak is several times nominal (pre-emphasis), so the limit does work
+      expect(peakOf(samples, FS), name).toBeGreaterThan(PEAK_LIMIT_HZ * 1.5);
+      r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples, label: name });
+      const st = status(r);
+      expect(st, name).toMatchObject({ rendering: true, audio: { loaded: true, reason: 'Audio peaks limited to 90 kHz deviation' } });
+      expect(st.audio?.peakDeviationHz, name).toBeLessThanOrEqual(PEAK_LIMIT_HZ * (1 + 1e-9));
+      expect(st.audio?.peakDeviationHz, name).toBeGreaterThan(PEAK_LIMIT_HZ * 0.99);
+    }
+  });
+
+  it('keeps the limited station inside 200 kHz plus a 40 kHz margin (power in +-120 kHz of its carrier)', () => {
+    for (const samples of [noiseClip(), clip([[10_000, 1]])]) {
+      const r = mk();
+      r.core.setScene(scene);
+      r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples, label: 'bright' });
+      r.run(12);
+      const spectrum = r.spectra.at(-1) as Extract<DspEvent, { type: 'spectrum' }>;
+      const n = spectrum.dbfs.length;
+      const binHz = FS / n;
+      // Bin 0 is the centre frequency, negative frequencies at the top
+      const centreBin = n + Math.round((SIM_HZ - CENTRE) / binHz);
+      const power = (halfHz: number): number => {
+        let sum = 0;
+        const half = Math.round(halfHz / binHz);
+        for (let i = centreBin - half; i <= centreBin + half; i++) {
+          sum += 10 ** (spectrum.dbfs[i % n] / 10);
+        }
+
+        return sum;
+      };
+      // The station's whole power is taken inside +-600 kHz (nothing else is there); 99 percent of it is within +-120 kHz
+      expect(power(120_000) / power(600_000)).toBeGreaterThan(0.99);
+    }
+  });
+
+  it('places a limited station at the band edge only if its limited peak fits, and says why it is off the air otherwise', () => {
+    const r = mk();
+    const usable = (FS / 2) * 0.98;
+    // The limited peak is 90 kHz and the audio band 15 kHz: this offset is 2 kHz too far out, the next one 2 kHz inside
+    const edge = usable - SCENE_AUDIO_BANDWIDTH_HZ - PEAK_LIMIT_HZ;
+    r.core.setScene({ hardwareEnabled: true, transmitters: [{ ...sim(), frequencyHz: CENTRE + Math.floor(edge + 2000) }] });
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples: bright(), label: 'bright' });
+    expect(status(r)).toMatchObject({ rendering: false, reason: 'Outside the band being received.' });
+    r.core.setScene({ hardwareEnabled: true, transmitters: [{ ...sim(), frequencyHz: CENTRE + Math.floor(edge - 2000) }] });
+    expect(status(r)).toMatchObject({ rendering: true, audio: { loaded: true } });
+  });
+
+  it('scales the deviation down further when even the limited peak would not fit the band centre, and says so', () => {
+    const r = mk();
+    const fs = 192_000;
+    r.core.handle({ type: 'reset', sampleRateHz: fs, centerFrequencyHz: CENTRE, newSession: true });
+    const usable = (fs / 2) * 0.98;
+    expect(PEAK_LIMIT_HZ + SCENE_AUDIO_BANDWIDTH_HZ).toBeGreaterThan(usable);
+    r.core.setScene({ hardwareEnabled: true, transmitters: [{ ...sim(), frequencyHz: CENTRE }] });
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples: bright(), label: 'bright' });
+    expect(status(r)).toMatchObject({ rendering: true, audio: { loaded: true, reason: 'Audio peaks limited to fit the band' } });
+    expect(status(r).audio?.peakDeviationHz).toBeLessThanOrEqual(usable - SCENE_AUDIO_BANDWIDTH_HZ + 1);
+    // A clip that fits is left alone
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples: clip([[1000, 0.2]]), label: 'quiet' });
+    expect(status(r)).toMatchObject({ rendering: true, audio: { loaded: true, reason: '' } });
+  });
+
+  it('computes the pre-emphasised peak from the samples as the modulator does', () => {
+    for (const samples of [bright(), noiseClip(), clip([[1000, 0.5]]), clip([[10_000, 1]])]) {
+      const unit = preemphasisPeak(samples, 75e-6 * SCENE_AUDIO_RATE_HZ);
+      expect(unit * SCENE_AUDIO_DEVIATION_HZ).toBeCloseTo(peakOf(samples, FS), 3);
+    }
+  });
+
+  it('holds the clip once, takes it over without a copy, and releases the old source when a clip is replaced', () => {
+    const r = mk();
+    r.core.setScene(scene);
+    const samples = clip([[1000, 0.5]]);
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples, label: 'sine' });
+    const held = (r.core as unknown as { sceneAudio_: Map<string, { samples: Float32Array }> }).sceneAudio_.get('sim-fm-1');
+    expect(held?.samples).toBe(samples);
+    const sources = (r.core as unknown as { sources_: Map<string, unknown> }).sources_;
+    const first = sources.get('sim-fm-1');
+    // At the moment the new clip is being checked, the old source is already gone
+    let seen: unknown = 'unset';
+    const core = r.core as unknown as { checkAudio_: (...a: unknown[]) => unknown };
+    const real = core.checkAudio_.bind(core);
+    core.checkAudio_ = (...a: unknown[]) => {
+      seen = sources.get('sim-fm-1');
+
+      return real(...a);
+    };
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples: clip([[2000, 0.5]]), label: 'other' });
+    expect(first).toBeDefined();
+    expect(seen).toBeUndefined();
+    expect(sources.get('sim-fm-1')).toBeDefined();
+    expect(sources.get('sim-fm-1')).not.toBe(first);
+  });
+
+  it('keeps the audio through a rate-preserving reset and a new session', () => {
+    const r = mk();
+    r.core.setScene(scene);
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples: clip([[1000, 0.5]]), label: 'sine' });
+    r.run(5);
+    r.retune(CENTRE - 500_000);
+    expect(status(r).audio?.loaded).toBe(true);
+    r.core.handle({ type: 'reset', sampleRateHz: FS, centerFrequencyHz: CENTRE, newSession: true });
+    expect(status(r).audio).toMatchObject({ loaded: true, label: 'sine' });
+  });
+
+  it('stays on the tone and says why when the audio is empty, not numbers, or at the wrong rate', () => {
+    const cases: [string, Float32Array, number, RegExp][] = [
+      ['empty', new Float32Array(0), SCENE_AUDIO_RATE_HZ, /empty/u],
+      ['non-finite', Float32Array.from([0, 0.1, Number.NaN, 0.2]), SCENE_AUDIO_RATE_HZ, /not numbers/u],
+      ['wrong rate', clip([[1000, 0.5]]), 44_100, /44100 Hz/u],
+    ];
+    for (const [name, samples, rate, why] of cases) {
+      const r = mk();
+      r.core.setScene(scene);
+      expect(() => r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: rate, samples, label: name })).not.toThrow();
+      r.run(30);
+      // The station is still on the air with its tone
+      expect(sinad(tail(r, 15), AUDIO_RATE_HZ, 1000)).toBeGreaterThanOrEqual(40);
+      expect(status(r)).toMatchObject({ rendering: true, audio: { loaded: false } });
+      expect(status(r).audio?.reason).toMatch(why);
+    }
+  });
+
+  it('removes the audio on request and goes back to the tone', () => {
+    const r = mk();
+    r.core.setScene(scene);
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples: clip([[3000, 0.5]]), label: 'three' });
+    r.run(20);
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', samples: null });
+    r.run(25);
+    expect(sinad(tail(r, 12), AUDIO_RATE_HZ, 1000)).toBeGreaterThanOrEqual(40);
+    expect(status(r).audio).toBeNull();
+  });
+
+  it('cuts a clip longer than the cap and says so', () => {
+    const r = mk();
+    r.core.setScene(scene);
+    const long = new Float32Array((SCENE_AUDIO_MAX_SECONDS + 5) * SCENE_AUDIO_RATE_HZ);
+    r.core.setSceneAudio({ type: 'scene-audio', id: 'sim-fm-1', audioRateHz: SCENE_AUDIO_RATE_HZ, samples: long, label: 'long' });
+    r.run(3);
+    expect(status(r).audio).toMatchObject({ loaded: true, seconds: SCENE_AUDIO_MAX_SECONDS, cut: true });
+    expect(status(r).audio?.reason).toMatch(/Cut/u);
+  });
+});
+
+describe('squelch: carrier gate in the channel audio', () => {
+  /** The test signal's empty frequency, 1.5 MHz below its reference. */
+  const EMPTY_HZ = CENTRE - 1_500_000;
+  const made: Rig[] = [];
+  afterEach(() => {
+    for (const r of made.splice(0)) {
+      r.core.dispose();
+    }
+  });
+  /** A rig that is disposed after the test: the wasm backend caps total memory. */
+  const mk = (vfo: VfoSettings): Rig => {
+    const r = rig(vfo);
+    made.push(r);
+
+    return r;
+  };
+  /** A rig with the hardware scene on, so the noise floor is measured from the spectrum, run long enough to settle it. */
+  const squelchRig = (frequencyHz: number, squelch: number): Rig => {
+    const r = mk(nfm(frequencyHz, { squelch }));
+    r.core.setScene({ hardwareEnabled: true, transmitters: [] });
+    r.run(30);
+
+    return r;
+  };
+  /**
+   * A weak station over the stand-in noise (the radio's contribution off, so the floor is exactly -49 dBFS): about 9 dB
+   * over the channel noise, so that the slider's top step (20 dB) can lift the threshold above it. The test signal's own
+   * station is 50 dB over its noise, which the slider cannot gate.
+   */
+  const weakRig = (squelch: number): Rig => {
+    const r = mk(nfm(STATION_HZ, { squelch }));
+    r.core.setScene({ hardwareEnabled: false, transmitters: [{ id: 'sim-weak', enabled: true, frequencyHz: STATION_HZ, levelDbfs: -68, deviationHz: 2500, toneHz: 1000 }] });
+    r.run(30);
+
+    return r;
+  };
+  const weakExcessDb = (): number => {
+    const st = weakRig(1).core.stats().receiver;
+
+    return st.powerDbfs - ((st.squelchThresholdDbfs as number) - 2);
+  };
+  /** Channel power over channel noise, dB, as the squelch sees it: read from the threshold of squelch step 1 (noise plus 2 dB). */
+  const excessDb = (frequencyHz: number): number => {
+    const r = squelchRig(frequencyHz, 1);
+    const st = r.core.stats().receiver;
+
+    return st.powerDbfs - ((st.squelchThresholdDbfs as number) - 2);
+  };
+  const open = (r: Rig): boolean => r.core.stats().receiver.squelchOpen;
+  const peak = (a: Float32Array): number => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const maxStep = (a: Float32Array): number => {
+    let m = 0;
+    for (let i = 1; i < a.length; i++) {
+      m = Math.max(m, Math.abs(a[i] - a[i - 1]));
+    }
+
+    return m;
+  };
+
+  it('with the slider at zero passes everything, untouched, and reports no threshold', () => {
+    const plain = mk(nfm(STATION_HZ));
+    plain.run(10);
+    const off = mk(nfm(STATION_HZ, { squelch: 0 }));
+    off.run(10);
+    expect(off.joined()).toEqual(plain.joined());
+    expect(open(off)).toBe(true);
+    expect(off.core.stats().receiver.squelchThresholdDbfs).toBeNull();
+    // Even on an empty frequency
+    const empty = mk(nfm(EMPTY_HZ, { squelch: 0 }));
+    empty.run(10);
+    expect(open(empty)).toBe(true);
+    expect(peak(empty.joined())).toBeGreaterThan(0);
+  });
+
+  it('a threshold far above the station mutes it: exact silence, status closed', () => {
+    const r = weakRig(10);
+    const st = r.core.stats().receiver;
+    expect(st.noiseMeasured).toBe(true);
+    expect(st.squelchOpen).toBe(false);
+    expect(st.squelchThresholdDbfs).not.toBeNull();
+    expect(st.squelchThresholdDbfs as number).toBeGreaterThan(st.powerDbfs);
+    // The status noise figure is the squelch's own: threshold = noise + slider dB (slider 10 = 20 dB)
+    if (st.noiseDbfs !== null) expect((st.squelchThresholdDbfs as number) - st.noiseDbfs).toBeCloseTo(squelchThresholdDb(10), 6);
+    expect(peak(r.audio.at(-1) as Float32Array)).toBe(0);
+  });
+
+  it('a threshold between noise and station opens on the station and stays closed on an empty frequency', () => {
+    const station = squelchRig(STATION_HZ, 5);
+    expect(open(station)).toBe(true);
+    expect(peak(station.audio.at(-1) as Float32Array)).toBeGreaterThan(0.05);
+    const st = station.core.stats().receiver;
+    expect(st.powerDbfs).toBeGreaterThan(st.squelchThresholdDbfs as number);
+    const empty = squelchRig(EMPTY_HZ, 5);
+    expect(open(empty)).toBe(false);
+    expect(peak(empty.audio.at(-1) as Float32Array)).toBe(0);
+    // Slider 10 is 20 dB: threshold is the channel noise plus 20 dB, and the channel noise comes from the measured floor
+    const e = empty.core.stats().receiver;
+    expect((e.squelchThresholdDbfs as number) - 10).toBeLessThan(-50);
+  });
+
+  it('holds its state between the opening and closing thresholds (hysteresis 3 dB)', () => {
+    const e = weakExcessDb();
+    expect(e).toBeGreaterThan(6);
+    expect(e).toBeLessThan(10);
+    // Opened first, then the threshold is raised to 1.5 dB above the station's level: inside the 3 dB band, so it stays open for good
+    const r = weakRig((e - 5) / 2);
+    expect(open(r)).toBe(true);
+    r.core.setVfo(nfm(STATION_HZ, { squelch: (e + 1.5) / 2 }));
+    r.run(40);
+    expect(open(r)).toBe(true);
+    // Started closed at the same threshold: it stays closed, because the station is below the opening threshold
+    const c = weakRig((e + 1.5) / 2);
+    expect(open(c)).toBe(false);
+    // Raised to 4 dB above the station, past the band: it closes
+    r.core.setVfo(nfm(STATION_HZ, { squelch: (e + 4) / 2 }));
+    r.run(40);
+    expect(open(r)).toBe(false);
+  });
+
+  it('stays open for the 250 ms hang after the level drops, then closes', () => {
+    const e = weakExcessDb();
+    const r = weakRig((e - 5) / 2);
+    expect(open(r)).toBe(true);
+    r.core.setVfo(nfm(STATION_HZ, { squelch: (e + 10) / 2 }));
+    // 250 ms is 15.2 blocks of 16.4 ms: open through 14 blocks, closed by the 17th
+    r.run(14);
+    expect(open(r)).toBe(true);
+    r.run(3);
+    expect(open(r)).toBe(false);
+  });
+
+  it('opens and closes with a 5 ms ramp: no click, and no clipped start', () => {
+    const e = weakExcessDb();
+    const steady = weakRig(0);
+    steady.run(5);
+    const steadyStep = maxStep(steady.audio.at(-1) as Float32Array);
+    const steadyPeak = peak(steady.audio.at(-1) as Float32Array);
+    // Closed, then opened
+    const r = weakRig(10);
+    r.core.setVfo(nfm(STATION_HZ, { squelch: (e - 5) / 2 }));
+    r.run(1);
+    const first = r.audio.at(-1) as Float32Array;
+    expect(open(r)).toBe(true);
+    const ramp = Math.round((AUDIO_RATE_HZ * 5) / 1000);
+    expect(Math.abs(first[0])).toBeLessThan(steadyPeak / ramp + 1e-6);
+    expect(maxStep(first)).toBeLessThan(2 * steadyStep + 1e-3);
+    // The gain is full after the ramp: the opening block is not clipped beyond it
+    expect(peak(first.subarray(ramp + 50))).toBeGreaterThan(0.8 * steadyPeak);
+    // Closed again, after the hang
+    r.core.setVfo(nfm(STATION_HZ, { squelch: 10 }));
+    r.run(25);
+    const tail = r.audio.slice(-18).reduce((a, b) => {
+      const o = new Float32Array(a.length + b.length);
+      o.set(a);
+      o.set(b, a.length);
+
+      return o;
+    }, new Float32Array(0));
+    expect(maxStep(tail)).toBeLessThan(2 * steadyStep + 1e-3);
+    expect(peak(r.audio.at(-1) as Float32Array)).toBe(0);
+    expect(open(r)).toBe(false);
+  });
+
+  it('closes the hang when tuned to another frequency (inside the span or not), to another mode, and on a new reset', () => {
+    const e = weakExcessDb();
+    const hot = (e + 10) / 2;
+    const cases: [string, (r: Rig) => void][] = [
+      ['a retune inside the first conversion span', (r) => r.core.setVfo(nfm(STATION_HZ + 50_000, { squelch: hot }))],
+      ['a retune outside it', (r) => r.core.setVfo(nfm(EMPTY_HZ, { squelch: hot }))],
+      ['a mode change', (r) => r.core.setVfo({ ...nfm(STATION_HZ, { squelch: hot }), mode: 'am' })],
+      [
+        'a reset of the hardware centre',
+        (r) => {
+          r.core.setVfo(nfm(STATION_HZ, { squelch: hot }));
+          r.retune(CENTRE);
+        },
+      ],
+    ];
+    for (const [name, change] of cases) {
+      const r = weakRig((e - 5) / 2);
+      expect(open(r), name).toBe(true);
+      change(r);
+      r.run(1);
+      // Without the reset the 250 ms hang keeps the gate open (and the new channel's noise audible) for 14 more blocks
+      expect(open(r), name).toBe(false);
+      expect(peak(r.audio.at(-1) as Float32Array), name).toBe(0);
+    }
+    // The same threshold change with the tuning left alone is the hang, as before
+    const hang = weakRig((e - 5) / 2);
+    hang.core.setVfo(nfm(STATION_HZ, { squelch: hot }));
+    hang.run(1);
+    expect(open(hang)).toBe(true);
+  });
+
+  it('keeps the squelch open and says the floor is not measured until it is; with the radio off the floor is exact', () => {
+    const r = mk(nfm(STATION_HZ, { squelch: 5 }));
+    const before = r.core.stats().receiver;
+    expect(before.noiseMeasured).toBe(false);
+    // The default floor is the figure in use, and it is the one reported
+    expect(before.noiseDbfs).toBeCloseTo(-49 + 10 * Math.log10(12_500 / FS), 6);
+    expect(before.squelchThresholdDbfs).toBeNull();
+    expect(before.squelchOpen).toBe(true);
+    r.run(1);
+    const after = r.core.stats().receiver;
+    expect(after.noiseMeasured).toBe(true);
+    expect(after.noiseDbfs).toBeCloseTo(-62.86, 1);
+    expect((after.squelchThresholdDbfs as number) - (after.noiseDbfs as number)).toBeCloseTo(squelchThresholdDb(5), 6);
+    // Radio off: the stand-in noise is generated at the floor, so the floor is known from the start
+    const off = mk(nfm(STATION_HZ, { squelch: 5 }));
+    off.core.setScene({ hardwareEnabled: false, transmitters: [] });
+    const st = off.core.stats().receiver;
+    expect(st.noiseMeasured).toBe(true);
+    off.run(1);
+    const run = off.core.stats().receiver;
+    expect(run.noiseMeasured).toBe(true);
+    expect(run.noiseDbfs).toBeCloseTo(-49 + 10 * Math.log10(12_500 / FS), 6);
+    expect((run.squelchThresholdDbfs as number) - (run.noiseDbfs as number)).toBeCloseTo(squelchThresholdDb(5), 6);
+    // No signal on that channel: the exact floor closes the gate
+    expect(open(off)).toBe(false);
+  });
+
+  it('measures the floor from the central 75 percent of the band, in the same place on the seeded test signal as before', () => {
+    const r = mk(nfm(STATION_HZ, { squelch: 1 }));
+    r.core.setScene({ hardwareEnabled: true, transmitters: [] });
+    r.run(40);
+    const sp = (r.spectra.at(-1) as Extract<DspEvent, { type: 'spectrum' }>).dbfs;
+    const total = (bins: Float32Array): number => [...bins].sort((a, b) => a - b)[bins.length >> 2] + 10 * Math.log10(sp.length / 1.5);
+    // Bin 0 is the centre: the outer quarter of the band is the middle of the array, so the central 75 percent is both ends
+    const edge = sp.length / 8;
+    const central = Float32Array.from([...sp.subarray(0, sp.length / 2 - edge), ...sp.subarray(sp.length / 2 + edge)]);
+    // Seeded test signal: flat noise floor (no baseband roll-off), so both readings agree and read -34.8 dBFS
+    expect(total(sp)).toBeCloseTo(-34.8, 0);
+    expect(total(central)).toBeCloseTo(-34.8, 0);
+    const st = r.core.stats().receiver;
+    expect(st.noiseDbfs as number).toBeCloseTo(-34.8 + 10 * Math.log10(12_500 / FS), 0);
+  });
+
+  it('sends the same number of audio samples per block whether the gate is open or closed', () => {
+    const lengths = (squelch: number): number[] => {
+      const r = mk(nfm(STATION_HZ, { squelch }));
+      r.core.setScene({ hardwareEnabled: true, transmitters: [] });
+      r.run(12);
+
+      return r.audio.map((a) => a.length);
+    };
+    expect(lengths(10)).toEqual(lengths(0));
+    expect(lengths(10).length).toBe(12);
   });
 });

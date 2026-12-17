@@ -201,7 +201,8 @@ export class Header extends BaseElement {
     });
     document.addEventListener('click', () => setOpen(false));
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+      // A key another owner already handled (the decision box) leaves the menu for the next press
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         if (!menu.hidden) {
           e.preventDefault();
           btn.focus();

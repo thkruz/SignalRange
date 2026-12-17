@@ -354,3 +354,31 @@ describe('Header', () => {
     });
   });
 });
+
+describe('Header audio menu and Escape (issue 301)', () => {
+  beforeEach(() => {
+    (Header as any).instance_ = undefined;
+    const root = document.createElement('div');
+    root.id = 'app-root';
+    document.body.appendChild(root);
+    Header.create('app-root');
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('stays open when another owner already handled the Escape, and closes on the next press', () => {
+    const menu = document.getElementById('audio-menu')!;
+    document.getElementById('audio-menu-btn')!.click();
+    expect(menu.hidden).toBe(false);
+    // The decision box takes Escape in the capture phase and marks it handled
+    const takeIt = (e: KeyboardEvent): void => e.preventDefault();
+    document.addEventListener('keydown', takeIt, true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    document.removeEventListener('keydown', takeIt, true);
+    expect(menu.hidden).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(menu.hidden).toBe(true);
+  });
+});

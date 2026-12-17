@@ -62,6 +62,8 @@ export function bestLive(live: readonly ReceptionResult[]): ReceptionResult | nu
 }
 
 export interface LiveStatusOptions {
+  /** For a recorded voice the listener judges intelligibility from the audio. */
+  sourceCaptions?: boolean;
   /** The heard station is in the pause between repeats of its transmission, sending carrier only */
   betweenRepeats?: boolean;
   /**
@@ -113,7 +115,10 @@ function liveStatusCore(r: RadioSettings, live: readonly ReceptionResult[], labe
     if (opts.betweenRepeats) {
       return { text: `Now: ${name}, carrier only, between repeats${pct < 95 && why ? ` (${why})` : ''}.${muted}`, tone: r.volume <= 0 ? 'silent' : 'voice', best: heard };
     }
-    if (pct >= 95) return { text: `Now: ${name}, voice clear.${muted}`, tone: r.volume <= 0 ? 'silent' : 'voice', best: heard };
+    if (opts.sourceCaptions && why) {
+      return { text: `Now: ${name}, ${why}.${muted}`, tone: r.volume <= 0 ? 'silent' : 'rough', best: heard };
+    }
+    if (opts.sourceCaptions || pct >= 95) return { text: `Now: ${name}, voice clear.${muted}`, tone: r.volume <= 0 ? 'silent' : 'voice', best: heard };
     if (pct < 10)
       return { text: `Now: ${name} is in the passband but no words come through${why ? `: ${why}` : ''}.${muted}`, tone: r.volume <= 0 ? 'silent' : 'rough', best: heard };
 

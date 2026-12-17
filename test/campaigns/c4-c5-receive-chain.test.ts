@@ -49,6 +49,7 @@ import { signalHunterScenario1Data } from '@app/campaigns/signal-hunter/scenario
 import { signalHunterScenario2Data } from '@app/campaigns/signal-hunter/scenario2';
 import type { AntennaCore } from '@app/equipment/antenna/antenna-core';
 import { AntennaUIHeadless } from '@app/equipment/antenna/antenna-ui-headless';
+import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
 import type { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { createRFFrontEnd } from '@app/equipment/rf-front-end/rf-front-end-factory';
 import { EventBus } from '@app/events/event-bus';
@@ -244,6 +245,11 @@ describe('C4 ccs S1: SANDSTORM JAM aperture receive chain (the chain the analyze
 
     expect(atIf).toBeDefined();
     expect(Math.abs((atIf!.frequency as number) - 1450e6)).toBeLessThan(1e3);
+
+    // The carrier sits near -32 dBm at the IF, so the display top must leave headroom or the peak clips flat.
+    const analyzer = sandstormGroundStation.spectrumAnalyzers[0];
+
+    expect(atIf!.power as number).toBeLessThan((analyzer.maxAmplitude as number) - 5);
   });
 
   it('taps the RX IF on the JAM chain so the analyzer draws the line at all', () => {
@@ -251,7 +257,7 @@ describe('C4 ccs S1: SANDSTORM JAM aperture receive chain (the chain the analyze
 
     expect(coupler.isEnabledB).toBe(true);
     expect(coupler.isEnabledA).toBe(false);
-    expect(coupler.tapPointB).toBe('RX IF');
+    expect(coupler.tapPointB).toBe(TapPoint.RX_IF);
   });
 
   it('keeps the analyzer window on the service carrier', () => {

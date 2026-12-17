@@ -28,6 +28,8 @@ const random = (): number => Rng.stream('ui:decision').next();
 export class DecisionModal extends DraggableBox {
   private static instance_: DecisionModal | null = null;
   private static readonly EVIDENCE_POLL_MS = 500;
+  /** Gap kept between the box and the viewport edges, at open and after feedback grows it */
+  private static readonly EDGE_MARGIN_PX_ = 8;
 
   private current_: DecisionShowData | null = null;
   private currentCharacter_: Character = Character.CHARLIE_BROOKS;
@@ -37,6 +39,10 @@ export class DecisionModal extends DraggableBox {
   private overlayEl_: HTMLDivElement | null = null;
   private evidencePoll_: number | null = null;
   private lastGraded_: DecisionGradedData | null = null;
+  private isEscapeBound_ = false;
+  /** Element that had focus before the box opened; it gets focus back when the box closes */
+  private returnFocus_: HTMLElement | null = null;
+  private readonly boundEscapeHandler_ = (e: KeyboardEvent): void => this.handleEscape_(e);
 
   private readonly boundShowHandler_: (data: DecisionShowData) => void;
   private readonly boundGradedHandler_: (data: DecisionGradedData) => void;
@@ -79,15 +85,75 @@ export class DecisionModal extends DraggableBox {
 
   override open(cb?: () => void): void {
     if (!this.boxEl) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && !this.boxEl.contains(active)) this.returnFocus_ = active;
     showEl(this.boxEl);
     if (this.width) this.boxEl.style.minWidth = this.width;
-    this.boxEl.style.top = `${window.scrollY + (displayViewport().height - this.boxEl.offsetHeight) / 2}px`;
-    this.boxEl.style.left = `${(displayViewport().width - this.boxEl.offsetWidth) / 2}px`;
-    this.boxEl.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
+    // Render first: the box is centred by its real height. Centring the empty shell
+    // let the options grow off the bottom of the screen (issue 322, option D cut off).
     cb?.();
+    this.centre_();
+    this.boxEl.style.zIndex = DraggableBox.increaseMaxZIndex().toString();
+    this.bindEscape_();
+  }
+
+  /** Centre in the viewport, never above the top edge or past the bottom edge */
+  private centre_(): void {
+    if (!this.boxEl) return;
+    const view = displayViewport();
+    const margin = DecisionModal.EDGE_MARGIN_PX_;
+    const height = this.boxEl.offsetHeight;
+    const top = Math.max(margin, Math.min((view.height - height) / 2, view.height - height - margin));
+    this.boxEl.style.top = `${window.scrollY + top}px`;
+    this.boxEl.style.left = `${Math.max(0, (view.width - this.boxEl.offsetWidth) / 2)}px`;
+  }
+
+  private bindEscape_(): void {
+    if (this.isEscapeBound_) return;
+    this.isEscapeBound_ = true;
+    document.addEventListener('keydown', this.boundEscapeHandler_, true);
+  }
+
+  /**
+   * Escape closes an unanswered decision (it comes back from Open Quiz). This is a
+   * document capture listener, so it runs before the other Escape owners; it marks the
+   * key handled with preventDefault and those owners (game menu, html boxes, header and
+   * command bar panels) leave a handled key alone, so one press closes one thing. It
+   * yields when a native dialog is open (pause menu, confirm) or a popup is stacked
+   * above this box. A graded decision shows Continue; Escape then acts as Continue.
+   * A held key's auto-repeat is ignored so it cannot dismiss the next decision unseen.
+   */
+  private handleEscape_(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.repeat || !this.boxEl || this.boxEl.style.display === 'none') return;
+    if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (this.hasPopupAbove_()) return;
+    e.preventDefault();
+    // A graded decision shows Continue; Escape acts as Continue so the key is never dead.
+    if (this.isShowingFeedback_) this.handleContinueClick_();
+    else this.close();
+  }
+
+  private hasPopupAbove_(): boolean {
+    if (!this.boxEl) return false;
+    const myZ = Number(this.boxEl.style.zIndex) || 0;
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('.draggable-box'))) {
+      if (el === this.boxEl || !DecisionModal.isShown_(el)) continue;
+      if ((Number(el.style.zIndex) || 0) > myZ) return true;
+    }
+    return false;
+  }
+
+  /** A closed modal hides only its outer container, so check real visibility, not the box's own display */
+  private static isShown_(el: HTMLElement): boolean {
+    for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+      if (node.style.display === 'none') return false;
+    }
+    return typeof el.checkVisibility === 'function' ? el.checkVisibility() : true;
   }
 
   override close(): void {
+    // Read before the options are cleared: a focused option button is removed below
+    const focusInside = !!this.boxEl && this.boxEl.contains(document.activeElement);
     this.stopEvidencePoll_();
     if (this.current_ && !this.isShowingFeedback_) {
       const dismissed: DecisionDismissedData = { objectiveId: this.current_.objectiveId, conditionIndex: this.current_.conditionIndex };
@@ -101,10 +167,22 @@ export class DecisionModal extends DraggableBox {
     const optionsEl = document.getElementById('decision-options');
     if (optionsEl) optionsEl.innerHTML = '';
     super.close();
+    this.restoreFocus_(focusInside);
+  }
+
+  /** Hand focus back to where it was before the box opened, so the keyboard path does not drop to the page body */
+  private restoreFocus_(focusInside: boolean): void {
+    const target = this.returnFocus_;
+    this.returnFocus_ = null;
+    if (!focusInside) return;
+    if (target?.isConnected && !target.hasAttribute('disabled')) target.focus({ preventScroll: true });
+    else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 
   dispose(): void {
     this.stopEvidencePoll_();
+    document.removeEventListener('keydown', this.boundEscapeHandler_, true);
+    this.isEscapeBound_ = false;
     const bus = EventBus.getInstance();
     bus.off(Events.DECISION_SHOW, this.boundShowHandler_);
     bus.off(Events.DECISION_GRADED, this.boundGradedHandler_);
@@ -303,7 +381,7 @@ export class DecisionModal extends DraggableBox {
     this.boxEl.style.maxHeight = '';
     this.boxEl.style.height = '';
     const top = parseFloat(this.boxEl.style.top) || 0;
-    this.boxEl.style.top = `${clampBoxTop(top, this.boxEl.offsetHeight, displayViewport().height, window.scrollY)}px`;
+    this.boxEl.style.top = `${clampBoxTop(top, this.boxEl.offsetHeight, displayViewport().height, window.scrollY, DecisionModal.EDGE_MARGIN_PX_)}px`;
   }
 
   /** Scroll the box's own content scroller (never the page) so `target` ends inside it */

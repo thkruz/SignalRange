@@ -62,7 +62,7 @@ export const cobalt4Satellite = new OrbitalSatellite(
       noradId: 90042,
       frequency: 8125e6 as RfFrequency,
       polarization: 'H',
-      power: 83.2 as dBm, // the service uplinker's EIRP (the "S" in J/S; phase 19.3 migration: was 6 dBm at the transponder input, same 12.5 dBW downlink)
+      power: 83.2 as dBm, // the service uplinker's EIRP (the "S" in J/S; phase 19.3 migration: was 6 dBm at the transponder input; the downlink EIRP is set by the TP-X1 gain, see CCS_X_BAND_TRANSPONDER)
       bandwidth: 5e6 as Hertz,
       modulation: 'QPSK' as ModulationType,
       fec: '3/4' as FECType,

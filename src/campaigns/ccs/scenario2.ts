@@ -61,8 +61,8 @@ export const ccsScenario2Data: ScenarioData = {
   subtitle: 'Hold the Blackout Through a String Trip',
   duration: '25-35 min',
   missionType: 'Contingency Operations',
-  description: `Second night on COBALT-4. The tasking order wants the adversary's X-band service link denied for the full window, and the crew chief has left you a warning: the JAM-A exciter has a thermal history, the tent swapped its fan yesterday, and nobody trusts it yet. JAM-B is the spare. Both strings drive the same amplifier.
-  <br/><br/>Bring the monitor aperture onto the bird, key the primary, and drive the link to DENIED. Then hold it. When a string trips, read the panel before you touch anything: work out which module actually failed, keep the amplifier up, change strings, and restore the effect before the adversary's link comes back. Expect more than one trip. The friendly MILSATCOM band at 8175-8225 MHz is protected the whole shift - radiate into it and the mission is over.`,
+  description: `Second night on COBALT-4. The tasking order wants the adversary's X-band service link denied for the full window, and the crew chief has passed you a warning: the JAM-A exciter has a thermal history, the tent swapped its fan yesterday, and nobody trusts it yet. JAM-B is the spare. Both strings drive the same amplifier.
+  <br/><br/>Bring the monitor aperture onto the bird, key the primary, and drive the link to DENIED. Then hold it. When a string trips, read the TX Chain tab before you touch anything: work out what actually failed and restore the effect before the adversary's link comes back. Expect more than one trip. The friendly MILSATCOM band at 8175-8225 MHz is protected the whole shift - radiate into it and the mission is over.`,
   equipment: [
     '5-metre X-band Jam Antenna',
     '3-metre X-band Look-through Monitor',
@@ -117,12 +117,19 @@ export const ccsScenario2Data: ScenarioData = {
       },
     ],
   },
+  dialogClips: {
+    intro: {
+      character: Character.NOTICE,
+      audioUrl: '',
+      text: '<p>SANDSTORM shift notice. The ACU tabs point each dish and stage your entries until you press APPLY. The TX Chain tab holds the HPA and the two exciters: TX 1 is JAM-A and TX 2 is JAM-B, each keyed with its Transmit switch under Status & Control. EA Assessment shows whether the target link is denied.</p><p>Expect equipment trouble tonight, and read the panel before you act. Each recovery has a countdown, and a missed countdown costs points but the mission goes on.</p>',
+    },
+  },
   objectives: [
     {
       id: 'acknowledge-tasking',
       nice: ['K0645', 'K0737'],
       title: 'Acknowledge the Tasking Order',
-      description: 'Open the shift package and confirm the rules of engagement for the window. The protected band is armed from the moment you radiate.',
+      description: 'Open the shift package and read the rules of engagement for the window. The protected band is armed from the moment you radiate.',
       groundStation: 'SS-01',
       conditions: [
         {
@@ -160,7 +167,7 @@ export const ccsScenario2Data: ScenarioData = {
       nice: ['S0421', 'K1032'],
       title: 'Coordinate the Apertures',
       description:
-        "The jam antenna is already trained on COBALT-4. The monitor aperture was stowed for last night's wind hold - slew it back onto the bird (azimuth 175, elevation 50) so you have look-through for the whole window.",
+        "The jam antenna is already trained on COBALT-4. The monitor aperture was stowed for last night's wind hold - slew it back onto the bird (azimuth 175, elevation 50) so you have look-through for the whole window. On the ACU: X-Band 3m tab, step the values, then press APPLY. Nothing moves until you apply.",
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['acknowledge-tasking'],
       conditions: [
@@ -172,7 +179,8 @@ export const ccsScenario2Data: ScenarioData = {
         },
         {
           type: 'antenna-position',
-          description: 'Monitor Antenna on Target',
+          description: 'Monitor Antenna on Target (ACU: X-Band 3m tab, then APPLY)',
+          hint: 'Use the Az and El step buttons on the ACU: X-Band 3m tab to stage 175 and 50, then press APPLY. Nothing moves until you press APPLY.',
           params: { equipmentIndex: 1, azimuth: 175, elevation: 50, tolerance: 3 },
           mustMaintain: true,
         },
@@ -264,15 +272,16 @@ export const ccsScenario2Data: ScenarioData = {
     {
       id: 'failover-backup',
       nice: ['T0081', 'S0582', 'S0421'],
-      title: 'Diagnose and Fail Over',
+      title: 'Diagnose the Trip',
       description:
-        'Read the panel before you act: which module tripped? Keep the amplifier up, select the backup string (JAM-B, modem 2), key it, and restore DENIED before the adversary link recovers.',
+        'Read the TX Chain tab before you act: which module tripped, and what brings the effect back? Restore DENIED before the adversary link recovers. Do it within 1:30 to keep every point: after that you lose 5. You have 3:00, and if the timer runs out you lose 10 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['detect-first-trip'],
       timeLimitSeconds: 180,
       timerStartTrigger: 'on-activate',
       timePenalty: {
         elapsedTimeThreshold: 90,
+        sinceActivation: true,
         pointsDeducted: 5,
         message: 'The adversary link was back up for over ninety seconds before you restored the effect.',
       },
@@ -299,19 +308,19 @@ export const ccsScenario2Data: ScenarioData = {
         },
         {
           type: 'hpa-enabled',
-          description: 'Jam HPA Still Enabled',
+          description: 'HPA State Checked',
           params: { equipmentIndex: 0 },
           mustMaintain: false,
         },
         {
           type: 'tx-active-modem',
-          description: 'Backup String (JAM-B, Modem 2) Selected',
+          description: 'Jam String Selected (TX Chain tab)',
           params: { modemNumber: 2 },
           mustMaintain: false,
         },
         {
           type: 'tx-modem-transmitting',
-          description: 'JAM-B Keyed',
+          description: 'Jam String Keyed',
           params: { modemNumber: 2 },
           mustMaintain: false,
         },
@@ -328,8 +337,8 @@ export const ccsScenario2Data: ScenarioData = {
     {
       id: 'hold-backup',
       nice: ['T0153', 'K0740'],
-      title: 'Hold on the Backup',
-      description: 'JAM-B is carrying the effect on an amplifier that has been hot for ten minutes. Hold J/S at or above 6 dB for another two continuous minutes.',
+      title: 'Keep the Link Denied',
+      description: 'The effect is back. Hold J/S at or above 6 dB for another two continuous minutes.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['failover-backup'],
       conditions: [
@@ -355,13 +364,13 @@ export const ccsScenario2Data: ScenarioData = {
       id: 'detect-second-trip',
       nice: ['S0648', 'T0081'],
       title: 'Second Trip',
-      description: 'Stay on the assessment. If the backup string (JAM-B, modem 2) drops as well, you are out of spare exciters - and the window is not over.',
+      description: 'Stay on the EA Assessment tab. If the string now carrying the effect drops as well, the window is not over.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['hold-backup'],
       conditions: [
         {
           type: 'tx-modem-not-transmitting',
-          description: 'JAM-B (Modem 2) Down',
+          description: 'Second String Down',
           params: { modemNumber: 2 },
           mustMaintain: false,
         },
@@ -372,15 +381,16 @@ export const ccsScenario2Data: ScenarioData = {
     {
       id: 'recover-string',
       nice: ['S0582', 'S0421'],
-      title: 'Reset a String and Recover',
+      title: 'Recover the Effect',
       description:
-        'Both exciters have tripped once. A tripped exciter stays latched until you run its FAULT RESET with the string un-keyed. Select a cooled string, clear its fault, key it, and restore DENIED.',
+        'Both strings are now down. On the TX Chain tab, work out what clears the fault, then restore DENIED. Do it within 1:15 to keep every point: after that you lose 5. You have 2:30, and if the timer runs out you lose 8 points, but the objective stays open and you can still finish it.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['detect-second-trip'],
       timeLimitSeconds: 150,
       timerStartTrigger: 'on-activate',
       timePenalty: {
         elapsedTimeThreshold: 75,
+        sinceActivation: true,
         pointsDeducted: 5,
         message: 'The adversary link recovered for over seventy-five seconds during the second lapse.',
       },
@@ -407,7 +417,7 @@ export const ccsScenario2Data: ScenarioData = {
         },
         {
           type: 'hpa-enabled',
-          description: 'Jam HPA Still Enabled',
+          description: 'HPA State Checked',
           params: { equipmentIndex: 0 },
           mustMaintain: false,
         },
@@ -456,7 +466,7 @@ export const ccsScenario2Data: ScenarioData = {
       id: 'cease-fire',
       nice: ['K0645', 'S0421'],
       title: 'Cease Fire',
-      description: 'Recall received. Stand the chain down in order: disable the HPA, then un-key the exciter, and confirm nothing is radiating.',
+      description: 'Recall received. Stand the chain down in order: disable the HPA, then un-key the exciter, and check that nothing is radiating.',
       groundStation: 'SS-01',
       isOptional: true,
       prerequisiteObjectiveIds: ['hold-to-recall'],
@@ -469,7 +479,7 @@ export const ccsScenario2Data: ScenarioData = {
         },
         {
           type: 'tx-modem-not-transmitting',
-          description: 'Active Jam String Un-keyed',
+          description: 'Active Jam String Not Radiating',
           mustMaintain: true,
         },
       ],

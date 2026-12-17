@@ -6,11 +6,12 @@
  */
 
 import { vi } from 'vitest';
+import { slantPathGasAttenuationP676Annex1 } from '../../lib/rftk/src';
 import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore } from '../../src/equipment/antenna/antenna-core';
 import { LinkBudgetManager } from '../../src/link-budget/link-budget-manager';
 import { annualRainLossDb, specificRainDbPerKm } from '../../src/simulation/rain-loss';
-import { expectWithinAbs, expectWithinRel, fsplDb, readItuCsv, referenceCase } from './reference-helpers';
+import { expectWithinAbs, expectWithinRel, fsplDb, loadP676LinesOrNull, readItuCsv, referenceCase } from './reference-helpers';
 
 vi.mock('../../src/simulation/simulation-manager', () => ({
   SimulationManager: {
@@ -143,14 +144,27 @@ describe('P.618-14 annual rain attenuation, section 2.2.1.1', () => {
 describe('ITU-R P.676-13 gaseous attenuation', () => {
   const rows = readItuCsv('ITURP676-13_A_gas.csv');
 
-  // Each validation case defines its own surface water-vapour density, so the station carries it. The cases also vary
-  // P and T, which the P.835 profile of Annex 1 does not take; with the case rho alone the model differs from the
-  // published values by up to 0.05 dB (D:/code/tmp/gas/RESULT.md), inside the 0.1 dB limit. The cases give no station
-  // height, so the station is at sea level.
-  referenceCase(`slant-path A_gas within 0.1 dB on all ${rows.length} validation cases (38-40 GHz, el 45 deg)`, undefined, () => {
+  // The validation cases sit at 38-40 GHz, above the engine's precomputed gas table (1-31 GHz, DEV-PROP-03), so this
+  // checks rftk's Annex 1 directly with the private line tables; the table itself is checked against rftk in
+  // src/private/app/test/gas-table.private.test.ts. Each case defines its own surface water-vapour density. The cases
+  // also vary P and T, which the P.835 profile of Annex 1 does not take; with the case rho alone the model differs from
+  // the published values by up to 0.05 dB, inside the 0.1 dB limit. The cases give no station height: sea level.
+  it.skipIf(loadP676LinesOrNull() === undefined)(`rftk Annex 1 A_gas within 0.1 dB on all ${rows.length} validation cases (38-40 GHz, el 45 deg)`, () => {
+    const lines = loadP676LinesOrNull();
+    if (lines === undefined) {
+      return;
+    }
     for (const row of rows) {
-      antenna.attachStationLocation(0, 0, 0, row.rho);
-      expectWithinAbs(antenna.gas(row.f * 1e9, row.el), row.A_gas, 0.1);
+      const gas = slantPathGasAttenuationP676Annex1({
+        lines,
+        frequencyGHz: row.f,
+        elevationDeg: row.el,
+        lowerHeightKm: 0,
+        upperHeightKm: 100,
+        surfaceWaterVapourDensityGm3: row.rho,
+        layering: 'scaled',
+      }).attenuationDb;
+      expectWithinAbs(gas, row.A_gas, 0.1);
     }
   });
 });

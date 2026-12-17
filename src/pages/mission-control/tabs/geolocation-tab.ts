@@ -30,6 +30,8 @@ export class GeolocationTab extends BaseElement {
   private readonly domCache_ = new Map<string, HTMLElement>();
 
   private lastSyncTime_ = 0;
+  /** COMPUTE FIX was pressed and the solver returned nothing */
+  private solveFailed_ = false;
 
   constructor(containerId: string) {
     super();
@@ -151,7 +153,7 @@ export class GeolocationTab extends BaseElement {
             <div class="card">
               <div class="card-header d-flex justify-content-between align-items-center">
                 <h3 class="card-title">Emitter Fix</h3>
-                <span id="geo-fix-summary" class="font-monospace small text-muted">No fix computed</span>
+                <span id="geo-fix-summary" class="font-monospace small text-muted">No fix yet. Capture, then press COMPUTE FIX</span>
               </div>
               <div class="card-body text-center">
                 <div id="geo-map-mount" class="geo-map-mount">${this.map_.outerHtml}</div>
@@ -204,12 +206,16 @@ export class GeolocationTab extends BaseElement {
       this.syncDomWithState_();
     });
     this.cache_('geo-compute-btn')?.addEventListener('click', () => {
+      // With no captures for the selected pair there is nothing that failed to solve; keep "No fix yet"
+      const hasCaptures = this.core_.pairMeasurements.length > 0;
       this.core_.computeFix();
+      this.solveFailed_ = hasCaptures && this.core_.state.fix === null;
       this.syncDomWithState_();
       this.renderMap_();
     });
     this.cache_('geo-clear-btn')?.addEventListener('click', () => {
       this.core_.clearMeasurements();
+      this.solveFailed_ = false;
       this.syncDomWithState_();
       this.renderMap_();
     });
@@ -323,10 +329,11 @@ export class GeolocationTab extends BaseElement {
       return;
     }
     if (!state.fix) {
-      summary.textContent = 'No fix computed';
+      summary.textContent = this.solveFailed_ ? 'No fix. Those captures will not solve. Capture again, then press COMPUTE FIX' : 'No fix yet. Capture, then press COMPUTE FIX';
       return;
     }
 
+    this.solveFailed_ = false;
     const ellipse = state.fix.errorEllipse;
     const ellipseText = ellipse ? ` · ±${ellipse.semiMajorKm.toFixed(0)}×${ellipse.semiMinorKm.toFixed(0)} km (95%)` : ' · geometry singular';
     summary.textContent = `${state.fix.lat.toFixed(3)}°, ${state.fix.lon.toFixed(3)}°${ellipseText}`;

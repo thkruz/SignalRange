@@ -619,6 +619,12 @@ export interface TimePenalty {
   pointsDeducted: number;
   /** Optional message explaining the deduction */
   message?: string;
+  /**
+   * Measure the threshold from the moment the objective's countdown started (needs
+   * `timeLimitSeconds`), not from the scenario start. Skipped once the countdown has expired,
+   * because the timeout penalty already applied.
+   */
+  sinceActivation?: boolean;
 }
 
 /**

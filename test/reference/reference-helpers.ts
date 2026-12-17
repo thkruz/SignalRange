@@ -13,6 +13,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import type { P676LineTables } from '../../lib/rftk/src';
+import { readP676LineTables } from '../../lib/rftk/src/node/itu-tables-node';
 
 export const REFERENCE_DATA_DIR = resolve(__dirname, 'data');
 
@@ -74,4 +76,20 @@ export function expectWithinRel(actual: number, expected: number, relTol: number
 /** Assert `actual` is within `absTol` of `expected`. */
 export function expectWithinAbs(actual: number, expected: number, absTol: number): void {
   expect(Math.abs(actual - expected), `${actual} vs ${expected}`).toBeLessThanOrEqual(absTol);
+}
+
+/**
+ * The P.676-13 Annex 1 line tables, read from the private validation data (`RFTK_PRIVATE_DATA`). rftk takes them as
+ * caller input since b87ae3c, and the engine no longer holds them (it reads the precomputed gas table). Returns
+ * undefined when the data is absent; `RFTK_REQUIRE_PRIVATE=1` turns that into an error.
+ */
+export function loadP676LinesOrNull(): P676LineTables | undefined {
+  const dir = process.env.RFTK_PRIVATE_DATA;
+  if (dir === undefined || dir === '') {
+    if (process.env.RFTK_REQUIRE_PRIVATE === '1') {
+      throw new Error('RFTK_REQUIRE_PRIVATE=1 but RFTK_PRIVATE_DATA is not set');
+    }
+    return undefined;
+  }
+  return readP676LineTables(resolve(dir, 'runtime', 'p676-13-annex1-lines.json'));
 }

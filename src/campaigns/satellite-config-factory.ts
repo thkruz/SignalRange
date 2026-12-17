@@ -2,6 +2,7 @@ import type { GroundStationConfig } from '@app/assets/ground-station/ground-stat
 import type { Satellite, Transponder } from '@app/equipment/satellite/satellite';
 import { SignalOrigin } from '@app/signal-origin';
 import type { dBi, dBm, FECType, Hertz, IfFrequency, MHz, ModulationType, RfFrequency } from '@app/types';
+import { downconvertIfFrequencyHz, loFrequencyForIfHz } from '@rftk';
 import type { Degrees } from 'ootk';
 import { createRfFrontEnd } from './rf-front-end-factory';
 
@@ -117,9 +118,8 @@ function getTransponder(satellite: Satellite, transponderId: string): Transponde
  * @returns BUC LO frequency in MHz
  */
 function calculateBucLo(uplinkCenterHz: number): MHz {
-  const uplinkCenterMhz = uplinkCenterHz / 1e6;
   // Target IF around 1100 MHz (middle of 950-1500 MHz range)
-  const bucLo = Math.round(uplinkCenterMhz + DEFAULTS.targetIfCenter);
+  const bucLo = Math.round(loFrequencyForIfHz({ rfHz: uplinkCenterHz, ifHz: DEFAULTS.targetIfCenter * 1e6, injection: 'high' }) / 1e6);
   return bucLo as MHz;
 }
 
@@ -132,8 +132,7 @@ function calculateBucLo(uplinkCenterHz: number): MHz {
  * @returns IF frequency in MHz
  */
 function calculateIfFrequency(rfHz: number, loMhz: MHz): number {
-  const rfMhz = rfHz / 1e6;
-  return loMhz - rfMhz;
+  return downconvertIfFrequencyHz({ rfHz, loHz: loMhz * 1e6 }) / 1e6;
 }
 
 /**

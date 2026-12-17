@@ -2,7 +2,7 @@ import { PHASE_NOISE_CORNER_HZ } from '@app/equipment/rf-front-end/lo-reference'
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { Rng, RngStream } from '@app/simulation/rng';
 import { Hertz } from '@app/types';
-import { dbToPowerRatio, erfc } from '@rftk';
+import { dbToPowerRatio, phaseNoiseProfileLevelDbcHz, standardNormalCdf } from '@rftk';
 import { RealTimeSpectrumAnalyzer } from './real-time-spectrum-analyzer';
 
 /**
@@ -154,13 +154,25 @@ export class SpectrumDataProcessor {
     }
     const l0 = Number.isNaN(plateauDbcHz) ? Number.NaN : dbToPowerRatio(plateauDbcHz);
     const enbw = this.specA.noiseBandwidthHz;
+    // Plateau L0 to the corner (game model, DEV-RF-08), then -20 dB/decade out to the farthest offset in view
+    const farHz = Math.max(Math.abs(this.minFreq - centreHz), Math.abs(this.maxFreq - centreHz)) - halfBandwidthHz;
+    const profile =
+      Number.isFinite(plateauDbcHz) && farHz > PHASE_NOISE_CORNER_HZ
+        ? [
+            { offsetHz: PHASE_NOISE_CORNER_HZ, levelDbcHz: plateauDbcHz },
+            { offsetHz: farHz, levelDbcHz: plateauDbcHz - 20 * Math.log10(farHz / PHASE_NOISE_CORNER_HZ) },
+          ]
+        : null;
     for (let x = 0; x < this.width; x++) {
       const f = this.minFreq + (x + 0.5) * hzPerPixel;
       const offset = Math.abs(f - centreHz) - halfBandwidthHz;
       if (offset <= 0) {
         continue;
       }
-      const l = offset <= PHASE_NOISE_CORNER_HZ ? l0 : l0 * (PHASE_NOISE_CORNER_HZ / offset) ** 2;
+      let l = l0;
+      if (offset > PHASE_NOISE_CORNER_HZ) {
+        l = profile ? dbToPowerRatio(phaseNoiseProfileLevelDbcHz({ points: profile, offsetHz: Math.min(offset, farHz) })) : l0 * (PHASE_NOISE_CORNER_HZ / offset) ** 2;
+      }
       this.signalMw_[x] += powerMw * l * enbw;
     }
   }
@@ -178,14 +190,9 @@ export class SpectrumDataProcessor {
       return powerMw * (sigmaRbw / sigma) * Math.exp(-(d * d) / (2 * sigma * sigma));
     }
     const half = symbolRate / 2;
-    const fraction = SpectrumDataProcessor.normalCdf_((d + half) / sigma) - SpectrumDataProcessor.normalCdf_((d - half) / sigma);
+    const fraction = standardNormalCdf((d + half) / sigma) - standardNormalCdf((d - half) / sigma);
 
     return (powerMw / symbolRate) * sigmaRbw * Math.sqrt(2 * Math.PI) * fraction;
-  }
-
-  /** Standard normal CDF via the rftk erfc (series and continued fraction, below 1e-13 error) */
-  private static normalCdf_(z: number): number {
-    return 0.5 * erfc(-z / Math.SQRT2);
   }
 
   /**

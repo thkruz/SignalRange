@@ -19,7 +19,7 @@ import type { Satellite } from '@app/equipment/satellite/satellite';
 import { noiseFigureToK } from '@app/simulation/noise-model';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import type { Hertz, RfSignal } from '@app/types';
-import { phasedArrayScanLossDb } from '@rftk';
+import { dishMainLobeGainDbi, phasedArrayScanLossDb, phasedArrayScannedBeamwidthDeg } from '@rftk';
 import type { Degrees } from 'ootk';
 import { type BeamMode, BeamScheduler, type BeamSchedulerConfig, type LinkDropRecord, type LockResult, type SchedulerSnapshot, type SkySource } from './beam-scheduler';
 import { ExclusionZoneSet, GeoArcExclusionZone } from './exclusion-zones';
@@ -183,14 +183,24 @@ export class PhasedArrayCore extends AntennaCore {
   protected override beamwidth3dB_deg_(f_Hz: number): number {
     const theta = Math.min(this.scanAngleDeg, this.arrayConfig_.maxScanDeg);
 
-    return super.beamwidth3dB_deg_(f_Hz) / Math.max(MIN_COS_SCAN, Math.cos((theta * Math.PI) / 180));
+    const broadside = super.beamwidth3dB_deg_(f_Hz);
+
+    // Floor the cosine locally (rftk throws at +-90 deg); keep the plain quotient where rftk would throw on its inputs
+    if (!Number.isFinite(theta) || !(broadside > 0) || Math.abs(theta) > 90) return broadside / Math.max(MIN_COS_SCAN, Math.cos((theta * Math.PI) / 180));
+    const flooredDeg = Math.cos((theta * Math.PI) / 180) < MIN_COS_SCAN ? (Math.acos(MIN_COS_SCAN) * 180) / Math.PI : theta;
+
+    return phasedArrayScannedBeamwidthDeg({ broadsideBeamwidthDeg: broadside, scanAngleDeg: flooredDeg });
   }
 
   /** Main lobe from the scanned peak, then a flat floor relative to that peak (no S.580 envelope). */
   protected override patternGain_dBi_(theta_deg: number, f_Hz: number): number {
     const peak = this.antennaGain_dBi(f_Hz as Hertz);
     const bw = this.beamwidth3dB_deg_(f_Hz);
-    const mainLobe = peak - 12 * (theta_deg / bw) ** 2;
+    // rftk throws on a non-finite peak or non-positive beamwidth; keep the plain parabola there
+    const mainLobe =
+      Number.isFinite(peak) && bw > 0 && Number.isFinite(theta_deg)
+        ? dishMainLobeGainDbi({ peakGainDbi: peak, offAxisDeg: Math.abs(theta_deg), beamwidthDeg: bw })
+        : peak - 12 * (theta_deg / bw) ** 2;
 
     return Math.min(peak, Math.max(mainLobe, peak + this.arrayConfig_.sidelobeFloor_dBc));
   }

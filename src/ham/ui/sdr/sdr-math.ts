@@ -5,6 +5,8 @@
  * No DOM: everything here runs in vitest.
  */
 
+import { sMeterFromDbm } from '@rftk';
+
 /** The frequency range the spectrum shows */
 export interface SdrView {
   /** Display centre, Hz */
@@ -173,15 +175,16 @@ export class WaterfallHistory {
 
 /** S-units for a VHF/UHF receiver (S9 = -93 dBm, 6 dB per S-unit; IARU Region 1 recommendation) */
 export function sUnits(dbm: number): string {
-  const s9 = -93;
-  if (dbm >= s9) {
-    const over = Math.round((dbm - s9) / 10) * 10;
+  // rftk throws on a non-finite level; the S-meter text for those keeps the old arithmetic
+  if (!Number.isFinite(dbm)) return dbm > 0 ? 'S9+Infinity' : dbm < 0 ? 'S0' : 'SNaN';
+  const m = sMeterFromDbm({ powerDbm: dbm, band: 'vhf' });
+  if (m.dbOverS9 > 0 || m.sUnits >= 9) {
+    const over = Math.round(m.dbOverS9 / 10) * 10;
 
     return over > 0 ? `S9+${over}` : 'S9';
   }
-  const s = Math.max(0, 9 - Math.ceil((s9 - dbm) / 6));
 
-  return `S${s}`;
+  return `S${Math.max(0, Math.floor(m.sUnits))}`;
 }
 
 /** Bottom of the display scale for a noise floor (dBm per bin): 10 dB of room below it, on a 5 dB grid so it does not jitter */

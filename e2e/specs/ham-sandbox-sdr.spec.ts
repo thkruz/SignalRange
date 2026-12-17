@@ -46,6 +46,9 @@ test('sandbox opens the newer SDR program on a ready bench', async ({ page }) =>
   await page.getByTestId('ham-sdr-sdr-freq-input').fill('146.52');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();
   await expect(spectrum).toHaveAttribute('aria-valuenow', '146.52');
+  // Change mode
+  await page.getByTestId('ham-sdr-sdr-mode-AM').click();
+  await expect(page.getByTestId('ham-sdr-sdr-mode-AM')).toHaveClass(/is-active/u);
   await shot('3-tuned');
 
   // Trace and waterfall controls, with Colour map and Pause inside the left column without scrolling

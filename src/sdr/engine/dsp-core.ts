@@ -9,6 +9,7 @@
  */
 import { ChannelReceiver, DEFAULT_BANDWIDTH_HZ, type DemodMode } from '@rftk/demod';
 import type { WasmBackend, WasmPipeline } from '@rftk/dsp-wasm';
+import { FmToneSource } from '@rftk/signal-synth';
 import { CostHistogram, channelFilterTaps, channelHalfWidthHz } from './engine-math';
 import {
   AUDIO_RATE_HZ,
@@ -16,8 +17,11 @@ import {
   type BlockMessage,
   CHANNEL_RATE_HZ,
   type ChannelStatus,
+  DEFAULT_SCENE,
   type DspEvent,
   type DspStats,
+  type SceneSettings,
+  type SceneStatus,
   SPECTRUM_FFT,
   type VfoSettings,
   ZOOM_FFT,
@@ -29,6 +33,21 @@ const POST_INTERVAL_MS = 16;
 export const CHANNEL_TAPS = 161;
 /** The tuned channel must fit inside this distance of the first conversion's centre, Hz. */
 export const COARSE_SPAN_HZ = 110_000;
+/** A simulated station must fit inside this fraction of the sampled band. */
+const SCENE_USABLE_FRACTION = 0.98;
+/** The radio's noise floor is re-measured on every this-many spectra (about twice a second). */
+const FLOOR_EVERY_POSTS = 30;
+const INT8_SCALE = 1 / 128;
+/**
+ * Simulated front-end noise when the radio's contribution is off. Its level follows the floor last measured from the
+ * radio's own samples; before any measurement it is this, dB relative to full scale over the whole sampled band
+ * (measured on the HackRF at 8 MS/s with the amplifier off: about -49).
+ */
+const SIM_NOISE_DEFAULT_DBFS = -49;
+/** RMS of the sum of two uniform 16-bit values, which the noise generator makes. */
+const SIM_NOISE_UNIT_RMS = 65536 / Math.sqrt(6);
+/** Noise bandwidth of the Hann window, in bins: turns a per-bin floor into total noise power. */
+const HANN_NOISE_BINS = 1.5;
 /** The channel filter is flat to 110 kHz and 1 dB down near 125 kHz: the zoom spectrum is trusted this far out. */
 export const ZOOM_USABLE_HALF_HZ = 125_000;
 
@@ -84,6 +103,17 @@ export class DspCore {
   private readonly costSpectrum_ = new CostHistogram();
   private readonly costChannel_ = new CostHistogram();
   private readonly costDemod_ = new CostHistogram();
+  private readonly costCompose_ = new CostHistogram();
+
+  // Scene: the composite stream is the radio's samples as floats plus every enabled simulated station
+  private scene_: SceneSettings = DEFAULT_SCENE;
+  private readonly sources_ = new Map<string, { source: FmToneSource; key: string }>();
+  private readonly sceneReasons_ = new Map<string, string>();
+  private composite_ = new Float32Array(0);
+  /** Noise floor of the radio's own stream over the whole sampled band, dBFS: from the median spectrum bin, radio on. */
+  private floorDbfs_ = SIM_NOISE_DEFAULT_DBFS;
+  private floorPosts_ = 0;
+  private readonly floorScratch_ = new Float32Array(SPECTRUM_FFT);
 
   resetStats(): void {
     this.blocks_ = 0;
@@ -96,6 +126,7 @@ export class DspCore {
     this.recentres_ = 0;
     this.audioSamplesSent_ = 0;
     this.costTotal_.reset();
+    this.costCompose_.reset();
     this.costSpectrum_.reset();
     this.costChannel_.reset();
     this.costDemod_.reset();
@@ -124,12 +155,14 @@ export class DspCore {
       fractionOfRealTime: this.signalMsSum_ ? this.msSum_ / this.signalMsSum_ : 0,
       blockSignalMs: this.blockSignalMs_,
       total: this.costTotal_.summary(),
+      compose: this.costCompose_.summary(),
       spectrum: this.costSpectrum_.summary(),
       channel: this.costChannel_.summary(),
       demod: this.costDemod_.summary(),
       spectraPosted: this.spectraPosted_,
       indexGaps: this.indexGaps_,
       receiver: this.channelStatus(),
+      scene: this.sceneStatus_(),
     };
   }
 
@@ -175,7 +208,7 @@ export class DspCore {
       this.channel_?.dispose();
       this.coarseHz_ = this.vfo_.frequencyHz;
       this.channel_ = this.backend_.createPipeline({
-        format: 'cs8',
+        format: 'cf32',
         sampleRateHz: this.sampleRateHz_,
         // Mixing by minus the offset brings the wanted frequency to zero
         mixHz: -(this.coarseHz_ - this.centerFrequencyHz_),
@@ -222,7 +255,7 @@ export class DspCore {
       return;
     }
     this.pipeline_ = this.backend_.createPipeline({
-      format: 'cs8',
+      format: 'cf32',
       sampleRateHz: rate,
       mixHz: 0,
       taps: [1],
@@ -295,6 +328,17 @@ export class DspCore {
       this.accN_ = 0;
       this.lastPostAt_ = now;
       this.spectraPosted_++;
+      if (this.scene_.hardwareEnabled && this.floorPosts_++ % FLOOR_EVERY_POSTS === 0) {
+        // The median bin is noise in any band that is not mostly signal. Per-bin noise times the bin count, over the
+        // window's noise bandwidth, is the total noise power
+        this.floorScratch_.set(out);
+        this.floorScratch_.sort();
+        const median = this.floorScratch_[SPECTRUM_FFT >> 1];
+        if (Number.isFinite(median) && median > -150) {
+          const total = median + 10 * Math.log10(SPECTRUM_FFT / HANN_NOISE_BINS);
+          this.floorDbfs_ = this.floorPosts_ === 1 ? total : this.floorDbfs_ + 0.2 * (total - this.floorDbfs_);
+        }
+      }
       this.out_.spectrum({
         type: 'spectrum',
         seq: ++this.spectrumSeq_,
@@ -316,7 +360,7 @@ export class DspCore {
       this.indexGaps_++;
     }
     this.expectedNext_ = start + BigInt(samples);
-    const bytes = new Uint8Array(m.buffer, m.byteOffset, m.bytes & ~1);
+    const raw = new Uint8Array(m.buffer, m.byteOffset, m.bytes & ~1);
     if (brokenHere) {
       // The stream is broken immediately before this block: nothing may be averaged or filtered across the break.
       // A break the radio reported after the fact (position unknown) is recorded by the page and changes nothing here:
@@ -326,6 +370,8 @@ export class DspCore {
       this.receiver_?.reset();
       this.audioBreak_ = true;
     }
+    const bytes = this.compose_(raw, start);
+    const tc = this.out_.now();
     this.runSpectrum(bytes, start, t0);
     const t1 = this.out_.now();
     let t2 = t1;
@@ -367,7 +413,8 @@ export class DspCore {
       this.lateBlocks_++;
     }
     this.costTotal_.add(ms);
-    this.costSpectrum_.add(t1 - t0);
+    this.costCompose_.add(tc - t0);
+    this.costSpectrum_.add(t1 - tc);
     this.costChannel_.add(t2 - t1);
     this.costDemod_.add(t3 - t2);
   }
@@ -376,6 +423,102 @@ export class DspCore {
     private readonly backend_: WasmBackend,
     private readonly out_: DspOutputs
   ) {}
+
+  /** Sets who contributes to the stream. Takes effect at the next block; nothing is restarted. */
+  setScene(scene: SceneSettings): void {
+    this.scene_ = scene;
+    this.applyScene_();
+  }
+
+  /** Places each simulated station at its offset from the current centre; called when the scene or the centre changes. */
+  private applyScene_(): void {
+    const fs = this.sampleRateHz_;
+    const seen = new Set<string>();
+    this.sceneReasons_.clear();
+    for (const t of this.scene_.transmitters) {
+      seen.add(t.id);
+      if (!t.enabled) {
+        this.sceneReasons_.set(t.id, 'Switched off.');
+        continue;
+      }
+      if (!fs) {
+        this.sceneReasons_.set(t.id, 'The receiver is not running.');
+        continue;
+      }
+      const offsetHz = Math.round(t.frequencyHz - this.centerFrequencyHz_);
+      const toneHz = Math.max(1, Math.round(t.toneHz));
+      // Carson's rule: the station must lie wholly inside the sampled band, or it would fold back into it
+      if (Math.abs(offsetHz) + t.deviationHz + toneHz > (fs / 2) * SCENE_USABLE_FRACTION) {
+        this.sceneReasons_.set(t.id, 'Outside the band being received.');
+        continue;
+      }
+      const amplitude = 10 ** (t.levelDbfs / 20);
+      const key = `${fs}|${t.deviationHz}|${toneHz}`;
+      const have = this.sources_.get(t.id);
+      if (have && have.key === key) {
+        have.source.setOffsetHz(offsetHz);
+        have.source.setAmplitude(amplitude);
+      } else {
+        this.sources_.set(t.id, { key, source: new FmToneSource({ sampleRateHz: fs, offsetHz, deviationHz: t.deviationHz, toneHz, amplitude }) });
+      }
+    }
+    for (const id of [...this.sources_.keys()]) {
+      if (!seen.has(id) || this.sceneReasons_.has(id)) {
+        this.sources_.delete(id);
+      }
+    }
+  }
+
+  private sceneStatus_(): SceneStatus {
+    return {
+      hardwareEnabled: this.scene_.hardwareEnabled,
+      transmitters: this.scene_.transmitters.map((t) => ({
+        id: t.id,
+        enabled: t.enabled,
+        rendering: this.sources_.has(t.id),
+        reason: this.sceneReasons_.get(t.id) ?? '',
+        frequencyHz: t.frequencyHz,
+        levelDbfs: t.levelDbfs,
+      })),
+    };
+  }
+
+  /**
+   * Builds the composite stream for one block: the radio's 8-bit samples as full-scale floats (or simulated front-end
+   * noise when the radio's contribution is off) plus each simulated station at its place in scene time.
+   */
+  private compose_(bytes: Uint8Array, start: bigint): Uint8Array {
+    const n = bytes.length;
+    if (this.composite_.length !== n) {
+      this.composite_ = new Float32Array(n);
+    }
+    const out = this.composite_;
+    if (this.scene_.hardwareEnabled) {
+      const src = new Int8Array(bytes.buffer, bytes.byteOffset, n);
+      for (let i = 0; i < n; i++) {
+        out[i] = src[i] * INT8_SCALE;
+      }
+    } else {
+      // Seeded by the sample index, so the noise too is a function of scene time
+      // Total noise power is split evenly between the two components
+      const scale = Math.sqrt(10 ** (this.floorDbfs_ / 10) / 2) / SIM_NOISE_UNIT_RMS;
+      let x = (Number(start & 0x7fffffffn) ^ 0x9e3779b9) | 1;
+      for (let i = 0; i < n; i++) {
+        x ^= x << 13;
+        x ^= x >>> 17;
+        x ^= x << 5;
+        const a = (x & 0xffff) - 32768;
+        const b = ((x >>> 16) & 0xffff) - 32768;
+        // Sum of two uniform values: triangular, close enough to the radio's own floor for a display and a demodulator
+        out[i] = (a + b) * scale;
+      }
+    }
+    for (const { source } of this.sources_.values()) {
+      source.addTo(out, start);
+    }
+
+    return new Uint8Array(out.buffer, out.byteOffset, n * 4);
+  }
 
   setVfo(v: VfoSettings | null): void {
     this.vfo_ = v;
@@ -393,6 +536,7 @@ export class DspCore {
         this.resetStats();
       }
       this.reset(b.sampleRateHz, b.centerFrequencyHz);
+      this.applyScene_();
     } else if (b.type === 'end') {
       this.stopAudio();
     } else {

@@ -11,6 +11,8 @@ import {
   type IoEvent,
   MAX_DISCONTINUITIES_KEPT,
   NO_BREAKS,
+  type SceneSettings,
+  type SceneTransmitter,
   SPECTRUM_FFT,
 } from '@app/sdr/engine/protocol';
 import { describe, expect, it } from 'vitest';
@@ -475,6 +477,21 @@ describe('SdrEngine receiver tuning', () => {
   });
 });
 
+describe('SdrEngine receive filter as shown', () => {
+  it('names the wide filter for broadcast FM and the set filter for everything else', () => {
+    const r = rig();
+    // Broadcast FM: 200 kHz, whatever the narrow filter is set to
+    expect(r.engine.receiveFilterHz('FM', 104.1e6, 15_000)).toBe(200_000);
+    expect(r.engine.receiveFilterHz('FM', 88.1e6, 25_000)).toBe(200_000);
+    // FM outside the broadcast band, and the other modes: as set
+    expect(r.engine.receiveFilterHz('FM', 146.52e6, 15_000)).toBe(15_000);
+    expect(r.engine.receiveFilterHz('AM', 104.1e6, 8000)).toBe(8000);
+    expect(r.engine.receiveFilterHz('USB', 14.2e6, 2700)).toBe(2700);
+    // No filter set: the mode's own default
+    expect(r.engine.receiveFilterHz('FM', 146.52e6, 0)).toBe(12_500);
+  });
+});
+
 describe('SdrEngine audio', () => {
   const withAudio = () => {
     const audio: FakeAudio[] = [];
@@ -650,5 +667,52 @@ describe('summariseContinuity loss classes', () => {
   it('passes the break counts through', () => {
     const breaks = { ...NO_BREAKS, 'hardware-overrun': 2, retune: 1 };
     expect(sum(io({ breaks })).breaks).toEqual(breaks);
+  });
+});
+
+describe('SdrEngine scene', () => {
+  const sceneCommands = (r: { dspW: FakeWorker }): { type: 'scene'; scene: SceneSettings }[] =>
+    r.dspW.sent.filter((m): m is { type: 'scene'; scene: SceneSettings } => (m as { type: string }).type === 'scene');
+  const station: SceneTransmitter = { id: 'sim-fm-1', enabled: true, frequencyHz: 100.5e6, levelDbfs: -40, deviationHz: 30_000, toneHz: 1000 };
+
+  it('starts with the radio alone and tells the DSP worker so once', async () => {
+    const r = rig();
+    await r.run();
+    expect(r.engine.scene).toEqual({ hardwareEnabled: true, transmitters: [] });
+    expect(sceneCommands(r)).toHaveLength(1);
+    expect(sceneCommands(r)[0].scene).toEqual({ hardwareEnabled: true, transmitters: [] });
+    expect(r.engine.diagnostics().scene).toEqual({ hardwareEnabled: true, transmitters: [] });
+  });
+
+  it('switches a contributor with one message to the DSP worker and none to the radio', async () => {
+    const r = rig();
+    await r.run();
+    const radioCommands = r.ioW.commands().length;
+    r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+    r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+    expect(sceneCommands(r)).toHaveLength(2);
+    r.engine.setScene({ hardwareEnabled: false, transmitters: [station] });
+    expect(sceneCommands(r)).toHaveLength(3);
+    expect(sceneCommands(r).at(-1)?.scene).toEqual({ hardwareEnabled: false, transmitters: [station] });
+    // The radio keeps streaming: nothing was said to its worker, and the engine never left the running state
+    expect(r.ioW.commands()).toHaveLength(radioCommands);
+    expect(r.engine.state).toBe('running');
+  });
+
+  it('keeps its own copy, so later changes to the caller object do nothing until set again', async () => {
+    const r = rig();
+    await r.run();
+    const mine = { ...station };
+    r.engine.setScene({ hardwareEnabled: true, transmitters: [mine] });
+    mine.enabled = false;
+    expect(r.engine.scene.transmitters[0].enabled).toBe(true);
+  });
+
+  it('remembers the scene set before the engine started and sends it when the DSP worker is ready', async () => {
+    const r = rig();
+    r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+    expect(sceneCommands(r)).toHaveLength(0);
+    await r.run();
+    expect(sceneCommands(r).at(-1)?.scene.transmitters).toEqual([station]);
   });
 });

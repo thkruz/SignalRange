@@ -208,7 +208,53 @@ export type DspCommand =
   | { type: 'attach'; port: MessagePort }
   | { type: 'init'; wasmBaseUrl: string }
   | { type: 'audio-port'; port: MessagePort | null }
-  | { type: 'vfo'; vfo: VfoSettings };
+  | { type: 'vfo'; vfo: VfoSettings }
+  | { type: 'scene'; scene: SceneSettings };
+
+// ---- scene: what the receiver hears --------------------------------------------------------------------------------
+
+/**
+ * One simulated FM station. It is defined by its place on the air (absolute frequency) and in scene time (the master
+ * sample count), never by the tuning: it is where it is whether or not the receiver is listening, and a hardware
+ * retune does not move it.
+ */
+export interface SceneTransmitter {
+  id: string;
+  enabled: boolean;
+  /** Carrier, Hz absolute. */
+  frequencyHz: number;
+  /** Carrier level in the stream, dB relative to full scale. */
+  levelDbfs: number;
+  /** Peak deviation and modulating tone, Hz. */
+  deviationHz: number;
+  toneHz: number;
+}
+
+/** The contributors to the composite stream. Each switches on and off alone; none restarts the engine. */
+export interface SceneSettings {
+  /**
+   * The radio's (or the test source's) own samples. Off, the master grid keeps running on the radio's clock with its
+   * samples replaced by simulated front-end noise, so simulated stations stay on the same timeline.
+   */
+  hardwareEnabled: boolean;
+  transmitters: SceneTransmitter[];
+}
+
+export const DEFAULT_SCENE: SceneSettings = { hardwareEnabled: true, transmitters: [] };
+
+export interface SceneStatus {
+  hardwareEnabled: boolean;
+  transmitters: {
+    id: string;
+    enabled: boolean;
+    /** True while it is being added to the stream. */
+    rendering: boolean;
+    /** Why it is not, in plain words; empty while rendering. */
+    reason: string;
+    frequencyHz: number;
+    levelDbfs: number;
+  }[];
+}
 
 /** Processing time of one stage per block, ms, since the session started. */
 export interface CostStats {
@@ -228,8 +274,9 @@ export interface DspStats {
   fractionOfRealTime: number;
   /** Signal time in one block, ms: divide a cost by this for its fraction of real time. */
   blockSignalMs: number;
-  /** Whole block, then its parts. */
+  /** Whole block, then its parts. `compose` builds the composite stream: radio samples to float plus the simulated stations. */
   total: CostStats;
+  compose: CostStats;
   spectrum: CostStats;
   channel: CostStats;
   demod: CostStats;
@@ -237,6 +284,7 @@ export interface DspStats {
   /** Gaps between the sample indices of consecutive blocks that no break explained. */
   indexGaps: number;
   receiver: ChannelStatus;
+  scene: SceneStatus;
 }
 
 export interface ChannelStatus {

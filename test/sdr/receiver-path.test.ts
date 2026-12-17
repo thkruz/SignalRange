@@ -15,7 +15,17 @@ import {
   testSignalBlock,
   testSignalTones,
 } from '@app/sdr/engine/engine-math';
-import { AUDIO_RATE_HZ, type AudioMessage, type BlockMessage, CHANNEL_RATE_HZ, type Discontinuity, type DspEvent, type VfoSettings } from '@app/sdr/engine/protocol';
+import {
+  AUDIO_RATE_HZ,
+  type AudioMessage,
+  type BlockMessage,
+  CHANNEL_RATE_HZ,
+  type Discontinuity,
+  type DspEvent,
+  type SceneSettings,
+  type SceneTransmitter,
+  type VfoSettings,
+} from '@app/sdr/engine/protocol';
 import { sinad } from '@rftk/demod';
 import { WasmBackend } from '@rftk/dsp-wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -312,6 +322,196 @@ describe('receive path: 8-bit samples to audio', () => {
       expect(c.max).toBeGreaterThanOrEqual(c.p99);
       expect(c.p99).toBeGreaterThanOrEqual(c.p95);
     }
+  });
+});
+
+describe('hybrid scene: the radio stream plus one simulated FM station', () => {
+  /** An empty frequency of the test signal, 1.5 MHz below its reference. */
+  const SIM_HZ = CENTRE - 1_500_000;
+  const sim = (over: Partial<SceneTransmitter> = {}): SceneTransmitter => ({
+    id: 'sim-fm-1',
+    enabled: true,
+    frequencyHz: SIM_HZ,
+    levelDbfs: -18,
+    deviationHz: 30_000,
+    toneHz: 1000,
+    ...over,
+  });
+  const scene = (hardwareEnabled: boolean, t: SceneTransmitter | null): SceneSettings => ({ hardwareEnabled, transmitters: t ? [t] : [] });
+  const wfm = (frequencyHz: number): VfoSettings => ({ frequencyHz, mode: 'wfm', bandwidthHz: null, enabled: true });
+  /** SINAD of `toneHz` in the audio produced by the last `blocks` blocks. */
+  const heard = (r: Rig, blocks: number, toneHz: number): number => {
+    const parts = r.audio.slice(-blocks);
+    const all = new Float32Array(parts.reduce((a, b) => a + b.length, 0));
+    let o = 0;
+    for (const p of parts) {
+      all.set(p, o);
+      o += p.length;
+    }
+
+    return sinad(all, AUDIO_RATE_HZ, toneHz);
+  };
+
+  it('receives the simulated station through the same receiver, at 40 dB SINAD or better', () => {
+    const r = rig(wfm(SIM_HZ));
+    r.core.setScene(scene(true, sim()));
+    r.run(30);
+    expect(heard(r, 15, 1000)).toBeGreaterThanOrEqual(40);
+    expect(r.core.stats().scene).toEqual({
+      hardwareEnabled: true,
+      transmitters: [{ id: 'sim-fm-1', enabled: true, rendering: true, reason: '', frequencyHz: SIM_HZ, levelDbfs: -18 }],
+    });
+    // It is in the shared spectrum too: a broad signal around its frequency, far above the noise next to it
+    const sp = r.spectra.at(-1);
+    expect(sp).toBeDefined();
+    if (sp) {
+      const binHz = FS / sp.dbfs.length;
+      const at = (hz: number): number => sp.dbfs[(Math.round((hz - CENTRE) / binHz) + sp.dbfs.length) % sp.dbfs.length];
+      let best = -200;
+      for (let d = -30_000; d <= 30_000; d += binHz) {
+        best = Math.max(best, at(SIM_HZ + d));
+      }
+      expect(best - at(SIM_HZ + 400_000)).toBeGreaterThan(15);
+    }
+  });
+
+  it('tunes between the real and the simulated station with the receiver controls alone: no reset, no retune', () => {
+    const r = rig(nfm(STATION_HZ));
+    r.core.setScene(scene(true, sim()));
+    r.run(25);
+    expect(heard(r, 12, TONE_HZ)).toBeGreaterThanOrEqual(40);
+    r.core.setVfo(wfm(SIM_HZ));
+    r.run(25);
+    expect(heard(r, 12, 1000)).toBeGreaterThanOrEqual(40);
+    r.core.setVfo(nfm(STATION_HZ));
+    r.run(25);
+    expect(heard(r, 12, TONE_HZ)).toBeGreaterThanOrEqual(40);
+    // Every block was processed, in order, by the one session
+    expect(r.acks.length).toBe(75);
+    expect(r.core.stats().indexGaps).toBe(0);
+    expect(r.core.stats().blocks).toBe(75);
+  });
+
+  it('switches the simulated station off and on alone: only it disappears, and the audio is not restarted', () => {
+    const r = rig(wfm(SIM_HZ));
+    r.core.setScene(scene(true, sim()));
+    r.run(20);
+    const fades = (): number => r.messages.filter((m) => m.type === 'audio' && m.afterBreak).length;
+    const before = fades();
+    r.core.setScene(scene(true, sim({ enabled: false })));
+    r.run(20);
+    expect(heard(r, 12, 1000)).toBeLessThan(6);
+    expect(r.core.stats().scene.transmitters[0]).toMatchObject({ rendering: false, reason: 'Switched off.' });
+    // The real station is still there
+    r.core.setVfo(nfm(STATION_HZ));
+    r.run(25);
+    expect(heard(r, 12, TONE_HZ)).toBeGreaterThanOrEqual(40);
+    r.core.setVfo(wfm(SIM_HZ));
+    r.core.setScene(scene(true, sim()));
+    r.run(25);
+    expect(heard(r, 12, 1000)).toBeGreaterThanOrEqual(40);
+    // Fades came only from the two receiver mode changes, never from the scene switches
+    expect(fades() - before).toBe(2);
+  });
+
+  it('switches the radio contribution off alone: its stations go, the simulated one stays on the same timeline', () => {
+    const r = rig(wfm(SIM_HZ));
+    r.core.setScene(scene(false, sim()));
+    r.run(25);
+    expect(heard(r, 12, 1000)).toBeGreaterThanOrEqual(40);
+    expect(r.core.stats().scene.hardwareEnabled).toBe(false);
+    // The radio's FM station is gone; blocks are still counted and acknowledged (the master grid runs on)
+    r.core.setVfo(nfm(STATION_HZ));
+    r.run(25);
+    expect(heard(r, 12, TONE_HZ)).toBeLessThan(6);
+    expect(r.acks.length).toBe(50);
+    expect(r.core.stats().indexGaps).toBe(0);
+    // Back on: the radio's station returns, with no reset in between
+    r.core.setScene(scene(true, sim()));
+    r.run(25);
+    expect(heard(r, 12, TONE_HZ)).toBeGreaterThanOrEqual(40);
+  });
+
+  it('replaces the radio with noise at the level the radio itself had', () => {
+    const median = (r: Rig): number => {
+      const d = Array.from(r.spectra.at(-1)?.dbfs ?? []).sort((x, y) => x - y);
+
+      return d[d.length >> 1];
+    };
+    const r = rig(null);
+    r.core.setScene(scene(true, null));
+    r.run(12);
+    const withRadio = median(r);
+    r.core.setScene(scene(false, null));
+    r.run(12);
+    expect(Math.abs(median(r) - withRadio)).toBeLessThan(1.5);
+    // Never measured (the radio contribution was off from the start): the documented default, -49 dBFS over the band
+    const cold = rig(null);
+    cold.core.setScene(scene(false, null));
+    cold.run(12);
+    expect(median(cold) + 10 * Math.log10(4096 / 1.5)).toBeCloseTo(-49, 0);
+  });
+
+  it('puts the simulated station where scene time says after it was off: the same samples as if it had never been off', () => {
+    const a = rig(null);
+    a.core.setScene(scene(false, sim({ deviationHz: 0 })));
+    a.run(6);
+    const b = rig(null);
+    b.core.setScene(scene(false, sim({ deviationHz: 0, enabled: false })));
+    b.run(4);
+    b.core.setScene(scene(false, sim({ deviationHz: 0 })));
+    b.run(2);
+    // Same block, same spectrum: the carrier and the seeded noise are functions of the sample index alone
+    const sa = a.spectra.at(-1);
+    const sb = b.spectra.at(-1);
+    expect(sa?.lastSample).toBe(sb?.lastSample);
+    expect(Array.from(sb?.dbfs.subarray(0, 64) ?? [])).toEqual(Array.from(sa?.dbfs.subarray(0, 64) ?? []));
+  });
+
+  it('keeps the simulated station on its frequency through a hardware retune', () => {
+    const r = rig(wfm(SIM_HZ));
+    r.core.setScene(scene(true, sim()));
+    r.run(15);
+    r.retune(CENTRE - 1_000_000);
+    r.run(30);
+    expect(heard(r, 12, 1000)).toBeGreaterThanOrEqual(40);
+    expect(r.core.stats().scene.transmitters[0].rendering).toBe(true);
+  });
+
+  it('leaves a station outside the received band off the air, and says why', () => {
+    const r = rig(wfm(SIM_HZ));
+    r.core.setScene(scene(true, sim({ frequencyHz: CENTRE + 3_990_000 })));
+    r.run(3);
+    expect(r.core.stats().scene.transmitters[0]).toMatchObject({ rendering: false, reason: 'Outside the band being received.' });
+    r.core.setScene(scene(true, sim({ frequencyHz: CENTRE + 9_000_000 })));
+    expect(r.core.stats().scene.transmitters[0].rendering).toBe(false);
+  });
+
+  it('scales a simulated signal exactly: 8 dB more level is 8.00 dB more in the stream', () => {
+    const level = (dbfs: number): number => {
+      const r = rig(null);
+      // An unmodulated carrier on a spectrum bin centre, radio contribution off
+      r.core.setScene(scene(false, sim({ frequencyHz: CENTRE + (FS / 4096) * 300, deviationHz: 0, levelDbfs: dbfs })));
+      r.run(6);
+      const sp = r.spectra.at(-1);
+
+      return sp ? sp.dbfs[300] : Number.NaN;
+    };
+    const lo = level(-40);
+    const hi = level(-32);
+    expect(hi - lo).toBeCloseTo(8, 2);
+    // And the level itself is what was asked for
+    expect(Math.abs(lo - -40)).toBeLessThan(0.1);
+  });
+
+  it('accounts for the cost of building the composite stream', () => {
+    const r = rig(wfm(SIM_HZ));
+    r.core.setScene(scene(true, sim()));
+    r.run(8);
+    const st = r.core.stats();
+    // The rig's clock does not advance inside a block, so only the bookkeeping is checked here; the figures are measured live
+    expect(st.compose).toEqual({ mean: 0, p95: 0, p99: 0, max: 0 });
+    expect(st.total.mean).toBeGreaterThanOrEqual(st.compose.mean);
   });
 });
 

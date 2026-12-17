@@ -5,12 +5,14 @@
  *
  * Receive only.
  */
+import { DEFAULT_BANDWIDTH_HZ } from '@rftk/demod';
 import type { ContinuitySummary, LatencyEstimate } from './engine-math';
 import { chooseCentre, demodModeFor, HACKRF_LOSS_OBSERVABILITY, latencyFromProbe, mapSpectrum, summariseContinuity, TEST_SIGNAL_LOSS_OBSERVABILITY } from './engine-math';
 import {
   type AudioControl,
   type AudioStats,
   DEFAULT_ENGINE_CONFIG,
+  DEFAULT_SCENE,
   type Discontinuity,
   type DiscontinuityCause,
   type DspCommand,
@@ -22,6 +24,7 @@ import {
   type IoContinuity,
   type IoEvent,
   MAX_DISCONTINUITIES_KEPT,
+  type SceneSettings,
   type SourceInfo,
   SPECTRUM_FFT,
   type VfoSettings,
@@ -44,6 +47,8 @@ export interface MeasuredSource {
   spectrumBinHz?(view: { centerHz: number; spanHz: number }): number | null;
   /** Stream breaks learned since the last call, for marking on the waterfall. */
   takeBreakMarks?(): BreakMark[];
+  /** The filter width the receiver really uses for these settings, Hz: what a display should draw and name. */
+  receiveFilterHz?(mode: string, tunedHz: number, filterHz: number): number;
 }
 
 /** A stream break as the waterfall needs it: what, and between which two moments (ms since the epoch). */
@@ -188,6 +193,8 @@ export interface EngineDiagnostics {
   recoveries: number;
   /** Where the receiver is listening, or null before the display has said. */
   vfo: VfoSettings | null;
+  /** The contributors asked for; what the DSP worker is doing with them is in `dsp.scene`. */
+  scene: SceneSettings;
   /** Audio output health, or null while there is no sound card behind the engine. */
   audio: AudioStats | null;
   /** True while the engine's audio is meant to be heard. */
@@ -237,6 +244,8 @@ export class SdrEngine implements MeasuredSource {
   private volume_ = 0.25;
   private vfo_: VfoSettings | null = null;
   private vfoSent_ = '';
+  private scene_: SceneSettings = DEFAULT_SCENE;
+  private sceneSent_ = '';
   private discontinuities_: Discontinuity[] = [];
   private discontinuitiesDropped_ = 0;
   private marks_: BreakMark[] = [];
@@ -297,6 +306,16 @@ export class SdrEngine implements MeasuredSource {
       this.retunePending_ = want;
       this.send_({ type: 'retune', centerFrequencyHz: want });
     }
+  }
+
+  /**
+   * Broadcast FM is received through the wide filter a broadcast receiver has, whatever the narrow filter is set to;
+   * every other mode uses the filter as set.
+   */
+  receiveFilterHz(mode: string, tunedHz: number, filterHz: number): number {
+    const m = demodModeFor(mode, tunedHz);
+
+    return m === 'wfm' || !(filterHz > 0) ? DEFAULT_BANDWIDTH_HZ[m] : filterHz;
   }
 
   takeBreakMarks(): BreakMark[] {
@@ -464,6 +483,7 @@ export class SdrEngine implements MeasuredSource {
       longestTaskMs: this.longestTaskMs_,
       recoveries: this.recoveries_,
       vfo: this.vfo_,
+      scene: this.scene_,
       audio: this.audioStats_,
       audioOn: this.audioRunning,
       latency: this.latency_,
@@ -487,6 +507,7 @@ export class SdrEngine implements MeasuredSource {
     this.audio_ = null;
     this.audioAttached_ = false;
     this.vfoSent_ = '';
+    this.sceneSent_ = '';
     this.state_ = 'idle';
   }
 
@@ -510,6 +531,7 @@ export class SdrEngine implements MeasuredSource {
         this.watchLongTasks_();
         this.attachAudio_();
         this.vfoSent_ = '';
+        this.sceneSent_ = '';
         this.sendVfo_();
         this.send_({ type: 'start', config: this.config_ });
       })
@@ -557,6 +579,7 @@ export class SdrEngine implements MeasuredSource {
       this.dspReady_ = null;
       this.audioAttached_ = false;
       this.vfoSent_ = '';
+      this.sceneSent_ = '';
     });
 
     return this.dspReady_;
@@ -627,7 +650,33 @@ export class SdrEngine implements MeasuredSource {
     this.dsp_.postMessage({ type: 'audio-port', port: this.audio_.workerPort } satisfies DspCommand, [this.audio_.workerPort]);
   }
 
+  /** Who contributes to what the receiver hears: the radio's own samples and the simulated stations. */
+  get scene(): SceneSettings {
+    return this.scene_;
+  }
+
+  /**
+   * Changes the contributors. Each switches alone and takes effect at the next block: the radio keeps streaming, the
+   * receiver keeps its tuning and the audio is not restarted.
+   */
+  setScene(scene: SceneSettings): void {
+    this.scene_ = { hardwareEnabled: scene.hardwareEnabled, transmitters: scene.transmitters.map((t) => ({ ...t })) };
+    this.sendScene_();
+  }
+
+  private sendScene_(): void {
+    if (!this.dsp_) {
+      return;
+    }
+    const key = JSON.stringify(this.scene_);
+    if (key !== this.sceneSent_) {
+      this.sceneSent_ = key;
+      this.dsp_.postMessage({ type: 'scene', scene: this.scene_ } satisfies DspCommand);
+    }
+  }
+
   private sendVfo_(): void {
+    this.sendScene_();
     if (!this.vfo_ || !this.dsp_) {
       return;
     }

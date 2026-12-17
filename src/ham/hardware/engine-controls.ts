@@ -9,6 +9,7 @@
  */
 
 import { type EngineDiagnostics, type SdrEngine, webUsbAvailable } from '@app/sdr/engine/engine-client';
+import type { SceneTransmitter } from '@app/sdr/engine/protocol';
 import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
 
@@ -125,6 +126,26 @@ function statusText(d: EngineDiagnostics): string {
   }
 }
 
+const SIM_STATION_ID = 'sim-fm-1';
+/** The simulated station: a 1 kHz tone at 30 kHz deviation, 40 dB below full scale. */
+const SIM_STATION_LEVEL_DBFS = -40;
+const SIM_STATION_DEVIATION_HZ = 30_000;
+const SIM_STATION_TONE_HZ = 1000;
+
+/** Who is contributing to the stream, in plain words. */
+function sceneText(d: EngineDiagnostics): string {
+  const st = d.dsp?.scene;
+  if (!st) {
+    return 'no figure yet';
+  }
+  const radio = st.hardwareEnabled ? 'radio signal' : 'radio signal off (simulated noise in its place)';
+  const sims = st.transmitters.map((t) =>
+    t.rendering ? `simulated station at ${(t.frequencyHz / 1e6).toFixed(3)} MHz, ${t.levelDbfs.toFixed(0)} dBFS` : `simulated station not on the air: ${t.reason}`
+  );
+
+  return [radio, ...sims].join('; ');
+}
+
 export function buildEngineControls(
   engine: SdrEngine,
   o: { tunedHz: () => number; view: () => { centerHz: number; spanHz: number }; say: (msg: string, kind: 'info' | 'warning') => void }
@@ -140,11 +161,66 @@ export function buildEngineControls(
   );
   const test = button('ham-engine-test', 'Wideband test signal', () => void engine.start('test-signal', { centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()), 'ham-sdr-tool');
   const stop = button('ham-engine-stop', 'Stop wideband receiver', () => engine.stop(), 'ham-sdr-tool');
+  // What is on the air: the radio's own signal and one simulated station, each switched alone while the receiver runs
+  const simFor = (): SceneTransmitter | undefined => engine.scene.transmitters.find((t) => t.id === SIM_STATION_ID);
+  const setSim = (change: Partial<SceneTransmitter>): void => {
+    const have = simFor() ?? {
+      id: SIM_STATION_ID,
+      enabled: false,
+      // First use: 400 kHz above the tuned frequency, on the 100 kHz raster, so it is in view and off the tuned station
+      frequencyHz: Math.round((o.tunedHz() + 400_000) / 100_000) * 100_000,
+      levelDbfs: SIM_STATION_LEVEL_DBFS,
+      deviationHz: SIM_STATION_DEVIATION_HZ,
+      toneHz: SIM_STATION_TONE_HZ,
+    };
+    engine.setScene({ hardwareEnabled: engine.scene.hardwareEnabled, transmitters: [{ ...have, ...change }] });
+    sync();
+  };
+  const radioSwitch = button(
+    'ham-engine-scene-radio',
+    'Radio signal: on',
+    () => {
+      engine.setScene({ hardwareEnabled: !engine.scene.hardwareEnabled, transmitters: engine.scene.transmitters });
+      sync();
+    },
+    'ham-sdr-tool'
+  );
+  const simSwitch = button('ham-engine-scene-sim', 'Simulated station: off', () => setSim({ enabled: !(simFor()?.enabled ?? false) }), 'ham-sdr-tool');
+  const simFreq = h('input', {
+    class: 'ham-engine-sim-freq',
+    id: 'ham-engine-scene-sim-freq',
+    'data-testid': 'ham-engine-scene-sim-freq',
+    type: 'text',
+    inputmode: 'decimal',
+    'aria-label': 'Simulated station frequency, MHz',
+    placeholder: 'MHz',
+    size: '8',
+  }) as HTMLInputElement;
+  const applySimFreq = (): void => {
+    const mhz = Number(simFreq.value);
+    if (Number.isFinite(mhz) && mhz > 0) {
+      setSim({ frequencyHz: Math.round(mhz * 1e6) });
+    }
+  };
+  simFreq.addEventListener('change', applySimFreq);
+  simFreq.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      applySimFreq();
+    }
+  });
+  const scene = h(
+    'div',
+    { class: 'ham-real-buttons ham-engine-scene', id: 'ham-engine-scene', 'data-testid': 'ham-engine-scene', role: 'group', 'aria-label': 'On the air' },
+    radioSwitch,
+    simSwitch,
+    simFreq
+  );
   const el = h(
     'div',
     { class: 'ham-real-radio ham-engine', id: 'ham-engine', 'data-testid': 'ham-engine' },
     status,
     h('div', { class: 'ham-real-buttons' }, start, test, stop),
+    scene,
     verdict,
     detail
   );
@@ -157,6 +233,28 @@ export function buildEngineControls(
     start.hidden = !idle || !webUsbAvailable();
     test.hidden = !idle;
     stop.hidden = idle;
+    scene.hidden = idle;
+    const sim = simFor();
+    const simStatus = d.dsp?.scene.transmitters.find((t) => t.id === SIM_STATION_ID);
+    const radioLabel = `Radio signal: ${d.scene.hardwareEnabled ? 'on' : 'off'}`;
+    if (radioSwitch.textContent !== radioLabel) {
+      radioSwitch.textContent = radioLabel;
+      radioSwitch.setAttribute('aria-pressed', String(d.scene.hardwareEnabled));
+    }
+    const simLabel = `Simulated station: ${sim?.enabled ? 'on' : 'off'}`;
+    if (simSwitch.textContent !== simLabel) {
+      simSwitch.textContent = simLabel;
+      simSwitch.setAttribute('aria-pressed', String(Boolean(sim?.enabled)));
+    }
+    if (sim && document.activeElement !== simFreq) {
+      const shown = (sim.frequencyHz / 1e6).toFixed(3);
+      if (simFreq.value !== shown) {
+        simFreq.value = shown;
+      }
+    }
+    el.dataset.sceneRadio = String(d.dsp?.scene.hardwareEnabled ?? d.scene.hardwareEnabled);
+    el.dataset.sceneSim = simStatus?.rendering ? 'rendering' : sim?.enabled ? 'waiting' : 'off';
+    el.dataset.sceneSimHz = sim ? String(sim.frequencyHz) : '';
     el.dataset.state = d.state;
     el.dataset.verdict = d.continuity?.verdict ?? '';
     el.dataset.fps = String(d.framesPerSecond);
@@ -204,6 +302,7 @@ export function buildEngineControls(
       row('Display', `${d.framesPerSecond} frames/s, ${d.longTasks} long tasks${d.longTasks ? ` (longest ${d.longestTaskMs.toFixed(0)} ms)` : ''}`),
       row('Stream breaks', `${breaksText(c.breaks)}${d.recoveries ? `; recovered ${d.recoveries} time${d.recoveries === 1 ? '' : 's'}` : ''}`),
       row('Loss by this software', c.applicationLoss ? 'YES: samples were dropped here' : 'none'),
+      row('On the air', sceneText(d)),
       row('Receiver', receiverText(d)),
       row('Audio', audioText(d)),
       row('Audio delay', d.latency ? `${d.latency.antennaToSpeakerMs.toFixed(0)} ms antenna to speaker (${d.latency.hostMs.toFixed(0)} ms inside this computer)` : 'no figure yet'),
@@ -224,7 +323,15 @@ export function buildEngineControls(
     el.dataset.hostLatencyMs = d.latency ? d.latency.hostMs.toFixed(1) : '';
     el.dataset.channelDbfs = d.dsp && Number.isFinite(d.dsp.receiver.powerDbfs) ? d.dsp.receiver.powerDbfs.toFixed(1) : '';
     el.dataset.cost = d.dsp
-      ? JSON.stringify({ blockMs: d.dsp.blockSignalMs, total: d.dsp.total, spectrum: d.dsp.spectrum, channel: d.dsp.channel, demod: d.dsp.demod, late: d.dsp.lateBlocks })
+      ? JSON.stringify({
+          blockMs: d.dsp.blockSignalMs,
+          total: d.dsp.total,
+          compose: d.dsp.compose,
+          spectrum: d.dsp.spectrum,
+          channel: d.dsp.channel,
+          demod: d.dsp.demod,
+          late: d.dsp.lateBlocks,
+        })
       : '';
     el.dataset.breaks = JSON.stringify(c.breaks);
     el.dataset.latencyMs = d.latency ? d.latency.antennaToSpeakerMs.toFixed(1) : '';

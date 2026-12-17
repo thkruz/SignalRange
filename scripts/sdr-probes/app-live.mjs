@@ -213,6 +213,63 @@ try {
       console.log(`recorded ${recordSeconds} s of speaker audio to ${outDir}/${name}-audio.webm`);
     } else console.log('no audio output found to record');
   }
+  // --hybrid MHZ: the Stage 2.5 proof. Puts the simulated station on MHZ, then tunes between it and the real station
+  // (--mhz) with the ordinary frequency control, switching each contributor off and on alone. Records what the
+  // receiver reports at each step and, with --record-audio N, N seconds of speaker audio on each station.
+  if (arg('hybrid', '')) {
+    const simMhz = arg('hybrid', '');
+    const realMhz = arg('mhz', '100.00');
+    const steps = [];
+    const tune = async (mhz) => {
+      await page.getByTestId('ham-sdr-sdr-freq-input').fill(mhz);
+      await page.getByTestId('ham-sdr-sdr-freq-enter').click();
+      await page.waitForTimeout(3000);
+    };
+    const note = async (step) => {
+      const r = await read();
+      const e = await page.evaluate(() => {
+        const d = document.getElementById('ham-engine')?.dataset ?? {};
+        return { radio: d.sceneRadio, sim: d.sceneSim, retunes: d.retunes, recentres: d.recentres };
+      });
+      const row = { step, state: r.state, channel: r.channel, dbfs: r.channelDbfs, ...e, underruns: r.audio.underruns, overruns: r.audio.overruns, appLoss: r.applicationLoss, hw: r.breaks?.['hardware-overrun'], latencyMs: r.audio.latencyMs, fps: r.engineFps, cost: r.cost?.total, compose: r.cost?.compose };
+      steps.push(row);
+      console.log(`hybrid ${step}: ${row.channel} ${row.dbfs} dBFS, radio ${row.radio}, sim ${row.sim}, retunes ${row.retunes}, underruns ${row.underruns}`);
+    };
+    const record = async (label) => {
+      if (recordSeconds <= 0) return;
+      const b64 = await page.evaluate((ms) => window.__record(ms), recordSeconds * 1000);
+      if (b64) writeFileSync(`${outDir}/${name}-${label}.webm`, Buffer.from(b64, 'base64'));
+    };
+    await tune(realMhz);
+    await note('real station, radio alone');
+    await tune(simMhz);
+    await note('simulated frequency before the station is on');
+    await page.getByTestId('ham-engine-scene-sim-freq').fill(simMhz);
+    await page.getByTestId('ham-engine-scene-sim-freq').press('Enter');
+    await page.getByTestId('ham-engine-scene-sim').click();
+    await page.waitForTimeout(3000);
+    await note('simulated station on');
+    await record('sim');
+    await tune(realMhz);
+    await note('back on the real station, both on');
+    await record('real');
+    await page.getByTestId('ham-engine-scene-radio').click();
+    await page.waitForTimeout(3000);
+    await note('real station frequency, radio contribution off');
+    await tune(simMhz);
+    await note('simulated station, radio contribution off');
+    await record('sim-radio-off');
+    await page.getByTestId('ham-engine-scene-sim').click();
+    await page.waitForTimeout(3000);
+    await note('simulated frequency, both off');
+    await page.getByTestId('ham-engine-scene-radio').click();
+    await page.getByTestId('ham-engine-scene-sim').click();
+    await page.waitForTimeout(3000);
+    await note('simulated station, both on again');
+    await tune(realMhz);
+    await note('real station, both on again');
+    out.hybrid = steps;
+  }
   // --span HZ --shot: pick a display span, wait, and save a picture of the spectrum panel
   if (arg('span', '')) {
     await page.getByTestId(`ham-sdr-sdr-span-${arg('span', '')}`).click();

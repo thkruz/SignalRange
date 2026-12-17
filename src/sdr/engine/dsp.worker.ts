@@ -5,7 +5,7 @@
  */
 import { WasmBackend } from '@rftk/dsp-wasm';
 import { DspCore } from './dsp-core';
-import type { BlockAck, BlockMessage, DspCommand, DspEvent, VfoSettings } from './protocol';
+import { type BlockAck, type BlockMessage, DEFAULT_SCENE, type DspCommand, type DspEvent, type SceneSettings, type VfoSettings } from './protocol';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 const post = (e: DspEvent, transfer: Transferable[] = []): void => ctx.postMessage(e, transfer);
@@ -16,6 +16,7 @@ let port: MessagePort | null = null;
 let audioPort: MessagePort | null = null;
 /** Tuning that arrived before the WebAssembly build finished loading. */
 let vfo: VfoSettings | null = null;
+let scene: SceneSettings = DEFAULT_SCENE;
 
 /** The only files this worker fetches, by build variant. Names from the manifest or a message are never used in a URL. */
 const WASM_FILES = { 'wasm-simd': 'rftk-dsp-simd.wasm', wasm: 'rftk-dsp.wasm' } as const;
@@ -60,6 +61,7 @@ async function load(requestedBaseUrl: string): Promise<void> {
         now: () => performance.now(),
       });
       core.setVfo(vfo);
+      core.setScene(scene);
       post({ type: 'ready', variant });
 
       return;
@@ -85,6 +87,9 @@ ctx.onmessage = (ev: MessageEvent<DspCommand>) => {
   } else if (m.type === 'audio-port') {
     guarded(() => core?.audioSinkChanged());
     audioPort = m.port;
+  } else if (m.type === 'scene') {
+    scene = m.scene;
+    guarded(() => core?.setScene(m.scene));
   } else if (m.type === 'vfo') {
     vfo = m.vfo;
     guarded(() => core?.setVfo(m.vfo));

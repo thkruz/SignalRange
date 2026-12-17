@@ -12,6 +12,10 @@ import { openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
  * engine's own receiver must be the sound source (the simulated station's audio is set aside, not left playing), its
  * audio must reach the sound card without the buffer running dry or overflowing, tuning inside the received band must
  * not retune the hardware, and the one hardware retune of the run must be marked on the waterfall.
+ *
+ * Stage 2.5: one simulated FM station is added to the same stream. The operator tunes between the source's own
+ * station and the simulated one with the ordinary frequency control; each contributor is switched off and on alone,
+ * and through all of it the engine stays running, the hardware is not retuned and the audio does not run dry.
  */
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -95,6 +99,57 @@ test('the wideband engine draws its test signal and reports continuity', async (
   await expect(engine).toHaveAttribute('data-channel', 'nfm', { timeout: 10000 });
   await expect(engine).toHaveAttribute('data-audio-state', 'playing', { timeout: 10000 });
   expect(Number(await engine.getAttribute('data-audio-underruns'))).toBe(0);
+
+  // ---- Stage 2.5: hybrid scene ----
+  const channelDbfs = async (): Promise<number> => Number(await engine.getAttribute('data-channel-dbfs'));
+  const retunesBefore = await engine.getAttribute('data-retunes');
+  await expect(engine).toHaveAttribute('data-scene-radio', 'true');
+  await expect(engine).toHaveAttribute('data-scene-sim', 'off');
+  // An empty frequency of the test signal: 146.900 MHz. The receiver hears only noise there
+  await page.getByTestId('ham-sdr-sdr-freq-input').fill('146.90');
+  await page.getByTestId('ham-sdr-sdr-freq-enter').click();
+  await expect(detail).toContainText('146.900 MHz NFM', { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  const emptyDbfs = await channelDbfs();
+  // Put the simulated station there and switch it on: same receiver, same controls, no restart
+  await page.getByTestId('ham-engine-scene-sim-freq').fill('146.9');
+  await page.getByTestId('ham-engine-scene-sim-freq').press('Enter');
+  await page.getByTestId('ham-engine-scene-sim').click();
+  await expect(page.getByTestId('ham-engine-scene-sim')).toHaveText('Simulated station: on');
+  await expect(engine).toHaveAttribute('data-scene-sim', 'rendering', { timeout: 10000 });
+  await expect(detail).toContainText('simulated station at 146.900 MHz');
+  await expect.poll(async () => (await channelDbfs()) - emptyDbfs, { timeout: 10000 }).toBeGreaterThan(6);
+  const simDbfs = await channelDbfs();
+  // Tune back to the source's own station and return: both are there, by tuning alone
+  await page.getByTestId('ham-sdr-sdr-freq-input').fill('146.50');
+  await page.getByTestId('ham-sdr-sdr-freq-enter').click();
+  await expect(detail).toContainText('146.500 MHz NFM', { timeout: 15000 });
+  await expect.poll(async () => await channelDbfs(), { timeout: 10000 }).toBeGreaterThan(simDbfs + 6);
+  const stationDbfs = await channelDbfs();
+  // Radio contribution off: its station goes, the simulated one stays
+  await page.getByTestId('ham-engine-scene-radio').click();
+  await expect(page.getByTestId('ham-engine-scene-radio')).toHaveText('Radio signal: off');
+  await expect(engine).toHaveAttribute('data-scene-radio', 'false', { timeout: 10000 });
+  await expect.poll(async () => stationDbfs - (await channelDbfs()), { timeout: 10000 }).toBeGreaterThan(15);
+  await page.getByTestId('ham-sdr-sdr-freq-input').fill('146.90');
+  await page.getByTestId('ham-sdr-sdr-freq-enter').click();
+  await expect(detail).toContainText('146.900 MHz NFM', { timeout: 15000 });
+  await expect.poll(async () => Math.abs((await channelDbfs()) - simDbfs), { timeout: 10000 }).toBeLessThan(3);
+  // Simulated station off as well: nothing but the simulated noise floor
+  await page.getByTestId('ham-engine-scene-sim').click();
+  await expect(engine).toHaveAttribute('data-scene-sim', 'off', { timeout: 10000 });
+  await expect.poll(async () => simDbfs - (await channelDbfs()), { timeout: 10000 }).toBeGreaterThan(6);
+  // Both back: the engine never stopped, the hardware was never retuned, the audio never ran dry
+  await page.getByTestId('ham-engine-scene-radio').click();
+  await page.getByTestId('ham-engine-scene-sim').click();
+  await expect(engine).toHaveAttribute('data-scene-radio', 'true', { timeout: 10000 });
+  await expect(engine).toHaveAttribute('data-scene-sim', 'rendering', { timeout: 10000 });
+  await expect(engine).toHaveAttribute('data-state', 'running');
+  expect(await engine.getAttribute('data-retunes')).toBe(retunesBefore);
+  expect(Number(await engine.getAttribute('data-audio-underruns'))).toBe(0);
+  expect(Number(await engine.getAttribute('data-audio-overruns'))).toBe(0);
+  await expect(engine).toHaveAttribute('data-application-loss', 'false');
+  expect(Number(await engine.getAttribute('data-long-tasks'))).toBe(0);
 
   // Stop: the simulated station's picture comes back and the engine can be started again
   await page.getByTestId('ham-engine-stop').click();

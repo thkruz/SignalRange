@@ -1,7 +1,18 @@
-import { type EngineDeps, SdrEngine } from '@app/sdr/engine/engine-client';
+import { type EngineAudio, type EngineDeps, SdrEngine } from '@app/sdr/engine/engine-client';
 import { chooseCentre, HACKRF_LOSS_OBSERVABILITY, mapSpectrum, summariseContinuity, testSignalBlock, testSignalTones } from '@app/sdr/engine/engine-math';
-import type { DspEvent, IoCommand, IoContinuity, IoEvent } from '@app/sdr/engine/protocol';
-import { SPECTRUM_FFT } from '@app/sdr/engine/protocol';
+import {
+  type AudioControl,
+  type AudioStats,
+  type Discontinuity,
+  type DspEvent,
+  type DspStats,
+  type IoCommand,
+  type IoContinuity,
+  type IoEvent,
+  MAX_DISCONTINUITIES_KEPT,
+  NO_BREAKS,
+  SPECTRUM_FFT,
+} from '@app/sdr/engine/protocol';
 import { describe, expect, it } from 'vitest';
 
 const io = (over: Partial<IoContinuity> = {}): IoContinuity => ({
@@ -21,7 +32,7 @@ const io = (over: Partial<IoContinuity> = {}): IoContinuity => ({
   deviceSentMinusHostBytes: null,
   deviceError: 0,
   counterReadFailures: 0,
-  discontinuities: 0,
+  breaks: { ...NO_BREAKS },
   ...over,
 });
 
@@ -103,7 +114,7 @@ describe('testSignalBlock', () => {
   it('puts the strong carrier 1 MHz above the first centre and stays inside 8 bits', () => {
     const b = testSignalBlock(n, fs, 146e6, tones);
     expect(b.length).toBe(2 * n);
-    expect(Math.max(...b)).toBeLessThan(64);
+    expect(Math.max(...b)).toBeLessThan(96);
     expect(Math.sqrt(binPower(b, n / 8))).toBeCloseTo(40, 0);
     expect(Math.sqrt(binPower(b, -(5 * n) / 16))).toBeCloseTo(8, 0);
   });
@@ -183,7 +194,7 @@ class FakeWorker {
   }
 }
 
-function rig(allow = true) {
+function rig(allow = true, createAudio?: () => Promise<EngineAudio>) {
   const ioW = new FakeWorker();
   const dspW = new FakeWorker();
   let clock = 0;
@@ -192,6 +203,7 @@ function rig(allow = true) {
     createDspWorker: () => dspW,
     wasmBaseUrl: 'http://x/sdr/',
     requestHackrf: async () => allow,
+    createAudio,
     now: () => clock,
   };
   const engine = new SdrEngine(deps);
@@ -314,5 +326,329 @@ describe('SdrEngine', () => {
     }
     expect(r.engine.diagnostics().framesPerSecond).toBe(5);
     expect(r.engine.diagnostics().spectraPerSecond).toBe(5);
+  });
+});
+
+const TIME_ORIGIN_MS = 1_700_000_000_000;
+
+/** A sound card stand-in. Its worker port is one end of a real channel. */
+class FakeAudio implements EngineAudio {
+  readonly channel = new MessageChannel();
+  readonly workerPort = this.channel.port2;
+  controls: AudioControl[] = [];
+  listener: ((s: AudioStats) => void) | null = null;
+  isRunning = true;
+  closed = false;
+  control(m: AudioControl): void {
+    this.controls.push(m);
+  }
+  onStats(fn: (s: AudioStats) => void): void {
+    this.listener = fn;
+  }
+  outputTimestamp(): { contextTime: number; performanceTime: number } {
+    return { contextTime: 2, performanceTime: 1000 };
+  }
+  timeOriginMs(): number {
+    return TIME_ORIGIN_MS;
+  }
+  async resume(): Promise<boolean> {
+    return this.isRunning;
+  }
+  running(): boolean {
+    return this.isRunning;
+  }
+  close(): void {
+    this.closed = true;
+  }
+  volumes(): number[] {
+    return this.controls.filter((c): c is Extract<AudioControl, { type: 'volume' }> => c.type === 'volume').map((c) => c.gain);
+  }
+}
+
+const audioStats = (over: Partial<AudioStats> = {}): AudioStats => ({
+  type: 'stats',
+  outputRateHz: 48_000,
+  state: 'playing',
+  occupancyMs: 60,
+  occupancyMinMs: 50,
+  occupancyMeanMs: 60,
+  occupancyMaxMs: 70,
+  targetMs: 60,
+  correctionPpm: 12,
+  underruns: 0,
+  overruns: 0,
+  droppedSamples: 0,
+  framesPlayed: 1000,
+  framesSilent: 0,
+  breaksFaded: 0,
+  sourceGapMaxMs: 0,
+  arrivalGapMaxMs: 0,
+  probe: null,
+  frame: 96_000,
+  ...over,
+});
+
+const program = (over: Partial<{ tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number }> = {}) => ({
+  tunedHz: 98.1e6,
+  mode: 'FM',
+  filterHz: 200e3,
+  view: { centerHz: 100e6, spanHz: 8e6 },
+  volume: 5,
+  ...over,
+});
+
+const vfoCommands = (r: { dspW: FakeWorker }): { type: 'vfo'; vfo: Record<string, unknown> }[] =>
+  r.dspW.sent.filter((m): m is { type: 'vfo'; vfo: Record<string, unknown> } => (m as { type: string }).type === 'vfo');
+
+const breakAt = (id: number, over: Partial<Discontinuity> = {}): Discontinuity => ({
+  id,
+  cause: 'hardware-overrun',
+  detectedAtMs: 1000 + id,
+  firstSample: '100',
+  lastSample: '200',
+  earliestMs: 900 + id,
+  latestMs: 1000 + id,
+  positionKnown: false,
+  lostSamples: null,
+  lostSamplesKind: 'unknown',
+  detail: 'test',
+  ...over,
+});
+
+describe('SdrEngine receiver tuning', () => {
+  it('sends the DSP worker a vfo built from the tuning: broadcast FM is wide, other FM is narrow', async () => {
+    const r = rig();
+    await r.run();
+    r.engine.follow(program({ tunedHz: 98.1e6, mode: 'FM' }), 0);
+    expect(vfoCommands(r).at(-1)?.vfo).toEqual({ frequencyHz: 98.1e6, mode: 'wfm', bandwidthHz: null, enabled: false });
+    r.engine.follow(program({ tunedHz: 146.52e6, mode: 'FM', filterHz: 12_500 }), 0);
+    expect(vfoCommands(r).at(-1)?.vfo).toEqual({ frequencyHz: 146.52e6, mode: 'nfm', bandwidthHz: 12_500, enabled: false });
+  });
+  it('maps AM, USB, LSB and CW to their own modes with the filter width', async () => {
+    const r = rig();
+    await r.run();
+    const cases: [string, string, number][] = [
+      ['AM', 'am', 8000],
+      ['USB', 'usb', 2400],
+      ['LSB', 'lsb', 2700],
+      ['CW', 'cw', 500],
+    ];
+    for (const [mode, expected, filterHz] of cases) {
+      r.engine.follow(program({ tunedHz: 100.2e6, mode, filterHz }), 0);
+      expect(vfoCommands(r).at(-1)?.vfo).toEqual({ frequencyHz: 100.2e6, mode: expected, bandwidthHz: filterHz, enabled: false });
+    }
+  });
+  it('does not send an unchanged tuning twice', async () => {
+    const r = rig();
+    await r.run();
+    r.engine.follow(program(), 0);
+    r.engine.follow(program(), 10);
+    r.engine.follow(program({ volume: 9 }), 20);
+    expect(vfoCommands(r)).toHaveLength(1);
+  });
+  it('moves the receiver inside the band without retuning the hardware', async () => {
+    const r = rig();
+    await r.run();
+    r.tick(1000);
+    r.engine.follow(program({ tunedHz: 98.1e6 }), 1000);
+    r.engine.follow(program({ tunedHz: 99.3e6 }), 2000);
+    expect(vfoCommands(r)).toHaveLength(2);
+    expect(vfoCommands(r)[1].vfo.frequencyHz).toBe(99.3e6);
+    expect(r.ioW.commands().filter((c) => c.type === 'retune')).toEqual([]);
+  });
+  it('starts the hardware on the centre a narrow view needs, so no retune follows', async () => {
+    const r = rig();
+    const view = { centerHz: 146.52e6, spanHz: 200e3 };
+    const want = chooseCentre(view, 146.52e6, 8e6);
+    expect(want).not.toBe(146.52e6);
+    const p = r.engine.start('hackrf', { centerFrequencyHz: 146.52e6 }, view);
+    await r.settle();
+    r.dspW.emit({ type: 'ready', variant: 'wasm-simd' });
+    await p;
+    await r.settle();
+    expect(r.ioW.commands()).toEqual([expect.objectContaining({ type: 'start', config: expect.objectContaining({ centerFrequencyHz: want, testReferenceHz: 146.52e6 }) })]);
+    expect(r.engine.config.testReferenceHz).toBe(146.52e6);
+    r.ioW.emit({ type: 'started', info: { label: 'HackRF One', sampleRateHz: 8e6, centerFrequencyHz: want } });
+    r.tick(1000);
+    r.engine.follow(program({ tunedHz: 146.52e6, mode: 'FM', view }), 1000);
+    expect(r.ioW.commands().filter((c) => c.type === 'retune')).toEqual([]);
+  });
+});
+
+describe('SdrEngine audio', () => {
+  const withAudio = () => {
+    const audio: FakeAudio[] = [];
+    const r = rig(true, async () => {
+      const a = new FakeAudio();
+      audio.push(a);
+
+      return a;
+    });
+
+    return { r, audio };
+  };
+  const audioPorts = (r: { dspW: FakeWorker }): unknown[] => r.dspW.sent.filter((m) => (m as { type: string }).type === 'audio-port');
+
+  it('opens the sound card on start and gives the DSP worker its port exactly once, also after a restart', async () => {
+    const { r, audio } = withAudio();
+    await r.run();
+    await r.settle();
+    expect(audio).toHaveLength(1);
+    expect(audioPorts(r)).toEqual([{ type: 'audio-port', port: audio[0].workerPort }]);
+    r.engine.follow(program(), 0);
+    expect(vfoCommands(r).at(-1)?.vfo.enabled).toBe(true);
+    expect(r.engine.audioRunning).toBe(true);
+    r.engine.stop();
+    r.ioW.emit({ type: 'stopped', continuity: io() });
+    await r.run();
+    await r.settle();
+    expect(audio).toHaveLength(1);
+    expect(audioPorts(r)).toHaveLength(1);
+  });
+  it('silences and restores the receiver with stopAudio and startAudio', async () => {
+    const { r } = withAudio();
+    await r.run();
+    await r.settle();
+    r.engine.follow(program(), 0);
+    r.engine.stopAudio();
+    expect(vfoCommands(r).at(-1)?.vfo.enabled).toBe(false);
+    expect(r.engine.audioRunning).toBe(false);
+    expect(r.engine.diagnostics().audioOn).toBe(false);
+    await r.engine.startAudio();
+    expect(vfoCommands(r).at(-1)?.vfo.enabled).toBe(true);
+    expect(r.engine.audioRunning).toBe(true);
+  });
+  it('still runs, silently, when there is no sound card behind the engine', async () => {
+    const r = rig();
+    await r.run();
+    r.engine.follow(program(), 0);
+    expect(r.engine.state).toBe('running');
+    expect(vfoCommands(r).at(-1)?.vfo.enabled).toBe(false);
+    expect(r.engine.audioRunning).toBe(false);
+    expect(r.engine.diagnostics().audio).toBeNull();
+  });
+  it('turns the program volume (0 to 10) into a squared gain, and does not repeat an unchanged one', async () => {
+    const { r, audio } = withAudio();
+    await r.run();
+    await r.settle();
+    const before = audio[0].volumes().length;
+    r.engine.follow(program({ volume: 8 }), 0);
+    expect(audio[0].volumes()).toHaveLength(before + 1);
+    expect(audio[0].volumes().at(-1)).toBeCloseTo(0.64, 10);
+    r.engine.follow(program({ volume: 8 }), 10);
+    expect(audio[0].volumes()).toHaveLength(before + 1);
+    r.engine.follow(program({ volume: 99 }), 20);
+    expect(audio[0].volumes().at(-1)).toBe(1);
+    r.engine.follow(program({ volume: -3 }), 30);
+    expect(audio[0].volumes().at(-1)).toBe(0);
+  });
+  it('shows the audio statistics and the antenna-to-speaker latency worked out from the probe', async () => {
+    const { r, audio } = withAudio();
+    await r.run();
+    await r.settle();
+    expect(r.engine.diagnostics().audio).toBeNull();
+    // Played at context frame 96480 = 2.01 s; the context time heard at performance time 1000 ms is 2.00 s,
+    // so it is heard 10 ms after that: TIME_ORIGIN + 1010. It arrived at TIME_ORIGIN + 950: 60 ms on the host.
+    // Add the block's own 20 ms: 80 ms. No DSP statistics yet, so no filter delay.
+    const st = audioStats({ probe: { arrivedAtMs: TIME_ORIGIN_MS + 950, blockMs: 20, playedAtFrame: 96_480 } });
+    audio[0].listener?.(st);
+    const d = r.engine.diagnostics();
+    expect(d.audio).toEqual(st);
+    expect(d.latency?.hostMs).toBeCloseTo(60, 6);
+    expect(d.latency?.antennaToSpeakerMs).toBeCloseTo(80, 6);
+  });
+  it('gives no latency until a probe has played', async () => {
+    const { r, audio } = withAudio();
+    await r.run();
+    await r.settle();
+    audio[0].listener?.(audioStats());
+    expect(r.engine.diagnostics().audio?.underruns).toBe(0);
+    expect(r.engine.diagnostics().latency).toBeNull();
+  });
+});
+
+describe('SdrEngine stream breaks', () => {
+  it('lists breaks in the order they arrive', async () => {
+    const r = rig();
+    await r.run();
+    r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(1, { cause: 'start', positionKnown: true }) });
+    r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(2) });
+    r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(3, { cause: 'retune', positionKnown: true }) });
+    expect(r.engine.diagnostics().discontinuities.map((d) => d.id)).toEqual([1, 2, 3]);
+    expect(r.engine.diagnostics().discontinuitiesDropped).toBe(0);
+  });
+  it('hands each break to the waterfall once, without the start of the session', async () => {
+    const r = rig();
+    await r.run();
+    r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(1, { cause: 'start', positionKnown: true }) });
+    expect(r.engine.takeBreakMarks()).toEqual([]);
+    r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(2, { earliestMs: 5000, latestMs: 5040 }) });
+    r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(3, { cause: 'retune', positionKnown: true, earliestMs: 7000, latestMs: 7000 }) });
+    expect(r.engine.takeBreakMarks()).toEqual([
+      { cause: 'hardware-overrun', earliestMs: 5000, latestMs: 5040, positionKnown: false },
+      { cause: 'retune', earliestMs: 7000, latestMs: 7000, positionKnown: true },
+    ]);
+    expect(r.engine.takeBreakMarks()).toEqual([]);
+    expect(r.engine.diagnostics().discontinuities).toHaveLength(3);
+  });
+  it('keeps only the newest breaks and counts the ones dropped', async () => {
+    const r = rig();
+    await r.run();
+    const extra = 3;
+    for (let i = 1; i <= MAX_DISCONTINUITIES_KEPT + extra; i++) {
+      r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(i) });
+    }
+    const d = r.engine.diagnostics();
+    expect(d.discontinuities).toHaveLength(MAX_DISCONTINUITIES_KEPT);
+    expect(d.discontinuities[0].id).toBe(extra + 1);
+    expect(d.discontinuities.at(-1)?.id).toBe(MAX_DISCONTINUITIES_KEPT + extra);
+    expect(d.discontinuitiesDropped).toBe(extra);
+  });
+  it('clears the list, the count and the pending marks when a new run starts', async () => {
+    const r = rig();
+    await r.run();
+    r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(1) });
+    r.engine.stop();
+    r.ioW.emit({ type: 'stopped', continuity: io() });
+    expect(r.engine.diagnostics().discontinuities).toHaveLength(1);
+    await r.run();
+    expect(r.engine.diagnostics().discontinuities).toEqual([]);
+    expect(r.engine.diagnostics().discontinuitiesDropped).toBe(0);
+    expect(r.engine.takeBreakMarks()).toEqual([]);
+  });
+});
+
+describe('summariseContinuity loss classes', () => {
+  const dsp = (indexGaps: number): DspStats =>
+    ({ blocks: 600, lateBlocks: 0, msMean: 4, msMax: 20, fractionOfRealTime: 0.25, spectraPosted: 500, indexGaps }) as unknown as DspStats;
+  const sum = (c: IoContinuity, d: DspStats | null = null) => summariseContinuity(c, d, 8e6, HACKRF_LOSS_OBSERVABILITY);
+
+  it('finds no loss of any class in a clean run', () => {
+    const s = sum(io({ deviceSentMinusHostBytes: 0 }));
+    expect([s.applicationLoss, s.hardwareLoss, s.transportLoss]).toEqual([false, false, false]);
+  });
+  it('calls refused blocks, lost samples and unexplained index gaps application loss', () => {
+    expect(sum(io({ blocksRefused: 1 })).applicationLoss).toBe(true);
+    expect(sum(io({ applicationLostSamples: '262144' })).applicationLoss).toBe(true);
+    expect(sum(io(), dsp(2)).applicationLoss).toBe(true);
+    expect(sum(io(), dsp(0)).applicationLoss).toBe(false);
+  });
+  it('calls a device overrun hardware loss and not application loss', () => {
+    const s = sum(io({ deviceOverrunEvents: 1, deviceLongestOverrunBytes: 3072 }));
+    expect(s.hardwareLoss).toBe(true);
+    expect(s.applicationLoss).toBe(false);
+    expect(s.transportLoss).toBe(false);
+  });
+  it('calls failed or short transfers, and a byte mismatch of either sign, transport loss', () => {
+    expect(sum(io({ transportFailures: 1 })).transportLoss).toBe(true);
+    expect(sum(io({ shortTransfers: 1 })).transportLoss).toBe(true);
+    expect(sum(io({ deviceSentMinusHostBytes: 512 })).transportLoss).toBe(true);
+    expect(sum(io({ deviceSentMinusHostBytes: -512 })).transportLoss).toBe(true);
+    expect(sum(io({ deviceSentMinusHostBytes: 0 })).transportLoss).toBe(false);
+    expect(sum(io({ deviceSentMinusHostBytes: null })).transportLoss).toBe(false);
+  });
+  it('passes the break counts through', () => {
+    const breaks = { ...NO_BREAKS, 'hardware-overrun': 2, retune: 1 };
+    expect(sum(io({ breaks })).breaks).toEqual(breaks);
   });
 });

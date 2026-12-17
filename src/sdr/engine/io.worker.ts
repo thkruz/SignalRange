@@ -5,6 +5,7 @@
  */
 import type { DspError, IqFrame } from '@rftk/dsp-types';
 import { HackrfWebusbSource, type UsbDeviceLike } from '@rftk/iq-hackrf';
+import { BreakLedger } from './breaks';
 import { type TestTone, testSignalBlock, testSignalTones } from './engine-math';
 import { type BlockAck, type BlockMessage, type EngineConfig, type IoCommand, type IoContinuity, type IoEvent, MAX_BLOCKS_WAITING } from './protocol';
 
@@ -12,6 +13,11 @@ const ctx = self as unknown as DedicatedWorkerGlobalScope;
 const post = (e: IoEvent): void => ctx.postMessage(e);
 const HACKRF = { vendorId: 0x1d50, productId: 0x6089 };
 const STATUS_MS = 500;
+const epochMs = (): number => performance.timeOrigin + performance.now();
+const ledger = new BreakLedger(epochMs);
+/** Counter readings seen so far, to notice a new one. */
+let counterReadsSeen = 0;
+let overrunsSeen = 0;
 
 interface UsbLike {
   getDevices(): Promise<(UsbDeviceLike & { vendorId: number; productId: number })[]>;
@@ -36,11 +42,11 @@ let maxWaiting = 0;
 let blocksRefused = 0;
 let delivered = 0n;
 let refusedSamples = 0n;
-let discontinuities = 0;
 let firstAt = 0;
 let lastAt = 0;
 let samplesSinceFirst = 0;
-let pendingBreak = true;
+/** Stream index after the last block handed over. */
+let nextIndex = 0n;
 
 function resetCounters(): void {
   seq = 0;
@@ -49,23 +55,25 @@ function resetCounters(): void {
   blocksRefused = 0;
   delivered = 0n;
   refusedSamples = 0n;
-  discontinuities = 0;
   firstAt = 0;
   lastAt = 0;
   samplesSinceFirst = 0;
-  pendingBreak = true;
+  nextIndex = 0n;
+  counterReadsSeen = 0;
+  overrunsSeen = 0;
+  ledger.reset();
 }
 
 const waiting = (): number => seq - acked;
 
 /** Hands one block to the DSP worker. Returns false (and counts it) when the DSP worker is too far behind. */
-function sendBlock(buffer: ArrayBuffer, byteOffset: number, bytes: number, startSample: bigint, broken: boolean): boolean {
+function sendBlock(buffer: ArrayBuffer, byteOffset: number, bytes: number, startSample: bigint): boolean {
   const samples = bytes >> 1;
   const now = performance.now();
   if (!dspPort || waiting() >= MAX_BLOCKS_WAITING) {
     blocksRefused++;
     refusedSamples += BigInt(samples);
-    pendingBreak = true;
+    ledger.refused(samples);
 
     return false;
   }
@@ -75,14 +83,14 @@ function sendBlock(buffer: ArrayBuffer, byteOffset: number, bytes: number, start
     samplesSinceFirst += samples;
   }
   lastAt = now;
-  const discontinuity = broken || pendingBreak;
-  if (discontinuity && seq > 0) {
-    discontinuities++;
+  const breaks = ledger.takeForBlock(startSample);
+  for (const d of breaks) {
+    post({ type: 'discontinuity', discontinuity: d });
   }
-  pendingBreak = false;
-  const msg: BlockMessage = { type: 'block', seq: seq++, buffer, byteOffset, bytes, startSample: startSample.toString(), discontinuity };
+  const msg: BlockMessage = { type: 'block', seq: seq++, buffer, byteOffset, bytes, startSample: startSample.toString(), arrivedAtMs: epochMs(), breaks };
   dspPort.postMessage(msg, [buffer]);
   delivered += BigInt(samples);
+  nextIndex = startSample + BigInt(samples);
   if (waiting() > maxWaiting) {
     maxWaiting = waiting();
   }
@@ -110,14 +118,18 @@ function continuity(): IoContinuity {
     deviceSentMinusHostBytes: c?.deviceSentMinusHostBytes ?? null,
     deviceError: c?.deviceError ?? null,
     counterReadFailures: c?.counterReadFailures ?? 0,
-    discontinuities,
+    breaks: ledger.counts,
   };
 }
 
 function resetDsp(c: EngineConfig, newSession: boolean): void {
   const msg: BlockMessage = { type: 'reset', sampleRateHz: c.sampleRateHz, centerFrequencyHz: c.centerFrequencyHz, newSession };
   dspPort?.postMessage(msg);
-  pendingBreak = true;
+}
+
+function endDsp(): void {
+  const msg: BlockMessage = { type: 'end' };
+  dspPort?.postMessage(msg);
 }
 
 // ---- sources -----------------------------------------------------------------------------------------------------
@@ -137,6 +149,8 @@ async function fail(message: string): Promise<void> {
   }
   running = false;
   stopTimers();
+  endDsp();
+  post({ type: 'discontinuity', discontinuity: ledger.immediate('disconnect', nextIndex, `The stream stopped: ${message}`) });
   const last = continuity();
   const source = hackrf;
   hackrf = null;
@@ -154,6 +168,32 @@ async function fail(message: string): Promise<void> {
     }
   }
   post({ type: 'failed', message, deviceGone, continuity: last });
+}
+
+/** Turns what the driver reports with a frame into break records. */
+function noteDriverEvents(source: HackrfWebusbSource, f: IqFrame): void {
+  const c = source.continuity;
+  if (c.counterReads !== counterReadsSeen) {
+    counterReadsSeen = c.counterReads;
+    ledger.pollMark(f.startSample);
+  }
+  const overruns = c.deviceOverrunEvents ?? 0;
+  if (overruns > overrunsSeen) {
+    ledger.hardwareOverrun(overruns - overrunsSeen, c.deviceLongestOverrunBytes, f.startSample);
+    overrunsSeen = overruns;
+  }
+  for (const e of f.events ?? []) {
+    if (e.kind === 'loss' && e.cause !== 'overrun') {
+      // The radio's own overruns are taken from its counters above. Anything else is a fault on the way here.
+      ledger.atNextBlock('transport', {
+        lostSamples: e.count === 'known' ? Number(e.lostSamples) : null,
+        lostSamplesKind: e.count === 'known' ? 'exact' : 'unknown',
+        detail: e.cause === 'usb-drop' ? 'A USB transfer failed or came back short.' : 'The driver reported a loss it could not explain.',
+      });
+    } else if (e.kind === 'rate-change') {
+      ledger.atNextBlock('rate-change', { lostSamples: 0, lostSamplesKind: 'none', detail: `The sample rate changed to ${e.sampleRateHz} Hz.` });
+    }
+  }
 }
 
 async function startHackrf(c: EngineConfig): Promise<void> {
@@ -179,8 +219,8 @@ async function startHackrf(c: EngineConfig): Promise<void> {
     fail: (e: DspError) => void fail(e.message),
     push: (f: IqFrame) => {
       const view = f.data as Int8Array;
-      const broken = Boolean(f.events?.some((e) => e.kind === 'loss' || e.kind === 'retune' || e.kind === 'rate-change'));
-      const ok = sendBlock(view.buffer as ArrayBuffer, view.byteOffset, f.count * 2, f.startSample, broken);
+      noteDriverEvents(source, f);
+      const ok = sendBlock(view.buffer as ArrayBuffer, view.byteOffset, f.count * 2, f.startSample);
 
       return { accepted: ok ? f.count : 0, droppedSamples: ok ? 0n : BigInt(f.count) };
     },
@@ -201,7 +241,7 @@ async function startHackrf(c: EngineConfig): Promise<void> {
 /** Built-in signal source, paced by this computer's clock. Used for checks that must run without a radio. */
 function startTestSignal(c: EngineConfig): void {
   const samples = c.transferBytes >> 1;
-  testTones = testSignalTones(c.centerFrequencyHz, c.sampleRateHz);
+  testTones = testSignalTones(c.testReferenceHz ?? c.centerFrequencyHz, c.sampleRateHz);
   testTemplate = testSignalBlock(samples, c.sampleRateHz, c.centerFrequencyHz, testTones);
   const periodMs = (samples / c.sampleRateHz) * 1000;
   const t0 = performance.now();
@@ -214,13 +254,14 @@ function startTestSignal(c: EngineConfig): void {
     const due = Math.floor((performance.now() - t0) / periodMs) + 1;
     // Never try to catch up more than a few blocks: a stalled timer must not turn into a burst
     if (due - made > 4) {
-      index += BigInt(due - made - 4) * BigInt(samples);
+      const skipped = (due - made - 4) * samples;
+      index += BigInt(skipped);
       made = due - 4;
-      pendingBreak = true;
+      ledger.atNextBlock('source-stall', { lostSamples: skipped, lostSamplesKind: 'exact', detail: `The test source fell behind its clock and skipped ${skipped} samples.` });
     }
     while (made < due) {
       const block = (testTemplate as Int8Array).slice();
-      sendBlock(block.buffer, 0, block.byteLength, index, false);
+      sendBlock(block.buffer, 0, block.byteLength, index);
       index += BigInt(samples);
       made++;
     }
@@ -271,6 +312,7 @@ async function stop(report: boolean): Promise<void> {
   }
   running = false;
   stopTimers();
+  endDsp();
   const source = hackrf;
   try {
     // stop() drains the reads in flight and takes the final counter reading; dispose() then closes the device so
@@ -295,7 +337,9 @@ async function retune(hz: number): Promise<void> {
   if (!running || !config) {
     return;
   }
+  const fromHz = config.centerFrequencyHz;
   config.centerFrequencyHz = hz;
+  ledger.atNextBlock('retune', { lostSamples: 0, lostSamplesKind: 'none', fromHz, toHz: hz, detail: `The hardware was retuned from ${fromHz} Hz to ${hz} Hz.` });
   if (hackrf) {
     await hackrf.retune(hz);
   } else {

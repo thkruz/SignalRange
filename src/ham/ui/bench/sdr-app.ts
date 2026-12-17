@@ -439,19 +439,23 @@ export class SdrApp {
     });
     const centreTuning = h('label', { class: 'sdr-check-row', for: ctBox.id }, ctBox, h('span', { text: 'Keep tuned frequency centred' }));
     this.syncs_.push((r) => {
+      const shown = spectrum.shownFilterHz(r);
       for (const x of modeBtns) {
         x.b.classList.toggle('is-active', x.mode === r.mode);
         x.b.setAttribute('aria-pressed', String(x.mode === r.mode));
       }
       for (const x of bwBtns) {
-        x.b.classList.toggle('is-active', x.hz === r.filterHz);
-        x.b.setAttribute('aria-pressed', String(x.hz === r.filterHz));
+        // On a real radio, broadcast FM is received wide whatever the narrow filter says: no preset is the one in use
+        const inUse = x.hz === r.filterHz && shown === r.filterHz;
+        x.b.classList.toggle('is-active', inUse);
+        x.b.setAttribute('aria-pressed', String(inUse));
+        x.b.disabled = shown !== r.filterHz;
       }
       for (const x of spanBtns) {
         x.b.classList.toggle('is-active', x.hz === r.spanHz);
         x.b.setAttribute('aria-pressed', String(x.hz === r.spanHz));
       }
-      filterVal.textContent = formatFilter(r.filterHz);
+      filterVal.textContent = shown === r.filterHz ? formatFilter(shown) : `${formatFilter(shown)} (broadcast FM)`;
       spanVal.textContent = formatSpan(r.spanHz);
     });
 
@@ -703,7 +707,7 @@ export class SdrApp {
       const status = `Real radio. ${audioOn ? (real.squelchOpen ? 'Audio on.' : 'Audio on, squelch closed.') : 'Audio is off.'}`;
       if (audio.textContent !== status) audio.textContent = status;
       audio.className = 'ham-sdr-audio sdr-live-status is-neutral';
-      numbers.textContent = `${above !== null ? `${above.toFixed(0)} dB above noise in ${formatFilter(r.filterHz)}` : 'No signal level yet'} | squelch ${real.squelchOpen ? 'open' : 'closed'} | volume ${r.volume}/10 | audio ${audioOn ? 'on' : 'off'}`;
+      numbers.textContent = `${above !== null ? `${above.toFixed(0)} dB above noise in ${formatFilter(this.spectrum_.shownFilterHz(r))}` : 'No signal level yet'} | squelch ${real.squelchOpen ? 'open' : 'closed'} | volume ${r.volume}/10 | audio ${audioOn ? 'on' : 'off'}`;
       const text = '(live reception: no captions for a real radio)';
       if (lastCaption !== text) {
         caption.textContent = text;

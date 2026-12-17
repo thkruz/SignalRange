@@ -423,7 +423,7 @@ export class SpectrumPanel implements StationPanel {
     const view = SpectrumPanel.viewOf(r);
     const tuned = rxTunedHz(r);
     const at = xToHz(x, view, g.w);
-    let grab: Drag['grab'] = y < SCALE_H ? 'pan' : hitTest(x, tuned, r.filterHz, view, g.w);
+    let grab: Drag['grab'] = y < SCALE_H ? 'pan' : hitTest(x, tuned, this.shownFilterHz(r), view, g.w);
     let offsetHz = at - tuned;
     if (grab === 'none') {
       // Click tunes there and keeps hold of the VFO, so a press-and-drag keeps tuning
@@ -446,7 +446,7 @@ export class SpectrumPanel implements StationPanel {
     const x = ev.clientX - g.x;
     const d = this.drag_;
     if (!d) {
-      this.hover_ = ev.clientY - g.y < SCALE_H ? 'none' : hitTest(x, rxTunedHz(r), r.filterHz, SpectrumPanel.viewOf(r), g.w);
+      this.hover_ = ev.clientY - g.y < SCALE_H ? 'none' : hitTest(x, rxTunedHz(r), this.shownFilterHz(r), SpectrumPanel.viewOf(r), g.w);
       if (this.canvas_) {
         this.canvas_.style.cursor =
           ev.clientY - g.y < SCALE_H ? 'grab' : this.hover_ === 'low-edge' || this.hover_ === 'high-edge' ? 'ew-resize' : this.hover_ === 'vfo' ? 'grab' : 'crosshair';
@@ -557,6 +557,7 @@ export class SpectrumPanel implements StationPanel {
     canvas.dataset.centerHz = String(view.centerHz);
     canvas.dataset.spanHz = String(view.spanHz);
     canvas.dataset.filterHz = String(r.filterHz);
+    canvas.dataset.shownFilterHz = String(this.shownFilterHz(r));
     canvas.dataset.tunedHz = String(tuned);
     canvas.dataset.rows = String(this.display_?.raster.rows ?? 0);
     const row = m.spectrum(this.selected_);
@@ -583,6 +584,13 @@ export class SpectrumPanel implements StationPanel {
    * line across for a break whose position is known. A radio overrun is reported up to a second late and without a
    * position, so its tab spans every row drawn in that time.
    */
+  /** The filter width to draw: a real radio's own, where it differs from the setting (broadcast FM is received wide). */
+  shownFilterHz(r: { mode: string; filterHz: number } & Parameters<typeof rxTunedHz>[0]): number {
+    const m = this.measured;
+
+    return m?.radio && m.receiveFilterHz ? m.receiveFilterHz(r.mode, rxTunedHz(r), r.filterHz) : r.filterHz;
+  }
+
   private drawBreakMarks_(g: CanvasRenderingContext2D, y: number, w: number, h: number): void {
     const times = this.rowTimes_;
     let shown = 0;
@@ -950,7 +958,8 @@ export class SpectrumPanel implements StationPanel {
     g.stroke();
 
     // Passband: shaded, edges as handles, VFO line
-    const [plo, phi] = passbandEdges(tuned, r.filterHz);
+    const shownFilterHz = this.shownFilterHz(r);
+    const [plo, phi] = passbandEdges(tuned, shownFilterHz);
     const xl = hzToX(plo, view, w);
     const xh = hzToX(phi, view, w);
     const xv = hzToX(tuned, view, w);
@@ -986,7 +995,7 @@ export class SpectrumPanel implements StationPanel {
       g.lineTo(xv, SCALE_H);
       g.closePath();
       g.fill();
-      const tag = formatFilter(r.filterHz);
+      const tag = formatFilter(shownFilterHz);
       g.font = '11px Verdana, sans-serif';
       const tw = g.measureText(tag).width;
       const tx = Math.max(2, Math.min(w - tw - 6, xv - tw / 2 - 3));

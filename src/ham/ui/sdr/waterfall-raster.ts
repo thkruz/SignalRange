@@ -54,6 +54,11 @@ export function waterfallRgb(dbm: number, lo: number, hi: number, lut = waterfal
 
 const LUT = waterfallLut();
 
+/** Cell value for history that was never observed */
+const BLANK_CELL = 0xffff;
+/** WATERFALL_BLANK (#000008) packed as 0xAABBGGRR */
+const BLANK_PIXEL = 0xff080000;
+
 export class WaterfallRaster {
   /** Rows written since the last clear (capped at the capacity) */
   rows = 0;
@@ -64,13 +69,17 @@ export class WaterfallRaster {
   private px_: Uint32Array | null = null;
   /** Ring index of the newest row */
   private head_ = 0;
-  /** Colours for rows pushed from now on (rows already drawn keep theirs) */
+  /** Colour map used for every row, new and already drawn */
   private lut_: Uint32Array = LUT;
+  /** Level index (0..255) of every stored cell, ring-ordered like the canvas; BLANK_CELL where nothing was observed */
+  private readonly cells_: Uint16Array;
 
   constructor(
     readonly width: number,
     readonly capacity = 600
-  ) {}
+  ) {
+    this.cells_ = new Uint16Array(width * capacity).fill(BLANK_CELL);
+  }
 
   private ensure_(): boolean {
     if (this.g_) {
@@ -97,9 +106,28 @@ export class WaterfallRaster {
     return true;
   }
 
-  /** Choose the colour map for new rows */
+  /** Choose the colour map; rows already drawn are recoloured from their stored levels */
   setLut(lut: Uint32Array): void {
+    if (lut === this.lut_) {
+      return;
+    }
     this.lut_ = lut;
+    this.repaint_();
+  }
+
+  /** Redraw the whole ring from the stored level indices */
+  private repaint_(): void {
+    if (!this.g_) {
+      return;
+    }
+    const img = this.g_.createImageData(this.width, this.capacity);
+    const px = new Uint32Array(img.data.buffer);
+    const cells = this.cells_;
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      px[i] = c === BLANK_CELL ? BLANK_PIXEL : this.lut_[c];
+    }
+    this.g_.putImageData(img, 0, 0);
   }
 
   /** Add the newest row (dBm per display bin) mapped onto `lo`..`hi` */
@@ -111,6 +139,8 @@ export class WaterfallRaster {
     const k = 255 / (hi - lo);
     const px = this.px_;
     const lut = this.lut_;
+    this.head_ = (this.head_ + this.capacity - 1) % this.capacity;
+    const base = this.head_ * this.width;
     for (let x = 0; x < this.width; x++) {
       let i = ((rowDb[x] - lo) * k) | 0;
       if (i < 0) {
@@ -119,8 +149,8 @@ export class WaterfallRaster {
         i = 255;
       }
       px[x] = lut[i];
+      this.cells_[base + x] = i;
     }
-    this.head_ = (this.head_ + this.capacity - 1) % this.capacity;
     this.g_.putImageData(this.img_, 0, this.head_);
   }
 
@@ -150,11 +180,31 @@ export class WaterfallRaster {
     g.fillRect(0, 0, this.width, this.capacity);
     g.imageSmoothingEnabled = true;
     g.drawImage(this.scratch_, bins, 0);
+    this.shiftCells_(Math.round(bins));
+  }
+
+  /** Same sideways move for the stored levels (whole bins), so a later recolour matches the picture */
+  private shiftCells_(bins: number): void {
+    if (bins === 0) {
+      return;
+    }
+    const w = this.width;
+    for (let r = 0; r < this.capacity; r++) {
+      const row = this.cells_.subarray(r * w, (r + 1) * w);
+      if (bins > 0) {
+        row.copyWithin(bins, 0, w - bins);
+        row.fill(BLANK_CELL, 0, bins);
+      } else {
+        row.copyWithin(0, -bins, w);
+        row.fill(BLANK_CELL, w + bins, w);
+      }
+    }
   }
 
   clear(): void {
     this.rows = 0;
     this.head_ = 0;
+    this.cells_.fill(BLANK_CELL);
     if (this.g_) {
       this.g_.fillStyle = WATERFALL_BLANK;
       this.g_.fillRect(0, 0, this.width, this.capacity);

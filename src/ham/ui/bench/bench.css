@@ -1424,6 +1424,9 @@
 .ham-sdr-app.sdr-ready .sdr-btn-row { display: flex; gap: 4px; }
 .ham-sdr-app.sdr-ready .sdr-btn-row .sdr-presets { flex: 1; min-width: 0; flex-wrap: wrap; }
 .ham-sdr-app.sdr-ready .sdr-num-pair { display: grid; gap: 4px; }
+.ham-sdr-app.sdr-ready .sdr-wf-strip { display: flex; align-items: center; gap: 8px; padding: 3px 6px; background: #151a20; border-top: 1px solid #30363d; }
+.ham-sdr-app.sdr-ready .sdr-wf-strip .sdr-num-row { flex: 0 1 auto; }
+.ham-sdr-app.sdr-ready .sdr-wf-strip .ham-sdr-tool-label { flex: none; }
 .ham-sdr-app.sdr-ready .sdr-num-row { display: flex; align-items: center; gap: 6px; margin: 0; }
 .ham-sdr-app.sdr-ready .sdr-num-row .ham-sdr-tool-label { flex: 1; min-width: 0; }
 .ham-sdr-app.sdr-ready .sdr-num { width: 4.6rem; padding: 0.05rem 0.3rem; background: #161b22; color: #c9d1d9; border: 1px solid #30363d; font: 11px Verdana, sans-serif; }

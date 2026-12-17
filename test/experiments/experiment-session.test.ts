@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { hamSdrSandboxData } from '@app/campaigns/ham-sdr/sandbox';
 import { createReadyReceiveBench, RECEIVE_BENCH_USB_CONNECTION_ID, s01Station } from '@app/campaigns/ham-sdr/tech/s01-station';
@@ -6,6 +5,7 @@ import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys'
 import { buildExperimentScenario } from '@app/experiments/experiment-scenario';
 import { ExperimentSession } from '@app/experiments/experiment-session';
 import { fmVoiceReceiveBandwidth } from '@app/experiments/fm-voice-receive-bandwidth';
+import { openBenchAntennas } from '@app/experiments/open-bench-antennas';
 import { SandboxLoadoutService } from '@app/sandbox/sandbox-loadout';
 import { ScenarioManager } from '@app/scenario-manager';
 
@@ -135,11 +135,9 @@ describe('existing stations unchanged by the factory refactor', () => {
     expect(plain(s01Station)).toEqual(fixture);
   });
 
-  it("Riley's Backyard scenario data is unchanged (hash taken before this work)", () => {
-    const hash = createHash('sha256')
-      .update(`${JSON.stringify(hamSdrSandboxData, null, 2)}\n`)
-      .digest('hex');
-    expect(hash).toBe('a46f5a2598129a19e78ceb59a6174a4b6eea26bc4e9bd9a378b4333f6301862e');
+  it("Riley's Backyard is free play on the open-bench station (replaces the pre-work hash guard)", () => {
+    expect(plain(hamSdrSandboxData.settings.hamStation)).toEqual(plain(openBenchAntennas.stationFactory(openBenchAntennas.defaultParams)));
+    expect(hamSdrSandboxData.objectives ?? []).toHaveLength(0);
   });
 
   it('the factory returns fresh objects each call', () => {

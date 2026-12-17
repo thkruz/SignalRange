@@ -146,6 +146,11 @@ test.describe('Campaign chrome identity', () => {
       expect(probe.faceplateBg).toMatch(/^#[0-9a-f]{6}$/iu);
       expect(probe.barBg).not.toBe('rgba(0, 0, 0, 0)');
 
+      // The Campaign 3 bench (Riley's Backyard included) swaps the station computer's chrome (rail, tab strip,
+      // command bar) for the bench HUD, so the identity of that campaign is the body classes and the accent.
+      const benchHud = await page.evaluate(() => document.documentElement.classList.contains('mc-minimal-hud'));
+      if (benchHud) return;
+
       // Navigation does not move between variants: rail left, tabs on top.
       expect(probe.sidebarIsLeftOfCanvas).toBe(true);
       expect(probe.tabsBelowContent).toBe(false);

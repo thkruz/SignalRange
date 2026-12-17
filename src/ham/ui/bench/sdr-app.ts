@@ -20,6 +20,7 @@
 import { sdrEngine } from '@app/sdr/engine/engine-client';
 import { wideSpans } from '@app/sdr/engine/engine-math';
 import { RX_CENTRE_MAX_HZ, RX_CENTRE_MIN_HZ } from '@app/sdr/engine/protocol';
+import { capabilitiesFor } from '@app/sdr/engine/radio-kinds';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
 import { buildEngineControls, EngineAudioPort } from '../../hardware/engine-controls';
@@ -384,9 +385,11 @@ export class SdrApp {
       tid('ham-sdr', id, 'freq-enter'),
       'Tune',
       () => {
-        // A real radio takes 1 MHz to 6 GHz (the engine's own limits); the simulated radio passes what is typed to the
-        // display, as it always did
-        const limits = realSource() ? { min: RX_CENTRE_MIN_HZ / 1e6, max: RX_CENTRE_MAX_HZ / 1e6 } : undefined;
+        // A real radio takes what its tuner covers (a HackRF 1 MHz to 6 GHz, the engine's own limits); the simulated
+        // radio passes what is typed to the display, as it always did
+        const rtl = sdrEngine().active && sdrEngine().radioKind === 'rtlsdr' ? capabilitiesFor('rtlsdr').tuning : null;
+        const realLimits = rtl ? { min: rtl.minHz / 1e6, max: rtl.maxHz / 1e6 } : { min: RX_CENTRE_MIN_HZ / 1e6, max: RX_CENTRE_MAX_HZ / 1e6 };
+        const limits = realSource() ? realLimits : undefined;
         const entry = parseFrequencyEntry(typed.value, limits);
         if ('hz' in entry) {
           tuneTo(entry.hz);
@@ -586,9 +589,13 @@ export class SdrApp {
         x.b.disabled = shown !== r.filterHz;
       }
       const spanHz = syncWideSpans(r);
+      // A narrow radio (an RTL-SDR at 2 MS/s) cannot show the widest spans: switch those presets off while it runs
+      const wideEngine = sdrEngine();
+      const usableHz = wideEngine.active && wideEngine.radioKind ? wideEngine.config.sampleRateHz * capabilitiesFor(wideEngine.radioKind).usableFraction : Infinity;
       for (const x of [...spanBtns, ...wideBtns]) {
         x.b.classList.toggle('is-active', x.hz === spanHz);
         x.b.setAttribute('aria-pressed', String(x.hz === spanHz));
+        x.b.disabled = x.hz > usableHz;
       }
       filterVal.textContent = shown === r.filterHz ? formatFilter(shown) : `${formatFilter(shown)} (broadcast FM)`;
       spanVal.textContent = formatSpan(spanHz);

@@ -3,7 +3,9 @@
 // the probes remembers the radio for that origin: no device chooser, so the run needs nobody at the keyboard.
 // Needs the dev server on port 3000. Receive only.
 //
-//   node scripts/sdr-probes/app-live.mjs --seconds 600 [--cycles 3] [--name app-sustained] [--source hackrf|test]
+//   node scripts/sdr-probes/app-live.mjs --seconds 600 [--cycles 3] [--name app-sustained] [--source hackrf|test] [--radio hackrf|rtlsdr] [--serial 001..004]
+//   --radio rtlsdr picks an RTL-SDR family radio; --serial chooses one tuner of a KerberosSDR by USB serial. A radio
+//   already allowed in the probe's browser profile is returned without the chooser; otherwise the chooser opens once.
 // Optional phases, all off by default (run after the engine has started, before the sustained run, which then lasts --seconds; use --seconds 5 for a short one, 0 exits before the phases):
 //   --gains  --squelch [--squelch-level N] [--empty-mhz MHZ]  --audio-file PATH (needs --hybrid MHZ)  --step-check
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,6 +23,8 @@ const query = arg('query', '');
 const cycles = Number(arg('cycles', '0'));
 const name = arg('name', 'app-live');
 const source = arg('source', 'hackrf');
+const radio = arg('radio', 'hackrf');
+const serial = arg('serial', '');
 const outDir = arg('out', 'C:/code/tmp/sdr-probes');
 const port = Number(arg('port', '3311'));
 const upstream = Number(arg('upstream', '3000'));
@@ -52,6 +56,24 @@ try {
   // The saved profile restores the last run's tabs: close them so they do not pile up
   for (const p of context.pages()) if (p !== page) await p.close();
   out.browser = context.browser()?.version();
+  out.radio = radio;
+  out.serial = serial;
+  if (serial || arg('index', '')) {
+    // Harness only: answer the USB chooser with the already-allowed device of this serial, so no click is needed
+    await page.addInitScript(
+      ({ wantSerial, wantRadio, wantIndex }) => {
+        const ids = { rtlsdr: [[0x0bda, 0x2838], [0x0bda, 0x2832]], hackrf: [[0x1d50, 0x6089]] }[wantRadio] ?? [];
+        const original = navigator.usb.requestDevice.bind(navigator.usb);
+        navigator.usb.requestDevice = async (o) => {
+          // Brave replaces USB serial numbers with random text, so a serial may never match: --index picks the Nth allowed radio instead
+          const allowed = (await navigator.usb.getDevices()).filter((d) => ids.some(([v, p]) => d.vendorId === v && d.productId === p));
+          const known = allowed.find((d) => d.serialNumber === wantSerial) ?? (wantIndex >= 0 ? allowed[wantIndex] : undefined);
+          return known ?? original(o);
+        };
+      },
+      { wantSerial: serial, wantRadio: radio, wantIndex: Number(arg('index', '-1')) }
+    );
+  }
   // --record-audio N: tap whatever the page sends to the speakers and keep N seconds of it (harness only)
   const recordSeconds = Number(arg('record-audio', '0'));
   if (recordSeconds > 0) {

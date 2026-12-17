@@ -5,6 +5,7 @@
  * questions (spectrum for this view, signal level, sound). One instance for the app: a USB radio cannot be shared.
  */
 
+import { RTLSDR_DEFAULT_TUNER_GAIN_DB } from '../../sdr/engine/radio-kinds';
 import type { HamMode } from '../ham-types';
 import type { SdrView } from '../ui/sdr/sdr-math';
 import { AudioOut } from './audio-out';
@@ -41,7 +42,7 @@ export class RealReceiver {
   private dsp_: ReceiverDsp | null = null;
   private readonly audio_ = new AudioOut();
   private settings_: ReceiverSettings | null = null;
-  private gain_: RealRadioGain = { lnaDb: 32, vgaDb: 36 };
+  private gain_: RealRadioGain = { lnaDb: 32, vgaDb: 36, tunerDb: RTLSDR_DEFAULT_TUNER_GAIN_DB };
   private lastRetuneAt_ = -1e9;
   private retuning_ = false;
   private error_ = '';

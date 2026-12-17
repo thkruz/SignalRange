@@ -32,6 +32,7 @@ import {
   type VfoSettings,
   ZOOM_FFT,
 } from './protocol';
+import { convertToFloat, type WireFormat } from './radio-kinds';
 
 /** Spectra are averaged in power and posted no more often than this, ms (about 60 a second). */
 const POST_INTERVAL_MS = 16;
@@ -43,7 +44,6 @@ export { COARSE_SPAN_HZ };
 const SCENE_USABLE_FRACTION = 0.98;
 /** The radio's noise floor is re-measured on every this-many spectra (about twice a second). */
 const FLOOR_EVERY_POSTS = 30;
-const INT8_SCALE = 1 / 128;
 /**
  * Simulated front-end noise when the radio's contribution is off. Its level follows the floor last measured from the
  * radio's own samples; before any measurement it is this, dB relative to full scale over the whole sampled band
@@ -95,6 +95,8 @@ export interface DspOutputs {
 export class DspCore {
   private pipeline_: WasmPipeline | null = null;
   private sampleRateHz_ = 0;
+  /** How the radio's bytes are laid out; the HackRF's are signed, the RTL-SDR's unsigned. */
+  private wireFormat_: WireFormat = 'cs8';
   private centerFrequencyHz_ = 0;
 
   // ---- wideband spectrum ---------------------------------------------------------------------------------------------
@@ -239,7 +241,7 @@ export class DspCore {
     }
     const decimation = this.sampleRateHz_ / CHANNEL_RATE_HZ;
     if (!Number.isInteger(decimation) || decimation < 1) {
-      this.dropChannel(`This sample rate cannot feed the ${CHANNEL_RATE_HZ / 1000} kHz this.channel_.`);
+      this.dropChannel(`This sample rate cannot feed the ${CHANNEL_RATE_HZ / 1000} kHz channel.`);
 
       return;
     }
@@ -296,7 +298,8 @@ export class DspCore {
     this.channelReason_ = '';
   }
 
-  reset(rate: number, centre: number): void {
+  reset(rate: number, centre: number, format: WireFormat = 'cs8'): void {
+    this.wireFormat_ = format;
     this.pipeline_?.dispose();
     this.pipeline_ = null;
     this.channel_?.dispose();
@@ -725,10 +728,7 @@ export class DspCore {
     }
     const out = this.composite_;
     if (this.scene_.hardwareEnabled) {
-      const src = new Int8Array(bytes.buffer, bytes.byteOffset, n);
-      for (let i = 0; i < n; i++) {
-        out[i] = src[i] * INT8_SCALE;
-      }
+      convertToFloat(this.wireFormat_, bytes, out);
     } else {
       // Counter-based Gaussian noise: a function of (seed, absolute sample index), so it too follows scene time
       this.noise_.setPowerDbfs(this.floorDbfs_);
@@ -803,7 +803,7 @@ export class DspCore {
         this.floorMeasured_ = false;
         this.floorDbfs_ = SIM_NOISE_DEFAULT_DBFS;
       }
-      this.reset(b.sampleRateHz, b.centerFrequencyHz);
+      this.reset(b.sampleRateHz, b.centerFrequencyHz, b.format ?? 'cs8');
       this.applyScene_();
     } else if (b.type === 'end') {
       this.stopAudio();

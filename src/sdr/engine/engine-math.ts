@@ -89,8 +89,8 @@ export function mapSpectrum(dbfs: Float32Array, sampleRateHz: number, viewOffset
  * inside the usable band and the centre spike is not inside a narrow view. Otherwise the view is re-centred, offset by
  * an eighth of the sample rate when the view is narrow so the spike stays out of it, on the side the view came from.
  */
-export function chooseCentre(view: { centerHz: number; spanHz: number }, currentHz: number, sampleRateHz: number): number {
-  const half = (sampleRateHz * USABLE_FRACTION) / 2;
+export function chooseCentre(view: { centerHz: number; spanHz: number }, currentHz: number, sampleRateHz: number, usableFraction: number = USABLE_FRACTION): number {
+  const half = (sampleRateHz * usableFraction) / 2;
   const lo = view.centerHz - view.spanHz / 2;
   const hi = view.centerHz + view.spanHz / 2;
   const narrow = view.spanHz <= OFFSET_TUNE_MAX_SPAN_HZ;
@@ -196,6 +196,8 @@ export interface ContinuitySummary {
 
 /** What a HackRF over WebUSB can observe. The firmware counts overruns but not the bytes they cost. */
 export const HACKRF_LOSS_OBSERVABILITY: LossObservability = { device: 'detected', transport: 'detected', application: 'exact' };
+/** What an RTL-SDR over WebUSB can observe: no counters on the radio, only failed or short USB transfers. */
+export const RTLSDR_LOSS_OBSERVABILITY: LossObservability = { device: 'none', transport: 'detected', application: 'exact' };
 export const TEST_SIGNAL_LOSS_OBSERVABILITY: LossObservability = { device: 'none', transport: 'none', application: 'exact' };
 
 /**

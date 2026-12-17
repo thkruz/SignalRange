@@ -5,8 +5,10 @@
  * Chromium browser and a page served over https or from localhost.
  */
 
+import { detectRadioKind, SDR_USB_FILTERS } from '@app/sdr/engine/radio-kinds';
 import { HACKRF_USB_FILTERS, HackrfWebusbSource, type UsbDeviceLike } from '@rftk/iq-hackrf';
 import type { IqBlock, RealRadio, RealRadioGain } from './real-radio';
+import { RtlsdrRadio } from './rtlsdr-radio';
 
 /** Sample rate the SDR program runs the radio at, Hz */
 export const HACKRF_SAMPLE_RATE_HZ = 2_048_000;
@@ -36,6 +38,28 @@ export async function requestHackrf(start: { centerHz: number; gain: RealRadioGa
   }
 
   return new HackrfRadio(device, start.centerHz, start.gain);
+}
+
+/**
+ * Ask the user to pick any supported radio (HackRF or RTL-SDR; a KerberosSDR lists four tuners). Must be called from a
+ * click. The driver follows from the USB ids of the device picked. Resolves null when they close the chooser.
+ */
+export async function requestUsbRadio(start: { centerHz: number; gain: RealRadioGain }): Promise<RealRadio | null> {
+  const usb = (navigator as unknown as { usb?: UsbLike }).usb;
+  if (!usb) {
+    throw new Error('This browser cannot reach USB radios. Use Chrome, Edge or another Chromium browser.');
+  }
+  let device: UsbDeviceLike;
+  try {
+    device = await usb.requestDevice({ filters: SDR_USB_FILTERS });
+  } catch (e) {
+    if (e instanceof Error && e.name === 'NotFoundError') return null;
+    throw e;
+  }
+  const kind = detectRadioKind(device as unknown as { vendorId: number; productId: number });
+  if (kind === 'rtlsdr') return new RtlsdrRadio(device, start.centerHz, start.gain);
+  if (kind === 'hackrf') return new HackrfRadio(device, start.centerHz, start.gain);
+  throw new Error('That device is not a radio this program supports.');
 }
 
 export class HackrfRadio implements RealRadio {

@@ -67,6 +67,7 @@ const config: rspack.Configuration = {
       // rftk DSP for real receivers: only the modules that run in a browser (no Node file access)
       '@rftk/dsp-types': path.resolve(__dirname, 'lib/rftk/packages/dsp-types/src/index.ts'),
       '@rftk/dsp-kernels': path.resolve(__dirname, 'lib/rftk/packages/dsp/src/kernels.ts'),
+      '@rftk/iq-rtlsdr': path.resolve(__dirname, 'lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts'),
       '@rftk/iq-hackrf': path.resolve(__dirname, 'lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       '@rftk/rf-env': path.resolve(__dirname, 'lib/rftk/packages/rf-env/src/index.ts'),
       '@rftk/dsp-wasm': path.resolve(__dirname, 'lib/rftk/packages/dsp-wasm/src/index.ts'),

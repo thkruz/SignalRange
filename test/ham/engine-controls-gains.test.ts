@@ -10,6 +10,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 class FakeEngine {
   state = 'running';
   source = 'hackrf';
+  radioKind = 'hackrf';
+  config = { tunerGainDb: 'auto' as number | 'auto' };
   gains = { lnaDb: 16, vgaDb: 16 };
   fullScaleFraction: number | null = null;
   readonly calls: { lnaDb?: unknown; vgaDb?: unknown }[] = [];

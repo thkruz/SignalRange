@@ -10,9 +10,9 @@
 
 import { decodeAudioFile } from '@app/sdr/engine/audio-decode';
 import { type EngineDiagnostics, type SdrEngine, webUsbAvailable } from '@app/sdr/engine/engine-client';
-import { USABLE_FRACTION } from '@app/sdr/engine/engine-math';
 import { LNA_GAIN, VGA_GAIN } from '@app/sdr/engine/gains';
-import { DEFAULT_ENGINE_CONFIG, SCENE_AUDIO_RATE_HZ, type SceneTransmitter } from '@app/sdr/engine/protocol';
+import { SCENE_AUDIO_RATE_HZ, type SceneTransmitter } from '@app/sdr/engine/protocol';
+import { RTL_GAIN_STEPS_DB } from '@app/sdr/engine/radio-kinds';
 import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
 
@@ -114,7 +114,7 @@ function audioText(d: EngineDiagnostics): string {
 function statusText(d: EngineDiagnostics): string {
   switch (d.state) {
     case 'idle':
-      return `Wideband receiver is off. It captures ${DEFAULT_ENGINE_CONFIG.sampleRateHz / 1e6} MS/s and shows ${((DEFAULT_ENGINE_CONFIG.sampleRateHz * USABLE_FRACTION) / 1e6).toFixed(1)} MHz of it at once, and plays what you tune.`;
+      return 'Wideband receiver is off. It shows a wide span of spectrum at once and plays what you tune.';
     case 'starting':
       return 'Starting the wideband receiver...';
     case 'stopping':
@@ -125,7 +125,8 @@ function statusText(d: EngineDiagnostics): string {
       return d.message || 'The wideband receiver stopped.';
     default: {
       const firmware = d.info?.firmware ? `, firmware ${d.info.firmware}` : '';
-      const rate = ((d.info?.sampleRateHz ?? 0) / 1e6).toFixed(0);
+      // 8 MS/s for the HackRF, 2 MS/s for an RTL-SDR
+      const rate = String(Number(((d.info?.sampleRateHz ?? 0) / 1e6).toFixed(3)));
 
       return `${d.info?.label ?? 'Radio'}${firmware}. Receiving only, uncalibrated. Centre ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. ${d.audioOn ? 'Audio from this receiver.' : 'Audio off.'}`;
     }
@@ -189,8 +190,9 @@ export function buildEngineControls(
   const detail = h('dl', { class: 'ham-engine-detail', id: 'ham-engine-detail', 'data-testid': 'ham-engine-detail' });
   const start = button(
     'ham-engine-start',
-    'Wideband receiver, 8 MS/s (USB)',
-    () => void engine.start('hackrf', { centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()),
+    'Wideband receiver (USB: HackRF or RTL-SDR)',
+    // The browser's chooser lists every supported radio; a KerberosSDR shows its four tuners there
+    () => void engine.startRadio({ centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()),
     'ham-sdr-tool'
   );
   const test = button('ham-engine-test', 'Wideband test signal', () => void engine.start('test-signal', { centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()), 'ham-sdr-tool');
@@ -297,11 +299,23 @@ export function buildEngineControls(
     audioClear,
     audioNote
   );
+  // RTL-SDR tuner gain: Auto, or one of the R820T2's table steps
+  const gainSelect = h('select', { class: 'form-select form-select-sm', 'aria-label': 'Tuner gain, dB' }) as HTMLSelectElement;
+  gainSelect.id = 'ham-engine-tuner-gain';
+  gainSelect.setAttribute('data-testid', 'ham-engine-tuner-gain');
+  gainSelect.append(h('option', { value: 'auto', text: 'Auto' }));
+  for (const v of RTL_GAIN_STEPS_DB) {
+    gainSelect.append(h('option', { value: String(v), text: `${v} dB` }));
+  }
+  gainSelect.value = String(engine.config.tunerGainDb ?? 'auto');
+  gainSelect.addEventListener('change', () => engine.setTunerGain(gainSelect.value === 'auto' ? 'auto' : Number(gainSelect.value)));
+  const gainRow = h('label', { class: 'ham-real-gain', hidden: true }, h('span', { class: 'ham-sdr-tool-label', text: 'Tuner gain' }), gainSelect);
   const el = h(
     'div',
     { class: 'ham-real-radio ham-engine', id: 'ham-engine', 'data-testid': 'ham-engine' },
     status,
     h('div', { class: 'ham-real-buttons' }, start, test, stop),
+    gainRow,
     scene,
     verdict,
     detail
@@ -369,6 +383,7 @@ export function buildEngineControls(
     const overloaded = realRunning && d.fullScaleFraction !== null && d.fullScaleFraction > OVERLOAD_THRESHOLD;
     el.dataset.overload = String(overloaded);
     el.dataset.fullScalePct = d.fullScaleFraction === null ? '' : (d.fullScaleFraction * 100).toFixed(2);
+    gainRow.hidden = idle || engine.radioKind !== 'rtlsdr';
     const sim = simFor();
     const simStatus = d.dsp?.scene.transmitters.find((t) => t.id === SIM_STATION_ID);
     const radioLabel = `Radio signal: ${d.scene.hardwareEnabled ? 'on' : 'off'}`;
@@ -429,7 +444,12 @@ export function buildEngineControls(
     const sentMinusReceived = r.deviceSentMinusHostBytes === null ? whenNull : `${r.deviceSentMinusHostBytes} bytes`;
     const rows = [
       ...(overloaded ? [row('Overload', `${((d.fullScaleFraction ?? 0) * 100).toFixed(1)}% of the 8-bit readings (I and Q) at full scale. Lower the LNA or VGA gain.`)] : []),
-      row('Receive gain (as sent)', `LNA ${d.gains.lnaDb} dB, VGA ${d.gains.vgaDb} dB; RF amplifier off, antenna power off`),
+      engine.radioKind === 'rtlsdr'
+        ? row(
+            'Receive gain (as sent)',
+            engine.config.tunerGainDb === 'auto' || engine.config.tunerGainDb === undefined ? 'Tuner gain automatic' : `Tuner gain ${engine.config.tunerGainDb} dB`
+          )
+        : row('Receive gain (as sent)', `LNA ${d.gains.lnaDb} dB, VGA ${d.gains.vgaDb} dB; RF amplifier off, antenna power off`),
       row('Samples received', `${(Number(r.samplesDelivered) / 1e6).toFixed(1)} million in ${seconds.toFixed(0)} s`),
       row('Radio overruns', r.deviceOverrunEvents === null ? unknown : `${r.deviceOverrunEvents}${r.deviceOverrunEvents ? ` (longest ${r.deviceLongestOverrunBytes} bytes)` : ''}`),
       row('Radio sent minus received', sentMinusReceived),

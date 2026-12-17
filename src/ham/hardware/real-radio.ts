@@ -21,12 +21,14 @@ export interface RealRadioGain {
   lnaDb: number;
   /** HackRF baseband (VGA) gain, dB: 0 to 62 in steps of 2 */
   vgaDb: number;
+  /** RTL-SDR tuner gain, dB (a table step) or 'auto'. HackRF radios ignore it. */
+  tunerDb?: number | 'auto';
 }
 
 export interface RealRadio {
   /** Shown in the SDR program's device line */
   readonly label: string;
-  readonly kind: 'hackrf' | 'recording';
+  readonly kind: 'hackrf' | 'rtlsdr' | 'recording';
   readonly sampleRateHz: number;
   /** Largest block `onBlock` will deliver, complex samples */
   readonly maxBlockSamples: number;

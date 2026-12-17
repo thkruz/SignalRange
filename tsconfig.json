@@ -33,6 +33,9 @@
       "@rftk/iq-hackrf": [
         "./lib/rftk/packages/iq-sources/src/hackrf-webusb.ts"
       ],
+      "@rftk/iq-rtlsdr": [
+        "./lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts"
+      ],
       "@rftk/rf-env": [
         "./lib/rftk/packages/rf-env/src/index.ts"
       ],

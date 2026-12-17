@@ -16,7 +16,7 @@
  */
 import type { DemodMode } from '@rftk/demod';
 
-export type EngineSourceKind = 'hackrf' | 'test-signal';
+export type EngineSourceKind = 'hackrf' | 'rtlsdr' | 'test-signal';
 
 /**
  * Range of centre frequencies a real HackRF accepts, Hz (the driver refuses anything else: 1 MHz to 6 GHz). Defined once
@@ -41,6 +41,12 @@ export interface EngineConfig {
   transferBytes: number;
   /** USB bulk reads kept queued. */
   transfersInFlight: number;
+  /** RTL-SDR tuner gain, dB (one of the table steps) or 'auto'. Unused by other sources. */
+  tunerGainDb?: number | 'auto';
+  /** RTL-SDR clock correction, ppm. */
+  ppm?: number;
+  /** USB serial of the radio the user picked, to open the same one when several are present. */
+  deviceSerial?: string;
   /** Test signal only: the frequency its stations are placed from. Defaults to the centre frequency. */
   testReferenceHz?: number;
 }
@@ -175,7 +181,8 @@ export type IoCommand =
   | { type: 'start'; config: EngineConfig }
   | { type: 'stop' }
   | { type: 'retune'; centerFrequencyHz: number }
-  | { type: 'gain'; lnaGainDb: number; vgaGainDb: number };
+  | { type: 'gain'; lnaGainDb: number; vgaGainDb: number }
+  | { type: 'tuner-gain'; tunerGainDb: number | 'auto' };
 
 export type IoEvent =
   | { type: 'started'; info: SourceInfo }
@@ -187,7 +194,7 @@ export type IoEvent =
 
 /** I/O worker to DSP worker. */
 export type BlockMessage =
-  | { type: 'reset'; sampleRateHz: number; centerFrequencyHz: number; newSession: boolean }
+  | { type: 'reset'; sampleRateHz: number; centerFrequencyHz: number; newSession: boolean /** Absent means cs8 */; format?: 'cs8' | 'cu8' }
   | { type: 'end' }
   | {
       type: 'block';

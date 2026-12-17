@@ -18,6 +18,8 @@ class FakeEngine {
   scene: SceneSettings = { hardwareEnabled: true, transmitters: [] };
   rendering = false;
   source = 'hackrf';
+  radioKind = 'hackrf';
+  config = { tunerGainDb: 'auto' as number | 'auto' };
   gains = { lnaDb: 16, vgaDb: 16 };
   readonly setSceneCalls: SceneSettings[] = [];
   readonly audioCalls: { id: string; samples: Float32Array | null; rate: number; label: string }[] = [];

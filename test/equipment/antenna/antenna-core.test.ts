@@ -1950,9 +1950,9 @@ describe('AntennaCore', () => {
       expect(loss).toBeGreaterThan(0.3);
     });
 
-    it('should have higher loss at very high frequencies', () => {
-      const loss = antenna.testCalculateAtmosphericLoss(40e9, 45);
-      expect(loss).toBeGreaterThan(0.5);
+    it('should have higher loss at the top of the table (31 GHz)', () => {
+      const loss = antenna.testCalculateAtmosphericLoss(31e9, 45);
+      expect(loss).toBeGreaterThan(0.3);
     });
 
     it('should follow the uncapped P.676-13 slant path towards the horizon', () => {

@@ -12,7 +12,7 @@ import { AntennaCore } from '../../src/equipment/antenna/antenna-core';
 import { clearSkyNoiseK, lossNoiseAtOutputK, skyWithRainK } from '../../src/simulation/noise-model';
 import type { RfSignal } from '../../src/types';
 import { CPI_9M_C_LINEAR, type DishAnchor, PRODELIN_1244_KU, S580_ENVELOPE_POINTS } from './anchors';
-import { expectWithinAbs, expectWithinRel, referenceCase } from './reference-helpers';
+import { expectWithinAbs, expectWithinRel, loadP676LinesOrNull, referenceCase } from './reference-helpers';
 
 vi.mock('../../src/simulation/simulation-manager', () => ({
   SimulationManager: {
@@ -191,12 +191,22 @@ describe('main-lobe pointing loss', () => {
  * 2.725 K cosmic background (Fixsen 2009) plus median galactic noise, P.372-16 eq. Fa = 52 - 23 log f(MHz) dB above
  * kT0 (T0 = 290 K). A passive feed of loss L at 290 K passes T t_L and adds 290 (1 - t_L) (Friis).
  */
-describe('clear-sky noise chain at the LNA input, re-derived (phase 51)', () => {
+describe.skipIf(loadP676LinesOrNull() === undefined)('clear-sky noise chain at the LNA input, re-derived (phase 51)', () => {
   const t = (db: number) => 10 ** (-db / 10);
   const galacticK = (fHz: number) => 290 * 10 ** ((52 - 23 * Math.log10(fHz / 1e6)) / 10);
+  const lines = loadP676LinesOrNull();
   const annex1 = (fHz: number, el: number) =>
-    slantPathGasAttenuationP676Annex1({ frequencyGHz: fHz / 1e9, elevationDeg: el, lowerHeightKm: 0, upperHeightKm: 100, surfaceWaterVapourDensityGm3: 7.5, layering: 'scaled' })
-      .attenuationDb;
+    lines === undefined
+      ? Number.NaN
+      : slantPathGasAttenuationP676Annex1({
+          lines,
+          frequencyGHz: fHz / 1e9,
+          elevationDeg: el,
+          lowerHeightKm: 0,
+          upperHeightKm: 100,
+          surfaceWaterVapourDensityGm3: 7.5,
+          layering: 'scaled',
+        }).attenuationDb;
   type Chain = { skyK: number; antennaK: number; antennaAtLnaK: number; receiverK: number; systemK: number };
   type Probe = {
     calculateAtmosphericLoss_: (f: number, el: number) => number;

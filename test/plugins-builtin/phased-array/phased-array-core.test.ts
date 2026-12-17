@@ -62,7 +62,7 @@ function sky(sats: Record<number, { az: number; el: number }>): SkySource {
 class TestArray extends PhasedArrayCore {
   constructor() {
     super('KU_PHASED_ARRAY_UT', {}, 1, 1);
-    this.stationLocation_ = { latitude: 36, longitude: -105, elevationM: 1500 };
+    this.stationLocation_ = { latitude: 36, longitude: -105, elevationM: 1900 };
     this.state.isPowered = true;
     this.state.isOperational = true;
   }

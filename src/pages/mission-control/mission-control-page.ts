@@ -22,6 +22,7 @@ import { QuizModal } from '@app/modal/quiz-modal';
 import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { BasePage } from '@app/pages/base-page';
 import { Body } from '@app/pages/layout/body/body';
+import { releaseScenarioReceiverAudio } from '@app/pages/mission-control/tabs/ham-sdr-console-tab';
 import { MissionLoadingScreen } from '@app/pages/mission-loading-screen';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { PartCloseupModal } from '@app/physical/ui/part-closeup-modal';
@@ -455,6 +456,7 @@ export class MissionControlPage extends BasePage {
     ElectronicAttackManager.destroy();
     HardwareFaultManager.destroy();
     PhysicalPlantService.destroy();
+    releaseScenarioReceiverAudio();
     HamStationService.destroy();
     PartCloseupModal.destroy();
     PlantTrainerBox.destroy();

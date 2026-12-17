@@ -36,6 +36,9 @@
       "@rftk/rf-env": [
         "./lib/rftk/packages/rf-env/src/index.ts"
       ],
+      "@rftk/dsp-wasm": [
+        "./lib/rftk/packages/dsp-wasm/src/index.ts"
+      ],
     },
     "moduleResolution": "bundler",
     "strict": false,

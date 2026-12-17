@@ -111,7 +111,7 @@ async function run(cfg) {
   await out(REQ.AMP, 0, 0);
   await inn(REQ.LNA, 0, 16, 1);
   await inn(REQ.VGA, 0, 16, 1);
-  await out(REQ.MODE, 1, 0);
+  if (!cfg.loopsFirst) await out(REQ.MODE, 1, 0);
 
   const res = { label, rate, transferBytes, depth, seconds, hop, statuses: {}, short: 0 };
   let bytes = 0; let completions = 0; let last = 0; let maxGap = 0; let stop = false;
@@ -125,14 +125,19 @@ async function run(cfg) {
       const { seq, ms } = ev.data;
       const t = sentAt.get(seq); sentAt.delete(seq);
       const lat = performance.now() - t;
+      if (ms > recentDspMax) recentDspMax = ms;
       acked++; hopLatSum += lat; if (lat > hopLatMax) hopLatMax = lat; dspMsSum += ms; if (ms > dspMsMax) dspMsMax = ms;
     };
   }
+  // Completion times of the last 256 transfers, to see what the host saw around a firmware overrun
+  const RING = 255; const ringT = new Float64Array(RING + 1); let ringN = 0;
+  let recentDspMax = 0;
   const loop = async () => {
     while (!stop) {
       let r;
       try { r = await dev.transferIn(1, transferBytes); } catch (e) { res.error = String(e); stop = true; return; }
       const t = performance.now();
+      ringT[ringN & RING] = t; ringN++;
       res.statuses[r.status] = (res.statuses[r.status] ?? 0) + 1;
       const n = r.data ? r.data.byteLength : 0;
       if (n !== transferBytes) res.short++;
@@ -155,25 +160,44 @@ async function run(cfg) {
   let m0Total = 0; let m4Total = 0; let prev = { m0Count: 0, m4Count: 0 }; const first = await m0();
   res.m0Supported = first.activeMode !== undefined;
   const loops = Array.from({ length: depth }, loop);
+  if (cfg.loopsFirst) await out(REQ.MODE, 1, 0);
   const tStart = performance.now();
+  // Optional extra garbage in this worker, to test whether collection pauses cause overruns
+  let garbage = null; let junk = 0;
+  if (cfg.garbageMbPerS) garbage = setInterval(() => { const a = new Uint8Array((cfg.garbageMbPerS * 1e6) / 100); a[a.length - 1] = 1; junk += a[a.length - 1]; }, 10);
+  const pollMs = cfg.pollMs ?? 1000;
+  const events = []; let lastCount = 0; let startupOverruns = null; let lastPollT = tStart; let maxPollGap = 0;
   const wallStart = now();
   const series = [];
   while (performance.now() - tStart < seconds * 1000 && !stop) {
-    await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, pollMs));
     if (res.m0Supported) {
       const s = await m0();
+      const tp = performance.now(); if (tp - lastPollT > maxPollGap) maxPollGap = tp - lastPollT;
+      if (startupOverruns === null) { startupOverruns = s.numShortfalls; lastCount = s.numShortfalls; }
+      if (s.numShortfalls !== lastCount) {
+        // What the host saw in the window that contains the overrun: gaps between the last transfer completions
+        const n = Math.min(ringN, 48); const g = [];
+        for (let i = ringN - n + 1; i < ringN; i++) g.push(+(ringT[i & RING] - ringT[(i - 1) & RING]).toFixed(2));
+        events.push({ atS: +((tp - tStart) / 1000).toFixed(2), sincePrevPollMs: +(tp - lastPollT).toFixed(1), added: s.numShortfalls - lastCount, longestSoFar: s.longestShortfall,
+          gapsMaxMs: Math.max(...g), gapsMs: g, outstanding: sent - acked, dspMsMaxSinceLastEvent: recentDspMax });
+        lastCount = s.numShortfalls; recentDspMax = 0;
+      }
+      lastPollT = tp;
       m0Total += u32(s.m0Count, prev.m0Count); m4Total += u32(s.m4Count, prev.m4Count); prev = s;
       polls.push(s.numShortfalls);
     }
     series.push([now(), bytes]);
   }
+  if (garbage) clearInterval(garbage);
+  res.junk = junk;
   stop = true;
   await Promise.all(loops);
   const tEnd = last;
   if (res.m0Supported) {
     const s = await m0();
     m0Total += u32(s.m0Count, prev.m0Count); m4Total += u32(s.m4Count, prev.m4Count);
-    res.firmware = { firstOverrunAtS: polls.findIndex((x) => x > 0) + 1, overrunsAfter1s: polls[0], activeMode: s.activeMode, m0Error: s.error, shortfalls: s.numShortfalls, longestShortfallBytes: s.longestShortfall, shortfallLimit: s.shortfallLimit,
+    res.firmware = { startupOverruns, steadyOverruns: s.numShortfalls - (startupOverruns ?? 0), events, maxPollGapMs: maxPollGap, activeMode: s.activeMode, m0Error: s.error, shortfalls: s.numShortfalls, longestShortfallBytes: s.longestShortfall, shortfallLimit: s.shortfallLimit,
       m0Bytes: m0Total, m4Bytes: m4Total, hostBytes: bytes, m4MinusHost: m4Total - bytes, m0MinusM4End: u32(s.m0Count, s.m4Count) };
   }
   await out(REQ.MODE, 0, 0);
@@ -182,7 +206,7 @@ async function run(cfg) {
   const sps = (bytes - bytesAtFirst) / 2 / span;
   Object.assign(res, {
     bytes, completions, seconds: span, samplesPerSecond: sps, rateErrorPpm: ((sps - rate) / rate) * 1e6, expectedGapMs: (transferBytes / 2 / rate) * 1000,
-    gapMs: { p50: g[ng >> 1], p99: g[Math.floor(ng * 0.99)], p999: g[Math.floor(ng * 0.999)], max: maxGap }, wallStart, series: seconds > 60 ? series : undefined,
+    gapMs: { p50: g[ng >> 1], p99: g[Math.floor(ng * 0.99)], p999: g[Math.floor(ng * 0.999)], max: maxGap }, wallStart, series: seconds > 60 && pollMs >= 1000 ? series : undefined,
   });
   if (hop) {
     await new Promise((r) => setTimeout(r, 300));

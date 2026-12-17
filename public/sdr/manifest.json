@@ -1,0 +1,16 @@
+{
+  "builtWith": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "artifacts": {
+    "wasm": {
+      "file": "rftk-dsp.wasm",
+      "bytes": 626554,
+      "sha256": "dca9debe3c0e38ecdce04cbb30797fdfac0da2a21d39e43afb3f261c45771d84"
+    },
+    "wasm-simd": {
+      "file": "rftk-dsp-simd.wasm",
+      "bytes": 1007658,
+      "sha256": "11460c7a86daf9a7264815a91261483edcd18e88ee14e86c97469ddd163f5b48"
+    }
+  },
+  "rftkCommit": "a3552f7206c1e6f0a96bb16c00e69a90dfa933de"
+}

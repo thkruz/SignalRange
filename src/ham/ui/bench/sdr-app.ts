@@ -17,8 +17,10 @@
  * ham-sdr-<dev>-audio-repeat, ham-sdr-<dev>-record, ham-sdr-<dev>-heard.
  */
 
+import { sdrEngine } from '@app/sdr/engine/engine-client';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
+import { buildEngineControls } from '../../hardware/engine-controls';
 import { buildRealRadioControls, RealAudioPort } from '../../hardware/real-radio-controls';
 import { realReceiver } from '../../hardware/real-receiver';
 import { rxTunedHz } from '../../radio/radio-settings';
@@ -91,6 +93,7 @@ export class SdrApp {
   /** The simulated station's audio port, set aside while a real radio supplies the sound */
   private simAudio_: SdrAudioPort | null = null;
   private readonly offReal_: () => void;
+  private offEngine_: () => void = () => undefined;
 
   constructor(ctx: PanelContext, opts: SdrAppOptions = {}) {
     this.ctx_ = ctx;
@@ -195,6 +198,7 @@ export class SdrApp {
 
   dispose(): void {
     this.offReal_();
+    this.offEngine_();
     this.spectrum_.dispose();
     this.audio_.dispose();
     this.el.remove();
@@ -631,9 +635,15 @@ export class SdrApp {
     const section = (label: string, ...kids: HTMLElement[]): HTMLElement =>
       h('section', { class: 'sdr-section', 'aria-label': label }, h('div', { class: 'sdr-section-header', text: label }), ...kids);
     const real = realReceiver();
+    const engine = sdrEngine();
     this.spectrum_.measured = real;
     const realRadio = buildRealRadioControls(real, { tunedHz, say: (msg, kind) => this.ctx_.feedback(msg, kind) });
+    const engineControls = buildEngineControls(engine, { tunedHz, say: (msg, kind) => this.ctx_.feedback(msg, kind) });
+    this.offEngine_ = engine.onChange(() => this.update(this.ctx_.manager));
     this.syncs_.push((r) => {
+      // The wideband engine, while it runs, is the picture; otherwise the prototype receiver (or the simulation) is
+      this.spectrum_.measured = engine.active ? engine : real;
+      engineControls.sync();
       this.followRealAudio_();
       realRadio.sync();
       if (!real.radio) return;
@@ -658,7 +668,7 @@ export class SdrApp {
     const left = h(
       'div',
       { class: 'sdr-side' },
-      section('RADIO SOURCE', realRadio.el),
+      section('RADIO SOURCE', realRadio.el, engineControls.el),
       section('RECEIVE FILTER', bws),
       section('DISPLAY', spans, pans, centreTuning),
       section('AUDIO / RF', sliders)

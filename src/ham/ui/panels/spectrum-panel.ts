@@ -16,16 +16,17 @@
  * Home re-centres on the VFO.
  * Test ids: ham-spectrum-<dev>-canvas, ham-spectrum-<dev>-readout, ham-spectrum-select.
  * Canvas data: center-hz, span-hz, filter-hz, tuned-hz, rows (waterfall rows held), and once a second fps,
- * rows-per-s and frame-ms (measured display rate and paint time).
+ * rows-per-s and frame-ms (measured display rate and paint time) and measured-peak-hz (frequency of the strongest
+ * display bin while a measured source is drawn).
  * Mounted only by the SDR app (bench/sdr-app.ts).
  */
 
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import type { MeasuredSource } from '@app/sdr/engine/engine-client';
 import { type PauseReason, SimClock } from '@app/simulation/sim-clock';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
-import type { RealReceiver } from '../../hardware/real-receiver';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { SPECTRUM_DEFAULT_BINS, spectrumFloorDbm, spectrumRbwHz } from '../../radio/spectrum-bins';
 import {
@@ -124,8 +125,9 @@ export class SpectrumPanel implements StationPanel {
    * A real receiver. While it has a radio attached the display draws its measured spectrum in place of the simulated
    * one, and it is kept tuned to this display. Levels are then dBFS (relative to the converter's full scale).
    */
-  measured: RealReceiver | null = null;
+  measured: MeasuredSource | null = null;
   private measuredSeq_ = -1;
+  private measuredPeakHz_ = 0;
   private measuredWas_ = false;
   /** Called after each draw with the time it took from the last control change, ms (latency probe) */
   onPaint: ((ms: number) => void) | null = null;
@@ -588,6 +590,7 @@ export class SpectrumPanel implements StationPanel {
       const s = (now - this.statAt_) / 1000;
       if (this.statAt_ > 0) {
         c.dataset.fps = (this.statFrames_ / s).toFixed(1);
+        c.dataset.measuredPeakHz = this.measured?.radio ? String(Math.round(this.measuredPeakHz_)) : '';
         c.dataset.rowsPerS = (this.statRows_ / s).toFixed(1);
         c.dataset.frameMs = (this.statFrames_ > 0 ? this.statMs_ / this.statFrames_ : 0).toFixed(2);
         c.dataset.rows = String(this.display_?.raster.rows ?? 0);
@@ -715,6 +718,14 @@ export class SpectrumPanel implements StationPanel {
         this.floorDbm_ = d.synth.primed ? this.floorDbm_ + 0.1 * (median - this.floorDbm_) : median;
         this.floorMw_ = 10 ** (this.floorDbm_ / 10);
         d.synth.measured(this.mean_);
+        // Strongest display bin of the measured picture, for the canvas read-out below
+        let peak = 0;
+        for (let b = 1; b < this.mean_.length; b++) {
+          if (this.mean_[b] > this.mean_[peak]) {
+            peak = b;
+          }
+        }
+        this.measuredPeakHz_ = view.centerHz - view.spanHz / 2 + ((peak + 0.5) * view.spanHz) / this.mean_.length;
         this.rowDebt_ = Math.min(this.rowDebt_, 3);
         const lo = this.floorDbm_ - WF_BELOW_FLOOR_DB;
         while (this.rowDebt_ >= 1) {

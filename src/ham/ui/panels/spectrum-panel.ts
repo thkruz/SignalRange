@@ -25,6 +25,7 @@ import { Events } from '@app/events/events';
 import { type PauseReason, SimClock } from '@app/simulation/sim-clock';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
+import type { RealReceiver } from '../../hardware/real-receiver';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { SPECTRUM_DEFAULT_BINS, spectrumFloorDbm, spectrumRbwHz } from '../../radio/spectrum-bins';
 import {
@@ -119,6 +120,13 @@ export class SpectrumPanel implements StationPanel {
   peakHold = false;
   /** Speech timing of the voice transmission being listened to (from the audio port), when known */
   voiceSource: (() => VoiceTiming | null) | null = null;
+  /**
+   * A real receiver. While it has a radio attached the display draws its measured spectrum in place of the simulated
+   * one, and it is kept tuned to this display. Levels are then dBFS (relative to the converter's full scale).
+   */
+  measured: RealReceiver | null = null;
+  private measuredSeq_ = -1;
+  private measuredWas_ = false;
   /** Called after each draw with the time it took from the last control change, ms (latency probe) */
   onPaint: ((ms: number) => void) | null = null;
   private ctx_!: PanelContext;
@@ -537,12 +545,13 @@ export class SpectrumPanel implements StationPanel {
     canvas.dataset.rows = String(this.display_?.raster.rows ?? 0);
     const row = m.spectrum(this.selected_);
     const bins = row?.length ?? r.spectrumBins ?? SPECTRUM_DEFAULT_BINS;
-    const floor = row ? this.floorOf_(m, r, row) : this.floorDbm_;
+    const measuring = Boolean(this.measured?.radio);
+    const floor = row && !measuring ? this.floorOf_(m, r, row) : this.floorDbm_;
     if (this.readout_) {
       const rbw = spectrumRbwHz({ spanHz: view.spanHz, bins });
       const lo = view.centerHz - view.spanHz / 2;
       const hi = view.centerHz + view.spanHz / 2;
-      this.readout_.textContent = `View ${formatMHz(lo, 3)} to ${formatMHz(hi, 3)} MHz | span ${formatSpan(view.spanHz)} | RBW ${Math.round(rbw)} Hz | floor ${Math.round(floor)} dBm/bin`;
+      this.readout_.textContent = `View ${formatMHz(lo, 3)} to ${formatMHz(hi, 3)} MHz | span ${formatSpan(view.spanHz)} | RBW ${Math.round(rbw)} Hz | floor ${measuring ? '(measured) ' : ''}${Math.round(floor)} ${measuring ? 'dBFS' : 'dBm'}/bin`;
     }
   }
 
@@ -670,7 +679,7 @@ export class SpectrumPanel implements StationPanel {
       d = newDisplay(this.selected_, dBins);
       this.display_ = d;
     }
-    if (row && row !== this.lastRow_) {
+    if (row && row !== this.lastRow_ && !this.measured?.radio) {
       this.lastRow_ = row;
       this.floorDbm_ = this.floorOf_(m, r, row);
       this.floorMw_ = simSignalFromRow(row, this.floorDbm_, this.sig_);
@@ -687,8 +696,41 @@ export class SpectrumPanel implements StationPanel {
       this.peak_.fill(-999);
     }
     d.view = { centerHz: view.centerHz, spanHz: view.spanHz };
+    const real = this.measured?.radio ? this.measured : null;
+    if ((real !== null) !== this.measuredWas_) {
+      // Switching between the simulated and the measured picture: the two do not share a history
+      this.measuredWas_ = real !== null;
+      this.measuredSeq_ = -1;
+      d.synth.reset();
+      d.raster.clear();
+      this.peak_.fill(-999);
+      this.lastRow_ = undefined;
+    }
+    if (real) {
+      real.follow({ tunedHz: tuned, mode: r.mode, filterHz: r.filterHz, view, volume: r.volume, squelch: r.squelch }, performance.now());
+      const median = real.spectrumRow(view, this.mean_);
+      if (median !== null && (real.spectrumSeq !== this.measuredSeq_ || !d.synth.primed)) {
+        this.measuredSeq_ = real.spectrumSeq;
+        // Ease the scale toward the measured noise floor so the trace does not jump with every spectrum
+        this.floorDbm_ = d.synth.primed ? this.floorDbm_ + 0.1 * (median - this.floorDbm_) : median;
+        this.floorMw_ = 10 ** (this.floorDbm_ / 10);
+        d.synth.measured(this.mean_);
+        this.rowDebt_ = Math.min(this.rowDebt_, 3);
+        const lo = this.floorDbm_ - WF_BELOW_FLOOR_DB;
+        while (this.rowDebt_ >= 1) {
+          d.raster.push(d.synth.takeRow(), lo, lo + WF_RANGE_DB);
+          this.rowDebt_ -= 1;
+          this.statRows_++;
+        }
+        if (this.peakHold) {
+          for (let i = 0; i < dBins; i++) {
+            this.peak_[i] = Math.max(this.peak_[i] - PEAK_DECAY_DB, d.synth.traceDb[i]);
+          }
+        }
+      }
+    }
     const wfLo = this.floorDbm_ - WF_BELOW_FLOOR_DB;
-    if (row && (advance || !d.synth.primed)) {
+    if (!real && row && (advance || !d.synth.primed)) {
       this.collectVoices_(m, r, view, simBins);
       buildDisplayMean(this.sig_, this.floorMw_, this.voices_, this.voiceRng_, this.mean_, this.scratch_);
       d.synth.frame(this.mean_, DISPLAY_AVERAGING);
@@ -773,7 +815,7 @@ export class SpectrumPanel implements StationPanel {
       g.fillText(`${db}`, 4, y - 2);
     }
     g.fillStyle = '#7d8a98';
-    g.fillText('dBm', 4, SCALE_H + 12);
+    g.fillText(this.measured?.radio ? 'dBFS' : 'dBm', 4, SCALE_H + 12);
 
     // Trace: averaged FFT estimate, line with a soft fill
     if (row && d.synth.primed) {

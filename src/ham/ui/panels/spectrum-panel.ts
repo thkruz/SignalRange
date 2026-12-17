@@ -30,6 +30,7 @@ import type { RadioSettings } from '../../ham-types';
 import { dbmToMw } from '../../radio/db-convert';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { SPECTRUM_DEFAULT_BINS, spectrumFloorDbm, spectrumRbwHz } from '../../radio/spectrum-bins';
+import { buildLut, type ColourMapId, DEFAULT_DISPLAY, type DisplaySettings, manualFromAuto, rowDebtAfter, TraceModes, traceScale, waterfallWindow } from '../sdr/display-controls';
 import {
   centreAfterTune,
   filterFromEdgeDrag,
@@ -48,7 +49,6 @@ import {
   type SdrGrab,
   type SdrView,
   type SidebandSide,
-  scaleBottomDbm,
   sidebandOf,
   snapHz,
   xToHz,
@@ -74,11 +74,21 @@ import { WATERFALL_BLANK, WaterfallRaster, waterfallRgb } from '../sdr/waterfall
 import type { PanelContext, StationPanel } from '../station-panel';
 import { h, Rebuilder, select, tid } from '../ui-kit';
 
-/** dB shown above the scale bottom in the trace */
-const TRACE_RANGE_DB = 70;
-/** Waterfall colour range: bottom this far below the mean floor, then this many dB up */
-const WF_BELOW_FLOOR_DB = 9;
-const WF_RANGE_DB = 65;
+const LUTS = new Map<ColourMapId, Uint32Array>();
+function lutFor(map: ColourMapId): Uint32Array {
+  let l = LUTS.get(map);
+  if (!l) {
+    l = buildLut(map);
+    LUTS.set(map, l);
+  }
+
+  return l;
+}
+
+/** Spacing of the dB grid lines for a trace range */
+function dbGridStep(rangeDb: number): number {
+  return rangeDb <= 45 ? 5 : rangeDb <= 90 ? 10 : 20;
+}
 const SCALE_H = 20;
 /** Waterfall rows kept (one row per CSS pixel line) */
 const WF_CAPACITY = 720;
@@ -138,6 +148,16 @@ export class SpectrumPanel implements StationPanel {
   centreTuning = false;
   /** Hold the highest trace level per bin (decaying) */
   peakHold = false;
+  /** Scale, waterfall and trace-mode settings (the SDR program's display controls) */
+  display: DisplaySettings = { ...DEFAULT_DISPLAY };
+  private modes_: TraceModes | null = null;
+  private lutRaster_: WaterfallRaster | null = null;
+  private lutMap_: ColourMapId | null = null;
+  /** Trace drawn this frame (the synthesiser's trace, or the mode-processed one) */
+  private shown_: Float32Array | null = null;
+  /** dB span of the trace scale in force (cursor read-out uses it) */
+  private traceRange_ = 70;
+  private traceAdvanced_ = false;
   /** Tuning step for click and drag snapping, Hz; null keeps the mode's own raster (`tuneSnapHz`) */
   stepHz: number | null = null;
   /** Speech timing of the voice transmission being listened to (from the audio port), when known */
@@ -284,9 +304,38 @@ export class SpectrumPanel implements StationPanel {
     this.set_(this.tunePatch_(r, hz));
   }
 
+  /** Apply new display settings and repaint at once (also while paused) */
+  setDisplay(patch: Partial<DisplaySettings>): void {
+    const was = this.display.traceMode;
+    this.display = { ...this.display, ...patch };
+    if (patch.traceMode !== undefined && patch.traceMode !== was) {
+      this.modes_?.clear();
+    }
+    this.dirty_ = true;
+    if (this.canvas_) {
+      const ds = this.canvas_.dataset;
+      ds.traceMode = this.display.traceMode;
+      ds.colourMap = this.display.colourMap;
+      ds.autoRange = this.display.autoRange ? 'on' : 'off';
+      ds.displayPaused = this.display.paused ? 'on' : 'off';
+    }
+  }
+
+  /** Reference level and range that frame the picture as auto range does now (switching to manual without a jump) */
+  autoFrame(): { refDb: number; rangeDb: number } {
+    return manualFromAuto(this.floorDbm_);
+  }
+
+  /** Restart averaging and the max and min holds, and the peak hold */
+  clearTrace(): void {
+    this.modes_?.clear();
+    this.clearPeak();
+  }
+
   /** Forget the held peaks; the next frames start the hold again */
   clearPeak(): void {
     this.peak_.fill(-999);
+    this.modes_?.clear();
     this.dirty_ = true;
     this.peakClears_++;
     if (this.canvas_) {
@@ -655,7 +704,7 @@ export class SpectrumPanel implements StationPanel {
       if (v !== null) {
         this.cursorDb_ = v;
         lines.push(`${v.toFixed(1)} ${unit}`);
-        const y = wfY - 1 - Math.max(0, Math.min(1, (v - bottom) / TRACE_RANGE_DB)) * (traceH - 2);
+        const y = wfY - 1 - Math.max(0, Math.min(1, (v - bottom) / this.traceRange_)) * (traceH - 2);
         g.fillStyle = '#ffd84a';
         g.beginPath();
         g.arc(x, y, 3, 0, Math.PI * 2);
@@ -821,10 +870,10 @@ export class SpectrumPanel implements StationPanel {
     }
     const reduced = this.reducedMotion_?.matches === true;
     const interval = 1000 / (reduced ? REDUCED_MOTION_FPS : SPECTRUM_FPS);
-    if (now - this.lastFrameAt_ >= interval - 4 && !this.paused_()) {
+    if (now - this.lastFrameAt_ >= interval - 4 && !this.paused_() && !this.display.paused) {
       const dtS = Math.min(0.25, (now - this.lastFrameAt_) / 1000);
       this.lastFrameAt_ = now;
-      this.rowDebt_ = Math.min(3, this.rowDebt_ + dtS * (reduced ? REDUCED_MOTION_FPS : WATERFALL_ROWS_PER_S));
+      this.rowDebt_ = rowDebtAfter(this.rowDebt_, dtS, reduced ? REDUCED_MOTION_FPS : WATERFALL_ROWS_PER_S, this.display.speed);
       const t0 = performance.now();
       this.paint_(true, dtS);
       this.statMs_ += performance.now() - t0;
@@ -924,6 +973,10 @@ export class SpectrumPanel implements StationPanel {
       this.scratch_ = new Float32Array(dBins);
       this.peak_ = new Float32Array(dBins).fill(-999);
     }
+    if (!this.modes_ || this.modes_.bins !== dBins) {
+      this.modes_ = new TraceModes(dBins);
+    }
+    this.traceAdvanced_ = false;
     let d = this.display_;
     if (!d || d.synth.bins !== dBins || d.deviceId !== this.selected_) {
       d = newDisplay(this.selected_, dBins);
@@ -939,13 +992,20 @@ export class SpectrumPanel implements StationPanel {
       d.synth.reset();
       d.raster.clear();
       this.peak_.fill(-999);
+      this.modes_?.clear();
     } else if (d.view && d.view.centerHz !== view.centerHz) {
       const s = panShiftBins(view.centerHz - d.view.centerHz, view.spanHz, dBins);
       d.synth.shift(s, this.floorMw_);
       d.raster.shift(s);
       this.peak_.fill(-999);
+      this.modes_?.clear();
     }
     d.view = { centerHz: view.centerHz, spanHz: view.spanHz };
+    if (this.lutRaster_ !== d.raster || this.lutMap_ !== this.display.colourMap) {
+      d.raster.setLut(lutFor(this.display.colourMap));
+      this.lutRaster_ = d.raster;
+      this.lutMap_ = this.display.colourMap;
+    }
     const real = this.measured?.radio ? this.measured : null;
     if ((real !== null) !== this.measuredWas_) {
       // Switching between the simulated and the measured picture: the two do not share a history
@@ -954,6 +1014,7 @@ export class SpectrumPanel implements StationPanel {
       d.synth.reset();
       d.raster.clear();
       this.peak_.fill(-999);
+      this.modes_?.clear();
       this.lastRow_ = undefined;
       this.rowTimes_ = [];
       this.breakMarks_ = [];
@@ -967,7 +1028,8 @@ export class SpectrumPanel implements StationPanel {
       }
       real.follow({ tunedHz: tuned, mode: r.mode, filterHz: r.filterHz, view, volume: r.volume, squelch: r.squelch }, performance.now());
       const median = real.spectrumRow(view, this.mean_);
-      if (median !== null && (real.spectrumSeq !== this.measuredSeq_ || !d.synth.primed)) {
+      if (median !== null && ((real.spectrumSeq !== this.measuredSeq_ && !this.display.paused) || !d.synth.primed)) {
+        this.traceAdvanced_ = true;
         this.measuredSeq_ = real.spectrumSeq;
         // Ease the scale toward the measured noise floor so the trace does not jump with every spectrum
         this.floorDbm_ = d.synth.primed ? this.floorDbm_ + 0.1 * (median - this.floorDbm_) : median;
@@ -982,9 +1044,9 @@ export class SpectrumPanel implements StationPanel {
         }
         this.measuredPeakHz_ = view.centerHz - view.spanHz / 2 + ((peak + 0.5) * view.spanHz) / this.mean_.length;
         this.rowDebt_ = Math.min(this.rowDebt_, 3);
-        const lo = this.floorDbm_ - WF_BELOW_FLOOR_DB;
+        const win = waterfallWindow(this.floorDbm_, this.display);
         while (this.rowDebt_ >= 1) {
-          d.raster.push(d.synth.takeRow(), lo, lo + WF_RANGE_DB);
+          d.raster.push(d.synth.takeRow(), win.lo, win.hi);
           this.rowTimes_.unshift(performance.timeOrigin + performance.now());
           this.rowTimes_.length = Math.min(this.rowTimes_.length, WF_CAPACITY);
           this.rowDebt_ -= 1;
@@ -997,15 +1059,16 @@ export class SpectrumPanel implements StationPanel {
         }
       }
     }
-    const wfLo = this.floorDbm_ - WF_BELOW_FLOOR_DB;
-    if (!real && row && (advance || !d.synth.primed)) {
+    const wfWin = waterfallWindow(this.floorDbm_, this.display);
+    if (!real && row && ((advance && !this.display.paused) || !d.synth.primed)) {
+      this.traceAdvanced_ = true;
       this.collectVoices_(m, r, view, simBins);
       buildDisplayMean(this.sig_, this.floorMw_, this.voices_, this.voiceRng_, this.mean_, this.scratch_);
       d.synth.frame(this.mean_, DISPLAY_AVERAGING);
       // After a stall, scroll at most a few rows rather than backfilling the gap
       this.rowDebt_ = Math.min(this.rowDebt_, 3);
       while (this.rowDebt_ >= 1) {
-        d.raster.push(d.synth.takeRow(), wfLo, wfLo + WF_RANGE_DB);
+        d.raster.push(d.synth.takeRow(), wfWin.lo, wfWin.hi);
         this.rowDebt_ -= 1;
         this.statRows_++;
       }
@@ -1014,6 +1077,14 @@ export class SpectrumPanel implements StationPanel {
           this.peak_[i] = Math.max(this.peak_[i] - PEAK_DECAY_DB, d.synth.traceDb[i]);
         }
       }
+    }
+
+    this.shown_ = d.synth.primed ? d.synth.traceDb : null;
+    if (this.shown_ && this.modes_ && this.display.traceMode !== 'live') {
+      if (this.traceAdvanced_ || this.modes_.empty) {
+        this.modes_.update(d.synth.traceDb, this.display.traceMode, this.display.averageCount);
+      }
+      this.shown_ = this.modes_.out;
     }
 
     let g: CanvasRenderingContext2D | null = null;
@@ -1038,7 +1109,10 @@ export class SpectrumPanel implements StationPanel {
     const traceH = Math.max(90, Math.round((cssH - SCALE_H) * 0.42));
     const wfY = SCALE_H + traceH;
     const wfH = cssH - wfY;
-    const bottom = scaleBottomDbm(this.floorDbm_);
+    const scale = traceScale(this.floorDbm_, this.display);
+    const bottom = scale.bottom;
+    const rangeDb = scale.range;
+    this.traceRange_ = rangeDb;
     g.fillStyle = '#0b0f14';
     g.fillRect(0, 0, w, wfY);
 
@@ -1072,15 +1146,18 @@ export class SpectrumPanel implements StationPanel {
 
     // dB grid
     g.textBaseline = 'alphabetic';
-    for (let db = bottom + 10; db < bottom + TRACE_RANGE_DB; db += 10) {
-      const y = Math.round(wfY - ((db - bottom) / TRACE_RANGE_DB) * traceH) + 0.5;
+    const dbStep = dbGridStep(rangeDb);
+    for (let db = Math.ceil((bottom + 1) / dbStep) * dbStep; db < bottom + rangeDb; db += dbStep) {
+      const y = Math.round(wfY - ((db - bottom) / rangeDb) * traceH) + 0.5;
       g.strokeStyle = '#1f2832';
       g.beginPath();
       g.moveTo(0, y);
       g.lineTo(w, y);
       g.stroke();
       g.fillStyle = '#7d8a98';
-      g.fillText(`${db}`, 4, y - 2);
+      if (y > SCALE_H + 28) {
+        g.fillText(`${db}`, 4, y - 2);
+      }
     }
     g.fillStyle = '#7d8a98';
     g.fillText(this.measured?.radio ? 'dBFS' : 'dBm', 4, SCALE_H + 12);
@@ -1088,8 +1165,8 @@ export class SpectrumPanel implements StationPanel {
     // Trace: averaged FFT estimate, line with a soft fill
     if (row && d.synth.primed) {
       this.columns_(w, dBins);
-      const tr = d.synth.traceDb;
-      const yOf = (v: number): number => wfY - 1 - Math.max(0, Math.min(1, (v - bottom) / TRACE_RANGE_DB)) * (traceH - 2);
+      const tr = this.shown_ ?? d.synth.traceDb;
+      const yOf = (v: number): number => wfY - 1 - Math.max(0, Math.min(1, (v - bottom) / rangeDb)) * (traceH - 2);
       const level = (src: Float32Array, x: number): number => {
         const a = this.colA_[x];
         const b = this.colB_[x];
@@ -1191,7 +1268,7 @@ export class SpectrumPanel implements StationPanel {
       g.font = '11px Verdana, sans-serif';
       g.fillText(xv < 0 ? '< VFO' : 'VFO >', xv < 0 ? 4 : w - 44, SCALE_H + 14);
     }
-    this.drawCursor_(g, d.synth.primed ? d.synth.traceDb : null, view, w, wfY, traceH, cssH, bottom);
+    this.drawCursor_(g, d.synth.primed ? (this.shown_ ?? d.synth.traceDb) : null, view, w, wfY, traceH, cssH, bottom);
     if (this.changeAt_ > 0) {
       this.onPaint?.(performance.now() - this.changeAt_);
       this.changeAt_ = 0;

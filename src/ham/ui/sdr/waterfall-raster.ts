@@ -64,6 +64,8 @@ export class WaterfallRaster {
   private px_: Uint32Array | null = null;
   /** Ring index of the newest row */
   private head_ = 0;
+  /** Colours for rows pushed from now on (rows already drawn keep theirs) */
+  private lut_: Uint32Array = LUT;
 
   constructor(
     readonly width: number,
@@ -95,6 +97,11 @@ export class WaterfallRaster {
     return true;
   }
 
+  /** Choose the colour map for new rows */
+  setLut(lut: Uint32Array): void {
+    this.lut_ = lut;
+  }
+
   /** Add the newest row (dBm per display bin) mapped onto `lo`..`hi` */
   push(rowDb: Float32Array, lo: number, hi: number): void {
     this.rows = Math.min(this.capacity, this.rows + 1);
@@ -103,6 +110,7 @@ export class WaterfallRaster {
     }
     const k = 255 / (hi - lo);
     const px = this.px_;
+    const lut = this.lut_;
     for (let x = 0; x < this.width; x++) {
       let i = ((rowDb[x] - lo) * k) | 0;
       if (i < 0) {
@@ -110,7 +118,7 @@ export class WaterfallRaster {
       } else if (i > 255) {
         i = 255;
       }
-      px[x] = LUT[i];
+      px[x] = lut[i];
     }
     this.head_ = (this.head_ + this.capacity - 1) % this.capacity;
     this.g_.putImageData(this.img_, 0, this.head_);

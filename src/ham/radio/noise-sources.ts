@@ -54,7 +54,9 @@ const MAX_CONDUCTED_BOOST_DB = 40;
 
 /** Radiated PSD at distance, dBm/Hz: -20 dB/decade from 1 m, bounded at 1 m on the near side */
 export function rfiPsdAtDistance(psdAt1m: number, distanceM: number): number {
-  return psdAt1m - 20 * Math.log10(Math.max(distanceM, NEAR_FIELD_MIN_DISTANCE_M));
+  const d = Math.max(distanceM, NEAR_FIELD_MIN_DISTANCE_M);
+
+  return psdAt1m - powerRatioToDbSafe(d * d);
 }
 
 export { dbmToMw, dbToPowerRatioSafe, mwToDbm, powerRatioToDbSafe, txPowerDbm };

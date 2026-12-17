@@ -5,7 +5,17 @@
  * Polarization angle convention: 0 deg = vertical, 90 deg = horizontal.
  */
 
-import { linearPolarizationLossDb, mismatchFromReflection } from '@rftk';
+import {
+  dipoleFieldPattern,
+  dishMainLobeGainDbi,
+  fieldRatioToDb,
+  halfWaveDipoleResonanceHz,
+  linearOnCircularLossDb,
+  linearPolarizationLossWithXpdDb,
+  mismatchFromReflection,
+  SPEED_OF_LIGHT_M_PER_S,
+  seriesRlcImpedance,
+} from '@rftk';
 import { type Cx, cxAbs, gammaFromZ, swrFromGamma } from './complex';
 
 export type AntennaKind = 'rubber-duck' | 'quarter-wave-vertical' | 'adjustable-dipole' | 'ten-meter-dipole' | 'dual-band-yagi' | 'df-yagi';
@@ -28,7 +38,11 @@ export interface AntennaState {
 export type Polarization = { kind: 'linear'; angleDeg: number } | { kind: 'rhcp' } | { kind: 'lhcp' };
 
 export const DIPOLE_K_MHZ_M = 143;
+/** End-effect factor equivalent to DIPOLE_K_MHZ_M: f0 = k c / (2 L) = 143 MHz m / L. */
+const DIPOLE_SHORTENING = (2 * DIPOLE_K_MHZ_M * 1e6) / SPEED_OF_LIGHT_M_PER_S;
 export const CROSS_POL_CAP_DB = 20;
+/** Cross-polar isolation of the linear antennas, dB: the loss at crossed axes (V vs H) is this value. */
+const CROSS_POL_XPD_DB = CROSS_POL_CAP_DB;
 
 interface AntennaSpec {
   label: string;
@@ -66,7 +80,7 @@ export const antennaLabel = (a: AntennaState): string => SPECS[a.kind].label;
 export const isDirectional = (a: AntennaState): boolean => a.kind === 'dual-band-yagi' || a.kind === 'df-yagi';
 
 export function dipoleResonanceMHz(totalLengthM: number): number {
-  return DIPOLE_K_MHZ_M / Math.max(totalLengthM, 0.05);
+  return halfWaveDipoleResonanceHz({ totalLengthM: Math.max(totalLengthM, 0.05), shorteningFactor: DIPOLE_SHORTENING }) / 1e6;
 }
 
 /** Resonant frequency (MHz) nearest to fMHz */
@@ -80,7 +94,10 @@ export function antennaResonanceMHz(a: AntennaState, fMHz = 146.55): number {
 export function antennaImpedance(a: AntennaState, fMHz: number): { r: number; x: number } {
   const spec = SPECS[a.kind];
   const f0 = antennaResonanceMHz(a, fMHz);
-  return { r: spec.r, x: spec.r * spec.q * (fMHz / f0 - f0 / fMHz) };
+  if (!(fMHz > 0) || !Number.isFinite(fMHz)) return { r: spec.r, x: spec.r * spec.q * (fMHz / f0 - f0 / fMHz) }; // rftk throws on f <= 0
+  const z = seriesRlcImpedance({ resistanceOhm: spec.r, resonanceHz: f0 * 1e6, q: spec.q, frequencyHz: fMHz * 1e6 });
+
+  return { r: z.re, x: z.im };
 }
 
 export function antennaGamma(a: AntennaState, fMHz: number): Cx {
@@ -106,7 +123,7 @@ const dirVec = (azDeg: number, elDeg: number): Vec => [Math.sin(rad(azDeg)) * Ma
 
 /**
  * Gain toward (azDeg, elDeg), dBi. Includes antenna efficiency (the rubber duck's peak is already -3 dBi).
- * Omni/dipole: sin(theta) to the element axis. Yagis: -12 (theta/BW)^2 down to the front-to-back floor.
+ * Omni/dipole: exact half-wave pattern cos(pi/2 cos theta) / sin theta to the element axis, floored at 0.03. Yagis: -12 (theta/BW)^2 down to the front-to-back floor.
  */
 export function antennaGainDbi(a: AntennaState, fMHz: number, azDeg: number, elDeg: number): number {
   const spec = SPECS[a.kind];
@@ -119,11 +136,15 @@ export function antennaGainDbi(a: AntennaState, fMHz: number, azDeg: number, elD
     const fb = sat ? 15 : 20;
     const cosT = Math.min(1, Math.max(-1, dot(d, dirVec(a.azDeg, a.elDeg))));
     const theta = (Math.acos(cosT) * 180) / Math.PI;
-    return peak - Math.min(12 * (theta / bw) ** 2, fb);
+    if (!Number.isFinite(theta)) return Number.NaN; // rftk throws on NaN off-axis angle
+    return Math.max(dishMainLobeGainDbi({ peakGainDbi: peak, offAxisDeg: theta, beamwidthDeg: bw }), peak - fb);
   }
   const axis: Vec = a.orientation === 'vertical' ? [0, 0, 1] : [Math.cos(rad(a.azDeg)), -Math.sin(rad(a.azDeg)), 0];
-  const sinT = Math.sqrt(Math.max(1 - dot(d, axis) ** 2, 0));
-  return spec.peakDbi + 20 * Math.log10(Math.max(sinT, 0.03));
+  const cosAxis = Math.min(1, Math.max(-1, dot(d, axis)));
+  if (Number.isNaN(cosAxis)) return Number.NaN;
+  const pattern = dipoleFieldPattern({ lengthWavelengths: 0.5, thetaDeg: (Math.acos(cosAxis) * 180) / Math.PI });
+
+  return spec.peakDbi + fieldRatioToDb(Math.max(pattern, 0.03));
 }
 
 export function antennaPolarization(a: AntennaState): Polarization {
@@ -139,8 +160,8 @@ export function polarizationFromLabel(label: 'V' | 'H' | 'RHCP' | 'LHCP'): Polar
 }
 
 /**
- * Polarization mismatch loss, dB. Linear vs linear: -20 log10|cos(delta)| capped at 20 dB
- * (V vs H hits the cap); circular vs linear 3 dB; opposite circular 20 dB.
+ * Polarization mismatch loss, dB. Linear vs linear: -10 log10(cos^2 + 10^(-XPD/10) sin^2), XPD 20 dB
+ * (V vs H gives 20 dB); circular vs linear 3.01 dB; opposite circular 20 dB.
  */
 export function polarizationLossDb(tx: Polarization, rx: Polarization): number {
   if (tx.kind === 'linear' && rx.kind === 'linear') {
@@ -148,8 +169,8 @@ export function polarizationLossDb(tx: Polarization, rx: Polarization): number {
     // rftk is uncapped (+Infinity at 90 deg) and throws on non-finite skew, where the old formula gave NaN
     if (!Number.isFinite(skewDeg)) return Number.NaN;
 
-    return Math.min(CROSS_POL_CAP_DB, linearPolarizationLossDb(skewDeg));
+    return linearPolarizationLossWithXpdDb({ skewDeg, xpdDb: CROSS_POL_XPD_DB });
   }
-  if (tx.kind === 'linear' || rx.kind === 'linear') return 3;
+  if (tx.kind === 'linear' || rx.kind === 'linear') return linearOnCircularLossDb();
   return tx.kind === rx.kind ? 0 : CROSS_POL_CAP_DB;
 }

@@ -1,4 +1,5 @@
 import { assetSelectionState } from '@app/pages/mission-control/asset-selection-state';
+import { angularSeparationDeg as rftkAngularSeparationDeg } from '@rftk';
 import { KU_SAT_NORAD } from './satellites';
 
 /**
@@ -34,12 +35,8 @@ const selectedNorad = (): number | null => {
   return id?.startsWith('sat-') ? Number.parseInt(id.slice(4), 10) : null;
 };
 
-const angularSeparationDeg = (az1: number, el1: number, az2: number, el2: number): number => {
-  const r = Math.PI / 180;
-  const c = Math.sin(el1 * r) * Math.sin(el2 * r) + Math.cos(el1 * r) * Math.cos(el2 * r) * Math.cos((az1 - az2) * r);
-
-  return Math.acos(Math.min(1, Math.max(-1, c))) / r;
-};
+const angularSeparationDeg = (az1: number, el1: number, az2: number, el2: number): number =>
+  rftkAngularSeparationDeg({ azimuth1Deg: az1, elevation1Deg: el1, azimuth2Deg: az2, elevation2Deg: el2 });
 
 /** At least one constellation member is pinned. */
 export const hasPinnedMember = (): boolean => (sim()?.registry?.pinnedCount ?? 0) >= 1;

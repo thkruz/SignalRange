@@ -143,7 +143,7 @@ describe('polarization and gain', () => {
     const h = antennaPolarization(createAntenna('adjustable-dipole', { orientation: 'horizontal' }));
     expect(polarizationLossDb(v, v)).toBeCloseTo(0, 6);
     expect(polarizationLossDb(v, h)).toBe(20);
-    expect(polarizationLossDb({ kind: 'rhcp' }, v)).toBe(3);
+    expect(polarizationLossDb({ kind: 'rhcp' }, v)).toBeCloseTo(3.0103, 4);
     expect(polarizationLossDb({ kind: 'linear', angleDeg: 45 }, v)).toBeCloseTo(3, 0);
   });
 

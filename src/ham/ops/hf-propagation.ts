@@ -10,6 +10,7 @@
  */
 
 import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
+import { hopElevationAngleDegP533, virtualSlantRangeKmP533 } from '@rftk';
 import type { HamContactRecord, LocalPosition, OnAirEmission, TxIntent } from '../ham-types';
 import { powerRatioToDbSafe } from '../radio/db-convert';
 import { clone, distanceKm, Outbox, type OutboxState, sameCall } from './ops-common';
@@ -62,6 +63,8 @@ export interface HfState {
 
 export const LOCAL_KM = 40;
 const F2_HEIGHT_KM = 300;
+/** Longest one-hop ground distance sent through the curved-earth geometry (half the Earth circumference is 20015 km) */
+const MAX_CURVED_HOP_KM = 19000;
 const NOISE_FLOOR_DBM = -120; // 2.4 kHz including man-made noise
 const REQUIRED_SNR_DB = 3;
 const TUNE_TOL_HZ = 300;
@@ -84,6 +87,18 @@ export function fsplDb(distKm: number, freqHz: number): number {
   const km = Math.max(distKm, 0.1);
   if (Number.isFinite(freqHz) && freqHz > 0 && Number.isFinite(km)) return freeSpacePathLossDb(freqHz, km);
   return 32.44 + 20 * Math.log10(freqHz / 1e6) + 20 * Math.log10(km);
+}
+
+/** Ray length of one F2 hop over the curved Earth, km (P.533-14 equations 13 and 19, 300 km mirror); flat triangle if the hop is not valid there */
+function oneHopSlantKm(km: number): number {
+  if (Number.isFinite(km) && km > 0 && km < MAX_CURVED_HOP_KM) {
+    const elevationDeg = hopElevationAngleDegP533(km, F2_HEIGHT_KM);
+
+    return virtualSlantRangeKmP533({ hopLengthKm: km, hops: 1, elevationDeg });
+  }
+  const half = km / 2;
+
+  return 2 * Math.sqrt(half * half + F2_HEIGHT_KM * F2_HEIGHT_KM);
 }
 
 export class HfPropagation {
@@ -114,8 +129,7 @@ export class HfPropagation {
     if (km <= LOCAL_KM) {
       return { lossDb: fsplDb(km, freqHz) + 8, condition: cond }; // ground wave: unaffected by skip
     }
-    const half = km / 2;
-    const slant = 2 * Math.sqrt(half * half + F2_HEIGHT_KM * F2_HEIGHT_KM);
+    const slant = oneHopSlantKm(km);
     const fade = FADE_DB[cond] * Math.sin((2 * Math.PI * nowS) / 300 + phase);
     return { lossDb: fsplDb(slant, freqHz) + ABSORPTION[cond] + fade, condition: cond };
   }

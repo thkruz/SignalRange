@@ -10,9 +10,10 @@
  * integrates to the emission's total power. Noise is a deterministic seeded pseudo-noise.
  */
 
+import { gaussianRbwNoiseBandwidthHz, standardNormalCdf } from '@rftk';
 import type { HamMode } from '../ham-types';
 import { powerRatioToDbSafe } from './db-convert';
-import { fmPsdSigmaHz, normalCdf } from './fm-voice';
+import { fmPsdSigmaHz } from './fm-voice';
 import { dbmToMw } from './noise-sources';
 
 export interface SpectrumEmission {
@@ -114,7 +115,11 @@ export function emissionPowerFraction(e: Pick<SpectrumEmission, 'freqHz' | 'band
   if (isFmShaped(e.mode)) {
     const s = fmPsdSigmaHz(e.bandwidthHz);
 
-    return Math.max(0, normalCdf((hiHz - e.freqHz) / s) - normalCdf((loHz - e.freqHz) / s));
+    const hi = (hiHz - e.freqHz) / s;
+    const lo = (loHz - e.freqHz) / s;
+    if (Number.isNaN(hi) || Number.isNaN(lo)) return Number.NaN; // rftk throws on NaN bounds
+
+    return Math.max(0, standardNormalCdf(hi) - standardNormalCdf(lo));
   }
   const [eLo, eHi] = occupiedRangeHz(e);
   const w = Math.max(eHi - eLo, 1);
@@ -129,10 +134,14 @@ export function spectrumRbwHz(input: Pick<SpectrumRowInput, 'spanHz' | 'bins' | 
   return input.rbwHz ?? input.spanHz / (input.bins ?? SPECTRUM_DEFAULT_BINS);
 }
 
-/** Mean noise power in one bin (before the pseudo-noise jitter), dBm */
+/** Mean noise power in one bin (before the pseudo-noise jitter), dBm: density plus 10 log10 of the Gaussian RBW noise bandwidth */
 export function spectrumFloorDbm(input: Pick<SpectrumRowInput, 'spanHz' | 'bins' | 'rbwHz' | 'noiseDensityDbmHz' | 'noiseFloorDbm' | 'noiseSourceRiseDb'>): number {
   if (input.noiseDensityDbmHz !== undefined) {
-    return input.noiseDensityDbmHz + powerRatioToDbSafe(spectrumRbwHz(input));
+    const rbwHz = spectrumRbwHz(input);
+    // The Gaussian RBW filter passes noise in its ENBW, a little more than the RBW; rftk throws on rbw <= 0
+    const noiseBandwidthHz = rbwHz > 0 && Number.isFinite(rbwHz) ? gaussianRbwNoiseBandwidthHz(rbwHz) : rbwHz;
+
+    return input.noiseDensityDbmHz + powerRatioToDbSafe(noiseBandwidthHz);
   }
 
   return (input.noiseFloorDbm ?? -174) + (input.noiseSourceRiseDb ?? 0);

@@ -21,12 +21,16 @@ import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
 import {
+  angularSeparationDeg,
   apertureGainDbi,
   axialRatioFromOppositeHandLossDb,
   blockageEfficiency,
   circularPolarizationLossDb,
   dbToPowerRatio,
+  dishMainLobeEdgeDeg,
+  dishMainLobeGainDbi,
   dishPatternGainDbi,
+  downconvertIfFrequencyHz,
   eirpDbw,
   firstSidelobeLevelDbi,
   gOverTDbPerK,
@@ -37,6 +41,7 @@ import {
   rainSlantPathLengthKmP618,
   ruzeEfficiency,
   SPEED_OF_LIGHT_M_PER_S,
+  scaleLineLossDb,
 } from '@rftk';
 import { Degrees } from 'ootk';
 import { rainTiltDeg, specificRainDbPerKm } from '../../simulation/rain-loss';
@@ -1409,10 +1414,14 @@ export abstract class AntennaCore extends BaseEquipment {
     // The beacon receiver is tuned in RF; find it at the IF the LNB puts it
     // (its own LO, drift and direct-sampling mode included)
     const lnb = this.rfFrontEnd_.lnbModule;
-    const beaconFreq =
-      typeof lnb.calculateIfFrequency === 'function'
-        ? (lnb.calculateIfFrequency(this.state.beaconFrequencyHz as RfFrequency) as number)
-        : Math.abs(lnb.state.loFrequency * 1e6 - this.state.beaconFrequencyHz);
+    const loHz = lnb.state.loFrequency * 1e6;
+    const beaconHz = this.state.beaconFrequencyHz;
+    let beaconFreq: number;
+    if (typeof lnb.calculateIfFrequency === 'function') {
+      beaconFreq = lnb.calculateIfFrequency(beaconHz as RfFrequency) as number;
+    } else {
+      beaconFreq = beaconHz > 0 && loHz > 0 ? downconvertIfFrequencyHz({ rfHz: beaconHz, loHz }) : Math.abs(loHz - beaconHz);
+    }
     const searchBw = this.state.beaconSearchBwHz;
 
     // Find signals within beacon search bandwidth (use AGC output for consistency with spectrum analyzer)
@@ -2185,11 +2194,14 @@ export abstract class AntennaCore extends BaseEquipment {
    * large angles (wide-beam Campaign 3 antennas).
    */
   protected angularSeparationDeg_(targetAz: number, targetEl: number): number {
+    const el1 = this.state.elevation;
+    const az1 = this.normalizedAzimuth;
+    // rftk throws outside its domain (non-finite azimuth, elevation past +-90 deg); the plain law of cosines tolerated those
+    if (Number.isFinite(az1) && Number.isFinite(targetAz) && Math.abs(el1) <= 90 && Math.abs(targetEl) <= 90) {
+      return angularSeparationDeg({ azimuth1Deg: az1, elevation1Deg: el1, azimuth2Deg: targetAz, elevation2Deg: targetEl });
+    }
     const d2r = Math.PI / 180;
-    const el1 = this.state.elevation * d2r;
-    const el2 = targetEl * d2r;
-    const dAz = (targetAz - this.normalizedAzimuth) * d2r;
-    const cosSep = Math.sin(el1) * Math.sin(el2) + Math.cos(el1) * Math.cos(el2) * Math.cos(dAz);
+    const cosSep = Math.sin(el1 * d2r) * Math.sin(targetEl * d2r) + Math.cos(el1 * d2r) * Math.cos(targetEl * d2r) * Math.cos((targetAz - az1) * d2r);
     return Math.acos(Math.max(-1, Math.min(1, cosSep))) / d2r;
   }
 
@@ -2216,8 +2228,9 @@ export abstract class AntennaCore extends BaseEquipment {
       return bw;
     }
     const { g1 } = this.sidelobeParams_(f_Hz);
-    const drop = Math.max(3, this.antennaGain_dBi(f_Hz as Hertz) - g1);
-    return bw * Math.sqrt(drop / 12);
+    const peak = this.antennaGain_dBi(f_Hz as Hertz);
+    // The 3 dB minimum drop is SignalRange policy (rftk imposes none)
+    return dishMainLobeEdgeDeg({ peakGainDbi: peak, firstSidelobeDbi: Math.min(g1, peak - 3), beamwidthDeg: bw });
   }
 
   // ========================================================================
@@ -2699,6 +2712,10 @@ export abstract class AntennaCore extends BaseEquipment {
     const m = this.config.feedLossModel;
     if (!m) return this.config.feedLoss ?? 0;
     const fGHz = f_Hz / 1e9;
+    // rftk requires a positive frequency and non-negative reference losses; other configs keep the plain sum
+    if (f_Hz > 0 && m.b >= 0 && m.c >= 0) {
+      return m.a + scaleLineLossDb({ frequencyHz: f_Hz, referenceFrequencyHz: 1e9, referenceConductorLossDb: m.b, referenceDielectricLossDb: m.c });
+    }
     return m.a + m.b * Math.sqrt(fGHz) + m.c * fGHz;
   }
 
@@ -2766,7 +2783,8 @@ export abstract class AntennaCore extends BaseEquipment {
     const bw = this.beamwidth3dB_deg_(f_Hz);
 
     if (this.config.gainModel === 'fixed') {
-      const mainLobe = Gmax - 12 * (theta_deg / bw) ** 2;
+      const mainLobe =
+        Number.isFinite(Gmax) && theta_deg >= 0 && bw > 0 ? dishMainLobeGainDbi({ peakGainDbi: Gmax, offAxisDeg: theta_deg, beamwidthDeg: bw }) : Gmax - 12 * (theta_deg / bw) ** 2;
       return Math.max(mainLobe, Gmax - (this.config.fixedFrontToBack_dB ?? 20));
     }
 

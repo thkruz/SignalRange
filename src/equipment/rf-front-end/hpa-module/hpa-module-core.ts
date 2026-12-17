@@ -5,7 +5,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import { SimClock } from '@app/simulation/sim-clock';
 import type { dB, dBm, dBW, Hertz, RfFrequency, RfSignal } from '@app/types';
 import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
-import { outputBackoffFromP1dbDb } from '@rftk';
+import { im3ProductsDbm, outputBackoffFromP1dbDb } from '@rftk';
 
 /**
  * High Power Amplifier module state
@@ -334,6 +334,14 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
 
     const used = [...carriers].sort((a, b) => b.power - a.power).slice(0, MAX_IM_CARRIERS);
     const perToneEq = compositeOutDbm + linearPowerToDb(0.5);
+    // rftk's im3ProductsDbm needs finite inputs; a carrier at -Infinity dBm keeps the plain arithmetic
+    if (used.every((c) => Number.isFinite(c.frequency) && Number.isFinite(c.power) && c.bandwidth >= 0)) {
+      return im3ProductsDbm({
+        carriers: used.map((c) => ({ frequencyHz: c.frequency, bandwidthHz: c.bandwidth, powerDbm: c.power })),
+        perToneEquivalentDbm: perToneEq,
+        carrierToIm3Db: cToIm3Db,
+      }).map((p) => make(used[p.i], `im3-${used[p.j].signalId}`, p.frequencyHz, p.bandwidthHz, p.powerDbm));
+    }
     const imEq = perToneEq - cToIm3Db;
     const products: RfSignal[] = [];
     for (const ci of used) {

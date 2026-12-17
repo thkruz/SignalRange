@@ -4,7 +4,7 @@
  * reflections (complex, with phase) and termination safety. Pure and deterministic.
  */
 
-import { SPEED_OF_LIGHT_M_PER_S } from '@rftk';
+import { lossyLineInputReflection, SPEED_OF_LIGHT_M_PER_S } from '@rftk';
 import type { HamConnection, PortDef } from '../ham-types';
 import { dbToPowerRatioSafe } from '../radio/db-convert';
 import { type AntennaState, antennaGamma } from './antenna-model';
@@ -151,6 +151,19 @@ function loadGammaFor(d: RfDevice, fMHz: number): Cx {
 }
 
 /**
+ * A reflection of coefficient `gamma` seen through a lossy line of one-way matched loss `lossDb` and electrical length
+ * `betaL` rad: gamma 10^(-L/10) exp(-j 2 beta l) (rftk `lossyLineInputReflection`). rftk throws on |gamma| above 1, a
+ * negative loss or length and non-finite input; those cases keep the earlier arithmetic.
+ */
+function reflectedThroughLine(gamma: Cx, lossDb: number, betaL: number): Cx {
+  if (cxAbs(gamma) <= 1 && lossDb >= 0 && betaL >= 0 && Number.isFinite(lossDb) && Number.isFinite(betaL)) {
+    return lossyLineInputReflection({ loadReflection: gamma, matchedLossDb: lossDb, electricalLengthRad: betaL });
+  }
+
+  return cxMul(gamma, cxPolar(dbToPowerRatioSafe(-lossDb), -2 * betaL));
+}
+
+/**
  * Gamma seen looking into `elements[fromIndex..]` from the plane before fromIndex,
  * with the termination `loadGamma` at the end. Single-bounce model: each discontinuity
  * and the load reflect once, attenuated by 2x the cable loss to them, with round-trip phase.
@@ -165,13 +178,13 @@ export function gammaBeyond(path: Pick<RfPath, 'elements' | 'loadGamma' | 'freqM
     for (const disc of el.discontinuities) {
       const loss = cumLoss + disc.pos * el.lossDb;
       const len = cumLen + disc.pos * el.electricalLengthM;
-      sum = cxAdd(sum, cxMul(disc.gamma, cxPolar(dbToPowerRatioSafe(-loss), -2 * k * len)));
+      sum = cxAdd(sum, reflectedThroughLine(disc.gamma, loss, k * len));
       if (disc.blocking) return sum;
     }
     cumLoss += el.lossDb;
     cumLen += el.electricalLengthM;
   }
-  return cxAdd(sum, cxMul(path.loadGamma, cxPolar(dbToPowerRatioSafe(-cumLoss), -2 * k * cumLen)));
+  return cxAdd(sum, reflectedThroughLine(path.loadGamma, cumLoss, k * cumLen));
 }
 
 export interface ResolveOptions {

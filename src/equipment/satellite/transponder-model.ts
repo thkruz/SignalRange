@@ -42,8 +42,6 @@ import {
   powerRatioToDb,
 } from '@rftk';
 
-/** Speed of light, m/s */
-
 export type TransponderAmplifier = 'twta' | 'sspa';
 
 /**

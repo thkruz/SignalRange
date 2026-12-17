@@ -23,6 +23,7 @@
  * constant offset y accumulates time error y t (1.67 us/h is 4.64e-10).
  */
 
+import { bandpassEdges } from '@rftk';
 import { afterEach, describe, expect } from 'vitest';
 import { vermontGroundStation } from '../../src/campaigns/nats/ground-stations';
 import { amplifierFromDatasheet, carrierToIm3Db, outputPowerDbm, p1dbBelowPsatDb, p1dbDbm, twoToneResponse } from '../../src/equipment/rf-front-end/amplifier-models';
@@ -165,7 +166,11 @@ describe('filter and notch overlap integrals', () => {
   });
 
   referenceCase('Butterworth passband is -3 dB at its edges', undefined, () => {
-    expectWithinAbs(10 * Math.log10(butterworthBandpassPower(1070 * MHZ, 1050 * MHZ, 40 * MHZ, 6)), -3.01, 0.01);
+    // rftk's edges are f1,2 = (-/+ B + sqrt(B^2 + 4 f0^2)) / 2, geometric about the centre (1070.19 MHz here, not 1070)
+    const { lowerHz, upperHz } = bandpassEdges({ centreHz: 1050 * MHZ, bandwidthHz: 40 * MHZ });
+    expectWithinAbs(10 * Math.log10(butterworthBandpassPower(upperHz, 1050 * MHZ, 40 * MHZ, 6)), -3.01, 0.01);
+    expectWithinAbs(10 * Math.log10(butterworthBandpassPower(lowerHz, 1050 * MHZ, 40 * MHZ, 6)), -3.01, 0.01);
+    expectWithinAbs(upperHz - lowerHz, 40 * MHZ, 1);
   });
 
   referenceCase('a 36 MHz carrier centred in a 40 MHz 6th-order filter loses under 0.25 dB', undefined, () => {

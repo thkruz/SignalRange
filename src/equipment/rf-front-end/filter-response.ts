@@ -7,18 +7,18 @@
  * removes an 8 MHz slice of a 36 MHz carrier costs the energy in that slice
  * (about 1 dB), not depth × overlap.
  *
- * |H|² for a Butterworth bandpass of order n, centre f₀ and -3 dB bandwidth W:
- * 1 / (1 + ((f - f₀) / (W/2))^(2n)) (the lowpass prototype mapped to the band,
- * a good approximation for W ≪ f₀). A notch of depth D dB is the complement of
- * the same shape: |H|² = 1 - (1 - 10^(-D/10)) · bandpass(f).
+ * The bandpass is rftk's Butterworth band-pass of order n (`butterworthBandpassPowerRatio`, the exact low-pass to
+ * band-pass transform: centre f₀ is the geometric centre of the two -3 dB edges, W their separation).
  *
- * The two power responses are the legacy copies of rftk 8fc56ef's (`butterworthBandpassPowerRatio`,
- * `notchPowerRatio`). SignalRange keeps the raised-cosine overlap integral
+ * The notch is still the legacy copy of rftk 8fc56ef's `notchPowerRatio`: |H|² = 1 - (1 - 10^(-D/10)) · B(f), the
+ * complement of a linear-frequency Butterworth band of order n. It has no rftk counterpart with the same
+ * depth-D, order-n parameters; the candidates are compared in the filter migration report. SignalRange keeps the raised-cosine overlap integral
  * (96-point midpoint rule over the carrier, DEV-RF-09 territory: a numerical
  * signal-model choice rftk does not port), the zero-bandwidth guards, and the
  * 200 dB skirt clamp in the filter module (DEV-FILT-01).
  */
-import { butterworthBandpassPowerRatio, notchPowerRatio, prepareButterworthBandpass, prepareNotch } from '../../simulation/legacy-filters';
+import { butterworthBandpassPowerRatio, prepareButterworthBandpass } from '@rftk';
+import { notchPowerRatio, prepareNotch } from '../../simulation/legacy-filters';
 
 /** Carrier spectral roll-off (DVB-S2 0.2; the analyzer and the modem use the same) */
 export const CARRIER_ROLL_OFF = 0.2;

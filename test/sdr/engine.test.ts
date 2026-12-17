@@ -1,5 +1,19 @@
 import { type EngineAudio, type EngineDeps, SdrEngine } from '@app/sdr/engine/engine-client';
-import { chooseCentre, HACKRF_LOSS_OBSERVABILITY, mapSpectrum, summariseContinuity, testSignalBlock, testSignalTones } from '@app/sdr/engine/engine-math';
+import {
+  channelNoiseDbfs,
+  chooseCentre,
+  HACKRF_LOSS_OBSERVABILITY,
+  mapSpectrum,
+  SQUELCH_HANG_MS,
+  SQUELCH_HYSTERESIS_DB,
+  SquelchGate,
+  squelchThresholdDb,
+  summariseContinuity,
+  testSignalBlock,
+  testSignalTones,
+  USABLE_FRACTION,
+  wideSpans,
+} from '@app/sdr/engine/engine-math';
 import {
   type AudioControl,
   type AudioStats,
@@ -11,6 +25,8 @@ import {
   type IoEvent,
   MAX_DISCONTINUITIES_KEPT,
   NO_BREAKS,
+  type SceneSettings,
+  type SceneTransmitter,
   SPECTRUM_FFT,
 } from '@app/sdr/engine/protocol';
 import { describe, expect, it } from 'vitest';
@@ -92,6 +108,69 @@ describe('chooseCentre', () => {
   });
   it('rounds to a kilohertz', () => {
     expect(chooseCentre({ centerHz: 146_520_250, spanHz: 6e6 }, 100e6, fs) % 1000).toBe(0);
+  });
+});
+
+describe('wideSpans', () => {
+  it('offers 4 MHz and the usable band at 8 MS/s', () => {
+    expect(wideSpans(8e6)).toEqual([
+      { hz: 4_000_000, full: false },
+      { hz: 6_720_000, full: true },
+    ]);
+  });
+  it('offers nothing without a sample rate and never more than the usable band', () => {
+    expect(wideSpans(0)).toEqual([]);
+    expect(wideSpans(Number.NaN)).toEqual([]);
+    for (const w of wideSpans(8e6)) {
+      expect(w.hz).toBeLessThanOrEqual(8e6 * USABLE_FRACTION);
+    }
+    // a 2 MS/s capture has nothing wider than the simulated radio's 2 MHz
+    expect(wideSpans(2e6)).toEqual([]);
+  });
+});
+
+describe('chooseCentre at wide spans', () => {
+  const fs = 8e6;
+  const full = wideSpans(fs)[1].hz;
+  it('keeps the centre for a full-span view on the hardware centre, with no spike offset', () => {
+    expect(chooseCentre({ centerHz: 100e6, spanHz: full }, 100e6, fs)).toBe(100e6);
+  });
+  it('does not retune again once a full-span view has been followed, even off the kilohertz grid', () => {
+    const view = { centerHz: 100_000_300, spanHz: full };
+    const c = chooseCentre(view, 100e6, fs);
+    expect(c).toBe(100_000_000);
+    expect(chooseCentre(view, c, fs)).toBe(c);
+    const moved = { centerHz: 101_500_000, spanHz: full };
+    const c2 = chooseCentre(moved, c, fs);
+    expect(c2).toBe(101_500_000);
+    expect(chooseCentre(moved, c2, fs)).toBe(c2);
+  });
+  it('retunes once per pan step at full span, then settles', () => {
+    let centre = 100e6;
+    let retunes = 0;
+    for (let i = 1; i <= 5; i++) {
+      const view = { centerHz: 100e6 + i * (full / 4), spanHz: full };
+      for (let k = 0; k < 3; k++) {
+        const want = chooseCentre(view, centre, fs);
+        if (want !== centre) {
+          retunes++;
+          centre = want;
+        }
+      }
+    }
+    expect(retunes).toBe(5);
+  });
+  it('tuning inside a full-span view does not move the hardware', () => {
+    // the view stays where it is while the tuned frequency moves about in it
+    const view = { centerHz: 100e6, spanHz: full };
+    for (const _ of [-3e6, -1e6, 0, 2e6, 3e6]) {
+      expect(chooseCentre(view, 100e6, fs)).toBe(100e6);
+    }
+  });
+  it('a 4 MHz view can drift 1.36 MHz either way without a retune, then retunes', () => {
+    expect(chooseCentre({ centerHz: 101.3e6, spanHz: 4e6 }, 100e6, fs)).toBe(100e6);
+    expect(chooseCentre({ centerHz: 98.7e6, spanHz: 4e6 }, 100e6, fs)).toBe(100e6);
+    expect(chooseCentre({ centerHz: 101.5e6, spanHz: 4e6 }, 100e6, fs)).toBe(101.5e6);
   });
 });
 
@@ -388,7 +467,7 @@ const audioStats = (over: Partial<AudioStats> = {}): AudioStats => ({
   ...over,
 });
 
-const program = (over: Partial<{ tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number }> = {}) => ({
+const program = (over: Partial<{ tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number; squelch: number }> = {}) => ({
   tunedHz: 98.1e6,
   mode: 'FM',
   filterHz: 200e3,
@@ -438,6 +517,15 @@ describe('SdrEngine receiver tuning', () => {
       expect(vfoCommands(r).at(-1)?.vfo).toEqual({ frequencyHz: 100.2e6, mode: expected, bandwidthHz: filterHz, enabled: false });
     }
   });
+  it('carries the squelch slider to the vfo, and reads the gate state from the receiver status', async () => {
+    const r = rig();
+    await r.run();
+    r.engine.follow(program({ squelch: 4 }), 0);
+    expect(vfoCommands(r).at(-1)?.vfo.squelch).toBe(4);
+    r.engine.follow(program({ squelch: 0 }), 10);
+    expect(vfoCommands(r).at(-1)?.vfo.squelch).toBeUndefined();
+    expect(r.engine.squelchOpen).toBe(true);
+  });
   it('does not send an unchanged tuning twice', async () => {
     const r = rig();
     await r.run();
@@ -472,6 +560,23 @@ describe('SdrEngine receiver tuning', () => {
     r.tick(1000);
     r.engine.follow(program({ tunedHz: 146.52e6, mode: 'FM', view }), 1000);
     expect(r.ioW.commands().filter((c) => c.type === 'retune')).toEqual([]);
+  });
+});
+
+describe('SdrEngine receive filter as shown', () => {
+  it('names the wide filter for broadcast FM and the set filter for everything else', () => {
+    const r = rig();
+    // Broadcast FM: 200 kHz, whatever the narrow filter is set to
+    expect(r.engine.receiveFilterHz('FM', 104.1e6, 15_000)).toBe(200_000);
+    expect(r.engine.receiveFilterHz('FM', 88.1e6, 25_000)).toBe(200_000);
+    // FM outside the broadcast band, and the other modes: as set
+    expect(r.engine.receiveFilterHz('FM', 146.52e6, 15_000)).toBe(15_000);
+    expect(r.engine.receiveFilterHz('AM', 104.1e6, 8000)).toBe(8000);
+    expect(r.engine.receiveFilterHz('USB', 14.2e6, 2700)).toBe(2700);
+    // Never wider than the channel path carries
+    expect(r.engine.receiveFilterHz('AM', 104.1e6, 250_000)).toBe(220_000);
+    // No filter set: the mode's own default
+    expect(r.engine.receiveFilterHz('FM', 146.52e6, 0)).toBe(12_500);
   });
 });
 
@@ -650,5 +755,142 @@ describe('summariseContinuity loss classes', () => {
   it('passes the break counts through', () => {
     const breaks = { ...NO_BREAKS, 'hardware-overrun': 2, retune: 1 };
     expect(sum(io({ breaks })).breaks).toEqual(breaks);
+  });
+});
+
+describe('SdrEngine scene', () => {
+  const sceneCommands = (r: { dspW: FakeWorker }): { type: 'scene'; scene: SceneSettings }[] =>
+    r.dspW.sent.filter((m): m is { type: 'scene'; scene: SceneSettings } => (m as { type: string }).type === 'scene');
+  const station: SceneTransmitter = { id: 'sim-fm-1', enabled: true, frequencyHz: 100.5e6, levelDbfs: -40, deviationHz: 30_000, toneHz: 1000 };
+
+  it('starts with the radio alone and tells the DSP worker so once', async () => {
+    const r = rig();
+    await r.run();
+    expect(r.engine.scene).toEqual({ hardwareEnabled: true, transmitters: [] });
+    expect(sceneCommands(r)).toHaveLength(1);
+    expect(sceneCommands(r)[0].scene).toEqual({ hardwareEnabled: true, transmitters: [] });
+    expect(r.engine.diagnostics().scene).toEqual({ hardwareEnabled: true, transmitters: [] });
+  });
+
+  it('switches a contributor with one message to the DSP worker and none to the radio', async () => {
+    const r = rig();
+    await r.run();
+    const radioCommands = r.ioW.commands().length;
+    r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+    r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+    expect(sceneCommands(r)).toHaveLength(2);
+    r.engine.setScene({ hardwareEnabled: false, transmitters: [station] });
+    expect(sceneCommands(r)).toHaveLength(3);
+    expect(sceneCommands(r).at(-1)?.scene).toEqual({ hardwareEnabled: false, transmitters: [station] });
+    // The radio keeps streaming: nothing was said to its worker, and the engine never left the running state
+    expect(r.ioW.commands()).toHaveLength(radioCommands);
+    expect(r.engine.state).toBe('running');
+  });
+
+  it('keeps its own copy, so later changes to the caller object do nothing until set again', async () => {
+    const r = rig();
+    await r.run();
+    const mine = { ...station };
+    r.engine.setScene({ hardwareEnabled: true, transmitters: [mine] });
+    mine.enabled = false;
+    expect(r.engine.scene.transmitters[0].enabled).toBe(true);
+  });
+
+  it('remembers the scene set before the engine started and sends it when the DSP worker is ready', async () => {
+    const r = rig();
+    r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+    expect(sceneCommands(r)).toHaveLength(0);
+    await r.run();
+    expect(sceneCommands(r).at(-1)?.scene.transmitters).toEqual([station]);
+  });
+
+  describe('programme audio', () => {
+    type AudioCmd = { type: 'scene-audio'; id: string; samples: Float32Array | null; audioRateHz?: number; label?: string };
+    const audioCommands = (r: { dspW: FakeWorker }): AudioCmd[] => r.dspW.sent.filter((m): m is AudioCmd => (m as { type: string }).type === 'scene-audio');
+    const clip = (): Float32Array => Float32Array.from({ length: 480 }, (_, i) => Math.sin((2 * Math.PI * 1000 * i) / 48_000));
+
+    it('sends the samples once, apart from the scene, and names them in the scene settings', async () => {
+      const r = rig();
+      await r.run();
+      r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+      r.engine.setSceneAudio('sim-fm-1', clip(), 48_000, 'tune');
+      const sent = audioCommands(r).filter((c) => c.samples !== null);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ id: 'sim-fm-1', audioRateHz: 48_000, label: 'tune' });
+      expect(sent[0].samples?.length).toBe(480);
+      expect(sceneCommands(r).at(-1)?.scene.transmitters[0].audio).toEqual({ label: 'tune', seconds: 0.01 });
+      // A later scene change from a caller that does not mention the audio keeps it, and does not send the samples again
+      r.engine.setScene({ hardwareEnabled: true, transmitters: [{ ...station, enabled: false }] });
+      expect(r.engine.scene.transmitters[0].audio).toEqual({ label: 'tune', seconds: 0.01 });
+      expect(audioCommands(r).filter((c) => c.samples !== null)).toHaveLength(1);
+    });
+
+    it('holds the audio and sends it again to a restarted worker, and the removal as null', async () => {
+      const r = rig();
+      await r.run();
+      r.engine.setScene({ hardwareEnabled: true, transmitters: [station] });
+      r.engine.setSceneAudio('sim-fm-1', clip(), 48_000, 'tune');
+      r.engine.stop();
+      r.ioW.emit({ type: 'stopped', continuity: io() });
+      const before = audioCommands(r).length;
+      await r.run();
+      const again = audioCommands(r).slice(before);
+      expect(again).toHaveLength(1);
+      expect(again[0].samples?.length).toBe(480);
+      r.engine.setSceneAudio('sim-fm-1', null, 48_000, '');
+      expect(audioCommands(r).at(-1)).toMatchObject({ id: 'sim-fm-1', samples: null });
+      expect(r.engine.scene.transmitters[0].audio).toBeNull();
+    });
+  });
+});
+
+describe('squelch mapping and gate', () => {
+  it('maps the slider as the prototype receiver does: 2 dB per step, 0 is off', () => {
+    expect(squelchThresholdDb(0)).toBe(0);
+    expect(squelchThresholdDb(-1)).toBe(0);
+    expect(squelchThresholdDb(Number.NaN)).toBe(0);
+    expect(squelchThresholdDb(1)).toBe(2);
+    expect(squelchThresholdDb(10)).toBe(20);
+  });
+
+  it('scales the floor over the sampled band to the channel width', () => {
+    // 12.5 kHz of an 8 MHz band: 10 log10(12.5e3 / 8e6) = -28.06 dB
+    expect(channelNoiseDbfs(-35, 12_500, 8_000_000)).toBeCloseTo(-63.06, 1);
+    expect(channelNoiseDbfs(-35, 8_000_000, 8_000_000)).toBeCloseTo(-35, 6);
+  });
+
+  it('opens at the threshold, holds inside the hysteresis band, and closes after the hang', () => {
+    const g = new SquelchGate();
+    expect(g.update(9, 10, 16)).toBe(false);
+    expect(g.update(10, 10, 16)).toBe(true);
+    expect(g.update(10 - SQUELCH_HYSTERESIS_DB + 0.1, 10, 16)).toBe(true);
+    for (let t = 0; t < SQUELCH_HANG_MS * 4; t += 16) {
+      expect(g.update(10 - SQUELCH_HYSTERESIS_DB + 0.1, 10, 16)).toBe(true);
+    }
+    let ms = 0;
+    while (g.update(0, 10, 16)) {
+      ms += 16;
+      expect(ms).toBeLessThan(SQUELCH_HANG_MS + 32);
+    }
+    expect(ms).toBeGreaterThanOrEqual(SQUELCH_HANG_MS - 16);
+    expect(g.open).toBe(false);
+  });
+
+  it('is always open with the threshold at zero, and ramps rather than steps', () => {
+    const g = new SquelchGate();
+    expect(g.update(Number.NEGATIVE_INFINITY, 0, 16)).toBe(true);
+    const a = new Float32Array(100).fill(1);
+    g.applyGain(a, 50_000);
+    expect(a.every((v) => v === 1)).toBe(true);
+    const c = new SquelchGate();
+    c.update(0, 10, 16);
+    const b = new Float32Array(500).fill(1);
+    c.applyGain(b, 50_000);
+    expect(b.every((v) => v === 0)).toBe(true);
+    c.update(20, 10, 16);
+    c.applyGain(b.fill(1), 50_000);
+    expect(b[0]).toBeCloseTo(1 / 250, 6);
+    expect(b[249]).toBeCloseTo(1, 6);
+    expect(b[499]).toBe(1);
   });
 });

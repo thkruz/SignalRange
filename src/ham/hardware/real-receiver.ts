@@ -5,6 +5,7 @@
  * questions (spectrum for this view, signal level, sound). One instance for the app: a USB radio cannot be shared.
  */
 
+import { RTLSDR_DEFAULT_TUNER_GAIN_DB } from '../../sdr/engine/radio-kinds';
 import type { HamMode } from '../ham-types';
 import type { SdrView } from '../ui/sdr/sdr-math';
 import { AudioOut } from './audio-out';
@@ -41,7 +42,7 @@ export class RealReceiver {
   private dsp_: ReceiverDsp | null = null;
   private readonly audio_ = new AudioOut();
   private settings_: ReceiverSettings | null = null;
-  private gain_: RealRadioGain = { lnaDb: 32, vgaDb: 36 };
+  private gain_: RealRadioGain = { lnaDb: 32, vgaDb: 36, tunerDb: RTLSDR_DEFAULT_TUNER_GAIN_DB };
   private lastRetuneAt_ = -1e9;
   private retuning_ = false;
   private error_ = '';
@@ -60,6 +61,13 @@ export class RealReceiver {
 
   private changed_(): void {
     for (const fn of this.listeners_) fn();
+  }
+
+  /** The prototype receiver's sideband runs from the carrier itself (receiver-dsp `build_`), and it hears CW as USB */
+  passbandSide(mode: string): { side: 'upper' | 'lower' | 'centred'; offsetHz: number } {
+    const d = demodFor(mode as HamMode, 0);
+
+    return { side: d === 'usb' ? 'upper' : d === 'lsb' ? 'lower' : 'centred', offsetHz: 0 };
   }
 
   get radio(): RealRadio | null {

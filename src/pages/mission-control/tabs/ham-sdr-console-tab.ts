@@ -33,7 +33,7 @@ export class HamSdrConsoleTab {
     private readonly manager_: HamStationManager,
     containerId: string
   ) {
-    this.feedback_ = h('div', { class: 'ham-console-feedback', role: 'status', hidden: true });
+    this.feedback_ = h('div', { class: 'ham-console-feedback', role: 'status', 'data-testid': 'ham-console-feedback', hidden: true });
     this.sources_ = h('div', { class: 'ham-console-sources', role: 'toolbar', 'aria-label': 'SkyWatcher menu' });
     this.app_ = new SdrApp(
       {

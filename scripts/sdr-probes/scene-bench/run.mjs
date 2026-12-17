@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
 const rep = arg('rep', '1');
+const mode = arg('mode', 'scene'); // 'scene' (default) or 'fft-only'
 const blocks = arg('blocks', '3700');
 const warmup = arg('warmup', '305');
 const here = new URL('.', import.meta.url).pathname.replace(/^\/(?<d>[A-Za-z]:)/u, '$<d>');
@@ -40,7 +41,7 @@ try {
   const page = context.pages()[0] ?? (await context.newPage());
   for (const p of context.pages()) if (p !== page) await p.close();
   page.on('console', (m) => console.log('[page]', m.text().slice(0, 200)));
-  await page.goto(`http://127.0.0.1:${port}/?rep=${rep}&blocks=${blocks}&warmup=${warmup}`);
+  await page.goto(`http://127.0.0.1:${port}/?mode=${mode}&rep=${rep}&blocks=${blocks}&warmup=${warmup}`);
   console.log('version', context.browser()?.version(), 'cpu', cpus()[0].model, 'load', loadavg());
   await page.waitForFunction(() => document.title === 'DONE' || document.title === 'FAILED', null, { timeout: 25 * 60_000 });
   const title = await page.title();

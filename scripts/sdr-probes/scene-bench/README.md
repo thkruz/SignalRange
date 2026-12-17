@@ -50,3 +50,32 @@ the spectrum cost is counted on one block in four and removed on the others; Dsp
 - One machine, one browser. Other desktop processes were running (CPU load 8 to 13 percent before each repetition).
 - Browser timers have 5 microsecond resolution only when the page is cross-origin isolated, which the harness server
   ensures (COOP and COEP headers).
+
+## FFT-only mode (Phase 51 step 0)
+
+Times the forward FFT on its own, with no scene, so the first step of the shared-conversion design can be measured
+before anything is built. Per 131072-sample block of 8 MS/s float (cf32) input it runs the rftk wasm spectrum pipeline
+with pass-through settings (no mix, one unity tap, no decimation, Hann window, one frame per spectrum) at N = 4096, 8192,
+10240 and 16384, plus a no-FFT baseline (a frame length no block can complete, so only convert, FIR and window fill run).
+
+```
+node scripts/sdr-probes/scene-bench/build.mjs
+node scripts/sdr-probes/scene-bench/run.mjs --mode fft-only --rep 1     # headed Brave, writes fftonly1.json (about 1 minute)
+node scripts/sdr-probes/scene-bench/run.mjs --mode fft-only --rep 2
+node scripts/sdr-probes/scene-bench/run.mjs --mode fft-only --rep 3
+node scripts/sdr-probes/scene-bench/summarise-fft.mjs                   # fft-only-result.json and fft-only-result.md
+```
+
+Reading the numbers:
+
+- The kernel computes non-overlapping frames of N points (rustfft, which handles any N including 10240 = 2^11 x 5, so
+  10240 is measured, not bracketed). If a build refuses 10240, the summary says "BRACKETED, NOT MEASURED" and reports 8192
+  and 16384 instead.
+- The design needs a frame every 8192 samples (16 per block). The summary divides each block's FFT cost by the frames the
+  block emitted and multiplies by 16, so every size is reported at the design stride. The first table is that; the
+  native (stride N) table is also given.
+- "Net" is the block time minus the mean baseline block time, that is the FFT, window accumulation and dBFS conversion.
+  "Gross" keeps convert and FIR in. The verdict uses the mean of the net figure at the design stride: at most 0.12 of
+  real time means continue, above 0.20 means reassess, between is the design owner's call. p95, p99 and worst are shown
+  as in the scene benchmark.
+- The dBFS log10 per bin and the copy out are in the kernel's frame cost, so the figure is slightly above a bare FFT.

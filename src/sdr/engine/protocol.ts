@@ -16,7 +16,20 @@
  */
 import type { DemodMode } from '@rftk/demod';
 
-export type EngineSourceKind = 'hackrf' | 'test-signal';
+export type EngineSourceKind = 'hackrf' | 'rtlsdr' | 'test-signal';
+
+/**
+ * Range of centre frequencies a real HackRF accepts, Hz (the driver refuses anything else: 1 MHz to 6 GHz). Defined once
+ * here: the page checks typed frequencies against it and the I/O worker clamps the centre to it, so a tuning outside
+ * the range can never end a session.
+ */
+export const RX_CENTRE_MIN_HZ = 1_000_000;
+export const RX_CENTRE_MAX_HZ = 6_000_000_000;
+
+/** A centre frequency the radio will take: a whole number of Hz, held to the range above (NaN becomes the minimum, infinity the nearer end). */
+export function clampRxCentreHz(hz: number): number {
+  return Number.isNaN(hz) ? RX_CENTRE_MIN_HZ : Math.min(RX_CENTRE_MAX_HZ, Math.max(RX_CENTRE_MIN_HZ, Math.round(hz)));
+}
 
 export interface EngineConfig {
   source: EngineSourceKind;
@@ -28,6 +41,12 @@ export interface EngineConfig {
   transferBytes: number;
   /** USB bulk reads kept queued. */
   transfersInFlight: number;
+  /** RTL-SDR tuner gain, dB (one of the table steps) or 'auto'. Unused by other sources. */
+  tunerGainDb?: number | 'auto';
+  /** RTL-SDR clock correction, ppm. */
+  ppm?: number;
+  /** USB serial of the radio the user picked, to open the same one when several are present. */
+  deviceSerial?: string;
   /** Test signal only: the frequency its stations are placed from. Defaults to the centre frequency. */
   testReferenceHz?: number;
 }
@@ -129,6 +148,11 @@ export interface IoContinuity {
   deviceSentMinusHostBytes: number | null;
   deviceError: number | null;
   counterReadFailures: number;
+  /**
+   * Fraction (0 to 1) of the 8-bit sample values at full scale (-128 or 127) in the blocks seen since the previous
+   * status report, or null before any block. Counted in the I/O worker on the raw block. Optional for old readings.
+   */
+  fullScaleFraction?: number | null;
   /** Stream breaks by cause since the session started (the `start` break itself is not counted). */
   breaks: Record<DiscontinuityCause, number>;
 }
@@ -157,7 +181,8 @@ export type IoCommand =
   | { type: 'start'; config: EngineConfig }
   | { type: 'stop' }
   | { type: 'retune'; centerFrequencyHz: number }
-  | { type: 'gain'; lnaGainDb: number; vgaGainDb: number };
+  | { type: 'gain'; lnaGainDb: number; vgaGainDb: number }
+  | { type: 'tuner-gain'; tunerGainDb: number | 'auto' };
 
 export type IoEvent =
   | { type: 'started'; info: SourceInfo }
@@ -169,7 +194,7 @@ export type IoEvent =
 
 /** I/O worker to DSP worker. */
 export type BlockMessage =
-  | { type: 'reset'; sampleRateHz: number; centerFrequencyHz: number; newSession: boolean }
+  | { type: 'reset'; sampleRateHz: number; centerFrequencyHz: number; newSession: boolean /** Absent means cs8 */; format?: 'cs8' | 'cu8' }
   | { type: 'end' }
   | {
       type: 'block';
@@ -202,13 +227,87 @@ export interface VfoSettings {
   bandwidthHz: number | null;
   /** False silences the channel and stops its processing. */
   enabled: boolean;
+  /** Squelch slider position, 0 to 10: dB above the channel noise is 2 per step; 0 or absent is off (always open). */
+  squelch?: number;
 }
 
 export type DspCommand =
   | { type: 'attach'; port: MessagePort }
   | { type: 'init'; wasmBaseUrl: string }
   | { type: 'audio-port'; port: MessagePort | null }
-  | { type: 'vfo'; vfo: VfoSettings };
+  | { type: 'vfo'; vfo: VfoSettings }
+  | { type: 'scene'; scene: SceneSettings }
+  | SceneAudioCommand;
+
+/**
+ * Programme audio for one simulated station, or its removal. Kept out of SceneSettings so that stays small and
+ * comparable: the samples travel once, by transfer, and the engine client re-sends them after a worker restart.
+ */
+export type SceneAudioCommand = { type: 'scene-audio'; id: string; audioRateHz: number; samples: Float32Array; label: string } | { type: 'scene-audio'; id: string; samples: null };
+
+/**
+ * The rate the page resamples programme audio to. 48 kHz is the sound card's usual rate, covers the 15 kHz of
+ * broadcast FM audio with room, and is far below every stream rate in use, so one fixed value keeps the contract simple.
+ */
+export const SCENE_AUDIO_RATE_HZ = 48_000;
+/** Longest clip kept, seconds; a longer one is cut and the status says so. 120 s of mono float is under 23 MB. */
+export const SCENE_AUDIO_MAX_SECONDS = 120;
+/** Peak deviation of broadcast FM, Hz, used for a station that carries audio. */
+export const SCENE_AUDIO_DEVIATION_HZ = 75_000;
+/** Audio bandwidth of broadcast FM, Hz, used in Carson's rule for such a station. */
+export const SCENE_AUDIO_BANDWIDTH_HZ = 15_000;
+
+// ---- scene: what the receiver hears --------------------------------------------------------------------------------
+
+/**
+ * One simulated FM station. It is defined by its place on the air (absolute frequency) and in scene time (the master
+ * sample count), never by the tuning: it is where it is whether or not the receiver is listening, and a hardware
+ * retune does not move it.
+ */
+export interface SceneTransmitter {
+  id: string;
+  enabled: boolean;
+  /** Carrier, Hz absolute. */
+  frequencyHz: number;
+  /** Carrier level in the stream, dB relative to full scale. */
+  levelDbfs: number;
+  /** Peak deviation and modulating tone, Hz. */
+  deviationHz: number;
+  toneHz: number;
+  /** Programme audio loaded for this station (label and length only; the samples are sent apart). Absent or null: the tone. */
+  audio?: { label: string; seconds: number } | null;
+}
+
+/** The contributors to the composite stream. Each switches on and off alone; none restarts the engine. */
+export interface SceneSettings {
+  /**
+   * The radio's (or the test source's) own samples. Off, the master grid keeps running on the radio's clock with its
+   * samples replaced by simulated front-end noise, so simulated stations stay on the same timeline.
+   */
+  hardwareEnabled: boolean;
+  transmitters: SceneTransmitter[];
+}
+
+/** The tuned channel must fit inside this distance of the first conversion's centre, Hz. */
+export const COARSE_SPAN_HZ = 110_000;
+
+export const DEFAULT_SCENE: SceneSettings = { hardwareEnabled: true, transmitters: [] };
+
+export interface SceneStatus {
+  hardwareEnabled: boolean;
+  transmitters: {
+    id: string;
+    enabled: boolean;
+    /** True while it is being added to the stream. */
+    rendering: boolean;
+    /** Why it is not, in plain words; empty while rendering. */
+    reason: string;
+    frequencyHz: number;
+    levelDbfs: number;
+    /** Programme audio state; null when none was sent. loaded is true while it is what the station transmits. */
+    audio: { loaded: boolean; label: string; seconds: number; cut: boolean; reason: string; peakDeviationHz: number } | null;
+  }[];
+}
 
 /** Processing time of one stage per block, ms, since the session started. */
 export interface CostStats {
@@ -228,8 +327,9 @@ export interface DspStats {
   fractionOfRealTime: number;
   /** Signal time in one block, ms: divide a cost by this for its fraction of real time. */
   blockSignalMs: number;
-  /** Whole block, then its parts. */
+  /** Whole block, then its parts. `compose` builds the composite stream: radio samples to float plus the simulated stations. */
   total: CostStats;
+  compose: CostStats;
   spectrum: CostStats;
   channel: CostStats;
   demod: CostStats;
@@ -237,6 +337,7 @@ export interface DspStats {
   /** Gaps between the sample indices of consecutive blocks that no break explained. */
   indexGaps: number;
   receiver: ChannelStatus;
+  scene: SceneStatus;
 }
 
 export interface ChannelStatus {
@@ -255,6 +356,17 @@ export interface ChannelStatus {
   /** Delay through the channel and demodulator filters, ms. */
   filterDelayMs: number;
   audioSamplesSent: number;
+  /** True while the squelch passes audio (always true with the squelch off). */
+  squelchOpen: boolean;
+  /** Squelch opening threshold, dBFS (channel noise plus the slider's dB); null with the squelch off. */
+  squelchThresholdDbfs: number | null;
+  /** Noise in the channel bandwidth, dBFS: the figure the squelch uses (same arithmetic); null with no channel. */
+  noiseDbfs: number | null;
+  /**
+   * True when `noiseDbfs` rests on a measured floor (or, with the radio's contribution off, on the exact stand-in
+   * noise level). False while it is the default figure: the squelch then stays open and the page can say "measuring".
+   */
+  noiseMeasured: boolean;
 }
 
 export type DspEvent =

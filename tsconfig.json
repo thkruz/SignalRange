@@ -33,6 +33,9 @@
       "@rftk/iq-hackrf": [
         "./lib/rftk/packages/iq-sources/src/hackrf-webusb.ts"
       ],
+      "@rftk/iq-rtlsdr": [
+        "./lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts"
+      ],
       "@rftk/rf-env": [
         "./lib/rftk/packages/rf-env/src/index.ts"
       ],
@@ -41,6 +44,9 @@
       ],
       "@rftk/demod": [
         "./lib/rftk/packages/demod/src/index.ts"
+      ],
+      "@rftk/signal-synth": [
+        "./lib/rftk/packages/signal-synth/src/index.ts"
       ],
     },
     "moduleResolution": "bundler",

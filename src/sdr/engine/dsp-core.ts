@@ -9,26 +9,75 @@
  */
 import { ChannelReceiver, DEFAULT_BANDWIDTH_HZ, type DemodMode } from '@rftk/demod';
 import type { WasmBackend, WasmPipeline } from '@rftk/dsp-wasm';
-import { CostHistogram, channelFilterTaps, channelHalfWidthHz } from './engine-math';
+import { FmAudioSource, FmToneSource, GaussianNoiseSource } from '@rftk/signal-synth';
+import { CostHistogram, channelFilterTaps, channelHalfWidthHz, channelNoiseDbfs, preemphasisPeak, SquelchGate, squelchThresholdDb } from './engine-math';
 import {
   AUDIO_RATE_HZ,
   type AudioMessage,
   type BlockMessage,
   CHANNEL_RATE_HZ,
   type ChannelStatus,
+  COARSE_SPAN_HZ,
+  DEFAULT_SCENE,
   type DspEvent,
   type DspStats,
+  SCENE_AUDIO_BANDWIDTH_HZ,
+  SCENE_AUDIO_DEVIATION_HZ,
+  SCENE_AUDIO_MAX_SECONDS,
+  SCENE_AUDIO_RATE_HZ,
+  type SceneAudioCommand,
+  type SceneSettings,
+  type SceneStatus,
   SPECTRUM_FFT,
   type VfoSettings,
   ZOOM_FFT,
 } from './protocol';
+import { convertToFloat, type WireFormat } from './radio-kinds';
 
 /** Spectra are averaged in power and posted no more often than this, ms (about 60 a second). */
 const POST_INTERVAL_MS = 16;
 /** Taps of the first conversion's low-pass filter at the wideband rate. */
 export const CHANNEL_TAPS = 161;
-/** The tuned channel must fit inside this distance of the first conversion's centre, Hz. */
-export const COARSE_SPAN_HZ = 110_000;
+export { COARSE_SPAN_HZ };
+
+/** A simulated station must fit inside this fraction of the sampled band. */
+const SCENE_USABLE_FRACTION = 0.98;
+/** The radio's noise floor is re-measured on every this-many spectra (about twice a second). */
+const FLOOR_EVERY_POSTS = 30;
+/**
+ * Simulated front-end noise when the radio's contribution is off. Its level follows the floor last measured from the
+ * radio's own samples; before any measurement it is this, dB relative to full scale over the whole sampled band
+ * (measured on the HackRF at 8 MS/s with the amplifier off: about -49).
+ */
+const SIM_NOISE_DEFAULT_DBFS = -49;
+/**
+ * Programme audio is scaled so that its peak deviation, after pre-emphasis (which can raise a clip's peak several times
+ * above nominal), is at most this multiple of the nominal 75 kHz deviation: 90 kHz, which a 200 kHz receiver filter
+ * passes. A clip whose peak is already lower is not touched. The band limit is applied on top; see applyScene_.
+ */
+const AUDIO_PEAK_HEADROOM = 1.2;
+/** Status reason for a clip whose deviation was scaled down to the peak limit. */
+const AUDIO_LIMITED_REASON = `Audio peaks limited to ${(SCENE_AUDIO_DEVIATION_HZ * AUDIO_PEAK_HEADROOM) / 1000} kHz deviation`;
+/** Status reason for a clip that also had to be scaled to fit the sampled band. */
+const AUDIO_BAND_LIMITED_REASON = 'Audio peaks limited to fit the band';
+/** Pre-emphasis gain of the simulated station: 75 microseconds times the audio rate. */
+const PREEMPHASIS_C = 75e-6 * SCENE_AUDIO_RATE_HZ;
+/** The radio's baseband filter attenuates the outer bins: the floor is read from the central part of the band only. */
+const FLOOR_CENTRAL_FRACTION = 0.75;
+/** A held clip. `unit` is its peak pre-emphasised amplitude (peak deviation per Hz of nominal deviation), found once. */
+interface SceneClip {
+  samples: Float32Array | null;
+  label: string;
+  seconds: number;
+  cut: boolean;
+  reason: string;
+  rev: number;
+  unit: number | null;
+}
+/** Fixed seed of the simulated front-end noise: the noise is a function of (seed, sample index) alone. */
+const SIM_NOISE_SEED = 20_240_601;
+/** Noise bandwidth of the Hann window, in bins: turns a per-bin floor into total noise power. */
+const HANN_NOISE_BINS = 1.5;
 /** The channel filter is flat to 110 kHz and 1 dB down near 125 kHz: the zoom spectrum is trusted this far out. */
 export const ZOOM_USABLE_HALF_HZ = 125_000;
 
@@ -46,6 +95,8 @@ export interface DspOutputs {
 export class DspCore {
   private pipeline_: WasmPipeline | null = null;
   private sampleRateHz_ = 0;
+  /** How the radio's bytes are laid out; the HackRF's are signed, the RTL-SDR's unsigned. */
+  private wireFormat_: WireFormat = 'cs8';
   private centerFrequencyHz_ = 0;
 
   // ---- wideband spectrum ---------------------------------------------------------------------------------------------
@@ -70,6 +121,11 @@ export class DspCore {
   /** The next audio does not follow the last audio sent (new channel, retune, loss, mode change). */
   private audioBreak_ = true;
   private audioFlowing_ = false;
+  private readonly squelch_ = new SquelchGate();
+  /** The frequency and mode the squelch gate was last decided for: a change of either closes the gate's hang. */
+  private tunedHz_ = Number.NaN;
+  private tunedMode_: DemodMode | null = null;
+  private squelchThresholdDbfs_: number | null = null;
 
   // ---- statistics ----------------------------------------------------------------------------------------------------
   private blocks_ = 0;
@@ -84,6 +140,25 @@ export class DspCore {
   private readonly costSpectrum_ = new CostHistogram();
   private readonly costChannel_ = new CostHistogram();
   private readonly costDemod_ = new CostHistogram();
+  private readonly costCompose_ = new CostHistogram();
+
+  // Scene: the composite stream is the radio's samples as floats plus every enabled simulated station
+  private scene_: SceneSettings = DEFAULT_SCENE;
+  private readonly sources_ = new Map<string, { source: FmToneSource | FmAudioSource; key: string; audio: boolean }>();
+  /** Programme audio by station id, kept across scene updates, retunes and resets. Invalid audio is kept as its reason only. */
+  private readonly sceneAudio_ = new Map<string, SceneClip>();
+  private audioRev_ = 0;
+  private readonly sceneReasons_ = new Map<string, string>();
+  /** Stations whose audio deviation was scaled down, with the reason shown. */
+  private readonly audioLimited_ = new Map<string, string>();
+  private composite_ = new Float32Array(0);
+  private readonly noise_ = new GaussianNoiseSource({ seed: SIM_NOISE_SEED, powerDbfs: SIM_NOISE_DEFAULT_DBFS, method: 'fast' });
+  /** Noise floor of the radio's own stream over the whole sampled band, dBFS: from the median spectrum bin, radio on. */
+  private floorDbfs_ = SIM_NOISE_DEFAULT_DBFS;
+  private floorPosts_ = 0;
+  /** False until the first measurement of a session: that one is taken as it is, later ones are smoothed. */
+  private floorMeasured_ = false;
+  private readonly floorScratch_ = new Float32Array(SPECTRUM_FFT);
 
   resetStats(): void {
     this.blocks_ = 0;
@@ -96,6 +171,7 @@ export class DspCore {
     this.recentres_ = 0;
     this.audioSamplesSent_ = 0;
     this.costTotal_.reset();
+    this.costCompose_.reset();
     this.costSpectrum_.reset();
     this.costChannel_.reset();
     this.costDemod_.reset();
@@ -112,6 +188,10 @@ export class DspCore {
       powerDbfs: this.receiver_ && this.channel_ ? this.receiver_.channelPowerDbfs : Number.NEGATIVE_INFINITY,
       filterDelayMs: this.receiver_ ? this.receiver_.latencyS * 1000 + ((CHANNEL_TAPS - 1) / 2 / (this.sampleRateHz_ || 1)) * 1000 : 0,
       audioSamplesSent: this.audioSamplesSent_,
+      squelchOpen: this.squelch_.open || this.squelchThresholdDbfs_ === null,
+      squelchThresholdDbfs: this.squelchThresholdDbfs_,
+      noiseDbfs: this.channelNoise_(),
+      noiseMeasured: this.floorKnown_(),
     };
   }
 
@@ -124,12 +204,14 @@ export class DspCore {
       fractionOfRealTime: this.signalMsSum_ ? this.msSum_ / this.signalMsSum_ : 0,
       blockSignalMs: this.blockSignalMs_,
       total: this.costTotal_.summary(),
+      compose: this.costCompose_.summary(),
       spectrum: this.costSpectrum_.summary(),
       channel: this.costChannel_.summary(),
       demod: this.costDemod_.summary(),
       spectraPosted: this.spectraPosted_,
       indexGaps: this.indexGaps_,
       receiver: this.channelStatus(),
+      scene: this.sceneStatus_(),
     };
   }
 
@@ -140,6 +222,7 @@ export class DspCore {
     }
     this.audioFlowing_ = false;
     this.audioBreak_ = true;
+    this.squelch_.reset();
   }
 
   dropChannel(reason: string): void {
@@ -158,7 +241,7 @@ export class DspCore {
     }
     const decimation = this.sampleRateHz_ / CHANNEL_RATE_HZ;
     if (!Number.isInteger(decimation) || decimation < 1) {
-      this.dropChannel(`This sample rate cannot feed the ${CHANNEL_RATE_HZ / 1000} kHz this.channel_.`);
+      this.dropChannel(`This sample rate cannot feed the ${CHANNEL_RATE_HZ / 1000} kHz channel.`);
 
       return;
     }
@@ -175,7 +258,7 @@ export class DspCore {
       this.channel_?.dispose();
       this.coarseHz_ = this.vfo_.frequencyHz;
       this.channel_ = this.backend_.createPipeline({
-        format: 'cs8',
+        format: 'cf32',
         sampleRateHz: this.sampleRateHz_,
         // Mixing by minus the offset brings the wanted frequency to zero
         mixHz: -(this.coarseHz_ - this.centerFrequencyHz_),
@@ -194,6 +277,7 @@ export class DspCore {
       this.audioBreak_ = true;
     }
     if (!this.receiver_) {
+      this.squelch_.reset();
       this.receiver_ = new ChannelReceiver({ inputRateHz: CHANNEL_RATE_HZ, audioRateHz: AUDIO_RATE_HZ, mode, bandwidthHz, offsetHz: this.vfo_.frequencyHz - this.coarseHz_ });
     } else {
       if (this.receiver_.mode !== mode) {
@@ -204,10 +288,18 @@ export class DspCore {
       }
       this.receiver_.setOffsetHz(this.vfo_.frequencyHz - this.coarseHz_);
     }
+    if (this.tunedHz_ !== this.vfo_.frequencyHz || this.tunedMode_ !== mode) {
+      // Tuned to another frequency (within the span or not) or another mode: the hang time of the last channel must not
+      // let the new channel's noise through
+      this.squelch_.reset();
+      this.tunedHz_ = this.vfo_.frequencyHz;
+      this.tunedMode_ = mode;
+    }
     this.channelReason_ = '';
   }
 
-  reset(rate: number, centre: number): void {
+  reset(rate: number, centre: number, format: WireFormat = 'cs8'): void {
+    this.wireFormat_ = format;
     this.pipeline_?.dispose();
     this.pipeline_ = null;
     this.channel_?.dispose();
@@ -218,11 +310,12 @@ export class DspCore {
     this.accN_ = 0;
     this.expectedNext_ = null;
     this.audioBreak_ = true;
+    this.squelch_.reset();
     if (!this.backend_) {
       return;
     }
     this.pipeline_ = this.backend_.createPipeline({
-      format: 'cs8',
+      format: 'cf32',
       sampleRateHz: rate,
       mixHz: 0,
       taps: [1],
@@ -295,6 +388,26 @@ export class DspCore {
       this.accN_ = 0;
       this.lastPostAt_ = now;
       this.spectraPosted_++;
+      if (this.scene_.hardwareEnabled && this.floorPosts_++ % FLOOR_EVERY_POSTS === 0) {
+        // The lower-quartile bin of the central 75 percent of the band (the radio's baseband filter attenuates the outer
+        // bins) is noise unless three quarters of that is signal (a crowded broadcast band can be more than half
+        // signal, which would capture a median). Per-bin noise times the bin count, over the window's noise bandwidth,
+        // is the total noise power
+        // The spectrum starts at the centre frequency (bin 0) and ends with the negative frequencies, so the outer quarter of
+        // the band is the middle of the array: the central part is its first and last bins
+        const cut = Math.floor((SPECTRUM_FFT * (1 - FLOOR_CENTRAL_FRACTION)) / 2);
+        const half = SPECTRUM_FFT / 2 - cut;
+        const central = this.floorScratch_.subarray(0, 2 * half);
+        central.set(out.subarray(0, half));
+        central.set(out.subarray(SPECTRUM_FFT - half), half);
+        central.sort();
+        const median = central[central.length >> 2];
+        if (Number.isFinite(median) && median > -150) {
+          const total = median + 10 * Math.log10(SPECTRUM_FFT / HANN_NOISE_BINS);
+          this.floorDbfs_ = this.floorMeasured_ ? this.floorDbfs_ + 0.2 * (total - this.floorDbfs_) : total;
+          this.floorMeasured_ = true;
+        }
+      }
       this.out_.spectrum({
         type: 'spectrum',
         seq: ++this.spectrumSeq_,
@@ -316,7 +429,7 @@ export class DspCore {
       this.indexGaps_++;
     }
     this.expectedNext_ = start + BigInt(samples);
-    const bytes = new Uint8Array(m.buffer, m.byteOffset, m.bytes & ~1);
+    const raw = new Uint8Array(m.buffer, m.byteOffset, m.bytes & ~1);
     if (brokenHere) {
       // The stream is broken immediately before this block: nothing may be averaged or filtered across the break.
       // A break the radio reported after the fact (position unknown) is recorded by the page and changes nothing here:
@@ -326,6 +439,8 @@ export class DspCore {
       this.receiver_?.reset();
       this.audioBreak_ = true;
     }
+    const bytes = this.compose_(raw, start);
+    const tc = this.out_.now();
     this.runSpectrum(bytes, start, t0);
     const t1 = this.out_.now();
     let t2 = t1;
@@ -336,6 +451,7 @@ export class DspCore {
       const iq = this.channel_.takeDecimated();
       t2 = this.out_.now();
       const audio = this.receiver_.process(iq);
+      this.applySquelch_(audio, (samples / this.sampleRateHz_) * 1000);
       t3 = this.out_.now();
       if (audio.length > 0) {
         const copy = audio.slice();
@@ -367,7 +483,8 @@ export class DspCore {
       this.lateBlocks_++;
     }
     this.costTotal_.add(ms);
-    this.costSpectrum_.add(t1 - t0);
+    this.costCompose_.add(tc - t0);
+    this.costSpectrum_.add(t1 - tc);
     this.costChannel_.add(t2 - t1);
     this.costDemod_.add(t3 - t2);
   }
@@ -377,9 +494,299 @@ export class DspCore {
     private readonly out_: DspOutputs
   ) {}
 
+  /** Sets who contributes to the stream. Takes effect at the next block; nothing is restarted. */
+  setScene(scene: SceneSettings): void {
+    this.scene_ = scene;
+    this.applyScene_();
+  }
+
+  /**
+   * Loads, replaces or removes a station's programme audio. Never throws: audio that cannot be used leaves the station
+   * on its tone and the status says why.
+   */
+  setSceneAudio(cmd: SceneAudioCommand): void {
+    try {
+      // The old clip and its source go first, so a replacement never has both in memory
+      this.sceneAudio_.delete(cmd.id);
+      this.sources_.delete(cmd.id);
+      this.audioLimited_.delete(cmd.id);
+      if ('audioRateHz' in cmd) {
+        this.sceneAudio_.set(cmd.id, this.checkAudio_(cmd.samples, cmd.audioRateHz, cmd.label));
+      }
+    } catch (e) {
+      this.sceneAudio_.set(cmd.id, {
+        samples: null,
+        label: '',
+        seconds: 0,
+        cut: false,
+        reason: `Audio refused: ${e instanceof Error ? e.message : String(e)}`,
+        rev: ++this.audioRev_,
+        unit: null,
+      });
+    }
+    this.applyScene_();
+  }
+
+  /**
+   * Takes the clip over: the core keeps the caller's array itself (clamped to full scale in place, not copied), so the
+   * caller must not reuse it. A clip over the cap is copied once, so that the part cut off is not held.
+   *
+   * Memory for a 120 s clip (5.76 million samples, 23 MB): the core holds that one array (23 MB) and the modulator holds
+   * its own copy and phase tables (16 bytes a sample, 92 MB): 115 MB held. Building the source adds nothing beyond that
+   * (it is built after the old one is released), so the peak is 115 MB too, where the first version held 140 MB (the
+   * worker also kept the transferred array, and the core copied it) and peaked near 230 MB (a second source to read the
+   * peak). The worker keeps no copy once the core has the clip.
+   */
+  private checkAudio_(samples: unknown, audioRateHz: number, label: string): SceneClip {
+    const bad = (reason: string): SceneClip => ({ samples: null, label: String(label ?? ''), seconds: 0, cut: false, reason, rev: ++this.audioRev_, unit: null });
+    if (!(samples instanceof Float32Array)) {
+      return bad('The audio is not a block of samples.');
+    }
+    if (audioRateHz !== SCENE_AUDIO_RATE_HZ) {
+      return bad(`The audio is at ${String(audioRateHz)} Hz; ${SCENE_AUDIO_RATE_HZ} Hz is needed.`);
+    }
+    if (samples.length === 0) {
+      return bad('The audio is empty.');
+    }
+    const cap = SCENE_AUDIO_MAX_SECONDS * SCENE_AUDIO_RATE_HZ;
+    const cut = samples.length > cap;
+    const own = cut ? samples.slice(0, cap) : samples;
+    for (let i = 0; i < own.length; i++) {
+      const v = own[i] as number;
+      if (!Number.isFinite(v)) {
+        return bad('The audio holds values that are not numbers.');
+      }
+      // The source expects [-1, 1]
+      if (v > 1 || v < -1) {
+        own[i] = v > 1 ? 1 : -1;
+      }
+    }
+
+    return {
+      samples: own,
+      label: String(label ?? ''),
+      seconds: own.length / SCENE_AUDIO_RATE_HZ,
+      cut,
+      reason: cut ? `Cut to the first ${SCENE_AUDIO_MAX_SECONDS} seconds.` : '',
+      rev: ++this.audioRev_,
+      unit: null,
+    };
+  }
+
+  /** Places each simulated station at its offset from the current centre; called when the scene or the centre changes. */
+  private applyScene_(): void {
+    const fs = this.sampleRateHz_;
+    const seen = new Set<string>();
+    this.sceneReasons_.clear();
+    this.audioLimited_.clear();
+    for (const t of this.scene_.transmitters) {
+      seen.add(t.id);
+      if (!t.enabled) {
+        this.sceneReasons_.set(t.id, 'Switched off.');
+        continue;
+      }
+      if (!fs) {
+        this.sceneReasons_.set(t.id, 'The receiver is not running.');
+        continue;
+      }
+      // Checked here so that a bad value leaves one station off the air and never stops the receiver
+      if (![t.frequencyHz, t.levelDbfs, t.deviationHz, t.toneHz].every(Number.isFinite) || t.deviationHz < 0 || t.frequencyHz <= 0) {
+        this.sceneReasons_.set(t.id, 'Its settings are not valid.');
+        continue;
+      }
+      const offsetHz = Math.round(t.frequencyHz - this.centerFrequencyHz_);
+      const toneHz = Math.max(1, Math.round(t.toneHz));
+      const clip = this.sceneAudio_.get(t.id);
+      const withAudio = clip?.samples != null && fs >= 2 * SCENE_AUDIO_RATE_HZ;
+      const modHz = withAudio ? SCENE_AUDIO_BANDWIDTH_HZ : toneHz;
+      const usableHalfHz = (fs / 2) * SCENE_USABLE_FRACTION;
+      let audioDevHz = SCENE_AUDIO_DEVIATION_HZ;
+      let devHz = t.deviationHz;
+      let unit = 1;
+      if (withAudio) {
+        // Peak deviation of the clip after pre-emphasis, at the nominal 75 kHz (found once per clip, from the samples alone).
+        // Rule: the peak is scaled down to at most 75 kHz times AUDIO_PEAK_HEADROOM, whatever the band; then, if even that
+        // would not fit the sampled band at the band centre, to what the band can hold. The status says which.
+        clip.unit ??= preemphasisPeak(clip.samples as Float32Array, PREEMPHASIS_C);
+        unit = clip.unit;
+        const peakHz = unit * SCENE_AUDIO_DEVIATION_HZ;
+        let target = peakHz;
+        let why = '';
+        const limitHz = SCENE_AUDIO_DEVIATION_HZ * AUDIO_PEAK_HEADROOM;
+        if (target > limitHz) {
+          target = limitHz;
+          why = AUDIO_LIMITED_REASON;
+        }
+        if (target > usableHalfHz - modHz) {
+          target = usableHalfHz - modHz;
+          why = AUDIO_BAND_LIMITED_REASON;
+        }
+        if (why && target > 0 && peakHz > 0) {
+          audioDevHz = SCENE_AUDIO_DEVIATION_HZ * (target / peakHz);
+          this.audioLimited_.set(t.id, why);
+        }
+        devHz = unit * audioDevHz;
+      }
+      // Carson's rule: the station must lie wholly inside the sampled band, or it would fold back into it
+      if (Math.abs(offsetHz) + devHz + modHz > usableHalfHz) {
+        this.sceneReasons_.set(t.id, 'Outside the band being received.');
+        continue;
+      }
+      const amplitude = 10 ** (t.levelDbfs / 20);
+      const key = withAudio ? `${fs}|audio|${clip.rev}|${audioDevHz}` : `${fs}|${t.deviationHz}|${toneHz}`;
+      const have = this.sources_.get(t.id);
+      if (have && have.key === key) {
+        have.source.setOffsetHz(offsetHz);
+        have.source.setAmplitude(amplitude);
+      } else {
+        // Release the old source before building the new one
+        this.sources_.delete(t.id);
+        try {
+          if (withAudio) {
+            const source = new FmAudioSource({
+              sampleRateHz: fs,
+              offsetHz,
+              deviationHz: audioDevHz,
+              amplitude,
+              audioRateHz: SCENE_AUDIO_RATE_HZ,
+              preemphasisS: 75e-6,
+            });
+            // Audio sample 0 at scene sample 0, looped: the position is a function of the absolute index alone
+            source.setAudio(clip.samples as Float32Array, 0n, true);
+            this.sources_.set(t.id, { key, source, audio: true });
+          } else {
+            this.sources_.set(t.id, { key, audio: false, source: new FmToneSource({ sampleRateHz: fs, offsetHz, deviationHz: t.deviationHz, toneHz, amplitude }) });
+          }
+        } catch (e) {
+          if (withAudio && clip) {
+            this.sceneAudio_.set(t.id, { ...clip, samples: null, seconds: 0, cut: false, reason: `The audio could not be used: ${e instanceof Error ? e.message : String(e)}` });
+            try {
+              this.sources_.set(t.id, {
+                key: `${fs}|${t.deviationHz}|${toneHz}`,
+                audio: false,
+                source: new FmToneSource({ sampleRateHz: fs, offsetHz, deviationHz: t.deviationHz, toneHz, amplitude }),
+              });
+              continue;
+            } catch {
+              // falls through to the reason below
+            }
+          }
+          this.sceneReasons_.set(t.id, `Its settings are not valid: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    }
+    for (const id of [...this.sources_.keys()]) {
+      if (!seen.has(id) || this.sceneReasons_.has(id)) {
+        this.sources_.delete(id);
+        this.audioLimited_.delete(id);
+      }
+    }
+  }
+
+  private audioStatus_(id: string): SceneStatus['transmitters'][number]['audio'] {
+    const a = this.sceneAudio_.get(id);
+    if (!a) {
+      return null;
+    }
+    const held = this.sources_.get(id);
+    const loaded = held?.audio === true;
+
+    return {
+      loaded,
+      label: a.label,
+      seconds: a.seconds,
+      cut: a.cut,
+      reason: loaded ? (this.audioLimited_.get(id) ?? a.reason) : a.reason,
+      // What the modulator will actually deviate at the clip's loudest instant (0 while the audio is not on the air)
+      peakDeviationHz: loaded && held && 'peakDeviationHz' in held.source ? held.source.peakDeviationHz : 0,
+    };
+  }
+
+  private sceneStatus_(): SceneStatus {
+    return {
+      hardwareEnabled: this.scene_.hardwareEnabled,
+      transmitters: this.scene_.transmitters.map((t) => ({
+        id: t.id,
+        enabled: t.enabled,
+        rendering: this.sources_.has(t.id),
+        reason: this.sceneReasons_.get(t.id) ?? '',
+        frequencyHz: t.frequencyHz,
+        levelDbfs: t.levelDbfs,
+        audio: this.audioStatus_(t.id),
+      })),
+    };
+  }
+
+  /**
+   * Builds the composite stream for one block: the radio's 8-bit samples as full-scale floats (or simulated front-end
+   * noise when the radio's contribution is off) plus each simulated station at its place in scene time.
+   */
+  private compose_(bytes: Uint8Array, start: bigint): Uint8Array {
+    const n = bytes.length;
+    if (this.composite_.length !== n) {
+      this.composite_ = new Float32Array(n);
+    }
+    const out = this.composite_;
+    if (this.scene_.hardwareEnabled) {
+      convertToFloat(this.wireFormat_, bytes, out);
+    } else {
+      // Counter-based Gaussian noise: a function of (seed, absolute sample index), so it too follows scene time
+      this.noise_.setPowerDbfs(this.floorDbfs_);
+      this.noise_.fill(out, start);
+    }
+    for (const { source } of this.sources_.values()) {
+      source.addTo(out, start);
+    }
+
+    return new Uint8Array(out.buffer, out.byteOffset, n * 4);
+  }
+
   setVfo(v: VfoSettings | null): void {
     this.vfo_ = v;
     this.applyVfo();
+  }
+
+  /**
+   * Squelch on this block's audio, in place. The audio keeps its length and timing: a closed gate sends exact zeros,
+   * so the page's elastic buffer neither starves nor counts an underrun, and its worklet needs no change. Open and
+   * close are 5 ms gain ramps (SquelchGate), so there is no click.
+   * Level compared: channel power over the channel's share of the sampled band's noise floor. `floorDbfs_` is total
+   * noise over the whole sampled band (sampleRateHz wide), so the channel's noise is floorDbfs_ + 10 log10(bandwidth / sampleRate).
+   */
+  /** Noise in the channel, dBFS: the one figure the squelch and the status share. Null until the floor is measured. */
+  private channelNoise_(): number | null {
+    const receiver = this.receiver_;
+    if (!receiver) return null;
+
+    return channelNoiseDbfs(this.floorDbfs_, receiver.bandwidthHz, this.sampleRateHz_);
+  }
+
+  /**
+   * Whether the floor in use is a real figure: measured from the radio's samples, or, with the radio's contribution
+   * switched off, the exact level of the stand-in noise (which is generated at `floorDbfs_`). False only while a floor
+   * has yet to be measured: `floorDbfs_` is then the default, and the squelch stays open.
+   */
+  private floorKnown_(): boolean {
+    return this.floorMeasured_ || !this.scene_.hardwareEnabled;
+  }
+
+  private applySquelch_(audio: Float32Array, blockMs: number): void {
+    const receiver = this.receiver_;
+    // The slider has 10 steps: a hostile value is clamped here, not trusted
+    const raw = this.vfo_?.squelch ?? 0;
+    const step = Number.isFinite(raw) ? Math.min(10, Math.max(0, raw)) : 0;
+    const thresholdDb = squelchThresholdDb(step);
+    if (!receiver || thresholdDb <= 0 || !this.floorKnown_()) {
+      // Until a floor is measured the gate stays open (the status says noiseMeasured: false)
+      this.squelchThresholdDbfs_ = null;
+      this.squelch_.update(0, 0, blockMs);
+      return;
+    }
+    const noise = channelNoiseDbfs(this.floorDbfs_, receiver.bandwidthHz, this.sampleRateHz_);
+    this.squelchThresholdDbfs_ = noise + thresholdDb;
+    const power = receiver.channelPowerDbfs;
+    this.squelch_.update(Number.isFinite(power) ? power - noise : Number.NEGATIVE_INFINITY, thresholdDb, blockMs);
+    this.squelch_.applyGain(audio, AUDIO_RATE_HZ);
   }
 
   /** The audio sink changed or went away: whatever comes next does not follow what was sent before. */
@@ -391,8 +798,13 @@ export class DspCore {
     if (b.type === 'reset') {
       if (b.newSession) {
         this.resetStats();
+        // A new session may be another source with another floor
+        this.floorPosts_ = 0;
+        this.floorMeasured_ = false;
+        this.floorDbfs_ = SIM_NOISE_DEFAULT_DBFS;
       }
-      this.reset(b.sampleRateHz, b.centerFrequencyHz);
+      this.reset(b.sampleRateHz, b.centerFrequencyHz, b.format ?? 'cs8');
+      this.applyScene_();
     } else if (b.type === 'end') {
       this.stopAudio();
     } else {

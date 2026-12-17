@@ -454,7 +454,7 @@ describe('Campaign 3: LNB direct sampling', () => {
 });
 
 describe('Campaign 3: scenario registration', () => {
-  it('registers the sandbox with unique prefixed ids and backyard stations', async () => {
+  it('registers the sandbox as free play on the open receive bench', async () => {
     const { hamSdrSandboxData } = await import('../../src/campaigns/ham-sdr/sandbox');
     const { hamSdrCampaignData } = await import('../../src/campaigns/nats/campaign-data');
 
@@ -463,10 +463,16 @@ describe('Campaign 3: scenario registration', () => {
     expect(hamSdrCampaignData.isDisabled).toBe(false);
     expect(hamSdrCampaignData.scenarios.map((s) => s.id)).toContain('ham-sdr-sandbox');
 
-    for (const gs of hamSdrSandboxData.settings.groundStations) {
-      expect(gs.stationClass).toBe('backyard');
-      expect(gs.rfFrontEnds[0].lnb?.isDirectSampling).toBe(true);
-    }
+    // Free play: no objectives, no dialog, no satellites; the bench is the open-bench station, ready to use
+    expect(hamSdrSandboxData.objectives ?? []).toHaveLength(0);
+    expect(hamSdrSandboxData.dialogClips).toBeUndefined();
+    expect(hamSdrSandboxData.settings.satellites).toHaveLength(0);
+    const station = hamSdrSandboxData.settings.hamStation;
+    expect(station).toBeDefined();
+    expect(station?.devices.map((d) => d.kind).sort()).toEqual(expect.arrayContaining(['laptop', 'sdr', 'adapter', 'coax', 'antenna']));
+    expect(station?.devices.find((d) => d.kind === 'sdr')?.powered).toBe(true);
+    expect(station?.connections.every((c) => c.seated)).toBe(true);
+    expect(station?.connections.some((c) => c.id === 'sdr.usb~laptop.usb1')).toBe(true);
   });
 
   it('registers the twelve Technician scenarios in the campaign, the flat list, and a prerequisite chain', async () => {

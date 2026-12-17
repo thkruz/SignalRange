@@ -27,10 +27,10 @@ describe('minimalHudActive', () => {
     expect(minimalHudActive({ stationClass: null, engineeringUnlocked: false, sandbox: false })).toBe(false);
   });
 
-  it('is on at a Campaign 3 backyard bench, not at a bench-less backyard station or in a sandbox', () => {
+  it('is on at a Campaign 3 backyard bench (sandbox included), not at a bench-less backyard station', () => {
     expect(minimalHudActive({ stationClass: 'backyard', engineeringUnlocked: false, sandbox: false, hamBench: true })).toBe(true);
     expect(minimalHudActive({ stationClass: 'backyard', engineeringUnlocked: false, sandbox: false })).toBe(false);
-    expect(minimalHudActive({ stationClass: 'backyard', engineeringUnlocked: false, sandbox: true, hamBench: true })).toBe(false);
+    expect(minimalHudActive({ stationClass: 'backyard', engineeringUnlocked: false, sandbox: true, hamBench: true })).toBe(true);
     expect(minimalHudActive({ stationClass: 'fixed', engineeringUnlocked: false, sandbox: false, hamBench: true })).toBe(false);
   });
 });

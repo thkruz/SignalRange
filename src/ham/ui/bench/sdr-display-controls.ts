@@ -195,25 +195,6 @@ export class SdrDisplayControls {
       (v) => this.apply_({ speed: v / 100 }),
       (v) => `${v} %`
     );
-    const map = h('select', { class: 'sdr-select', 'aria-label': 'Colour map', id: tid('ham-sdr', id, 'colour-map'), 'data-testid': tid('ham-sdr', id, 'colour-map') });
-    for (const c of COLOUR_MAPS) {
-      map.append(h('option', { value: c.id, text: c.label }));
-    }
-    map.addEventListener('change', () => this.apply_({ colourMap: map.value as ColourMapId }));
-    this.syncs_.push(() => {
-      if (!isFocused(map)) {
-        map.value = s.colourMap;
-      }
-    });
-    const mapRow = h('label', { class: 'sdr-num-row', for: map.id }, h('span', { class: 'ham-sdr-tool-label', text: 'Colour map' }), map);
-    const pause = button(tid('ham-sdr', id, 'display-pause'), 'Pause', () => this.apply_({ paused: !s.paused }), 'ham-sdr-tool', 'Freeze the trace and the waterfall');
-    this.syncs_.push(() => {
-      pause.textContent = s.paused ? 'Resume' : 'Pause';
-      pause.setAttribute('aria-pressed', String(s.paused));
-      pause.setAttribute('aria-label', s.paused ? 'Resume the trace and waterfall' : 'Pause the trace and waterfall');
-      pause.classList.toggle('is-active', s.paused);
-    });
-
     const root = h(
       'div',
       { class: 'sdr-display-controls', 'data-testid': tid('ham-sdr', id, 'display-controls') },
@@ -222,10 +203,38 @@ export class SdrDisplayControls {
       auto,
       h('div', { class: 'sdr-num-pair' }, ref, range),
       contrast,
-      speed,
-      mapRow,
-      pause
+      speed
     );
+    this.sync();
+
+    return root;
+  }
+
+  /**
+   * Colour map and Pause on a strip under the waterfall, so both stay in reach at 1366 x 768 where the left column
+   * (radio source, filters, display) pushes the trace section below the fold. Same test ids as before.
+   */
+  buildQuick(): HTMLElement {
+    const id = this.id;
+    const map = h('select', { class: 'sdr-select', 'aria-label': 'Colour map', id: tid('ham-sdr', id, 'colour-map'), 'data-testid': tid('ham-sdr', id, 'colour-map') });
+    for (const c of COLOUR_MAPS) {
+      map.append(h('option', { value: c.id, text: c.label }));
+    }
+    map.addEventListener('change', () => this.apply_({ colourMap: map.value as ColourMapId }));
+    this.syncs_.push(() => {
+      if (!isFocused(map)) {
+        map.value = this.settings.colourMap;
+      }
+    });
+    const s = this.settings;
+    const pause = button(tid('ham-sdr', id, 'display-pause'), 'Pause', () => this.apply_({ paused: !s.paused }), 'ham-sdr-tool', 'Freeze the trace and the waterfall');
+    this.syncs_.push(() => {
+      pause.textContent = s.paused ? 'Resume' : 'Pause';
+      pause.setAttribute('aria-pressed', String(s.paused));
+      pause.setAttribute('aria-label', s.paused ? 'Resume the trace and waterfall' : 'Pause the trace and waterfall');
+      pause.classList.toggle('is-active', s.paused);
+    });
+    const root = h('div', { class: 'sdr-wf-strip' }, h('label', { class: 'sdr-num-row', for: map.id }, h('span', { class: 'ham-sdr-tool-label', text: 'Colour map' }), map), pause);
     this.sync();
 
     return root;

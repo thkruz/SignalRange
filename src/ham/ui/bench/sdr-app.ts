@@ -579,6 +579,7 @@ export class SdrApp {
     const peakRow = h('div', { class: 'sdr-check-row' }, h('label', { class: 'sdr-check-row', for: peakBox.id }, peakBox, h('span', { text: 'Peak hold' })), peakClear);
     const displayControls = new SdrDisplayControls(id, spectrum, this.display_);
     const traceBox = displayControls.build();
+    const waterfallStrip = displayControls.buildQuick();
     this.syncs_.push((r) => {
       // The picture's source decides the filter shown, so it is chosen before anything below reads it
       this.spectrum_.measured = sdrEngine().active ? sdrEngine() : realReceiver();
@@ -936,7 +937,7 @@ export class SdrApp {
     );
     this.el.append(
       h('div', { class: 'sdr-topbar' }, freq, h('div', { class: 'ham-sdr-type-row' }, typed, enter), stepRow, modes, chip('Filter', filterVal), chip('Span', spanVal), level),
-      h('div', { class: 'sdr-work' }, left, h('div', { class: 'sdr-main' }, specHost), right)
+      h('div', { class: 'sdr-work' }, left, h('div', { class: 'sdr-main' }, specHost, waterfallStrip), right)
     );
     this.spectrum_.mount(specHost, this.ctx_);
     this.spectrumMounted_ = true;

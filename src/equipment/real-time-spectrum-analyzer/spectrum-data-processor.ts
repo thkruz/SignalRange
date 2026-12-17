@@ -2,7 +2,7 @@ import { PHASE_NOISE_CORNER_HZ } from '@app/equipment/rf-front-end/lo-reference'
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { Rng, RngStream } from '@app/simulation/rng';
 import { Hertz } from '@app/types';
-import { dbToPowerRatio, phaseNoiseProfileLevelDbcHz, standardNormalCdf } from '@rftk';
+import { dbToPowerRatio, fieldRatioToDb, phaseNoiseProfileLevelDbcHz, standardNormalCdf } from '@rftk';
 import { RealTimeSpectrumAnalyzer } from './real-time-spectrum-analyzer';
 
 /**
@@ -160,7 +160,7 @@ export class SpectrumDataProcessor {
       Number.isFinite(plateauDbcHz) && farHz > PHASE_NOISE_CORNER_HZ
         ? [
             { offsetHz: PHASE_NOISE_CORNER_HZ, levelDbcHz: plateauDbcHz },
-            { offsetHz: farHz, levelDbcHz: plateauDbcHz - 20 * Math.log10(farHz / PHASE_NOISE_CORNER_HZ) },
+            { offsetHz: farHz, levelDbcHz: plateauDbcHz - fieldRatioToDb(farHz / PHASE_NOISE_CORNER_HZ) },
           ]
         : null;
     for (let x = 0; x < this.width; x++) {

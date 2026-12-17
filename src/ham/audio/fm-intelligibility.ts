@@ -29,6 +29,7 @@
  * in-filter CNR of about 5.5 dB in 15 kHz, below the FM threshold, so weak signals end at exactly 0.
  */
 
+import { dbToLinearPower, linearAmplitudeToDb, linearPowerToDb } from '@app/utils/rftk-db';
 import { powerRatioToDbSafe } from '../radio/db-convert';
 export const FM_INTELLIGIBILITY_DEFAULTS = { peakDeviationHz: 5000, audioBandwidthHz: 3000 } as const;
 
@@ -106,13 +107,13 @@ function distortionPower(w: number, off: number, dev: number, fa: number): numbe
   for (const r of [w / 2 - off, w / 2 + off]) {
     const x = (r - FIT.BETA * fa) / dev;
     const sd = Math.min(60, FIT.A + FIT.B * x + FIT.C / (1 + Math.exp(-(x - FIT.XC) / FIT.S)));
-    d += 10 ** (-sd / (10 * FIT.P));
+    d += dbToLinearPower(-sd / FIT.P);
   }
 
   return d ** FIT.P;
 }
 
-const toDb = (d: number): number => Math.max(SINAD_FLOOR_DB, -10 * Math.log10(d));
+const toDb = (d: number): number => Math.max(SINAD_FLOOR_DB, -linearPowerToDb(d));
 
 export function estimateFmIntelligibility(input: FmIntelligibilityInput): FmIntelligibilityEstimate {
   const w = Math.max(100, input.filterWidthHz);
@@ -123,10 +124,10 @@ export function estimateFmIntelligibility(input: FmIntelligibilityInput): FmInte
 
   const dist = distortionPower(w, off, dev, fa);
   let d = dist;
-  const cnr = cn0 - 10 * Math.log10(w);
+  const cnr = cn0 - linearPowerToDb(w);
   if (Number.isFinite(cn0)) {
-    const sn = cn0 - FIT.K + 20 * Math.log10(dev / 5000) - 10 * Math.log10(fa / 3000) - Math.exp(Math.min(30, (FIT.CT - cnr) / FIT.TQ));
-    d += 10 ** (-sn / 10);
+    const sn = cn0 - FIT.K + linearAmplitudeToDb(dev / 5000) - linearPowerToDb(fa / 3000) - Math.exp(Math.min(30, (FIT.CT - cnr) / FIT.TQ));
+    d += dbToLinearPower(-sn);
   } else if (cn0 === Number.NEGATIVE_INFINITY || Number.isNaN(cn0)) {
     // No carrier at all
     return { intelligibility: 0, sinadDb: SINAD_FLOOR_DB, distortionSinadDb: toDb(dist), cnrInFilterDb: Number.NEGATIVE_INFINITY };

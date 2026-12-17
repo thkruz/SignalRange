@@ -642,8 +642,8 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
     }
     const idle = this.state.idleCurrentA ?? 2.6;
     const ampAtSat = this.state.amplifierCurrentAtSatA ?? 2.4;
-    const psatMw = 10 ** (this.model.psatDbm / 10);
-    const outMw = this.hasRfOutput() ? 10 ** (this.state.outputPower / 10) : 0;
+    const psatMw = dbToLinearPower(this.model.psatDbm);
+    const outMw = this.hasRfOutput() ? dbToLinearPower(this.state.outputPower) : 0;
 
     return idle + ampAtSat * Math.sqrt(Math.min(1, outMw / psatMw)) + (this.state.isMuted ? 0 : this.excessCurrentA_);
   }

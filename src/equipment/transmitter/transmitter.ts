@@ -9,6 +9,7 @@ import { Events } from '@app/events/events';
 import { SignalOrigin } from '@app/signal-origin';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBi, dBm, FECType, Hertz, IfFrequency, IfSignal, ModulationType } from '@app/types';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
 import './transmitter.css';
 
 export interface TransmitterModem {
@@ -663,7 +664,7 @@ export class Transmitter extends BaseEquipment {
    */
   private calculatePowerBudgetLoad_(bandwidth: Hertz, powerDbm: dBm): dBm {
     const bandwidthMHz = bandwidth / 1e6;
-    return (powerDbm + 10 * Math.log10(bandwidthMHz)) as dBm;
+    return (powerDbm + linearPowerToDb(bandwidthMHz)) as dBm;
   }
 
   /**
@@ -684,7 +685,7 @@ export class Transmitter extends BaseEquipment {
    * negative for a load under 0 dBm). 100 % is still load = budget.
    */
   private budgetPercent_(loadDbm: number): number {
-    return 100 * 10 ** ((loadDbm - this.powerBudget) / 10);
+    return 100 * dbToLinearPower(loadDbm - this.powerBudget);
   }
 
   private validatePowerConsumption(modemPower: number, maxPercent = 100): boolean {

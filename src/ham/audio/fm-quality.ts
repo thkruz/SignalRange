@@ -4,6 +4,8 @@
  * correlation. Pure TypeScript.
  */
 
+import { linearPowerToDb } from '@app/utils/rftk-db';
+
 export interface AudioQuality {
   /** 10 log10(|g r|^2 / |y - g r|^2) with the least-squares gain g, dB. */
   sinadDb: number;
@@ -51,7 +53,7 @@ export function measureAudioQuality(ref: ArrayLike<number>, test: ArrayLike<numb
   const err = Math.max(1e-30, best.yy - 2 * g * best.ry + g * g * best.rr);
   const sig = g * g * best.rr;
 
-  return { sinadDb: 10 * Math.log10(Math.max(1e-30, sig) / err), correlation: best.corr, lagSamples: best.lag };
+  return { sinadDb: linearPowerToDb(Math.max(1e-30, sig) / err), correlation: best.corr, lagSamples: best.lag };
 }
 
 /** Root-mean-square level of a buffer (optionally a sub-range). */

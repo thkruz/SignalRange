@@ -18,6 +18,7 @@
  *
  * No DOM or Web Audio imports: this runs in vitest, node and an AudioWorklet.
  */
+import { dbToLinearAmplitude, dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
 import { Biquad, BUTTER4_Q, designLowpassFir, resample, runCascade } from './fm-dsp';
 import { GaussianSource } from './gaussian-source';
 
@@ -275,9 +276,9 @@ export class FmReceiverCore {
     // The hiss cap follows the CNR estimate over about 100 ms so speech peaks do not pump it.
     this.hissAlpha_ = 1 - Math.exp(-64 / (0.1 * this.sampleRate));
     // Start at the expected cap so the first 100 ms is not a burst of uncapped hiss.
-    const cnr0 = this.params_.signalPresent ? this.params_.cn0DbHz - 10 * Math.log10(Math.max(1, this.params_.filterWidthHz)) : -100;
+    const cnr0 = this.params_.signalPresent ? this.params_.cn0DbHz - linearPowerToDb(Math.max(1, this.params_.filterWidthHz)) : -100;
     const t0 = Math.min(1, Math.max(0, (HISS_CAP_FULL_CNR_DB - cnr0) / (HISS_CAP_FULL_CNR_DB - HISS_CAP_NONE_CNR_DB)));
-    this.hissTarget_ = 10 ** ((this.hissCapDb_ * (1 - t0)) / 20);
+    this.hissTarget_ = dbToLinearAmplitude(this.hissCapDb_ * (1 - t0));
     this.hissGain_ = this.hissTarget_;
     this.gainNow_ = this.targetGain_();
     this.squelchOpen_ = this.params_.squelchDb <= 0;
@@ -334,7 +335,7 @@ export class FmReceiverCore {
       positionS: this.pos_ / this.sampleRate,
       inLoopPause: this.pos_ >= len,
       loopCount: this.loopCount_,
-      estimatedCnrDb: 10 * Math.log10(Math.max(1e-6, cnr)),
+      estimatedCnrDb: linearPowerToDb(Math.max(1e-6, cnr)),
       squelchOpen: this.squelchOpen_,
     };
   }
@@ -464,9 +465,9 @@ export class FmReceiverCore {
   private updateSquelch_(squelchDb: number): void {
     const nb = this.coefB_ ? this.noiseBwB_ : this.noiseBwA_;
     const cnr = this.powerAvg_ / Math.max(1e-12, nb) - 1;
-    const cnrDb = 10 * Math.log10(Math.max(1e-6, cnr));
+    const cnrDb = linearPowerToDb(Math.max(1e-6, cnr));
     const t = Math.min(1, Math.max(0, (HISS_CAP_FULL_CNR_DB - cnrDb) / (HISS_CAP_FULL_CNR_DB - HISS_CAP_NONE_CNR_DB)));
-    this.hissTarget_ = 10 ** ((this.hissCapDb_ * (1 - t)) / 20);
+    this.hissTarget_ = dbToLinearAmplitude(this.hissCapDb_ * (1 - t));
     if (squelchDb <= 0) {
       this.squelchOpen_ = true;
 
@@ -496,7 +497,7 @@ export class FmReceiverCore {
     }
 
     // Noise power is 1 per complex sample, so N0 = 1 / fs.
-    return Math.sqrt(10 ** (this.params_.cn0DbHz / 10) / this.sampleRate);
+    return Math.sqrt(dbToLinearPower(this.params_.cn0DbHz) / this.sampleRate);
   }
 
   private targetGain_(): number {

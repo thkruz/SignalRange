@@ -7,6 +7,7 @@
  * measurements. Levels are dB relative to the converter's full scale (dBFS): nothing here is calibrated in dBm.
  */
 
+import { linearPowerToDb } from '@app/utils/rftk-db';
 import { convertIq, Fir, Nco, Spectrum } from '@rftk/dsp-kernels';
 import type { HamMode } from '../ham-types';
 
@@ -313,9 +314,9 @@ export class ReceiverDsp {
     const medianDb = this.sorted_[SPECTRUM_FFT >> 1];
     const width = c.demod === 'wfm' ? 200_000 : c.filterHz;
     // Median bin power over the Hann noise bandwidth (1.5 bins) gives a density; scale it to the filter width
-    const noiseDbfs = medianDb - 10 * Math.log10((1.5 * this.sampleRateHz) / SPECTRUM_FFT) + 10 * Math.log10(width);
+    const noiseDbfs = medianDb - linearPowerToDb((1.5 * this.sampleRateHz) / SPECTRUM_FFT) + linearPowerToDb(width);
 
-    return { channelDbfs: 10 * Math.log10(Math.max(this.channelPower_, 1e-12)), noiseDbfs };
+    return { channelDbfs: linearPowerToDb(Math.max(this.channelPower_, 1e-12)), noiseDbfs };
   }
 
   /**

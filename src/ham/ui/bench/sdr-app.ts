@@ -30,6 +30,7 @@ import { demodFor } from '../../hardware/receiver-dsp';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { profileOf } from '../../station/station-devices';
 import { SpectrumPanel } from '../panels/spectrum-panel';
+import { DEFAULT_DISPLAY, type DisplaySettings } from '../sdr/display-controls';
 import { NullSdrAudioPort, type SdrAudioParams, type SdrAudioPort } from '../sdr/sdr-audio-port';
 import { digitAt, formatFilter, formatSpan, stepDigit, sUnits } from '../sdr/sdr-math';
 import { bestLive, liveStatus } from '../sdr/sdr-status';
@@ -38,6 +39,7 @@ import type { PanelContext } from '../station-panel';
 import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-kit';
 import { sdrsOnLaptop } from './bench-scene';
 import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from './sdr-app-real';
+import { SdrDisplayControls } from './sdr-display-controls';
 
 /** Receive filter presets. 500 Hz to 6 kHz and 12.5 to 25 kHz are used by Technician missions; 3 and 9 kHz added for FM experiments */
 export const SDR_FILTER_PRESETS = [500, 2400, 3000, 6000, 9000, 12500, 15000, 25000];
@@ -107,6 +109,8 @@ export class SdrApp {
   /** Wheel and arrow steps go to the step grid first */
   private snap_ = false;
   private peakHold_ = false;
+  /** Trace and waterfall settings, kept across rebuilds of the window */
+  private display_: DisplaySettings = { ...DEFAULT_DISPLAY };
 
   constructor(ctx: PanelContext, opts: SdrAppOptions = {}) {
     this.ctx_ = ctx;
@@ -573,6 +577,8 @@ export class SdrApp {
     });
     const peakClear = button(tid('ham-sdr', id, 'peak-clear'), 'Clear', () => spectrum.clearPeak(), 'ham-sdr-tool', 'Clear the held peaks');
     const peakRow = h('div', { class: 'sdr-check-row' }, h('label', { class: 'sdr-check-row', for: peakBox.id }, peakBox, h('span', { text: 'Peak hold' })), peakClear);
+    const displayControls = new SdrDisplayControls(id, spectrum, this.display_);
+    const traceBox = displayControls.build();
     this.syncs_.push((r) => {
       // The picture's source decides the filter shown, so it is chosen before anything below reads it
       this.spectrum_.measured = sdrEngine().active ? sdrEngine() : realReceiver();
@@ -910,6 +916,7 @@ export class SdrApp {
       section('RADIO SOURCE', realRadio.el, engineControls.el),
       section('RECEIVE FILTER', bws),
       section('DISPLAY', spans, pans, centreTuning, peakRow),
+      section('TRACE & WATERFALL', traceBox),
       section('AUDIO / RF', sliders)
     );
     const right = h(

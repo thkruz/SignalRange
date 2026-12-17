@@ -17,7 +17,25 @@ let audioPort: MessagePort | null = null;
 /** Tuning that arrived before the WebAssembly build finished loading. */
 let vfo: VfoSettings | null = null;
 
-async function load(wasmBaseUrl: string): Promise<void> {
+/** The only files this worker fetches, by build variant. Names from the manifest or a message are never used in a URL. */
+const WASM_FILES = { 'wasm-simd': 'rftk-dsp-simd.wasm', wasm: 'rftk-dsp.wasm' } as const;
+
+/**
+ * Folder the builds are served from: always this worker's own origin. The page may name a path on that origin; anything
+ * else (another origin, another scheme) is refused, so a message cannot make the worker fetch from elsewhere.
+ */
+function wasmFolder(requested: string): string {
+  const own = ctx.location.origin;
+  const url = new URL(requested, own);
+  if (url.origin !== own) {
+    throw new Error('WebAssembly builds are only loaded from this application');
+  }
+
+  return `${own}${url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`}`;
+}
+
+async function load(requestedBaseUrl: string): Promise<void> {
+  const wasmBaseUrl = wasmFolder(requestedBaseUrl);
   const manifest = (await (await fetch(`${wasmBaseUrl}manifest.json`)).json()) as { artifacts: Record<string, { file: string; sha256: string }> };
   let lastError: unknown = null;
   for (const variant of ['wasm-simd', 'wasm'] as const) {
@@ -26,7 +44,10 @@ async function load(wasmBaseUrl: string): Promise<void> {
       continue;
     }
     try {
-      const bytes = new Uint8Array(await (await fetch(`${wasmBaseUrl}${a.file}`)).arrayBuffer());
+      if (a.file !== WASM_FILES[variant]) {
+        throw new Error(`unexpected file name in the WebAssembly manifest: ${a.file}`);
+      }
+      const bytes = new Uint8Array(await (await fetch(`${wasmBaseUrl}${WASM_FILES[variant]}`)).arrayBuffer());
       const backend = await WasmBackend.load(variant, bytes, { expectedSha256: a.sha256 });
       core = new DspCore(backend, {
         spectrum: (e) => post(e, [e.dbfs.buffer]),

@@ -559,6 +559,8 @@ describe('SdrEngine receive filter as shown', () => {
     expect(r.engine.receiveFilterHz('FM', 146.52e6, 15_000)).toBe(15_000);
     expect(r.engine.receiveFilterHz('AM', 104.1e6, 8000)).toBe(8000);
     expect(r.engine.receiveFilterHz('USB', 14.2e6, 2700)).toBe(2700);
+    // Never wider than the channel path carries
+    expect(r.engine.receiveFilterHz('AM', 104.1e6, 250_000)).toBe(220_000);
     // No filter set: the mode's own default
     expect(r.engine.receiveFilterHz('FM', 146.52e6, 0)).toBe(12_500);
   });

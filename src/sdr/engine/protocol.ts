@@ -240,6 +240,9 @@ export interface SceneSettings {
   transmitters: SceneTransmitter[];
 }
 
+/** The tuned channel must fit inside this distance of the first conversion's centre, Hz. */
+export const COARSE_SPAN_HZ = 110_000;
+
 export const DEFAULT_SCENE: SceneSettings = { hardwareEnabled: true, transmitters: [] };
 
 export interface SceneStatus {

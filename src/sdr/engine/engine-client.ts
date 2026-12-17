@@ -11,6 +11,7 @@ import { chooseCentre, demodModeFor, HACKRF_LOSS_OBSERVABILITY, latencyFromProbe
 import {
   type AudioControl,
   type AudioStats,
+  COARSE_SPAN_HZ,
   DEFAULT_ENGINE_CONFIG,
   DEFAULT_SCENE,
   type Discontinuity,
@@ -315,7 +316,8 @@ export class SdrEngine implements MeasuredSource {
   receiveFilterHz(mode: string, tunedHz: number, filterHz: number): number {
     const m = demodModeFor(mode, tunedHz);
 
-    return m === 'wfm' || !(filterHz > 0) ? DEFAULT_BANDWIDTH_HZ[m] : filterHz;
+    // The channel path carries at most this much, whatever is asked for
+    return Math.min(m === 'wfm' || !(filterHz > 0) ? DEFAULT_BANDWIDTH_HZ[m] : filterHz, 2 * COARSE_SPAN_HZ);
   }
 
   takeBreakMarks(): BreakMark[] {

@@ -423,7 +423,7 @@ export class SpectrumPanel implements StationPanel {
     const view = SpectrumPanel.viewOf(r);
     const tuned = rxTunedHz(r);
     const at = xToHz(x, view, g.w);
-    let grab: Drag['grab'] = y < SCALE_H ? 'pan' : hitTest(x, tuned, this.shownFilterHz(r), view, g.w);
+    let grab: Drag['grab'] = y < SCALE_H ? 'pan' : this.grabAt_(x, r, view, g.w);
     let offsetHz = at - tuned;
     if (grab === 'none') {
       // Click tunes there and keeps hold of the VFO, so a press-and-drag keeps tuning
@@ -446,7 +446,7 @@ export class SpectrumPanel implements StationPanel {
     const x = ev.clientX - g.x;
     const d = this.drag_;
     if (!d) {
-      this.hover_ = ev.clientY - g.y < SCALE_H ? 'none' : hitTest(x, rxTunedHz(r), this.shownFilterHz(r), SpectrumPanel.viewOf(r), g.w);
+      this.hover_ = ev.clientY - g.y < SCALE_H ? 'none' : this.grabAt_(x, r, SpectrumPanel.viewOf(r), g.w);
       if (this.canvas_) {
         this.canvas_.style.cursor =
           ev.clientY - g.y < SCALE_H ? 'grab' : this.hover_ === 'low-edge' || this.hover_ === 'high-edge' ? 'ew-resize' : this.hover_ === 'vfo' ? 'grab' : 'crosshair';
@@ -514,7 +514,10 @@ export class SpectrumPanel implements StationPanel {
         break;
       case 'ArrowUp':
       case 'ArrowDown':
-        this.set_({ filterHz: Math.max(200, r.filterHz + (ev.key === 'ArrowUp' ? 1 : -1) * (r.filterHz > 3000 ? 500 : 100)) });
+        // No effect while the receiver uses its own width (broadcast FM on a real radio): leave the narrow setting alone
+        if (this.shownFilterHz(r) === r.filterHz) {
+          this.set_({ filterHz: Math.max(200, r.filterHz + (ev.key === 'ArrowUp' ? 1 : -1) * (r.filterHz > 3000 ? 500 : 100)) });
+        }
         break;
       case 'PageUp':
       case 'PageDown':
@@ -579,11 +582,6 @@ export class SpectrumPanel implements StationPanel {
     return PAUSE_REASONS.some((p) => SimClock.isPaused(p));
   }
 
-  /**
-   * Marks stream breaks on the measured waterfall: a tab at the left edge over the rows the break lies in, and a thin
-   * line across for a break whose position is known. A radio overrun is reported up to a second late and without a
-   * position, so its tab spans every row drawn in that time.
-   */
   /** The filter width to draw: a real radio's own, where it differs from the setting (broadcast FM is received wide). */
   shownFilterHz(r: { mode: string; filterHz: number } & Parameters<typeof rxTunedHz>[0]): number {
     const m = this.measured;
@@ -591,6 +589,21 @@ export class SpectrumPanel implements StationPanel {
     return m?.radio && m.receiveFilterHz ? m.receiveFilterHz(r.mode, rxTunedHz(r), r.filterHz) : r.filterHz;
   }
 
+  /**
+   * What the pointer is over. While the receiver uses its own width the passband edges are not handles: dragging one
+   * would rewrite the narrow filter setting, which is not in use and not on screen.
+   */
+  private grabAt_(x: number, r: Parameters<SpectrumPanel['shownFilterHz']>[0], view: { centerHz: number; spanHz: number }, widthPx: number): ReturnType<typeof hitTest> {
+    const shown = this.shownFilterHz(r);
+
+    return hitTest(x, rxTunedHz(r), shown, view, widthPx, shown === r.filterHz ? undefined : -1);
+  }
+
+  /**
+   * Marks stream breaks on the measured waterfall: a tab at the left edge over the rows the break lies in, and a thin
+   * line across for a break whose position is known. A radio overrun is reported up to a second late and without a
+   * position, so its tab spans every row drawn in that time.
+   */
   private drawBreakMarks_(g: CanvasRenderingContext2D, y: number, w: number, h: number): void {
     const times = this.rowTimes_;
     let shown = 0;

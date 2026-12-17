@@ -239,11 +239,15 @@ export function buildEngineControls(
     const radioLabel = `Radio signal: ${d.scene.hardwareEnabled ? 'on' : 'off'}`;
     if (radioSwitch.textContent !== radioLabel) {
       radioSwitch.textContent = radioLabel;
+    }
+    if (radioSwitch.getAttribute('aria-pressed') !== String(d.scene.hardwareEnabled)) {
       radioSwitch.setAttribute('aria-pressed', String(d.scene.hardwareEnabled));
     }
     const simLabel = `Simulated station: ${sim?.enabled ? 'on' : 'off'}`;
     if (simSwitch.textContent !== simLabel) {
       simSwitch.textContent = simLabel;
+    }
+    if (simSwitch.getAttribute('aria-pressed') !== String(Boolean(sim?.enabled))) {
       simSwitch.setAttribute('aria-pressed', String(Boolean(sim?.enabled)));
     }
     if (sim && document.activeElement !== simFreq) {

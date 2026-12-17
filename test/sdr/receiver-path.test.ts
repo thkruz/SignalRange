@@ -487,6 +487,31 @@ describe('hybrid scene: the radio stream plus one simulated FM station', () => {
     expect(r.core.stats().scene.transmitters[0].rendering).toBe(false);
   });
 
+  it('leaves a station with invalid settings off the air and keeps receiving', () => {
+    const r = rig(nfm(STATION_HZ));
+    for (const bad of [{ frequencyHz: Number.NaN }, { levelDbfs: Number.POSITIVE_INFINITY }, { deviationHz: -1 }, { toneHz: Number.NaN }]) {
+      expect(() => r.core.setScene(scene(true, sim(bad)))).not.toThrow();
+      expect(r.core.stats().scene.transmitters[0].rendering).toBe(false);
+      expect(r.core.stats().scene.transmitters[0].reason).toContain('not valid');
+    }
+    // A retune with the bad scene still stored does not throw either, and the real station is still received
+    r.retune(CENTRE - 500_000);
+    r.run(30);
+    expect(heard(r, 12, TONE_HZ)).toBeGreaterThanOrEqual(40);
+  });
+
+  it('measures the noise floor afresh in each session', () => {
+    const r = rig(null);
+    r.core.setScene(scene(true, null));
+    r.run(12);
+    // New session with the radio contribution off from the start: the documented default, not the last session's floor
+    r.core.handle({ type: 'reset', sampleRateHz: FS, centerFrequencyHz: CENTRE, newSession: true });
+    r.core.setScene(scene(false, null));
+    r.run(12);
+    const d = Array.from(r.spectra.at(-1)?.dbfs ?? []).sort((x, y) => x - y);
+    expect(d[d.length >> 1] + 10 * Math.log10(4096 / 1.5)).toBeCloseTo(-49, 0);
+  });
+
   it('scales a simulated signal exactly: 8 dB more level is 8.00 dB more in the stream', () => {
     const level = (dbfs: number): number => {
       const r = rig(null);

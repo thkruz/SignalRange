@@ -17,6 +17,7 @@ import {
   type BlockMessage,
   CHANNEL_RATE_HZ,
   type ChannelStatus,
+  COARSE_SPAN_HZ,
   DEFAULT_SCENE,
   type DspEvent,
   type DspStats,
@@ -31,8 +32,8 @@ import {
 const POST_INTERVAL_MS = 16;
 /** Taps of the first conversion's low-pass filter at the wideband rate. */
 export const CHANNEL_TAPS = 161;
-/** The tuned channel must fit inside this distance of the first conversion's centre, Hz. */
-export const COARSE_SPAN_HZ = 110_000;
+export { COARSE_SPAN_HZ };
+
 /** A simulated station must fit inside this fraction of the sampled band. */
 const SCENE_USABLE_FRACTION = 0.98;
 /** The radio's noise floor is re-measured on every this-many spectra (about twice a second). */
@@ -113,6 +114,8 @@ export class DspCore {
   /** Noise floor of the radio's own stream over the whole sampled band, dBFS: from the median spectrum bin, radio on. */
   private floorDbfs_ = SIM_NOISE_DEFAULT_DBFS;
   private floorPosts_ = 0;
+  /** False until the first measurement of a session: that one is taken as it is, later ones are smoothed. */
+  private floorMeasured_ = false;
   private readonly floorScratch_ = new Float32Array(SPECTRUM_FFT);
 
   resetStats(): void {
@@ -329,14 +332,16 @@ export class DspCore {
       this.lastPostAt_ = now;
       this.spectraPosted_++;
       if (this.scene_.hardwareEnabled && this.floorPosts_++ % FLOOR_EVERY_POSTS === 0) {
-        // The median bin is noise in any band that is not mostly signal. Per-bin noise times the bin count, over the
-        // window's noise bandwidth, is the total noise power
+        // The lower-quartile bin is noise unless three quarters of the band is signal (a crowded broadcast band can be
+        // more than half signal, which would capture a median). Per-bin noise times the bin count, over the window's
+        // noise bandwidth, is the total noise power
         this.floorScratch_.set(out);
         this.floorScratch_.sort();
-        const median = this.floorScratch_[SPECTRUM_FFT >> 1];
+        const median = this.floorScratch_[SPECTRUM_FFT >> 2];
         if (Number.isFinite(median) && median > -150) {
           const total = median + 10 * Math.log10(SPECTRUM_FFT / HANN_NOISE_BINS);
-          this.floorDbfs_ = this.floorPosts_ === 1 ? total : this.floorDbfs_ + 0.2 * (total - this.floorDbfs_);
+          this.floorDbfs_ = this.floorMeasured_ ? this.floorDbfs_ + 0.2 * (total - this.floorDbfs_) : total;
+          this.floorMeasured_ = true;
         }
       }
       this.out_.spectrum({
@@ -445,6 +450,11 @@ export class DspCore {
         this.sceneReasons_.set(t.id, 'The receiver is not running.');
         continue;
       }
+      // Checked here so that a bad value leaves one station off the air and never stops the receiver
+      if (![t.frequencyHz, t.levelDbfs, t.deviationHz, t.toneHz].every(Number.isFinite) || t.deviationHz < 0 || t.frequencyHz <= 0) {
+        this.sceneReasons_.set(t.id, 'Its settings are not valid.');
+        continue;
+      }
       const offsetHz = Math.round(t.frequencyHz - this.centerFrequencyHz_);
       const toneHz = Math.max(1, Math.round(t.toneHz));
       // Carson's rule: the station must lie wholly inside the sampled band, or it would fold back into it
@@ -459,7 +469,11 @@ export class DspCore {
         have.source.setOffsetHz(offsetHz);
         have.source.setAmplitude(amplitude);
       } else {
-        this.sources_.set(t.id, { key, source: new FmToneSource({ sampleRateHz: fs, offsetHz, deviationHz: t.deviationHz, toneHz, amplitude }) });
+        try {
+          this.sources_.set(t.id, { key, source: new FmToneSource({ sampleRateHz: fs, offsetHz, deviationHz: t.deviationHz, toneHz, amplitude }) });
+        } catch (e) {
+          this.sceneReasons_.set(t.id, `Its settings are not valid: ${e instanceof Error ? e.message : String(e)}`);
+        }
       }
     }
     for (const id of [...this.sources_.keys()]) {
@@ -534,6 +548,10 @@ export class DspCore {
     if (b.type === 'reset') {
       if (b.newSession) {
         this.resetStats();
+        // A new session may be another source with another floor
+        this.floorPosts_ = 0;
+        this.floorMeasured_ = false;
+        this.floorDbfs_ = SIM_NOISE_DEFAULT_DBFS;
       }
       this.reset(b.sampleRateHz, b.centerFrequencyHz);
       this.applyScene_();

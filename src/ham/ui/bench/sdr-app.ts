@@ -20,7 +20,7 @@
 import { sdrEngine } from '@app/sdr/engine/engine-client';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
-import { buildEngineControls } from '../../hardware/engine-controls';
+import { buildEngineControls, EngineAudioPort } from '../../hardware/engine-controls';
 import { buildRealRadioControls, RealAudioPort } from '../../hardware/real-radio-controls';
 import { realReceiver } from '../../hardware/real-receiver';
 import { rxTunedHz } from '../../radio/radio-settings';
@@ -103,10 +103,42 @@ export class SdrApp {
     this.offReal_ = realReceiver().onChange(() => this.update(this.ctx_.manager));
   }
 
-  /** Sound comes from the real radio while one is attached, from the simulated station otherwise */
+  /**
+   * One receiver owns both the picture and the sound. While the wideband engine runs, sound comes from it; while the
+   * prototype's real radio is attached, from that; from the simulated station otherwise. The simulated port is set
+   * aside and stopped, never left playing underneath.
+   */
   private followRealAudio_(): void {
     const real = realReceiver();
+    const engine = sdrEngine();
+    const usingEngine = this.audio_ instanceof EngineAudioPort;
     const usingReal = this.audio_ instanceof RealAudioPort;
+    if (engine.active && !usingEngine) {
+      // Swap first: stopping the simulated port can raise a station update, which comes back through here
+      const previous = this.audio_;
+      this.audio_ = new EngineAudioPort(engine);
+      if (usingReal) {
+        previous.dispose();
+      } else {
+        this.simAudio_ = previous;
+        previous.stop?.();
+      }
+      this.audioStarting_ = false;
+      this.audioNote_ = 'Sound comes from the wideband receiver.';
+
+      return;
+    }
+    if (engine.active) {
+      return;
+    }
+    if (usingEngine) {
+      this.audio_ = this.simAudio_ ?? new NullSdrAudioPort();
+      this.simAudio_ = null;
+      this.audioStarting_ = false;
+      this.audioNote_ = '';
+
+      return;
+    }
     if (real.radio && !usingReal) {
       // Swap first: stopping the simulated port can raise a station update, which comes back through here
       this.simAudio_ = this.audio_;
@@ -638,7 +670,15 @@ export class SdrApp {
     const engine = sdrEngine();
     this.spectrum_.measured = real;
     const realRadio = buildRealRadioControls(real, { tunedHz, say: (msg, kind) => this.ctx_.feedback(msg, kind) });
-    const engineControls = buildEngineControls(engine, { tunedHz, say: (msg, kind) => this.ctx_.feedback(msg, kind) });
+    const engineControls = buildEngineControls(engine, {
+      tunedHz,
+      view: () => {
+        const r = this.ctx_.manager.radio(id);
+
+        return r ? SpectrumPanel.viewOf(r) : { centerHz: tunedHz(), spanHz: 200_000 };
+      },
+      say: (msg, kind) => this.ctx_.feedback(msg, kind),
+    });
     this.offEngine_ = engine.onChange(() => this.update(this.ctx_.manager));
     this.syncs_.push((r) => {
       // The wideband engine, while it runs, is the picture; otherwise the prototype receiver (or the simulation) is

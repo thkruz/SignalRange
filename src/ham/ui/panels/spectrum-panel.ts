@@ -23,7 +23,7 @@
 
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
-import type { MeasuredSource } from '@app/sdr/engine/engine-client';
+import type { BreakMark, MeasuredSource } from '@app/sdr/engine/engine-client';
 import { type PauseReason, SimClock } from '@app/simulation/sim-clock';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
@@ -78,6 +78,17 @@ const WF_CAPACITY = 720;
 const PEAK_DECAY_DB = 0.15;
 const PAUSE_REASONS: readonly PauseReason[] = ['scenario', 'quiz', 'hidden', 'loading', 'menu'];
 
+/** Waterfall mark colour per cause of a stream break: red for loss the radio reported, amber for loss here, grey for a retune */
+const BREAK_COLOURS: Record<string, string> = {
+  'hardware-overrun': '#ff5a4d',
+  disconnect: '#ff5a4d',
+  'application-loss': '#ffb000',
+  transport: '#ffb000',
+  'source-stall': '#ffb000',
+  retune: '#9fb1c4',
+  'rate-change': '#9fb1c4',
+};
+
 /** Colour of a dBm value on the waterfall map between `lo` and `hi` */
 export function spectrumColor(dbm: number, lo = -130, hi = -50): [number, number, number] {
   return waterfallRgb(dbm, lo, hi);
@@ -129,6 +140,9 @@ export class SpectrumPanel implements StationPanel {
   private measuredSeq_ = -1;
   private measuredPeakHz_ = 0;
   private measuredWas_ = false;
+  /** When each measured waterfall row was drawn (ms since the epoch), newest first, and the stream breaks to mark on them */
+  private rowTimes_: number[] = [];
+  private breakMarks_: BreakMark[] = [];
   /** Called after each draw with the time it took from the last control change, ms (latency probe) */
   onPaint: ((ms: number) => void) | null = null;
   private ctx_!: PanelContext;
@@ -550,7 +564,10 @@ export class SpectrumPanel implements StationPanel {
     const measuring = Boolean(this.measured?.radio);
     const floor = row && !measuring ? this.floorOf_(m, r, row) : this.floorDbm_;
     if (this.readout_) {
-      const rbw = spectrumRbwHz({ spanHz: view.spanHz, bins });
+      // A real receiver's resolution is its FFT bin width times the Hann window's noise bandwidth (1.5), or the
+      // display bin when that is wider. The simulated picture resolves one display bin.
+      const engineBinHz = measuring ? (this.measured?.spectrumBinHz?.(view) ?? null) : null;
+      const rbw = engineBinHz === null ? spectrumRbwHz({ spanHz: view.spanHz, bins }) : Math.max(1.5 * engineBinHz, view.spanHz / bins);
       const lo = view.centerHz - view.spanHz / 2;
       const hi = view.centerHz + view.spanHz / 2;
       this.readout_.textContent = `View ${formatMHz(lo, 3)} to ${formatMHz(hi, 3)} MHz | span ${formatSpan(view.spanHz)} | RBW ${Math.round(rbw)} Hz | floor ${measuring ? '(measured) ' : ''}${Math.round(floor)} ${measuring ? 'dBFS' : 'dBm'}/bin`;
@@ -559,6 +576,48 @@ export class SpectrumPanel implements StationPanel {
 
   private paused_(): boolean {
     return PAUSE_REASONS.some((p) => SimClock.isPaused(p));
+  }
+
+  /**
+   * Marks stream breaks on the measured waterfall: a tab at the left edge over the rows the break lies in, and a thin
+   * line across for a break whose position is known. A radio overrun is reported up to a second late and without a
+   * position, so its tab spans every row drawn in that time.
+   */
+  private drawBreakMarks_(g: CanvasRenderingContext2D, y: number, w: number, h: number): void {
+    const times = this.rowTimes_;
+    let shown = 0;
+    if (this.measured?.radio && times.length > 0) {
+      for (const m of this.breakMarks_) {
+        // Rows are newest first: the first row no newer than the end of the interval, the last no older than its start
+        let first = times.findIndex((t) => t <= m.latestMs);
+        if (first < 0) {
+          continue;
+        }
+        let last = first;
+        while (last + 1 < times.length && times[last + 1] >= m.earliestMs) {
+          last++;
+        }
+        if (m.positionKnown) {
+          first = Math.max(0, first - 1);
+          last = first;
+        }
+        if (first >= h) {
+          continue;
+        }
+        shown++;
+        const colour = BREAK_COLOURS[m.cause] ?? '#ffb000';
+        g.fillStyle = colour;
+        g.fillRect(0, y + first, 7, Math.max(3, last - first + 1));
+        if (m.positionKnown) {
+          g.globalAlpha = 0.45;
+          g.fillRect(0, y + first, w, 1);
+          g.globalAlpha = 1;
+        }
+      }
+    }
+    if (this.canvas_ && this.canvas_.dataset.breakMarks !== String(shown)) {
+      this.canvas_.dataset.breakMarks = String(shown);
+    }
   }
 
   /** Render loop tick (Events.DRAW, every animation frame): a new display frame at the display rate */
@@ -708,8 +767,16 @@ export class SpectrumPanel implements StationPanel {
       d.raster.clear();
       this.peak_.fill(-999);
       this.lastRow_ = undefined;
+      this.rowTimes_ = [];
+      this.breakMarks_ = [];
     }
     if (real) {
+      const marks = real.takeBreakMarks?.();
+      if (marks?.length) {
+        this.breakMarks_.push(...marks);
+        // Keep the most recent: older ones have scrolled off
+        this.breakMarks_.splice(0, Math.max(0, this.breakMarks_.length - 64));
+      }
       real.follow({ tunedHz: tuned, mode: r.mode, filterHz: r.filterHz, view, volume: r.volume, squelch: r.squelch }, performance.now());
       const median = real.spectrumRow(view, this.mean_);
       if (median !== null && (real.spectrumSeq !== this.measuredSeq_ || !d.synth.primed)) {
@@ -730,6 +797,8 @@ export class SpectrumPanel implements StationPanel {
         const lo = this.floorDbm_ - WF_BELOW_FLOOR_DB;
         while (this.rowDebt_ >= 1) {
           d.raster.push(d.synth.takeRow(), lo, lo + WF_RANGE_DB);
+          this.rowTimes_.unshift(performance.timeOrigin + performance.now());
+          this.rowTimes_.length = Math.min(this.rowTimes_.length, WF_CAPACITY);
           this.rowDebt_ -= 1;
           this.statRows_++;
         }
@@ -873,6 +942,7 @@ export class SpectrumPanel implements StationPanel {
     g.fillStyle = WATERFALL_BLANK;
     g.fillRect(0, wfY, w, wfH);
     d.raster.draw(g, 0, wfY + 1, w, wfH - 1, Math.min(WF_CAPACITY, Math.max(1, Math.round(wfH - 1))));
+    this.drawBreakMarks_(g, wfY + 1, w, wfH - 1);
     g.strokeStyle = '#3a4654';
     g.beginPath();
     g.moveTo(0, wfY + 0.5);

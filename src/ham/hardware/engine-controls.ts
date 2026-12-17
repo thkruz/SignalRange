@@ -2,14 +2,48 @@
  * @file engine-controls - The SDR program's controls for the wideband receiver engine
  * @description Phase 51 stage 1. Runs a HackRF at 8 MS/s through the worker engine and shows what it reports: the
  * spectrum on the program's display, and a continuity read-out that says what is known about lost samples and what
- * cannot be known. Display only in this stage: the engine has no demodulator or audio yet. Receive only.
+ * cannot be known. The engine also plays what is tuned, and reports its audio buffer, delay and stream breaks. Receive only.
  *
  * Test ids: ham-engine, ham-engine-start, ham-engine-test, ham-engine-stop, ham-engine-status, ham-engine-verdict,
  * ham-engine-detail. The root carries data-state, data-verdict, data-fps and data-long-tasks.
  */
 
 import { type EngineDiagnostics, type SdrEngine, webUsbAvailable } from '@app/sdr/engine/engine-client';
+import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
+
+/** The engine as SkyWatcher's sound source: the Start audio and Stop audio button drives the engine's own output. */
+export class EngineAudioPort implements SdrAudioPort {
+  constructor(private readonly engine_: SdrEngine) {}
+
+  get running(): boolean {
+    return this.engine_.audioRunning;
+  }
+
+  start(): Promise<boolean> {
+    return this.engine_.startAudio();
+  }
+
+  setParams(): void {
+    // The engine follows the program's tuning, mode, filter and volume through SdrEngine.follow
+  }
+
+  captionAt(): string | null {
+    return null;
+  }
+
+  stop(): void {
+    this.engine_.stopAudio();
+  }
+
+  repeatPassage(): void {
+    // Live reception has no passage to repeat
+  }
+
+  dispose(): void {
+    this.engine_.stopAudio();
+  }
+}
 
 export interface EngineControls {
   el: HTMLElement;
@@ -26,10 +60,54 @@ const VERDICT_TEXT = {
 
 const mhz = (hz: number): string => `${(hz / 1e6).toFixed(3)} MHz`;
 
+const BREAK_NAMES: Record<string, string> = {
+  'hardware-overrun': 'radio overrun',
+  'application-loss': 'dropped here',
+  transport: 'USB fault',
+  retune: 'retune',
+  'rate-change': 'rate change',
+  disconnect: 'disconnect',
+  'source-stall': 'test source stall',
+};
+
+function breaksText(breaks: Record<string, number>): string {
+  const parts = Object.entries(BREAK_NAMES)
+    .filter(([cause]) => (breaks[cause] ?? 0) > 0)
+    .map(([cause, name]) => `${breaks[cause]} ${name}`);
+
+  return parts.length ? parts.join(', ') : 'none';
+}
+
+function receiverText(d: EngineDiagnostics): string {
+  const rx = d.dsp?.receiver;
+  if (!rx || !d.vfo) {
+    return 'not tuned yet';
+  }
+  if (!rx.active) {
+    return rx.reason || 'off';
+  }
+  const level = Number.isFinite(rx.powerDbfs) ? `, ${rx.powerDbfs.toFixed(0)} dBFS in the channel` : '';
+
+  return `${mhz(d.vfo.frequencyHz)} ${(rx.mode ?? '').toUpperCase()}, ${(rx.bandwidthHz / 1000).toFixed(1)} kHz wide${level}`;
+}
+
+function audioText(d: EngineDiagnostics): string {
+  const a = d.audio;
+  if (!a) {
+    return 'no sound card opened';
+  }
+  if (a.state !== 'playing') {
+    return d.audioOn ? 'waiting for audio' : 'off';
+  }
+  const ppm = `${a.correctionPpm >= 0 ? '+' : ''}${a.correctionPpm.toFixed(0)} ppm`;
+
+  return `${a.occupancyMeanMs.toFixed(0)} ms buffered (target ${a.targetMs.toFixed(0)}), rate trim ${ppm}, ${a.underruns} underruns, ${a.overruns} overruns`;
+}
+
 function statusText(d: EngineDiagnostics): string {
   switch (d.state) {
     case 'idle':
-      return 'Wideband receiver is off. It shows 8 MHz of spectrum at once; no audio in this build.';
+      return 'Wideband receiver is off. It shows 8 MHz of spectrum at once and plays what you tune.';
     case 'starting':
       return 'Starting the wideband receiver...';
     case 'stopping':
@@ -42,17 +120,25 @@ function statusText(d: EngineDiagnostics): string {
       const firmware = d.info?.firmware ? `, firmware ${d.info.firmware}` : '';
       const rate = ((d.info?.sampleRateHz ?? 0) / 1e6).toFixed(0);
 
-      return `${d.info?.label ?? 'Radio'}${firmware}. Receiving only, uncalibrated. Centre ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. Display only: no audio in this build.`;
+      return `${d.info?.label ?? 'Radio'}${firmware}. Receiving only, uncalibrated. Centre ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. ${d.audioOn ? 'Audio from this receiver.' : 'Audio off.'}`;
     }
   }
 }
 
-export function buildEngineControls(engine: SdrEngine, o: { tunedHz: () => number; say: (msg: string, kind: 'info' | 'warning') => void }): EngineControls {
+export function buildEngineControls(
+  engine: SdrEngine,
+  o: { tunedHz: () => number; view: () => { centerHz: number; spanHz: number }; say: (msg: string, kind: 'info' | 'warning') => void }
+): EngineControls {
   const status = h('div', { class: 'ham-real-status small', id: 'ham-engine-status', 'data-testid': 'ham-engine-status', role: 'status' });
   const verdict = h('div', { class: 'ham-engine-verdict', id: 'ham-engine-verdict', 'data-testid': 'ham-engine-verdict' });
   const detail = h('dl', { class: 'ham-engine-detail', id: 'ham-engine-detail', 'data-testid': 'ham-engine-detail' });
-  const start = button('ham-engine-start', 'Wideband receiver, 8 MS/s (USB)', () => void engine.start('hackrf', { centerFrequencyHz: Math.round(o.tunedHz()) }), 'ham-sdr-tool');
-  const test = button('ham-engine-test', 'Wideband test signal', () => void engine.start('test-signal', { centerFrequencyHz: Math.round(o.tunedHz()) }), 'ham-sdr-tool');
+  const start = button(
+    'ham-engine-start',
+    'Wideband receiver, 8 MS/s (USB)',
+    () => void engine.start('hackrf', { centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()),
+    'ham-sdr-tool'
+  );
+  const test = button('ham-engine-test', 'Wideband test signal', () => void engine.start('test-signal', { centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()), 'ham-sdr-tool');
   const stop = button('ham-engine-stop', 'Stop wideband receiver', () => engine.stop(), 'ham-sdr-tool');
   const el = h(
     'div',
@@ -116,8 +202,37 @@ export function buildEngineControls(engine: SdrEngine, o: { tunedHz: () => numbe
         d.dsp ? `${(d.dsp.fractionOfRealTime * 100).toFixed(0)}% of real time, worst block ${d.dsp.msMax.toFixed(1)} ms, ${c.lateBlocks} late` : 'no figure yet'
       ),
       row('Display', `${d.framesPerSecond} frames/s, ${d.longTasks} long tasks${d.longTasks ? ` (longest ${d.longestTaskMs.toFixed(0)} ms)` : ''}`),
-      row('Stream breaks', `${r.discontinuities}${d.recoveries ? `, recovered ${d.recoveries} time${d.recoveries === 1 ? '' : 's'}` : ''}`),
+      row('Stream breaks', `${breaksText(c.breaks)}${d.recoveries ? `; recovered ${d.recoveries} time${d.recoveries === 1 ? '' : 's'}` : ''}`),
+      row('Loss by this software', c.applicationLoss ? 'YES: samples were dropped here' : 'none'),
+      row('Receiver', receiverText(d)),
+      row('Audio', audioText(d)),
+      row('Audio delay', d.latency ? `${d.latency.antennaToSpeakerMs.toFixed(0)} ms antenna to speaker (${d.latency.hostMs.toFixed(0)} ms inside this computer)` : 'no figure yet'),
     ];
+    const a = d.audio;
+    el.dataset.audioState = a?.state ?? 'none';
+    el.dataset.audioUnderruns = String(a?.underruns ?? 0);
+    el.dataset.audioOverruns = String(a?.overruns ?? 0);
+    el.dataset.audioOccupancyMs = a ? a.occupancyMeanMs.toFixed(1) : '';
+    el.dataset.audioFrames = String(a?.framesPlayed ?? 0);
+    el.dataset.audioSilentFrames = String(a?.framesSilent ?? 0);
+    el.dataset.audioOccMinMs = a ? a.occupancyMinMs.toFixed(1) : '';
+    el.dataset.audioOccMaxMs = a ? a.occupancyMaxMs.toFixed(1) : '';
+    el.dataset.audioPpm = a ? a.correctionPpm.toFixed(1) : '';
+    el.dataset.audioSourceGapMs = a ? a.sourceGapMaxMs.toFixed(1) : '';
+    el.dataset.audioArrivalGapMs = a ? a.arrivalGapMaxMs.toFixed(1) : '';
+    el.dataset.audioDropped = String(a?.droppedSamples ?? 0);
+    el.dataset.hostLatencyMs = d.latency ? d.latency.hostMs.toFixed(1) : '';
+    el.dataset.channelDbfs = d.dsp && Number.isFinite(d.dsp.receiver.powerDbfs) ? d.dsp.receiver.powerDbfs.toFixed(1) : '';
+    el.dataset.cost = d.dsp
+      ? JSON.stringify({ blockMs: d.dsp.blockSignalMs, total: d.dsp.total, spectrum: d.dsp.spectrum, channel: d.dsp.channel, demod: d.dsp.demod, late: d.dsp.lateBlocks })
+      : '';
+    el.dataset.breaks = JSON.stringify(c.breaks);
+    el.dataset.latencyMs = d.latency ? d.latency.antennaToSpeakerMs.toFixed(1) : '';
+    el.dataset.applicationLoss = String(c.applicationLoss);
+    el.dataset.hardwareOverruns = String(c.breaks['hardware-overrun']);
+    el.dataset.retunes = String(c.breaks.retune);
+    el.dataset.channel = d.dsp?.receiver.active ? `${d.dsp.receiver.mode}` : '';
+    el.dataset.recentres = String(d.dsp?.receiver.recentres ?? 0);
     const key = rows.join('\u0002');
     if (key !== lastDetail) {
       lastDetail = key;

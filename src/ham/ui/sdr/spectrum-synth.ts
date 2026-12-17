@@ -358,6 +358,24 @@ export class SpectrumSynth {
     this.rowN_++;
   }
 
+  /**
+   * One measured spectrum from a real receiver, mW per bin: folded into the trace and the pending waterfall row as it
+   * is. A measured spectrum carries its own noise, so no frame-to-frame variation is drawn on top.
+   */
+  measured(powerMw: Float32Array, averaging = 2): void {
+    const alpha = 2 / (Math.max(1, averaging) + 1);
+    const avg = this.avgMw;
+    for (let b = 0; b < this.bins; b++) {
+      const x = powerMw[b];
+      this.frameMw[b] = x;
+      avg[b] = this.primed_ ? avg[b] + alpha * (x - avg[b]) : x;
+      this.traceDb[b] = 10 * Math.log10(avg[b] > 1e-30 ? avg[b] : 1e-30);
+      this.rowAcc_[b] += x;
+    }
+    this.primed_ = true;
+    this.rowN_++;
+  }
+
   /** Has the display drawn a frame since it started or was reset */
   get primed(): boolean {
     return this.primed_;

@@ -1,0 +1,741 @@
+/**
+ * Page side of the receiver engine (Phase 51). Starts the I/O and DSP workers and the audio output, keeps the latest
+ * spectrum for the display, tells the DSP worker where to listen, and reports sample continuity, stream breaks and
+ * audio health. The page never touches samples: audio goes from the DSP worker straight to the audio worklet.
+ *
+ * Receive only.
+ */
+import type { ContinuitySummary, LatencyEstimate } from './engine-math';
+import { chooseCentre, demodModeFor, HACKRF_LOSS_OBSERVABILITY, latencyFromProbe, mapSpectrum, summariseContinuity, TEST_SIGNAL_LOSS_OBSERVABILITY } from './engine-math';
+import {
+  type AudioControl,
+  type AudioStats,
+  DEFAULT_ENGINE_CONFIG,
+  type Discontinuity,
+  type DiscontinuityCause,
+  type DspCommand,
+  type DspEvent,
+  type DspStats,
+  type EngineConfig,
+  type EngineSourceKind,
+  type IoCommand,
+  type IoContinuity,
+  type IoEvent,
+  MAX_DISCONTINUITIES_KEPT,
+  type SourceInfo,
+  SPECTRUM_FFT,
+  type VfoSettings,
+  ZOOM_FFT,
+} from './protocol';
+
+/** A zoom spectrum older than this is not drawn (the receiver stopped or moved). */
+const ZOOM_STALE_MS = 500;
+
+export type EngineState = 'idle' | 'starting' | 'running' | 'stopping' | 'lost' | 'error';
+
+/** What a display needs from a source of measured spectra. The prototype receiver and the engine both provide it. */
+export interface MeasuredSource {
+  /** Non-null while there is something measured to draw. */
+  readonly radio: unknown | null;
+  readonly spectrumSeq: number;
+  follow(s: { tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number; squelch: number }, nowMs: number): void;
+  /** Fills `out` with linear power per display bin (full scale = 1); returns the median level in dBFS, or null. */
+  spectrumRow(view: { centerHz: number; spanHz: number }, out: Float32Array): number | null;
+  spectrumBinHz?(view: { centerHz: number; spanHz: number }): number | null;
+  /** Stream breaks learned since the last call, for marking on the waterfall. */
+  takeBreakMarks?(): BreakMark[];
+}
+
+/** A stream break as the waterfall needs it: what, and between which two moments (ms since the epoch). */
+export interface BreakMark {
+  cause: DiscontinuityCause;
+  earliestMs: number;
+  latestMs: number;
+  positionKnown: boolean;
+}
+
+/** The sound card side of the engine. The worklet behind it takes audio from the DSP worker through `workerPort`. */
+export interface EngineAudio {
+  readonly workerPort: MessagePort;
+  control(m: AudioControl): void;
+  onStats(fn: (s: AudioStats) => void): void;
+  /** `AudioContext.getOutputTimestamp()`: the context time being heard at a `performance.now()`. */
+  outputTimestamp(): { contextTime: number; performanceTime: number };
+  /** ms since the epoch at `performance.now() === 0` on the page. */
+  timeOriginMs(): number;
+  resume(): Promise<boolean>;
+  running(): boolean;
+  close(): void;
+}
+
+interface WorkerLike {
+  postMessage(message: unknown, transfer?: Transferable[]): void;
+  terminate(): void;
+  onmessage: ((ev: MessageEvent) => void) | null;
+  onerror: ((ev: ErrorEvent) => void) | null;
+}
+
+export interface EngineDeps {
+  createIoWorker(): WorkerLike;
+  createDspWorker(): WorkerLike;
+  /** Folder that holds the WebAssembly DSP builds and their manifest, with a trailing slash. */
+  wasmBaseUrl: string;
+  /** Asks the browser for a HackRF when none is remembered. Must be called from a user gesture. */
+  requestHackrf(): Promise<boolean>;
+  /** Opens the sound card. Must be called from a user gesture. Absent where there is no audio (tests). */
+  createAudio?(): Promise<EngineAudio>;
+  now(): number;
+}
+
+interface UsbApi {
+  getDevices(): Promise<{ vendorId: number; productId: number }[]>;
+  requestDevice(o: { filters: { vendorId: number; productId: number }[] }): Promise<unknown>;
+  addEventListener(type: 'connect' | 'disconnect', fn: () => void): void;
+}
+const HACKRF = { vendorId: 0x1d50, productId: 0x6089 };
+const usbApi = (): UsbApi | null => (typeof navigator === 'undefined' ? null : ((navigator as unknown as { usb?: UsbApi }).usb ?? null));
+
+export function webUsbAvailable(): boolean {
+  return usbApi() !== null;
+}
+
+async function browserAudio(workletUrl: string): Promise<EngineAudio> {
+  const ctx = new AudioContext({ latencyHint: 'interactive' });
+  await ctx.audioWorklet.addModule(workletUrl);
+  const node = new AudioWorkletNode(ctx, 'sdr-elastic', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+  node.connect(ctx.destination);
+  const channel = new MessageChannel();
+  node.port.postMessage({ type: 'port', port: channel.port1 } satisfies AudioControl, [channel.port1]);
+  let listener: ((s: AudioStats) => void) | null = null;
+  node.port.onmessage = (ev: MessageEvent<AudioStats>) => listener?.(ev.data);
+
+  return {
+    workerPort: channel.port2,
+    control: (m) => node.port.postMessage(m),
+    onStats: (fn) => {
+      listener = fn;
+    },
+    outputTimestamp: () => {
+      const t = ctx.getOutputTimestamp();
+
+      return { contextTime: t.contextTime ?? 0, performanceTime: t.performanceTime ?? 0 };
+    },
+    timeOriginMs: () => performance.timeOrigin,
+    resume: async () => {
+      await ctx.resume();
+
+      return ctx.state === 'running';
+    },
+    running: () => ctx.state === 'running',
+    close: () => {
+      node.disconnect();
+      void ctx.close();
+    },
+  };
+}
+
+export function browserDeps(): EngineDeps {
+  return {
+    createAudio: () => browserAudio(new URL('/sdr/audio-worklet.js', window.location.origin).href),
+    createIoWorker: () => new Worker(new URL('./io.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
+    createDspWorker: () => new Worker(new URL('./dsp.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
+    // Served from the site root (public/sdr), whatever route the page is on
+    wasmBaseUrl: new URL('/sdr/', window.location.origin).href,
+    requestHackrf: async () => {
+      const usb = usbApi();
+      if (!usb) {
+        throw new Error('This browser cannot reach USB radios (use Chrome, Edge or Brave).');
+      }
+      // A radio allowed once is remembered by the browser: only ask when there is none
+      if ((await usb.getDevices()).some((d) => d.vendorId === HACKRF.vendorId && d.productId === HACKRF.productId)) {
+        return true;
+      }
+      try {
+        await usb.requestDevice({ filters: [HACKRF] });
+
+        return true;
+      } catch (e) {
+        if (e instanceof Error && e.name === 'NotFoundError') {
+          return false;
+        }
+        throw e;
+      }
+    },
+    now: () => performance.now(),
+  };
+}
+
+/** Do not retune the hardware more often than this, ms. */
+const RETUNE_INTERVAL_MS = 250;
+/** After the radio disappears, look for it again this often, ms. */
+const RECOVERY_INTERVAL_MS = 1500;
+
+export interface EngineDiagnostics {
+  state: EngineState;
+  message: string;
+  info: SourceInfo | null;
+  dspVariant: string | null;
+  continuity: ContinuitySummary | null;
+  dsp: DspStats | null;
+  /** Spectra received from the DSP worker in the last second. */
+  spectraPerSecond: number;
+  /** New spectra actually drawn in the last second. */
+  framesPerSecond: number;
+  /** Main-thread tasks longer than 50 ms since the engine started, and the longest, ms. */
+  longTasks: number;
+  longestTaskMs: number;
+  /** Times the engine came back by itself after losing the radio. */
+  recoveries: number;
+  /** Where the receiver is listening, or null before the display has said. */
+  vfo: VfoSettings | null;
+  /** Audio output health, or null while there is no sound card behind the engine. */
+  audio: AudioStats | null;
+  /** True while the engine's audio is meant to be heard. */
+  audioOn: boolean;
+  latency: LatencyEstimate | null;
+  /** The most recent stream breaks, oldest first, and how many older ones were dropped from the list. */
+  discontinuities: Discontinuity[];
+  discontinuitiesDropped: number;
+}
+
+export class SdrEngine implements MeasuredSource {
+  private io_: WorkerLike | null = null;
+  private dsp_: WorkerLike | null = null;
+  private state_: EngineState = 'idle';
+  private message_ = '';
+  private config_: EngineConfig = { ...DEFAULT_ENGINE_CONFIG };
+  private info_: SourceInfo | null = null;
+  private dspVariant_: string | null = null;
+  private dspReady_: Promise<void> | null = null;
+  private ioContinuity_: IoContinuity | null = null;
+  private dspStats_: DspStats | null = null;
+  private spectrum_: Float32Array | null = null;
+  private spectrumCentreHz_ = 0;
+  private spectrumRateHz_ = 0;
+  private spectrumSeq_ = 0;
+  private drawnSeq_ = -1;
+  private readonly scratch_ = new Float32Array(SPECTRUM_FFT);
+  private readonly zoomScratch_ = new Float32Array(ZOOM_FFT);
+  private zoom_: { dbfs: Float32Array; centreHz: number; rateHz: number; usableHalfHz: number; at: number } | null = null;
+  private wantRunning_ = false;
+  private recoveries_ = 0;
+  private recoveryTimer_: ReturnType<typeof setInterval> | null = null;
+  private lastRetuneAt_ = -1e9;
+  private retunePending_: number | null = null;
+  private readonly spectrumTimes_: number[] = [];
+  private readonly frameTimes_: number[] = [];
+  private longTasks_ = 0;
+  private longestTaskMs_ = 0;
+  private longTaskObserver_: PerformanceObserver | null = null;
+  private listeners_: (() => void)[] = [];
+  private audio_: EngineAudio | null = null;
+  private audioStarting_: Promise<boolean> | null = null;
+  private audioAttached_ = false;
+  private audioWanted_ = true;
+  private audioStats_: AudioStats | null = null;
+  private latency_: LatencyEstimate | null = null;
+  private volume_ = 0.25;
+  private vfo_: VfoSettings | null = null;
+  private vfoSent_ = '';
+  private discontinuities_: Discontinuity[] = [];
+  private discontinuitiesDropped_ = 0;
+  private marks_: BreakMark[] = [];
+
+  constructor(private readonly deps_: EngineDeps) {}
+
+  onChange(fn: () => void): () => void {
+    this.listeners_.push(fn);
+
+    return () => {
+      this.listeners_ = this.listeners_.filter((l) => l !== fn);
+    };
+  }
+
+  get state(): EngineState {
+    return this.state_;
+  }
+
+  /** True while the engine is the picture source, including while it waits for a lost radio to come back. */
+  get active(): boolean {
+    return this.state_ !== 'idle';
+  }
+
+  get config(): EngineConfig {
+    return { ...this.config_ };
+  }
+
+  // ---- MeasuredSource ----------------------------------------------------------------------------------------------
+  get radio(): SourceInfo | null {
+    return this.state_ === 'running' && this.spectrum_ ? this.info_ : null;
+  }
+
+  get spectrumSeq(): number {
+    return this.spectrumSeq_;
+  }
+
+  follow(s: { tunedHz: number; mode: string; filterHz: number; view: { centerHz: number; spanHz: number }; volume: number }, nowMs: number): void {
+    // The receiver listens where the program is tuned. Inside the received band this never touches the hardware.
+    const mode = demodModeFor(s.mode, s.tunedHz);
+    this.vfo_ = {
+      frequencyHz: s.tunedHz,
+      mode,
+      bandwidthHz: mode !== 'wfm' && Number.isFinite(s.filterHz) && s.filterHz > 0 ? s.filterHz : null,
+      enabled: this.audioWanted_ && this.audio_ !== null,
+    };
+    this.sendVfo_();
+    const gain = (Math.max(0, Math.min(10, s.volume)) / 10) ** 2;
+    if (gain !== this.volume_) {
+      this.volume_ = gain;
+      this.audio_?.control({ type: 'volume', gain });
+    }
+    if (this.state_ !== 'running' || this.retunePending_ !== null || nowMs - this.lastRetuneAt_ < RETUNE_INTERVAL_MS) {
+      return;
+    }
+    const want = chooseCentre(s.view, this.config_.centerFrequencyHz, this.config_.sampleRateHz);
+    if (want !== this.config_.centerFrequencyHz) {
+      this.lastRetuneAt_ = nowMs;
+      this.retunePending_ = want;
+      this.send_({ type: 'retune', centerFrequencyHz: want });
+    }
+  }
+
+  takeBreakMarks(): BreakMark[] {
+    const out = this.marks_;
+    this.marks_ = [];
+
+    return out;
+  }
+
+  spectrumRow(view: { centerHz: number; spanHz: number }, out: Float32Array): number | null {
+    const sp = this.spectrum_;
+    if (!sp || this.state_ !== 'running') {
+      return null;
+    }
+    if (this.spectrumSeq_ !== this.drawnSeq_) {
+      this.drawnSeq_ = this.spectrumSeq_;
+      this.stamp_(this.frameTimes_);
+    }
+
+    const z = this.zoomFor_(view);
+    if (z) {
+      return mapSpectrum(z.dbfs, z.rateHz, view.centerHz - z.centreHz, view.spanHz, out, 1e-14, this.zoomScratch_);
+    }
+
+    return mapSpectrum(sp, this.spectrumRateHz_, view.centerHz - this.spectrumCentreHz_, view.spanHz, out, 1e-14, this.scratch_);
+  }
+
+  /**
+   * Width of the FFT bins behind the picture of `view`, Hz: 122 Hz when the view lies inside the receiver's channel
+   * stream, else the wideband bins (1953 Hz at 8 MS/s). Null when the engine has no picture.
+   */
+  spectrumBinHz(view: { centerHz: number; spanHz: number }): number | null {
+    if (!this.spectrum_ || this.state_ !== 'running') {
+      return null;
+    }
+    const z = this.zoomFor_(view);
+
+    return z ? z.rateHz / z.dbfs.length : this.spectrumRateHz_ / this.spectrum_.length;
+  }
+
+  /** The zoom spectrum, when it is fresh and covers the whole view. */
+  private zoomFor_(view: { centerHz: number; spanHz: number }): typeof this.zoom_ {
+    const z = this.zoom_;
+    if (!z || this.deps_.now() - z.at > ZOOM_STALE_MS) {
+      return null;
+    }
+
+    return Math.abs(view.centerHz - z.centreHz) + view.spanHz / 2 <= z.usableHalfHz ? z : null;
+  }
+
+  // ---- control -----------------------------------------------------------------------------------------------------
+  /**
+   * Starts receiving. Call it from a user gesture: the browser needs one to ask for a HackRF the first time and to open
+   * the sound card. With `view` the hardware starts on the centre that view needs, so no retune follows the start.
+   */
+  async start(source: EngineSourceKind, over: Partial<EngineConfig> = {}, view?: { centerHz: number; spanHz: number }): Promise<void> {
+    if (this.state_ === 'starting' || this.state_ === 'stopping') {
+      return;
+    }
+    this.config_ = { ...this.config_, ...over, source };
+    // The test signal's stations are placed from the frequency asked for, wherever the hardware centre ends up
+    this.config_.testReferenceHz = this.config_.centerFrequencyHz;
+    if (view) {
+      this.config_.centerFrequencyHz = chooseCentre(view, this.config_.centerFrequencyHz, this.config_.sampleRateHz);
+    }
+    this.message_ = '';
+    // Opened here, inside the gesture; reception does not wait for it
+    void this.startAudio();
+    if (source === 'hackrf') {
+      try {
+        if (!(await this.deps_.requestHackrf())) {
+          return;
+        }
+      } catch (e) {
+        this.fail_(e instanceof Error ? e.message : String(e), false);
+
+        return;
+      }
+    }
+    this.wantRunning_ = true;
+    this.begin_();
+  }
+
+  stop(): void {
+    this.wantRunning_ = false;
+    this.clearRecovery_();
+    if (this.state_ === 'running' || this.state_ === 'starting') {
+      this.setState_('stopping');
+      this.send_({ type: 'stop' });
+    } else if (this.state_ !== 'stopping') {
+      this.spectrum_ = null;
+      this.setState_('idle');
+    }
+  }
+
+  /** Opens the sound card (first call, from a user gesture) and lets the receiver be heard. */
+  async startAudio(): Promise<boolean> {
+    this.audioWanted_ = true;
+    if (!this.audio_ && this.deps_.createAudio) {
+      this.audioStarting_ ??= this.deps_
+        .createAudio()
+        .then((a) => {
+          this.audio_ = a;
+          a.onStats((st) => this.onAudioStats_(st));
+          a.control({ type: 'volume', gain: this.volume_ });
+          this.attachAudio_();
+
+          return true;
+        })
+        .catch(() => false)
+        .finally(() => {
+          this.audioStarting_ = null;
+        });
+      await this.audioStarting_;
+    }
+    const ok = this.audio_ ? await this.audio_.resume().catch(() => false) : false;
+    if (this.vfo_) {
+      this.vfo_ = { ...this.vfo_, enabled: this.audioWanted_ && this.audio_ !== null };
+    }
+    this.sendVfo_();
+    this.changed_();
+
+    return ok;
+  }
+
+  /** Silences the receiver. The picture carries on. */
+  stopAudio(): void {
+    this.audioWanted_ = false;
+    if (this.vfo_) {
+      this.vfo_ = { ...this.vfo_, enabled: false };
+    }
+    this.sendVfo_();
+    this.changed_();
+  }
+
+  /** True while the receiver's audio is going to the sound card. */
+  get audioRunning(): boolean {
+    return this.audioWanted_ && this.audio_ !== null && this.audio_.running() && this.state_ === 'running';
+  }
+
+  setGain(lnaGainDb: number, vgaGainDb: number): void {
+    this.config_.lnaGainDb = lnaGainDb;
+    this.config_.vgaGainDb = vgaGainDb;
+    if (this.state_ === 'running') {
+      this.send_({ type: 'gain', lnaGainDb, vgaGainDb });
+    }
+    this.changed_();
+  }
+
+  diagnostics(): EngineDiagnostics {
+    const now = this.deps_.now();
+    const recent = (times: number[]): number => times.filter((t) => now - t <= 1000).length;
+    const observable = this.config_.source === 'hackrf' ? HACKRF_LOSS_OBSERVABILITY : TEST_SIGNAL_LOSS_OBSERVABILITY;
+
+    return {
+      state: this.state_,
+      message: this.message_,
+      info: this.info_,
+      dspVariant: this.dspVariant_,
+      continuity: this.ioContinuity_ ? summariseContinuity(this.ioContinuity_, this.dspStats_, this.config_.sampleRateHz, observable) : null,
+      dsp: this.dspStats_,
+      spectraPerSecond: recent(this.spectrumTimes_),
+      framesPerSecond: recent(this.frameTimes_),
+      longTasks: this.longTasks_,
+      longestTaskMs: this.longestTaskMs_,
+      recoveries: this.recoveries_,
+      vfo: this.vfo_,
+      audio: this.audioStats_,
+      audioOn: this.audioRunning,
+      latency: this.latency_,
+      discontinuities: this.discontinuities_.slice(),
+      discontinuitiesDropped: this.discontinuitiesDropped_,
+    };
+  }
+
+  dispose(): void {
+    this.wantRunning_ = false;
+    this.clearRecovery_();
+    this.longTaskObserver_?.disconnect();
+    this.longTaskObserver_ = null;
+    this.io_?.terminate();
+    this.dsp_?.terminate();
+    this.io_ = null;
+    this.dsp_ = null;
+    this.dspReady_ = null;
+    this.spectrum_ = null;
+    this.audio_?.close();
+    this.audio_ = null;
+    this.audioAttached_ = false;
+    this.vfoSent_ = '';
+    this.state_ = 'idle';
+  }
+
+  // ---- internals ---------------------------------------------------------------------------------------------------
+  private begin_(): void {
+    this.setState_('starting');
+    this.ensureWorkers_()
+      .then(() => {
+        if (!this.wantRunning_) {
+          this.setState_('idle');
+
+          return;
+        }
+        this.longTasks_ = 0;
+        this.longestTaskMs_ = 0;
+        this.discontinuities_ = [];
+        this.discontinuitiesDropped_ = 0;
+        this.marks_ = [];
+        this.latency_ = null;
+        this.audio_?.control({ type: 'reset-stats' });
+        this.watchLongTasks_();
+        this.attachAudio_();
+        this.vfoSent_ = '';
+        this.sendVfo_();
+        this.send_({ type: 'start', config: this.config_ });
+      })
+      .catch((e: unknown) => this.fail_(e instanceof Error ? e.message : String(e), false));
+  }
+
+  private ensureWorkers_(): Promise<void> {
+    if (this.dspReady_) {
+      return this.dspReady_;
+    }
+    const io = this.deps_.createIoWorker();
+    const dsp = this.deps_.createDspWorker();
+    this.io_ = io;
+    this.dsp_ = dsp;
+    const channel = new MessageChannel();
+    io.postMessage({ type: 'attach', port: channel.port1 } satisfies IoCommand, [channel.port1]);
+    dsp.postMessage({ type: 'attach', port: channel.port2 } satisfies DspCommand, [channel.port2]);
+    io.onmessage = (ev) => this.onIo_(ev.data as IoEvent);
+    io.onerror = (ev) => this.fail_(`The radio worker stopped: ${ev.message}`, false);
+    this.dspReady_ = new Promise<void>((resolve, reject) => {
+      dsp.onmessage = (ev) => {
+        const m = ev.data as DspEvent;
+        if (m.type === 'ready') {
+          this.dspVariant_ = m.variant;
+          resolve();
+        } else if (m.type === 'error') {
+          reject(new Error(`The signal processing engine could not start: ${m.message}`));
+          this.fail_(`Signal processing failed: ${m.message}`, false);
+        } else {
+          this.onDsp_(m);
+        }
+      };
+      dsp.onerror = (ev) => {
+        reject(new Error(`The signal processing worker stopped: ${ev.message}`));
+        this.fail_(`The signal processing worker stopped: ${ev.message}`, false);
+      };
+    });
+    dsp.postMessage({ type: 'init', wasmBaseUrl: this.deps_.wasmBaseUrl } satisfies DspCommand);
+    // A failed start must not leave a rejected promise behind for the next attempt
+    this.dspReady_.catch(() => {
+      this.io_?.terminate();
+      this.dsp_?.terminate();
+      this.io_ = null;
+      this.dsp_ = null;
+      this.dspReady_ = null;
+      this.audioAttached_ = false;
+      this.vfoSent_ = '';
+    });
+
+    return this.dspReady_;
+  }
+
+  private onIo_(m: IoEvent): void {
+    if (m.type === 'started') {
+      this.info_ = m.info;
+      this.config_.centerFrequencyHz = m.info.centerFrequencyHz;
+      this.spectrum_ = null;
+      this.clearRecovery_();
+      this.message_ = '';
+      this.setState_('running');
+    } else if (m.type === 'status') {
+      this.ioContinuity_ = m.continuity;
+      this.changed_();
+    } else if (m.type === 'retuned') {
+      this.config_.centerFrequencyHz = m.centerFrequencyHz;
+      this.retunePending_ = null;
+      if (this.info_) {
+        this.info_ = { ...this.info_, centerFrequencyHz: m.centerFrequencyHz };
+      }
+    } else if (m.type === 'discontinuity') {
+      const d = m.discontinuity;
+      this.discontinuities_.push(d);
+      if (this.discontinuities_.length > MAX_DISCONTINUITIES_KEPT) {
+        this.discontinuities_.shift();
+        this.discontinuitiesDropped_++;
+      }
+      if (d.cause !== 'start') {
+        this.marks_.push({ cause: d.cause, earliestMs: d.earliestMs, latestMs: d.latestMs, positionKnown: d.positionKnown });
+      }
+      this.changed_();
+    } else if (m.type === 'stopped') {
+      this.ioContinuity_ = m.continuity;
+      this.spectrum_ = null;
+      this.retunePending_ = null;
+      this.setState_('idle');
+    } else {
+      if (m.continuity) {
+        this.ioContinuity_ = m.continuity;
+      }
+      this.fail_(m.message, m.deviceGone);
+    }
+  }
+
+  private onDsp_(m: DspEvent): void {
+    if (m.type === 'spectrum') {
+      // A spectrum computed before a retune describes the old centre: it carries its own centre and rate
+      this.spectrum_ = m.dbfs;
+      this.spectrumCentreHz_ = m.centerFrequencyHz;
+      this.spectrumRateHz_ = m.sampleRateHz;
+      this.spectrumSeq_++;
+      this.stamp_(this.spectrumTimes_);
+    } else if (m.type === 'zoom-spectrum') {
+      this.zoom_ = { dbfs: m.dbfs, centreHz: m.centerFrequencyHz, rateHz: m.sampleRateHz, usableHalfHz: m.usableHalfHz, at: this.deps_.now() };
+    } else if (m.type === 'stats') {
+      this.dspStats_ = m.stats;
+    }
+  }
+
+  /** Hands the worklet's port to the DSP worker, once both exist. */
+  private attachAudio_(): void {
+    if (this.audioAttached_ || !this.audio_ || !this.dsp_) {
+      return;
+    }
+    this.audioAttached_ = true;
+    this.dsp_.postMessage({ type: 'audio-port', port: this.audio_.workerPort } satisfies DspCommand, [this.audio_.workerPort]);
+  }
+
+  private sendVfo_(): void {
+    if (!this.vfo_ || !this.dsp_) {
+      return;
+    }
+    const key = JSON.stringify(this.vfo_);
+    if (key !== this.vfoSent_) {
+      this.vfoSent_ = key;
+      this.dsp_.postMessage({ type: 'vfo', vfo: this.vfo_ } satisfies DspCommand);
+    }
+  }
+
+  private onAudioStats_(st: AudioStats): void {
+    this.audioStats_ = st;
+    if (this.audio_ && st.probe) {
+      this.latency_ = latencyFromProbe(st, this.audio_.outputTimestamp(), this.audio_.timeOriginMs(), this.dspStats_?.receiver.filterDelayMs ?? 0);
+    }
+  }
+
+  private fail_(message: string, deviceGone: boolean): void {
+    this.spectrum_ = null;
+    this.retunePending_ = null;
+    this.message_ = message;
+    if (this.wantRunning_ && this.config_.source === 'hackrf' && (deviceGone || this.state_ === 'running')) {
+      // The radio went away (or the stream broke) while it was meant to be running: wait for it and start again
+      this.setState_('lost');
+      this.startRecovery_();
+
+      return;
+    }
+    this.wantRunning_ = false;
+    this.setState_('error');
+  }
+
+  private startRecovery_(): void {
+    if (this.recoveryTimer_ !== null) {
+      return;
+    }
+    const attempt = (): void => {
+      if (!this.wantRunning_ || this.state_ !== 'lost') {
+        return;
+      }
+      const usb = usbApi();
+      void (usb ? usb.getDevices() : Promise.resolve([])).then((devices) => {
+        if (this.wantRunning_ && this.state_ === 'lost' && devices.some((d) => d.vendorId === HACKRF.vendorId && d.productId === HACKRF.productId)) {
+          this.recoveries_++;
+          this.begin_();
+        }
+      });
+    };
+    this.recoveryTimer_ = setInterval(attempt, RECOVERY_INTERVAL_MS);
+    usbApi()?.addEventListener('connect', attempt);
+  }
+
+  private clearRecovery_(): void {
+    if (this.recoveryTimer_ !== null) {
+      clearInterval(this.recoveryTimer_);
+    }
+    this.recoveryTimer_ = null;
+  }
+
+  private watchLongTasks_(): void {
+    if (this.longTaskObserver_ || typeof PerformanceObserver === 'undefined') {
+      return;
+    }
+    try {
+      this.longTaskObserver_ = new PerformanceObserver((list) => {
+        if (this.state_ !== 'running') {
+          return;
+        }
+        for (const e of list.getEntries()) {
+          this.longTasks_++;
+          this.longestTaskMs_ = Math.max(this.longestTaskMs_, e.duration);
+        }
+      });
+      this.longTaskObserver_.observe({ entryTypes: ['longtask'] });
+    } catch {
+      this.longTaskObserver_ = null;
+    }
+  }
+
+  private stamp_(times: number[]): void {
+    const now = this.deps_.now();
+    times.push(now);
+    while (times.length > 0 && now - times[0] > 1000) {
+      times.shift();
+    }
+  }
+
+  private send_(m: IoCommand): void {
+    this.io_?.postMessage(m);
+  }
+
+  private setState_(s: EngineState): void {
+    this.state_ = s;
+    this.changed_();
+  }
+
+  private changed_(): void {
+    for (const l of this.listeners_) {
+      l();
+    }
+  }
+}
+
+let shared: SdrEngine | null = null;
+
+/** The one engine of the page. */
+export function sdrEngine(): SdrEngine {
+  shared ??= new SdrEngine(browserDeps());
+
+  return shared;
+}

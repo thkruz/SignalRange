@@ -1,0 +1,331 @@
+/**
+ * Messages between the page, the I/O worker, the DSP worker and the audio worklet of the receiver engine (Phase 51).
+ *
+ * Threads:
+ *   page           draws, sends control messages, never touches samples
+ *   I/O worker     owns the radio (WebUSB) and hands each block of samples to the DSP worker
+ *   DSP worker     runs the rftk WebAssembly pipeline: wideband spectrum for the page, one channel through a demodulator
+ *   audio worklet  receives demodulated audio straight from the DSP worker and plays it at the sound card's own rate
+ *
+ * Sample blocks move between workers by transferring their buffer (no copy, no shared memory, so the application needs
+ * no cross-origin isolation). The DSP worker acknowledges every block; the I/O worker refuses new blocks while too many
+ * are unacknowledged and counts what it refused. Audio goes worker to worklet over its own port, so a busy, hidden or
+ * minimised page does not interrupt sound.
+ *
+ * Receive only. Nothing here can make a radio transmit.
+ */
+import type { DemodMode } from '@rftk/demod';
+
+export type EngineSourceKind = 'hackrf' | 'test-signal';
+
+export interface EngineConfig {
+  source: EngineSourceKind;
+  sampleRateHz: number;
+  centerFrequencyHz: number;
+  lnaGainDb: number;
+  vgaGainDb: number;
+  /** Bytes per USB bulk read. */
+  transferBytes: number;
+  /** USB bulk reads kept queued. */
+  transfersInFlight: number;
+  /** Test signal only: the frequency its stations are placed from. Defaults to the centre frequency. */
+  testReferenceHz?: number;
+}
+
+export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
+  source: 'hackrf',
+  sampleRateHz: 8_000_000,
+  centerFrequencyHz: 100_000_000,
+  lnaGainDb: 16,
+  vgaGainDb: 16,
+  transferBytes: 262_144,
+  transfersInFlight: 4,
+};
+
+/** Bins in the wideband spectrum the DSP worker posts. */
+export const SPECTRUM_FFT = 4096;
+
+/** Most blocks allowed to wait for the DSP worker before the I/O worker refuses new ones. */
+export const MAX_BLOCKS_WAITING = 8;
+
+/** Complex sample rate of the channel handed to the demodulator, Hz. The wideband rate must be a whole multiple. */
+export const CHANNEL_RATE_HZ = 500_000;
+/** Rate of demodulated audio leaving the DSP worker, Hz. The worklet resamples it to the sound card's rate. */
+export const AUDIO_RATE_HZ = 50_000;
+/** FFT length of the zoom spectrum taken from the channel stream: 122 Hz bins at 500 kHz. */
+export const ZOOM_FFT = 4096;
+
+// ---- stream breaks -------------------------------------------------------------------------------------------------
+
+/**
+ * Why the sample stream is not continuous at some point.
+ *
+ * - `start`             the first block of a session: nothing came before it
+ * - `hardware-overrun`  the radio reported that its own buffer overflowed (firmware counter). Learned up to one counter
+ *                       poll late, and the radio does not say where in the stream it happened
+ * - `application-loss`  this software dropped samples (the DSP worker was too far behind and a block was refused)
+ * - `transport`         a USB transfer failed or came back short
+ * - `retune`            the hardware centre frequency changed: samples before and after are different signals
+ * - `rate-change`       the hardware sample rate changed
+ * - `disconnect`        the radio went away
+ * - `source-stall`      the built-in test source fell behind its own clock and skipped ahead
+ */
+export type DiscontinuityCause = 'start' | 'hardware-overrun' | 'application-loss' | 'transport' | 'retune' | 'rate-change' | 'disconnect' | 'source-stall';
+
+/** How far `lostSamples` can be trusted. */
+export type LossSizeKind = 'exact' | 'upper-bound' | 'none' | 'unknown';
+
+/** One break in the sample stream, with everything that is known about it. Unknown is `null`, never zero. */
+export interface Discontinuity {
+  /** Counts up from 1 within a session. */
+  id: number;
+  cause: DiscontinuityCause;
+  /** When this software learned of it, ms since the epoch (this computer's clock). */
+  detectedAtMs: number;
+  /**
+   * The break lies between these two indices of the delivered stream (decimal strings: they exceed 2^53 in long
+   * sessions). Equal when the position is known exactly: the break is immediately before that sample.
+   */
+  firstSample: string;
+  lastSample: string;
+  /** The same interval by this computer's clock, ms since the epoch. `latestMs - earliestMs` is the timing uncertainty. */
+  earliestMs: number;
+  latestMs: number;
+  /** True when the break sits at a known block boundary, so processing state was reset there. */
+  positionKnown: boolean;
+  /** Samples missing from the stream at the break, as far as it is known. */
+  lostSamples: number | null;
+  lostSamplesKind: LossSizeKind;
+  /** Hardware centre before and after, for a retune. */
+  fromHz?: number;
+  toHz?: number;
+  /** Plain words for a log line. */
+  detail: string;
+}
+
+/** Breaks kept by the page for the display and for recordings. Older ones are dropped, and counted. */
+export const MAX_DISCONTINUITIES_KEPT = 512;
+
+/** What the I/O worker knows about lost samples. `null` always means "cannot be observed", never zero. */
+export interface IoContinuity {
+  /** Samples handed to the DSP worker, decimal string (exceeds 2^53 in long sessions). */
+  samplesDelivered: string;
+  /** Samples refused because the DSP worker was too far behind, decimal string. */
+  applicationLostSamples: string;
+  blocksSent: number;
+  blocksRefused: number;
+  /** Most blocks ever waiting for the DSP worker at once. */
+  maxBlocksWaiting: number;
+  /** Time from the first block to the latest, ms, by this computer's clock. */
+  elapsedMs: number;
+  /** Samples between the first block and the latest (excludes the first block itself). */
+  samplesSinceFirst: number;
+  transfers: number;
+  transportFailures: number;
+  shortTransfers: number;
+  countersSupported: boolean | null;
+  deviceOverrunEvents: number | null;
+  deviceLongestOverrunBytes: number | null;
+  deviceSentMinusHostBytes: number | null;
+  deviceError: number | null;
+  counterReadFailures: number;
+  /** Stream breaks by cause since the session started (the `start` break itself is not counted). */
+  breaks: Record<DiscontinuityCause, number>;
+}
+
+export const NO_BREAKS: Record<DiscontinuityCause, number> = {
+  start: 0,
+  'hardware-overrun': 0,
+  'application-loss': 0,
+  transport: 0,
+  retune: 0,
+  'rate-change': 0,
+  disconnect: 0,
+  'source-stall': 0,
+};
+
+export interface SourceInfo {
+  label: string;
+  board?: string;
+  firmware?: string;
+  sampleRateHz: number;
+  centerFrequencyHz: number;
+}
+
+export type IoCommand =
+  | { type: 'attach'; port: MessagePort }
+  | { type: 'start'; config: EngineConfig }
+  | { type: 'stop' }
+  | { type: 'retune'; centerFrequencyHz: number }
+  | { type: 'gain'; lnaGainDb: number; vgaGainDb: number };
+
+export type IoEvent =
+  | { type: 'started'; info: SourceInfo }
+  | { type: 'status'; continuity: IoContinuity }
+  | { type: 'stopped'; continuity: IoContinuity }
+  | { type: 'retuned'; centerFrequencyHz: number }
+  | { type: 'discontinuity'; discontinuity: Discontinuity }
+  | { type: 'failed'; message: string; deviceGone: boolean; continuity: IoContinuity | null };
+
+/** I/O worker to DSP worker. */
+export type BlockMessage =
+  | { type: 'reset'; sampleRateHz: number; centerFrequencyHz: number; newSession: boolean }
+  | { type: 'end' }
+  | {
+      type: 'block';
+      seq: number;
+      buffer: ArrayBuffer;
+      byteOffset: number;
+      bytes: number;
+      startSample: string;
+      /** When the block reached the I/O worker, ms since the epoch. Its last sample is at most this old. */
+      arrivedAtMs: number;
+      /**
+       * Breaks learned since the previous block. One with `positionKnown` sits immediately before this block's first
+       * sample; the others happened somewhere earlier and are carried for the record only.
+       */
+      breaks: Discontinuity[];
+    };
+
+/** DSP worker to I/O worker. */
+export interface BlockAck {
+  type: 'ack';
+  seq: number;
+}
+
+/** The one receiver channel: where it listens and how it demodulates. */
+export interface VfoSettings {
+  /** Absolute frequency, Hz. */
+  frequencyHz: number;
+  mode: DemodMode;
+  /** Channel bandwidth, Hz; null for the mode's default. */
+  bandwidthHz: number | null;
+  /** False silences the channel and stops its processing. */
+  enabled: boolean;
+}
+
+export type DspCommand =
+  | { type: 'attach'; port: MessagePort }
+  | { type: 'init'; wasmBaseUrl: string }
+  | { type: 'audio-port'; port: MessagePort | null }
+  | { type: 'vfo'; vfo: VfoSettings };
+
+/** Processing time of one stage per block, ms, since the session started. */
+export interface CostStats {
+  mean: number;
+  p95: number;
+  p99: number;
+  max: number;
+}
+
+export interface DspStats {
+  blocks: number;
+  /** Blocks that took longer to process than the signal time they hold. Late, not lost. */
+  lateBlocks: number;
+  msMean: number;
+  msMax: number;
+  /** Processing time over signal time, mean since start. */
+  fractionOfRealTime: number;
+  /** Signal time in one block, ms: divide a cost by this for its fraction of real time. */
+  blockSignalMs: number;
+  /** Whole block, then its parts. */
+  total: CostStats;
+  spectrum: CostStats;
+  channel: CostStats;
+  demod: CostStats;
+  spectraPosted: number;
+  /** Gaps between the sample indices of consecutive blocks that no break explained. */
+  indexGaps: number;
+  receiver: ChannelStatus;
+}
+
+export interface ChannelStatus {
+  /** True while the channel is producing audio. */
+  active: boolean;
+  /** Why it is not, in plain words; empty while active. */
+  reason: string;
+  mode: DemodMode | null;
+  bandwidthHz: number;
+  /** Centre of the fixed first conversion, Hz absolute. The channel is re-centred only when the tuning leaves its span. */
+  coarseHz: number;
+  /** Times the first conversion was rebuilt since the session started (each one restarts the channel filter). */
+  recentres: number;
+  /** Power in the channel filter, dB relative to full scale. */
+  powerDbfs: number;
+  /** Delay through the channel and demodulator filters, ms. */
+  filterDelayMs: number;
+  audioSamplesSent: number;
+}
+
+export type DspEvent =
+  | { type: 'ready'; variant: 'wasm' | 'wasm-simd' }
+  | { type: 'error'; message: string }
+  | { type: 'spectrum'; seq: number; dbfs: Float32Array; centerFrequencyHz: number; sampleRateHz: number; lastSample: string; atMs: number }
+  /**
+   * A finer spectrum of the band around the receiver's first conversion (the decimated channel stream), for views
+   * zoomed in past what the wideband bins can show. Valid within `usableHalfHz` of `centerFrequencyHz`: beyond that the
+   * channel filter has rolled off.
+   */
+  | { type: 'zoom-spectrum'; dbfs: Float32Array; centerFrequencyHz: number; sampleRateHz: number; usableHalfHz: number; atMs: number }
+  | { type: 'stats'; stats: DspStats };
+
+// ---- audio ---------------------------------------------------------------------------------------------------------
+
+/** DSP worker to audio worklet. */
+export type AudioMessage =
+  | {
+      type: 'audio';
+      /** Mono samples at `rateHz`; the buffer is transferred. */
+      samples: Float32Array;
+      rateHz: number;
+      /** When the radio block these samples came from reached this computer, ms since the epoch. */
+      arrivedAtMs: number;
+      /** Age of the oldest sample in that block when it arrived, ms (the block's own length). */
+      blockMs: number;
+      /** True when these samples do not follow the previous ones (retune, loss, mode change): fade, do not click. */
+      afterBreak: boolean;
+    }
+  | { type: 'flush' };
+
+/** Page to audio worklet. */
+export type AudioControl = { type: 'port'; port: MessagePort } | { type: 'volume'; gain: number } | { type: 'target'; targetMs: number } | { type: 'reset-stats' };
+
+/** Audio worklet to page, a few times a second. */
+export interface AudioStats {
+  type: 'stats';
+  /** Sound card rate, Hz. */
+  outputRateHz: number;
+  state: 'idle' | 'filling' | 'playing';
+  /** Audio waiting to be played, ms: now, and lowest, mean and highest since the previous report. */
+  occupancyMs: number;
+  occupancyMinMs: number;
+  occupancyMeanMs: number;
+  occupancyMaxMs: number;
+  targetMs: number;
+  /** Resampling correction in force, parts per million (positive plays faster to drain the buffer). */
+  correctionPpm: number;
+  /** Times the buffer ran dry while audio was expected, and times it overflowed and was trimmed. Application faults. */
+  underruns: number;
+  overruns: number;
+  /** Samples dropped by overflow trims. */
+  droppedSamples: number;
+  /** Output frames rendered with signal, and with silence because nothing was buffered. */
+  framesPlayed: number;
+  framesSilent: number;
+  /** Fades applied at stream breaks. */
+  breaksFaded: number;
+  /**
+   * Longest wait between consecutive audio blocks since the statistics were reset, ms: between their arrivals from the
+   * radio (a stall before this software), and between their arrivals at the audio buffer (on the sound card's clock,
+   * 2.7 ms steps). The second minus the first is delay added by processing and hand-off. A block is 16.4 ms.
+   */
+  sourceGapMaxMs: number;
+  arrivalGapMaxMs: number;
+  /**
+   * Latest latency probe: a block that arrived at `arrivedAtMs` started playing at context frame `playedAtFrame`.
+   * Null until one has played.
+   */
+  probe: { arrivedAtMs: number; blockMs: number; playedAtFrame: number } | null;
+  /** Context frame when this report was made. */
+  frame: number;
+}

@@ -7,7 +7,16 @@
  */
 import { DEFAULT_BANDWIDTH_HZ } from '@rftk/demod';
 import type { ContinuitySummary, LatencyEstimate } from './engine-math';
-import { chooseCentre, demodModeFor, HACKRF_LOSS_OBSERVABILITY, latencyFromProbe, mapSpectrum, summariseContinuity, TEST_SIGNAL_LOSS_OBSERVABILITY } from './engine-math';
+import {
+  chooseCentre,
+  demodModeFor,
+  HACKRF_LOSS_OBSERVABILITY,
+  latencyFromProbe,
+  mapSpectrum,
+  RTLSDR_LOSS_OBSERVABILITY,
+  summariseContinuity,
+  TEST_SIGNAL_LOSS_OBSERVABILITY,
+} from './engine-math';
 import { type ReceiveGains, snapGains } from './gains';
 import {
   type AudioControl,
@@ -33,6 +42,17 @@ import {
   type VfoSettings,
   ZOOM_FFT,
 } from './protocol';
+import {
+  capabilitiesFor,
+  clampSampleRate,
+  clampTuning,
+  detectRadioKind,
+  HACKRF_USB_ID,
+  type RadioKind,
+  RTLSDR_DEFAULT_TUNER_GAIN_DB,
+  radioIdentity,
+  SDR_USB_FILTERS,
+} from './radio-kinds';
 
 /** A zoom spectrum older than this is not drawn (the receiver stopped or moved). */
 const ZOOM_STALE_MS = 500;
@@ -92,17 +112,35 @@ export interface EngineDeps {
   wasmBaseUrl: string;
   /** Asks the browser for a HackRF when none is remembered. Must be called from a user gesture. */
   requestHackrf(): Promise<boolean>;
+  /** Asks the browser for any supported radio (HackRF or RTL-SDR) and says which one the user picked. Must be called from a user gesture. */
+  requestRadio?(): Promise<RadioPick | null>;
   /** Opens the sound card. Must be called from a user gesture. Absent where there is no audio (tests). */
   createAudio?(): Promise<EngineAudio>;
   now(): number;
 }
 
+/** The radio the user chose in the browser's chooser. */
+export interface RadioPick {
+  kind: RadioKind;
+  serialNumber?: string;
+  productName?: string;
+  /** What the UI calls it, for example "KerberosSDR tuner 2". */
+  label: string;
+}
+
+interface UsbDeviceInfo {
+  vendorId: number;
+  productId: number;
+  serialNumber?: string | null;
+  productName?: string | null;
+}
+
 interface UsbApi {
-  getDevices(): Promise<{ vendorId: number; productId: number }[]>;
-  requestDevice(o: { filters: { vendorId: number; productId: number }[] }): Promise<unknown>;
+  getDevices(): Promise<UsbDeviceInfo[]>;
+  requestDevice(o: { filters: { vendorId: number; productId: number }[] }): Promise<UsbDeviceInfo>;
   addEventListener(type: 'connect' | 'disconnect', fn: () => void): void;
 }
-const HACKRF = { vendorId: 0x1d50, productId: 0x6089 };
+const HACKRF = HACKRF_USB_ID;
 const usbApi = (): UsbApi | null => (typeof navigator === 'undefined' ? null : ((navigator as unknown as { usb?: UsbApi }).usb ?? null));
 
 export function webUsbAvailable(): boolean {
@@ -171,6 +209,24 @@ export function browserDeps(): EngineDeps {
         throw e;
       }
     },
+    requestRadio: async () => {
+      const usb = usbApi();
+      if (!usb) {
+        throw new Error('This browser cannot reach USB radios (use Chrome, Edge or Brave).');
+      }
+      try {
+        // Always ask: a KerberosSDR shows four tuners and only the user knows which antenna is on which
+        const d = await usb.requestDevice({ filters: [...SDR_USB_FILTERS] });
+        const kind = detectRadioKind(d);
+
+        return kind ? { kind, serialNumber: d.serialNumber ?? undefined, productName: d.productName ?? undefined, label: radioIdentity(d, kind) } : null;
+      } catch (e) {
+        if (e instanceof Error && e.name === 'NotFoundError') {
+          return null;
+        }
+        throw e;
+      }
+    },
     now: () => performance.now(),
   };
 }
@@ -220,6 +276,7 @@ export class SdrEngine implements MeasuredSource {
   private state_: EngineState = 'idle';
   private message_ = '';
   private config_: EngineConfig = { ...DEFAULT_ENGINE_CONFIG };
+  private picked_: RadioPick | null = null;
   private info_: SourceInfo | null = null;
   private dspVariant_: string | null = null;
   private dspReady_: Promise<void> | null = null;
@@ -313,9 +370,7 @@ export class SdrEngine implements MeasuredSource {
     if (this.state_ !== 'running' || this.retunePending_ !== null || nowMs - this.lastRetuneAt_ < RETUNE_INTERVAL_MS) {
       return;
     }
-    const chosen = chooseCentre(s.view, this.config_.centerFrequencyHz, this.config_.sampleRateHz);
-    // A real radio takes centres from 1 MHz to 6 GHz only; asking for one outside would repeat every interval
-    const want = this.config_.source === 'hackrf' ? clampRxCentreHz(chosen) : chosen;
+    const want = this.centreFor_(s.view);
     if (want !== this.config_.centerFrequencyHz) {
       this.lastRetuneAt_ = nowMs;
       this.retunePending_ = want;
@@ -395,20 +450,100 @@ export class SdrEngine implements MeasuredSource {
    * the sound card. With `view` the hardware starts on the centre that view needs, so no retune follows the start.
    */
   async start(source: EngineSourceKind, over: Partial<EngineConfig> = {}, view?: { centerHz: number; spanHz: number }): Promise<void> {
+    await this.start_(source, over, view, false);
+  }
+
+  /**
+   * Starts receiving from whichever supported radio the user picks in the browser's chooser (HackRF or RTL-SDR; a
+   * KerberosSDR lists its four tuners). Call it from a user gesture.
+   */
+  async startRadio(over: Partial<EngineConfig> = {}, view?: { centerHz: number; spanHz: number }): Promise<void> {
     if (this.state_ === 'starting' || this.state_ === 'stopping') {
       return;
+    }
+    if (!this.deps_.requestRadio) {
+      await this.start_('hackrf', over, view, false);
+
+      return;
+    }
+    let pick: RadioPick | null;
+    try {
+      pick = await this.deps_.requestRadio();
+    } catch (e) {
+      this.fail_(e instanceof Error ? e.message : String(e), false);
+
+      return;
+    }
+    if (!pick) {
+      return;
+    }
+    this.picked_ = pick;
+    await this.start_(pick.kind, { ...over, ...(pick.serialNumber ? { deviceSerial: pick.serialNumber } : {}) }, view, true);
+  }
+
+  /** The radio chosen by `startRadio`, or null. */
+  get pickedRadio(): RadioPick | null {
+    return this.picked_;
+  }
+
+  /** Sets the RTL-SDR tuner gain: one of the table steps in dB, or 'auto'. */
+  setTunerGain(tunerGainDb: number | 'auto'): void {
+    this.config_.tunerGainDb = tunerGainDb;
+    if (this.state_ === 'running' && this.config_.source === 'rtlsdr') {
+      this.send_({ type: 'tuner-gain', tunerGainDb });
+    }
+    this.changed_();
+  }
+
+  /** The kind of radio now configured, or null for the test signal. */
+  get radioKind(): RadioKind | null {
+    return this.config_.source === 'test-signal' ? null : this.config_.source;
+  }
+
+  private centreFor_(view: { centerHz: number; spanHz: number }): number {
+    const kind = this.radioKind;
+    const caps = kind ? capabilitiesFor(kind) : null;
+    const want = chooseCentre(view, this.config_.centerFrequencyHz, this.config_.sampleRateHz, caps?.usableFraction);
+
+    if (kind === 'rtlsdr') {
+      return clampTuning(kind, want);
+    }
+
+    // A HackRF takes centres from 1 MHz to 6 GHz only; asking for one outside would repeat every interval
+    return this.config_.source === 'hackrf' ? clampRxCentreHz(want) : want;
+  }
+
+  private async start_(source: EngineSourceKind, over: Partial<EngineConfig>, view: { centerHz: number; spanHz: number } | undefined, picked: boolean): Promise<void> {
+    if (this.state_ === 'starting' || this.state_ === 'stopping') {
+      return;
+    }
+    if (source === 'rtlsdr') {
+      // Defaults for an RTL-SDR; anything the caller passes wins
+      const caps = capabilitiesFor('rtlsdr');
+      this.config_ = { ...this.config_, sampleRateHz: caps.defaultSampleRateHz, tunerGainDb: RTLSDR_DEFAULT_TUNER_GAIN_DB, transferBytes: 262_144 };
+      if (over.sampleRateHz !== undefined) {
+        over = { ...over, sampleRateHz: clampSampleRate('rtlsdr', over.sampleRateHz) };
+      }
+    } else {
+      if (this.config_.source === 'rtlsdr') {
+        // Coming back from an RTL-SDR: its rate and serial mean nothing to the next source
+        const { deviceSerial: _serial, tunerGainDb: _gain, ppm: _ppm, ...rest } = this.config_;
+        this.config_ = { ...rest, sampleRateHz: DEFAULT_ENGINE_CONFIG.sampleRateHz };
+      }
+      if (source === 'hackrf') {
+        this.picked_ = null;
+      }
     }
     this.config_ = { ...this.config_, ...over, source };
     // The test signal's stations are placed from the frequency asked for, wherever the hardware centre ends up
     this.config_.testReferenceHz = this.config_.centerFrequencyHz;
     if (view) {
-      const chosen = chooseCentre(view, this.config_.centerFrequencyHz, this.config_.sampleRateHz);
-      this.config_.centerFrequencyHz = source === 'hackrf' ? clampRxCentreHz(chosen) : chosen;
+      this.config_.centerFrequencyHz = this.centreFor_(view);
     }
     this.message_ = '';
     // Opened here, inside the gesture; reception does not wait for it
     void this.startAudio();
-    if (source === 'hackrf') {
+    if (source === 'hackrf' && !picked) {
       try {
         if (!(await this.deps_.requestHackrf())) {
           return;
@@ -517,7 +652,7 @@ export class SdrEngine implements MeasuredSource {
   diagnostics(): EngineDiagnostics {
     const now = this.deps_.now();
     const recent = (times: number[]): number => times.filter((t) => now - t <= 1000).length;
-    const observable = this.config_.source === 'hackrf' ? HACKRF_LOSS_OBSERVABILITY : TEST_SIGNAL_LOSS_OBSERVABILITY;
+    const observable = this.config_.source === 'hackrf' ? HACKRF_LOSS_OBSERVABILITY : this.config_.source === 'rtlsdr' ? RTLSDR_LOSS_OBSERVABILITY : TEST_SIGNAL_LOSS_OBSERVABILITY;
 
     return {
       state: this.state_,
@@ -800,7 +935,7 @@ export class SdrEngine implements MeasuredSource {
     this.spectrum_ = null;
     this.retunePending_ = null;
     this.message_ = message;
-    if (this.wantRunning_ && this.config_.source === 'hackrf' && (deviceGone || this.state_ === 'running')) {
+    if (this.wantRunning_ && this.config_.source !== 'test-signal' && (deviceGone || this.state_ === 'running')) {
       // The radio went away (or the stream broke) while it was meant to be running: wait for it and start again
       this.setState_('lost');
       this.startRecovery_();
@@ -809,6 +944,12 @@ export class SdrEngine implements MeasuredSource {
     }
     this.wantRunning_ = false;
     this.setState_('error');
+  }
+
+  private isOurRadio_(d: UsbDeviceInfo): boolean {
+    const want = this.config_.source === 'test-signal' ? null : this.config_.source;
+
+    return want !== null && detectRadioKind(d) === want && (!this.config_.deviceSerial || d.serialNumber === this.config_.deviceSerial);
   }
 
   private startRecovery_(): void {
@@ -821,7 +962,7 @@ export class SdrEngine implements MeasuredSource {
       }
       const usb = usbApi();
       void (usb ? usb.getDevices() : Promise.resolve([])).then((devices) => {
-        if (this.wantRunning_ && this.state_ === 'lost' && devices.some((d) => d.vendorId === HACKRF.vendorId && d.productId === HACKRF.productId)) {
+        if (this.wantRunning_ && this.state_ === 'lost' && devices.some((d) => this.isOurRadio_(d))) {
           this.recoveries_++;
           this.begin_();
         }

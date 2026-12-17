@@ -1,16 +1,17 @@
 /**
  * @file real-radio-controls - The SDR program's controls for a real radio
  * @description A real SDR program lists the radios plugged into the computer. This block does that for the player's own
- * radio: pick a HackRF on USB, or play a recording made with one. While one is attached, the program's spectrum,
+ * radio: pick a HackRF or an RTL-SDR (a KerberosSDR tuner too) on USB, or play a recording made with one. While one is attached, the program's spectrum,
  * waterfall and audio come from it, and its tuning, filter, span and volume controls drive it. Receive only.
  *
  * Test ids: ham-real-radio, ham-real-connect, ham-real-recording, ham-real-recording-files, ham-real-disconnect,
- * ham-real-lna, ham-real-vga, ham-real-status.
+ * ham-real-lna, ham-real-vga, ham-real-tuner-gain, ham-real-status.
  */
 
+import { RTL_GAIN_STEPS_DB } from '@app/sdr/engine/radio-kinds';
 import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
-import { requestHackrf, webUsbAvailable } from './hackrf-radio';
+import { requestUsbRadio, webUsbAvailable } from './hackrf-radio';
 import { fileBytes, parseSigmfMeta, RecordingRadio } from './real-radio';
 import type { RealReceiver } from './real-receiver';
 
@@ -73,7 +74,7 @@ export function buildRealRadioControls(real: RealReceiver, o: { tunedHz: () => n
     () => {
       void (async () => {
         try {
-          const radio = await requestHackrf({ centerHz: o.tunedHz(), gain: real.gain });
+          const radio = await requestUsbRadio({ centerHz: o.tunedHz(), gain: real.gain });
           if (radio) await real.attach(radio);
         } catch (e) {
           o.say(e instanceof Error ? e.message : String(e), 'warning');
@@ -132,12 +133,22 @@ export function buildRealRadioControls(real: RealReceiver, o: { tunedHz: () => n
       (v) => void real.setGain({ ...real.gain, vgaDb: v })
     )
   );
+  // RTL-SDR: one tuner gain, a list of table steps plus Auto
+  const tunerSel = h('select', { class: 'form-select form-select-sm', 'aria-label': 'Tuner gain, dB' }) as HTMLSelectElement;
+  tunerSel.id = 'ham-real-tuner-gain';
+  tunerSel.setAttribute('data-testid', tunerSel.id);
+  tunerSel.append(h('option', { value: 'auto', text: 'Auto' }));
+  for (const v of RTL_GAIN_STEPS_DB) tunerSel.append(h('option', { value: String(v), text: `${v} dB` }));
+  tunerSel.value = String(real.gain.tunerDb ?? 'auto');
+  tunerSel.addEventListener('change', () => void real.setGain({ ...real.gain, tunerDb: tunerSel.value === 'auto' ? 'auto' : Number(tunerSel.value) }));
+  const tunerGain = h('div', { class: 'ham-real-gains' }, h('label', { class: 'ham-real-gain' }, h('span', { class: 'ham-sdr-tool-label', text: 'Tuner gain' }), tunerSel));
   const el = h(
     'div',
     { class: 'ham-real-radio', id: 'ham-real-radio', 'data-testid': 'ham-real-radio' },
     status,
     h('div', { class: 'ham-real-buttons' }, connect, play, disconnect),
     gains,
+    tunerGain,
     files
   );
   const sync = (): void => {
@@ -146,6 +157,7 @@ export function buildRealRadioControls(real: RealReceiver, o: { tunedHz: () => n
     play.hidden = radio !== null;
     disconnect.hidden = radio === null;
     gains.hidden = radio?.kind !== 'hackrf';
+    tunerGain.hidden = radio?.kind !== 'rtlsdr';
     if (!radio) {
       status.textContent =
         real.error ||

@@ -4,15 +4,16 @@
  * Receive only. The HackRF driver refuses every request outside its receive set.
  */
 import type { DspError, IqFrame } from '@rftk/dsp-types';
-import { HackrfWebusbSource, type UsbDeviceLike } from '@rftk/iq-hackrf';
+import { type HackrfContinuity, HackrfWebusbSource, type UsbDeviceLike } from '@rftk/iq-hackrf';
+import { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
 import { BreakLedger } from './breaks';
 import { type TestTone, testSignalBlock, testSignalTones } from './engine-math';
 import { snapGains } from './gains';
 import { type BlockAck, type BlockMessage, clampRxCentreHz, type EngineConfig, type IoCommand, type IoContinuity, type IoEvent, MAX_BLOCKS_WAITING } from './protocol';
+import { clampSampleRate, clampTuning, nearestTunerGainDb, type RadioKind, radioIdentity, usbIdsFor } from './radio-kinds';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 const post = (e: IoEvent): void => ctx.postMessage(e);
-const HACKRF = { vendorId: 0x1d50, productId: 0x6089 };
 const STATUS_MS = 500;
 const epochMs = (): number => performance.timeOrigin + performance.now();
 const ledger = new BreakLedger(epochMs);
@@ -20,14 +21,15 @@ const ledger = new BreakLedger(epochMs);
 let counterReadsSeen = 0;
 let overrunsSeen = 0;
 
+type UsbDevice = UsbDeviceLike & { vendorId: number; productId: number };
 interface UsbLike {
-  getDevices(): Promise<(UsbDeviceLike & { vendorId: number; productId: number })[]>;
+  getDevices(): Promise<UsbDevice[]>;
 }
 const usb = (): UsbLike | null => (navigator as unknown as { usb?: UsbLike }).usb ?? null;
 
 let dspPort: MessagePort | null = null;
 let config: EngineConfig | null = null;
-let hackrf: HackrfWebusbSource | null = null;
+let hackrf: HackrfWebusbSource | RtlsdrWebusbSource | null = null;
 let testTimer: ReturnType<typeof setTimeout> | null = null;
 let testTones: TestTone[] = [];
 let testTemplate: Int8Array | null = null;
@@ -120,7 +122,8 @@ function sendBlock(buffer: ArrayBuffer, byteOffset: number, bytes: number, start
 }
 
 function continuity(): IoContinuity {
-  const c = hackrf?.continuity;
+  // The RTL-SDR driver reports the same fields without the HackRF's device counters
+  const c = hackrf?.continuity as Partial<HackrfContinuity> | undefined;
 
   return {
     samplesDelivered: delivered.toString(),
@@ -145,7 +148,13 @@ function continuity(): IoContinuity {
 }
 
 function resetDsp(c: EngineConfig, newSession: boolean): void {
-  const msg: BlockMessage = { type: 'reset', sampleRateHz: c.sampleRateHz, centerFrequencyHz: c.centerFrequencyHz, newSession };
+  const msg: BlockMessage = {
+    type: 'reset',
+    sampleRateHz: c.sampleRateHz,
+    centerFrequencyHz: c.centerFrequencyHz,
+    newSession,
+    ...(c.source === 'rtlsdr' ? { format: 'cu8' as const } : {}),
+  };
   dspPort?.postMessage(msg);
 }
 
@@ -155,14 +164,17 @@ function endDsp(): void {
 }
 
 // ---- sources -----------------------------------------------------------------------------------------------------
-async function findHackrf(): Promise<UsbDeviceLike | null> {
+/** The radio of this kind the page has been allowed to use. With a serial, only that one (a KerberosSDR shows four). */
+async function findRadio(kind: RadioKind, serial?: string): Promise<UsbDeviceLike | null> {
   const u = usb();
   if (!u) {
     return null;
   }
   const devices = await u.getDevices();
+  const ids = usbIdsFor(kind);
+  const ofKind = devices.filter((d) => ids.some((i) => i.vendorId === d.vendorId && i.productId === d.productId));
 
-  return devices.find((d) => d.vendorId === HACKRF.vendorId && d.productId === HACKRF.productId) ?? null;
+  return (serial ? ofKind.find((d) => d.serialNumber === serial) : ofKind[0]) ?? null;
 }
 
 async function fail(message: string): Promise<void> {
@@ -182,9 +194,9 @@ async function fail(message: string): Promise<void> {
     /* the radio may already be gone */
   }
   let deviceGone = false;
-  if (config?.source === 'hackrf') {
+  if (config?.source === 'hackrf' || config?.source === 'rtlsdr') {
     try {
-      deviceGone = (await findHackrf()) === null;
+      deviceGone = (await findRadio(config.source, config.deviceSerial)) === null;
     } catch {
       deviceGone = true;
     }
@@ -193,15 +205,15 @@ async function fail(message: string): Promise<void> {
 }
 
 /** Turns what the driver reports with a frame into break records. */
-function noteDriverEvents(source: HackrfWebusbSource, f: IqFrame): void {
-  const c = source.continuity;
-  if (c.counterReads !== counterReadsSeen) {
-    counterReadsSeen = c.counterReads;
+function noteDriverEvents(source: HackrfWebusbSource | RtlsdrWebusbSource, f: IqFrame): void {
+  const c = source.continuity as Partial<HackrfContinuity>;
+  if ((c.counterReads ?? 0) !== counterReadsSeen) {
+    counterReadsSeen = c.counterReads ?? 0;
     ledger.pollMark(f.startSample);
   }
   const overruns = c.deviceOverrunEvents ?? 0;
   if (overruns > overrunsSeen) {
-    ledger.hardwareOverrun(overruns - overrunsSeen, c.deviceLongestOverrunBytes, f.startSample);
+    ledger.hardwareOverrun(overruns - overrunsSeen, c.deviceLongestOverrunBytes ?? null, f.startSample);
     overrunsSeen = overruns;
   }
   for (const e of f.events ?? []) {
@@ -219,7 +231,7 @@ function noteDriverEvents(source: HackrfWebusbSource, f: IqFrame): void {
 }
 
 async function startHackrf(c: EngineConfig): Promise<void> {
-  const device = await findHackrf();
+  const device = await findRadio('hackrf');
   if (!device) {
     throw new Error(usb() ? 'No HackRF is available to this page. Connect it and allow it in the browser.' : 'This browser cannot reach USB radios from a worker.');
   }
@@ -257,6 +269,46 @@ async function startHackrf(c: EngineConfig): Promise<void> {
       sampleRateHz: c.sampleRateHz,
       centerFrequencyHz: c.centerFrequencyHz,
     },
+  });
+}
+
+async function startRtlsdr(c: EngineConfig): Promise<void> {
+  const device = await findRadio('rtlsdr', c.deviceSerial);
+  if (!device) {
+    throw new Error(
+      usb()
+        ? `No ${c.deviceSerial ? `RTL-SDR with serial ${c.deviceSerial}` : 'RTL-SDR'} is available to this page. Connect it and allow it in the browser.`
+        : 'This browser cannot reach USB radios from a worker.'
+    );
+  }
+  const rate = c.sampleRateHz;
+  const centre = c.centerFrequencyHz;
+  const source = new RtlsdrWebusbSource(device, {
+    centerFrequencyHz: centre,
+    sampleRateHz: rate,
+    tunerGainDb: c.tunerGainDb ?? 'auto',
+    ppm: c.ppm ?? 0,
+    transferBytes: c.transferBytes,
+    transfersInFlight: c.transfersInFlight,
+  });
+  hackrf = source;
+  await source.start({
+    get pressure() {
+      return waiting() >= MAX_BLOCKS_WAITING ? ('full' as const) : ('ok' as const);
+    },
+    whenReady: async () => {},
+    fail: (e: DspError) => void fail(e.message),
+    push: (f: IqFrame) => {
+      const view = f.data as Uint8Array;
+      noteDriverEvents(source, f);
+      const ok = sendBlock(view.buffer as ArrayBuffer, view.byteOffset, f.count * 2, f.startSample);
+
+      return { accepted: ok ? f.count : 0, droppedSamples: ok ? 0n : BigInt(f.count) };
+    },
+  });
+  post({
+    type: 'started',
+    info: { label: radioIdentity(device, 'rtlsdr'), sampleRateHz: rate, centerFrequencyHz: centre },
   });
 }
 
@@ -304,14 +356,23 @@ function stopTimers(): void {
   statusTimer = null;
 }
 
-async function start(c: EngineConfig): Promise<void> {
+async function start(requested: EngineConfig): Promise<void> {
   if (running) {
     await stop(false);
   }
   // Whatever the page sent, the radio only ever gets legal receive gains
-  const g = snapGains({ lnaDb: c.lnaGainDb, vgaDb: c.vgaGainDb });
-  // The radio refuses a centre outside 1 MHz to 6 GHz: held to it here, so that a start never fails on the number
-  c = { ...c, lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb, ...(c.source === 'hackrf' ? { centerFrequencyHz: clampRxCentreHz(c.centerFrequencyHz) } : {}) };
+  const g = snapGains({ lnaDb: requested.lnaGainDb, vgaDb: requested.vgaGainDb });
+  // A radio refuses a centre or rate outside its range: held to it here, so that a start never fails on the number.
+  // The DSP is told the corrected values.
+  const c: EngineConfig = {
+    ...requested,
+    lnaGainDb: g.lnaDb,
+    vgaGainDb: g.vgaDb,
+    ...(requested.source === 'hackrf' ? { centerFrequencyHz: clampRxCentreHz(requested.centerFrequencyHz) } : {}),
+    ...(requested.source === 'rtlsdr'
+      ? { sampleRateHz: clampSampleRate('rtlsdr', requested.sampleRateHz), centerFrequencyHz: clampTuning('rtlsdr', requested.centerFrequencyHz) }
+      : {}),
+  };
   config = { ...c };
   resetCounters();
   resetDsp(c, true);
@@ -319,6 +380,8 @@ async function start(c: EngineConfig): Promise<void> {
   try {
     if (c.source === 'hackrf') {
       await startHackrf(c);
+    } else if (c.source === 'rtlsdr') {
+      await startRtlsdr(c);
     } else {
       startTestSignal(c);
     }
@@ -374,8 +437,11 @@ async function retune(requestedHz: number): Promise<void> {
     return;
   }
   // A real radio refuses a centre outside its range, and a refused retune would end the session: clamp instead
-  const hz = hackrf ? clampRxCentreHz(requestedHz) : requestedHz;
+  let hz = config.source === 'hackrf' ? clampRxCentreHz(requestedHz) : requestedHz;
   const fromHz = config.centerFrequencyHz;
+  if (config.source === 'rtlsdr') {
+    hz = clampTuning('rtlsdr', hz);
+  }
   config.centerFrequencyHz = hz;
   ledger.atNextBlock('retune', { lostSamples: 0, lostSamplesKind: 'none', fromHz, toHz: hz, detail: `The hardware was retuned from ${fromHz} Hz to ${hz} Hz.` });
   if (hackrf) {
@@ -412,7 +478,14 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
         const g = snapGains({ lnaDb: m.lnaGainDb, vgaDb: m.vgaGainDb }, { lnaDb: config.lnaGainDb, vgaDb: config.vgaGainDb });
         config.lnaGainDb = g.lnaDb;
         config.vgaGainDb = g.vgaDb;
-        await hackrf?.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
+        if (hackrf instanceof HackrfWebusbSource) {
+          await hackrf.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
+        }
+      } else if (m.type === 'tuner-gain' && running && config) {
+        config.tunerGainDb = m.tunerGainDb;
+        if (hackrf instanceof RtlsdrWebusbSource) {
+          await hackrf.setGain({ tunerGainDb: m.tunerGainDb === 'auto' ? 'auto' : nearestTunerGainDb(m.tunerGainDb) });
+        }
       }
     })
     .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));

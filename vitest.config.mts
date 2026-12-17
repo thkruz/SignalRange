@@ -102,6 +102,7 @@ export default defineConfig({
       '@rftk/iq-hackrf': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       '@rftk/rf-env': path.resolve(__dirname, './lib/rftk/packages/rf-env/src/index.ts'),
       '@rftk/dsp-wasm': path.resolve(__dirname, './lib/rftk/packages/dsp-wasm/src/index.ts'),
+      '@rftk/demod': path.resolve(__dirname, './lib/rftk/packages/demod/src/index.ts'),
       '@rftk': path.resolve(__dirname, './lib/rftk/src/index.ts'),
       '@engine': path.resolve(__dirname, './src/engine'),
       '@plugins-external': path.resolve(__dirname, './src/plugins-external'),

@@ -1,5 +1,14 @@
 import { type EngineAudio, type EngineDeps, SdrEngine } from '@app/sdr/engine/engine-client';
-import { chooseCentre, HACKRF_LOSS_OBSERVABILITY, mapSpectrum, summariseContinuity, testSignalBlock, testSignalTones } from '@app/sdr/engine/engine-math';
+import {
+  chooseCentre,
+  HACKRF_LOSS_OBSERVABILITY,
+  mapSpectrum,
+  summariseContinuity,
+  testSignalBlock,
+  testSignalTones,
+  USABLE_FRACTION,
+  wideSpans,
+} from '@app/sdr/engine/engine-math';
 import {
   type AudioControl,
   type AudioStats,
@@ -94,6 +103,69 @@ describe('chooseCentre', () => {
   });
   it('rounds to a kilohertz', () => {
     expect(chooseCentre({ centerHz: 146_520_250, spanHz: 6e6 }, 100e6, fs) % 1000).toBe(0);
+  });
+});
+
+describe('wideSpans', () => {
+  it('offers 4 MHz and the usable band at 8 MS/s', () => {
+    expect(wideSpans(8e6)).toEqual([
+      { hz: 4_000_000, full: false },
+      { hz: 6_720_000, full: true },
+    ]);
+  });
+  it('offers nothing without a sample rate and never more than the usable band', () => {
+    expect(wideSpans(0)).toEqual([]);
+    expect(wideSpans(Number.NaN)).toEqual([]);
+    for (const w of wideSpans(8e6)) {
+      expect(w.hz).toBeLessThanOrEqual(8e6 * USABLE_FRACTION);
+    }
+    // a 2 MS/s capture has nothing wider than the simulated radio's 2 MHz
+    expect(wideSpans(2e6)).toEqual([]);
+  });
+});
+
+describe('chooseCentre at wide spans', () => {
+  const fs = 8e6;
+  const full = wideSpans(fs)[1].hz;
+  it('keeps the centre for a full-span view on the hardware centre, with no spike offset', () => {
+    expect(chooseCentre({ centerHz: 100e6, spanHz: full }, 100e6, fs)).toBe(100e6);
+  });
+  it('does not retune again once a full-span view has been followed, even off the kilohertz grid', () => {
+    const view = { centerHz: 100_000_300, spanHz: full };
+    const c = chooseCentre(view, 100e6, fs);
+    expect(c).toBe(100_000_000);
+    expect(chooseCentre(view, c, fs)).toBe(c);
+    const moved = { centerHz: 101_500_000, spanHz: full };
+    const c2 = chooseCentre(moved, c, fs);
+    expect(c2).toBe(101_500_000);
+    expect(chooseCentre(moved, c2, fs)).toBe(c2);
+  });
+  it('retunes once per pan step at full span, then settles', () => {
+    let centre = 100e6;
+    let retunes = 0;
+    for (let i = 1; i <= 5; i++) {
+      const view = { centerHz: 100e6 + i * (full / 4), spanHz: full };
+      for (let k = 0; k < 3; k++) {
+        const want = chooseCentre(view, centre, fs);
+        if (want !== centre) {
+          retunes++;
+          centre = want;
+        }
+      }
+    }
+    expect(retunes).toBe(5);
+  });
+  it('tuning inside a full-span view does not move the hardware', () => {
+    // the view stays where it is while the tuned frequency moves about in it
+    const view = { centerHz: 100e6, spanHz: full };
+    for (const _ of [-3e6, -1e6, 0, 2e6, 3e6]) {
+      expect(chooseCentre(view, 100e6, fs)).toBe(100e6);
+    }
+  });
+  it('a 4 MHz view can drift 1.36 MHz either way without a retune, then retunes', () => {
+    expect(chooseCentre({ centerHz: 101.3e6, spanHz: 4e6 }, 100e6, fs)).toBe(100e6);
+    expect(chooseCentre({ centerHz: 98.7e6, spanHz: 4e6 }, 100e6, fs)).toBe(100e6);
+    expect(chooseCentre({ centerHz: 101.5e6, spanHz: 4e6 }, 100e6, fs)).toBe(101.5e6);
   });
 });
 

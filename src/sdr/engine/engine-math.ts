@@ -13,6 +13,30 @@ export const USABLE_FRACTION = 0.84;
 /** Views this narrow or narrower keep the hardware centre (and its leftover DC spike) outside the picture. */
 const OFFSET_TUNE_MAX_SPAN_HZ = 500_000;
 
+/** Display spans the bench offers beyond the simulated radio's 2 MHz while the engine runs: 4 MHz, then the usable band. */
+export const WIDE_SPAN_STEP_HZ = 4_000_000;
+
+/**
+ * Extra display spans for a captured band of `sampleRateHz`. "Full" is the usable band (`USABLE_FRACTION` of the sample
+ * rate, 6.72 MHz at 8 MS/s): beyond it the anti-alias filter rolls off and the picture would have blank or sagging edges.
+ * Empty when the rate is unknown. The 4 MHz step is left out when the usable band is not wider than it.
+ */
+export function wideSpans(sampleRateHz: number): { hz: number; full: boolean }[] {
+  if (!(sampleRateHz > 0)) {
+    return [];
+  }
+  const full = Math.floor((sampleRateHz * USABLE_FRACTION) / 1000) * 1000;
+  const out: { hz: number; full: boolean }[] = [];
+  if (WIDE_SPAN_STEP_HZ < full) {
+    out.push({ hz: WIDE_SPAN_STEP_HZ, full: false });
+  }
+  if (full > 2_000_000) {
+    out.push({ hz: full, full: true });
+  }
+
+  return out;
+}
+
 /**
  * Resample a spectrum onto a display. `dbfs` is in FFT order (DC at index 0). `out[b]` gets the mean linear power
  * (full scale = 1) of the FFT bins display bin `b` covers, for a display `spanHz` wide centred `viewOffsetHz` from the

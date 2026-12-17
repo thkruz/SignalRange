@@ -18,6 +18,7 @@
  */
 
 import { sdrEngine } from '@app/sdr/engine/engine-client';
+import { wideSpans } from '@app/sdr/engine/engine-math';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
 import { buildEngineControls, EngineAudioPort } from '../../hardware/engine-controls';
@@ -422,6 +423,35 @@ export class SdrApp {
 
       return { hz, b };
     });
+    // Wider spans exist only while the wideband engine runs: a real radio shows what it captures, the simulated one
+    // stops at SDR_SPAN_PRESETS. Buttons are rebuilt when the captured band changes and removed when the engine stops.
+    let wideKey = '';
+    let wideBtns: { hz: number; b: HTMLButtonElement }[] = [];
+    const syncWideSpans = (r: RadioSettings): void => {
+      const eng = sdrEngine();
+      const rate = eng.diagnostics().state === 'running' ? eng.config.sampleRateHz : 0;
+      const wide = wideSpans(rate);
+      const key = wide.map((w) => w.hz).join(',');
+      if (key !== wideKey) {
+        wideKey = key;
+        for (const x of wideBtns) x.b.remove();
+        wideBtns = wide.map((w) => {
+          const b = button(
+            tid('ham-sdr', id, 'span', w.hz),
+            w.full ? 'Full' : formatSpan(w.hz),
+            () => set({ spanHz: w.hz }),
+            'ham-sdr-tool',
+            w.full ? `Whole usable band, ${formatSpan(w.hz)}` : undefined
+          );
+          spans.append(b);
+
+          return { hz: w.hz, b };
+        });
+        if (wide.length === 0 && r.spanHz > SDR_SPAN_PRESETS[SDR_SPAN_PRESETS.length - 1]) {
+          set({ spanHz: SDR_SPAN_PRESETS[SDR_SPAN_PRESETS.length - 1] });
+        }
+      }
+    };
     const spanVal = h('span', { class: 'sdr-chip-val', 'data-testid': tid('ham-sdr', id, 'span-readout') });
     const pans = h(
       'div',
@@ -451,7 +481,8 @@ export class SdrApp {
         x.b.setAttribute('aria-pressed', String(inUse));
         x.b.disabled = shown !== r.filterHz;
       }
-      for (const x of spanBtns) {
+      syncWideSpans(r);
+      for (const x of [...spanBtns, ...wideBtns]) {
         x.b.classList.toggle('is-active', x.hz === r.spanHz);
         x.b.setAttribute('aria-pressed', String(x.hz === r.spanHz));
       }

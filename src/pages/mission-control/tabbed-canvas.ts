@@ -46,7 +46,6 @@ import { MissionOverviewTab } from '@app/pages/mission-control/tabs/mission-over
 import { PassScheduleTab } from '@app/pages/mission-control/tabs/pass-schedule-tab';
 import { RxAnalysisTab } from '@app/pages/mission-control/tabs/rx-analysis-tab';
 import { SatelliteDashboardTab } from '@app/pages/mission-control/tabs/satellite-dashboard-tab';
-import { SdrConsoleTab } from '@app/pages/mission-control/tabs/sdr-console-tab';
 import { SecurityConsoleTab } from '@app/pages/mission-control/tabs/security-console-tab';
 import { SiteTab } from '@app/pages/mission-control/tabs/site-tab';
 import { TelemetryTab } from '@app/pages/mission-control/tabs/telemetry-tab';
@@ -114,7 +113,6 @@ export class TabbedCanvas extends BaseElement {
     | SatelliteDashboardTab
     | MissionOverviewTab
     | PassScheduleTab
-    | SdrConsoleTab
     | HamSdrConsoleTab
     | HamStationTab
     | GeolocationTab
@@ -1459,7 +1457,7 @@ export class TabbedCanvas extends BaseElement {
     }
 
     const tabKey = `sdr-console-${this.selectedAssetId_}`;
-    let sdrTab = this.tabInstances_.get(tabKey) as SdrConsoleTab | HamSdrConsoleTab;
+    let sdrTab = this.tabInstances_.get(tabKey) as HamSdrConsoleTab;
 
     if (sdrTab && !document.contains(sdrTab.dom)) {
       sdrTab.dispose();
@@ -1469,7 +1467,16 @@ export class TabbedCanvas extends BaseElement {
 
     if (!sdrTab) {
       const ham = HamStationService.getInstance();
-      sdrTab = ham ? new HamSdrConsoleTab(ham.manager, 'canvas-content') : new SdrConsoleTab(groundStation, 'canvas-content');
+      if (!ham) {
+        content.innerHTML = html`
+          <div class="tab-content-placeholder">
+            <h3>SDR unavailable</h3>
+            <p>No ham station is set up for this scenario.</p>
+          </div>
+        `;
+        return;
+      }
+      sdrTab = new HamSdrConsoleTab(ham.manager, 'canvas-content');
       this.tabInstances_.set(tabKey, sdrTab);
     }
 

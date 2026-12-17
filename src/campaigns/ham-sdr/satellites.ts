@@ -37,49 +37,6 @@ export const backyardObserver: OrbitalObserver = {
   alt: 0.05 as Kilometers,
 };
 
-/** NOAA-style polar weather satellite with a 137 MHz APT downlink (RHCP) */
-export const wxsat19Satellite = new OrbitalSatellite(
-  'WXSAT-19',
-  63001,
-  [], // receive-only campaign: no uplink traffic
-  [], // downlinks defined in transponderConfigs
-  {
-    tle1: '1 63001U 27042A   27170.66666667  .00001000  00000-0  10000-3 0  9996' as TleLine1,
-    tle2: '2 63001  98.7000 242.0000 0010000  90.0000   6.0000 14.19000000123450' as TleLine2,
-    observer: backyardObserver,
-  },
-  {
-    rotation: 0 as Degrees,
-    ephemerisErrorAz: 0.1 as Degrees,
-    ephemerisErrorEl: 0.1 as Degrees,
-    transponderConfigs: [
-      {
-        id: 'APT',
-        uplinkCenterFrequency: 148e6 as RfFrequency, // unused command uplink slot
-        bandwidth: 34e3 as Hertz,
-        frequencyOffset: 0 as Hertz,
-        polarization: 'RHCP',
-        beacon: {
-          frequency: 137.1e6 as RfFrequency,
-          signalId: 'WXSAT-19-APT',
-          serverId: 1,
-          noradId: 63001,
-          power: 36 as dBm, // ~5 W APT transmitter + antenna gain
-          bandwidth: 34e3 as Hertz,
-          modulation: 'BPSK' as ModulationType,
-          fec: '1/2' as FECType,
-          polarization: 'RHCP',
-          feed: 'blue-1.mp4', // placeholder for APT weather imagery
-          isDegraded: false,
-          origin: SignalOrigin.TRANSMITTER,
-          noiseFloor: null,
-          gainInPath: 0 as dBi,
-        },
-      } as TransponderConfig,
-    ],
-  }
-);
-
 export const CUBEHOP1_TLE1 = '1 63002U 27042A   27170.66666667  .00001000  00000-0  10000-3 0  9997' as TleLine1;
 export const CUBEHOP1_TLE2 = '2 63002  97.5000  94.0000 0010000  90.0000 226.0000 14.90000000123456' as TleLine2;
 
@@ -138,53 +95,3 @@ const makeCubehop1Options = () => ({
  */
 export const makeCubehop1Satellite = (): OrbitalSatellite =>
   new OrbitalSatellite('CUBEHOP-1', 63002, [], [], { tle1: CUBEHOP1_TLE1, tle2: CUBEHOP1_TLE2, observer: backyardObserver }, makeCubehop1Options());
-
-/** Amateur FM cubesat with a 70cm downlink carrying SSTV frames (RHCP) */
-export const cubehop1Satellite = makeCubehop1Satellite();
-
-/** GPS Block III bird in MEO — L1 spread spectrum at its real EIRP, below the noise floor until despread */
-export const navstar77Satellite = new OrbitalSatellite(
-  'NAVSTAR-77',
-  63003,
-  [],
-  [],
-  {
-    tle1: '1 63003U 27042A   27170.66666667  .00001000  00000-0  10000-3 0  9998' as TleLine1,
-    tle2: '2 63003  55.0000  32.0000 0010000  90.0000 328.0000  2.00565000123455' as TleLine2,
-    observer: backyardObserver,
-  },
-  {
-    rotation: 0 as Degrees,
-    ephemerisErrorAz: 0.05 as Degrees,
-    ephemerisErrorEl: 0.05 as Degrees,
-    transponderConfigs: [
-      {
-        id: 'L1',
-        uplinkCenterFrequency: 2000e6 as RfFrequency, // unused
-        bandwidth: 2.046e6 as Hertz,
-        frequencyOffset: 0 as Hertz,
-        polarization: 'RHCP',
-        beacon: {
-          frequency: 1575.42e6 as RfFrequency,
-          signalId: 'NAVSTAR-77-L1',
-          serverId: 1,
-          noradId: 63003,
-          // Real GPS L1 C/A EIRP, about 27 dBW. It arrives near -128..-130 dBm
-          // at an isotropic antenna, below the thermal floor in 2 MHz; a GPS
-          // receiver sees it only after despreading (~43 dB of C/A processing
-          // gain). On the analyzer there is nothing to see - that is the lesson.
-          power: 57 as dBm,
-          bandwidth: 2.046e6 as Hertz,
-          modulation: 'null' as ModulationType, // spread spectrum: never "locks", only detected
-          fec: 'null' as FECType,
-          polarization: 'RHCP',
-          feed: '',
-          isDegraded: false,
-          origin: SignalOrigin.TRANSMITTER,
-          noiseFloor: null,
-          gainInPath: 0 as dBi,
-        },
-      } as TransponderConfig,
-    ],
-  }
-);

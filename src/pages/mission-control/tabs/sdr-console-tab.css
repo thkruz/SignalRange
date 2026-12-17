@@ -13,15 +13,6 @@
   font-size: 12px;
 }
 
-.sdr-window {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  border: 2px outset #6b7280;
-  background: #1a1d21;
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.4);
-}
-
 /* ── Title bar ─────────────────────────────────────────────────────────── */
 
 .sdr-titlebar {
@@ -36,11 +27,6 @@
   user-select: none;
 }
 
-.sdr-titlebar-buttons {
-  letter-spacing: 4px;
-  font-family: monospace;
-}
-
 /* ── Top bar: fake buttons, VFO digits, signal meter ───────────────────── */
 
 .sdr-topbar {
@@ -53,43 +39,6 @@
   border-bottom: 2px groove #4b5563;
 }
 
-.sdr-fakebtns {
-  display: flex;
-  gap: 4px;
-}
-
-.sdr-fakebtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 24px;
-  border: 2px outset #6b7280;
-  background: #374151;
-  color: #9ca3af;
-  font-size: 12px;
-  user-select: none;
-}
-
-.sdr-vfo-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.sdr-freq-digits {
-  display: flex;
-  align-items: baseline;
-  padding: 2px 10px;
-  border: 2px inset #6b7280;
-  background: #000;
-  font-family: 'Courier New', monospace;
-  font-size: 26px;
-  font-weight: bold;
-  color: #4ade80;
-  user-select: none;
-}
-
 .sdr-digit {
   cursor: ns-resize;
   padding: 0 1px;
@@ -99,8 +48,7 @@
   background: #14532d;
 }
 
-.sdr-digit.dim,
-.sdr-digit-sep.dim {
+.sdr-digit.dim {
   color: #1f3d2a;
 }
 
@@ -119,61 +67,9 @@
   border-style: inset;
 }
 
-.sdr-pol-btn.active {
-  border-style: inset;
-  background: #14532d;
-  color: #4ade80;
-}
-
 /* ── Transmit (S8+ rigs) ──────────────────────────────────────────────── */
-.sdr-tx-key.active {
-  border-style: inset;
-  background: #531414;
-  color: #f87171;
-}
-
-.sdr-lock.onair {
-  color: #f87171;
-  border-color: #f87171;
-}
-
-.sdr-meter-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.sdr-meter {
-  width: 120px;
-  height: 12px;
-  border: 2px inset #6b7280;
-  background: #000;
-}
-
-.sdr-meter-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, #16a34a, #eab308, #dc2626);
-  transition: width 0.2s linear;
-}
 
 /* ── Shared field styles ───────────────────────────────────────────────── */
-
-.sdr-label {
-  font-size: 10px;
-  color: #9ca3af;
-  text-transform: uppercase;
-}
-
-.sdr-readout {
-  font-family: 'Courier New', monospace;
-  color: #4ade80;
-}
-
-.sdr-adc-bad {
-  color: #eab308;
-}
 
 .sdr-lock {
   padding: 1px 6px;
@@ -219,33 +115,7 @@
   text-align: right;
 }
 
-.sdr-pol-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-}
-
 /* ── Body: left menu + right displays ──────────────────────────────────── */
-
-.sdr-body {
-  display: flex;
-  gap: 8px;
-  padding: 8px;
-  align-items: stretch;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.sdr-menu {
-  flex: 0 0 290px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 2px;
-}
 
 .sdr-section {
   border: 1px solid #3a3f4a;
@@ -266,130 +136,17 @@
   background: #343a44;
 }
 
-.sdr-section-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 6px;
-}
-
-.sdr-section.collapsed .sdr-section-body {
-  display: none;
-}
-
-.sdr-field-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sdr-field-row .sdr-label {
-  flex: 0 0 3.5rem;
-}
-
-.sdr-field-row .sdr-select {
-  flex: 1 1 auto;
-}
-
-.sdr-field-row input[type='range'] {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.sdr-stub-text {
-  color: #6b7280;
-  font-family: 'Courier New', monospace;
-  font-size: 10px;
-}
-
 /* ── Frequency manager (bookmarks) ─────────────────────────────────────── */
-
-.sdr-bookmark-list {
-  max-height: 130px;
-  overflow-y: auto;
-}
-
-.sdr-bookmark {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-  padding: 2px 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: #d1d5db;
-  font-family: 'Courier New', monospace;
-  font-size: 11px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sdr-bookmark:hover {
-  background: #14532d;
-  border-color: #1f7a2e;
-}
-
-.sdr-bookmark-freq {
-  color: #4ade80;
-}
 
 /* ── Rotator ───────────────────────────────────────────────────────────── */
 
-.sdr-rot-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  color: #9ca3af;
-  font-size: 11px;
-}
-
-.sdr-rot-fixed {
-  color: #6b7280;
-  font-family: 'Courier New', monospace;
-  font-size: 11px;
-  letter-spacing: 1px;
-}
-
 /* ── Decoder ───────────────────────────────────────────────────────────── */
-
-.sdr-decode-panel {
-  height: 180px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px inset #6b7280;
-  background: #000;
-  overflow: hidden;
-}
-
-.sdr-decode-nosignal {
-  font-family: 'Courier New', monospace;
-  color: #374151;
-  letter-spacing: 2px;
-}
-
-.sdr-decode-media {
-  max-width: 100%;
-  max-height: 100%;
-}
 
 /* ── Displays: spectrum, band plan, waterfall, VFO overlay ─────────────── */
 
 .sdr-display {
   flex: 1 1 auto;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.sdr-display-stack {
-  position: relative;
-  border: 2px inset #6b7280;
-  background: #000814;
-  cursor: crosshair;
-  flex: 1 1 auto;
-  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -413,72 +170,7 @@
   height: auto;
 }
 
-.sdr-bandplan {
-  position: relative;
-  flex: 0 0 16px;
-  height: 16px;
-  background: #0a0f18;
-  border-top: 1px solid #1f2530;
-  border-bottom: 1px solid #1f2530;
-  overflow: hidden;
-}
-
-.sdr-bandplan-seg {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(30, 96, 145, 0.55);
-  color: #cbe6ff;
-  font-size: 9px;
-  letter-spacing: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  border-left: 1px solid rgba(103, 232, 249, 0.4);
-  border-right: 1px solid rgba(103, 232, 249, 0.4);
-}
-
-.sdr-vfo-overlay {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: rgba(255, 255, 255, 0.08);
-  border-left: 1px solid rgba(255, 255, 255, 0.35);
-  border-right: 1px solid rgba(255, 255, 255, 0.35);
-  pointer-events: none;
-}
-
-.sdr-vfo-center {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-  background: rgba(255, 80, 80, 0.6);
-}
-
-.sdr-freq-scale {
-  display: flex;
-  justify-content: space-between;
-  padding: 2px 4px;
-  font-family: 'Courier New', monospace;
-  font-size: 10px;
-  color: #9ca3af;
-}
-
 /* ── Status bar ────────────────────────────────────────────────────────── */
-
-.sdr-statusbar {
-  display: flex;
-  justify-content: space-between;
-  padding: 3px 8px;
-  border-top: 2px groove #4b5563;
-  background: #2b2f36;
-  color: #6b7280;
-  font-size: 10px;
-}
 
 #sdr-status-tuning {
   font-family: 'Courier New', monospace;

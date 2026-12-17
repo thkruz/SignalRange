@@ -1,6 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { waitForQuizToAppear } from './simulation-helpers';
 import { advanceUntil, canBurst, hasTestClock, simAdvance } from './test-clock';
 
 /**
@@ -15,19 +14,6 @@ import { advanceUntil, canBurst, hasTestClock, simAdvance } from './test-clock';
  * pass, but never inside a maintain window - a jump leaps the Doppler, drops
  * the lock, and resets the window.
  */
-
-/** Answer a Riley status-check quiz and dismiss the feedback panel. */
-export async function answerRileyQuiz(page: Page, answerText: string): Promise<void> {
-  await waitForQuizToAppear(page);
-
-  const option = page.locator('.quiz-option-btn', { hasText: answerText });
-  await expect(option).toBeVisible({ timeout: 10000 });
-  await option.click();
-
-  const feedbackContinue = page.locator('#quiz-continue-btn');
-  await expect(feedbackContinue).toBeVisible({ timeout: 5000 });
-  await feedbackContinue.click();
-}
 
 /**
  * Skip the scenario clock forward (minutes) and let the sim settle. One clock
@@ -122,82 +108,7 @@ ${String(error)}`);
   }
 }
 
-/** Read the SDR console carrier-offset readout ("+4300 Hz"), NaN when idle. */
-export async function readOffsetHz(page: Page): Promise<number> {
-  const text = (await page.locator('#sdr-offset-readout').textContent()) ?? '';
-  return parseInt(text.replace(/[^\d+-]/gu, ''), 10);
-}
-
-/**
- * One operator correction: read the carrier offset and click the tune buttons
- * toward zero (coarse = 10 kHz, fine = 1 kHz). Positive offset = carrier
- * above the VFO = tune up (same sign convention the AFC loop uses).
- */
-export async function correctVfo(page: Page): Promise<void> {
-  const offsetHz = await readOffsetHz(page);
-  if (!Number.isFinite(offsetHz)) return;
-
-  const magnitude = Math.abs(offsetHz);
-  const up = offsetHz > 0;
-  const clicks: Array<{ id: string; n: number }> = [];
-  if (magnitude >= 10_000) {
-    clicks.push({ id: up ? '#sdr-tune-up-coarse' : '#sdr-tune-dn-coarse', n: Math.floor(magnitude / 10_000) });
-  }
-  const fineHz = magnitude % 10_000;
-  if (fineHz >= 1_500) {
-    clicks.push({ id: up ? '#sdr-tune-up-fine' : '#sdr-tune-dn-fine', n: Math.round(fineHz / 1_000) });
-  }
-  for (const { id, n } of clicks) {
-    for (let i = 0; i < n; i++) {
-      // DOM-dispatched click: the draggable checklist box (kept open so the
-      // ride loop can poll it) can float over the console and intercept
-      // pointer events; the tune buttons only need their click handler run.
-      await domClick(page, id);
-      await page.waitForTimeout(100);
-    }
-  }
-}
-
 /** Click via DOM dispatch, immune to overlapping draggable boxes. */
 export async function domClick(page: Page, selector: string): Promise<void> {
   await page.locator(selector).evaluate((el) => (el as HTMLElement).click());
-}
-
-/** Select a rotator target by NORAD id and engage TRACK on the SDR console. */
-export async function engageTrack(page: Page, noradId: string): Promise<void> {
-  const targetSelect = page.locator('#sdr-rot-target');
-  await expect(targetSelect).toBeVisible({ timeout: 10000 });
-  await targetSelect.selectOption({ value: noradId });
-  await page.locator('#sdr-rot-track').check();
-}
-
-/**
- * Ride the pass in real time until the named maintain-window objective
- * completes: correct the VFO each cycle, track whether lock was ever seen,
- * and stop as soon as the checklist flips. Returns whether lock was observed.
- */
-export async function rideUntilObjectiveComplete(
-  page: Page,
-  missionControl: MissionControlPage,
-  objectiveTitle: string,
-  opts: { maxMs?: number; correct?: boolean } = {}
-): Promise<boolean> {
-  const { maxMs = 220_000, correct = true } = opts;
-  await ensureChecklist(missionControl);
-
-  const lockIndicator = page.locator('#sdr-lock-indicator');
-  const deadline = Date.now() + maxMs;
-  let everLocked = false;
-  while (Date.now() < deadline) {
-    if (correct) await correctVfo(page);
-    const lockText = (await lockIndicator.textContent().catch(() => '')) ?? '';
-    everLocked ||= lockText.trim() === 'LOCKED';
-
-    const done = await objectiveItem(missionControl, objectiveTitle)
-      .evaluate((el) => el.classList.contains('completed'))
-      .catch(() => false);
-    if (done) return everLocked;
-    await simAdvance(page, 4000);
-  }
-  return everLocked;
 }

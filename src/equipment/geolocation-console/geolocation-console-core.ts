@@ -361,6 +361,11 @@ export class GeolocationConsoleCore {
       this.config_.fdoaSigmaHz,
       this.measurements_.length + 1
     );
+    if (!measurement) {
+      this.captureStatus_ = 'failed';
+      this.lastCaptureMessage_ = 'CORRELATOR FAULT - no valid downlink carrier for this uplink';
+      return;
+    }
 
     this.measurements_.push({
       measurement,

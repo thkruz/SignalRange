@@ -1,5 +1,5 @@
 import { Rng } from '@app/simulation/rng';
-import { SPEED_OF_LIGHT_M_PER_S } from '@rftk';
+import { type KinematicState, relayedFdoaHz, relayedTdoaS, type Vector3 } from '@rftk';
 /**
  * @file GeolocationService - Two-satellite TDOA/FDOA interference geolocation
  * @description Implements the adjacent-satellite geolocation technique used to
@@ -21,6 +21,7 @@ import { SPEED_OF_LIGHT_M_PER_S } from '@rftk';
  */
 
 import { OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
+import type { RfFrequency } from '@app/types';
 
 /** Geodetic ground point (WGS-84 degrees, altitude km above the ellipsoid) */
 export interface GeoPoint {
@@ -82,23 +83,20 @@ interface Ecef {
   z: number;
 }
 
-/** Cached satellite geometry for one measurement epoch */
+/** Cached satellite geometry for one measurement epoch: ECEF position and velocity */
 interface EpochGeometry {
-  primary: Ecef;
-  adjacent: Ecef;
-  primaryPlus: Ecef;
-  primaryMinus: Ecef;
-  adjacentPlus: Ecef;
-  adjacentMinus: Ecef;
+  primary: KinematicState;
+  adjacent: KinematicState;
 }
 
-const SPEED_OF_LIGHT_KM_S = SPEED_OF_LIGHT_M_PER_S / 1000;
+/** km to m */
+const M_PER_KM = 1000;
 /** WGS-84 semi-major axis, km */
 const WGS84_A_KM = 6378.137;
 /** WGS-84 first eccentricity squared */
 const WGS84_E2 = 6.69437999014e-3;
-/** Central-difference half step for FDOA range-rate, seconds */
-const FDOA_RATE_HALF_STEP_S = 30;
+/** Central-difference half step for satellite ECEF velocity, seconds */
+const SAT_VELOCITY_HALF_STEP_S = 30;
 /** Mean km per degree of latitude */
 const KM_PER_DEG_LAT = 111.32;
 /** 95% confidence scale for a 2-D Gaussian (sqrt of chi-square 2dof) */
@@ -133,12 +131,8 @@ export function greatCircleKm(a: GeoPoint, b: GeoPoint): number {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(s)));
 }
 
-function distanceKm(a: Ecef, b: Ecef): number {
-  const dx = a.x - b.x;
-  const dy = a.y - b.y;
-  const dz = a.z - b.z;
-
-  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+function toMeters(p: Ecef): Vector3 {
+  return [p.x * M_PER_KM, p.y * M_PER_KM, p.z * M_PER_KM];
 }
 
 /**
@@ -166,25 +160,41 @@ export class GeolocationService {
   predictTdoaS(candidate: GeoPoint, timestampMs: number): number {
     const geometry = this.geometryAt_(timestampMs);
 
-    return this.tdoaFor_(llaToEcef(candidate), geometry.primary, geometry.adjacent);
+    return this.tdoaFor_(llaToEcef(candidate), geometry);
   }
 
   /** Predicted FDOA (Hz) for a candidate emitter at the measurement epoch */
   predictFdoaHz(candidate: GeoPoint, timestampMs: number, carrierHz: number): number {
     const geometry = this.geometryAt_(timestampMs);
-    const emitterEcef = llaToEcef(candidate);
-    const tdoaPlus = this.tdoaFor_(emitterEcef, geometry.primaryPlus, geometry.adjacentPlus);
-    const tdoaMinus = this.tdoaFor_(emitterEcef, geometry.primaryMinus, geometry.adjacentMinus);
-    const tdoaRate = (tdoaPlus - tdoaMinus) / (2 * FDOA_RATE_HALF_STEP_S);
+    // Everything is in ECEF: emitter and station are fixed, satellites move.
+    const emitter: KinematicState = { positionM: toMeters(llaToEcef(candidate)), velocityMPerS: [0, 0, 0] };
+    const station: KinematicState = { positionM: toMeters(this.stationEcef_), velocityMPerS: [0, 0, 0] };
 
-    return -carrierHz * tdoaRate;
+    // The transponder translates the carrier: downlink = uplink - offset. No valid downlink carrier: no solution (NaN).
+    const downlinkCarrierHz = this.downlinkCarrierHz_(carrierHz);
+    if (downlinkCarrierHz === null) {
+      return Number.NaN;
+    }
+
+    return relayedFdoaHz({
+      uplinkCarrierHz: carrierHz,
+      downlinkCarrierHz,
+      emitter,
+      primarySat: geometry.primary,
+      adjacentSat: geometry.adjacent,
+      station,
+    });
   }
 
   /**
    * Synthesize a noisy measurement from the hidden truth position. Called by
    * the geolocation console when a capture integrates successfully.
    */
-  synthesizeMeasurement(truth: GeoPoint, timestampMs: number, carrierHz: number, tdoaSigmaS: number, fdoaSigmaHz: number, id: number): GeolocationMeasurement {
+  synthesizeMeasurement(truth: GeoPoint, timestampMs: number, carrierHz: number, tdoaSigmaS: number, fdoaSigmaHz: number, id: number): GeolocationMeasurement | null {
+    if (this.downlinkCarrierHz_(carrierHz) === null) {
+      return null; // no valid downlink carrier: no solution, as for the other invalid inputs
+    }
+
     return {
       id,
       timestampMs,
@@ -272,11 +282,39 @@ export class GeolocationService {
 
   // ── Internals ─────────────────────────────────────────────────────────────
 
-  private tdoaFor_(emitter: Ecef, primary: Ecef, adjacent: Ecef): number {
-    const primaryPathKm = distanceKm(emitter, primary) + distanceKm(primary, this.stationEcef_);
-    const adjacentPathKm = distanceKm(emitter, adjacent) + distanceKm(adjacent, this.stationEcef_);
+  private tdoaFor_(emitter: Ecef, geometry: EpochGeometry): number {
+    return relayedTdoaS({
+      emitterPositionM: toMeters(emitter),
+      primarySatPositionM: geometry.primary.positionM,
+      adjacentSatPositionM: geometry.adjacent.positionM,
+      stationPositionM: toMeters(this.stationEcef_),
+    });
+  }
 
-    return (primaryPathKm - adjacentPathKm) / SPEED_OF_LIGHT_KM_S;
+  /**
+   * Translation offset (Hz) of the primary satellite's transponder that takes
+   * this uplink carrier (downlink = uplink - offset); the legacy single offset
+   * when no transponder passband holds it.
+   */
+  /**
+   * Downlink carrier (Hz) for an uplink carrier, or null when none can be formed (invalid uplink, or the offset takes it
+   * to zero or below). Both satellites share the primary transponder's offset by design: rftk's relayedFdoaHz takes one
+   * downlink carrier for both relay legs, and all signal-hunter satellites use the same 2.225 GHz translation. Not
+   * handled: the transponder's polarization (transponderFor takes the first passband match).
+   */
+  private downlinkCarrierHz_(uplinkHz: number): number | null {
+    if (!Number.isFinite(uplinkHz) || uplinkHz <= 0) {
+      return null;
+    }
+    const downlink = uplinkHz - this.translationOffsetHz_(uplinkHz);
+
+    return Number.isFinite(downlink) && downlink > 0 ? downlink : null;
+  }
+
+  private translationOffsetHz_(uplinkHz: number): number {
+    const transponder = this.primary_.transponderFor(uplinkHz as RfFrequency, null);
+
+    return transponder ? transponder.frequencyOffset : this.primary_.getUplinkFromDownlink(0 as RfFrequency);
   }
 
   private geometryAt_(timestampMs: number): EpochGeometry {
@@ -285,18 +323,24 @@ export class GeolocationService {
       return cached;
     }
 
-    const stepMs = FDOA_RATE_HALF_STEP_S * 1000;
     const geometry: EpochGeometry = {
-      primary: GeolocationService.satEcefAt_(this.primary_, timestampMs),
-      adjacent: GeolocationService.satEcefAt_(this.adjacent_, timestampMs),
-      primaryPlus: GeolocationService.satEcefAt_(this.primary_, timestampMs + stepMs),
-      primaryMinus: GeolocationService.satEcefAt_(this.primary_, timestampMs - stepMs),
-      adjacentPlus: GeolocationService.satEcefAt_(this.adjacent_, timestampMs + stepMs),
-      adjacentMinus: GeolocationService.satEcefAt_(this.adjacent_, timestampMs - stepMs),
+      primary: this.kinematicsAt_(this.primary_, timestampMs),
+      adjacent: this.kinematicsAt_(this.adjacent_, timestampMs),
     };
     this.geometryCache_.set(timestampMs, geometry);
 
     return geometry;
+  }
+
+  /** ECEF position (m) and central-difference velocity (m/s) of a satellite */
+  private kinematicsAt_(satellite: OrbitalSatellite, timestampMs: number): KinematicState {
+    const stepMs = SAT_VELOCITY_HALF_STEP_S * 1000;
+    const position = toMeters(GeolocationService.satEcefAt_(satellite, timestampMs));
+    const plus = toMeters(GeolocationService.satEcefAt_(satellite, timestampMs + stepMs));
+    const minus = toMeters(GeolocationService.satEcefAt_(satellite, timestampMs - stepMs));
+    const span = 2 * SAT_VELOCITY_HALF_STEP_S;
+
+    return { positionM: position, velocityMPerS: [(plus[0] - minus[0]) / span, (plus[1] - minus[1]) / span, (plus[2] - minus[2]) / span] };
   }
 
   private static satEcefAt_(satellite: OrbitalSatellite, timestampMs: number): Ecef {

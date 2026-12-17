@@ -55,7 +55,8 @@ export const s06Station: HamStationConfig = {
       kind: 'coax',
       label: 'Long feed line (15 m)',
       location: 'bench',
-      coax: { type: 'rg8x', length: 15, unit: 'm', fault: { kind: 'crushed-coax', gammaMag: 0.55, extraLossDb: 1.5, dcShortOhm: 40 } },
+      // gammaMag 0.75: a lossless bump seen through 1.84 dB of cable each way (x0.654 round trip, with the 1.5 dB extra loss) reads SWR about 3 (2.7 antenna, 2.9 load)
+      coax: { type: 'rg8x', length: 15, unit: 'm', fault: { kind: 'crushed-coax', gammaMag: 0.75, extraLossDb: 1.5, dcShortOhm: 40 } },
       inspectNote: 'The jacket is intact for most of its length.',
     },
     { id: 'outdoor-ant', kind: 'antenna', label: 'Outdoor vertical', location: 'bench', antenna: { kind: 'quarter-wave-vertical' } },

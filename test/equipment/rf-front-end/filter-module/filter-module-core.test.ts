@@ -154,14 +154,15 @@ describe('IfFilterBankModuleCore', () => {
       const mockSignal: IfSignal = { frequency: 1405e6, bandwidth: 0 as Hertz, power: -40 as dBm, polarization: 'V', origin: SignalOrigin.LOW_NOISE_BLOCK, gainInPath: 0 };
       vi.spyOn(filterModule, 'inputSignals', 'get').mockReturnValue([mockSignal]);
 
-      // 20 MHz, order 6, centred 1425 MHz: the tone is two half-widths off, |H|^2 = 1 / (1 + 2^12)
+      // 20 MHz, order 6, centred 1425 MHz: |H|^2 = 1 / (1 + Omega^12), Omega = |f^2 - f0^2| / (B f) (rftk's exact band-pass
+      // mapping; the old linear-frequency form gave Omega = 2 for a tone 20 MHz off)
       filterModule.state.bandwidth = 20 as MHz;
       filterModule.state.order = 6;
       filterModule.state.centerFrequency = 1425 as MHz;
       filterModule.state.insertionLoss = 0;
       filterModule.update();
 
-      expect(filterModule.outputSignals[0].power).toBeCloseTo(-40 - 10 * Math.log10(1 + 2 ** 12), 9);
+      expect(filterModule.outputSignals[0].power).toBeCloseTo(-40 - 10 * Math.log10(1 + ((1425e6 ** 2 - 1405e6 ** 2) / (20e6 * 1405e6)) ** 12), 9);
     });
 
     it('should set correct signal origin', () => {

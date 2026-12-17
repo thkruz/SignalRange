@@ -9,9 +9,18 @@ import type { ScenarioData } from '@app/ScenarioData';
  * coax and antenna, all powered and connected, with the newer SDR program (SdrApp) on the laptop. There is no
  * mission, objective, dialog or gating. missionType 'Sandbox' keeps it out of campaign progress.
  *
+ * Receiver audio: the open-bench transmission (recorded Pine Ridge bulletin on 146.550 MHz FM) plays through the SDR
+ * program's StationSdrAudioPort, exactly as in the experiment; `settings.hamReceiverAudio` wires it (ham-sdr-console-tab.ts).
  * The bench comes from the open-bench station factory so the sandbox and the experiment cannot drift apart.
  * The factory returns new objects on every call.
  */
+function sandboxReceiverAudio(): NonNullable<ScenarioData['settings']['hamReceiverAudio']> {
+  const { transmission: t, receiver } = openBenchAntennas;
+  if (!t.recording) throw new Error('The open-bench transmission has no recording');
+
+  return { deviceId: receiver.deviceId, transmission: { emitterId: t.id, carrierHz: t.frequencyHz, recording: t.recording, schedule: t.schedule } };
+}
+
 export const hamSdrSandboxData: ScenarioData = {
   id: 'ham-sdr-sandbox',
   url: 'ham-sdr/scenarios/ham-sdr-sandbox',
@@ -35,5 +44,7 @@ export const hamSdrSandboxData: ScenarioData = {
     scenarioStartDate: openBenchAntennas.scenarioStartDate,
     scenarioStartWallTime: openBenchAntennas.scenarioStartWallTime,
     hamStation: openBenchAntennas.stationFactory(openBenchAntennas.defaultParams),
+    // The same bulletin and receiver the experiment plays, through the same audio port
+    hamReceiverAudio: sandboxReceiverAudio(),
   },
 };

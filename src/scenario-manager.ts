@@ -54,6 +54,7 @@ import { OMTModule } from '@app/equipment/rf-front-end/omt-module/omt-module';
 import { RFFrontEndState } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { Satellite } from '@app/equipment/satellite/satellite';
 import { Transmitter, TransmitterState } from '@app/equipment/transmitter/transmitter';
+import type { StationTransmission } from '@app/ham/audio/station-receiver-audio';
 import type { HamStationConfig } from '@app/ham/ham-station-config';
 import { Character, Emotion } from '@app/modal/character-enum';
 import { PreviousShiftLogEntry } from '@app/ops-log/ops-log-types';
@@ -93,6 +94,11 @@ export interface SimulationSettings {
   physicalPlant?: PlantConfig;
   /** Campaign 3 (ham-sdr) station manager config; absent = no ham station */
   hamStation?: HamStationConfig;
+  /**
+   * Receiver audio for a ham station scenario that has no experiment session (the Campaign 3 sandbox): the SDR program on
+   * `deviceId` plays this transmission through the same StationSdrAudioPort an experiment session uses. Absent = silent port.
+   */
+  hamReceiverAudio?: { deviceId: string; transmission: StationTransmission };
   /**
    * Engineering tab ids (e.g. 'rx-analysis', 'dashboard') a 'field' station may
    * show without the trainer unlock. Absent: the Site tab and plugin tabs only.

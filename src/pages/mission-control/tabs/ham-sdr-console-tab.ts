@@ -8,6 +8,7 @@ import { experimentControls } from '@app/ham/ui/experiment-controls';
 import { NullSdrAudioPort, type SdrAudioPort } from '@app/ham/ui/sdr/sdr-audio-port';
 import { StationSdrAudioPort } from '@app/ham/ui/sdr/station-audio-port';
 import { button, h } from '@app/ham/ui/ui-kit';
+import { ScenarioManager } from '@app/scenario-manager';
 import '@app/ham/ui/bench/bench.css';
 import './sdr-console-tab.css';
 import './ham-sdr-console-tab.css';
@@ -17,6 +18,18 @@ import './ham-sdr-console-tab.css';
  * receiver keeps playing while the learner works at the bench, and it ends with the session (reset, leave, new launch).
  */
 const sessionAudio_ = new WeakMap<ExperimentSession, StationSdrAudioPort>();
+
+/**
+ * Receiver audio for a scenario with no experiment session (the Campaign 3 sandbox, `settings.hamReceiverAudio`).
+ * Same lifetime rule as the session port: it outlives the SDR view and ends with the scenario (releaseScenarioReceiverAudio).
+ */
+let scenarioAudio_: { manager: HamStationManager; port: StationSdrAudioPort } | null = null;
+
+/** Stop the scenario's receiver audio and close its audio context (the scenario page is leaving) */
+export function releaseScenarioReceiverAudio(): void {
+  scenarioAudio_?.port.dispose();
+  scenarioAudio_ = null;
+}
 
 /** SkyWatcher workspace backed by the Technician station's actual USB receiver. */
 export class HamSdrConsoleTab {
@@ -126,6 +139,7 @@ export class HamSdrConsoleTab {
     const session = ExperimentSession.current();
     const def = session?.definition;
     const recording = def?.transmission.recording;
+    if (!session && HamStationService.getInstance()?.manager === this.manager_) return this.createScenarioAudioPort_();
     if (!session || !def || !recording || HamStationService.getInstance()?.manager !== this.manager_) return new NullSdrAudioPort();
     let port = sessionAudio_.get(session);
     if (!port || port.station !== this.manager_) {
@@ -144,6 +158,20 @@ export class HamSdrConsoleTab {
     this.sessionPort_ = port;
 
     return port;
+  }
+
+  /** Receiver audio the scenario declares for itself (sandbox); every other scenario keeps the silent port */
+  private createScenarioAudioPort_(): SdrAudioPort {
+    const spec = ScenarioManager.getInstance().settings.hamReceiverAudio;
+    if (!spec) return new NullSdrAudioPort();
+    if (!scenarioAudio_ || scenarioAudio_.manager !== this.manager_) {
+      scenarioAudio_?.port.dispose();
+      scenarioAudio_ = { manager: this.manager_, port: new StationSdrAudioPort(this.manager_, spec.deviceId, spec.transmission) };
+    }
+    scenarioAudio_.port.setOnChange(() => this.refresh_());
+    this.sessionPort_ = scenarioAudio_.port;
+
+    return scenarioAudio_.port;
   }
 
   private readonly refresh_ = (): void => {

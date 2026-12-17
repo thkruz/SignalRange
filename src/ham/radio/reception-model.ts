@@ -9,7 +9,7 @@
 import type { HamCapabilityProfile, HamMode, LocalPosition, OnAirEmission, RadioSettings, ReceptionImpairment, ReceptionResult } from '../ham-types';
 import { FM_VOICE_REFERENCE, fmVoiceIntelligibility } from './fm-voice';
 import { defaultNoiseFigureDb, linkLoss, noiseFloorDbm, polarizationMismatchDb, receivedPowerDbm } from './link-model';
-import { dbmToMw, effectiveNoiseFigureDb, mwToDbm, overloadRiseDb } from './noise-sources';
+import { dbmToMw, dbToPowerRatioSafe, effectiveNoiseFigureDb, mwToDbm, overloadRiseDb, powerRatioToDbSafe } from './noise-sources';
 import { rxTunedHz } from './radio-settings';
 import { emissionPowerFraction } from './spectrum-bins';
 
@@ -178,7 +178,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
     if (fmFamily) {
       passFraction = emissionPowerFraction(e, tunedHz - s.filterHz / 2, tunedHz + s.filterHz / 2);
     }
-    const inFilterDbm = passFraction > 0 ? rssiDbm + 10 * Math.log10(passFraction) : -200;
+    const inFilterDbm = passFraction > 0 ? rssiDbm + powerRatioToDbSafe(passFraction) : -200;
 
     return { e, rssiDbm, offsetHz, fmFamily, passFraction, inFilterDbm };
   });
@@ -198,7 +198,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
   // External (RFI plus desense) rise over the floor in use, for the interference flag
   const rfiRise = combinedFloorDbm(s.filterHz, nf, env.rfiNoiseDbm, [env.noiseRiseDb ?? 0]) - noiseFloorDbm(s.filterHz, nf);
 
-  const noiseDensityDbmHz = floorDbm - 10 * Math.log10(Math.max(s.filterHz, 1));
+  const noiseDensityDbmHz = floorDbm - powerRatioToDbSafe(Math.max(s.filterHz, 1));
   // Less than 0.1 percent of the power inside the filter (-30 dB) counts as outside the passband
   const inPassband = levels.map((l) => l.passFraction >= 1e-3);
   const threshold = squelchThresholdDbm(s.squelch);
@@ -373,14 +373,14 @@ export function revealTranscript(text: string, intelligibility: number, seed: nu
  * N_rx = kT0B F at the noise figure in use. Rises are never summed in dB.
  */
 export function combinedFloorDbm(bandwidthHz: number, noiseFigureDb: number, rfiNoiseDbm: number | undefined, risesDb: readonly number[]): number {
-  const rxMw = 10 ** (noiseFloorDbm(bandwidthHz, noiseFigureDb) / 10);
+  const rxMw = dbmToMw(noiseFloorDbm(bandwidthHz, noiseFigureDb));
   let totalMw = rxMw;
   for (const r of risesDb) {
-    totalMw += rxMw * (10 ** (r / 10) - 1);
+    totalMw += rxMw * (dbToPowerRatioSafe(r) - 1);
   }
   if (rfiNoiseDbm !== undefined && Number.isFinite(rfiNoiseDbm)) {
-    totalMw += 10 ** (rfiNoiseDbm / 10);
+    totalMw += dbmToMw(rfiNoiseDbm);
   }
 
-  return 10 * Math.log10(totalMw);
+  return mwToDbm(totalMw);
 }

@@ -9,6 +9,7 @@
 import { checkTransmitPrivilege, type LicenseClass, occupiedBandwidthHz } from '../ham-privileges';
 import { canTransmitHardware } from '../ham-profiles';
 import type { EmissionPayload, HamCapabilityProfile, HamMode, LocalPosition, OnAirEmission, RadioSettings, TxAttempt, TxIntent } from '../ham-types';
+import { txPowerDbm } from './noise-sources';
 import { effectiveSettings, txFrequencyMHz } from './radio-settings';
 
 /** What the RF path tells the transmit gate about the antenna side */
@@ -77,7 +78,7 @@ export function attemptTransmit(input: TxInput): TxResult {
   }
 
   const a = input.antenna;
-  const erpDbm = 10 * Math.log10(Math.max(settings.txPowerW, 1e-6) * 1000) + a.gainDb - a.feedLossDb - a.mismatchLossDb;
+  const erpDbm = txPowerDbm(settings.txPowerW) + a.gainDb - a.feedLossDb - a.mismatchLossDb;
   const dmrCh = mode === 'DMR' && eff.activeDmrChannel !== null ? eff.codeplug[eff.activeDmrChannel] : undefined;
 
   const emission: OnAirEmission = {

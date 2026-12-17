@@ -17,7 +17,7 @@
  * signal-model choice rftk does not port), the zero-bandwidth guards, and the
  * 200 dB skirt clamp in the filter module (DEV-FILT-01).
  */
-import { butterworthBandpassPowerRatio, prepareButterworthBandpass } from '@rftk';
+import { butterworthBandpassPowerRatio, powerRatioToDb, prepareButterworthBandpass } from '@rftk';
 import { notchPowerRatio, prepareNotch } from '../../simulation/legacy-filters';
 
 /** Carrier spectral roll-off (DVB-S2 0.2; the analyzer and the modem use the same) */
@@ -104,5 +104,5 @@ export function notchPower(f: number, centreHz: number, bandwidthHz: number, dep
 
 /** Loss in dB for a transmission fraction (0 → +Infinity). */
 export function transmissionLossDb(t: number): number {
-  return t > 0 ? -10 * Math.log10(t) : Number.POSITIVE_INFINITY;
+  return t > 0 ? -powerRatioToDb(t) : Number.POSITIVE_INFINITY;
 }

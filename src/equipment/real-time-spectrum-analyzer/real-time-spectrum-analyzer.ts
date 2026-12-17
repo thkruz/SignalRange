@@ -16,7 +16,7 @@ import { findPeakPlateau } from './peak-plateau';
 import './real-time-spectrum-analyzer.css';
 import { SpectralDensityPlot } from '@app/equipment/real-time-spectrum-analyzer/rtsa-screen/spectral-density-plot';
 import { WaterfallDisplay } from '@app/equipment/real-time-spectrum-analyzer/rtsa-screen/waterfall-display';
-import { analyzerNoiseFloorDbm, GAUSSIAN_RBW_ENBW_FACTOR, gaussianRbwNoiseBandwidthHz } from '@rftk';
+import { analyzerNoiseFloorDbm, dbToPowerRatio, GAUSSIAN_RBW_ENBW_FACTOR, gaussianRbwNoiseBandwidthHz, powerRatioToDb } from '@rftk';
 import { SpectrumDataProcessor } from './spectrum-data-processor';
 
 /** Noise bandwidth of a Gaussian RBW filter relative to its -3 dB width (rftk) */
@@ -570,18 +570,18 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
       const { noiseFloorNoGain } = spm.getNoiseFloorAt(tapPoint, enbw);
       const line = noiseFloorNoGain + spm.getTotalGainTo(tapPoint);
       if (Number.isFinite(line)) {
-        lineMw += 10 ** (line / 10);
+        lineMw += dbToPowerRatio(line);
       }
     }
-    const totalMw = 10 ** (instrumentDbm / 10) + lineMw;
+    const totalMw = dbToPowerRatio(instrumentDbm) + lineMw;
 
     // NOTE: signals are deliberately NOT clamped to the RBW. RBW sets the
     // display resolution and noise floor, not a signal's occupied bandwidth —
     // a 2 MHz signal viewed with a 30 kHz RBW still spans 2 MHz on screen.
     // (The data processor convolves each signal with the RBW filter.)
 
-    this.state.noiseFloorNoGain = 10 * Math.log10(totalMw);
-    this.lineNoiseDbm = lineMw > 0 ? 10 * Math.log10(lineMw) : Number.NEGATIVE_INFINITY;
+    this.state.noiseFloorNoGain = powerRatioToDb(totalMw);
+    this.lineNoiseDbm = lineMw > 0 ? powerRatioToDb(lineMw) : Number.NEGATIVE_INFINITY;
     this.state.isSkipLnaGainDuringDraw = true;
 
     return signals;
@@ -718,7 +718,7 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
   private displayedNoiseFloorDbm_(): number {
     const lastEnbw = this.lastEnbwHz_ > 0 ? this.lastEnbwHz_ : this.noiseBandwidthHz;
 
-    return this.noiseFloorAndGain + 10 * Math.log10(this.noiseBandwidthHz / lastEnbw);
+    return this.noiseFloorAndGain + powerRatioToDb(this.noiseBandwidthHz / lastEnbw);
   }
 
   /** Noise bandwidth the last noise floor was computed in, Hz */

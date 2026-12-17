@@ -1,3 +1,4 @@
+import { wattsToDbm } from '@rftk';
 /**
  * @file ObjectivesManager - Monitors and validates scenario objectives
  * @description Tracks student progress through scenario objectives by evaluating
@@ -2825,7 +2826,8 @@ export class ObjectivesManager {
         // minOutputPower is specified in watts for intuitive scenario authoring
         // Convert watts to dBm for comparison: P(dBm) = 10 * log10(P(W) * 1000)
         const minPowerWatts = condition.params.minOutputPower;
-        const minPowerDbm = 10 * Math.log10(minPowerWatts * 1000);
+        // rftk throws on negative/non-finite watts; keep the local result (NaN never satisfies the comparison)
+        const minPowerDbm = Number.isFinite(minPowerWatts) && minPowerWatts >= 0 ? wattsToDbm(minPowerWatts) : 10 * Math.log10(minPowerWatts * 1000);
         return this.evaluateEquipment_(gs.rfFrontEnds, condition.params, (rfFrontEnd) => {
           const hpaState = rfFrontEnd.hpaModule.state;
           this.observe_(hpaState.outputPower);

@@ -11,6 +11,7 @@
 
 import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
 import type { HamContactRecord, LocalPosition, OnAirEmission, TxIntent } from '../ham-types';
+import { powerRatioToDbSafe } from '../radio/db-convert';
 import { clone, distanceKm, Outbox, type OutboxState, sameCall } from './ops-common';
 
 export type TenMetreCondition = 'open' | 'marginal' | 'closed';
@@ -127,7 +128,7 @@ export class HfPropagation {
   evaluate(e: OnAirEmission, st: HfStationConfig, nowS: number): HfEvaluation {
     const km = distanceKm(this.player_(), st.position);
     const { lossDb, condition } = this.pathLossDb(km, e.freqHz, nowS, st.freqMHz);
-    const noise = NOISE_FLOOR_DBM + 10 * Math.log10(Math.max(e.bandwidthHz, 100) / 2400);
+    const noise = NOISE_FLOOR_DBM + powerRatioToDbSafe(Math.max(e.bandwidthHz, 100) / 2400);
     const snrDb = e.erpDbm - lossDb - noise;
     const base = { snrDb, pathLossDb: lossDb, condition };
     if (e.mode !== 'USB') return { ...base, decoded: false, reason: 'wrong-mode' };

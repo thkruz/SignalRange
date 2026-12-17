@@ -30,11 +30,19 @@
  */
 
 import { type AmplifierModel, carrierToIm3Db, rappSmoothnessForGap } from '@app/equipment/rf-front-end/amplifier-models';
-import { BOLTZMANN_DBM_PER_K_HZ } from '@app/simulation/noise-model';
-import { combineCarrierToNoiseDb, inputBackoffFromLinearInterceptForOutputBackoffDb, inputBackoffFromSaturationForOutputBackoffDb, outputBackoffFromSaturationDb } from '@rftk';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
+import {
+  BOLTZMANN_DBW_PER_K_HZ,
+  combineCarrierToNoiseDb,
+  fluxDensityToIsotropicPowerDbw,
+  inputBackoffFromLinearInterceptForOutputBackoffDb,
+  inputBackoffFromSaturationForOutputBackoffDb,
+  isotropicPowerToFluxDensityDbwPerM2,
+  outputBackoffFromSaturationDb,
+  powerRatioToDb,
+} from '@rftk';
 
 /** Speed of light, m/s */
-const C_M_S = 299_792_458;
 
 export type TransponderAmplifier = 'twta' | 'sspa';
 
@@ -111,26 +119,19 @@ export interface TransponderOperatingPoint {
   carriers: RelayedCarrier[];
 }
 
-/** Isotropic effective aperture λ²/4π at a frequency, dB(m²) */
-export function isotropicApertureDbM2(frequencyHz: number): number {
-  const lambda = C_M_S / frequencyHz;
-
-  return 10 * Math.log10((lambda * lambda) / (4 * Math.PI));
-}
-
 /** Flux density (dBW/m²) to the isotropic received power it produces (dBm) */
 export function fluxToIsoPowerDbm(fluxDbwM2: number, frequencyHz: number): number {
-  return fluxDbwM2 + isotropicApertureDbM2(frequencyHz) + 30;
+  return fluxDensityToIsotropicPowerDbw({ fluxDensityDbwPerM2: fluxDbwM2, frequencyHz }) + 30;
 }
 
 /** Isotropic received power (dBm) to flux density (dBW/m²) */
 export function isoPowerToFluxDbwM2(isoPowerDbm: number, frequencyHz: number): number {
-  return isoPowerDbm - 30 - isotropicApertureDbM2(frequencyHz);
+  return isotropicPowerToFluxDensityDbwPerM2({ isotropicPowerDbw: isoPowerDbm - 30, frequencyHz });
 }
 
 /** Uplink thermal noise density referred to the isotropic plane, dBm/Hz: k / (G/T) */
 export function uplinkNoiseDensityDbmHz(gOverTDbK: number): number {
-  return BOLTZMANN_DBM_PER_K_HZ - gOverTDbK;
+  return BOLTZMANN_DBW_PER_K_HZ + 30 - gOverTDbK;
 }
 
 /**
@@ -138,7 +139,7 @@ export function uplinkNoiseDensityDbmHz(gOverTDbK: number): number {
  * output 0 dB for the TWTA (Saleh peak), and the SSPA's small-signal line
  * meets Psat at input 0 dB (Rapp, P1dB 1.5 dB under Psat, a typical SSPA).
  */
-const TWTA_NORMALISED: AmplifierModel = { kind: 'saleh', gainDb: 10 * Math.log10(4), psatDbm: 0, smoothness: 1 };
+const TWTA_NORMALISED: AmplifierModel = { kind: 'saleh', gainDb: powerRatioToDb(4), psatDbm: 0, smoothness: 1 };
 const SSPA_NORMALISED: AmplifierModel = { kind: 'rapp', gainDb: 0, psatDbm: 0, smoothness: rappSmoothnessForGap(1.5) };
 
 function normalisedModel(amplifier: TransponderAmplifier): AmplifierModel {
@@ -182,8 +183,8 @@ export function carrierToIm3AtIboDb(amplifier: TransponderAmplifier, iboDb: numb
   return carrierToIm3Db(normalisedModel(amplifier), -iboDb);
 }
 
-const dbmToMw = (dbm: number): number => 10 ** (dbm / 10);
-const mwToDbm = (mw: number): number => (mw > 0 ? 10 * Math.log10(mw) : Number.NEGATIVE_INFINITY);
+const dbmToMw = dbToLinearPower;
+const mwToDbm = (mw: number): number => (mw > 0 ? linearPowerToDb(mw) : Number.NEGATIVE_INFINITY);
 
 /** Combine C/N0 terms (dB-Hz) as noise powers add */
 export function combineCn0DbHz(...terms: number[]): number {
@@ -207,7 +208,7 @@ export function combineCn0DbHz(...terms: number[]): number {
  */
 export function operateTransponder(physics: TransponderPhysics, inputs: TransponderInput[], uplinkHz: number, bandwidthHz: number): TransponderOperatingPoint {
   const n0UpDbmHz = uplinkNoiseDensityDbmHz(physics.gOverTDbK);
-  const noiseInBandMw = dbmToMw(n0UpDbmHz + 10 * Math.log10(bandwidthHz));
+  const noiseInBandMw = dbmToMw(n0UpDbmHz + linearPowerToDb(bandwidthHz));
   const carriersMw = inputs.reduce((sum, c) => sum + dbmToMw(c.isoPowerDbm), 0);
   const totalInputMw = carriersMw + noiseInBandMw;
   const totalInputDbm = mwToDbm(totalInputMw);
@@ -228,15 +229,15 @@ export function operateTransponder(physics: TransponderPhysics, inputs: Transpon
   const oboDb = outputBackoffDb(physics.amplifier, driveIboDb);
   const totalOutputDbm = physics.satEirpDbw + 30 - oboDb;
 
-  const carrierCount = inputs.filter((c) => c.isoPowerDbm - (n0UpDbmHz + 10 * Math.log10(Math.max(1, c.bandwidthHz))) > -10).length;
+  const carrierCount = inputs.filter((c) => c.isoPowerDbm - (n0UpDbmHz + linearPowerToDb(Math.max(1, c.bandwidthHz))) > -10).length;
   const carrierToImDb = carrierCount >= 2 ? carrierToIm3AtIboDb(physics.amplifier, driveIboDb) : Number.POSITIVE_INFINITY;
   // IM power across the passband (the third-order products of every pair,
   // noise-like for many carriers): the total output less C/IM3
-  const imDensityDbmHz = Number.isFinite(carrierToImDb) ? totalOutputDbm - carrierToImDb - 10 * Math.log10(bandwidthHz) : Number.NEGATIVE_INFINITY;
+  const imDensityDbmHz = Number.isFinite(carrierToImDb) ? totalOutputDbm - carrierToImDb - linearPowerToDb(bandwidthHz) : Number.NEGATIVE_INFINITY;
 
   const carriers = inputs.map((c) => {
     const share = dbmToMw(c.isoPowerDbm) / totalInputMw;
-    const eirpDbm = totalOutputDbm + 10 * Math.log10(share);
+    const eirpDbm = totalOutputDbm + linearPowerToDb(share);
     const cn0UpDbHz = c.isoPowerDbm - n0UpDbmHz;
     const cn0ImDbHz = Number.isFinite(imDensityDbmHz) ? eirpDbm - imDensityDbmHz : Number.POSITIVE_INFINITY;
 

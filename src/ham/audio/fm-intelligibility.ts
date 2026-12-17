@@ -29,6 +29,7 @@
  * in-filter CNR of about 5.5 dB in 15 kHz, below the FM threshold, so weak signals end at exactly 0.
  */
 
+import { powerRatioToDbSafe } from '../radio/db-convert';
 export const FM_INTELLIGIBILITY_DEFAULTS = { peakDeviationHz: 5000, audioBandwidthHz: 3000 } as const;
 
 const FIT = {
@@ -80,7 +81,7 @@ export interface FmIntelligibilityEstimate {
 
 /** Convenience: C/N0 (dB-Hz) from an SNR measured in a given bandwidth. */
 export function cn0FromSnr(snrDb: number, bandwidthHz: number): number {
-  return snrDb + 10 * Math.log10(Math.max(1, bandwidthHz));
+  return snrDb + powerRatioToDbSafe(Math.max(1, bandwidthHz));
 }
 
 const logistic = (s: number): number => 1 / (1 + Math.exp(-(s - SINAD_MID_DB) / SINAD_SCALE_DB));

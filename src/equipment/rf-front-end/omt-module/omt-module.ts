@@ -8,6 +8,8 @@ import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import type { dBi, dBm, RfSignal } from '@app/types';
 import { dB } from '@app/types';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
+import { dbToPowerRatio, linearPolarizationLossWithXpdDb } from '@rftk';
 
 /** Seeded draws for this module (see simulation/rng.ts). */
 const random = (): number => Rng.stream('omt').next();
@@ -166,7 +168,7 @@ export class OMTModule extends RFFrontEndModule<OMTState> {
         // the carrier's angle and the receive port's angle (the antenna
         // charges none), so nothing is counted twice
         const coupling = this.rxLinearCoupling(sig);
-        const power = sig.power + 10 * Math.log10(coupling) - excessRxLoss;
+        const power = sig.power + linearPowerToDb(coupling) - excessRxLoss;
         // Past the point where the other port takes more power than this one
         const mostlyCross = coupling < 0.5;
         return mostlyCross ? { ...sig, power: power as dBm, isDegraded: true, origin: SignalOrigin.OMT_RX } : { ...sig, power: power as dBm };
@@ -239,7 +241,13 @@ export class OMTModule extends RFFrontEndModule<OMTState> {
     const psi = (sig.rotation ?? feed) + (sig.polarization === 'V' ? 90 : 0);
     const theta = feed + this.rxPortOffsetDeg;
     const xpd = this.rfFrontEnd_.antenna?.config?.xpd_dB ?? 30;
-    const leak = 10 ** (-xpd / 10) + 10 ** (-this.state.crossPolIsolation / 10);
+    const leak = dbToLinearPower(-xpd) + dbToLinearPower(-this.state.crossPolIsolation);
+    // rftk takes one XPD: fold the antenna and OMT leakage into an effective XPD. It throws on a negative XPD
+    // (leakage above 1) or a non-finite angle, so those keep the direct sum.
+    const xpdEffDb = -linearPowerToDb(leak);
+    if (Number.isFinite(psi - theta) && Number.isFinite(xpdEffDb) && xpdEffDb >= 0) {
+      return dbToPowerRatio(-linearPolarizationLossWithXpdDb({ skewDeg: psi - theta, xpdDb: xpdEffDb }));
+    }
     const d = ((psi - theta) * Math.PI) / 180;
     return Math.cos(d) ** 2 + leak * Math.sin(d) ** 2;
   }

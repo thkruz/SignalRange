@@ -4,6 +4,7 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { Rng } from '@app/simulation/rng';
 import { ModulationType } from '@app/types';
+import { constellationNoiseSigmaPerAxisFromDb } from '@rftk';
 
 /** Seeded draws for this module (see simulation/rng.ts). */
 const random = (): number => Rng.stream('display:iq-constellation').next();
@@ -303,7 +304,10 @@ export class IQConstellationAdapter {
    */
   static noiseSpreadForEsN0(esN0_dB: number): number {
     if (!Number.isFinite(esN0_dB)) return esN0_dB > 0 ? 0 : 1;
-    return 1 / Math.sqrt(2 * 10 ** (esN0_dB / 10));
+    const linear = 10 ** (esN0_dB / 10);
+    // rftk throws outside (0, Infinity); keep the local limit values for dB so extreme they overflow
+    if (!(linear > 0) || !Number.isFinite(linear)) return 1 / Math.sqrt(2 * linear);
+    return constellationNoiseSigmaPerAxisFromDb(esN0_dB);
   }
 
   /** The Es/N0 to draw: the receiver's effective value, else C/N in the carrier's bandwidth + 0.8 dB (roll-off 0.2). */

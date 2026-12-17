@@ -4,6 +4,7 @@ import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-module';
 import { SignalPathManager } from '@app/simulation/signal-path-manager';
 import { IfFrequency, IfSignal, RfFrequency, RfSignal } from '@app/types';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
 import './coupler-module.css';
 import { TapPoint } from './tap-points';
 
@@ -392,11 +393,11 @@ export class CouplerModule extends RFFrontEndModule<CouplerState> {
       return { frequency: 0 as RfFrequency, power: Number.NEGATIVE_INFINITY };
     }
     const strongest = signals.reduce((a, b) => (b.power > a.power ? b : a));
-    const totalMw = signals.reduce((sum, sig) => sum + 10 ** (sig.power / 10), 0);
+    const totalMw = signals.reduce((sum, sig) => sum + dbToLinearPower(sig.power), 0);
 
     return {
       frequency: strongest.frequency,
-      power: 10 * Math.log10(totalMw) - Math.abs(couplingFactor),
+      power: linearPowerToDb(totalMw) - Math.abs(couplingFactor),
     };
   }
 }

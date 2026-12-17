@@ -25,12 +25,15 @@ import {
   axialRatioFromOppositeHandLossDb,
   blockageEfficiency,
   circularPolarizationLossDb,
+  dbToPowerRatio,
   dishPatternGainDbi,
   eirpDbw,
   firstSidelobeLevelDbi,
+  gOverTDbPerK,
   halfPowerBeamwidthDeg,
   linearOnCircularLossDb,
   linearPolarizationLossWithXpdDb,
+  powerRatioToDb,
   rainSlantPathLengthKmP618,
   ruzeEfficiency,
   SPEED_OF_LIGHT_M_PER_S,
@@ -1994,7 +1997,8 @@ export abstract class AntennaCore extends BaseEquipment {
     if (carrier.polarization !== 'H' && carrier.polarization !== 'V') {
       return this.polMismatchLoss_dB_('H', this.config.polType ?? 'linear', this.state.polarization);
     }
-    return (-10 * Math.log10(omt.rxLinearCoupling(carrier))) as dB;
+    const coupling = omt.rxLinearCoupling(carrier);
+    return (Number.isNaN(coupling) ? Number.NaN : -powerRatioToDb(coupling)) as dB;
   }
 
   /** True for an H or V carrier on a linear feed: its polarization is handled by angle, once, at the receiving port */
@@ -2395,8 +2399,8 @@ export abstract class AntennaCore extends BaseEquipment {
         // wideband carrier stands above it when its density is higher, however
         // much more total power the carrier has; for carriers of equal
         // bandwidth this is the total-power ratio, as before.
-        const signalDensity = signal.power - 10 * Math.log10(Math.max(1, signal.bandwidth));
-        const otherDensity = other.power - 10 * Math.log10(Math.max(1, other.bandwidth));
+        const signalDensity = signal.power - powerRatioToDb(Math.max(1, signal.bandwidth));
+        const otherDensity = other.power - powerRatioToDb(Math.max(1, other.bandwidth));
         const ci_ratio = signalDensity - otherDensity;
 
         // If C/I is less than 10 dB and overlap is significant, signal is degraded or blocked
@@ -2793,7 +2797,7 @@ export abstract class AntennaCore extends BaseEquipment {
       // Handedness unset is a dual-circular feed (a port per hand), so either hand arrives matched.
       const crossLossDb = this.config.circularCrossPolLoss_dB ?? this.config.xpd_dB ?? 30;
       // rftk throws below 3.0103 dB of rejection and returns Infinity at it; a feed that poor is linear (SignalRange policy)
-      const r = crossLossDb > 10 * Math.log10(2) ? axialRatioFromOppositeHandLossDb(crossLossDb) : Number.POSITIVE_INFINITY;
+      const r = crossLossDb > linearOnCircularLossDb() ? axialRatioFromOppositeHandLossDb(crossLossDb) : Number.POSITIVE_INFINITY;
       const handedness = this.state.circularHandedness;
       return circularPolarizationLossDb({ axialRatio: r, hand: handedness === undefined || handedness === signalPol ? 'matched' : 'opposite' }) as dB;
     }
@@ -2871,7 +2875,7 @@ export abstract class AntennaCore extends BaseEquipment {
     // Sun transit (DEV-PROP-04): the authored rise in dB becomes the solar
     // antenna temperature that causes it, injected at the aperture so it
     // passes through the feed like any other sky noise.
-    const sunK = noiseRiseToK(base.systemK, sunRiseDb) * 10 ** (feedLossDb / 10);
+    const sunK = noiseRiseToK(base.systemK, sunRiseDb) * dbToPowerRatio(feedLossDb);
 
     return AntennaCore.withAggregate_(systemNoiseTemperature({ ...inputs, sunK }), aggregateK);
   }
@@ -2935,7 +2939,14 @@ export abstract class AntennaCore extends BaseEquipment {
   private gOverT_dB_perK_(frequency: Hertz | number, elevation: Degrees | number): number {
     const gainAtLna = this.antennaGain_dBi(frequency as Hertz) - this.feedLossAt_(frequency) - this.state.iceAccumulation_dB;
 
-    return gainAtLna - 10 * Math.log10(this.systemTempK_(frequency, elevation));
+    const systemK = this.systemTempK_(frequency, elevation);
+    // rftk throws on a non-finite gain or a non-positive temperature, where the plain difference gives +/-Infinity or NaN
+    if (Number.isFinite(gainAtLna) && Number.isFinite(systemK) && systemK > 0) {
+      return gOverTDbPerK({ gainDbi: gainAtLna, systemTemperatureK: systemK });
+    }
+
+    // Edge inputs (infinite gain, zero or non-finite temperature) keep the plain difference
+    return gainAtLna - 10 * Math.log10(systemK);
   }
 
   /**

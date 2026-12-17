@@ -2,7 +2,7 @@ import { PHASE_NOISE_CORNER_HZ } from '@app/equipment/rf-front-end/lo-reference'
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { Rng, RngStream } from '@app/simulation/rng';
 import { Hertz } from '@app/types';
-import { erfc } from '@rftk';
+import { dbToPowerRatio, erfc } from '@rftk';
 import { RealTimeSpectrumAnalyzer } from './real-time-spectrum-analyzer';
 
 /**
@@ -97,8 +97,8 @@ export class SpectrumDataProcessor {
     }
     this.signalMw_.fill(0);
 
-    const totalMw = 10 ** (this.specA.state.noiseFloorNoGain / 10);
-    const lineMw = Number.isFinite(this.specA.lineNoiseDbm) ? 10 ** (this.specA.lineNoiseDbm / 10) : 0;
+    const totalMw = dbToPowerRatio(this.specA.state.noiseFloorNoGain);
+    const lineMw = Number.isFinite(this.specA.lineNoiseDbm) ? dbToPowerRatio(this.specA.lineNoiseDbm) : 0;
     this.instrumentNoiseMw_ = Math.max(0, totalMw - lineMw);
     this.lineNoiseMw_.fill(lineMw);
 
@@ -113,7 +113,9 @@ export class SpectrumDataProcessor {
     const notchInView = this.specA.isNotchInView;
 
     for (const signal of this.specA.inputSignals) {
-      const powerMw = 10 ** ((signal.power + (notchInView ? (signal.notchLossDb ?? 0) : 0)) / 10);
+      const powerDbm = signal.power + (notchInView ? (signal.notchLossDb ?? 0) : 0);
+      // A NaN level is skipped below, as before (rftk throws on it)
+      const powerMw = Number.isNaN(powerDbm) ? 0 : dbToPowerRatio(powerDbm);
       if (!(powerMw > 0)) {
         continue;
       }
@@ -150,7 +152,7 @@ export class SpectrumDataProcessor {
     if (plateauDbcHz === undefined || plateauDbcHz < SpectrumDataProcessor.SKIRT_MIN_DBC_HZ) {
       return;
     }
-    const l0 = 10 ** (plateauDbcHz / 10);
+    const l0 = Number.isNaN(plateauDbcHz) ? Number.NaN : dbToPowerRatio(plateauDbcHz);
     const enbw = this.specA.noiseBandwidthHz;
     for (let x = 0; x < this.width; x++) {
       const f = this.minFreq + (x + 0.5) * hzPerPixel;

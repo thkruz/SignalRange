@@ -5,7 +5,7 @@
  * Polarization angle convention: 0 deg = vertical, 90 deg = horizontal.
  */
 
-import { mismatchFromReflection } from '@rftk';
+import { linearPolarizationLossDb, mismatchFromReflection } from '@rftk';
 import { type Cx, cxAbs, gammaFromZ, swrFromGamma } from './complex';
 
 export type AntennaKind = 'rubber-duck' | 'quarter-wave-vertical' | 'adjustable-dipole' | 'ten-meter-dipole' | 'dual-band-yagi' | 'df-yagi';
@@ -144,8 +144,11 @@ export function polarizationFromLabel(label: 'V' | 'H' | 'RHCP' | 'LHCP'): Polar
  */
 export function polarizationLossDb(tx: Polarization, rx: Polarization): number {
   if (tx.kind === 'linear' && rx.kind === 'linear') {
-    const c = Math.abs(Math.cos(rad(tx.angleDeg - rx.angleDeg)));
-    return Math.min(CROSS_POL_CAP_DB, -20 * Math.log10(Math.max(c, 1e-6)));
+    const skewDeg = tx.angleDeg - rx.angleDeg;
+    // rftk is uncapped (+Infinity at 90 deg) and throws on non-finite skew, where the old formula gave NaN
+    if (!Number.isFinite(skewDeg)) return Number.NaN;
+
+    return Math.min(CROSS_POL_CAP_DB, linearPolarizationLossDb(skewDeg));
   }
   if (tx.kind === 'linear' || rx.kind === 'linear') return 3;
   return tx.kind === rx.kind ? 0 : CROSS_POL_CAP_DB;

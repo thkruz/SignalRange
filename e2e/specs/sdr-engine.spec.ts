@@ -19,6 +19,29 @@ import { openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
  */
 test.use({ viewport: { width: 1366, height: 768 } });
 
+/** A mono 16-bit PCM WAV of a sine tone, for the Load audio step. */
+function toneWav(hz: number, seconds: number, rate: number): Buffer {
+  const n = Math.round(seconds * rate);
+  const buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0, 'ascii');
+  buf.writeUInt32LE(36 + n * 2, 4);
+  buf.write('WAVEfmt ', 8, 'ascii');
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36, 'ascii');
+  buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) {
+    buf.writeInt16LE(Math.round(0.5 * 32767 * Math.sin((2 * Math.PI * hz * i) / rate)), 44 + i * 2);
+  }
+
+  return buf;
+}
+
 test('the wideband engine draws its test signal and reports continuity', async ({ page }) => {
   await openOpenBench(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
@@ -151,13 +174,282 @@ test('the wideband engine draws its test signal and reports continuity', async (
   await expect(engine).toHaveAttribute('data-application-loss', 'false');
   expect(Number(await engine.getAttribute('data-long-tasks'))).toBe(0);
 
+  // ---- Wide spans and a loaded audio clip (written, not yet run) ----
+  // Load audio: a one-second 1 kHz tone made here; the detail row names the clip and the channel level stays as before
+  const levelBeforeClip = await channelDbfs();
+  await page.getByTestId('ham-sdr-sdr-freq-input').fill('146.90');
+  await page.getByTestId('ham-sdr-sdr-freq-enter').click();
+  await expect(detail).toContainText('146.900 MHz NFM', { timeout: 15000 });
+  await page.getByTestId('ham-engine-scene-audio-file').setInputFiles({ name: 'tone1k.wav', mimeType: 'audio/wav', buffer: toneWav(1000, 1, 8000) });
+  await expect(engine).toHaveAttribute('data-scene-audio', 'tone1k', { timeout: 15000 });
+  await expect(detail).toContainText('carrying "tone1k", 1.0 s, repeating');
+  await expect(page.getByTestId('ham-engine-scene-audio-clear')).toBeVisible();
+  await expect(engine).toHaveAttribute('data-scene-sim', 'rendering');
+  await page.waitForTimeout(1500);
+  expect(Math.abs((await channelDbfs()) - levelBeforeClip)).toBeLessThan(6);
+  // Back to tone: the clip goes and the row says so
+  await page.getByTestId('ham-engine-scene-audio-clear').click();
+  await expect(engine).toHaveAttribute('data-scene-audio', '');
+  await expect(detail).toContainText('carrying a tone');
+  await expect(page.getByTestId('ham-engine-scene-audio-clear')).toBeHidden();
+
+  // Wide spans exist only while the engine runs; Full is the whole usable band and the buttons mark the span in use
+  const span4 = page.getByTestId('ham-sdr-sdr-span-4000000');
+  const spanFull = page.getByRole('button', { name: /^Whole usable band/u });
+  await expect(span4).toHaveText('4 MHz');
+  await expect(spanFull).toHaveText('Full');
+  const fullName = (await spanFull.getAttribute('aria-label')) ?? '';
+  const fullText = fullName.replace(/^Whole usable band, /u, '');
+  await span4.click();
+  await expect(page.getByTestId('ham-sdr-sdr-span-readout')).toHaveText('4 MHz');
+  await expect(span4).toHaveAttribute('aria-pressed', 'true');
+  await spanFull.click();
+  await expect(page.getByTestId('ham-sdr-sdr-span-readout')).toHaveText(fullText);
+  await expect(spanFull).toHaveAttribute('aria-pressed', 'true');
+  await expect(span4).toHaveAttribute('aria-pressed', 'false');
+  expect(Number(await engine.getAttribute('data-retunes'))).toBeGreaterThanOrEqual(Number(retunesBefore));
+  await expect(engine).toHaveAttribute('data-state', 'running');
+
   // Stop: the simulated station's picture comes back and the engine can be started again
   await page.getByTestId('ham-engine-stop').click();
   await expect(engine).toHaveAttribute('data-state', 'idle', { timeout: 15000 });
   await expect(status).toContainText('Wideband receiver is off');
   await expect.poll(async () => await canvas.getAttribute('data-measured-peak-hz'), { timeout: 10000 }).toBe('');
+  // The wide span buttons go with the engine and the span falls back to 2 MHz
+  await expect(span4).toHaveCount(0);
+  await expect(spanFull).toHaveCount(0);
+  await expect(page.getByTestId('ham-sdr-sdr-span-readout')).toHaveText('2 MHz');
+  await expect(page.getByTestId('ham-sdr-sdr-span-2000000')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('ham-engine-test').click();
   await expect(engine).toHaveAttribute('data-state', 'running', { timeout: 30000 });
   await page.getByTestId('ham-engine-stop').click();
   await expect(engine).toHaveAttribute('data-state', 'idle', { timeout: 15000 });
+});
+
+// ---- Bench SDR app controls on the test signal (written, not yet run) ----
+// The test signal counts as a real source for the app (sdrEngine().active), so the tuning step, Snap, peak hold and squelch
+// all apply. Gains, the overload row and the locked amplifier/antenna-power lines belong to a real HackRF only.
+
+/** Open the bench SDR app, tune 146.00 and start the test signal; returns the handles the steps below use. */
+async function startTestSignal(page: import('@playwright/test').Page) {
+  await openOpenBench(page);
+  await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
+  await page.getByTestId('ham-bench-dev-laptop').dblclick();
+  await page.getByRole('button', { name: 'Open SkyWatcher SDR' }).click();
+  const engine = page.getByTestId('ham-engine');
+  const canvas = page.getByTestId('ham-spectrum-sdr-canvas');
+  const tuneTo = async (text: string) => {
+    await page.getByTestId('ham-sdr-sdr-freq-input').fill(text);
+    await page.getByTestId('ham-sdr-sdr-freq-enter').click();
+  };
+  const tunedHz = async (): Promise<number> => Number(await canvas.getAttribute('data-tuned-hz'));
+
+  return { engine, canvas, tuneTo, tunedHz, status: page.getByTestId('ham-engine-status'), detail: page.getByTestId('ham-engine-detail') };
+}
+
+test('idle status gives the sample rate and usable bandwidth, and the gain controls stay hidden for the test signal', async ({ page }) => {
+  const { engine, tuneTo, status, detail } = await startTestSignal(page);
+  // Idle: "captures 8 MS/s and shows N MHz of it at once" (engine-controls.ts statusText, case idle)
+  await expect(status).toContainText('Wideband receiver is off');
+  await expect(status).toContainText(/captures 8 MS\/s and shows \d+(?:\.\d+)? MHz of it at once/u);
+  await expect(page.getByTestId('ham-engine-gains')).toBeHidden();
+
+  await tuneTo('146.00');
+  await page.getByTestId('ham-engine-test').click();
+  await expect(engine).toHaveAttribute('data-state', 'running', { timeout: 30000 });
+  // Gains, the amplifier and antenna-power lines are shown only while a real HackRF runs (realRunning = running and source 'hackrf')
+  await expect(page.getByTestId('ham-engine-gains')).toBeHidden();
+  await expect(page.getByTestId('ham-engine-gain-lna')).toBeHidden();
+  await expect(page.getByTestId('ham-engine-gain-vga')).toBeHidden();
+  await expect(page.getByTestId('ham-engine-amp-locked')).toBeHidden();
+  await expect(page.getByTestId('ham-engine-antpower-locked')).toBeHidden();
+  // The text exists in the DOM inside the hidden group, with the wording the source gives it
+  await expect(page.getByTestId('ham-engine-amp-locked')).toHaveText('RF amplifier: off (locked)');
+  await expect(page.getByTestId('ham-engine-antpower-locked')).toHaveText('Antenna power: off (locked)');
+  // No overload figure for the test signal: the flag is false and the detail has no Overload row
+  await expect(engine).toHaveAttribute('data-overload', 'false');
+  await expect(detail).not.toContainText('Overload');
+  await expect(detail).toContainText('Receive gain (as sent)');
+  await page.getByTestId('ham-engine-stop').click();
+  await expect(engine).toHaveAttribute('data-state', 'idle', { timeout: 15000 });
+  await expect(page.getByTestId('ham-engine-gains')).toBeHidden();
+});
+
+test('squelch, tuning step, snap, frequency entry and peak hold in the bench SDR app', async ({ page }) => {
+  const { engine, canvas, tuneTo, tunedHz } = await startTestSignal(page);
+  const numbers = page.locator('.sdr-live-numbers').first();
+  const audioStatus = page.getByTestId('ham-sdr-sdr-audio');
+  const squelch = page.getByTestId('ham-sdr-sdr-squelch');
+  await tuneTo('146.00');
+  await page.getByTestId('ham-engine-test').click();
+  await expect(engine).toHaveAttribute('data-state', 'running', { timeout: 30000 });
+
+  // ---- 1. Squelch ----
+  // The FM station of the test signal sits at 146.50; tuned there the receiver owns the sound
+  await tuneTo('146.50');
+  await expect(engine).toHaveAttribute('data-channel', 'nfm', { timeout: 15000 });
+  await expect(engine).toHaveAttribute('data-audio-state', 'playing', { timeout: 15000 });
+  await expect(squelch).toHaveValue('0');
+  // Slider at zero: always open, audio flows
+  await expect(numbers).toContainText('squelch open', { timeout: 10000 });
+  const framesAtZero = Number(await engine.getAttribute('data-audio-frames'));
+  await page.waitForTimeout(2000);
+  expect(Number(await engine.getAttribute('data-audio-frames')) - framesAtZero).toBeGreaterThan(44_100);
+  // Level of the station above the channel noise, as the app's own read-out says it ("N dB above noise")
+  await expect(numbers).toContainText(/\d+ dB above noise/u, { timeout: 15000 });
+  const above = Number(/(\d+) dB above noise/u.exec((await numbers.textContent()) ?? '')?.[1] ?? Number.NaN);
+  expect(Number.isFinite(above)).toBe(true);
+  // One step of the slider is 2 dB above the channel noise, 10 is 20 dB. Closed only when the station is below that
+  if (above < 17) {
+    await squelch.fill('10');
+    await expect(numbers).toContainText('squelch closed', { timeout: 10000 });
+    await expect(audioStatus).toContainText('squelch closed');
+  } else {
+    test.info().annotations.push({ type: 'note', description: `station is ${above} dB above noise: slider maximum (20 dB) cannot close it, closed-state step skipped` });
+  }
+  await page.waitForTimeout(3000);
+  expect(Number(await engine.getAttribute('data-audio-underruns'))).toBe(0);
+  expect(Number(await engine.getAttribute('data-audio-overruns'))).toBe(0);
+  // A mid setting between the noise and the station: open on the station, closed on the empty frequency 146.90
+  const mid = Math.max(2, Math.min(8, Math.floor(above / 4)));
+  await squelch.fill(String(mid));
+  await expect(numbers).toContainText('squelch open', { timeout: 10000 });
+  await tuneTo('146.90');
+  await expect(numbers).toContainText('squelch closed', { timeout: 15000 });
+  await tuneTo('146.50');
+  await expect(numbers).toContainText('squelch open', { timeout: 15000 });
+  expect(Number(await engine.getAttribute('data-audio-underruns'))).toBe(0);
+  await squelch.fill('0');
+  await expect(numbers).toContainText('squelch open', { timeout: 10000 });
+
+  // ---- 2. Tuning step: arrow key moves by exactly the step; Snap rounds ----
+  const step = page.getByTestId('ham-sdr-sdr-step');
+  const snap = page.getByTestId('ham-sdr-sdr-step-snap');
+  await expect(step).toBeEnabled();
+  await expect(snap).toBeEnabled();
+  await step.selectOption('100000');
+  await expect(page.getByTestId('ham-sdr-sdr-step-readout')).toHaveText('');
+  await snap.setChecked(false);
+  await tuneTo('146.50');
+  await expect.poll(tunedHz).toBe(146_500_000);
+  await canvas.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(tunedHz, { timeout: 10000 }).toBe(146_600_000);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(tunedHz, { timeout: 10000 }).toBe(146_700_000);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(tunedHz, { timeout: 10000 }).toBe(146_600_000);
+  // Snap on: from an off-grid frequency the first step goes to the next grid point in that direction
+  await snap.setChecked(true);
+  await tuneTo('146.53');
+  await expect.poll(tunedHz).toBe(146_530_000);
+  await canvas.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(tunedHz, { timeout: 10000 }).toBe(146_500_000);
+  await tuneTo('146.53');
+  await expect.poll(tunedHz).toBe(146_530_000);
+  await canvas.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(tunedHz, { timeout: 10000 }).toBe(146_600_000);
+  // A click on the display: with Snap on it lands on the 100 kHz grid, with Snap off on the pixel's frequency (1 Hz grid)
+  const clickAt = async (fraction: number) => {
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('no canvas box');
+    const centre = Number(await canvas.getAttribute('data-center-hz'));
+    const span = Number(await canvas.getAttribute('data-span-hz'));
+    const x = box.width * fraction;
+    await canvas.click({ position: { x, y: 100 } });
+    return { raw: centre - span / 2 + (x / box.width) * span, hzPerPx: span / box.width };
+  };
+  const onSnap = await clickAt(0.8);
+  await expect.poll(async () => (await tunedHz()) % 100_000, { timeout: 10000 }).toBe(0);
+  expect(Math.abs((await tunedHz()) - onSnap.raw)).toBeLessThanOrEqual(50_000 + onSnap.hzPerPx * 2);
+  await snap.setChecked(false);
+  await tuneTo('146.50');
+  await expect.poll(tunedHz).toBe(146_500_000);
+  const offSnap = await clickAt(0.8);
+  await expect.poll(async () => Math.abs((await tunedHz()) - offSnap.raw), { timeout: 10000 }).toBeLessThanOrEqual(offSnap.hzPerPx * 2 + 2);
+
+  // ---- 4. Peak hold and Clear ----
+  const peak = page.getByTestId('ham-sdr-sdr-peak-hold');
+  const peakClear = page.getByTestId('ham-sdr-sdr-peak-clear');
+  await expect(peak).toBeEnabled();
+  await expect(peak).not.toBeChecked();
+  await peak.check();
+  await expect(peak).toBeChecked();
+  await expect(peakClear).toBeEnabled();
+  await page.waitForTimeout(1000);
+  await peakClear.click();
+  await expect(peak).toBeChecked();
+  await peak.uncheck();
+  await expect(peak).not.toBeChecked();
+  await expect(engine).toHaveAttribute('data-state', 'running');
+
+  // ---- 3. Frequency entry (last: 104.1 MHz is outside the test signal's 8 MHz, so the hardware retunes) ----
+  for (const text of ['104.1M', '104100k', '104,1 MHz']) {
+    await tuneTo('146.50');
+    await expect.poll(tunedHz, { timeout: 15000 }).toBe(146_500_000);
+    await tuneTo(text);
+    await expect.poll(async () => Math.abs((await tunedHz()) - 104_100_000), { timeout: 15000, message: `entry "${text}"` }).toBeLessThan(1);
+    await expect(page.getByTestId('ham-sdr-sdr-freq-input')).toHaveValue('');
+  }
+  // Out of range (the engine's 1 MHz to 6 GHz applies to the test signal too): a message in the console strip, and no retune
+  await tuneTo('146.50');
+  await expect.poll(tunedHz, { timeout: 15000 }).toBe(146_500_000);
+  await tuneTo('50 GHz');
+  await expect(page.getByTestId('ham-console-feedback')).toContainText(/outside this radio's range/u, { timeout: 5000 });
+  await page.waitForTimeout(1000);
+  expect(await tunedHz()).toBe(146_500_000);
+  await tuneTo('not a frequency');
+  await expect(page.getByTestId('ham-console-feedback')).toContainText(/Not a frequency/u, { timeout: 5000 });
+  expect(await tunedHz()).toBe(146_500_000);
+  await expect(engine).toHaveAttribute('data-state', 'running');
+  await page.getByTestId('ham-engine-stop').click();
+  await expect(engine).toHaveAttribute('data-state', 'idle', { timeout: 15000 });
+});
+
+test('peak hold keeps the highest level and Clear drops it', async ({ page }) => {
+  const { engine, canvas, tuneTo } = await startTestSignal(page);
+  await tuneTo('146.00');
+  await page.getByTestId('ham-engine-test').click();
+  await expect(engine).toHaveAttribute('data-state', 'running', { timeout: 30000 });
+  await page.getByTestId('ham-sdr-sdr-peak-hold').check();
+  await expect(canvas).toHaveAttribute('data-peak-hold', 'on');
+  await expect
+    .poll(
+      async () => {
+        const v = await canvas.getAttribute('data-peak-max-db');
+        return v ? Number(v) : -999;
+      },
+      { timeout: 10000 }
+    )
+    .toBeGreaterThan(-100);
+  const clearsBefore = Number((await canvas.getAttribute('data-peak-clears')) ?? '0');
+  await page.getByTestId('ham-sdr-sdr-peak-clear').click();
+  await expect(canvas).toHaveAttribute('data-peak-clears', String(clearsBefore + 1));
+  // New frames refill the hold: a finite level again
+  await expect
+    .poll(
+      async () => {
+        const v = await canvas.getAttribute('data-peak-max-db');
+        return v ? Number(v) : Number.NaN;
+      },
+      { timeout: 10000 }
+    )
+    .toBeGreaterThan(-100);
+});
+
+test('the cursor read-out names the frequency under the pointer', async ({ page }) => {
+  const { engine, canvas, tuneTo } = await startTestSignal(page);
+  await tuneTo('146.00');
+  await page.getByTestId('ham-engine-test').click();
+  await expect(engine).toHaveAttribute('data-state', 'running', { timeout: 30000 });
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('no canvas box');
+  const centre = Number(await canvas.getAttribute('data-center-hz'));
+  const span = Number(await canvas.getAttribute('data-span-hz'));
+  await canvas.hover({ position: { x: box.width * 0.75, y: 100 } });
+  await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-cursor-hz')) - (centre + span * 0.25)), { timeout: 5000 }).toBeLessThan((span / box.width) * 2);
+  await page.mouse.move(0, 0);
+  await expect(canvas).not.toHaveAttribute('data-cursor-hz', /./u);
 });

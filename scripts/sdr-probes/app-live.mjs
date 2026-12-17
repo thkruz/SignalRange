@@ -4,6 +4,8 @@
 // Needs the dev server on port 3000. Receive only.
 //
 //   node scripts/sdr-probes/app-live.mjs --seconds 600 [--cycles 3] [--name app-sustained] [--source hackrf|test]
+// Optional phases, all off by default (run after the engine has started, before the sustained run, which then lasts --seconds; use --seconds 5 for a short one, 0 exits before the phases):
+//   --gains  --squelch [--squelch-level N] [--empty-mhz MHZ]  --audio-file PATH (needs --hybrid MHZ)  --step-check
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
@@ -269,6 +271,185 @@ try {
     await tune(realMhz);
     await note('real station, both on again');
     out.hybrid = steps;
+  }
+  // What the extra phases below record besides read(): the app's own numbers line, the gains and overload figure from the
+  // engine element, and the counters that say whether anything retuned, ran dry or restarted during a step.
+  const readExtra = () =>
+    page.evaluate(() => {
+      const d = document.getElementById('ham-engine')?.dataset ?? {};
+      const text = (sel) => document.querySelector(sel)?.textContent ?? '';
+      const numbers = text('.sdr-live-numbers');
+      return {
+        lnaDb: Number(d.lnaGainDb),
+        vgaDb: Number(d.vgaGainDb),
+        overload: d.overload,
+        fullScalePct: Number(d.fullScalePct),
+        retunes: Number(d.retunes),
+        recentres: Number(d.recentres),
+        recoveries: Number(d.recoveries),
+        underruns: Number(d.audioUnderruns),
+        overruns: Number(d.audioOverruns),
+        hardwareOverruns: Number(d.hardwareOverruns),
+        state: d.state,
+        channelDbfs: Number(d.channelDbfs),
+        level: text('[data-testid="ham-sdr-sdr-level"]'),
+        numbers,
+        aboveNoiseDb: Number(/(\d+) dB above noise/u.exec(numbers)?.[1] ?? Number.NaN),
+        noiseEstimated: numbers.includes('(est.)'),
+        squelch: /squelch (open|closed)/u.exec(numbers)?.[1] ?? null,
+        audioStatus: text('[data-testid="ham-sdr-sdr-audio"]'),
+        tunedHz: Number(document.querySelector('[data-testid="ham-spectrum-sdr-canvas"]')?.dataset.tunedHz),
+      };
+    });
+  const fastTune = async (mhz) => {
+    await page.getByTestId('ham-sdr-sdr-freq-input').fill(mhz);
+    await page.getByTestId('ham-sdr-sdr-freq-enter').click();
+  };
+  // --gains: LNA through 0, 16, 32 and VGA through 10, 20, 30 with the two receive-gain sliders of the engine panel, and
+  // nothing else. Needs a real HackRF (the sliders are hidden for the test signal). The starting gains come back at the end.
+  if (process.argv.includes('--gains')) {
+    const lna = page.getByTestId('ham-engine-gain-lna');
+    const vga = page.getByTestId('ham-engine-gain-vga');
+    const gains = { start: await readExtra(), steps: [] };
+    const settleS = Number(arg('gains-settle', '4'));
+    const setOne = async (which, db) => {
+      const before = await readExtra();
+      await (which === 'lna' ? lna : vga).fill(String(db));
+      await page.waitForTimeout(settleS * 1000);
+      const after = await readExtra();
+      const row = {
+        control: which,
+        askedDb: db,
+        reportedLnaDb: after.lnaDb,
+        reportedVgaDb: after.vgaDb,
+        channelDbfs: after.channelDbfs,
+        aboveNoiseDb: after.aboveNoiseDb,
+        noiseEstimated: after.noiseEstimated,
+        level: after.level,
+        overload: after.overload,
+        fullScalePct: after.fullScalePct,
+        retunes: after.retunes - before.retunes,
+        recentres: after.recentres - before.recentres,
+        underruns: after.underruns - before.underruns,
+        overruns: after.overruns - before.overruns,
+        hardwareOverruns: after.hardwareOverruns - before.hardwareOverruns,
+        restarts: after.recoveries - before.recoveries,
+        state: after.state,
+      };
+      gains.steps.push(row);
+      console.log(`gains ${which} ${db}: reported LNA ${row.reportedLnaDb} VGA ${row.reportedVgaDb}, ${row.channelDbfs} dBFS, ${row.aboveNoiseDb} dB above noise, overload ${row.overload} (${row.fullScalePct}%), retunes ${row.retunes}, underruns ${row.underruns}, overruns ${row.overruns}, restarts ${row.restarts}`);
+    };
+    try {
+      await lna.waitFor({ state: 'visible', timeout: 10000 });
+      for (const db of [0, 16, 32]) await setOne('lna', db);
+      await lna.fill(String(gains.start.lnaDb));
+      await page.waitForTimeout(1000);
+      for (const db of [10, 20, 30]) await setOne('vga', db);
+    } catch (e) {
+      gains.error = String(e?.message ?? e).slice(0, 300);
+      console.log(`gains phase stopped: ${gains.error}`);
+    } finally {
+      // Back to the gains the run started with, whatever happened above
+      await lna.fill(String(gains.start.lnaDb), { timeout: 3000 }).catch(() => {});
+      await vga.fill(String(gains.start.vgaDb), { timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(2000);
+      gains.end = await readExtra();
+      gains.restored = gains.end.lnaDb === gains.start.lnaDb && gains.end.vgaDb === gains.start.vgaDb;
+      out.gains = gains;
+      console.log(`gains restored: ${gains.restored} (LNA ${gains.end.lnaDb}, VGA ${gains.end.vgaDb})`);
+    }
+  }
+  // --squelch [--squelch-level N] [--empty-mhz MHZ]: squelch to a mid value (default 4 = 8 dB above the channel noise),
+  // record its state on the tuned station and on the empty frequency, and the audio underruns across both.
+  if (process.argv.includes('--squelch')) {
+    const level = arg('squelch-level', '4');
+    const stationMhz = arg('mhz', '100.00');
+    const emptyMhz = arg('empty-mhz', '');
+    const slider = page.getByTestId('ham-sdr-sdr-squelch');
+    const sq = { level: Number(level), stationMhz, emptyMhz: emptyMhz || null };
+    const begin = await readExtra();
+    sq.startSlider = Number(await slider.inputValue());
+    try {
+      await fastTune(stationMhz);
+      await page.waitForTimeout(3000);
+      sq.openSlider0 = await readExtra();
+      await slider.fill(level);
+      await page.waitForTimeout(4000);
+      sq.station = await readExtra();
+      console.log(`squelch ${level} on ${stationMhz}: ${sq.station.squelch}, ${sq.station.aboveNoiseDb} dB above noise, ${sq.station.channelDbfs} dBFS`);
+      if (emptyMhz) {
+        await fastTune(emptyMhz);
+        await page.waitForTimeout(4000);
+        sq.empty = await readExtra();
+        console.log(`squelch ${level} on ${emptyMhz}: ${sq.empty.squelch}, ${sq.empty.aboveNoiseDb} dB above noise, ${sq.empty.channelDbfs} dBFS`);
+        await fastTune(stationMhz);
+        await page.waitForTimeout(3000);
+        sq.stationAgain = await readExtra();
+      } else console.log('squelch: no --empty-mhz given, empty-frequency state not recorded');
+    } finally {
+      await slider.fill(String(sq.startSlider), { timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      const end = await readExtra();
+      sq.underrunsAcross = end.underruns - begin.underruns;
+      sq.overrunsAcross = end.overruns - begin.overruns;
+      sq.retunesAcross = end.retunes - begin.retunes;
+      out.squelch = sq;
+      console.log(`squelch: underruns across the phase ${sq.underrunsAcross}, overruns ${sq.overrunsAcross}`);
+    }
+  }
+  // --audio-file PATH (with --hybrid): Load audio into the simulated station through the app's own control (file chooser),
+  // and record the scene status the engine panel gives for it.
+  if (arg('audio-file', '')) {
+    const file = arg('audio-file', '');
+    if (!arg('hybrid', '')) {
+      out.audioFile = { skipped: '--audio-file needs --hybrid (the simulated station must exist)' };
+      console.log(out.audioFile.skipped);
+    } else {
+      const chooser = page.waitForEvent('filechooser', { timeout: 10000 });
+      await page.getByTestId('ham-engine-scene-audio-load').click();
+      await (await chooser).setFiles(file);
+      await page.waitForFunction(() => document.getElementById('ham-engine')?.dataset.sceneAudio, null, { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(4000);
+      out.audioFile = await page.evaluate(() => {
+        const d = document.getElementById('ham-engine')?.dataset ?? {};
+        const rows = {};
+        const kids = [...(document.getElementById('ham-engine-detail')?.children ?? [])];
+        for (let i = 0; i + 1 < kids.length; i += 2) rows[kids[i].textContent] = kids[i + 1].textContent;
+        return {
+          sceneAudio: d.sceneAudio,
+          sceneSim: d.sceneSim,
+          sceneSimHz: d.sceneSimHz,
+          note: document.querySelector('[data-testid="ham-engine-scene-audio-note"]')?.textContent ?? '',
+          onTheAir: rows['On the air'] ?? null,
+          clearVisible: !document.querySelector('[data-testid="ham-engine-scene-audio-clear"]')?.hidden,
+          underruns: Number(d.audioUnderruns),
+        };
+      });
+      console.log(`audio file: scene audio "${out.audioFile.sceneAudio}", ${out.audioFile.onTheAir}; note "${out.audioFile.note}"`);
+    }
+  }
+  // --step-check: a 100 kHz tuning step, then the right arrow three times on the display; the tuned frequency after each.
+  if (process.argv.includes('--step-check')) {
+    const stepSel = page.getByTestId('ham-sdr-sdr-step');
+    const canvas = page.getByTestId('ham-spectrum-sdr-canvas');
+    const sc = { stepHz: 100000, start: (await readExtra()).tunedHz, after: [] };
+    try {
+      await stepSel.selectOption('100000');
+      await canvas.focus();
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press('ArrowRight');
+        await page.waitForTimeout(1500);
+        const hz = (await readExtra()).tunedHz;
+        sc.after.push(hz);
+        console.log(`step-check press ${i + 1}: ${hz} Hz`);
+      }
+      sc.deltas = sc.after.map((hz, i) => hz - (i === 0 ? sc.start : sc.after[i - 1]));
+    } finally {
+      await stepSel.selectOption('auto').catch(() => {});
+      await fastTune(arg('mhz', '100.00'));
+      await page.waitForTimeout(1500);
+      out.stepCheck = sc;
+    }
   }
   // --span HZ --shot: pick a display span, wait, and save a picture of the spectrum panel
   if (arg('span', '')) {

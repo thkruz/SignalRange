@@ -42,6 +42,9 @@
       "@rftk/demod": [
         "./lib/rftk/packages/demod/src/index.ts"
       ],
+      "@rftk/signal-synth": [
+        "./lib/rftk/packages/signal-synth/src/index.ts"
+      ],
     },
     "moduleResolution": "bundler",
     "strict": false,

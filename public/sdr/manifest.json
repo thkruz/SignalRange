@@ -12,11 +12,11 @@
     }
   },
   "builtWith": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-  "rftkCommit": "b813414fcc35cde1330d2bedc1a8911cca58ec38",
+  "rftkCommit": "3fec12a85c03d4946d67978ae9a6043f3c5109ee",
   "source": {
     "repository": "rftk (git submodule lib/rftk)",
-    "commit": "b813414fcc35cde1330d2bedc1a8911cca58ec38",
-    "commitDate": "2026-12-17T01:59:12-05:00",
+    "commit": "3fec12a85c03d4946d67978ae9a6043f3c5109ee",
+    "commitDate": "2026-12-17T04:43:11-05:00",
     "dirty": false,
     "paths": [
       "crates/rftk-dsp",
@@ -70,5 +70,5 @@
     "Compare the sha256 of packages/dsp-wasm/dist/*.wasm with artifacts.*.sha256 here.",
     "The same checksums were obtained from a second build on the machine that made these files. A build on another host or toolchain version has not been compared and may differ."
   ],
-  "syncedAt": "2026-12-17T07:00:09.388Z"
+  "syncedAt": "2026-12-17T09:43:39.774Z"
 }

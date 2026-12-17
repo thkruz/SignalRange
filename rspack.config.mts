@@ -71,6 +71,7 @@ const config: rspack.Configuration = {
       '@rftk/rf-env': path.resolve(__dirname, 'lib/rftk/packages/rf-env/src/index.ts'),
       '@rftk/dsp-wasm': path.resolve(__dirname, 'lib/rftk/packages/dsp-wasm/src/index.ts'),
       '@rftk/demod': path.resolve(__dirname, 'lib/rftk/packages/demod/src/index.ts'),
+      '@rftk/signal-synth': path.resolve(__dirname, 'lib/rftk/packages/signal-synth/src/index.ts'),
       '@rftk$': path.resolve(__dirname, 'lib/rftk/src/index.ts'),
       '@engine': path.resolve(__dirname, 'src/engine'),
       '@private': PRIVATE_APP_DIR,

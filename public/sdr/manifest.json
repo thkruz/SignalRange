@@ -1,0 +1,74 @@
+{
+  "artifacts": {
+    "wasm": {
+      "file": "rftk-dsp.wasm",
+      "bytes": 627881,
+      "sha256": "5b90186912aab94a49ae832692a632ec533494ecbe0611f88150543f8ed4e5ba"
+    },
+    "wasm-simd": {
+      "file": "rftk-dsp-simd.wasm",
+      "bytes": 1008917,
+      "sha256": "d6eda775be1747db7be73c70019c89e85e9cd88f71dff902e83bee8173dfb99a"
+    }
+  },
+  "builtWith": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "rftkCommit": "b813414fcc35cde1330d2bedc1a8911cca58ec38",
+  "source": {
+    "repository": "rftk (git submodule lib/rftk)",
+    "commit": "b813414fcc35cde1330d2bedc1a8911cca58ec38",
+    "commitDate": "2026-12-17T01:59:12-05:00",
+    "dirty": false,
+    "paths": [
+      "crates/rftk-dsp",
+      "crates/rftk-dsp-wasm",
+      "packages/dsp-wasm/scripts/build.mjs"
+    ],
+    "files": 37,
+    "sha256": "c330364faff36cb83f60dce13e4862d5b6ff4afde126b3c0d4ad878347c9cb7f",
+    "cargoLockSha256": "ee15791e1183f7cbb84130598ff8ddec178b3be6650b1ea92a4bd9ebfbfe4ec5"
+  },
+  "toolchain": {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "rustcVerbose": [
+      "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "binary: rustc",
+      "commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+      "commit-date: 2026-11-25",
+      "host: x86_64-pc-windows-gnu",
+      "release: 1.100.1",
+      "LLVM version: 23.1.5"
+    ],
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "target": "wasm32-unknown-unknown"
+  },
+  "build": {
+    "script": "lib/rftk/packages/dsp-wasm/scripts/build.mjs",
+    "profile": {
+      "opt-level": 3,
+      "lto": true,
+      "codegen-units": 1,
+      "panic": "abort",
+      "debug": false
+    },
+    "wasm": {
+      "cargo": "cargo build --release --target wasm32-unknown-unknown --locked",
+      "RUSTFLAGS": "",
+      "features": []
+    },
+    "wasm-simd": {
+      "cargo": "cargo build --release --target wasm32-unknown-unknown --features simd --target-dir target-simd --locked",
+      "RUSTFLAGS": "-C target-feature=+simd128",
+      "features": [
+        "simd"
+      ]
+    }
+  },
+  "reproduce": [
+    "git -C lib/rftk checkout <source.commit>",
+    "Install the Rust toolchain named in toolchain.rustc and the wasm32-unknown-unknown target (rustup target add wasm32-unknown-unknown).",
+    "cd lib/rftk && node packages/dsp-wasm/scripts/build.mjs",
+    "Compare the sha256 of packages/dsp-wasm/dist/*.wasm with artifacts.*.sha256 here.",
+    "The same checksums were obtained from a second build on the machine that made these files. A build on another host or toolchain version has not been compared and may differ."
+  ],
+  "syncedAt": "2026-12-17T07:00:09.388Z"
+}

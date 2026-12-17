@@ -60,9 +60,18 @@ const config: rspack.Configuration = {
   },
   resolve: {
     extensions: ['.ts', '.js'],
+    // The rftk DSP packages are ESM TypeScript that import their own files with a .js suffix
+    extensionAlias: { '.js': ['.ts', '.js'] },
     alias: {
       '@app': path.resolve(__dirname, 'src'),
-      '@rftk': path.resolve(__dirname, 'lib/rftk/src/index.ts'),
+      // rftk DSP for real receivers: only the modules that run in a browser (no Node file access)
+      '@rftk/dsp-types': path.resolve(__dirname, 'lib/rftk/packages/dsp-types/src/index.ts'),
+      '@rftk/dsp-kernels': path.resolve(__dirname, 'lib/rftk/packages/dsp/src/kernels.ts'),
+      '@rftk/iq-hackrf': path.resolve(__dirname, 'lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
+      '@rftk/rf-env': path.resolve(__dirname, 'lib/rftk/packages/rf-env/src/index.ts'),
+      '@rftk/dsp-wasm': path.resolve(__dirname, 'lib/rftk/packages/dsp-wasm/src/index.ts'),
+      '@rftk/demod': path.resolve(__dirname, 'lib/rftk/packages/demod/src/index.ts'),
+      '@rftk$': path.resolve(__dirname, 'lib/rftk/src/index.ts'),
       '@engine': path.resolve(__dirname, 'src/engine'),
       '@private': PRIVATE_APP_DIR,
       // External plugin clones (see scripts/plugin). The generated manifest

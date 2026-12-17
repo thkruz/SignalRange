@@ -17,8 +17,12 @@
  * ham-sdr-<dev>-audio-repeat, ham-sdr-<dev>-record, ham-sdr-<dev>-heard.
  */
 
+import { sdrEngine } from '@app/sdr/engine/engine-client';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
+import { buildEngineControls, EngineAudioPort } from '../../hardware/engine-controls';
+import { buildRealRadioControls, RealAudioPort } from '../../hardware/real-radio-controls';
+import { realReceiver } from '../../hardware/real-receiver';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { profileOf } from '../../station/station-devices';
 import { SpectrumPanel } from '../panels/spectrum-panel';
@@ -86,12 +90,68 @@ export class SdrApp {
   private lastParams_: SdrAudioParams | null = null;
   private readonly opts_: SdrAppOptions;
   private readonly recorded_: RecordedReading[] = [];
+  /** The simulated station's audio port, set aside while a real radio supplies the sound */
+  private simAudio_: SdrAudioPort | null = null;
+  private readonly offReal_: () => void;
+  private offEngine_: () => void = () => undefined;
 
   constructor(ctx: PanelContext, opts: SdrAppOptions = {}) {
     this.ctx_ = ctx;
     this.opts_ = opts;
     this.audio_ = opts.audioPort ?? new NullSdrAudioPort();
     this.el = h('div', { class: 'ham-sdr-app', id: 'ham-sdr-app', 'data-testid': 'ham-sdr-app' });
+    this.offReal_ = realReceiver().onChange(() => this.update(this.ctx_.manager));
+  }
+
+  /**
+   * One receiver owns both the picture and the sound. While the wideband engine runs, sound comes from it; while the
+   * prototype's real radio is attached, from that; from the simulated station otherwise. The simulated port is set
+   * aside and stopped, never left playing underneath.
+   */
+  private followRealAudio_(): void {
+    const real = realReceiver();
+    const engine = sdrEngine();
+    const usingEngine = this.audio_ instanceof EngineAudioPort;
+    const usingReal = this.audio_ instanceof RealAudioPort;
+    if (engine.active && !usingEngine) {
+      // Swap first: stopping the simulated port can raise a station update, which comes back through here
+      const previous = this.audio_;
+      this.audio_ = new EngineAudioPort(engine);
+      if (usingReal) {
+        previous.dispose();
+      } else {
+        this.simAudio_ = previous;
+        previous.stop?.();
+      }
+      this.audioStarting_ = false;
+      this.audioNote_ = 'Sound comes from the wideband receiver.';
+
+      return;
+    }
+    if (engine.active) {
+      return;
+    }
+    if (usingEngine) {
+      this.audio_ = this.simAudio_ ?? new NullSdrAudioPort();
+      this.simAudio_ = null;
+      this.audioStarting_ = false;
+      this.audioNote_ = '';
+
+      return;
+    }
+    if (real.radio && !usingReal) {
+      // Swap first: stopping the simulated port can raise a station update, which comes back through here
+      this.simAudio_ = this.audio_;
+      this.audio_ = new RealAudioPort(real);
+      this.simAudio_.stop?.();
+      this.audioStarting_ = false;
+      this.audioNote_ = 'Real radio attached. Press Start audio to listen to it.';
+    } else if (!real.radio && usingReal) {
+      this.audio_ = this.simAudio_ ?? new NullSdrAudioPort();
+      this.simAudio_ = null;
+      this.audioStarting_ = false;
+      this.audioNote_ = '';
+    }
   }
 
   /** Plug in receiver audio (replaces and disposes the current port) */
@@ -169,6 +229,8 @@ export class SdrApp {
   }
 
   dispose(): void {
+    this.offReal_();
+    this.offEngine_();
     this.spectrum_.dispose();
     this.audio_.dispose();
     this.el.remove();
@@ -611,7 +673,53 @@ export class SdrApp {
     const chip = (label: string, val: HTMLElement): HTMLElement => h('div', { class: 'sdr-chip' }, h('span', { class: 'ham-sdr-tool-label', text: label }), val);
     const section = (label: string, ...kids: HTMLElement[]): HTMLElement =>
       h('section', { class: 'sdr-section', 'aria-label': label }, h('div', { class: 'sdr-section-header', text: label }), ...kids);
-    const left = h('div', { class: 'sdr-side' }, section('RECEIVE FILTER', bws), section('DISPLAY', spans, pans, centreTuning), section('AUDIO / RF', sliders));
+    const real = realReceiver();
+    const engine = sdrEngine();
+    this.spectrum_.measured = real;
+    const realRadio = buildRealRadioControls(real, { tunedHz, say: (msg, kind) => this.ctx_.feedback(msg, kind) });
+    const engineControls = buildEngineControls(engine, {
+      tunedHz,
+      view: () => {
+        const r = this.ctx_.manager.radio(id);
+
+        return r ? SpectrumPanel.viewOf(r) : { centerHz: tunedHz(), spanHz: 200_000 };
+      },
+      say: (msg, kind) => this.ctx_.feedback(msg, kind),
+    });
+    this.offEngine_ = engine.onChange(() => this.update(this.ctx_.manager));
+    this.syncs_.push((r) => {
+      // The wideband engine, while it runs, is the picture; otherwise the prototype receiver (or the simulation) is
+      this.spectrum_.measured = engine.active ? engine : real;
+      engineControls.sync();
+      this.followRealAudio_();
+      realRadio.sync();
+      if (!real.radio) return;
+      // A real radio is attached: the meter, the status line and the numbers describe it, not the simulated station
+      const lv = real.level();
+      const audioOn = real.audioRunning;
+      const above = lv ? lv.channelDbfs - lv.noiseDbfs : null;
+      levelBar.style.width = `${lv ? Math.max(2, Math.min(100, ((lv.channelDbfs + 100) / 100) * 100)) : 2}%`;
+      levelText.textContent = lv ? `${lv.channelDbfs.toFixed(0)} dBFS` : 'No samples yet';
+      const status = `Real radio. ${audioOn ? (real.squelchOpen ? 'Audio on.' : 'Audio on, squelch closed.') : 'Audio is off.'}`;
+      if (audio.textContent !== status) audio.textContent = status;
+      audio.className = 'ham-sdr-audio sdr-live-status is-neutral';
+      numbers.textContent = `${above !== null ? `${above.toFixed(0)} dB above noise in ${formatFilter(r.filterHz)}` : 'No signal level yet'} | squelch ${real.squelchOpen ? 'open' : 'closed'} | volume ${r.volume}/10 | audio ${audioOn ? 'on' : 'off'}`;
+      const text = '(live reception: no captions for a real radio)';
+      if (lastCaption !== text) {
+        caption.textContent = text;
+        lastCaption = text;
+      }
+      caption.classList.add('is-empty');
+      repeat.disabled = true;
+    });
+    const left = h(
+      'div',
+      { class: 'sdr-side' },
+      section('RADIO SOURCE', realRadio.el, engineControls.el),
+      section('RECEIVE FILTER', bws),
+      section('DISPLAY', spans, pans, centreTuning),
+      section('AUDIO / RF', sliders)
+    );
     const right = h(
       'div',
       { class: 'sdr-rx' },

@@ -103,11 +103,18 @@ function tdoaS(satA, satB, ms) {
   return (pathKm(satA, ms) - pathKm(satB, ms)) / C_KM_S;
 }
 
-/** FDOA between the two sat paths at carrier freq, Hz (central difference) */
-function fdoaHz(satA, satB, ms, freqHz) {
+/**
+ * FDOA between the two sat paths, Hz (central difference). Two-carrier model, as the game (rftk relayedFdoaHz):
+ * the uplink carrier rides the emitter-to-relay leg, the downlink carrier (uplink minus the transponder offset) the
+ * relay-to-station leg. Both relays translate by the same offset.
+ */
+function fdoaHz(satA, satB, ms, upHz, downHz) {
   const dtS = 30;
-  const rateKmS = (tdoaS(satA, satB, ms + dtS * 1000) - tdoaS(satA, satB, ms - dtS * 1000)) / (2 * dtS);
-  return -freqHz * rateKmS; // d(tdoa)/dt in s/s; f * rate = Hz
+  const legDiff = (legRange, t) => legRange(satA, t) - legRange(satB, t);
+  const rate = (legRange) => (legDiff(legRange, ms + dtS * 1000) - legDiff(legRange, ms - dtS * 1000)) / (2 * dtS); // km/s
+  const upRate = rate((sat, t) => rng(emitterGO, sat, t));
+  const downRate = rate((sat, t) => rng(stationGO, sat, t));
+  return -(upHz * upRate + downHz * downRate) / C_KM_S;
 }
 
 // ── Grid search: park each bird at its longitude slot ───────────────────────
@@ -167,13 +174,15 @@ for (const bird of BIRDS) {
 if (solved.length === 2) {
   const [s7, s9] = solved.map((b) => b.sat);
   const F_UPLINK_HZ = 6013e6; // jammer uplink carrier
+  const TRANSPONDER_OFFSET_HZ = 2.225e9; // downlink = uplink - offset (all three birds)
+  const F_DOWNLINK_HZ = F_UPLINK_HZ - TRANSPONDER_OFFSET_HZ;
 
   console.log('\n=== TDOA/FDOA forward model at the emitter site ===');
   console.log('t(min)  TDOA(us)   FDOA(Hz)');
   for (let min = 0; min <= 120; min += 15) {
     const ms = START_MS + min * 60 * 1000;
     const t = tdoaS(s7, s9, ms) * 1e6;
-    const f = fdoaHz(s7, s9, ms, F_UPLINK_HZ);
+    const f = fdoaHz(s7, s9, ms, F_UPLINK_HZ, F_DOWNLINK_HZ);
     console.log(`${String(min).padStart(5)}  ${t.toFixed(2).padStart(9)}  ${f.toFixed(2).padStart(9)}`);
   }
 

@@ -74,6 +74,44 @@ describe('GeolocationService forward model', () => {
     expect(Math.abs(fdoa)).toBeGreaterThan(50); // tens-to-hundreds of Hz FDOA
   });
 
+  it('FDOA uses the translated downlink carrier on the downlink leg (independent calculation)', () => {
+    // Independent of the service: central differences (+-1 s) of each leg length from the
+    // satellites' own ECEF positions, then FDOA = -(f_up * d(U_p - U_a)/dt + f_down * d(D_p - D_a)/dt) / c
+    // with U = emitter->sat, D = sat->station, f_down = f_up - translation offset (2.225 GHz legacy default).
+    const c = 299792458;
+    const offsetHz = 2.225e9;
+    const legKm = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    const satAt = (sat: OrbitalSatellite, ms: number) => {
+      const lla = sat.ootkSatellite.lla(new Date(ms));
+      return llaToEcef({ lat: lla.lat, lon: lla.lon, altKm: lla.alt });
+    };
+    const emitter = llaToEcef(TRUTH);
+    const station = llaToEcef(STATION);
+    const legDiffM = (ms: number, leg: 'up' | 'down') => {
+      const p = satAt(SENTRY_7, ms);
+      const a = satAt(SENTRY_9, ms);
+      return (leg === 'up' ? legKm(emitter, p) - legKm(emitter, a) : legKm(p, station) - legKm(a, station)) * 1000;
+    };
+    const rate = (leg: 'up' | 'down') => (legDiffM(SCENARIO_START_MS + 1000, leg) - legDiffM(SCENARIO_START_MS - 1000, leg)) / 2;
+    const expected = -(CARRIER_HZ * rate('up') + (CARRIER_HZ - offsetHz) * rate('down')) / c;
+    const oldSingleCarrier = -(CARRIER_HZ * (rate('up') + rate('down'))) / c;
+
+    const fdoa = service.predictFdoaHz(TRUTH, SCENARIO_START_MS, CARRIER_HZ);
+    // Old one-carrier value was 1076.98 Hz; the corrected value is 858.70 Hz (differs by f_offset * d(D_p - D_a)/dt / c).
+    expect(Math.abs(fdoa - oldSingleCarrier)).toBeGreaterThan(1);
+    expect(fdoa).toBeCloseTo(expected, 1);
+  });
+
+  it('returns no solution when no valid downlink carrier can be formed', () => {
+    const service = cleanService();
+    // 1.5 GHz is outside every passband, so the legacy 2.225 GHz offset would give a negative downlink carrier
+    expect(service.synthesizeMeasurement(TRUTH, 0, 1.5e9, 0, 0, 1)).toBeNull();
+    expect(service.synthesizeMeasurement(TRUTH, 0, 0, 0, 0, 1)).toBeNull();
+    expect(service.synthesizeMeasurement(TRUTH, 0, Number.NaN, 0, 0, 1)).toBeNull();
+    expect(Number.isNaN(service.predictFdoaHz(TRUTH, 0, 1.5e9))).toBe(true);
+    expect(service.synthesizeMeasurement(TRUTH, 0, CARRIER_HZ, 0, 0, 1)).not.toBeNull();
+  });
+
   it('TDOA varies with candidate position (observable geometry)', () => {
     const atTruth = service.predictTdoaS(TRUTH, SCENARIO_START_MS);
     const shiftedEast = service.predictTdoaS({ lat: TRUTH.lat, lon: TRUTH.lon + 0.5 }, SCENARIO_START_MS);

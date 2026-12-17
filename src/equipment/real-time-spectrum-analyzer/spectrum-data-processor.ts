@@ -2,7 +2,7 @@ import { PHASE_NOISE_CORNER_HZ } from '@app/equipment/rf-front-end/lo-reference'
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { Rng, RngStream } from '@app/simulation/rng';
 import { Hertz } from '@app/types';
-import { dbToPowerRatio, fieldRatioToDb, phaseNoiseProfileLevelDbcHz, standardNormalCdf } from '@rftk';
+import { dbToPowerRatio, fieldRatioToDb, gaussianRbwRaisedCosineTraceDbm, phaseNoiseProfileLevelDbcHz, standardNormalCdf } from '@rftk';
 import { RealTimeSpectrumAnalyzer } from './real-time-spectrum-analyzer';
 
 /**
@@ -83,8 +83,8 @@ export class SpectrumDataProcessor {
    *
    * - every carrier is convolved with the Gaussian RBW filter (-3 dB width =
    *   RBW, peak-normalised so a CW reads its power); a modulated carrier's
-   *   spectrum is a raised cosine (roll-off 0.2), modelled as its symbol-rate
-   *   rectangle smoothed by a Gaussian, so the convolution stays closed form;
+   *   spectrum is a raised cosine (roll-off 0.2) read exactly through the
+   *   filter by rftk's gaussianRbwRaisedCosineTraceDbm, one call per carrier;
    * - the line noise is flat at k·T·ENBW (with the chain gain), the
    *   instrument's own noise is added on top (both from the analyzer);
    * - an enabled notch dips the line (carriers and line noise) in its band.
@@ -129,9 +129,8 @@ export class SpectrumDataProcessor {
       const startX = Math.max(0, Math.floor((signal.frequency - reach - this.minFreq) / hzPerPixel));
       const endX = Math.min(width - 1, Math.ceil((signal.frequency + reach - this.minFreq) / hzPerPixel));
 
-      for (let x = startX; x <= endX; x++) {
-        const f = this.minFreq + (x + 0.5) * hzPerPixel;
-        this.signalMw_[x] += SpectrumDataProcessor.rbwResponse(powerMw, signal.frequency, symbolRate, sigmaRbw, sigma, f);
+      if (endX >= startX) {
+        this.addCarrierTrace_(powerDbm, powerMw, signal.frequency, symbolRate, sigmaRbw, sigma, startX, endX, hzPerPixel);
       }
 
       this.addPhaseNoiseSkirts_(signal.phaseNoiseDbcHz, powerMw, signal.frequency, occupied / 2, hzPerPixel);
@@ -139,6 +138,52 @@ export class SpectrumDataProcessor {
 
     if (notchInView) {
       this.applyNotch_(hzPerPixel);
+    }
+  }
+
+  /**
+   * Adds one carrier's expected RBW reading to pixels startX..endX.
+   *
+   * A modulated carrier (symbol rate > 0, finite inputs) is one rftk trace call
+   * over its pixel range: the exact raised cosine (roll-off 0.2) through the
+   * Gaussian RBW. A CW line (symbol rate 0, the filter's own shape), and any
+   * carrier with a non-finite frequency, symbol rate or RBW (rftk's domain
+   * needs all positive and finite), keep the local per-pixel closed form.
+   */
+  private addCarrierTrace_(
+    powerDbm: number,
+    powerMw: number,
+    centreHz: number,
+    symbolRate: number,
+    sigmaRbw: number,
+    sigma: number,
+    startX: number,
+    endX: number,
+    hzPerPixel: number
+  ): void {
+    const rbwHz = this.specA.effectiveRbwHz;
+    const startF = this.minFreq + (startX + 0.5) * hzPerPixel;
+    const inDomain =
+      symbolRate > 0 && Number.isFinite(symbolRate) && rbwHz > 0 && Number.isFinite(rbwHz) && Number.isFinite(powerDbm) && Number.isFinite(centreHz) && Number.isFinite(startF);
+    if (!inDomain) {
+      for (let x = startX; x <= endX; x++) {
+        const f = this.minFreq + (x + 0.5) * hzPerPixel;
+        this.signalMw_[x] += SpectrumDataProcessor.rbwResponse(powerMw, centreHz, symbolRate, sigmaRbw, sigma, f);
+      }
+      return;
+    }
+    // Pixels lie within symbolRate/2 + 5 sigma of the carrier, far inside rftk's 1e7-sigma tail limit
+    const trace = gaussianRbwRaisedCosineTraceDbm({
+      signalPowerDbm: powerDbm,
+      symbolRateHz: symbolRate,
+      rollOff: SpectrumDataProcessor.ROLL_OFF,
+      rbwHz,
+      startOffsetHz: startF - centreHz,
+      stepHz: hzPerPixel,
+      count: endX - startX + 1,
+    });
+    for (let i = 0; i < trace.length; i++) {
+      this.signalMw_[startX + i] += dbToPowerRatio(trace[i]);
     }
   }
 

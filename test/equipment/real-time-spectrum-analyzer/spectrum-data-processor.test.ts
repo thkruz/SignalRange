@@ -351,4 +351,36 @@ describe('SpectrumDataProcessor', () => {
       }
     });
   });
+
+  describe('Modulated carrier through the RBW (exact raised cosine, rftk trace)', () => {
+    const meanMw = (): Float64Array => {
+      (processor as any).computeMeanPower_();
+      return (processor as any).signalMw_ as Float64Array;
+    };
+    const carrier = (bandwidth: number): IfSignal => ({ frequency: 550e6 as Hertz, power: 0, bandwidth: bandwidth as Hertz, signalId: 'mod', origin: 1 });
+
+    it('RBW much wider than the carrier reads its total power', () => {
+      // 100 kHz carrier, 20 MHz RBW: the Gaussian is flat (>0.9999) across the carrier, so the
+      // centre pixel reads the full 0 dBm = 1 mW.
+      (mockSpecA as any).effectiveRbwHz = 20e6;
+      mockSpecA.inputSignals = [carrier(100e3)];
+      processor.setFrequencyRange(545e6 as Hertz, 555e6 as Hertz);
+      const centre = meanMw()[50];
+      expect(10 * Math.log10(centre)).toBeCloseTo(0, 2);
+    });
+
+    it('RBW much narrower than the carrier reads PSD x noise bandwidth', () => {
+      // 6 MHz occupied, roll-off 0.2: symbol rate 5 MHz, flat-top PSD = 1 mW / 5 MHz. A 10 kHz-FWHM
+      // Gaussian (sigma 4.247 kHz, noise bandwidth sigma sqrt(2 pi) = 10.645 kHz) in the flat top reads
+      // (1 mW / 5 MHz) x 10.645 kHz = 2.129e-3 mW = -26.72 dBm.
+      (mockSpecA as any).effectiveRbwHz = 10e3;
+      mockSpecA.inputSignals = [carrier(6e6)];
+      processor.setFrequencyRange(545e6 as Hertz, 555e6 as Hertz);
+      const centre = meanMw()[50];
+      const sigmaRbw = 10e3 / (2 * Math.sqrt(2 * Math.LN2));
+      const expected = (1 / 5e6) * sigmaRbw * Math.sqrt(2 * Math.PI);
+      expect(10 * Math.log10(centre)).toBeCloseTo(10 * Math.log10(expected), 2);
+      expect(10 * Math.log10(centre)).toBeCloseTo(-26.72, 1);
+    });
+  });
 });

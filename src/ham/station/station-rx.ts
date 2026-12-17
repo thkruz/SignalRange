@@ -5,11 +5,12 @@
  * over everything on the air. Results feed the evidence log, transcripts and the ops modules.
  */
 
+import { carsonBandwidthHz } from '@rftk';
 import type { AuthoredEmitter } from '../ham-station-config';
 import type { OnAirEmission, ReceptionResult } from '../ham-types';
-import { carsonBandwidthHz, FM_VOICE_REFERENCE } from '../radio/fm-voice';
+import { FM_VOICE_REFERENCE } from '../radio/fm-voice';
 import { defaultNoiseFigureDb, noiseFloorDbm } from '../radio/link-model';
-import { noiseRiseAtReceiver, type RfiDevice } from '../radio/noise-sources';
+import { noiseRiseAtReceiver, powerRatioToDbSafe, type RfiDevice, txPowerDbm } from '../radio/noise-sources';
 import { rxTunedHz } from '../radio/radio-settings';
 import { combinedFloorDbm, evaluateReception, type ReceiverView, revealTranscript } from '../radio/reception-model';
 import { generateSpectrumRow, SPECTRUM_DEFAULT_BINS } from '../radio/spectrum-bins';
@@ -56,7 +57,7 @@ export function authoredEmission(e: AuthoredEmitter, nowS: number): OnAirEmissio
   }
   // FM voice: 3 kHz audio; deviation from the emitter (see fmDeviationOf), 5 kHz for the 16 kHz Carson reference
   const fm = e.mode === 'FM';
-  const fmBw = carsonBandwidthHz(FM_VOICE_REFERENCE.peakDeviationHz, FM_VOICE_REFERENCE.audioHighHz);
+  const fmBw = carsonBandwidthHz({ peakDeviationHz: FM_VOICE_REFERENCE.peakDeviationHz, maxModulatingFrequencyHz: FM_VOICE_REFERENCE.audioHighHz });
   const fmDeviationHz = fm ? fmDeviationOf(e) : 0;
   const bw = e.bandwidthHz ?? (fm ? fmBw : e.mode === 'CW' ? 150 : e.mode === 'FT8' ? 50 : e.mode === 'DMR' ? 12500 : 2400);
 
@@ -124,7 +125,7 @@ export function selfDesenseRiseDb(core: StationCore, rxRadioId: string, air: rea
   if (!tx) return 0;
   const iso = wiredIsolationDb(core, w.txRadioId, w.rxRadioId, tx.freqHz / 1e6);
   if (iso === null) return 0;
-  const arrivalDbm = 10 * Math.log10(Math.max(tx.txPowerW ?? 5, 1e-6) * 1000) - iso;
+  const arrivalDbm = txPowerDbm(tx.txPowerW ?? 5) - iso;
   const over = core.cfg.satellite?.overloadDbm ?? -20;
 
   return arrivalDbm >= over ? Math.min(40, arrivalDbm - over + 10) : 0;
@@ -149,7 +150,7 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
     const ant = path.antennaDeviceId ? core.inService(path.antennaDeviceId)?.antenna : undefined;
     const antennaPresent = path.valid && path.termination === 'antenna' && Boolean(ant);
     // Line loss and the antenna's own mismatch, reciprocal with the transmit side (phase 51, LINE-PWR-01)
-    const feedLossDb = -10 * Math.log10(Math.max(pathTransducerFactor(path), 1e-30));
+    const feedLossDb = -powerRatioToDbSafe(Math.max(pathTransducerFactor(path), 1e-30));
     const position = core.positionOf(path.antennaDeviceId ?? d.id);
     const nf = defaultNoiseFigureDb(d.kind);
     const filterHz = d.radio.filterHz;
@@ -247,7 +248,7 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
       // The receive filter width does not enter the display; the floor per bin is this density times the RBW.
       const density =
         results.find((r) => r.noiseDensityDbmHz !== undefined)?.noiseDensityDbmHz ??
-        combinedFloorDbm(1, nf, noise.noiseDbm - 10 * Math.log10(Math.max(filterHz, 1)), [env.noiseRiseDb]);
+        combinedFloorDbm(1, nf, noise.noiseDbm - powerRatioToDbSafe(Math.max(filterHz, 1)), [env.noiseRiseDb]);
       core.spectrum.set(
         d.id,
         generateSpectrumRow({

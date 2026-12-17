@@ -13,6 +13,7 @@ import { SimClock } from '@app/simulation/sim-clock';
  */
 
 import { FECType, ModulationType } from '@app/types';
+import { esN0DbFromCnDb, reedSolomonCorrectableSymbols, reedSolomonSymbolErrorForBlockFailure } from '@rftk';
 import { codedPer, DEGRADED_MARGIN_DB, DVB_S2_ROLL_OFF, framesPerSecond, informationRateBps, Modcod, modcodFor, uncodedBer } from './modcod';
 import type { IQSignalInfo } from './receiver';
 
@@ -103,7 +104,8 @@ export function fecInputFromSignal(
 
 /** RS(255,223): symbols per block and correctable symbol errors */
 const RS_N = 255;
-const RS_T = 16;
+const RS_K = 223;
+const RS_T = reedSolomonCorrectableSymbols({ n: RS_N, k: RS_K });
 
 /** Frame sync holds while fewer than this fraction of frames fail */
 const FRAME_SYNC_MAX_PER = 0.1;
@@ -115,44 +117,12 @@ const QEF_PER = 1e-7;
 /** Symbol rate assumed when the caller does not know the carrier's (2.048 Msps, the old display rate) */
 const DEFAULT_SYMBOL_RATE_HZ = 2.048e6;
 
-/**
- * Binomial tail P(X > t) for n trials at probability p, summed from t + 1 up
- * (accurate for tiny tails).
- */
-function binomialTail(n: number, t: number, p: number): number {
-  if (p <= 0) return 0;
-  if (p >= 1) return 1;
-  const q = 1 - p;
-  // term(k) = C(n,k) p^k q^(n-k); start at k = t + 1 in log space
-  let logC = 0;
-  for (let i = 0; i < t + 1; i++) {
-    logC += Math.log(n - i) - Math.log(i + 1);
-  }
-  let term = Math.exp(logC + (t + 1) * Math.log(p) + (n - t - 1) * Math.log(q));
-  let sum = 0;
-  for (let k = t + 1; k <= n; k++) {
-    sum += term;
-    if (term < sum * 1e-16) break;
-    term *= ((n - k) / (k + 1)) * (p / q);
-  }
-  return Math.min(1, sum);
-}
-
-/** RS input symbol-error rate whose block-failure probability equals `per` (bisection in log p). */
+/** RS input symbol-error rate whose block-failure probability equals `per` (rftk inverse of the RS(255,223) block failure). */
 export function rsSymbolErrorRateForPer(per: number): number {
-  if (per <= 0) return 0;
-  const target = Math.min(per, 0.999);
-  let lo = -15;
-  let hi = Math.log10(0.5);
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2;
-    if (binomialTail(RS_N, RS_T, 10 ** mid) < target) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
+  if (per <= 0) {
+    return 0;
   }
-  return 10 ** ((lo + hi) / 2);
+  return reedSolomonSymbolErrorForBlockFailure({ n: RS_N, k: RS_K, blockFailureProbability: Math.min(per, 0.999) });
 }
 
 /**
@@ -311,7 +281,9 @@ export class FECSimulator {
       return input.effectiveEsN0_dB;
     }
     const cn = input.effectiveCnRatio_dB ?? input.cnRatio_dB;
-    return cn + 10 * Math.log10(1 + DVB_S2_ROLL_OFF);
+    // A non-finite C/N passes through (rftk rejects it); the offset is finite
+    if (!Number.isFinite(cn)) return cn;
+    return esN0DbFromCnDb({ cnDb: cn, noiseBandwidthHz: 1 + DVB_S2_ROLL_OFF, symbolRateHz: 1 });
   }
 
   /**

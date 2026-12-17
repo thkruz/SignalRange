@@ -3,6 +3,8 @@
  * @description JSON-safe ({re, im}) so reflection state can be stored in checkpoints.
  */
 
+import { impedanceFromReflectionCoefficient, mismatchFromReflection, reflectionCoefficientFromImpedance } from '@rftk';
+
 export interface Cx {
   re: number;
   im: number;
@@ -22,12 +24,22 @@ export function cxDiv(a: Cx, b: Cx): Cx {
 
 /** Reflection coefficient of impedance r + jx against a 50 ohm reference */
 export function gammaFromZ(r: number, x: number, z0 = 50): Cx {
+  // rftk throws on a negative or non-finite impedance; keep the old arithmetic there
+  if (r >= 0 && Number.isFinite(r) && Number.isFinite(x) && z0 > 0) {
+    return reflectionCoefficientFromImpedance({ loadOhms: { re: r, im: x }, characteristicOhms: z0 });
+  }
+
   return cxDiv(cx(r - z0, x), cx(r + z0, x));
 }
 
 /** Impedance (ohms) for a reflection coefficient against a 50 ohm reference */
 export function zFromGamma(g: Cx, z0 = 50): { r: number; x: number } {
   const gg = cxAbs(g) > 0.9999 ? cxScale(g, 0.9999 / cxAbs(g)) : g;
+  if (Number.isFinite(gg.re) && Number.isFinite(gg.im) && z0 > 0) {
+    const z = impedanceFromReflectionCoefficient({ gamma: gg, characteristicOhms: z0 });
+
+    return { r: z.re, x: z.im };
+  }
   const z = cxScale(cxDiv(cxAdd(cx(1), gg), cxSub(cx(1), gg)), z0);
   return { r: z.re, x: z.im };
 }
@@ -35,7 +47,9 @@ export function zFromGamma(g: Cx, z0 = 50): { r: number; x: number } {
 /** SWR for a reflection magnitude, capped at 99 */
 export function swrFromGammaMag(mag: number): number {
   const m = Math.min(Math.max(mag, 0), 0.9999);
-  return Math.min(99, (1 + m) / (1 - m));
+  if (Number.isNaN(m)) return NaN; // rftk throws on NaN
+
+  return Math.min(99, mismatchFromReflection(m).vswr);
 }
 
 export const swrFromGamma = (g: Cx): number => swrFromGammaMag(cxAbs(g));

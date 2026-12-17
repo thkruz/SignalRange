@@ -3,6 +3,7 @@ import { RFFrontEndModule, RFFrontEndModuleState } from '@app/equipment/rf-front
 import { SignalOrigin } from '@app/signal-origin';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dB, dBm, IfSignal } from '@app/types';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
 
 /**
  * AGC module state
@@ -169,11 +170,11 @@ export abstract class AGCModuleCore extends RFFrontEndModule<AGCState> {
     // Total input power: carriers plus the receive noise in the passband
     // (linear power sum)
     const noiseLinear = this.noiseInputMw_();
-    const carriersLinear = inputs.reduce((sum, sig) => sum + 10 ** (sig.power / 10), 0);
+    const carriersLinear = inputs.reduce((sum, sig) => sum + dbToLinearPower(sig.power), 0);
     const totalPowerLinear = carriersLinear + noiseLinear;
     this.state.inputPower = AGCModuleCore.toDetectorReading_(totalPowerLinear);
     // Carriers lift the passband less than NOISE_ONLY_MARGIN_DB over the noise
-    this.isNoiseOnly_ = noiseLinear > 0 && carriersLinear < noiseLinear * (10 ** (AGCModuleCore.NOISE_ONLY_MARGIN_DB / 10) - 1);
+    this.isNoiseOnly_ = noiseLinear > 0 && carriersLinear < noiseLinear * (dbToLinearPower(AGCModuleCore.NOISE_ONLY_MARGIN_DB) - 1);
     this.trackNoiseOnlySpell_();
 
     // Handle bypass mode - pass signals through unchanged
@@ -217,7 +218,7 @@ export abstract class AGCModuleCore extends RFFrontEndModule<AGCState> {
     }));
 
     // Calculate actual output power (carriers plus the levelled noise)
-    const outputPowerLinear = this.outputSignals.reduce((sum, sig) => sum + 10 ** (sig.power / 10), 0) + noiseLinear * 10 ** (this.state.currentGain / 10);
+    const outputPowerLinear = this.outputSignals.reduce((sum, sig) => sum + dbToLinearPower(sig.power), 0) + noiseLinear * dbToLinearPower(this.state.currentGain);
     this.state.outputPower = AGCModuleCore.toDetectorReading_(outputPowerLinear);
   }
 
@@ -257,7 +258,7 @@ export abstract class AGCModuleCore extends RFFrontEndModule<AGCState> {
     const spm = fe.couplerModule.signalPathManager;
     const noiseDbm = spm.getExternalNoise() - spm.agcGain;
 
-    return Number.isFinite(noiseDbm) ? 10 ** (noiseDbm / 10) : 0;
+    return Number.isFinite(noiseDbm) ? dbToLinearPower(noiseDbm) : 0;
   }
 
   /** Converts a summed linear power (mW) to dBm, floored at the detector floor. */
@@ -266,7 +267,7 @@ export abstract class AGCModuleCore extends RFFrontEndModule<AGCState> {
       return AGCModuleCore.DETECTOR_FLOOR_DBM;
     }
 
-    return Math.max(AGCModuleCore.DETECTOR_FLOOR_DBM, 10 * Math.log10(powerLinear)) as dBm;
+    return Math.max(AGCModuleCore.DETECTOR_FLOOR_DBM, linearPowerToDb(powerLinear)) as dBm;
   }
 
   /**

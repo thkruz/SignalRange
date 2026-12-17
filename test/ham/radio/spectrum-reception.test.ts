@@ -1,8 +1,9 @@
-import { carsonBandwidthHz, FM_VOICE_REFERENCE, fmVoiceIntelligibility } from '@app/ham/radio/fm-voice';
+import { FM_VOICE_REFERENCE, fmVoiceIntelligibility } from '@app/ham/radio/fm-voice';
 import { noiseFloorDbm } from '@app/ham/radio/link-model';
 import { evaluateReception } from '@app/ham/radio/reception-model';
 import { emissionPowerFraction, generateSpectrumRow, type SpectrumRowInput, spectrumFloorDbm, spectrumRbwHz } from '@app/ham/radio/spectrum-bins';
 import { authoredEmission } from '@app/ham/station/station-rx';
+import { carsonBandwidthHz } from '@rftk';
 import { describe, expect, it } from 'vitest';
 import { emission, receiver, SDR_PROFILE } from './fixtures';
 
@@ -21,7 +22,7 @@ const thermalDensity = (nf: number) => noiseFloorDbm(1, nf);
 
 describe('reference FM voice emission', () => {
   it('is authored at 5 kHz deviation, 3 kHz audio, Carson 16 kHz', () => {
-    expect(carsonBandwidthHz(FM_VOICE_REFERENCE.peakDeviationHz, FM_VOICE_REFERENCE.audioHighHz)).toBe(16000);
+    expect(carsonBandwidthHz({ peakDeviationHz: FM_VOICE_REFERENCE.peakDeviationHz, maxModulatingFrequencyHz: FM_VOICE_REFERENCE.audioHighHz })).toBe(16000);
     const e = authoredEmission(
       { id: 'training', freqMHz: 146.55, mode: 'FM', erpDbm: 0, polarization: 'V', position: { xKm: 1, yKm: 0, heightM: 10 }, payload: { kind: 'voice', text: 'x' } } as never,
       1

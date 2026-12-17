@@ -4,7 +4,9 @@
  * reflections (complex, with phase) and termination safety. Pure and deterministic.
  */
 
+import { SPEED_OF_LIGHT_M_PER_S } from '@rftk';
 import type { HamConnection, PortDef } from '../ham-types';
+import { dbToPowerRatioSafe } from '../radio/db-convert';
 import { type AntennaState, antennaGamma } from './antenna-model';
 import { type Cx, cx, cxAbs, cxAdd, cxMul, cxPolar, swrFromGamma } from './complex';
 import { type CoaxState, coaxDiscontinuity, coaxElectricalLengthM, coaxLossDb } from './feedline';
@@ -79,8 +81,6 @@ export interface RfPath {
 }
 
 export type ConnectionCheck = { ok: true } | { ok: false; reason: string };
-
-const C_M_S = 299_792_458;
 
 /** Whether two ports can mate (same family; plug-jack, or genderless-genderless) */
 export function validateConnection(a: PortDef, b: PortDef): ConnectionCheck {
@@ -159,19 +159,19 @@ export function gammaBeyond(path: Pick<RfPath, 'elements' | 'loadGamma' | 'freqM
   let sum = cx(0);
   let cumLoss = 0;
   let cumLen = 0;
-  const k = (2 * Math.PI * path.freqMHz * 1e6) / C_M_S;
+  const k = (2 * Math.PI * path.freqMHz * 1e6) / SPEED_OF_LIGHT_M_PER_S;
   for (let i = fromIndex; i < path.elements.length; i += 1) {
     const el = path.elements[i];
     for (const disc of el.discontinuities) {
       const loss = cumLoss + disc.pos * el.lossDb;
       const len = cumLen + disc.pos * el.electricalLengthM;
-      sum = cxAdd(sum, cxMul(disc.gamma, cxPolar(10 ** (-loss / 10), -2 * k * len)));
+      sum = cxAdd(sum, cxMul(disc.gamma, cxPolar(dbToPowerRatioSafe(-loss), -2 * k * len)));
       if (disc.blocking) return sum;
     }
     cumLoss += el.lossDb;
     cumLen += el.electricalLengthM;
   }
-  return cxAdd(sum, cxMul(path.loadGamma, cxPolar(10 ** (-cumLoss / 10), -2 * k * cumLen)));
+  return cxAdd(sum, cxMul(path.loadGamma, cxPolar(dbToPowerRatioSafe(-cumLoss), -2 * k * cumLen)));
 }
 
 export interface ResolveOptions {
@@ -288,9 +288,6 @@ export function resolveRfPath(devices: Readonly<Record<string, RfDevice>>, conne
 /** |Gamma| at the antenna itself, unchanged by feedline loss (the "antenna is still bad" check) */
 export const loadGammaMag = (path: RfPath): number => cxAbs(path.loadGamma);
 
-/** Attenuation factor (linear power) for the one-way loss of the path */
-export const pathPowerFactor = (path: RfPath): number => 10 ** (-path.totalLossDb / 10);
-
 /* ---------------- device factories ---------------- */
 
 const rfPort = (id: string, label: string, family: PortDef['family'], gender: PortDef['gender']): PortDef => ({ id, label, family, gender, role: 'rf' });
@@ -324,7 +321,7 @@ export function swrMeterDevice(id: string): RfDevice {
  * less than (1 - |Gamma_in|^2) 10^(-L/10). Discontinuities pass 1 - |Gamma_d|^2 each, first order like gammaBeyond.
  */
 export function pathTransducerFactor(path: Pick<RfPath, 'elements' | 'loadGamma' | 'totalLossDb'>): number {
-  let factor = 10 ** (-path.totalLossDb / 10) * (1 - Math.min(1, cxAbs(path.loadGamma) ** 2));
+  let factor = dbToPowerRatioSafe(-path.totalLossDb) * (1 - Math.min(1, cxAbs(path.loadGamma) ** 2));
   for (const el of path.elements) {
     for (const disc of el.discontinuities) factor *= 1 - Math.min(1, cxAbs(disc.gamma) ** 2);
   }

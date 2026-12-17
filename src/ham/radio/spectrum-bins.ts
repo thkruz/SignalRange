@@ -11,6 +11,7 @@
  */
 
 import type { HamMode } from '../ham-types';
+import { powerRatioToDbSafe } from './db-convert';
 import { fmPsdSigmaHz, normalCdf } from './fm-voice';
 import { dbmToMw } from './noise-sources';
 
@@ -131,7 +132,7 @@ export function spectrumRbwHz(input: Pick<SpectrumRowInput, 'spanHz' | 'bins' | 
 /** Mean noise power in one bin (before the pseudo-noise jitter), dBm */
 export function spectrumFloorDbm(input: Pick<SpectrumRowInput, 'spanHz' | 'bins' | 'rbwHz' | 'noiseDensityDbmHz' | 'noiseFloorDbm' | 'noiseSourceRiseDb'>): number {
   if (input.noiseDensityDbmHz !== undefined) {
-    return input.noiseDensityDbmHz + 10 * Math.log10(spectrumRbwHz(input));
+    return input.noiseDensityDbmHz + powerRatioToDbSafe(spectrumRbwHz(input));
   }
 
   return (input.noiseFloorDbm ?? -174) + (input.noiseSourceRiseDb ?? 0);

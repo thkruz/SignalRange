@@ -9,6 +9,7 @@
  */
 import type { HamStationManager } from '../../ham-station-manager';
 import { ISOLATION_DB } from '../../ops/satellite-link';
+import { txPowerDbm } from '../../radio/noise-sources';
 import type { PanelContext, StationPanel } from '../station-panel';
 import { badge, fmt, h } from '../ui-kit';
 import './instruments.css';
@@ -122,7 +123,7 @@ export class SatellitePanel implements StationPanel {
         .filter((d) => RADIO_KINDS.includes(d.kind) && d.radio)
         .map((d) => d.radio?.txPowerW ?? 0)
     );
-    const arrival = 10 * Math.log10(Math.max(txW, 1e-6) * 1000) - st.isolationDb;
+    const arrival = txPowerDbm(txW) - st.isolationDb;
     const over = sat.overloadDbm ?? -20;
     const dmg = sat.damageDbm ?? 10;
     const status = arrival >= dmg ? 'unsafe' : arrival >= over ? 'desense' : 'ok';

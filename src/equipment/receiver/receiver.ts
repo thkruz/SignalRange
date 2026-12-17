@@ -15,7 +15,19 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBm, FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
-import { carrierToNoisePlusInterferenceDb, type DemodEqualizer, demodFilterDistortion, esN0DbFromCarrierPower, interferencePowerInBandW, raisedCosineSpectrum } from '@rftk';
+import {
+  carrierToNoisePlusInterferenceDb,
+  type DemodEqualizer,
+  dbmToWatts,
+  dbToPowerRatio,
+  demodFilterDistortion,
+  esN0DbFromCarrierPower,
+  esN0PenaltyDb,
+  interferencePowerInBandW,
+  powerRatioToDb,
+  raisedCosineSpectrum,
+  wattsToDbm,
+} from '@rftk';
 import { ADCDegradationResult, calculateADCDegradation } from './adc-degradation';
 import {
   acquisitionTimeS,
@@ -764,14 +776,14 @@ export class Receiver extends BaseEquipment {
     // and transponder IM, phase 19.3): a noise density that rides with it,
     // C/N0_up below the carrier at every point of the chain
     const upstreamN0Mw = Receiver.upstreamNoiseDensityMw_(targetSignal);
-    const thermalNoiseMw = 10 ** (thermalNoiseFloor / 10) + upstreamN0Mw * modemBandwidthHz;
-    const interferenceMw = interferencePower > -Infinity ? 10 ** (interferencePower / 10) : 0;
-    const effectiveNoiseFloor = 10 * Math.log10(thermalNoiseMw + interferenceMw);
+    const thermalNoiseMw = dbToPowerRatio(thermalNoiseFloor) + upstreamN0Mw * modemBandwidthHz;
+    const interferenceMw = interferencePower > -Infinity ? dbToPowerRatio(interferencePower) : 0;
+    const effectiveNoiseFloor = powerRatioToDb(thermalNoiseMw + interferenceMw);
     // C/(N+I) (rftk). A carrier at -Infinity dBm has no defined ratio: it keeps the dB difference (-Infinity)
     const cnRatio =
       Number.isFinite(signalLevel) && thermalNoiseMw + interferenceMw > 0
-        ? carrierToNoisePlusInterferenceDb({ carrierW: 10 ** (signalLevel / 10) / 1000, noiseW: thermalNoiseMw / 1000, interferenceW: [interferenceMw / 1000] })
-        : signalLevel - 10 * Math.log10(thermalNoiseMw + interferenceMw);
+        ? carrierToNoisePlusInterferenceDb({ carrierW: dbmToWatts(signalLevel), noiseW: thermalNoiseMw / 1000, interferenceW: [interferenceMw / 1000] })
+        : signalLevel - powerRatioToDb(thermalNoiseMw + interferenceMw);
 
     // Es/N0: matched filter, noise bandwidth = symbol rate. The symbol rate is
     // the transmitted carrier's: an IF filter that clips the carrier takes
@@ -784,13 +796,13 @@ export class Receiver extends BaseEquipment {
     const n0DbmHz = spm.getNoiseFloorAt(TapPoint.RX_IF, 1 as Hertz).noiseFloorNoGain + totalGain;
     const inCarrierInterferenceMw = Receiver.matchedFilterInterferenceMw_(targetSignal, allSignals, symbolRate);
     // Noise density in the matched filter (mW/Hz): thermal, upstream and in-carrier interference, each over Rs
-    const matchedNoiseDensityMwHz = (10 ** (noiseInRsDbm / 10) + upstreamN0Mw * symbolRate + inCarrierInterferenceMw) / symbolRate;
+    const matchedNoiseDensityMwHz = (dbToPowerRatio(noiseInRsDbm) + upstreamN0Mw * symbolRate + inCarrierInterferenceMw) / symbolRate;
     // A CW target (zero bandwidth) has no symbol rate and so no Es/N0 (kTB at 0 Hz is -Infinity, not a 1 Hz floor)
     const esN0 =
       symbolRate > 0
         ? esN0DbFromCarrierPower({
             carrierPowerDbw: signalLevel - 30,
-            noiseDensityDbwPerHz: 10 * Math.log10(matchedNoiseDensityMwHz) - 30,
+            noiseDensityDbwPerHz: powerRatioToDb(matchedNoiseDensityMwHz) - 30,
             symbolRateHz: symbolRate,
           })
         : Number.NEGATIVE_INFINITY;
@@ -799,7 +811,7 @@ export class Receiver extends BaseEquipment {
     // bandwidth spread over it, C/(N0 + I0). So C/N0 - C/N = 10 log10(B_modem)
     // always, and an interferer moves both readouts together.
     const interferenceDensityMw = interferenceMw / modemBandwidthHz;
-    const cn0 = signalLevel - 10 * Math.log10(10 ** (n0DbmHz / 10) + upstreamN0Mw + interferenceDensityMw);
+    const cn0 = signalLevel - powerRatioToDb(dbToPowerRatio(n0DbmHz) + upstreamN0Mw + interferenceDensityMw);
 
     // ADC: the demodulator's tuner filters the modem's channel out of the AGC
     // output and its IF AGC lifts it toward the target level (up to 30 dB of
@@ -809,7 +821,7 @@ export class Receiver extends BaseEquipment {
     // carrier's own. A channel driven hot by the station AGC still clips; one
     // more than 30 dB low still sinks into quantization noise.
     const inChannelMw = thermalNoiseMw + this.inChannelCarrierMw_(allSignals, modemLowHz, modemHighHz);
-    const inChannelDbm = 10 * Math.log10(inChannelMw);
+    const inChannelDbm = powerRatioToDb(inChannelMw);
     const agcTarget = this.rfFrontEnd_.agcModule?.state.targetLevel ?? -30;
     const channelGainDb = Math.min(Receiver.TUNER_IF_AGC_RANGE_DB, Math.max(0, agcTarget - inChannelDbm));
     const adcDegradation = calculateADCDegradation((inChannelDbm + channelGainDb) as dBm, {
@@ -898,7 +910,7 @@ export class Receiver extends BaseEquipment {
       return 0;
     }
 
-    return 10 ** (((signal.power as number) - cn0) / 10);
+    return dbToPowerRatio((signal.power as number) - cn0);
   }
 
   /**
@@ -913,10 +925,7 @@ export class Receiver extends BaseEquipment {
     if (!Number.isFinite(limitDb)) {
       return 0;
     }
-    const snr = 10 ** (esN0Db / 10);
-    const combined = 1 / (1 / snr + 10 ** (-limitDb / 10));
-
-    return esN0Db - 10 * Math.log10(combined);
+    return esN0PenaltyDb({ esN0Db, distortionSnrDb: [limitDb] });
   }
 
   /** A carrier below this C/N in its own bandwidth is not a carrier to the modem (dB; the antenna's carriage floor too, 19.4) */
@@ -947,7 +956,7 @@ export class Receiver extends BaseEquipment {
     let totalW = 0;
     for (const s of signals) {
       totalW += interferencePowerInBandW({
-        interfererPowerW: 10 ** (s.power / 10) / 1000,
+        interfererPowerW: dbmToWatts(s.power),
         interferer: { centerHz: s.frequency, bandwidthHz: Math.max(0, s.bandwidth) },
         receiver,
       });
@@ -1132,9 +1141,9 @@ export class Receiver extends BaseEquipment {
     };
     // Reference Es/N0 with no filter: undo the transmission the chain charged the carrier
     const unit = demodFilterDistortion({ esN0Linear: 1, powerResponse: response, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF, equalizer: 'none' });
-    const esN0RefLinear = 10 ** (esN0Db / 10) / Math.max(unit.noiseRel, 1e-30);
+    const esN0RefLinear = dbToPowerRatio(esN0Db) / Math.max(unit.noiseRel, 1e-30);
     const d = demodFilterDistortion({ esN0Linear: esN0RefLinear, powerResponse: response, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF, equalizer });
-    const costDb = d.snrLinear > 0 ? esN0Db - 10 * Math.log10(d.snrLinear) : 200;
+    const costDb = d.snrLinear > 0 ? esN0Db - (d.snrLinear === Infinity ? Infinity : powerRatioToDb(d.snrLinear)) : 200;
 
     if (this.filterDistortionCache_.size > 256) this.filterDistortionCache_.clear();
     this.filterDistortionCache_.set(key, costDb);
@@ -1152,12 +1161,12 @@ export class Receiver extends BaseEquipment {
       if (signal.signalId === targetSignal.signalId || !(signal.bandwidth >= 0)) continue;
       if (signal.bandwidth === 0) {
         // A CW tone: its full power times the matched filter's |H(f)|^2 at its frequency
-        totalMw += 10 ** (signal.power / 10) * raisedCosineSpectrum({ offsetHz: signal.frequency - targetSignal.frequency, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF });
+        totalMw += dbToPowerRatio(signal.power) * raisedCosineSpectrum({ offsetHz: signal.frequency - targetSignal.frequency, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF });
         continue;
       }
       const lo = signal.frequency - signal.bandwidth / 2 - targetSignal.frequency;
       const hi = signal.frequency + signal.bandwidth / 2 - targetSignal.frequency;
-      totalMw += (10 ** (signal.power / 10) / signal.bandwidth) * raisedCosineIntegralHz(lo, hi, symbolRate, DVB_S2_ROLL_OFF);
+      totalMw += (dbToPowerRatio(signal.power) / signal.bandwidth) * raisedCosineIntegralHz(lo, hi, symbolRate, DVB_S2_ROLL_OFF);
     }
 
     return totalMw;
@@ -1173,13 +1182,13 @@ export class Receiver extends BaseEquipment {
       if (signal.signalId === targetSignal.signalId || !(signal.bandwidth >= 0)) continue;
 
       totalInterferenceW += interferencePowerInBandW({
-        interfererPowerW: 10 ** (signal.power / 10) / 1000,
+        interfererPowerW: dbmToWatts(signal.power),
         interferer: { centerHz: signal.frequency, bandwidthHz: signal.bandwidth },
         receiver,
       });
     }
 
-    return (totalInterferenceW > 0 ? 10 * Math.log10(totalInterferenceW * 1000) : -Infinity) as dBm;
+    return (totalInterferenceW > 0 ? wattsToDbm(totalInterferenceW) : -Infinity) as dBm;
   }
 
   private handleInputChange(e: Event): void {

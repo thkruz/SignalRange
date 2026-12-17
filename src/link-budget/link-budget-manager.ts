@@ -23,7 +23,7 @@
 
 import { ScenarioManager } from '@app/scenario-manager';
 import type { LinkBudgetSnapshot } from '@app/sync/manager-state-types';
-import { BOLTZMANN_DBW_PER_K_HZ, BOLTZMANN_J_PER_K, combineCarrierToNoiseDb, skyNoiseTemperatureK, thermalNoisePowerW } from '@rftk';
+import { BOLTZMANN_DBW_PER_K_HZ, BOLTZMANN_J_PER_K, combineCarrierToNoiseDb, powerRatioToDb, skyNoiseTemperatureK, thermalNoisePowerW, wattsToDbm } from '@rftk';
 import { T_MR_K } from '../simulation/noise-model';
 import { annualRainLossDb, type RainClimatePath } from '../simulation/rain-loss';
 
@@ -174,7 +174,7 @@ export class LinkBudgetManager {
       Number.isFinite(noiseTempK) && noiseTempK >= 0 && Number.isFinite(inputs.bandwidthHz) && inputs.bandwidthHz >= 0
         ? thermalNoisePowerW({ temperatureK: noiseTempK, bandwidthHz: inputs.bandwidthHz })
         : BOLTZMANN_J_PER_K * noiseTempK * inputs.bandwidthHz;
-    const noiseDbm = 10 * Math.log10(noiseW) + 30;
+    const noiseDbm = Number.isFinite(noiseW) && noiseW >= 0 ? wattsToDbm(noiseW) : 10 * Math.log10(noiseW) + 30;
 
     return rxPowerDbm - noiseDbm;
   }
@@ -191,7 +191,7 @@ export class LinkBudgetManager {
       (inputs.rainClimate ? annualRainLossDb(inputs.rainClimate) : 0) +
       inputs.satGOverTDbK -
       BOLTZMANN_DBW_PER_K_HZ -
-      10 * Math.log10(inputs.bandwidthHz)
+      (Number.isFinite(inputs.bandwidthHz) && inputs.bandwidthHz >= 0 ? powerRatioToDb(inputs.bandwidthHz) : 10 * Math.log10(inputs.bandwidthHz))
     );
   }
 

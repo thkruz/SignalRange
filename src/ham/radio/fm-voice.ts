@@ -14,14 +14,6 @@ import { estimateFmIntelligibility, type FmIntelligibilityEstimate, type FmIntel
 /** Reference amateur FM voice transmission */
 export const FM_VOICE_REFERENCE: Readonly<{ peakDeviationHz: number; audioLowHz: number; audioHighHz: number }> = { peakDeviationHz: 5000, audioLowHz: 300, audioHighHz: 3000 };
 
-/**
- * Carson's rule occupied bandwidth (about 98 percent of the power), Hz.
- * TODO(rftk): general modulation helper, belongs in rftk.
- */
-export function carsonBandwidthHz(peakDeviationHz: number, audioHighHz: number): number {
-  return 2 * (peakDeviationHz + audioHighHz);
-}
-
 /** Two-sided z for 98 percent of a Gaussian */
 const Z98 = 2.326;
 
@@ -32,7 +24,7 @@ export function fmPsdSigmaHz(occupiedBandwidthHz: number): number {
 
 /**
  * Error function, Abramowitz and Stegun 7.1.26 (absolute error below 1.5e-7).
- * TODO(rftk): numeric helper, belongs in rftk core.
+ * Kept local: rftk has erfc only, accurate to about 1e-14, which would shift the display raster in the 8th digit.
  */
 export function erf(x: number): number {
   const s = x < 0 ? -1 : 1;

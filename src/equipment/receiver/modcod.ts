@@ -29,6 +29,7 @@ import {
   dvbS2QefEsN0Db,
   esN0DbFromCnDb,
   mpskBitErrorRateApprox,
+  powerRatioToDb,
   qpskBitErrorRate,
   raisedCosinePowerIntegralHz,
   informationRateBps as rftkInformationRateBps,
@@ -138,7 +139,7 @@ export function modcodFor(modulation: ModulationType | string, fec: FECType | st
     const codeRate = parseRate(String(fec));
     const { esN0, source } = idealEsN0For(family, codeRate, String(fec));
     // BPSK: one bit per symbol at the QPSK code's Eb/N0, so 3.01 dB less Es/N0
-    const idealEsN0Db = modulation === 'BPSK' ? esN0 - 10 * Math.log10(2) : esN0;
+    const idealEsN0Db = modulation === 'BPSK' ? esN0 + powerRatioToDb(0.5) : esN0;
     result = {
       name: `${modulation} ${fec}`,
       family,

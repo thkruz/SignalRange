@@ -8,6 +8,7 @@ import { Events } from '@app/events/events';
 import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { stationTagForRfModule } from '@app/ops-log/station-tag';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
+import { dbmToWatts } from '@rftk';
 
 /** True while the HPA is putting RF out: powered, enabled and driven */
 export function isHpaRadiating(hpa: HPAModuleCore, state: HPAState = hpa.state): boolean {
@@ -181,7 +182,7 @@ export class HPAAdapter {
     set('imdDisplay', radiating ? `${state.imdLevel.toFixed(1)} dBc` : '-- dBc');
 
     if (radiating) {
-      const watts = 10 ** ((state.outputPower - 30) / 10);
+      const watts = dbmToWatts(state.outputPower);
       set('powerWatts', watts >= 1 ? `${watts.toFixed(0)} W` : `${(watts * 1000).toFixed(0)} mW`);
       this.updatePowerMeter_(state.outputPower);
     } else {

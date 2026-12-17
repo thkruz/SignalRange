@@ -6,6 +6,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dB, dBm, Hertz, IfFrequency, IfSignal, MHz, RfFrequency, RfSignal } from '@app/types';
+import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
 import { mixerSidebandFrequencyHz } from '@rftk';
 import { ThermalTrendLog } from '../thermal-trend';
 
@@ -209,8 +210,8 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
     // bandpass filter rejects out-of-band signals entirely. Every carrier gets
     // the composite gain at the composite drive.
     const inBand = this.inputSignals.map((sig) => ({ sig, rfFreq: this.calculateRfFrequency(sig.frequency) })).filter(({ rfFreq }) => this.isInPassband_(rfFreq));
-    const compositeInMw = inBand.reduce((sum, { sig }) => sum + 10 ** (sig.power / 10), 0);
-    const compositeIn = compositeInMw > 0 ? 10 * Math.log10(compositeInMw) : Number.NEGATIVE_INFINITY;
+    const compositeInMw = inBand.reduce((sum, { sig }) => sum + dbToLinearPower(sig.power), 0);
+    const compositeIn = compositeInMw > 0 ? linearPowerToDb(compositeInMw) : Number.NEGATIVE_INFINITY;
     this.state.inputPower = (Number.isFinite(compositeIn) ? compositeIn : BUCModuleCore.OUTPUT_POWER_FLOOR_DBM) as dBm;
 
     let gain: number = this.state.isMuted ? MUTED_GAIN_DB : this.state.gain;
@@ -442,8 +443,8 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
    * the floor.
    */
   private updateOutputPowerFromSignals_(): void {
-    const totalLinear = this.outputSignals.reduce((sum, sig) => sum + 10 ** (sig.power / 10), 0);
-    const totalDbm = totalLinear > 0 ? 10 * Math.log10(totalLinear) : -Infinity;
+    const totalLinear = this.outputSignals.reduce((sum, sig) => sum + dbToLinearPower(sig.power), 0);
+    const totalDbm = totalLinear > 0 ? linearPowerToDb(totalLinear) : -Infinity;
 
     this.state.outputPower = Math.max(BUCModuleCore.OUTPUT_POWER_FLOOR_DBM, totalDbm) as dBm;
   }
@@ -657,7 +658,7 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
       return ambient;
     }
     const dcW = (this.state.supplyVoltageV ?? 24) * this.equilibriumCurrentA();
-    const rfOutW = this.hasRfOutput() ? 10 ** ((this.state.outputPower - 30) / 10) : 0;
+    const rfOutW = this.hasRfOutput() ? dbToLinearPower(this.state.outputPower - 30) : 0;
     const resistance = (this.state.thermalResistanceCPerW ?? 0.3) * this.coolingFactor_;
 
     return ambient + resistance * Math.max(0, dcW - rfOutW) + this.thermalOffsetC_;
@@ -797,7 +798,7 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
     currentDraw: number;
     powerDissipation: number;
   } {
-    const powerOutW = this.hasRfOutput() ? 10 ** ((this.state.outputPower - 30) / 10) : 0;
+    const powerOutW = this.hasRfOutput() ? dbToLinearPower(this.state.outputPower - 30) : 0;
     const powerDissipation = this.state.currentDraw * (this.state.supplyVoltageV ?? 24) - powerOutW;
 
     return {

@@ -1,6 +1,7 @@
 import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { dB, dBm, Hertz, RfSignal } from '@app/types';
+import { dbToPowerRatio } from '@rftk';
 import { lossNoiseAtOutputK, T0_K, thermalNoiseDbm } from './noise-model';
 
 /**
@@ -112,7 +113,7 @@ export class SignalPathManager {
     }
 
     // Loss L at 290 K adds (L - 1) 290 K at its input (rftk), 290 (1 - a) K at its output; the antenna's noise is attenuated by a
-    return antennaK * 10 ** (-excessDb / 10) + lossNoiseAtOutputK(excessDb);
+    return antennaK * dbToPowerRatio(-excessDb) + lossNoiseAtOutputK(excessDb);
   }
 
   /** Signals at the point they exit the OMT */

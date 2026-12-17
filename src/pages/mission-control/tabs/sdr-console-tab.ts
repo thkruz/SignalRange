@@ -16,6 +16,7 @@ import { Events } from '@app/events/events';
 import { GnssThreatManager } from '@app/gnss-threat/gnss-threat-manager';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import type { dB, FECType, MHz, ModulationType } from '@app/types';
+import { dbmToWatts } from '@rftk';
 import { wrapAzimuthDeg } from '../az-display';
 import { pickerEntries, pickerOptionsHtml, SatellitePicker } from '../satellite-picker';
 import './sdr-console-tab.css';
@@ -963,7 +964,7 @@ export class SdrConsoleTab extends BaseElement {
     const hpa = this.groundStation_.rfFrontEnds[0]?.hpaModule;
     const paReadout = dom.querySelector<HTMLElement>('#sdr-tx-pa-readout');
     if (hpa && paReadout) {
-      const watts = onAir ? 10 ** ((hpa.state.outputPower - 30) / 10) : 0;
+      const watts = onAir ? dbmToWatts(hpa.state.outputPower) : 0;
       paReadout.textContent = `${watts.toFixed(1)} W`;
     }
   }

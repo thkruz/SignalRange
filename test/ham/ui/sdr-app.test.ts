@@ -5,6 +5,7 @@ import { SDR_FILTER_PRESETS, SdrApp } from '../../../src/ham/ui/bench/sdr-app';
 import type { SdrAudioParams, SdrAudioPort } from '../../../src/ham/ui/sdr/sdr-audio-port';
 import { liveStatus } from '../../../src/ham/ui/sdr/sdr-status';
 import { HamSdrConsoleTab } from '../../../src/pages/mission-control/tabs/ham-sdr-console-tab';
+import { sdrEngine } from '../../../src/sdr/engine/engine-client';
 import { baseConfig, harness } from '../manager/harness';
 
 const q = <T extends HTMLElement = HTMLElement>(testId: string): T => document.querySelector<T>(`[data-testid="${testId}"]`)!;
@@ -230,6 +231,60 @@ describe('experiment receiver view', () => {
     expect(q('ham-sdr-sdr-heard').textContent).toContain('Reading 1');
     expect(q('ham-sdr-sdr-heard').textContent).not.toContain('perfect words');
     app.dispose();
+  });
+});
+
+describe('SkyWatcher receiver view: typed frequency range', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('passes a simulated-radio entry above the old 1766 MHz limit to the tuner, as it always did', () => {
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    const tab = new HamSdrConsoleTab(m, 'canvas-content');
+    const input = q<HTMLInputElement>('ham-sdr-sdr-freq-input');
+    input.value = '2400';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(q('ham-sdr-sdr-freq-input').parentElement?.textContent ?? '').not.toMatch(/1 to 1766 MHz/u);
+    tab.dispose();
+  });
+});
+
+describe('SkyWatcher receiver view: engine listeners', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('leaves exactly one engine listener after any number of rebuilds, and none after dispose', () => {
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    const engine = sdrEngine();
+    let live = 0;
+    const real = engine.onChange.bind(engine);
+    vi.spyOn(engine, 'onChange').mockImplementation((fn: () => void) => {
+      live++;
+      const off = real(fn);
+      let done = false;
+
+      return () => {
+        if (!done) live--;
+        done = true;
+        off();
+      };
+    });
+    const app = new SdrApp({ manager: m, journal: [], act: (a) => m.act(a), feedback: () => undefined });
+    document.body.append(app.el);
+    const laptop = m.devices().find((d) => d.kind === 'laptop')!.id;
+    app.show(laptop);
+    expect(live).toBe(1);
+    const sdr = m.devices().find((d) => d.kind === 'sdr')?.id ?? null;
+    const build = (app as unknown as { build_: (mm: unknown, on: boolean, sdr: string | null, ready: boolean) => void }).build_.bind(app);
+    for (let i = 0; i < 3; i++) build(m, true, sdr, true);
+    expect(live).toBe(1);
+    app.dispose();
+    expect(live).toBe(0);
   });
 });
 

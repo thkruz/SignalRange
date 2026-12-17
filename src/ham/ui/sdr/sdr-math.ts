@@ -65,35 +65,128 @@ export function parseTypedFrequency(text: string): number | null {
   return Math.round(hz);
 }
 
-/** Lower and upper edge of the receive passband, Hz. The receiver centres its filter on the tuned frequency in every mode. */
-export function passbandEdges(vfoHz: number, filterHz: number): [number, number] {
+/** Distance from the carrier to the near edge of a sideband passband, Hz (the engine's receive chain starts there: `channelHalfWidthHz`) */
+export const SIDEBAND_OFFSET_HZ = 300;
+
+/** Which side of the tuned frequency a mode listens on in the wideband engine (`demodModeFor`: USB, FT8 and PKT are received as USB) */
+export type SidebandSide = 'upper' | 'lower' | 'centred';
+
+/** Side a mode is received on. CW, AM and FM are centred on the tuned frequency (CW is heard at the pitch, the carrier stays in the middle). */
+export function sidebandOf(mode: string | undefined): SidebandSide {
+  switch (mode) {
+    case 'USB':
+    case 'FT8':
+    case 'PKT':
+      return 'upper';
+    case 'LSB':
+      return 'lower';
+    default:
+      return 'centred';
+  }
+}
+
+/**
+ * Lower and upper edge of the receive passband, Hz. Without `side` (or 'centred') the filter is centred on the tuned
+ * frequency. 'upper' (USB) runs from carrier + 300 Hz up by the filter width, 'lower' (LSB) is the mirror image.
+ */
+export function passbandEdges(vfoHz: number, filterHz: number, side: SidebandSide = 'centred', offsetHz: number = SIDEBAND_OFFSET_HZ): [number, number] {
+  if (side === 'upper') return [vfoHz + offsetHz, vfoHz + offsetHz + filterHz];
+  if (side === 'lower') return [vfoHz - offsetHz - filterHz, vfoHz - offsetHz];
+
   return [vfoHz - filterHz / 2, vfoHz + filterHz / 2];
 }
 
-/** New filter width when one passband edge is dragged to `edgeHz` (the filter stays centred on the VFO) */
-export function filterFromEdgeDrag(vfoHz: number, edgeHz: number, maxHz: number, stepHz = 100): number {
-  const w = snapHz(2 * Math.abs(edgeHz - vfoHz), stepHz);
+/**
+ * New filter width when the draggable passband edge is dragged to `edgeHz`. Centred: the filter stays centred on the VFO
+ * and either edge sets twice the distance. Sideband: the inner edge is fixed 300 Hz from the carrier, the outer edge sets the width.
+ */
+export function filterFromEdgeDrag(vfoHz: number, edgeHz: number, maxHz: number, stepHz = 100, side: SidebandSide = 'centred', offsetHz: number = SIDEBAND_OFFSET_HZ): number {
+  let raw: number;
+  if (side === 'upper') raw = edgeHz - vfoHz - offsetHz;
+  else if (side === 'lower') raw = vfoHz - offsetHz - edgeHz;
+  else raw = 2 * Math.abs(edgeHz - vfoHz);
 
-  return Math.max(MIN_FILTER_HZ, Math.min(maxHz, w));
+  return Math.max(MIN_FILTER_HZ, Math.min(maxHz, snapHz(raw, stepHz)));
 }
 
 /** What a pointer press over the spectrum grabs */
 export type SdrGrab = 'low-edge' | 'high-edge' | 'vfo' | 'none';
 
-/** Hit test at pixel x: filter edges win within `tolPx`, then the passband body (VFO); outside it nothing */
-export function hitTest(x: number, vfoHz: number, filterHz: number, view: SdrView, widthPx: number, tolPx = 6): SdrGrab {
-  const [lo, hi] = passbandEdges(vfoHz, filterHz);
+/**
+ * Hit test at pixel x: filter edges win within `tolPx`, then the passband body (VFO); outside it nothing. In a sideband
+ * mode only the outer edge is a handle, and the body also covers the gap back to the carrier so the carrier line grabs the VFO.
+ */
+export function hitTest(
+  x: number,
+  vfoHz: number,
+  filterHz: number,
+  view: SdrView,
+  widthPx: number,
+  tolPx = 6,
+  side: SidebandSide = 'centred',
+  offsetHz: number = SIDEBAND_OFFSET_HZ
+): SdrGrab {
+  const [lo, hi] = passbandEdges(vfoHz, filterHz, side, offsetHz);
   const xl = hzToX(lo, view, widthPx);
   const xh = hzToX(hi, view, widthPx);
+  const xv = hzToX(vfoHz, view, widthPx);
   // When the passband is only a few pixels wide, grabbing it moves the VFO; edges need room to tell apart
   if (xh - xl >= 3 * tolPx) {
-    if (Math.abs(x - xl) <= tolPx) return 'low-edge';
-    if (Math.abs(x - xh) <= tolPx) return 'high-edge';
+    if (side !== 'upper' && Math.abs(x - xl) <= tolPx) return 'low-edge';
+    if (side !== 'lower' && Math.abs(x - xh) <= tolPx) return 'high-edge';
   }
-  const pad = Math.max(0, (2 * tolPx - (xh - xl)) / 2);
-  if (x >= xl - pad && x <= xh + pad) return 'vfo';
+  const bodyL = Math.min(xl, xv);
+  const bodyH = Math.max(xh, xv);
+  const pad = Math.max(0, (2 * tolPx - (bodyH - bodyL)) / 2);
+  if (x >= bodyL - pad && x <= bodyH + pad) return 'vfo';
 
   return 'none';
+}
+
+/** Frequency under pixel x, held inside the displayed range */
+export function pointerHz(x: number, view: SdrView, widthPx: number): number {
+  const lo = view.centerHz - view.spanHz / 2;
+
+  return Math.max(lo, Math.min(lo + view.spanHz, xToHz(x, view, widthPx)));
+}
+
+/**
+ * Trace level at a frequency, linearly interpolated between bin centres (bin i covers the span slice i of n). Null for an
+ * empty trace or a frequency outside the view. Beyond the first and last bin centre the end value holds.
+ */
+export function levelAt(trace: ArrayLike<number>, hz: number, view: SdrView): number | null {
+  const n = trace.length;
+  const lo = view.centerHz - view.spanHz / 2;
+  if (n === 0 || !(view.spanHz > 0) || hz < lo || hz > lo + view.spanHz) return null;
+  const pos = ((hz - lo) / view.spanHz) * n - 0.5;
+  if (pos <= 0) return trace[0];
+  if (pos >= n - 1) return trace[n - 1];
+  const i = Math.floor(pos);
+  const t = pos - i;
+
+  return trace[i] + (trace[i + 1] - trace[i]) * t;
+}
+
+/** Cursor frequency label, MHz with enough digits for the span: 1 kHz resolution from 1 MHz, 100 Hz from 100 kHz, 10 Hz from 10 kHz, 1 Hz below */
+export function formatCursorFrequency(hz: number, spanHz: number): string {
+  const decimals = spanHz >= 1e6 ? 3 : spanHz >= 1e5 ? 4 : spanHz >= 1e4 ? 5 : 6;
+
+  return `${formatMHz(hz, decimals)} MHz`;
+}
+
+/** Age of a waterfall row for the cursor read-out: "4 s ago", "1 m 05 s ago" */
+export function formatAge(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s ago`;
+
+  return `${Math.floor(s / 60)} m ${String(s % 60).padStart(2, '0')} s ago`;
+}
+
+/** Seconds since waterfall row `rowIndex` (0 = newest) was received, or null when the row has no time */
+export function rowAgeS(rowTimesMs: readonly number[], rowIndex: number, nowMs: number): number | null {
+  const t = rowTimesMs[Math.floor(rowIndex)];
+
+  return t === undefined ? null : Math.max(0, (nowMs - t) / 1000);
 }
 
 /**

@@ -8,8 +8,11 @@
  * ham-engine-detail. The root carries data-state, data-verdict, data-fps and data-long-tasks.
  */
 
+import { decodeAudioFile } from '@app/sdr/engine/audio-decode';
 import { type EngineDiagnostics, type SdrEngine, webUsbAvailable } from '@app/sdr/engine/engine-client';
-import type { SceneTransmitter } from '@app/sdr/engine/protocol';
+import { USABLE_FRACTION } from '@app/sdr/engine/engine-math';
+import { LNA_GAIN, VGA_GAIN } from '@app/sdr/engine/gains';
+import { DEFAULT_ENGINE_CONFIG, SCENE_AUDIO_RATE_HZ, type SceneTransmitter } from '@app/sdr/engine/protocol';
 import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
 
@@ -58,6 +61,9 @@ const VERDICT_TEXT = {
   'no-loss-proven': 'No loss (proven)',
   'no-loss-detected': 'No loss seen',
 } as const;
+
+/** Show an overload warning when more than this fraction of the raw 8-bit values sit at full scale. */
+export const OVERLOAD_THRESHOLD = 0.001;
 
 const mhz = (hz: number): string => `${(hz / 1e6).toFixed(3)} MHz`;
 
@@ -108,7 +114,7 @@ function audioText(d: EngineDiagnostics): string {
 function statusText(d: EngineDiagnostics): string {
   switch (d.state) {
     case 'idle':
-      return 'Wideband receiver is off. It shows 8 MHz of spectrum at once and plays what you tune.';
+      return `Wideband receiver is off. It captures ${DEFAULT_ENGINE_CONFIG.sampleRateHz / 1e6} MS/s and shows ${((DEFAULT_ENGINE_CONFIG.sampleRateHz * USABLE_FRACTION) / 1e6).toFixed(1)} MHz of it at once, and plays what you tune.`;
     case 'starting':
       return 'Starting the wideband receiver...';
     case 'stopping':
@@ -132,15 +138,43 @@ const SIM_STATION_LEVEL_DBFS = -40;
 const SIM_STATION_DEVIATION_HZ = 30_000;
 const SIM_STATION_TONE_HZ = 1000;
 
+/** What a simulated station carries: its clip, or the tone, with a reason when a clip was refused or cut. */
+/** 312 s as "5 min 12 s"; under a minute as "45 s" */
+export function formatClipLength(s: number): string {
+  const whole = Math.round(s);
+  if (whole < 60) {
+    return `${whole} s`;
+  }
+  const sec = whole % 60;
+
+  return `${Math.floor(whole / 60)} min${sec > 0 ? ` ${sec} s` : ''}`;
+}
+
+function clipText(a: { loaded: boolean; label: string; seconds: number; cut: boolean; reason: string } | null, fileS: number | null): string {
+  if (!a) {
+    return 'carrying a tone';
+  }
+  if (!a.loaded) {
+    return `carrying a tone (${a.reason || 'audio not in use'})`;
+  }
+
+  // The status holds what the radio plays; the page knows how long the file was before it was cut
+  const length = a.cut && fileS !== null && fileS > a.seconds ? `first ${formatClipLength(a.seconds)} of ${formatClipLength(fileS)}` : `${a.seconds.toFixed(1)} s`;
+
+  return `carrying "${a.label}", ${length}, repeating${a.cut ? ' (cut to fit)' : ''}`;
+}
+
 /** Who is contributing to the stream, in plain words. */
-function sceneText(d: EngineDiagnostics): string {
+function sceneText(d: EngineDiagnostics, fileS: number | null): string {
   const st = d.dsp?.scene;
   if (!st) {
     return 'no figure yet';
   }
   const radio = st.hardwareEnabled ? 'radio signal' : 'radio signal off (simulated noise in its place)';
   const sims = st.transmitters.map((t) =>
-    t.rendering ? `simulated station at ${(t.frequencyHz / 1e6).toFixed(3)} MHz, ${t.levelDbfs.toFixed(0)} dBFS` : `simulated station not on the air: ${t.reason}`
+    t.rendering
+      ? `simulated station at ${(t.frequencyHz / 1e6).toFixed(3)} MHz, ${t.levelDbfs.toFixed(0)} dBFS, ${clipText(t.audio, fileS)}`
+      : `simulated station not on the air: ${t.reason}`
   );
 
   return [radio, ...sims].join('; ');
@@ -208,12 +242,60 @@ export function buildEngineControls(
       applySimFreq();
     }
   });
+  const audioNote = h('span', { class: 'ham-engine-audio-note', id: 'ham-engine-scene-audio-note', 'data-testid': 'ham-engine-scene-audio-note', role: 'status' });
+  const audioFile = h('input', {
+    class: 'ham-engine-audio-file',
+    id: 'ham-engine-scene-audio-file',
+    'data-testid': 'ham-engine-scene-audio-file',
+    type: 'file',
+    accept: 'audio/*',
+    'aria-label': 'Audio file for the simulated station',
+    hidden: true,
+  }) as HTMLInputElement;
+  // How long the loaded file was before it was cut to the cap (the engine only knows the part it kept)
+  let clipFileS: number | null = null;
+  const audioLoad = button('ham-engine-scene-audio-load', 'Load audio', () => audioFile.click(), 'ham-sdr-tool');
+  const audioClear = button(
+    'ham-engine-scene-audio-clear',
+    'Back to tone',
+    () => {
+      engine.setSceneAudio(SIM_STATION_ID, null, SCENE_AUDIO_RATE_HZ, '');
+      clipFileS = null;
+      audioNote.textContent = '';
+      sync();
+    },
+    'ham-sdr-tool'
+  );
+  audioFile.addEventListener('change', () => {
+    const file = audioFile.files?.[0];
+    audioFile.value = '';
+    if (!file) {
+      return;
+    }
+    audioNote.textContent = 'Reading audio...';
+    decodeAudioFile(file)
+      .then((clip) => {
+        // The station exists before it has audio, so a clip loaded first still has somewhere to go
+        setSim({});
+        engine.setSceneAudio(SIM_STATION_ID, clip.samples, clip.audioRateHz, clip.label);
+        clipFileS = clip.durationS ?? null;
+        audioNote.textContent = '';
+        sync();
+      })
+      .catch((e: unknown) => {
+        audioNote.textContent = e instanceof Error ? e.message : 'The audio could not be loaded.';
+      });
+  });
   const scene = h(
     'div',
     { class: 'ham-real-buttons ham-engine-scene', id: 'ham-engine-scene', 'data-testid': 'ham-engine-scene', role: 'group', 'aria-label': 'On the air' },
     radioSwitch,
     simSwitch,
-    simFreq
+    simFreq,
+    audioLoad,
+    audioFile,
+    audioClear,
+    audioNote
   );
   const el = h(
     'div',
@@ -224,6 +306,39 @@ export function buildEngineControls(
     verdict,
     detail
   );
+  // Receive gains of the radio, adjustable while it runs; they take effect at once like the knobs of real SDR software
+  const gainSlider = (key: 'lnaDb' | 'vgaDb', name: string, r: { min: number; max: number; step: number }) => {
+    const id = `ham-engine-gain-${key === 'lnaDb' ? 'lna' : 'vga'}`;
+    const input = h('input', {
+      type: 'range',
+      id,
+      'data-testid': id,
+      min: r.min,
+      max: r.max,
+      step: r.step,
+      'aria-label': name,
+      value: engine.gains[key],
+    }) as HTMLInputElement;
+    const value = h('span', { class: 'ham-engine-gain-value', id: `${id}-value`, 'data-testid': `${id}-value` });
+    input.addEventListener('input', () => {
+      engine.setGains({ [key]: Number(input.value) });
+      sync();
+    });
+    const label = h('label', { for: id, text: name });
+
+    return { input, value, row: h('div', { class: 'ham-engine-gain-row' }, label, input, value) };
+  };
+  const lnaCtl = gainSlider('lnaDb', 'LNA gain', LNA_GAIN);
+  const vgaCtl = gainSlider('vgaDb', 'VGA gain', VGA_GAIN);
+  const gainsBox = h(
+    'div',
+    { class: 'ham-engine-gains', id: 'ham-engine-gains', 'data-testid': 'ham-engine-gains', role: 'group', 'aria-label': 'Receive gains', hidden: true },
+    lnaCtl.row,
+    vgaCtl.row,
+    h('div', { class: 'ham-engine-locked small', id: 'ham-engine-amp-locked', 'data-testid': 'ham-engine-amp-locked', text: 'RF amplifier: off (locked)' }),
+    h('div', { class: 'ham-engine-locked small', id: 'ham-engine-antpower-locked', 'data-testid': 'ham-engine-antpower-locked', text: 'Antenna power: off (locked)' })
+  );
+  el.insertBefore(gainsBox, verdict);
   let lastDetail = '';
   let lastSaid = '';
   const row = (name: string, value: string): string => `${name}\u0001${value}`;
@@ -234,11 +349,32 @@ export function buildEngineControls(
     test.hidden = !idle;
     stop.hidden = idle;
     scene.hidden = idle;
+    const realRunning = d.state === 'running' && engine.source === 'hackrf';
+    gainsBox.hidden = !realRunning;
+    for (const [ctl, key, unit] of [
+      [lnaCtl, 'lnaDb', 'LNA gain'],
+      [vgaCtl, 'vgaDb', 'VGA gain'],
+    ] as const) {
+      const text = `${d.gains[key]} dB`;
+      if (ctl.value.textContent !== text) {
+        ctl.value.textContent = text;
+      }
+      ctl.input.setAttribute('aria-valuetext', `${unit} ${text}`);
+      if (document.activeElement !== ctl.input && ctl.input.value !== String(d.gains[key])) {
+        ctl.input.value = String(d.gains[key]);
+      }
+    }
+    el.dataset.lnaGainDb = String(d.gains.lnaDb);
+    el.dataset.vgaGainDb = String(d.gains.vgaDb);
+    const overloaded = realRunning && d.fullScaleFraction !== null && d.fullScaleFraction > OVERLOAD_THRESHOLD;
+    el.dataset.overload = String(overloaded);
+    el.dataset.fullScalePct = d.fullScaleFraction === null ? '' : (d.fullScaleFraction * 100).toFixed(2);
     const sim = simFor();
     const simStatus = d.dsp?.scene.transmitters.find((t) => t.id === SIM_STATION_ID);
     const radioLabel = `Radio signal: ${d.scene.hardwareEnabled ? 'on' : 'off'}`;
     if (radioSwitch.textContent !== radioLabel) {
       radioSwitch.textContent = radioLabel;
+      radioSwitch.setAttribute('aria-label', radioLabel);
     }
     if (radioSwitch.getAttribute('aria-pressed') !== String(d.scene.hardwareEnabled)) {
       radioSwitch.setAttribute('aria-pressed', String(d.scene.hardwareEnabled));
@@ -246,6 +382,7 @@ export function buildEngineControls(
     const simLabel = `Simulated station: ${sim?.enabled ? 'on' : 'off'}`;
     if (simSwitch.textContent !== simLabel) {
       simSwitch.textContent = simLabel;
+      simSwitch.setAttribute('aria-label', simLabel);
     }
     if (simSwitch.getAttribute('aria-pressed') !== String(Boolean(sim?.enabled))) {
       simSwitch.setAttribute('aria-pressed', String(Boolean(sim?.enabled)));
@@ -257,6 +394,8 @@ export function buildEngineControls(
       }
     }
     el.dataset.sceneRadio = String(d.dsp?.scene.hardwareEnabled ?? d.scene.hardwareEnabled);
+    audioClear.hidden = !sim?.audio;
+    el.dataset.sceneAudio = sim?.audio ? sim.audio.label : '';
     el.dataset.sceneSim = simStatus?.rendering ? 'rendering' : sim?.enabled ? 'waiting' : 'off';
     el.dataset.sceneSimHz = sim ? String(sim.frequencyHz) : '';
     el.dataset.state = d.state;
@@ -289,6 +428,8 @@ export function buildEngineControls(
     const whenNull = d.state === 'running' ? 'known when stopped' : unknown;
     const sentMinusReceived = r.deviceSentMinusHostBytes === null ? whenNull : `${r.deviceSentMinusHostBytes} bytes`;
     const rows = [
+      ...(overloaded ? [row('Overload', `${((d.fullScaleFraction ?? 0) * 100).toFixed(1)}% of the 8-bit readings (I and Q) at full scale. Lower the LNA or VGA gain.`)] : []),
+      row('Receive gain (as sent)', `LNA ${d.gains.lnaDb} dB, VGA ${d.gains.vgaDb} dB; RF amplifier off, antenna power off`),
       row('Samples received', `${(Number(r.samplesDelivered) / 1e6).toFixed(1)} million in ${seconds.toFixed(0)} s`),
       row('Radio overruns', r.deviceOverrunEvents === null ? unknown : `${r.deviceOverrunEvents}${r.deviceOverrunEvents ? ` (longest ${r.deviceLongestOverrunBytes} bytes)` : ''}`),
       row('Radio sent minus received', sentMinusReceived),
@@ -306,7 +447,7 @@ export function buildEngineControls(
       row('Display', `${d.framesPerSecond} frames/s, ${d.longTasks} long tasks${d.longTasks ? ` (longest ${d.longestTaskMs.toFixed(0)} ms)` : ''}`),
       row('Stream breaks', `${breaksText(c.breaks)}${d.recoveries ? `; recovered ${d.recoveries} time${d.recoveries === 1 ? '' : 's'}` : ''}`),
       row('Loss by this software', c.applicationLoss ? 'YES: samples were dropped here' : 'none'),
-      row('On the air', sceneText(d)),
+      row('On the air', sceneText(d, clipFileS)),
       row('Receiver', receiverText(d)),
       row('Audio', audioText(d)),
       row('Audio delay', d.latency ? `${d.latency.antennaToSpeakerMs.toFixed(0)} ms antenna to speaker (${d.latency.hostMs.toFixed(0)} ms inside this computer)` : 'no figure yet'),

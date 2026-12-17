@@ -32,16 +32,23 @@ import { SPECTRUM_DEFAULT_BINS, spectrumFloorDbm, spectrumRbwHz } from '../../ra
 import {
   centreAfterTune,
   filterFromEdgeDrag,
+  formatAge,
+  formatCursorFrequency,
   formatFilter,
   formatMHz,
   formatSpan,
   gridStepHz,
   hitTest,
   hzToX,
+  levelAt,
   passbandEdges,
+  pointerHz,
+  rowAgeS,
   type SdrGrab,
   type SdrView,
+  type SidebandSide,
   scaleBottomDbm,
+  sidebandOf,
   snapHz,
   xToHz,
 } from '../sdr/sdr-math';
@@ -130,6 +137,8 @@ export class SpectrumPanel implements StationPanel {
   centreTuning = false;
   /** Hold the highest trace level per bin (decaying) */
   peakHold = false;
+  /** Tuning step for click and drag snapping, Hz; null keeps the mode's own raster (`tuneSnapHz`) */
+  stepHz: number | null = null;
   /** Speech timing of the voice transmission being listened to (from the audio port), when known */
   voiceSource: (() => VoiceTiming | null) | null = null;
   /**
@@ -157,6 +166,14 @@ export class SpectrumPanel implements StationPanel {
   private pending_: Partial<RadioSettings> | null = null;
   private raf_ = 0;
   private hover_: SdrGrab = 'none';
+  /** Pointer position over the canvas in CSS px, null when it is not over it (no read-out then) */
+  private pointer_: { x: number; y: number } | null = null;
+  /** Cursor read-out values for the DOM hooks (set by drawCursor_, published by publishHooks_) */
+  private cursorHz_: number | null = null;
+  private cursorDb_: number | null = null;
+  /** Times the held peaks were cleared; published at once as data-peak-clears for tests */
+  private peakClears_ = 0;
+  private hooksAt_ = 0;
   private changeAt_ = 0;
   private recentring_ = false;
   // Mean spectrum recovered from the station row
@@ -264,6 +281,24 @@ export class SpectrumPanel implements StationPanel {
       return;
     }
     this.set_(this.tunePatch_(r, hz));
+  }
+
+  /** Forget the held peaks; the next frames start the hold again */
+  clearPeak(): void {
+    this.peak_.fill(-999);
+    this.dirty_ = true;
+    this.peakClears_++;
+    if (this.canvas_) {
+      this.canvas_.dataset.peakClears = String(this.peakClears_);
+      const ds = this.canvas_.dataset;
+      if (ds.peakMaxDb !== '') {
+        ds.peakMaxDb = '';
+      }
+    }
+  }
+
+  private snapStepHz_(mode: string): number {
+    return this.stepHz !== null && this.stepHz > 0 ? this.stepHz : tuneSnapHz(mode);
   }
 
   /** Move the observed range by `deltaHz` without retuning */
@@ -392,6 +427,10 @@ export class SpectrumPanel implements StationPanel {
     canvas.addEventListener('pointercancel', this.onUp_);
     canvas.addEventListener('pointerleave', () => {
       this.hover_ = 'none';
+      if (this.pointer_) {
+        this.pointer_ = null;
+        this.dirty_ = true;
+      }
     });
     canvas.addEventListener('wheel', this.onWheel_, { passive: false });
     canvas.addEventListener('keydown', this.onKey_);
@@ -427,7 +466,7 @@ export class SpectrumPanel implements StationPanel {
     let offsetHz = at - tuned;
     if (grab === 'none') {
       // Click tunes there and keeps hold of the VFO, so a press-and-drag keeps tuning
-      this.set_(this.tunePatch_(r, snapHz(at, tuneSnapHz(r.mode))));
+      this.set_(this.tunePatch_(r, snapHz(at, this.snapStepHz_(r.mode))));
       grab = 'vfo';
       offsetHz = 0;
     }
@@ -445,6 +484,13 @@ export class SpectrumPanel implements StationPanel {
     }
     const x = ev.clientX - g.x;
     const d = this.drag_;
+    // The read-out follows a mouse or pen; a finger has no hover. A moved pointer is the only reason to paint again.
+    if (ev.pointerType === 'touch') {
+      this.pointer_ = null;
+    } else if (!this.pointer_ || this.pointer_.x !== x || this.pointer_.y !== ev.clientY - g.y) {
+      this.pointer_ = { x, y: ev.clientY - g.y };
+      this.dirty_ = true;
+    }
     if (!d) {
       this.hover_ = ev.clientY - g.y < SCALE_H ? 'none' : this.grabAt_(x, r, SpectrumPanel.viewOf(r), g.w);
       if (this.canvas_) {
@@ -471,14 +517,14 @@ export class SpectrumPanel implements StationPanel {
     }
     const at = xToHz(x, view, g.w);
     if (d.grab === 'vfo') {
-      const hz = snapHz(at - d.offsetHz, tuneSnapHz(r.mode));
+      const hz = snapHz(at - d.offsetHz, this.snapStepHz_(r.mode));
       // Dragging never re-centres mid-gesture: clamp to the visible range
       const lo = view.centerHz - view.spanHz / 2;
       const hi = view.centerHz + view.spanHz / 2;
       const target = Math.max(lo, Math.min(hi, hz));
       this.setSoon_({ vfoMHz: (Math.round(r.vfoMHz * 1e6) + (target - rxTunedHz(r))) / 1e6, displayCenterHz: this.centreTuning ? target : view.centerHz });
     } else if (d.grab === 'low-edge' || d.grab === 'high-edge') {
-      this.setSoon_({ filterHz: filterFromEdgeDrag(rxTunedHz(r), at, Math.min(view.spanHz, 250_000)) });
+      this.setSoon_({ filterHz: filterFromEdgeDrag(rxTunedHz(r), at, Math.min(view.spanHz, 250_000), 100, this.sideOf_(r), this.sideOffsetHz_(r)) });
     }
   };
 
@@ -578,8 +624,78 @@ export class SpectrumPanel implements StationPanel {
     }
   }
 
+  /**
+   * Cursor read-out: a thin line at the pointer, and a box in the top right of the trace (below the tuned-width tag, so it
+   * never covers it) with the frequency, then the trace level over the spectrum or the age of the row over the waterfall.
+   * Drawn inside the normal paint, so a still pointer costs nothing extra. Nothing when the pointer is not over the canvas.
+   */
+  private drawCursor_(g: CanvasRenderingContext2D, trace: Float32Array | null, view: SdrView, w: number, wfY: number, traceH: number, cssH: number, bottom: number): void {
+    const p = this.pointer_;
+    if (!p || p.y < SCALE_H || p.y >= cssH || p.x < 0 || p.x > w) {
+      this.cursorHz_ = null;
+      this.cursorDb_ = null;
+
+      return;
+    }
+    const hz = pointerHz(p.x, view, w);
+    this.cursorHz_ = hz;
+    this.cursorDb_ = null;
+    const lines = [formatCursorFrequency(hz, view.spanHz)];
+    const unit = this.measured?.radio ? 'dBFS' : 'dBm';
+    const x = Math.round(p.x) + 0.5;
+    g.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(x, SCALE_H);
+    g.lineTo(x, cssH);
+    g.stroke();
+    if (p.y < wfY) {
+      const v = trace ? levelAt(trace, hz, view) : null;
+      if (v !== null) {
+        this.cursorDb_ = v;
+        lines.push(`${v.toFixed(1)} ${unit}`);
+        const y = wfY - 1 - Math.max(0, Math.min(1, (v - bottom) / TRACE_RANGE_DB)) * (traceH - 2);
+        g.fillStyle = '#ffd84a';
+        g.beginPath();
+        g.arc(x, y, 3, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (this.measured?.radio) {
+      const age = rowAgeS(this.rowTimes_, p.y - (wfY + 1), performance.timeOrigin + performance.now());
+      if (age !== null) {
+        lines.push(formatAge(age));
+      }
+    }
+    g.font = '11px "Courier New", monospace';
+    g.textBaseline = 'alphabetic';
+    const tw = Math.max(...lines.map((t) => g.measureText(t).width));
+    const bw = tw + 8;
+    const bx = w - bw - 4;
+    const by = SCALE_H + 21;
+    g.fillStyle = 'rgba(11, 15, 20, 0.85)';
+    g.fillRect(bx, by, bw, lines.length * 14 + 4);
+    g.fillStyle = '#ffffff';
+    lines.forEach((t, i) => g.fillText(t, bx + 4, by + 14 + i * 14));
+  }
+
   private paused_(): boolean {
     return PAUSE_REASONS.some((p) => SimClock.isPaused(p));
+  }
+
+  /**
+   * Which side of the carrier the receiver listens on. Each measured source says where its own passband sits (the
+   * engine starts 300 Hz off the carrier, the prototype receiver at the carrier and hears CW as USB); the simulated
+   * receiver centres its filter on the tuned frequency (reception-model.ts).
+   */
+  private sideOf_(r: { mode: string }): SidebandSide {
+    if (!this.measured?.radio) return 'centred';
+
+    return this.measured.passbandSide?.(r.mode).side ?? sidebandOf(r.mode);
+  }
+
+  /** Gap between the carrier and the near edge of a sideband passband, for the source drawn */
+  private sideOffsetHz_(r: { mode: string }): number | undefined {
+    return this.measured?.radio ? this.measured.passbandSide?.(r.mode).offsetHz : undefined;
   }
 
   /** The filter width to draw: a real radio's own, where it differs from the setting (broadcast FM is received wide). */
@@ -596,7 +712,7 @@ export class SpectrumPanel implements StationPanel {
   private grabAt_(x: number, r: Parameters<SpectrumPanel['shownFilterHz']>[0], view: { centerHz: number; spanHz: number }, widthPx: number): ReturnType<typeof hitTest> {
     const shown = this.shownFilterHz(r);
 
-    return hitTest(x, rxTunedHz(r), shown, view, widthPx, shown === r.filterHz ? undefined : -1);
+    return hitTest(x, rxTunedHz(r), shown, view, widthPx, shown === r.filterHz ? undefined : -1, this.sideOf_(r), this.sideOffsetHz_(r));
   }
 
   /**
@@ -641,6 +757,55 @@ export class SpectrumPanel implements StationPanel {
     }
   }
 
+  /**
+   * DOM hooks for tests (state otherwise only drawn on the canvas), at most four times a second and only on change:
+   * data-peak-hold, data-peak-max-db (highest held level, empty when off or just cleared), data-peak-clears (count of clears, published at once), data-cursor-hz, data-cursor-db.
+   */
+  private publishHooks_(c: HTMLCanvasElement, now: number): void {
+    if (now - this.hooksAt_ < 250) {
+      return;
+    }
+    this.hooksAt_ = now;
+    const ds = c.dataset;
+    const hold = this.peakHold ? 'on' : 'off';
+    if (ds.peakHold !== hold) {
+      ds.peakHold = hold;
+    }
+    let max = '';
+    if (this.peakHold) {
+      let hi = -999;
+      for (let i = 0; i < this.peak_.length; i++) {
+        if (this.peak_[i] > hi) {
+          hi = this.peak_[i];
+        }
+      }
+      max = hi > -900 ? (Math.round(hi * 10) / 10).toFixed(1) : '';
+    }
+    if (ds.peakMaxDb !== max) {
+      ds.peakMaxDb = max;
+    }
+    if (this.cursorHz_ === null) {
+      if (ds.cursorHz !== undefined) {
+        delete ds.cursorHz;
+      }
+    } else {
+      const hz = String(Math.round(this.cursorHz_));
+      if (ds.cursorHz !== hz) {
+        ds.cursorHz = hz;
+      }
+    }
+    if (this.cursorDb_ === null) {
+      if (ds.cursorDb !== undefined) {
+        delete ds.cursorDb;
+      }
+    } else {
+      const db = (Math.round(this.cursorDb_ * 10) / 10).toFixed(1);
+      if (ds.cursorDb !== db) {
+        ds.cursorDb = db;
+      }
+    }
+  }
+
   /** Render loop tick (Events.DRAW, every animation frame): a new display frame at the display rate */
   private readonly onDraw_ = (): void => {
     const now = performance.now();
@@ -666,6 +831,7 @@ export class SpectrumPanel implements StationPanel {
     } else if (this.dirty_) {
       this.paint_(false, 0);
     }
+    this.publishHooks_(c, now);
     if (now - this.statAt_ >= 1000) {
       const s = (now - this.statAt_) / 1000;
       if (this.statAt_ > 0) {
@@ -972,7 +1138,8 @@ export class SpectrumPanel implements StationPanel {
 
     // Passband: shaded, edges as handles, VFO line
     const shownFilterHz = this.shownFilterHz(r);
-    const [plo, phi] = passbandEdges(tuned, shownFilterHz);
+    const side = this.sideOf_(r);
+    const [plo, phi] = passbandEdges(tuned, shownFilterHz, side, this.sideOffsetHz_(r));
     const xl = hzToX(plo, view, w);
     const xh = hzToX(phi, view, w);
     const xv = hzToX(tuned, view, w);
@@ -986,8 +1153,10 @@ export class SpectrumPanel implements StationPanel {
       [xl, 'low-edge'],
       [xh, 'high-edge'],
     ] as const) {
-      g.strokeStyle = edgeHot(e) ? '#ffd84a' : 'rgba(255, 255, 255, 0.55)';
-      g.lineWidth = edgeHot(e) ? 2 : 1;
+      // In a sideband mode the edge next to the carrier is fixed: drawn, but not a handle
+      const handle = side === 'centred' || (side === 'upper' ? e === 'high-edge' : e === 'low-edge');
+      g.strokeStyle = handle && edgeHot(e) ? '#ffd84a' : 'rgba(255, 255, 255, 0.55)';
+      g.lineWidth = handle && edgeHot(e) ? 2 : 1;
       g.beginPath();
       g.moveTo(Math.round(x) + 0.5, SCALE_H);
       g.lineTo(Math.round(x) + 0.5, cssH);
@@ -1021,6 +1190,7 @@ export class SpectrumPanel implements StationPanel {
       g.font = '11px Verdana, sans-serif';
       g.fillText(xv < 0 ? '< VFO' : 'VFO >', xv < 0 ? 4 : w - 44, SCALE_H + 14);
     }
+    this.drawCursor_(g, d.synth.primed ? d.synth.traceDb : null, view, w, wfY, traceH, cssH, bottom);
     if (this.changeAt_ > 0) {
       this.onPaint?.(performance.now() - this.changeAt_);
       this.changeAt_ = 0;

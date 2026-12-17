@@ -62,6 +62,13 @@ export class RealReceiver {
     for (const fn of this.listeners_) fn();
   }
 
+  /** The prototype receiver's sideband runs from the carrier itself (receiver-dsp `build_`), and it hears CW as USB */
+  passbandSide(mode: string): { side: 'upper' | 'lower' | 'centred'; offsetHz: number } {
+    const d = demodFor(mode as HamMode, 0);
+
+    return { side: d === 'usb' ? 'upper' : d === 'lsb' ? 'lower' : 'centred', offsetHz: 0 };
+  }
+
   get radio(): RealRadio | null {
     return this.radio_;
   }

@@ -22,17 +22,32 @@ function combineBefore(...termsDb: number[]): number {
   return inv > 0 ? -10 * Math.log10(inv) : Number.POSITIVE_INFINITY;
 }
 
+/**
+ * Codex audit #14/#15: rftk's combination differs from the old sum by float rounding (at most 7.1e-15 dB over these inputs).
+ * mpmath at 40 digits shows both are within 4 eps of the exact value, so neither is the bit-exact one.
+ * Where the old sum underflowed to +Infinity the new value is finite and exact.
+ */
+function expectSameToRounding(actual: number, before: number): void {
+  if (before === Number.POSITIVE_INFINITY && Number.isFinite(actual)) {
+    expect(actual).toBeGreaterThan(3000);
+  } else if (Number.isFinite(actual) && Number.isFinite(before)) {
+    expect(Math.abs(actual - before)).toBeLessThan(1e-13);
+  } else {
+    expect(actual).toBe(before);
+  }
+}
+
 const VALUES = [-400, -60, -12.5, -3, 0, 0.001, 3.0103, 9.99, 15, 20, 31.7, 60, 120, 400, 4000, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN];
 
 describe('LinkBudgetManager.combineCnDb characterization (rftk adoption 3)', () => {
-  it('matches the earlier arithmetic bit for bit over one, two and three terms', () => {
+  it('matches the earlier arithmetic to float rounding over one, two and three terms', () => {
     let cases = 0;
     for (const a of VALUES) {
-      expect(LinkBudgetManager.combineCnDb(a)).toBe(combineBefore(a));
+      expectSameToRounding(LinkBudgetManager.combineCnDb(a), combineBefore(a));
       for (const b of VALUES) {
-        expect(LinkBudgetManager.combineCnDb(a, b)).toBe(combineBefore(a, b));
+        expectSameToRounding(LinkBudgetManager.combineCnDb(a, b), combineBefore(a, b));
         for (const c of VALUES) {
-          expect(LinkBudgetManager.combineCnDb(a, b, c)).toBe(combineBefore(a, b, c));
+          expectSameToRounding(LinkBudgetManager.combineCnDb(a, b, c), combineBefore(a, b, c));
           cases++;
         }
       }
@@ -45,7 +60,7 @@ describe('LinkBudgetManager.combineCnDb characterization (rftk adoption 3)', () 
     expect(LinkBudgetManager.combineCnDb(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY)).toBe(Number.POSITIVE_INFINITY);
     expect(LinkBudgetManager.combineCnDb(12, Number.NaN, Number.NEGATIVE_INFINITY)).toBeNaN();
     expect(LinkBudgetManager.combineCnDb(12, Number.NEGATIVE_INFINITY)).toBe(Number.NEGATIVE_INFINITY);
-    // Terms so large their reciprocals underflow to zero still read as unlimited
-    expect(LinkBudgetManager.combineCnDb(4000, 4000)).toBe(Number.POSITIVE_INFINITY);
+    // Codex audit #14/#15: two 4000 dB terms no longer underflow to Infinity; mpmath 40 digits: 4000 - 10log10(2) = 3996.98970004336019
+    expect(LinkBudgetManager.combineCnDb(4000, 4000)).toBe(3996.9897000433602);
   });
 });

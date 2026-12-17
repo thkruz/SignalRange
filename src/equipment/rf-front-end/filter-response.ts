@@ -12,13 +12,13 @@
  * a good approximation for W ≪ f₀). A notch of depth D dB is the complement of
  * the same shape: |H|² = 1 - (1 - 10^(-D/10)) · bandpass(f).
  *
- * The two power responses are rftk's (`butterworthBandpassPowerRatio`,
+ * The two power responses are the legacy copies of rftk 8fc56ef's (`butterworthBandpassPowerRatio`,
  * `notchPowerRatio`). SignalRange keeps the raised-cosine overlap integral
  * (96-point midpoint rule over the carrier, DEV-RF-09 territory: a numerical
  * signal-model choice rftk does not port), the zero-bandwidth guards, and the
  * 200 dB skirt clamp in the filter module (DEV-FILT-01).
  */
-import { butterworthBandpassPowerRatio, notchPowerRatio, prepareButterworthBandpass, prepareNotch } from '@rftk';
+import { butterworthBandpassPowerRatio, notchPowerRatio, prepareButterworthBandpass, prepareNotch } from '../../simulation/legacy-filters';
 
 /** Carrier spectral roll-off (DVB-S2 0.2; the analyzer and the modem use the same) */
 export const CARRIER_ROLL_OFF = 0.2;

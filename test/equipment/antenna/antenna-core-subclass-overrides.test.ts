@@ -52,7 +52,7 @@ const F = 4e9 as Hertz;
 class Plain extends AntennaCore {
   constructor(initialState: Partial<AntennaState> = {}) {
     super(ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK, initialState, 1, 1);
-    this.stationLocation_ = { latitude: 10, longitude: 20, elevationM: 5 };
+    this.stationLocation_ = { latitude: 10, longitude: 20, elevationM: 0 };
   }
   protected override addListeners_(): void {
     // no DOM

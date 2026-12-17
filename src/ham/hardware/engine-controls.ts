@@ -444,7 +444,12 @@ export function buildEngineControls(
     const sentMinusReceived = r.deviceSentMinusHostBytes === null ? whenNull : `${r.deviceSentMinusHostBytes} bytes`;
     const rows = [
       ...(overloaded ? [row('Overload', `${((d.fullScaleFraction ?? 0) * 100).toFixed(1)}% of the 8-bit readings (I and Q) at full scale. Lower the LNA or VGA gain.`)] : []),
-      row('Receive gain (as sent)', `LNA ${d.gains.lnaDb} dB, VGA ${d.gains.vgaDb} dB; RF amplifier off, antenna power off`),
+      engine.radioKind === 'rtlsdr'
+        ? row(
+            'Receive gain (as sent)',
+            engine.config.tunerGainDb === 'auto' || engine.config.tunerGainDb === undefined ? 'Tuner gain automatic' : `Tuner gain ${engine.config.tunerGainDb} dB`
+          )
+        : row('Receive gain (as sent)', `LNA ${d.gains.lnaDb} dB, VGA ${d.gains.vgaDb} dB; RF amplifier off, antenna power off`),
       row('Samples received', `${(Number(r.samplesDelivered) / 1e6).toFixed(1)} million in ${seconds.toFixed(0)} s`),
       row('Radio overruns', r.deviceOverrunEvents === null ? unknown : `${r.deviceOverrunEvents}${r.deviceOverrunEvents ? ` (longest ${r.deviceLongestOverrunBytes} bytes)` : ''}`),
       row('Radio sent minus received', sentMinusReceived),

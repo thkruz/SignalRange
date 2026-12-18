@@ -2,15 +2,30 @@
 // the engine's own DSP (committed rftk WebAssembly build and DspCore) at the frequency and level the front end predicts.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { openBenchAntennas } from '@app/experiments/open-bench-antennas';
+import { HamStationManager } from '@app/ham/ham-station-manager';
+import { antennaLevels } from '@app/ham/station-antenna-levels';
 import { DspCore, type DspOutputs } from '@app/sdr/engine/dsp-core';
 import type { BlockMessage, DspEvent } from '@app/sdr/engine/protocol';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
-import { tellsFor, wobbleDb } from '@app/sdr/engine/sim/sim-scene';
+import { tellsFor, type VirtualTransmitter, wobbleDb } from '@app/sdr/engine/sim/sim-scene';
 import { type RtlSourceSurface, SIM_RADIO_LABEL, SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
 import { WasmBackend } from '@rftk/dsp-wasm';
 import { RTLSDR_V3_GAIN_STEPS_DB } from '@rftk/rx-frontend';
 import { beforeAll, describe, expect, it } from 'vitest';
+
+/**
+ * The sandbox stores isotropic levels and the bench's antenna term is added per station. These tests are about the radio, so
+ * they use the levels the default bench delivers at the antenna port (the levels the sandbox stored before the antenna model).
+ */
+const PORT_SCENE: readonly VirtualTransmitter[] = (() => {
+  const m = HamStationManager.createForTest(structuredClone(openBenchAntennas.stationFactory(openBenchAntennas.defaultParams)), { nowS: 0 });
+  const t = antennaLevels(m, 'sdr', SANDBOX_SCENE, 146_550_000, null).stationTermsDb;
+  HamStationManager.destroy();
+
+  return SANDBOX_SCENE.map((s) => ({ ...s, levelDbm: s.levelDbm + (t[s.id] as number) }));
+})();
 
 const FS = 2_000_000;
 const SAMPLES = 131_072;
@@ -40,7 +55,7 @@ beforeAll(async () => {
 }, 60_000);
 
 const radio = (centreHz: number, gain: number | 'auto' = 19.7): SimulatedRtlsdrSource =>
-  new SimulatedRtlsdrSource({ centerFrequencyHz: centreHz, sampleRateHz: FS, tunerGainDb: gain, transferBytes: SAMPLES * 2, seed: SEED, scene: SANDBOX_SCENE, tracks });
+  new SimulatedRtlsdrSource({ centerFrequencyHz: centreHz, sampleRateHz: FS, tunerGainDb: gain, transferBytes: SAMPLES * 2, seed: SEED, scene: PORT_SCENE, tracks });
 
 /** Runs blocks of the simulated radio through DspCore, as the DSP worker does with cu8 from the dongle. */
 function throughEngine(src: SimulatedRtlsdrSource, blocks: number, vfoHz: number | null) {
@@ -88,9 +103,9 @@ function throughEngine(src: SimulatedRtlsdrSource, blocks: number, vfoHz: number
 /** The engine's spectrum starts at the centre (bin 0) and ends with the negative frequencies. */
 const binOf = (hz: number, centre: number, n: number): number => (Math.round(((hz - centre) / FS) * n) + n) % n;
 const station = (id: string) => {
-  const i = SANDBOX_SCENE.findIndex((t) => t.id === id);
+  const i = PORT_SCENE.findIndex((t) => t.id === id);
 
-  return { tx: SANDBOX_SCENE[i], tells: tellsFor(SEED, i) };
+  return { tx: PORT_SCENE[i], tells: tellsFor(SEED, i) };
 };
 
 // Several blocks through the scene, the front end and the wasm DSP: slow when the whole suite runs in parallel
@@ -119,7 +134,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
       tunerGainDb: 19.7,
       transferBytes: 2 * 4096,
       seed: SEED,
-      scene: SANDBOX_SCENE,
+      scene: PORT_SCENE,
       tracks,
       now: () => t,
     });
@@ -163,7 +178,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
       tunerGainDb: 19.7,
       transferBytes: SAMPLES * 2,
       seed: SEED + 1,
-      scene: SANDBOX_SCENE,
+      scene: PORT_SCENE,
       tracks,
     });
     expect(Buffer.compare(Buffer.from(other.renderBlock().data as Uint8Array), Buffer.from(a[0]))).not.toBe(0);
@@ -248,7 +263,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
         tunerGainDb: gain,
         transferBytes: SAMPLES * 2,
         seed: SEED,
-        scene: SANDBOX_SCENE,
+        scene: PORT_SCENE,
         tracks,
         ...(clip ? { clip } : {}),
       });
@@ -300,7 +315,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
     const src = radio(146.5e6);
     const { stats } = throughEngine(src, 10, tx.frequencyHz);
     expect(stats.receiver.active).toBe(true);
-    expect(src.scene.transmitters.length).toBe(SANDBOX_SCENE.length);
+    expect(src.scene.transmitters.length).toBe(PORT_SCENE.length);
   });
 
   it('reports its compute per block (the real-time bound is checked in the browser run, not on a shared test machine)', () => {

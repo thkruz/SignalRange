@@ -1,7 +1,7 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { ExperimentSession } from '@app/experiments/experiment-session';
-import type { HamStationManager } from '@app/ham/ham-station-manager';
+import { HamStationManager } from '@app/ham/ham-station-manager';
 import { HamStationService } from '@app/ham/ham-station-service';
 import { SdrApp, type SdrAppOptions } from '@app/ham/ui/bench/sdr-app';
 import { experimentControls } from '@app/ham/ui/experiment-controls';
@@ -10,6 +10,7 @@ import { StationSdrAudioPort } from '@app/ham/ui/sdr/station-audio-port';
 import { button, h } from '@app/ham/ui/ui-kit';
 import { ScenarioManager } from '@app/scenario-manager';
 import { stopSimulatedEngine } from '@app/sdr/engine/engine-client';
+import { SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import '@app/ham/ui/bench/bench.css';
 import './sdr-console-tab.css';
 import './ham-sdr-console-tab.css';
@@ -34,11 +35,27 @@ export function releaseScenarioReceiverAudio(): void {
   stopSimulatedEngine();
 }
 
+/**
+ * The default bench, as a standalone manager built from the scenario's own station config: the real radio's samples are
+ * attenuated by how much worse the bench's feed is than this one. Built once per scenario station.
+ */
+let referenceBench_: { config: unknown; manager: HamStationManager } | null = null;
+
+function defaultBench_(): HamStationManager | null {
+  const config = ScenarioManager.getInstance().settings.hamStation;
+  if (!config) return null;
+  if (referenceBench_?.config !== config) referenceBench_ = { config, manager: HamStationManager.createForTest(structuredClone(config)) };
+
+  return referenceBench_.manager;
+}
+
 /** The scenario's simulated radio, when it declares one (sandbox) */
 function simulatedRadioOption(): Pick<SdrAppOptions, 'simulatedRadio'> {
   const sim = ScenarioManager.getInstance().settings.hamSimulatedRadio;
+  if (!sim) return {};
+  const antenna = sim.antennaModel ? { antenna: { stations: SANDBOX_SCENE, reference: defaultBench_, realSamples: true } } : {};
 
-  return sim ? { simulatedRadio: { seed: sim.seed } } : {};
+  return { simulatedRadio: { seed: sim.seed, ...antenna } };
 }
 
 /** SkyWatcher workspace backed by the Technician station's actual USB receiver. */

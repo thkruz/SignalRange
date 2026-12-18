@@ -29,7 +29,9 @@ import { buildRealRadioControls, RealAudioPort } from '../../hardware/real-radio
 import { realReceiver } from '../../hardware/real-receiver';
 import { demodFor } from '../../hardware/receiver-dsp';
 import { rxTunedHz } from '../../radio/radio-settings';
+import type { StationGeometry } from '../../rf/station-antenna-term';
 import { profileOf } from '../../station/station-devices';
+import { antennaLevels } from '../../station-antenna-levels';
 import { SpectrumPanel } from '../panels/spectrum-panel';
 import { DEFAULT_DISPLAY, type DisplaySettings } from '../sdr/display-controls';
 import { NullSdrAudioPort, type SdrAudioParams, type SdrAudioPort } from '../sdr/sdr-audio-port';
@@ -78,7 +80,14 @@ export interface SdrAppOptions {
    * The simulated RTL-SDR Blog V3 (the Campaign 3 sandbox): offered as a source, and started by itself when the program
    * opens with no radio running. Omitted = no simulated radio.
    */
-  simulatedRadio?: { seed: number };
+  simulatedRadio?: {
+    seed: number;
+    /**
+     * The bench's antenna model: the stations the antenna term is worked out for, the default-bench station the real radio's
+     * attenuation is measured against (null = none), and whether a real radio's samples follow it. Omitted = levels fixed.
+     */
+    antenna?: { stations: readonly StationGeometry[]; reference: () => HamStationManager | null; realSamples: boolean };
+  };
 }
 
 const SIM_SCALE_TEXT = 'Signal bar: -140 to -50 dBm (simulated receiver)';
@@ -877,6 +886,13 @@ export class SdrApp {
     this.offEngine_();
     this.offEngine_ = engine.onChange(() => this.update(this.ctx_.manager));
     this.syncs_.push((r) => {
+      // The bench's antenna, feed and connections set the level of every station: handed to the engine on every update
+      // (it sends only a changed table, and ramps it), so the program follows the bench within one UI tick
+      const antenna = this.opts_.simulatedRadio?.antenna;
+      if (antenna) {
+        const lv = antennaLevels(this.ctx_.manager, id, antenna.stations, tunedHz(), antenna.realSamples ? antenna.reference() : null);
+        engine.setAntennaLevels({ stationTermsDb: lv.stationTermsDb, realSamplesDb: antenna.realSamples ? lv.realSamplesDb : null });
+      }
       // The wideband engine, while it runs, is the picture; otherwise the prototype receiver (or the simulation) is
       if (this.opts_.simulatedRadio && !this.simAutoTried_ && engine.state === 'idle' && real.radio === null) {
         // No radio running: the simulated one is the sandbox's receiver

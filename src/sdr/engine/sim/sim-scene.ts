@@ -26,12 +26,30 @@ const PILOT_HZ = 19_000;
 
 export type VirtualKind = 'wfm-stereo' | 'wfm-mono' | 'nfm';
 
+export interface StationBearing {
+  azDeg: number;
+  elDeg: number;
+}
+
+export type StationPolarization = 'vertical' | 'horizontal' | 'circular';
+
+/** The antenna term is ramped over this long when the bench changes, seconds (no click, no zipper noise). */
+export const ANTENNA_RAMP_S = 0.05;
+
 export interface VirtualTransmitter {
   id: string;
   /** Carrier, Hz, before the per-station offset. */
   frequencyHz: number;
-  /** Level at the antenna port, dBm. */
+  /**
+   * Level, dBm, that an isotropic, matched, lossless antenna would deliver at the receiver site (the "available power
+   * density" of the station). The bench's antenna term (gain toward `bearing`, polarisation, mismatch, feed line, adapters,
+   * connections) is added per station through `SceneRenderer.setStationTerms`; with no term set the level is rendered as is.
+   */
   levelDbm: number;
+  /** Where the station is seen from the receiver site: azimuth deg from north, elevation deg. Absent: 0, 0. */
+  bearing?: StationBearing;
+  /** Transmit polarisation. Absent: vertical. 'circular' stands for mixed or circular broadcast polarisation. */
+  polarization?: StationPolarization;
   kind: VirtualKind;
   /** Peak deviation of the whole composite (or voice), Hz. */
   deviationHz: number;
@@ -157,6 +175,16 @@ interface StationState {
   phase: number;
   /** True when this station was rendered in the previous block. */
   live: boolean;
+  /** Antenna term now (the value at the end of the last rendered block), dB. 0 until a table is set. */
+  termDb: number;
+  /** Antenna term being ramped to, dB. */
+  targetDb: number;
+  /** Ramp start value, dB, and samples of the ramp already played; rampDone >= rampTotal means arrived. */
+  rampFromDb: number;
+  rampDone: number;
+  rampTotal: number;
+  /** A new target was set and its ramp has not started (its length depends on the sample rate, known at render). */
+  rampPending: boolean;
 }
 
 // Noise loops are expensive to build and depend only on the seed, the station and the rate: share them
@@ -180,6 +208,7 @@ const cachedSideband = (seed: number, index: number, rateHz: number, lowerDbc: n
 /** Renders a list of virtual transmitters as complex baseband around a tuned centre. */
 export class SceneRenderer {
   private readonly stations_: StationState[];
+  private termsSet_ = false;
 
   constructor(
     transmitters: readonly VirtualTransmitter[],
@@ -194,7 +223,58 @@ export class SceneRenderer {
       sidebands: new Map(),
       phase: 0,
       live: false,
+      termDb: 0,
+      targetDb: 0,
+      rampFromDb: 0,
+      rampDone: 0,
+      rampTotal: 1,
+      rampPending: false,
     }));
+  }
+
+  /**
+   * Sets the antenna term of each station by id, dB (missing ids keep theirs). The first table snaps; a later change
+   * ramps over ANTENNA_RAMP_S of stream time. Cheap: no recomputation per sample, and an unchanged value does nothing.
+   */
+  setStationTerms(terms: Readonly<Record<string, number>>): void {
+    for (const st of this.stations_) {
+      const t = terms[st.tx.id];
+      if (t === undefined || !Number.isFinite(t) || t === st.targetDb) continue;
+      st.targetDb = t;
+      if (!this.termsSet_) {
+        st.termDb = t;
+      } else {
+        st.rampFromDb = st.termDb;
+        st.rampDone = 0;
+        st.rampPending = true;
+      }
+    }
+    this.termsSet_ = true;
+  }
+
+  /** The term a station renders with now (end of the last block), dB. */
+  termDbOf(id: string): number {
+    return this.stations_.find((s) => s.tx.id === id)?.termDb ?? 0;
+  }
+
+  /**
+   * Term at the start and end of a block of n samples, dB, advancing the ramp (linear in dB over ANTENNA_RAMP_S of stream
+   * time, a function of the sample count only, so a fixed seed and bench history give the same samples).
+   */
+  private termSpan_(st: StationState, n: number, rateHz: number): [number, number] {
+    if (st.rampPending) {
+      st.rampPending = false;
+      st.rampTotal = Math.max(1, Math.round(ANTENNA_RAMP_S * rateHz));
+    }
+    if (st.termDb === st.targetDb) {
+      return [st.termDb, st.termDb];
+    }
+    const at = (done: number): number => st.rampFromDb + (st.targetDb - st.rampFromDb) * Math.min(1, done / st.rampTotal);
+    const t0 = at(st.rampDone);
+    st.rampDone += n;
+    st.termDb = st.rampDone >= st.rampTotal ? st.targetDb : at(st.rampDone);
+
+    return [t0, st.termDb];
   }
 
   /** Builds what a block at `rateHz` needs ahead of time, so the first block does not stall. */
@@ -238,11 +318,16 @@ export class SceneRenderer {
       if (!st.live) {
         // Coming into view: a seeded starting phase, so the block is a function of the tuning history only
         st.phase = unit(this.seed_, s, 99);
+        // Nobody heard it ramp: it comes into view at its target
+        st.termDb = st.targetDb;
+        st.rampPending = false;
       }
       st.live = true;
-      this.renderStation_(st, out, n, startSample, fo, rateHz);
+      // One ramp step per block, shared by the carrier and its sidebands
+      const term = this.termSpan_(st, n, rateHz);
+      this.renderStation_(st, out, n, startSample, fo, rateHz, term);
       if (tx.digitalSidebands && rateHz >= DIGITAL_SIDEBAND_MIN_RATE_HZ) {
-        this.renderSidebands_(st, s, out, n, startSample, fo, rateHz);
+        this.renderSidebands_(st, s, out, n, startSample, fo, rateHz, term);
       }
     }
   }
@@ -252,15 +337,16 @@ export class SceneRenderer {
    * interpolation) rotated to the station's carrier and scaled to its level, the carrier amplitude times the dBc level
    * already built into the loop.
    */
-  private renderSidebands_(st: StationState, index: number, out: Float32Array, n: number, startSample: number, fo: number, rateHz: number): void {
+  private renderSidebands_(st: StationState, index: number, out: Float32Array, n: number, startSample: number, fo: number, rateHz: number, term: readonly [number, number]): void {
     const { tx, tells } = st;
     const loop = this.sidebandLoop_(st, index, rateHz);
     const len = DIGITAL_SIDEBAND_LOOP_LENGTH;
     const t0 = startSample / rateHz;
     const t1 = (startSample + n) / rateHz;
+    // The single amplitude point: isotropic level + slow level variation + the bench's antenna term (start and end of the block)
     const amp = (db: number): number => 10 ** ((tx.levelDbm - SCENE_FULL_SCALE_DBM + db) / 20);
-    const a0 = amp(wobbleDb(tells, t0));
-    const da = (amp(wobbleDb(tells, t1)) - a0) / n;
+    const a0 = amp(wobbleDb(tells, t0) + term[0]);
+    const da = (amp(wobbleDb(tells, t1) + term[1]) - a0) / n;
     // Rotation to the carrier, from the absolute sample index: integer and fractional Hz apart, so that long runs keep precision
     const fi = Math.round(fo);
     const ff = fo - fi;
@@ -288,14 +374,15 @@ export class SceneRenderer {
     }
   }
 
-  private renderStation_(st: StationState, out: Float32Array, n: number, startSample: number, fo: number, rateHz: number): void {
+  private renderStation_(st: StationState, out: Float32Array, n: number, startSample: number, fo: number, rateHz: number, term: readonly [number, number]): void {
     const { tx, tells } = st;
     const clock = 1 + tells.clockPpm * 1e-6;
     const t0 = startSample / rateHz;
     const t1 = (startSample + n) / rateHz;
+    // The single amplitude point: isotropic level + slow level variation + the bench's antenna term (start and end of the block)
     const amp = (db: number): number => 10 ** ((tx.levelDbm - SCENE_FULL_SCALE_DBM + db) / 20);
-    const a0 = amp(wobbleDb(tells, t0));
-    const da = (amp(wobbleDb(tells, t1)) - a0) / n;
+    const a0 = amp(wobbleDb(tells, t0) + term[0]);
+    const da = (amp(wobbleDb(tells, t1) + term[1]) - a0) / n;
     const foCycles = fo / rateHz;
     const devCycles = tx.deviationHz / rateHz;
     let phase = st.phase;

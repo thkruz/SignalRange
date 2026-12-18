@@ -36,6 +36,7 @@ import {
   type IoContinuity,
   type IoEvent,
   MAX_DISCONTINUITIES_KEPT,
+  type SceneAntenna,
   type SceneSettings,
   type SourceInfo,
   SPECTRUM_FFT,
@@ -283,6 +284,8 @@ export class SdrEngine implements MeasuredSource {
   /** Programme audio for the simulated radio, and the I/O worker it was last sent to (sent once per worker). */
   private simProgramme_: { samples: Float32Array; audioRateHz: number } | null = null;
   private simProgrammeSentTo_: WorkerLike | null = null;
+  /** The bench's antenna model: per-station terms (simulated radio, hybrid stations) and the opt-in real-sample attenuation. */
+  private antenna_: { stationTermsDb: Record<string, number>; realSamplesDb: number | null } | null = null;
   private info_: SourceInfo | null = null;
   private dspVariant_: string | null = null;
   private dspReady_: Promise<void> | null = null;
@@ -521,6 +524,28 @@ export class SdrEngine implements MeasuredSource {
   /** The radio chosen by `startRadio`, or null. */
   get pickedRadio(): RadioPick | null {
     return this.picked_;
+  }
+
+  /**
+   * The bench's antenna model, from the game: `stationTermsDb` is the per-station gain table (dB by station id, added to each
+   * simulated station), sent to the simulated radio and to the DSP worker when it changes, never per sample. `realSamplesDb`
+   * is the opt-in attenuation of a real radio's own samples (null = off; anything above 0 is treated as 0).
+   */
+  setAntennaLevels(levels: { stationTermsDb: Record<string, number>; realSamplesDb: number | null }): void {
+    const next = { stationTermsDb: levels.stationTermsDb, realSamplesDb: levels.realSamplesDb === null ? null : Math.min(0, levels.realSamplesDb) };
+    if (JSON.stringify(next) === JSON.stringify(this.antenna_)) {
+      return;
+    }
+    this.antenna_ = next;
+    if (this.config_.simulated) {
+      this.send_({ type: 'station-terms', terms: next.stationTermsDb });
+    }
+    this.sendScene_();
+  }
+
+  /** What the bench's antenna model last set, or null (diagnostics and tests). */
+  get antennaLevels(): { stationTermsDb: Record<string, number>; realSamplesDb: number | null } | null {
+    return this.antenna_;
   }
 
   /** Sets the RTL-SDR tuner gain: one of the table steps in dB, or 'auto'. */
@@ -778,6 +803,9 @@ export class SdrEngine implements MeasuredSource {
           this.send_({ type: 'sim-programme', samples: this.simProgramme_.samples, audioRateHz: this.simProgramme_.audioRateHz });
           this.simProgrammeSentTo_ = this.io_;
         }
+        if (this.config_.simulated && this.antenna_) {
+          this.send_({ type: 'station-terms', terms: this.antenna_.stationTermsDb });
+        }
         this.send_({ type: 'start', config: this.config_ });
       })
       .catch((e: unknown) => this.fail_(e instanceof Error ? e.message : String(e), false));
@@ -975,8 +1003,12 @@ export class SdrEngine implements MeasuredSource {
       this.dsp_.postMessage({ type: 'scene-programme', tracks: this.programme_ } satisfies DspCommand);
     }
     // With an RTL-SDR as the source (real or simulated) the scene carries its tuner gain; 'auto' when none was set
+    const antenna: SceneAntenna | undefined = this.antenna_
+      ? { stationTermsDb: this.antenna_.stationTermsDb, ...(this.antenna_.realSamplesDb !== null && !this.config_.simulated ? { realSamplesDb: this.antenna_.realSamplesDb } : {}) }
+      : undefined;
+    const withAntenna: SceneSettings = antenna ? { ...this.scene_, antenna } : this.scene_;
     const scene: SceneSettings =
-      this.config_.source === 'rtlsdr' ? { ...this.scene_, frontEnd: { radio: 'rtlsdr-v3', tunerGainDb: this.config_.tunerGainDb ?? 'auto' } } : this.scene_;
+      this.config_.source === 'rtlsdr' ? { ...withAntenna, frontEnd: { radio: 'rtlsdr-v3', tunerGainDb: this.config_.tunerGainDb ?? 'auto' } } : withAntenna;
     const key = JSON.stringify(scene);
     if (key !== this.sceneSent_) {
       this.sceneSent_ = key;

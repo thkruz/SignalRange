@@ -12,6 +12,24 @@
  * bytes on the rails) and reach about 28 % at 49.6, against about 25 % measured on one strong real station.
  * Before the calibration the anchor was assumed (-40.6 dBm at 0 dB) and the same stations were 17 dB lower
  * (-75 to -101 dBm; -95 dBm for the bulletin), which put the strongest at -32 dBFS at label 19.7 and never clipped.
+ *
+ * ANTENNA REBASE (phase 53, sandbox antenna levels). Until then the levels above were "at the antenna port" of the
+ * sandbox's default bench. They are now ISOTROPIC levels: what an isotropic, matched, lossless antenna would deliver at the
+ * receiver site, with the bench's antenna term (ham/rf/station-antenna-term.ts) added per station by the engine. Each
+ * stored level is the old port level minus the term of the default bench (quarter-wave vertical for 146 MHz, 3 m RG-58, SMA
+ * adapter), so the default setup shows the same levels as before to within 0.1 dB:
+ *   station   old port level   default-bench term   stored (isotropic) level
+ *   89.3 MHz  -71 dBm          -12.50 dB            -58.5 dBm
+ *   96.9 MHz  -67 dBm          -11.10 dB            -55.9 dBm
+ *   97.3 MHz  -58 dBm          -11.03 dB            -47.0 dBm
+ *   97.7 MHz  -75 dBm          -10.95 dB            -64.1 dBm
+ *   103.5 MHz -84 dBm          -9.86 dB             -74.1 dBm
+ *   146.55    -78 dBm          -0.82 dB             -77.2 dBm
+ * (The FM terms are mostly the 146 MHz antenna's mismatch at 97 MHz plus 3 dB for the stations' circular polarisation.)
+ * test/sdr/sandbox-antenna-levels.test.ts pins both the table and the sum.
+ *
+ * Bearings are invented and fixed (a ridge to the north east, the lake to the south west); broadcast polarisation is
+ * 'circular' (mixed horizontal and vertical, so a linear antenna loses 3 dB), the amateur bulletin is vertical.
  */
 import type { VirtualTransmitter } from './sim-scene';
 
@@ -25,11 +43,14 @@ const broadcast = (
   offsetS: number,
   rds: { pi: number; ps: string; pty: number } | null,
   stereo: boolean,
+  azDeg: number,
   digitalSidebands = false
 ): VirtualTransmitter => ({
   id,
   frequencyHz: Math.round(mhz * 1e6),
   levelDbm,
+  bearing: { azDeg, elDeg: 1 },
+  polarization: 'circular',
   kind: stereo ? 'wfm-stereo' : 'wfm-mono',
   deviationHz: 75_000,
   programmeOffsetS: offsetS,
@@ -38,15 +59,17 @@ const broadcast = (
 });
 
 export const SANDBOX_SCENE: readonly VirtualTransmitter[] = [
-  broadcast('fm-89.3', 89.3, -71, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, true),
-  broadcast('fm-96.9', 96.9, -67, 7.4, null, false, true),
-  broadcast('fm-97.3', 97.3, -58, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, true),
-  broadcast('fm-97.7', 97.7, -75, 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true),
-  broadcast('fm-103.5', 103.5, -84, 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true),
+  broadcast('fm-89.3', 89.3, -58.5, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, 215, true),
+  broadcast('fm-96.9', 96.9, -55.9, 7.4, null, false, 300, true),
+  broadcast('fm-97.3', 97.3, -47, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, true),
+  broadcast('fm-97.7', 97.7, -64.1, 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85),
+  broadcast('fm-103.5', 103.5, -74.1, 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130),
   {
     id: 'pine-ridge-bulletin',
     frequencyHz: 146_550_000,
-    levelDbm: -78,
+    levelDbm: -77.2,
+    bearing: { azDeg: 120, elDeg: 2 },
+    polarization: 'vertical',
     kind: 'nfm',
     deviationHz: 5000,
     programmeOffsetS: 0,

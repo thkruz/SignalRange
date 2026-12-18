@@ -254,4 +254,40 @@ describe('hybrid gain tracking', () => {
     const d = at(25.4) - at(12.5);
     expect(Math.abs(d - (hybridDbfs(-70, 25.4, CENTRE) - hybridDbfs(-70, 12.5, CENTRE)))).toBeLessThan(1);
   });
+  describe('antenna model (sandbox)', () => {
+    const v: VirtualTransmitter = { id: 'v1', frequencyHz: CENTRE + SIM_BIN * BIN_HZ, levelDbm: -70, kind: 'wfm-stereo', deviationHz: 75_000, programmeOffsetS: 0 };
+    const bandPower = (r: Run, from: number, to: number): number => {
+      let p = 0;
+      for (let b = from; b <= to; b++) p += 10 ** ((r.spectrum[b] as number) / 10);
+
+      return 10 * Math.log10(p);
+    };
+    const sim = (antenna?: SceneSettings['antenna']): number =>
+      bandPower(
+        run({ hardwareEnabled: true, transmitters: [], frontEnd: { radio: 'rtlsdr-v3', tunerGainDb: 19.7 }, virtualStations: [v], ...(antenna ? { antenna } : {}) }, 19.7, {
+          realOn: false,
+          tracksOn: true,
+        }),
+        SIM_BIN - 60,
+        SIM_BIN + 60
+      );
+
+    it('(f) applies the per-station term to a simulated station, as the simulated radio does', () => {
+      const d = sim() - sim({ stationTermsDb: { v1: -9 } });
+      expect(Math.abs(d - 9)).toBeLessThan(0.5);
+    });
+
+    it('(g) attenuates the real samples only when asked, never amplifies, and says so in the diagnostics', () => {
+      const at = (antenna?: SceneSettings['antenna']): Run =>
+        run({ hardwareEnabled: true, transmitters: [], frontEnd: { radio: 'rtlsdr-v3', tunerGainDb: 19.7 }, ...(antenna ? { antenna } : {}) }, 19.7);
+      const off = toneDb(at().spectrum, REAL_BIN);
+      expect(Math.abs(toneDb(at({ stationTermsDb: {} }).spectrum, REAL_BIN) - off)).toBeLessThan(0.05);
+      const down = at({ stationTermsDb: {}, realSamplesDb: -6 });
+      expect(Math.abs(off - toneDb(down.spectrum, REAL_BIN) - 6)).toBeLessThan(0.7);
+      expect(down.status.antennaNote).toContain('attenuated');
+      expect(at().status.antennaNote).toBeUndefined();
+      // A gain asked for is not applied
+      expect(Math.abs(toneDb(at({ stationTermsDb: {}, realSamplesDb: 6 }).spectrum, REAL_BIN) - off)).toBeLessThan(0.05);
+    });
+  });
 });

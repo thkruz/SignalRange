@@ -187,7 +187,9 @@ function sceneText(d: EngineDiagnostics, fileS: number | null): string {
   );
   const level = model && st.transmitters.length > 0 ? [`simulated level follows the tuner gain (${model.note})`] : [];
 
-  return [radio, ...sims, ...level].join('; ');
+  const antenna = st.antennaNote ? [st.antennaNote] : [];
+
+  return [radio, ...sims, ...level, ...antenna].join('; ');
 }
 
 export function buildEngineControls(

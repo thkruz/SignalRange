@@ -298,6 +298,9 @@ async function startHackrf(c: EngineConfig): Promise<void> {
 }
 
 /** The simulated RTL-SDR Blog V3: virtual stations through the rftk front-end model, on this computer's clock. */
+/** Antenna terms for the simulated stations, kept from before the source exists and for a restart. */
+let simTerms: Record<string, number> | null = null;
+
 async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void> {
   if (!simClip) {
     throw new Error('The simulated radio has no programme audio yet.');
@@ -315,6 +318,9 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
       ledger.atNextBlock('source-stall', { lostSamples: skipped, lostSamplesKind: 'exact', detail: `The simulated radio fell behind its clock and skipped ${skipped} samples.` }),
   });
   hackrf = source;
+  if (simTerms) {
+    source.scene.setStationTerms(simTerms);
+  }
   await source.start({
     get pressure() {
       return waiting() >= MAX_BLOCKS_WAITING ? ('full' as const) : ('ok' as const);
@@ -553,6 +559,11 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
         config.vgaGainDb = g.vgaDb;
         if (hackrf instanceof HackrfWebusbSource) {
           await hackrf.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
+        }
+      } else if (m.type === 'station-terms') {
+        simTerms = m.terms;
+        if (hackrf instanceof SimulatedRtlsdrSource) {
+          hackrf.scene.setStationTerms(m.terms);
         }
       } else if (m.type === 'tuner-gain' && running && config) {
         config.tunerGainDb = m.tunerGainDb;

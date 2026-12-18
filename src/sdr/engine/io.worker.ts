@@ -6,10 +6,21 @@
 import type { DspError, IqFrame } from '@rftk/dsp-types';
 import { type HackrfContinuity, HackrfWebusbSource, type UsbDeviceLike } from '@rftk/iq-hackrf';
 import { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
+import { biasTeeStatusOf } from './bias-tee';
 import { BreakLedger } from './breaks';
 import { type TestTone, testSignalBlock, testSignalTones } from './engine-math';
 import { snapGains } from './gains';
-import { type BlockAck, type BlockMessage, clampRxCentreHz, type EngineConfig, type IoCommand, type IoContinuity, type IoEvent, MAX_BLOCKS_WAITING } from './protocol';
+import {
+  type BlockAck,
+  type BlockMessage,
+  clampRxCentreHz,
+  type EngineConfig,
+  type IoCommand,
+  type IoContinuity,
+  type IoEvent,
+  MAX_BLOCKS_WAITING,
+  type SourceInfo,
+} from './protocol';
 import { clampSampleRate, clampTuning, nearestTunerGainDb, type RadioKind, radioIdentity, usbIdsFor } from './radio-kinds';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from './sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeClip, type ProgrammeTracks } from './sim/sim-programme';
@@ -301,6 +312,11 @@ async function startHackrf(c: EngineConfig): Promise<void> {
 /** Antenna terms for the simulated stations, kept from before the source exists and for a restart. */
 let simTerms: Record<string, number> | null = null;
 
+/** The antenna-power status a driver reported, as the fields of the 'started' message */
+function biasTeeFields(hardware: unknown): Partial<SourceInfo> {
+  return biasTeeStatusOf(hardware) ?? {};
+}
+
 async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void> {
   if (!simClip) {
     throw new Error('The simulated radio has no programme audio yet.');
@@ -335,7 +351,10 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
       return { accepted: ok ? f.count : 0, droppedSamples: ok ? 0n : BigInt(f.count) };
     },
   });
-  post({ type: 'started', info: { label: SIM_RADIO_LABEL, sampleRateHz: c.sampleRateHz, centerFrequencyHz: c.centerFrequencyHz } });
+  post({
+    type: 'started',
+    info: { label: SIM_RADIO_LABEL, ...biasTeeFields(source.info.hardware), sampleRateHz: c.sampleRateHz, centerFrequencyHz: c.centerFrequencyHz },
+  });
 }
 
 async function startRtlsdr(c: EngineConfig): Promise<void> {
@@ -379,7 +398,7 @@ async function startRtlsdr(c: EngineConfig): Promise<void> {
   });
   post({
     type: 'started',
-    info: { label: radioIdentity(device, 'rtlsdr'), sampleRateHz: rate, centerFrequencyHz: centre },
+    info: { label: radioIdentity(device, 'rtlsdr'), ...biasTeeFields(source.info.hardware), sampleRateHz: rate, centerFrequencyHz: centre },
   });
 }
 

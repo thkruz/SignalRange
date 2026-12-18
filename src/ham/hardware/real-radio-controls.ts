@@ -8,6 +8,7 @@
  * ham-real-lna, ham-real-vga, ham-real-tuner-gain, ham-real-status.
  */
 
+import { biasTeeNote, plainStartError } from '@app/sdr/engine/bias-tee';
 import { RTL_GAIN_STEPS_DB } from '@app/sdr/engine/radio-kinds';
 import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
@@ -77,9 +78,9 @@ export function buildRealRadioControls(real: RealReceiver, o: { tunedHz: () => n
           const radio = await requestUsbRadio({ centerHz: o.tunedHz(), gain: real.gain });
           if (radio) await real.attach(radio);
         } catch (e) {
-          o.say(e instanceof Error ? e.message : String(e), 'warning');
+          o.say(plainStartError(e instanceof Error ? e.message : String(e)), 'warning');
         }
-        if (real.error) o.say(real.error, 'warning');
+        if (real.error) o.say(plainStartError(real.error), 'warning');
       })();
     },
     'ham-sdr-tool'
@@ -99,7 +100,7 @@ export function buildRealRadioControls(real: RealReceiver, o: { tunedHz: () => n
       }
       try {
         await real.attach(new RecordingRadio(parseSigmfMeta(await meta.text()), fileBytes(data), data.name.replace(/\.sigmf-data$/u, '')));
-        if (real.error) o.say(real.error, 'warning');
+        if (real.error) o.say(plainStartError(real.error), 'warning');
       } catch (e) {
         o.say(e instanceof Error ? e.message : String(e), 'warning');
       }
@@ -158,9 +159,11 @@ export function buildRealRadioControls(real: RealReceiver, o: { tunedHz: () => n
     disconnect.hidden = radio === null;
     gains.hidden = radio?.kind !== 'hackrf';
     tunerGain.hidden = radio?.kind !== 'rtlsdr';
+    // The driver's own words stay on the element for the diagnostics and the log
+    status.dataset.rawMessage = radio ? '' : real.error;
     if (!radio) {
       status.textContent =
-        real.error ||
+        plainStartError(real.error) ||
         (webUsbAvailable()
           ? 'No real radio attached. The display shows the simulated station.'
           : 'This browser cannot reach USB radios (use Chrome or Edge). You can still play a recording.');
@@ -170,7 +173,8 @@ export function buildRealRadioControls(real: RealReceiver, o: { tunedHz: () => n
     const lv = real.level();
     const centre = `${(radio.centerHz / 1e6).toFixed(3)} MHz`;
     const levels = lv ? ` Signal ${lv.channelDbfs.toFixed(0)} dBFS, noise ${lv.noiseDbfs.toFixed(0)} dBFS in the filter.` : '';
-    status.textContent = `${radio.label}. Receiving only, uncalibrated. Hardware centre ${centre}.${levels}`;
+    const note = biasTeeNote(radio.biasTee);
+    status.textContent = `${radio.label}. Receiving only, uncalibrated. Hardware centre ${centre}.${levels}${note ? ` ${note}` : ''}`;
   };
   sync();
 

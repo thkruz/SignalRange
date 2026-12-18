@@ -32,7 +32,10 @@ import {
   type VfoSettings,
   ZOOM_FFT,
 } from './protocol';
-import { convertToFloat, type WireFormat } from './radio-kinds';
+import { CU8_OFFSET, CU8_SCALE, convertToFloat, type WireFormat } from './radio-kinds';
+import { HYBRID_LEVEL_CALIBRATED, hybridDbfs, hybridLevelNote, hybridSceneScale, resolveHybridGain } from './sim/hybrid-level';
+import type { ProgrammeTracks } from './sim/sim-programme';
+import { SceneRenderer, tellsFor } from './sim/sim-scene';
 
 /** Spectra are averaged in power and posted no more often than this, ms (about 60 a second). */
 const POST_INTERVAL_MS = 16;
@@ -76,6 +79,8 @@ interface SceneClip {
 }
 /** Fixed seed of the simulated front-end noise: the noise is a function of (seed, sample index) alone. */
 const SIM_NOISE_SEED = 20_240_601;
+/** Seed of the simulated stations' per-station tells (frequency error, wobble) in hybrid mode: fixed, so a session is repeatable. */
+const HYBRID_SCENE_SEED = 20_261_217;
 /** Noise bandwidth of the Hann window, in bins: turns a per-bin floor into total noise power. */
 const HANN_NOISE_BINS = 1.5;
 /** The channel filter is flat to 110 kHz and 1 dB down near 125 kHz: the zoom spectrum is trusted this far out. */
@@ -152,6 +157,10 @@ export class DspCore {
   /** Stations whose audio deviation was scaled down, with the reason shown. */
   private readonly audioLimited_ = new Map<string, string>();
   private composite_ = new Float32Array(0);
+  /** Hybrid mode: stations from the simulated radio's generator, rendered at the antenna port, scaled by the tuner gain. */
+  private tracks_: ProgrammeTracks | null = null;
+  private virtual_: { key: string; renderer: SceneRenderer } | null = null;
+  private virtualBuf_ = new Float32Array(0);
   private readonly noise_ = new GaussianNoiseSource({ seed: SIM_NOISE_SEED, powerDbfs: SIM_NOISE_DEFAULT_DBFS, method: 'fast' });
   /** Noise floor of the radio's own stream over the whole sampled band, dBFS: from the median spectrum bin, radio on. */
   private floorDbfs_ = SIM_NOISE_DEFAULT_DBFS;
@@ -500,6 +509,37 @@ export class DspCore {
     this.applyScene_();
   }
 
+  /** Programme material for `SceneSettings.virtualStations` (built from one clip by the page). */
+  setSceneProgramme(tracks: ProgrammeTracks): void {
+    this.tracks_ = tracks;
+    this.virtual_ = null;
+    this.applyScene_();
+  }
+
+  /** Stream level of a station now, dBFS: from its dBm and the tuner gain when the scene has a front end, else its fixed level. */
+  private levelDbfsOf_(t: { levelDbfs: number; levelDbm?: number }): number {
+    const fe = this.scene_.frontEnd;
+
+    return fe && t.levelDbm !== undefined && Number.isFinite(t.levelDbm) ? hybridDbfs(t.levelDbm, fe.tunerGainDb, this.centerFrequencyHz_) : t.levelDbfs;
+  }
+
+  /** The renderer for the scene's virtual stations, rebuilt when they or the programme change; null when there are none to render. */
+  private virtualRenderer_(): SceneRenderer | null {
+    const list = this.scene_.virtualStations;
+    if (!this.scene_.frontEnd || !list || list.length === 0 || !this.tracks_ || this.sampleRateHz_ <= 0) {
+      this.virtual_ = null;
+
+      return null;
+    }
+    const key = JSON.stringify(list);
+    if (this.virtual_?.key !== key) {
+      const renderer = new SceneRenderer(list, this.tracks_, HYBRID_SCENE_SEED);
+      renderer.prepare(this.sampleRateHz_);
+      this.virtual_ = { key, renderer };
+    }
+
+    return this.virtual_.renderer;
+  }
   /**
    * Loads, replaces or removes a station's programme audio. Never throws: audio that cannot be used leaves the station
    * on its tone and the status says why.
@@ -594,7 +634,9 @@ export class DspCore {
         this.sceneReasons_.set(t.id, 'Its settings are not valid.');
         continue;
       }
-      const offsetHz = Math.round(t.frequencyHz - this.centerFrequencyHz_);
+      // With a front end behind the stream the station carries the simulated radio's frequency error, so it sits off-grid like a real one
+      const errorHz = this.scene_.frontEnd ? tellsFor(HYBRID_SCENE_SEED, this.scene_.transmitters.indexOf(t)).carrierOffsetHz : 0;
+      const offsetHz = Math.round(t.frequencyHz + errorHz - this.centerFrequencyHz_);
       const toneHz = Math.max(1, Math.round(t.toneHz));
       const clip = this.sceneAudio_.get(t.id);
       const withAudio = clip?.samples != null && fs >= 2 * SCENE_AUDIO_RATE_HZ;
@@ -632,7 +674,7 @@ export class DspCore {
         this.sceneReasons_.set(t.id, 'Outside the band being received.');
         continue;
       }
-      const amplitude = 10 ** (t.levelDbfs / 20);
+      const amplitude = 10 ** (this.levelDbfsOf_(t) / 20);
       const key = withAudio ? `${fs}|audio|${clip.rev}|${audioDevHz}` : `${fs}|${t.deviationHz}|${toneHz}`;
       const have = this.sources_.get(t.id);
       if (have && have.key === key) {
@@ -681,6 +723,7 @@ export class DspCore {
         this.audioLimited_.delete(id);
       }
     }
+    this.virtualRenderer_();
   }
 
   private audioStatus_(id: string): SceneStatus['transmitters'][number]['audio'] {
@@ -703,17 +746,36 @@ export class DspCore {
   }
 
   private sceneStatus_(): SceneStatus {
+    const fe = this.scene_.frontEnd;
+    const g = fe ? resolveHybridGain(fe.tunerGainDb) : null;
+    const virtual = this.scene_.virtualStations ?? [];
+    const virtualOn = this.virtual_ !== null && fe !== undefined;
+
     return {
       hardwareEnabled: this.scene_.hardwareEnabled,
-      transmitters: this.scene_.transmitters.map((t) => ({
-        id: t.id,
-        enabled: t.enabled,
-        rendering: this.sources_.has(t.id),
-        reason: this.sceneReasons_.get(t.id) ?? '',
-        frequencyHz: t.frequencyHz,
-        levelDbfs: t.levelDbfs,
-        audio: this.audioStatus_(t.id),
-      })),
+      ...(fe && g ? { levelModel: { gainDb: g.gainDb, gainAssumed: g.assumed, calibrated: HYBRID_LEVEL_CALIBRATED, note: hybridLevelNote(fe.tunerGainDb) } } : {}),
+      transmitters: [
+        ...virtual.map((v) => ({
+          id: v.id,
+          enabled: true,
+          rendering: virtualOn && Math.abs(v.frequencyHz - this.centerFrequencyHz_) <= this.sampleRateHz_ / 2,
+          reason: !fe ? 'No RTL-SDR front end behind the stream.' : !this.tracks_ ? 'No programme material loaded.' : '',
+          frequencyHz: v.frequencyHz,
+          levelDbfs: fe ? hybridDbfs(v.levelDbm, fe.tunerGainDb, this.centerFrequencyHz_) : Number.NEGATIVE_INFINITY,
+          levelDbm: v.levelDbm,
+          audio: null,
+        })),
+        ...this.scene_.transmitters.map((t) => ({
+          id: t.id,
+          enabled: t.enabled,
+          rendering: this.sources_.has(t.id),
+          reason: this.sceneReasons_.get(t.id) ?? '',
+          frequencyHz: t.frequencyHz,
+          levelDbfs: this.levelDbfsOf_(t),
+          ...(t.levelDbm !== undefined && fe ? { levelDbm: t.levelDbm } : {}),
+          audio: this.audioStatus_(t.id),
+        })),
+      ],
     };
   }
 
@@ -736,6 +798,29 @@ export class DspCore {
     }
     for (const { source } of this.sources_.values()) {
       source.addTo(out, start);
+    }
+    const virtual = this.virtualRenderer_();
+    if (virtual && this.sampleRateHz_ > 0) {
+      // Antenna-port amplitude (1.0 = SCENE_FULL_SCALE_DBM), then the tuner gain's scale: no noise, spike or quantiser, the radio has its own
+      if (this.virtualBuf_.length !== n) {
+        this.virtualBuf_ = new Float32Array(n);
+      }
+      const buf = this.virtualBuf_;
+      buf.fill(0);
+      virtual.render(buf, n >> 1, Number(start), this.centerFrequencyHz_, this.sampleRateHz_);
+      const k = hybridSceneScale(this.scene_.frontEnd?.tunerGainDb ?? 'auto', this.centerFrequencyHz_);
+      for (let i = 0; i < n; i++) {
+        out[i] += (buf[i] as number) * k;
+      }
+    }
+    if (this.scene_.frontEnd && (this.sources_.size > 0 || virtual)) {
+      // The sum goes through the radio's 8-bit range: saturate, never wrap
+      const lo = (0 - CU8_OFFSET) * CU8_SCALE;
+      const hi = (255 - CU8_OFFSET) * CU8_SCALE;
+      for (let i = 0; i < n; i++) {
+        const v = out[i] as number;
+        out[i] = v < lo ? lo : v > hi ? hi : v;
+      }
     }
 
     return new Uint8Array(out.buffer, out.byteOffset, n * 4);

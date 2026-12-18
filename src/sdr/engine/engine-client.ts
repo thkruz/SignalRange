@@ -53,6 +53,7 @@ import {
   radioIdentity,
   SDR_USB_FILTERS,
 } from './radio-kinds';
+import type { ProgrammeTracks } from './sim/sim-programme';
 
 /** A zoom spectrum older than this is not drawn (the receiver stopped or moved). */
 const ZOOM_STALE_MS = 500;
@@ -317,6 +318,8 @@ export class SdrEngine implements MeasuredSource {
   private vfoSent_ = '';
   private scene_: SceneSettings = DEFAULT_SCENE;
   private sceneSent_ = '';
+  private programme_: ProgrammeTracks | null = null;
+  private programmeSent_ = false;
   /** Programme audio held for each station, so a restarted worker can be given it again. */
   private readonly sceneAudio_ = new Map<string, { samples: Float32Array; audioRateHz: number; label: string }>();
   private readonly sceneAudioSent_ = new Set<string>();
@@ -526,6 +529,8 @@ export class SdrEngine implements MeasuredSource {
     if (this.state_ === 'running' && this.config_.source === 'rtlsdr') {
       this.send_({ type: 'tuner-gain', tunerGainDb });
     }
+    // Simulated stations follow the tuner gain: the DSP worker gets it with the scene
+    this.sendScene_();
     this.changed_();
   }
 
@@ -740,6 +745,7 @@ export class SdrEngine implements MeasuredSource {
     this.audioAttached_ = false;
     this.vfoSent_ = '';
     this.sceneSent_ = '';
+    this.programmeSent_ = false;
     this.sceneAudioSent_.clear();
     this.state_ = 'idle';
   }
@@ -765,6 +771,7 @@ export class SdrEngine implements MeasuredSource {
         this.attachAudio_();
         this.vfoSent_ = '';
         this.sceneSent_ = '';
+        this.programmeSent_ = false;
         this.sceneAudioSent_.clear();
         this.sendVfo_();
         if (this.config_.simulated && this.simProgramme_ && this.simProgrammeSentTo_ !== this.io_) {
@@ -818,6 +825,7 @@ export class SdrEngine implements MeasuredSource {
       this.audioAttached_ = false;
       this.vfoSent_ = '';
       this.sceneSent_ = '';
+      this.programmeSent_ = false;
       this.sceneAudioSent_.clear();
     });
 
@@ -907,6 +915,13 @@ export class SdrEngine implements MeasuredSource {
     this.sendScene_();
   }
 
+  /** Programme material for `SceneSettings.virtualStations`; sent once to the DSP worker and again after a restart. */
+  setSceneProgramme(tracks: ProgrammeTracks | null): void {
+    this.programme_ = tracks;
+    this.programmeSent_ = false;
+    this.sendScene_();
+  }
+
   private audioLabel_(id: string): { label: string; seconds: number } | null {
     const a = this.sceneAudio_.get(id);
 
@@ -955,10 +970,17 @@ export class SdrEngine implements MeasuredSource {
     }
     // Audio first, so the scene that names it finds it already there
     this.sendSceneAudio_();
-    const key = JSON.stringify(this.scene_);
+    if (this.programme_ && !this.programmeSent_) {
+      this.programmeSent_ = true;
+      this.dsp_.postMessage({ type: 'scene-programme', tracks: this.programme_ } satisfies DspCommand);
+    }
+    // With an RTL-SDR as the source (real or simulated) the scene carries its tuner gain; 'auto' when none was set
+    const scene: SceneSettings =
+      this.config_.source === 'rtlsdr' ? { ...this.scene_, frontEnd: { radio: 'rtlsdr-v3', tunerGainDb: this.config_.tunerGainDb ?? 'auto' } } : this.scene_;
+    const key = JSON.stringify(scene);
     if (key !== this.sceneSent_) {
       this.sceneSent_ = key;
-      this.dsp_.postMessage({ type: 'scene', scene: this.scene_ } satisfies DspCommand);
+      this.dsp_.postMessage({ type: 'scene', scene } satisfies DspCommand);
     }
   }
 

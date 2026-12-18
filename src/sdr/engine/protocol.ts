@@ -15,6 +15,8 @@
  * Receive only. Nothing here can make a radio transmit.
  */
 import type { DemodMode } from '@rftk/demod';
+import type { ProgrammeTracks } from './sim/sim-programme';
+import type { VirtualTransmitter } from './sim/sim-scene';
 
 export type EngineSourceKind = 'hackrf' | 'rtlsdr' | 'test-signal';
 
@@ -246,6 +248,7 @@ export type DspCommand =
   | { type: 'audio-port'; port: MessagePort | null }
   | { type: 'vfo'; vfo: VfoSettings }
   | { type: 'scene'; scene: SceneSettings }
+  | { type: 'scene-programme'; tracks: ProgrammeTracks }
   | SceneAudioCommand;
 
 /**
@@ -278,8 +281,13 @@ export interface SceneTransmitter {
   enabled: boolean;
   /** Carrier, Hz absolute. */
   frequencyHz: number;
-  /** Carrier level in the stream, dB relative to full scale. */
+  /** Carrier level in the stream, dB relative to full scale. Used when `SceneSettings.frontEnd` is absent (HackRF, test signal). */
   levelDbfs: number;
+  /**
+   * Carrier level at the antenna port, dBm. With `SceneSettings.frontEnd` set, this wins over `levelDbfs`: the stream
+   * level follows the tuner gain like a real station (sim/hybrid-level.ts).
+   */
+  levelDbm?: number;
   /** Peak deviation and modulating tone, Hz. */
   deviationHz: number;
   toneHz: number;
@@ -295,6 +303,17 @@ export interface SceneSettings {
    */
   hardwareEnabled: boolean;
   transmitters: SceneTransmitter[];
+  /** RTL-SDR front end behind the stream: set, simulated stations follow its tuner gain. Absent: levels are fixed dBFS. */
+  frontEnd?: SceneFrontEnd;
+  /** Stations from the simulated radio's own definitions and generator (sim-scene.ts), levels in dBm; need `frontEnd` and programme tracks. */
+  virtualStations?: VirtualTransmitter[];
+}
+
+/** The tuner state a gain-tracking scene needs. */
+export interface SceneFrontEnd {
+  radio: 'rtlsdr-v3';
+  /** The tuner gain step in dB, or 'auto' (tuner AGC: the step is unknown). */
+  tunerGainDb: number | 'auto';
 }
 
 /** The tuned channel must fit inside this distance of the first conversion's centre, Hz. */
@@ -304,6 +323,8 @@ export const DEFAULT_SCENE: SceneSettings = { hardwareEnabled: true, transmitter
 
 export interface SceneStatus {
   hardwareEnabled: boolean;
+  /** Present when simulated stations follow the tuner gain: what their level rests on, in words. */
+  levelModel?: { gainDb: number; gainAssumed: boolean; calibrated: boolean; note: string };
   transmitters: {
     id: string;
     enabled: boolean;
@@ -312,7 +333,10 @@ export interface SceneStatus {
     /** Why it is not, in plain words; empty while rendering. */
     reason: string;
     frequencyHz: number;
+    /** Level in the stream now, dBFS (follows the gain when `levelModel` is present). */
     levelDbfs: number;
+    /** Antenna-port level, dBm, when the station is specified that way. */
+    levelDbm?: number;
     /** Programme audio state; null when none was sent. loaded is true while it is what the station transmits. */
     audio: { loaded: boolean; label: string; seconds: number; cut: boolean; reason: string; peakDeviationHz: number } | null;
   }[];

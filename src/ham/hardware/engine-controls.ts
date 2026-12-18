@@ -134,8 +134,13 @@ function statusText(d: EngineDiagnostics): string {
 }
 
 const SIM_STATION_ID = 'sim-fm-1';
-/** The simulated station: a 1 kHz tone at 30 kHz deviation, 40 dB below full scale. */
+/**
+ * The simulated station: a 1 kHz tone at 30 kHz deviation. With an RTL-SDR it is a signal at the antenna port
+ * (SIM_STATION_LEVEL_DBM) whose stream level follows the tuner gain; elsewhere (HackRF) it sits 40 dB below full scale.
+ */
 const SIM_STATION_LEVEL_DBFS = -40;
+/** About 29 dB below full scale at 19.7 dB tuner gain with the simulated V3's provisional anchor (hybrid-level.ts). */
+const SIM_STATION_LEVEL_DBM = -90;
 const SIM_STATION_DEVIATION_HZ = 30_000;
 const SIM_STATION_TONE_HZ = 1000;
 
@@ -172,13 +177,17 @@ function sceneText(d: EngineDiagnostics, fileS: number | null): string {
     return 'no figure yet';
   }
   const radio = st.hardwareEnabled ? 'radio signal' : 'radio signal off (simulated noise in its place)';
+  const model = st.levelModel;
   const sims = st.transmitters.map((t) =>
     t.rendering
-      ? `simulated station at ${(t.frequencyHz / 1e6).toFixed(3)} MHz, ${t.levelDbfs.toFixed(0)} dBFS, ${clipText(t.audio, fileS)}`
+      ? `simulated station at ${(t.frequencyHz / 1e6).toFixed(3)} MHz, ${
+          model && t.levelDbm !== undefined ? `${t.levelDbm.toFixed(0)} dBm at the antenna, ${t.levelDbfs.toFixed(0)} dBFS now` : `${t.levelDbfs.toFixed(0)} dBFS`
+        }, ${clipText(t.audio, fileS)}`
       : `simulated station not on the air: ${t.reason}`
   );
+  const level = model && st.transmitters.length > 0 ? [`simulated level follows the tuner gain (${model.note})`] : [];
 
-  return [radio, ...sims].join('; ');
+  return [radio, ...sims, ...level].join('; ');
 }
 
 export function buildEngineControls(
@@ -213,6 +222,7 @@ export function buildEngineControls(
       // First use: 400 kHz above the tuned frequency, on the 100 kHz raster, so it is in view and off the tuned station
       frequencyHz: Math.round((o.tunedHz() + 400_000) / 100_000) * 100_000,
       levelDbfs: SIM_STATION_LEVEL_DBFS,
+      levelDbm: SIM_STATION_LEVEL_DBM,
       deviationHz: SIM_STATION_DEVIATION_HZ,
       toneHz: SIM_STATION_TONE_HZ,
     };

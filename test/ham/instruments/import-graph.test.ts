@@ -5,7 +5,14 @@ import { type ReadSource, runtimeSpecifiers, walkImports } from './import-graph'
 
 const root = path.resolve(__dirname, '../../..');
 const instrumentsDir = path.join(root, 'src/ham/instruments');
-const readDisk: ReadSource = (f) => (fs.existsSync(f) && fs.statSync(f).isFile() ? fs.readFileSync(f, 'utf8') : undefined);
+// Read first and treat any failure (missing path, a directory) as "no file": checking and then reading would race.
+const readDisk: ReadSource = (f) => {
+  try {
+    return fs.readFileSync(f, 'utf8');
+  } catch {
+    return undefined;
+  }
+};
 
 function listTs(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listTs(path.join(dir, e.name)) : e.name.endsWith('.ts') ? [path.join(dir, e.name)] : []));

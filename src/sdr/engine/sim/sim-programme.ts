@@ -1,0 +1,119 @@
+/**
+ * Programme material for the simulated radio's virtual transmitters, built once from one decoded clip.
+ *
+ * - `wfm`: the broadcast-FM audio part of the composite (75 us pre-emphasis, 15 kHz low-pass, made seamless for looping
+ *   by rftk `stereoMultiplex` with the pilot off) at 192 kHz, peak-normalised to 1. Every broadcast station reads the
+ *   same track at its own offset and its own clock, so their programmes differ in time.
+ * - `nfm`: the amateur voice track at 48 kHz (300 to 3000 Hz, peak 1), followed by silence up to the bulletin period.
+ * - RDS loops per station (rftk `rdsBaseband`) at RDS_RATE_HZ, made one whole number of bit periods and group cycles
+ *   long so that the 57 kHz carrier and the bit clock run on across the loop join.
+ *
+ * Receive only: this produces numbers for the simulated receiver and touches no radio.
+ */
+import { type RdsStation, rdsBaseband, rdsGroups, stereoLoopQuantum, stereoMultiplex } from '@rftk/signal-synth';
+
+/** Rate of the shared broadcast audio track, Hz. */
+export const WFM_TRACK_RATE_HZ = 192_000;
+/** Rate of the RDS loops, Hz: the lowest whole rate above the encoder's limit (2 x 59.4 kHz) that keeps a bit a whole number of samples every 19 bits. */
+export const RDS_RATE_HZ = 120_000;
+/** RDS bit rate, Hz (57 kHz / 48). */
+const RDS_BIT_HZ = 1187.5;
+
+export interface ProgrammeClip {
+  samples: Float32Array;
+  audioRateHz: number;
+}
+
+export interface ProgrammeTracks {
+  wfm: Float32Array;
+  nfm: Float32Array;
+  nfmRateHz: number;
+}
+
+function peakNormalise(x: Float32Array): Float32Array {
+  let peak = 0;
+  for (let i = 0; i < x.length; i++) {
+    peak = Math.max(peak, Math.abs(x[i] as number));
+  }
+  if (peak > 0) {
+    const k = 1 / peak;
+    for (let i = 0; i < x.length; i++) {
+      x[i] = (x[i] as number) * k;
+    }
+  }
+
+  return x;
+}
+
+/** Windowed-sinc low-pass taps (Hann), unity DC gain, odd length. */
+function lowpassTaps(cutHz: number, rateHz: number, taps: number): Float64Array {
+  const h = new Float64Array(taps);
+  const m = (taps - 1) / 2;
+  const fc = cutHz / rateHz;
+  let sum = 0;
+  for (let i = 0; i < taps; i++) {
+    const t = i - m;
+    const sinc = t === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * t) / (Math.PI * t);
+    h[i] = sinc * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (taps - 1)));
+    sum += h[i] as number;
+  }
+  for (let i = 0; i < taps; i++) {
+    h[i] = (h[i] as number) / sum;
+  }
+
+  return h;
+}
+
+/**
+ * Builds the shared tracks. The clip must be at 48 kHz or another rate `stereoMultiplex` accepts (at least 32 kHz).
+ * `nfmPeriodS` pads the voice track with silence to the bulletin period (the carrier stays up, as the open-bench
+ * transmitter does).
+ */
+export function buildProgrammeTracks(clip: ProgrammeClip, nfmPeriodS: number): ProgrammeTracks {
+  const rate = clip.audioRateHz;
+  // The looped composite needs a whole number of pilot periods: trim the clip to the quantum
+  const q = stereoLoopQuantum(rate);
+  const len = Math.max(q, Math.floor(clip.samples.length / q) * q);
+  const audio = new Float32Array(len);
+  audio.set(clip.samples.subarray(0, Math.min(len, clip.samples.length)));
+  const up = WFM_TRACK_RATE_HZ / rate;
+  if (!Number.isInteger(up)) {
+    throw new RangeError(`The programme clip rate ${rate} Hz does not divide ${WFM_TRACK_RATE_HZ} Hz`);
+  }
+  const wfm = peakNormalise(stereoMultiplex(audio, audio, rate, { outputRateHz: WFM_TRACK_RATE_HZ, pilotInjection: 0, loop: true }));
+  // Voice: 3 kHz low-pass, then a one-pole high-pass at 300 Hz, peak 1, silence to the period
+  const lp = lowpassTaps(3000, rate, 129);
+  const voice = new Float32Array(Math.max(len, Math.round(nfmPeriodS * rate)));
+  const m = (lp.length - 1) / 2;
+  let hpPrevIn = 0;
+  let hpPrevOut = 0;
+  const a = 1 / (1 + (2 * Math.PI * 300) / rate);
+  for (let i = 0; i < len; i++) {
+    let acc = 0;
+    for (let k = 0; k < lp.length; k++) {
+      const j = i + k - m;
+      if (j >= 0 && j < len) {
+        acc += (lp[k] as number) * (audio[j] as number);
+      }
+    }
+    const out = a * (hpPrevOut + acc - hpPrevIn);
+    hpPrevIn = acc;
+    hpPrevOut = out;
+    voice[i] = out;
+  }
+
+  return { wfm, nfm: peakNormalise(voice), nfmRateHz: rate };
+}
+
+/**
+ * One RDS loop for a station: 19 cycles of its group sequence (a bit is 1920/19 samples at 120 kHz, so 19 bits are a
+ * whole number of samples, and 48 subcarrier cycles per bit keep the 57 kHz phase continuous at the join). Rendered
+ * from absolute sample L so that the pulse tails at the start come from the end of the previous cycle.
+ */
+export function buildRdsLoop(station: RdsStation, injection: number): Float32Array {
+  const bitsPerCycle = rdsGroups(station).length * 104;
+  const bits = 19 * bitsPerCycle;
+  const samples = Math.round((bits * RDS_RATE_HZ) / RDS_BIT_HZ);
+
+  return rdsBaseband(station, RDS_RATE_HZ, samples / RDS_RATE_HZ, { injection, startSample: samples });
+}

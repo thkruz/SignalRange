@@ -48,6 +48,9 @@
       "@rftk/signal-synth": [
         "./lib/rftk/packages/signal-synth/src/index.ts"
       ],
+      "@rftk/rx-frontend": [
+        "./lib/rftk/packages/rx-frontend/src/index.ts"
+      ],
     },
     "moduleResolution": "bundler",
     "strict": false,

@@ -21,6 +21,7 @@ import { sdrEngine } from '@app/sdr/engine/engine-client';
 import { wideSpans } from '@app/sdr/engine/engine-math';
 import { RX_CENTRE_MAX_HZ, RX_CENTRE_MIN_HZ } from '@app/sdr/engine/protocol';
 import { capabilitiesFor } from '@app/sdr/engine/radio-kinds';
+import { loadSimProgramme } from '@app/sdr/engine/sim/sim-programme-loader';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
 import { buildEngineControls, EngineAudioPort } from '../../hardware/engine-controls';
@@ -73,6 +74,11 @@ export interface SdrAppOptions {
   history?: 'station' | 'recorded';
   /** Told after each recorded reading (running total) */
   onRecorded?: (total: number) => void;
+  /**
+   * The simulated RTL-SDR Blog V3 (the Campaign 3 sandbox): offered as a source, and started by itself when the program
+   * opens with no radio running. Omitted = no simulated radio.
+   */
+  simulatedRadio?: { seed: number };
 }
 
 const SIM_SCALE_TEXT = 'Signal bar: -140 to -50 dBm (simulated receiver)';
@@ -104,6 +110,8 @@ export class SdrApp {
   private simAudio_: SdrAudioPort | null = null;
   private readonly offReal_: () => void;
   private offEngine_: () => void = () => undefined;
+  /** The simulated radio starts by itself once per program; after that only when asked (Stop is respected) */
+  private simAutoTried_ = false;
   /** Tuning step chosen by the operator, Hz; null = the default for the band and mode. Used while a real radio is the source. */
   private stepHz_: number | null = null;
   /** Wheel and arrow steps go to the step grid first */
@@ -169,6 +177,17 @@ export class SdrApp {
       this.audioStarting_ = false;
       this.audioNote_ = '';
     }
+  }
+
+  /** Starts the simulated RTL-SDR Blog V3 on the view of the selected receiver, once its programme audio is decoded. */
+  private startSimulated_(tunedHz: number, view: { centerHz: number; spanHz: number }, gesture: boolean): void {
+    const sim = this.opts_.simulatedRadio;
+    if (!sim) return;
+    // Opened inside the gesture when there is one; reception does not wait for it
+    if (gesture) void sdrEngine().startAudio();
+    loadSimProgramme()
+      .then((clip) => sdrEngine().startSimulated(sim.seed, clip, { centerFrequencyHz: tunedHz }, view, gesture))
+      .catch((e: unknown) => this.ctx_.feedback(`The simulated radio could not start: ${e instanceof Error ? e.message : String(e)}`, 'warning'));
   }
 
   /** Plug in receiver audio (replaces and disposes the current port) */
@@ -843,20 +862,28 @@ export class SdrApp {
     const engine = sdrEngine();
     this.spectrum_.measured = real;
     const realRadio = buildRealRadioControls(real, { tunedHz, say: (msg, kind) => this.ctx_.feedback(msg, kind) });
+    const engineView = (): { centerHz: number; spanHz: number } => {
+      const r = this.ctx_.manager.radio(id);
+
+      return r ? SpectrumPanel.viewOf(r) : { centerHz: tunedHz(), spanHz: 200_000 };
+    };
     const engineControls = buildEngineControls(engine, {
       tunedHz,
-      view: () => {
-        const r = this.ctx_.manager.radio(id);
-
-        return r ? SpectrumPanel.viewOf(r) : { centerHz: tunedHz(), spanHz: 200_000 };
-      },
+      view: engineView,
       say: (msg, kind) => this.ctx_.feedback(msg, kind),
+      ...(this.opts_.simulatedRadio ? { simulated: () => this.startSimulated_(Math.round(tunedHz()), engineView(), true) } : {}),
     });
     // A rebuild must not leave the last build's listener on the engine
     this.offEngine_();
     this.offEngine_ = engine.onChange(() => this.update(this.ctx_.manager));
     this.syncs_.push((r) => {
       // The wideband engine, while it runs, is the picture; otherwise the prototype receiver (or the simulation) is
+      if (this.opts_.simulatedRadio && !this.simAutoTried_ && engine.state === 'idle' && real.radio === null) {
+        // No radio running: the simulated one is the sandbox's receiver
+        this.simAutoTried_ = true;
+        // Not a user gesture: the sound card stays closed until the learner starts audio
+        this.startSimulated_(Math.round(tunedHz()), engineView(), false);
+      }
       engineControls.sync();
       this.followRealAudio_();
       realRadio.sync();

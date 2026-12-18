@@ -180,7 +180,7 @@ function sameOriginFallback(url: string): string | null {
  * whereas campaign voice plays through <audio> and needs none; when the CDN copy fails, try the same path on
  * this origin.
  */
-async function fetchRecording(url: string): Promise<ArrayBuffer> {
+export async function fetchRecording(url: string): Promise<ArrayBuffer> {
   let firstError: unknown;
   for (const candidate of [url, sameOriginFallback(url)]) {
     if (!candidate) {

@@ -105,6 +105,7 @@ export default defineConfig({
       '@rftk/dsp-wasm': path.resolve(__dirname, './lib/rftk/packages/dsp-wasm/src/index.ts'),
       '@rftk/demod': path.resolve(__dirname, './lib/rftk/packages/demod/src/index.ts'),
       '@rftk/signal-synth': path.resolve(__dirname, './lib/rftk/packages/signal-synth/src/index.ts'),
+      '@rftk/rx-frontend': path.resolve(__dirname, './lib/rftk/packages/rx-frontend/src/index.ts'),
       '@rftk': path.resolve(__dirname, './lib/rftk/src/index.ts'),
       '@engine': path.resolve(__dirname, './src/engine'),
       '@plugins-external': path.resolve(__dirname, './src/plugins-external'),

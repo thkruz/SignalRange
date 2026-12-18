@@ -100,6 +100,11 @@ export interface SimulationSettings {
    */
   hamReceiverAudio?: { deviceId: string; transmission: StationTransmission };
   /**
+   * The SDR program's simulated RTL-SDR Blog V3 (Campaign 3 sandbox): virtual stations through the rftk front-end model,
+   * started by itself when no radio is running. `seed` fixes the stations' offsets and level wobble. Absent = none.
+   */
+  hamSimulatedRadio?: { seed: number };
+  /**
    * Engineering tab ids (e.g. 'rx-analysis', 'dashboard') a 'field' station may
    * show without the trainer unlock. Absent: the Site tab and plugin tabs only.
    */

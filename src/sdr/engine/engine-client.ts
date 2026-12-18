@@ -268,6 +268,8 @@ export interface EngineDiagnostics {
   gains: ReceiveGains;
   /** Fraction (0 to 1) of raw 8-bit values at full scale in the latest report, or null when unknown. */
   fullScaleFraction: number | null;
+  /** Simulated radio only: I/O worker compute per block, ms (scene and front-end model), or null. */
+  simCost?: { sceneMs: number; frontendMs: number; blockMs: number } | null;
 }
 
 export class SdrEngine implements MeasuredSource {
@@ -277,6 +279,9 @@ export class SdrEngine implements MeasuredSource {
   private message_ = '';
   private config_: EngineConfig = { ...DEFAULT_ENGINE_CONFIG };
   private picked_: RadioPick | null = null;
+  /** Programme audio for the simulated radio, and the I/O worker it was last sent to (sent once per worker). */
+  private simProgramme_: { samples: Float32Array; audioRateHz: number } | null = null;
+  private simProgrammeSentTo_: WorkerLike | null = null;
   private info_: SourceInfo | null = null;
   private dspVariant_: string | null = null;
   private dspReady_: Promise<void> | null = null;
@@ -481,6 +486,35 @@ export class SdrEngine implements MeasuredSource {
     await this.start_(pick.kind, { ...over, ...(pick.serialNumber ? { deviceSerial: pick.serialNumber } : {}) }, view, true);
   }
 
+  /**
+   * Starts the simulated RTL-SDR Blog V3: virtual stations at absolute frequencies through the rftk front-end model,
+   * delivered to the same DSP, display and receiver as a real RTL-SDR (cu8 blocks, tuner gain steps, overload).
+   * `programme` is the decoded audio its stations play. With `openAudio` false (a start nobody asked for, without a user
+   * gesture) the sound card is left closed until the user starts audio.
+   */
+  async startSimulated(
+    seed: number,
+    programme: { samples: Float32Array; audioRateHz: number },
+    over: Partial<EngineConfig> = {},
+    view?: { centerHz: number; spanHz: number },
+    openAudio = true
+  ): Promise<void> {
+    if (this.state_ === 'starting' || this.state_ === 'stopping') {
+      return;
+    }
+    if (this.simProgramme_?.samples !== programme.samples) {
+      this.simProgramme_ = programme;
+      this.simProgrammeSentTo_ = null;
+    }
+    this.picked_ = null;
+    await this.start_('rtlsdr', { ...over, simulated: { seed } }, view, true, openAudio);
+  }
+
+  /** True while the configured source is the simulated RTL-SDR rather than a radio on USB. */
+  get simulated(): boolean {
+    return this.config_.simulated !== undefined;
+  }
+
   /** The radio chosen by `startRadio`, or null. */
   get pickedRadio(): RadioPick | null {
     return this.picked_;
@@ -513,10 +547,19 @@ export class SdrEngine implements MeasuredSource {
     return this.config_.source === 'hackrf' ? clampRxCentreHz(want) : want;
   }
 
-  private async start_(source: EngineSourceKind, over: Partial<EngineConfig>, view: { centerHz: number; spanHz: number } | undefined, picked: boolean): Promise<void> {
+  private async start_(
+    source: EngineSourceKind,
+    over: Partial<EngineConfig>,
+    view: { centerHz: number; spanHz: number } | undefined,
+    picked: boolean,
+    openAudio = true
+  ): Promise<void> {
     if (this.state_ === 'starting' || this.state_ === 'stopping') {
       return;
     }
+    // The simulated radio is asked for each time; any other start opens real hardware or the test signal
+    const { simulated: _simulated, ...unsimulated } = this.config_;
+    this.config_ = unsimulated;
     if (source === 'rtlsdr') {
       // Defaults for an RTL-SDR; anything the caller passes wins
       const caps = capabilitiesFor('rtlsdr');
@@ -542,7 +585,9 @@ export class SdrEngine implements MeasuredSource {
     }
     this.message_ = '';
     // Opened here, inside the gesture; reception does not wait for it
-    void this.startAudio();
+    if (openAudio) {
+      void this.startAudio();
+    }
     if (source === 'hackrf' && !picked) {
       try {
         if (!(await this.deps_.requestHackrf())) {
@@ -675,6 +720,7 @@ export class SdrEngine implements MeasuredSource {
       discontinuitiesDropped: this.discontinuitiesDropped_,
       gains: this.gains,
       fullScaleFraction: this.ioContinuity_?.fullScaleFraction ?? null,
+      simCost: this.ioContinuity_?.simCost ?? null,
     };
   }
 
@@ -721,6 +767,10 @@ export class SdrEngine implements MeasuredSource {
         this.sceneSent_ = '';
         this.sceneAudioSent_.clear();
         this.sendVfo_();
+        if (this.config_.simulated && this.simProgramme_ && this.simProgrammeSentTo_ !== this.io_) {
+          this.send_({ type: 'sim-programme', samples: this.simProgramme_.samples, audioRateHz: this.simProgramme_.audioRateHz });
+          this.simProgrammeSentTo_ = this.io_;
+        }
         this.send_({ type: 'start', config: this.config_ });
       })
       .catch((e: unknown) => this.fail_(e instanceof Error ? e.message : String(e), false));
@@ -935,7 +985,7 @@ export class SdrEngine implements MeasuredSource {
     this.spectrum_ = null;
     this.retunePending_ = null;
     this.message_ = message;
-    if (this.wantRunning_ && this.config_.source !== 'test-signal' && (deviceGone || this.state_ === 'running')) {
+    if (this.wantRunning_ && this.config_.source !== 'test-signal' && !this.config_.simulated && (deviceGone || this.state_ === 'running')) {
       // The radio went away (or the stream broke) while it was meant to be running: wait for it and start again
       this.setState_('lost');
       this.startRecovery_();
@@ -1024,6 +1074,14 @@ export class SdrEngine implements MeasuredSource {
 }
 
 let shared: SdrEngine | null = null;
+
+/** Stops the shared engine if it is running the simulated radio (the scenario that started it is leaving). */
+export function stopSimulatedEngine(): void {
+  // Workers and the receiver's audio context go with the scenario; the next start makes new ones
+  if (shared?.simulated) {
+    shared.dispose();
+  }
+}
 
 /** The one engine of the page. */
 export function sdrEngine(): SdrEngine {

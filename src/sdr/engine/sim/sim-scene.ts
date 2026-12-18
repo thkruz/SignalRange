@@ -30,6 +30,7 @@ import {
 } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
 import type { ProgrammeFormat } from './sim-programme-formats';
+import { scheduleGains } from './sim-programme-schedule';
 
 /** Antenna-port level of scene amplitude 1.0, dBm. */
 export const SCENE_FULL_SCALE_DBM = 0;
@@ -345,7 +346,7 @@ export class SceneRenderer {
       const st = this.stations_[s] as StationState;
       if (st.tx.programme) {
         // The processed programme is built once per format here (at load), never inside a block
-        this.tracks_.programme(st.tx.programme, st.tx.kind === 'wfm-stereo');
+        this.tracks_.programme(st.tx.programme, st.tx.kind === 'wfm-stereo', st.tx.id);
       }
       if (st.tx.digitalSidebands && rateHz >= DIGITAL_SIDEBAND_MIN_RATE_HZ) {
         this.sidebandLoop_(st, s, rateHz);
@@ -571,7 +572,7 @@ export class SceneRenderer {
 
       return;
     }
-    const prog = tx.programme ? this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo') : null;
+    const prog = tx.programme ? this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo', tx.id) : null;
     const track = prog ? prog.mid : this.tracks_.wfm;
     const side = prog && tx.kind === 'wfm-stereo' ? prog.side : null;
     const pilotInj = tx.kind === 'wfm-stereo' ? (tx.pilotInjection ?? tells.pilotInjection) : 0;
@@ -588,6 +589,25 @@ export class SceneRenderer {
     const shift = tells.programmeShift * track.length;
     let p = (c0 * tells.audioRate + shift) % track.length;
     const audioStep = step * tells.audioRate;
+    // A station with a schedule (sim-programme-schedule.ts) plays loop A, loop B and talk breaks by a seeded plan over absolute time
+    const plan = prog && tx.programme && prog.alt && prog.scheduleSeed !== undefined ? prog : null;
+    const trackB = plan?.alt?.mid ?? null;
+    const sideB = plan?.alt && side ? plan.alt.side : null;
+    const trackC = plan?.talk ?? null;
+    const gains0 = plan && tx.programme ? scheduleGains(tx.programme, plan.scheduleSeed as number, c0 / WFM_TRACK_RATE_HZ) : { a: 1, b: 0, c: 0 };
+    const gains1 = plan && tx.programme ? scheduleGains(tx.programme, plan.scheduleSeed as number, (c0 + n * step) / WFM_TRACK_RATE_HZ) : { a: 1, b: 0, c: 0 };
+    const onA = gains0.a > 1e-4 || gains1.a > 1e-4;
+    const onB = trackB !== null && (gains0.b > 1e-4 || gains1.b > 1e-4);
+    const onC = trackC !== null && (gains0.c > 1e-4 || gains1.c > 1e-4);
+    let ga = gains0.a;
+    let gb = gains0.b;
+    let gc = gains0.c;
+    const dga = (gains1.a - gains0.a) / n;
+    const dgb = (gains1.b - gains0.b) / n;
+    const dgc = (gains1.c - gains0.c) / n;
+    const wrapLen = (x: number, len: number): number => ((x % len) + len) % len;
+    let pB = trackB ? wrapLen(c0 * tells.audioRate + wrapLen(tells.programmeShift * 1.618 + 0.3, 1) * trackB.length, trackB.length) : 0;
+    let pC = trackC ? wrapLen(c0 * tells.audioRate + wrapLen(tells.programmeShift * 2.718 + 0.6, 1) * trackC.length, trackC.length) : 0;
     let h = c0 % HISS_LOOP_LENGTH;
     // Pilot phase in cycles: 19 kHz on the station's own clock, so pilot, audio and RDS move together
     const pilotStep = (step * PILOT_HZ) / WFM_TRACK_RATE_HZ;
@@ -596,14 +616,25 @@ export class SceneRenderer {
     const rdsStep = (step * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ;
     let r = rds ? ((c0 * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ) % rds.length : 0;
     for (let j = 0; j < n; j++) {
-      let m = audioScale * (cubicAt(track, p) + hissAmp * linearAt(hiss, h));
+      let v = 0;
+      if (onA) {
+        v += ga * cubicAt(track, p);
+      }
+      if (onB) {
+        v += gb * cubicAt(trackB as Float32Array, pB);
+      }
+      if (onC) {
+        v += gc * cubicAt(trackC as Float32Array, pC);
+      }
+      let m = audioScale * (v + hissAmp * linearAt(hiss, h));
       h += step;
       if (h >= HISS_LOOP_LENGTH) {
         h -= HISS_LOOP_LENGTH;
       }
       if (side) {
         // L-R on the 38 kHz suppressed-carrier subcarrier: sin(2 x pilot phase), locked to the pilot
-        m += audioScale * cubicAt(side, p) * (COS[(((2 * pilot - 0.25 + 2) % 1) * LUT_SIZE) | 0] as number);
+        const sv = (onA ? ga * cubicAt(side, p) : 0) + (onB && sideB ? gb * cubicAt(sideB, pB) : 0);
+        m += audioScale * sv * (COS[(((2 * pilot - 0.25 + 2) % 1) * LUT_SIZE) | 0] as number);
       }
       if (pilotInj > 0) {
         // sin = cos(x - 1/4 cycle)
@@ -636,6 +667,21 @@ export class SceneRenderer {
       if (p >= track.length) {
         p -= track.length;
       }
+      if (trackB) {
+        pB += audioStep;
+        if (pB >= trackB.length) {
+          pB -= trackB.length;
+        }
+      }
+      if (trackC) {
+        pC += audioStep;
+        if (pC >= trackC.length) {
+          pC -= trackC.length;
+        }
+      }
+      ga += dga;
+      gb += dgb;
+      gc += dgc;
     }
     st.phase = phase;
   }

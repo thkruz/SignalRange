@@ -15,7 +15,7 @@
  * Receive only: these numbers feed the simulated receiver and nothing else.
  */
 import type { RdsStation } from '@rftk/signal-synth';
-import { DIGITAL_SIDEBAND_LOOP_LENGTH, DIGITAL_SIDEBAND_MIN_RATE_HZ, digitalSidebandLoop, HISS_LOOP_LENGTH, hissLoop } from './sim-noise';
+import { DIGITAL_SIDEBAND_LOOP_LENGTH, DIGITAL_SIDEBAND_MIN_RATE_HZ, digitalSidebandLoop, HISS_LOOP_LENGTH, hissLoop, SIDEBAND_SEGMENT_SAMPLES } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
 import type { ProgrammeFormat } from './sim-programme-formats';
 
@@ -124,8 +124,8 @@ export function tellsFor(seed: number, index: number): TransmitterTells {
     programmeShift: span(23, 0, 1),
     hissDb: -span(24, 48, 56),
     // Typical of measured broadcast stations: about -16 to -20 dBc per band
-    sidebandLowerDbc: -span(25, 16, 20),
-    sidebandUpperDbc: -span(26, 16, 20),
+    sidebandLowerDbc: -span(25, 18, 24),
+    sidebandUpperDbc: -span(26, 18, 24),
     wobble,
   };
 }
@@ -381,19 +381,30 @@ export class SceneRenderer {
     const dAng = (2 * Math.PI * fo) / rateHz;
     const cr = Math.cos(dAng);
     const ci = Math.sin(dAng);
-    let idx = (startSample + Math.floor(unit(this.seed_, index, 98) * len)) % len;
-    for (let j = 0; j < n; j++) {
-      const xr = loop[2 * idx] as number;
-      const xi = loop[2 * idx + 1] as number;
-      const a = a0 + da * j;
-      out[2 * j] = (out[2 * j] as number) + a * (xr * wr - xi * wi);
-      out[2 * j + 1] = (out[2 * j + 1] as number) + a * (xr * wi + xi * wr);
-      const nr = wr * cr - wi * ci;
-      wi = wr * ci + wi * cr;
-      wr = nr;
-      if (++idx === len) {
-        idx = 0;
+    // The loop is a noise store, read from a seeded new position in every segment of SIDEBAND_SEGMENT_SAMPLES samples of the
+    // stream (a function of the absolute sample index only, so blocks of any size give the same samples): the sideband never
+    // repeats, so no row of the waterfall repeats an earlier one and the spectrum has no lines
+    let g = startSample;
+    let j = 0;
+    while (j < n) {
+      const seg = Math.floor(g / SIDEBAND_SEGMENT_SAMPLES);
+      const inSeg = g - seg * SIDEBAND_SEGMENT_SAMPLES;
+      const count = Math.min(n - j, SIDEBAND_SEGMENT_SAMPLES - inSeg);
+      let idx = (hash32(this.seed_ + 7919 * index, seg % 2147483647, 97) + inSeg) % len;
+      for (let c = 0; c < count; c++, j++) {
+        const xr = loop[2 * idx] as number;
+        const xi = loop[2 * idx + 1] as number;
+        const a = a0 + da * j;
+        out[2 * j] = (out[2 * j] as number) + a * (xr * wr - xi * wi);
+        out[2 * j + 1] = (out[2 * j + 1] as number) + a * (xr * wi + xi * wr);
+        const nr = wr * cr - wi * ci;
+        wi = wr * ci + wi * cr;
+        wr = nr;
+        if (++idx === len) {
+          idx = 0;
+        }
       }
+      g += count;
     }
   }
 

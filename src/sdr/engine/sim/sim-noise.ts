@@ -3,9 +3,11 @@
  * from random numbers; none of it carries data and none of it is a standards-compliant signal.
  *
  * - `digitalSidebandLoop`: the "digital sideband look-alike". Broadcast stations that carry in-band digital sidebands
- *   show a flat, noise-like pedestal on each side of the analogue signal, between about 110 and 190 kHz from the carrier
- *   and about 16 to 20 dBc per side (typical of measured broadcast stations). This builds that pedestal as complex
- *   baseband noise, flat in the two bands and zero elsewhere. It cannot be decoded.
+ *   show a flat-topped, noise-like block on each side of the analogue signal, between about 129 and 198 kHz from the
+ *   carrier with steep edges, each side with its own level and a slight tilt. This builds that block as complex
+ *   baseband noise, zero outside the two bands. It cannot be decoded. The loop is only a noise store: the scene
+ *   reads it from a new seeded position every `SIDEBAND_SEGMENT_SAMPLES` samples, so what reaches the display never
+ *   repeats (a plain loop repeats its whole spectrum every loop length, which shows as fixed vertical stripes).
  * - `hissLoop`: studio noise as it reaches the modulator: white noise, shaped by the 75 us pre-emphasis and
  *   band-limited to 15 kHz, at unit rms.
  *
@@ -13,13 +15,19 @@
  */
 
 /** Edges of the digital sideband look-alike, Hz from the carrier (each side). */
-export const DIGITAL_SIDEBAND_LOW_HZ = 110_000;
-export const DIGITAL_SIDEBAND_HIGH_HZ = 190_000;
+export const DIGITAL_SIDEBAND_LOW_HZ = 129_000;
+export const DIGITAL_SIDEBAND_HIGH_HZ = 198_000;
+/** Raised-cosine edge of each block, Hz: the blocks of in-band digital sidebands have steep, nearly square edges. */
+const DIGITAL_SIDEBAND_EDGE_HZ = 2_500;
+/** Seeded tilt of a block across its width, dB peak to peak (real blocks are flat to within a dB or two, and differ side to side). */
+const DIGITAL_SIDEBAND_TILT_DB = 3;
 /** Lowest sample rate at which the look-alike is rendered: the bands must sit below the Nyquist rate. */
-export const DIGITAL_SIDEBAND_MIN_RATE_HZ = 400_000;
+export const DIGITAL_SIDEBAND_MIN_RATE_HZ = 450_000;
 /** Loop lengths (samples; powers of two). */
 export const DIGITAL_SIDEBAND_LOOP_LENGTH = 1 << 19;
 export const HISS_LOOP_LENGTH = 1 << 18;
+/** The scene jumps to a new seeded loop position after this many samples (a multiple of every FFT size the display uses). */
+export const SIDEBAND_SEGMENT_SAMPLES = 1 << 15;
 const HISS_BANDWIDTH_HZ = 15_000;
 const PREEMPHASIS_TAU_S = 75e-6;
 
@@ -110,13 +118,23 @@ export function digitalSidebandLoop(rateHz: number, seed: number, lowerDbc: numb
   const im = new Float64Array(n);
   let pUpper = 0;
   let pLower = 0;
+  const tiltLower = (rand() - 0.5) * DIGITAL_SIDEBAND_TILT_DB;
+  const tiltUpper = (rand() - 0.5) * DIGITAL_SIDEBAND_TILT_DB;
+  const mid = 0.5 * (DIGITAL_SIDEBAND_LOW_HZ + DIGITAL_SIDEBAND_HIGH_HZ);
+  const half = 0.5 * (DIGITAL_SIDEBAND_HIGH_HZ - DIGITAL_SIDEBAND_LOW_HZ);
   for (let k = 0; k < n; k++) {
     const f = (k < n / 2 ? k : k - n) * (rateHz / n);
     const af = Math.abs(f);
     if (af < DIGITAL_SIDEBAND_LOW_HZ || af > DIGITAL_SIDEBAND_HIGH_HZ) {
       continue;
     }
-    const [g, h] = gaussPair(rand);
+    const [g0, h0] = gaussPair(rand);
+    // Raised-cosine edges and a linear-in-dB tilt across the block
+    const inner = Math.min(af - DIGITAL_SIDEBAND_LOW_HZ, DIGITAL_SIDEBAND_HIGH_HZ - af);
+    const edge = inner >= DIGITAL_SIDEBAND_EDGE_HZ ? 1 : 0.5 - 0.5 * Math.cos((Math.PI * inner) / DIGITAL_SIDEBAND_EDGE_HZ);
+    const tilt = 10 ** (((f > 0 ? tiltUpper : tiltLower) * ((af - mid) / half)) / 20);
+    const g = g0 * edge * tilt;
+    const h = h0 * edge * tilt;
     re[k] = g;
     im[k] = h;
     if (f > 0) {

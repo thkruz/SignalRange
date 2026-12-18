@@ -51,6 +51,9 @@
       "@rftk/rx-frontend": [
         "./lib/rftk/packages/rx-frontend/src/index.ts"
       ],
+      "@rftk/network": [
+        "./lib/rftk/packages/network/src/index.ts"
+      ],
     },
     "moduleResolution": "bundler",
     "strict": false,

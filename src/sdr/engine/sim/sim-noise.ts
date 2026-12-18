@@ -198,3 +198,99 @@ export function hissLoop(rateHz: number, seed: number): Float32Array {
 
   return out;
 }
+
+/** Length of the antenna-port noise store, samples (a power of two; the scene reads it from seeded jumps). */
+export const AMBIENT_LOOP_LENGTH = 1 << 19;
+/** Length of a weak-signal store, samples. */
+export const WEAK_LOOP_LENGTH = 1 << 18;
+/** Offset from the tuned centre at which the antenna-port noise has its stated density, Hz (inside the clean part of the passband). */
+const AMBIENT_REFERENCE_OFFSET_HZ = 220_000;
+/** Passband curvature of the simulated receiver, dB: centre above the band edge (the real dongle shows a hump of 1.5 to 2.5 dB). */
+const AMBIENT_HUMP_DB = 2;
+/** Slow ripple of the passband, dB peak. */
+const AMBIENT_RIPPLE_DB = 0.45;
+
+/**
+ * Antenna-port noise store: complex white Gaussian noise of unit density at `AMBIENT_REFERENCE_OFFSET_HZ` from the
+ * centre (mean power 1 where the shape is 0 dB), with the gentle passband curvature and ripple of the real dongle:
+ * a hump of about 2 dB at the centre of the band and a seeded ripple of a few tenths of a dB with periods of 300 to
+ * 900 kHz. The shape is built here, in the frequency domain, because the library's front end does not have it yet
+ * (see the report: rftk rx-frontend needs a passband response in the profile). Periodic in `AMBIENT_LOOP_LENGTH`.
+ */
+export function ambientNoiseLoop(rateHz: number, seed: number): Float32Array {
+  const n = AMBIENT_LOOP_LENGTH;
+  const rand = seededRandom(seed);
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  const p1 = 3e5 + 4e5 * rand();
+  const p2 = 6e5 + 3e5 * rand();
+  const ph1 = 2 * Math.PI * rand();
+  const ph2 = 2 * Math.PI * rand();
+  const half = rateHz / 2;
+  const shape = (f: number): number =>
+    AMBIENT_HUMP_DB * (1 - (f / half) ** 2) + AMBIENT_RIPPLE_DB * (Math.sin((2 * Math.PI * f) / p1 + ph1) + 0.6 * Math.sin((2 * Math.PI * f) / p2 + ph2));
+  const ref = shape(AMBIENT_REFERENCE_OFFSET_HZ);
+  let p0 = 0;
+  for (let k = 0; k < n; k++) {
+    const f = (k < n / 2 ? k : k - n) * (rateHz / n);
+    const [g, h] = gaussPair(rand);
+    p0 += g * g + h * h;
+    const a = 10 ** ((shape(f) - ref) / 20);
+    re[k] = g * a;
+    im[k] = h * a;
+  }
+  // Unit mean power where the shape is the reference: the Parseval sum of the unshaped draws is n * (n * 1)
+  const s = Math.sqrt((n * n) / p0);
+  for (let k = 0; k < n; k++) {
+    re[k] = (re[k] as number) * s;
+    im[k] = (im[k] as number) * s;
+  }
+  inverseFft(re, im);
+  const out = new Float32Array(2 * n);
+  for (let i = 0; i < n; i++) {
+    out[2 * i] = re[i] as number;
+    out[2 * i + 1] = im[i] as number;
+  }
+
+  return out;
+}
+
+/**
+ * A weak distant broadcast signal look-alike: noise-like energy in a bell-shaped band of +-`halfWidthHz` (what a
+ * heavily modulated FM carrier looks like on a spectrum display) with a carrier line 10 dB under the total. Total
+ * mean power 1 (scale it by the level). Cannot be demodulated. Periodic in `WEAK_LOOP_LENGTH`.
+ */
+export function weakSignalLoop(rateHz: number, seed: number, halfWidthHz: number): Float32Array {
+  const n = WEAK_LOOP_LENGTH;
+  const rand = seededRandom(seed);
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  let p = 0;
+  for (let k = 1; k < n; k++) {
+    const f = (k < n / 2 ? k : k - n) * (rateHz / n);
+    const x = Math.abs(f) / halfWidthHz;
+    if (x >= 1) {
+      continue;
+    }
+    // Raised cosine of the power: flat-ish top and soft shoulders, the shape of an FM station at the edge of reception
+    const a = Math.sqrt(0.5 + 0.5 * Math.cos(Math.PI * x ** 1.5));
+    const [g, h] = gaussPair(rand);
+    re[k] = g * a;
+    im[k] = h * a;
+    p += (g * a) ** 2 + (h * a) ** 2;
+  }
+  const kNoise = Math.sqrt((0.9 * n * n) / p);
+  for (let k = 1; k < n; k++) {
+    re[k] = (re[k] as number) * kNoise;
+    im[k] = (im[k] as number) * kNoise;
+  }
+  re[0] = Math.sqrt(0.1) * n;
+  inverseFft(re, im);
+  const out = new Float32Array(2 * n);
+  for (let i = 0; i < n; i++) {
+    out[2 * i] = re[i] as number;
+    out[2 * i + 1] = im[i] as number;
+  }
+
+  return out;
+}

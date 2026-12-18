@@ -54,8 +54,8 @@ beforeAll(async () => {
   backend = await WasmBackend.load('wasm-simd', new Uint8Array(readFileSync(resolve(dir, a.file))), { expectedSha256: a.sha256 });
 }, 60_000);
 
-const radio = (centreHz: number, gain: number | 'auto' = 19.7): SimulatedRtlsdrSource =>
-  new SimulatedRtlsdrSource({ centerFrequencyHz: centreHz, sampleRateHz: FS, tunerGainDb: gain, transferBytes: SAMPLES * 2, seed: SEED, scene: PORT_SCENE, tracks });
+const radio = (centreHz: number, gain: number | 'auto' = 19.7, ambient = true): SimulatedRtlsdrSource =>
+  new SimulatedRtlsdrSource({ centerFrequencyHz: centreHz, sampleRateHz: FS, tunerGainDb: gain, transferBytes: SAMPLES * 2, seed: SEED, scene: PORT_SCENE, tracks, ambient });
 
 /** Runs blocks of the simulated radio through DspCore, as the DSP worker does with cu8 from the dongle. */
 function throughEngine(src: SimulatedRtlsdrSource, blocks: number, vfoHz: number | null) {
@@ -199,7 +199,8 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
       peak = Math.max(peak, last.dbfs[(k + n) % n]);
     }
     const empty = last.dbfs[binOf(tx.frequencyHz + 600e3, centre, n)];
-    expect(peak - empty).toBeGreaterThan(25);
+    // 20 dB over the floor: the floor now includes the antenna-port external noise (it was 25 dB over the flat -79 dBFS floor of the receiver alone)
+    expect(peak - empty).toBeGreaterThan(20);
     // Channel power in the receiver against the front end's prediction for the level at the antenna port
     const predicted = src.frontend.dbfsOf(tx.levelDbm + wobbleDb(tells, (12 * SAMPLES) / FS));
     expect(stats.receiver.active).toBe(true);
@@ -281,11 +282,12 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
   });
 
   it('shows the 446.4 MHz internal line of the radio and grows it with gain (fully simulated radio only)', () => {
+    // The line is a property of the receiver, so this runs without the antenna-port external noise (which also rises with gain and would hide it).
     // The line sits at a fixed RF frequency. Tuned 200 kHz below it, it is 200 kHz above the centre, clear of the centre spike.
     const centre = 446.2e6;
     const spur = 446.4e6;
     const height = (gain: number): number => {
-      const src = radio(centre, gain);
+      const src = radio(centre, gain, false);
       const { spectra } = throughEngine(src, 8, null);
       const sp = spectra[spectra.length - 1].dbfs;
       const k = binOf(spur, centre, sp.length);

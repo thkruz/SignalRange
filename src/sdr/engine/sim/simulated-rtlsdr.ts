@@ -38,6 +38,8 @@ export interface SimulatedRtlsdrOptions {
    * 'single-tone'; the real radio on one strong station measured about 25 %). Use 'single-tone' for one lone carrier.
    */
   clip?: 'single-tone' | 'broadband';
+  /** Adds the antenna-port external noise and the seeded weak signals (sim-ambient.ts). Default on; the scene tests that need an empty band switch it off. */
+  ambient?: boolean;
   scene: readonly VirtualTransmitter[];
   tracks: ProgrammeTracks;
   /** Milliseconds from a fixed point; replaced in tests. */
@@ -83,7 +85,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       clip: opts_.clip ?? 'broadband',
       reference: { kind: 'dbm', fullScaleDbm: SCENE_FULL_SCALE_DBM },
     });
-    this.scene_ = new SceneRenderer(opts_.scene, opts_.tracks, opts_.seed);
+    this.scene_ = new SceneRenderer(opts_.scene, opts_.tracks, opts_.seed, { ambient: opts_.ambient !== false });
     this.scene_.prepare(this.rate_);
     this.sceneBuf_ = new Float32Array(2 * this.blockSamples_);
     this.done_ = new Promise<void>((r) => {

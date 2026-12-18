@@ -152,3 +152,56 @@ describe('SdrEngine with an RTL-SDR family radio', () => {
     expect(r.engine.radioKind).toBe('hackrf');
   });
 });
+
+describe('SdrEngine with the simulated RTL-SDR Blog V3', () => {
+  const programme = { samples: new Float32Array(480), audioRateHz: 48_000 };
+  const runSim = async (r: ReturnType<typeof rig>): Promise<void> => {
+    const p = r.engine.startSimulated(7, programme, { centerFrequencyHz: 98e6 });
+    await r.settle();
+    r.dspW.emit({ type: 'ready', variant: 'wasm-simd' });
+    await p;
+    await r.settle();
+  };
+
+  it('starts as an RTL-SDR at its defaults with the programme sent first, and asks for no radio', async () => {
+    const r = rig(TUNER_3);
+    await runSim(r);
+    const cmds = r.ioW.commands();
+    const sim = cmds.findIndex((c) => c.type === 'sim-programme');
+    const start = cmds.findIndex((c) => c.type === 'start');
+    expect(sim).toBeGreaterThanOrEqual(0);
+    expect(sim).toBeLessThan(start);
+    expect(cmds[start]).toMatchObject({ config: { source: 'rtlsdr', simulated: { seed: 7 }, sampleRateHz: 2_000_000, tunerGainDb: 19.7 } });
+    expect(r.asked()).toEqual({ requested: 0, hackrfAsked: 0 });
+    expect(r.engine.simulated).toBe(true);
+    expect(r.engine.radioKind).toBe('rtlsdr');
+  });
+
+  it('sends the programme once per worker, and a real radio start is no longer simulated', async () => {
+    const r = rig(TUNER_3);
+    await runSim(r);
+    r.ioW.emit({ type: 'started', info: { label: 'Simulated RTL-SDR Blog V3', sampleRateHz: 2e6, centerFrequencyHz: 98e6 } });
+    r.engine.stop();
+    r.ioW.emit({ type: 'stopped', continuity: null as never });
+    await r.settle();
+    await r.engine.startSimulated(7, programme);
+    await r.settle();
+    expect(r.ioW.commands().filter((c) => c.type === 'sim-programme')).toHaveLength(1);
+    r.engine.stop();
+    r.ioW.emit({ type: 'stopped', continuity: null as never });
+    await r.settle();
+    await r.run();
+    const starts = r.ioW.commands().filter((c) => c.type === 'start');
+    expect(starts[starts.length - 1]).toMatchObject({ config: { source: 'rtlsdr', deviceSerial: '003' } });
+    expect((starts[starts.length - 1] as Extract<IoCommand, { type: 'start' }>).config.simulated).toBeUndefined();
+    expect(r.engine.simulated).toBe(false);
+  });
+
+  it('does not wait for a USB device to come back when the simulated radio fails', async () => {
+    const r = rig(TUNER_3);
+    await runSim(r);
+    r.ioW.emit({ type: 'started', info: { label: 'Simulated RTL-SDR Blog V3', sampleRateHz: 2e6, centerFrequencyHz: 98e6 } });
+    r.ioW.emit({ type: 'failed', message: 'boom', deviceGone: false, continuity: null });
+    expect(r.engine.state).toBe('error');
+  });
+});

@@ -1,0 +1,104 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { expect, type Page, test } from '@playwright/test';
+import { installAudioTap } from '../utils/audio-tap';
+import { centre, mouseDrag } from '../utils/bench-build-helpers';
+import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+
+/**
+ * Riley's Backyard (ham-sdr-sandbox): the bench's antenna, feed line and connections set the level of every station the SDR
+ * program shows. The signal meter on 97.3 MHz is read, the feed line at the bench is made 60 m long, then the jumper is
+ * pulled off the adapter, each through the real bench (a tag, a mouse drag), and the meter must fall each time.
+ * SANDBOX_ANTENNA_SHOTS=<dir> saves the screenshots of the walk-through (audit use).
+ */
+const BRAVE = 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe';
+const SHOTS = process.env.SANDBOX_ANTENNA_SHOTS;
+
+test.use({ viewport: { width: 1366, height: 768 }, video: 'off', ...(SHOTS && existsSync(BRAVE) ? { launchOptions: { executablePath: BRAVE } } : {}) });
+
+/** The paper tag on the jumper opens its type and length control (keyboard: Enter on the tag). */
+const openTag = async (page: Page): Promise<void> => {
+  await page.getByTestId('ham-bench-tag-sdr-coax').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ham-bench-tagcard-sdr-coax')).toBeVisible();
+};
+
+const openTab = async (page: Page, id: string): Promise<void> => {
+  await page.locator(`[data-tab-id="${id}"]`).first().dispatchEvent('click');
+  await expect(page.locator(id === 'sdr-console' ? '[data-testid="ham-sdr-app"]' : '[data-testid="ham-bench-dev-laptop"]')).toBeVisible();
+};
+
+/** The signal meter, dBFS: the median of a few reads, so one block's wobble does not decide. */
+async function meter(page: Page): Promise<number> {
+  await expect(page.getByTestId('ham-sdr-sdr-level')).toContainText('dBFS', { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  const reads: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    const t = (await page.getByTestId('ham-sdr-sdr-level').textContent()) ?? '';
+    const m = /(-?\d+(?:\.\d+)?)\s*dBFS/u.exec(t);
+    if (m) reads.push(Number(m[1]));
+    await page.waitForTimeout(250);
+  }
+  expect(reads.length, 'the meter shows a dBFS reading').toBeGreaterThan(3);
+
+  return reads.sort((a, b) => a - b)[Math.floor(reads.length / 2)] as number;
+}
+
+test('changing the antenna feed at the bench changes the level of a station in the SDR program', async ({ page }) => {
+  test.setTimeout(150000);
+  await page.addInitScript(installAudioTap);
+  await page.addInitScript(() => {
+    (window as unknown as { AUTO_CLOSE_DIALOGS: boolean }).AUTO_CLOSE_DIALOGS = true;
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  const shot = async (name: string) => {
+    if (!SHOTS) return;
+    mkdirSync(SHOTS, { recursive: true });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  };
+
+  await page.goto('/campaigns/ham-sdr/scenarios/ham-sdr-sandbox');
+  await waitForSimulationReady(page);
+  await dismissDialogIfPresent(page);
+  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
+  await page.getByTestId('ham-open-sdr').click();
+  await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-state', 'running', { timeout: 30000 });
+  // The receiver channel (and its power reading) runs once the learner starts audio
+  await page.getByTestId('ham-sdr-sdr-audio-start').click();
+  await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-audio-state', 'playing', { timeout: 20000 });
+  await page.getByTestId('ham-sdr-sdr-freq-input').fill('97.3');
+  await page.getByTestId('ham-sdr-sdr-freq-enter').click();
+  await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '97.3');
+  const base = await meter(page);
+  await shot('1-default-antenna');
+
+  // At the bench: the tag on the jumper opens its length control; 60 m of RG-58 is a lot of feed line at 97 MHz
+  await openTab(page, 'ham-station');
+  await shot('0-bench');
+  await openTag(page);
+  await page.getByTestId('ham-bench-tag-len-sdr-coax').focus();
+  await page.keyboard.press('End');
+  await expect(page.getByTestId('ham-bench-tag-len-sdr-coax')).toHaveAttribute('aria-valuetext', '60 m');
+  await page.keyboard.press('Escape');
+  await openTab(page, 'sdr-console');
+  const longLine = await meter(page);
+  await shot('2-long-feed-line');
+  expect(longLine, `60 m feed line: ${base} to ${longLine} dBFS`).toBeLessThan(base - 6);
+
+  // Pull the jumper off the adapter: nothing reaches the receiver but leakage
+  await openTab(page, 'ham-station');
+  await openTag(page);
+  await page.getByTestId('ham-bench-tag-len-sdr-coax').focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Escape');
+  await mouseDrag(page, await centre(page, 'ham-port-sdr-coax-a'), { x: 300, y: 600 });
+  await expect(page.getByTestId('ham-bench-conn-sdr-adp-coax')).toHaveCount(0);
+  await openTab(page, 'sdr-console');
+  const open = await meter(page);
+  await shot('3-antenna-disconnected');
+  expect(open, `jumper off: ${longLine} to ${open} dBFS`).toBeLessThan(base - 6);
+  expect(open).toBeLessThan(longLine);
+  // biome-ignore lint/suspicious/noConsole: figures for the result report
+  console.log(`antenna-levels 97.3 MHz meter: default ${base} dBFS, 60 m feed ${longLine} dBFS, jumper off ${open} dBFS`);
+});

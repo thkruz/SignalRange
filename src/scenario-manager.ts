@@ -102,8 +102,10 @@ export interface SimulationSettings {
   /**
    * The SDR program's simulated RTL-SDR Blog V3 (Campaign 3 sandbox): virtual stations through the rftk front-end model,
    * started by itself when no radio is running. `seed` fixes the stations' offsets and level wobble. Absent = none.
+   * `antennaModel`: the bench's antenna, feed line and connections set each station's level (rf/station-antenna-term.ts),
+   * and a real radio's samples are attenuated by the bench's non-directional loss against the default bench. Absent = off.
    */
-  hamSimulatedRadio?: { seed: number };
+  hamSimulatedRadio?: { seed: number; antennaModel?: boolean };
   /**
    * Engineering tab ids (e.g. 'rx-analysis', 'dashboard') a 'field' station may
    * show without the trainer unlock. Absent: the Site tab and plugin tabs only.

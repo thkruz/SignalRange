@@ -48,6 +48,7 @@ export const hamSdrSandboxData: ScenarioData = {
     hamReceiverAudio: sandboxReceiverAudio(),
     // With no radio plugged in, the SDR program receives from the simulated RTL-SDR Blog V3 (FM broadcast band and the
     // bulletin on 146.55 MHz)
-    hamSimulatedRadio: { seed: openBenchAntennas.seed },
+    // antennaModel: the bench's antenna, coax and connections set every station's level, in the simulated and the real radio
+    hamSimulatedRadio: { seed: openBenchAntennas.seed, antennaModel: true },
   },
 };

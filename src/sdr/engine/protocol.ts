@@ -192,6 +192,11 @@ export type IoCommand =
   | { type: 'retune'; centerFrequencyHz: number }
   | { type: 'gain'; lnaGainDb: number; vgaGainDb: number }
   | { type: 'tuner-gain'; tunerGainDb: number | 'auto' }
+  /**
+   * Antenna term per simulated station, dB, by station id (the bench's antenna and feed, see ham/rf/station-antenna-term.ts).
+   * Simulated radio only; may arrive before `start` and is kept for it. The renderer ramps changes over about 50 ms.
+   */
+  | { type: 'station-terms'; terms: Record<string, number> }
   /** Programme audio for the simulated radio's stations: mono samples at `audioRateHz`, sent before its `start`. */
   | { type: 'sim-programme'; samples: Float32Array; audioRateHz: number };
 
@@ -307,6 +312,19 @@ export interface SceneSettings {
   frontEnd?: SceneFrontEnd;
   /** Stations from the simulated radio's own definitions and generator (sim-scene.ts), levels in dBm; need `frontEnd` and programme tracks. */
   virtualStations?: VirtualTransmitter[];
+  /** What the bench's antenna and feed do to the stations (see SceneAntenna). Absent: stations render as defined. */
+  antenna?: SceneAntenna;
+}
+
+/**
+ * The in-game antenna's modelled change, from the bench. `stationTermsDb` is added to each virtual station's level by id
+ * (the per-station gain table; ramped in the renderer, never recomputed per sample). `realSamplesDb` is the opt-in
+ * non-directional part for the real radio's own samples (feed line, adapters, connections and mismatch relative to the
+ * default bench): attenuation only, at most 0 dB. Absent = the real samples are left alone.
+ */
+export interface SceneAntenna {
+  stationTermsDb: Record<string, number>;
+  realSamplesDb?: number;
 }
 
 /** The tuner state a gain-tracking scene needs. */
@@ -325,6 +343,8 @@ export interface SceneStatus {
   hardwareEnabled: boolean;
   /** Present when simulated stations follow the tuner gain: what their level rests on, in words. */
   levelModel?: { gainDb: number; gainAssumed: boolean; calibrated: boolean; note: string };
+  /** Present while the antenna model attenuates the real radio's samples: what is applied, in words. */
+  antennaNote?: string;
   transmitters: {
     id: string;
     enabled: boolean;

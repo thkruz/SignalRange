@@ -159,7 +159,7 @@ export class DspCore {
   private composite_ = new Float32Array(0);
   /** Hybrid mode: stations from the simulated radio's generator, rendered at the antenna port, scaled by the tuner gain. */
   private tracks_: ProgrammeTracks | null = null;
-  private virtual_: { key: string; renderer: SceneRenderer } | null = null;
+  private virtual_: { key: string; renderer: SceneRenderer; terms: Record<string, number> | null } | null = null;
   private virtualBuf_ = new Float32Array(0);
   private readonly noise_ = new GaussianNoiseSource({ seed: SIM_NOISE_SEED, powerDbfs: SIM_NOISE_DEFAULT_DBFS, method: 'fast' });
   /** Noise floor of the radio's own stream over the whole sampled band, dBFS: from the median spectrum bin, radio on. */
@@ -535,7 +535,14 @@ export class DspCore {
     if (this.virtual_?.key !== key) {
       const renderer = new SceneRenderer(list, this.tracks_, HYBRID_SCENE_SEED);
       renderer.prepare(this.sampleRateHz_);
-      this.virtual_ = { key, renderer };
+      this.virtual_ = { key, renderer, terms: null };
+    }
+    // The bench's per-station gain table: the same term the simulated radio applies, ramped by the renderer, and left out of
+    // the key above so a bench change never rebuilds the stations
+    const terms = this.scene_.antenna?.stationTermsDb ?? null;
+    if (terms && this.virtual_.terms !== terms) {
+      this.virtual_.renderer.setStationTerms(terms);
+      this.virtual_.terms = terms;
     }
 
     return this.virtual_.renderer;
@@ -751,8 +758,15 @@ export class DspCore {
     const virtual = this.scene_.virtualStations ?? [];
     const virtualOn = this.virtual_ !== null && fe !== undefined;
 
+    const realDb = this.scene_.antenna?.realSamplesDb;
+
     return {
       hardwareEnabled: this.scene_.hardwareEnabled,
+      ...(realDb !== undefined && Number.isFinite(realDb)
+        ? {
+            antennaNote: `antenna model on: the real radio's samples are attenuated by ${Math.abs(Math.min(0, realDb)).toFixed(1)} dB for the feed line, adapters, connections and mismatch compared with the default bench (attenuation only, no direction or polarisation)`,
+          }
+        : {}),
       ...(fe && g
         ? { levelModel: { gainDb: g.gainDb, gainAssumed: g.assumed, calibrated: HYBRID_LEVEL_CALIBRATED, note: hybridLevelNote(fe.tunerGainDb, this.centerFrequencyHz_) } }
         : {}),
@@ -782,6 +796,16 @@ export class DspCore {
   }
 
   /**
+   * Linear factor on the real radio's samples from the opt-in antenna model, at most 1: the scene's `realSamplesDb` is
+   * clamped to 0 dB or below here as well, so this path can never add digital gain.
+   */
+  private realSampleFactor_(): number {
+    const db = this.scene_.antenna?.realSamplesDb;
+
+    return db === undefined || !Number.isFinite(db) ? 1 : 10 ** (Math.min(0, db) / 20);
+  }
+
+  /**
    * Builds the composite stream for one block: the radio's 8-bit samples as full-scale floats (or simulated front-end
    * noise when the radio's contribution is off) plus each simulated station at its place in scene time.
    */
@@ -793,6 +817,13 @@ export class DspCore {
     const out = this.composite_;
     if (this.scene_.hardwareEnabled) {
       convertToFloat(this.wireFormat_, bytes, out);
+      // Opt-in antenna model on the real radio's samples: attenuation only (the factor is at most 1)
+      const k = this.realSampleFactor_();
+      if (k < 1) {
+        for (let i = 0; i < n; i++) {
+          out[i] *= k;
+        }
+      }
     } else {
       // Counter-based Gaussian noise: a function of (seed, absolute sample index), so it too follows scene time
       this.noise_.setPowerDbfs(this.floorDbfs_);

@@ -7,7 +7,7 @@
 //   --radio rtlsdr picks an RTL-SDR family radio; --serial chooses one tuner of a KerberosSDR by USB serial. A radio
 //   already allowed in the probe's browser profile is returned without the chooser; otherwise the chooser opens once.
 // Optional phases, all off by default (run after the engine has started, before the sustained run, which then lasts --seconds; use --seconds 5 for a short one, 0 exits before the phases):
-//   --gains  --squelch [--squelch-level N] [--empty-mhz MHZ]  --audio-file PATH (needs --hybrid MHZ)  --step-check
+//   --gains (HackRF: LNA and VGA sliders; RTL-SDR: tuner-gain select, picked from what the panel shows)  --squelch [--squelch-level N] [--empty-mhz MHZ]  --audio-file PATH (needs --hybrid MHZ)  --step-check
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
@@ -80,12 +80,13 @@ try {
     await page.addInitScript(() => {
       const connect = AudioNode.prototype.connect;
       AudioNode.prototype.connect = function patched(...a) {
-        if (a[0] instanceof AudioDestinationNode && !a[0].context.__tap) {
+        // Real-time contexts only: audio-decode.ts renders files through an OfflineAudioContext, which has no createMediaStreamDestination
+        if (a[0] instanceof AudioDestinationNode && !(a[0].context instanceof OfflineAudioContext) && !a[0].context.__tap) {
           const ctx = a[0].context;
           ctx.__tap = ctx.createMediaStreamDestination();
           window.__taps = [...(window.__taps ?? []), ctx.__tap];
         }
-        if (a[0] instanceof AudioDestinationNode) connect.call(this, a[0].context.__tap);
+        if (a[0] instanceof AudioDestinationNode && a[0].context.__tap) connect.call(this, a[0].context.__tap);
         return connect.apply(this, a);
       };
       window.__record = (ms) =>
@@ -327,9 +328,63 @@ try {
     await page.getByTestId('ham-sdr-sdr-freq-input').fill(mhz);
     await page.getByTestId('ham-sdr-sdr-freq-enter').click();
   };
-  // --gains: LNA through 0, 16, 32 and VGA through 10, 20, 30 with the two receive-gain sliders of the engine panel, and
+  // --gains, RTL-SDR: the engine panel shows the tuner-gain select (ham-engine-tuner-gain) instead of the LNA and VGA
+  // sliders, and only when the running radio is an RTL-SDR. Steps the select through the first, middle and last numeric
+  // table value, and records the gain the panel shows (select value and the "Receive gain (as sent)" row) and the channel
+  // level after each. The starting choice comes back at the end. Needs a real RTL-SDR.
+  const tunerGainSelect = page.getByTestId('ham-engine-tuner-gain');
+  const gainsRtl = process.argv.includes('--gains') && (await tunerGainSelect.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false));
+  if (gainsRtl) {
+    const readTuner = async () => ({
+      ...(await readExtra()),
+      selectValue: await tunerGainSelect.inputValue(),
+      shownGain: await page.evaluate(() => /Receive gain \(as sent\)[^T]{0,20}(Tuner gain (?:automatic|[0-9.]+ dB))/u.exec(document.getElementById('ham-engine')?.textContent ?? '')?.[1] ?? null),
+    });
+    const gains = { radioKind: 'rtlsdr', start: await readTuner(), steps: [] };
+    const settleS = Number(arg('gains-settle', '4'));
+    try {
+      const values = (await tunerGainSelect.locator('option').evaluateAll((o) => o.map((x) => x.value))).filter((v) => v !== 'auto');
+      const picks = [...new Set([values[0], values[Math.floor(values.length / 2)], values.at(-1)])];
+      for (const v of picks) {
+        const before = await readTuner();
+        await tunerGainSelect.selectOption(v);
+        await page.waitForTimeout(settleS * 1000);
+        const after = await readTuner();
+        const row = {
+          askedDb: Number(v),
+          selectValue: after.selectValue,
+          shownGain: after.shownGain,
+          channelDbfs: after.channelDbfs,
+          aboveNoiseDb: after.aboveNoiseDb,
+          noiseEstimated: after.noiseEstimated,
+          level: after.level,
+          overload: after.overload,
+          fullScalePct: after.fullScalePct,
+          retunes: after.retunes - before.retunes,
+          underruns: after.underruns - before.underruns,
+          overruns: after.overruns - before.overruns,
+          hardwareOverruns: after.hardwareOverruns - before.hardwareOverruns,
+          restarts: after.recoveries - before.recoveries,
+          state: after.state,
+        };
+        gains.steps.push(row);
+        console.log(`gains tuner ${v}: select ${row.selectValue}, panel "${row.shownGain}", ${row.channelDbfs} dBFS, ${row.aboveNoiseDb} dB above noise, overload ${row.overload} (${row.fullScalePct}%), underruns ${row.underruns}, overruns ${row.overruns}, restarts ${row.restarts}`);
+      }
+    } catch (e) {
+      gains.error = String(e?.message ?? e).slice(0, 300);
+      console.log(`gains phase stopped: ${gains.error}`);
+    } finally {
+      await tunerGainSelect.selectOption(gains.start.selectValue, { timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(2000);
+      gains.end = await readTuner();
+      gains.restored = gains.end.selectValue === gains.start.selectValue;
+      out.gains = gains;
+      console.log(`gains restored: ${gains.restored} (tuner gain ${gains.end.selectValue})`);
+    }
+  }
+  // --gains, HackRF: LNA through 0, 16, 32 and VGA through 10, 20, 30 with the two receive-gain sliders of the engine panel, and
   // nothing else. Needs a real HackRF (the sliders are hidden for the test signal). The starting gains come back at the end.
-  if (process.argv.includes('--gains')) {
+  if (process.argv.includes('--gains') && !gainsRtl) {
     const lna = page.getByTestId('ham-engine-gain-lna');
     const vga = page.getByTestId('ham-engine-gain-vga');
     const gains = { start: await readExtra(), steps: [] };

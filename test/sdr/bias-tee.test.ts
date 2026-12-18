@@ -102,7 +102,8 @@ describe('bias tee status reaches the app', () => {
     const src = new SimulatedRtlsdrSource({ centerFrequencyHz: 98.3e6, sampleRateHz: 2e6, tunerGainDb: 19.7, transferBytes: 262_144, seed: 1, scene: SANDBOX_SCENE, tracks });
     expect(biasTeeStatusOf(src.info.hardware)).toEqual({ biasTeeObserved: 'off', biasTeeForcedOff: 'not-needed' });
     expect(biasTeeNote(biasTeeStatusOf(src.info.hardware))).toBeNull();
-  });
+    // Building the tracks now also builds the stations' processed programmes (a few seconds)
+  }, 30_000);
 });
 
 describe('refused starts, in plain words', () => {

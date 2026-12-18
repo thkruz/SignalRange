@@ -5,6 +5,11 @@
  * Three stations 400 kHz apart (96.9, 97.3 and 97.7 MHz) share one 1 MHz view, as neighbours do on a real dial (at
  * 2 MS/s an RTL-SDR shows about 1.7 MHz).
  *
+ * Programme formats (sim-programme-formats.ts): every broadcast station carries processed programme (pre-emphasis,
+ * compression, peak limiting) of its own format, as real stations do: 97.3 and 103.5 MHz hot music (dense, near full
+ * deviation: a broad flat-topped block on the display), 97.7 soft music, 89.3 classical-like (sparse, wide dynamics, so
+ * a narrower, livelier trace) and 96.9 talk (the bulletin recording over a pad, mono). The 146.55 MHz bulletin is not broadcast.
+ *
  * Levels are at the antenna port. With rftk's measured RTL-SDR Blog V3 calibration (2026-12-18, one unit, about
  * +/-2 dB), a tone of P dBm at gain label 19.7 reads P + 42.9 dBFS around 100 MHz, so the strongest station
  * (-58 dBm) sits near -15 dBFS there, where strong local FM stations read in real recordings, and the weakest FM
@@ -31,6 +36,7 @@
  * Bearings are invented and fixed (a ridge to the north east, the lake to the south west); broadcast polarisation is
  * 'circular' (mixed horizontal and vertical, so a linear antenna loses 3 dB), the amateur bulletin is vertical.
  */
+import type { ProgrammeFormat } from './sim-programme-formats';
 import type { VirtualTransmitter } from './sim-scene';
 
 /** Period of the amateur bulletin: speech, then carrier until the next repetition, seconds (open-bench schedule). */
@@ -44,6 +50,7 @@ const broadcast = (
   rds: { pi: number; ps: string; pty: number } | null,
   stereo: boolean,
   azDeg: number,
+  programme: ProgrammeFormat,
   digitalSidebands = false
 ): VirtualTransmitter => ({
   id,
@@ -53,17 +60,18 @@ const broadcast = (
   polarization: 'circular',
   kind: stereo ? 'wfm-stereo' : 'wfm-mono',
   deviationHz: 75_000,
+  programme,
   programmeOffsetS: offsetS,
   ...(digitalSidebands ? { digitalSidebands: true } : {}),
   ...(rds ? { rds: { station: { pi: rds.pi, programmeService: rds.ps, programmeType: rds.pty, stereo }, injection: 0.03 } } : {}),
 });
 
 export const SANDBOX_SCENE: readonly VirtualTransmitter[] = [
-  broadcast('fm-89.3', 89.3, -58.5, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, 215, true),
-  broadcast('fm-96.9', 96.9, -55.9, 7.4, null, false, 300, true),
-  broadcast('fm-97.3', 97.3, -47, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, true),
-  broadcast('fm-97.7', 97.7, -64.1, 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85),
-  broadcast('fm-103.5', 103.5, -74.1, 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130),
+  broadcast('fm-89.3', 89.3, -58.5, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, 215, 'classical', true),
+  broadcast('fm-96.9', 96.9, -55.9, 7.4, null, false, 300, 'talk', true),
+  broadcast('fm-97.3', 97.3, -47, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, 'music-hot', true),
+  broadcast('fm-97.7', 97.7, -64.1, 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85, 'music-soft'),
+  broadcast('fm-103.5', 103.5, -74.1, 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot'),
   {
     id: 'pine-ridge-bulletin',
     frequencyHz: 146_550_000,

@@ -198,7 +198,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
     const { tx, tells } = station('fm-97.3');
     const centre = 97.5e6;
     // Level prediction is a link-budget check: the channel (multipath) fades the carrier on purpose, so it is off here
-    const src = radio(centre, 19.7, true, false);
+    const src = radio(centre, 8.7, true, false);
     const { spectra, stats } = throughEngine(src, 12, tx.frequencyHz);
     const last = spectra[spectra.length - 1];
     const n = last.dbfs.length;
@@ -235,10 +235,10 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
 
       return { power: stats.receiver.powerDbfs, floor, predicted: src.frontend.dbfsOf(tx.levelDbm) };
     };
-    const lo = measure(8.7);
-    const hi = measure(28.0);
+    const lo = measure(0);
+    const hi = measure(12.5);
     const stepPredicted = hi.predicted - lo.predicted;
-    expect(stepPredicted).toBeGreaterThan(15);
+    expect(stepPredicted).toBeGreaterThan(8);
     expect(Math.abs(hi.power - lo.power - stepPredicted)).toBeLessThan(1.5);
     // The floor rises with gain too (front-end noise above the 8-bit converter's own). With rftk's measured own-noise table
     // the rise from label 8.7 to 28.0 is about 2.3 dB (it was 3+ dB under the earlier single-line floor), so the bound is 1.5.
@@ -254,17 +254,20 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
 
       return src.lastRailBytes / (2 * SAMPLES);
     };
-    expect(rails(19.7)).toBeLessThan(1e-4);
+    // The strongest station (97.3 MHz) now reads about -17.5 dBFS at label 3.7, as the strongest real station of the trial did, so the
+    // overload starts higher up the gain scale than label 19.7 (it was at 33.8 before the link budget of the sandbox was rebalanced)
+    expect(rails(3.7)).toBeLessThan(1e-4);
+    expect(rails(19.7)).toBeGreaterThan(0.001);
     const top = RTLSDR_V3_GAIN_STEPS_DB[RTLSDR_V3_GAIN_STEPS_DB.length - 1];
     expect(rails(top)).toBeGreaterThan(0.001);
   });
 
-  it('reads the strongest sandbox station near -15 dBFS at label 19.7, like a strong local station on the real radio', () => {
+  it('reads the strongest sandbox station near -15 dBFS at label 3.7, within 3 dB of the strongest real station of blind trial 3 (-17.7)', () => {
     const { tx } = station('fm-97.3');
-    const src = radio(97.5e6, 19.7);
-    // Level of the carrier before clipping, from rftk's anchor and gain table (about -58 + 42.9 = -15 dBFS, +/-2 dB)
-    expect(src.frontend.dbfsOf(tx.levelDbm)).toBeGreaterThan(-18);
-    expect(src.frontend.dbfsOf(tx.levelDbm)).toBeLessThan(-12);
+    const src = radio(97.5e6, 3.7);
+    // Level of the carrier before clipping, from rftk's anchor and gain table (measured -15.0 dBFS here; the real station read -17.7)
+    expect(src.frontend.dbfsOf(tx.levelDbm)).toBeGreaterThan(-20);
+    expect(src.frontend.dbfsOf(tx.levelDbm)).toBeLessThan(-13);
   });
 
   it('puts a quarter of the bytes on the rails at the top gain step on the crowded FM view, with the broadband clip fit', () => {

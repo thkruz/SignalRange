@@ -116,14 +116,16 @@ describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
     const tells = tellsFor(SEED, indexOf(id));
     const lower = db(bandPower(psd, -198_000, -129_000) / carrierPower);
     const upper = db(bandPower(psd, 129_000, 198_000) / carrierPower);
-    expect(lower).toBeGreaterThan(tells.sidebandLowerDbc - 1);
-    expect(lower).toBeLessThan(tells.sidebandLowerDbc + 1);
-    expect(upper).toBeGreaterThan(tells.sidebandUpperDbc - 1);
-    expect(upper).toBeLessThan(tells.sidebandUpperDbc + 1);
-    // Real stations sit about 15.6 to 20.4 dBc per band at the trial; the simulated range is 18 to 24 dBc (total of both bands about 20 dB down)
+    const lowerDbc = t.sidebandDbc?.lower ?? tells.sidebandLowerDbc;
+    const upperDbc = t.sidebandDbc?.upper ?? tells.sidebandUpperDbc;
+    expect(lower).toBeGreaterThan(lowerDbc - 1);
+    expect(lower).toBeLessThan(lowerDbc + 1);
+    expect(upper).toBeGreaterThan(upperDbc - 1);
+    expect(upper).toBeLessThan(upperDbc + 1);
+    // Real stations sit about 15.6 to 20.4 dBc per band at the trial; 97.3 MHz is the elevated-power station of the scene (-14.5 and -15.5 dBc)
     for (const v of [lower, upper]) {
-      expect(v).toBeGreaterThan(-24.4);
-      expect(v).toBeLessThan(-17.6);
+      expect(v).toBeGreaterThan(-25);
+      expect(v).toBeLessThan(-13.5);
     }
     // Nothing near the carrier or beyond the edges: at least 25 dB under the band density
     const bandDensity = bandPower(psd, 129_000, 198_000) / 69_000;

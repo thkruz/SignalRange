@@ -54,8 +54,8 @@ export function raysFor(seed: number, key: number): RaySpec[] {
   const rays: RaySpec[] = [];
   for (let i = 0; i < count; i++) {
     const b = 10 * i;
-    // The first ray is the strongest (-3 to -12 dB), the rest fall away to -20 dB
-    const ampDb = i === 0 ? -(3 + 9 * u(b + 1) ** 1.3) : -(8 + 12 * u(b + 1));
+    // The first ray is the strongest (-7 to -16 dB: a stronger one cuts a null across the station, which a received station seldom shows), the rest fall away to -20 dB
+    const ampDb = i === 0 ? -(7 + 9 * u(b + 1)) : -(12 + 8 * u(b + 1));
     rays.push({
       delayS: 0.5e-6 * 16 ** u(b + 2),
       amp: 10 ** (ampDb / 20),

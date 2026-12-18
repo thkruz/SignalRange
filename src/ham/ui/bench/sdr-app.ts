@@ -93,6 +93,25 @@ export interface SdrAppOptions {
 }
 
 const SIM_SCALE_TEXT = 'Signal bar: -140 to -50 dBm (simulated receiver)';
+/**
+ * What the display says while no radio runs in a scenario that offers the simulated one (the modelled picture is not
+ * drawn there): the state, and the control that starts it.
+ */
+function stoppedMessage(state: string, detail: string): { title: string; hint: string } {
+  switch (state) {
+    case 'starting':
+      return { title: 'Starting the radio...', hint: 'The first spectrum arrives in a moment.' };
+    case 'stopping':
+      return { title: 'Stopping the radio...', hint: 'The last picture is held until it has stopped.' };
+    case 'lost':
+      return { title: 'Radio lost', hint: detail || 'The radio stopped sending samples. Start it again under Radio source.' };
+    case 'error':
+      return { title: 'Radio stopped (error)', hint: detail || 'Start it again under Radio source.' };
+    default:
+      return { title: 'Radio stopped', hint: 'Press "Simulated RTL-SDR Blog V3" under Radio source to start it.' };
+  }
+}
+
 const REAL_SCALE_TEXT = 'Signal bar: -100 to 0 dBFS (real radio, not calibrated)';
 
 export class SdrApp {
@@ -614,6 +633,12 @@ export class SdrApp {
     this.syncs_.push((r) => {
       // The picture's source decides the filter shown, so it is chosen before anything below reads it
       this.spectrum_.measured = sdrEngine().active ? sdrEngine() : realReceiver();
+      // Where the simulated radio is offered, no radio running means a stopped display, never the modelled picture
+      const eng = sdrEngine();
+      this.spectrum_.stopped =
+        this.opts_.simulatedRadio && eng.radio === null && realReceiver().radio === null
+          ? stoppedMessage(eng.state, eng.state === 'lost' || eng.state === 'error' ? eng.diagnostics().message : '')
+          : null;
       const shown = spectrum.shownFilterHz(r);
       for (const x of modeBtns) {
         x.b.classList.toggle('is-active', x.mode === r.mode);
@@ -930,6 +955,26 @@ export class SdrApp {
       const realOn = engineOn || real.radio !== null;
       describeRow.style.display = realOn ? 'none' : '';
       earlier.style.display = realOn ? 'none' : '';
+      if (!realOn && this.opts_.simulatedRadio) {
+        // A stopped radio shows no live values: dashes in place of the modelled meter, status line and numbers
+        describeRow.style.display = 'none';
+        earlier.style.display = 'none';
+        levelTrack.title = REAL_SCALE_TEXT;
+        levelBar.style.width = '2%';
+        levelText.textContent = '-- dBFS';
+        const stoppedStatus = 'Radio stopped. Start the simulated radio under Radio source to receive.';
+        if (audio.textContent !== stoppedStatus) audio.textContent = stoppedStatus;
+        audio.className = 'ham-sdr-audio sdr-live-status is-neutral';
+        numbers.textContent = `-- dB above noise | squelch -- | volume ${r.volume}/10 | audio off`;
+        const idleText = '(radio stopped: no captions)';
+        if (lastCaption !== idleText) {
+          caption.textContent = idleText;
+          lastCaption = idleText;
+        }
+        caption.classList.add('is-empty');
+        repeat.disabled = true;
+        return;
+      }
       if (!realOn) return;
       // A real radio is the source: the meter, the status line and the numbers describe it, not the simulated station
       levelTrack.title = REAL_SCALE_TEXT;

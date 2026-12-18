@@ -1486,3 +1486,6 @@
 .ham-sdr-app .form-range::-webkit-slider-thumb { background: var(--signalbench-accent) !important; border-color: var(--signalbench-accent-hi); }
 .ham-sdr-app .form-range::-moz-range-thumb { background: var(--signalbench-accent) !important; border-color: var(--signalbench-accent-hi); }
 .ham-sdr-app input[type='checkbox'], .ham-sdr-app input[type='range'] { accent-color: var(--signalbench-accent); }
+
+/* A stopped simulated radio: its start control is the obvious next step (SignalBench engineering orange) */
+.ham-sdr-app .ham-sdr-tool.is-start-cta { color: #fff; font-weight: 700; background: #ba160c; border-color: #e0584f #6e0d07 #6e0d07 #e0584f; }

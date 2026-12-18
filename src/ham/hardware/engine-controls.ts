@@ -384,6 +384,8 @@ export function buildEngineControls(
     // A real radio can take over from the simulated one at any time
     start.hidden = !(idle || (engine.simulated && d.state === 'running')) || !webUsbAvailable();
     simButton.hidden = !idle || !o.simulated;
+    // A stopped simulated radio: this is the obvious next step
+    simButton.classList.toggle('is-start-cta', idle && Boolean(o.simulated));
     el.dataset.simulated = String(engine.simulated && !idle);
     test.hidden = !idle;
     stop.hidden = idle;

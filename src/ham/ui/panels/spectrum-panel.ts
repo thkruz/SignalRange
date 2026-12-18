@@ -30,7 +30,18 @@ import type { RadioSettings } from '../../ham-types';
 import { dbmToMw } from '../../radio/db-convert';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { SPECTRUM_DEFAULT_BINS, spectrumFloorDbm, spectrumRbwHz } from '../../radio/spectrum-bins';
-import { buildLut, type ColourMapId, DEFAULT_DISPLAY, type DisplaySettings, manualFromAuto, rowDebtAfter, TraceModes, traceScale, waterfallWindow } from '../sdr/display-controls';
+import {
+  buildLut,
+  type ColourMapId,
+  DEFAULT_DISPLAY,
+  type DisplaySettings,
+  manualFromAuto,
+  rowDebtAfter,
+  SPEED_LIMITS,
+  TraceModes,
+  traceScale,
+  waterfallWindow,
+} from '../sdr/display-controls';
 import {
   centreAfterTune,
   filterFromEdgeDrag,
@@ -167,6 +178,15 @@ export class SpectrumPanel implements StationPanel {
    * one, and it is kept tuned to this display. Levels are then dBFS (relative to the converter's full scale).
    */
   measured: MeasuredSource | null = null;
+  /**
+   * Set by a program that offers the simulated radio while no radio is running: the display then shows what SDR software
+   * shows with its radio stopped (the last measured frame frozen and dimmed, or an empty graticule, and this message)
+   * instead of the modelled picture. Null draws as before (a scenario without the simulated radio).
+   */
+  stopped: { title: string; hint: string } | null = null;
+  /** The last picture the display drew was a measured one that is still held (frozen) */
+  private frozen_ = false;
+  private stoppedWas_ = false;
   private measuredSeq_ = -1;
   private measuredPeakHz_ = 0;
   private measuredWas_ = false;
@@ -218,6 +238,8 @@ export class SpectrumPanel implements StationPanel {
   private lastFrameAt_ = 0;
   private lastDrawEventAt_ = -1e9;
   private rowDebt_ = 0;
+  /** Speed banked toward the next waterfall row of a measured picture (rows follow spectra, not the clock) */
+  private measuredRowDebt_ = 0;
   private reducedMotion_: MediaQueryList | null = null;
   private statAt_ = 0;
   private statFrames_ = 0;
@@ -807,6 +829,29 @@ export class SpectrumPanel implements StationPanel {
     }
   }
 
+  /** The program's own words for a radio that is not running, on a plate over the display (engineering orange edge on neutral grey) */
+  private drawStoppedPlate_(g: CanvasRenderingContext2D, msg: { title: string; hint: string }, w: number, cy: number): void {
+    g.font = 'bold 16px Verdana, sans-serif';
+    const tw = Math.max(g.measureText(msg.title).width, 0);
+    g.font = '12px Verdana, sans-serif';
+    const hw = g.measureText(msg.hint).width;
+    const bw = Math.min(w - 16, Math.max(tw, hw) + 36);
+    const bh = 54;
+    const x = Math.round((w - bw) / 2);
+    const y = Math.round(cy - bh / 2);
+    g.fillStyle = 'rgba(28, 35, 44, 0.94)';
+    g.fillRect(x, y, bw, bh);
+    g.fillStyle = '#ba160c';
+    g.fillRect(x, y, 5, bh);
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#f2f4f6';
+    g.font = 'bold 16px Verdana, sans-serif';
+    g.fillText(msg.title, x + 18, y + 22);
+    g.fillStyle = '#d5dbe1';
+    g.font = '12px Verdana, sans-serif';
+    g.fillText(msg.hint, x + 18, y + 42);
+  }
+
   /**
    * DOM hooks for tests (state otherwise only drawn on the canvas), at most four times a second and only on change:
    * data-peak-hold, data-peak-max-db (highest held level, empty when off or just cleared), data-peak-clears (count of clears, published at once), data-cursor-hz, data-cursor-db.
@@ -817,6 +862,11 @@ export class SpectrumPanel implements StationPanel {
     }
     this.hooksAt_ = now;
     const ds = c.dataset;
+    const stoppedNow = this.stopped !== null && !this.measured?.radio ? (this.frozen_ ? 'frozen' : 'empty') : '';
+    if ((ds.stopped ?? '') !== stoppedNow) {
+      if (stoppedNow) ds.stopped = stoppedNow;
+      else delete ds.stopped;
+    }
     const hold = this.peakHold ? 'on' : 'off';
     if (ds.peakHold !== hold) {
       ds.peakHold = hold;
@@ -982,7 +1032,7 @@ export class SpectrumPanel implements StationPanel {
       d = newDisplay(this.selected_, dBins);
       this.display_ = d;
     }
-    if (row && row !== this.lastRow_ && !this.measured?.radio) {
+    if (row && row !== this.lastRow_ && !this.measured?.radio && this.stopped === null) {
       this.lastRow_ = row;
       this.floorDbm_ = this.floorOf_(m, r, row);
       this.floorMw_ = simSignalFromRow(row, this.floorDbm_, this.sig_);
@@ -1007,7 +1057,26 @@ export class SpectrumPanel implements StationPanel {
       this.lutMap_ = this.display.colourMap;
     }
     const real = this.measured?.radio ? this.measured : null;
-    if ((real !== null) !== this.measuredWas_) {
+    const stopped = this.stopped !== null && real === null;
+    if (stopped && !this.stoppedWas_) {
+      this.stoppedWas_ = true;
+      // The picture held is a measured one, or nothing: a modelled frame is never frozen
+      if (!this.measuredWas_) {
+        d.synth.reset();
+        d.raster.clear();
+        this.peak_.fill(-999);
+        this.modes_?.clear();
+        this.lastRow_ = undefined;
+        this.rowTimes_ = [];
+        this.breakMarks_ = [];
+      }
+    } else if (!stopped && this.stoppedWas_) {
+      // A radio started: its picture begins empty, whatever was frozen
+      this.stoppedWas_ = false;
+      this.measuredWas_ = false;
+    }
+    this.frozen_ = stopped && this.measuredWas_ && d.synth.primed;
+    if (!stopped && (real !== null) !== this.measuredWas_) {
       // Switching between the simulated and the measured picture: the two do not share a history
       this.measuredWas_ = real !== null;
       this.measuredSeq_ = -1;
@@ -1043,13 +1112,16 @@ export class SpectrumPanel implements StationPanel {
           }
         }
         this.measuredPeakHz_ = view.centerHz - view.spanHz / 2 + ((peak + 0.5) * view.spanHz) / this.mean_.length;
-        this.rowDebt_ = Math.min(this.rowDebt_, 3);
+        // One row per spectrum the receiver measured: the wideband engine posts fewer spectra a second than the modelled
+        // display scrolls rows, and a clock-driven row would repeat the last spectrum. A speed below 100 % skips spectra
+        // (never repeats one); above 100 % is not available, as a faster scroll would need rows that were never measured.
+        this.measuredRowDebt_ = Math.min(this.measuredRowDebt_, 1) + Math.min(1, Math.max(SPEED_LIMITS.min, this.display.speed));
         const win = waterfallWindow(this.floorDbm_, this.display);
-        while (this.rowDebt_ >= 1) {
+        if (this.measuredRowDebt_ >= 1 - 1e-9) {
           d.raster.push(d.synth.takeRow(), win.lo, win.hi);
           this.rowTimes_.unshift(performance.timeOrigin + performance.now());
           this.rowTimes_.length = Math.min(this.rowTimes_.length, WF_CAPACITY);
-          this.rowDebt_ -= 1;
+          this.measuredRowDebt_ -= 1;
           this.statRows_++;
         }
         if (this.peakHold) {
@@ -1060,7 +1132,7 @@ export class SpectrumPanel implements StationPanel {
       }
     }
     const wfWin = waterfallWindow(this.floorDbm_, this.display);
-    if (!real && row && ((advance && !this.display.paused) || !d.synth.primed)) {
+    if (!real && !stopped && row && ((advance && !this.display.paused) || !d.synth.primed)) {
       this.traceAdvanced_ = true;
       this.collectVoices_(m, r, view, simBins);
       buildDisplayMean(this.sig_, this.floorMw_, this.voices_, this.voiceRng_, this.mean_, this.scratch_);
@@ -1109,6 +1181,7 @@ export class SpectrumPanel implements StationPanel {
     const traceH = Math.max(90, Math.round((cssH - SCALE_H) * 0.42));
     const wfY = SCALE_H + traceH;
     const wfH = cssH - wfY;
+    const stopped_ = stopped;
     const scale = traceScale(this.floorDbm_, this.display);
     const bottom = scale.bottom;
     const rangeDb = scale.range;
@@ -1155,15 +1228,17 @@ export class SpectrumPanel implements StationPanel {
       g.lineTo(w, y);
       g.stroke();
       g.fillStyle = '#7d8a98';
-      if (y > SCALE_H + 28) {
+      if (y > SCALE_H + 28 && (!stopped_ || this.frozen_)) {
         g.fillText(`${db}`, 4, y - 2);
       }
     }
     g.fillStyle = '#7d8a98';
-    g.fillText(this.measured?.radio ? 'dBFS' : 'dBm', 4, SCALE_H + 12);
+    if (!stopped_ || this.frozen_) {
+      g.fillText(this.measured?.radio || stopped_ ? 'dBFS' : 'dBm', 4, SCALE_H + 12);
+    }
 
     // Trace: averaged FFT estimate, line with a soft fill
-    if (row && d.synth.primed) {
+    if (stopped_ ? this.frozen_ : row && d.synth.primed) {
       this.columns_(w, dBins);
       const tr = this.shown_ ?? d.synth.traceDb;
       const yOf = (v: number): number => wfY - 1 - Math.max(0, Math.min(1, (v - bottom) / rangeDb)) * (traceH - 2);
@@ -1208,6 +1283,11 @@ export class SpectrumPanel implements StationPanel {
     g.fillRect(0, wfY, w, wfH);
     d.raster.draw(g, 0, wfY + 1, w, wfH - 1, Math.min(WF_CAPACITY, Math.max(1, Math.round(wfH - 1))));
     this.drawBreakMarks_(g, wfY + 1, w, wfH - 1);
+    if (stopped_) {
+      // A stopped radio: whatever is held is dimmed, so it cannot be taken for a live picture
+      g.fillStyle = this.frozen_ ? 'rgba(11, 15, 20, 0.62)' : 'rgba(11, 15, 20, 0.2)';
+      g.fillRect(0, SCALE_H, w, cssH - SCALE_H);
+    }
     g.strokeStyle = '#3a4654';
     g.beginPath();
     g.moveTo(0, wfY + 0.5);
@@ -1268,7 +1348,10 @@ export class SpectrumPanel implements StationPanel {
       g.font = '11px Verdana, sans-serif';
       g.fillText(xv < 0 ? '< VFO' : 'VFO >', xv < 0 ? 4 : w - 44, SCALE_H + 14);
     }
-    this.drawCursor_(g, d.synth.primed ? (this.shown_ ?? d.synth.traceDb) : null, view, w, wfY, traceH, cssH, bottom);
+    if (stopped_ && this.stopped) {
+      this.drawStoppedPlate_(g, this.stopped, w, SCALE_H + traceH / 2);
+    }
+    this.drawCursor_(g, d.synth.primed && !stopped_ ? (this.shown_ ?? d.synth.traceDb) : null, view, w, wfY, traceH, cssH, bottom);
     if (this.changeAt_ > 0) {
       this.onPaint?.(performance.now() - this.changeAt_);
       this.changeAt_ = 0;

@@ -30,7 +30,18 @@ import type { RadioSettings } from '../../ham-types';
 import { dbmToMw } from '../../radio/db-convert';
 import { rxTunedHz } from '../../radio/radio-settings';
 import { SPECTRUM_DEFAULT_BINS, spectrumFloorDbm, spectrumRbwHz } from '../../radio/spectrum-bins';
-import { buildLut, type ColourMapId, DEFAULT_DISPLAY, type DisplaySettings, manualFromAuto, rowDebtAfter, TraceModes, traceScale, waterfallWindow } from '../sdr/display-controls';
+import {
+  buildLut,
+  type ColourMapId,
+  DEFAULT_DISPLAY,
+  type DisplaySettings,
+  manualFromAuto,
+  rowDebtAfter,
+  SPEED_LIMITS,
+  TraceModes,
+  traceScale,
+  waterfallWindow,
+} from '../sdr/display-controls';
 import {
   centreAfterTune,
   filterFromEdgeDrag,
@@ -218,6 +229,8 @@ export class SpectrumPanel implements StationPanel {
   private lastFrameAt_ = 0;
   private lastDrawEventAt_ = -1e9;
   private rowDebt_ = 0;
+  /** Speed banked toward the next waterfall row of a measured picture (rows follow spectra, not the clock) */
+  private measuredRowDebt_ = 0;
   private reducedMotion_: MediaQueryList | null = null;
   private statAt_ = 0;
   private statFrames_ = 0;
@@ -1043,13 +1056,16 @@ export class SpectrumPanel implements StationPanel {
           }
         }
         this.measuredPeakHz_ = view.centerHz - view.spanHz / 2 + ((peak + 0.5) * view.spanHz) / this.mean_.length;
-        this.rowDebt_ = Math.min(this.rowDebt_, 3);
+        // One row per spectrum the receiver measured: the wideband engine posts fewer spectra a second than the modelled
+        // display scrolls rows, and a clock-driven row would repeat the last spectrum. A speed below 100 % skips spectra
+        // (never repeats one); above 100 % is not available, as a faster scroll would need rows that were never measured.
+        this.measuredRowDebt_ = Math.min(this.measuredRowDebt_, 1) + Math.min(1, Math.max(SPEED_LIMITS.min, this.display.speed));
         const win = waterfallWindow(this.floorDbm_, this.display);
-        while (this.rowDebt_ >= 1) {
+        if (this.measuredRowDebt_ >= 1 - 1e-9) {
           d.raster.push(d.synth.takeRow(), win.lo, win.hi);
           this.rowTimes_.unshift(performance.timeOrigin + performance.now());
           this.rowTimes_.length = Math.min(this.rowTimes_.length, WF_CAPACITY);
-          this.rowDebt_ -= 1;
+          this.measuredRowDebt_ -= 1;
           this.statRows_++;
         }
         if (this.peakHold) {

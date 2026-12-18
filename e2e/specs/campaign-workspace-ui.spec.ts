@@ -138,7 +138,7 @@ test('C3 exposes a dedicated, working SDR workspace', async ({ page, missionCont
   await expect(page.getByRole('dialog', { name: 'Laptop', exact: true })).toBeVisible();
   const console = page.getByTestId('ham-sdr-console');
   await expect(console).toBeVisible();
-  await expect(console).toContainText('SkyWatcher SDR');
+  await expect(console).toContainText('SignalBench');
   await page.getByTestId('ham-sdr-sdr-freq-input').fill('146.55');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();
   const spectrum = page.getByTestId('ham-spectrum-sdr-canvas');

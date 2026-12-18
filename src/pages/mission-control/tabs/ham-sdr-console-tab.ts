@@ -14,6 +14,7 @@ import { SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import '@app/ham/ui/bench/bench.css';
 import './sdr-console-tab.css';
 import './ham-sdr-console-tab.css';
+import { SIGNALBENCH_NAME } from '@app/sdr/app/signalbench';
 
 /**
  * Receiver audio per experiment session. It outlives the SDR view (rebuilt on every visit from the bench) so the
@@ -58,7 +59,7 @@ function simulatedRadioOption(): Pick<SdrAppOptions, 'simulatedRadio'> {
   return { simulatedRadio: { seed: sim.seed, ...antenna } };
 }
 
-/** SkyWatcher workspace backed by the Technician station's actual USB receiver. */
+/** SignalBench workspace backed by the Technician station's actual USB receiver. */
 export class HamSdrConsoleTab {
   readonly dom: HTMLElement;
   private readonly app_: SdrApp;
@@ -74,7 +75,7 @@ export class HamSdrConsoleTab {
     containerId: string
   ) {
     this.feedback_ = h('div', { class: 'ham-console-feedback', role: 'status', 'data-testid': 'ham-console-feedback', hidden: true });
-    this.sources_ = h('div', { class: 'ham-console-sources', role: 'toolbar', 'aria-label': 'SkyWatcher menu' });
+    this.sources_ = h('div', { class: 'ham-console-sources', role: 'toolbar', 'aria-label': `${SIGNALBENCH_NAME} menu` });
     this.app_ = new SdrApp(
       {
         manager: manager_,

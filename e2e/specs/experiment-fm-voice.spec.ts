@@ -158,7 +158,7 @@ test('Reset restores the starting receiver setup', async ({ page }) => {
   await expect.poll(async () => (await canvas.isVisible()) || (await laptop.isVisible()), { timeout: 30000 }).toBe(true);
   if (!(await canvas.isVisible())) {
     await laptop.dblclick();
-    await page.getByRole('button', { name: /Open SkyWatcher SDR/u }).click();
+    await page.getByRole('button', { name: /Open SignalBench/u }).click();
   }
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute('data-filter-hz', '15000');

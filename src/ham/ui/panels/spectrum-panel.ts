@@ -1,5 +1,5 @@
 /**
- * @file spectrum-panel - SDR spectrum trace and waterfall, the main workspace of the SkyWatcher receiver
+ * @file spectrum-panel - SDR spectrum trace and waterfall, the main workspace of the SignalBench receiver
  * @description Shows `manager.spectrum(deviceId)` (the simulated mean power per bin, one measurement per tick) the
  * way an SDR program does: a display synthesiser (sdr/spectrum-synth.ts) draws a fresh FFT power estimate about 30
  * times a second, the trace is lightly averaged, and the waterfall scrolls about 20 rows a second. Voice FM widens

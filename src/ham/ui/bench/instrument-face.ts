@@ -13,6 +13,7 @@ import type { HamStationManager } from '../../ham-station-manager';
 import { syncPaintedChassis } from '../panels/painted-face';
 import { h } from '../ui-kit';
 import './instrument-face.css';
+import { SIGNALBENCH_NAME } from '@app/sdr/app/signalbench';
 
 export interface InstrumentSpec {
   /** Short label on the Operate key */
@@ -110,7 +111,7 @@ export class InstrumentFace {
       onClose();
       fn();
     };
-    const apps: LaptopApp[] = [{ id: 'sdr-console', label: 'SkyWatcher SDR', icon: 'probe', open: switchTo(opts.openSdr) }];
+    const apps: LaptopApp[] = [{ id: 'sdr-console', label: SIGNALBENCH_NAME, icon: 'probe', open: switchTo(opts.openSdr) }];
     for (const id of opts.offered) {
       const p = PROGRAMS[id];
       if (p) apps.push({ id, label: p.label, icon: p.icon, open: switchTo(() => opts.openProgram(id)) });

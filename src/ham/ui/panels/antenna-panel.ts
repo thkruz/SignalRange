@@ -19,6 +19,7 @@ import { liveReadoutSource, liveReadoutWanted, meterText } from '../bench/sdr-li
 import type { PanelContext, StationPanel } from '../station-panel';
 import { button, fmt, h, select } from '../ui-kit';
 import './instruments.css';
+import { SIGNALBENCH_NAME, SIGNALBENCH_NOT_RUNNING } from '@app/sdr/app/signalbench';
 import { numInput, setIfIdle, setText, T } from './panel-util';
 
 const DIRECTIONAL = ['dual-band-yagi', 'df-yagi'];
@@ -71,7 +72,7 @@ export class AntennaPanel implements StationPanel {
       v.aim?.toggleAttribute('hidden', !wanted);
       if (!wanted) continue;
       const r = src ? src() : null;
-      setText(v.meter, r?.running ? `${meterText(r.levelDbfs)} at ${r.tunedMHz.toFixed(3)} MHz` : 'SDR not running');
+      setText(v.meter, r?.running ? `${meterText(r.levelDbfs)} at ${r.tunedMHz.toFixed(3)} MHz` : SIGNALBENCH_NOT_RUNNING);
     }
   }
 
@@ -201,7 +202,7 @@ export class AntennaPanel implements StationPanel {
       h('div', { class: 'small fw-bold mb-1', text: d.label }),
       body,
       h('div', { class: 'ham-kv mt-2' }, h('span', { text: 'Receiver signal (SNR)' }), v.rssi),
-      h('div', { class: 'ham-kv', hidden: true }, h('span', { text: 'SDR program meter' }), v.meter)
+      h('div', { class: 'ham-kv', hidden: true }, h('span', { text: `${SIGNALBENCH_NAME} meter` }), v.meter)
     );
     host.append(v.root);
     this.views_.set(d.id, v);

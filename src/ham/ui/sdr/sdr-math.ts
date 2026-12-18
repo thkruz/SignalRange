@@ -1,5 +1,5 @@
 /**
- * @file sdr-math - Pure helpers for the SkyWatcher receiver view
+ * @file sdr-math - Pure helpers for the SignalBench receiver view
  * @description Frequency to pixel mapping, digit stepping, typed-frequency parsing, receive-filter edge drags,
  * the re-centre rule for tuning inside the displayed span, and waterfall realignment when the view pans.
  * No DOM: everything here runs in vitest.

@@ -17,7 +17,7 @@ import { RTL_GAIN_STEPS_DB } from '@app/sdr/engine/radio-kinds';
 import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
 
-/** The engine as SkyWatcher's sound source: the Start audio and Stop audio button drives the engine's own output. */
+/** The engine as SignalBench's sound source: the Start audio and Stop audio button drives the engine's own output. */
 export class EngineAudioPort implements SdrAudioPort {
   constructor(private readonly engine_: SdrEngine) {}
 

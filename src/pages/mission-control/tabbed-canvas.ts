@@ -56,6 +56,7 @@ import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
 import { minimalHudActive } from '@app/presentation/minimal-hud/minimal-hud-policy';
 import { SandboxLoadoutService } from '@app/sandbox/sandbox-loadout';
+import { SIGNALBENCH_NAME } from '@app/sdr/app/signalbench';
 import { KeepTrackEmbedHost } from '@app/services/keeptrack-embed-host';
 import { SettingsManager } from '@app/settings/settings-manager';
 
@@ -388,9 +389,9 @@ export class TabbedCanvas extends BaseElement {
       const backyardTabs: TabDescriptor[] = hamStation
         ? [
             { id: 'ham-station', label: 'Station', icon: radioPng },
-            { id: 'sdr-console', label: 'SDR Console', icon: radarPng },
+            { id: 'sdr-console', label: SIGNALBENCH_NAME, icon: radarPng },
           ]
-        : [{ id: 'sdr-console', label: 'SDR Console', icon: radarPng, isDisabled: groundStation.state.isOperational === false }];
+        : [{ id: 'sdr-console', label: SIGNALBENCH_NAME, icon: radarPng, isDisabled: groundStation.state.isOperational === false }];
       if (hasOrbitalSats) {
         backyardTabs.push({ id: 'pass-schedule', label: 'Observations', icon: stopwatchPng, isDisabled: groundStation.state.isOperational === false });
       }
@@ -827,7 +828,7 @@ export class TabbedCanvas extends BaseElement {
       }
       if (computer && ham) {
         // The bench laptop: the receiver program and the pass planner are its applications
-        const apps: LaptopApp[] = [{ id: 'sdr-console', label: 'SkyWatcher SDR', icon: 'probe', open: () => this.requestTab_('sdr-console') }];
+        const apps: LaptopApp[] = [{ id: 'sdr-console', label: SIGNALBENCH_NAME, icon: 'probe', open: () => this.requestTab_('sdr-console') }];
         if (this.dom_?.querySelector('[data-tab-id="pass-schedule"]'))
           apps.push({ id: 'pass-schedule', label: 'Observations', icon: 'dish', open: () => this.requestTab_('pass-schedule') });
         frame = (inner, leave) => {

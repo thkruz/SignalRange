@@ -1,5 +1,5 @@
 /**
- * @file sdr-audio-port - The seam between the SkyWatcher receiver view and receiver audio
+ * @file sdr-audio-port - The seam between the SignalBench receiver view and receiver audio
  * @description The SDR view owns the controls ("Start audio", caption line, "Repeat passage") and pushes every receiver
  * setting through `setParams` as it changes. The audio package supplies the implementation; until then the view uses
  * The "Start audio" button becomes "Stop audio" while the port runs (when the port has `stop`).

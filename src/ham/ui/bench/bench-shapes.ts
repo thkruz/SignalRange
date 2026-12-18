@@ -6,6 +6,7 @@
  * work. No state and no DOM: the scene passes in what changes the drawing (power, screen text).
  */
 
+import { SIGNALBENCH_NAME, SIGNALBENCH_NOT_RUNNING } from '@app/sdr/app/signalbench';
 import { artForKind, artRect, EQUIPMENT_ART, type EquipmentArt } from './bench-art';
 import type { DeviceBox } from './bench-layout';
 
@@ -40,12 +41,12 @@ function liveScreenShapes(x: number, y: number, w: number, h: number): string {
   const th = h - 32;
 
   return (
-    `<g class="bd-live" data-testid="ham-bench-live-screen" data-live="off" data-box="${tx.toFixed(1)},${ty.toFixed(1)},${tw.toFixed(1)},${th.toFixed(1)}" role="button" tabindex="0" aria-label="Laptop screen: SDR program. Open the SDR program.">` +
+    `<g class="bd-live" data-testid="ham-bench-live-screen" data-live="off" data-box="${tx.toFixed(1)},${ty.toFixed(1)},${tw.toFixed(1)},${th.toFixed(1)}" role="button" tabindex="0" aria-label="Laptop screen: ${SIGNALBENCH_NAME}. Open ${SIGNALBENCH_NAME}.">` +
     r(x, y, w, h, 'bd-live-hit', 3) +
     `<polyline class="bd-live-trace" data-testid="ham-bench-live-trace" points=""/>` +
     txt(x + 6, y + 11, '', 'bd-live-freq', 'start').replace('<text ', '<text data-testid="ham-bench-live-freq" ') +
     txt(x + w - 6, y + 11, '', 'bd-live-meter', 'end').replace('<text ', '<text data-testid="ham-bench-live-meter" ') +
-    txt(x + w / 2, y + h / 2 + 3, 'SDR not running', 'bd-live-off', 'middle').replace('<text ', '<text data-testid="ham-bench-live-off" ') +
+    txt(x + w / 2, y + h / 2 + 3, SIGNALBENCH_NOT_RUNNING, 'bd-live-off', 'middle').replace('<text ', '<text data-testid="ham-bench-live-off" ') +
     `</g>`
   );
 }

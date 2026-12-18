@@ -3,7 +3,7 @@ import { Events } from '../../../src/events/events';
 import { HamSdrConsoleTab } from '../../../src/pages/mission-control/tabs/ham-sdr-console-tab';
 import { baseConfig, harness } from '../manager/harness';
 
-describe('SkyWatcher Technician console', () => {
+describe('SignalBench Technician console', () => {
   it('tunes the lesson receiver and recovers its display after USB reconnection', () => {
     document.body.innerHTML = '<div id="canvas-content"></div>';
     const { m, actOk } = harness(baseConfig());

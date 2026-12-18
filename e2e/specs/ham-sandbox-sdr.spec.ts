@@ -35,7 +35,7 @@ test('sandbox opens the newer SDR program on a ready bench', async ({ page }) =>
   await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
   await page.getByTestId('ham-open-sdr').click();
   const console = page.getByTestId('ham-sdr-console');
-  await expect(console).toContainText('SkyWatcher SDR');
+  await expect(console).toContainText('SignalBench');
   const spectrum = page.getByTestId('ham-spectrum-sdr-canvas');
   await expect(spectrum).toHaveAttribute('aria-valuenow', '146.55');
   // The waterfall fills while the receiver runs

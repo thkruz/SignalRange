@@ -51,7 +51,8 @@ const broadcast = (
   stereo: boolean,
   azDeg: number,
   programme: ProgrammeFormat,
-  digitalSidebands = false
+  digitalSidebands = false,
+  rdsInjection = 0.03
 ): VirtualTransmitter => ({
   id,
   frequencyHz: Math.round(mhz * 1e6),
@@ -63,15 +64,15 @@ const broadcast = (
   programme,
   programmeOffsetS: offsetS,
   ...(digitalSidebands ? { digitalSidebands: true } : {}),
-  ...(rds ? { rds: { station: { pi: rds.pi, programmeService: rds.ps, programmeType: rds.pty, stereo }, injection: 0.03 } } : {}),
+  ...(rds ? { rds: { station: { pi: rds.pi, programmeService: rds.ps, programmeType: rds.pty, stereo }, injection: rdsInjection } } : {}),
 });
 
 export const SANDBOX_SCENE: readonly VirtualTransmitter[] = [
-  broadcast('fm-89.3', 89.3, -58.5, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, 215, 'classical', true),
+  broadcast('fm-89.3', 89.3, -58.5, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, 215, 'classical', true, 0.024),
   broadcast('fm-96.9', 96.9, -55.9, 7.4, null, false, 300, 'talk', true),
-  broadcast('fm-97.3', 97.3, -47, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, 'music-hot', true),
-  broadcast('fm-97.7', 97.7, -64.1, 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85, 'music-soft'),
-  broadcast('fm-103.5', 103.5, -74.1, 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot'),
+  broadcast('fm-97.3', 97.3, -47, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, 'music-hot', true, 0.03),
+  broadcast('fm-97.7', 97.7, -64.1, 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85, 'music-soft', false, 0.021),
+  broadcast('fm-103.5', 103.5, -74.1, 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot', false, 0.027),
   {
     id: 'pine-ridge-bulletin',
     frequencyHz: 146_550_000,

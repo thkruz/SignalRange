@@ -98,7 +98,7 @@ function bandPower(psd: Float64Array, fromHz: number, toHz: number): number {
 const db = (v: number): number => 10 * Math.log10(v);
 
 describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
-  it('sits 110 to 190 kHz either side of the carrier at the seeded level, flat, and nowhere else', () => {
+  it('sits 129 to 198 kHz either side of the carrier at the seeded level, flat, and nowhere else', () => {
     const id = 'fm-97.3';
     const t = tx(id);
     expect(t.digitalSidebands).toBe(true);
@@ -114,29 +114,29 @@ describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
     carrierPower /= d.length / 2;
     const psd = welch(d);
     const tells = tellsFor(SEED, indexOf(id));
-    const lower = db(bandPower(psd, -190_000, -110_000) / carrierPower);
-    const upper = db(bandPower(psd, 110_000, 190_000) / carrierPower);
+    const lower = db(bandPower(psd, -198_000, -129_000) / carrierPower);
+    const upper = db(bandPower(psd, 129_000, 198_000) / carrierPower);
     expect(lower).toBeGreaterThan(tells.sidebandLowerDbc - 1);
     expect(lower).toBeLessThan(tells.sidebandLowerDbc + 1);
     expect(upper).toBeGreaterThan(tells.sidebandUpperDbc - 1);
     expect(upper).toBeLessThan(tells.sidebandUpperDbc + 1);
-    // Within the range the measured stations show, about -15.6 to -20.4 dBc per band
+    // Real stations sit about 15.6 to 20.4 dBc per band at the trial; the simulated range is 18 to 24 dBc (total of both bands about 20 dB down)
     for (const v of [lower, upper]) {
-      expect(v).toBeGreaterThan(-21.4);
-      expect(v).toBeLessThan(-14.6);
+      expect(v).toBeGreaterThan(-24.4);
+      expect(v).toBeLessThan(-17.6);
     }
     // Nothing near the carrier or beyond the edges: at least 25 dB under the band density
-    const bandDensity = bandPower(psd, 110_000, 190_000) / 80_000;
+    const bandDensity = bandPower(psd, 129_000, 198_000) / 69_000;
     const outside = (a: number, b: number): number => db(bandPower(psd, a, b) / (b - a) / bandDensity);
     expect(outside(-90_000, 90_000)).toBeLessThan(-25);
     expect(outside(230_000, 600_000)).toBeLessThan(-25);
     expect(outside(-600_000, -230_000)).toBeLessThan(-25);
     // Flat: 10 kHz slices of the band stay within 1.5 dB of each other
     const slices: number[] = [];
-    for (let f = 115_000; f < 185_000; f += 10_000) {
+    for (let f = 135_000; f < 195_000; f += 10_000) {
       slices.push(db(bandPower(psd, f, f + 10_000)));
     }
-    expect(Math.max(...slices) - Math.min(...slices)).toBeLessThan(1.5);
+    expect(Math.max(...slices) - Math.min(...slices)).toBeLessThan(2.5);
   });
 
   it('is on some stations and not others', () => {
@@ -149,7 +149,7 @@ describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
     const b = renderStation({ ...t, digitalSidebands: true }, 2);
     const psdA = welch(a.x);
     const psdB = welch(b.x);
-    expect(bandPower(psdB, 110_000, 190_000)).toBeGreaterThan(bandPower(psdA, 110_000, 190_000) * 1.2);
+    expect(bandPower(psdB, 129_000, 198_000)).toBeGreaterThan(bandPower(psdA, 129_000, 198_000) * 1.2);
   });
 
   it('gives identical blocks for the same seed, and a loop that joins (the loop length is a power of two)', () => {

@@ -9,6 +9,7 @@
  */
 import { stereoLoopQuantum } from '@rftk/signal-synth';
 import { type CompressorSettings, type ProcessorPreset, processBroadcast } from './broadcast-processor';
+import { unitHash } from './sim-programme-schedule';
 
 export type ProgrammeFormat = 'talk' | 'music-hot' | 'music-soft' | 'classical';
 
@@ -18,6 +19,12 @@ export const PROGRAMME_FORMATS: readonly ProgrammeFormat[] = ['talk', 'music-hot
 export interface StationProgramme {
   mid: Float32Array;
   side: Float32Array;
+  /** A second, differently long loop (another "song"): the schedule (sim-programme-schedule.ts) switches between the two. */
+  alt?: { mid: Float32Array; side: Float32Array };
+  /** Mono speech for talk breaks over the music (the talk station's own loop, shared), if the format has them. */
+  talk?: Float32Array;
+  /** Seed of the station's schedule; the schedule is only used when this is set. */
+  scheduleSeed?: number;
 }
 
 const comp = (thresholdDb: number, ratio: number, attackS: number, releaseS: number): CompressorSettings => ({ thresholdDb, ratio, kneeDb: 6, attackS, releaseS });
@@ -163,16 +170,22 @@ const MAJOR = [0, 4, 7, 11, 12, 14];
  * lead. `soft`: bass, plucked chords and a pad with brushed hats. `classical`: slow string swells and a melody with
  * wide dynamics, nothing percussive.
  */
-export function synthMusic(kind: 'hot' | 'soft' | 'classical' | 'pad', rate: number, length: number, seed: number): Stereo {
+export function synthMusic(
+  kind: 'hot' | 'soft' | 'classical' | 'pad',
+  rate: number,
+  length: number,
+  seed: number,
+  opts: { beatS?: number; progression?: readonly number[] } = {}
+): Stereo {
   const out: Stereo = { l: new Float32Array(length), r: new Float32Array(length) };
   const rand = rng(seed);
   const seconds = length / rate;
-  const beat = 0.5;
+  const beat = opts.beatS ?? 0.5;
   const scale = rand() < 0.5 ? MINOR : MAJOR;
   const root = 40 + Math.floor(rand() * 7);
-  const progression = [0, 5, 3, 7];
+  const progression = opts.progression ?? [0, 5, 3, 7];
   const bars = Math.floor(seconds / (4 * beat));
-  const chordAt = (bar: number): number => root + (progression[bar % 4] as number);
+  const chordAt = (bar: number): number => root + (progression[bar % progression.length] as number);
   if (kind === 'pad' || kind === 'soft') {
     for (let bar = 0; bar < bars; bar++) {
       const c = chordAt(bar);
@@ -353,17 +366,79 @@ export function upsampleLoop(x: Float32Array, up: number, outRateHz: number): Fl
 /** Fixed seeds per format, so the same build gives the same samples. */
 const FORMAT_SEED: Record<ProgrammeFormat, number> = { talk: 7101, 'music-hot': 7202, 'music-soft': 7303, classical: 7404 };
 
+const PROGRESSIONS: readonly (readonly number[])[] = [
+  [0, 5, 3, 7],
+  [0, 3, 5, 7],
+  [0, 7, 5, 3],
+  [0, 5, 7, 5],
+  [0, 3, 7, 5],
+];
+
+/** How one station's processor is set: a seeded point between light and aggressive processing, and the stereo width. */
+export interface StationProcessing {
+  preset: ProcessorPreset;
+  /** Side gain before processing, 1 = as synthesised. */
+  width: number;
+  /** 0 (light) to 1 (aggressive). */
+  aggression: number;
+  label: 'light' | 'moderate' | 'aggressive';
+}
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/**
+ * Processor settings of a station from its seed: every station draws a point `aggression` in [0, 1] and from it the clipper
+ * drive, loudness target, look-ahead and release. The ranges stay well under the classic "everything at the limit"
+ * setting, because a modulation that sits on the limit puts its frequency histogram on the limit and the spectrum
+ * grows horns at the edges; a real station's processor holds peaks, not the whole programme, there.
+ */
+export function stationProcessing(format: ProgrammeFormat, seed: number): StationProcessing {
+  const u = (k: number): number => unitHash(seed, k, 21);
+  const aggression = u(14);
+  const base = FORMAT_PRESETS[format];
+  const label = aggression > 0.66 ? 'aggressive' : aggression > 0.33 ? 'moderate' : 'light';
+  let preset: ProcessorPreset;
+  if (format === 'classical') {
+    preset = { ...base, targetRms: lerp(0.11, 0.17, u(2)), lookaheadS: lerp(0.002, 0.004, u(3)) };
+  } else {
+    const [driveLo, driveHi, rmsLo, rmsHi] = format === 'music-hot' ? [1.1, 2.1, 0.32, 0.5] : format === 'music-soft' ? [0.8, 1.5, 0.26, 0.38] : [0.9, 1.5, 0.26, 0.38];
+    preset = {
+      compressor: {
+        ...base.compressor,
+        ratio: lerp(base.compressor.ratio * 0.6, base.compressor.ratio, aggression),
+        releaseS: lerp(base.compressor.releaseS * 1.6, base.compressor.releaseS, aggression),
+      },
+      targetRms: lerp(rmsLo, rmsHi, aggression),
+      clipDrive: lerp(driveLo, driveHi, aggression),
+      lookaheadS: lerp(0.004, 0.0015, aggression),
+    };
+  }
+
+  return { preset, width: lerp(0.55, 1.15, u(4)), aggression, label };
+}
+
+/** Options for one build: the default (none) is the original single seeded loop of the format. */
+export interface BuildOptions {
+  seed?: number;
+  seconds?: number;
+  preset?: ProcessorPreset;
+  width?: number;
+  /** Music kind for a loop that is not the format's own (the music bed under a talk station). */
+  musicKind?: 'hot' | 'soft' | 'classical';
+}
+
 /**
  * Builds one station's processed programme. `speech` is the shipped bulletin clip at `rate` (a whole number of pilot
  * periods long); `mono` gives a mono programme (a mono station's L and R are the same).
  */
-export function buildStationProgramme(format: ProgrammeFormat, speech: Float32Array, rate: number, trackRate: number, mono: boolean): StationProgramme {
+export function buildStationProgramme(format: ProgrammeFormat, speech: Float32Array, rate: number, trackRate: number, mono: boolean, opts: BuildOptions = {}): StationProgramme {
   const q = stereoLoopQuantum(rate);
+  const seed = opts.seed ?? FORMAT_SEED[format];
   let l: Float32Array;
   let r: Float32Array;
-  if (format === 'talk') {
+  if (format === 'talk' && !opts.musicKind) {
     const len = Math.max(q, Math.floor(speech.length / q) * q);
-    const bed = synthMusic('pad', rate, len, FORMAT_SEED.talk);
+    const bed = synthMusic('pad', rate, len, seed);
     l = new Float32Array(len);
     r = new Float32Array(len);
     for (let i = 0; i < len; i++) {
@@ -372,9 +447,15 @@ export function buildStationProgramme(format: ProgrammeFormat, speech: Float32Ar
       r[i] = v + (bed.r[i] as number) * 0.5;
     }
   } else {
-    const len = 12 * rate - ((12 * rate) % q);
-    const kind = format === 'music-hot' ? 'hot' : format === 'music-soft' ? 'soft' : 'classical';
-    const m = synthMusic(kind, rate, len, FORMAT_SEED[format]);
+    const seconds = opts.seconds ?? 12;
+    const len = Math.floor(seconds * rate) - (Math.floor(seconds * rate) % q);
+    const kind = opts.musicKind ?? (format === 'music-hot' ? 'hot' : format === 'music-soft' ? 'soft' : 'classical');
+    // With a seeded variant the tempo (whole bars in the loop, so the loop stays seamless) and the chord order are drawn too
+    const varied = opts.seed !== undefined;
+    const bars = varied ? 4 + Math.floor(unitHash(seed, 31, 0) * 4) : 6;
+    const beatS = varied ? (len / rate / (4 * bars)) * (1 - 1e-9) : 0.5;
+    const progression = varied ? (PROGRESSIONS[Math.floor(unitHash(seed, 32, 0) * PROGRESSIONS.length)] as readonly number[]) : undefined;
+    const m = synthMusic(kind, rate, len, seed, { beatS, ...(progression ? { progression } : {}) });
     l = m.l;
     r = m.r;
   }
@@ -384,10 +465,19 @@ export function buildStationProgramme(format: ProgrammeFormat, speech: Float32Ar
       l[i] = v;
       r[i] = v;
     }
+  } else if (opts.width !== undefined && opts.width !== 1) {
+    for (let i = 0; i < l.length; i++) {
+      const a = l[i] as number;
+      const b = r[i] as number;
+      const mid = 0.5 * (a + b);
+      const side = 0.5 * (a - b) * opts.width;
+      l[i] = mid + side;
+      r[i] = mid - side;
+    }
   }
   const up = trackRate / rate;
   const lu = upsampleLoop(l, up, trackRate);
   const ru = mono ? lu : upsampleLoop(r, up, trackRate);
 
-  return processBroadcast(lu, ru, trackRate, FORMAT_PRESETS[format]);
+  return processBroadcast(lu, ru, trackRate, opts.preset ?? FORMAT_PRESETS[format]);
 }

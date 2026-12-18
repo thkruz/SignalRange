@@ -15,9 +15,22 @@
  * Receive only: these numbers feed the simulated receiver and nothing else.
  */
 import type { RdsStation } from '@rftk/signal-synth';
-import { DIGITAL_SIDEBAND_LOOP_LENGTH, DIGITAL_SIDEBAND_MIN_RATE_HZ, digitalSidebandLoop, HISS_LOOP_LENGTH, hissLoop } from './sim-noise';
+import { AMBIENT_DEFAULT_TERM_DB, ambientDensityDbmPerHz, type WeakSignalPlan, weakSignalLevelDbm, weakSignalPlan } from './sim-ambient';
+import {
+  AMBIENT_LOOP_LENGTH,
+  ambientNoiseLoop,
+  DIGITAL_SIDEBAND_LOOP_LENGTH,
+  DIGITAL_SIDEBAND_MIN_RATE_HZ,
+  digitalSidebandLoop,
+  HISS_LOOP_LENGTH,
+  hissLoop,
+  SIDEBAND_SEGMENT_SAMPLES,
+  WEAK_LOOP_LENGTH,
+  weakSignalLoop,
+} from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
 import type { ProgrammeFormat } from './sim-programme-formats';
+import { scheduleGains } from './sim-programme-schedule';
 
 /** Antenna-port level of scene amplitude 1.0, dBm. */
 export const SCENE_FULL_SCALE_DBM = 0;
@@ -124,8 +137,8 @@ export function tellsFor(seed: number, index: number): TransmitterTells {
     programmeShift: span(23, 0, 1),
     hissDb: -span(24, 48, 56),
     // Typical of measured broadcast stations: about -16 to -20 dBc per band
-    sidebandLowerDbc: -span(25, 16, 20),
-    sidebandUpperDbc: -span(26, 16, 20),
+    sidebandLowerDbc: -span(25, 18, 24),
+    sidebandUpperDbc: -span(26, 18, 24),
     wobble,
   };
 }
@@ -228,12 +241,28 @@ const cachedSideband = (seed: number, index: number, rateHz: number, lowerDbc: n
 export class SceneRenderer {
   private readonly stations_: StationState[];
   private termsSet_ = false;
+  private readonly ambient_: boolean;
+  private readonly weak_: WeakSignalPlan[];
+  private ambientLoops_: { rateHz: number; noise: Float32Array; weak: Map<number, Float32Array> } | null = null;
+  private ambientPrevDb_: number | null = null;
 
+  /**
+   * `options.ambient` adds what the antenna delivers besides the stations (the external noise and the seeded weak
+   * signals of sim-ambient.ts). Only the simulated RTL-SDR turns it on: a real radio in hybrid mode already receives them.
+   */
   constructor(
     transmitters: readonly VirtualTransmitter[],
     private readonly tracks_: ProgrammeTracks,
-    private readonly seed_: number
+    private readonly seed_: number,
+    options: { ambient?: boolean } = {}
   ) {
+    this.ambient_ = options.ambient === true;
+    this.weak_ = this.ambient_
+      ? weakSignalPlan(
+          seed_,
+          transmitters.map((t) => t.frequencyHz)
+        )
+      : [];
     this.stations_ = transmitters.map((tx, i) => ({
       tx,
       tells: tellsFor(seed_, i),
@@ -298,15 +327,106 @@ export class SceneRenderer {
 
   /** Builds what a block at `rateHz` needs ahead of time, so the first block does not stall. */
   prepare(rateHz: number): void {
+    if (this.ambient_) {
+      this.ambientLoops_ = {
+        rateHz,
+        noise: cachedLoop(`amb ${this.seed_} ${rateHz}`, () => ambientNoiseLoop(rateHz, hash32(this.seed_, 0, 61))),
+        weak: new Map(),
+      };
+      for (const w of this.weak_) {
+        if (!this.ambientLoops_.weak.has(w.halfWidthHz)) {
+          this.ambientLoops_.weak.set(
+            w.halfWidthHz,
+            cachedLoop(`weak ${this.seed_} ${rateHz} ${w.halfWidthHz}`, () => weakSignalLoop(rateHz, hash32(this.seed_, w.halfWidthHz, 62), w.halfWidthHz))
+          );
+        }
+      }
+    }
     for (let s = 0; s < this.stations_.length; s++) {
       const st = this.stations_[s] as StationState;
       if (st.tx.programme) {
         // The processed programme is built once per format here (at load), never inside a block
-        this.tracks_.programme(st.tx.programme, st.tx.kind === 'wfm-stereo');
+        this.tracks_.programme(st.tx.programme, st.tx.kind === 'wfm-stereo', st.tx.id);
       }
       if (st.tx.digitalSidebands && rateHz >= DIGITAL_SIDEBAND_MIN_RATE_HZ) {
         this.sidebandLoop_(st, s, rateHz);
       }
+    }
+  }
+
+  /**
+   * The antenna term the background sees at `frequencyHz`, dB: the stations' own terms, interpolated in log frequency
+   * between the broadcast group (power mean, at the mean frequency of the wide FM stations) and the narrowband
+   * group (power mean, at its mean frequency) and held outside. The bench's antenna and feed model therefore decides it
+   * exactly as it decides the stations (a missing antenna sends every term to about -60 dB, so the external
+   * noise leaves with it and the receiver's own noise stays). Before any table the default-bench mean applies.
+   */
+  ambientTermDb(frequencyHz: number): number {
+    if (!this.termsSet_) {
+      return AMBIENT_DEFAULT_TERM_DB;
+    }
+    const groups: { f: number; p: number; c: number }[] = [
+      { f: 0, p: 0, c: 0 },
+      { f: 0, p: 0, c: 0 },
+    ];
+    for (const st of this.stations_) {
+      const g = groups[st.tx.kind === 'nfm' ? 1 : 0] as { f: number; p: number; c: number };
+      g.f += Math.log(st.tx.frequencyHz);
+      g.p += 10 ** (st.targetDb / 10);
+      g.c++;
+    }
+    const pts = groups
+      .filter((g) => g.c > 0)
+      .map((g) => ({ lf: g.f / g.c, db: 10 * Math.log10(g.p / g.c) }))
+      .sort((a, b) => a.lf - b.lf);
+    if (pts.length === 0) {
+      return AMBIENT_DEFAULT_TERM_DB;
+    }
+    const lf = Math.log(frequencyHz);
+    const first = pts[0] as { lf: number; db: number };
+    const last = pts[pts.length - 1] as { lf: number; db: number };
+    if (pts.length === 1 || lf <= first.lf) {
+      return first.db;
+    }
+    if (lf >= last.lf) {
+      return last.db;
+    }
+
+    return first.db + ((last.db - first.db) * (lf - first.lf)) / (last.lf - first.lf);
+  }
+
+  /** The antenna-port background for this block: external noise (white, shaped by the passband curve) and the weak signals. */
+  private renderAmbient_(out: Float32Array, n: number, startSample: number, centreHz: number, rateHz: number): void {
+    const loops = this.ambientLoops_;
+    if (!loops || loops.rateHz !== rateHz) {
+      return;
+    }
+    const dbToAmp = (dbm: number): number => 10 ** ((dbm - SCENE_FULL_SCALE_DBM) / 20);
+    const termEnd = this.ambientTermDb(centreHz);
+    const termStart = this.ambientPrevDb_ ?? termEnd;
+    this.ambientPrevDb_ = termEnd;
+    // Density to per-sample power: E|x|^2 = density * sample rate (amplitude 1.0 is 0 dBm)
+    const perSample = (term: number): number => dbToAmp(ambientDensityDbmPerHz(centreHz, term) + 10 * Math.log10(rateHz));
+    const a0 = perSample(termStart);
+    const a1 = perSample(termEnd);
+    this.addLoop_(out, loops.noise, AMBIENT_LOOP_LENGTH, n, startSample, 0, rateHz, a0, (a1 - a0) / n, this.seed_ ^ 0x6e6f6973);
+    const t0 = startSample / rateHz;
+    const t1 = (startSample + n) / rateHz;
+    for (const w of this.weak_) {
+      const fo = w.frequencyHz - centreHz;
+      if (Math.abs(fo) > rateHz / 2 + w.halfWidthHz) {
+        continue;
+      }
+      const loop = loops.weak.get(w.halfWidthHz);
+      if (!loop) {
+        continue;
+      }
+      const term = this.ambientTermDb(w.frequencyHz);
+      const level = weakSignalLevelDbm(w) + term;
+      const fade = (t: number): number => w.fadeDepthDb * Math.sin((2 * Math.PI * t) / w.fadePeriodS + w.fadePhaseRad);
+      const b0 = dbToAmp(level + fade(t0));
+      const b1 = dbToAmp(level + fade(t1));
+      this.addLoop_(out, loop, WEAK_LOOP_LENGTH, n, startSample, fo, rateHz, b0, (b1 - b0) / n, this.seed_ ^ w.key);
     }
   }
 
@@ -329,6 +449,9 @@ export class SceneRenderer {
    * here), tuned to `centreHz` at `rateHz`.
    */
   render(out: Float32Array, n: number, startSample: number, centreHz: number, rateHz: number): void {
+    if (this.ambient_) {
+      this.renderAmbient_(out, n, startSample, centreHz, rateHz);
+    }
     for (let s = 0; s < this.stations_.length; s++) {
       const st = this.stations_[s] as StationState;
       const { tx, tells } = st;
@@ -370,6 +493,15 @@ export class SceneRenderer {
     const amp = (db: number): number => 10 ** ((tx.levelDbm - SCENE_FULL_SCALE_DBM + db) / 20);
     const a0 = amp(wobbleDb(tells, t0) + term[0]);
     const da = (amp(wobbleDb(tells, t1) + term[1]) - a0) / n;
+    this.addLoop_(out, loop, len, n, startSample, fo, rateHz, a0, da, this.seed_ + 7919 * index);
+  }
+
+  /**
+   * Adds `a` (linear from a0 to a0 + da * n) times a stored noise loop, rotated by `fo` Hz, to `out`. The loop is a noise store,
+   * read from a seeded new position in every segment of SIDEBAND_SEGMENT_SAMPLES samples of the stream (a function of the
+   * absolute sample index and `key` only, so blocks of any size give the same samples).
+   */
+  private addLoop_(out: Float32Array, loop: Float32Array, len: number, n: number, startSample: number, fo: number, rateHz: number, a0: number, da: number, key: number): void {
     // Rotation to the carrier, from the absolute sample index: integer and fractional Hz apart, so that long runs keep precision
     const fi = Math.round(fo);
     const ff = fo - fi;
@@ -381,19 +513,30 @@ export class SceneRenderer {
     const dAng = (2 * Math.PI * fo) / rateHz;
     const cr = Math.cos(dAng);
     const ci = Math.sin(dAng);
-    let idx = (startSample + Math.floor(unit(this.seed_, index, 98) * len)) % len;
-    for (let j = 0; j < n; j++) {
-      const xr = loop[2 * idx] as number;
-      const xi = loop[2 * idx + 1] as number;
-      const a = a0 + da * j;
-      out[2 * j] = (out[2 * j] as number) + a * (xr * wr - xi * wi);
-      out[2 * j + 1] = (out[2 * j + 1] as number) + a * (xr * wi + xi * wr);
-      const nr = wr * cr - wi * ci;
-      wi = wr * ci + wi * cr;
-      wr = nr;
-      if (++idx === len) {
-        idx = 0;
+    // The loop is a noise store, read from a seeded new position in every segment of SIDEBAND_SEGMENT_SAMPLES samples of the
+    // stream (a function of the absolute sample index only, so blocks of any size give the same samples): the sideband never
+    // repeats, so no row of the waterfall repeats an earlier one and the spectrum has no lines
+    let g = startSample;
+    let j = 0;
+    while (j < n) {
+      const seg = Math.floor(g / SIDEBAND_SEGMENT_SAMPLES);
+      const inSeg = g - seg * SIDEBAND_SEGMENT_SAMPLES;
+      const count = Math.min(n - j, SIDEBAND_SEGMENT_SAMPLES - inSeg);
+      let idx = (hash32(key, seg % 2147483647, 97) + inSeg) % len;
+      for (let c = 0; c < count; c++, j++) {
+        const xr = loop[2 * idx] as number;
+        const xi = loop[2 * idx + 1] as number;
+        const a = a0 + da * j;
+        out[2 * j] = (out[2 * j] as number) + a * (xr * wr - xi * wi);
+        out[2 * j + 1] = (out[2 * j + 1] as number) + a * (xr * wi + xi * wr);
+        const nr = wr * cr - wi * ci;
+        wi = wr * ci + wi * cr;
+        wr = nr;
+        if (++idx === len) {
+          idx = 0;
+        }
       }
+      g += count;
     }
   }
 
@@ -429,7 +572,7 @@ export class SceneRenderer {
 
       return;
     }
-    const prog = tx.programme ? this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo') : null;
+    const prog = tx.programme ? this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo', tx.id) : null;
     const track = prog ? prog.mid : this.tracks_.wfm;
     const side = prog && tx.kind === 'wfm-stereo' ? prog.side : null;
     const pilotInj = tx.kind === 'wfm-stereo' ? (tx.pilotInjection ?? tells.pilotInjection) : 0;
@@ -446,6 +589,25 @@ export class SceneRenderer {
     const shift = tells.programmeShift * track.length;
     let p = (c0 * tells.audioRate + shift) % track.length;
     const audioStep = step * tells.audioRate;
+    // A station with a schedule (sim-programme-schedule.ts) plays loop A, loop B and talk breaks by a seeded plan over absolute time
+    const plan = prog && tx.programme && prog.alt && prog.scheduleSeed !== undefined ? prog : null;
+    const trackB = plan?.alt?.mid ?? null;
+    const sideB = plan?.alt && side ? plan.alt.side : null;
+    const trackC = plan?.talk ?? null;
+    const gains0 = plan && tx.programme ? scheduleGains(tx.programme, plan.scheduleSeed as number, c0 / WFM_TRACK_RATE_HZ) : { a: 1, b: 0, c: 0 };
+    const gains1 = plan && tx.programme ? scheduleGains(tx.programme, plan.scheduleSeed as number, (c0 + n * step) / WFM_TRACK_RATE_HZ) : { a: 1, b: 0, c: 0 };
+    const onA = gains0.a > 1e-4 || gains1.a > 1e-4;
+    const onB = trackB !== null && (gains0.b > 1e-4 || gains1.b > 1e-4);
+    const onC = trackC !== null && (gains0.c > 1e-4 || gains1.c > 1e-4);
+    let ga = gains0.a;
+    let gb = gains0.b;
+    let gc = gains0.c;
+    const dga = (gains1.a - gains0.a) / n;
+    const dgb = (gains1.b - gains0.b) / n;
+    const dgc = (gains1.c - gains0.c) / n;
+    const wrapLen = (x: number, len: number): number => ((x % len) + len) % len;
+    let pB = trackB ? wrapLen(c0 * tells.audioRate + wrapLen(tells.programmeShift * 1.618 + 0.3, 1) * trackB.length, trackB.length) : 0;
+    let pC = trackC ? wrapLen(c0 * tells.audioRate + wrapLen(tells.programmeShift * 2.718 + 0.6, 1) * trackC.length, trackC.length) : 0;
     let h = c0 % HISS_LOOP_LENGTH;
     // Pilot phase in cycles: 19 kHz on the station's own clock, so pilot, audio and RDS move together
     const pilotStep = (step * PILOT_HZ) / WFM_TRACK_RATE_HZ;
@@ -454,14 +616,25 @@ export class SceneRenderer {
     const rdsStep = (step * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ;
     let r = rds ? ((c0 * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ) % rds.length : 0;
     for (let j = 0; j < n; j++) {
-      let m = audioScale * (cubicAt(track, p) + hissAmp * linearAt(hiss, h));
+      let v = 0;
+      if (onA) {
+        v += ga * cubicAt(track, p);
+      }
+      if (onB) {
+        v += gb * cubicAt(trackB as Float32Array, pB);
+      }
+      if (onC) {
+        v += gc * cubicAt(trackC as Float32Array, pC);
+      }
+      let m = audioScale * (v + hissAmp * linearAt(hiss, h));
       h += step;
       if (h >= HISS_LOOP_LENGTH) {
         h -= HISS_LOOP_LENGTH;
       }
       if (side) {
         // L-R on the 38 kHz suppressed-carrier subcarrier: sin(2 x pilot phase), locked to the pilot
-        m += audioScale * cubicAt(side, p) * (COS[(((2 * pilot - 0.25 + 2) % 1) * LUT_SIZE) | 0] as number);
+        const sv = (onA ? ga * cubicAt(side, p) : 0) + (onB && sideB ? gb * cubicAt(sideB, pB) : 0);
+        m += audioScale * sv * (COS[(((2 * pilot - 0.25 + 2) % 1) * LUT_SIZE) | 0] as number);
       }
       if (pilotInj > 0) {
         // sin = cos(x - 1/4 cycle)
@@ -494,6 +667,21 @@ export class SceneRenderer {
       if (p >= track.length) {
         p -= track.length;
       }
+      if (trackB) {
+        pB += audioStep;
+        if (pB >= trackB.length) {
+          pB -= trackB.length;
+        }
+      }
+      if (trackC) {
+        pC += audioStep;
+        if (pC >= trackC.length) {
+          pC -= trackC.length;
+        }
+      }
+      ga += dga;
+      gb += dgb;
+      gc += dgc;
     }
     st.phase = phase;
   }

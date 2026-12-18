@@ -11,7 +11,9 @@
  * Receive only: this produces numbers for the simulated receiver and touches no radio.
  */
 import { type RdsStation, rdsBaseband, rdsGroups, stereoLoopQuantum, stereoMultiplex } from '@rftk/signal-synth';
-import { buildStationProgramme, type ProgrammeFormat, type StationProgramme } from './sim-programme-formats';
+import { SANDBOX_SCENE } from './sandbox-scene';
+import { buildStationProgramme, type ProgrammeFormat, type StationProgramme, stationProcessing } from './sim-programme-formats';
+import { unitHash } from './sim-programme-schedule';
 
 /** Rate of the shared broadcast audio track, Hz. */
 export const WFM_TRACK_RATE_HZ = 192_000;
@@ -20,13 +22,18 @@ export const RDS_RATE_HZ = 120_000;
 /** RDS bit rate, Hz (57 kHz / 48). */
 const RDS_BIT_HZ = 1187.5;
 
-/** The format and stereo/mono pairs the sandbox scene uses, built with the tracks. */
-const PRELOADED_PROGRAMMES: readonly (readonly [ProgrammeFormat, boolean])[] = [
-  ['music-hot', true],
-  ['music-soft', true],
-  ['classical', true],
-  ['talk', false],
-];
+/** Length of each station's second loop, s (the first is 12 s; the two never line up within a practical time). */
+const ALT_LOOP_S = 8.4;
+
+/** FNV-1a of a station name, the seed of its programme. */
+function stringSeed(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  }
+
+  return h;
+}
 
 export interface ProgrammeClip {
   samples: Float32Array;
@@ -36,7 +43,7 @@ export interface ProgrammeClip {
 export interface ProgrammeTracks {
   wfm: Float32Array;
   /** A broadcast station's processed programme (mid and side at WFM_TRACK_RATE_HZ), built on first use and kept. */
-  programme(format: ProgrammeFormat, stereo: boolean): StationProgramme;
+  programme(format: ProgrammeFormat, stereo: boolean, variant?: string): StationProgramme;
   nfm: Float32Array;
   nfmRateHz: number;
 }
@@ -114,11 +121,31 @@ export function buildProgrammeTracks(clip: ProgrammeClip, nfmPeriodS: number): P
   }
 
   const cache = new Map<string, StationProgramme>();
-  const programme = (format: ProgrammeFormat, stereo: boolean): StationProgramme => {
-    const key = `${format} ${stereo}`;
+  const programme = (format: ProgrammeFormat, stereo: boolean, variant?: string): StationProgramme => {
+    const key = `${format} ${stereo} ${variant ?? ''}`;
     let p = cache.get(key);
     if (!p) {
-      p = buildStationProgramme(format, audio, rate, WFM_TRACK_RATE_HZ, !stereo);
+      if (variant === undefined) {
+        p = buildStationProgramme(format, audio, rate, WFM_TRACK_RATE_HZ, !stereo);
+      } else {
+        // A named station: its own seed, its own processor setting and stereo width, two loops of different length and a schedule
+        const seed = stringSeed(variant);
+        const proc = stationProcessing(format, seed);
+        p = buildStationProgramme(format, audio, rate, WFM_TRACK_RATE_HZ, !stereo, { seed, preset: proc.preset, width: proc.width });
+        const altSeed = (seed ^ 0x5bd1e995) >>> 0;
+        const alt = buildStationProgramme(format, audio, rate, WFM_TRACK_RATE_HZ, !stereo, {
+          seed: altSeed,
+          seconds: ALT_LOOP_S,
+          preset: proc.preset,
+          width: proc.width,
+          musicKind: format === 'talk' ? 'soft' : undefined,
+        });
+        p.alt = alt;
+        p.scheduleSeed = Math.floor(unitHash(seed, 40, 0) * 1e6);
+        if (format !== 'talk') {
+          p.talk = programme('talk', false).mid;
+        }
+      }
       cache.set(key, p);
     }
 
@@ -126,8 +153,11 @@ export function buildProgrammeTracks(clip: ProgrammeClip, nfmPeriodS: number): P
   };
 
   // The sandbox's formats are built here, once, at load (a few seconds), never inside a block of the running radio
-  for (const [format, stereo] of PRELOADED_PROGRAMMES) {
-    programme(format, stereo);
+  programme('talk', false);
+  for (const tx of SANDBOX_SCENE) {
+    if (tx.programme) {
+      programme(tx.programme, tx.kind === 'wfm-stereo', tx.id);
+    }
   }
 
   return { wfm, programme, nfm: peakNormalise(voice), nfmRateHz: rate };

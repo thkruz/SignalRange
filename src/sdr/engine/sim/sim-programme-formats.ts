@@ -1,0 +1,393 @@
+/**
+ * Programme formats for the simulated broadcast stations: talk (the bulletin recording the project ships, with a
+ * synthesised pad under it), hot music, soft music and classical-like music. The music is synthesised here from seeded
+ * oscillators and noise (nothing recorded, nothing from a real broadcast), as stereo, then run through the broadcast
+ * processor (`broadcast-processor.ts`) once, at load, to give the mid and side tracks the scene generator reads.
+ *
+ * Why formats: a real station's averaged spectrum is set by how its programme is processed and how dense it is. Talk
+ * and classical leave gaps, so those stations legitimately look narrower than a heavily processed music station.
+ */
+import { stereoLoopQuantum } from '@rftk/signal-synth';
+import { type CompressorSettings, type ProcessorPreset, processBroadcast } from './broadcast-processor';
+
+export type ProgrammeFormat = 'talk' | 'music-hot' | 'music-soft' | 'classical';
+
+export const PROGRAMME_FORMATS: readonly ProgrammeFormat[] = ['talk', 'music-hot', 'music-soft', 'classical'];
+
+/** Mid and side parts of one station's composite audio at the track rate, a seamless loop. */
+export interface StationProgramme {
+  mid: Float32Array;
+  side: Float32Array;
+}
+
+const comp = (thresholdDb: number, ratio: number, attackS: number, releaseS: number): CompressorSettings => ({ thresholdDb, ratio, kneeDb: 6, attackS, releaseS });
+
+/** Processor settings per format (see the module comment; these set how full the modulation is). */
+export const FORMAT_PRESETS: Record<ProgrammeFormat, ProcessorPreset> = {
+  'music-hot': { compressor: comp(-34, 10, 0.002, 0.12), targetRms: 0.55, clipDrive: 2.6, lookaheadS: 0.0008 },
+  'music-soft': { compressor: comp(-28, 4, 0.004, 0.35), targetRms: 0.4, clipDrive: 1.6, lookaheadS: 0.0008 },
+  talk: { compressor: comp(-30, 6, 0.003, 0.25), targetRms: 0.38, clipDrive: 1.8, lookaheadS: 0.0008 },
+  classical: { compressor: comp(-22, 1.6, 0.01, 1.2), targetRms: 0.14, clipDrive: 0, lookaheadS: 0.0008 },
+};
+
+/** Seeded generator (mulberry32). */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface Stereo {
+  l: Float32Array;
+  r: Float32Array;
+}
+
+/** Sine table (65536 entries, nearest lookup: quantisation noise about 100 dB down). */
+const SIN_BITS = 16;
+const SIN = new Float32Array(1 << SIN_BITS).map((_, i) => Math.sin((2 * Math.PI * i) / (1 << SIN_BITS)));
+
+const midiHz = (n: number): number => 440 * 2 ** ((n - 69) / 12);
+
+/** Adds `v` at sample i, wrapping (a note that rings past the end of the loop continues at the start). */
+function addWrap(buf: Float32Array, i: number, v: number): void {
+  const k = i % buf.length;
+  buf[k] = (buf[k] as number) + v;
+}
+
+interface Voice {
+  startS: number;
+  durS: number;
+  hz: number;
+  amp: number;
+  /** -1 left, +1 right. */
+  pan: number;
+  harmonics: number;
+  attackS: number;
+  /** Exponential decay time constant, s (Infinity: held to the end, released over `releaseS`). */
+  decayS: number;
+  releaseS?: number;
+  vibratoHz?: number;
+  vibratoCents?: number;
+}
+
+/** Additive saw-ish voice (harmonics 1/h), band-limited below 13 kHz, panned with a constant-power law. */
+function addVoice(out: Stereo, rate: number, v: Voice): void {
+  const nH = Math.max(1, Math.min(v.harmonics, Math.floor(13_000 / v.hz)));
+  const first = Math.floor(v.startS * rate);
+  const total = Math.floor((v.durS + (v.releaseS ?? 0.05)) * rate);
+  const gl = Math.cos(((v.pan + 1) * Math.PI) / 4);
+  const gr = Math.sin(((v.pan + 1) * Math.PI) / 4);
+  const rel = v.releaseS ?? 0.05;
+  let phase = 0;
+  for (let k = 0; k < total; k++) {
+    const t = k / rate;
+    let env = Math.min(1, t / Math.max(1e-4, v.attackS)) * Math.exp(-t / v.decayS);
+    if (t > v.durS) {
+      env *= Math.max(0, 1 - (t - v.durS) / rel);
+    }
+    if (env <= 1e-5) continue;
+    const vib = v.vibratoHz ? 2 ** (((v.vibratoCents ?? 0) * Math.sin(2 * Math.PI * v.vibratoHz * t)) / 1200) : 1;
+    phase += (v.hz * vib) / rate;
+    phase -= Math.floor(phase);
+    let s = 0;
+    for (let h = 1; h <= nH; h++) {
+      const x = h * phase;
+      s += (SIN[((x - Math.floor(x)) * (1 << SIN_BITS)) | 0] as number) / h;
+    }
+    s *= env * v.amp;
+    addWrap(out.l, first + k, s * gl);
+    addWrap(out.r, first + k, s * gr);
+  }
+}
+
+/** A decaying noise burst (drums). `bright` differences the noise (a high-pass) that many times. */
+function addNoiseHit(out: Stereo, rate: number, rand: () => number, startS: number, durS: number, amp: number, bright: number, pan: number, toneHz = 0): void {
+  const first = Math.floor(startS * rate);
+  const total = Math.floor(durS * rate);
+  const gl = Math.cos(((pan + 1) * Math.PI) / 4);
+  const gr = Math.sin(((pan + 1) * Math.PI) / 4);
+  let prev = 0;
+  for (let k = 0; k < total; k++) {
+    const t = k / rate;
+    const env = Math.exp((-5 * t) / durS);
+    let x = rand() * 2 - 1;
+    for (let b = 0; b < bright; b++) {
+      const d = x - prev;
+      prev = x;
+      x = d * 0.7;
+    }
+    if (toneHz > 0) {
+      // Kick: a sine that sweeps down
+      x = Math.sin(2 * Math.PI * toneHz * (0.35 * durS * (1 - Math.exp(-t / (0.35 * durS))) + t * 0.4));
+    }
+    const s = x * env * amp;
+    addWrap(out.l, first + k, s * gl);
+    addWrap(out.r, first + k, s * gr);
+  }
+}
+
+/** Stereo room: a few short decorrelated taps per channel, so that the side signal is not empty. */
+function addAmbience(out: Stereo, rate: number, rand: () => number, amount: number): void {
+  const n = out.l.length;
+  const dl = [Math.round(0.011 * rate), Math.round(0.023 * rate), Math.round(0.041 * rate)];
+  const dr = [Math.round(0.013 * rate), Math.round(0.029 * rate), Math.round(0.047 * rate)];
+  const gl = [0.5, 0.35, 0.25].map((g) => g * amount * (0.8 + 0.4 * rand()));
+  const gr = [0.5, 0.35, 0.25].map((g) => g * amount * (0.8 + 0.4 * rand()));
+  const l0 = out.l.slice();
+  const r0 = out.r.slice();
+  for (let i = 0; i < n; i++) {
+    let a = 0;
+    let b = 0;
+    for (let t = 0; t < 3; t++) {
+      // The two channels hear each other's taps with opposite sign: pure side signal
+      a += (gl[t] as number) * ((l0[(i - (dl[t] as number) + n) % n] as number) - (r0[(i - (dl[t] as number) + n) % n] as number));
+      b += (gr[t] as number) * ((r0[(i - (dr[t] as number) + n) % n] as number) - (l0[(i - (dr[t] as number) + n) % n] as number));
+    }
+    out.l[i] = (out.l[i] as number) + a;
+    out.r[i] = (out.r[i] as number) + b;
+  }
+}
+
+const MINOR = [0, 3, 7, 10, 12, 15];
+const MAJOR = [0, 4, 7, 11, 12, 14];
+
+/**
+ * Seeded stereo music at `rate`, `length` samples. `hot`: four on the floor with snare and hats, bass, chord stabs and a
+ * lead. `soft`: bass, plucked chords and a pad with brushed hats. `classical`: slow string swells and a melody with
+ * wide dynamics, nothing percussive.
+ */
+export function synthMusic(kind: 'hot' | 'soft' | 'classical' | 'pad', rate: number, length: number, seed: number): Stereo {
+  const out: Stereo = { l: new Float32Array(length), r: new Float32Array(length) };
+  const rand = rng(seed);
+  const seconds = length / rate;
+  const beat = 0.5;
+  const scale = rand() < 0.5 ? MINOR : MAJOR;
+  const root = 40 + Math.floor(rand() * 7);
+  const progression = [0, 5, 3, 7];
+  const bars = Math.floor(seconds / (4 * beat));
+  const chordAt = (bar: number): number => root + (progression[bar % 4] as number);
+  if (kind === 'pad' || kind === 'soft') {
+    for (let bar = 0; bar < bars; bar++) {
+      const c = chordAt(bar);
+      for (const [i, iv] of [0, scale === MINOR ? 3 : 4, 7].entries()) {
+        addVoice(out, rate, {
+          startS: bar * 4 * beat,
+          durS: 4 * beat,
+          hz: midiHz(c + 24 + iv),
+          amp: kind === 'pad' ? 0.1 : 0.07,
+          pan: (i - 1) * 0.7,
+          harmonics: 6,
+          attackS: 0.4,
+          decayS: 100,
+          releaseS: 0.6,
+        });
+      }
+    }
+  }
+  if (kind === 'pad') {
+    addAmbience(out, rate, rand, 0.5);
+
+    return out;
+  }
+  if (kind === 'soft') {
+    for (let bar = 0; bar < bars; bar++) {
+      const c = chordAt(bar);
+      addVoice(out, rate, { startS: bar * 4 * beat, durS: 2 * beat, hz: midiHz(c), amp: 0.25, pan: 0, harmonics: 5, attackS: 0.01, decayS: 0.5 });
+      addVoice(out, rate, { startS: bar * 4 * beat + 2 * beat, durS: 2 * beat, hz: midiHz(c + 7), amp: 0.2, pan: 0, harmonics: 5, attackS: 0.01, decayS: 0.5 });
+      for (let q = 0; q < 8; q++) {
+        const note = c + 24 + (scale[Math.floor(rand() * scale.length)] as number);
+        addVoice(out, rate, {
+          startS: bar * 4 * beat + q * 0.25 * beat * 2,
+          durS: 0.3,
+          hz: midiHz(note),
+          amp: 0.09,
+          pan: -0.5 + rand(),
+          harmonics: 4,
+          attackS: 0.005,
+          decayS: 0.25,
+        });
+      }
+      for (let h = 0; h < 8; h++) {
+        addNoiseHit(out, rate, rand, bar * 4 * beat + h * beat * 0.5, 0.09, 0.05, 2, 0.3);
+      }
+    }
+    addAmbience(out, rate, rand, 0.4);
+
+    return out;
+  }
+  if (kind === 'hot') {
+    for (let bar = 0; bar < bars; bar++) {
+      const c = chordAt(bar);
+      for (let b = 0; b < 4; b++) {
+        const t0 = (bar * 4 + b) * beat;
+        addNoiseHit(out, rate, rand, t0, 0.22, 0.9, 0, 0, 110);
+        if (b % 2 === 1) addNoiseHit(out, rate, rand, t0, 0.18, 0.5, 1, 0.1);
+        addNoiseHit(out, rate, rand, t0 + beat / 2, 0.06, 0.14, 3, 0.4);
+        addVoice(out, rate, { startS: t0 + beat / 2, durS: beat * 0.4, hz: midiHz(c), amp: 0.4, pan: 0, harmonics: 10, attackS: 0.005, decayS: 0.3 });
+        if (b % 2 === 0) {
+          for (const [i, iv] of [0, scale === MINOR ? 3 : 4, 7].entries()) {
+            addVoice(out, rate, { startS: t0, durS: beat * 0.7, hz: midiHz(c + 24 + iv), amp: 0.13, pan: (i - 1) * 0.9, harmonics: 12, attackS: 0.005, decayS: 0.4 });
+          }
+        }
+      }
+      for (let q = 0; q < 8; q++) {
+        const note = c + 36 + (scale[Math.floor(rand() * scale.length)] as number);
+        addVoice(out, rate, {
+          startS: bar * 4 * beat + q * beat * 0.5,
+          durS: beat * 0.45,
+          hz: midiHz(note),
+          amp: 0.16,
+          pan: 0.3 * Math.sin(q),
+          harmonics: 14,
+          attackS: 0.01,
+          decayS: 0.5,
+          vibratoHz: 5.5,
+          vibratoCents: 20,
+        });
+      }
+    }
+    addAmbience(out, rate, rand, 0.35);
+
+    return out;
+  }
+  // classical
+  for (let bar = 0; bar < bars; bar++) {
+    const c = chordAt(bar);
+    // A swell of different loudness per bar: wide dynamics
+    const dyn = 0.3 + 0.7 * rand();
+    for (const [i, iv] of [0, scale === MINOR ? 3 : 4, 7, 12].entries()) {
+      addVoice(out, rate, {
+        startS: bar * 4 * beat,
+        durS: 4 * beat,
+        hz: midiHz(c + 12 + iv),
+        amp: 0.12 * dyn,
+        pan: (i - 1.5) * 0.5,
+        harmonics: 9,
+        attackS: 0.9,
+        decayS: 100,
+        releaseS: 1,
+        vibratoHz: 5,
+        vibratoCents: 8,
+      });
+    }
+    if (rand() < 0.7) {
+      const note = c + 36 + (scale[Math.floor(rand() * scale.length)] as number);
+      addVoice(out, rate, {
+        startS: bar * 4 * beat + beat * rand() * 2,
+        durS: 2 * beat,
+        hz: midiHz(note),
+        amp: 0.14 * dyn,
+        pan: 0.4,
+        harmonics: 7,
+        attackS: 0.3,
+        decayS: 100,
+        releaseS: 0.8,
+        vibratoHz: 5.5,
+        vibratoCents: 15,
+      });
+    }
+  }
+  addAmbience(out, rate, rand, 0.45);
+
+  return out;
+}
+
+/** Hann-windowed sinc low-pass taps, unity DC gain, odd length. */
+function sincTaps(cutHz: number, rateHz: number, taps: number): Float64Array {
+  const h = new Float64Array(taps);
+  const m = (taps - 1) / 2;
+  const fc = cutHz / rateHz;
+  let sum = 0;
+  for (let i = 0; i < taps; i++) {
+    const t = i - m;
+    const sinc = t === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * t) / (Math.PI * t);
+    h[i] = sinc * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (taps - 1)));
+    sum += h[i] as number;
+  }
+  for (let i = 0; i < taps; i++) {
+    h[i] = (h[i] as number) / sum;
+  }
+
+  return h;
+}
+
+/**
+ * Upsamples a loop by the integer `up` (circular, zero-phase): a polyphase Hann-windowed sinc, 15 kHz pass, 193 taps at
+ * the output rate. The synthesised music has nothing above 13 kHz, so its first image (at 48 - 13 = 35 kHz) sits about
+ * 60 dB down; the shipped speech clip has little above 15 kHz.
+ */
+export function upsampleLoop(x: Float32Array, up: number, outRateHz: number): Float32Array {
+  const taps = 193;
+  const h = sincTaps(17_500, outRateHz, taps);
+  const m = (taps - 1) / 2;
+  const n = x.length;
+  const out = new Float32Array(n * up);
+  const per = Math.ceil(taps / up);
+  // The loop with `per` samples of its own ends on each side, so that the inner loop needs no wrapping
+  const pad = per + 1;
+  const xp = new Float32Array(n + 2 * pad);
+  for (let i = 0; i < xp.length; i++) {
+    xp[i] = x[(((i - pad) % n) + n) % n] as number;
+  }
+  for (let i = 0; i < n * up; i++) {
+    // Output i = sum over input samples j of x[j] up h[i - j up + m]; j up within m of i
+    const phase = (i + m) % up;
+    const jMax = Math.floor((i + m) / up);
+    let acc = 0;
+    for (let q = 0, k = phase, j = jMax; q < per && k < taps; q++, k += up, j--) {
+      acc += (xp[j + pad] as number) * (h[k] as number);
+    }
+    out[i] = acc * up;
+  }
+
+  return out;
+}
+
+/** Fixed seeds per format, so the same build gives the same samples. */
+const FORMAT_SEED: Record<ProgrammeFormat, number> = { talk: 7101, 'music-hot': 7202, 'music-soft': 7303, classical: 7404 };
+
+/**
+ * Builds one station's processed programme. `speech` is the shipped bulletin clip at `rate` (a whole number of pilot
+ * periods long); `mono` gives a mono programme (a mono station's L and R are the same).
+ */
+export function buildStationProgramme(format: ProgrammeFormat, speech: Float32Array, rate: number, trackRate: number, mono: boolean): StationProgramme {
+  const q = stereoLoopQuantum(rate);
+  let l: Float32Array;
+  let r: Float32Array;
+  if (format === 'talk') {
+    const len = Math.max(q, Math.floor(speech.length / q) * q);
+    const bed = synthMusic('pad', rate, len, FORMAT_SEED.talk);
+    l = new Float32Array(len);
+    r = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const v = (speech[i] ?? 0) * 0.9;
+      l[i] = v + (bed.l[i] as number) * 0.5;
+      r[i] = v + (bed.r[i] as number) * 0.5;
+    }
+  } else {
+    const len = 12 * rate - ((12 * rate) % q);
+    const kind = format === 'music-hot' ? 'hot' : format === 'music-soft' ? 'soft' : 'classical';
+    const m = synthMusic(kind, rate, len, FORMAT_SEED[format]);
+    l = m.l;
+    r = m.r;
+  }
+  if (mono) {
+    for (let i = 0; i < l.length; i++) {
+      const v = 0.5 * ((l[i] as number) + (r[i] as number));
+      l[i] = v;
+      r[i] = v;
+    }
+  }
+  const up = trackRate / rate;
+  const lu = upsampleLoop(l, up, trackRate);
+  const ru = mono ? lu : upsampleLoop(r, up, trackRate);
+
+  return processBroadcast(lu, ru, trackRate, FORMAT_PRESETS[format]);
+}

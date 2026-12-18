@@ -17,6 +17,7 @@
 import type { RdsStation } from '@rftk/signal-synth';
 import { DIGITAL_SIDEBAND_LOOP_LENGTH, DIGITAL_SIDEBAND_MIN_RATE_HZ, digitalSidebandLoop, HISS_LOOP_LENGTH, hissLoop } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
+import type { ProgrammeFormat } from './sim-programme-formats';
 
 /** Antenna-port level of scene amplitude 1.0, dBm. */
 export const SCENE_FULL_SCALE_DBM = 0;
@@ -60,6 +61,12 @@ export interface VirtualTransmitter {
    * carrier, as stations with in-band digital sidebands show. A spectral look-alike only; it carries no data.
    */
   digitalSidebands?: boolean;
+  /**
+   * The station's programme format. A broadcast station with a format carries a processed programme (pre-emphasis,
+   * compression, limiting: `broadcast-processor.ts`) and, when stereo, real L-R content on the 38 kHz subcarrier. Absent: the
+   * raw bulletin recording, mono, as before.
+   */
+  programme?: ProgrammeFormat;
   /** Stereo pilot injection, fraction of the peak deviation (stereo stations). Seeded within the range real stations show when absent. */
   pilotInjection?: number;
   /** RDS for a broadcast station, with its injection (fraction of the peak deviation). */
@@ -145,10 +152,22 @@ function cubicAt(x: Float32Array, p: number): number {
   const L = x.length;
   const i = Math.floor(p);
   const f = p - i;
-  const a0 = x[(i + L - 1) % L] as number;
-  const a1 = x[i % L] as number;
-  const a2 = x[(i + 1) % L] as number;
-  const a3 = x[(i + 2) % L] as number;
+  let a0: number;
+  let a1: number;
+  let a2: number;
+  let a3: number;
+  if (i >= 1 && i + 2 < L) {
+    // Inside the loop (nearly always): no wrapping
+    a0 = x[i - 1] as number;
+    a1 = x[i] as number;
+    a2 = x[i + 1] as number;
+    a3 = x[i + 2] as number;
+  } else {
+    a0 = x[(i + L - 1) % L] as number;
+    a1 = x[i % L] as number;
+    a2 = x[(i + 1) % L] as number;
+    a3 = x[(i + 2) % L] as number;
+  }
 
   return a1 + 0.5 * f * (a2 - a0 + f * (2 * a0 - 5 * a1 + 4 * a2 - a3 + f * (3 * (a1 - a2) + a3 - a0)));
 }
@@ -281,6 +300,10 @@ export class SceneRenderer {
   prepare(rateHz: number): void {
     for (let s = 0; s < this.stations_.length; s++) {
       const st = this.stations_[s] as StationState;
+      if (st.tx.programme) {
+        // The processed programme is built once per format here (at load), never inside a block
+        this.tracks_.programme(st.tx.programme, st.tx.kind === 'wfm-stereo');
+      }
       if (st.tx.digitalSidebands && rateHz >= DIGITAL_SIDEBAND_MIN_RATE_HZ) {
         this.sidebandLoop_(st, s, rateHz);
       }
@@ -406,7 +429,9 @@ export class SceneRenderer {
 
       return;
     }
-    const track = this.tracks_.wfm;
+    const prog = tx.programme ? this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo') : null;
+    const track = prog ? prog.mid : this.tracks_.wfm;
+    const side = prog && tx.kind === 'wfm-stereo' ? prog.side : null;
     const pilotInj = tx.kind === 'wfm-stereo' ? (tx.pilotInjection ?? tells.pilotInjection) : 0;
     const hiss = st.hiss as Float32Array;
     const hissAmp = 10 ** (tells.hissDb / 20);
@@ -433,6 +458,10 @@ export class SceneRenderer {
       h += step;
       if (h >= HISS_LOOP_LENGTH) {
         h -= HISS_LOOP_LENGTH;
+      }
+      if (side) {
+        // L-R on the 38 kHz suppressed-carrier subcarrier: sin(2 x pilot phase), locked to the pilot
+        m += audioScale * cubicAt(side, p) * (COS[(((2 * pilot - 0.25 + 2) % 1) * LUT_SIZE) | 0] as number);
       }
       if (pilotInj > 0) {
         // sin = cos(x - 1/4 cycle)

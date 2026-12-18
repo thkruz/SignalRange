@@ -12,6 +12,10 @@ import type { AudioStats, CostStats, DiscontinuityCause, DspStats, IoContinuity 
 export const USABLE_FRACTION = 0.84;
 /** Views this narrow or narrower keep the hardware centre (and its leftover DC spike) outside the picture. */
 const OFFSET_TUNE_MAX_SPAN_HZ = 500_000;
+/** The centre spike counts as inside a view when it is nearer than this to the view's edge. */
+const SPIKE_GUARD_HZ = 25_000;
+/** Extra room beyond the guard when the offset is chosen, so rounding to a kilohertz cannot bring the spike back in. */
+const SPIKE_MARGIN_HZ = 5_000;
 
 /** Display spans the bench offers beyond the simulated radio's 2 MHz while the engine runs: 4 MHz, then the usable band. */
 export const WIDE_SPAN_STEP_HZ = 4_000_000;
@@ -88,6 +92,9 @@ export function mapSpectrum(dbfs: Float32Array, sampleRateHz: number, viewOffset
  * Hardware centre for a view. A retune breaks the sample stream, so the centre stays where it is while the view fits
  * inside the usable band and the centre spike is not inside a narrow view. Otherwise the view is re-centred, offset by
  * an eighth of the sample rate when the view is narrow so the spike stays out of it, on the side the view came from.
+ * The offset grows when an eighth of the rate would leave the spike at the view's edge (a 500 kHz view at 2 MS/s:
+ * the two choices each put the spike on the other edge and the radio retuned for ever). When no offset both clears
+ * the view and keeps it inside the usable band, the view is centred and the spike is accepted: one stable answer.
  */
 export function chooseCentre(view: { centerHz: number; spanHz: number }, currentHz: number, sampleRateHz: number, usableFraction: number = USABLE_FRACTION): number {
   const half = (sampleRateHz * usableFraction) / 2;
@@ -95,14 +102,17 @@ export function chooseCentre(view: { centerHz: number; spanHz: number }, current
   const hi = view.centerHz + view.spanHz / 2;
   const narrow = view.spanHz <= OFFSET_TUNE_MAX_SPAN_HZ;
   const fits = lo >= currentHz - half && hi <= currentHz + half;
-  const spikeInside = narrow && currentHz >= lo - 25_000 && currentHz <= hi + 25_000;
+  // The offset that keeps the spike clear of a narrow view by more than the guard, and whether the view still fits
+  const offset = Math.max(sampleRateHz / 8, view.spanHz / 2 + SPIKE_GUARD_HZ + SPIKE_MARGIN_HZ);
+  const canOffset = narrow && offset + view.spanHz / 2 <= half;
+  const spikeInside = canOffset && currentHz >= lo - SPIKE_GUARD_HZ && currentHz <= hi + SPIKE_GUARD_HZ;
   if (fits && !spikeInside) {
     return currentHz;
   }
   // Put the spike behind the direction of travel, so tuning on the same way has the most room before the next retune.
   // The view reached the spike from below, or left the band upwards: the operator is tuning up, the centre goes below.
   const tuningUp = fits ? view.centerHz < currentHz : view.centerHz > currentHz;
-  const want = narrow ? view.centerHz + (tuningUp ? -1 : 1) * (sampleRateHz / 8) : view.centerHz;
+  const want = canOffset ? view.centerHz + (tuningUp ? -1 : 1) * offset : view.centerHz;
 
   return Math.round(want / 1000) * 1000;
 }

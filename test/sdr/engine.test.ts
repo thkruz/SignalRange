@@ -109,6 +109,33 @@ describe('chooseCentre', () => {
   it('rounds to a kilohertz', () => {
     expect(chooseCentre({ centerHz: 146_520_250, spanHz: 6e6 }, 100e6, fs) % 1000).toBe(0);
   });
+  it('settles for every span and sample rate a radio offers: a second call never moves the centre again', () => {
+    // A 500 kHz view at 2 MS/s used to alternate between centre + 250 kHz and centre - 250 kHz on every call
+    const spans = [25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
+    const rates = [1e6, 1.5e6, 2e6, 2.048e6, 2.5e6, 3e6, 4e6, 8e6, 10e6, 16e6, 20e6];
+    for (const usable of [0.8, 0.84]) {
+      for (const rate of rates) {
+        for (const spanHz of spans) {
+          for (const start of [96.9e6, 96.9e6 + rate / 8, 96.9e6 - rate / 8, 90e6]) {
+            const view = { centerHz: 96.9e6, spanHz };
+            const first = chooseCentre(view, start, rate, usable);
+            const second = chooseCentre(view, first, rate, usable);
+            expect(second, `rate ${rate} span ${spanHz} from ${start}`).toBe(first);
+          }
+        }
+      }
+    }
+  });
+  it('keeps the spike out of a 500 kHz view at 2 MS/s, with the view inside the usable band', () => {
+    const view = { centerHz: 96.9e6, spanHz: 500_000 };
+    const c = chooseCentre(view, 96.9e6, 2e6, 0.8);
+    expect(Math.abs(c - 96.9e6)).toBeGreaterThan(250_000 + 25_000);
+    expect(Math.abs(c - 96.9e6) + 250_000).toBeLessThanOrEqual(0.8e6);
+  });
+  it('centres the view and accepts the spike when no offset fits', () => {
+    // 500 kHz of view in 1 MS/s: 800 kHz usable, so no offset clears the view and keeps it inside
+    expect(chooseCentre({ centerHz: 96.9e6, spanHz: 500_000 }, 90e6, 1e6, 0.8)).toBe(96.9e6);
+  });
 });
 
 describe('wideSpans', () => {

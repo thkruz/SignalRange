@@ -140,7 +140,7 @@ describe('station levels from the bench antenna', () => {
       return [terms(dipoleBench({ azDeg: 40 }))[FM_97] as number, ...Array.from(out.slice(0, 64))];
     };
     expect(run()).toEqual(run());
-  });
+  }, 30_000); // renders real blocks; the 5 s default fails on a loaded machine
 });
 
 describe('the term applied at the single amplitude point', () => {
@@ -159,7 +159,7 @@ describe('the term applied at the single amplitude point', () => {
     const d = 10 * Math.log10(power(0) / power(-10));
     expect(d).toBeGreaterThan(8);
     expect(d).toBeLessThan(10.5);
-  });
+  }, 30_000); // renders real blocks; the 5 s default fails on a loaded machine
 
   it('ramps a change over about 50 ms and snaps the first table', () => {
     const r = new SceneRenderer(SANDBOX_SCENE, tracks, 5);

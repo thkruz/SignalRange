@@ -4,6 +4,7 @@
  * are unsigned 8-bit (cu8).
  */
 
+import { type BiasTeeStatus, biasTeeStatusOf } from '@app/sdr/engine/bias-tee';
 import { capabilitiesFor, clampTuning, nearestTunerGainDb, radioIdentity } from '@app/sdr/engine/radio-kinds';
 import type { UsbDeviceLike } from '@rftk/iq-hackrf';
 import { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
@@ -48,6 +49,11 @@ export class RtlsdrRadio implements RealRadio {
 
   get centerHz(): number {
     return this.centerHz_;
+  }
+
+  /** What the driver read from the antenna-power register at the last start */
+  get biasTee(): BiasTeeStatus | null {
+    return biasTeeStatusOf(this.source_.info.hardware);
   }
 
   async start(onBlock: (b: IqBlock) => void, onError: (message: string) => void): Promise<void> {

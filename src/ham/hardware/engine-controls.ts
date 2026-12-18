@@ -9,6 +9,7 @@
  */
 
 import { decodeAudioFile } from '@app/sdr/engine/audio-decode';
+import { biasTeeNote, plainStartError } from '@app/sdr/engine/bias-tee';
 import { type EngineDiagnostics, type SdrEngine, webUsbAvailable } from '@app/sdr/engine/engine-client';
 import { LNA_GAIN, VGA_GAIN } from '@app/sdr/engine/gains';
 import { SCENE_AUDIO_RATE_HZ, type SceneTransmitter } from '@app/sdr/engine/protocol';
@@ -122,13 +123,15 @@ function statusText(d: EngineDiagnostics): string {
     case 'lost':
       return `The radio stopped answering (${d.message || 'unplugged'}). Plug it back in: reception restarts by itself.`;
     case 'error':
-      return d.message || 'The wideband receiver stopped.';
+      return plainStartError(d.message) || 'The wideband receiver stopped.';
     default: {
       const firmware = d.info?.firmware ? `, firmware ${d.info.firmware}` : '';
       // 8 MS/s for the HackRF, 2 MS/s for an RTL-SDR
       const rate = String(Number(((d.info?.sampleRateHz ?? 0) / 1e6).toFixed(3)));
 
-      return `${d.info?.label ?? 'Radio'}${firmware}. Receiving only, uncalibrated. Centre ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. ${d.audioOn ? 'Audio from this receiver.' : 'Audio off.'}`;
+      const note = biasTeeNote(d.info ? { biasTeeObserved: d.info.biasTeeObserved ?? 'unknown', biasTeeForcedOff: d.info.biasTeeForcedOff ?? 'not-checked' } : null);
+
+      return `${d.info?.label ?? 'Radio'}${firmware}. Receiving only, uncalibrated. Centre ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. ${d.audioOn ? 'Audio from this receiver.' : 'Audio off.'}${note ? ` ${note}` : ''}`;
     }
   }
 }
@@ -449,8 +452,10 @@ export function buildEngineControls(
     el.dataset.recoveries = String(d.recoveries);
     if (d.state === 'error' && d.message && d.message !== lastSaid) {
       lastSaid = d.message;
-      o.say(d.message, 'warning');
+      o.say(plainStartError(d.message), 'warning');
     }
+    // The driver's own words stay on the element for the diagnostics and the log
+    status.dataset.rawMessage = d.state === 'error' ? d.message : '';
     const text = statusText(d);
     if (status.textContent !== text) {
       status.textContent = text;

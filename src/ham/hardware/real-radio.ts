@@ -4,6 +4,7 @@
  * tests and on machines with no hardware. Receive only: nothing here can make a radio transmit.
  */
 
+import type { BiasTeeStatus } from '@app/sdr/engine/bias-tee';
 import type { IqWireFormat } from './receiver-dsp';
 
 export interface IqBlock {
@@ -36,6 +37,8 @@ export interface RealRadio {
   readonly centerHz: number;
   /** False for a recording: its centre frequency is whatever was recorded */
   readonly retunable: boolean;
+  /** RTL-SDR only: antenna power (bias tee) as the driver found it at start; null before a start or on other radios */
+  readonly biasTee?: BiasTeeStatus | null;
   start(onBlock: (b: IqBlock) => void, onError: (message: string) => void): Promise<void>;
   retune(centerHz: number): Promise<void>;
   setGain(g: RealRadioGain): Promise<void>;

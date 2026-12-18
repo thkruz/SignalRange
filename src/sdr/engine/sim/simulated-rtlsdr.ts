@@ -107,7 +107,16 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       label: SIM_RADIO_LABEL,
       centerFrequencyKnown: true,
       calibration: { state: 'uncalibrated' },
-      hardware: { tuner: 'r820t', tunerGainDb: this.gain_, appliedGainDb: this.frontend_.gainDb, simulated: true, seed: this.opts_.seed },
+      hardware: {
+        tuner: 'r820t',
+        tunerGainDb: this.gain_,
+        appliedGainDb: this.frontend_.gainDb,
+        simulated: true,
+        seed: this.opts_.seed,
+        // A modelled radio with its bias tee off: nothing to switch
+        biasTeeObserved: 'off',
+        biasTeeForcedOff: 'not-needed',
+      },
       capabilities: { live: true, seekable: false, retunable: true, finite: false, exactLossCounts: false },
       provenance: { kind: 'synthetic', meta: { model: 'rtlsdr-blog-v3', profile: RTLSDR_BLOG_V3.id } },
     };

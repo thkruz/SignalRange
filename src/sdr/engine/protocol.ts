@@ -15,6 +15,7 @@
  * Receive only. Nothing here can make a radio transmit.
  */
 import type { DemodMode } from '@rftk/demod';
+import type { BiasTeeForcedOff, BiasTeeObserved } from './bias-tee';
 import type { ProgrammeTracks } from './sim/sim-programme';
 import type { VirtualTransmitter } from './sim/sim-scene';
 
@@ -181,6 +182,10 @@ export interface SourceInfo {
   label: string;
   board?: string;
   firmware?: string;
+  /** RTL-SDR only: what the driver read from the antenna-power (bias tee) register at start */
+  biasTeeObserved?: BiasTeeObserved;
+  /** RTL-SDR only: the outcome of the driver's check that antenna power is off */
+  biasTeeForcedOff?: BiasTeeForcedOff;
   sampleRateHz: number;
   centerFrequencyHz: number;
 }

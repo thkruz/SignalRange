@@ -78,6 +78,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       calibration: RTLSDR_V3_FM897_RELATIVE_CALIBRATION,
     });
     this.scene_ = new SceneRenderer(opts_.scene, opts_.tracks, opts_.seed);
+    this.scene_.prepare(this.rate_);
     this.sceneBuf_ = new Float32Array(2 * this.blockSamples_);
     this.done_ = new Promise<void>((r) => {
       this.resolveDone_ = r;

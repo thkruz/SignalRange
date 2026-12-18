@@ -166,6 +166,29 @@ const MINOR = [0, 3, 7, 10, 12, 15];
 const MAJOR = [0, 4, 7, 11, 12, 14];
 
 /**
+ * Start and length of each bar, seconds: the bar length follows a seeded random walk of up to about +-6 percent around the
+ * nominal four beats (tempo drift and push and pull, as played music has), scaled so the bars fill exactly bars x 4 x beat.
+ */
+export function barTimes(bars: number, beat: number, rand: () => number): { start: number[]; len: number[] } {
+  const raw: number[] = [];
+  let w = 0;
+  for (let i = 0; i < bars; i++) {
+    w = Math.max(-0.06, Math.min(0.06, 0.6 * w + 0.045 * (rand() - 0.5) * 2));
+    raw.push(1 + w);
+  }
+  const k = bars / raw.reduce((a, b) => a + b, 0);
+  const len = raw.map((x) => x * k * 4 * beat);
+  const start: number[] = [];
+  let t = 0;
+  for (const l of len) {
+    start.push(t);
+    t += l;
+  }
+
+  return { start, len };
+}
+
+/**
  * Seeded stereo music at `rate`, `length` samples. `hot`: four on the floor with snare and hats, bass, chord stabs and a
  * lead. `soft`: bass, plucked chords and a pad with brushed hats. `classical`: slow string swells and a melody with
  * wide dynamics, nothing percussive.
@@ -186,15 +209,24 @@ export function synthMusic(
   const progression = opts.progression ?? [0, 5, 3, 7];
   const bars = Math.floor(seconds / (4 * beat));
   const chordAt = (bar: number): number => root + (progression[bar % progression.length] as number);
+  // Where each bar starts: the tempo drifts (a seeded walk, a few percent either way, never a click track), the bars always fill the loop
+  const bt = barTimes(bars, beat, rand);
+  const barStart = (bar: number): number => bt.start[bar] as number;
+  const barBeat = (bar: number): number => (bt.len[bar] as number) / 4;
+  // Sections: density (0 sparse, 1 full) changes every two bars, and every bar has its own level (automation, about 3 dB)
+  const density = Array.from({ length: Math.ceil(bars / 2) }, () => 0.3 + 0.7 * rand() ** 0.7);
+  const barGain = Array.from({ length: bars }, () => 0.7 + 0.3 * rand());
+  const densityAt = (bar: number): number => density[Math.floor(bar / 2)] as number;
   if (kind === 'pad' || kind === 'soft') {
     for (let bar = 0; bar < bars; bar++) {
       const c = chordAt(bar);
+      const g = barGain[bar] as number;
       for (const [i, iv] of [0, scale === MINOR ? 3 : 4, 7].entries()) {
         addVoice(out, rate, {
-          startS: bar * 4 * beat,
-          durS: 4 * beat,
+          startS: barStart(bar),
+          durS: 4 * barBeat(bar),
           hz: midiHz(c + 24 + iv),
-          amp: kind === 'pad' ? 0.1 : 0.07,
+          amp: (kind === 'pad' ? 0.1 : 0.07) * g,
           pan: (i - 1) * 0.7,
           harmonics: 6,
           attackS: 0.4,
@@ -212,23 +244,41 @@ export function synthMusic(
   if (kind === 'soft') {
     for (let bar = 0; bar < bars; bar++) {
       const c = chordAt(bar);
-      addVoice(out, rate, { startS: bar * 4 * beat, durS: 2 * beat, hz: midiHz(c), amp: 0.25, pan: 0, harmonics: 5, attackS: 0.01, decayS: 0.5 });
-      addVoice(out, rate, { startS: bar * 4 * beat + 2 * beat, durS: 2 * beat, hz: midiHz(c + 7), amp: 0.2, pan: 0, harmonics: 5, attackS: 0.01, decayS: 0.5 });
+      const g = barGain[bar] as number;
+      const d = densityAt(bar);
+      const bb = barBeat(bar);
+      const t0 = barStart(bar);
+      // The bass pattern changes from bar to bar: some bars rest on the second note, some add a pick-up
+      if (rand() < 0.9) addVoice(out, rate, { startS: t0 + 0.012 * (rand() - 0.5), durS: 2 * bb, hz: midiHz(c), amp: 0.25 * g, pan: 0, harmonics: 5, attackS: 0.01, decayS: 0.5 });
+      if (rand() < 0.4 + 0.5 * d)
+        addVoice(out, rate, {
+          startS: t0 + 2 * bb + 0.012 * (rand() - 0.5),
+          durS: 2 * bb,
+          hz: midiHz(c + (rand() < 0.5 ? 7 : 5)),
+          amp: 0.2 * g,
+          pan: 0,
+          harmonics: 5,
+          attackS: 0.01,
+          decayS: 0.5,
+        });
+      if (rand() < 0.3) addVoice(out, rate, { startS: t0 + 3.5 * bb, durS: 0.5 * bb, hz: midiHz(c + 12), amp: 0.14 * g, pan: 0, harmonics: 5, attackS: 0.01, decayS: 0.3 });
       for (let q = 0; q < 8; q++) {
+        if (rand() > 0.35 + 0.65 * d) continue;
         const note = c + 24 + (scale[Math.floor(rand() * scale.length)] as number);
         addVoice(out, rate, {
-          startS: bar * 4 * beat + q * 0.25 * beat * 2,
-          durS: 0.3,
+          startS: t0 + q * 0.5 * bb + 0.02 * (rand() - 0.5),
+          durS: 0.15 + 0.3 * rand(),
           hz: midiHz(note),
-          amp: 0.09,
+          amp: (0.05 + 0.07 * rand()) * g,
           pan: -0.5 + rand(),
           harmonics: 4,
           attackS: 0.005,
-          decayS: 0.25,
+          decayS: 0.15 + 0.2 * rand(),
         });
       }
       for (let h = 0; h < 8; h++) {
-        addNoiseHit(out, rate, rand, bar * 4 * beat + h * beat * 0.5, 0.09, 0.05, 2, 0.3);
+        if (rand() < 0.25 * (1 - d)) continue;
+        addNoiseHit(out, rate, rand, t0 + h * bb * 0.5 + 0.01 * (rand() - 0.5), 0.05 + 0.08 * rand(), (0.025 + 0.05 * rand()) * g, 2, 0.3);
       }
     }
     addAmbience(out, rate, rand, 0.4);
@@ -236,31 +286,76 @@ export function synthMusic(
     return out;
   }
   if (kind === 'hot') {
+    // Kick patterns on sixteenth slots (four on the floor, drop-outs, syncopation, half time)
+    const KICKS: readonly (readonly number[])[] = [
+      [0, 4, 8, 12],
+      [0, 4, 8, 12],
+      [0, 4, 8, 11, 12],
+      [0, 3, 8, 12],
+      [0, 6, 8, 12, 14],
+      [0, 8, 10],
+      [0, 4, 7, 8, 12],
+    ];
     for (let bar = 0; bar < bars; bar++) {
       const c = chordAt(bar);
-      for (let b = 0; b < 4; b++) {
-        const t0 = (bar * 4 + b) * beat;
-        addNoiseHit(out, rate, rand, t0, 0.22, 0.9, 0, 0, 110);
-        if (b % 2 === 1) addNoiseHit(out, rate, rand, t0, 0.18, 0.5, 1, 0.1);
-        addNoiseHit(out, rate, rand, t0 + beat / 2, 0.06, 0.14, 3, 0.4);
-        addVoice(out, rate, { startS: t0 + beat / 2, durS: beat * 0.4, hz: midiHz(c), amp: 0.4, pan: 0, harmonics: 10, attackS: 0.005, decayS: 0.3 });
-        if (b % 2 === 0) {
+      const g = barGain[bar] as number;
+      const d = densityAt(bar);
+      const bb = barBeat(bar);
+      const t0 = barStart(bar);
+      const sx = bb / 4;
+      // A break: no drums for a bar now and then, more often in the sparse sections
+      const drums = rand() > 0.28 * (1 - d);
+      const kicks = KICKS[Math.floor(rand() * KICKS.length)] as readonly number[];
+      for (let k = 0; k < 16; k++) {
+        const slotT = t0 + k * sx + 0.016 * (rand() - 0.5);
+        if (drums && kicks.includes(k) && rand() > 0.07) addNoiseHit(out, rate, rand, slotT, 0.16 + 0.1 * rand(), (0.55 + 0.45 * rand()) * g, 0, 0, 100 + 20 * rand());
+        if (drums && (k === 4 || k === 12) && rand() > 0.12) addNoiseHit(out, rate, rand, slotT, 0.12 + 0.12 * rand(), (0.35 + 0.25 * rand()) * g, 1, 0.1);
+        if (drums && (k === 7 || k === 15) && rand() < 0.2 * d) addNoiseHit(out, rate, rand, slotT, 0.06, 0.18 * g, 1, -0.1);
+        const hatP = d > 0.65 ? 0.9 : k % 2 === 0 ? 0.8 : 0.25;
+        if (drums && rand() < hatP * (0.4 + 0.6 * d)) addNoiseHit(out, rate, rand, slotT, 0.03 + 0.05 * rand(), (0.06 + 0.12 * rand()) * g, 3, 0.4);
+        // Bass and chord stabs on varied slots
+        if (k % 2 === 1 && rand() < 0.35 + 0.5 * d)
+          addVoice(out, rate, {
+            startS: slotT,
+            durS: sx * (1 + rand()),
+            hz: midiHz(c + (rand() < 0.75 ? 0 : 7)),
+            amp: 0.4 * g,
+            pan: 0,
+            harmonics: 10,
+            attackS: 0.005,
+            decayS: 0.25 + 0.2 * rand(),
+          });
+        if (k % 4 === 0 && rand() < 0.3 + 0.7 * d) {
           for (const [i, iv] of [0, scale === MINOR ? 3 : 4, 7].entries()) {
-            addVoice(out, rate, { startS: t0, durS: beat * 0.7, hz: midiHz(c + 24 + iv), amp: 0.13, pan: (i - 1) * 0.9, harmonics: 12, attackS: 0.005, decayS: 0.4 });
+            addVoice(out, rate, {
+              startS: slotT,
+              durS: bb * (0.4 + 0.5 * rand()),
+              hz: midiHz(c + 24 + iv),
+              amp: 0.13 * g,
+              pan: (i - 1) * 0.9,
+              harmonics: 12,
+              attackS: 0.005,
+              decayS: 0.4,
+            });
           }
         }
       }
+      // A fill in the last beat of every fourth bar (a snare roll that grows), sometimes a crash
+      if (bar % 4 === 3 && rand() < 0.75) {
+        for (let k = 0; k < 8; k++) addNoiseHit(out, rate, rand, t0 + 3 * bb + (k * bb) / 8, 0.08, (0.2 + 0.07 * k) * g, 1, -0.1 + 0.05 * k);
+      }
       for (let q = 0; q < 8; q++) {
+        if (rand() > 0.2 + 0.8 * d) continue;
         const note = c + 36 + (scale[Math.floor(rand() * scale.length)] as number);
         addVoice(out, rate, {
-          startS: bar * 4 * beat + q * beat * 0.5,
-          durS: beat * 0.45,
+          startS: t0 + q * bb * 0.5 + 0.02 * (rand() - 0.5),
+          durS: bb * (0.25 + 0.6 * rand()),
           hz: midiHz(note),
-          amp: 0.16,
+          amp: (0.1 + 0.1 * rand()) * g,
           pan: 0.3 * Math.sin(q),
           harmonics: 14,
           attackS: 0.01,
-          decayS: 0.5,
+          decayS: 0.3 + 0.4 * rand(),
           vibratoHz: 5.5,
           vibratoCents: 20,
         });
@@ -447,12 +542,13 @@ export function buildStationProgramme(format: ProgrammeFormat, speech: Float32Ar
       r[i] = v + (bed.r[i] as number) * 0.5;
     }
   } else {
-    const seconds = opts.seconds ?? 12;
+    const seconds = opts.seconds ?? 16;
     const len = Math.floor(seconds * rate) - (Math.floor(seconds * rate) % q);
     const kind = opts.musicKind ?? (format === 'music-hot' ? 'hot' : format === 'music-soft' ? 'soft' : 'classical');
     // With a seeded variant the tempo (whole bars in the loop, so the loop stays seamless) and the chord order are drawn too
     const varied = opts.seed !== undefined;
-    const bars = varied ? 4 + Math.floor(unitHash(seed, 31, 0) * 4) : 6;
+    // Whole bars at a seeded tempo of 92 to 150 beats per minute (the loop length is fixed, so the bar count follows)
+    const bars = varied ? Math.max(3, Math.round(seconds / (4 * (0.4 + 0.25 * unitHash(seed, 31, 0))))) : 6;
     const beatS = varied ? (len / rate / (4 * bars)) * (1 - 1e-9) : 0.5;
     const progression = varied ? (PROGRESSIONS[Math.floor(unitHash(seed, 32, 0) * PROGRESSIONS.length)] as readonly number[]) : undefined;
     const m = synthMusic(kind, rate, len, seed, { beatS, ...(progression ? { progression } : {}) });

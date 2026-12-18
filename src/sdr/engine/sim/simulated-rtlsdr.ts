@@ -40,6 +40,10 @@ export interface SimulatedRtlsdrOptions {
   clip?: 'single-tone' | 'broadband';
   /** Adds the antenna-port external noise and the seeded weak signals (sim-ambient.ts). Default on; the scene tests that need an empty band switch it off. */
   ambient?: boolean;
+  /** Start of this listening session, any integer (the worker passes the wall clock in seconds; tests pass a fixed value). Moves every station's programme position. Absent or 0: none. */
+  sessionStart?: number;
+  /** Multipath on the broadcast stations (sim-multipath.ts). Default on; a level-prediction test switches it off because the channel fades the carrier. */
+  multipath?: boolean;
   scene: readonly VirtualTransmitter[];
   tracks: ProgrammeTracks;
   /** Milliseconds from a fixed point; replaced in tests. */
@@ -85,7 +89,11 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       clip: opts_.clip ?? 'broadband',
       reference: { kind: 'dbm', fullScaleDbm: SCENE_FULL_SCALE_DBM },
     });
-    this.scene_ = new SceneRenderer(opts_.scene, opts_.tracks, opts_.seed, { ambient: opts_.ambient !== false });
+    this.scene_ = new SceneRenderer(opts_.scene, opts_.tracks, opts_.seed, {
+      ambient: opts_.ambient !== false,
+      session: opts_.sessionStart ?? 0,
+      multipath: opts_.multipath !== false,
+    });
     this.scene_.prepare(this.rate_);
     this.sceneBuf_ = new Float32Array(2 * this.blockSamples_);
     this.done_ = new Promise<void>((r) => {
@@ -138,6 +146,15 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     return this.next_;
   }
 
+  /** Programme build time not yet taken off the real-time clock, ms. */
+  private buildMs_ = 0;
+
+  /** Total ms spent building programmes while rendering (first picture and retunes). */
+  get programmeBuildMs(): number {
+    return this.builtTotalMs_;
+  }
+  private builtTotalMs_ = 0;
+
   private gainDb_(): number {
     return this.gain_ === 'auto' ? SIM_AUTO_GAIN_DB : this.gain_;
   }
@@ -154,9 +171,13 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     const t2 = this.now_();
     this.lastRailBytes = this.frontend_.stats.railBytes;
     this.cost.blocks++;
-    this.cost.lastSceneMs = t1 - t0;
+    // A programme built for a station that just came into the band is load, not render cost; the clock is moved by it
+    const built = this.scene_.consumeBuildMs();
+    this.buildMs_ += built;
+    this.builtTotalMs_ += built;
+    this.cost.lastSceneMs = t1 - t0 - built;
     this.cost.lastFrontendMs = t2 - t1;
-    this.cost.sceneMs += t1 - t0;
+    this.cost.sceneMs += t1 - t0 - built;
     this.cost.frontendMs += t2 - t1;
     const events = this.pending_;
     this.pending_ = [];
@@ -175,7 +196,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     }
     this.running_ = true;
     const periodMs = (this.blockSamples_ / this.rate_) * 1000;
-    const t0 = this.now_();
+    let t0 = this.now_();
     let made = 0;
     const tick = (): void => {
       if (!this.running_) {
@@ -194,6 +215,11 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       while (made < due && this.running_) {
         const frame = this.renderBlock();
         made++;
+        if (this.buildMs_ > 0) {
+          // The block was late only because a programme was built: no samples are lost for it
+          t0 += this.buildMs_;
+          this.buildMs_ = 0;
+        }
         if (sink.pressure === 'full') {
           this.stats.samplesLost += BigInt(frame.count);
         }

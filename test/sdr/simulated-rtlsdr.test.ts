@@ -54,8 +54,18 @@ beforeAll(async () => {
   backend = await WasmBackend.load('wasm-simd', new Uint8Array(readFileSync(resolve(dir, a.file))), { expectedSha256: a.sha256 });
 }, 60_000);
 
-const radio = (centreHz: number, gain: number | 'auto' = 19.7, ambient = true): SimulatedRtlsdrSource =>
-  new SimulatedRtlsdrSource({ centerFrequencyHz: centreHz, sampleRateHz: FS, tunerGainDb: gain, transferBytes: SAMPLES * 2, seed: SEED, scene: PORT_SCENE, tracks, ambient });
+const radio = (centreHz: number, gain: number | 'auto' = 19.7, ambient = true, multipath = true): SimulatedRtlsdrSource =>
+  new SimulatedRtlsdrSource({
+    centerFrequencyHz: centreHz,
+    sampleRateHz: FS,
+    tunerGainDb: gain,
+    transferBytes: SAMPLES * 2,
+    seed: SEED,
+    scene: PORT_SCENE,
+    tracks,
+    ambient,
+    multipath,
+  });
 
 /** Runs blocks of the simulated radio through DspCore, as the DSP worker does with cu8 from the dongle. */
 function throughEngine(src: SimulatedRtlsdrSource, blocks: number, vfoHz: number | null) {
@@ -187,7 +197,8 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
   it('shows a station in the engine spectrum at its frequency (plus its seeded offset) and at the level the front end predicts', () => {
     const { tx, tells } = station('fm-97.3');
     const centre = 97.5e6;
-    const src = radio(centre);
+    // Level prediction is a link-budget check: the channel (multipath) fades the carrier on purpose, so it is off here
+    const src = radio(centre, 19.7, true, false);
     const { spectra, stats } = throughEngine(src, 12, tx.frequencyHz);
     const last = spectra[spectra.length - 1];
     const n = last.dbfs.length;

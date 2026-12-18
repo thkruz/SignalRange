@@ -15,6 +15,7 @@
  * Receive only: these numbers feed the simulated receiver and nothing else.
  */
 import type { RdsStation } from '@rftk/signal-synth';
+import { DIGITAL_SIDEBAND_LOOP_LENGTH, DIGITAL_SIDEBAND_MIN_RATE_HZ, digitalSidebandLoop, HISS_LOOP_LENGTH, hissLoop } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
 
 /** Antenna-port level of scene amplitude 1.0, dBm. */
@@ -36,7 +37,12 @@ export interface VirtualTransmitter {
   deviationHz: number;
   /** Where in the programme loop this station starts, seconds. */
   programmeOffsetS: number;
-  /** Stereo pilot injection, fraction of the peak deviation (stereo stations). */
+  /**
+   * The station carries a digital sideband look-alike: a flat noise-like pedestal 110 to 190 kHz either side of the
+   * carrier, as stations with in-band digital sidebands show. A spectral look-alike only; it carries no data.
+   */
+  digitalSidebands?: boolean;
+  /** Stereo pilot injection, fraction of the peak deviation (stereo stations). Seeded within the range real stations show when absent. */
   pilotInjection?: number;
   /** RDS for a broadcast station, with its injection (fraction of the peak deviation). */
   rds?: { station: RdsStation; injection: number };
@@ -47,6 +53,17 @@ export interface TransmitterTells {
   carrierOffsetHz: number;
   /** Stereo generator (and audio) clock error, ppm: the pilot sits at 19 kHz x (1 + ppm 1e-6). */
   clockPpm: number;
+  /** Stereo pilot injection (fraction of the peak deviation): 8.5 to 9.6 percent, the range measured on broadcast stations. */
+  pilotInjection: number;
+  /** Playback-rate error of the programme against the recording, ratio about 1 (a few percent either way). */
+  audioRate: number;
+  /** Where in the programme loop the station starts, as a fraction of the loop. */
+  programmeShift: number;
+  /** Studio hiss, rms relative to the programme peak, dB (pre-emphasised, 15 kHz band-limited). */
+  hissDb: number;
+  /** Power of the lower and upper digital sideband look-alike band relative to the carrier, dBc (when the station has one). */
+  sidebandLowerDbc: number;
+  sidebandUpperDbc: number;
   /** Level variation: sum of sinusoids, dB amplitude, period s, phase rad. */
   wobble: { ampDb: number; periodS: number; phaseRad: number }[];
 }
@@ -74,7 +91,18 @@ export function tellsFor(seed: number, index: number): TransmitterTells {
     { ampDb: span(16, 0.1, 0.18), periodS: span(17, 40, 90), phaseRad: span(18, 0, 2 * Math.PI) },
   ];
 
-  return { carrierOffsetHz: sign(1) * span(2, 15, 90), clockPpm: sign(3) * span(4, 1, 9), wobble };
+  return {
+    carrierOffsetHz: sign(1) * span(2, 15, 90),
+    clockPpm: sign(3) * span(4, 1, 9),
+    pilotInjection: span(20, 0.085, 0.0955),
+    audioRate: 1 + sign(21) * span(22, 0.005, 0.03),
+    programmeShift: span(23, 0, 1),
+    hissDb: -span(24, 48, 56),
+    // Typical of measured broadcast stations: about -16 to -20 dBc per band
+    sidebandLowerDbc: -span(25, 16, 20),
+    sidebandUpperDbc: -span(26, 16, 20),
+    wobble,
+  };
 }
 
 /** Level offset of a transmitter at time t, dB. */
@@ -107,15 +135,47 @@ function cubicAt(x: Float32Array, p: number): number {
   return a1 + 0.5 * f * (a2 - a0 + f * (2 * a0 - 5 * a1 + 4 * a2 - a3 + f * (3 * (a1 - a2) + a3 - a0)));
 }
 
+/** Linear interpolation in a looped track (p in [0, length)); enough for hiss, whose images sit about 40 dB down. */
+function linearAt(x: Float32Array, p: number): number {
+  const i = Math.floor(p);
+  const f = p - i;
+  const a = x[i] as number;
+  const b = x[i + 1 === x.length ? 0 : i + 1] as number;
+
+  return a + f * (b - a);
+}
+
 interface StationState {
   tx: VirtualTransmitter;
   tells: TransmitterTells;
   rdsLoop: Float32Array | null;
+  /** Studio hiss loop (broadcast stations). */
+  hiss: Float32Array | null;
+  /** Digital sideband look-alike loops by sample rate, built when first needed. */
+  sidebands: Map<number, Float32Array>;
   /** Carrier phase, cycles. */
   phase: number;
   /** True when this station was rendered in the previous block. */
   live: boolean;
 }
+
+// Noise loops are expensive to build and depend only on the seed, the station and the rate: share them
+const loopCache = new Map<string, Float32Array>();
+function cachedLoop(key: string, make: () => Float32Array): Float32Array {
+  let v = loopCache.get(key);
+  if (!v) {
+    if (loopCache.size >= 24) {
+      loopCache.clear();
+    }
+    v = make();
+    loopCache.set(key, v);
+  }
+
+  return v;
+}
+const cachedHiss = (seed: number, index: number): Float32Array => cachedLoop(`hiss ${seed} ${index}`, () => hissLoop(WFM_TRACK_RATE_HZ, hash32(seed, index, 51)));
+const cachedSideband = (seed: number, index: number, rateHz: number, lowerDbc: number, upperDbc: number): Float32Array =>
+  cachedLoop(`sb ${seed} ${index} ${rateHz} ${lowerDbc} ${upperDbc}`, () => digitalSidebandLoop(rateHz, hash32(seed, index, 52), lowerDbc, upperDbc));
 
 /** Renders a list of virtual transmitters as complex baseband around a tuned centre. */
 export class SceneRenderer {
@@ -130,9 +190,31 @@ export class SceneRenderer {
       tx,
       tells: tellsFor(seed_, i),
       rdsLoop: tx.rds ? buildRdsLoop(tx.rds.station, tx.rds.injection) : null,
+      hiss: tx.kind === 'nfm' ? null : cachedHiss(seed_, i),
+      sidebands: new Map(),
       phase: 0,
       live: false,
     }));
+  }
+
+  /** Builds what a block at `rateHz` needs ahead of time, so the first block does not stall. */
+  prepare(rateHz: number): void {
+    for (let s = 0; s < this.stations_.length; s++) {
+      const st = this.stations_[s] as StationState;
+      if (st.tx.digitalSidebands && rateHz >= DIGITAL_SIDEBAND_MIN_RATE_HZ) {
+        this.sidebandLoop_(st, s, rateHz);
+      }
+    }
+  }
+
+  private sidebandLoop_(st: StationState, index: number, rateHz: number): Float32Array {
+    let loop = st.sidebands.get(rateHz);
+    if (!loop) {
+      loop = cachedSideband(this.seed_, index, rateHz, st.tells.sidebandLowerDbc, st.tells.sidebandUpperDbc);
+      st.sidebands.set(rateHz, loop);
+    }
+
+    return loop;
   }
 
   get transmitters(): readonly { tx: VirtualTransmitter; tells: TransmitterTells }[] {
@@ -159,6 +241,50 @@ export class SceneRenderer {
       }
       st.live = true;
       this.renderStation_(st, out, n, startSample, fo, rateHz);
+      if (tx.digitalSidebands && rateHz >= DIGITAL_SIDEBAND_MIN_RATE_HZ) {
+        this.renderSidebands_(st, s, out, n, startSample, fo, rateHz);
+      }
+    }
+  }
+
+  /**
+   * Adds the digital sideband look-alike: the stored noise loop (built at this sample rate, so it is read without
+   * interpolation) rotated to the station's carrier and scaled to its level, the carrier amplitude times the dBc level
+   * already built into the loop.
+   */
+  private renderSidebands_(st: StationState, index: number, out: Float32Array, n: number, startSample: number, fo: number, rateHz: number): void {
+    const { tx, tells } = st;
+    const loop = this.sidebandLoop_(st, index, rateHz);
+    const len = DIGITAL_SIDEBAND_LOOP_LENGTH;
+    const t0 = startSample / rateHz;
+    const t1 = (startSample + n) / rateHz;
+    const amp = (db: number): number => 10 ** ((tx.levelDbm - SCENE_FULL_SCALE_DBM + db) / 20);
+    const a0 = amp(wobbleDb(tells, t0));
+    const da = (amp(wobbleDb(tells, t1)) - a0) / n;
+    // Rotation to the carrier, from the absolute sample index: integer and fractional Hz apart, so that long runs keep precision
+    const fi = Math.round(fo);
+    const ff = fo - fi;
+    const ri = Math.round(rateHz);
+    const cyc = (fi * (startSample % ri)) / ri + (ff * startSample) / rateHz;
+    const ang0 = 2 * Math.PI * (cyc - Math.floor(cyc));
+    let wr = Math.cos(ang0);
+    let wi = Math.sin(ang0);
+    const dAng = (2 * Math.PI * fo) / rateHz;
+    const cr = Math.cos(dAng);
+    const ci = Math.sin(dAng);
+    let idx = (startSample + Math.floor(unit(this.seed_, index, 98) * len)) % len;
+    for (let j = 0; j < n; j++) {
+      const xr = loop[2 * idx] as number;
+      const xi = loop[2 * idx + 1] as number;
+      const a = a0 + da * j;
+      out[2 * j] = (out[2 * j] as number) + a * (xr * wr - xi * wi);
+      out[2 * j + 1] = (out[2 * j + 1] as number) + a * (xr * wi + xi * wr);
+      const nr = wr * cr - wi * ci;
+      wi = wr * ci + wi * cr;
+      wr = nr;
+      if (++idx === len) {
+        idx = 0;
+      }
     }
   }
 
@@ -194,7 +320,9 @@ export class SceneRenderer {
       return;
     }
     const track = this.tracks_.wfm;
-    const pilotInj = tx.kind === 'wfm-stereo' ? (tx.pilotInjection ?? 0.09) : 0;
+    const pilotInj = tx.kind === 'wfm-stereo' ? (tx.pilotInjection ?? tells.pilotInjection) : 0;
+    const hiss = st.hiss as Float32Array;
+    const hissAmp = 10 ** (tells.hissDb / 20);
     const rds = st.rdsLoop;
     const rdsInj = rds ? (tx.rds?.injection ?? 0) : 0;
     // Programme scaled so that audio + pilot + RDS peaks stay within the peak deviation (the stations' limiter)
@@ -202,7 +330,11 @@ export class SceneRenderer {
     const step = (WFM_TRACK_RATE_HZ / rateHz) * clock;
     // Composite time in track samples at 192 kHz, from the absolute sample index (no accumulated drift)
     const c0 = tx.programmeOffsetS * WFM_TRACK_RATE_HZ + startSample * step;
-    let p = c0 % track.length;
+    // The programme starts at a seeded point and plays a few percent fast or slow; pilot and RDS keep the station clock
+    const shift = tells.programmeShift * track.length;
+    let p = (c0 * tells.audioRate + shift) % track.length;
+    const audioStep = step * tells.audioRate;
+    let h = c0 % HISS_LOOP_LENGTH;
     // Pilot phase in cycles: 19 kHz on the station's own clock, so pilot, audio and RDS move together
     const pilotStep = (step * PILOT_HZ) / WFM_TRACK_RATE_HZ;
     let pilot = (c0 * PILOT_HZ) / WFM_TRACK_RATE_HZ;
@@ -210,7 +342,11 @@ export class SceneRenderer {
     const rdsStep = (step * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ;
     let r = rds ? ((c0 * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ) % rds.length : 0;
     for (let j = 0; j < n; j++) {
-      let m = audioScale * cubicAt(track, p);
+      let m = audioScale * (cubicAt(track, p) + hissAmp * linearAt(hiss, h));
+      h += step;
+      if (h >= HISS_LOOP_LENGTH) {
+        h -= HISS_LOOP_LENGTH;
+      }
       if (pilotInj > 0) {
         // sin = cos(x - 1/4 cycle)
         m += pilotInj * (COS[(((pilot - 0.25 + 1) % 1) * LUT_SIZE) | 0] as number);
@@ -226,13 +362,19 @@ export class SceneRenderer {
           r -= rds.length;
         }
       }
+      // The stations' peak limiter: the composite never leaves +-1, so the deviation stays inside the peak deviation
+      if (m > 1) {
+        m = 1;
+      } else if (m < -1) {
+        m = -1;
+      }
       phase += foCycles + devCycles * m;
       phase -= Math.floor(phase);
       const k = (phase * LUT_SIZE) | 0;
       const a = a0 + da * j;
       out[2 * j] = (out[2 * j] as number) + a * (COS[k] as number);
       out[2 * j + 1] = (out[2 * j + 1] as number) + a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
-      p += step;
+      p += audioStep;
       if (p >= track.length) {
         p -= track.length;
       }

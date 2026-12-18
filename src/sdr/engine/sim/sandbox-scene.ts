@@ -14,21 +14,29 @@ import type { VirtualTransmitter } from './sim-scene';
 /** Period of the amateur bulletin: speech, then carrier until the next repetition, seconds (open-bench schedule). */
 export const BULLETIN_PERIOD_S = 18;
 
-const broadcast = (id: string, mhz: number, levelDbm: number, offsetS: number, rds: { pi: number; ps: string; pty: number } | null, stereo: boolean): VirtualTransmitter => ({
+const broadcast = (
+  id: string,
+  mhz: number,
+  levelDbm: number,
+  offsetS: number,
+  rds: { pi: number; ps: string; pty: number } | null,
+  stereo: boolean,
+  digitalSidebands = false
+): VirtualTransmitter => ({
   id,
   frequencyHz: Math.round(mhz * 1e6),
   levelDbm,
   kind: stereo ? 'wfm-stereo' : 'wfm-mono',
   deviationHz: 75_000,
   programmeOffsetS: offsetS,
-  ...(stereo ? { pilotInjection: 0.09 } : {}),
+  ...(digitalSidebands ? { digitalSidebands: true } : {}),
   ...(rds ? { rds: { station: { pi: rds.pi, programmeService: rds.ps, programmeType: rds.pty, stereo }, injection: 0.03 } } : {}),
 });
 
 export const SANDBOX_SCENE: readonly VirtualTransmitter[] = [
-  broadcast('fm-89.3', 89.3, -88, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true),
-  broadcast('fm-96.9', 96.9, -84, 7.4, null, false),
-  broadcast('fm-97.3', 97.3, -75, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true),
+  broadcast('fm-89.3', 89.3, -88, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, true),
+  broadcast('fm-96.9', 96.9, -84, 7.4, null, false, true),
+  broadcast('fm-97.3', 97.3, -75, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, true),
   broadcast('fm-97.7', 97.7, -92, 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true),
   broadcast('fm-103.5', 103.5, -101, 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true),
   {

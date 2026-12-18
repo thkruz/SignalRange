@@ -753,7 +753,9 @@ export class DspCore {
 
     return {
       hardwareEnabled: this.scene_.hardwareEnabled,
-      ...(fe && g ? { levelModel: { gainDb: g.gainDb, gainAssumed: g.assumed, calibrated: HYBRID_LEVEL_CALIBRATED, note: hybridLevelNote(fe.tunerGainDb) } } : {}),
+      ...(fe && g
+        ? { levelModel: { gainDb: g.gainDb, gainAssumed: g.assumed, calibrated: HYBRID_LEVEL_CALIBRATED, note: hybridLevelNote(fe.tunerGainDb, this.centerFrequencyHz_) } }
+        : {}),
       transmitters: [
         ...virtual.map((v) => ({
           id: v.id,

@@ -17,6 +17,8 @@ export interface ShapeState {
   display?: string;
   /** The laptop screen shows a live waterfall strip */
   screenActive?: boolean;
+  /** Sandbox: the laptop screen is the SDR program's live trace and meter (updated by the scene, not by a redraw) */
+  liveScreen?: boolean;
   /** Adapter only: the edge its 'a' side (SMA plug in the receive bench) is on; the wide UHF jack body is drawn on the other edge */
   adapterSideA?: 'left' | 'right';
 }
@@ -29,6 +31,24 @@ const l = (x1: number, y1: number, x2: number, y2: number, cls: string): string 
 const esc = (s: string): string => s.replace(/[&<>"]/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] ?? ch);
 const txt = (x: number, y: number, s: string, cls: string, anchor = 'middle'): string =>
   `<text class="${cls}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}">${esc(s)}</text>`;
+
+/** The laptop screen's live parts: a trace box, the meter and the "not running" text. The scene sets their values a few times a second. */
+function liveScreenShapes(x: number, y: number, w: number, h: number): string {
+  const tx = x + 6;
+  const ty = y + 16;
+  const tw = w - 12;
+  const th = h - 32;
+
+  return (
+    `<g class="bd-live" data-testid="ham-bench-live-screen" data-live="off" data-box="${tx.toFixed(1)},${ty.toFixed(1)},${tw.toFixed(1)},${th.toFixed(1)}" role="button" tabindex="0" aria-label="Laptop screen: SDR program. Open the SDR program.">` +
+    r(x, y, w, h, 'bd-live-hit', 3) +
+    `<polyline class="bd-live-trace" data-testid="ham-bench-live-trace" points=""/>` +
+    txt(x + 6, y + 11, '', 'bd-live-freq', 'start').replace('<text ', '<text data-testid="ham-bench-live-freq" ') +
+    txt(x + w - 6, y + 11, '', 'bd-live-meter', 'end').replace('<text ', '<text data-testid="ham-bench-live-meter" ') +
+    txt(x + w / 2, y + h / 2 + 3, 'SDR not running', 'bd-live-off', 'middle').replace('<text ', '<text data-testid="ham-bench-live-off" ') +
+    `</g>`
+  );
+}
 
 function led(x: number, y: number, st: ShapeState): string {
   if (st.passive) return '';
@@ -162,12 +182,14 @@ export function deviceShape(b: DeviceBox, st: ShapeState): string {
     case 'laptop': {
       const sh = h * 0.68;
       const screen = r(x + 10, y + 8, w - 20, sh - 14, st.powered ? 'bd-screen bd-screen-on' : 'bd-screen', 3);
-      const wf = st.powered && st.screenActive ? [0, 1, 2, 3, 4].map((i) => r(x + 18, y + 18 + i * 9, w - 36, 6, `bd-wf bd-wf-${i}`, 1)).join('') : '';
-      const sw = st.powered && st.display ? txt(x + w / 2, y + sh - 12, st.display, 'bd-screen-text') : '';
+      const live = st.powered && st.screenActive && st.liveScreen ? liveScreenShapes(x + 10, y + 8, w - 20, sh - 14) : '';
+      const wf = st.powered && st.screenActive && !st.liveScreen ? [0, 1, 2, 3, 4].map((i) => r(x + 18, y + 18 + i * 9, w - 36, 6, `bd-wf bd-wf-${i}`, 1)).join('') : '';
+      const sw = st.powered && st.display && !live ? txt(x + w / 2, y + sh - 12, st.display, 'bd-screen-text') : '';
 
       return (
         r(x, y, w, sh, 'bd-body', 6) +
         screen +
+        live +
         wf +
         sw +
         `<path class="bd-body" d="M${x - 10},${y + h} L${x + 6},${y + sh} L${x + w - 6},${y + sh} L${x + w + 10},${y + h} Z"/>` +

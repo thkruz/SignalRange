@@ -43,6 +43,7 @@ import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-k
 import { sdrsOnLaptop } from './bench-scene';
 import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from './sdr-app-real';
 import { SdrDisplayControls } from './sdr-display-controls';
+import { LIVE_TRACE_POINTS, LIVE_TRACE_SPAN_HZ, powerToDbfs, setLiveReadoutSource } from './sdr-live-readout';
 
 /** Receive filter presets. 500 Hz to 6 kHz and 12.5 to 25 kHz are used by Technician missions; 3 and 9 kHz added for FM experiments */
 export const SDR_FILTER_PRESETS = [500, 2400, 3000, 6000, 9000, 12500, 15000, 25000];
@@ -274,6 +275,7 @@ export class SdrApp {
   }
 
   dispose(): void {
+    setLiveReadoutSource(null);
     this.offReal_();
     this.offEngine_();
     this.spectrum_.dispose();
@@ -876,6 +878,25 @@ export class SdrApp {
 
       return r ? SpectrumPanel.viewOf(r) : { centerHz: tunedHz(), spanHz: 200_000 };
     };
+    // The sandbox's bench laptop shows this program's trace and meter while the learner is at the bench (sdr-live-readout.ts)
+    setLiveReadoutSource(
+      this.opts_.simulatedRadio?.antenna
+        ? () => {
+            const eng = sdrEngine();
+            const tunedHzNow = tunedHz();
+            if (eng.state !== 'running') return { running: false, tunedMHz: tunedHzNow / 1e6, levelDbfs: null, traceDbfs: [] };
+            const row = new Float32Array(LIVE_TRACE_POINTS);
+            const median = eng.spectrumRow({ centerHz: tunedHzNow, spanHz: LIVE_TRACE_SPAN_HZ }, row);
+
+            return {
+              running: true,
+              tunedMHz: tunedHzNow / 1e6,
+              levelDbfs: readEngineMeter(eng.diagnostics()).powerDbfs,
+              traceDbfs: median === null ? [] : powerToDbfs(row),
+            };
+          }
+        : null
+    );
     const engineControls = buildEngineControls(engine, {
       tunedHz,
       view: engineView,

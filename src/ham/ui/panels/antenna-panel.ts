@@ -9,11 +9,13 @@
  *
  * Test ids (<a> = antenna device id):
  *   ham-antenna-<a>-len-a, -len-b, -shorten-1 (both -1 cm), -shorten-05 (both -0.5 cm),
- *   -orientation, -az, -el, -pol, -rssi
+ *   -orientation, -az (a dipole's aim too: where its broadside points, degrees from north), -el, -pol, -rssi, -meter (sandbox:
+ *   the SDR program's meter, so a turn shows here as it happens)
  */
 import type { HamStationManager } from '../../ham-station-manager';
 import type { AntennaState } from '../../rf/antenna-model';
 import type { DeviceRuntime } from '../../station/station-devices';
+import { liveReadoutSource, liveReadoutWanted, meterText } from '../bench/sdr-live-readout';
 import type { PanelContext, StationPanel } from '../station-panel';
 import { button, fmt, h, select } from '../ui-kit';
 import './instruments.css';
@@ -28,6 +30,9 @@ interface AntView {
   inputs: Record<string, HTMLInputElement>;
   orient?: HTMLSelectElement;
   rssi: HTMLElement;
+  meter: HTMLElement;
+  /** The dipole's aim row: shown only where the scenario has a live readout (the sandbox); the missions keep their panel */
+  aim?: HTMLElement;
 }
 
 const cm = (m: number): string => (Math.round(m * 1000) / 10).toString();
@@ -37,6 +42,7 @@ export class AntennaPanel implements StationPanel {
   readonly title = 'Antenna';
   private ctx_!: PanelContext;
   private readonly views_ = new Map<string, AntView>();
+  private meterTimer_: ReturnType<typeof setInterval> | null = null;
 
   private list_(m: HamStationManager): Readonly<DeviceRuntime>[] {
     return m
@@ -52,6 +58,21 @@ export class AntennaPanel implements StationPanel {
     this.ctx_ = ctx;
     for (const d of this.list_(ctx.manager)) this.build_(host, d);
     this.update(ctx.manager);
+    this.syncMeters_();
+    // The SDR program's meter, a few times a second (only where the scenario has a live readout: the sandbox)
+    this.meterTimer_ = setInterval(() => this.syncMeters_(), 250);
+  }
+
+  private syncMeters_(): void {
+    const src = liveReadoutSource();
+    const wanted = liveReadoutWanted();
+    for (const v of this.views_.values()) {
+      v.meter.parentElement?.toggleAttribute('hidden', !wanted);
+      v.aim?.toggleAttribute('hidden', !wanted);
+      if (!wanted) continue;
+      const r = src ? src() : null;
+      setText(v.meter, r?.running ? `${meterText(r.levelDbfs)} at ${r.tunedMHz.toFixed(3)} MHz` : 'SDR not running');
+    }
   }
 
   private field_(v: AntView, key: string, label: string, step: number, min?: number, max?: number): HTMLElement {
@@ -66,6 +87,13 @@ export class AntennaPanel implements StationPanel {
 
   /** Turn a directional antenna to the three fields now */
   private turn_(v: AntView): void {
+    if (v.kind === 'dipole') {
+      const r = this.ctx_.act({ type: 'antenna.adjust', deviceId: v.id, azDeg: Number(v.inputs.az.value) });
+      this.ctx_.feedback(r.message, r.ok ? 'success' : 'warning');
+      if (!r.ok) this.syncFields_(this.ctx_.manager, v);
+
+      return;
+    }
     const r = this.ctx_.act({
       type: 'antenna.adjust',
       deviceId: v.id,
@@ -90,6 +118,7 @@ export class AntennaPanel implements StationPanel {
     if (v.kind === 'dipole') {
       setIfIdle(v.inputs['len-a'], cm(a.elementLengthsM[0]));
       setIfIdle(v.inputs['len-b'], cm(a.elementLengthsM[1]));
+      setIfIdle(v.inputs.az, String(a.azDeg));
     } else {
       setIfIdle(v.inputs.az, String(a.azDeg));
       setIfIdle(v.inputs.el, String(a.elDeg));
@@ -106,6 +135,7 @@ export class AntennaPanel implements StationPanel {
       kind: dipole ? 'dipole' : 'directional',
       inputs: {},
       rssi: h('span', { 'data-testid': T('ham-antenna', d.id, 'rssi'), text: '-' }),
+      meter: h('span', { 'data-testid': T('ham-antenna', d.id, 'meter'), text: '-' }),
     };
     const apply = (a: Parameters<PanelContext['act']>[0]): void => {
       const r = ctx.act(a);
@@ -138,6 +168,12 @@ export class AntennaPanel implements StationPanel {
           this.field_(v, 'len-b', 'Element B (cm)', 0.5, 5, 200),
           h('div', { class: 'col-4' }, h('label', { class: 'form-label small mb-1', text: 'Orientation' }), orient)
         ),
+        (v.aim = h(
+          'div',
+          { class: 'row g-1 mb-2', hidden: true },
+          this.field_(v, 'az', 'Aim azimuth (°)', 5, 0, 360),
+          h('div', { class: 'col-8 small text-muted', text: 'Broadside to this bearing. A horizontal dipole hears best across its elements and least off its ends.' })
+        )),
         h(
           'div',
           { class: 'ham-row' },
@@ -164,7 +200,8 @@ export class AntennaPanel implements StationPanel {
       { class: 'ham-instr mb-3', 'data-testid': T('ham-antenna', d.id, 'panel') },
       h('div', { class: 'small fw-bold mb-1', text: d.label }),
       body,
-      h('div', { class: 'ham-kv mt-2' }, h('span', { text: 'Receiver signal (SNR)' }), v.rssi)
+      h('div', { class: 'ham-kv mt-2' }, h('span', { text: 'Receiver signal (SNR)' }), v.rssi),
+      h('div', { class: 'ham-kv', hidden: true }, h('span', { text: 'SDR program meter' }), v.meter)
     );
     host.append(v.root);
     this.views_.set(d.id, v);
@@ -194,6 +231,8 @@ export class AntennaPanel implements StationPanel {
   }
 
   dispose(): void {
+    if (this.meterTimer_ !== null) clearInterval(this.meterTimer_);
+    this.meterTimer_ = null;
     for (const v of this.views_.values()) v.root.remove();
     this.views_.clear();
   }

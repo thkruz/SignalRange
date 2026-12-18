@@ -1,5 +1,6 @@
 import { techHomeStation } from '@app/campaigns/ham-sdr/tech/tech-ground-station';
-import { openBenchAntennas } from '@app/experiments/open-bench-antennas';
+import { OPEN_BENCH_BUILD, openBenchAntennas } from '@app/experiments/open-bench-antennas';
+import type { BenchBuildConfig } from '@app/ham/ham-station-config';
 import type { ScenarioData } from '@app/ScenarioData';
 
 /**
@@ -20,6 +21,24 @@ function sandboxReceiverAudio(): NonNullable<ScenarioData['settings']['hamReceiv
 
   return { deviceId: receiver.deviceId, transmission: { emitterId: t.id, carrierHz: t.frequencyHz, recording: t.recording, schedule: t.schedule } };
 }
+
+/**
+ * The sandbox shelf is the open bench's, plus an adjustable dipole to turn and re-cut. It starts horizontal (a horizontal dipole
+ * has a pattern to aim: broadside is strong, end-on a deep null); its elements and aim are set in the antenna panel.
+ * The open-bench experiment keeps its own shelf.
+ */
+export const SANDBOX_BUILD: BenchBuildConfig = {
+  ...OPEN_BENCH_BUILD,
+  parts: [
+    ...OPEN_BENCH_BUILD.parts,
+    {
+      partId: 'dipole',
+      label: 'Adjustable dipole',
+      max: 1,
+      template: { kind: 'antenna', label: 'Adjustable dipole', antenna: { kind: 'adjustable-dipole', overrides: { orientation: 'horizontal', azDeg: 0 } } },
+    },
+  ],
+};
 
 export const hamSdrSandboxData: ScenarioData = {
   id: 'ham-sdr-sandbox',
@@ -43,7 +62,7 @@ export const hamSdrSandboxData: ScenarioData = {
     isExtraSatellitesVisible: false,
     scenarioStartDate: openBenchAntennas.scenarioStartDate,
     scenarioStartWallTime: openBenchAntennas.scenarioStartWallTime,
-    hamStation: openBenchAntennas.stationFactory(openBenchAntennas.defaultParams),
+    hamStation: { ...openBenchAntennas.stationFactory(openBenchAntennas.defaultParams), build: SANDBOX_BUILD },
     // The same bulletin and receiver the experiment plays, through the same audio port
     hamReceiverAudio: sandboxReceiverAudio(),
     // With no radio plugged in, the SDR program receives from the simulated RTL-SDR Blog V3 (FM broadcast band and the

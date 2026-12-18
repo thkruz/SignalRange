@@ -17,6 +17,8 @@
  * ham-bench-conn-<connectionId>, ham-bench-live; build mode ids in bench-build-draw.
  */
 
+import { EventBus } from '@app/events/event-bus';
+import { Events } from '@app/events/events';
 import type { BenchBuildConfig } from '../../ham-station-config';
 import type { HamAction, HamStationManager } from '../../ham-station-manager';
 import type { PortDef } from '../../ham-types';
@@ -80,6 +82,7 @@ import {
   UndoStack,
 } from './bench-wiring';
 import { jobTags } from './job-tags';
+import { LIVE_TRACE_FLOOR_DBFS, type LiveReadout, liveReadoutSource, liveReadoutWanted, meterText, onLiveReadoutSourceChange, tracePoints } from './sdr-live-readout';
 
 export type BenchSelection = { kind: 'device'; id: string } | { kind: 'conn'; id: string } | null;
 
@@ -248,6 +251,8 @@ export class BenchScene {
   private drag_: Drag | null = null;
   private suppressClick_ = false;
   private frame_: number | null = null;
+  private liveTimer_: ReturnType<typeof setInterval> | null = null;
+  private offLiveSource_: (() => void) | null = null;
   private lastClick_: { at: number; what: BenchSelection } | null = null;
 
   constructor(ctx: PanelContext, onSelect: (s: BenchSelection) => void, onInspect: (s: BenchSelection) => void = onSelect) {
@@ -295,6 +300,31 @@ export class BenchScene {
     this.el.append(this.svg_ as unknown as Node, labelsBtn, this.live_);
     this.boundKey_ = (e: KeyboardEvent) => this.onDocKey_(e);
     document.addEventListener('keydown', this.boundKey_);
+    // The laptop's screen shows the SDR program's trace and meter a few times a second (sandbox only: a source exists only there)
+    this.liveTimer_ = setInterval(() => this.updateLive_(), 250);
+    this.offLiveSource_ = onLiveReadoutSourceChange(() => this.render(this.ctx_.manager));
+  }
+
+  /** Set the laptop screen's trace and meter from the SDR program's readout; nothing but "SDR not running" while it is stopped */
+  private updateLive_(): void {
+    const screen = this.svg_.querySelector('[data-live]');
+    if (!screen) return;
+    const src = liveReadoutSource() ?? ((): LiveReadout => ({ running: false, tunedMHz: 0, levelDbfs: null, traceDbfs: [] }));
+    const [bx, by, bw, bh] = (screen.getAttribute('data-box') ?? '0,0,0,0').split(',').map(Number) as [number, number, number, number];
+    const r = src();
+    const on = r.running;
+    screen.setAttribute('data-live', on ? 'on' : 'off');
+    const set = (id: string, text: string): void => {
+      const el = screen.querySelector(`[data-testid="${id}"]`);
+      if (el && el.textContent !== text) el.textContent = text;
+    };
+    set('ham-bench-live-freq', on ? `${r.tunedMHz.toFixed(3)} MHz` : '');
+    set('ham-bench-live-meter', on ? meterText(r.levelDbfs) : '');
+    set('ham-bench-live-off', on ? '' : 'SDR not running');
+    screen.querySelector('[data-testid="ham-bench-live-trace"]')?.setAttribute('points', on ? tracePoints(r.traceDbfs, bx, by, bw, bh) : '');
+    if (on && r.levelDbfs !== null) screen.setAttribute('data-level', r.levelDbfs.toFixed(1));
+    else screen.removeAttribute('data-level');
+    screen.setAttribute('data-floor', String(LIVE_TRACE_FLOOR_DBFS));
   }
 
   private loc_(): string {
@@ -355,6 +385,8 @@ export class BenchScene {
   dispose(): void {
     document.removeEventListener('keydown', this.boundKey_);
     if (this.frame_ !== null) cancelAnimationFrame(this.frame_);
+    if (this.liveTimer_ !== null) clearInterval(this.liveTimer_);
+    this.offLiveSource_?.();
     this.el.remove();
   }
 
@@ -413,6 +445,7 @@ export class BenchScene {
       [...this.pins_],
       [cableViews, [...this.loose_], this.unseat_],
       build ? [this.drawerOpen_, this.tagOpen_] : null,
+      liveReadoutWanted(),
     ]);
     if (!force && sig === this.sig_) return;
     this.sig_ = sig;
@@ -460,6 +493,7 @@ export class BenchScene {
       const again = document.getElementById(keepId) as unknown as SVGElement | null;
       if (again && again !== document.activeElement) again.focus?.();
     }
+    this.updateLive_();
     this.svg_.classList.toggle('is-arming', this.armed_ !== null);
     this.svg_.classList.toggle('is-build', !!build);
     if (this.drag_?.type === 'plug') this.decorateTargets_(this.drag_.targets, this.drag_.snap);
@@ -607,6 +641,7 @@ export class BenchScene {
         powered: m.energized(d.id) || (d.kind === 'laptop' && d.powered),
         passive,
         screenActive: !!sdr && m.energized(sdr),
+        liveScreen: liveReadoutWanted(),
         adapterSideA: layout.ports.get(portKey(d.id, 'a'))?.side === 'left' ? 'left' : 'right',
         display: d.kind === 'laptop' ? (sdr ? 'SDR app' : 'Desktop') : (m.radio(d.id)?.vfoMHz.toFixed(3) ?? (d.kind === 'power-supply' ? '13.8 V' : undefined)),
       });
@@ -1773,7 +1808,13 @@ export class BenchScene {
               this.loose_.set(key, overDrawer ? { x: p.x, y: (this.view_?.drawer?.y ?? p.y) - 30 } : p);
             }
             this.undo_.push({ label: 'unplug', ops });
-            this.announce(`Unplugged ${this.plugName_(drag.held)}; the end is loose on the bench.`);
+            // A plug pulled off one jack and dropped on a jack it cannot go to says why, as a fresh plug would
+            const why = mate && mate.plan.ok === false ? mate.plan.reason : null;
+            this.announce(`Unplugged ${this.plugName_(drag.held)}; the end is loose on the bench.${why ? ` ${why}` : ''}`);
+            if (why) {
+              this.ctx_.feedback(why, 'warning');
+              this.keepNote_ = { text: why, x: p.x, y: p.y };
+            }
           }
         } else if (drag.held.coaxId && drag.held.side) {
           const key = `${drag.held.coaxId}:${drag.held.side}`;
@@ -1952,6 +1993,11 @@ export class BenchScene {
       return;
     }
     const t = e.target as Element | null;
+    if (t?.closest('[data-live]')) {
+      EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'sdr-console' });
+
+      return;
+    }
     if (t?.closest('[data-inspect]')) {
       this.inspect(this.selection_);
 
@@ -2114,7 +2160,9 @@ export class BenchScene {
     if (key === 'Enter' || key === ' ') {
       e.preventDefault();
       const what =
-        key === 'Enter' && t && !t.closest('[data-port]') && !t.closest('[data-tag]') && !t.closest('[data-part]') && !t.closest('[data-plug]') ? this.selectionAt_(t) : null;
+        key === 'Enter' && t && !t.closest('[data-port]') && !t.closest('[data-live]') && !t.closest('[data-tag]') && !t.closest('[data-part]') && !t.closest('[data-plug]')
+          ? this.selectionAt_(t)
+          : null;
       if (what) this.inspect(what);
       else this.onClick_(e);
 

@@ -249,9 +249,9 @@ async function startTestSignal(page: import('@playwright/test').Page) {
 
 test('idle status gives the sample rate and usable bandwidth, and the gain controls stay hidden for the test signal', async ({ page }) => {
   const { engine, tuneTo, status, detail } = await startTestSignal(page);
-  // Idle: "captures 8 MS/s and shows N MHz of it at once" (engine-controls.ts statusText, case idle)
+  // Idle: "Wideband receiver is off. It shows a wide span of spectrum at once and plays what you tune." (engine-controls.ts statusText, case idle)
   await expect(status).toContainText('Wideband receiver is off');
-  await expect(status).toContainText(/captures 8 MS\/s and shows \d+(?:\.\d+)? MHz of it at once/u);
+  await expect(status).toContainText('It shows a wide span of spectrum at once and plays what you tune.');
   await expect(page.getByTestId('ham-engine-gains')).toBeHidden();
 
   await tuneTo('146.00');

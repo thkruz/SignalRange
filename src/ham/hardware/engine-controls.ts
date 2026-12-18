@@ -4,7 +4,7 @@
  * spectrum on the program's display, and a continuity read-out that says what is known about lost samples and what
  * cannot be known. The engine also plays what is tuned, and reports its audio buffer, delay and stream breaks. Receive only.
  *
- * Test ids: ham-engine, ham-engine-start, ham-engine-test, ham-engine-stop, ham-engine-status, ham-engine-verdict,
+ * Test ids: ham-engine, ham-engine-start, ham-engine-sim, ham-engine-test, ham-engine-stop, ham-engine-status, ham-engine-verdict,
  * ham-engine-detail. The root carries data-state, data-verdict, data-fps and data-long-tasks.
  */
 
@@ -183,7 +183,13 @@ function sceneText(d: EngineDiagnostics, fileS: number | null): string {
 
 export function buildEngineControls(
   engine: SdrEngine,
-  o: { tunedHz: () => number; view: () => { centerHz: number; spanHz: number }; say: (msg: string, kind: 'info' | 'warning') => void }
+  o: {
+    tunedHz: () => number;
+    view: () => { centerHz: number; spanHz: number };
+    say: (msg: string, kind: 'info' | 'warning') => void;
+    /** Starts the simulated RTL-SDR Blog V3 (scenarios that offer it); omitted = no such button. */
+    simulated?: () => void;
+  }
 ): EngineControls {
   const status = h('div', { class: 'ham-real-status small', id: 'ham-engine-status', 'data-testid': 'ham-engine-status', role: 'status' });
   const verdict = h('div', { class: 'ham-engine-verdict', id: 'ham-engine-verdict', 'data-testid': 'ham-engine-verdict' });
@@ -195,6 +201,7 @@ export function buildEngineControls(
     () => void engine.startRadio({ centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()),
     'ham-sdr-tool'
   );
+  const simButton = button('ham-engine-sim', 'Simulated RTL-SDR Blog V3', () => o.simulated?.(), 'ham-sdr-tool');
   const test = button('ham-engine-test', 'Wideband test signal', () => void engine.start('test-signal', { centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()), 'ham-sdr-tool');
   const stop = button('ham-engine-stop', 'Stop wideband receiver', () => engine.stop(), 'ham-sdr-tool');
   // What is on the air: the radio's own signal and one simulated station, each switched alone while the receiver runs
@@ -314,7 +321,7 @@ export function buildEngineControls(
     'div',
     { class: 'ham-real-radio ham-engine', id: 'ham-engine', 'data-testid': 'ham-engine' },
     status,
-    h('div', { class: 'ham-real-buttons' }, start, test, stop),
+    h('div', { class: 'ham-real-buttons' }, start, simButton, test, stop),
     gainRow,
     scene,
     verdict,
@@ -359,7 +366,10 @@ export function buildEngineControls(
   const sync = (): void => {
     const d = engine.diagnostics();
     const idle = d.state === 'idle' || d.state === 'error';
-    start.hidden = !idle || !webUsbAvailable();
+    // A real radio can take over from the simulated one at any time
+    start.hidden = !(idle || (engine.simulated && d.state === 'running')) || !webUsbAvailable();
+    simButton.hidden = !idle || !o.simulated;
+    el.dataset.simulated = String(engine.simulated && !idle);
     test.hidden = !idle;
     stop.hidden = idle;
     scene.hidden = idle;
@@ -380,10 +390,17 @@ export function buildEngineControls(
     }
     el.dataset.lnaGainDb = String(d.gains.lnaDb);
     el.dataset.vgaGainDb = String(d.gains.vgaDb);
-    const overloaded = realRunning && d.fullScaleFraction !== null && d.fullScaleFraction > OVERLOAD_THRESHOLD;
+    // Both radios deliver raw 8-bit readings, so both can say when the converter sits at full scale
+    const rawRunning = d.state === 'running' && (engine.source === 'hackrf' || engine.source === 'rtlsdr');
+    const overloaded = rawRunning && d.fullScaleFraction !== null && d.fullScaleFraction > OVERLOAD_THRESHOLD;
     el.dataset.overload = String(overloaded);
     el.dataset.fullScalePct = d.fullScaleFraction === null ? '' : (d.fullScaleFraction * 100).toFixed(2);
     gainRow.hidden = idle || engine.radioKind !== 'rtlsdr';
+    // The gain in force (a start sets the RTL default after this list was built)
+    const gainNow = String(engine.config.tunerGainDb ?? 'auto');
+    if (document.activeElement !== gainSelect && gainSelect.value !== gainNow) {
+      gainSelect.value = gainNow;
+    }
     const sim = simFor();
     const simStatus = d.dsp?.scene.transmitters.find((t) => t.id === SIM_STATION_ID);
     const radioLabel = `Radio signal: ${d.scene.hardwareEnabled ? 'on' : 'off'}`;
@@ -443,7 +460,14 @@ export function buildEngineControls(
     const whenNull = d.state === 'running' ? 'known when stopped' : unknown;
     const sentMinusReceived = r.deviceSentMinusHostBytes === null ? whenNull : `${r.deviceSentMinusHostBytes} bytes`;
     const rows = [
-      ...(overloaded ? [row('Overload', `${((d.fullScaleFraction ?? 0) * 100).toFixed(1)}% of the 8-bit readings (I and Q) at full scale. Lower the LNA or VGA gain.`)] : []),
+      ...(overloaded
+        ? [
+            row(
+              'Overload',
+              `${((d.fullScaleFraction ?? 0) * 100).toFixed(1)}% of the 8-bit readings (I and Q) at full scale. ${engine.radioKind === 'rtlsdr' ? 'Lower the tuner gain.' : 'Lower the LNA or VGA gain.'}`
+            ),
+          ]
+        : []),
       engine.radioKind === 'rtlsdr'
         ? row(
             'Receive gain (as sent)',
@@ -470,6 +494,14 @@ export function buildEngineControls(
       row('On the air', sceneText(d, clipFileS)),
       row('Receiver', receiverText(d)),
       row('Audio', audioText(d)),
+      ...(d.simCost
+        ? [
+            row(
+              'Simulated radio',
+              `Virtual stations through a model of the RTL-SDR Blog V3 front end. Compute per ${d.simCost.blockMs.toFixed(1)} ms block: stations ${d.simCost.sceneMs.toFixed(1)} ms, front end ${d.simCost.frontendMs.toFixed(1)} ms`
+            ),
+          ]
+        : []),
       row('Audio delay', d.latency ? `${d.latency.antennaToSpeakerMs.toFixed(0)} ms antenna to speaker (${d.latency.hostMs.toFixed(0)} ms inside this computer)` : 'no figure yet'),
     ];
     const a = d.audio;
@@ -498,6 +530,7 @@ export function buildEngineControls(
           late: d.dsp.lateBlocks,
         })
       : '';
+    el.dataset.simCost = d.simCost ? JSON.stringify(d.simCost) : '';
     el.dataset.breaks = JSON.stringify(c.breaks);
     el.dataset.latencyMs = d.latency ? d.latency.antennaToSpeakerMs.toFixed(1) : '';
     el.dataset.applicationLoss = String(c.applicationLoss);

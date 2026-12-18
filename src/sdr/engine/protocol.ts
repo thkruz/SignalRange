@@ -49,6 +49,11 @@ export interface EngineConfig {
   deviceSerial?: string;
   /** Test signal only: the frequency its stations are placed from. Defaults to the centre frequency. */
   testReferenceHz?: number;
+  /**
+   * RTL-SDR only: run the simulated RTL-SDR Blog V3 (virtual stations through the rftk front-end model, cu8 bytes on
+   * this computer's clock) instead of opening a radio. The programme audio comes first with `sim-programme`.
+   */
+  simulated?: { seed: number };
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -87,7 +92,7 @@ export const ZOOM_FFT = 4096;
  * - `retune`            the hardware centre frequency changed: samples before and after are different signals
  * - `rate-change`       the hardware sample rate changed
  * - `disconnect`        the radio went away
- * - `source-stall`      the built-in test source fell behind its own clock and skipped ahead
+ * - `source-stall`      the built-in test source or the simulated radio fell behind its own clock and skipped ahead
  */
 export type DiscontinuityCause = 'start' | 'hardware-overrun' | 'application-loss' | 'transport' | 'retune' | 'rate-change' | 'disconnect' | 'source-stall';
 
@@ -153,6 +158,8 @@ export interface IoContinuity {
    * status report, or null before any block. Counted in the I/O worker on the raw block. Optional for old readings.
    */
   fullScaleFraction?: number | null;
+  /** Simulated radio only: compute per block in the I/O worker, ms (scene rendering and the front-end model). */
+  simCost?: { sceneMs: number; frontendMs: number; blockMs: number } | null;
   /** Stream breaks by cause since the session started (the `start` break itself is not counted). */
   breaks: Record<DiscontinuityCause, number>;
 }
@@ -182,7 +189,9 @@ export type IoCommand =
   | { type: 'stop' }
   | { type: 'retune'; centerFrequencyHz: number }
   | { type: 'gain'; lnaGainDb: number; vgaGainDb: number }
-  | { type: 'tuner-gain'; tunerGainDb: number | 'auto' };
+  | { type: 'tuner-gain'; tunerGainDb: number | 'auto' }
+  /** Programme audio for the simulated radio's stations: mono samples at `audioRateHz`, sent before its `start`. */
+  | { type: 'sim-programme'; samples: Float32Array; audioRateHz: number };
 
 export type IoEvent =
   | { type: 'started'; info: SourceInfo }

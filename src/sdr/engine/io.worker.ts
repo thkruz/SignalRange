@@ -11,6 +11,9 @@ import { type TestTone, testSignalBlock, testSignalTones } from './engine-math';
 import { snapGains } from './gains';
 import { type BlockAck, type BlockMessage, clampRxCentreHz, type EngineConfig, type IoCommand, type IoContinuity, type IoEvent, MAX_BLOCKS_WAITING } from './protocol';
 import { clampSampleRate, clampTuning, nearestTunerGainDb, type RadioKind, radioIdentity, usbIdsFor } from './radio-kinds';
+import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from './sim/sandbox-scene';
+import { buildProgrammeTracks, type ProgrammeClip, type ProgrammeTracks } from './sim/sim-programme';
+import { SIM_RADIO_LABEL, SimulatedRtlsdrSource } from './sim/simulated-rtlsdr';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 const post = (e: IoEvent): void => ctx.postMessage(e);
@@ -29,7 +32,10 @@ const usb = (): UsbLike | null => (navigator as unknown as { usb?: UsbLike }).us
 
 let dspPort: MessagePort | null = null;
 let config: EngineConfig | null = null;
-let hackrf: HackrfWebusbSource | RtlsdrWebusbSource | null = null;
+let hackrf: HackrfWebusbSource | RtlsdrWebusbSource | SimulatedRtlsdrSource | null = null;
+/** Programme audio for the simulated radio, and the station tracks built from it (built once, on the first start). */
+let simClip: ProgrammeClip | null = null;
+let simTracks: ProgrammeTracks | null = null;
 let testTimer: ReturnType<typeof setTimeout> | null = null;
 let testTones: TestTone[] = [];
 let testTemplate: Int8Array | null = null;
@@ -93,7 +99,19 @@ function sendBlock(buffer: ArrayBuffer, byteOffset: number, bytes: number, start
     samplesSinceFirst += samples;
   }
   lastAt = now;
-  if (config?.source === 'hackrf') {
+  if (config?.source === 'rtlsdr') {
+    // Overload on the RTL-SDR: unsigned 8-bit values at either rail (0 or 255)
+    const raw = new Uint8Array(buffer, byteOffset, bytes);
+    let full = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const v = raw[i];
+      if (v === 0 || v === 255) {
+        full++;
+      }
+    }
+    windowFullScale += full;
+    windowValues += raw.length;
+  } else if (config?.source === 'hackrf') {
     // Overload: count the raw values at full scale. One pass over the block, no copy.
     const raw = new Int8Array(buffer, byteOffset, bytes);
     let full = 0;
@@ -143,8 +161,15 @@ function continuity(): IoContinuity {
     deviceError: c?.deviceError ?? null,
     counterReadFailures: c?.counterReadFailures ?? 0,
     fullScaleFraction,
+    simCost: hackrf instanceof SimulatedRtlsdrSource && hackrf.cost.blocks > 0 ? simCost(hackrf) : null,
     breaks: ledger.counts,
   };
+}
+
+function simCost(s: SimulatedRtlsdrSource): { sceneMs: number; frontendMs: number; blockMs: number } {
+  const n = s.cost.blocks;
+
+  return { sceneMs: s.cost.sceneMs / n, frontendMs: s.cost.frontendMs / n, blockMs: config ? (config.transferBytes / 2 / config.sampleRateHz) * 1000 : 0 };
 }
 
 function resetDsp(c: EngineConfig, newSession: boolean): void {
@@ -194,7 +219,7 @@ async function fail(message: string): Promise<void> {
     /* the radio may already be gone */
   }
   let deviceGone = false;
-  if (config?.source === 'hackrf' || config?.source === 'rtlsdr') {
+  if ((config?.source === 'hackrf' || config?.source === 'rtlsdr') && !config.simulated) {
     try {
       deviceGone = (await findRadio(config.source, config.deviceSerial)) === null;
     } catch {
@@ -205,7 +230,7 @@ async function fail(message: string): Promise<void> {
 }
 
 /** Turns what the driver reports with a frame into break records. */
-function noteDriverEvents(source: HackrfWebusbSource | RtlsdrWebusbSource, f: IqFrame): void {
+function noteDriverEvents(source: HackrfWebusbSource | RtlsdrWebusbSource | SimulatedRtlsdrSource, f: IqFrame): void {
   const c = source.continuity as Partial<HackrfContinuity>;
   if ((c.counterReads ?? 0) !== counterReadsSeen) {
     counterReadsSeen = c.counterReads ?? 0;
@@ -272,7 +297,47 @@ async function startHackrf(c: EngineConfig): Promise<void> {
   });
 }
 
+/** The simulated RTL-SDR Blog V3: virtual stations through the rftk front-end model, on this computer's clock. */
+async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void> {
+  if (!simClip) {
+    throw new Error('The simulated radio has no programme audio yet.');
+  }
+  simTracks ??= buildProgrammeTracks(simClip, BULLETIN_PERIOD_S);
+  const source = new SimulatedRtlsdrSource({
+    centerFrequencyHz: c.centerFrequencyHz,
+    sampleRateHz: c.sampleRateHz,
+    tunerGainDb: c.tunerGainDb ?? 'auto',
+    transferBytes: c.transferBytes,
+    seed,
+    scene: SANDBOX_SCENE,
+    tracks: simTracks,
+    onStall: (skipped) =>
+      ledger.atNextBlock('source-stall', { lostSamples: skipped, lostSamplesKind: 'exact', detail: `The simulated radio fell behind its clock and skipped ${skipped} samples.` }),
+  });
+  hackrf = source;
+  await source.start({
+    get pressure() {
+      return waiting() >= MAX_BLOCKS_WAITING ? ('full' as const) : ('ok' as const);
+    },
+    whenReady: async () => {},
+    fail: (e: DspError) => void fail(e.message),
+    push: (f: IqFrame) => {
+      const view = f.data as Uint8Array;
+      noteDriverEvents(source, f);
+      const ok = sendBlock(view.buffer as ArrayBuffer, view.byteOffset, f.count * 2, f.startSample);
+
+      return { accepted: ok ? f.count : 0, droppedSamples: ok ? 0n : BigInt(f.count) };
+    },
+  });
+  post({ type: 'started', info: { label: SIM_RADIO_LABEL, sampleRateHz: c.sampleRateHz, centerFrequencyHz: c.centerFrequencyHz } });
+}
+
 async function startRtlsdr(c: EngineConfig): Promise<void> {
+  if (c.simulated) {
+    await startSimulatedRtlsdr(c, c.simulated.seed);
+
+    return;
+  }
   const device = await findRadio('rtlsdr', c.deviceSerial);
   if (!device) {
     throw new Error(
@@ -466,6 +531,14 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
 
     return;
   }
+  if (m.type === 'sim-programme') {
+    if (simClip?.samples !== m.samples) {
+      simClip = { samples: m.samples, audioRateHz: m.audioRateHz };
+      simTracks = null;
+    }
+
+    return;
+  }
   chain = chain
     .then(async () => {
       if (m.type === 'start') {
@@ -483,7 +556,7 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
         }
       } else if (m.type === 'tuner-gain' && running && config) {
         config.tunerGainDb = m.tunerGainDb;
-        if (hackrf instanceof RtlsdrWebusbSource) {
+        if (hackrf instanceof RtlsdrWebusbSource || hackrf instanceof SimulatedRtlsdrSource) {
           await hackrf.setGain({ tunerGainDb: m.tunerGainDb === 'auto' ? 'auto' : nearestTunerGainDb(m.tunerGainDb) });
         }
       }

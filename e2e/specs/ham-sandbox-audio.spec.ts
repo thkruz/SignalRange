@@ -37,9 +37,11 @@ test('sandbox receiver plays the bulletin on the station and stops when the scen
   await expect.poll(async () => (await audioTapState(page)).workletNodes, { timeout: 15000 }).toBeGreaterThanOrEqual(1);
   expect((await audioTapState(page)).workletErrors).toEqual([]);
 
-  await sdr(page, 'audio-repeat').click();
-  await page.waitForTimeout(500);
-  const onStation = await measureWorkletOutput(page, 4000);
+  // The sandbox receives from the simulated RTL-SDR Blog V3: the bulletin repeats on the 146.55 MHz carrier every 18 s,
+  // so there is no modelled passage to repeat. Six seconds of listening always holds some of the voice.
+  await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-simulated', 'true');
+  await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-audio-state', 'playing', { timeout: 20000 });
+  const onStation = await measureWorkletOutput(page, 6000);
   expect(onStation.contextState).toBe('running');
   expect(onStation.rmsDbfs, 'worklet output level on the station').toBeGreaterThan(-45);
 

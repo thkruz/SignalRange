@@ -1,0 +1,231 @@
+/**
+ * A simulated RTL-SDR Blog V3 that the receiver engine drives exactly as it drives the WebUSB dongle.
+ *
+ * It implements the same source surface as rftk's RtlsdrWebusbSource (start with a sink, stop, dispose, retune,
+ * setGain, info, stats, continuity) and pushes the same thing: cu8 blocks of `transferBytes` at the sample rate,
+ * paced by this computer's clock. Inside, a scene of virtual transmitters at absolute frequencies is rendered at the
+ * antenna port around the tuned centre (sim-scene.ts), then goes through rftk's RTL-SDR Blog V3 front-end model
+ * (tuner gain steps, noise, clipping, clock error, passband, centre spike, 8-bit converter). Retuning and gain act on
+ * the scene and the front end only; nothing downstream knows the radio is simulated.
+ *
+ * Deterministic: the same seed, programme and sequence of tunings and gains at the same block boundaries give the same
+ * bytes. Receive only: nothing here can transmit.
+ */
+import type { IqFrame, StreamEvent } from '@rftk/dsp-types';
+import type { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
+import { RTLSDR_BLOG_V3, RTLSDR_V3_FM897_RELATIVE_CALIBRATION, RtlSdrFrontend } from '@rftk/rx-frontend';
+import type { ProgrammeTracks } from './sim-programme';
+import { SCENE_FULL_SCALE_DBM, SceneRenderer, type VirtualTransmitter } from './sim-scene';
+
+/** The members of the WebUSB RTL-SDR source the engine uses; the simulated radio provides every one of them. */
+export type RtlSourceSurface = Pick<RtlsdrWebusbSource, 'info' | 'stats' | 'completed' | 'continuity' | 'start' | 'stop' | 'dispose' | 'retune' | 'setGain' | 'setSampleRate'>;
+type Sink = Parameters<RtlsdrWebusbSource['start']>[0];
+type Info = RtlsdrWebusbSource['info'];
+
+/** RTL tuner AGC ('auto') is not modelled; the simulated tuner holds this step instead. */
+export const SIM_AUTO_GAIN_DB = 29.7;
+export const SIM_RADIO_LABEL = 'Simulated RTL-SDR Blog V3';
+
+export interface SimulatedRtlsdrOptions {
+  centerFrequencyHz: number;
+  sampleRateHz?: number;
+  tunerGainDb?: number | 'auto';
+  transferBytes?: number;
+  seed: number;
+  scene: readonly VirtualTransmitter[];
+  tracks: ProgrammeTracks;
+  /** Milliseconds from a fixed point; replaced in tests. */
+  now?: () => number;
+  /** Called when the source fell behind its clock and skipped samples (the computer could not render in time). */
+  onStall?: (skippedSamples: number) => void;
+}
+
+export class SimulatedRtlsdrSource implements RtlSourceSurface {
+  readonly stats = { framesOut: 0n, samplesOut: 0n, samplesLost: 0n, deviceOverruns: 0n, truncatedBytes: 0n };
+  /** Cost of the most recent blocks: scene and front end, ms. */
+  readonly cost = { blocks: 0, sceneMs: 0, frontendMs: 0, lastSceneMs: 0, lastFrontendMs: 0 };
+  /** Rail bytes (0 or 255) in the last block, from the front end. */
+  lastRailBytes = 0;
+  private readonly frontend_: RtlSdrFrontend;
+  private readonly scene_: SceneRenderer;
+  private readonly blockSamples_: number;
+  private readonly rate_: number;
+  private readonly now_: () => number;
+  private centre_: number;
+  private gain_: number | 'auto';
+  private next_ = 0;
+  private running_ = false;
+  private disposed_ = false;
+  private timer_: ReturnType<typeof setTimeout> | null = null;
+  private pending_: StreamEvent[] = [];
+  private resolveDone_: () => void = () => undefined;
+  private readonly done_: Promise<void>;
+  private sceneBuf_: Float32Array;
+
+  constructor(private readonly opts_: SimulatedRtlsdrOptions) {
+    this.rate_ = opts_.sampleRateHz ?? 2_048_000;
+    this.blockSamples_ = (opts_.transferBytes ?? 262_144) >> 1;
+    this.centre_ = opts_.centerFrequencyHz;
+    this.gain_ = opts_.tunerGainDb ?? 'auto';
+    this.now_ = opts_.now ?? (() => performance.now());
+    this.frontend_ = new RtlSdrFrontend({
+      profile: RTLSDR_BLOG_V3,
+      sampleRateHz: this.rate_,
+      centreHz: this.centre_,
+      gainDb: this.gainDb_(),
+      seed: opts_.seed,
+      reference: { kind: 'dbm', fullScaleDbm: SCENE_FULL_SCALE_DBM },
+      calibration: RTLSDR_V3_FM897_RELATIVE_CALIBRATION,
+    });
+    this.scene_ = new SceneRenderer(opts_.scene, opts_.tracks, opts_.seed);
+    this.sceneBuf_ = new Float32Array(2 * this.blockSamples_);
+    this.done_ = new Promise<void>((r) => {
+      this.resolveDone_ = r;
+    });
+  }
+
+  get completed(): Promise<void> {
+    return this.done_;
+  }
+
+  get continuity(): { hostBytes: number; transfers: number; transportFailures: number; shortTransfers: number } {
+    return { hostBytes: Number(this.stats.samplesOut) * 2, transfers: Number(this.stats.framesOut), transportFailures: 0, shortTransfers: 0 };
+  }
+
+  get info(): Info {
+    return {
+      format: 'cu8',
+      sampleRateHz: this.rate_,
+      centerFrequencyHz: this.centre_,
+      label: SIM_RADIO_LABEL,
+      centerFrequencyKnown: true,
+      calibration: { state: 'uncalibrated' },
+      hardware: { tuner: 'r820t', tunerGainDb: this.gain_, appliedGainDb: this.frontend_.gainDb, simulated: true, seed: this.opts_.seed },
+      capabilities: { live: true, seekable: false, retunable: true, finite: false, exactLossCounts: false },
+      provenance: { kind: 'synthetic', meta: { model: 'rtlsdr-blog-v3', profile: RTLSDR_BLOG_V3.id } },
+    };
+  }
+
+  /** The front end, for level predictions (dbfsOf) in tests and diagnostics. */
+  get frontend(): RtlSdrFrontend {
+    return this.frontend_;
+  }
+
+  get scene(): SceneRenderer {
+    return this.scene_;
+  }
+
+  /** Stream index of the next block. */
+  get nextSample(): number {
+    return this.next_;
+  }
+
+  private gainDb_(): number {
+    return this.gain_ === 'auto' ? SIM_AUTO_GAIN_DB : this.gain_;
+  }
+
+  /** Renders the next block: scene at the antenna port, then the V3 front end. Used by the clock and by tests. */
+  renderBlock(): IqFrame {
+    const n = this.blockSamples_;
+    const buf = this.sceneBuf_;
+    buf.fill(0);
+    const t0 = this.now_();
+    this.scene_.render(buf, n, this.next_, this.centre_, this.rate_);
+    const t1 = this.now_();
+    const bytes = this.frontend_.process(buf);
+    const t2 = this.now_();
+    this.lastRailBytes = this.frontend_.stats.railBytes;
+    this.cost.blocks++;
+    this.cost.lastSceneMs = t1 - t0;
+    this.cost.lastFrontendMs = t2 - t1;
+    this.cost.sceneMs += t1 - t0;
+    this.cost.frontendMs += t2 - t1;
+    const events = this.pending_;
+    this.pending_ = [];
+    const frame: IqFrame = { data: bytes, count: n, startSample: BigInt(this.next_), ...(events.length ? { events } : {}) };
+    this.next_ += n;
+
+    return frame;
+  }
+
+  async start(sink: Sink): Promise<void> {
+    if (this.disposed_) {
+      throw new Error('The simulated radio is disposed');
+    }
+    if (this.running_) {
+      throw new Error('The simulated radio is already started');
+    }
+    this.running_ = true;
+    const periodMs = (this.blockSamples_ / this.rate_) * 1000;
+    const t0 = this.now_();
+    let made = 0;
+    const tick = (): void => {
+      if (!this.running_) {
+        return;
+      }
+      const due = Math.floor((this.now_() - t0) / periodMs) + 1;
+      // Never catch up more than a few blocks: a stalled timer must not become a burst. The skipped time is lost, as a
+      // dongle's buffer overflowing loses it.
+      if (due - made > 4) {
+        const skipped = (due - made - 4) * this.blockSamples_;
+        this.next_ += skipped;
+        this.stats.samplesLost += BigInt(skipped);
+        made = due - 4;
+        this.opts_.onStall?.(skipped);
+      }
+      while (made < due && this.running_) {
+        const frame = this.renderBlock();
+        made++;
+        if (sink.pressure === 'full') {
+          this.stats.samplesLost += BigInt(frame.count);
+        }
+        const r = sink.push(frame);
+        if (r.accepted > 0) {
+          this.stats.framesOut++;
+          this.stats.samplesOut += BigInt(r.accepted);
+        }
+      }
+      this.timer_ = setTimeout(tick, Math.max(0, t0 + made * periodMs - this.now_()));
+    };
+    tick();
+    await Promise.resolve();
+  }
+
+  async stop(): Promise<void> {
+    this.running_ = false;
+    if (this.timer_ !== null) {
+      clearTimeout(this.timer_);
+    }
+    this.timer_ = null;
+    this.resolveDone_();
+    await Promise.resolve();
+  }
+
+  async dispose(): Promise<void> {
+    await this.stop();
+    this.disposed_ = true;
+  }
+
+  async retune(centerFrequencyHz: number): Promise<void> {
+    this.centre_ = centerFrequencyHz;
+    this.frontend_.setCentreHz(centerFrequencyHz);
+    if (this.running_) {
+      this.pending_.push({ kind: 'retune', centerFrequencyHz });
+    }
+    await Promise.resolve();
+  }
+
+  async setSampleRate(): Promise<void> {
+    // The engine never changes the rate of a running RTL-SDR (it restarts the session); the simulated radio keeps its rate
+    await Promise.reject(new Error('The simulated radio keeps the sample rate it was started with.'));
+  }
+
+  async setGain(g: { tunerGainDb: number | 'auto' }): Promise<void> {
+    this.gain_ = g.tunerGainDb;
+    this.frontend_.setGainDb(this.gainDb_());
+    if (this.running_) {
+      this.pending_.push({ kind: 'gain-change', hardware: this.info.hardware ?? {} });
+    }
+    await Promise.resolve();
+  }
+}

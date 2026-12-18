@@ -9,6 +9,7 @@ import { NullSdrAudioPort, type SdrAudioPort } from '@app/ham/ui/sdr/sdr-audio-p
 import { StationSdrAudioPort } from '@app/ham/ui/sdr/station-audio-port';
 import { button, h } from '@app/ham/ui/ui-kit';
 import { ScenarioManager } from '@app/scenario-manager';
+import { stopSimulatedEngine } from '@app/sdr/engine/engine-client';
 import '@app/ham/ui/bench/bench.css';
 import './sdr-console-tab.css';
 import './ham-sdr-console-tab.css';
@@ -29,6 +30,15 @@ let scenarioAudio_: { manager: HamStationManager; port: StationSdrAudioPort } | 
 export function releaseScenarioReceiverAudio(): void {
   scenarioAudio_?.port.dispose();
   scenarioAudio_ = null;
+  // The simulated radio belongs to the scenario too; a real radio the learner started is left alone
+  stopSimulatedEngine();
+}
+
+/** The scenario's simulated radio, when it declares one (sandbox) */
+function simulatedRadioOption(): Pick<SdrAppOptions, 'simulatedRadio'> {
+  const sim = ScenarioManager.getInstance().settings.hamSimulatedRadio;
+
+  return sim ? { simulatedRadio: { seed: sim.seed } } : {};
 }
 
 /** SkyWatcher workspace backed by the Technician station's actual USB receiver. */
@@ -66,7 +76,7 @@ export class HamSdrConsoleTab {
           this.feedback_.hidden = !message;
         },
       },
-      { audioPort: this.createAudioPort_(), ...this.sessionOptions_() }
+      { audioPort: this.createAudioPort_(), ...this.sessionOptions_(), ...simulatedRadioOption() }
     );
     this.dom = h(
       'div',

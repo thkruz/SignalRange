@@ -157,6 +157,15 @@
 .ham-bench .bd-wf-2 { fill: #2f81f7; opacity: 0.7; }
 .ham-bench .bd-wf-3 { fill: #0d419d; }
 .ham-bench .bd-wf-4 { fill: #388bfd; opacity: 0.4; }
+/* Sandbox laptop: the SDR program on its screen (trace, tuned frequency, meter); clicking it opens the program */
+.ham-bench .bd-live { cursor: pointer; }
+.ham-bench .bd-live-hit { fill: transparent; stroke: none; }
+.ham-bench .bd-live:hover .bd-live-hit, .ham-bench .bd-live:focus-visible .bd-live-hit { stroke: #9ecbff; stroke-width: 1.5; }
+.ham-bench .bd-live:focus { outline: none; }
+.ham-bench .bd-live-trace { fill: none; stroke: #5dd6a0; stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; }
+.ham-bench .bd-live-freq, .ham-bench .bd-live-meter, .ham-bench .bd-live-off { fill: #9ecbff; font: 700 11.5px ui-monospace, monospace; pointer-events: none; }
+.ham-bench .bd-live-meter { fill: #5dd6a0; }
+.ham-bench .bd-live-off { fill: #8aa0b8; }
 .ham-bench .bd-led { fill: #3d1d1d; stroke: #000; }
 .ham-bench .bd-led-on { fill: #3fb950; filter: drop-shadow(0 0 3px #3fb950); }
 .ham-bench .bd-post-red { fill: #da3633; stroke: #6e1a19; }

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { hamSdrSandboxData } from '@app/campaigns/ham-sdr/sandbox';
+import { hamSdrSandboxData, SANDBOX_BUILD } from '@app/campaigns/ham-sdr/sandbox';
 import { createReadyReceiveBench, RECEIVE_BENCH_USB_CONNECTION_ID, s01Station } from '@app/campaigns/ham-sdr/tech/s01-station';
 import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys';
 import { buildExperimentScenario } from '@app/experiments/experiment-scenario';
@@ -135,8 +135,8 @@ describe('existing stations unchanged by the factory refactor', () => {
     expect(plain(s01Station)).toEqual(fixture);
   });
 
-  it("Riley's Backyard is free play on the open-bench station (replaces the pre-work hash guard)", () => {
-    expect(plain(hamSdrSandboxData.settings.hamStation)).toEqual(plain(openBenchAntennas.stationFactory(openBenchAntennas.defaultParams)));
+  it("Riley's Backyard is free play on the open-bench station plus the dipole on its shelf (replaces the pre-work hash guard)", () => {
+    expect(plain(hamSdrSandboxData.settings.hamStation)).toEqual(plain({ ...openBenchAntennas.stationFactory(openBenchAntennas.defaultParams), build: SANDBOX_BUILD }));
     expect(hamSdrSandboxData.objectives ?? []).toHaveLength(0);
   });
 

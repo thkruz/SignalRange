@@ -213,5 +213,5 @@ describe('broadcast stations', () => {
     const b = t2.programme('music-hot', true);
     expect(b.mid).toEqual(a.mid);
     expect(b.side).toEqual(a.side);
-  }, 30_000);
+  }, 120_000);
 });

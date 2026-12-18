@@ -139,8 +139,8 @@ const SIM_STATION_ID = 'sim-fm-1';
  * (SIM_STATION_LEVEL_DBM) whose stream level follows the tuner gain; elsewhere (HackRF) it sits 40 dB below full scale.
  */
 const SIM_STATION_LEVEL_DBFS = -40;
-/** About 29 dB below full scale at 19.7 dB tuner gain with the simulated V3's provisional anchor (hybrid-level.ts). */
-const SIM_STATION_LEVEL_DBM = -90;
+/** About 30 dB below full scale at label 19.7 with rftk's measured mapping (hybrid-level.ts: P + 42.9 dBFS near 100 MHz). Was -90 dBm under the old assumed anchor, which gave the same 29 dB. */
+const SIM_STATION_LEVEL_DBM = -73;
 const SIM_STATION_DEVIATION_HZ = 30_000;
 const SIM_STATION_TONE_HZ = 1000;
 

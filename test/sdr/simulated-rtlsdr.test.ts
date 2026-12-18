@@ -213,8 +213,9 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
     const stepPredicted = hi.predicted - lo.predicted;
     expect(stepPredicted).toBeGreaterThan(15);
     expect(Math.abs(hi.power - lo.power - stepPredicted)).toBeLessThan(1.5);
-    // The floor rises with gain too (front-end noise above the 8-bit converter's own)
-    expect(hi.floor - lo.floor).toBeGreaterThan(3);
+    // The floor rises with gain too (front-end noise above the 8-bit converter's own). With rftk's measured own-noise table
+    // the rise from label 8.7 to 28.0 is about 2.3 dB (it was 3+ dB under the earlier single-line floor), so the bound is 1.5.
+    expect(hi.floor - lo.floor).toBeGreaterThan(1.5);
   });
 
   it('clips at high gain on the strongest station, and not at the default gain', () => {
@@ -229,6 +230,69 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
     expect(rails(19.7)).toBeLessThan(1e-4);
     const top = RTLSDR_V3_GAIN_STEPS_DB[RTLSDR_V3_GAIN_STEPS_DB.length - 1];
     expect(rails(top)).toBeGreaterThan(0.001);
+  });
+
+  it('reads the strongest sandbox station near -15 dBFS at label 19.7, like a strong local station on the real radio', () => {
+    const { tx } = station('fm-97.3');
+    const src = radio(97.5e6, 19.7);
+    // Level of the carrier before clipping, from rftk's anchor and gain table (about -58 + 42.9 = -15 dBFS, +/-2 dB)
+    expect(src.frontend.dbfsOf(tx.levelDbm)).toBeGreaterThan(-18);
+    expect(src.frontend.dbfsOf(tx.levelDbm)).toBeLessThan(-12);
+  });
+
+  it('puts a quarter of the bytes on the rails at the top gain step on the crowded FM view, with the broadband clip fit', () => {
+    const rails = (gain: number, clip?: 'single-tone' | 'broadband'): number => {
+      const src = new SimulatedRtlsdrSource({
+        centerFrequencyHz: 97.5e6,
+        sampleRateHz: FS,
+        tunerGainDb: gain,
+        transferBytes: SAMPLES * 2,
+        seed: SEED,
+        scene: SANDBOX_SCENE,
+        tracks,
+        ...(clip ? { clip } : {}),
+      });
+      src.renderBlock();
+      src.renderBlock();
+
+      return src.lastRailBytes / (2 * SAMPLES);
+    };
+    const top = RTLSDR_V3_GAIN_STEPS_DB[RTLSDR_V3_GAIN_STEPS_DB.length - 1];
+    // Measured on one strong real station at label 49.6: about 25 %; the simulated three-station view gives about 28 %
+    expect(rails(top)).toBeGreaterThan(0.15);
+    expect(rails(top)).toBeLessThan(0.4);
+    // The default is the broadband fit; the single-tone fit puts about half the bytes on the rails with the same scene
+    expect(rails(top, 'single-tone')).toBeGreaterThan(rails(top) + 0.1);
+  });
+
+  it('shows the 446.4 MHz internal line of the radio and grows it with gain (fully simulated radio only)', () => {
+    // The line sits at a fixed RF frequency. Tuned 200 kHz below it, it is 200 kHz above the centre, clear of the centre spike.
+    const centre = 446.2e6;
+    const spur = 446.4e6;
+    const height = (gain: number): number => {
+      const src = radio(centre, gain);
+      const { spectra } = throughEngine(src, 8, null);
+      const sp = spectra[spectra.length - 1].dbfs;
+      const k = binOf(spur, centre, sp.length);
+      let peak = -Infinity;
+      for (let d = -2; d <= 2; d++) {
+        peak = Math.max(peak, sp[k + d]);
+      }
+      // Local floor: median of a clear stretch 100 to 150 kHz above the line
+      const a = binOf(spur + 100e3, centre, sp.length);
+      const b = binOf(spur + 150e3, centre, sp.length);
+      const quiet = Array.from(sp.slice(a, b)).sort((x, y) => x - y);
+
+      return peak - quiet[quiet.length >> 1];
+    };
+    const low = height(0);
+    const mid = height(33.8);
+    const high = height(49.6);
+    // Absent at the lowest step (rftk: no line below its lowest measured gain), clear at high gain, and growing with it
+    expect(low).toBeLessThan(4);
+    expect(high).toBeGreaterThan(6);
+    expect(high).toBeGreaterThan(mid + 1);
+    expect(mid).toBeGreaterThan(low);
   });
 
   it('renders the amateur bulletin on 146.55 MHz and nothing from the broadcast band there', () => {

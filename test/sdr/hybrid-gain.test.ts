@@ -1,5 +1,5 @@
 // Simulated stations added to a real RTL-SDR's stream follow the tuner gain like real stations do. The "real" radio here
-// is a synthetic cu8 tone of known level, scaled by a fake gain step from the measured 89.7 MHz station table.
+// is a synthetic cu8 tone of known level, moved with the gain by rftk's measured gain per label (what a real station does).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DspCore, type DspOutputs } from '@app/sdr/engine/dsp-core';
@@ -10,7 +10,7 @@ import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/
 import type { VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
 import { SIM_AUTO_GAIN_DB } from '@app/sdr/engine/sim/simulated-rtlsdr';
 import { WasmBackend } from '@rftk/dsp-wasm';
-import { RTLSDR_V3_FM897_STATION_DBFS } from '@rftk/rx-frontend';
+import { gainStepIndex, RTLSDR_BLOG_V3, stepGainDb } from '@rftk/rx-frontend';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const FS = 2_000_000;
@@ -21,7 +21,7 @@ const REAL_BIN = 700;
 const SIM_BIN = 300;
 const BLOCKS = 6;
 /** The stand-in real tone is raised by this much (same at every step) so that 8-bit rounding does not blur its small steps. */
-const REAL_TONE_BOOST_DB = 6;
+const REAL_TONE_BOOST_DB = 12;
 /** Noise bandwidth of the Hann window in bins: the sum of a tone's bin powers is this much above its amplitude. */
 const HANN_NOISE_BINS = 1.5;
 
@@ -40,15 +40,9 @@ beforeAll(async () => {
   tracks = buildProgrammeTracks({ samples: s, audioRateHz: 48_000 }, BULLETIN_PERIOD_S);
 }, 60_000);
 
-/** What a real station reads at a gain step: the measured table where it has the step, else the table's neighbour plus the nominal step difference. */
+/** The stand-in real station: -45 dBFS at the lowest step (a stronger tone than the old table so that 8-bit rounding does not blur it), rising by the measured gain of each step label (a real station moves that way). */
 function realStationDbfs(gainDb: number): number {
-  const hit = RTLSDR_V3_FM897_STATION_DBFS.find(([g]) => g === gainDb);
-  if (hit) {
-    return hit[1];
-  }
-  const [g0, d0] = RTLSDR_V3_FM897_STATION_DBFS[0] as readonly [number, number];
-
-  return d0 + (gainDb - g0);
+  return -45 + stepGainDb(RTLSDR_BLOG_V3, gainStepIndex(RTLSDR_BLOG_V3, gainDb)) - stepGainDb(RTLSDR_BLOG_V3, 0);
 }
 
 /** A cu8 block holding one complex tone at a spectrum bin centre, `dbfs` below full scale (8-bit rounding and rails like a dongle). */
@@ -195,16 +189,36 @@ describe('hybrid gain tracking', () => {
     expect(total - peak).toBeGreaterThan(0);
   });
 
-  it('states what the level rests on, and that it is uncalibrated', () => {
+  it('states what the level rests on: calibrated on one unit to about +/-2 dB, no offset on top', () => {
     const r = run(sceneAt(19.7), 19.7, { realOn: false });
     expect(r.status.levelModel?.gainDb).toBe(19.7);
     expect(r.status.levelModel?.gainAssumed).toBe(false);
     expect(r.status.levelModel?.calibrated).toBe(HYBRID_LEVEL_CALIBRATED);
-    expect(r.status.levelModel?.note).toContain('uncalibrated');
+    expect(r.status.levelModel?.note).toContain('calibrated on one unit to about +/-2 dB');
+    expect(r.status.levelModel?.note).not.toContain('extrapolated');
+    expect(r.status.levelModel?.note).not.toContain('uncalibrated');
     expect(r.status.transmitters[0]?.levelDbm).toBe(-90);
     expect(r.status.transmitters[0]?.levelDbfs).toBeCloseTo(hybridDbfs(-90, 19.7, CENTRE), 6);
     expect(HYBRID_CALIBRATION_OFFSET_DB).toBe(0);
-    expect(HYBRID_LEVEL_CALIBRATED).toBe(false);
+    expect(HYBRID_LEVEL_CALIBRATED).toBe(true);
+  });
+
+  it('maps -90 dBm at 90.3 MHz through the measured anchor, gain per label and response (worked example)', () => {
+    // A tone of P dBm at label 19.7 near 100 MHz reads P + 42.9 dBFS (rftk anchor, +/-2 dB); 90.3 MHz is inside the measured 30 to 340 MHz response.
+    const at = (g: number): number => hybridDbfs(-90, g, 90.3e6);
+    expect(at(19.7)).toBeCloseTo(-90 + 42.9, 0);
+    // Gain moves the reading by the measured step difference, not by the label difference
+    for (const g of [0, 25.4, 49.6]) {
+      expect(at(g) - at(19.7)).toBeCloseTo(stepGainDb(RTLSDR_BLOG_V3, gainStepIndex(RTLSDR_BLOG_V3, g)) - stepGainDb(RTLSDR_BLOG_V3, gainStepIndex(RTLSDR_BLOG_V3, 19.7)), 6);
+    }
+    expect(at(0)).toBeLessThan(at(19.7));
+    expect(at(49.6)).toBeGreaterThan(at(25.4));
+  });
+
+  it('says the level is extrapolated outside the measured response range, and not inside it', () => {
+    expect(hybridLevelNote(19.7, 100e6)).not.toContain('extrapolated');
+    expect(hybridLevelNote(19.7, 435e6)).toContain('extrapolated');
+    expect(hybridLevelNote(19.7, 435e6)).toContain('about +/-2 dB');
   });
 
   it('says so in automatic gain and uses the documented fallback', () => {
@@ -212,7 +226,7 @@ describe('hybrid gain tracking', () => {
     expect(r.status.levelModel?.gainAssumed).toBe(true);
     expect(r.status.levelModel?.gainDb).toBe(HYBRID_AUTO_GAIN_FALLBACK_DB);
     expect(r.status.levelModel?.note).toContain('automatic gain');
-    expect(hybridLevelNote('auto')).toContain('step unknown');
+    expect(hybridLevelNote('auto', CENTRE)).toContain('step unknown');
     expect(toneDb(r.spectrum, SIM_BIN)).toBeCloseTo(toneDb(run(sceneAt(29.7), 29.7, { realOn: false }).spectrum, SIM_BIN), 3);
   });
 

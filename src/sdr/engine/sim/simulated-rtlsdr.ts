@@ -13,7 +13,7 @@
  */
 import type { IqFrame, StreamEvent } from '@rftk/dsp-types';
 import type { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
-import { RTLSDR_BLOG_V3, RTLSDR_V3_FM897_RELATIVE_CALIBRATION, RtlSdrFrontend } from '@rftk/rx-frontend';
+import { RTLSDR_BLOG_V3, RtlSdrFrontend } from '@rftk/rx-frontend';
 import type { ProgrammeTracks } from './sim-programme';
 import { SCENE_FULL_SCALE_DBM, SceneRenderer, type VirtualTransmitter } from './sim-scene';
 
@@ -32,6 +32,12 @@ export interface SimulatedRtlsdrOptions {
   tunerGainDb?: number | 'auto';
   transferBytes?: number;
   seed: number;
+  /**
+   * ADC clip fit (rftk). Default 'broadband': the sandbox scene is several strong FM stations in one view, which is the
+   * condition that fit was made on (probe, 97.5 MHz, label 49.6: 27.7 % of bytes on the rails with 'broadband', 50 % with
+   * 'single-tone'; the real radio on one strong station measured about 25 %). Use 'single-tone' for one lone carrier.
+   */
+  clip?: 'single-tone' | 'broadband';
   scene: readonly VirtualTransmitter[];
   tracks: ProgrammeTracks;
   /** Milliseconds from a fixed point; replaced in tests. */
@@ -74,8 +80,8 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       centreHz: this.centre_,
       gainDb: this.gainDb_(),
       seed: opts_.seed,
+      clip: opts_.clip ?? 'broadband',
       reference: { kind: 'dbm', fullScaleDbm: SCENE_FULL_SCALE_DBM },
-      calibration: RTLSDR_V3_FM897_RELATIVE_CALIBRATION,
     });
     this.scene_ = new SceneRenderer(opts_.scene, opts_.tracks, opts_.seed);
     this.scene_.prepare(this.rate_);

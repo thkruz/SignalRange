@@ -82,9 +82,9 @@ describe('where locator', () => {
 
     expect(rows.map((c) => c.where)).toEqual([
       'Logbook > Worksheets, or click each part on the bench',
-      'laptop > Open SkyWatcher SDR',
-      'SDR program: volume, squelch, filter',
-      'SDR program > heard list',
+      'laptop > Open SignalBench',
+      'SignalBench: volume, squelch, filter',
+      'SignalBench > heard list',
       'Logbook > Worksheets',
     ]);
     expect(JSON.stringify(hamTechS01Data)).not.toContain('Notebook');

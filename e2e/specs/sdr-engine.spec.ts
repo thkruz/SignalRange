@@ -46,7 +46,7 @@ test('the wideband engine draws its test signal and reports continuity', async (
   await openOpenBench(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
   await page.getByTestId('ham-bench-dev-laptop').dblclick();
-  await page.getByRole('button', { name: 'Open SkyWatcher SDR' }).click();
+  await page.getByRole('button', { name: 'Open SignalBench' }).click();
   const engine = page.getByTestId('ham-engine');
   const status = page.getByTestId('ham-engine-status');
   const canvas = page.getByTestId('ham-spectrum-sdr-canvas');
@@ -235,7 +235,7 @@ async function startTestSignal(page: import('@playwright/test').Page) {
   await openOpenBench(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
   await page.getByTestId('ham-bench-dev-laptop').dblclick();
-  await page.getByRole('button', { name: 'Open SkyWatcher SDR' }).click();
+  await page.getByRole('button', { name: 'Open SignalBench' }).click();
   const engine = page.getByTestId('ham-engine');
   const canvas = page.getByTestId('ham-spectrum-sdr-canvas');
   const tuneTo = async (text: string) => {

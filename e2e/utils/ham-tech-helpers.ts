@@ -188,7 +188,7 @@ async function ensureBench(page: Page): Promise<void> {
 }
 
 /**
- * Sit at the bench laptop and start a program on it: its close-up offers "Open SkyWatcher SDR" and "Open
+ * Sit at the bench laptop and start a program on it: its close-up offers "Open SignalBench" and "Open
  * Observations". Walks to the location the laptop is at when it is not drawn here.
  */
 async function openLaptopProgram(page: Page, button: 'ham-open-sdr' | 'ham-open-observations'): Promise<void> {

@@ -2,6 +2,7 @@ import { techHomeStation } from '@app/campaigns/ham-sdr/tech/tech-ground-station
 import { OPEN_BENCH_BUILD, openBenchAntennas } from '@app/experiments/open-bench-antennas';
 import type { BenchBuildConfig } from '@app/ham/ham-station-config';
 import type { ScenarioData } from '@app/ScenarioData';
+import { SIGNALBENCH_NAME } from '@app/sdr/app/signalbench';
 
 /**
  * Campaign 3 (Backyard Operator) - Sandbox: "Riley's Backyard"
@@ -51,9 +52,9 @@ export const hamSdrSandboxData: ScenarioData = {
   subtitle: 'Open Receive Bench',
   duration: 'Unlimited',
   missionType: 'Sandbox',
-  description: `Riley's workbench in the family backyard in Burlington: a USB SDR dongle, a laptop running SkyWatcher, a short coax run and a simple vertical antenna, all plugged in and ready.
-  <br/><br/>No mission control, no objectives - free play. Open the SDR program on the laptop and tune around, change mode and filter, and use the trace and waterfall controls. Swap the antenna, adapters and cable at the bench and watch the receiver respond.`,
-  equipment: ['USB SDR Receiver', 'Laptop with SkyWatcher SDR', 'SMA Adapter and Coax', 'Simple Vertical Antenna'],
+  description: `Riley's workbench in the family backyard in Burlington: a USB SDR dongle, a laptop running ${SIGNALBENCH_NAME}, a short coax run and a simple vertical antenna, all plugged in and ready.
+  <br/><br/>No mission control, no objectives - free play. Open ${SIGNALBENCH_NAME} on the laptop and tune around, change mode and filter, and use the trace and waterfall controls. Swap the antenna, adapters and cable at the bench and watch the receiver respond.`,
+  equipment: ['USB SDR Receiver', `Laptop with ${SIGNALBENCH_NAME}`, 'SMA Adapter and Coax', 'Simple Vertical Antenna'],
   seed: openBenchAntennas.seed,
   settings: {
     isSync: false,

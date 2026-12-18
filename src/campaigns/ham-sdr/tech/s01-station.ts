@@ -16,6 +16,7 @@
 import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamStationConfig, type Worksheet } from '@app/ham/ham-station-config';
 import type { HamConnection, RadioSettings } from '@app/ham/ham-types';
 import type { CoaxTypeId } from '@app/ham/rf/feedline';
+import { SIGNALBENCH_NAME } from '@app/sdr/app/signalbench';
 
 /** Feed line between the SMA adapter and the antenna. */
 export interface ReceiveBenchFeedLine {
@@ -203,7 +204,7 @@ export const s01Station: HamStationConfig = createReceiveStation({
       'The receiver has no power switch: it runs from the laptop. Unplug its USB cable, tighten the antenna plug, then plug the USB back in.',
     ],
     'find-training-signal': [
-      'Click the laptop: the receiver is controlled by the SDR program on its screen.',
+      `Click the laptop: the receiver is controlled by ${SIGNALBENCH_NAME} on its screen.`,
       'Type 146.550 in the frequency box and press Enter, choose FM, then the 15 kHz bandwidth.',
     ],
     'open-audio-path': [
@@ -214,6 +215,6 @@ export const s01Station: HamStationConfig = createReceiveStation({
       'This FM voice signal is about 16 kHz wide. Pick a bandwidth well under that and watch the speaker line.',
       'Try 6 kHz: the voice comes through clipped. Then go back to 15 kHz and listen until it is clear.',
     ],
-    'recover-message': ['Write down what the training transmission said. The heard list in the SDR program keeps the words.'],
+    'recover-message': [`Write down what the training transmission said. The heard list in ${SIGNALBENCH_NAME} keeps the words.`],
   },
 });

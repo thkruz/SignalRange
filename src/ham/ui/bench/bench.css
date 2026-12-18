@@ -733,7 +733,7 @@
   pointer-events: none;
 }
 
-/* ---- SkyWatcher receiver workspace (sdr-app.ts, spectrum-panel.ts): spectrum and waterfall fill the window ---- */
+/* ---- SignalBench receiver workspace (sdr-app.ts, spectrum-panel.ts): spectrum and waterfall fill the window ---- */
 .ham-sdr-app.sdr-ready { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: hidden; }
 .ham-console .ham-sdr-app.sdr-ready { overflow: hidden; }
 .ham-sdr-app.sdr-ready .sdr-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 5px 8px; background: #20252c; border-bottom: 1px solid #3a4250; }
@@ -1443,3 +1443,46 @@
 .ham-sdr-app.sdr-ready .sdr-num-unit { min-width: 2.2rem; color: #8b949e; font: 10px Verdana, sans-serif; }
 .ham-sdr-app.sdr-ready .sdr-select { width: 6rem; padding: 0.05rem 0.3rem; background: #161b22; color: #c9d1d9; border: 1px solid #30363d; font: 11px Verdana, sans-serif; }
 .ham-sdr-app.sdr-ready .sdr-num:focus-visible, .ham-sdr-app.sdr-ready .sdr-select:focus-visible { outline: 2px solid #58a6ff; outline-offset: 1px; }
+
+/* ---- SignalBench brand chrome: engineering orange on neutral greys ----
+   Scoped to the program's root so nothing outside it changes. Data colours (trace, waterfall, markers, level meter,
+   warning and error colours, the audio status lamps) are left alone on purpose.
+   Contrast (WCAG): white on --signalbench-accent 6.5:1; --signalbench-accent-hi on the panel greys >= 4.5:1. */
+.ham-sdr-app {
+  --signalbench-accent: #ba160c;
+  --signalbench-accent-hi: #ff6b5e;
+  --signalbench-chrome: #262a31;
+  --signalbench-chrome-deep: #1b1e24;
+  --signalbench-text: #e6e8eb;
+}
+.ham-sdr-app .sdr-titlebar {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 4px 8px 3px;
+  background: linear-gradient(180deg, var(--signalbench-chrome), var(--signalbench-chrome-deep));
+  border-bottom: 3px solid var(--signalbench-accent);
+  color: var(--signalbench-text);
+}
+.ham-sdr-app .sdr-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 13px Verdana, Tahoma, sans-serif;
+  letter-spacing: 0.04em;
+}
+.ham-sdr-app .sdr-wordmark::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--signalbench-accent);
+  border: 1px solid var(--signalbench-accent-hi);
+  border-radius: 1px;
+}
+.ham-sdr-app .sdr-titlebar .sdr-device-pick { border-color: #6b7280; background: var(--signalbench-chrome-deep); }
+.ham-sdr-app.sdr-ready .ham-sdr-tool.is-active { color: #fff; background: var(--signalbench-accent); border-color: var(--signalbench-accent-hi) #7d0f08 #7d0f08 var(--signalbench-accent-hi); }
+.ham-sdr-app.sdr-ready :is(.ham-sdr-tool, .ham-sdr-digit-half, .ham-sdr-type, input, select, .sdr-spectrum-canvas):focus-visible { outline: 2px solid var(--signalbench-accent-hi); outline-offset: 1px; }
+.ham-sdr-app.sdr-ready .ham-sdr-digit:focus-within { outline: 1px solid var(--signalbench-accent-hi); }
+.ham-sdr-app.sdr-ready .sdr-section-header { border-left: 3px solid var(--signalbench-accent); }
+.ham-sdr-app .form-range::-webkit-slider-thumb { background: var(--signalbench-accent) !important; border-color: var(--signalbench-accent-hi); }
+.ham-sdr-app .form-range::-moz-range-thumb { background: var(--signalbench-accent) !important; border-color: var(--signalbench-accent-hi); }
+.ham-sdr-app input[type='checkbox'], .ham-sdr-app input[type='range'] { accent-color: var(--signalbench-accent); }

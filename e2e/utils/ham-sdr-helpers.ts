@@ -5,9 +5,9 @@ import { advanceUntil, canBurst, hasTestClock, simAdvance } from './test-clock';
 /**
  * Shared helpers for the ham-sdr (Campaign 3) full-completion specs.
  *
- * The backyard stations expose only the SDR Console + Observations tabs, so
+ * The backyard stations expose only the SignalBench + Observations tabs, so
  * everything an operator does - tuning, rotator, polarization, AFC - happens
- * through the SkyWatcher console selectors here.
+ * through the SignalBench console selectors here.
  *
  * Timing rule: objective maintain windows (maintainDuration) tick on
  * simulation steps, not skipped time. advanceClock may be used to reach a

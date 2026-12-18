@@ -10,7 +10,7 @@ import { baseConfig, harness } from '../manager/harness';
 
 const q = <T extends HTMLElement = HTMLElement>(testId: string): T => document.querySelector<T>(`[data-testid="${testId}"]`)!;
 
-describe('SkyWatcher receiver view', () => {
+describe('SignalBench receiver view', () => {
   afterEach(() => {
     document.body.innerHTML = '';
   });
@@ -234,7 +234,7 @@ describe('experiment receiver view', () => {
   });
 });
 
-describe('SkyWatcher receiver view: typed frequency range', () => {
+describe('SignalBench receiver view: typed frequency range', () => {
   afterEach(() => {
     document.body.innerHTML = '';
   });
@@ -251,7 +251,7 @@ describe('SkyWatcher receiver view: typed frequency range', () => {
   });
 });
 
-describe('SkyWatcher receiver view: engine listeners', () => {
+describe('SignalBench receiver view: engine listeners', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     document.body.innerHTML = '';

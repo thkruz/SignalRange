@@ -19,6 +19,7 @@
 
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { SIGNALBENCH_NAME, SIGNALBENCH_NOT_RUNNING } from '@app/sdr/app/signalbench';
 import type { BenchBuildConfig } from '../../ham-station-config';
 import type { HamAction, HamStationManager } from '../../ham-station-manager';
 import type { PortDef } from '../../ham-types';
@@ -320,7 +321,7 @@ export class BenchScene {
     };
     set('ham-bench-live-freq', on ? `${r.tunedMHz.toFixed(3)} MHz` : '');
     set('ham-bench-live-meter', on ? meterText(r.levelDbfs) : '');
-    set('ham-bench-live-off', on ? '' : 'SDR not running');
+    set('ham-bench-live-off', on ? '' : SIGNALBENCH_NOT_RUNNING);
     screen.querySelector('[data-testid="ham-bench-live-trace"]')?.setAttribute('points', on ? tracePoints(r.traceDbfs, bx, by, bw, bh) : '');
     if (on && r.levelDbfs !== null) screen.setAttribute('data-level', r.levelDbfs.toFixed(1));
     else screen.removeAttribute('data-level');
@@ -643,7 +644,7 @@ export class BenchScene {
         screenActive: !!sdr && m.energized(sdr),
         liveScreen: liveReadoutWanted(),
         adapterSideA: layout.ports.get(portKey(d.id, 'a'))?.side === 'left' ? 'left' : 'right',
-        display: d.kind === 'laptop' ? (sdr ? 'SDR app' : 'Desktop') : (m.radio(d.id)?.vfoMHz.toFixed(3) ?? (d.kind === 'power-supply' ? '13.8 V' : undefined)),
+        display: d.kind === 'laptop' ? (sdr ? SIGNALBENCH_NAME : 'Desktop') : (m.radio(d.id)?.vfoMHz.toFixed(3) ?? (d.kind === 'power-supply' ? '13.8 V' : undefined)),
       });
       const id = tid('ham-bench-dev', d.id);
       const lifted = this.drag_?.type === 'body' && this.drag_.id === d.id;

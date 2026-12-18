@@ -48,7 +48,7 @@ test('a recording plays through the SDR program in place of the simulated statio
   await openOpenBench(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
   await page.getByTestId('ham-bench-dev-laptop').dblclick();
-  await page.getByRole('button', { name: 'Open SkyWatcher SDR' }).click();
+  await page.getByRole('button', { name: 'Open SignalBench' }).click();
   const status = page.getByTestId('ham-real-status');
   await expect(status).toContainText('No real radio attached');
   await expect(page.getByTestId('ham-real-disconnect')).toBeHidden();

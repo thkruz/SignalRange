@@ -216,7 +216,7 @@
       "The receiver has no power switch: it runs from the laptop. Unplug its USB cable, tighten the antenna plug, then plug the USB back in."
     ],
     "find-training-signal": [
-      "Click the laptop: the receiver is controlled by the SDR program on its screen.",
+      "Click the laptop: the receiver is controlled by SignalBench on its screen.",
       "Type 146.550 in the frequency box and press Enter, choose FM, then the 15 kHz bandwidth."
     ],
     "open-audio-path": [
@@ -228,7 +228,7 @@
       "Try 6 kHz: the voice comes through clipped. Then go back to 15 kHz and listen until it is clear."
     ],
     "recover-message": [
-      "Write down what the training transmission said. The heard list in the SDR program keeps the words."
+      "Write down what the training transmission said. The heard list in SignalBench keeps the words."
     ]
   }
 }

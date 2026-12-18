@@ -94,7 +94,7 @@ test('two receive paths with different adapters, and a pairing with no adapter l
 
   // The SDR program lists both receivers and switches between them
   await page.getByTestId('ham-bench-dev-laptop').dblclick();
-  await page.getByRole('button', { name: 'Open SkyWatcher SDR' }).click();
+  await page.getByRole('button', { name: 'Open SignalBench' }).click();
   const pick = page.getByTestId('ham-sdr-app-device');
   await expect(pick).toBeVisible({ timeout: 15000 });
   await expect(pick.locator('option')).toHaveCount(2);

@@ -12,6 +12,7 @@
 
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioPanel } from '../panels/radio-panel';
 import type { PanelContext, StationPanel } from '../station-panel';
@@ -282,7 +283,7 @@ export class Closeup {
       this.instruments_.append(
         button(
           'ham-open-sdr',
-          'Open SkyWatcher SDR',
+          SIGNALBENCH_OPEN_LABEL,
           () => {
             EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'sdr-console' });
           },

@@ -5,7 +5,7 @@ import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulat
 
 /**
  * Riley's Backyard: the bench's laptop shows the SDR program's trace and meter while the receiver runs, so a change at
- * the bench is seen where it is made. The laptop reads "SDR not running" until the receiver runs, follows the meter of the
+ * the bench is seen where it is made. The laptop reads "SignalBench not running" until the receiver runs, follows the meter of the
  * SDR program, falls when the jumper is pulled, and clicking the screen opens the SDR program.
  * SANDBOX_UX_SHOTS=<dir> saves screenshots (audit use).
  */
@@ -54,7 +54,7 @@ test('the bench laptop shows the running SDR program, and clicking it opens the 
   await expect(screen).toBeVisible();
   // Receiver not running yet (the sound card and the receiver wait for the learner): the screen says so
   const off = page.getByTestId('ham-bench-live-off');
-  if ((await screen.getAttribute('data-live')) === 'off') await expect(off).toHaveText('SDR not running');
+  if ((await screen.getAttribute('data-live')) === 'off') await expect(off).toHaveText('SignalBench not running');
 
   await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
   await page.getByTestId('ham-open-sdr').click();

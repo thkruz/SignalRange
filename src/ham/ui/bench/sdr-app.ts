@@ -17,6 +17,7 @@
  * ham-sdr-<dev>-audio-repeat, ham-sdr-<dev>-record, ham-sdr-<dev>-heard.
  */
 
+import { signalbenchAbout } from '@app/sdr/app/signalbench';
 import { sdrEngine } from '@app/sdr/engine/engine-client';
 import { wideSpans } from '@app/sdr/engine/engine-math';
 import { RX_CENTRE_MAX_HZ, RX_CENTRE_MIN_HZ } from '@app/sdr/engine/protocol';
@@ -317,7 +318,7 @@ export class SdrApp {
     }
     this.el.replaceChildren();
     this.el.classList.remove('sdr-ready');
-    const title = h('div', { class: 'sdr-titlebar' }, h('span', { text: 'SkyWatcher SDR v0.9.4 beta' }));
+    const title = h('div', { class: 'sdr-titlebar' }, h('span', { class: 'sdr-wordmark', 'data-testid': 'signalbench-about', text: signalbenchAbout() }));
     // Device list, as SDR programs have: shown when more than one receiver is plugged in
     if (found.length > 1 && sdr) {
       const pick = h('select', { class: 'sdr-device-pick', id: 'ham-sdr-app-device', 'data-testid': 'ham-sdr-app-device', 'aria-label': 'Receiver device' }) as HTMLSelectElement;

@@ -35,13 +35,28 @@ export interface ScheduleParams {
 export const SCHEDULE_PARAMS: Record<ProgrammeFormat, ScheduleParams> = {
   'music-hot': { itemS: 32, probA: 0.55, levelDb: 2.5, phraseDb: 1.2, gapProb: 0, gapS: [0, 0], talkProb: 0.3, talkS: [6, 11] },
   'music-soft': { itemS: 45, probA: 0.55, levelDb: 4, phraseDb: 2, gapProb: 0.1, gapS: [1.2, 2], talkProb: 0.35, talkS: [7, 14] },
-  classical: { itemS: 130, probA: 0.6, levelDb: 9, phraseDb: 3.5, gapProb: 0.9, gapS: [1.5, 3], talkProb: 0, talkS: [0, 0] },
+  classical: { itemS: 130, probA: 0.6, levelDb: 9, phraseDb: 3.5, gapProb: 0.9, gapS: [3.6, 5.5], talkProb: 0, talkS: [0, 0] },
   talk: { itemS: 40, probA: 0.8, levelDb: 3, phraseDb: 2, gapProb: 0.55, gapS: [0.8, 2], talkProb: 0, talkS: [0, 0] },
 };
 
 const PHRASE_S = 4;
-const CROSSFADE_S = 0.5;
-const EDGE_S = 0.3;
+/**
+ * Item changes are cross-fades of 1.6 s and the edges of a gap or a talk break take 1.2 s (they were 0.5 and 0.3 s:
+ * the occupied bandwidth followed the gain, so the waterfall showed two bandwidths with a step between them, as the
+ * fourth blind trial saw at 97.7 MHz). Station processing rides gain, so item and phrase level changes are scaled by `AGC_RIDE` (loudness stays nearly
+ * constant, as it does on air).
+ */
+const CROSSFADE_S = 1.6;
+const EDGE_S = 1.2;
+/** Speech pauses are quick: a talk station's gaps and edges are not stretched. */
+const EDGE_TALK_S = 0.4;
+/** Level flutter, dB (never above the item's level): the programme's own short-term dynamics every 0.35 s, smoothly interpolated. */
+const FLUTTER_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0.3, 'music-soft': 1.6, classical: 2.4, talk: 1.6 };
+const FLUTTER_S = 0.35;
+/** Hot music already varies by 3.7 dB at most, so it keeps its levels. With gain riding the other formats' loudest items sit near full gain, and the processed tracks plus the composite's other parts reach 1.07 of the deviation limit there (measured: 0.985 gave 1.0013). */
+const HEADROOM: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 0.94, classical: 0.94, talk: 0.94 };
+/** Share of an item's or phrase's level change that gets through the station's gain riding, by format. */
+const AGC_RIDE: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 0.4, classical: 0.75, talk: 0.5 };
 
 /** Unit hash of (seed, a, b) in [0, 1). */
 export function unitHash(seed: number, a: number, b: number): number {
@@ -58,7 +73,7 @@ export function unitHash(seed: number, a: number, b: number): number {
 const smooth = (x: number): number => x * x * (3 - 2 * x);
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 /** Trapezoid with smooth edges: 1 between start and end, 0 outside, edges EDGE_S long. */
-const gate = (t: number, start: number, end: number): number => smooth(clamp01((t - start) / EDGE_S)) * smooth(clamp01((end - t) / EDGE_S));
+const gate = (t: number, start: number, end: number, edge: number): number => smooth(clamp01((t - start) / edge)) * smooth(clamp01((end - t) / edge));
 
 export interface ScheduleGains {
   a: number;
@@ -76,24 +91,27 @@ function itemIndex(p: ScheduleParams, seed: number, t: number): number {
   return t < boundary(p, seed, k) ? k - 1 : k;
 }
 
-function item(p: ScheduleParams, seed: number, i: number, t: number, out: ScheduleGains, weight: number): void {
+function item(format: ProgrammeFormat, p: ScheduleParams, seed: number, i: number, t: number, out: ScheduleGains, weight: number): void {
   const start = boundary(p, seed, i);
   const end = boundary(p, seed, i + 1);
   const len = end - start;
   const phraseN = Math.floor(t / PHRASE_S);
   const f = smooth(t / PHRASE_S - phraseN);
   const phraseDb = -p.phraseDb * ((1 - f) * unitHash(seed, phraseN, 5) + f * unitHash(seed, phraseN + 1, 5));
-  let g = 10 ** ((-p.levelDb * unitHash(seed, i, 3) + phraseDb) / 20);
+  const fN = Math.floor(t / FLUTTER_S);
+  const fF = smooth(t / FLUTTER_S - fN);
+  const flutterDb = -FLUTTER_DB[format] * ((1 - fF) * unitHash(seed, fN, 12) + fF * unitHash(seed, fN + 1, 12));
+  let g = HEADROOM[format] * 10 ** ((AGC_RIDE[format] * (-p.levelDb * unitHash(seed, i, 3) + phraseDb) + flutterDb) / 20);
   if (p.gapProb > 0 && unitHash(seed, i, 6) < p.gapProb) {
     const gapLen = p.gapS[0] + (p.gapS[1] - p.gapS[0]) * unitHash(seed, i, 7);
     const gapStart = start + len * (0.15 + 0.7 * unitHash(seed, i, 8));
-    g *= 1 - gate(t, gapStart, gapStart + gapLen);
+    g *= 1 - gate(t, gapStart, gapStart + gapLen, format === 'talk' ? EDGE_TALK_S : EDGE_S);
   }
   let talk = 0;
   if (p.talkProb > 0 && unitHash(seed, i, 9) < p.talkProb) {
     const tLen = p.talkS[0] + (p.talkS[1] - p.talkS[0]) * unitHash(seed, i, 10);
     const tStart = start + (len - tLen) * (0.1 + 0.8 * unitHash(seed, i, 11));
-    talk = gate(t, tStart, tStart + tLen);
+    talk = gate(t, tStart, tStart + tLen, EDGE_S);
   }
   const music = g * (1 - 0.82 * talk);
   if (unitHash(seed, i, 2) < p.probA) {
@@ -115,14 +133,14 @@ export function scheduleGains(format: ProgrammeFormat, seed: number, tS: number,
   const s1 = boundary(p, seed, i + 1);
   if (tS < s0 + CROSSFADE_S / 2) {
     const w = clamp01((tS - s0) / CROSSFADE_S + 0.5);
-    item(p, seed, i, tS, out, w);
-    item(p, seed, i - 1, tS, out, 1 - w);
+    item(format, p, seed, i, tS, out, w);
+    item(format, p, seed, i - 1, tS, out, 1 - w);
   } else if (tS > s1 - CROSSFADE_S / 2) {
     const w = clamp01((tS - s1) / CROSSFADE_S + 0.5);
-    item(p, seed, i + 1, tS, out, w);
-    item(p, seed, i, tS, out, 1 - w);
+    item(format, p, seed, i + 1, tS, out, w);
+    item(format, p, seed, i, tS, out, 1 - w);
   } else {
-    item(p, seed, i, tS, out, 1);
+    item(format, p, seed, i, tS, out, 1);
   }
 
   return out;

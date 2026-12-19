@@ -626,7 +626,11 @@ export function stationProcessing(format: ProgrammeFormat, seed: number): Statio
     };
   }
 
-  return { preset, width: lerp(0.55, 1.15, u(4)), aggression, label };
+  // Music carries a real L-R: a fuller difference signal, decorrelated from the sum by the wash and the hall (stereo difference
+  // energy fills the 23 to 53 kHz part of the composite, and so the shoulders of the FM spectrum). Talk stays narrow.
+  const width = format === 'talk' ? lerp(0.55, 1.15, u(4)) : lerp(0.85, 1.35, u(4));
+
+  return { preset, width, aggression, label };
 }
 
 /** Options for one build: the default (none) is the original single seeded loop of the format. */

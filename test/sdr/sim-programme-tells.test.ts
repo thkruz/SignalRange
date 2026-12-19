@@ -114,7 +114,7 @@ describe('processors by station (tell 3)', () => {
     for (const s of seen) {
       expect(s.preset.clipDrive).toBeLessThan(2.2);
       expect(s.width).toBeGreaterThan(0.5);
-      expect(s.width).toBeLessThan(1.2);
+      expect(s.width).toBeLessThan(1.5);
     }
     expect(new Set(BROADCAST.filter((t) => t.rds).map((t) => t.rds?.injection)).size).toBeGreaterThanOrEqual(3);
   });

@@ -2,7 +2,10 @@
 // changes and the empty-band background. Programmes are built once for the file; the limits are explicit because the
 // first station build takes about a second.
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
+import { rayGain, raysFor } from '@app/sdr/engine/sim/sim-multipath';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
+import { PROGRAMME_FORMATS, stationProcessing } from '@app/sdr/engine/sim/sim-programme-formats';
+import { type ScheduleGains, scheduleGains } from '@app/sdr/engine/sim/sim-programme-schedule';
 import { SceneRenderer, tellsFor, type VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -165,5 +168,67 @@ describe('dense programme texture (no dotted rows)', { timeout: LIMIT }, () => {
       const rows = stationRows(id, 4, 10);
       expect(offDots(rows), id).toBeLessThan(0.5);
     }
+  });
+});
+
+describe('bandwidth changes are gradual, not two states with a step between them', () => {
+  it('music and classical gains move at most 1.2 per second (before: 5; speech pauses stay quick) at any seed (cross-fades of a second or more)', () => {
+    // Before this round: gaps and talk breaks had 0.3 s edges (gain step 1 in 0.3 s) and item changes 0.5 s cross-fades
+    const g: ScheduleGains = { a: 0, b: 0, c: 0 };
+    let worst = 0;
+    for (const format of PROGRAMME_FORMATS.filter((f) => f !== 'talk')) {
+      for (let seed = 1; seed <= 6; seed++) {
+        let prev = 0;
+        for (let k = 0; k <= 4000; k++) {
+          scheduleGains(format, seed * 977, k * 0.05, g);
+          const total = g.a + g.b + g.c;
+          if (k > 0) {
+            worst = Math.max(worst, Math.abs(total - prev) / 0.05);
+          }
+          prev = total;
+        }
+      }
+    }
+    expect(worst).toBeLessThan(1.2);
+  });
+
+  it('loudness stays within the riding range', () => {
+    const g: ScheduleGains = { a: 0, b: 0, c: 0 };
+    let lo = 1;
+    for (let k = 0; k <= 6000; k++) {
+      scheduleGains('music-hot', 5, k * 0.05, g);
+      lo = Math.min(lo, g.a + g.b + g.c);
+    }
+    // Hot music: item level range 2.5 dB plus phrase 1.2 dB, ridden at 0.4, plus 0.8 dB of flutter, and 1.6 s cross-fades
+    expect(lo).toBeGreaterThan(0.5);
+  });
+
+  it('music stations carry a wider stereo difference than talk', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(stationProcessing('music-hot', seed * 31).width).toBeGreaterThanOrEqual(0.85);
+      expect(stationProcessing('music-soft', seed * 31).width).toBeGreaterThanOrEqual(0.85);
+    }
+  });
+
+  it('a multipath ray swells for a moment, so the channel is momentarily lopsided and then settles', () => {
+    let swells = 0;
+    for (let key = 0; key < 8; key++) {
+      for (const ray of raysFor(SEED, key)) {
+        const peak = ray.eventOffsetS > 0 ? ray.eventPeriodS - ray.eventOffsetS + ray.eventLenS / 2 : ray.eventLenS / 2;
+        let t0 = peak % ray.eventPeriodS;
+        if (t0 < 0) t0 += ray.eventPeriodS;
+        const [ar, ai] = rayGain(ray, t0, 0);
+        const [br, bi] = rayGain(ray, t0 + ray.eventPeriodS / 2 + ray.eventLenS, 0);
+        // Same wander phase is not guaranteed, so compare against the same instant without the swell through amplitude only
+        const swollen = Math.hypot(ar, ai);
+        const calm = Math.hypot(br, bi);
+        if (swollen > calm * 1.2) {
+          swells++;
+        }
+        expect(ray.eventLenS).toBeGreaterThanOrEqual(1.5);
+        expect(ray.eventAmp).toBeGreaterThan(0.5);
+      }
+    }
+    expect(swells).toBeGreaterThan(0);
   });
 });

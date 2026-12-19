@@ -51,8 +51,13 @@ const EDGE_S = 1.2;
 /** Speech pauses are quick: a talk station's gaps and edges are not stretched. */
 const EDGE_TALK_S = 0.4;
 /** Level flutter, dB (never above the item's level): the programme's own short-term dynamics every 0.35 s, smoothly interpolated. */
-const FLUTTER_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0.3, 'music-soft': 0.4, classical: 0.15, talk: 0.2 };
-const FLUTTER_S = 0.35;
+const FLUTTER_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0.3, 'music-soft': 0.4, classical: 4, talk: 4 };
+/**
+ * Step of the flutter, s. Classical: notes and bow strokes every 0.12 s, 4 dB deep (sim-tells-5: at 0.35 s and 0.15 dB the
+ * classical station's edges moved 1.5 to 2.5 kHz from one waterfall row to the next, real stations 5 to 16 kHz; edge
+ * roughness, mean row step over the spread, 0.13 and 0.25 against 0.53 to 0.96 on six real stations).
+ */
+const FLUTTER_S: Record<ProgrammeFormat, number> = { 'music-hot': 0.35, 'music-soft': 0.35, classical: 0.12, talk: 0.35 };
 /**
  * How far a gap takes the programme down. Music and classical gaps are silence (between items and movements); a talk
  * station's pause between segments is not dead air: the processor's AGC releases and lifts room tone, breaths and the bed,
@@ -105,26 +110,49 @@ function itemIndex(p: ScheduleParams, seed: number, t: number): number {
 
 /**
  * Slow swell of the programme's loudness, dB below the item's level, by format: the occupied width of a classical station
- * breathes over seconds (quiet passages narrow to a peak near the carrier, loud ones fill out). Two incommensurate periods
- * (7 to 13 s) make every 20 to 30 s view move, which the 4 s phrase draws alone did not (sim tells 4 soften: width CV 0.01
- * in some windows). Other formats keep their processors' evenness.
+ * breathes over seconds (quiet passages narrow to a peak near the carrier, loud ones fill out). Until sim-tells-5 this was
+ * two sines (7.3 and 12.7 s), which the fifth blind trial read as "unusually smooth, coordinated movement of both edges"
+ * (an hourglass; two views minutes apart looked alike). It is now a seeded run of passages of 3 to 9 s, each at its own
+ * depth (`u^2`, so most sit near full and a few go deep, a fifth stay at full), that comes in quickly when the music gets
+ * louder (`BREATH_ATTACK_S`) and dies away slowly when it gets quieter (`BREATH_RELEASE_S`), at irregular times.
+ * Other formats keep their processors' evenness.
  */
 const BREATH_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0, 'music-soft': 0, classical: 12, talk: 0 };
-const BREATH_PERIODS_S = [7.3, 12.7] as const;
+const BREATH_CELL_S = 6;
+const BREATH_ATTACK_S = 0.8;
+const BREATH_RELEASE_S = 2.2;
+
+function breathStart(seed: number, k: number): number {
+  return (k + (unitHash(seed, k, 31) - 0.5)) * BREATH_CELL_S;
+}
+
+function breathLevel(seed: number, k: number): number {
+  const u = unitHash(seed, k, 32);
+
+  return u < 0.2 ? 0 : ((u - 0.2) / 0.8) ** 2;
+}
 
 function breathDb(format: ProgrammeFormat, seed: number, t: number): number {
   const depth = BREATH_DB[format];
-  if (depth === 0) {
-    return 0;
-  }
-  let s = 0;
-  for (const [k, period] of BREATH_PERIODS_S.entries()) {
-    s += Math.sin((2 * Math.PI * t) / period + 2 * Math.PI * unitHash(seed, k, 30));
-  }
 
-  const x = 0.5 + s / 4;
+  return depth === 0 ? 0 : passageDb(seed, t, depth);
+}
 
-  return -depth * x * x * x;
+/** The passages of a programme at time `t`, 0 down to `-depthDb` dB (see `BREATH_DB`; also the distant neighbours' programme level). */
+export function passageDb(seed: number, t: number, depthDb: number): number {
+  let k = Math.floor(t / BREATH_CELL_S);
+  if (t < breathStart(seed, k)) {
+    k--;
+  } else if (t >= breathStart(seed, k + 1)) {
+    k++;
+  }
+  const from = breathLevel(seed, k - 1);
+  const to = breathLevel(seed, k);
+  // Louder (less depth): a quick attack; quieter: a slow release
+  const len = to < from ? BREATH_ATTACK_S : BREATH_RELEASE_S;
+  const x = smooth(clamp01((t - breathStart(seed, k)) / len));
+
+  return -depthDb * (from + (to - from) * x);
 }
 
 function item(format: ProgrammeFormat, p: ScheduleParams, seed: number, i: number, t: number, out: ScheduleGains, weight: number): void {
@@ -134,8 +162,8 @@ function item(format: ProgrammeFormat, p: ScheduleParams, seed: number, i: numbe
   const phraseN = Math.floor(t / PHRASE_S);
   const f = smooth(t / PHRASE_S - phraseN);
   const phraseDb = -p.phraseDb * ((1 - f) * unitHash(seed, phraseN, 5) + f * unitHash(seed, phraseN + 1, 5));
-  const fN = Math.floor(t / FLUTTER_S);
-  const fF = smooth(t / FLUTTER_S - fN);
+  const fN = Math.floor(t / FLUTTER_S[format]);
+  const fF = smooth(t / FLUTTER_S[format] - fN);
   const flutterDb = -FLUTTER_DB[format] * ((1 - fF) * unitHash(seed, fN, 12) + fF * unitHash(seed, fN + 1, 12));
   const g0 = HEADROOM[format] * 10 ** ((AGC_RIDE[format] * (-p.levelDb * unitHash(seed, i, 3) + phraseDb) + flutterDb + breathDb(format, seed, t)) / 20);
   let g = g0;

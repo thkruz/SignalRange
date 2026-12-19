@@ -446,14 +446,18 @@ export function floorTextureLoop(rateHz: number, seed: number): Float32Array {
 
 /**
  * A weak distant FM station look-alike (sim-empty): a carrier frequency-modulated, 75 kHz peak, by programme-like noise
- * (band-limited to about 12 kHz) whose loudness moves in passages of 4 to 20 ms, a quarter of them near-silent. On the
- * display its energy wanders across the band from row to row, and in the quiet passages it gathers near the carrier as a
- * short narrow trace, as the real faint stations do (patch row-to-row spread 0.45 to 1.0 dB, a trace within 10 kHz of the
- * centre in 10 to 30 percent of the rows). The Gaussian patch it replaces was smooth from row to row. Mean power 1.
+ * (band-limited to about 12 kHz) whose loudness moves in passages of 4 to 20 ms. On the display its energy wanders across
+ * the band from row to row (patch row-to-row spread 0.45 to 1.0 dB). Its loudness is set by the width of the real patches:
+ * about 22 kHz rms deviation, seldom quiet. The first version had a quarter of its
+ * passages near-silent (2 to 8 percent of full loudness) and 31 kHz rms deviation, as a strong local station has: the time
+ * spent at the carrier drew a cusp 3 to 4 dB high and 10 kHz wide on top of the rise and a bright column down the
+ * waterfall, and the patch was 88 to 102 kHz wide (real 75 to 89 kHz). Mean power 1.
  * Periodic in `WEAK_FM_LOOP_LENGTH`, half a second at 2.048 MS/s, so its time-mean spectrum is smooth.
  */
 export const WEAK_FM_LOOP_LENGTH = 1 << 20;
-export function weakFmLoop(rateHz: number, seed: number, loudRms = 0.42): Float32Array {
+/** Share of the passages of the weak FM station that are quiet (a quarter to a half of the loud deviation, never silent). */
+export const WEAK_FM_QUIET_SHARE = 0.01;
+export function weakFmLoop(rateHz: number, seed: number, loudRms = 0.29): Float32Array {
   const n = WEAK_FM_LOOP_LENGTH;
   const rand = seededRandom(seed);
   // Programme: white noise low-passed (two one-pole sections at about 12 kHz), scaled per passage
@@ -476,8 +480,8 @@ export function weakFmLoop(rateHz: number, seed: number, loudRms = 0.42): Float3
   let i = 0;
   while (i < n) {
     const len = Math.min(n - i, Math.round(rateHz * (0.004 + 0.016 * rand())));
-    const quiet = rand() < 0.25;
-    const g0 = quiet ? 0.02 + 0.06 * rand() : loudRms * (0.5 + rand());
+    const quiet = rand() < WEAK_FM_QUIET_SHARE;
+    const g0 = quiet ? loudRms * (0.25 + 0.3 * rand()) : loudRms * (0.92 + 0.16 * rand());
     for (let k = 0; k < len; k++) {
       // Short ramps between passages, no clicks
       const ramp = Math.min(1, k / 200, (len - k) / 200);

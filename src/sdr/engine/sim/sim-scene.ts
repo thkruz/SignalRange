@@ -134,8 +134,8 @@ export const FLOOR_FLUTTER_DB = 0.28;
 /** Chance per knot of a brief broadband lift of 0.6 to 1.2 dB (0 to 2 in 120 rows on the real views). */
 const FLOOR_BURST_CHANCE = 0.006;
 /** Flutter of a weak distant station: fast (one knot per row) and slow (knots every WEAK_FLUTTER_SLOW_S), dB rms. */
-const WEAK_FLUTTER_FAST_DB = 1.5;
-const WEAK_FLUTTER_SLOW_DB = 1.5;
+const WEAK_FLUTTER_FAST_DB = 1.0;
+const WEAK_FLUTTER_SLOW_DB = 1.0;
 const WEAK_FLUTTER_SLOW_S = 0.5;
 /** The weak FM signals spread their power wider than the Gaussian patch they replace; this lift keeps their peak near it. */
 const WEAK_LEVEL_LIFT_DB = 1.5;

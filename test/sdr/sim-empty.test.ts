@@ -2,7 +2,7 @@
 // real empty 500 kHz views of the RTL-SDR Blog V3 (blind trials 3 to 6).
 import { SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import { backgroundPlan, MEASURED_SPUR_RATE_HZ, SPUR_REFERENCE_RATE_HZ } from '@app/sdr/engine/sim/sim-background';
-import { floorTextureLoop, inverseFft, TEXTURE_LOOP_LENGTH, WEAK_FM_LOOP_LENGTH, weakFmLoop } from '@app/sdr/engine/sim/sim-noise';
+import { floorTextureLoop, inverseFft, TEXTURE_LOOP_LENGTH, WEAK_FM_LOOP_LENGTH, WEAK_FM_QUIET_SHARE, weakFmLoop } from '@app/sdr/engine/sim/sim-noise';
 import { FLOOR_FLUTTER_DB, FLUTTER_KNOT_S, floorFlutterDb, knotNoiseDb } from '@app/sdr/engine/sim/sim-scene';
 import { describe, expect, it } from 'vitest';
 
@@ -169,17 +169,36 @@ describe('sim-empty: the weak distant station', () => {
     expect(Math.hypot(dr, di)).toBeLessThan(0.3);
   });
 
-  it('keeps its power inside the FM channel, a third to a half of it near the carrier in its quiet passages', () => {
+  it('keeps its power inside the FM channel, with a rounded top: no cusp at the carrier', () => {
     const bins = binned(loopSpectrum(fm, n), n, 2_000);
     const total = bins.reduce((x, y) => x + y, 0);
     const centre = bins.length / 2;
     /** Share of the power within +-halfKhz of the carrier. */
     const within = (halfKhz: number): number => bins.slice(centre - halfKhz / 2, centre + halfKhz / 2).reduce((x, y) => x + y, 0) / total;
-    // The quiet passages draw the short narrow trace the real faint stations show in 10 to 30 percent of the rows
+    /** Mean power per 2 kHz bin from `a` to `b` kHz either side of the carrier. */
+    const ring = (a: number, b: number): number => {
+      let s = 0;
+      let m = 0;
+      for (let k = a / 2; k < b / 2; k++) {
+        s += (bins[centre + k] as number) + (bins[centre - 1 - k] as number);
+        m += 2;
+      }
+
+      return s / m;
+    };
+    const top = ((bins[centre] as number) + (bins[centre - 1] as number) + (bins[centre + 1] as number) + (bins[centre - 2] as number)) / 4;
+    // Was 0.43 to 0.50 (5.5 to 6.6 dB cusp over the 10 to 20 kHz ring); real faint patches have a rounded top
     expect(within(10)).toBeGreaterThan(0.3);
-    expect(within(10)).toBeLessThan(0.6);
-    // The loud ones spread it over the channel (on the display: a patch 75 to 89 kHz wide at half its dB excess)
-    expect(within(40)).toBeLessThan(0.93);
-    expect(within(80)).toBeGreaterThan(0.98);
+    expect(within(10)).toBeLessThan(0.45);
+    expect(10 * Math.log10(top / ring(10, 20))).toBeLessThan(2.5);
+    expect(10 * Math.log10(top / ring(20, 40))).toBeLessThan(6);
+    // Was 0.83 to 0.89 within 40 kHz: real patches are 75 to 89 kHz wide at half their dB excess
+    expect(within(40)).toBeGreaterThan(0.9);
+    expect(within(40)).toBeLessThan(0.97);
+    expect(within(80)).toBeGreaterThan(0.99);
+  });
+
+  it('seldom goes quiet: at most a few percent of its passages are near the carrier', () => {
+    expect(WEAK_FM_QUIET_SHARE).toBeLessThanOrEqual(0.03);
   });
 });

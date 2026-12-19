@@ -162,6 +162,118 @@ function addAmbience(out: Stereo, rate: number, rand: () => number, amount: numb
   }
 }
 
+/**
+ * The continuous noise-like part of a dense mix (cymbal wash, room tone, breath and sibilance, distorted guitar
+ * fuzz): independent noise in each channel (so it feeds the stereo difference too), tilted towards the highs by
+ * `bright` (0 flat, 1 a first difference), low-passed near 11 kHz, under a slow seeded level walk between `floor` and
+ * 1 of `amount` (knots every 40 ms, the walk closes on itself so the loop joins).
+ *
+ * Why: frequency modulation by a few periodic voices is a line spectrum (Bessel sidebands at multiples of the note),
+ * which the waterfall shows as rows of evenly spaced dots; processed broadcast music always carries noise-like content
+ * that smears those lines into the filled band a real station shows.
+ */
+function addWash(out: Stereo, rate: number, rand: () => number, amount: number, bright: number, floor: number): void {
+  const n = out.l.length;
+  const knotS = Math.max(1, Math.round(0.04 * rate));
+  const knots = Math.max(2, Math.ceil(n / knotS));
+  const walk = new Float32Array(knots);
+  let w = 0.5;
+  for (let k = 0; k < knots; k++) {
+    w = Math.max(0, Math.min(1, w + 0.22 * (rand() - 0.5)));
+    walk[k] = w;
+  }
+  const a = 1 - Math.exp((-2 * Math.PI * 11_000) / rate);
+  for (const ch of [out.l, out.r]) {
+    let prev = 0;
+    let lp = 0;
+    for (let i = -64; i < n; i++) {
+      const x = rand() * 2 - 1;
+      const y = (1 - bright) * x + bright * (x - prev);
+      prev = x;
+      lp += a * (y - lp);
+      if (i < 0) continue;
+      const kf = i / knotS;
+      const k0 = Math.floor(kf);
+      const f = kf - k0;
+      const e = (walk[k0 % knots] as number) * (1 - f) + (walk[(k0 + 1) % knots] as number) * f;
+      ch[i] = (ch[i] as number) + amount * (floor + (1 - floor) * e) * lp;
+    }
+  }
+}
+
+/**
+ * A small stereo hall (four feedback combs and two all-passes per channel, Schroeder's design, with different delays
+ * left and right): fills the gaps between notes with the tails of earlier ones and decorrelates the channels. Run twice
+ * over the loop so the tail of its end continues into its start. Adds `wet` times the reverberation to `out`.
+ */
+function addReverb(out: Stereo, rate: number, wet: number, t60S: number): void {
+  const n = out.l.length;
+  const delays = [
+    [0.0297, 0.0371, 0.0411, 0.0437, 0.005, 0.0017],
+    [0.0313, 0.0353, 0.0427, 0.0461, 0.0057, 0.0021],
+  ];
+  const src = [out.l.slice(), out.r.slice()];
+  const dst = [out.l, out.r];
+  for (let c = 0; c < 2; c++) {
+    const d = (delays[c] as number[]).map((s) => Math.max(1, Math.round(s * rate)));
+    const combs = d.slice(0, 4).map((len) => ({ buf: new Float32Array(len), i: 0, g: 10 ** ((-3 * len) / rate / t60S) }));
+    const aps = d.slice(4).map((len) => ({ buf: new Float32Array(len), i: 0 }));
+    const x = src[c] as Float32Array;
+    const y = dst[c] as Float32Array;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < n; j++) {
+        const v = (x[j] as number) * 0.25;
+        let acc = 0;
+        for (const cb of combs) {
+          const o = cb.buf[cb.i] as number;
+          cb.buf[cb.i] = v + cb.g * o;
+          cb.i = cb.i + 1 === cb.buf.length ? 0 : cb.i + 1;
+          acc += o;
+        }
+        for (const ap of aps) {
+          const o = ap.buf[ap.i] as number;
+          const u = acc + 0.5 * o;
+          ap.buf[ap.i] = u;
+          ap.i = ap.i + 1 === ap.buf.length ? 0 : ap.i + 1;
+          acc = o - 0.5 * u;
+        }
+        if (pass === 1) {
+          y[j] = (y[j] as number) + wet * acc;
+        }
+      }
+    }
+  }
+}
+
+interface Density {
+  /** Reverberation level and decay (T60, s). */
+  wet: number;
+  t60S: number;
+  /** Noise-like wash: level, high tilt (0 to 1), lowest point of its level walk. */
+  wash: number;
+  bright: number;
+  floor: number;
+}
+
+/**
+ * Per music kind: how much hall and noise-like content the mix carries. Chosen with the dot measure of the third
+ * realism round (isolated dots per waterfall row inside +/-60 kHz, away from carrier and pilot): the hot mix had 0.7 to
+ * 1.4 there before, real stations 0 to 0.12.
+ */
+const DENSITY: Record<'hot' | 'soft' | 'classical' | 'pad', Density> = {
+  hot: { wet: 0.35, t60S: 1.4, wash: 0.12, bright: 0.6, floor: 0.35 },
+  soft: { wet: 0.4, t60S: 1.8, wash: 0.06, bright: 0.5, floor: 0.3 },
+  classical: { wet: 0.5, t60S: 2.4, wash: 0.025, bright: 0.3, floor: 0.4 },
+  pad: { wet: 0.3, t60S: 1.5, wash: 0.03, bright: 0.4, floor: 0.4 },
+};
+
+/** Hall and wash for one mix, each station's amounts drawn within +-20 percent from its seed (its own generator, so the notes stay as they were). */
+function densify(out: Stereo, rate: number, seed: number, d: Density): void {
+  const r = rng((seed ^ 0x2545f491) >>> 0);
+  addReverb(out, rate, d.wet * (0.8 + 0.4 * r()), d.t60S * (0.8 + 0.4 * r()));
+  addWash(out, rate, r, d.wash * (0.8 + 0.4 * r()), d.bright, d.floor);
+}
+
 const MINOR = [0, 3, 7, 10, 12, 15];
 const MAJOR = [0, 4, 7, 11, 12, 14];
 
@@ -238,6 +350,7 @@ export function synthMusic(
   }
   if (kind === 'pad') {
     addAmbience(out, rate, rand, 0.5);
+    densify(out, rate, seed, DENSITY.pad);
 
     return out;
   }
@@ -282,6 +395,7 @@ export function synthMusic(
       }
     }
     addAmbience(out, rate, rand, 0.4);
+    densify(out, rate, seed, DENSITY.soft);
 
     return out;
   }
@@ -362,6 +476,7 @@ export function synthMusic(
       }
     }
     addAmbience(out, rate, rand, 0.35);
+    densify(out, rate, seed, DENSITY.hot);
 
     return out;
   }
@@ -403,6 +518,7 @@ export function synthMusic(
     }
   }
   addAmbience(out, rate, rand, 0.45);
+  densify(out, rate, seed, DENSITY.classical);
 
   return out;
 }
@@ -427,12 +543,13 @@ function sincTaps(cutHz: number, rateHz: number, taps: number): Float64Array {
 }
 
 /**
- * Upsamples a loop by the integer `up` (circular, zero-phase): a polyphase Hann-windowed sinc, 15 kHz pass, 193 taps at
- * the output rate. The synthesised music has nothing above 13 kHz, so its first image (at 48 - 13 = 35 kHz) sits about
- * 60 dB down; the shipped speech clip has little above 15 kHz.
+ * Upsamples a loop by the integer `up` (circular, zero-phase): a polyphase Hann-windowed sinc, 15 kHz pass, 129 taps at
+ * the output rate (main lobe about 6 kHz wide at 192 kHz, so the stop band starts near 21 kHz). The synthesised music has
+ * nothing above 13 kHz, so its first image (at 48 - 13 = 35 kHz) sits well over 40 dB down; the shipped speech clip has
+ * little above 15 kHz. (193 taps until the third realism round; 129 pays for the hall and wash of `densify`.)
  */
 export function upsampleLoop(x: Float32Array, up: number, outRateHz: number): Float32Array {
-  const taps = 193;
+  const taps = 129;
   const h = sincTaps(17_500, outRateHz, taps);
   const m = (taps - 1) / 2;
   const n = x.length;

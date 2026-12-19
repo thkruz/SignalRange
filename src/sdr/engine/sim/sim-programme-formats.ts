@@ -32,9 +32,9 @@ const comp = (thresholdDb: number, ratio: number, attackS: number, releaseS: num
 /** Processor settings per format (see the module comment; these set how full the modulation is). */
 export const FORMAT_PRESETS: Record<ProgrammeFormat, ProcessorPreset> = {
   'music-hot': { compressor: comp(-34, 10, 0.002, 0.12), targetRms: 0.55, clipDrive: 2.6, lookaheadS: 0.0008 },
-  'music-soft': { compressor: comp(-28, 4, 0.004, 0.35), targetRms: 0.4, clipDrive: 1.6, lookaheadS: 0.0008 },
+  'music-soft': { compressor: comp(-28, 4, 0.004, 0.35), targetRms: 0.45, clipDrive: 1.6, lookaheadS: 0.0008 },
   talk: { compressor: comp(-30, 6, 0.003, 0.25), targetRms: 0.38, clipDrive: 1.8, lookaheadS: 0.0008 },
-  classical: { compressor: comp(-22, 1.6, 0.01, 1.2), targetRms: 0.14, clipDrive: 0, lookaheadS: 0.0008 },
+  classical: { compressor: comp(-26, 3, 0.008, 1.0), targetRms: 0.4, clipDrive: 0.8, lookaheadS: 0.0008 },
 };
 
 /** Seeded generator (mulberry32). */
@@ -611,9 +611,9 @@ export function stationProcessing(format: ProgrammeFormat, seed: number): Statio
   const label = aggression > 0.66 ? 'aggressive' : aggression > 0.33 ? 'moderate' : 'light';
   let preset: ProcessorPreset;
   if (format === 'classical') {
-    preset = { ...base, targetRms: lerp(0.11, 0.17, u(2)), lookaheadS: lerp(0.002, 0.004, u(3)) };
+    preset = { ...base, targetRms: lerp(0.38, 0.46, u(2)), lookaheadS: lerp(0.002, 0.004, u(3)) };
   } else {
-    const [driveLo, driveHi, rmsLo, rmsHi] = format === 'music-hot' ? [1.1, 2.1, 0.32, 0.5] : format === 'music-soft' ? [0.8, 1.5, 0.26, 0.38] : [0.9, 1.5, 0.26, 0.38];
+    const [driveLo, driveHi, rmsLo, rmsHi] = format === 'music-hot' ? [1.1, 2.1, 0.32, 0.5] : format === 'music-soft' ? [1.0, 1.7, 0.46, 0.56] : [0.9, 1.5, 0.34, 0.44];
     preset = {
       compressor: {
         ...base.compressor,

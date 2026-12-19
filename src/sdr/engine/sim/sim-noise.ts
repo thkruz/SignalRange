@@ -14,11 +14,24 @@
  * Both are periodic by construction (built in the frequency domain), so looping them leaves no seam.
  */
 
-/** Edges of the digital sideband look-alike, Hz from the carrier (each side). */
-export const DIGITAL_SIDEBAND_LOW_HZ = 129_000;
-export const DIGITAL_SIDEBAND_HIGH_HZ = 198_000;
-/** Raised-cosine edge of each block, Hz: the blocks of in-band digital sidebands have steep, nearly square edges. */
-const DIGITAL_SIDEBAND_EDGE_HZ = 2_500;
+/**
+ * Skirts of each block, dB per kHz, seeded per station. Measured on the averaged traces of six real stations (blind trial 4,
+ * 2026-12-18; numbers only, no trace kept): outer skirts fall 1.8 to 3.2 dB/kHz (one 7), inner skirts 0.2 to 7, so the gap
+ * between the analog signal and a block is never as clean as a square edge makes it.
+ */
+const DIGITAL_SIDEBAND_OUTER_SLOPE_DB_PER_KHZ: readonly [number, number] = [2.6, 4.5];
+const DIGITAL_SIDEBAND_INNER_SLOPE_DB_PER_KHZ: readonly [number, number] = [2, 6];
+/** Skirts are cut where they reach this far below the block (dB). */
+const DIGITAL_SIDEBAND_SKIRT_DEPTH_DB = 30;
+/**
+ * Inner edges of the service modes, Hz: the hybrid main mode starts at 129.4 kHz; the extended modes add partitions down to
+ * 122.5, 115.6 and 101.5 kHz. Real traces showed inner edges at 128.8 to 129.8 kHz and one station at 115.1 to 115.6 kHz;
+ * outer edges 198.6 to 199.6 kHz. Most stations use the main mode.
+ */
+const DIGITAL_SIDEBAND_INNER_EDGES_HZ: readonly number[] = [129_400, 129_400, 129_400, 129_400, 129_400, 129_400, 122_500, 115_600];
+const DIGITAL_SIDEBAND_OUTER_EDGE_HZ = 197_400;
+/** Slow ripple across a block, dB peak (real tops showed 0.1 to 0.4 dB rms after removing the tilt). */
+const DIGITAL_SIDEBAND_RIPPLE_DB = 0.5;
 /** Seeded tilt of a block across its width, dB peak to peak (real blocks are flat to within a dB or two, and differ side to side). */
 const DIGITAL_SIDEBAND_TILT_DB = 3;
 /** Lowest sample rate at which the look-alike is rendered: the bands must sit below the Nyquist rate. */
@@ -120,18 +133,29 @@ export function digitalSidebandLoop(rateHz: number, seed: number, lowerDbc: numb
   let pLower = 0;
   const tiltLower = (rand() - 0.5) * DIGITAL_SIDEBAND_TILT_DB;
   const tiltUpper = (rand() - 0.5) * DIGITAL_SIDEBAND_TILT_DB;
-  const mid = 0.5 * (DIGITAL_SIDEBAND_LOW_HZ + DIGITAL_SIDEBAND_HIGH_HZ);
-  const half = 0.5 * (DIGITAL_SIDEBAND_HIGH_HZ - DIGITAL_SIDEBAND_LOW_HZ);
+  // Seeded geometry: the service mode's inner edge, the outer edge within half a kilohertz, skirt slopes and a slow ripple
+  const lowHz = DIGITAL_SIDEBAND_INNER_EDGES_HZ[Math.floor(rand() * DIGITAL_SIDEBAND_INNER_EDGES_HZ.length)] as number;
+  const highHz = DIGITAL_SIDEBAND_OUTER_EDGE_HZ + rand() * 800;
+  const span = (r: readonly [number, number]): number => r[0] + rand() * (r[1] - r[0]);
+  const slopeOut = span(DIGITAL_SIDEBAND_OUTER_SLOPE_DB_PER_KHZ) / 1000;
+  const slopeIn = span(DIGITAL_SIDEBAND_INNER_SLOPE_DB_PER_KHZ) / 1000;
+  const rippleHz = 4_000 + rand() * 9_000;
+  const ripplePhase = rand() * 2 * Math.PI;
+  const lowestHz = lowHz - DIGITAL_SIDEBAND_SKIRT_DEPTH_DB / slopeIn;
+  const highestHz = highHz + DIGITAL_SIDEBAND_SKIRT_DEPTH_DB / slopeOut;
+  const mid = 0.5 * (lowHz + highHz);
+  const half = 0.5 * (highHz - lowHz);
   for (let k = 0; k < n; k++) {
     const f = (k < n / 2 ? k : k - n) * (rateHz / n);
     const af = Math.abs(f);
-    if (af < DIGITAL_SIDEBAND_LOW_HZ || af > DIGITAL_SIDEBAND_HIGH_HZ) {
+    if (af < lowestHz || af > highestHz) {
       continue;
     }
     const [g0, h0] = gaussPair(rand);
-    // Raised-cosine edges and a linear-in-dB tilt across the block
-    const inner = Math.min(af - DIGITAL_SIDEBAND_LOW_HZ, DIGITAL_SIDEBAND_HIGH_HZ - af);
-    const edge = inner >= DIGITAL_SIDEBAND_EDGE_HZ ? 1 : 0.5 - 0.5 * Math.cos((Math.PI * inner) / DIGITAL_SIDEBAND_EDGE_HZ);
+    // Linear-in-dB skirts outside the block, a slow ripple and a linear-in-dB tilt across it
+    const skirtDb = af < lowHz ? (lowHz - af) * slopeIn : af > highHz ? (af - highHz) * slopeOut : 0;
+    const rippleDb = DIGITAL_SIDEBAND_RIPPLE_DB * Math.sin((2 * Math.PI * af) / rippleHz + ripplePhase + (f > 0 ? 0 : 1.3));
+    const edge = 10 ** ((rippleDb - skirtDb) / 20);
     const tilt = 10 ** (((f > 0 ? tiltUpper : tiltLower) * ((af - mid) / half)) / 20);
     const g = g0 * edge * tilt;
     const h = h0 * edge * tilt;
@@ -157,6 +181,48 @@ export function digitalSidebandLoop(rateHz: number, seed: number, lowerDbc: numb
   for (let i = 0; i < n; i++) {
     out[2 * i] = re[i] as number;
     out[2 * i + 1] = im[i] as number;
+  }
+
+  return out;
+}
+
+/** Lower and upper edges of the multiplex energy loop, Hz (stereo difference highs, clipper products, RDS skirts). */
+const MULTIPLEX_LOW_HZ = 16_000;
+const MULTIPLEX_HIGH_HZ = 58_000;
+
+/**
+ * Unit-rms real noise loop (`HISS_LOOP_LENGTH` samples at `rateHz`) from 16 to 58 kHz of composite baseband, falling 6 dB
+ * per octave: the energy a processed broadcast composite carries above the audio band. In FM it gives the smooth skirt
+ * from the edge of the deviation out to about 110 kHz that real stations show.
+ */
+export function multiplexLoop(rateHz: number, seed: number): Float32Array {
+  const n = HISS_LOOP_LENGTH;
+  const rand = seededRandom(seed);
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  for (let k = 1; k < n / 2; k++) {
+    const f = k * (rateHz / n);
+    if (f < MULTIPLEX_LOW_HZ - 2_000 || f > MULTIPLEX_HIGH_HZ + 2_000) {
+      continue;
+    }
+    const lo = f < MULTIPLEX_LOW_HZ ? 0.5 + 0.5 * Math.cos((Math.PI * (MULTIPLEX_LOW_HZ - f)) / 2_000) : 1;
+    const hi = f > MULTIPLEX_HIGH_HZ ? 0.5 + 0.5 * Math.cos((Math.PI * (f - MULTIPLEX_HIGH_HZ)) / 2_000) : 1;
+    const [g, h] = gaussPair(rand);
+    const w = (lo * hi * MULTIPLEX_LOW_HZ) / f;
+    re[k] = g * w;
+    im[k] = h * w;
+    re[n - k] = re[k] as number;
+    im[n - k] = -(im[k] as number);
+  }
+  inverseFft(re, im);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    sum += (re[i] as number) ** 2;
+  }
+  const kk = 1 / Math.sqrt(sum / n);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    out[i] = (re[i] as number) * kk;
   }
 
   return out;

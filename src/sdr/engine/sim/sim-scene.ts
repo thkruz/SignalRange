@@ -26,6 +26,7 @@ import {
   digitalSidebandLoop,
   HISS_LOOP_LENGTH,
   hissLoop,
+  multiplexLoop,
   SIDEBAND_SEGMENT_SAMPLES,
 } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
@@ -108,6 +109,8 @@ export interface TransmitterTells {
   programmeShift: number;
   /** Studio hiss, rms relative to the programme peak, dB (pre-emphasised, 15 kHz band-limited). */
   hissDb: number;
+  /** Composite energy above the audio band (16 to 58 kHz), rms relative to the peak deviation, dB: sets the skirt beyond the deviation. */
+  multiplexDb: number;
   /** Power of the lower and upper digital sideband look-alike band relative to the carrier, dBc (when the station has one). */
   sidebandLowerDbc: number;
   sidebandUpperDbc: number;
@@ -145,6 +148,8 @@ export function tellsFor(seed: number, index: number): TransmitterTells {
     audioRate: 1 + sign(21) * span(22, 0.005, 0.03),
     programmeShift: span(23, 0, 1),
     hissDb: -span(24, 48, 56),
+    // Chosen so the skirt 75 to 110 kHz out sits where six real stations put it (blind trial 4: 15 to 27 dB under the top at 90 kHz)
+    multiplexDb: -span(27, 21, 27),
     // Typical of measured broadcast stations: about -16 to -20 dBc per band
     sidebandLowerDbc: -span(25, 18, 24),
     sidebandUpperDbc: -span(26, 18, 24),
@@ -210,6 +215,8 @@ interface StationState {
   rdsLoop: Float32Array | null;
   /** Studio hiss loop (broadcast stations). */
   hiss: Float32Array | null;
+  /** Composite energy above the audio band (broadcast stations). */
+  multiplex: Float32Array | null;
   /** Digital sideband look-alike loops by sample rate, built when first needed. */
   sidebands: Map<number, Float32Array>;
   /** Carrier phase, cycles. */
@@ -247,6 +254,7 @@ function cachedLoop(key: string, make: () => Float32Array): Float32Array {
   return v;
 }
 const cachedHiss = (seed: number, index: number): Float32Array => cachedLoop(`hiss ${seed} ${index}`, () => hissLoop(WFM_TRACK_RATE_HZ, hash32(seed, index, 51)));
+const cachedMultiplex = (seed: number, index: number): Float32Array => cachedLoop(`mpx ${seed} ${index}`, () => multiplexLoop(WFM_TRACK_RATE_HZ, hash32(seed, index, 53)));
 const cachedSideband = (seed: number, index: number, rateHz: number, lowerDbc: number, upperDbc: number): Float32Array =>
   cachedLoop(`sb ${seed} ${index} ${rateHz} ${lowerDbc} ${upperDbc}`, () => digitalSidebandLoop(rateHz, hash32(seed, index, 52), lowerDbc, upperDbc));
 
@@ -298,6 +306,7 @@ export class SceneRenderer {
       channel: this.multipath_ && tx.kind !== 'nfm' ? new MultipathChannel(raysFor(seed_, i), 2_048_000) : null,
       rdsLoop: tx.rds ? buildRdsLoop(tx.rds.station, tx.rds.injection) : null,
       hiss: tx.kind === 'nfm' ? null : cachedHiss(seed_, i),
+      multiplex: tx.kind === 'nfm' ? null : cachedMultiplex(seed_, i),
       sidebands: new Map(),
       phase: 0,
       live: false,
@@ -805,6 +814,8 @@ export class SceneRenderer {
     const pilotInj = tx.kind === 'wfm-stereo' ? (tx.pilotInjection ?? tells.pilotInjection) : 0;
     const hiss = st.hiss as Float32Array;
     const hissAmp = 10 ** (tells.hissDb / 20);
+    const mpx = st.multiplex as Float32Array;
+    const mpxAmp = 10 ** (tells.multiplexDb / 20);
     const rds = st.rdsLoop;
     const rdsInj = rds ? (tx.rds?.injection ?? 0) : 0;
     // Programme scaled so that audio + pilot + RDS peaks stay within the peak deviation (the stations' limiter)
@@ -853,7 +864,7 @@ export class SceneRenderer {
       if (onC) {
         v += gc * cubicAt(trackC as Float32Array, pC);
       }
-      let m = audioScale * (v + hissAmp * linearAt(hiss, h));
+      let m = audioScale * (v + hissAmp * linearAt(hiss, h) + mpxAmp * linearAt(mpx, h));
       h += step;
       if (h >= HISS_LOOP_LENGTH) {
         h -= HISS_LOOP_LENGTH;

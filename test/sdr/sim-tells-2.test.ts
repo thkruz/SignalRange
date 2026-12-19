@@ -2,7 +2,7 @@
 // the sandbox link budget, per-station multipath, the background of neighbours, carriers and spurs, and compute cost.
 // Programmes are built once for the file; the limits are explicit because the first station build takes seconds.
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
-import { backgroundPlan, featuresInView } from '@app/sdr/engine/sim/sim-background';
+import { backgroundPlan, featuresInView, MEASURED_SPUR_OFFSET_HZ } from '@app/sdr/engine/sim/sim-background';
 import { channelResponseDb, raysFor } from '@app/sdr/engine/sim/sim-multipath';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { SceneRenderer, tellsFor, type VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
@@ -384,7 +384,7 @@ describe('neighbours, carriers and spurs', { timeout: LIMIT }, () => {
     expect(perMhz).toBeLessThan(2);
   });
 
-  it('has no assumed receiver spurs, and carriers that stay at their RF frequency', () => {
+  it('has only the measured receiver spur, and carriers that stay at their RF frequency', () => {
     const quiet = SANDBOX_SCENE.map((t) => ({ ...t, levelDbm: -200 }));
     const r = new SceneRenderer(quiet, tracks, SEED, { ambient: true, multipath: false });
     r.prepare(FS);
@@ -392,8 +392,9 @@ describe('neighbours, carriers and spurs', { timeout: LIMIT }, () => {
     // FM-band carriers are rare since sim-tells-3, so the steady carrier may be one in the 2 m band
     const steadyCarrier = plan.carriers.find((c) => c.steady && ((c.frequencyHz > 90e6 && c.frequencyHz < 106e6) || c.frequencyHz > 144e6));
     expect(steadyCarrier).toBeDefined();
-    // The fs/32 spurs were assumed, not measured on a V3 (sim-tells-3 item 4); only spurs with a source may come back
-    expect(plan.spurs).toEqual([]);
+    // The fs/32 spurs were assumed, not measured on a V3 (sim-tells-3 item 4); the one spur back is the line measured at
+    // 375.2 kHz below the radio's centre at 2 MS/s on the real dongle (sim-empty)
+    expect(plan.spurs.map((sp) => [sp.id, sp.offsetHz, sp.steady])).toEqual([['spur-near', MEASURED_SPUR_OFFSET_HZ, true]]);
     const peakAt = (centre: number, offsetHz: number): number => {
       const x = new Float32Array(2 * N);
       r.render(x, N, 0, centre, FS);

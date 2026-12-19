@@ -19,6 +19,7 @@ import { AMBIENT_DEFAULT_TERM_DB, ambientDensityDbmPerHz } from './sim-ambient';
 import {
   type BackgroundPlan,
   backgroundPlan,
+  type FaintLine,
   FEATURE_BIN_HZ,
   gateAt,
   type Intermittent,
@@ -34,12 +35,15 @@ import {
   DIGITAL_SIDEBAND_LOOP_LENGTH,
   DIGITAL_SIDEBAND_MIN_RATE_HZ,
   digitalSidebandLoop,
+  floorTextureLoop,
   HISS_LOOP_LENGTH,
   hissLoop,
   multiplexLoop,
   SIDEBAND_SEGMENT_SAMPLES,
+  TEXTURE_LOOP_LENGTH,
+  WEAK_FM_LOOP_LENGTH,
   WEAK_LOOP_LENGTH,
-  weakSignalLoop,
+  weakFmLoop,
 } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
 import type { BuildJob } from './sim-programme-builder';
@@ -105,17 +109,73 @@ export interface VirtualTransmitter {
 /** Neighbours weaker than this excess over the floor (dB) are not rendered; weaker than the second skip the multipath channel. */
 const NEIGHBOUR_RENDER_MIN_DB = -1;
 /**
- * Neighbours from this excess up to NEIGHBOUR_RENDER_MIN_DB are drawn as a stored weak-signal noise patch (sim-noise.ts
- * `weakSignalLoop`), rotated and scaled, at about a fifth of the cost of an FM synthesis (sim-tells-6 finish: both real
- * empty channels of blind trial 5 showed a diffuse patch about 3 dB over the floor, half width about 60 kHz, and an FM
- * synthesis for every faint slot cost 2.3 times the render time of an empty channel).
+ * Neighbours from this excess up to NEIGHBOUR_RENDER_MIN_DB are drawn from a stored weak FM signal (sim-noise.ts
+ * `weakFmLoop`), rotated and scaled, at about a fifth of the cost of an FM synthesis (sim-tells-6 finish: an FM synthesis
+ * for every faint slot cost 2.3 times the render time of an empty channel). sim-empty: the store was Gaussian noise in a
+ * bell-shaped band, which drew a smooth, broad rise with no row-to-row texture (blind trial 6, picture A); it is now a
+ * frequency-modulated carrier, one store per neighbour, each with its own flutter.
  */
 const NEIGHBOUR_WEAK_MIN_DB = -4.5;
-/** Zero-to-zero half width of the weak patch, Hz: its -3 dB half width is about 60 kHz, as on the real empty channels. */
-const NEIGHBOUR_WEAK_HALF_WIDTH_HZ = 95_000;
 /** The weak patches fade by this share of a neighbour's fade depth: slow and shallow, never a pulsing station. */
 const NEIGHBOUR_WEAK_FADE_SHARE = 0.4;
 const NEIGHBOUR_MULTIPATH_MIN_DB = 4;
+/**
+ * Share of the floor density in the receiver texture store (sim-empty, sim-noise.ts `floorTextureLoop`): it sets the
+ * stationary bin-to-bin unevenness of the floor, 0.09 to 0.22 dB rms (median 0.14) on the real empty views.
+ */
+export const TEXTURE_SHARE = 0.055;
+/** Knot spacing of the floor flutter, s (about one waterfall row). */
+export const FLUTTER_KNOT_S = 0.064;
+/**
+ * Rms of the floor flutter knots, dB. The real empty views' floor moves 0.08 to 0.2 dB rms from row to row (median 0.17,
+ * lag-1 correlation 0.26 to 0.74); the simulated floor moved 0.04 dB, the statistical spread of 1000 bins alone.
+ */
+export const FLOOR_FLUTTER_DB = 0.28;
+/** Chance per knot of a brief broadband lift of 0.6 to 1.2 dB (0 to 2 in 120 rows on the real views). */
+const FLOOR_BURST_CHANCE = 0.006;
+/** Flutter of a weak distant station: fast (one knot per row) and slow (knots every WEAK_FLUTTER_SLOW_S), dB rms. */
+const WEAK_FLUTTER_FAST_DB = 1.0;
+const WEAK_FLUTTER_SLOW_DB = 1.0;
+const WEAK_FLUTTER_SLOW_S = 0.5;
+/** The weak FM signals spread their power wider than the Gaussian patch they replace; this lift keeps their peak near it. */
+const WEAK_LEVEL_LIFT_DB = 1.5;
+/**
+ * The receiver spur is referred to the converter: its excess falls as the gain lifts the floor (the real floor rose 5.4 dB
+ * for 10.7 dB more gain, and the spur's excess fell from 1 to 2 dB to 0.8 dB or less). Its amplitude scales by this share
+ * of the gain change from SPUR_REFERENCE_GAIN_DB.
+ */
+const SPUR_FLOOR_SLOPE = 0.5;
+const SPUR_REFERENCE_GAIN_DB = 3.7;
+
+function gaussHash(key: number, k: number, salt: number): number {
+  const u1 = (hash32(key, k, salt) + 0.5) / 4294967296;
+  const u2 = hash32(key, k, salt + 1) / 4294967296;
+
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+/** Value noise: Gaussian knots every `stepS` (a function of the key and the stream time only), linear between, `rmsDb` rms. */
+export function knotNoiseDb(key: number, tS: number, stepS: number, rmsDb: number, salt: number): number {
+  const x = tS / stepS;
+  const k = Math.floor(x);
+  const w = x - k;
+
+  return rmsDb * ((1 - w) * gaussHash(key, k, salt) + w * gaussHash(key, k + 1, salt));
+}
+
+/** The floor flutter at stream time `tS`, dB: row-scale Gaussian knots and rare brief lifts, linear between knots. */
+export function floorFlutterDb(key: number, tS: number): number {
+  const x = tS / FLUTTER_KNOT_S;
+  const k = Math.floor(x);
+  const w = x - k;
+  const knot = (i: number): number => {
+    const lift = hash32(key, i, 0x6275) / 4294967296 < FLOOR_BURST_CHANCE ? 0.6 + (0.6 * hash32(key, i, 0x6276)) / 4294967296 : 0;
+
+    return FLOOR_FLUTTER_DB * gaussHash(key, i, 0x464c) + lift;
+  };
+
+  return (1 - w) * knot(k) + w * knot(k + 1);
+}
 
 /** kT0 plus the external noise factor at `frequencyHz`, dBm per Hz (the density without the antenna term). */
 const KT0_PLUS_FA = (frequencyHz: number): number => ambientDensityDbmPerHz(frequencyHz, 0);
@@ -373,7 +433,9 @@ export class SceneRenderer {
   private readonly ambient_: boolean;
   private readonly background_: BackgroundPlan | null;
   private readonly neighbourState_ = new Map<string, { phase: number; pilot: number; live: boolean; channel: MultipathChannel }>();
-  private ambientLoops_: { rateHz: number; noise: Float32Array } | null = null;
+  private ambientLoops_: { rateHz: number; noise: Float32Array; texture: Float32Array } | null = null;
+  /** Tuner gain of the receiver, dB (the converter-referred spur follows it). */
+  private receiverGainDb_ = SPUR_REFERENCE_GAIN_DB;
   private ambientPrevDb_: number | null = null;
   private readonly sessionKey_: number;
   private readonly multipath_: boolean;
@@ -601,6 +663,9 @@ export class SceneRenderer {
       this.ambientLoops_ = {
         rateHz,
         noise: cachedLoop(`amb ${this.seed_} ${rateHz}`, () => ambientNoiseLoop(rateHz, hash32(this.seed_, 0, 61))),
+        // The receiver's floor pattern: fixed for a session, different between sessions (the real pattern of trials 3 and 4
+        // correlated 0.4 to 0.8 within a session and 0.1 to 0.2 with trials 5 and 6)
+        texture: cachedLoop(`tex ${this.seed_} ${this.sessionKey_} ${rateHz}`, () => floorTextureLoop(rateHz, hash32(this.seed_ ^ this.sessionKey_, 0, 0x7e7))),
       };
       if (this.background_) {
         this.weakLoop_(rateHz);
@@ -667,9 +732,15 @@ export class SceneRenderer {
     this.ambientPrevDb_ = termEnd;
     // Density to per-sample power: E|x|^2 = density * sample rate (amplitude 1.0 is 0 dBm)
     const perSample = (term: number): number => dbToAmp(ambientDensityDbmPerHz(centreHz, term) + 10 * Math.log10(rateHz));
-    const a0 = perSample(termStart);
-    const a1 = perSample(termEnd);
+    // The floor flutters from row to row (sim-empty); the receiver texture rides a few percent under it
+    const fk = this.seed_ ^ this.sessionKey_ ^ 0x666c;
+    const fl0 = 10 ** (floorFlutterDb(fk, startSample / rateHz) / 20);
+    const fl1 = 10 ** (floorFlutterDb(fk, (startSample + n) / rateHz) / 20);
+    const a0 = perSample(termStart) * fl0;
+    const a1 = perSample(termEnd) * fl1;
     this.addLoop_(out, loops.noise, AMBIENT_LOOP_LENGTH, n, startSample, 0, rateHz, a0, (a1 - a0) / n, this.seed_ ^ 0x6e6f6973 ^ this.sessionKey_);
+    const ts = Math.sqrt(TEXTURE_SHARE);
+    this.addStore_(out, loops.texture, TEXTURE_LOOP_LENGTH, n, startSample, a0 * ts, ((a1 - a0) * ts) / n, this.seed_ ^ 0x74657874 ^ this.sessionKey_);
     this.renderBackground_(out, n, startSample, centreHz, rateHz);
   }
 
@@ -771,10 +842,14 @@ export class SceneRenderer {
         this.addCarrier_(out, n, startSample, c, fo, rateHz, g0, g1);
       }
     }
-    // Internal spurs: offsets from the capture centre (scaled with the rate), referred to the default antenna term
+    // Internal spurs: offsets from the capture centre (scaled with the rate), referred to the default antenna term at the
+    // reference gain and to the converter beyond it; a session shifts the level by up to 0.4 dB and it wanders by 0.3 dB
+    const gainScale = 10 ** ((-SPUR_FLOOR_SLOPE * (this.receiverGainDb_ - SPUR_REFERENCE_GAIN_DB)) / 20);
+    const sk = this.seed_ ^ this.sessionKey_;
     for (const sp of plan.spurs) {
       const fo = (sp.offsetHz * rateHz) / SPUR_REFERENCE_RATE_HZ;
-      const amp = this.lineAmp_(ambientDensityDbmPerHz(centreHz, AMBIENT_DEFAULT_TERM_DB), sp.excessDb);
+      const lvl = Math.max(0.2, sp.excessDb) + 0.8 * (unit(sk, 7, 0x5b) - 0.5) + knotNoiseDb(sk, (startSample + n / 2) / rateHz, 2, 0.3, 0x5c);
+      const amp = this.lineAmp_(ambientDensityDbmPerHz(centreHz, AMBIENT_DEFAULT_TERM_DB), Math.max(0.1, lvl)) * gainScale;
       const [g0, g1] = gated(sp, amp);
       if (g0 > 0 || g1 > 0) {
         this.addTone_(out, n, startSample, fo, rateHz, g0, g1);
@@ -784,6 +859,85 @@ export class SceneRenderer {
       this.renderNeighbour_(nb, out, n, startSample, centreHz, rateHz);
     }
     this.renderWeakPatches_(out, n, startSample, centreHz, rateHz);
+    this.renderFaintLines_(out, n, startSample, centreHz, rateHz);
+  }
+
+  /** Sets the tuner gain the converter-referred spur follows, dB. */
+  setReceiverGainDb(gainDb: number): void {
+    this.receiverGainDb_ = gainDb;
+  }
+
+  /** A plain store read with an amplitude ramp, from seeded jumps every SIDEBAND_SEGMENT_SAMPLES of the stream. */
+  private addStore_(out: Float32Array, store: Float32Array, len: number, n: number, startSample: number, a0: number, da: number, key: number): void {
+    let g = startSample;
+    let j = 0;
+    while (j < n) {
+      const seg = Math.floor(g / SIDEBAND_SEGMENT_SAMPLES);
+      const inSeg = g - seg * SIDEBAND_SEGMENT_SAMPLES;
+      const count = Math.min(n - j, SIDEBAND_SEGMENT_SAMPLES - inSeg);
+      let idx = (hash32(key, seg % 2147483647, 98) + inSeg) % len;
+      for (let c = 0; c < count; c++, j++) {
+        const a = a0 + da * j;
+        out[2 * j] = (out[2 * j] as number) + a * (store[2 * idx] as number);
+        out[2 * j + 1] = (out[2 * j + 1] as number) + a * (store[2 * idx + 1] as number);
+        if (++idx === len) {
+          idx = 0;
+        }
+      }
+      g += count;
+    }
+  }
+
+  private linesKey_ = '';
+  private linesStore_: Float32Array | null = null;
+
+  /**
+   * The faint steady lines in view (sim-background.ts), summed into one store on a retune: each sits on the store's
+   * frequency grid (7.8 Hz at 2.048 MS/s) so the store is periodic, and the seeded jumps of the read give it a finite width.
+   * The antenna term and a slow common wander of 0.3 dB rms are applied at the read.
+   */
+  private renderFaintLines_(out: Float32Array, n: number, startSample: number, centreHz: number, rateHz: number): void {
+    const plan = this.background_;
+    if (!plan) {
+      return;
+    }
+    const len = WEAK_LOOP_LENGTH;
+    const key = `${centreHz} ${rateHz}`;
+    if (key !== this.linesKey_) {
+      this.linesKey_ = key;
+      const inView = plan.faintLines.filter((l: FaintLine) => Math.abs(l.frequencyHz - centreHz) < rateHz / 2 - 2_000);
+      this.linesStore_ = null;
+      if (inView.length > 0) {
+        const store = new Float32Array(2 * len);
+        const step = rateHz / len;
+        for (const l of inView) {
+          const amp = this.lineAmp_(KT0_PLUS_FA(l.frequencyHz), l.excessDb);
+          const k = Math.round((l.frequencyHz - centreHz) / step);
+          const dAng = (2 * Math.PI * k) / len;
+          const cr = Math.cos(dAng);
+          const ci = Math.sin(dAng);
+          let wr = amp * Math.cos(l.wanderPhase);
+          let wi = amp * Math.sin(l.wanderPhase);
+          for (let i = 0; i < len; i++) {
+            store[2 * i] = (store[2 * i] as number) + wr;
+            store[2 * i + 1] = (store[2 * i + 1] as number) + wi;
+            const nr = wr * cr - wi * ci;
+            wi = wr * ci + wi * cr;
+            wr = nr;
+          }
+        }
+        this.linesStore_ = store;
+      }
+    }
+    if (!this.linesStore_) {
+      return;
+    }
+    const term = this.ambientTermDb(centreHz);
+    const lk = this.seed_ ^ 0x6c696e65;
+    const amp = (t: number): number => 10 ** ((term + knotNoiseDb(lk, t, 3, 0.3, 0x6c)) / 20);
+    const a0 = amp(startSample / rateHz);
+    const a1 = amp((startSample + n) / rateHz);
+    this.addStore_(out, this.linesStore_, len, n, startSample, a0, (a1 - a0) / n, lk ^ this.sessionKey_);
   }
 
   /**
@@ -904,10 +1058,11 @@ export class SceneRenderer {
   }
 
   /**
-   * The neighbours near or under the floor in view, drawn as noise patches (no carrier line: the real faint patches show
-   * none). Their patches are summed, rotated to their offsets, into two stores when the view or their levels change (a
-   * retune: about 1 ms per patch), so a block costs two store reads however many there are. Each store fades slowly and
-   * shallowly as one (half the patches each); the stores are read from seeded jumps, so they never repeat.
+   * The neighbours near or under the floor in view, drawn as weak FM signals: each reads the stored weak FM signal
+   * (`weakFmLoop`, half a second long) from its own seeded jumps, rotated to its offset, and flutters on its own (fast and
+   * slow knots, plus a slow shallow fade). sim-empty: real faint stations are textured from row to row (0.45 to 1.0 dB rms in
+   * the patch against 0.13 to 0.24 dB outside) and their time-mean is smooth; the former Gaussian patch in two shared stores
+   * was smooth from row to row, and a short FM store left a fixed lumpy shape in the time-mean.
    */
   private renderWeakPatches_(out: Float32Array, n: number, startSample: number, centreHz: number, rateHz: number): void {
     const plan = this.background_;
@@ -920,90 +1075,29 @@ export class SceneRenderer {
     if (inView.length === 0) {
       return;
     }
-    // Levels without the antenna term, which is applied at the read (the view's term: it changes as the antenna turns, and
-    // varies by well under a dB across one view), so the stores are rebuilt only on a retune
-    const level = (nb: Neighbour): number => KT0_PLUS_FA(nb.frequencyHz) + 10 * Math.log10(NEIGHBOUR_BAND_HZ) + nb.excessDb;
-    const key = `${centreHz} ${rateHz} ${inView.map((nb) => nb.id).join(',')}`;
-    if (key !== this.weakKey_) {
-      this.weakKey_ = key;
-      const base = this.weakLoop_(rateHz);
-      const len = WEAK_LOOP_LENGTH;
-      this.weakStores_ = [0, 1].map((g) => {
-        const members = inView.filter((_, i) => i % 2 === g);
-        if (members.length === 0) {
-          return null;
-        }
-        const store = new Float32Array(2 * len);
-        for (const nb of members) {
-          const amp = 10 ** ((level(nb) - SCENE_FULL_SCALE_DBM) / 20);
-          const dAng = (2 * Math.PI * (nb.frequencyHz - centreHz)) / rateHz;
-          const cr = Math.cos(dAng);
-          const ci = Math.sin(dAng);
-          // Each patch from its own seeded place in the base store, so the patches are independent noise
-          const off = hash32(this.seed_, nb.key % 2147483647, 0x3eac) % len;
-          let wr = amp;
-          let wi = 0;
-          for (let i = 0, k = off; i < len; i++) {
-            const xr = base[2 * k] as number;
-            const xi = base[2 * k + 1] as number;
-            store[2 * i] = (store[2 * i] as number) + xr * wr - xi * wi;
-            store[2 * i + 1] = (store[2 * i + 1] as number) + xr * wi + xi * wr;
-            const nr = wr * cr - wi * ci;
-            wi = wr * ci + wi * cr;
-            wr = nr;
-            if (++k === len) {
-              k = 0;
-            }
-          }
-        }
-        const lead = members[0] as Neighbour;
-
-        return {
-          store,
-          depthDb: NEIGHBOUR_WEAK_FADE_SHARE * lead.fadeDepthDb,
-          periodS: lead.fadePeriodS,
-          phase: lead.fadePhaseRad,
-          key: hash32(this.seed_, lead.key % 2147483647, 0x3ead),
-        };
-      });
-    }
+    const base = this.weakLoop_(rateHz);
+    const term = this.ambientTermDb(centreHz);
     const t0 = startSample / rateHz;
     const t1 = (startSample + n) / rateHz;
-    for (const w of this.weakStores_) {
-      if (!w) {
-        continue;
-      }
-      const term = this.ambientTermDb(centreHz);
-      const fade = (t: number): number => 10 ** ((term + w.depthDb * Math.sin((2 * Math.PI * t) / w.periodS + w.phase)) / 20);
-      const a0 = fade(t0);
-      const da = (fade(t1) - a0) / n;
-      // A plain read (the patches are rotated in the store): seeded jumps every SIDEBAND_SEGMENT_SAMPLES of the stream
-      const len = WEAK_LOOP_LENGTH;
-      let g = startSample;
-      let j = 0;
-      while (j < n) {
-        const seg = Math.floor(g / SIDEBAND_SEGMENT_SAMPLES);
-        const inSeg = g - seg * SIDEBAND_SEGMENT_SAMPLES;
-        const count = Math.min(n - j, SIDEBAND_SEGMENT_SAMPLES - inSeg);
-        let idx = (hash32(w.key + this.sessionKey_, seg % 2147483647, 98) + inSeg) % len;
-        for (let c = 0; c < count; c++, j++) {
-          const a = a0 + da * j;
-          out[2 * j] = (out[2 * j] as number) + a * (w.store[2 * idx] as number);
-          out[2 * j + 1] = (out[2 * j + 1] as number) + a * (w.store[2 * idx + 1] as number);
-          if (++idx === len) {
-            idx = 0;
-          }
-        }
-        g += count;
-      }
+    for (const nb of inView) {
+      const level = KT0_PLUS_FA(nb.frequencyHz) + 10 * Math.log10(NEIGHBOUR_BAND_HZ) + nb.excessDb + WEAK_LEVEL_LIFT_DB + term;
+      const amp = 10 ** ((level - SCENE_FULL_SCALE_DBM) / 20);
+      const key = hash32(this.seed_, nb.key % 2147483647, 0x3ead) ^ this.sessionKey_;
+      const depth = NEIGHBOUR_WEAK_FADE_SHARE * nb.fadeDepthDb;
+      const gainAt = (t: number): number =>
+        amp *
+        10 **
+          ((depth * Math.sin((2 * Math.PI * t) / nb.fadePeriodS + nb.fadePhaseRad) +
+            knotNoiseDb(key, t, FLUTTER_KNOT_S, WEAK_FLUTTER_FAST_DB, 0x77) +
+            knotNoiseDb(key, t, WEAK_FLUTTER_SLOW_S, WEAK_FLUTTER_SLOW_DB, 0x78)) /
+            20);
+      const a0 = gainAt(t0);
+      this.addLoop_(out, base, WEAK_FM_LOOP_LENGTH, n, startSample, nb.frequencyHz - centreHz, rateHz, a0, (gainAt(t1) - a0) / n, key);
     }
   }
 
-  private weakKey_ = '';
-  private weakStores_: ({ store: Float32Array; depthDb: number; periodS: number; phase: number; key: number } | null)[] = [];
-
   private weakLoop_(rateHz: number): Float32Array {
-    return cachedLoop(`weak ${this.seed_} ${rateHz}`, () => weakSignalLoop(rateHz, hash32(this.seed_, 0, 0x3eab), NEIGHBOUR_WEAK_HALF_WIDTH_HZ, 0));
+    return cachedLoop(`weakfm ${this.seed_} ${rateHz}`, () => weakFmLoop(rateHz, hash32(this.seed_, 0, 0x3eab)));
   }
 
   private sidebandLoop_(st: StationState, index: number, rateHz: number): Float32Array {

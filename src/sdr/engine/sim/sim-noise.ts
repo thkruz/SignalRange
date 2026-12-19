@@ -379,3 +379,130 @@ export function weakSignalLoop(rateHz: number, seed: number, halfWidthHz: number
 
   return out;
 }
+
+/** Length of the receiver texture store, samples. */
+export const TEXTURE_LOOP_LENGTH = 1 << 18;
+/** Grid of the fine floor pattern, Hz (one display bin). */
+const TEXTURE_FINE_HZ = 500;
+/** Grid of the mid-scale floor pattern, Hz. */
+const TEXTURE_MID_HZ = 6_000;
+/** Share of the mid-scale pattern in the texture density. */
+const TEXTURE_MID_SHARE = 0.3;
+
+/**
+ * Receiver floor texture store (sim-empty): complex Gaussian noise of mean power 1 whose density is a fixed random pattern
+ * across the band, mean 1: an exponential draw every 500 Hz (one display bin) and a gentler gamma(2) draw every 6 kHz,
+ * interpolated. Added a few percent under the floor it gives the uneven, stationary background of the real dongle: the
+ * time-mean floor of real empty views varies by 0.09 to 0.22 dB rms from bin to bin, and that pattern sits at the same
+ * offsets from the tuned centre in views at different frequencies (correlation 0.15 to 0.8), so it is the receiver's.
+ */
+export function floorTextureLoop(rateHz: number, seed: number): Float32Array {
+  const n = TEXTURE_LOOP_LENGTH;
+  const rand = seededRandom(seed);
+  const grid = (stepHz: number, draw: () => number): ((f: number) => number) => {
+    const m = Math.ceil(rateHz / stepHz) + 2;
+    const v = new Float64Array(m);
+    for (let i = 0; i < m; i++) {
+      v[i] = draw();
+    }
+
+    return (f: number): number => {
+      const x = (f + rateHz / 2) / stepHz;
+      const i = Math.max(0, Math.min(m - 2, Math.floor(x)));
+      const w = Math.min(1, Math.max(0, x - i));
+
+      return (1 - w) * (v[i] as number) + w * (v[i + 1] as number);
+    };
+  };
+  const expo = (): number => -Math.log(1 - rand() * 0.999999);
+  const fine = grid(TEXTURE_FINE_HZ, expo);
+  const mid = grid(TEXTURE_MID_HZ, () => (expo() + expo()) / 2);
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  let p = 0;
+  for (let k = 0; k < n; k++) {
+    const f = (k < n / 2 ? k : k - n) * (rateHz / n);
+    const d = (1 - TEXTURE_MID_SHARE) * fine(f) + TEXTURE_MID_SHARE * mid(f);
+    const [g, h] = phasorPair(rand);
+    const a = Math.sqrt(d);
+    re[k] = g * a;
+    im[k] = h * a;
+    p += (g * a) ** 2 + (h * a) ** 2;
+  }
+  const s = Math.sqrt((n * n) / p);
+  for (let k = 0; k < n; k++) {
+    re[k] = (re[k] as number) * s;
+    im[k] = (im[k] as number) * s;
+  }
+  inverseFft(re, im);
+  const out = new Float32Array(2 * n);
+  for (let i = 0; i < n; i++) {
+    out[2 * i] = re[i] as number;
+    out[2 * i + 1] = im[i] as number;
+  }
+
+  return out;
+}
+
+/**
+ * A weak distant FM station look-alike (sim-empty): a carrier frequency-modulated, 75 kHz peak, by programme-like noise
+ * (band-limited to about 12 kHz) whose loudness moves in passages of 4 to 20 ms. On the display its energy wanders across
+ * the band from row to row (patch row-to-row spread 0.45 to 1.0 dB). Its loudness is set by the width of the real patches:
+ * about 22 kHz rms deviation, seldom quiet. The first version had a quarter of its
+ * passages near-silent (2 to 8 percent of full loudness) and 31 kHz rms deviation, as a strong local station has: the time
+ * spent at the carrier drew a cusp 3 to 4 dB high and 10 kHz wide on top of the rise and a bright column down the
+ * waterfall, and the patch was 88 to 102 kHz wide (real 75 to 89 kHz). Mean power 1.
+ * Periodic in `WEAK_FM_LOOP_LENGTH`, half a second at 2.048 MS/s, so its time-mean spectrum is smooth.
+ */
+export const WEAK_FM_LOOP_LENGTH = 1 << 20;
+/** Share of the passages of the weak FM station that are quiet (a quarter to a half of the loud deviation, never silent). */
+export const WEAK_FM_QUIET_SHARE = 0.01;
+export function weakFmLoop(rateHz: number, seed: number, loudRms = 0.29): Float32Array {
+  const n = WEAK_FM_LOOP_LENGTH;
+  const rand = seededRandom(seed);
+  // Programme: white noise low-passed (two one-pole sections at about 12 kHz), scaled per passage
+  const alpha = 1 - Math.exp((-2 * Math.PI * 12_000) / rateHz);
+  const m = new Float64Array(n);
+  let y1 = 0;
+  let y2 = 0;
+  let acc = 0;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < n; i++) {
+      y1 += alpha * (gaussPair(rand)[0] - y1);
+      y2 += alpha * (y1 - y2);
+      if (pass === 1) {
+        m[i] = y2;
+        acc += y2 * y2;
+      }
+    }
+  }
+  const norm = 1 / Math.sqrt(acc / n);
+  let i = 0;
+  while (i < n) {
+    const len = Math.min(n - i, Math.round(rateHz * (0.004 + 0.016 * rand())));
+    const quiet = rand() < WEAK_FM_QUIET_SHARE;
+    const g0 = quiet ? loudRms * (0.25 + 0.3 * rand()) : loudRms * (0.92 + 0.16 * rand());
+    for (let k = 0; k < len; k++) {
+      // Short ramps between passages, no clicks
+      const ramp = Math.min(1, k / 200, (len - k) / 200);
+      m[i + k] = Math.max(-1, Math.min(1, (m[i + k] as number) * norm * g0 * (0.3 + 0.7 * ramp)));
+    }
+    i += len;
+  }
+  // Integrate to phase; the loop closes because the mean instantaneous frequency is removed
+  let mean = 0;
+  for (let k = 0; k < n; k++) {
+    mean += m[k] as number;
+  }
+  mean /= n;
+  const dev = (2 * Math.PI * 75_000) / rateHz;
+  const out = new Float32Array(2 * n);
+  let ph = 0;
+  for (let k = 0; k < n; k++) {
+    out[2 * k] = Math.cos(ph);
+    out[2 * k + 1] = Math.sin(ph);
+    ph += dev * ((m[k] as number) - mean);
+  }
+
+  return out;
+}

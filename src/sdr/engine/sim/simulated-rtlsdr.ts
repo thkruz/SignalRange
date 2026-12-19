@@ -115,6 +115,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       multipath: opts_.multipath !== false,
       deferBuild: opts_.builder !== undefined,
     });
+    this.scene_.setReceiverGainDb(this.gainDb_());
     this.scene_.prepare(this.rate_);
     this.sceneBuf_ = new Float32Array(2 * this.blockSamples_);
     this.done_ = new Promise<void>((r) => {
@@ -323,6 +324,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
   async setGain(g: { tunerGainDb: number | 'auto' }): Promise<void> {
     this.gain_ = g.tunerGainDb;
     this.frontend_.setGainDb(this.gainDb_());
+    this.scene_.setReceiverGainDb(this.gainDb_());
     if (this.running_) {
       this.pending_.push({ kind: 'gain-change', hardware: this.info.hardware ?? {} });
     }

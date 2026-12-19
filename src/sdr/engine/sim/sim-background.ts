@@ -18,12 +18,14 @@
  *     present (30 percent in the FM band), 3 to 18 dB over the floor in the display bin. 55 percent are steady; the others come and go with a period of
  *     8 to 40 s and a duty of 30 to 70 percent. They sit at their RF frequency, so they stay put when the tuning changes. Their
  *     level follows the antenna term like the station levels do.
- *  3. Receiver-internal spurs: lines at fixed offsets from the CAPTURE CENTRE (they come from the sample clock and its mixing
- *     products, so they move with the tuning and are the same in every view). Three per radio, from the offsets
- *     +-3 to 11 x fs/32 (192 to 704 kHz at 2.048 MS/s; the offsets scale with the sample rate): a weak close one at 192 kHz (1 to 3 dB),
- *     a stronger far one (4 to 9 dB) and one that comes and goes (3.5 to 6.5 dB). THE OFFSETS ARE ASSUMED, NOT MEASURED on the owner's dongle: the real internal lines of the V3
- *     that are known (the DC spike, a 446.4 MHz line) are in the front end already. Their level is referred to the default antenna term,
- *     so removing the antenna does not remove them and the front-end gain moves them with the floor.
+ *  3. Receiver-internal spur: a line at a fixed offset from the CAPTURE CENTRE, so it moves with the tuning and is in every view:
+ *     375.2 kHz below the radio's centre at 2 MS/s (the offset scales with the sample rate), which shows 95.2 kHz below the
+ *     centre of a 500 kHz view when the app tunes the radio 280 kHz above it, measured in five of eight real empty views at four
+ *     tunings (sim-empty). Its level is referred to the default antenna term at 3.7 dB gain and to the converter above it, so
+ *     removing the antenna does not remove it and more gain lifts the floor past it. The assumed fs/32 spurs of earlier rounds
+ *     were removed in sim-tells-3. The other known internal lines of the V3 (the DC spike, a 446.4 MHz line) are in the front end.
+ *  4. Faint steady lines at fixed RF frequencies, 0.5 to 1.5 dB over the floor, 1.4 groups per MHz of one to four lines
+ *     (sim-empty: the real empty views held 0 to 5 in 500 kHz, mean 1.4, one display bin wide).
  *
  * "Above the floor" here is above the antenna-port noise density of sim-ambient.ts in the display bin (977 Hz); the displayed
  * floor also holds the receiver's own noise, which at low gain makes the displayed excess a few dB smaller.
@@ -88,14 +90,36 @@ export interface Spur extends Intermittent {
   excessDb: number;
 }
 
+/** A faint steady line at a fixed RF frequency (sim-empty). */
+export interface FaintLine {
+  id: string;
+  frequencyHz: number;
+  /** Excess over the floor in the display bin, dB. */
+  excessDb: number;
+  /** Phase of its slow level wander, rad. */
+  wanderPhase: number;
+}
+
 export interface BackgroundPlan {
   neighbours: Neighbour[];
   carriers: NarrowCarrier[];
   spurs: Spur[];
+  faintLines: FaintLine[];
 }
 
 /** Rate at which the spur offsets are defined, S/s. */
 export const SPUR_REFERENCE_RATE_HZ = 2_048_000;
+/** Sample rate the receiver spur was measured at, S/s (the SDR app runs the V3 at 2 MS/s). */
+export const MEASURED_SPUR_RATE_HZ = 2_000_000;
+/**
+ * Offset of the measured receiver spur from the RADIO's centre at the reference rate, Hz (sim-empty). It showed 95.2 kHz
+ * below the view centre in every real empty view whose radio sat 280 kHz above the view (engine-math.ts `chooseCentre`
+ * offsets a 500 kHz view by 280 kHz at 2 MS/s, above or below by the direction of travel) and in none of the views whose
+ * radio sat below, so it is 375.2 kHz below the radio's centre at 2 MS/s. Spur offsets scale with the rate.
+ */
+export const MEASURED_SPUR_OFFSET_HZ = Math.round((-375_200 * SPUR_REFERENCE_RATE_HZ) / MEASURED_SPUR_RATE_HZ);
+/** Groups of faint lines per MHz (a group holds 1 to 5 lines): about 1.4 lines in 500 kHz. */
+const FAINT_GROUPS_PER_MHZ = 1.4;
 export const NEIGHBOUR_RASTER_HZ = 200_000;
 export const NEIGHBOUR_FIRST_HZ = 87_900_000;
 export const NEIGHBOUR_SLOTS = 101;
@@ -212,12 +236,30 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
       }
     }
   }
-  // Receiver-internal spurs: none. The three lines at multiples of fs/32 were assumed, never measured on a V3; the real
-  // internal lines that have a source (the DC spike, the 446.4 MHz line) are modelled in the front end. The list and its
-  // rendering stay so a measured spur can be added here with its source.
-  const spurs: Spur[] = [];
+  // Receiver-internal spur with a source (sim-empty): a line 95.2 kHz below the view centre when the radio sits 280 kHz
+  // above the view (375.2 kHz below the radio's centre, `MEASURED_SPUR_OFFSET_HZ`), measured in five of eight
+  // real empty views at four tunings (90.3, 91.5, 91.9 and 97.3 MHz, blind trials 3 to 6), so it moves with the tuning. Its
+  // time-mean excess was 1 to 2 dB at 3.7 dB gain and 0.8 dB or less at 14.4 dB, so it is referred to the converter, not
+  // the antenna (`SPUR_FLOOR_SLOPE`). Steady: it never starts or stops. The cause inside the dongle is suspected, not known.
+  const spurs: Spur[] = [{ id: 'spur-near', offsetHz: MEASURED_SPUR_OFFSET_HZ, excessDb: 0.9 + 1.0 * u(2, 1), steady: true, periodS: 1, duty: 1, phaseS: 0 }];
+  // Faint steady lines at fixed RF frequencies (sim-empty): the real empty views held 0 to 5 of them in 500 kHz (mean 1.4)
+  // besides the spur, 0.6 to 1.5 dB over the floor in the time mean, one display bin wide, often in small groups 4 to 25 kHz
+  // apart. Their source is suspected external (a pair at 97.147 and 97.163 MHz came back in two sessions at that tuning).
+  const faintLines: FaintLine[] = [];
+  for (let k = 0; k < FAINT_GROUPS_PER_MHZ * 21; k++) {
+    const j = (n: number): number => u(700 + k, n);
+    const f0 = 87_700_000 + 21_000_000 * j(1);
+    const count = j(2) < 0.6 ? 1 : 2 + Math.floor(3 * j(3));
+    let f = f0;
+    for (let m = 0; m < count; m++) {
+      if (!occupiedHz.some((o) => Math.abs(o - f) < CARRIER_CLEAR_HZ)) {
+        faintLines.push({ id: `line-${Math.round(f)}`, frequencyHz: Math.round(f), excessDb: 0.5 + 1.0 * j(10 + m) ** 1.5, wanderPhase: 2 * Math.PI * j(20 + m) });
+      }
+      f += 4_000 + 21_000 * j(30 + m);
+    }
+  }
 
-  return { neighbours, carriers, spurs };
+  return { neighbours, carriers, spurs, faintLines };
 }
 
 function gatePlan(seed: number, k: number, steadyShare: number): Intermittent {

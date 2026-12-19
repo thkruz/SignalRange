@@ -370,7 +370,7 @@ describe('neighbours, carriers and spurs', { timeout: LIMIT }, () => {
     let busy = 0;
     let clear = 0;
     for (let i = 0; i < 40; i++) {
-      const fs = featuresInView(plan, 88.25e6 + i * 0.5e6, 0.5e6).filter((f) => f.excessDb > 3);
+      const fs = featuresInView(plan, 88.25e6 + i * 0.5e6, 0.5e6).filter((f) => f.excessDb > (f.kind === 'neighbour' ? 0 : 3)); // sim-tells-6: a neighbour at 0 dB excess shows a top about 3 dB over the floor (was > 3 for all)
       if (fs.length > 0) {
         busy++;
       } else {

@@ -280,4 +280,9 @@ contributors without access build and test without it.
 - Workers: static mode defaults to 6 workers (`SR_E2E_WORKERS` overrides; 16 failed the sandbox/engine specs on 2026-12-19, see playwright.config.ts). Measured 2026-11-15 at 16, four full
   runs: 16 workers gave the same results as 1 in about 17 min; 32 gave one asset-load failure. When lanes run at the same time, split
   the 6 between them. The dev server (`pnpm run dev`) is unmeasured: pass `--workers=1` there. CI stays at 1.
+- Real-time specs (2026-12-19): `e2e/specs/sdr-engine.spec.ts` is the `realtime` project, the teardown of `chromium` in
+  `playwright.config.ts`. It runs after every other spec file has finished (also when some failed), one test at a time, so a
+  saturated machine cannot fake a continuity "loss". Measured: a simulated-radio page uses about 0.75 core and builds station
+  programmes for about 7.6 s of CPU at start; 6 workers then reach 95%+ load. The other specs keep 6 workers. A run of only
+  `sdr-engine` also works. Run the `gallery` project alone (`--project=gallery`); it is not ordered against `realtime`.
 - Merge order: rebase the lane on dev, run the gates, fast-forward dev, `lane:rm`.

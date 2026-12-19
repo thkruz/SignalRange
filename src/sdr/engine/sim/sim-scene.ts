@@ -38,8 +38,11 @@ import {
   hissLoop,
   multiplexLoop,
   SIDEBAND_SEGMENT_SAMPLES,
+  WEAK_LOOP_LENGTH,
+  weakSignalLoop,
 } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
+import type { BuildJob } from './sim-programme-builder';
 import type { ProgrammeFormat } from './sim-programme-formats';
 import { passageDb, scheduleGains, unitHash } from './sim-programme-schedule';
 
@@ -101,6 +104,17 @@ export interface VirtualTransmitter {
 
 /** Neighbours weaker than this excess over the floor (dB) are not rendered; weaker than the second skip the multipath channel. */
 const NEIGHBOUR_RENDER_MIN_DB = -1;
+/**
+ * Neighbours from this excess up to NEIGHBOUR_RENDER_MIN_DB are drawn as a stored weak-signal noise patch (sim-noise.ts
+ * `weakSignalLoop`), rotated and scaled, at about a fifth of the cost of an FM synthesis (sim-tells-6 finish: both real
+ * empty channels of blind trial 5 showed a diffuse patch about 3 dB over the floor, half width about 60 kHz, and an FM
+ * synthesis for every faint slot cost 2.3 times the render time of an empty channel).
+ */
+const NEIGHBOUR_WEAK_MIN_DB = -4.5;
+/** Zero-to-zero half width of the weak patch, Hz: its -3 dB half width is about 60 kHz, as on the real empty channels. */
+const NEIGHBOUR_WEAK_HALF_WIDTH_HZ = 95_000;
+/** The weak patches fade by this share of a neighbour's fade depth: slow and shallow, never a pulsing station. */
+const NEIGHBOUR_WEAK_FADE_SHARE = 0.4;
 const NEIGHBOUR_MULTIPATH_MIN_DB = 4;
 
 /** kT0 plus the external noise factor at `frequencyHz`, dBm per Hz (the density without the antenna term). */
@@ -247,6 +261,71 @@ interface StationState {
   rampTotal: number;
   /** A new target was set and its ramp has not started (its length depends on the sample rate, known at render). */
   rampPending: boolean;
+  /**
+   * Stand-in programme (sim-tells-6): the station came into view before its programme was built elsewhere, so it plays
+   * a stand-in of its format's deviation statistics until the programme arrives, then cross-fades to it. Null otherwise.
+   */
+  standIn: StandIn | null;
+}
+
+/** A station's stand-in programme while its own is built elsewhere (`StationState.standIn`). */
+interface StandIn {
+  /** Mid (L+R) audio at the track rate: a processed music loop when one is built, else seeded noise. */
+  mid: Float32Array;
+  midScale: number;
+  /** L-R audio of a stereo station: seeded noise (null for mono). */
+  side: Float32Array | null;
+  sideScale: number;
+  /** Track samples into the cross-fade to the built programme; -1 while that programme is not there. */
+  fadeDone: number;
+}
+
+/**
+ * Composite rms of the built programmes by format, mid (L+R) and L-R, measured on the sandbox stations' programmes built
+ * from the real programme audio (sim-tells-6: talk 0.53/0.27, hot 0.40 to 0.45/0.18 to 0.20, soft 0.42/0.22, classical
+ * 0.56/0.16). A stand-in at these values gives the station its deviation, so its occupied width, from the first block.
+ */
+const STAND_IN_RMS: Readonly<Record<ProgrammeFormat, { mid: number; side: number }>> = {
+  talk: { mid: 0.53, side: 0.27 },
+  'music-hot': { mid: 0.43, side: 0.19 },
+  'music-soft': { mid: 0.42, side: 0.22 },
+  classical: { mid: 0.53, side: 0.16 },
+};
+
+/** Which built neighbour loop (processed music, sim-background.ts) a stand-in plays, by format. */
+const STAND_IN_SOURCE: Readonly<Record<ProgrammeFormat, 'music-hot' | 'music-soft'>> = {
+  talk: 'music-soft',
+  'music-hot': 'music-hot',
+  'music-soft': 'music-soft',
+  classical: 'music-soft',
+};
+
+/** Cross-fade from a stand-in to the built programme, s: equal-power gains, the carrier level does not change. */
+export const STAND_IN_CROSSFADE_S = 0.5;
+
+/**
+ * The stand-in's loudness moves as a programme's does (the distant neighbours' passages and beat-to-beat flutter,
+ * `neighbourLevelDb`), lifted by their mean power so its rms stays at STAND_IN_RMS (sim-tells-6 finish: at a steady rms
+ * the stand-in stood as a band of fixed width with straight edges, which the built programme then narrowed).
+ */
+const STAND_IN_LIFT_DB = 3;
+
+/** Neighbour mid rms (the neighbour loops' processed music), for their noise stand-in during their first build. */
+const NEIGHBOUR_STAND_IN_RMS = 0.42;
+
+const rmsCache = new WeakMap<Float32Array, number>();
+function rmsOf(x: Float32Array): number {
+  let v = rmsCache.get(x);
+  if (v === undefined) {
+    let p = 0;
+    for (let i = 0; i < x.length; i++) {
+      p += (x[i] as number) ** 2;
+    }
+    v = Math.sqrt(p / Math.max(1, x.length)) || 1;
+    rmsCache.set(x, v);
+  }
+
+  return v;
 }
 
 // Noise loops are expensive to build and depend only on the seed, the station and the rate: share them
@@ -298,6 +377,7 @@ export class SceneRenderer {
   private ambientPrevDb_: number | null = null;
   private readonly sessionKey_: number;
   private readonly multipath_: boolean;
+  private deferBuild_: boolean;
   private tmp_ = new Float32Array(0);
   private buildMs_ = 0;
 
@@ -312,11 +392,13 @@ export class SceneRenderer {
     options: {
       ambient?: boolean /** Start of this listening session (any integer; tests inject it). Absent or 0: the plain timeline. */;
       session?: number /** Multipath on every broadcast station. Default: with `ambient`. */;
-      multipath?: boolean;
+      multipath?: boolean /** Programmes are built elsewhere (a builder worker) and adopted into the tracks; render never builds one. */;
+      deferBuild?: boolean;
     } = {}
   ) {
     this.ambient_ = options.ambient === true;
     this.multipath_ = options.multipath ?? this.ambient_;
+    this.deferBuild_ = options.deferBuild === true;
     const session = (options.session ?? 0) >>> 0;
     this.sessionKey_ = session === 0 ? 0 : hash32(seed_, session, 0x5e55);
     this.background_ = this.ambient_
@@ -342,6 +424,7 @@ export class SceneRenderer {
       rampDone: 0,
       rampTotal: 1,
       rampPending: false,
+      standIn: null,
     }));
   }
 
@@ -373,15 +456,94 @@ export class SceneRenderer {
     return v;
   }
 
-  /** Builds the station's programme the first time it is in the band (a few hundred ms), never earlier. */
-  private ensureBuilt_(st: StationState): void {
+  /** Shared seeded noise for stand-ins (unit rms, pre-emphasised, 15 kHz). */
+  private standInNoise_(): Float32Array {
+    return cachedHiss(this.seed_, 7001);
+  }
+
+  /** The stand-in for a station whose programme is not built yet (`StationState.standIn`). */
+  private makeStandIn_(st: StationState): StandIn | null {
+    const format = st.tx.programme;
+    if (!format) {
+      return null;
+    }
+    const target = STAND_IN_RMS[format];
+    const source = STAND_IN_SOURCE[format];
+    const noise = this.standInNoise_();
+    const music = this.tracks_.hasNeighbour(source) ? this.tracks_.neighbour(source).mid : null;
+    const mid = music ?? noise;
+
+    return {
+      mid,
+      midScale: target.mid / (music ? rmsOf(music) : 1),
+      side: st.tx.kind === 'wfm-stereo' ? noise : null,
+      sideScale: target.side,
+      fadeDone: -1,
+    };
+  }
+
+  /** Whether a station plays its stand-in now (tests). */
+  isStandIn(id: string): boolean {
+    return this.stations_.some((st) => st.tx.id === id && st.standIn !== null);
+  }
+
+  /** Builds the programmes here from now on (the builder worker failed). */
+  buildHere(): void {
+    this.deferBuild_ = false;
+  }
+
+  /**
+   * The next programme to build elsewhere, or null when all are built: the stations in the captured band nearest the
+   * centre first, then the distant neighbours' two loops, then the other stations nearest first.
+   */
+  nextBuildJob(centreHz: number, rateHz: number): BuildJob | null {
+    const todo = this.stations_
+      .filter((st) => st.tx.programme && !this.tracks_.has(st.tx.programme, st.tx.kind === 'wfm-stereo', st.tx.id))
+      .map((st) => ({ st, d: Math.abs(st.tx.frequencyHz - centreHz) }))
+      .sort((a, b) => a.d - b.d);
+    const job = (st: StationState): BuildJob => ({ kind: 'programme', format: st.tx.programme as ProgrammeFormat, stereo: st.tx.kind === 'wfm-stereo', variant: st.tx.id });
+    const first = todo[0];
+    if (first && first.d <= rateHz / 2 + RENDER_MARGIN_HZ) {
+      return job(first.st);
+    }
+    if (this.background_) {
+      for (const k of ['music-hot', 'music-soft'] as const) {
+        if (!this.tracks_.hasNeighbour(k)) {
+          return { kind: 'neighbour', neighbour: k };
+        }
+      }
+    }
+
+    return first ? job(first.st) : null;
+  }
+
+  /** Whether a build job is ahead of need: a station outside the captured band. Neighbour loops are needed (stand-ins play them). */
+  isAheadJob(job: BuildJob, centreHz: number, rateHz: number): boolean {
+    if (job.kind !== 'programme') {
+      return false;
+    }
+    const st = this.stations_.find((s) => s.tx.id === job.variant);
+
+    return st !== undefined && Math.abs(st.tx.frequencyHz - centreHz) > rateHz / 2 + RENDER_MARGIN_HZ;
+  }
+
+  /**
+   * Builds the station's programme the first time it is in the band (a few hundred ms), never earlier. With deferBuild
+   * nothing is built here; returns whether the programme is ready.
+   */
+  private ensureBuilt_(st: StationState): boolean {
     const { tx } = st;
     if (!tx.programme || this.tracks_.has(tx.programme, tx.kind === 'wfm-stereo', tx.id)) {
-      return;
+      return true;
+    }
+    if (this.deferBuild_) {
+      return false;
     }
     const t = performance.now();
     this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo', tx.id);
     this.buildMs_ += performance.now() - t;
+
+    return true;
   }
 
   /**
@@ -440,6 +602,9 @@ export class SceneRenderer {
         rateHz,
         noise: cachedLoop(`amb ${this.seed_} ${rateHz}`, () => ambientNoiseLoop(rateHz, hash32(this.seed_, 0, 61))),
       };
+      if (this.background_) {
+        this.weakLoop_(rateHz);
+      }
     }
     for (let s = 0; s < this.stations_.length; s++) {
       const st = this.stations_[s] as StationState;
@@ -618,6 +783,7 @@ export class SceneRenderer {
     for (const nb of plan.neighbours) {
       this.renderNeighbour_(nb, out, n, startSample, centreHz, rateHz);
     }
+    this.renderWeakPatches_(out, n, startSample, centreHz, rateHz);
   }
 
   /**
@@ -629,11 +795,15 @@ export class SceneRenderer {
     const fo = nb.frequencyHz - centreHz;
     let st = this.neighbourState_.get(nb.id);
     // Neighbours that would stand under the floor (excess below NEIGHBOUR_RENDER_MIN_DB) are not rendered: they add under half a dB
-    if (nb.excessDb < NEIGHBOUR_RENDER_MIN_DB || Math.abs(fo) > rateHz / 2 + RENDER_MARGIN_HZ) {
+    if (nb.excessDb < NEIGHBOUR_WEAK_MIN_DB || Math.abs(fo) > rateHz / 2 + RENDER_MARGIN_HZ) {
       if (st) {
         st.live = false;
       }
 
+      return;
+    }
+    if (nb.excessDb < NEIGHBOUR_RENDER_MIN_DB) {
+      // Drawn with the other weak ones from one store (renderWeakPatches_)
       return;
     }
     if (!st) {
@@ -644,15 +814,21 @@ export class SceneRenderer {
       st.phase = unit(this.seed_, nb.key % 100000, 98);
       st.pilot = unit(this.seed_, nb.key % 100000, 97);
       st.channel.reset();
-      const tb = performance.now();
-      this.tracks_.neighbour(nb.kind);
-      const built = performance.now() - tb;
-      if (built > 2) {
-        this.buildMs_ += built;
+      if (!this.deferBuild_) {
+        const tb = performance.now();
+        this.tracks_.neighbour(nb.kind);
+        const built = performance.now() - tb;
+        if (built > 2) {
+          this.buildMs_ += built;
+        }
       }
     }
     st.live = true;
-    const prog = this.tracks_.neighbour(nb.kind).mid;
+    // Until its loop is built elsewhere (the first half second of a session) the neighbour plays seeded noise of the
+    // loop's rms: it is on the air from the first block, faint, and its loop takes over when it arrives
+    const ready = !this.deferBuild_ || this.tracks_.hasNeighbour(nb.kind);
+    const prog = ready ? this.tracks_.neighbour(nb.kind).mid : this.standInNoise_();
+    const progGain = ready ? 1 : NEIGHBOUR_STAND_IN_RMS;
     const L = prog.length;
     const stepBase = WFM_TRACK_RATE_HZ / rateHz;
     const t0 = startSample / rateHz;
@@ -687,7 +863,7 @@ export class SceneRenderer {
     let phase = st.phase;
     let pilot = st.pilot;
     for (let j = 0; j < n; j++) {
-      const v = (1 - w) * linearAt(prog, pA) + w * linearAt(prog, pB);
+      const v = progGain * ((1 - w) * linearAt(prog, pA) + w * linearAt(prog, pB));
       audioScale += dProg;
       let m = audioScale * v + nb.pilotInjection * (COS[(((pilot - 0.25 + 1) % 1) * LUT_SIZE) | 0] as number);
       if (m > 1) {
@@ -725,6 +901,109 @@ export class SceneRenderer {
     } else {
       st.channel.apply(dst, out, n, t0, this.ambientTermDb(nb.frequencyHz));
     }
+  }
+
+  /**
+   * The neighbours near or under the floor in view, drawn as noise patches (no carrier line: the real faint patches show
+   * none). Their patches are summed, rotated to their offsets, into two stores when the view or their levels change (a
+   * retune: about 1 ms per patch), so a block costs two store reads however many there are. Each store fades slowly and
+   * shallowly as one (half the patches each); the stores are read from seeded jumps, so they never repeat.
+   */
+  private renderWeakPatches_(out: Float32Array, n: number, startSample: number, centreHz: number, rateHz: number): void {
+    const plan = this.background_;
+    if (!plan) {
+      return;
+    }
+    const inView = plan.neighbours.filter(
+      (nb) => nb.excessDb >= NEIGHBOUR_WEAK_MIN_DB && nb.excessDb < NEIGHBOUR_RENDER_MIN_DB && Math.abs(nb.frequencyHz - centreHz) <= rateHz / 2 + RENDER_MARGIN_HZ
+    );
+    if (inView.length === 0) {
+      return;
+    }
+    // Levels without the antenna term, which is applied at the read (the view's term: it changes as the antenna turns, and
+    // varies by well under a dB across one view), so the stores are rebuilt only on a retune
+    const level = (nb: Neighbour): number => KT0_PLUS_FA(nb.frequencyHz) + 10 * Math.log10(NEIGHBOUR_BAND_HZ) + nb.excessDb;
+    const key = `${centreHz} ${rateHz} ${inView.map((nb) => nb.id).join(',')}`;
+    if (key !== this.weakKey_) {
+      this.weakKey_ = key;
+      const base = this.weakLoop_(rateHz);
+      const len = WEAK_LOOP_LENGTH;
+      this.weakStores_ = [0, 1].map((g) => {
+        const members = inView.filter((_, i) => i % 2 === g);
+        if (members.length === 0) {
+          return null;
+        }
+        const store = new Float32Array(2 * len);
+        for (const nb of members) {
+          const amp = 10 ** ((level(nb) - SCENE_FULL_SCALE_DBM) / 20);
+          const dAng = (2 * Math.PI * (nb.frequencyHz - centreHz)) / rateHz;
+          const cr = Math.cos(dAng);
+          const ci = Math.sin(dAng);
+          // Each patch from its own seeded place in the base store, so the patches are independent noise
+          const off = hash32(this.seed_, nb.key % 2147483647, 0x3eac) % len;
+          let wr = amp;
+          let wi = 0;
+          for (let i = 0, k = off; i < len; i++) {
+            const xr = base[2 * k] as number;
+            const xi = base[2 * k + 1] as number;
+            store[2 * i] = (store[2 * i] as number) + xr * wr - xi * wi;
+            store[2 * i + 1] = (store[2 * i + 1] as number) + xr * wi + xi * wr;
+            const nr = wr * cr - wi * ci;
+            wi = wr * ci + wi * cr;
+            wr = nr;
+            if (++k === len) {
+              k = 0;
+            }
+          }
+        }
+        const lead = members[0] as Neighbour;
+
+        return {
+          store,
+          depthDb: NEIGHBOUR_WEAK_FADE_SHARE * lead.fadeDepthDb,
+          periodS: lead.fadePeriodS,
+          phase: lead.fadePhaseRad,
+          key: hash32(this.seed_, lead.key % 2147483647, 0x3ead),
+        };
+      });
+    }
+    const t0 = startSample / rateHz;
+    const t1 = (startSample + n) / rateHz;
+    for (const w of this.weakStores_) {
+      if (!w) {
+        continue;
+      }
+      const term = this.ambientTermDb(centreHz);
+      const fade = (t: number): number => 10 ** ((term + w.depthDb * Math.sin((2 * Math.PI * t) / w.periodS + w.phase)) / 20);
+      const a0 = fade(t0);
+      const da = (fade(t1) - a0) / n;
+      // A plain read (the patches are rotated in the store): seeded jumps every SIDEBAND_SEGMENT_SAMPLES of the stream
+      const len = WEAK_LOOP_LENGTH;
+      let g = startSample;
+      let j = 0;
+      while (j < n) {
+        const seg = Math.floor(g / SIDEBAND_SEGMENT_SAMPLES);
+        const inSeg = g - seg * SIDEBAND_SEGMENT_SAMPLES;
+        const count = Math.min(n - j, SIDEBAND_SEGMENT_SAMPLES - inSeg);
+        let idx = (hash32(w.key + this.sessionKey_, seg % 2147483647, 98) + inSeg) % len;
+        for (let c = 0; c < count; c++, j++) {
+          const a = a0 + da * j;
+          out[2 * j] = (out[2 * j] as number) + a * (w.store[2 * idx] as number);
+          out[2 * j + 1] = (out[2 * j + 1] as number) + a * (w.store[2 * idx + 1] as number);
+          if (++idx === len) {
+            idx = 0;
+          }
+        }
+        g += count;
+      }
+    }
+  }
+
+  private weakKey_ = '';
+  private weakStores_: ({ store: Float32Array; depthDb: number; periodS: number; phase: number; key: number } | null)[] = [];
+
+  private weakLoop_(rateHz: number): Float32Array {
+    return cachedLoop(`weak ${this.seed_} ${rateHz}`, () => weakSignalLoop(rateHz, hash32(this.seed_, 0, 0x3eab), NEIGHBOUR_WEAK_HALF_WIDTH_HZ, 0));
   }
 
   private sidebandLoop_(st: StationState, index: number, rateHz: number): Float32Array {
@@ -765,7 +1044,10 @@ export class SceneRenderer {
         st.termDb = st.targetDb;
         st.rampPending = false;
         st.channel?.reset();
-        this.ensureBuilt_(st);
+        // A real station is on the air the moment it is tuned: while its programme is still being built in the builder
+        // worker (the first seconds of a session), it plays a stand-in at its level and width (sim-tells-6: absent until
+        // built, it read at the noise floor for up to 4 s after a retune; building here stopped the stream for up to 3.8 s)
+        st.standIn = this.ensureBuilt_(st) ? null : this.makeStandIn_(st);
       }
       st.live = true;
       // One ramp step per block, shared by the carrier and its sidebands
@@ -882,9 +1164,41 @@ export class SceneRenderer {
 
       return;
     }
-    const prog = tx.programme ? this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo', tx.id) : null;
+    // A station still on its stand-in renders that alone; once its programme is built it cross-fades over STAND_IN_CROSSFADE_S
+    const si = st.standIn;
+    const built = !tx.programme || this.tracks_.has(tx.programme, tx.kind === 'wfm-stereo', tx.id);
+    const prog = tx.programme && built ? this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo', tx.id) : null;
     const track = prog ? prog.mid : this.tracks_.wfm;
     const side = prog && tx.kind === 'wfm-stereo' ? prog.side : null;
+    // Equal-power gains of the stand-in (gS) and the programme (gP) at the block's ends: the two are uncorrelated, so the
+    // deviation keeps its rms through the fade, and the carrier's amplitude does not change at all
+    let gS = 0;
+    let gP = 1;
+    let dgS = 0;
+    let dgP = 0;
+    if (si) {
+      const fadeLen = STAND_IN_CROSSFADE_S * rateHz;
+      if (built && si.fadeDone < 0) {
+        si.fadeDone = 0;
+      }
+      const f0 = si.fadeDone < 0 ? 0 : Math.min(1, si.fadeDone / fadeLen);
+      const f1 = si.fadeDone < 0 ? 0 : Math.min(1, (si.fadeDone + n) / fadeLen);
+      gS = Math.cos((Math.PI / 2) * f0);
+      gP = Math.sin((Math.PI / 2) * f0);
+      dgS = (Math.cos((Math.PI / 2) * f1) - gS) / n;
+      dgP = (Math.sin((Math.PI / 2) * f1) - gP) / n;
+      if (si.fadeDone >= 0) {
+        si.fadeDone += n;
+      }
+    }
+    const siMid = si ? si.mid : null;
+    const siSide = si ? si.side : null;
+    // The stand-in's level over the block, from its own passages (seeded by the station's programme shift)
+    const siSeed = Math.floor(tells.programmeShift * 1e6);
+    const siLevel = (t: number): number => (si ? si.midScale * 10 ** ((neighbourLevelDb(siSeed, t) + STAND_IN_LIFT_DB) / 20) : 0);
+    let siMidScale = siLevel(t0);
+    const dSiMidScale = (siLevel(t1) - siMidScale) / n;
+    const siSideScale = si ? si.sideScale : 0;
     const pilotInj = tx.kind === 'wfm-stereo' ? (tx.pilotInjection ?? tells.pilotInjection) : 0;
     const hiss = st.hiss as Float32Array;
     const hissAmp = 10 ** (tells.hissDb / 20);
@@ -908,9 +1222,12 @@ export class SceneRenderer {
     const trackC = plan?.talk ?? null;
     const gains0 = plan && tx.programme ? scheduleGains(tx.programme, plan.scheduleSeed as number, c0 / WFM_TRACK_RATE_HZ) : { a: 1, b: 0, c: 0 };
     const gains1 = plan && tx.programme ? scheduleGains(tx.programme, plan.scheduleSeed as number, (c0 + n * step) / WFM_TRACK_RATE_HZ) : { a: 1, b: 0, c: 0 };
-    const onA = gains0.a > 1e-4 || gains1.a > 1e-4;
+    const onA = (gains0.a > 1e-4 || gains1.a > 1e-4) && (prog !== null || !tx.programme);
     const onB = trackB !== null && (gains0.b > 1e-4 || gains1.b > 1e-4);
     const onC = trackC !== null && (gains0.c > 1e-4 || gains1.c > 1e-4);
+    // Stand-in read positions: the music loop at the programme's clock, the noise at the hiss clock (half a loop apart for L-R)
+    let pS = siMid ? (((c0 * tells.audioRate + tells.programmeShift * siMid.length) % siMid.length) + siMid.length) % siMid.length : 0;
+    let hS = siSide ? (c0 + HISS_LOOP_LENGTH / 2) % HISS_LOOP_LENGTH : 0;
     let ga = gains0.a;
     let gb = gains0.b;
     let gc = gains0.c;
@@ -927,7 +1244,10 @@ export class SceneRenderer {
     pilot -= Math.floor(pilot);
     const rdsStep = (step * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ;
     let r = rds ? ((c0 * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ) % rds.length : 0;
+    let m0Side = 0;
     for (let j = 0; j < n; j++) {
+      // The programme's gain for L-R, read before the stand-in's step below moves gP
+      const gPs = gP;
       let v = 0;
       if (onA) {
         v += ga * cubicAt(track, p);
@@ -938,14 +1258,35 @@ export class SceneRenderer {
       if (onC) {
         v += gc * cubicAt(trackC as Float32Array, pC);
       }
+      if (siMid) {
+        v = gP * v + gS * siMidScale * linearAt(siMid, pS);
+        siMidScale += dSiMidScale;
+        pS += audioStep;
+        if (pS >= siMid.length) {
+          pS -= siMid.length;
+        }
+        if (siSide) {
+          // L-R of the stand-in on the 38 kHz subcarrier, as the programme's below
+          m0Side = gS * siSideScale * linearAt(siSide, hS);
+          hS += step;
+          if (hS >= HISS_LOOP_LENGTH) {
+            hS -= HISS_LOOP_LENGTH;
+          }
+        }
+        gS += dgS;
+        gP += dgP;
+      }
       let m = audioScale * (v + hissAmp * linearAt(hiss, h) + mpxAmp * linearAt(mpx, h));
       h += step;
       if (h >= HISS_LOOP_LENGTH) {
         h -= HISS_LOOP_LENGTH;
       }
-      if (side) {
+      if (side || siSide) {
         // L-R on the 38 kHz suppressed-carrier subcarrier: sin(2 x pilot phase), locked to the pilot
-        const sv = (onA ? ga * cubicAt(side, p) : 0) + (onB && sideB ? gb * cubicAt(sideB, pB) : 0);
+        let sv = side ? (onA ? ga * cubicAt(side, p) : 0) + (onB && sideB ? gb * cubicAt(sideB, pB) : 0) : 0;
+        if (siSide) {
+          sv = gPs * sv + m0Side;
+        }
         m += audioScale * sv * (COS[(((2 * pilot - 0.25 + 2) % 1) * LUT_SIZE) | 0] as number);
       }
       if (pilotInj > 0) {
@@ -996,5 +1337,8 @@ export class SceneRenderer {
       gc += dgc;
     }
     st.phase = phase;
+    if (si && si.fadeDone >= STAND_IN_CROSSFADE_S * rateHz) {
+      st.standIn = null;
+    }
   }
 }

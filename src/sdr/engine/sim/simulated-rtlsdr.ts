@@ -15,6 +15,7 @@ import type { IqFrame, StreamEvent } from '@rftk/dsp-types';
 import type { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
 import { RTLSDR_BLOG_V3, RtlSdrFrontend } from '@rftk/rx-frontend';
 import type { ProgrammeTracks } from './sim-programme';
+import type { ProgrammeBuilderClient } from './sim-programme-builder';
 import { SCENE_FULL_SCALE_DBM, SceneRenderer, type VirtualTransmitter } from './sim-scene';
 
 /** The members of the WebUSB RTL-SDR source the engine uses; the simulated radio provides every one of them. */
@@ -50,10 +51,26 @@ export interface SimulatedRtlsdrOptions {
   now?: () => number;
   /** Called when the source fell behind its clock and skipped samples (the computer could not render in time). */
   onStall?: (skippedSamples: number) => void;
+  /**
+   * Builds the programmes in a worker (sim-programme-builder.ts): the stream never waits for a build, and a station whose
+   * programme is not there yet fades in when it arrives. Absent (tests): built in place, the clock moved by the build time.
+   */
+  builder?: ProgrammeBuilderClient;
 }
 
 /** Blocks rendered before idle time builds the programmes nobody has needed yet (about 10 s of stream), so the first picture is not delayed. */
 const WARM_AFTER_BLOCKS = 150;
+
+/**
+ * The builder worker builds the first programme a view needs at once (the station nearest the centre, the one listened to),
+ * then rests after each job for this many times the job's build time, so it adds at most a sixth of a core to the page. It
+ * builds only what the captured band needs (its stations and the neighbour loops), then idles. Unpaced and
+ * building every station ahead of need, it ran a full core beside the stream for the first 8 s of every session, and pages
+ * running side by side starved each other's streams (pacing lowers that load but does not remove it: each view's first
+ * build still runs beside the stream). A station waiting for its programme plays its stand-in, so pacing changes when a
+ * programme arrives, not what is on the air.
+ */
+const BUILD_REST = 5;
 
 export class SimulatedRtlsdrSource implements RtlSourceSurface {
   readonly stats = { framesOut: 0n, samplesOut: 0n, samplesLost: 0n, deviceOverruns: 0n, truncatedBytes: 0n };
@@ -96,6 +113,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       ambient: opts_.ambient !== false,
       session: opts_.sessionStart ?? 0,
       multipath: opts_.multipath !== false,
+      deferBuild: opts_.builder !== undefined,
     });
     this.scene_.prepare(this.rate_);
     this.sceneBuf_ = new Float32Array(2 * this.blockSamples_);
@@ -158,6 +176,10 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
   }
   private builtTotalMs_ = 0;
   private warm_ = true;
+  private buildsSeen_ = 0;
+  private lastBuildDoneAt_ = -Infinity;
+  /** The centre the last build was asked for: the first job after a retune does not wait. */
+  private buildCentre_ = Number.NaN;
 
   private gainDb_(): number {
     return this.gain_ === 'auto' ? SIM_AUTO_GAIN_DB : this.gain_;
@@ -206,6 +228,26 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       if (!this.running_) {
         return;
       }
+      const builder = this.opts_.builder;
+      if (builder && !builder.failed) {
+        // Ask the builder worker for the most urgent programme not built yet (one in flight at a time), before the blocks:
+        // the first tick asks for the stations in the starting view, so they replace their stand-ins as early as possible
+        if (this.running_ && !builder.busy) {
+          const now = this.now_();
+          if (builder.finished !== this.buildsSeen_) {
+            this.buildsSeen_ = builder.finished;
+            this.lastBuildDoneAt_ = now;
+          }
+          const rested = this.centre_ !== this.buildCentre_ || now >= this.lastBuildDoneAt_ + builder.lastMs * BUILD_REST;
+          const job = rested ? this.scene_.nextBuildJob(this.centre_, this.rate_) : null;
+          if (job && !this.scene_.isAheadJob(job, this.centre_, this.rate_)) {
+            builder.request(job);
+            this.buildCentre_ = this.centre_;
+          }
+        }
+      } else if (builder) {
+        this.scene_.buildHere();
+      }
       const due = Math.floor((this.now_() - t0) / periodMs) + 1;
       // Never catch up more than a few blocks: a stalled timer must not become a burst. The skipped time is lost, as a
       // dongle's buffer overflowing loses it.
@@ -234,7 +276,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
         }
       }
       // Idle time after the blocks are made: build one more programme ahead of its first view (not load for the clock)
-      if (this.running_ && this.warm_ && this.cost.blocks > WARM_AFTER_BLOCKS) {
+      if (this.running_ && (!builder || builder.failed) && this.warm_ && this.cost.blocks > WARM_AFTER_BLOCKS) {
         const w = this.scene_.warmNext();
         if (w > 0) {
           t0 += w;

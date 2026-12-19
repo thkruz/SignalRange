@@ -49,6 +49,10 @@ export interface ProgrammeTracks {
   has(format: ProgrammeFormat, stereo: boolean, variant?: string): boolean;
   /** The mono programme the faint neighbour stations carry (sim-background.ts), built on first use and kept. */
   neighbour(kind: 'music-hot' | 'music-soft'): StationProgramme;
+  hasNeighbour(kind: 'music-hot' | 'music-soft'): boolean;
+  /** Takes a programme built elsewhere (the builder worker, sim-programme-builder.ts): the same as building it here. */
+  adopt(format: ProgrammeFormat, stereo: boolean, variant: string | undefined, p: StationProgramme): void;
+  adoptNeighbour(kind: 'music-hot' | 'music-soft', p: StationProgramme): void;
   nfm: Float32Array;
   nfmRateHz: number;
 }
@@ -171,7 +175,15 @@ export function buildProgrammeTracks(clip: ProgrammeClip, nfmPeriodS: number): P
 
   // Nothing is built here: a station's programme is built when the station first comes into the captured band (SceneRenderer
   // calls `programme` then), so the first picture pays for the stations in it and no others
-  return { wfm, programme, has, neighbour, nfm: peakNormalise(voice), nfmRateHz: rate };
+  const hasNeighbour = (kind: 'music-hot' | 'music-soft'): boolean => neighbours.has(kind);
+  const adopt = (format: ProgrammeFormat, stereo: boolean, variant: string | undefined, p: StationProgramme): void => {
+    cache.set(`${format} ${stereo} ${variant ?? ''}`, p);
+  };
+  const adoptNeighbour = (kind: 'music-hot' | 'music-soft', p: StationProgramme): void => {
+    neighbours.set(kind, p);
+  };
+
+  return { wfm, programme, has, neighbour, hasNeighbour, adopt, adoptNeighbour, nfm: peakNormalise(voice), nfmRateHz: rate };
 }
 
 /**

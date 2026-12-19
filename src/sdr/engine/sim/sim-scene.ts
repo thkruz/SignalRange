@@ -349,6 +349,30 @@ export class SceneRenderer {
     this.buildMs_ += performance.now() - t;
   }
 
+  /**
+   * Builds the next programme nobody has needed yet (one per call, between blocks), so a retune to a band with stations
+   * finds them ready. Returns the ms spent (0 when everything is built).
+   */
+  warmNext(): number {
+    for (const st of this.stations_) {
+      const { tx } = st;
+      if (tx.programme && !this.tracks_.has(tx.programme, tx.kind === 'wfm-stereo', tx.id)) {
+        this.ensureBuilt_(st);
+
+        return this.consumeBuildMs();
+      }
+    }
+    if (this.background_ && this.neighbourWarm_ < 2) {
+      const t = performance.now();
+      this.tracks_.neighbour(this.neighbourWarm_++ === 0 ? 'music-hot' : 'music-soft');
+
+      return performance.now() - t;
+    }
+
+    return 0;
+  }
+  private neighbourWarm_ = 0;
+
   /** The term a station renders with now (end of the last block), dB. */
   termDbOf(id: string): number {
     return this.stations_.find((s) => s.tx.id === id)?.termDb ?? 0;

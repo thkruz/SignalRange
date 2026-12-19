@@ -24,8 +24,10 @@ async function tune(page: Page, mhz: string): Promise<void> {
 /** The engine's channel power at the tuned frequency, dBFS, once the receiver has measured a few blocks there. */
 async function channelDbfs(page: Page): Promise<number> {
   await page.waitForTimeout(1500);
+  // A station met for the first time is built on demand (about a second), so the reading can take longer than it did
+  await expect.poll(() => page.getByTestId('ham-engine').getAttribute('data-channel-dbfs'), { message: 'the receiver reports a channel power', timeout: 15000 }).toBeTruthy();
+  await page.waitForTimeout(1000);
   const v = await page.getByTestId('ham-engine').getAttribute('data-channel-dbfs');
-  expect(v, 'the receiver reports a channel power').toBeTruthy();
 
   return Number(v);
 }
@@ -112,7 +114,7 @@ test('the sandbox receives from the simulated RTL-SDR Blog V3 when no radio is c
     `sim-v3 e2e: empty ${empty} dBFS, levels ${JSON.stringify(levels)}, low-gain ${low} dBFS, full-scale ${await engine.getAttribute('data-full-scale-pct')}%, audio ${onStation.rmsDbfs.toFixed(1)} dBFS, cost ${await engine.getAttribute('data-cost')}, sim ${await engine.getAttribute('data-sim-cost')}`
   );
 
-  // Back to a sensible gain, and the warning clears
-  await gain.selectOption('19.7');
+  // Back to a gain the strongest station fits (19.7 dB now overloads on 97.3 MHz, as a real local does), and the warning clears
+  await gain.selectOption('8.7');
   await expect(engine).toHaveAttribute('data-overload', 'false', { timeout: 15000 });
 });

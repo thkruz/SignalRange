@@ -52,6 +52,9 @@ export interface SimulatedRtlsdrOptions {
   onStall?: (skippedSamples: number) => void;
 }
 
+/** Blocks rendered before idle time builds the programmes nobody has needed yet (about 10 s of stream), so the first picture is not delayed. */
+const WARM_AFTER_BLOCKS = 150;
+
 export class SimulatedRtlsdrSource implements RtlSourceSurface {
   readonly stats = { framesOut: 0n, samplesOut: 0n, samplesLost: 0n, deviceOverruns: 0n, truncatedBytes: 0n };
   /** Cost of the most recent blocks: scene and front end, ms. */
@@ -154,6 +157,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     return this.builtTotalMs_;
   }
   private builtTotalMs_ = 0;
+  private warm_ = true;
 
   private gainDb_(): number {
     return this.gain_ === 'auto' ? SIM_AUTO_GAIN_DB : this.gain_;
@@ -227,6 +231,16 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
         if (r.accepted > 0) {
           this.stats.framesOut++;
           this.stats.samplesOut += BigInt(r.accepted);
+        }
+      }
+      // Idle time after the blocks are made: build one more programme ahead of its first view (not load for the clock)
+      if (this.running_ && this.warm_ && this.cost.blocks > WARM_AFTER_BLOCKS) {
+        const w = this.scene_.warmNext();
+        if (w > 0) {
+          t0 += w;
+          this.builtTotalMs_ += w;
+        } else {
+          this.warm_ = false;
         }
       }
       this.timer_ = setTimeout(tick, Math.max(0, t0 + made * periodMs - this.now_()));

@@ -163,6 +163,8 @@ export function radioIdentity(device: { productName?: string | null; serialNumbe
 /**
  * Starting tuner gain for an RTL-SDR, dB (a table step). Not 'auto': with an antenna near broadcast FM the tuner's own
  * gain control drove 32 % of samples to full scale on a KerberosSDR (the native tools clip the same way), while a
- * middle step stays clean. The user can still choose Auto.
+ * lower step stays clean. Not 19.7 either: on a V3 with a quarter-wave antenna a strong local station reached full
+ * scale at that step (bench check, 2026-12-18), and the simulated radio's strongest local does the same. The user can
+ * still choose a higher step or Auto.
  */
-export const RTLSDR_DEFAULT_TUNER_GAIN_DB = 19.7;
+export const RTLSDR_DEFAULT_TUNER_GAIN_DB = 8.7;

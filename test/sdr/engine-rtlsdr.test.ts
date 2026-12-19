@@ -65,11 +65,11 @@ describe('SdrEngine with an RTL-SDR family radio', () => {
     expect(r.engine.state).toBe('idle');
     expect(r.ioW.sent).toEqual([]);
   });
-  it('starts the picked tuner at the RTL defaults: 2 MS/s, 19.7 dB gain, that serial', async () => {
+  it('starts the picked tuner at the RTL defaults: 2 MS/s, 8.7 dB gain, that serial', async () => {
     const r = rig(TUNER_3);
     await r.run();
     expect(r.ioW.commands()).toEqual([
-      expect.objectContaining({ type: 'start', config: expect.objectContaining({ source: 'rtlsdr', sampleRateHz: 2_000_000, tunerGainDb: 19.7, deviceSerial: '003' }) }),
+      expect.objectContaining({ type: 'start', config: expect.objectContaining({ source: 'rtlsdr', sampleRateHz: 2_000_000, tunerGainDb: 8.7, deviceSerial: '003' }) }),
     ]);
     expect(r.asked()).toEqual({ requested: 1, hackrfAsked: 0 });
     expect(r.engine.pickedRadio?.label).toBe('KerberosSDR tuner 3');
@@ -171,7 +171,7 @@ describe('SdrEngine with the simulated RTL-SDR Blog V3', () => {
     const start = cmds.findIndex((c) => c.type === 'start');
     expect(sim).toBeGreaterThanOrEqual(0);
     expect(sim).toBeLessThan(start);
-    expect(cmds[start]).toMatchObject({ config: { source: 'rtlsdr', simulated: { seed: 7 }, sampleRateHz: 2_000_000, tunerGainDb: 19.7 } });
+    expect(cmds[start]).toMatchObject({ config: { source: 'rtlsdr', simulated: { seed: 7 }, sampleRateHz: 2_000_000, tunerGainDb: 8.7 } });
     expect(r.asked()).toEqual({ requested: 0, hackrfAsked: 0 });
     expect(r.engine.simulated).toBe(true);
     expect(r.engine.radioKind).toBe('rtlsdr');

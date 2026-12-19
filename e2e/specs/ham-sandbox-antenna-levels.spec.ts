@@ -71,7 +71,7 @@ test('changing the antenna feed at the bench changes the level of a station in t
   await page.getByTestId('ham-sdr-sdr-freq-input').fill('97.3');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();
   await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '97.3');
-  // The strongest station now overloads the converter at the default 19.7 dB (real locals do too), so read at 8.7 dB
+  // The strongest station now overloads the converter at 19.7 dB (real locals do too), so read at 8.7 dB
   await page.getByTestId('ham-engine-tuner-gain').selectOption('8.7');
   // The gain change restarts the source; the meter is blank until its first block
   await page.waitForTimeout(500);

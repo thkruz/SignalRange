@@ -41,7 +41,7 @@ import {
 } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
 import type { ProgrammeFormat } from './sim-programme-formats';
-import { scheduleGains } from './sim-programme-schedule';
+import { passageDb, scheduleGains, unitHash } from './sim-programme-schedule';
 
 /** Antenna-port level of scene amplitude 1.0, dBm. */
 export const SCENE_FULL_SCALE_DBM = 0;
@@ -250,6 +250,22 @@ interface StationState {
 }
 
 // Noise loops are expensive to build and depend only on the seed, the station and the rate: share them
+/** Depth of the distant neighbours' programme passages, dB (their loudness swells and falls as a station's does). */
+const NEIGHBOUR_PASSAGE_DB = 10;
+
+/** Its fast flutter (the music's own loudness from beat to beat): up to this many dB below, a new value every NEIGHBOUR_FLUTTER_S. */
+const NEIGHBOUR_FLUTTER_DB = 6;
+const NEIGHBOUR_FLUTTER_S = 0.1;
+
+function neighbourLevelDb(seed: number, t: number): number {
+  const x = t / NEIGHBOUR_FLUTTER_S;
+  const i = Math.floor(x);
+  const f = x - i;
+  const flutter = (1 - f) * unitHash(seed, i, 41) + f * unitHash(seed, i + 1, 41);
+
+  return passageDb(seed, t, NEIGHBOUR_PASSAGE_DB) - NEIGHBOUR_FLUTTER_DB * flutter;
+}
+
 const loopCache = new Map<string, Float32Array>();
 function cachedLoop(key: string, make: () => Float32Array): Float32Array {
   let v = loopCache.get(key);
@@ -659,7 +675,11 @@ export class SceneRenderer {
     const foCycles = fo / rateHz;
     const devCycles = 75_000 / rateHz;
     const pilotStep = PILOT_HZ / rateHz;
-    const audioScale = 0.88;
+    // The neighbour's programme gets louder and quieter in passages, so its occupied width moves (sim-tells-5: at a fixed
+    // 0.88 a strong distant station stood at the view centre of an empty channel as a rectangle whose edges did not move)
+    const prog0 = 0.88 * 10 ** (neighbourLevelDb(nb.key, t0) / 20);
+    const dProg = (0.88 * 10 ** (neighbourLevelDb(nb.key, t1) / 20) - prog0) / n;
+    let audioScale = prog0;
     if (this.tmp_.length < 2 * n) {
       this.tmp_ = new Float32Array(2 * n);
     }
@@ -668,6 +688,7 @@ export class SceneRenderer {
     let pilot = st.pilot;
     for (let j = 0; j < n; j++) {
       const v = (1 - w) * linearAt(prog, pA) + w * linearAt(prog, pB);
+      audioScale += dProg;
       let m = audioScale * v + nb.pilotInjection * (COS[(((pilot - 0.25 + 1) % 1) * LUT_SIZE) | 0] as number);
       if (m > 1) {
         m = 1;

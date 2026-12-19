@@ -30,7 +30,7 @@ const DIGITAL_SIDEBAND_SKIRT_DEPTH_DB = 30;
  */
 const DIGITAL_SIDEBAND_INNER_EDGES_HZ: readonly number[] = [129_400, 129_400, 129_400, 129_400, 129_400, 129_400, 122_500, 115_600];
 const DIGITAL_SIDEBAND_OUTER_EDGE_HZ = 197_400;
-/** Slow ripple across a block, dB peak (real tops showed 0.1 to 0.4 dB rms after removing the tilt). */
+/** Slow ripple across a block, dB peak (real tops showed 0.1 to 0.4 dB rms after removing the tilt), periods of 15 to 35 kHz. */
 const DIGITAL_SIDEBAND_RIPPLE_DB = 0.5;
 /** Seeded tilt of a block across its width, dB peak to peak (real blocks are flat to within a dB or two, and differ side to side). */
 const DIGITAL_SIDEBAND_TILT_DB = 3;
@@ -64,6 +64,23 @@ function gaussPair(rand: () => number): [number, number] {
   const th = 2 * Math.PI * rand();
 
   return [r * Math.cos(th), r * Math.sin(th)];
+}
+
+/**
+ * A unit phasor of seeded random phase, for the lines of a noise store built in the frequency domain (sim-tells-5,
+ * blind trial 5: "fine vertical ribbing" in the digital sideband blocks and "faint vertical grain" in the background).
+ * A store is periodic, so each of its lines keeps its amplitude for ever; with Gaussian (Rayleigh-amplitude) lines the
+ * long-run power in a display column is the sum of the 100-odd line powers it holds, a fixed pattern of about 0.35 dB
+ * rms that the waterfall shows as columns (measured on the rendered scene: time-mean column ripple 0.42 dB against
+ * 0.25 dB for independent rows). Equal amplitudes with random phases (a random-phase multisine) give the same
+ * Gaussian-looking samples and the same short-time spectra, but every column has the same long-run power. Two uniform
+ * draws, as `gaussPair` takes, so the seeded draws after the lines stay where they were.
+ */
+function phasorPair(rand: () => number): [number, number] {
+  rand();
+  const th = 2 * Math.PI * rand();
+
+  return [Math.cos(th), Math.sin(th)];
 }
 
 /** In-place radix-2 inverse DFT (with the 1/N factor); the length must be a power of two. */
@@ -139,7 +156,9 @@ export function digitalSidebandLoop(rateHz: number, seed: number, lowerDbc: numb
   const span = (r: readonly [number, number]): number => r[0] + rand() * (r[1] - r[0]);
   const slopeOut = span(DIGITAL_SIDEBAND_OUTER_SLOPE_DB_PER_KHZ) / 1000;
   const slopeIn = span(DIGITAL_SIDEBAND_INNER_SLOPE_DB_PER_KHZ) / 1000;
-  const rippleHz = 4_000 + rand() * 9_000;
+  // Periods of 15 to 35 kHz, two to four across a block: at 4 to 13 kHz (until sim-tells-5) the ripple drew fine columns down
+  // the waterfall that real blocks do not show (time-mean column ripple of real blocks is at the noise limit)
+  const rippleHz = 15_000 + rand() * 20_000;
   const ripplePhase = rand() * 2 * Math.PI;
   const lowestHz = lowHz - DIGITAL_SIDEBAND_SKIRT_DEPTH_DB / slopeIn;
   const highestHz = highHz + DIGITAL_SIDEBAND_SKIRT_DEPTH_DB / slopeOut;
@@ -151,7 +170,7 @@ export function digitalSidebandLoop(rateHz: number, seed: number, lowerDbc: numb
     if (af < lowestHz || af > highestHz) {
       continue;
     }
-    const [g0, h0] = gaussPair(rand);
+    const [g0, h0] = phasorPair(rand);
     // Linear-in-dB skirts outside the block, a slow ripple and a linear-in-dB tilt across it
     const skirtDb = af < lowHz ? (lowHz - af) * slopeIn : af > highHz ? (af - highHz) * slopeOut : 0;
     const rippleDb = DIGITAL_SIDEBAND_RIPPLE_DB * Math.sin((2 * Math.PI * af) / rippleHz + ripplePhase + (f > 0 ? 0 : 1.3));
@@ -207,7 +226,7 @@ export function multiplexLoop(rateHz: number, seed: number): Float32Array {
     }
     const lo = f < MULTIPLEX_LOW_HZ ? 0.5 + 0.5 * Math.cos((Math.PI * (MULTIPLEX_LOW_HZ - f)) / 2_000) : 1;
     const hi = f > MULTIPLEX_HIGH_HZ ? 0.5 + 0.5 * Math.cos((Math.PI * (f - MULTIPLEX_HIGH_HZ)) / 2_000) : 1;
-    const [g, h] = gaussPair(rand);
+    const [g, h] = phasorPair(rand);
     const w = (lo * hi * MULTIPLEX_LOW_HZ) / f;
     re[k] = g * w;
     im[k] = h * w;
@@ -299,7 +318,7 @@ export function ambientNoiseLoop(rateHz: number, seed: number): Float32Array {
   let p0 = 0;
   for (let k = 0; k < n; k++) {
     const f = (k < n / 2 ? k : k - n) * (rateHz / n);
-    const [g, h] = gaussPair(rand);
+    const [g, h] = phasorPair(rand);
     p0 += g * g + h * h;
     const a = 10 ** ((shape(f) - ref) / 20);
     re[k] = g * a;
@@ -340,7 +359,7 @@ export function weakSignalLoop(rateHz: number, seed: number, halfWidthHz: number
     }
     // Raised cosine of the power: flat-ish top and soft shoulders, the shape of an FM station at the edge of reception
     const a = Math.sqrt(0.5 + 0.5 * Math.cos(Math.PI * x ** 1.5));
-    const [g, h] = gaussPair(rand);
+    const [g, h] = phasorPair(rand);
     re[k] = g * a;
     im[k] = h * a;
     p += (g * a) ** 2 + (h * a) ** 2;

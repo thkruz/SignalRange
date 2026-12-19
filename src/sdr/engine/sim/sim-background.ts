@@ -7,8 +7,10 @@
  *  1. Distant FM neighbours on the 200 kHz raster (87.9 to 107.9 MHz, 101 slots). Each has its own programme (a shared
  *     mono music loop read from its own seeded position at its own playback rate, so no two share a moment), its own
  *     multipath channel and a slow level fade. Level: from 3 dB below to 12 dB above the noise floor of the display (peak of the
- *     occupied band against the floor density), `excess = -4 + 16 u^3`, so most are faint and about a fifth of them stand out by 3 dB or more. The chance of
- *     a slot being occupied varies slowly with frequency (clusters of busy and quiet parts of the dial), 0.2 to 0.65. No
+ *     occupied band against the floor density), `excess = -4 + 16 u^10`, so most are faint and about one in thirteen stands out by 3 dB or more (it was `u^3`, a quarter, with occupancy 0.2 to 0.65: blind trial 4 picked an
+ *     empty channel, 90.5 MHz, and showed a centred hump; real empty channels seldom do, so a co-channel distant station
+ *     that stands out is rare). The chance of
+ *     a slot being occupied varies slowly with frequency (clusters of busy and quiet parts of the dial), 0.28 to 0.73, so as many views stay busy. No
  *     neighbour within 380 kHz of a station of the scene (those are the sandbox's own adjacent channels). Their skirts reach
  *     the next 100 to 200 kHz as any FM signal's do.
  *  2. External narrow carriers: unmodulated lines at fixed RF frequencies (pagers, telemetry, a leaky cable TV carrier, a
@@ -135,12 +137,12 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
   for (let k = 0; k < NEIGHBOUR_SLOTS; k++) {
     const f = NEIGHBOUR_FIRST_HZ + k * NEIGHBOUR_RASTER_HZ;
     const x = (f - NEIGHBOUR_FIRST_HZ) / 1e6;
-    const pPresent = 0.425 + 0.225 * (0.6 * Math.sin((2 * Math.PI * x) / 6.5 + w1) + 0.4 * Math.sin((2 * Math.PI * x) / 2.3 + w2));
+    const pPresent = 0.5 + 0.225 * (0.6 * Math.sin((2 * Math.PI * x) / 6.5 + w1) + 0.4 * Math.sin((2 * Math.PI * x) / 2.3 + w2));
     if (u(k + 1, 1) >= pPresent || occupiedHz.some((o) => Math.abs(o - f) < NEIGHBOUR_CLEAR_HZ)) {
       continue;
     }
     const j = (n: number): number => u(k + 1, 10 + n);
-    const excessDb = -4 + 16 * j(0) ** 3;
+    const excessDb = -4 + 16 * j(0) ** 10;
     // A faint distant station is the one that fades in and out (blind trial 4: the real empty views showed "faint intermittent
     // central activity", the simulated one a steady plateau): 3 to 8 dB swings every 8 to 38 s
     const weak = excessDb < 4;

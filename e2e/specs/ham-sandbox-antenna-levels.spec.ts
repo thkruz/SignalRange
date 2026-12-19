@@ -32,8 +32,11 @@ async function meter(page: Page): Promise<number> {
   // A station built on first view delays the first number, so wait for a number and not only the unit
   await expect(page.getByTestId('ham-sdr-sdr-level')).toContainText(/-?\d+(?:\.\d+)?\s*dBFS/u, { timeout: 20000 });
   await page.waitForTimeout(1500);
+  // The meter goes blank for a moment whenever the source restarts (a gain change does it), so collect seven numbers over as long as
+  // that takes and not over a fixed window that a restart can fill with blanks
   const reads: number[] = [];
-  for (let i = 0; i < 7; i++) {
+  const until = Date.now() + 20000;
+  while (reads.length < 7 && Date.now() < until) {
     const t = (await page.getByTestId('ham-sdr-sdr-level').textContent()) ?? '';
     const m = /(-?\d+(?:\.\d+)?)\s*dBFS/u.exec(t);
     if (m) reads.push(Number(m[1]));

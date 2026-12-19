@@ -19,6 +19,9 @@ import { openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
  */
 test.use({ viewport: { width: 1366, height: 768 } });
 
+/** The display draws at most 30 spectra a second; a second's count within 80 percent of that shows it keeps up. */
+const DISPLAY_FPS_FLOOR = 24;
+
 /** A mono 16-bit PCM WAV of a sine tone, for the Load audio step. */
 function toneWav(hz: number, seconds: number, rate: number): Buffer {
   const n = Math.round(seconds * rate);
@@ -50,6 +53,10 @@ test('the wideband engine draws its test signal and reports continuity', async (
   const engine = page.getByTestId('ham-engine');
   const status = page.getByTestId('ham-engine-status');
   const canvas = page.getByTestId('ham-spectrum-sdr-canvas');
+  // data-spectra-per-s: spectra the engine delivered in the last second (about 40 here). data-fps: new spectra the display drew, which the
+  // display holds to SPECTRUM_FPS (30) on a 60 Hz frame clock, so its count over one second swings between 28 and 32 and is checked against a floor
+  const spectraPerSecond = async (): Promise<number> => Number(await engine.getAttribute('data-spectra-per-s'));
+  const displayedFps = async (): Promise<number> => Number(await engine.getAttribute('data-fps'));
   await expect(status).toContainText('Wideband receiver is off');
   await expect(page.getByTestId('ham-engine-stop')).toBeHidden();
 
@@ -71,7 +78,8 @@ test('the wideband engine draws its test signal and reports continuity', async (
   await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-measured-peak-hz')) - 147_000_000), { timeout: 20000 }).toBeLessThan(5000);
 
   // Steady state: 30 frames a second or better from the engine, and the continuity read-out is filled in
-  await expect.poll(async () => Number(await engine.getAttribute('data-fps')), { timeout: 20000 }).toBeGreaterThanOrEqual(30);
+  await expect.poll(spectraPerSecond, { timeout: 20000 }).toBeGreaterThanOrEqual(30);
+  await expect.poll(displayedFps, { timeout: 20000 }).toBeGreaterThanOrEqual(DISPLAY_FPS_FLOOR);
   await expect(engine).toHaveAttribute('data-verdict', 'no-loss-detected');
   await expect(page.getByTestId('ham-engine-verdict')).toContainText('no device counters');
   const detail = page.getByTestId('ham-engine-detail');
@@ -80,7 +88,8 @@ test('the wideband engine draws its test signal and reports continuity', async (
   await expect(detail).toContainText('cannot be observed');
   await expect(detail).toContainText('0 blocks (0 samples)');
   await page.waitForTimeout(5000);
-  expect(Number(await engine.getAttribute('data-fps'))).toBeGreaterThanOrEqual(30);
+  expect(await spectraPerSecond()).toBeGreaterThanOrEqual(30);
+  expect(await displayedFps()).toBeGreaterThanOrEqual(DISPLAY_FPS_FLOOR);
   expect(Number(await engine.getAttribute('data-long-tasks'))).toBe(0);
   await expect(detail).toContainText('0 blocks (0 samples)');
 
@@ -111,7 +120,8 @@ test('the wideband engine draws its test signal and reports continuity', async (
   expect(latency).toBeLessThan(150);
   // Tuning inside the received band moved the receiver only: still one hardware retune
   await expect(engine).toHaveAttribute('data-retunes', '1');
-  expect(Number(await engine.getAttribute('data-fps'))).toBeGreaterThanOrEqual(30);
+  expect(await spectraPerSecond()).toBeGreaterThanOrEqual(30);
+  expect(await displayedFps()).toBeGreaterThanOrEqual(DISPLAY_FPS_FLOOR);
   expect(Number(await engine.getAttribute('data-long-tasks'))).toBe(0);
 
   // Stop audio silences the receiver and nothing else takes over; Start audio brings it back
@@ -176,6 +186,8 @@ test('the wideband engine draws its test signal and reports continuity', async (
 
   // ---- Wide spans and a loaded audio clip (written, not yet run) ----
   // Load audio: a one-second 1 kHz tone made here; the detail row names the clip and the channel level stays as before
+  // Both stations were switched back on a moment ago: read the level once it is back at the one measured before they went off
+  await expect.poll(async () => Math.abs((await channelDbfs()) - simDbfs), { timeout: 10000 }).toBeLessThan(3);
   const levelBeforeClip = await channelDbfs();
   await page.getByTestId('ham-sdr-sdr-freq-input').fill('146.90');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();

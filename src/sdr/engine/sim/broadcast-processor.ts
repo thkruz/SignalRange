@@ -204,6 +204,47 @@ export interface ProcessorPreset {
   clipDrive: number;
   /** Limiter lookahead, s. */
   lookaheadS: number;
+  /**
+   * Optional high-frequency limiter of the pre-emphasised audio (the "HF limiter" stage of a broadcast processor), as the
+   * ceiling of the band above about 2.1 kHz (the 75 us corner) relative to the limiter ceiling. Without it, pre-emphasised
+   * transients set the wideband limiter's gain and the body of the programme (below 2 kHz) never reaches the high
+   * deviations that make the averaged spectrum a filled dome (Woodward: the spectrum follows the slow deviation's density).
+   */
+  hfCeiling?: number;
+  /** Drive of the HF limiter's soft clip (default 1.5). */
+  hfDrive?: number;
+}
+
+/** Low-pass corner splitting the programme for the HF limiter, Hz (the 75 us pre-emphasis corner). */
+const HF_SPLIT_HZ = 2122;
+
+/**
+ * Splits each channel at {@link HF_SPLIT_HZ} (two one-pole low-passes, run forward over the loop twice so the join is
+ * seamless) and soft-clips the upper band to `ceiling`, then sums the bands again. In place.
+ */
+export function limitHighBand(channels: Float32Array[], rateHz: number, ceiling: number, drive = 1.5): void {
+  const a = Math.exp((-2 * Math.PI * HF_SPLIT_HZ) / rateHz);
+  const k = ceiling / Math.tanh(drive);
+  for (const ch of channels) {
+    const n = ch.length;
+    const lo = new Float32Array(n);
+    let y1 = 0;
+    let y2 = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < n; i++) {
+        y1 = a * y1 + (1 - a) * (ch[i] as number);
+        y2 = a * y2 + (1 - a) * y1;
+        if (pass === 1) {
+          lo[i] = y2;
+        }
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const l = lo[i] as number;
+      const h = (ch[i] as number) - l;
+      ch[i] = l + k * Math.tanh((h * drive) / ceiling);
+    }
+  }
 }
 
 /**
@@ -219,6 +260,9 @@ export function processBroadcast(left: Float32Array, right: Float32Array, rateHz
   const channels = right === left ? [left] : [left, right];
   compress(channels, rateHz, preset.compressor);
   scaleToRms(channels, preset.targetRms * ceiling);
+  if (preset.hfCeiling !== undefined) {
+    limitHighBand(channels, rateHz, preset.hfCeiling * ceiling, preset.hfDrive);
+  }
   softClip(channels, ceiling, preset.clipDrive);
   limit(channels, ceiling, Math.round(preset.lookaheadS * rateHz));
   const n = left.length;

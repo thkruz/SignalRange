@@ -17,9 +17,13 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  // Local: 16 workers. Measured 2026-11-15 on the static server: the whole suite passes the same at 16 as at 1
-  // (17 min against 3.8 h); 32 showed one asset-load flake. SR_E2E_WORKERS overrides (lanes sharing the machine).
-  workers: process.env.CI ? 1 : Number(process.env.SR_E2E_WORKERS || 16),
+  // Local: 6 workers. Measured 2026-12-19 on a 12-core machine, static server, Brave, the five sandbox/engine specs
+  // (ham-sandbox-antenna-handling, ham-sandbox-antenna-levels, sdr-engine, ham-sandbox-sdr, ham-sandbox-simulated-v3; 11 tests,
+  // fullyParallel): 12 workers failed 2 of 2 runs (2 failures each), 8 workers failed 2 of 2 (3 and 4 failures), 6 workers passed
+  // 2 of 3 (one run had the sdr-engine squelch/peak-hold test fail) and 1 worker passed 11 of 11. The failures are audio
+  // underruns and level reads under CPU load: the simulated radio and audio run in real time. The 2026-11-15 measurement at 16
+  // (whole suite equal to 1 worker) predates the simulated-radio load. SR_E2E_WORKERS overrides (lanes sharing the machine).
+  workers: process.env.CI ? 1 : Number(process.env.SR_E2E_WORKERS || 6),
   reporter: [
     ['html', { open: 'never' }],
     ['list'],

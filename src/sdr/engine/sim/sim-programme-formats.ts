@@ -480,42 +480,48 @@ export function synthMusic(
 
     return out;
   }
-  // classical
-  for (let bar = 0; bar < bars; bar++) {
-    const c = chordAt(bar);
-    // A swell of different loudness per bar: wide dynamics
+  // classical: string swells of irregular length (1.3 to 4 s, overlapping), not one per bar, so neither the swells nor the
+  // band power keep a beat once the processor has evened the level out (a bar-long swell gave a 0.6 autocorrelation peak)
+  let phraseT = 0;
+  for (let k = 0; phraseT < seconds - 0.3; k++) {
+    const c = chordAt(k);
+    const durS = Math.min(1.3 + 2.7 * rand(), seconds - phraseT);
+    // A swell of different loudness per phrase: wide dynamics before the processor
     const dyn = 0.3 + 0.7 * rand();
     for (const [i, iv] of [0, scale === MINOR ? 3 : 4, 7, 12].entries()) {
       addVoice(out, rate, {
-        startS: bar * 4 * beat,
-        durS: 4 * beat,
+        startS: phraseT,
+        durS: durS + 0.4,
         hz: midiHz(c + 12 + iv),
         amp: 0.12 * dyn,
         pan: (i - 1.5) * 0.5,
         harmonics: 9,
-        attackS: 0.9,
+        attackS: 0.5 + 0.6 * rand(),
         decayS: 100,
         releaseS: 1,
-        vibratoHz: 5,
-        vibratoCents: 8,
+        vibratoHz: 4 + 3 * rand(),
+        vibratoCents: 4,
       });
     }
-    if (rand() < 0.7) {
+    // Zero to three melody notes at free times inside the phrase
+    const notes = Math.floor(rand() * 4);
+    for (let m = 0; m < notes; m++) {
       const note = c + 36 + (scale[Math.floor(rand() * scale.length)] as number);
       addVoice(out, rate, {
-        startS: bar * 4 * beat + beat * rand() * 2,
-        durS: 2 * beat,
+        startS: phraseT + durS * rand(),
+        durS: 0.35 + 1.4 * rand(),
         hz: midiHz(note),
         amp: 0.14 * dyn,
         pan: 0.4,
         harmonics: 7,
-        attackS: 0.3,
+        attackS: 0.15 + 0.3 * rand(),
         decayS: 100,
         releaseS: 0.8,
-        vibratoHz: 5.5,
-        vibratoCents: 15,
+        vibratoHz: 4.5 + 2 * rand(),
+        vibratoCents: 12,
       });
     }
+    phraseT += durS;
   }
   addAmbience(out, rate, rand, 0.45);
   densify(out, rate, seed, DENSITY.classical);
@@ -611,9 +617,19 @@ export function stationProcessing(format: ProgrammeFormat, seed: number): Statio
   const label = aggression > 0.66 ? 'aggressive' : aggression > 0.33 ? 'moderate' : 'light';
   let preset: ProcessorPreset;
   if (format === 'classical') {
-    preset = { ...base, targetRms: lerp(0.38, 0.46, u(2)), lookaheadS: lerp(0.002, 0.004, u(3)) };
+    preset = { ...base, clipDrive: 1.6, hfCeiling: 0.12, targetRms: lerp(0.6, 0.66, u(2)), lookaheadS: lerp(0.002, 0.004, u(3)) };
+  } else if (format === 'talk') {
+    // Speech processing: fast AGC and an HF limiter, so the body of the voice reaches the deviation the music stations do
+    preset = {
+      compressor: { ...base.compressor, ratio: lerp(base.compressor.ratio * 0.6, base.compressor.ratio, aggression) },
+      targetRms: lerp(0.6, 0.68, aggression),
+      clipDrive: lerp(1.8, 2.3, aggression),
+      hfCeiling: 0.14,
+      lookaheadS: lerp(0.004, 0.0015, aggression),
+    };
   } else {
-    const [driveLo, driveHi, rmsLo, rmsHi] = format === 'music-hot' ? [1.1, 2.1, 0.32, 0.5] : format === 'music-soft' ? [1.0, 1.7, 0.46, 0.56] : [0.9, 1.5, 0.34, 0.44];
+    // Rates and drives raised and an HF limiter added (sim tells 4): the body of the music, not its treble, now drives the deviation
+    const [driveLo, driveHi, rmsLo, rmsHi] = format === 'music-hot' ? [1.3, 2.1, 0.44, 0.58] : [1.3, 1.9, 0.52, 0.62];
     preset = {
       compressor: {
         ...base.compressor,
@@ -622,13 +638,14 @@ export function stationProcessing(format: ProgrammeFormat, seed: number): Statio
       },
       targetRms: lerp(rmsLo, rmsHi, aggression),
       clipDrive: lerp(driveLo, driveHi, aggression),
+      hfCeiling: 0.14,
       lookaheadS: lerp(0.004, 0.0015, aggression),
     };
   }
 
   // Music carries a real L-R: a fuller difference signal, decorrelated from the sum by the wash and the hall (stereo difference
   // energy fills the 23 to 53 kHz part of the composite, and so the shoulders of the FM spectrum). Talk stays narrow.
-  const width = format === 'talk' ? lerp(0.55, 1.15, u(4)) : lerp(0.85, 1.35, u(4));
+  const width = format === 'talk' ? lerp(0.55, 1.15, u(4)) : format === 'classical' ? lerp(0.5, 0.75, u(4)) : lerp(0.85, 1.35, u(4));
 
   return { preset, width, aggression, label };
 }

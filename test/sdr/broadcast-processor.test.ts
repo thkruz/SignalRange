@@ -201,10 +201,14 @@ describe('broadcast stations', () => {
     expect(band(18_000, 20_000) / total).toBeGreaterThan(10 ** -3);
   }, 30_000);
 
-  it('a classical-like station modulates less than a hot music station (it should look narrower)', () => {
+  it('a classical-like station is not pinned to the limit (it was: modulates less than half as often as hot music)', () => {
+    // Sim tells 4: the real classical-like station in blind trial 4 (picture 12) was as wide as the hot ones (235 kHz occupied),
+    // and a classical top drawn as a narrow triangle was the tell. Its quiet passages come from the programme, not a low limiter.
     const hot = demod('fm-97.3', 8).dev;
     const classical = demod('fm-89.3', 8).dev;
-    expect(fractionOver(classical, 0.5)).toBeLessThan(fractionOver(hot, 0.5) / 2);
+    expect(fractionOver(hot, 0.5)).toBeGreaterThan(0.2);
+    expect(fractionOver(classical, 0.5)).toBeLessThan(0.6);
+    expect(fractionOver(classical, 0.95)).toBeLessThan(0.05);
   }, 30_000);
 
   it('the same seed gives the same samples', () => {

@@ -2,7 +2,7 @@
 // the sandbox link budget, per-station multipath, the background of neighbours, carriers and spurs, and compute cost.
 // Programmes are built once for the file; the limits are explicit because the first station build takes seconds.
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
-import { backgroundPlan, featuresInView, SPUR_REFERENCE_RATE_HZ } from '@app/sdr/engine/sim/sim-background';
+import { backgroundPlan, featuresInView } from '@app/sdr/engine/sim/sim-background';
 import { channelResponseDb, raysFor } from '@app/sdr/engine/sim/sim-multipath';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { SceneRenderer, tellsFor, type VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
@@ -384,15 +384,16 @@ describe('neighbours, carriers and spurs', { timeout: LIMIT }, () => {
     expect(perMhz).toBeLessThan(2);
   });
 
-  it('has spurs that follow the capture centre and carriers that stay at their RF frequency', () => {
+  it('has no assumed receiver spurs, and carriers that stay at their RF frequency', () => {
     const quiet = SANDBOX_SCENE.map((t) => ({ ...t, levelDbm: -200 }));
     const r = new SceneRenderer(quiet, tracks, SEED, { ambient: true, multipath: false });
     r.prepare(FS);
     r.setStationTerms(TERMS);
-    const steadyCarrier = plan.carriers.find((c) => c.steady && c.frequencyHz > 90e6 && c.frequencyHz < 106e6);
-    const steadySpur = plan.spurs.find((s) => s.steady && Math.abs(s.offsetHz) > 500_000);
+    // FM-band carriers are rare since sim-tells-3, so the steady carrier may be one in the 2 m band
+    const steadyCarrier = plan.carriers.find((c) => c.steady && ((c.frequencyHz > 90e6 && c.frequencyHz < 106e6) || c.frequencyHz > 144e6));
     expect(steadyCarrier).toBeDefined();
-    expect(steadySpur).toBeDefined();
+    // The fs/32 spurs were assumed, not measured on a V3 (sim-tells-3 item 4); only spurs with a source may come back
+    expect(plan.spurs).toEqual([]);
     const peakAt = (centre: number, offsetHz: number): number => {
       const x = new Float32Array(2 * N);
       r.render(x, N, 0, centre, FS);
@@ -404,17 +405,12 @@ describe('neighbours, carriers and spurs', { timeout: LIMIT }, () => {
       return toDb(here) - toDb(around);
     };
     const f = (steadyCarrier as { frequencyHz: number }).frequencyHz;
-    const o = (steadySpur as { offsetHz: number }).offsetHz;
     for (const centre of [f - 300_000, f + 100_000]) {
       // The carrier is at its RF frequency whatever the tuning
       expect(peakAt(centre, f - centre)).toBeGreaterThan(3);
       // And its position at the other tuning is empty
       expect(peakAt(centre, f - centre + 100_000)).toBeLessThan(2);
     }
-    const spurDb = (c: number): number => peakAt(c, (o * FS) / SPUR_REFERENCE_RATE_HZ);
-    // The spur is at the same offset from the centre at both tunings
-    expect(spurDb(97_000_000)).toBeGreaterThan(2);
-    expect(spurDb(103_300_000)).toBeGreaterThan(2);
   });
 });
 

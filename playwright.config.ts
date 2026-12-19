@@ -12,6 +12,8 @@ const DIST = process.env.E2E_DIST || 'dist-e2e';
 if (!/^dist-e2e(?:-[\w.-]+)?$/u.test(DIST)) throw new Error(`E2E_DIST must be dist-e2e or dist-e2e-<name>, got "${DIST}"`);
 const STATIC_COMMAND = `node -e "const fs=require('fs');if(process.env.E2E_REBUILD==='1'||!fs.existsSync('${DIST}/index.html'))process.exit(require('child_process').spawnSync('pnpm run build:e2e',{stdio:'inherit',shell:true}).status||0)" && node scripts/e2e/serve-dist.mjs --port ${PORT} --dir ${DIST}`;
 
+const REALTIME_SPEC = /sdr-engine\.spec\.ts$/u;
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -41,14 +43,28 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
+  // 2026-12-19: sdr-engine.spec.ts measures real-time continuity (audio underruns, level reads) and reports "loss" when the
+  // machine is saturated. Measured: each simulated-radio page uses about 0.75 core, and at page start the branch builds
+  // station programmes in a worker (about 7.6 s CPU), so 6 workers reach 95%+ machine load in the first wave. The spec
+  // passes alone, at 1 worker and as six copies of itself. So it is the teardown of the `chromium` project: Playwright runs a
+  // teardown project after all its dependent's tests finish, even when some failed, and with one worker (serial). The
+  // continuity check itself is not loosened.
   projects: [
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: /gallery\//u,
+      testIgnore: [/gallery\//u, REALTIME_SPEC],
+      teardown: 'realtime',
+    },
+    // Real-time measurement specs: run alone, one page at a time, after the `chromium` project.
+    {
+      name: 'realtime',
+      testMatch: REALTIME_SPEC,
+      fullyParallel: false,
+      use: { ...devices['Desktop Chrome'] },
     },
     // Dev gallery contact-sheet shots: no simulation timing, safe at high worker counts
-    // (npx playwright test --project=gallery --workers=4)
+    // (npx playwright test --project=gallery --workers=4). Run it on its own: in a default run it is not ordered against `realtime`.
     {
       name: 'gallery',
       testMatch: /gallery\/.*\.spec\.ts/u,

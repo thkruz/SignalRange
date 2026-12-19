@@ -97,6 +97,8 @@ export function channelResponseDb(rays: readonly RaySpec[], fHz: number, tS: num
 
 /** The applied channel of one transmitter: keeps the tail of the previous block so that a delayed ray is continuous across blocks. */
 export class MultipathChannel {
+  private readonly gr_ = new Float64Array(8);
+  private readonly gi_ = new Float64Array(8);
   private readonly delays_: number[] = [];
   private readonly hist_: Float32Array;
   private readonly maxDelay_: number;
@@ -132,32 +134,70 @@ export class MultipathChannel {
    */
   apply(src: Float32Array, out: Float32Array, n: number, tS: number, termDb: number): void {
     const nm = this.norm_;
-    for (let i = 0; i < 2 * n; i++) {
-      out[i] = (out[i] as number) + nm * (src[i] as number);
-    }
     const md = this.maxDelay_;
     const hist = this.hist_;
-    for (let k = 0; k < this.rays_.length; k++) {
-      const d = this.delays_[k] as number;
-      const [gr0, gi0] = rayGain(this.rays_[k] as RaySpec, tS, termDb);
-      const gr = gr0 * nm;
-      const gi = gi0 * nm;
-      // The first d samples read the previous block's tail
-      const head = Math.min(d, n);
-      for (let j = 0; j < head; j++) {
-        const h = 2 * (md - d + j);
-        const xr = hist[h] as number;
-        const xi = hist[h + 1] as number;
-        out[2 * j] = (out[2 * j] as number) + gr * xr - gi * xi;
-        out[2 * j + 1] = (out[2 * j + 1] as number) + gr * xi + gi * xr;
+    const rays = this.rays_.length;
+    const gr = this.gr_;
+    const gi = this.gi_;
+    for (let k = 0; k < rays; k++) {
+      const [r0, i0] = rayGain(this.rays_[k] as RaySpec, tS, termDb);
+      gr[k] = r0 * nm;
+      gi[k] = i0 * nm;
+    }
+    const delays = this.delays_;
+    // Samples that reach back before this block read the previous block's tail
+    const head = Math.min(md, n);
+    for (let j = 0; j < head; j++) {
+      let yr = nm * (src[2 * j] as number);
+      let yi = nm * (src[2 * j + 1] as number);
+      for (let k = 0; k < rays; k++) {
+        const d = delays[k] as number;
+        let xr: number;
+        let xi: number;
+        if (j - d >= 0) {
+          xr = src[2 * (j - d)] as number;
+          xi = src[2 * (j - d) + 1] as number;
+        } else {
+          const h = 2 * (md + j - d);
+          xr = hist[h] as number;
+          xi = hist[h + 1] as number;
+        }
+        yr += (gr[k] as number) * xr - (gi[k] as number) * xi;
+        yi += (gr[k] as number) * xi + (gi[k] as number) * xr;
       }
-      for (let j = head; j < n; j++) {
-        const s = 2 * (j - d);
-        const xr = src[s] as number;
-        const xi = src[s + 1] as number;
-        out[2 * j] = (out[2 * j] as number) + gr * xr - gi * xi;
-        out[2 * j + 1] = (out[2 * j + 1] as number) + gr * xi + gi * xr;
-      }
+      out[2 * j] = (out[2 * j] as number) + yr;
+      out[2 * j + 1] = (out[2 * j + 1] as number) + yi;
+    }
+    const d0 = (delays[0] ?? 0) as number;
+    const d1 = (delays[1] ?? 0) as number;
+    const d2 = (delays[2] ?? 0) as number;
+    const d3 = (delays[3] ?? 0) as number;
+    const g0r = (gr[0] ?? 0) as number;
+    const g0i = (gi[0] ?? 0) as number;
+    const g1r = (gr[1] ?? 0) as number;
+    const g1i = (gi[1] ?? 0) as number;
+    const g2r = (gr[2] ?? 0) as number;
+    const g2i = (gi[2] ?? 0) as number;
+    const g3r = (gr[3] ?? 0) as number;
+    const g3i = (gi[3] ?? 0) as number;
+    // Unused rays have zero gain and delay 0 (they read the current sample, adding nothing)
+    for (let j = head; j < n; j++) {
+      const s0r = src[2 * j] as number;
+      const s0i = src[2 * j + 1] as number;
+      const a = 2 * (j - d0);
+      const b = 2 * (j - d1);
+      const c = 2 * (j - d2);
+      const e = 2 * (j - d3);
+      const ar = src[a] as number;
+      const ai = src[a + 1] as number;
+      const br = src[b] as number;
+      const bi = src[b + 1] as number;
+      const cr = src[c] as number;
+      const ci = src[c + 1] as number;
+      const er = src[e] as number;
+      const ei = src[e + 1] as number;
+      out[2 * j] = (out[2 * j] as number) + nm * s0r + g0r * ar - g0i * ai + g1r * br - g1i * bi + g2r * cr - g2i * ci + g3r * er - g3i * ei;
+      out[2 * j + 1] = (out[2 * j + 1] as number) + nm * s0i + g0r * ai + g0i * ar + g1r * bi + g1i * br + g2r * ci + g2i * cr + g3r * ei + g3i * er;
     }
     // Keep the last maxDelay samples of this block
     if (md > 0) {

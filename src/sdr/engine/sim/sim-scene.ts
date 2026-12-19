@@ -15,7 +15,8 @@
  * Receive only: these numbers feed the simulated receiver and nothing else.
  */
 import type { RdsStation } from '@rftk/signal-synth';
-import { AMBIENT_DEFAULT_TERM_DB, ambientDensityDbmPerHz, type WeakSignalPlan, weakSignalLevelDbm, weakSignalPlan } from './sim-ambient';
+import { AMBIENT_DEFAULT_TERM_DB, ambientDensityDbmPerHz } from './sim-ambient';
+import { type BackgroundPlan, backgroundPlan, FEATURE_BIN_HZ, gateAt, type Intermittent, NEIGHBOUR_BAND_HZ, type Neighbour, SPUR_REFERENCE_RATE_HZ } from './sim-background';
 import { MultipathChannel, raysFor } from './sim-multipath';
 import {
   AMBIENT_LOOP_LENGTH,
@@ -26,8 +27,6 @@ import {
   HISS_LOOP_LENGTH,
   hissLoop,
   SIDEBAND_SEGMENT_SAMPLES,
-  WEAK_LOOP_LENGTH,
-  weakSignalLoop,
 } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
 import type { ProgrammeFormat } from './sim-programme-formats';
@@ -88,6 +87,13 @@ export interface VirtualTransmitter {
   /** Level of the digital sideband blocks, dBc per block (lower, upper), overriding the seeded tells. Absent: the tells' values. */
   sidebandDbc?: { lower: number; upper: number };
 }
+
+/** Neighbours weaker than this excess over the floor (dB) are not rendered; weaker than the second skip the multipath channel. */
+const NEIGHBOUR_RENDER_MIN_DB = -1;
+const NEIGHBOUR_MULTIPATH_MIN_DB = 4;
+
+/** kT0 plus the external noise factor at `frequencyHz`, dBm per Hz (the density without the antenna term). */
+const KT0_PLUS_FA = (frequencyHz: number): number => ambientDensityDbmPerHz(frequencyHz, 0);
 
 /** The seeded imperfections of one transmitter. */
 export interface TransmitterTells {
@@ -252,8 +258,9 @@ export class SceneRenderer {
   private readonly stations_: StationState[];
   private termsSet_ = false;
   private readonly ambient_: boolean;
-  private readonly weak_: WeakSignalPlan[];
-  private ambientLoops_: { rateHz: number; noise: Float32Array; weak: Map<number, Float32Array> } | null = null;
+  private readonly background_: BackgroundPlan | null;
+  private readonly neighbourState_ = new Map<string, { phase: number; pilot: number; live: boolean; channel: MultipathChannel }>();
+  private ambientLoops_: { rateHz: number; noise: Float32Array } | null = null;
   private ambientPrevDb_: number | null = null;
   private readonly sessionKey_: number;
   private readonly multipath_: boolean;
@@ -278,12 +285,12 @@ export class SceneRenderer {
     this.multipath_ = options.multipath ?? this.ambient_;
     const session = (options.session ?? 0) >>> 0;
     this.sessionKey_ = session === 0 ? 0 : hash32(seed_, session, 0x5e55);
-    this.weak_ = this.ambient_
-      ? weakSignalPlan(
+    this.background_ = this.ambient_
+      ? backgroundPlan(
           seed_,
           transmitters.map((t) => t.frequencyHz)
         )
-      : [];
+      : null;
     this.stations_ = transmitters.map((tx, i) => ({
       tx,
       tells: tellsFor(seed_, i),
@@ -373,16 +380,7 @@ export class SceneRenderer {
       this.ambientLoops_ = {
         rateHz,
         noise: cachedLoop(`amb ${this.seed_} ${rateHz}`, () => ambientNoiseLoop(rateHz, hash32(this.seed_, 0, 61))),
-        weak: new Map(),
       };
-      for (const w of this.weak_) {
-        if (!this.ambientLoops_.weak.has(w.halfWidthHz)) {
-          this.ambientLoops_.weak.set(
-            w.halfWidthHz,
-            cachedLoop(`weak ${this.seed_} ${rateHz} ${w.halfWidthHz}`, () => weakSignalLoop(rateHz, hash32(this.seed_, w.halfWidthHz, 62), w.halfWidthHz))
-          );
-        }
-      }
     }
     for (let s = 0; s < this.stations_.length; s++) {
       const st = this.stations_[s] as StationState;
@@ -448,23 +446,177 @@ export class SceneRenderer {
     const a0 = perSample(termStart);
     const a1 = perSample(termEnd);
     this.addLoop_(out, loops.noise, AMBIENT_LOOP_LENGTH, n, startSample, 0, rateHz, a0, (a1 - a0) / n, this.seed_ ^ 0x6e6f6973 ^ this.sessionKey_);
+    this.renderBackground_(out, n, startSample, centreHz, rateHz);
+  }
+
+  /** The seeded plan of neighbours, carriers and spurs (null when the background is off). */
+  get backgroundPlan(): BackgroundPlan | null {
+    return this.background_;
+  }
+
+  /** Adds a complex tone at offset `fo` from the centre, amplitude a0 to a1 over the block, phase from the absolute sample index. */
+  private addTone_(out: Float32Array, n: number, startSample: number, fo: number, rateHz: number, a0: number, a1: number): void {
+    const fi = Math.round(fo);
+    const ff = fo - fi;
+    const ri = Math.round(rateHz);
+    const cyc = (fi * (startSample % ri)) / ri + (ff * startSample) / rateHz;
+    const ang0 = 2 * Math.PI * (cyc - Math.floor(cyc));
+    let wr = Math.cos(ang0);
+    let wi = Math.sin(ang0);
+    const dAng = (2 * Math.PI * fo) / rateHz;
+    const cr = Math.cos(dAng);
+    const ci = Math.sin(dAng);
+    const da = (a1 - a0) / n;
+    for (let j = 0; j < n; j++) {
+      const a = a0 + da * j;
+      out[2 * j] = (out[2 * j] as number) + a * wr;
+      out[2 * j + 1] = (out[2 * j + 1] as number) + a * wi;
+      const nr = wr * cr - wi * ci;
+      wi = wr * ci + wi * cr;
+      wr = nr;
+    }
+  }
+
+  /** Amplitude of a line that stands `excessDb` over the noise of the display bin at `densityDbmPerHz`, scene units. */
+  private lineAmp_(densityDbmPerHz: number, excessDb: number): number {
+    const binDbm = densityDbmPerHz + 10 * Math.log10(FEATURE_BIN_HZ);
+
+    return 10 ** ((binDbm + 10 * Math.log10(10 ** (excessDb / 10) - 1) - SCENE_FULL_SCALE_DBM) / 20);
+  }
+
+  /** Neighbour stations, external narrow carriers and receiver-internal spurs (sim-background.ts). */
+  private renderBackground_(out: Float32Array, n: number, startSample: number, centreHz: number, rateHz: number): void {
+    const plan = this.background_;
+    if (!plan) {
+      return;
+    }
     const t0 = startSample / rateHz;
     const t1 = (startSample + n) / rateHz;
-    for (const w of this.weak_) {
-      const fo = w.frequencyHz - centreHz;
-      if (Math.abs(fo) > rateHz / 2 + w.halfWidthHz) {
+    const gated = (g: Intermittent, amp: number): [number, number] => [amp * gateAt(g, t0), amp * gateAt(g, t1)];
+    for (const c of plan.carriers) {
+      const fo = c.frequencyHz - centreHz;
+      if (Math.abs(fo) > rateHz / 2) {
         continue;
       }
-      const loop = loops.weak.get(w.halfWidthHz);
-      if (!loop) {
-        continue;
+      const amp = this.lineAmp_(ambientDensityDbmPerHz(c.frequencyHz, this.ambientTermDb(c.frequencyHz)), c.excessDb);
+      const [g0, g1] = gated(c, amp);
+      if (g0 > 0 || g1 > 0) {
+        this.addTone_(out, n, startSample, fo, rateHz, g0, g1);
       }
-      const term = this.ambientTermDb(w.frequencyHz);
-      const level = weakSignalLevelDbm(w) + term;
-      const fade = (t: number): number => w.fadeDepthDb * Math.sin((2 * Math.PI * t) / w.fadePeriodS + w.fadePhaseRad);
-      const b0 = dbToAmp(level + fade(t0));
-      const b1 = dbToAmp(level + fade(t1));
-      this.addLoop_(out, loop, WEAK_LOOP_LENGTH, n, startSample, fo, rateHz, b0, (b1 - b0) / n, this.seed_ ^ w.key);
+    }
+    // Internal spurs: offsets from the capture centre (scaled with the rate), referred to the default antenna term
+    for (const sp of plan.spurs) {
+      const fo = (sp.offsetHz * rateHz) / SPUR_REFERENCE_RATE_HZ;
+      const amp = this.lineAmp_(ambientDensityDbmPerHz(centreHz, AMBIENT_DEFAULT_TERM_DB), sp.excessDb);
+      const [g0, g1] = gated(sp, amp);
+      if (g0 > 0 || g1 > 0) {
+        this.addTone_(out, n, startSample, fo, rateHz, g0, g1);
+      }
+    }
+    for (const nb of plan.neighbours) {
+      this.renderNeighbour_(nb, out, n, startSample, centreHz, rateHz);
+    }
+  }
+
+  /**
+   * One distant FM neighbour: a mono programme (the shared neighbour loop, two read heads at their own playback rates
+   * that crossfade slowly), a pilot, 75 kHz deviation, its own multipath rays, a slow level fade. Cheaper than a station of the scene
+   * (linear interpolation, no hiss, no RDS, no schedule).
+   */
+  private renderNeighbour_(nb: Neighbour, out: Float32Array, n: number, startSample: number, centreHz: number, rateHz: number): void {
+    const fo = nb.frequencyHz - centreHz;
+    let st = this.neighbourState_.get(nb.id);
+    // Neighbours that would stand under the floor (excess below NEIGHBOUR_RENDER_MIN_DB) are not rendered: they add under half a dB
+    if (nb.excessDb < NEIGHBOUR_RENDER_MIN_DB || Math.abs(fo) > rateHz / 2 + RENDER_MARGIN_HZ) {
+      if (st) {
+        st.live = false;
+      }
+
+      return;
+    }
+    if (!st) {
+      st = { phase: 0, pilot: 0, live: false, channel: new MultipathChannel(raysFor(this.seed_, 5000 + (nb.key % 100000)), 2_048_000) };
+      this.neighbourState_.set(nb.id, st);
+    }
+    if (!st.live) {
+      st.phase = unit(this.seed_, nb.key % 100000, 98);
+      st.pilot = unit(this.seed_, nb.key % 100000, 97);
+      st.channel.reset();
+      const tb = performance.now();
+      this.tracks_.neighbour(nb.kind);
+      const built = performance.now() - tb;
+      if (built > 2) {
+        this.buildMs_ += built;
+      }
+    }
+    st.live = true;
+    const prog = this.tracks_.neighbour(nb.kind).mid;
+    const L = prog.length;
+    const stepBase = WFM_TRACK_RATE_HZ / rateHz;
+    const t0 = startSample / rateHz;
+    const t1 = (startSample + n) / rateHz;
+    const term = this.ambientTermDb(nb.frequencyHz);
+    const level = (t: number): number =>
+      KT0_PLUS_FA(nb.frequencyHz) + 10 * Math.log10(NEIGHBOUR_BAND_HZ) + nb.excessDb + term + nb.fadeDepthDb * Math.sin((2 * Math.PI * t) / nb.fadePeriodS + nb.fadePhaseRad);
+    const dbToAmp = (dbm: number): number => 10 ** ((dbm - SCENE_FULL_SCALE_DBM) / 20);
+    const a0 = dbToAmp(level(t0));
+    const da = (dbToAmp(level(t1)) - a0) / n;
+    const sessionPos = this.sessionKey_ === 0 ? 0 : (this.sessionKey_ % 1_000_000) * 7.3;
+    const c0 = startSample * stepBase + sessionPos;
+    let pA = (((nb.startA * L + c0 * nb.rateA) % L) + L) % L;
+    let pB = (((nb.startB * L + c0 * nb.rateB) % L) + L) % L;
+    const stepA = stepBase * nb.rateA;
+    const stepB = stepBase * nb.rateB;
+    const wMix = (t: number): number => 0.5 + 0.5 * Math.sin((2 * Math.PI * t) / nb.fadeMixPeriodS + nb.fadeMixPhase);
+    let w = wMix(t0);
+    const dw = (wMix(t1) - w) / n;
+    const foCycles = fo / rateHz;
+    const devCycles = 75_000 / rateHz;
+    const pilotStep = PILOT_HZ / rateHz;
+    const audioScale = 0.88;
+    if (this.tmp_.length < 2 * n) {
+      this.tmp_ = new Float32Array(2 * n);
+    }
+    const dst = this.tmp_;
+    let phase = st.phase;
+    let pilot = st.pilot;
+    for (let j = 0; j < n; j++) {
+      const v = (1 - w) * linearAt(prog, pA) + w * linearAt(prog, pB);
+      let m = audioScale * v + nb.pilotInjection * (COS[(((pilot - 0.25 + 1) % 1) * LUT_SIZE) | 0] as number);
+      if (m > 1) {
+        m = 1;
+      } else if (m < -1) {
+        m = -1;
+      }
+      pilot += pilotStep;
+      if (pilot >= 1) {
+        pilot -= 1;
+      }
+      phase += foCycles + devCycles * m;
+      phase -= Math.floor(phase);
+      const k = (phase * LUT_SIZE) | 0;
+      const a = a0 + da * j;
+      dst[2 * j] = a * (COS[k] as number);
+      dst[2 * j + 1] = a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
+      pA += stepA;
+      if (pA >= L) {
+        pA -= L;
+      }
+      pB += stepB;
+      if (pB >= L) {
+        pB -= L;
+      }
+      w += dw;
+    }
+    st.phase = phase;
+    st.pilot = pilot;
+    if (nb.excessDb < NEIGHBOUR_MULTIPATH_MIN_DB) {
+      // Weak neighbours show no fine structure above the noise: the direct ray only
+      for (let i = 0; i < 2 * n; i++) {
+        out[i] = (out[i] as number) + (dst[i] as number);
+      }
+    } else {
+      st.channel.apply(dst, out, n, t0, this.ambientTermDb(nb.frequencyHz));
     }
   }
 

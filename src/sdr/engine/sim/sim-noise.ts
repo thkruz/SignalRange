@@ -345,7 +345,7 @@ export function ambientNoiseLoop(rateHz: number, seed: number): Float32Array {
  * heavily modulated FM carrier looks like on a spectrum display) with a carrier line 10 dB under the total. Total
  * mean power 1 (scale it by the level). Cannot be demodulated. Periodic in `WEAK_LOOP_LENGTH`.
  */
-export function weakSignalLoop(rateHz: number, seed: number, halfWidthHz: number): Float32Array {
+export function weakSignalLoop(rateHz: number, seed: number, halfWidthHz: number, carrierFraction = 0.1): Float32Array {
   const n = WEAK_LOOP_LENGTH;
   const rand = seededRandom(seed);
   const re = new Float64Array(n);
@@ -364,12 +364,12 @@ export function weakSignalLoop(rateHz: number, seed: number, halfWidthHz: number
     im[k] = h * a;
     p += (g * a) ** 2 + (h * a) ** 2;
   }
-  const kNoise = Math.sqrt((0.9 * n * n) / p);
+  const kNoise = Math.sqrt(((1 - carrierFraction) * n * n) / p);
   for (let k = 1; k < n; k++) {
     re[k] = (re[k] as number) * kNoise;
     im[k] = (im[k] as number) * kNoise;
   }
-  re[0] = Math.sqrt(0.1) * n;
+  re[0] = Math.sqrt(carrierFraction) * n;
   inverseFft(re, im);
   const out = new Float32Array(2 * n);
   for (let i = 0; i < n; i++) {

@@ -213,6 +213,19 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       if (!this.running_) {
         return;
       }
+      const builder = this.opts_.builder;
+      if (builder && !builder.failed) {
+        // Ask the builder worker for the most urgent programme not built yet (one in flight at a time), before the blocks:
+        // the first tick asks for the stations in the starting view, so they replace their stand-ins as early as possible
+        if (this.running_ && !builder.busy) {
+          const job = this.scene_.nextBuildJob(this.centre_, this.rate_);
+          if (job) {
+            builder.request(job);
+          }
+        }
+      } else if (builder) {
+        this.scene_.buildHere();
+      }
       const due = Math.floor((this.now_() - t0) / periodMs) + 1;
       // Never catch up more than a few blocks: a stalled timer must not become a burst. The skipped time is lost, as a
       // dongle's buffer overflowing loses it.
@@ -239,18 +252,6 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
           this.stats.framesOut++;
           this.stats.samplesOut += BigInt(r.accepted);
         }
-      }
-      const builder = this.opts_.builder;
-      if (builder && !builder.failed) {
-        // Ask the builder worker for the most urgent programme not built yet (one in flight at a time)
-        if (this.running_ && !builder.busy) {
-          const job = this.scene_.nextBuildJob(this.centre_, this.rate_);
-          if (job) {
-            builder.request(job);
-          }
-        }
-      } else if (builder) {
-        this.scene_.buildHere();
       }
       // Idle time after the blocks are made: build one more programme ahead of its first view (not load for the clock)
       if (this.running_ && (!builder || builder.failed) && this.warm_ && this.cost.blocks > WARM_AFTER_BLOCKS) {

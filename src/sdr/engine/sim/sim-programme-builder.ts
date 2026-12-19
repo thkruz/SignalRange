@@ -16,6 +16,26 @@ export type BuilderRequest = { type: 'init'; clip: ProgrammeClip; nfmPeriodS: nu
 
 export type BuilderReply = { type: 'built'; job: BuildJob; programme: StationProgramme; ms: number } | { type: 'error'; job: BuildJob | null; message: string };
 
+/**
+ * The buffers a reply hands over instead of copying: the programme's own loops (tens of MB each). Copied, every programme
+ * was held twice (here and in the io worker) and copied on both threads. The talk loop music stations share stays: this
+ * worker keeps it for the next station.
+ */
+export function replyTransfer(reply: BuilderReply): ArrayBuffer[] {
+  if (reply.type !== 'built') {
+    return [];
+  }
+  const p = reply.programme;
+  const own = new Set<ArrayBuffer>();
+  for (const a of [p.mid, p.side, p.alt?.mid, p.alt?.side]) {
+    if (a && a.buffer instanceof ArrayBuffer && a.buffer !== p.talk?.buffer) {
+      own.add(a.buffer);
+    }
+  }
+
+  return [...own];
+}
+
 /** The builder worker's side: one request in, at most one reply out. */
 export function handleBuilderRequest(state: { tracks: ProgrammeTracks | null }, req: BuilderRequest): BuilderReply | null {
   if (req.type === 'init') {
@@ -50,6 +70,9 @@ export class ProgrammeBuilderClient {
   private failed_ = false;
   /** Total ms the builder spent building (diagnostics). */
   builtMs = 0;
+  /** Jobs finished so far, and the ms the last one took: the source rests the builder after each job (simulated-rtlsdr.ts). */
+  finished = 0;
+  lastMs = 0;
 
   constructor(
     private readonly worker_: BuilderWorkerLike,
@@ -69,6 +92,8 @@ export class ProgrammeBuilderClient {
           this.tracks_.adoptNeighbour(job.neighbour, r.programme);
         }
         this.builtMs += r.ms;
+        this.lastMs = r.ms;
+        this.finished++;
       } else {
         this.fail_(r.message);
       }

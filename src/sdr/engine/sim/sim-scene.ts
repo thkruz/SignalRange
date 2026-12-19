@@ -517,6 +517,16 @@ export class SceneRenderer {
     return first ? job(first.st) : null;
   }
 
+  /** Whether a build job is ahead of need: a station outside the captured band. Neighbour loops are needed (stand-ins play them). */
+  isAheadJob(job: BuildJob, centreHz: number, rateHz: number): boolean {
+    if (job.kind !== 'programme') {
+      return false;
+    }
+    const st = this.stations_.find((s) => s.tx.id === job.variant);
+
+    return st !== undefined && Math.abs(st.tx.frequencyHz - centreHz) > rateHz / 2 + RENDER_MARGIN_HZ;
+  }
+
   /**
    * Builds the station's programme the first time it is in the band (a few hundred ms), never earlier. With deferBuild
    * nothing is built here; returns whether the programme is ready.

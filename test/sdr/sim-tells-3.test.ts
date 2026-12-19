@@ -2,6 +2,7 @@
 // changes and the empty-band background. Programmes are built once for the file; the limits are explicit because the
 // first station build takes about a second.
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
+import { backgroundPlan, gateAt } from '@app/sdr/engine/sim/sim-background';
 import { rayGain, raysFor } from '@app/sdr/engine/sim/sim-multipath';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { PROGRAMME_FORMATS, stationProcessing } from '@app/sdr/engine/sim/sim-programme-formats';
@@ -230,5 +231,59 @@ describe('bandwidth changes are gradual, not two states with a step between them
       }
     }
     expect(swells).toBeGreaterThan(0);
+  });
+});
+
+describe('interference traces look like signals, not planted lines', () => {
+  const occupied = SANDBOX_SCENE.map((t) => t.frequencyHz);
+  const plans = Array.from({ length: 25 }, (_, i) => backgroundPlan((i + 1) * 7919, occupied));
+
+  it('narrow carriers drift, have a width, fade slowly, and a few come as families', () => {
+    const all = plans.flatMap((p) => p.carriers);
+    expect(all.length).toBeGreaterThan(20);
+    for (const c of all) {
+      expect(c.driftRateHzPerS).toBeGreaterThanOrEqual(40);
+      expect(c.driftRateHzPerS).toBeLessThanOrEqual(300);
+      expect(c.linewidthHz).toBeGreaterThanOrEqual(30);
+      expect(c.edgeS ?? 0).toBeGreaterThanOrEqual(2);
+    }
+    expect(all.some((c) => c.familyOf)).toBe(true);
+    // A fade of 2 s or more: half a second after switch-on the line is still weak
+    const c = all.find((x) => !x.steady && !x.familyOf);
+    expect(c).toBeDefined();
+    if (c) {
+      const x0 = -c.phaseS + c.periodS * 2;
+      expect(gateAt(c, x0 + 0.5)).toBeLessThan(0.5);
+      expect(gateAt(c, x0 + (c.edgeS ?? 0) + 0.5)).toBeGreaterThan(0.99);
+    }
+  });
+
+  it('about one view in seven holds a narrow carrier, and an empty channel is seldom a centred hump', () => {
+    // 40 views of 500 kHz across 88 to 108 MHz, 25 seeds. Before this round: 5.8 views of 40 and 15.1 percent humps
+    let withCarrier = 0;
+    let empties = 0;
+    let humps = 0;
+    for (const plan of plans) {
+      for (let k = 0; k < 40; k++) {
+        const centre = Math.round((88_250_000 + k * 500_000 - 87_900_000) / 200_000) * 200_000 + 87_900_000;
+        if (plan.carriers.some((x) => Math.abs(x.frequencyHz - centre) <= 250_000)) {
+          withCarrier++;
+        }
+        if (!occupied.some((o) => Math.abs(o - centre) < 400_000)) {
+          empties++;
+          if (plan.neighbours.some((n) => Math.abs(n.frequencyHz - centre) <= 40_000 && n.excessDb >= 3)) {
+            humps++;
+          }
+        }
+      }
+    }
+    expect(withCarrier / (plans.length * 40)).toBeLessThan(0.2);
+    expect(humps / empties).toBeLessThan(0.13);
+  });
+
+  it('faint neighbours fade in and out by several dB', () => {
+    const weak = plans.flatMap((p) => p.neighbours).filter((n) => n.excessDb < 4);
+    expect(weak.length).toBeGreaterThan(50);
+    expect(weak.every((n) => n.fadeDepthDb >= 3 && n.fadePeriodS <= 38)).toBe(true);
   });
 });

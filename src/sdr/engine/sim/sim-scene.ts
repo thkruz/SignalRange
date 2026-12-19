@@ -16,7 +16,17 @@
  */
 import type { RdsStation } from '@rftk/signal-synth';
 import { AMBIENT_DEFAULT_TERM_DB, ambientDensityDbmPerHz } from './sim-ambient';
-import { type BackgroundPlan, backgroundPlan, FEATURE_BIN_HZ, gateAt, type Intermittent, NEIGHBOUR_BAND_HZ, type Neighbour, SPUR_REFERENCE_RATE_HZ } from './sim-background';
+import {
+  type BackgroundPlan,
+  backgroundPlan,
+  FEATURE_BIN_HZ,
+  gateAt,
+  type Intermittent,
+  type NarrowCarrier,
+  NEIGHBOUR_BAND_HZ,
+  type Neighbour,
+  SPUR_REFERENCE_RATE_HZ,
+} from './sim-background';
 import { MultipathChannel, raysFor } from './sim-multipath';
 import {
   AMBIENT_LOOP_LENGTH,
@@ -510,6 +520,49 @@ export class SceneRenderer {
     }
   }
 
+  private readonly carrierState_ = new Map<string, { pn: number; rng: number }>();
+
+  /**
+   * An external narrow carrier: a tone whose frequency wanders (sinusoidal, `driftRateHzPerS` at its fastest) and whose phase
+   * diffuses (a Lorentzian line of `linewidthHz`, phase carried from block to block), so it is a line of finite width that
+   * leans slowly, not a perfect constant line.
+   */
+  private addCarrier_(out: Float32Array, n: number, startSample: number, c: NarrowCarrier, fo: number, rateHz: number, a0: number, a1: number): void {
+    let st = this.carrierState_.get(c.id);
+    if (!st) {
+      st = { pn: 0, rng: (Math.imul(c.frequencyHz | 0, 0x9e3779b1) ^ this.seed_) >>> 0 || 1 };
+      this.carrierState_.set(c.id, st);
+    }
+    const w = (2 * Math.PI) / c.driftPeriodS;
+    const amp = c.driftRateHzPerS / w;
+    const t0 = startSample / rateHz;
+    const t1 = t0 + n / rateHz;
+    const f0 = fo + amp * Math.sin(w * t0 + c.driftPhaseRad);
+    const f1 = fo + amp * Math.sin(w * t1 + c.driftPhaseRad);
+    const fi = Math.round(fo);
+    const ri = Math.round(rateHz);
+    const cyc = (fi * (startSample % ri)) / ri + ((fo - fi) * startSample) / rateHz - (amp / w) * (Math.cos(w * t0 + c.driftPhaseRad) - Math.cos(c.driftPhaseRad));
+    let ang = 2 * Math.PI * (cyc - Math.floor(cyc));
+    const sd = Math.sqrt((2 * Math.PI * c.linewidthHz) / rateHz) * Math.sqrt(12);
+    const da = (a1 - a0) / n;
+    let rng = st.rng;
+    let pn = st.pn;
+    for (let j = 0; j < n; j++) {
+      rng ^= rng << 13;
+      rng ^= rng >>> 17;
+      rng ^= rng << 5;
+      rng >>>= 0;
+      pn += sd * (rng / 4294967296 - 0.5);
+      const a = a0 + da * j;
+      const ph = ang + pn;
+      out[2 * j] = (out[2 * j] as number) + a * Math.cos(ph);
+      out[2 * j + 1] = (out[2 * j + 1] as number) + a * Math.sin(ph);
+      ang += (2 * Math.PI * (f0 + ((f1 - f0) * j) / n)) / rateHz;
+    }
+    st.rng = rng;
+    st.pn = pn;
+  }
+
   /** Amplitude of a line that stands `excessDb` over the noise of the display bin at `densityDbmPerHz`, scene units. */
   private lineAmp_(densityDbmPerHz: number, excessDb: number): number {
     const binDbm = densityDbmPerHz + 10 * Math.log10(FEATURE_BIN_HZ);
@@ -534,7 +587,7 @@ export class SceneRenderer {
       const amp = this.lineAmp_(ambientDensityDbmPerHz(c.frequencyHz, this.ambientTermDb(c.frequencyHz)), c.excessDb);
       const [g0, g1] = gated(c, amp);
       if (g0 > 0 || g1 > 0) {
-        this.addTone_(out, n, startSample, fo, rateHz, g0, g1);
+        this.addCarrier_(out, n, startSample, c, fo, rateHz, g0, g1);
       }
     }
     // Internal spurs: offsets from the capture centre (scaled with the rate), referred to the default antenna term

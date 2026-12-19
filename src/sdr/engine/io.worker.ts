@@ -24,6 +24,7 @@ import {
 import { clampSampleRate, clampTuning, nearestTunerGainDb, type RadioKind, radioIdentity, usbIdsFor } from './radio-kinds';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from './sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeClip, type ProgrammeTracks } from './sim/sim-programme';
+import { type BuilderWorkerLike, ProgrammeBuilderClient } from './sim/sim-programme-builder';
 import { SIM_RADIO_LABEL, SimulatedRtlsdrSource } from './sim/simulated-rtlsdr';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
@@ -47,6 +48,36 @@ let hackrf: HackrfWebusbSource | RtlsdrWebusbSource | SimulatedRtlsdrSource | nu
 /** Programme audio for the simulated radio, and the station tracks built from it (built once, on the first start). */
 let simClip: ProgrammeClip | null = null;
 let simTracks: ProgrammeTracks | null = null;
+/** Builds the simulated stations' programmes off this thread (sim-programme-builder.ts); made with simTracks. */
+let simBuilder: ProgrammeBuilderClient | null = null;
+
+/** Port to the builder worker, sent by the page ('sim-builder'). */
+let simBuilderPort: MessagePort | null = null;
+
+function makeSimBuilder(tracks: ProgrammeTracks, clip: ProgrammeClip): ProgrammeBuilderClient | null {
+  const port = simBuilderPort;
+  if (!port) {
+    return null;
+  }
+  const w: BuilderWorkerLike = {
+    postMessage: (m) => port.postMessage(m),
+    get onmessage() {
+      return null;
+    },
+    set onmessage(f) {
+      port.onmessage = f as ((e: MessageEvent) => void) | null;
+    },
+    get onerror() {
+      return null;
+    },
+    set onerror(f) {
+      port.onmessageerror = f;
+    },
+    terminate: () => undefined,
+  };
+
+  return new ProgrammeBuilderClient(w, tracks, clip, BULLETIN_PERIOD_S, (message) => console.warn(`Simulated radio: ${message} Programmes are built in place.`));
+}
 let testTimer: ReturnType<typeof setTimeout> | null = null;
 let testTones: TestTone[] = [];
 let testTemplate: Int8Array | null = null;
@@ -321,7 +352,11 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
   if (!simClip) {
     throw new Error('The simulated radio has no programme audio yet.');
   }
-  simTracks ??= buildProgrammeTracks(simClip, BULLETIN_PERIOD_S);
+  if (!simTracks) {
+    simTracks = buildProgrammeTracks(simClip, BULLETIN_PERIOD_S);
+    simBuilder?.dispose();
+    simBuilder = makeSimBuilder(simTracks, simClip);
+  }
   const source = new SimulatedRtlsdrSource({
     centerFrequencyHz: c.centerFrequencyHz,
     sampleRateHz: c.sampleRateHz,
@@ -330,6 +365,7 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
     seed,
     scene: SANDBOX_SCENE,
     tracks: simTracks,
+    ...(simBuilder ? { builder: simBuilder } : {}),
     // Each listening session starts the stations at a different point of their programmes
     sessionStart: Math.floor(Date.now() / 1000),
     onStall: (skipped) =>
@@ -555,6 +591,11 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
         acked = Math.max(acked, e.data.seq + 1);
       }
     };
+
+    return;
+  }
+  if (m.type === 'sim-builder') {
+    simBuilderPort = m.port;
 
     return;
   }

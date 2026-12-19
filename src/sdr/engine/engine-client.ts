@@ -110,6 +110,8 @@ interface WorkerLike {
 export interface EngineDeps {
   createIoWorker(): WorkerLike;
   createDspWorker(): WorkerLike;
+  /** The simulated radio's programme builder (sim-programme-builder.worker.ts). Absent: the io worker builds in place. */
+  createSimBuilderWorker?(): WorkerLike;
   /** Folder that holds the WebAssembly DSP builds and their manifest, with a trailing slash. */
   wasmBaseUrl: string;
   /** Asks the browser for a HackRF when none is remembered. Must be called from a user gesture. */
@@ -189,6 +191,7 @@ export function browserDeps(): EngineDeps {
     createAudio: () => browserAudio(new URL('/sdr/audio-worklet.js', window.location.origin).href),
     createIoWorker: () => new Worker(new URL('./io.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
     createDspWorker: () => new Worker(new URL('./dsp.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
+    createSimBuilderWorker: () => new Worker(new URL('./sim/sim-programme-builder.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
     // Served from the site root (public/sdr), whatever route the page is on
     wasmBaseUrl: new URL('/sdr/', window.location.origin).href,
     requestHackrf: async () => {
@@ -761,6 +764,7 @@ export class SdrEngine implements MeasuredSource {
     this.longTaskObserver_ = null;
     this.io_?.terminate();
     this.dsp_?.terminate();
+    this.builder_?.terminate();
     this.io_ = null;
     this.dsp_ = null;
     this.dspReady_ = null;
@@ -822,6 +826,15 @@ export class SdrEngine implements MeasuredSource {
     const channel = new MessageChannel();
     io.postMessage({ type: 'attach', port: channel.port1 } satisfies IoCommand, [channel.port1]);
     dsp.postMessage({ type: 'attach', port: channel.port2 } satisfies DspCommand, [channel.port2]);
+    // The simulated radio builds its programmes in a worker of its own, reached by a port (a worker made inside the io
+    // worker breaks the bundler); the io worker falls back to building in place without it
+    this.builder_?.terminate();
+    this.builder_ = this.deps_.createSimBuilderWorker?.() ?? null;
+    if (this.builder_) {
+      const b = new MessageChannel();
+      this.builder_.postMessage({ type: 'connect', port: b.port1 }, [b.port1]);
+      io.postMessage({ type: 'sim-builder', port: b.port2 } satisfies IoCommand, [b.port2]);
+    }
     io.onmessage = (ev) => this.onIo_(ev.data as IoEvent);
     io.onerror = (ev) => this.fail_(`The radio worker stopped: ${ev.message}`, false);
     this.dspReady_ = new Promise<void>((resolve, reject) => {
@@ -1110,6 +1123,8 @@ export class SdrEngine implements MeasuredSource {
       times.shift();
     }
   }
+
+  private builder_: WorkerLike | null = null;
 
   private send_(m: IoCommand): void {
     this.io_?.postMessage(m);

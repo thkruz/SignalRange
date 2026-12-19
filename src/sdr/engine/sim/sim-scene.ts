@@ -40,6 +40,7 @@ import {
   SIDEBAND_SEGMENT_SAMPLES,
 } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
+import type { BuildJob } from './sim-programme-builder';
 import type { ProgrammeFormat } from './sim-programme-formats';
 import { passageDb, scheduleGains, unitHash } from './sim-programme-schedule';
 
@@ -247,6 +248,8 @@ interface StationState {
   rampTotal: number;
   /** A new target was set and its ramp has not started (its length depends on the sample rate, known at render). */
   rampPending: boolean;
+  /** In view while its programme was still being built elsewhere: it fades in when the programme arrives. */
+  waiting: boolean;
 }
 
 // Noise loops are expensive to build and depend only on the seed, the station and the rate: share them
@@ -298,6 +301,7 @@ export class SceneRenderer {
   private ambientPrevDb_: number | null = null;
   private readonly sessionKey_: number;
   private readonly multipath_: boolean;
+  private deferBuild_: boolean;
   private tmp_ = new Float32Array(0);
   private buildMs_ = 0;
 
@@ -312,11 +316,13 @@ export class SceneRenderer {
     options: {
       ambient?: boolean /** Start of this listening session (any integer; tests inject it). Absent or 0: the plain timeline. */;
       session?: number /** Multipath on every broadcast station. Default: with `ambient`. */;
-      multipath?: boolean;
+      multipath?: boolean /** Programmes are built elsewhere (a builder worker) and adopted into the tracks; render never builds one. */;
+      deferBuild?: boolean;
     } = {}
   ) {
     this.ambient_ = options.ambient === true;
     this.multipath_ = options.multipath ?? this.ambient_;
+    this.deferBuild_ = options.deferBuild === true;
     const session = (options.session ?? 0) >>> 0;
     this.sessionKey_ = session === 0 ? 0 : hash32(seed_, session, 0x5e55);
     this.background_ = this.ambient_
@@ -342,6 +348,7 @@ export class SceneRenderer {
       rampDone: 0,
       rampTotal: 1,
       rampPending: false,
+      waiting: false,
     }));
   }
 
@@ -373,15 +380,53 @@ export class SceneRenderer {
     return v;
   }
 
-  /** Builds the station's programme the first time it is in the band (a few hundred ms), never earlier. */
-  private ensureBuilt_(st: StationState): void {
+  /** Builds the programmes here from now on (the builder worker failed). */
+  buildHere(): void {
+    this.deferBuild_ = false;
+  }
+
+  /**
+   * The next programme to build elsewhere, or null when all are built: the stations in the captured band nearest the
+   * centre first, then the distant neighbours' two loops, then the other stations nearest first.
+   */
+  nextBuildJob(centreHz: number, rateHz: number): BuildJob | null {
+    const todo = this.stations_
+      .filter((st) => st.tx.programme && !this.tracks_.has(st.tx.programme, st.tx.kind === 'wfm-stereo', st.tx.id))
+      .map((st) => ({ st, d: Math.abs(st.tx.frequencyHz - centreHz) }))
+      .sort((a, b) => a.d - b.d);
+    const job = (st: StationState): BuildJob => ({ kind: 'programme', format: st.tx.programme as ProgrammeFormat, stereo: st.tx.kind === 'wfm-stereo', variant: st.tx.id });
+    const first = todo[0];
+    if (first && first.d <= rateHz / 2 + RENDER_MARGIN_HZ) {
+      return job(first.st);
+    }
+    if (this.background_) {
+      for (const k of ['music-hot', 'music-soft'] as const) {
+        if (!this.tracks_.hasNeighbour(k)) {
+          return { kind: 'neighbour', neighbour: k };
+        }
+      }
+    }
+
+    return first ? job(first.st) : null;
+  }
+
+  /**
+   * Builds the station's programme the first time it is in the band (a few hundred ms), never earlier. With deferBuild
+   * nothing is built here; returns whether the programme is ready.
+   */
+  private ensureBuilt_(st: StationState): boolean {
     const { tx } = st;
     if (!tx.programme || this.tracks_.has(tx.programme, tx.kind === 'wfm-stereo', tx.id)) {
-      return;
+      return true;
+    }
+    if (this.deferBuild_) {
+      return false;
     }
     const t = performance.now();
     this.tracks_.programme(tx.programme, tx.kind === 'wfm-stereo', tx.id);
     this.buildMs_ += performance.now() - t;
+
+    return true;
   }
 
   /**
@@ -636,6 +681,9 @@ export class SceneRenderer {
 
       return;
     }
+    if (this.deferBuild_ && !this.tracks_.hasNeighbour(nb.kind)) {
+      return;
+    }
     if (!st) {
       st = { phase: 0, pilot: 0, live: false, channel: new MultipathChannel(raysFor(this.seed_, 5000 + (nb.key % 100000)), 2_048_000) };
       this.neighbourState_.set(nb.id, st);
@@ -759,13 +807,25 @@ export class SceneRenderer {
         continue;
       }
       if (!st.live) {
+        if (!this.ensureBuilt_(st)) {
+          // Its programme is still being built in the builder worker (the first seconds of a session): the stream goes on
+          // without it, and it fades in when it arrives (sim-tells-6: building here stopped the stream for up to 3.8 s)
+          st.waiting = true;
+          continue;
+        }
         // Coming into view: a seeded starting phase, so the block is a function of the tuning history only
         st.phase = unit(this.seed_, s, 99);
         // Nobody heard it ramp: it comes into view at its target
         st.termDb = st.targetDb;
         st.rampPending = false;
         st.channel?.reset();
-        this.ensureBuilt_(st);
+        if (st.waiting) {
+          st.waiting = false;
+          st.rampFromDb = st.targetDb - 40;
+          st.termDb = st.rampFromDb;
+          st.rampDone = 0;
+          st.rampPending = true;
+        }
       }
       st.live = true;
       // One ramp step per block, shared by the carrier and its sidebands

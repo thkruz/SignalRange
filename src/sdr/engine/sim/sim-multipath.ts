@@ -11,7 +11,7 @@
  * 8 us). It tilts the spectrum one way for one station and another way for the next, makes the shoulders jagged, and moves
  * as the rays' phases drift (a leaf, a vehicle, the antenna) or when the receiving antenna moves or turns. Rays are
  * seeded per station, 2 to 4 of them, delays 0.5 to 8 us, amplitudes -3 to -20 dB below the direct ray (the strongest
- * reflections are the exception), each ray's phase wanders slowly (periods of 8 to 60 s).
+ * reflections are the exception), each ray's phase wanders slowly (periods of 120 to 600 s).
  *
  * Link to the bench: the scene only receives the bench's per-station antenna term (dB), not a position or a heading, so the
  * ray phases are tied to that term: phi_k = phi0_k + 2 pi kappa_k (term in dB) + a slow wander, with kappa_k 0.04 to 0.25 cycles
@@ -72,11 +72,14 @@ export function raysFor(seed: number, key: number): RaySpec[] {
       phase0: 2 * Math.PI * u(b + 3),
       kappa: (u(b + 4) < 0.5 ? -1 : 1) * (0.04 + 0.21 * u(b + 5)),
       wanderRad: 0.3 + 1.2 * u(b + 6),
-      wanderPeriodS: 8 + 52 * u(b + 7),
+      // sim-tells-6: 120 to 600 s. With 8 to 60 s the channel moved 0.4 to 1.5 dB within one 11 s view (sideband block row sd
+      // 0.5 to 1.2 dB, rows strongly correlated); six real captures at a fixed antenna move 0.07 to 0.15 dB
+      wanderPeriodS: 120 + 480 * u(b + 7),
       wanderPhase: 2 * Math.PI * u(b + 8),
-      eventPeriodS: 17 + 40 * u(b + 109),
+      // sim-tells-6: a swell every 90 to 300 s (was 17 to 57 s), so most views of a station show a settled channel
+      eventPeriodS: 90 + 210 * u(b + 109),
       eventLenS: 1.5 + 3 * u(b + 110),
-      eventOffsetS: 60 * u(b + 111),
+      eventOffsetS: 300 * u(b + 111),
       eventAmp: 0.6 + 1.2 * u(b + 112),
       eventRad: (u(b + 113) < 0.5 ? -1 : 1) * (0.8 + 1.6 * u(b + 114)),
     });

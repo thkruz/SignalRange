@@ -203,7 +203,9 @@ export type IoCommand =
    */
   | { type: 'station-terms'; terms: Record<string, number> }
   /** Programme audio for the simulated radio's stations: mono samples at `audioRateHz`, sent before its `start`. */
-  | { type: 'sim-programme'; samples: Float32Array; audioRateHz: number };
+  | { type: 'sim-programme'; samples: Float32Array; audioRateHz: number }
+  /** A port to the simulated radio's programme builder worker (sim-programme-builder.ts), made by the page. */
+  | { type: 'sim-builder'; port: MessagePort };
 
 export type IoEvent =
   | { type: 'started'; info: SourceInfo }

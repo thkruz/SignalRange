@@ -15,6 +15,7 @@ import type { IqFrame, StreamEvent } from '@rftk/dsp-types';
 import type { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
 import { RTLSDR_BLOG_V3, RtlSdrFrontend } from '@rftk/rx-frontend';
 import type { ProgrammeTracks } from './sim-programme';
+import type { ProgrammeBuilderClient } from './sim-programme-builder';
 import { SCENE_FULL_SCALE_DBM, SceneRenderer, type VirtualTransmitter } from './sim-scene';
 
 /** The members of the WebUSB RTL-SDR source the engine uses; the simulated radio provides every one of them. */
@@ -50,6 +51,11 @@ export interface SimulatedRtlsdrOptions {
   now?: () => number;
   /** Called when the source fell behind its clock and skipped samples (the computer could not render in time). */
   onStall?: (skippedSamples: number) => void;
+  /**
+   * Builds the programmes in a worker (sim-programme-builder.ts): the stream never waits for a build, and a station whose
+   * programme is not there yet fades in when it arrives. Absent (tests): built in place, the clock moved by the build time.
+   */
+  builder?: ProgrammeBuilderClient;
 }
 
 /** Blocks rendered before idle time builds the programmes nobody has needed yet (about 10 s of stream), so the first picture is not delayed. */
@@ -96,6 +102,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       ambient: opts_.ambient !== false,
       session: opts_.sessionStart ?? 0,
       multipath: opts_.multipath !== false,
+      deferBuild: opts_.builder !== undefined,
     });
     this.scene_.prepare(this.rate_);
     this.sceneBuf_ = new Float32Array(2 * this.blockSamples_);
@@ -233,8 +240,20 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
           this.stats.samplesOut += BigInt(r.accepted);
         }
       }
+      const builder = this.opts_.builder;
+      if (builder && !builder.failed) {
+        // Ask the builder worker for the most urgent programme not built yet (one in flight at a time)
+        if (this.running_ && !builder.busy) {
+          const job = this.scene_.nextBuildJob(this.centre_, this.rate_);
+          if (job) {
+            builder.request(job);
+          }
+        }
+      } else if (builder) {
+        this.scene_.buildHere();
+      }
       // Idle time after the blocks are made: build one more programme ahead of its first view (not load for the clock)
-      if (this.running_ && this.warm_ && this.cost.blocks > WARM_AFTER_BLOCKS) {
+      if (this.running_ && (!builder || builder.failed) && this.warm_ && this.cost.blocks > WARM_AFTER_BLOCKS) {
         const w = this.scene_.warmNext();
         if (w > 0) {
           t0 += w;

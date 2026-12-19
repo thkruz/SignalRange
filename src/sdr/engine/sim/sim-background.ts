@@ -7,10 +7,10 @@
  *  1. Distant FM neighbours on the 200 kHz raster (87.9 to 107.9 MHz, 101 slots). Each has its own programme (a shared
  *     mono music loop read from its own seeded position at its own playback rate, so no two share a moment), its own
  *     multipath channel and a slow level fade. Level: from 3 dB below to 12 dB above the noise floor of the display (peak of the
- *     occupied band against the floor density), `excess = -4 + 16 u^10`, so most are faint and about one in thirteen stands out by 3 dB or more (it was `u^3`, a quarter, with occupancy 0.2 to 0.65: blind trial 4 picked an
+ *     occupied band against the floor density), `excess` -1 to 2 dB for 17 percent, 3 to 10 dB for 3 percent, under the floor (not rendered) for the rest (sim-tells-6; before that `-4 + 16 u^10`, and before that `u^3`, a quarter, with occupancy 0.2 to 0.65: blind trial 4 picked an
  *     empty channel, 90.5 MHz, and showed a centred hump; real empty channels seldom do, so a co-channel distant station
  *     that stands out is rare). The chance of
- *     a slot being occupied varies slowly with frequency (clusters of busy and quiet parts of the dial), 0.28 to 0.73, so as many views stay busy. No
+ *     a slot being occupied varies slowly with frequency (clusters of busy and quiet parts of the dial), 0.28 to 0.73 (sim-tells-6 kept it: raising it to 0.5 to 0.9 cost 135 percent more render time on an empty channel). No
  *     neighbour within 380 kHz of a station of the scene (those are the sandbox's own adjacent channels). Their skirts reach
  *     the next 100 to 200 kHz as any FM signal's do.
  *  2. External narrow carriers: unmodulated lines at fixed RF frequencies (pagers, telemetry, a leaky cable TV carrier, a
@@ -131,7 +131,7 @@ export function gateAt(g: Intermittent, tS: number): number {
 export function backgroundPlan(seed: number, occupiedHz: readonly number[]): BackgroundPlan {
   const u = (k: number, j: number): number => unitHash(seed, 9000 + k, j);
   const neighbours: Neighbour[] = [];
-  // Occupancy varies along the dial: a seeded sum of two slow waves, 0.2 to 0.65
+  // Occupancy varies along the dial: a seeded sum of two slow waves, 0.28 to 0.73
   const w1 = 2 * Math.PI * u(0, 1);
   const w2 = 2 * Math.PI * u(0, 2);
   for (let k = 0; k < NEIGHBOUR_SLOTS; k++) {
@@ -142,7 +142,13 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
       continue;
     }
     const j = (n: number): number => u(k + 1, 10 + n);
-    const excessDb = -4 + 16 * j(0) ** 10;
+    // A sixth of occupied slots hold a faint distant station 1 dB under to 2 dB over the floor; about 3 percent stand out by 3 to
+    // 10 dB (sim-tells-6: both real empty channels of blind trial 5 showed a diffuse centred patch 3.0 to 3.5 dB over the
+    // floor at its peak, which is an excess of about 0.5 dB here; with `-4 + 16 u^10` only 15 percent of slots showed anything
+    // and the rare strong one sat at the centre of the trial's empty 90.5 MHz)
+    // Only slots at -1 dB or more are rendered (NEIGHBOUR_RENDER_MIN_DB in sim-scene.ts), so the faint share is held at 17 percent:
+    // rendering every faint slot cost 2.3 times the render time of an empty channel
+    const excessDb = j(15) < 0.03 ? 3 + 7 * j(16) : j(14) < 0.17 ? -1 + 3 * j(17) : -4 + 2.5 * j(17);
     // A faint distant station is the one that fades in and out (blind trial 4: the real empty views showed "faint intermittent
     // central activity", the simulated one a steady plateau): 3 to 8 dB swings every 8 to 38 s
     const weak = excessDb < 4;

@@ -940,6 +940,13 @@ export class SdrApp {
         const lv = antennaLevels(this.ctx_.manager, id, antenna.stations, tunedHz(), antenna.realSamples ? antenna.reference() : null);
         engine.setAntennaLevels({ stationTermsDb: lv.stationTermsDb, realSamplesDb: antenna.realSamples ? lv.realSamplesDb : null });
       }
+      // The radio follows the tuning, mode and filter whether or not the program is on screen: the spectrum panel makes this
+      // call on every frame it paints, and it paints nothing while the learner is at the bench, so a tune made just before
+      // leaving the program (or while another tab is open) would otherwise never reach the radio.
+      const listening = engine.active ? engine : real;
+      if (listening.radio && (this.el.clientWidth === 0 || document.hidden)) {
+        listening.follow({ tunedHz: tunedHz(), mode: r.mode, filterHz: r.filterHz, view: engineView(), volume: r.volume, squelch: r.squelch }, performance.now());
+      }
       // The wideband engine, while it runs, is the picture; otherwise the prototype receiver (or the simulation) is
       if (this.opts_.simulatedRadio && !this.simAutoTried_ && engine.state === 'idle' && real.radio === null) {
         // No radio running: the simulated one is the sandbox's receiver

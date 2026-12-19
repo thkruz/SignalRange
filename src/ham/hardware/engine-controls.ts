@@ -5,7 +5,8 @@
  * cannot be known. The engine also plays what is tuned, and reports its audio buffer, delay and stream breaks. Receive only.
  *
  * Test ids: ham-engine, ham-engine-start, ham-engine-sim, ham-engine-test, ham-engine-stop, ham-engine-status, ham-engine-verdict,
- * ham-engine-detail. The root carries data-state, data-verdict, data-fps and data-long-tasks.
+ * ham-engine-detail. The root carries data-state, data-verdict, data-fps (spectra drawn in the last second), data-spectra-per-s
+ * (spectra delivered by the engine in the last second) and data-long-tasks.
  */
 
 import { decodeAudioFile } from '@app/sdr/engine/audio-decode';
@@ -450,6 +451,7 @@ export function buildEngineControls(
     el.dataset.state = d.state;
     el.dataset.verdict = d.continuity?.verdict ?? '';
     el.dataset.fps = String(d.framesPerSecond);
+    el.dataset.spectraPerS = String(d.spectraPerSecond);
     el.dataset.longTasks = String(d.longTasks);
     el.dataset.recoveries = String(d.recoveries);
     if (d.state === 'error' && d.message && d.message !== lastSaid) {

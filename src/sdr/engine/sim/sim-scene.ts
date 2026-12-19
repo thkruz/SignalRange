@@ -16,7 +16,17 @@
  */
 import type { RdsStation } from '@rftk/signal-synth';
 import { AMBIENT_DEFAULT_TERM_DB, ambientDensityDbmPerHz } from './sim-ambient';
-import { type BackgroundPlan, backgroundPlan, FEATURE_BIN_HZ, gateAt, type Intermittent, NEIGHBOUR_BAND_HZ, type Neighbour, SPUR_REFERENCE_RATE_HZ } from './sim-background';
+import {
+  type BackgroundPlan,
+  backgroundPlan,
+  FEATURE_BIN_HZ,
+  gateAt,
+  type Intermittent,
+  type NarrowCarrier,
+  NEIGHBOUR_BAND_HZ,
+  type Neighbour,
+  SPUR_REFERENCE_RATE_HZ,
+} from './sim-background';
 import { MultipathChannel, raysFor } from './sim-multipath';
 import {
   AMBIENT_LOOP_LENGTH,
@@ -26,6 +36,7 @@ import {
   digitalSidebandLoop,
   HISS_LOOP_LENGTH,
   hissLoop,
+  multiplexLoop,
   SIDEBAND_SEGMENT_SAMPLES,
 } from './sim-noise';
 import { buildRdsLoop, type ProgrammeTracks, RDS_RATE_HZ, WFM_TRACK_RATE_HZ } from './sim-programme';
@@ -108,6 +119,8 @@ export interface TransmitterTells {
   programmeShift: number;
   /** Studio hiss, rms relative to the programme peak, dB (pre-emphasised, 15 kHz band-limited). */
   hissDb: number;
+  /** Composite energy above the audio band (16 to 58 kHz), rms relative to the peak deviation, dB: sets the skirt beyond the deviation. */
+  multiplexDb: number;
   /** Power of the lower and upper digital sideband look-alike band relative to the carrier, dBc (when the station has one). */
   sidebandLowerDbc: number;
   sidebandUpperDbc: number;
@@ -145,6 +158,8 @@ export function tellsFor(seed: number, index: number): TransmitterTells {
     audioRate: 1 + sign(21) * span(22, 0.005, 0.03),
     programmeShift: span(23, 0, 1),
     hissDb: -span(24, 48, 56),
+    // Chosen so the skirt 75 to 110 kHz out sits where six real stations put it (blind trial 4: 15 to 27 dB under the top at 90 kHz)
+    multiplexDb: -span(27, 21, 27),
     // Typical of measured broadcast stations: about -16 to -20 dBc per band
     sidebandLowerDbc: -span(25, 18, 24),
     sidebandUpperDbc: -span(26, 18, 24),
@@ -210,6 +225,8 @@ interface StationState {
   rdsLoop: Float32Array | null;
   /** Studio hiss loop (broadcast stations). */
   hiss: Float32Array | null;
+  /** Composite energy above the audio band (broadcast stations). */
+  multiplex: Float32Array | null;
   /** Digital sideband look-alike loops by sample rate, built when first needed. */
   sidebands: Map<number, Float32Array>;
   /** Carrier phase, cycles. */
@@ -247,6 +264,7 @@ function cachedLoop(key: string, make: () => Float32Array): Float32Array {
   return v;
 }
 const cachedHiss = (seed: number, index: number): Float32Array => cachedLoop(`hiss ${seed} ${index}`, () => hissLoop(WFM_TRACK_RATE_HZ, hash32(seed, index, 51)));
+const cachedMultiplex = (seed: number, index: number): Float32Array => cachedLoop(`mpx ${seed} ${index}`, () => multiplexLoop(WFM_TRACK_RATE_HZ, hash32(seed, index, 53)));
 const cachedSideband = (seed: number, index: number, rateHz: number, lowerDbc: number, upperDbc: number): Float32Array =>
   cachedLoop(`sb ${seed} ${index} ${rateHz} ${lowerDbc} ${upperDbc}`, () => digitalSidebandLoop(rateHz, hash32(seed, index, 52), lowerDbc, upperDbc));
 
@@ -298,6 +316,7 @@ export class SceneRenderer {
       channel: this.multipath_ && tx.kind !== 'nfm' ? new MultipathChannel(raysFor(seed_, i), 2_048_000) : null,
       rdsLoop: tx.rds ? buildRdsLoop(tx.rds.station, tx.rds.injection) : null,
       hiss: tx.kind === 'nfm' ? null : cachedHiss(seed_, i),
+      multiplex: tx.kind === 'nfm' ? null : cachedMultiplex(seed_, i),
       sidebands: new Map(),
       phase: 0,
       live: false,
@@ -501,6 +520,49 @@ export class SceneRenderer {
     }
   }
 
+  private readonly carrierState_ = new Map<string, { pn: number; rng: number }>();
+
+  /**
+   * An external narrow carrier: a tone whose frequency wanders (sinusoidal, `driftRateHzPerS` at its fastest) and whose phase
+   * diffuses (a Lorentzian line of `linewidthHz`, phase carried from block to block), so it is a line of finite width that
+   * leans slowly, not a perfect constant line.
+   */
+  private addCarrier_(out: Float32Array, n: number, startSample: number, c: NarrowCarrier, fo: number, rateHz: number, a0: number, a1: number): void {
+    let st = this.carrierState_.get(c.id);
+    if (!st) {
+      st = { pn: 0, rng: (Math.imul(c.frequencyHz | 0, 0x9e3779b1) ^ this.seed_) >>> 0 || 1 };
+      this.carrierState_.set(c.id, st);
+    }
+    const w = (2 * Math.PI) / c.driftPeriodS;
+    const amp = c.driftRateHzPerS / w;
+    const t0 = startSample / rateHz;
+    const t1 = t0 + n / rateHz;
+    const f0 = fo + amp * Math.sin(w * t0 + c.driftPhaseRad);
+    const f1 = fo + amp * Math.sin(w * t1 + c.driftPhaseRad);
+    const fi = Math.round(fo);
+    const ri = Math.round(rateHz);
+    const cyc = (fi * (startSample % ri)) / ri + ((fo - fi) * startSample) / rateHz - (amp / w) * (Math.cos(w * t0 + c.driftPhaseRad) - Math.cos(c.driftPhaseRad));
+    let ang = 2 * Math.PI * (cyc - Math.floor(cyc));
+    const sd = Math.sqrt((2 * Math.PI * c.linewidthHz) / rateHz) * Math.sqrt(12);
+    const da = (a1 - a0) / n;
+    let rng = st.rng;
+    let pn = st.pn;
+    for (let j = 0; j < n; j++) {
+      rng ^= rng << 13;
+      rng ^= rng >>> 17;
+      rng ^= rng << 5;
+      rng >>>= 0;
+      pn += sd * (rng / 4294967296 - 0.5);
+      const a = a0 + da * j;
+      const ph = ang + pn;
+      out[2 * j] = (out[2 * j] as number) + a * Math.cos(ph);
+      out[2 * j + 1] = (out[2 * j + 1] as number) + a * Math.sin(ph);
+      ang += (2 * Math.PI * (f0 + ((f1 - f0) * j) / n)) / rateHz;
+    }
+    st.rng = rng;
+    st.pn = pn;
+  }
+
   /** Amplitude of a line that stands `excessDb` over the noise of the display bin at `densityDbmPerHz`, scene units. */
   private lineAmp_(densityDbmPerHz: number, excessDb: number): number {
     const binDbm = densityDbmPerHz + 10 * Math.log10(FEATURE_BIN_HZ);
@@ -525,7 +587,7 @@ export class SceneRenderer {
       const amp = this.lineAmp_(ambientDensityDbmPerHz(c.frequencyHz, this.ambientTermDb(c.frequencyHz)), c.excessDb);
       const [g0, g1] = gated(c, amp);
       if (g0 > 0 || g1 > 0) {
-        this.addTone_(out, n, startSample, fo, rateHz, g0, g1);
+        this.addCarrier_(out, n, startSample, c, fo, rateHz, g0, g1);
       }
     }
     // Internal spurs: offsets from the capture centre (scaled with the rate), referred to the default antenna term
@@ -805,6 +867,8 @@ export class SceneRenderer {
     const pilotInj = tx.kind === 'wfm-stereo' ? (tx.pilotInjection ?? tells.pilotInjection) : 0;
     const hiss = st.hiss as Float32Array;
     const hissAmp = 10 ** (tells.hissDb / 20);
+    const mpx = st.multiplex as Float32Array;
+    const mpxAmp = 10 ** (tells.multiplexDb / 20);
     const rds = st.rdsLoop;
     const rdsInj = rds ? (tx.rds?.injection ?? 0) : 0;
     // Programme scaled so that audio + pilot + RDS peaks stay within the peak deviation (the stations' limiter)
@@ -853,7 +917,7 @@ export class SceneRenderer {
       if (onC) {
         v += gc * cubicAt(trackC as Float32Array, pC);
       }
-      let m = audioScale * (v + hissAmp * linearAt(hiss, h));
+      let m = audioScale * (v + hissAmp * linearAt(hiss, h) + mpxAmp * linearAt(mpx, h));
       h += step;
       if (h >= HISS_LOOP_LENGTH) {
         h -= HISS_LOOP_LENGTH;

@@ -6,14 +6,14 @@
  *
  *  1. Distant FM neighbours on the 200 kHz raster (87.9 to 107.9 MHz, 101 slots). Each has its own programme (a shared
  *     mono music loop read from its own seeded position at its own playback rate, so no two share a moment), its own
- *     multipath channel and a slow level fade. Level: from 3 dB below to 15 dB above the noise floor of the display (peak of the
- *     occupied band against the floor density), `excess = -3 + 18 u^1.8`, so most are faint and a few stand out. The chance of
+ *     multipath channel and a slow level fade. Level: from 3 dB below to 12 dB above the noise floor of the display (peak of the
+ *     occupied band against the floor density), `excess = -4 + 16 u^3`, so most are faint and about a fifth of them stand out by 3 dB or more. The chance of
  *     a slot being occupied varies slowly with frequency (clusters of busy and quiet parts of the dial), 0.2 to 0.65. No
  *     neighbour within 380 kHz of a station of the scene (those are the sandbox's own adjacent channels). Their skirts reach
  *     the next 100 to 200 kHz as any FM signal's do.
  *  2. External narrow carriers: unmodulated lines at fixed RF frequencies (pagers, telemetry, a leaky cable TV carrier, a
  *     neighbour's electronics: kinds are not told apart here). 22 candidates in the FM band, 6 in the 2 m band, about 60 percent
- *     present, 3 to 18 dB over the floor in the display bin. 55 percent are steady; the others come and go with a period of
+ *     present (30 percent in the FM band), 3 to 18 dB over the floor in the display bin. 55 percent are steady; the others come and go with a period of
  *     8 to 40 s and a duty of 30 to 70 percent. They sit at their RF frequency, so they stay put when the tuning changes. Their
  *     level follows the antenna term like the station levels do.
  *  3. Receiver-internal spurs: lines at fixed offsets from the CAPTURE CENTRE (they come from the sample clock and its mixing
@@ -28,7 +28,6 @@
  *
  * Receive only; the numbers are for the simulated receiver and are tuned to the real empty views of the third trial, not measured.
  */
-import { seededRandom } from './sim-noise';
 import { unitHash } from './sim-programme-schedule';
 
 export type NeighbourKind = 'music-hot' | 'music-soft';
@@ -62,12 +61,22 @@ export interface Intermittent {
   /** Fraction of the period that it is on. */
   duty: number;
   phaseS: number;
+  /** Length of the fade in and out, s (default 0.25). */
+  edgeS?: number;
 }
 
 export interface NarrowCarrier extends Intermittent {
   id: string;
   frequencyHz: number;
   excessDb: number;
+  /** Peak drift rate, Hz per second (a sinusoidal wander of the frequency), the wander's period s and phase rad. */
+  driftRateHzPerS: number;
+  driftPeriodS: number;
+  driftPhaseRad: number;
+  /** Width of the line (phase diffusion), Hz. */
+  linewidthHz: number;
+  /** Family line: the id of the main line it belongs to (a related line some kHz away). */
+  familyOf?: string;
 }
 
 export interface Spur extends Intermittent {
@@ -93,6 +102,9 @@ export const NEIGHBOUR_BAND_HZ = 150_000;
 /** No neighbour closer than this to a station of the scene, Hz. */
 const NEIGHBOUR_CLEAR_HZ = 380_000;
 const CARRIER_CANDIDATES_FM = 22;
+/** Chance that a carrier candidate is present, FM band and 2 m band. */
+const CARRIER_PRESENCE_FM = 0.3;
+const CARRIER_PRESENCE_2M = 0.6;
 const CARRIER_CANDIDATES_2M = 6;
 const CARRIER_CLEAR_HZ = 25_000;
 /** Bin width the "above the floor" figures refer to (the display's 977 Hz bin), Hz. */
@@ -105,16 +117,12 @@ export function gateAt(g: Intermittent, tS: number): number {
   }
   const x = (((tS + g.phaseS) % g.periodS) + g.periodS) % g.periodS;
   const on = g.duty * g.periodS;
-  const edge = 0.25;
+  const edge = Math.min(g.edgeS ?? 0.25, on / 2);
   if (x < on) {
     return Math.min(1, x / edge, (on - x) / edge);
   }
 
   return 0;
-}
-
-function intermittent(rand: () => number, steadyShare: number): Intermittent {
-  return { steady: rand() < steadyShare, periodS: 8 + 32 * rand(), duty: 0.3 + 0.4 * rand(), phaseS: 100 * rand() };
 }
 
 /** The seeded plan of neighbours, narrow carriers and internal spurs. `occupiedHz` are the carriers of the scene. */
@@ -132,10 +140,14 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
       continue;
     }
     const j = (n: number): number => u(k + 1, 10 + n);
+    const excessDb = -4 + 16 * j(0) ** 3;
+    // A faint distant station is the one that fades in and out (blind trial 4: the real empty views showed "faint intermittent
+    // central activity", the simulated one a steady plateau): 3 to 8 dB swings every 8 to 38 s
+    const weak = excessDb < 4;
     neighbours.push({
       id: `nb-${(f / 1e5).toFixed(0)}`,
       frequencyHz: f,
-      excessDb: -3 + 18 * j(0) ** 1.8,
+      excessDb,
       kind: j(1) < 0.55 ? 'music-hot' : 'music-soft',
       startA: j(2),
       startB: j(3),
@@ -143,8 +155,8 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
       rateB: 1 + (j(5) - 0.5) * 0.06,
       fadeMixPeriodS: 15 + 45 * j(6),
       fadeMixPhase: 2 * Math.PI * j(7),
-      fadeDepthDb: 0.5 + 1.5 * j(8),
-      fadePeriodS: 20 + 70 * j(9),
+      fadeDepthDb: weak ? 3 + 5 * j(13) : 0.5 + 1.5 * j(8),
+      fadePeriodS: weak ? 8 + 30 * j(9) : 20 + 70 * j(9),
       fadePhaseRad: 2 * Math.PI * j(10),
       pilotInjection: 0.08 + 0.015 * j(11),
       key: Math.floor(j(12) * 2 ** 31),
@@ -156,21 +168,46 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
     const j = (n: number): number => u(500 + i, n);
     const inFm = i < CARRIER_CANDIDATES_FM;
     const f = Math.round(inFm ? 87_900_000 + 20_100_000 * j(1) : 144_000_000 + 4_000_000 * j(1));
-    if (j(2) >= 0.6 || occupiedHz.some((o) => Math.abs(o - f) < CARRIER_CLEAR_HZ)) {
+    // Blind trial 4: five of six real 500 kHz views of the FM band held no steady narrow line, so FM-band carriers are rare
+    if (j(2) >= (inFm ? CARRIER_PRESENCE_FM : CARRIER_PRESENCE_2M) || occupiedHz.some((o) => Math.abs(o - f) < CARRIER_CLEAR_HZ)) {
       continue;
     }
-    carriers.push({ id: `carrier-${f}`, frequencyHz: f, excessDb: 3 + 15 * j(3) ** 1.3, ...gatePlan(seed, 500 + i, 0.55) });
+    // Blind trial 4 (second look): a line that never moves, never has a width and switches on within a quarter of a second
+    // looks planted. These drift 40 to 300 Hz per second, are 30 to 300 Hz wide, fade in and out over 2 to 6 s (and are
+    // seldom steady), and a third of them come with related lines 12.5 to 50 kHz away (a sibling carrier or sidebands).
+    const gate = { ...gatePlan(seed, 500 + i, 0.2), edgeS: 2 + 4 * j(8) };
+    const excessDb = 3 + 15 * j(3) ** 1.3;
+    const main: NarrowCarrier = {
+      id: `carrier-${f}`,
+      frequencyHz: f,
+      excessDb,
+      ...gate,
+      driftRateHzPerS: 40 + 260 * j(4),
+      driftPeriodS: 20 + 70 * j(5),
+      driftPhaseRad: 2 * Math.PI * j(6),
+      linewidthHz: 30 + 270 * j(7),
+    };
+    carriers.push(main);
+    if (j(9) < 0.33) {
+      const spacing = 12_500 * (1 + Math.floor(3 * j(10)));
+      const lines = 1 + Math.floor(2.99 * j(11));
+      for (let k = 1; k <= lines; k++) {
+        const sign = k % 2 === 1 ? 1 : -1;
+        carriers.push({
+          ...main,
+          id: `${main.id}${sign > 0 ? '+' : '-'}${k}`,
+          frequencyHz: f + sign * spacing * Math.ceil(k / 2),
+          excessDb: excessDb - 4 - 5 * j(12) - 2 * k,
+          linewidthHz: main.linewidthHz * (1 + j(13)),
+          familyOf: main.id,
+        });
+      }
+    }
   }
-  // Internal spurs: three lines at multiples of fs/32, never at the DC spike. One is weak and close (about 192 kHz out), one
-  // is stronger and well out (about 320 kHz, outside a 500 kHz view but inside the 2 MHz capture) and one comes and goes
-  const rand = seededRandom((seed ^ 0x59075) >>> 0);
-  const sign = (): number => (rand() < 0.5 ? -1 : 1);
-  const steadyGate = { steady: true, periodS: 1, duty: 1, phaseS: 0 };
-  const spurs: Spur[] = [
-    { id: 'spur-near', offsetHz: (sign() * 3 * SPUR_REFERENCE_RATE_HZ) / 32, excessDb: 1 + 2 * rand(), ...steadyGate },
-    { id: 'spur-far', offsetHz: (sign() * (9 + Math.floor(rand() * 3)) * SPUR_REFERENCE_RATE_HZ) / 32, excessDb: 4 + 5 * rand(), ...steadyGate },
-    { id: 'spur-flick', offsetHz: (sign() * (5 + Math.floor(rand() * 2)) * SPUR_REFERENCE_RATE_HZ) / 32, excessDb: 3.5 + 3 * rand(), ...intermittent(rand, 0), steady: false },
-  ];
+  // Receiver-internal spurs: none. The three lines at multiples of fs/32 were assumed, never measured on a V3; the real
+  // internal lines that have a source (the DC spike, the 446.4 MHz line) are modelled in the front end. The list and its
+  // rendering stay so a measured spur can be added here with its source.
+  const spurs: Spur[] = [];
 
   return { neighbours, carriers, spurs };
 }

@@ -122,7 +122,7 @@ describe('simulated antenna-port background', { timeout: 30_000 }, () => {
     expect(a.carriers.length).toBeLessThanOrEqual(24);
     for (const w of a.neighbours) {
       expect(occupied.every((o) => Math.abs(o - w.frequencyHz) >= 380_000)).toBe(true);
-      expect(w.excessDb).toBeGreaterThanOrEqual(-3.01);
+      expect(w.excessDb).toBeGreaterThanOrEqual(-4.01);
       expect(w.excessDb).toBeLessThanOrEqual(15.01);
     }
   });

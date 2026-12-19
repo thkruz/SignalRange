@@ -99,7 +99,7 @@ export const SANDBOX_SCENE: readonly VirtualTransmitter[] = [
   broadcast('fm-96.9', 96.9, linkBudgetDbm(96.9, 6, 15, 9.6), 7.4, null, false, 300, 'talk', { lower: -19, upper: -21 }),
   broadcast('fm-97.3', 97.3, linkBudgetDbm(97.3, 25, 20, 9.2), 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, 'music-hot', { lower: -14.5, upper: -15.5 }, 0.03),
   broadcast('fm-97.7', 97.7, linkBudgetDbm(97.7, 3, 30, 11.5), 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85, 'music-soft', null, 0.021),
-  broadcast('fm-103.5', 103.5, linkBudgetDbm(103.5, 1, 45, 15), 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot', { lower: -20, upper: -24 }, 0.027),
+  broadcast('fm-103.5', 103.5, linkBudgetDbm(103.5, 1, 45, 15), 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot', null, 0.027),
   {
     id: 'pine-ridge-bulletin',
     frequencyHz: 146_550_000,

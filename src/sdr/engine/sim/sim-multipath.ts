@@ -42,6 +42,16 @@ export interface RaySpec {
   wanderRad: number;
   wanderPeriodS: number;
   wanderPhase: number;
+  /**
+   * A momentary swell (a passing vehicle, a gust in the leaves): every `eventPeriodS` the ray grows by up to `eventAmp`
+   * (relative) and turns by up to `eventRad` for `eventLenS` seconds, with a raised-cosine envelope. It tilts the
+   * spectrum for a moment, so the two edges of a station do not move together.
+   */
+  eventPeriodS: number;
+  eventLenS: number;
+  eventOffsetS: number;
+  eventAmp: number;
+  eventRad: number;
 }
 
 /** Longest delay a ray can have, s. */
@@ -64,6 +74,11 @@ export function raysFor(seed: number, key: number): RaySpec[] {
       wanderRad: 0.3 + 1.2 * u(b + 6),
       wanderPeriodS: 8 + 52 * u(b + 7),
       wanderPhase: 2 * Math.PI * u(b + 8),
+      eventPeriodS: 17 + 40 * u(b + 109),
+      eventLenS: 1.5 + 3 * u(b + 110),
+      eventOffsetS: 60 * u(b + 111),
+      eventAmp: 0.6 + 1.2 * u(b + 112),
+      eventRad: (u(b + 113) < 0.5 ? -1 : 1) * (0.8 + 1.6 * u(b + 114)),
     });
   }
 
@@ -72,9 +87,12 @@ export function raysFor(seed: number, key: number): RaySpec[] {
 
 /** The complex gain of one ray at time `tS` for the antenna term `termDb`: [re, im]. */
 export function rayGain(r: RaySpec, tS: number, termDb: number): [number, number] {
-  const phi = r.phase0 + 2 * Math.PI * r.kappa * termDb + r.wanderRad * Math.sin((2 * Math.PI * tS) / r.wanderPeriodS + r.wanderPhase);
+  const c = (tS + r.eventOffsetS) % r.eventPeriodS;
+  const env = c < r.eventLenS ? Math.sin((Math.PI * c) / r.eventLenS) ** 2 : 0;
+  const phi = r.phase0 + 2 * Math.PI * r.kappa * termDb + r.wanderRad * Math.sin((2 * Math.PI * tS) / r.wanderPeriodS + r.wanderPhase) + r.eventRad * env;
+  const amp = r.amp * (1 + r.eventAmp * env);
 
-  return [r.amp * Math.cos(phi), r.amp * Math.sin(phi)];
+  return [amp * Math.cos(phi), amp * Math.sin(phi)];
 }
 
 /** Frequency response of the channel at offset `fHz` from the render centre... of the station carrier: the gain of the ray sum, dB. */

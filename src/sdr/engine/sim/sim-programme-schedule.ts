@@ -36,7 +36,7 @@ export const SCHEDULE_PARAMS: Record<ProgrammeFormat, ScheduleParams> = {
   'music-hot': { itemS: 32, probA: 0.55, levelDb: 2.5, phraseDb: 1.2, gapProb: 0, gapS: [0, 0], talkProb: 0.3, talkS: [6, 11] },
   'music-soft': { itemS: 45, probA: 0.55, levelDb: 4, phraseDb: 2, gapProb: 0.1, gapS: [1.2, 2], talkProb: 0.35, talkS: [7, 14] },
   classical: { itemS: 130, probA: 0.6, levelDb: 9, phraseDb: 3.5, gapProb: 0.9, gapS: [3.6, 5.5], talkProb: 0, talkS: [0, 0] },
-  talk: { itemS: 40, probA: 0.8, levelDb: 3, phraseDb: 2, gapProb: 0.55, gapS: [0.8, 2], talkProb: 0, talkS: [0, 0] },
+  talk: { itemS: 40, probA: 0.8, levelDb: 3, phraseDb: 2, gapProb: 0.55, gapS: [0.3, 0.7], talkProb: 0, talkS: [0, 0] },
 };
 
 const PHRASE_S = 4;
@@ -51,12 +51,24 @@ const EDGE_S = 1.2;
 /** Speech pauses are quick: a talk station's gaps and edges are not stretched. */
 const EDGE_TALK_S = 0.4;
 /** Level flutter, dB (never above the item's level): the programme's own short-term dynamics every 0.35 s, smoothly interpolated. */
-const FLUTTER_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0.3, 'music-soft': 1.6, classical: 2.4, talk: 1.6 };
+const FLUTTER_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0.3, 'music-soft': 0.4, classical: 0.15, talk: 0.2 };
 const FLUTTER_S = 0.35;
+/**
+ * How far a gap takes the programme down. Music and classical gaps are silence (between items and movements); a talk
+ * station's pause between segments is not dead air: the processor's AGC releases and lifts room tone, breaths and the bed,
+ * so the composite narrows but never collapses to a bare carrier (blind trial 4: 10 percent of the simulated talk rows
+ * were under 20 kHz wide, all at gain 0; real stations 0 to 2.5 percent).
+ */
+const GAP_DEPTH: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 1, classical: 1, talk: 0.6 };
 /** Hot music already varies by 3.7 dB at most, so it keeps its levels. With gain riding the other formats' loudest items sit near full gain, and the processed tracks plus the composite's other parts reach 1.07 of the deviation limit there (measured: 0.985 gave 1.0013). */
-const HEADROOM: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 0.94, classical: 0.94, talk: 0.94 };
-/** Share of an item's or phrase's level change that gets through the station's gain riding, by format. */
-const AGC_RIDE: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 0.4, classical: 0.75, talk: 0.5 };
+const HEADROOM: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 0.97, classical: 0.97, talk: 1 };
+/**
+ * Share of an item's or phrase's level change that gets through the station's gain riding, by format. These gains act after
+ * the processor, so riding them lowered the deviation ceiling (sim tells 4: the classical station's slow deviation was 6.7 kHz
+ * RMS against 15.8 for hot music, a triangle top by Woodward's theorem). On air the AGC sits before the limiter, so the
+ * processed level stays near full and the loudness change shows in the programme's own dynamics instead.
+ */
+const AGC_RIDE: Record<ProgrammeFormat, number> = { 'music-hot': 0.3, 'music-soft': 0.12, classical: 0.04, talk: 0.05 };
 
 /** Unit hash of (seed, a, b) in [0, 1). */
 export function unitHash(seed: number, a: number, b: number): number {
@@ -105,7 +117,7 @@ function item(format: ProgrammeFormat, p: ScheduleParams, seed: number, i: numbe
   if (p.gapProb > 0 && unitHash(seed, i, 6) < p.gapProb) {
     const gapLen = p.gapS[0] + (p.gapS[1] - p.gapS[0]) * unitHash(seed, i, 7);
     const gapStart = start + len * (0.15 + 0.7 * unitHash(seed, i, 8));
-    g *= 1 - gate(t, gapStart, gapStart + gapLen, format === 'talk' ? EDGE_TALK_S : EDGE_S);
+    g *= 1 - GAP_DEPTH[format] * gate(t, gapStart, gapStart + gapLen, format === 'talk' ? EDGE_TALK_S : EDGE_S);
   }
   let talk = 0;
   if (p.talkProb > 0 && unitHash(seed, i, 9) < p.talkProb) {

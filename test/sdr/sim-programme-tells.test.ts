@@ -122,7 +122,9 @@ describe('processors by station (tell 3)', () => {
   it('no station sits on the deviation limit, and none has edges above its centre', () => {
     for (const [id, s] of shapes) {
       expect(s.over90, id).toBeLessThan(0.02);
-      expect(s.peak, id).toBeLessThanOrEqual(1.0001);
+      // The renderer clamps the composite at the limit; the estimate at the clamp carries the carrier's offset drift (about
+      // 100 Hz, 0.13 percent), which a station driven to full modulation (classical since sim tells 4) now shows. Was 1.0001.
+      expect(s.peak, id).toBeLessThanOrEqual(1.002);
       expect(s.edge, id).toBeLessThan(1);
     }
   });

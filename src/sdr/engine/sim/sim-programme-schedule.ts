@@ -103,6 +103,30 @@ function itemIndex(p: ScheduleParams, seed: number, t: number): number {
   return t < boundary(p, seed, k) ? k - 1 : k;
 }
 
+/**
+ * Slow swell of the programme's loudness, dB below the item's level, by format: the occupied width of a classical station
+ * breathes over seconds (quiet passages narrow to a peak near the carrier, loud ones fill out). Two incommensurate periods
+ * (7 to 13 s) make every 20 to 30 s view move, which the 4 s phrase draws alone did not (sim tells 4 soften: width CV 0.01
+ * in some windows). Other formats keep their processors' evenness.
+ */
+const BREATH_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0, 'music-soft': 0, classical: 12, talk: 0 };
+const BREATH_PERIODS_S = [7.3, 12.7] as const;
+
+function breathDb(format: ProgrammeFormat, seed: number, t: number): number {
+  const depth = BREATH_DB[format];
+  if (depth === 0) {
+    return 0;
+  }
+  let s = 0;
+  for (const [k, period] of BREATH_PERIODS_S.entries()) {
+    s += Math.sin((2 * Math.PI * t) / period + 2 * Math.PI * unitHash(seed, k, 30));
+  }
+
+  const x = 0.5 + s / 4;
+
+  return -depth * x * x * x;
+}
+
 function item(format: ProgrammeFormat, p: ScheduleParams, seed: number, i: number, t: number, out: ScheduleGains, weight: number): void {
   const start = boundary(p, seed, i);
   const end = boundary(p, seed, i + 1);
@@ -113,7 +137,8 @@ function item(format: ProgrammeFormat, p: ScheduleParams, seed: number, i: numbe
   const fN = Math.floor(t / FLUTTER_S);
   const fF = smooth(t / FLUTTER_S - fN);
   const flutterDb = -FLUTTER_DB[format] * ((1 - fF) * unitHash(seed, fN, 12) + fF * unitHash(seed, fN + 1, 12));
-  let g = HEADROOM[format] * 10 ** ((AGC_RIDE[format] * (-p.levelDb * unitHash(seed, i, 3) + phraseDb) + flutterDb) / 20);
+  const g0 = HEADROOM[format] * 10 ** ((AGC_RIDE[format] * (-p.levelDb * unitHash(seed, i, 3) + phraseDb) + flutterDb + breathDb(format, seed, t)) / 20);
+  let g = g0;
   if (p.gapProb > 0 && unitHash(seed, i, 6) < p.gapProb) {
     const gapLen = p.gapS[0] + (p.gapS[1] - p.gapS[0]) * unitHash(seed, i, 7);
     const gapStart = start + len * (0.15 + 0.7 * unitHash(seed, i, 8));

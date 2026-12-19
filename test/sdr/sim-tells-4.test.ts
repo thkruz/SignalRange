@@ -120,6 +120,23 @@ describe('classical top (item 1)', { timeout: LIMIT }, () => {
     }
     expect(minSum).toBeLessThan(0.1);
   });
+
+  it('the classical gain breathes: every 25 s window of any seed spans 4 dB or more (soften round; before: 0.2 dB of flutter)', () => {
+    const g = { a: 0, b: 0, c: 0 };
+    for (const seed of [1, 89, 4242]) {
+      for (let w0 = 20; w0 < 400; w0 += 25) {
+        const sums: number[] = [];
+        for (let t = w0; t < w0 + 25; t += 0.1) {
+          scheduleGains('classical', seed, t, g);
+          sums.push(g.a + g.b + g.c);
+        }
+        const inGap = sums.some((v) => v < 0.1);
+        if (inGap) continue;
+        const spread = 20 * Math.log10(Math.max(...sums) / Math.min(...sums));
+        expect(spread).toBeGreaterThan(4);
+      }
+    }
+  });
 });
 
 describe('talk pauses (item 2)', { timeout: LIMIT }, () => {

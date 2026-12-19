@@ -11,7 +11,6 @@
  * Receive only: this produces numbers for the simulated receiver and touches no radio.
  */
 import { type RdsStation, rdsBaseband, rdsGroups, stereoLoopQuantum, stereoMultiplex } from '@rftk/signal-synth';
-import { SANDBOX_SCENE } from './sandbox-scene';
 import { buildStationProgramme, type ProgrammeFormat, type StationProgramme, stationProcessing } from './sim-programme-formats';
 import { unitHash } from './sim-programme-schedule';
 
@@ -22,8 +21,10 @@ export const RDS_RATE_HZ = 120_000;
 /** RDS bit rate, Hz (57 kHz / 48). */
 const RDS_BIT_HZ = 1187.5;
 
-/** Length of each station's second loop, s (the first is 12 s; the two never line up within a practical time). */
-const ALT_LOOP_S = 8.4;
+/** Length of each station's second loop, s (the first is 16 s; the two never line up within a practical time). */
+const ALT_LOOP_S = 9.6;
+/** Length of a neighbour programme loop (mono, one per music kind), s. */
+const NEIGHBOUR_LOOP_S = 10;
 
 /** FNV-1a of a station name, the seed of its programme. */
 function stringSeed(text: string): number {
@@ -44,6 +45,10 @@ export interface ProgrammeTracks {
   wfm: Float32Array;
   /** A broadcast station's processed programme (mid and side at WFM_TRACK_RATE_HZ), built on first use and kept. */
   programme(format: ProgrammeFormat, stereo: boolean, variant?: string): StationProgramme;
+  /** True when that programme is already built (a call to `programme` would return at once). */
+  has(format: ProgrammeFormat, stereo: boolean, variant?: string): boolean;
+  /** The mono programme the faint neighbour stations carry (sim-background.ts), built on first use and kept. */
+  neighbour(kind: 'music-hot' | 'music-soft'): StationProgramme;
   nfm: Float32Array;
   nfmRateHz: number;
 }
@@ -152,15 +157,21 @@ export function buildProgrammeTracks(clip: ProgrammeClip, nfmPeriodS: number): P
     return p;
   };
 
-  // The sandbox's formats are built here, once, at load (a few seconds), never inside a block of the running radio
-  programme('talk', false);
-  for (const tx of SANDBOX_SCENE) {
-    if (tx.programme) {
-      programme(tx.programme, tx.kind === 'wfm-stereo', tx.id);
+  const has = (format: ProgrammeFormat, stereo: boolean, variant?: string): boolean => cache.has(`${format} ${stereo} ${variant ?? ''}`);
+  const neighbours = new Map<string, StationProgramme>();
+  const neighbour = (kind: 'music-hot' | 'music-soft'): StationProgramme => {
+    let p = neighbours.get(kind);
+    if (!p) {
+      p = buildStationProgramme(kind, audio, rate, WFM_TRACK_RATE_HZ, true, { seed: stringSeed(`neighbour ${kind}`), seconds: NEIGHBOUR_LOOP_S });
+      neighbours.set(kind, p);
     }
-  }
 
-  return { wfm, programme, nfm: peakNormalise(voice), nfmRateHz: rate };
+    return p;
+  };
+
+  // Nothing is built here: a station's programme is built when the station first comes into the captured band (SceneRenderer
+  // calls `programme` then), so the first picture pays for the stations in it and no others
+  return { wfm, programme, has, neighbour, nfm: peakNormalise(voice), nfmRateHz: rate };
 }
 
 /**

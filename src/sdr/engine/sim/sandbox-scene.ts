@@ -33,6 +33,25 @@
  * (The FM terms are mostly the 146 MHz antenna's mismatch at 97 MHz plus 3 dB for the stations' circular polarisation.)
  * test/sdr/sandbox-antenna-levels.test.ts pins both the table and the sum.
  *
+ * LINK BUDGET (blind trial 3, giveaway 2a). The simulated stations stood 2.7 to 21.6 dB above the floor on a 977 Hz bin; the real
+ * ones stood 14.9 to 31.4 dB. The isotropic level of each station is now the result of a link budget, not a number picked
+ * from a table of dBFS: ERP of the transmitter, distance, free-space loss and an excess loss for terrain and clutter
+ * (everything between a free-space path and a real one in a valley with a ridge):
+ *
+ *   level = ERP[dBm] - (32.44 + 20 log10 f[MHz] + 20 log10 d[km]) - excess
+ *
+ *   station   format   ERP     distance   free space   excess   isotropic level   expected height on the display
+ *   89.3 MHz  classical 10 kW   22 km     98.3 dB      5.6 dB   -33.9 dBm         about 18 dB (narrow, lively trace)
+ *   96.9 MHz  talk      6 kW    15 km     95.7 dB      9.6 dB   -37.5 dBm         about 24 dB
+ *   97.3 MHz  hot       25 kW   20 km     98.2 dB      9.2 dB   -33.4 dBm         about 31 dB (the local giant; overloads at high gain)
+ *   97.7 MHz  soft      3 kW    30 km     101.8 dB     11.5 dB  -48.5 dBm         about 14 dB
+ *   103.5 MHz hot       1 kW    45 km     105.8 dB     15.0 dB  -60.8 dBm         about 8 dB (weak, near the floor)
+ *   146.55    NFM       (amateur bulletin, a few watts nearby, kept as it was)
+ *
+ * The earlier table stored -47.0 / -55.9 / -58.5 / -64.1 / -74.1 dBm for 97.3 / 96.9 / 89.3 / 97.7 / 103.5. The strongest
+ * real station of the trial read -17.7 dBFS at label 3.7, which the old 97.3 (-31 dBFS there) could not match. The default-bench
+ * terms in the table above are unchanged (the antenna chain is the same).
+ *
  * Bearings are invented and fixed (a ridge to the north east, the lake to the south west); broadcast polarisation is
  * 'circular' (mixed horizontal and vertical, so a linear antenna loses 3 dB), the amateur bulletin is vertical.
  */
@@ -41,6 +60,14 @@ import type { VirtualTransmitter } from './sim-scene';
 
 /** Period of the amateur bulletin: speech, then carrier until the next repetition, seconds (open-bench schedule). */
 export const BULLETIN_PERIOD_S = 18;
+
+/** Isotropic level at the receiver site, dBm, from a link budget (see the table above): ERP in kW, distance in km, excess loss in dB. */
+const linkBudgetDbm = (mhz: number, erpKw: number, km: number, excessDb: number): number => {
+  const erpDbm = 10 * Math.log10(erpKw * 1e6);
+  const fspl = 32.44 + 20 * Math.log10(mhz) + 20 * Math.log10(km);
+
+  return Math.round((erpDbm - fspl - excessDb) * 10) / 10;
+};
 
 const broadcast = (
   id: string,
@@ -51,7 +78,7 @@ const broadcast = (
   stereo: boolean,
   azDeg: number,
   programme: ProgrammeFormat,
-  digitalSidebands = false,
+  sidebandDbc: { lower: number; upper: number } | null = null,
   rdsInjection = 0.03
 ): VirtualTransmitter => ({
   id,
@@ -63,16 +90,16 @@ const broadcast = (
   deviationHz: 75_000,
   programme,
   programmeOffsetS: offsetS,
-  ...(digitalSidebands ? { digitalSidebands: true } : {}),
+  ...(sidebandDbc ? { digitalSidebands: true, sidebandDbc } : {}),
   ...(rds ? { rds: { station: { pi: rds.pi, programmeService: rds.ps, programmeType: rds.pty, stereo }, injection: rdsInjection } } : {}),
 });
 
 export const SANDBOX_SCENE: readonly VirtualTransmitter[] = [
-  broadcast('fm-89.3', 89.3, -58.5, 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, 215, 'classical', true, 0.024),
-  broadcast('fm-96.9', 96.9, -55.9, 7.4, null, false, 300, 'talk', true),
-  broadcast('fm-97.3', 97.3, -47, 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, 'music-hot', true, 0.03),
-  broadcast('fm-97.7', 97.7, -64.1, 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85, 'music-soft', false, 0.021),
-  broadcast('fm-103.5', 103.5, -74.1, 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot', false, 0.027),
+  broadcast('fm-89.3', 89.3, linkBudgetDbm(89.3, 10, 22, 5.6), 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, 215, 'classical', { lower: -21, upper: -19 }, 0.024),
+  broadcast('fm-96.9', 96.9, linkBudgetDbm(96.9, 6, 15, 9.6), 7.4, null, false, 300, 'talk', { lower: -19, upper: -21 }),
+  broadcast('fm-97.3', 97.3, linkBudgetDbm(97.3, 25, 20, 9.2), 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, 'music-hot', { lower: -14.5, upper: -15.5 }, 0.03),
+  broadcast('fm-97.7', 97.7, linkBudgetDbm(97.7, 3, 30, 11.5), 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85, 'music-soft', null, 0.021),
+  broadcast('fm-103.5', 103.5, linkBudgetDbm(103.5, 1, 45, 15), 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot', { lower: -20, upper: -24 }, 0.027),
   {
     id: 'pine-ridge-bulletin',
     frequencyHz: 146_550_000,

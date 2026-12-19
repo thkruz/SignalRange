@@ -84,7 +84,8 @@ async function runSdrAt(page: Page, mhz: string): Promise<void> {
 /** The meter the antenna panel shows for the SDR program: the median of a few reads (dBFS) */
 async function panelMeter(page: Page, dev: string): Promise<number> {
   const el = await reveal(page, `ham-antenna-${dev}-meter`, [dev]);
-  await expect(el).toContainText('dBFS', { timeout: 15000 });
+  // A station built on first view delays the first number, so wait for a number and not only the unit
+  await expect(el).toContainText(/-?\d+(?:\.\d+)?\s*dBFS/u, { timeout: 20000 });
   await page.waitForTimeout(1500);
   const reads: number[] = [];
   for (let i = 0; i < 7; i++) {

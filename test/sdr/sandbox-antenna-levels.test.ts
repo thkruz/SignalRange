@@ -15,8 +15,8 @@ afterEach(() => HamStationManager.destroy());
 const FM_97 = 'fm-97.3';
 const FM_97B = 'fm-97.7';
 const BULLETIN = 'pine-ridge-bulletin';
-/** The levels the sandbox stored before this change, dBm: on screen they were what the default bench showed. */
-const LEGACY_DBM: Record<string, number> = { 'fm-89.3': -71, 'fm-96.9': -67, 'fm-97.3': -58, 'fm-97.7': -75, 'fm-103.5': -84, [BULLETIN]: -78 };
+/** What the default bench delivers to the receiver port from the link budget of sandbox-scene.ts (stored level plus the bench term), dBm. */
+const LEGACY_DBM: Record<string, number> = { 'fm-89.3': -46.4, 'fm-96.9': -48.6, 'fm-97.3': -44.4, 'fm-97.7': -59.5, 'fm-103.5': -70.7, [BULLETIN]: -78 };
 const geo = (id: string): StationGeometry => {
   const s = SANDBOX_SCENE.find((v) => v.id === id);
   if (!s) throw new Error(id);
@@ -52,12 +52,13 @@ function dipoleBench(overrides: Record<string, unknown> = {}) {
 const terms = (h: ReturnType<typeof harness>, ids = ALL) => antennaLevels(h.m, 'sdr', ids, 146_550_000, null).stationTermsDb;
 
 describe('station levels from the bench antenna', () => {
-  it('(a) the rebased levels are the old port levels minus the default bench term (table pinned)', () => {
-    const stored: Record<string, number> = { 'fm-89.3': -58.5, 'fm-96.9': -55.9, 'fm-97.3': -47, 'fm-97.7': -64.1, 'fm-103.5': -74.1, [BULLETIN]: -77.2 };
+  it('(a) the stored levels are the link-budget levels (table pinned)', () => {
+    // Link budget of blind trial 3 (sandbox-scene.ts): ERP, distance, free-space loss and excess loss per station
+    const stored: Record<string, number> = { 'fm-89.3': -33.9, 'fm-96.9': -37.5, 'fm-97.3': -33.4, 'fm-97.7': -48.5, 'fm-103.5': -60.8, [BULLETIN]: -77.2 };
     for (const s of SANDBOX_SCENE) expect(s.levelDbm, s.id).toBe(stored[s.id]);
   });
 
-  it('(a) the default bench shows each station within 0.5 dB of the previous build', () => {
+  it('(a) the default bench shows each station at its budgeted port level, within 0.5 dB', () => {
     const m = HamStationManager.createForTest(structuredClone(openBenchAntennas.stationFactory(openBenchAntennas.defaultParams)), { nowS: 0 });
     const t = antennaLevels(m, 'sdr', ALL, 146_550_000, null).stationTermsDb;
     for (const s of SANDBOX_SCENE) {

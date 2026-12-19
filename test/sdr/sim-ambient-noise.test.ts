@@ -5,7 +5,8 @@ import { resolve } from 'node:path';
 import { DspCore, type DspOutputs } from '@app/sdr/engine/dsp-core';
 import type { BlockMessage, DspEvent } from '@app/sdr/engine/protocol';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
-import { AMBIENT_FA_DB, ambientDensityDbmPerHz, externalNoiseFigureDb, weakSignalPlan } from '@app/sdr/engine/sim/sim-ambient';
+import { AMBIENT_FA_DB, ambientDensityDbmPerHz, externalNoiseFigureDb } from '@app/sdr/engine/sim/sim-ambient';
+import { backgroundPlan, featuresInView } from '@app/sdr/engine/sim/sim-background';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
 import { WasmBackend } from '@rftk/dsp-wasm';
@@ -31,16 +32,15 @@ beforeAll(async () => {
   backend = await WasmBackend.load('wasm-simd', new Uint8Array(readFileSync(resolve(dir, a.file))), { expectedSha256: a.sha256 });
 }, 60_000);
 
-/** The tuning nearest 99.5 MHz (where the real dongle was measured) with no weak signal in the 2 MHz view (the scene stations are set to -200 dBm here), so the floor is the noise alone. */
+/** The tuning nearest 99.5 MHz (where the real dongle was measured) with no neighbour, carrier or spur in the +-280 kHz that the floor is measured over (the scene stations are set to -200 dBm here), so the floor is the noise alone. */
 function emptyCentre(): number {
-  const plan = weakSignalPlan(
+  const plan = backgroundPlan(
     SEED,
     SANDBOX_SCENE.map((t) => t.frequencyHz)
   );
-  const inView = plan.map((w) => w.frequencyHz);
   for (let d = 0; d <= 9e6; d += 0.25e6) {
     for (const c of [99.5e6 + d, 99.5e6 - d]) {
-      if (inView.every((f) => Math.abs(f - c) > FS / 2 + 400_000)) {
+      if (featuresInView(plan, c, 560_000).every((f) => f.id === 'spur-near')) {
         return c;
       }
     }
@@ -113,16 +113,17 @@ function floorDb(centreHz: number, gain: number, terms: Record<string, number> |
 describe('simulated antenna-port background', { timeout: 30_000 }, () => {
   it('is a plan that does not change with the tuning, keeps clear of the stations, and is sparse', () => {
     const occupied = SANDBOX_SCENE.map((t) => t.frequencyHz);
-    const a = weakSignalPlan(SEED, occupied);
-    const b = weakSignalPlan(SEED, occupied);
-    expect(a).toEqual(b);
-    expect(weakSignalPlan(SEED + 1, occupied)).not.toEqual(a);
-    expect(a.length).toBeGreaterThanOrEqual(4);
-    expect(a.length).toBeLessThanOrEqual(14);
-    for (const w of a) {
-      expect(occupied.every((o) => Math.abs(o - w.frequencyHz) >= 450_000)).toBe(true);
-      expect(w.excessDb).toBeGreaterThanOrEqual(2);
-      expect(w.excessDb).toBeLessThanOrEqual(12.01);
+    const a = backgroundPlan(SEED, occupied);
+    expect(backgroundPlan(SEED, occupied)).toEqual(a);
+    expect(backgroundPlan(SEED + 1, occupied)).not.toEqual(a);
+    expect(a.neighbours.length).toBeGreaterThanOrEqual(25);
+    expect(a.neighbours.length).toBeLessThanOrEqual(60);
+    expect(a.carriers.length).toBeGreaterThanOrEqual(6);
+    expect(a.carriers.length).toBeLessThanOrEqual(24);
+    for (const w of a.neighbours) {
+      expect(occupied.every((o) => Math.abs(o - w.frequencyHz) >= 380_000)).toBe(true);
+      expect(w.excessDb).toBeGreaterThanOrEqual(-3.01);
+      expect(w.excessDb).toBeLessThanOrEqual(15.01);
     }
   });
 

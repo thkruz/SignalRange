@@ -330,6 +330,8 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
     seed,
     scene: SANDBOX_SCENE,
     tracks: simTracks,
+    // Each listening session starts the stations at a different point of their programmes
+    sessionStart: Math.floor(Date.now() / 1000),
     onStall: (skipped) =>
       ledger.atNextBlock('source-stall', { lostSamples: skipped, lostSamplesKind: 'exact', detail: `The simulated radio fell behind its clock and skipped ${skipped} samples.` }),
   });

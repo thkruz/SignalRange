@@ -29,7 +29,8 @@ const openTab = async (page: Page, id: string): Promise<void> => {
 
 /** The signal meter, dBFS: the median of a few reads, so one block's wobble does not decide. */
 async function meter(page: Page): Promise<number> {
-  await expect(page.getByTestId('ham-sdr-sdr-level')).toContainText('dBFS', { timeout: 15000 });
+  // A station built on first view delays the first number, so wait for a number and not only the unit
+  await expect(page.getByTestId('ham-sdr-sdr-level')).toContainText(/-?\d+(?:\.\d+)?\s*dBFS/u, { timeout: 20000 });
   await page.waitForTimeout(1500);
   const reads: number[] = [];
   for (let i = 0; i < 7; i++) {
@@ -70,6 +71,11 @@ test('changing the antenna feed at the bench changes the level of a station in t
   await page.getByTestId('ham-sdr-sdr-freq-input').fill('97.3');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();
   await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '97.3');
+  // The strongest station now overloads the converter at 19.7 dB (real locals do too), so read at 8.7 dB
+  await page.getByTestId('ham-engine-tuner-gain').selectOption('8.7');
+  // The gain change restarts the source; the meter is blank until its first block
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('ham-sdr-sdr-level')).not.toContainText('No samples yet', { timeout: 30000 });
   const base = await meter(page);
   await shot('1-default-antenna');
 

@@ -19,7 +19,6 @@
  * an empirical site factor referred to the antenna port, not a P.372 value; the frequency slope uses the P.372
  * man-made slope (d = 27.7 dB per decade) because that is the only dependence with a published source.
  */
-import { seededRandom, WEAK_LOOP_LENGTH } from './sim-noise';
 
 /** Empirical effective external noise factor at the reference frequency, dB above kT0, with the default bench term in front of it. */
 export const AMBIENT_FA_DB = 53.2;
@@ -40,64 +39,3 @@ export function externalNoiseFigureDb(frequencyHz: number): number {
 export function ambientDensityDbmPerHz(frequencyHz: number, termDb: number): number {
   return KT0_DBM_PER_HZ + externalNoiseFigureDb(frequencyHz) + termDb;
 }
-
-export interface WeakSignalPlan {
-  id: string;
-  frequencyHz: number;
-  halfWidthHz: number;
-  /** Peak-of-band density above the noise density, dB. */
-  excessDb: number;
-  fadeDepthDb: number;
-  fadePeriodS: number;
-  fadePhaseRad: number;
-  /** Seeded start phase of the stream's loop jumps. */
-  key: number;
-}
-
-export const WEAK_HALF_WIDTHS_HZ: readonly number[] = [70_000, 85_000, 100_000];
-const WEAK_CANDIDATES = 22;
-const WEAK_PRESENT = 0.5;
-const WEAK_KEEP_CLEAR_HZ = 450_000;
-
-/**
- * The seeded set of weak signals: absolute frequencies on a 200 kHz grid from 87.9 to 107.9 MHz, fixed by the seed
- * (the same at every tuning, so a signal seen at one tuning is at the same place at the next), none within 450 kHz
- * of a scene station. About half the grid slots are occupied; levels from 2 to 12 dB above the noise.
- */
-export function weakSignalPlan(seed: number, occupiedHz: readonly number[]): WeakSignalPlan[] {
-  const rand = seededRandom((seed ^ 0x5eed0001) >>> 0);
-  const plan: WeakSignalPlan[] = [];
-  for (let i = 0; i < WEAK_CANDIDATES; i++) {
-    const slot = Math.floor(rand() * 101);
-    const present = rand() < WEAK_PRESENT;
-    const hw = WEAK_HALF_WIDTHS_HZ[Math.floor(rand() * WEAK_HALF_WIDTHS_HZ.length)] as number;
-    const excess = 2 + 10 * rand() ** 1.5;
-    const fadeDepth = 0.5 + 1.5 * rand();
-    const fadePeriod = 20 + 70 * rand();
-    const fadePhase = 2 * Math.PI * rand();
-    const key = Math.floor(rand() * 2 ** 31);
-    const f = 87.9e6 + slot * 200e3;
-    if (!present || occupiedHz.some((o) => Math.abs(o - f) < WEAK_KEEP_CLEAR_HZ) || plan.some((p) => Math.abs(p.frequencyHz - f) < 300_000)) {
-      continue;
-    }
-    plan.push({
-      id: `weak-${(f / 1e5).toFixed(0)}`,
-      frequencyHz: f,
-      halfWidthHz: hw,
-      excessDb: excess,
-      fadeDepthDb: fadeDepth,
-      fadePeriodS: fadePeriod,
-      fadePhaseRad: fadePhase,
-      key,
-    });
-  }
-
-  return plan;
-}
-
-/** Isotropic level of a weak signal, dBm (before the antenna term): its band power for the stated peak excess over the noise density. */
-export function weakSignalLevelDbm(w: WeakSignalPlan): number {
-  return KT0_DBM_PER_HZ + externalNoiseFigureDb(w.frequencyHz) + 10 * Math.log10(2 * w.halfWidthHz) + w.excessDb - 3;
-}
-
-export const WEAK_LOOP_SAMPLES = WEAK_LOOP_LENGTH;

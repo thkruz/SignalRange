@@ -1215,7 +1215,7 @@ describe('ObjectivesManager', () => {
       const manager = ObjectivesManager.getInstance();
 
       // Scenario elapsed is far past the 90 s threshold before the player responds
-      advanceSimTime(400000, { emitUpdate: true });
+      advanceSimTime(120000, { emitUpdate: true });
       manager.getObjectiveState('late-obj')!.timeRemainingSeconds = 1000;
       advanceSimTime(10000, { emitUpdate: true });
       ObjectivesManager.registerOpenedBox('mission-brief-1');

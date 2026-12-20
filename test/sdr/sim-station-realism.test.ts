@@ -141,12 +141,10 @@ describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
     expect(Math.max(...slices) - Math.min(...slices)).toBeLessThan(2.5);
   });
 
-  it('is on some stations and not others', () => {
-    const on = SANDBOX_SCENE.filter((t) => t.digitalSidebands).map((t) => t.id);
-    const off = SANDBOX_SCENE.filter((t) => t.kind !== 'nfm' && !t.digitalSidebands).map((t) => t.id);
-    expect(on.length).toBeGreaterThan(0);
-    expect(off.length).toBeGreaterThan(0);
-    const t = tx(off[0] as string);
+  it('is on every station (sim-tells-8: all eight real stations had both blocks) and the switch still works', () => {
+    const on = SANDBOX_SCENE.filter((t) => t.kind !== 'nfm' && t.digitalSidebands).map((t) => t.id);
+    expect(on.length).toBe(SANDBOX_SCENE.filter((t) => t.kind !== 'nfm').length);
+    const t = { ...tx('fm-97.7'), digitalSidebands: false };
     const a = renderStation(t, 2);
     const b = renderStation({ ...t, digitalSidebands: true }, 2);
     const psdA = welch(a.x);

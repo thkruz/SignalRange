@@ -10,6 +10,9 @@
  * deviation: a broad flat-topped block on the display), 97.7 soft music, 89.3 classical-like (sparse, wide dynamics, so
  * a narrower, livelier trace) and 96.9 talk (the bulletin recording over a pad, mono). The 146.55 MHz bulletin is not broadcast.
  *
+ * Every station carries the digital sideband look-alike (sim-tells-8: all eight real stations of blind trials 7 and 8 showed both
+ * blocks, outer edge 199 to 201 kHz, the same width view to view; two of the five stations here had none).
+ *
  * Levels are at the antenna port. With rftk's measured RTL-SDR Blog V3 calibration (2026-12-18, one unit, about
  * +/-2 dB), a tone of P dBm at gain label 19.7 reads P + 42.9 dBFS around 100 MHz, so the strongest station
  * (-58 dBm) sits near -15 dBFS there, where strong local FM stations read in real recordings, and the weakest FM
@@ -98,8 +101,8 @@ export const SANDBOX_SCENE: readonly VirtualTransmitter[] = [
   broadcast('fm-89.3', 89.3, linkBudgetDbm(89.3, 10, 22, 5.6), 2.1, { pi: 0x5a31, ps: 'LAKE 89', pty: 3 }, true, 215, 'classical', { lower: -21, upper: -19 }, 0.024),
   broadcast('fm-96.9', 96.9, linkBudgetDbm(96.9, 6, 15, 9.6), 7.4, { pi: 0x6c2b, ps: 'NEWS 969', pty: 1 }, true, 300, 'talk', { lower: -19, upper: -21 }, 0.028),
   broadcast('fm-97.3', 97.3, linkBudgetDbm(97.3, 25, 20, 9.2), 0.0, { pi: 0x6c12, ps: 'PINE 97', pty: 10 }, true, 40, 'music-hot', { lower: -14.5, upper: -15.5 }, 0.03),
-  broadcast('fm-97.7', 97.7, linkBudgetDbm(97.7, 3, 30, 11.5), 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85, 'music-soft', null, 0.021),
-  broadcast('fm-103.5', 103.5, linkBudgetDbm(103.5, 1, 45, 15), 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot', null, 0.027),
+  broadcast('fm-97.7', 97.7, linkBudgetDbm(97.7, 3, 30, 11.5), 11.3, { pi: 0x6c40, ps: 'RIDGE FM', pty: 5 }, true, 85, 'music-soft', { lower: -20, upper: -19 }, 0.021),
+  broadcast('fm-103.5', 103.5, linkBudgetDbm(103.5, 1, 45, 15), 4.6, { pi: 0x7b07, ps: 'KESTREL', pty: 1 }, true, 130, 'music-hot', { lower: -19.5, upper: -20.5 }, 0.027),
   {
     id: 'pine-ridge-bulletin',
     frequencyHz: 146_550_000,

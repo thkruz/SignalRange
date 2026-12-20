@@ -133,6 +133,47 @@ export function scaleToRms(channels: Float32Array[], target: number): number {
  * and quieter parts are raised; the heavier the drive, the more of the time the modulation sits near the limit.
  * Output magnitude never exceeds ceiling for inputs within +-ceiling.
  */
+export function loudnessFlutter(channels: Float32Array[], rateHz: number, rmsDb: number, knotS: number, seed: number): void {
+  const n = (channels[0] as Float32Array).length;
+  const knots = Math.max(2, Math.round(n / rateHz / knotS));
+  const g = new Float32Array(knots);
+  let a = seed >>> 0 || 1;
+  const rnd = (): number => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let k = 0; k < knots; k++) {
+    g[k] = rmsDb * Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  }
+  const step = n / knots;
+  // The gain is evaluated every BLOCK samples and ramped linearly between (the knots are tens of ms apart, so the
+  // ramp is exact to a small fraction of a dB); a cosine and a power per sample cost a tenth of a build.
+  const BLOCK = 64;
+  const gainAt = (i: number): number => {
+    const x = i / step;
+    const k = Math.floor(x);
+    const w = 0.5 - 0.5 * Math.cos(Math.PI * (x - k));
+
+    return 10 ** (((1 - w) * (g[k % knots] as number) + w * (g[(k + 1) % knots] as number)) / 20);
+  };
+  let lo = gainAt(0);
+  for (let i0 = 0; i0 < n; i0 += BLOCK) {
+    const hi = gainAt(Math.min(n, i0 + BLOCK));
+    const end = Math.min(n, i0 + BLOCK);
+    const slope = (hi - lo) / BLOCK;
+    for (const ch of channels) {
+      for (let i = i0; i < end; i++) {
+        ch[i] = (ch[i] as number) * (lo + slope * (i - i0));
+      }
+    }
+    lo = hi;
+  }
+}
+
 export function softClip(channels: Float32Array[], ceiling: number, drive: number): void {
   if (drive <= 0) return;
   const k = ceiling / Math.tanh(drive);
@@ -211,6 +252,15 @@ export interface ProcessorPreset {
    * deviations that make the averaged spectrum a filled dome (Woodward: the spectrum follows the slow deviation's density).
    */
   hfCeiling?: number;
+  /**
+   * Residual loudness flutter of the programme, dB rms, as Gaussian knots `flutterKnotS` apart on the loop (smooth between
+   * them, wrapped so the loop join stays seamless), applied before the clipper. Compressors never level syllables or beats
+   * fully; real captures (blind trial 7) show the occupied width changing from row to row (relative step 0.08 to 0.21),
+   * where the processed loops changed it slowly (0.04 to 0.12).
+   */
+  flutterDb?: number;
+  flutterKnotS?: number;
+  flutterSeed?: number;
   /** Drive of the HF limiter's soft clip (default 1.5). */
   hfDrive?: number;
 }
@@ -260,6 +310,9 @@ export function processBroadcast(left: Float32Array, right: Float32Array, rateHz
   const channels = right === left ? [left] : [left, right];
   compress(channels, rateHz, preset.compressor);
   scaleToRms(channels, preset.targetRms * ceiling);
+  if (preset.flutterDb !== undefined && preset.flutterDb > 0) {
+    loudnessFlutter(channels, rateHz, preset.flutterDb, preset.flutterKnotS ?? 0.07, preset.flutterSeed ?? 1);
+  }
   if (preset.hfCeiling !== undefined) {
     limitHighBand(channels, rateHz, preset.hfCeiling * ceiling, preset.hfDrive);
   }

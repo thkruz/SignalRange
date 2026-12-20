@@ -120,6 +120,8 @@ export const MEASURED_SPUR_RATE_HZ = 2_000_000;
 export const MEASURED_SPUR_OFFSET_HZ = Math.round((-375_200 * SPUR_REFERENCE_RATE_HZ) / MEASURED_SPUR_RATE_HZ);
 /** Groups of faint lines per MHz (a group holds 1 to 5 lines): about 1.4 lines in 500 kHz. */
 const FAINT_GROUPS_PER_MHZ = 1.4;
+/** Combs of equally spaced faint lines per MHz (sim-tells-7: one of four real empty views held 13 lines 7.3 to 7.8 kHz apart over 175 kHz, 0.9 to 1.3 dB each). */
+const COMBS_PER_MHZ = 0.25;
 export const NEIGHBOUR_RASTER_HZ = 200_000;
 export const NEIGHBOUR_FIRST_HZ = 87_900_000;
 export const NEIGHBOUR_SLOTS = 101;
@@ -174,7 +176,7 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
     // rendering every faint slot cost 2.3 times the render time of an empty channel
     const excessDb = j(15) < 0.03 ? 3 + 7 * j(16) : j(14) < 0.17 ? -1 + 3 * j(17) : -4 + 2.5 * j(17);
     // A faint distant station is the one that fades in and out (blind trial 4: the real empty views showed "faint intermittent
-    // central activity", the simulated one a steady plateau): 3 to 8 dB swings every 8 to 38 s
+    // central activity", the simulated one a steady plateau): 0.5 to 1.5 dB swings every 40 to 160 s (sim-tells-7: the real faint patches moved 0.11 to 0.33 dB rms over a 20 s view, and the 3 to 8 dB swings read as orderly expanding and contracting)
     const weak = excessDb < 4;
     neighbours.push({
       id: `nb-${(f / 1e5).toFixed(0)}`,
@@ -187,8 +189,8 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
       rateB: 1 + (j(5) - 0.5) * 0.06,
       fadeMixPeriodS: 15 + 45 * j(6),
       fadeMixPhase: 2 * Math.PI * j(7),
-      fadeDepthDb: weak ? 3 + 5 * j(13) : 0.5 + 1.5 * j(8),
-      fadePeriodS: weak ? 8 + 30 * j(9) : 20 + 70 * j(9),
+      fadeDepthDb: weak ? 0.5 + 1.0 * j(13) : 0.5 + 1.5 * j(8),
+      fadePeriodS: weak ? 40 + 120 * j(9) : 20 + 70 * j(9),
       fadePhaseRad: 2 * Math.PI * j(10),
       pilotInjection: 0.08 + 0.015 * j(11),
       key: Math.floor(j(12) * 2 ** 31),
@@ -208,7 +210,8 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
     // looks planted. These drift 40 to 300 Hz per second, are 30 to 300 Hz wide, fade in and out over 2 to 6 s (and are
     // seldom steady), and a third of them come with related lines 12.5 to 50 kHz away (a sibling carrier or sidebands).
     const gate = { ...gatePlan(seed, 500 + i, 0.2), edgeS: 2 + 4 * j(8) };
-    const excessDb = 3 + 15 * j(3) ** 1.3;
+    // 3 to 8 dB (sim-tells-7: the strongest line of four real empty views stood 7.1 dB over its local floor; 3 to 18 drew spikes to 9.7)
+    const excessDb = 3 + 5 * j(3) ** 1.3;
     const main: NarrowCarrier = {
       id: `carrier-${f}`,
       frequencyHz: f,
@@ -256,6 +259,19 @@ export function backgroundPlan(seed: number, occupiedHz: readonly number[]): Bac
         faintLines.push({ id: `line-${Math.round(f)}`, frequencyHz: Math.round(f), excessDb: 0.5 + 1.0 * j(10 + m) ** 1.5, wanderPhase: 2 * Math.PI * j(20 + m) });
       }
       f += 4_000 + 21_000 * j(30 + m);
+    }
+  }
+
+  for (let k = 0; k < Math.round(COMBS_PER_MHZ * 21); k++) {
+    const j = (n: number): number => u(800 + k, n);
+    const count = 8 + Math.floor(7 * j(2));
+    const spacing = 7_300 + 500 * j(3);
+    const f0 = 87_700_000 + 21_000_000 * j(1);
+    for (let m = 0; m < count; m++) {
+      const f = Math.round(f0 + m * spacing);
+      if (!occupiedHz.some((o) => Math.abs(o - f) < CARRIER_CLEAR_HZ)) {
+        faintLines.push({ id: `comb-${k}-${m}`, frequencyHz: f, excessDb: 0.8 + 0.5 * j(10 + m), wanderPhase: 2 * Math.PI * j(30 + m) });
+      }
     }
   }
 

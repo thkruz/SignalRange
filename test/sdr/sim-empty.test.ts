@@ -74,15 +74,16 @@ describe('sim-empty: the receiver spur and the faint lines', () => {
   });
 
   it('holds 0 to about 5 faint lines per 500 kHz view, 1.4 on average like the real views, 0.5 to 1.5 dB over the floor', () => {
+    // Combs of 8 to 14 lines (sim-tells-7) are a separate feature and are counted in sim-tells-7.test.ts
     const counts: number[] = [];
     for (let seed = 1; seed < 30; seed++) {
       const plan = backgroundPlan(seed, occupied);
-      for (const l of plan.faintLines) {
+      for (const l of plan.faintLines.filter((x) => !x.id.startsWith('comb-'))) {
         expect(l.excessDb).toBeGreaterThanOrEqual(0.5);
         expect(l.excessDb).toBeLessThanOrEqual(1.5);
       }
       for (let c = 88_000_000; c < 108_000_000; c += 500_000) {
-        counts.push(plan.faintLines.filter((l) => Math.abs(l.frequencyHz - c) < 250_000).length);
+        counts.push(plan.faintLines.filter((l) => !l.id.startsWith('comb-') && Math.abs(l.frequencyHz - c) < 250_000).length);
       }
     }
     expect(mean(counts)).toBeGreaterThan(0.9);

@@ -62,9 +62,13 @@ const FLUTTER_S: Record<ProgrammeFormat, number> = { 'music-hot': 0.35, 'music-s
  * How far a gap takes the programme down. Music and classical gaps are silence (between items and movements); a talk
  * station's pause between segments is not dead air: the processor's AGC releases and lifts room tone, breaths and the bed,
  * so the composite narrows but never collapses to a bare carrier (blind trial 4: 10 percent of the simulated talk rows
- * were under 20 kHz wide, all at gain 0; real stations 0 to 2.5 percent).
+ * were under 20 kHz wide, all at gain 0; real stations 0 to 2.5 percent). Sim-tells-7b: the classical station's gap took 3.6 to
+ * 5.5 s of silence and the swell 12 dB; over 3600 s of its schedule 20 s windows held up to 79 percent of rows with the carrier
+ * more than 6 dB over the plateau (p99 63), the real stations' worst capture 18 percent over 6 dB, 8 over 12, 2 over 20. A
+ * classical station's AGC and room tone also fill a movement break, so the gap takes half the level and the swell is 7 dB deep
+ * (p99 of windows 14 percent over 6 dB, worst 18).
  */
-const GAP_DEPTH: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 1, classical: 1, talk: 0.6 };
+const GAP_DEPTH: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 1, classical: 0.5, talk: 0.6 };
 /** Hot music already varies by 3.7 dB at most, so it keeps its levels. With gain riding the other formats' loudest items sit near full gain, and the processed tracks plus the composite's other parts reach 1.07 of the deviation limit there (measured: 0.985 gave 1.0013). */
 const HEADROOM: Record<ProgrammeFormat, number> = { 'music-hot': 1, 'music-soft': 0.97, classical: 0.97, talk: 1 };
 /**
@@ -117,7 +121,7 @@ function itemIndex(p: ScheduleParams, seed: number, t: number): number {
  * louder (`BREATH_ATTACK_S`) and dies away slowly when it gets quieter (`BREATH_RELEASE_S`), at irregular times.
  * Other formats keep their processors' evenness.
  */
-const BREATH_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0, 'music-soft': 0, classical: 12, talk: 0 };
+const BREATH_DB: Record<ProgrammeFormat, number> = { 'music-hot': 0, 'music-soft': 0, classical: 7, talk: 0 };
 const BREATH_CELL_S = 6;
 const BREATH_ATTACK_S = 0.8;
 const BREATH_RELEASE_S = 2.2;

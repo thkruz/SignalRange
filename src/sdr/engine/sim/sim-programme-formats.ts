@@ -34,8 +34,65 @@ export const FORMAT_PRESETS: Record<ProgrammeFormat, ProcessorPreset> = {
   'music-hot': { compressor: comp(-34, 10, 0.002, 0.12), targetRms: 0.55, clipDrive: 2.6, lookaheadS: 0.0008 },
   'music-soft': { compressor: comp(-28, 4, 0.004, 0.35), targetRms: 0.45, clipDrive: 1.6, lookaheadS: 0.0008 },
   talk: { compressor: comp(-30, 6, 0.003, 0.25), targetRms: 0.38, clipDrive: 1.8, lookaheadS: 0.0008 },
-  classical: { compressor: comp(-26, 3, 0.008, 1.0), targetRms: 0.4, clipDrive: 0.8, lookaheadS: 0.0008 },
+  classical: { compressor: comp(-26, 3, 0.008, 1.0), targetRms: 0.4, clipDrive: 0.5, lookaheadS: 0.0008 },
 };
+
+/**
+ * Residual loudness flutter per format, dB rms (see `ProcessorPreset.flutterDb`). Classical 5 (was 2): its note-to-note dynamics are
+ * the widest and the music synth's own 64 ms level had lag-1 0.72; at 5 dB it is 0.58, which brings the width lag-1 of the
+ * trace down toward the real 0.34 to 0.56.
+ */
+export const FLUTTER_DB: Record<ProgrammeFormat, number> = { 'music-hot': 2.5, 'music-soft': 2.5, talk: 2.0, classical: 5 };
+
+/**
+ * Pauses in the programme per format: [dips per second, mean length s, share of the dips that are deep]. Speech has gaps between
+ * sentences, classical music between phrases and movements, soft music a little; hot music none. Blind trial 7: two of the
+ * four real stations had rows with the carrier alone (centre line 12 to 35 dB over the plateau on 4 to 7 percent of rows,
+ * the 20 dB mark on 2 percent); the simulated ones never fell silent.
+ */
+export const PAUSES: Record<ProgrammeFormat, readonly [number, number, number]> = {
+  'music-hot': [0, 0, 0],
+  'music-soft': [0.05, 0.2, 0.5],
+  talk: [0.3, 0.25, 0.1],
+  classical: [0.08, 0.25, 0.25],
+};
+
+/**
+ * Residual modulation in a deep pause (linear, about -32 dB) and in a shallow one (12 to 18 dB down, drawn per pause). The real talk
+ * stations' rows with the carrier standing 6 dB over the plateau were 7 to 18 percent, 12 dB over 4 to 8, 20 dB over 2: most
+ * pauses are shallow, a few reach silence.
+ */
+const DEEP_PAUSE_GAIN = 0.025;
+const SHALLOW_PAUSE_MIN_DB = 12;
+const SHALLOW_PAUSE_MAX_DB = 18;
+
+/** Multiplies mid and side by a pause envelope (seeded dips with raised-cosine edges, all inside the loop, so the join is unchanged). */
+export function applyPauses(mid: Float32Array, side: Float32Array, rateHz: number, format: ProgrammeFormat, seed: number): void {
+  const [perS, lenS, deep] = PAUSES[format];
+  const n = mid.length;
+  if (perS <= 0 || n === 0) {
+    return;
+  }
+  const edge = Math.round(0.02 * rateHz);
+  const count = Math.round(perS * (n / rateHz));
+  const slot = n / Math.max(1, count);
+  for (let k = 0; k < count; k++) {
+    const u = (j: number): number => unitHash(seed, 70 + k, j);
+    const len = Math.max(2 * edge, Math.round(lenS * rateHz * (0.4 + 1.2 * u(1))));
+    const start = Math.floor(k * slot + u(2) * Math.max(0, slot - len - 2 * edge)) + edge;
+    const floor = u(3) < deep ? DEEP_PAUSE_GAIN : 10 ** (-(SHALLOW_PAUSE_MIN_DB + (SHALLOW_PAUSE_MAX_DB - SHALLOW_PAUSE_MIN_DB) * u(4)) / 20);
+    for (let i = 0; i < len + 2 * edge && start - edge + i < n; i++) {
+      const pos = start - edge + i;
+      if (pos < 0) {
+        continue;
+      }
+      const w = i < edge ? 0.5 - 0.5 * Math.cos((Math.PI * i) / edge) : i >= len + edge ? 0.5 + 0.5 * Math.cos((Math.PI * (i - len - edge)) / edge) : 1;
+      const g = 1 - w * (1 - floor);
+      mid[pos] = (mid[pos] as number) * g;
+      side[pos] = (side[pos] as number) * g;
+    }
+  }
+}
 
 /** Seeded generator (mulberry32). */
 function rng(seed: number): () => number {
@@ -713,5 +770,13 @@ export function buildStationProgramme(format: ProgrammeFormat, speech: Float32Ar
   const lu = upsampleLoop(l, up, trackRate);
   const ru = mono ? lu : upsampleLoop(r, up, trackRate);
 
-  return processBroadcast(lu, ru, trackRate, opts.preset ?? FORMAT_PRESETS[format]);
+  const base = opts.preset ?? FORMAT_PRESETS[format];
+  const out = processBroadcast(lu, ru, trackRate, {
+    ...base,
+    flutterDb: base.flutterDb ?? FLUTTER_DB[format],
+    flutterSeed: base.flutterSeed ?? Math.floor(unitHash(seed, 61, 0) * 2 ** 31),
+  });
+  applyPauses(out.mid, out.side, trackRate, format, seed);
+
+  return out;
 }

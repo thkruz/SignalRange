@@ -288,9 +288,10 @@ describe('interference traces look like signals, not planted lines', () => {
     expect(humps / empties).toBeLessThan(0.13);
   });
 
-  it('faint neighbours fade in and out by several dB', () => {
+  // sim-tells-7: was 3 to 8 dB every 8 to 38 s; blind trial 7's real faint patches moved 0.11 to 0.33 dB rms over 20 s, so the fade is slow and shallow
+  it('faint neighbours fade slowly and shallowly', () => {
     const weak = plans.flatMap((p) => p.neighbours).filter((n) => n.excessDb < 4);
     expect(weak.length).toBeGreaterThan(50);
-    expect(weak.every((n) => n.fadeDepthDb >= 3 && n.fadePeriodS <= 38)).toBe(true);
+    expect(weak.every((n) => n.fadeDepthDb >= 0.5 && n.fadeDepthDb <= 1.5 && n.fadePeriodS >= 40)).toBe(true);
   });
 });

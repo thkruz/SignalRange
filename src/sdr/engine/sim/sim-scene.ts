@@ -124,8 +124,8 @@ const NEIGHBOUR_MULTIPATH_MIN_DB = 4;
  * stationary bin-to-bin unevenness of the floor, 0.09 to 0.22 dB rms (median 0.14) on the real empty views.
  */
 export const TEXTURE_SHARE = 0.055;
-/** Knot spacing of the floor flutter, s (about one waterfall row). */
-export const FLUTTER_KNOT_S = 0.064;
+/** Knot spacing of the floor flutter, s. At 0.064 the 64 ms row means had lag-1 0.51 (probe, 4000 rows); 0.052 gives about 0.33, the middle of the real 0.31 to 0.49. */
+export const FLUTTER_KNOT_S = 0.052;
 /**
  * Rms of the floor flutter knots, dB. The real empty views' floor moves 0.08 to 0.2 dB rms from row to row (median 0.17,
  * lag-1 correlation 0.26 to 0.74); the simulated floor moved 0.04 dB, the statistical spread of 1000 bins alone.
@@ -134,8 +134,8 @@ export const FLOOR_FLUTTER_DB = 0.28;
 /** Chance per knot of a brief broadband lift of 0.6 to 1.2 dB (0 to 2 in 120 rows on the real views). */
 const FLOOR_BURST_CHANCE = 0.006;
 /** Flutter of a weak distant station: fast (one knot per row) and slow (knots every WEAK_FLUTTER_SLOW_S), dB rms. */
-const WEAK_FLUTTER_FAST_DB = 1.0;
-const WEAK_FLUTTER_SLOW_DB = 1.0;
+const WEAK_FLUTTER_FAST_DB = 0.8;
+const WEAK_FLUTTER_SLOW_DB = 0.2;
 const WEAK_FLUTTER_SLOW_S = 0.5;
 /** The weak FM signals spread their power wider than the Gaussian patch they replace; this lift keeps their peak near it. */
 const WEAK_LEVEL_LIFT_DB = 1.5;

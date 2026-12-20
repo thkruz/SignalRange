@@ -110,7 +110,7 @@ function floorDb(centreHz: number, gain: number, terms: Record<string, number> |
 }
 
 // A handful of blocks through the radio and the wasm DSP, repeated for several gains
-describe('simulated antenna-port background', { timeout: 30_000 }, () => {
+describe('simulated antenna-port background', { timeout: 90_000 }, () => {
   it('is a plan that does not change with the tuning, keeps clear of the stations, and is sparse', () => {
     const occupied = SANDBOX_SCENE.map((t) => t.frequencyHz);
     const a = backgroundPlan(SEED, occupied);

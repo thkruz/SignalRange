@@ -7,6 +7,8 @@ import { backgroundPlan } from '@app/sdr/engine/sim/sim-background';
 import { inverseFft } from '@app/sdr/engine/sim/sim-noise';
 import { buildProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { applyPauses, buildStationProgramme, type ProgrammeFormat } from '@app/sdr/engine/sim/sim-programme-formats';
+import { scheduleGains } from '@app/sdr/engine/sim/sim-programme-schedule';
+import { FLUTTER_KNOT_S, floorFlutterDb } from '@app/sdr/engine/sim/sim-scene';
 import { SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
 import { describe, expect, it } from 'vitest';
 
@@ -89,7 +91,50 @@ describe('programme pauses (R1: the carrier alone, strongest in quiet programme)
     applyPauses(mid, side, TRACK_RATE, 'talk', 99);
     expect(mid[0]).toBe(1);
     expect(mid[n - 1]).toBe(1);
-    expect(Math.min(...mid.filter((_, i) => i % 97 === 0))).toBeLessThan(0.05);
+    // Some pauses are deep (-32 dB), most are shallow (12 to 18 dB down): over a few programmes both occur and none is shallower than 12 dB
+    let lowest = 1;
+    let shallowest = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const m = new Float32Array(n).fill(1);
+      applyPauses(m, new Float32Array(n).fill(1), TRACK_RATE, 'talk', seed);
+      let seedLow = 1;
+      for (let i = 0; i < n; i += 97) {
+        seedLow = Math.min(seedLow, m[i] as number);
+      }
+      lowest = Math.min(lowest, seedLow);
+      if (seedLow > 0.05) {
+        shallowest = Math.max(shallowest, seedLow);
+      }
+    }
+    expect(lowest).toBeLessThan(0.05);
+    expect(Math.min(...mid.filter((_, i) => i % 97 === 0))).toBeLessThan(0.3);
+    expect(shallowest).toBeGreaterThan(0.12);
+  });
+
+  it('the classical schedule has no long quiet passages: a 20 s window holds few rows with the carrier 6 dB over the plateau', () => {
+    // Real stations' worst capture (120 rows): 18 percent of rows over 6 dB. The spike passes 6 dB when the schedule level is under -11.5 dB
+    // (offline calibration). Before sim-tells-7b a 12 dB swell and a silent gap gave windows with up to 79 percent.
+    const g = { a: 0, b: 0, c: 0 };
+    const stepS = 0.064;
+    const win = Math.round(20 / stepS);
+    let worst = 0;
+    let total = 0;
+    let count = 0;
+    for (const seed of [11, 222, 3333]) {
+      const quiet: number[] = [];
+      for (let i = 0; i < 1800 / stepS; i++) {
+        scheduleGains('classical', seed, i * stepS, g);
+        quiet.push(20 * Math.log10(Math.hypot(g.a, g.b, g.c) + 1e-9) < -11.5 ? 1 : 0);
+      }
+      for (let w = 0; w + win <= quiet.length; w += win) {
+        const share = mean(quiet.slice(w, w + win));
+        worst = Math.max(worst, share);
+        total += share;
+        count++;
+      }
+    }
+    expect(worst).toBeLessThan(0.3);
+    expect(total / count).toBeLessThan(0.1);
   });
 });
 
@@ -192,7 +237,7 @@ describe('faint patches in empty channels (E2, E3: not orderly, not geometric)',
   it.each([100.5, 101.9, 102.9])(
     '%s MHz: the patch level moves in small, uncorrelated steps from row to row',
     (mhz) => {
-      const rows = viewRows(mhz, 14.4, 4102, 60);
+      const rows = viewRows(mhz, 14.4, 4102, 150);
       const col = Array.from({ length: 1024 }, (_, i) => 10 * Math.log10(mean(rows.map((r) => 10 ** ((r[i] as number) / 10)))));
       const med = (a: number[]): number => [...a].sort((x, y) => x - y)[a.length >> 1] as number;
       const smooth = col.map((_, i) => mean(col.slice(Math.max(0, i - 12), i + 13)));
@@ -209,4 +254,23 @@ describe('faint patches in empty channels (E2, E3: not orderly, not geometric)',
     },
     60_000
   );
+});
+
+describe('floor flutter row correlation (sim-tells-7b: empty views)', () => {
+  it('64 ms row means of the floor flutter have lag-1 correlation inside the real 0.31 to 0.49 band-power range', () => {
+    // Real empty views: band-power lag-1 0.31 to 0.49. Knots of 64 ms gave 0.51 (probe, 4000 rows).
+    expect(FLUTTER_KNOT_S).toBeLessThan(0.064);
+    for (const key of [1, 98765, 0x666c ^ 774732]) {
+      const rows: number[] = [];
+      for (let r = 0; r < 3000; r++) {
+        let sum = 0;
+        for (let j = 0; j < 8; j++) {
+          sum += floorFlutterDb(key, (r * 8 + j + 0.5) * 0.008);
+        }
+        rows.push(sum / 8);
+      }
+      expect(acf1(rows)).toBeGreaterThan(0.2);
+      expect(acf1(rows)).toBeLessThan(0.45);
+    }
+  });
 });

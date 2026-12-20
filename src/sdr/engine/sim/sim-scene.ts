@@ -124,8 +124,8 @@ const NEIGHBOUR_MULTIPATH_MIN_DB = 4;
  * stationary bin-to-bin unevenness of the floor, 0.09 to 0.22 dB rms (median 0.14) on the real empty views.
  */
 export const TEXTURE_SHARE = 0.055;
-/** Knot spacing of the floor flutter, s (about one waterfall row). */
-export const FLUTTER_KNOT_S = 0.064;
+/** Knot spacing of the floor flutter, s. At 0.064 the 64 ms row means had lag-1 0.51 (probe, 4000 rows); 0.052 gives about 0.33, the middle of the real 0.31 to 0.49. */
+export const FLUTTER_KNOT_S = 0.052;
 /**
  * Rms of the floor flutter knots, dB. The real empty views' floor moves 0.08 to 0.2 dB rms from row to row (median 0.17,
  * lag-1 correlation 0.26 to 0.74); the simulated floor moved 0.04 dB, the statistical spread of 1000 bins alone.

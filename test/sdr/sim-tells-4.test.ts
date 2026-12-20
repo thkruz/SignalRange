@@ -100,7 +100,7 @@ describe('classical top (item 1)', { timeout: LIMIT }, () => {
     expect(m.level(40_000, 50_000) - m.level(0, 10_000)).toBeGreaterThan(-6);
   });
 
-  it('a quiet passage still modulates less than a loud one, and the movement gaps stay silent', () => {
+  it('a quiet passage still modulates less than a loud one, and the movement gaps fall at least 14 dB (sim-tells-7b: no longer silent)', () => {
     // Loud and quiet are the programme's own dynamics (each phrase drawn 0.3 to 1.0 before the processor) plus the schedule
     const prog = tracks.programme('classical', true, 'fm-89.3').mid;
     const win = 19_200;
@@ -118,10 +118,10 @@ describe('classical top (item 1)', { timeout: LIMIT }, () => {
       scheduleGains('classical', 89, t, g);
       minSum = Math.min(minSum, g.a + g.b + g.c);
     }
-    expect(minSum).toBeLessThan(0.1);
+    expect(minSum).toBeLessThan(0.2);
   });
 
-  it('the classical gain breathes: every 25 s window of any seed spans 4 dB or more (soften round; before: 0.2 dB of flutter)', () => {
+  it('the classical gain breathes: every 25 s window of any seed spans 3 dB or more (sim-tells-7b swell 7 dB, was 12; soften round; before: 0.2 dB of flutter)', () => {
     const g = { a: 0, b: 0, c: 0 };
     for (const seed of [1, 89, 4242]) {
       for (let w0 = 20; w0 < 400; w0 += 25) {
@@ -133,7 +133,7 @@ describe('classical top (item 1)', { timeout: LIMIT }, () => {
         const inGap = sums.some((v) => v < 0.1);
         if (inGap) continue;
         const spread = 20 * Math.log10(Math.max(...sums) / Math.min(...sums));
-        expect(spread).toBeGreaterThan(4);
+        expect(spread).toBeGreaterThan(3);
       }
     }
   });

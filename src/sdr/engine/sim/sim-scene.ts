@@ -127,10 +127,12 @@ export const TEXTURE_SHARE = 0.055;
 /** Knot spacing of the floor flutter, s. At 0.064 the 64 ms row means had lag-1 0.51 (probe, 4000 rows); 0.052 gives about 0.33, the middle of the real 0.31 to 0.49. */
 export const FLUTTER_KNOT_S = 0.052;
 /**
- * Rms of the floor flutter knots, dB. The real empty views' floor moves 0.08 to 0.2 dB rms from row to row (median 0.17,
- * lag-1 correlation 0.26 to 0.74); the simulated floor moved 0.04 dB, the statistical spread of 1000 bins alone.
+ * Rms of the floor flutter knots, dB. It is one gain term on every bin of the view, so it is the movement that quiet strips
+ * far apart share. The real empty views' strips 150 kHz or more apart correlate 0.04 to 0.23 (mean 0.12) with a whole-view
+ * common component of 0.06 to 0.14 dB rms (sim-tells-8); knots of 0.28 dB gave 0.32 to 0.58 and 0.11 to 0.20 dB, 0.12 gives
+ * 0.07 to 0.15 and 0.06 to 0.10 (offline, 8 renders). The real band-power lag-1 (0.31 to 0.49) is kept by FLUTTER_KNOT_S.
  */
-export const FLOOR_FLUTTER_DB = 0.28;
+export const FLOOR_FLUTTER_DB = 0.12;
 /** Chance per knot of a brief broadband lift of 0.6 to 1.2 dB (0 to 2 in 120 rows on the real views). */
 const FLOOR_BURST_CHANCE = 0.006;
 /** Flutter of a weak distant station: fast (one knot per row) and slow (knots every WEAK_FLUTTER_SLOW_S), dB rms. */

@@ -94,7 +94,7 @@ describe('sim-empty: the receiver spur and the faint lines', () => {
 });
 
 describe('sim-empty: the floor flutter', () => {
-  it('moves the floor about 0.2 dB rms from row to row with lag-1 correlation near 0.5, and lifts it briefly only rarely', () => {
+  it('moves the floor about 0.1 dB rms from row to row with lag-1 correlation near 0.5, and lifts it briefly only rarely', () => {
     // One value per waterfall row: the flutter averaged over a row (64 ms), as the display averages it
     const rows: number[] = [];
     for (let r = 0; r < 4000; r++) {
@@ -104,9 +104,11 @@ describe('sim-empty: the floor flutter', () => {
       }
       rows.push(s / 16);
     }
-    // Real: 0.08 to 0.2 dB rms (median 0.17), lag-1 0.26 to 0.74
-    expect(sd(rows)).toBeGreaterThan(0.15);
-    expect(sd(rows)).toBeLessThan(0.3);
+    // Real: whole-view power 0.06 to 0.14 dB rms apart from rare events, lag-1 0.26 to 0.74. The flutter is one gain term on every bin,
+    // so it is also the shared movement of distant strips (sim-tells-8: real strips 150 kHz apart correlate 0.04 to 0.23, the 0.2 dB
+    // flutter gave 0.32 to 0.58), which is why it was lowered from 0.28 to 0.12 dB knots.
+    expect(sd(rows)).toBeGreaterThan(0.05);
+    expect(sd(rows)).toBeLessThan(0.15);
     expect(corr(rows, 1)).toBeGreaterThan(0.3);
     expect(corr(rows, 1)).toBeLessThan(0.75);
     expect(corr(rows, 4)).toBeLessThan(0.2);

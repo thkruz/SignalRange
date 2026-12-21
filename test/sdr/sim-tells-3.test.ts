@@ -13,7 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const FS = 2_048_000;
 const SEED = 4102;
 const LIMIT = 120_000;
-const TERMS: Record<string, number> = { 'fm-89.3': -12.5, 'fm-96.9': -11.1, 'fm-97.3': -11.03, 'fm-97.7': -10.95, 'fm-103.5': -9.86, 'pine-ridge-bulletin': -0.82 };
+const TERMS: Record<string, number> = { 'fm-89.3': -12.5, 'fm-96.9': -11.1, 'fm-99.1': -11.03, 'fm-101.1': -10.95, 'fm-103.5': -9.86, 'pine-ridge-bulletin': -0.82 };
 
 function clip(): { samples: Float32Array; audioRateHz: number } {
   const rate = 48_000;
@@ -163,9 +163,9 @@ function offDots(rows: number[][]): number {
 
 describe('dense programme texture (no dotted rows)', { timeout: LIMIT }, () => {
   it('the hot-music stations show no rows of isolated dots inside the station', () => {
-    // Before this round (headless, with a 9 dB floor): 103.5 1.38, 97.3 0.72 dots per row; after 0.05 and 0.14 there.
+    // Before this round (headless, with a 9 dB floor): 103.5 1.38, 99.1 0.72 dots per row; after 0.05 and 0.14 there.
     // Without noise more dots stand out, so the bound is looser than the real range: 0.5 per row
-    for (const id of ['fm-103.5', 'fm-97.3']) {
+    for (const id of ['fm-103.5', 'fm-99.1']) {
       const rows = stationRows(id, 4, 10);
       expect(offDots(rows), id).toBeLessThan(0.5);
     }

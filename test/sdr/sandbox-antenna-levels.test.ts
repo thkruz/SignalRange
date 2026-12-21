@@ -12,11 +12,11 @@ import { baseConfig, baseConnections, baseDevices, harness } from '../ham/manage
 
 afterEach(() => HamStationManager.destroy());
 
-const FM_97 = 'fm-97.3';
-const FM_97B = 'fm-97.7';
+const FM_97 = 'fm-99.1';
+const FM_97B = 'fm-101.1';
 const BULLETIN = 'pine-ridge-bulletin';
 /** What the default bench delivers to the receiver port from the link budget of sandbox-scene.ts (stored level plus the bench term), dBm. */
-const LEGACY_DBM: Record<string, number> = { 'fm-89.3': -46.4, 'fm-96.9': -48.6, 'fm-97.3': -44.4, 'fm-97.7': -59.5, 'fm-103.5': -70.7, [BULLETIN]: -78 };
+const LEGACY_DBM: Record<string, number> = { 'fm-89.3': -46.4, 'fm-96.9': -48.6, 'fm-99.1': -44.4, 'fm-101.1': -59.5, 'fm-103.5': -70.7, [BULLETIN]: -78 };
 const geo = (id: string): StationGeometry => {
   const s = SANDBOX_SCENE.find((v) => v.id === id);
   if (!s) throw new Error(id);
@@ -24,7 +24,7 @@ const geo = (id: string): StationGeometry => {
   return { id, frequencyHz: s.frequencyHz, bearing: s.bearing, polarization: s.polarization };
 };
 const RATE = 240_000;
-const CENTRE = 97_300_000;
+const CENTRE = 99_100_000;
 const tracks = (() => {
   const x = new Float32Array(48_000 * 3);
   for (let i = 0; i < x.length; i++) x[i] = 0.5 * Math.sin((2 * Math.PI * 440 * i) / 48_000);
@@ -54,7 +54,7 @@ const terms = (h: ReturnType<typeof harness>, ids = ALL) => antennaLevels(h.m, '
 describe('station levels from the bench antenna', () => {
   it('(a) the stored levels are the link-budget levels (table pinned)', () => {
     // Link budget of blind trial 3 (sandbox-scene.ts): ERP, distance, free-space loss and excess loss per station
-    const stored: Record<string, number> = { 'fm-89.3': -33.9, 'fm-96.9': -37.5, 'fm-97.3': -33.4, 'fm-97.7': -48.5, 'fm-103.5': -60.8, [BULLETIN]: -77.2 };
+    const stored: Record<string, number> = { 'fm-89.3': -33.9, 'fm-96.9': -37.5, 'fm-99.1': -33.6, 'fm-101.1': -48.8, 'fm-103.5': -60.8, [BULLETIN]: -77.2 };
     for (const s of SANDBOX_SCENE) expect(s.levelDbm, s.id).toBe(stored[s.id]);
   });
 
@@ -68,7 +68,7 @@ describe('station levels from the bench antenna', () => {
   });
 
   it('(b) turning a horizontal dipole end-on to a station drops it by the pattern null; a station 45 degrees off it does not move', () => {
-    // Broadside on 97.3 (az 40) first, then end-on (axis points at it)
+    // Broadside on 99.1 (az 40) first, then end-on (axis points at it)
     const broad = terms(dipoleBench({ azDeg: 40 }));
     const end = terms(dipoleBench({ azDeg: 130 }));
     const drop = (broad[FM_97] as number) - (end[FM_97] as number);
@@ -76,7 +76,7 @@ describe('station levels from the bench antenna', () => {
     // axis geometry is not modelled, so the drop is the pattern's own null depth
     expect(drop).toBeGreaterThan(25);
     expect(drop).toBeLessThan(40);
-    // 97.7 is at az 85, 45 degrees from 97.3: the angle between its bearing and the dipole axis is 45 degrees for both settings
+    // 101.1 is at az 85, 45 degrees from 99.1: the angle between its bearing and the dipole axis is 45 degrees for both settings
     expect(Math.abs((broad[FM_97B] as number) - (end[FM_97B] as number))).toBeLessThan(1);
   });
 

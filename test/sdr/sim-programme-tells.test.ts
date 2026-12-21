@@ -134,7 +134,7 @@ describe('processors by station (tell 3)', () => {
     const skirts = [...shapes.values()].map((s) => s.skirt);
     expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(5);
     // the two stations of the same format no longer share a profile
-    const a = shapes.get('fm-97.3');
+    const a = shapes.get('fm-99.1');
     const b = shapes.get('fm-103.5');
     expect(Math.abs((a?.skirt ?? 0) - (b?.skirt ?? 0)) + Math.abs((a?.edge ?? 0) - (b?.edge ?? 0))).toBeGreaterThan(1.5);
     expect(new Set(skirts.map((s) => Math.round(s))).size).toBeGreaterThanOrEqual(3);
@@ -227,7 +227,7 @@ describe('programme schedule (tells 4 and 5)', () => {
       expect(p.alt?.mid.length).not.toBe(p.mid.length);
       expect(p.scheduleSeed).toBeDefined();
     }
-    expect(tracks.programme('music-hot', true, 'fm-97.3').mid).not.toEqual(tracks.programme('music-hot', true, 'fm-103.5').mid);
+    expect(tracks.programme('music-hot', true, 'fm-99.1').mid).not.toEqual(tracks.programme('music-hot', true, 'fm-103.5').mid);
   });
 });
 

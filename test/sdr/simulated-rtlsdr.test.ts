@@ -195,8 +195,8 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
   });
 
   it('shows a station in the engine spectrum at its frequency (plus its seeded offset) and at the level the front end predicts', () => {
-    const { tx, tells } = station('fm-97.3');
-    const centre = 97.5e6;
+    const { tx, tells } = station('fm-99.1');
+    const centre = 99.3e6;
     // Level prediction is a link-budget check: the channel (multipath) fades the carrier on purpose, so it is off here
     const src = radio(centre, 8.7, true, false);
     const { spectra, stats } = throughEngine(src, 12, tx.frequencyHz);
@@ -221,13 +221,13 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
   });
 
   it('moves a station and the noise floor with the tuner gain step as the front end predicts', () => {
-    const { tx } = station('fm-97.3');
-    const centre = 97.5e6;
+    const { tx } = station('fm-99.1');
+    const centre = 99.3e6;
     const measure = (gain: number) => {
       const src = radio(centre, gain);
       const { stats, spectra } = throughEngine(src, 10, tx.frequencyHz);
       const s = spectra[spectra.length - 1].dbfs;
-      // Median of a quiet stretch 450 to 650 kHz above the centre (above the 97.7 MHz station) as the floor
+      // Median of a quiet stretch 450 to 650 kHz above the centre (the next station, 101.1 MHz, is 1.8 MHz above the strongest) as the floor
       const a = binOf(centre + 450e3, centre, s.length);
       const b = binOf(centre + 650e3, centre, s.length);
       const quiet = Array.from(s.slice(a, b)).sort((x, y) => x - y);
@@ -246,7 +246,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
   });
 
   it('clips at high gain on the strongest station, and not at the default gain', () => {
-    const centre = 97.5e6;
+    const centre = 99.3e6;
     const rails = (gain: number): number => {
       const src = radio(centre, gain);
       src.renderBlock();
@@ -254,7 +254,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
 
       return src.lastRailBytes / (2 * SAMPLES);
     };
-    // The strongest station (97.3 MHz) now reads about -17.5 dBFS at label 3.7, as the strongest real station of the trial did, so the
+    // The strongest station (99.1 MHz) now reads about -17.5 dBFS at label 3.7, as the strongest real station of the trial did, so the
     // overload starts higher up the gain scale than label 19.7 (it was at 33.8 before the link budget of the sandbox was rebalanced)
     expect(rails(3.7)).toBeLessThan(1e-4);
     expect(rails(19.7)).toBeGreaterThan(0.001);
@@ -263,7 +263,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
   });
 
   it('reads the strongest sandbox station near -15 dBFS at label 3.7, within 3 dB of the strongest real station of blind trial 3 (-17.7)', () => {
-    const { tx } = station('fm-97.3');
+    const { tx } = station('fm-99.1');
     const src = radio(97.5e6, 3.7);
     // Level of the carrier before clipping, from rftk's anchor and gain table (measured -15.0 dBFS here; the real station read -17.7)
     expect(src.frontend.dbfsOf(tx.levelDbm)).toBeGreaterThan(-20);
@@ -335,7 +335,7 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
   });
 
   it('reports its compute per block (the real-time bound is checked in the browser run, not on a shared test machine)', () => {
-    const src = radio(97.7e6);
+    const src = radio(101.1e6);
     for (let i = 0; i < 8; i++) {
       src.renderBlock();
     }

@@ -60,7 +60,7 @@ describe('programmes built off the stream (item 7)', () => {
       throw new Error('builder failed');
     });
     worker.flush(); // init
-    const tx = SANDBOX_SCENE.find((t) => t.programme && Math.abs(t.frequencyHz - 97.3e6) < 1e3) ?? SANDBOX_SCENE.find((t) => t.programme);
+    const tx = SANDBOX_SCENE.find((t) => t.programme && Math.abs(t.frequencyHz - 99.1e6) < 1e3) ?? SANDBOX_SCENE.find((t) => t.programme);
     expect(tx).toBeDefined();
     const sr = new SceneRenderer([tx!], tracks, 4102, { deferBuild: true });
     sr.prepare(FS);
@@ -153,7 +153,7 @@ const rmsDeviationHz = (x: Float32Array, fs: number): number => {
 };
 
 describe('stand-in programme until the built one arrives (sim-tells-6 finish)', () => {
-  const tx = SANDBOX_SCENE.find((t) => t.programme && Math.abs(t.frequencyHz - 97.3e6) < 1e3)!;
+  const tx = SANDBOX_SCENE.find((t) => t.programme && Math.abs(t.frequencyHz - 99.1e6) < 1e3)!;
   const blocks = (sr: SceneRenderer, from: number, count: number): Float32Array => {
     const all = new Float32Array(2 * N * count);
     for (let k = 0; k < count; k++) {
@@ -236,7 +236,7 @@ describe('the stream while a programme builds (sim-tells-6 finish)', () => {
     const silent: BuilderWorkerLike = { postMessage: () => undefined, onmessage: null, onerror: null, terminate: () => undefined };
     const builder = new ProgrammeBuilderClient(silent, tracks, clip, BULLETIN_PERIOD_S, () => undefined);
     const src = new SimulatedRtlsdrSource({
-      centerFrequencyHz: 97.3e6,
+      centerFrequencyHz: 99.1e6,
       sampleRateHz: FS,
       tunerGainDb: 8.7,
       transferBytes: 2 * N,

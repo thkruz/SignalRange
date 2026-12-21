@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const FS = 2_048_000;
 const SEED = 4102;
 const N = 131_072;
-const TERMS: Record<string, number> = { 'fm-89.3': -12.5, 'fm-96.9': -11.1, 'fm-97.3': -11.03, 'fm-97.7': -10.95, 'fm-103.5': -9.86, 'pine-ridge-bulletin': -0.82 };
+const TERMS: Record<string, number> = { 'fm-89.3': -12.5, 'fm-96.9': -11.1, 'fm-99.1': -11.03, 'fm-101.1': -10.95, 'fm-103.5': -9.86, 'pine-ridge-bulletin': -0.82 };
 const LIMIT = 120_000;
 
 function clip(): { samples: Float32Array; audioRateHz: number } {
@@ -164,7 +164,7 @@ const smooth = (a: Float64Array, w: number): Float64Array => {
 
 describe('programme position per session', { timeout: LIMIT }, () => {
   const block = (session: number, centre: number, start: number): Float32Array => {
-    const { r } = renderer('fm-97.3', { session, multipath: false });
+    const { r } = renderer('fm-99.1', { session, multipath: false });
     const x = new Float32Array(2 * N);
     r.render(x, N, start, centre, FS);
 
@@ -172,7 +172,7 @@ describe('programme position per session', { timeout: LIMIT }, () => {
   };
 
   it('differs between sessions, repeats within one, and continues across a retune', () => {
-    const { carrierHz } = renderer('fm-97.3', {});
+    const { carrierHz } = renderer('fm-99.1', {});
     const c1 = Math.round(carrierHz);
     const start = 40 * N;
     const a = block(1111, c1, start);
@@ -227,7 +227,7 @@ describe('irregular modulation', { timeout: LIMIT }, () => {
   };
 
   it('has no metronomic autocorrelation peak in the band power of a hot, a soft and a classical station', () => {
-    for (const id of ['fm-97.3', 'fm-96.9', 'fm-89.3']) {
+    for (const id of ['fm-99.1', 'fm-96.9', 'fm-89.3']) {
       const { peak, sd } = strongestPeak(id, 300);
       // Real stations: no peak above 0.51 at lags up to 40 (0.24 and below for most); the previous build had 0.75 at lag 40
       expect(peak, id).toBeLessThan(0.45);
@@ -417,8 +417,8 @@ describe('neighbours, carriers and spurs', { timeout: LIMIT }, () => {
 
 describe('audio under multipath', { timeout: LIMIT }, () => {
   it('stays intelligible: the demodulated audio of a multipath station follows the direct one, and the deviation stays inside 75 kHz', () => {
-    const a = renderer('fm-97.3', { session: 5, multipath: false });
-    const b = renderer('fm-97.3', { session: 5, multipath: true });
+    const a = renderer('fm-99.1', { session: 5, multipath: false });
+    const b = renderer('fm-99.1', { session: 5, multipath: true });
     const centre = Math.round(a.carrierHz);
     const xa = new Float32Array(2 * N);
     const xb = new Float32Array(2 * N);

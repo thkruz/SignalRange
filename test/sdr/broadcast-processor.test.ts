@@ -193,7 +193,7 @@ describe('broadcast stations', () => {
   });
 
   it('a music station sits near full deviation, carries L-R on 23 to 53 kHz, and does not go over 75 kHz', () => {
-    const { dev, band } = demod('fm-97.3', 12);
+    const { dev, band } = demod('fm-99.1', 12);
     expect(fractionOver(dev, 0.5)).toBeGreaterThan(0.3);
     expect(fractionOver(dev, 1.02)).toBeLessThan(0.0005);
     const total = band(0, 100_000);
@@ -204,7 +204,7 @@ describe('broadcast stations', () => {
   it('a classical-like station is not pinned to the limit (it was: modulates less than half as often as hot music)', () => {
     // Sim tells 4: the real classical-like station in blind trial 4 (picture 12) was as wide as the hot ones (235 kHz occupied),
     // and a classical top drawn as a narrow triangle was the tell. Its quiet passages come from the programme, not a low limiter.
-    const hot = demod('fm-97.3', 8).dev;
+    const hot = demod('fm-99.1', 8).dev;
     const classical = demod('fm-89.3', 8).dev;
     expect(fractionOver(hot, 0.5)).toBeGreaterThan(0.2);
     expect(fractionOver(classical, 0.5)).toBeLessThan(0.6);

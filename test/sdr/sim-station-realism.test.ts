@@ -99,7 +99,7 @@ const db = (v: number): number => 10 * Math.log10(v);
 
 describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
   it('sits 129 to 198 kHz either side of the carrier at the seeded level, flat, and nowhere else', () => {
-    const id = 'fm-97.3';
+    const id = 'fm-99.1';
     const t = tx(id);
     expect(t.digitalSidebands).toBe(true);
     const withPed = renderStation(t, 4);
@@ -122,7 +122,7 @@ describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
     expect(lower).toBeLessThan(lowerDbc + 1);
     expect(upper).toBeGreaterThan(upperDbc - 1);
     expect(upper).toBeLessThan(upperDbc + 1);
-    // Real stations sit about 15.6 to 20.4 dBc per band at the trial; 97.3 MHz is the elevated-power station of the scene (-14.5 and -15.5 dBc)
+    // Real stations sit about 15.6 to 20.4 dBc per band at the trial; 99.1 MHz is the elevated-power station of the scene (-14.5 and -15.5 dBc)
     for (const v of [lower, upper]) {
       expect(v).toBeGreaterThan(-25);
       expect(v).toBeLessThan(-13.5);
@@ -144,7 +144,7 @@ describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
   it('is on every station (sim-tells-8: all eight real stations had both blocks) and the switch still works', () => {
     const on = SANDBOX_SCENE.filter((t) => t.kind !== 'nfm' && t.digitalSidebands).map((t) => t.id);
     expect(on.length).toBe(SANDBOX_SCENE.filter((t) => t.kind !== 'nfm').length);
-    const t = { ...tx('fm-97.7'), digitalSidebands: false };
+    const t = { ...tx('fm-101.1'), digitalSidebands: false };
     const a = renderStation(t, 2);
     const b = renderStation({ ...t, digitalSidebands: true }, 2);
     const psdA = welch(a.x);
@@ -153,7 +153,7 @@ describe('digital sideband look-alike pedestal', { timeout: 60_000 }, () => {
   });
 
   it('gives identical blocks for the same seed, and a loop that joins (the loop length is a power of two)', () => {
-    const t = tx('fm-97.3');
+    const t = tx('fm-99.1');
     const a = renderStation(t, 2);
     const b = renderStation(t, 2);
     expect(Buffer.compare(Buffer.from(a.x.buffer), Buffer.from(b.x.buffer))).toBe(0);
@@ -178,7 +178,7 @@ describe('pilot level, deviation, hiss, names and programme starts', { timeout: 
   });
 
   it('measures the pilot in the demodulated block at the seeded level', () => {
-    const id = 'fm-97.7';
+    const id = 'fm-101.1';
     const t = tx(id);
     const { x, carrierHz, centreHz } = renderStation(t, 4);
     const fm = demodulate(x);

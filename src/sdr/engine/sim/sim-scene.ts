@@ -104,6 +104,8 @@ export interface VirtualTransmitter {
   rds?: { station: RdsStation; injection: number };
   /** Level of the digital sideband blocks, dBc per block (lower, upper), overriding the seeded tells. Absent: the tells' values. */
   sidebandDbc?: { lower: number; upper: number };
+  /** Inner edge of the digital sideband blocks, Hz (service mode: 129.4 kHz main, 122.5, 115.6 or 101.5 extended). Absent: seeded per station. */
+  sidebandInnerEdgeHz?: number;
 }
 
 /** Neighbours weaker than this excess over the floor (dB) are not rendered; weaker than the second skip the multipath channel. */
@@ -422,8 +424,10 @@ function cachedLoop(key: string, make: () => Float32Array): Float32Array {
 }
 const cachedHiss = (seed: number, index: number): Float32Array => cachedLoop(`hiss ${seed} ${index}`, () => hissLoop(WFM_TRACK_RATE_HZ, hash32(seed, index, 51)));
 const cachedMultiplex = (seed: number, index: number): Float32Array => cachedLoop(`mpx ${seed} ${index}`, () => multiplexLoop(WFM_TRACK_RATE_HZ, hash32(seed, index, 53)));
-const cachedSideband = (seed: number, index: number, rateHz: number, lowerDbc: number, upperDbc: number): Float32Array =>
-  cachedLoop(`sb ${seed} ${index} ${rateHz} ${lowerDbc} ${upperDbc}`, () => digitalSidebandLoop(rateHz, hash32(seed, index, 52), lowerDbc, upperDbc));
+const cachedSideband = (seed: number, index: number, rateHz: number, lowerDbc: number, upperDbc: number, innerEdgeHz?: number): Float32Array =>
+  cachedLoop(`sb ${seed} ${index} ${rateHz} ${lowerDbc} ${upperDbc} ${innerEdgeHz ?? ''}`, () =>
+    digitalSidebandLoop(rateHz, hash32(seed, index, 52), lowerDbc, upperDbc, innerEdgeHz)
+  );
 
 /** A session moves each station's programme position by up to this far, s (four hours: longer than any loop or schedule period, so sessions never line up). */
 const SESSION_SPAN_S = 14_400;
@@ -1105,7 +1109,14 @@ export class SceneRenderer {
   private sidebandLoop_(st: StationState, index: number, rateHz: number): Float32Array {
     let loop = st.sidebands.get(rateHz);
     if (!loop) {
-      loop = cachedSideband(this.seed_, index, rateHz, st.tx.sidebandDbc?.lower ?? st.tells.sidebandLowerDbc, st.tx.sidebandDbc?.upper ?? st.tells.sidebandUpperDbc);
+      loop = cachedSideband(
+        this.seed_,
+        index,
+        rateHz,
+        st.tx.sidebandDbc?.lower ?? st.tells.sidebandLowerDbc,
+        st.tx.sidebandDbc?.upper ?? st.tells.sidebandUpperDbc,
+        st.tx.sidebandInnerEdgeHz
+      );
       st.sidebands.set(rateHz, loop);
     }
 

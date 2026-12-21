@@ -7,7 +7,7 @@ import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulat
 
 /**
  * Riley's Backyard (ham-sdr-sandbox): handling the antenna. The adjustable dipole is on the shelf and turns by its antenna
- * panel (97.3 MHz bears 40 degrees: the meter is read broadside and end-on); the dual-band Yagi is aimed at the 146.55 MHz
+ * panel (99.1 MHz bears 40 degrees: the meter is read broadside and end-on); the dual-band Yagi is aimed at the 146.55 MHz
  * bulletin (bearing 120 degrees); the rubber duck cannot be put on the UHF jumper and the bench says why.
  * SANDBOX_UX_SHOTS=<dir> saves screenshots (audit use).
  */
@@ -105,10 +105,10 @@ const turnTo = async (page: Page, dev: string, field: string, deg: number): Prom
   await expect(input).toHaveValue(String(deg));
 };
 
-test('the adjustable dipole is on the shelf, wired by hand, and turning it changes the 97.3 MHz station by more than 10 dB', async ({ page }) => {
+test('the adjustable dipole is on the shelf, wired by hand, and turning it changes the 99.1 MHz station by more than 10 dB', async ({ page }) => {
   test.setTimeout(170000);
   await start(page);
-  await runSdrAt(page, '97.3');
+  await runSdrAt(page, '99.1');
   const dipole = await addPart(page, 'dipole', await benchPoint(page, 0.62, 0.55));
   // Move the jumper's far plug from the vertical to the dipole's jack
   await moveJumperTo(page, dipole);
@@ -121,7 +121,7 @@ test('the adjustable dipole is on the shelf, wired by hand, and turning it chang
   const endOn = await panelMeter(page, dipole);
   await shot(page, '5-dipole-end-on');
   // biome-ignore lint/suspicious/noConsole: figures for the result report
-  console.log(`dipole 97.3 MHz meter: broadside ${broadside} dBFS, end-on ${endOn} dBFS`);
+  console.log(`dipole 99.1 MHz meter: broadside ${broadside} dBFS, end-on ${endOn} dBFS`);
   expect(broadside - endOn, `broadside ${broadside}, end-on ${endOn} dBFS`).toBeGreaterThan(10);
 });
 

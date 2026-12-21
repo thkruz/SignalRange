@@ -162,7 +162,7 @@ describe('talk pauses (item 2)', { timeout: LIMIT }, () => {
 
 describe('weak music stations (item 3)', { timeout: LIMIT }, () => {
   it('the soft and the second hot station fill their top: 30 to 40 kHz out within 6 dB of the centre', () => {
-    for (const id of ['fm-97.7', 'fm-103.5']) {
+    for (const id of ['fm-101.1', 'fm-103.5']) {
       const m = measure(id, 8, 40 * N);
       expect(m.level(30_000, 40_000) - m.level(0, 10_000), id).toBeGreaterThan(-6);
     }

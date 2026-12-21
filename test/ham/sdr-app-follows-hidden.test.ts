@@ -2,7 +2,7 @@
  * @file sdr-app-follows-hidden - the radio follows the SDR program's tuning while the program is not on screen.
  * The spectrum panel passes the tuning to the engine only on the frames it paints, and it paints nothing while the
  * learner is at the bench. A tune made just before leaving the program stayed on the old frequency (an e2e spec saw the
- * receiver on 146.55 MHz NFM with the program showing 97.3 MHz), so the program's own updates pass it on as well.
+ * receiver on 146.55 MHz NFM with the program showing 99.1 MHz), so the program's own updates pass it on as well.
  */
 
 import { EventBus } from '@app/events/event-bus';

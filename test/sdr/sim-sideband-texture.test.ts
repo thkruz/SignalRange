@@ -139,7 +139,7 @@ function corr(a0: number[], b0: number[]): number {
 
 describe('digital sideband texture', { timeout: 30_000 }, () => {
   it('has no row that repeats an earlier row (the old loop repeated every fourth block, correlation 0.97)', () => {
-    const blocks = render('fm-97.3', 9);
+    const blocks = render('fm-99.1', 9);
     for (const w of [0, 20_480, 61_440]) {
       const rows = blocks.map((b) => row(b, w));
       const all: number[] = [];
@@ -170,8 +170,8 @@ describe('digital sideband texture', { timeout: 30_000 }, () => {
   });
 
   it('gives the same samples whatever the block size', () => {
-    const a = render('fm-97.3', 2, BLOCK);
-    const b = render('fm-97.3', 4, BLOCK / 2);
+    const a = render('fm-99.1', 2, BLOCK);
+    const b = render('fm-99.1', 4, BLOCK / 2);
     const whole = new Float32Array(4 * BLOCK);
     whole.set(a[0] as Float32Array, 0);
     whole.set(a[1] as Float32Array, 2 * BLOCK);

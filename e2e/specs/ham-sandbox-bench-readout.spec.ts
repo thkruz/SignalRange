@@ -61,15 +61,15 @@ test('the bench laptop shows the running SDR program, and clicking it opens the 
   await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-state', 'running', { timeout: 30000 });
   await page.getByTestId('ham-sdr-sdr-audio-start').click();
   await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-audio-state', 'playing', { timeout: 20000 });
-  await page.getByTestId('ham-sdr-sdr-freq-input').fill('97.3');
+  await page.getByTestId('ham-sdr-sdr-freq-input').fill('99.1');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();
-  await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '97.3');
+  await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '99.1');
   await page.waitForTimeout(1500);
 
   await openTab(page, 'ham-station');
   await backToBench(page);
   await expect(screen).toHaveAttribute('data-live', 'on', { timeout: 10000 });
-  await expect(page.getByTestId('ham-bench-live-freq')).toHaveText('97.300 MHz');
+  await expect(page.getByTestId('ham-bench-live-freq')).toHaveText('99.100 MHz');
   await expect(page.getByTestId('ham-bench-live-meter')).toContainText('dBFS');
   await expect.poll(() => benchLevel(page), { timeout: 10000 }).not.toBeNull();
   const points = await page.getByTestId('ham-bench-live-trace').getAttribute('points');

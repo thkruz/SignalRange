@@ -70,34 +70,34 @@ test('the sandbox receives from the simulated RTL-SDR Blog V3 when no radio is c
   await page.getByTestId('ham-sdr-sdr-span-1000000').click();
   const empty = await channelDbfs(page);
   const levels: Record<string, number> = {};
-  for (const mhz of ['96.9', '97.3', '97.7']) {
+  for (const mhz of ['96.9', '99.1', '101.1']) {
     await tune(page, mhz);
     levels[mhz] = await channelDbfs(page);
     expect(levels[mhz], `${mhz} MHz against the empty channel (${empty} dBFS)`).toBeGreaterThan(empty + 4);
   }
-  // Different strengths, strongest at 97.3 MHz
-  expect(levels['97.3']).toBeGreaterThan(levels['96.9']);
-  expect(levels['96.9']).toBeGreaterThan(levels['97.7']);
-  await tune(page, '97.3');
+  // Different strengths, strongest at 99.1 MHz
+  expect(levels['99.1']).toBeGreaterThan(levels['96.9']);
+  expect(levels['96.9']).toBeGreaterThan(levels['101.1']);
+  await tune(page, '99.1');
   await page.getByTestId('ham-sdr-sdr-centre').click();
   await page.waitForTimeout(1500);
   await shot(page, '01-fm-band-1mhz');
 
   // One station zoomed in, and its audio from the engine after a user gesture
-  await tune(page, '97.3');
+  await tune(page, '99.1');
   await page.getByTestId('ham-sdr-sdr-span-250000').click();
   await expect(engine).toHaveAttribute('data-channel', 'wfm', { timeout: 15000 });
   await page.waitForTimeout(1000);
   const onStation = await measureWorkletOutput(page, 4000);
   expect(onStation.contextState).toBe('running');
-  expect(onStation.rmsDbfs, 'worklet output level on 97.3 MHz').toBeGreaterThan(-45);
-  await shot(page, '02-station-97.3-zoomed');
+  expect(onStation.rmsDbfs, 'worklet output level on 99.1 MHz').toBeGreaterThan(-45);
+  await shot(page, '02-station-99.1-zoomed');
 
   // Low gain: the stations fall towards the converter's own noise
   const gain = page.getByTestId('ham-engine-tuner-gain');
   await gain.selectOption('0');
   const low = await channelDbfs(page);
-  expect(low, 'channel power at 0 dB tuner gain against the default 8.7 dB').toBeLessThan(levels['97.3'] - 10);
+  expect(low, 'channel power at 0 dB tuner gain against the default 8.7 dB').toBeLessThan(levels['99.1'] - 10);
   await expect(engine).toHaveAttribute('data-overload', 'false');
   await page.getByTestId('ham-sdr-sdr-span-1000000').click();
   await gain.scrollIntoViewIfNeeded();
@@ -114,7 +114,7 @@ test('the sandbox receives from the simulated RTL-SDR Blog V3 when no radio is c
     `sim-v3 e2e: empty ${empty} dBFS, levels ${JSON.stringify(levels)}, low-gain ${low} dBFS, full-scale ${await engine.getAttribute('data-full-scale-pct')}%, audio ${onStation.rmsDbfs.toFixed(1)} dBFS, cost ${await engine.getAttribute('data-cost')}, sim ${await engine.getAttribute('data-sim-cost')}`
   );
 
-  // Back to a gain the strongest station fits (19.7 dB overloads on 97.3 MHz, as a real local does), and the warning clears
+  // Back to a gain the strongest station fits (19.7 dB overloads on 99.1 MHz, as a real local does), and the warning clears
   await gain.selectOption('8.7');
   await expect(engine).toHaveAttribute('data-overload', 'false', { timeout: 15000 });
 });

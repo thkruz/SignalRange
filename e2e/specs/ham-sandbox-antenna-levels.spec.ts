@@ -6,7 +6,7 @@ import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulat
 
 /**
  * Riley's Backyard (ham-sdr-sandbox): the bench's antenna, feed line and connections set the level of every station the SDR
- * program shows. The signal meter on 97.3 MHz is read, the feed line at the bench is made 60 m long, then the jumper is
+ * program shows. The signal meter on 99.1 MHz is read, the feed line at the bench is made 60 m long, then the jumper is
  * pulled off the adapter, each through the real bench (a tag, a mouse drag), and the meter must fall each time.
  * SANDBOX_ANTENNA_SHOTS=<dir> saves the screenshots of the walk-through (audit use).
  */
@@ -71,9 +71,9 @@ test('changing the antenna feed at the bench changes the level of a station in t
   // The receiver channel (and its power reading) runs once the learner starts audio
   await page.getByTestId('ham-sdr-sdr-audio-start').click();
   await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-audio-state', 'playing', { timeout: 20000 });
-  await page.getByTestId('ham-sdr-sdr-freq-input').fill('97.3');
+  await page.getByTestId('ham-sdr-sdr-freq-input').fill('99.1');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();
-  await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '97.3');
+  await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '99.1');
   // The strongest station now overloads the converter at 19.7 dB (real locals do too), so read at 8.7 dB
   await page.getByTestId('ham-engine-tuner-gain').selectOption('8.7');
   // The gain change restarts the source; the meter is blank until its first block
@@ -109,5 +109,5 @@ test('changing the antenna feed at the bench changes the level of a station in t
   expect(open, `jumper off: ${longLine} to ${open} dBFS`).toBeLessThan(base - 6);
   expect(open).toBeLessThan(longLine);
   // biome-ignore lint/suspicious/noConsole: figures for the result report
-  console.log(`antenna-levels 97.3 MHz meter: default ${base} dBFS, 60 m feed ${longLine} dBFS, jumper off ${open} dBFS`);
+  console.log(`antenna-levels 99.1 MHz meter: default ${base} dBFS, 60 m feed ${longLine} dBFS, jumper off ${open} dBFS`);
 });

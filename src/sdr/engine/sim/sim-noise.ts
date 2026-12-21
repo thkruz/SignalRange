@@ -141,7 +141,7 @@ export function inverseFft(re: Float64Array, im: Float64Array): void {
  * look-alike around a carrier at 0 Hz of unit amplitude: noise-like and flat from 110 to 190 kHz each side, with the
  * power in the upper band `upperDbc` and in the lower band `lowerDbc` relative to the carrier.
  */
-export function digitalSidebandLoop(rateHz: number, seed: number, lowerDbc: number, upperDbc: number): Float32Array {
+export function digitalSidebandLoop(rateHz: number, seed: number, lowerDbc: number, upperDbc: number, innerEdgeHz?: number): Float32Array {
   const n = DIGITAL_SIDEBAND_LOOP_LENGTH;
   const rand = seededRandom(seed);
   const re = new Float64Array(n);
@@ -151,7 +151,8 @@ export function digitalSidebandLoop(rateHz: number, seed: number, lowerDbc: numb
   const tiltLower = (rand() - 0.5) * DIGITAL_SIDEBAND_TILT_DB;
   const tiltUpper = (rand() - 0.5) * DIGITAL_SIDEBAND_TILT_DB;
   // Seeded geometry: the service mode's inner edge, the outer edge within half a kilohertz, skirt slopes and a slow ripple
-  const lowHz = DIGITAL_SIDEBAND_INNER_EDGES_HZ[Math.floor(rand() * DIGITAL_SIDEBAND_INNER_EDGES_HZ.length)] as number;
+  const seededLowHz = DIGITAL_SIDEBAND_INNER_EDGES_HZ[Math.floor(rand() * DIGITAL_SIDEBAND_INNER_EDGES_HZ.length)] as number;
+  const lowHz = innerEdgeHz ?? seededLowHz;
   const highHz = DIGITAL_SIDEBAND_OUTER_EDGE_HZ + rand() * 800;
   const span = (r: readonly [number, number]): number => r[0] + rand() * (r[1] - r[0]);
   const slopeOut = span(DIGITAL_SIDEBAND_OUTER_SLOPE_DB_PER_KHZ) / 1000;

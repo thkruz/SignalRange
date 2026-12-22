@@ -1,3 +1,4 @@
+import { shortestPathAzimuth } from '@klgs/equipment';
 import { Degrees } from 'ootk';
 import { vi } from 'vitest';
 import { ANTENNA_CONFIG_KEYS } from '../../../src/equipment/antenna/antenna-config-keys';
@@ -137,20 +138,24 @@ class TestableAntennaCore extends AntennaCore {
   }
 
   public testNormalizeAzimuth(az: number): number {
-    return (this as any).normalizeAzimuth_(az);
+    this.state.azimuth = az as Degrees;
+    return this.normalizedAzimuth;
   }
 
   public testCalculateShortestPathTarget(currentAz: Degrees, satAz: Degrees): Degrees {
-    return (this as any).calculateShortestPathTarget_(currentAz, satAz);
+    return shortestPathAzimuth(currentAz, satAz) as Degrees;
   }
 
   // Expose update methods for testing
   public testUpdateSlew(): void {
-    (this as any).updateSlew_();
+    this.update();
   }
 
   public testUpdateBeaconMetrics(): void {
-    (this as any).updateBeaconMetrics_();
+    // The fake front ends carry the beacon receiver only, not the signal chain
+    vi.spyOn(this as any, 'updateSignals_').mockImplementation(() => undefined);
+    vi.spyOn(this as any, 'computeRfMetrics_').mockImplementation(() => undefined);
+    this.update();
   }
 }
 

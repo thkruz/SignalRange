@@ -269,6 +269,10 @@ export class PhasedArrayCore extends AntennaCore {
     // The beam is pointed by the scheduler, not jogged
   }
 
+  override adjustAzimuth(_delta: number): void {}
+
+  override adjustElevation(_delta: number): void {}
+
   /** ACU mode buttons map onto the scheduler: STOW and MAINT park the beam, program-track is auto, manual keeps the current lock. */
   override handleTrackingModeChange(mode: TrackingMode): void {
     if (mode === 'stow' || mode === 'maintenance') {

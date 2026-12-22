@@ -104,7 +104,7 @@ export interface PageProblems {
 }
 
 /** True only for the exact path `/favicon.ico` (any host), never another file with a similar name */
-function isFaviconUrl(url: string): boolean {
+export function isFaviconUrl(url: string): boolean {
   try {
     return new URL(url).pathname === '/favicon.ico';
   } catch {

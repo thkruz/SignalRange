@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test-fixtures';
+import { isFaviconUrl } from '../utils/frontline-helpers';
 
 // Campaign 6 registers only on a local host name; localhost matches the other specs (the embed licence).
 const BASE = process.env.SR_E2E_BASE ?? `http://127.0.0.1:${process.env.SR_DEV_PORT || '3000'}`;
@@ -105,7 +106,8 @@ test.describe('SkyLink app at the Frontline field station (real browser)', () =>
     mkdirSync(SHOTS, { recursive: true });
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on('console', (m) => {
-      if (m.type() === 'error') {
+      // The browser asks for /favicon.ico on its own and the app ships none
+      if (m.type() === 'error' && !isFaviconUrl(m.location().url)) {
         consoleErrors.push(m.text());
       }
     });
@@ -266,7 +268,8 @@ test.describe('SkyLink app in the Frontline sandbox (real browser)', () => {
     mkdirSync(SHOTS, { recursive: true });
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on('console', (m) => {
-      if (m.type() === 'error') {
+      // The browser asks for /favicon.ico on its own and the app ships none
+      if (m.type() === 'error' && !isFaviconUrl(m.location().url)) {
         consoleErrors.push(m.text());
       }
     });

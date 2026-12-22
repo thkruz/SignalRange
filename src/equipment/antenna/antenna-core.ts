@@ -12,7 +12,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { gasAttenuationDb } from '@app/simulation/gas-loss';
 import { geoSlantRangeKm } from '@app/simulation/geo-geometry';
-import { noiseFigureToK, noiseRiseDb, noiseRiseToK, type SystemNoise, systemNoiseTemperature, thermalNoiseDbm } from '@app/simulation/noise-model';
+import { noiseFigureToK, type SystemNoise, thermalNoiseDbm } from '@app/simulation/noise-model';
 import { freeSpacePathLossDb, groundPath } from '@app/simulation/rf-geometry';
 import { RfSelector } from '@app/simulation/rf-narrowing';
 import { SimClock } from '@app/simulation/sim-clock';
@@ -21,34 +21,27 @@ import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
 import {
-  angularSeparationDeg,
-  apertureGainDbi,
-  axialRatioFromOppositeHandLossDb,
-  blockageEfficiency,
-  circularPolarizationLossDb,
-  dbToPowerRatio,
-  dishMainLobeEdgeDeg,
-  dishMainLobeGainDbi,
-  dishPatternGainDbi,
-  downconvertIfFrequencyHz,
-  eirpDbw,
-  firstSidelobeLevelDbi,
-  gOverTDbPerK,
-  halfPowerBeamwidthDeg,
-  linearOnCircularLossDb,
-  linearPolarizationLossWithXpdDb,
-  powerRatioToDb,
-  rainSlantPathLengthKmP618,
-  ruzeEfficiency,
-  SPEED_OF_LIGHT_M_PER_S,
-  scaleLineLossDb,
-} from '@rftk';
+  Antenna,
+  type AntennaNoiseInput,
+  apertureEfficiency,
+  beamwidthDeg,
+  effectiveOffAxisDeg,
+  feedLossDb,
+  isAngleCoupled,
+  isDishFrequencyInRange,
+  mainLobeEdgeDeg,
+  patternGainDbi,
+  peakGainDbi,
+  polarizationMismatchDb,
+  usableBeaconCn,
+} from '@klgs/equipment';
+import { angularSeparationDeg, dishMainLobeGainDbi, downconvertIfFrequencyHz, eirpDbw, gOverTDbPerK, powerRatioToDb, rainSlantPathLengthKmP618 } from '@rftk';
 import { Degrees } from 'ootk';
 import { rainTiltDeg, specificRainDbPerKm } from '../../simulation/rain-loss';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
 import { type AntennaConfigId, AntennaRegistry } from './antenna-registry';
-import { usableBeaconCn } from './beacon-cn';
+import { dishConfigView } from './dish-config';
 import { StepTrackController } from './step-track-controller';
 import { isAntennaRepositioning } from './tracking-mode-label';
 
@@ -277,6 +270,19 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   transmitters: Transmitter[] = [];
+
+  /** This unit's config as the klgs dish it describes */
+  private readonly dishConfig_ = dishConfigView(() => this.config);
+  /** Noise and weather loss come from klgs; its context is unused by the antenna */
+  private readonly klgsAntenna_ = new Antenna(
+    {
+      clock: { runMs: () => SimClock.runMs(), nowMs: () => getSimulatedNowMs() },
+      random: () => {
+        throw new Error('the antenna draws no random numbers');
+      },
+    },
+    this.dishConfig_
+  );
 
   /** Antenna physical configuration */
   config: AntennaConfig;
@@ -2012,7 +2018,7 @@ export abstract class AntennaCore extends BaseEquipment {
 
   /** True for an H or V carrier on a linear feed: its polarization is handled by angle, once, at the receiving port */
   private isLinearCarrier_(sig: { polarization: RfSignal['polarization'] }): boolean {
-    return (this.config.polType ?? 'linear') === 'linear' && (sig.polarization === 'H' || sig.polarization === 'V');
+    return isAngleCoupled(this.dishConfig_, sig.polarization ?? undefined);
   }
 
   /**
@@ -2213,8 +2219,8 @@ export abstract class AntennaCore extends BaseEquipment {
    * pointing jitter (both random in direction, so they cost their mean loss).
    */
   protected effectiveOffAxisDeg_(targetAz: number, targetEl: number): number {
-    const theta = this.angularSeparationDeg_(targetAz, targetEl);
-    return Math.hypot(theta, this.windDePointingDeg, this.config.pointingSigma_deg ?? 0);
+    // Weather pointing loss (19.4) and the servo's residual jitter add in quadrature
+    return effectiveOffAxisDeg(this.dishConfig_, this.angularSeparationDeg_(targetAz, targetEl), this.windDePointingDeg);
   }
 
   /**
@@ -2227,10 +2233,7 @@ export abstract class AntennaCore extends BaseEquipment {
     if (this.config.gainModel === 'fixed') {
       return bw;
     }
-    const { g1 } = this.sidelobeParams_(f_Hz);
-    const peak = this.antennaGain_dBi(f_Hz as Hertz);
-    // The 3 dB minimum drop is SignalRange policy (rftk imposes none)
-    return dishMainLobeEdgeDeg({ peakGainDbi: peak, firstSidelobeDbi: Math.min(g1, peak - 3), beamwidthDeg: bw });
+    return mainLobeEdgeDeg(this.dishConfig_, f_Hz, { peakGainDbi: this.antennaGain_dBi(f_Hz as Hertz), beamwidthDeg: bw });
   }
 
   // ========================================================================
@@ -2709,33 +2712,12 @@ export abstract class AntennaCore extends BaseEquipment {
    * Uses feedLossModel if available, otherwise falls back to static feedLoss
    */
   private feedLossAt_(f_Hz: number): number {
-    const m = this.config.feedLossModel;
-    if (!m) return this.config.feedLoss ?? 0;
-    const fGHz = f_Hz / 1e9;
-    // rftk requires a positive frequency and non-negative reference losses; other configs keep the plain sum
-    if (f_Hz > 0 && m.b >= 0 && m.c >= 0) {
-      return m.a + scaleLineLossDb({ frequencyHz: f_Hz, referenceFrequencyHz: 1e9, referenceConductorLossDb: m.b, referenceDielectricLossDb: m.c });
-    }
-    return m.a + m.b * Math.sqrt(fGHz) + m.c * fGHz;
+    return feedLossDb(this.dishConfig_, f_Hz);
   }
 
-  /**
-   * Aperture efficiency including surface (Ruze) & blockage
-   * Base efficiency is illumination + spill only
-   * Ruze formula accounts for surface RMS errors
-   * Blockage accounts for subreflector/strut shadowing
-   */
-  private apertureEfficiency_(f_Hz: number): number {
-    const base = Math.max(0.01, Math.min(0.95, this.config.efficiency ?? 0.65));
-
-    // Ruze: η_surface = exp(-(4πσ/λ)²) (rftk)
-    const eta_surface = ruzeEfficiency({ surfaceRmsM: this.config.surfaceRms_m ?? 0, frequencyHz: f_Hz });
-
-    // Blockage: (1 - ε)² (rftk); the 0.3 area clamp is SignalRange policy
-    const eps = Math.max(0, Math.min(0.3, this.config.blockageFraction ?? 0));
-    const eta_block = blockageEfficiency({ blockedAreaFraction: eps });
-
-    return base * eta_surface * eta_block;
+  /** Illumination and spill efficiency with surface (Ruze) and blockage losses, as used in the peak gain */
+  protected apertureEfficiency_(f_Hz: number): number {
+    return apertureEfficiency(this.dishConfig_, f_Hz);
   }
 
   /**
@@ -2746,23 +2728,7 @@ export abstract class AntennaCore extends BaseEquipment {
     if (this.config.gainModel === 'fixed') {
       return this.config.fixedBeamwidth3dB_deg ?? 90;
     }
-
-    // k = 70 is a documented approximation unless the config derives it from a datasheet (DEV-ANT-11)
-    return halfPowerBeamwidthDeg({ diameterM: this.config.diameter, frequencyHz: f_Hz, kFactorDeg: this.config.kBeamConst ?? 70 });
-  }
-
-  /**
-   * Sidelobe reference for a dish at f: the envelope model (config
-   * `patternModel`, else ITU-R S.580-6 for D/lambda > 50 and S.465-6 below,
-   * plan Q5) and the first-sidelobe level G1 = 2 + 15 log(D/lambda) of the
-   * ITU-R RR Appendix 8 near-in pattern.
-   */
-  private sidelobeParams_(f_Hz: number): { model: 'S580' | 'S465'; dOverLambda: number; g1: number } {
-    const dOverLambda = (this.config.diameter * f_Hz) / SPEED_OF_LIGHT_M_PER_S;
-    const model = this.config.patternModel ?? (dOverLambda > 50 ? 'S580' : 'S465');
-    // D/lambda below 1 is clamped (a dish smaller than a wavelength has no sidelobe plateau): SignalRange policy
-    const g1 = dOverLambda >= 1 ? firstSidelobeLevelDbi({ diameterM: this.config.diameter, frequencyHz: f_Hz }) : 2;
-    return { model, dOverLambda, g1 };
+    return beamwidthDeg(this.dishConfig_, f_Hz);
   }
 
   /**
@@ -2779,27 +2745,17 @@ export abstract class AntennaCore extends BaseEquipment {
    * config's front-to-back ratio; aperture sidelobe formulas do not apply.
    */
   protected patternGain_dBi_(theta_deg: number, f_Hz: number): number {
-    const Gmax = this.antennaGain_dBi(f_Hz as Hertz);
-    const bw = this.beamwidth3dB_deg_(f_Hz);
-
     if (this.config.gainModel === 'fixed') {
+      // Wire antennas are not dishes: parabolic main lobe (-3 dB at half the beamwidth) down to the front-to-back floor
+      const Gmax = this.antennaGain_dBi(f_Hz as Hertz);
+      const bw = this.beamwidth3dB_deg_(f_Hz);
       const mainLobe =
         Number.isFinite(Gmax) && theta_deg >= 0 && bw > 0 ? dishMainLobeGainDbi({ peakGainDbi: Gmax, offAxisDeg: theta_deg, beamwidthDeg: bw }) : Gmax - 12 * (theta_deg / bw) ** 2;
       return Math.max(mainLobe, Gmax - (this.config.fixedFrontToBack_dB ?? 20));
     }
 
-    const { model } = this.sidelobeParams_(f_Hz);
-    // The 1e-3 deg floor on the envelope argument is SignalRange policy (rftk requires a positive angle)
-    const theta = theta_deg === 0 ? 0 : Math.max(1e-3, theta_deg);
-
-    return dishPatternGainDbi({
-      peakGainDbi: Gmax,
-      offAxisDeg: theta,
-      beamwidthDeg: bw,
-      diameterM: this.config.diameter,
-      frequencyHz: f_Hz,
-      envelope: model === 'S580' ? 's580' : 's465',
-    });
+    // Through this unit's own gain and beamwidth, so a subclass that changes them (scan loss) reshapes the pattern
+    return patternGainDbi(this.dishConfig_, theta_deg, f_Hz, { peakGainDbi: this.antennaGain_dBi(f_Hz as Hertz), beamwidthDeg: this.beamwidth3dB_deg_(f_Hz) });
   }
 
   /**
@@ -2807,36 +2763,13 @@ export abstract class AntennaCore extends BaseEquipment {
    * Combines feed XPD floor and skew-dependent loss
    */
   private polMismatchLoss_dB_(signalPol: 'H' | 'V' | 'RHCP' | 'LHCP', _rxPol: 'linear' | 'circular', polarizationMismatch: Degrees): dB {
-    const antennaCircular = this.config.polType === 'circular';
-    const signalCircular = signalPol === 'RHCP' || signalPol === 'LHCP';
-    if (antennaCircular && signalCircular) {
-      // Phase 51 ANT-POL-01: matched and opposite-hand losses both follow from the feed's axial ratio, taken from
-      // its configured opposite-hand loss (else its XPD). Was a fixed 0.5 dB matched and a 3 dB default.
-      // Handedness unset is a dual-circular feed (a port per hand), so either hand arrives matched.
-      const crossLossDb = this.config.circularCrossPolLoss_dB ?? this.config.xpd_dB ?? 30;
-      // rftk throws below 3.0103 dB of rejection and returns Infinity at it; a feed that poor is linear (SignalRange policy)
-      const r = crossLossDb > linearOnCircularLossDb() ? axialRatioFromOppositeHandLossDb(crossLossDb) : Number.POSITIVE_INFINITY;
-      const handedness = this.state.circularHandedness;
-      return circularPolarizationLossDb({ axialRatio: r, hand: handedness === undefined || handedness === signalPol ? 'matched' : 'opposite' }) as dB;
-    }
-    if (antennaCircular || signalCircular) {
-      // Linear on circular: half the power, 10 log 2
-      return linearOnCircularLossDb() as dB;
-    }
-
-    // Linear: loss ≈ 20*log10|cos(skew)| limited by XPD floor
-    const xpd = this.config.xpd_dB ?? 30;
-    // rftk's XPD form -10 log(cos^2 + L sin^2) never exceeds the XPD, so the old min(xpd, ideal) cap and the 1e-6 cos
-    // floor are not needed (DEV-ANT-12: the old form was 20 log|cos| capped at the XPD, a hard knee at the null).
-    return linearPolarizationLossWithXpdDb({ skewDeg: polarizationMismatch, xpdDb: xpd }) as dB;
+    // The crossed-yagi feed switch (phase 16.7) is circularHandedness; unset is the legacy matched behaviour
+    return polarizationMismatchDb(this.dishConfig_, signalPol, polarizationMismatch, this.state.circularHandedness) as dB;
   }
 
   // ========================================================================
   // RECEIVE NOISE (Phase 19.2: src/simulation/noise-model.ts)
   // ========================================================================
-
-  /** Default ground pickup at the aperture, K (see AntennaConfig.spilloverK) */
-  private static readonly DEFAULT_SPILLOVER_K = { parabolic: 5, fixed: 60 };
 
   /**
    * Frequency the receive noise is evaluated at: the middle of the RX band.
@@ -2845,6 +2778,28 @@ export abstract class AntennaCore extends BaseEquipment {
    */
   get noiseReferenceHz(): number {
     return (this.config.minRxFrequency + this.config.maxRxFrequency) / 2;
+  }
+
+  /** The klgs RF antenna, holding this unit's weather and feed state */
+  private rfAntenna_(): Antenna {
+    Object.assign(this.klgsAntenna_.state, {
+      iceAccumulationDb: this.state.iceAccumulation_dB,
+      skyNoiseRiseDb: this.state.skyNoiseDegradation_dB,
+      circularHandedness: this.state.circularHandedness,
+    });
+
+    return this.klgsAntenna_;
+  }
+
+  /** The path and receiver inputs to the noise model at this frequency and elevation */
+  private noiseInput_(frequency: number, el: number): AntennaNoiseInput {
+    return {
+      frequencyHz: frequency,
+      gasAttenuationDb: this.calculateAtmosphericLoss_(frequency, el),
+      rainAttenuationDb: this.rainAttenuation_dB(frequency, el),
+      receiverK: this.receiverNoiseK_(),
+      aggregateK: this.aggregateNoiseK(frequency),
+    };
   }
 
   /** Receiver noise temperature: the attached LNB's (Friis over LNA and mixer) when powered, else the config LNA */
@@ -2871,35 +2826,8 @@ export abstract class AntennaCore extends BaseEquipment {
    */
   systemNoise(frequency: number = this.noiseReferenceHz, elevation: number = this.state.elevation, weather = true, sun = weather, ice = weather, aggregate = weather): SystemNoise {
     const el = Math.max(1, elevation);
-    const feedLossDb = this.feedLossAt_(frequency) + (ice ? this.state.iceAccumulation_dB : 0);
-    const spilloverK = this.config.spilloverK ?? AntennaCore.DEFAULT_SPILLOVER_K[this.config.gainModel === 'fixed' ? 'fixed' : 'parabolic'];
-    const inputs = {
-      frequencyHz: frequency,
-      gasAttenuationDb: this.calculateAtmosphericLoss_(frequency, el),
-      rainAttenuationDb: weather ? this.rainAttenuation_dB(frequency, el) : 0,
-      spilloverK,
-      feedLossDb,
-      feedPhysicalK: this.config.rxPhysTemp_K ?? 290,
-      receiverK: this.receiverNoiseK_(),
-    };
-    // Constellation members outside the beam cone raise the noise (P3-D3); the clear-sky reference leaves them out
-    const aggregateK = aggregate ? this.aggregateNoiseK(frequency) : 0;
-    const base = AntennaCore.withAggregate_(systemNoiseTemperature(inputs), aggregateK);
-    const sunRiseDb = sun ? this.state.skyNoiseDegradation_dB : 0;
-    if (!(sunRiseDb > 0)) {
-      return base;
-    }
 
-    // Sun transit (DEV-PROP-04): the authored rise in dB becomes the solar
-    // antenna temperature that causes it, injected at the aperture so it
-    // passes through the feed like any other sky noise.
-    const sunK = noiseRiseToK(base.systemK, sunRiseDb) * dbToPowerRatio(feedLossDb);
-
-    return AntennaCore.withAggregate_(systemNoiseTemperature({ ...inputs, sunK }), aggregateK);
-  }
-
-  private static withAggregate_(noise: SystemNoise, aggregateK: number): SystemNoise {
-    return aggregateK > 0 ? { ...noise, antennaAtLnaK: noise.antennaAtLnaK + aggregateK, systemK: noise.systemK + aggregateK } : noise;
+    return this.rfAntenna_().systemNoise(this.noiseInput_(frequency, el), { weather, sun, ice, aggregate });
   }
 
   /** Clear-sky system noise temperature at the current elevation (no rain, ice or sun), K */
@@ -2914,13 +2842,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * included. Feeds the `weather-attenuation-dominant` evidence fact.
    */
   weatherCnLossDb(frequency: number = this.noiseReferenceHz): number {
-    const el = this.state.elevation;
-    // Both sides carry the constellation's sidelobe noise: it is there in any weather and is not the weather's cost
-    const clear = this.systemNoise(frequency, el, false, false, false, true).systemK;
-    const wet = this.systemNoise(frequency, el, true, false, true, true).systemK;
-    const attenuation = this.rainAttenuation_dB(frequency, el) + this.state.iceAccumulation_dB;
-
-    return attenuation + noiseRiseDb(clear, wet);
+    return this.rfAntenna_().weatherCnLossDb(this.noiseInput_(frequency, Math.max(1, this.state.elevation)));
   }
 
   /**
@@ -2929,11 +2851,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * reference frequency and the current elevation. Keys the RAIN FADE alarm.
    */
   rainCnLossDb(frequency: number = this.noiseReferenceHz): number {
-    const el = this.state.elevation;
-    const clear = this.systemNoise(frequency, el, false, false, false, true).systemK;
-    const wet = this.systemNoise(frequency, el, true, false, false, true).systemK;
-
-    return this.rainAttenuation_dB(frequency, el) + noiseRiseDb(clear, wet);
+    return this.rfAntenna_().rainCnLossDb(this.noiseInput_(frequency, Math.max(1, this.state.elevation)));
   }
 
   /**
@@ -2941,7 +2859,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * what an ideal noiseless instrument would see at the antenna port.
    */
   antennaNoiseFloor(frequency: Hertz, noiseBandwidth: Hertz): dBm {
-    return thermalNoiseDbm(this.systemNoise(frequency).antennaAtLnaK, noiseBandwidth) as dBm;
+    return this.rfAntenna_().antennaNoiseFloorDbm(this.noiseInput_(frequency, Math.max(1, this.state.elevation)), noiseBandwidth) as dBm;
   }
 
   /** System noise temperature at the LNA input (K), weather included */
@@ -3039,10 +2957,7 @@ export abstract class AntennaCore extends BaseEquipment {
     const f_Hz = frequencyHz as number;
 
     // Check if frequency is within antenna's operating range
-    if (
-      (frequencyHz < this.config.minRxFrequency || frequencyHz > this.config.maxRxFrequency) &&
-      (frequencyHz < this.config.minTxFrequency || frequencyHz > this.config.maxTxFrequency)
-    ) {
+    if (!isDishFrequencyInRange(this.dishConfig_, f_Hz)) {
       console.warn(
         `Warning: Frequency ${f_Hz / 1e9} GHz is outside antenna operating range ` +
           `(${this.config.minRxFrequency / 1e9} - ${this.config.maxRxFrequency / 1e9} GHz for Rx, ` +
@@ -3051,13 +2966,10 @@ export abstract class AntennaCore extends BaseEquipment {
       );
     }
 
-    // Fixed gain model (wire antennas): boresight gain comes straight from
-    // config — aperture/Ruze/blockage math does not apply.
     if (this.config.gainModel === 'fixed') {
       return this.config.fixedGain_dBi ?? 0;
     }
 
-    // Use new aperture efficiency model (includes Ruze + blockage)
-    return apertureGainDbi({ diameterM: this.config.diameter, frequencyHz: f_Hz, efficiency: this.apertureEfficiency_(f_Hz) });
+    return peakGainDbi(this.dishConfig_, f_Hz);
   }
 }

@@ -1,16 +1,2 @@
-export enum SignalOrigin {
-  TRANSMITTER,
-  BUC,
-  HIGH_POWER_AMPLIFIER,
-  OMT_TX,
-  ANTENNA_TX,
-  SATELLITE_RX,
-  SATELLITE_TX,
-  ANTENNA_RX,
-  OMT_RX,
-  LOW_NOISE_AMPLIFIER,
-  LOW_NOISE_BLOCK,
-  AGC,
-  NOTCH_FILTER,
-  IF_FILTER_BANK,
-}
+/** The last stage a carrier passed. klgs owns the list, so its equipment and SignalRange's stamp the same values. */
+export { SignalOrigin } from '@klgs/equipment';

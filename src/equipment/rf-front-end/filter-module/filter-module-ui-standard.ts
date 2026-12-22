@@ -17,7 +17,6 @@ export class IfFilterBankModuleUIStandard extends IfFilterBankModuleCore {
   constructor(state: IfFilterBankState, rfFrontEnd: RFFrontEndCore, unit: number, parentId: string) {
     // Call parent constructor
     super(state, rfFrontEnd, unit);
-    this.state = { ...IfFilterBankModuleCore.getDefaultState(), ...state };
 
     // Create UI components BEFORE calling super
     const config = FILTER_BANDWIDTH_CONFIGS[this.state.bandwidthIndex];
@@ -32,8 +31,6 @@ export class IfFilterBankModuleUIStandard extends IfFilterBankModuleCore {
       (value: number) => {
         this.handleBandwidthChange(value);
         this.syncDomWithState_();
-        // Notify parent of state change
-        this.rfFrontEnd_.update();
       },
       config.label
     );

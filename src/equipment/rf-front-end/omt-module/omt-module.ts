@@ -2,82 +2,24 @@ import { HelpButton } from '@app/components/help-btn/help-btn';
 import { html } from '@app/engine/utils/development/formatter';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-module';
-import { Logger } from '@app/logging/logger';
-import { plantPreLnaLossDb } from '@app/physical/plant-bridge';
-import { SignalOrigin } from '@app/signal-origin';
-import { Rng } from '@app/simulation/rng';
-import type { dBi, dBm, RfSignal } from '@app/types';
-import { dB } from '@app/types';
-import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
-import { dbToPowerRatio, linearPolarizationLossWithXpdDb } from '@rftk';
+import type { RfSignal } from '@app/types';
+import { Omt, type OmtState } from '@klgs/equipment';
 
-/** Seeded draws for this module (see simulation/rng.ts). */
-const random = (): number => Rng.stream('omt').next();
+export type { Polarization as PolarizationType } from '@klgs/equipment';
+
+export type OMTState = OmtState;
 
 /**
- * Polarization types for OMT/Duplexer
+ * Orthomode transducer: splits the antenna feed into transmit and receive
+ * ports. The klgs Omt does the port losses and polarization discrimination.
  */
-export type PolarizationType = null | 'H' | 'V' | 'LHCP' | 'RHCP';
-
-/**
- * OMT/Duplexer module state
- */
-export interface OMTState {
-  isPowered: boolean;
-  insertionLoss: dB; // part of state to make it easier to insert faults
-  txPolarization: PolarizationType;
-  rxPolarization: PolarizationType;
-  crossPolIsolation: number; // dB (typical 25-35)
-  isFaulted: boolean; // true if isolation < 20 dB
-  effectiveTxPol: PolarizationType; // Effective TX polarization based on skew
-  effectiveRxPol: PolarizationType; // Effective RX polarization based on skew
-}
-
 export class OMTModule extends RFFrontEndModule<OMTState> {
-  // Signals
-  rxSignalsOut: RfSignal[] = [];
-  txSignalsOut: RfSignal[] = [];
-  /** The HPA's IM3 products / regrowth after the OMT (TX analyzer only) */
-  txDistortionOut: RfSignal[] = [];
-
-  /**
-   * The unit's own insertion loss as built (the configured value), dB. On
-   * receive it is part of the antenna's feed loss: the anchor datasheets quote
-   * gain at the feed flange, after the OMT, so only a fault that raises
-   * `insertionLoss` above this costs the carriers (and adds its noise). On
-   * transmit the whole loss is charged (Phase 19.6, DEV-RF-05).
-   */
-  readonly nominalInsertionLossDb: number;
-
-  /**
-   * Get default state for OMT module
-   */
   static getDefaultState(): OMTState {
-    return {
-      isPowered: true,
-      txPolarization: 'H',
-      rxPolarization: 'V',
-      effectiveTxPol: 'H',
-      effectiveRxPol: 'V',
-      crossPolIsolation: 28.5 as dB,
-      isFaulted: false,
-      insertionLoss: 0.5 as dB,
-    };
+    return Omt.defaultState();
   }
-
-  /**
-   * This unit's port-to-port cross-pol isolation, dB: the authored spec plus a
-   * per-unit build scatter of 0-5 dB drawn once at construction (phase 19.4;
-   * it used to be re-drawn every frame, DEV-RF-05). Fault injection lowers
-   * `state.crossPolIsolation` below it.
-   */
-  private readonly unitIsolationDb_: number;
 
   constructor(state: OMTState, rfFrontEnd: RFFrontEndCore, unit: number = 1) {
     super(state, rfFrontEnd, 'rf-fe-omt-pol', unit);
-    this.unitIsolationDb_ = (state.crossPolIsolation ?? 28.5) + random() * 5;
-    this.state.crossPolIsolation = this.unitIsolationDb_;
-    this.nominalInsertionLossDb = state.insertionLoss ?? 0.5;
 
     // Create UI components
     this.helpBtn_ = HelpButton.create(
@@ -145,121 +87,41 @@ export class OMTModule extends RFFrontEndModule<OMTState> {
     // No user-interactive controls in this version
   }
 
-  /**
-   * Update component state and check for faults
-   */
-  update(): void {
-    // Calculate effective polarization based on antenna skew FIRST
-    // (cross-pol isolation check depends on effective polarization)
-    this.updateEffectivePolarization_(this.rfFrontEnd_.antenna?.state.polarization ?? null);
-
-    this.updateCrossPolIsolation_();
-
-    // Circular-feed mode (rxPolarization LHCP/RHCP, Campaign 3+): the OMT is a
-    // pass-through — handedness discrimination is modeled once, at the antenna
-    // feed (circularHandedness), so applying isolation here would double-count.
-    const isCircularMode = this.state.rxPolarization === 'LHCP' || this.state.rxPolarization === 'RHCP';
-
-    const excessRxLoss = this.excessRxInsertionLossDb;
-    const angleCoupled = !isCircularMode && this.isLinearFeed_();
-    this.rxSignalsOut = this.rxSignalsIn.map((sig) => {
-      if (angleCoupled && (sig.polarization === 'H' || sig.polarization === 'V')) {
-        // Linear carrier: all the polarization discrimination is here, from
-        // the carrier's angle and the receive port's angle (the antenna
-        // charges none), so nothing is counted twice
-        const coupling = this.rxLinearCoupling(sig);
-        const power = sig.power + linearPowerToDb(coupling) - excessRxLoss;
-        // Past the point where the other port takes more power than this one
-        const mostlyCross = coupling < 0.5;
-        return mostlyCross ? { ...sig, power: power as dBm, isDegraded: true, origin: SignalOrigin.OMT_RX } : { ...sig, power: power as dBm };
-      }
-      if (!isCircularMode && sig.polarization !== this.state.effectiveRxPol) {
-        // Apply cross-pol isolation loss
-        const isolatedPower = sig.power - this.state.crossPolIsolation - excessRxLoss;
-        return {
-          ...sig,
-          power: isolatedPower as dBm,
-          isDegraded: true,
-          origin: SignalOrigin.OMT_RX,
-        };
-      }
-
-      return excessRxLoss > 0 ? { ...sig, power: (sig.power - excessRxLoss) as dBm } : sig;
-    });
-
-    // Set TX signal polarization based on OMT setting, and charge the
-    // insertion loss (and the HPA-to-feed waveguide) on the way out. Any
-    // changes to the TX signals' polarization by the antenna module will
-    // happen inside the antenna module itself
-    const txLoss = this.state.insertionLoss + this.rfFrontEnd_.cableLossDb('hpaToFeed');
-    const toFeed = (sig: RfSignal): RfSignal => ({
-      ...sig,
-      power: (sig.power - txLoss) as dBm,
-      polarization: this.state.txPolarization,
-      origin: SignalOrigin.OMT_TX,
-    });
-    this.txSignalsOut = this.txSignalsIn.map(toFeed);
-    this.txDistortionOut = this.rfFrontEnd_.hpaModule.distortionSignals.map(toFeed);
+  protected get device_(): Omt {
+    return this.rfFrontEnd_.device.omt;
   }
 
-  private isLinearFeed_(): boolean {
-    return (this.rfFrontEnd_.antenna?.config?.polType ?? 'linear') === 'linear';
+  /** Receive carriers at the LNA port */
+  get rxSignalsOut(): RfSignal[] {
+    return this.device_.outputs.rx as RfSignal[];
   }
 
-  /** Feed angle (antenna polarization), deg; 0 with no antenna */
-  private feedAngleDeg_(): number {
-    return this.rfFrontEnd_.antenna?.state.polarization ?? 0;
+  /** Transmit carriers at the feed */
+  get txSignalsOut(): RfSignal[] {
+    return this.device_.outputs.tx as RfSignal[];
   }
 
-  /**
-   * Port angles relative to the feed angle: the H port is at the feed angle
-   * and the V port 90 deg from it. The switch (txPolarization 'V', the
-   * reverse setting) puts transmit on the V port and receive on the H port;
-   * otherwise transmit is on H and receive on V. This is the mapping the
-   * effective-polarization labels already followed.
-   */
+  /** The HPA's intermodulation products after the OMT (TX analyzer only) */
+  get txDistortionOut(): RfSignal[] {
+    return this.device_.outputs.txDistortion as RfSignal[];
+  }
+
+  /** Receive loss ahead of the LNA from an OMT or feed fault, dB */
+  get excessRxInsertionLossDb(): number {
+    return this.device_.excessRxInsertionLossDb;
+  }
+
   get txPortOffsetDeg(): number {
-    return this.state.txPolarization === 'V' ? 90 : 0;
+    return this.device_.txPortOffsetDeg;
   }
 
   get rxPortOffsetDeg(): number {
-    return this.state.txPolarization === 'V' ? 0 : 90;
+    return this.device_.rxPortOffsetDeg;
   }
 
-  /**
-   * Fraction of a linear carrier's power that reaches the receive port:
-   * cos^2(psi - theta) + L sin^2(psi - theta), with psi the carrier's
-   * polarization angle (its rotation, plus 90 deg for a V carrier; a carrier
-   * with no rotation is taken as aligned to the feed), theta the receive port
-   * angle, and L the linear leakage floor 10^(-XPD/10) + 10^(-isolation/10).
-   * Malus's law with cross-polar leakage (Maral and Bousquet, Satellite
-   * Communications Systems, polarization mismatch). The antenna XPD default
-   * is 30 dB, as in the antenna's own default.
-   */
+  /** Fraction of a linear carrier's power that reaches the receive port */
   rxLinearCoupling(sig: { polarization: RfSignal['polarization']; rotation?: number }): number {
-    const feed = this.feedAngleDeg_();
-    const psi = (sig.rotation ?? feed) + (sig.polarization === 'V' ? 90 : 0);
-    const theta = feed + this.rxPortOffsetDeg;
-    const xpd = this.rfFrontEnd_.antenna?.config?.xpd_dB ?? 30;
-    const leak = dbToLinearPower(-xpd) + dbToLinearPower(-this.state.crossPolIsolation);
-    // rftk takes one XPD: fold the antenna and OMT leakage into an effective XPD. It throws on a negative XPD
-    // (leakage above 1) or a non-finite angle, so those keep the direct sum.
-    const xpdEffDb = -linearPowerToDb(leak);
-    if (Number.isFinite(psi - theta) && Number.isFinite(xpdEffDb) && xpdEffDb >= 0) {
-      return dbToPowerRatio(-linearPolarizationLossWithXpdDb({ skewDeg: psi - theta, xpdDb: xpdEffDb }));
-    }
-    const d = ((psi - theta) * Math.PI) / 180;
-    return Math.cos(d) ** 2 + leak * Math.sin(d) ** 2;
-  }
-
-  /**
-   * Receive loss above the unit's nominal (a fault), dB; 0 when healthy. Plus the
-   * physical plant's loss ahead of the LNA (feed connector faults, Phase 38.1):
-   * one passive ahead of the LNA, so both the carriers and (via
-   * SignalPathManager.antennaNoiseAtLnaK, which reads this) the antenna noise see it.
-   */
-  get excessRxInsertionLossDb(): number {
-    return Math.max(0, this.state.insertionLoss - this.nominalInsertionLossDb) + plantPreLnaLossDb(this.rfFrontEnd_.groundStationId);
+    return this.device_.rxLinearCoupling(sig);
   }
 
   get txSignalsIn(): RfSignal[] {
@@ -275,88 +137,26 @@ export class OMTModule extends RFFrontEndModule<OMTState> {
       }));
     }
 
-    const rxSignals = this.rfFrontEnd_.antenna?.state.rxSignalsIn.map((sig) => ({
-      ...sig,
-      // Add small loss through OMT to the gain calculation
-      gainInPath: (sig.gainInPath - 0.5) as dBi,
-    }));
-
-    return rxSignals ?? [];
+    return this.rfFrontEnd_.antenna?.state.rxSignalsIn ?? [];
   }
 
-  private updateCrossPolIsolation_(): void {
-    if (!this.rfFrontEnd_.antenna) {
-      Logger.warn('OMTModule', 'Cannot update cross-pol isolation - antenna module not found');
-      this.state.isFaulted = true;
-      return;
-    }
-
-    // The unit's isolation is a hardware constant (set at construction); a
-    // fault written into the state is what lowers it
-    this.state.crossPolIsolation = Math.min(this.state.crossPolIsolation, this.unitIsolationDb_);
-
-    // Update fault status
-    this.state.isFaulted = this.state.crossPolIsolation < 20;
-  }
-
-  /**
-   * Calculate effective polarization based on antenna skew and OMT reversal
-   * If OMT is set to reverse (txPolarization = 'V'), effective polarization is opposite of what skew would normally do.
-   * H if |θ| < 15°, V if |θ−90°| < 15°, but reversed if OMT is toggled.
-   * @param skew Antenna skew in degrees
-   */
-  private updateEffectivePolarization_(skew: number | null): void {
-    // Circular-feed mode: effective polarization is the configured handedness;
-    // the linear skew logic below does not apply. Opt-in — legacy configs are
-    // always H/V so this branch never runs for existing campaigns.
-    if (this.state.rxPolarization === 'LHCP' || this.state.rxPolarization === 'RHCP') {
-      this.state.effectiveTxPol = this.state.txPolarization;
-      this.state.effectiveRxPol = this.state.rxPolarization;
-      return;
-    }
-
-    if (skew === null) {
-      this.state.effectiveTxPol = null;
-      this.state.effectiveRxPol = null;
-      return;
-    }
-
-    // Normalize skew to 0-180 range
-    const normalizedSkew = ((skew % 180) + 180) % 180;
-
-    // Determine if OMT is set to reverse (toggle switch is vertical)
-    const isReversed = this.state.txPolarization === 'V';
-
-    let baseTxPol: PolarizationType;
-    let baseRxPol: PolarizationType;
-
-    if (Math.abs(normalizedSkew) < 15 || Math.abs(normalizedSkew - 180) < 15) {
-      baseTxPol = 'H';
-      baseRxPol = 'V';
-    } else if (Math.abs(normalizedSkew - 90) < 15) {
-      baseTxPol = 'V';
-      baseRxPol = 'H';
-    } else {
-      baseTxPol = this.state.txPolarization;
-      baseRxPol = this.state.rxPolarization;
-    }
-
-    const reverseTxPol = baseTxPol === 'H' ? 'V' : 'H';
-    const reverseRxPol = baseRxPol === 'H' ? 'V' : 'H';
-
-    // If reversed, swap the base polarizations
-    const newEffectiveTxPol = isReversed ? reverseTxPol : baseTxPol;
-    const newEffectiveRxPol = isReversed ? reverseRxPol : baseRxPol;
-
-    const txChanged = this.state.effectiveTxPol !== newEffectiveTxPol;
-    const rxChanged = this.state.effectiveRxPol !== newEffectiveRxPol;
-
-    this.state.effectiveTxPol = newEffectiveTxPol;
-    this.state.effectiveRxPol = newEffectiveRxPol;
-
-    if (txChanged || rxChanged) {
-      this.syncDomWithState_();
-    }
+  /** Works the ports out again at once, so a polarization change shows before the next step */
+  update(): void {
+    const { device } = this.rfFrontEnd_;
+    const { antenna, plant } = this.rfFrontEnd_.deviceInput();
+    device.omt.update({
+      rxCarriers: antenna?.rxCarriers ?? [],
+      txCarriers: device.hpa.outputs,
+      txDistortion: device.hpa.distortion,
+      antenna: antenna && {
+        polarizationDeg: antenna.polarizationDeg,
+        isLoopback: antenna.isLoopback,
+        isLinearFeed: antenna.isLinearFeed,
+        xpdDb: antenna.xpdDb,
+      },
+      hpaToFeedLossDb: device.cableLossDb('hpaToFeed'),
+      preLnaLossDb: plant.preLnaLossDb,
+    });
   }
 
   getAlarms(): string[] {

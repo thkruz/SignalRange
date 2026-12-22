@@ -17,7 +17,7 @@
  *
  * Input back-off IBO = P_iso,sat − (Σ carriers + uplink noise); output
  * back-off from the TWTA (Saleh) or SSPA (Rapp) transfer curve
- * (`amplifier-models.ts`, normalised so IBO 0 is saturation); the output is
+ * (klgs `amplifier-models.ts`, normalised so IBO 0 is saturation); the output is
  * shared by input power (carriers and the relayed uplink noise alike;
  * small-signal suppression is not modelled, DEV-XPDR-06). With two or more
  * carriers the third-order intermodulation from the same curve (two-tone
@@ -29,8 +29,8 @@
  * (+ C/I from relayed co-channel carriers, which arrive as carriers of their own).
  */
 
-import { type AmplifierModel, carrierToIm3Db, rappSmoothnessForGap } from '@app/equipment/rf-front-end/amplifier-models';
 import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
+import { type AmplifierModel, carrierToIm3Db, rappSmoothnessForGap } from '@klgs/equipment';
 import {
   BOLTZMANN_DBW_PER_K_HZ,
   combineCarrierToNoiseDb,

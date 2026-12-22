@@ -4,12 +4,7 @@ import { RotaryKnob } from '@app/components/rotary-knob/rotary-knob';
 import { qs } from '@app/engine/utils/query-selector';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
-import { Rng } from '@app/simulation/rng';
-import { SimClock } from '@app/simulation/sim-clock';
 import { RFFrontEndCore } from './rf-front-end-core';
-
-/** Seeded draws for this module (see simulation/rng.ts). */
-const random = (): number => Rng.stream('rf-front-end').next();
 
 /**
  * Base state interface that all RF modules must implement
@@ -21,15 +16,15 @@ export interface RFFrontEndModuleState {
 }
 
 /**
- * Abstract base class for RF Front End modules
- * Provides common functionality for all RF modules (LNB, OMT, BUC, etc.)
+ * Abstract base class for RF Front End modules: the operator's side of one
+ * klgs device. The device owns the state and the physics; the module owns
+ * the controls, alarm text and log lines.
  */
 export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
   protected readonly uniqueId: string;
   protected readonly rfFrontEnd_: RFFrontEndCore;
   protected html_: string = '';
   protected dom_?: HTMLElement;
-  state: TState;
   protected lastDraw_: number = 0;
   protected lastRenderState_: string = '';
   protected helpBtn_: HelpButton;
@@ -37,18 +32,12 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
   // Common UI components
   protected powerSwitch_?: PowerSwitch;
   protected gainKnob_?: RotaryKnob;
-  /** Run time the pending reference acquisition completes; null when none is pending */
-  private lockAcquireDueRunMs_: number | null = null;
-  /** Callers waiting on the pending acquisition */
-  private readonly lockAcquireCallbacks_: (() => void)[] = [];
-
   constructor(state: TState, rfFrontEnd: RFFrontEndCore, modulePrefix: string, unit: number = 1) {
-    this.state = state;
     this.rfFrontEnd_ = rfFrontEnd;
+    if (state && state !== this.state) this.state = { ...this.state, ...state };
     this.uniqueId = `${modulePrefix}-${unit}`;
 
-    // Register event listeners. No UPDATE listener: the front end calls each
-    // module's update() once per step, in signal order (rf-front-end-core.ts).
+    // No UPDATE listener: the front end steps every device once per step (rf-front-end-core.ts)
     EventBus.getInstance().on(Events.DRAW, () => {
       const now = Date.now();
       if (now - this.lastDraw_ > 500) {
@@ -57,6 +46,18 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
       }
     });
     EventBus.getInstance().on(Events.SYNC, this.syncDomWithState_.bind(this));
+  }
+
+  /** The klgs device behind this module. Read it each time: a restore replaces it. */
+  protected abstract get device_(): { state: TState };
+
+  /** The device's own state object, so writes to it reach the simulation */
+  get state(): TState {
+    return this.device_.state;
+  }
+
+  set state(state: TState) {
+    this.device_.state = state;
   }
 
   /**
@@ -106,18 +107,17 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
    */
   abstract addEventListeners(cb: (state: TState) => void): void;
 
-  /**
-   * Update component state and check for faults
-   * Must be implemented by subclasses
-   */
-  abstract update(): void;
+  /** Called once per step, after the devices have been stepped */
+  afterStep(): void {
+    // Most modules only read their device
+  }
 
   /**
    * Sync state from external source
    * Can be overridden by subclasses for custom behavior
    */
   sync(state: Partial<TState>): void {
-    this.state = { ...this.state, ...state };
+    Object.assign(this.state, state);
     this.syncDomWithState_();
   }
 
@@ -202,9 +202,8 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
   /**
    * Add power switch event listener
    * @param cb Callback function when power state changes
-   * @param onPowerOn Optional callback when powered on (for lock acquisition)
    */
-  protected addPowerSwitchListener(cb: (state: TState) => void, onPowerOn?: () => void): void {
+  protected addPowerSwitchListener(cb: (state: TState) => void): void {
     if (!this.powerSwitch_) {
       console.warn(`${this.uniqueId}: Cannot add power switch listener - not initialized`);
       return;
@@ -213,86 +212,13 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
     this.powerSwitch_.addEventListeners((isPowered: boolean) => {
       this.state.isPowered = isPowered;
 
-      // Simulate lock acquisition when powered on
-      if (isPowered && this.isExtRefPresent() && onPowerOn) {
-        onPowerOn();
-      } else if (!isPowered && this.state.isExtRefLocked !== undefined) {
+      if (!isPowered && this.state.isExtRefLocked !== undefined) {
         this.state.isExtRefLocked = false;
       }
 
       this.syncDomWithState_();
       cb(this.state);
     });
-  }
-
-  /**
-   * Standard lock acquisition simulation
-   * @param minDelay Minimum delay in milliseconds
-   * @param maxDelay Maximum delay in milliseconds
-   * @param cb Optional callback after lock is acquired
-   */
-  protected simulateLockAcquisition(minDelay: number = 2000, maxDelay: number = 5000, cb?: () => void, canLock?: () => boolean): void {
-    if (this.state.isExtRefLocked === undefined) {
-      return;
-    }
-
-    if (cb) {
-      this.lockAcquireCallbacks_.push(cb);
-    }
-    // One acquisition at a time (phase 27, r2-s02-F4: a new timer was
-    // scheduled every frame while unlocked). A timer lost to a clock reset
-    // (due long past) does not block a fresh one.
-    if (this.lockAcquireDueRunMs_ !== null && SimClock.runMs() <= this.lockAcquireDueRunMs_ + 1000) {
-      return;
-    }
-
-    const delay = minDelay + random() * (maxDelay - minDelay);
-    this.lockAcquireDueRunMs_ = SimClock.runMs() + delay;
-    SimClock.setTimeout(() => {
-      this.lockAcquireDueRunMs_ = null;
-      // The reference went away (or the unit lost power) while the PLL was
-      // still pulling in: no lock
-      if (this.state.isExtRefLocked !== undefined && (!canLock || canLock())) {
-        this.state.isExtRefLocked = true;
-      }
-      this.syncDomWithState_();
-      const callbacks = this.lockAcquireCallbacks_.splice(0);
-      for (const callback of callbacks) {
-        callback();
-      }
-    }, delay);
-  }
-
-  /**
-   * The synthesiser is pulling in to its 10 MHz reference: powered, reference
-   * present, not yet locked, an acquisition under way (2-5 s; phase 27). A
-   * normal transient, not a fault.
-   */
-  get isAcquiringReference(): boolean {
-    return this.lockAcquireDueRunMs_ !== null && this.state.isExtRefLocked === false && this.state.isPowered && this.isExtRefPresent();
-  }
-
-  /**
-   * Update lock status based on power and external reference
-   * Common pattern used by LNB and BUC modules
-   */
-  protected updateLockStatus(): void {
-    if (this.state.isExtRefLocked === undefined) {
-      return;
-    }
-
-    const extRefPresent = this.isExtRefPresent();
-    const canLock = this.state.isPowered && extRefPresent;
-
-    if (!canLock) {
-      this.state.isExtRefLocked = false;
-      return;
-    }
-
-    // Simulate lock acquisition if not already locked
-    if (!this.state.isExtRefLocked) {
-      this.simulateLockAcquisition(2000, 5000, undefined, () => this.state.isPowered && this.isExtRefPresent());
-    }
   }
 
   /**

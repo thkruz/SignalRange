@@ -1,178 +1,50 @@
-import { bandpassPowerResponse, carrierTransmission, transmissionLossDb } from '@app/equipment/rf-front-end/filter-response';
-import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
+import type { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-module';
-import { SignalOrigin } from '@app/signal-origin';
-import { dBm, Hertz, IfSignal, MHz } from '@app/types';
+import type { IfSignal } from '@app/types';
+import { type FilterBandwidthConfig, IfFilter, type IfFilterState } from '@klgs/equipment';
 
-/**
- * Filter bandwidth configuration
- */
-export interface FilterBandwidthConfig {
-  bandwidth: MHz; // MHz (0 = Off)
-  noiseFloor: number; // dBm
-  insertionLoss: number; // dB
-  label: string;
-}
+export { DEFAULT_IF_FILTER_ORDER, FILTER_BANDWIDTH_CONFIGS, type FilterBandwidthConfig } from '@klgs/equipment';
 
-/**
- * Available filter bandwidth settings (0-16)
- */
-export const FILTER_BANDWIDTH_CONFIGS: FilterBandwidthConfig[] = [
-  { bandwidth: 0.0001 as MHz, noiseFloor: -154, insertionLoss: 6.0, label: '100 Hz' },
-  { bandwidth: 0.0005 as MHz, noiseFloor: -147, insertionLoss: 5.5, label: '500 Hz' },
-  { bandwidth: 0.001 as MHz, noiseFloor: -144, insertionLoss: 5.0, label: '1 kHz' },
-  { bandwidth: 0.01 as MHz, noiseFloor: -134, insertionLoss: 4.0, label: '10 kHz' },
-  { bandwidth: 0.03 as MHz, noiseFloor: -129, insertionLoss: 3.5, label: '30 kHz' },
-  { bandwidth: 0.1 as MHz, noiseFloor: -124, insertionLoss: 3.2, label: '100 kHz' },
-  { bandwidth: 0.2 as MHz, noiseFloor: -121, insertionLoss: 3.0, label: '200 kHz' },
-  { bandwidth: 0.5 as MHz, noiseFloor: -117, insertionLoss: 2.9, label: '500 kHz' },
-  { bandwidth: 1 as MHz, noiseFloor: -114, insertionLoss: 2.8, label: '1 MHz' },
-  { bandwidth: 2 as MHz, noiseFloor: -111, insertionLoss: 2.6, label: '2 MHz' },
-  { bandwidth: 5 as MHz, noiseFloor: -107, insertionLoss: 2.4, label: '5 MHz' },
-  { bandwidth: 10 as MHz, noiseFloor: -104, insertionLoss: 2.2, label: '10 MHz' },
-  { bandwidth: 20 as MHz, noiseFloor: -101, insertionLoss: 2.0, label: '20 MHz' },
-  { bandwidth: 40 as MHz, noiseFloor: -98, insertionLoss: 1.8, label: '40 MHz' },
-  { bandwidth: 80 as MHz, noiseFloor: -95, insertionLoss: 1.6, label: '80 MHz' },
-  { bandwidth: 160 as MHz, noiseFloor: -92, insertionLoss: 1.5, label: '160 MHz' },
-  { bandwidth: 320 as MHz, noiseFloor: -89, insertionLoss: 1.5, label: '320 MHz' },
-];
+export type IfFilterBankState = IfFilterState;
 
-/**
- * Preselector/Filter module state
- */
-export interface IfFilterBankState {
-  isPowered: boolean;
-  bandwidthIndex: number; // Index into FILTER_BANDWIDTH_CONFIGS (0-16)
-  bandwidth: MHz; // MHz
-  insertionLoss: number; // dB
-  noiseFloor: number; // dBm
-  /**
-   * Passband centre, MHz (Phase 19.6). Absent: the filter is the channel
-   * filter of whatever carrier is being examined (centred on each carrier),
-   * the bank's legacy behaviour; set, carriers off-centre fall on its skirts.
-   */
-  centerFrequency?: MHz;
-  /** Butterworth order of the passband response (default 6) */
-  order?: number;
-}
-
-/** Default Butterworth order of the IF filter */
-export const DEFAULT_IF_FILTER_ORDER = 6;
-
-/**
- * IF Filter Bank Module Core - Business Logic Layer
- * Contains filter physics, signal processing, bandwidth management
- * No UI dependencies
- */
+/** Selectable IF bandwidth. The klgs IfFilter shapes the carriers; this adapter supplies controls and alarm text. */
 export abstract class IfFilterBankModuleCore extends RFFrontEndModule<IfFilterBankState> {
-  // Signals
-  outputSignals: IfSignal[] = [];
-
-  /**
-   * Get default state for IF Filter Bank module
-   */
   static getDefaultState(): IfFilterBankState {
-    return {
-      isPowered: true,
-      bandwidthIndex: 12, // 20 MHz (index shifted due to narrow filter options)
-      bandwidth: 20 as MHz, // MHz
-      insertionLoss: 2.0, // dB
-      noiseFloor: -101, // dBm
-    };
+    return IfFilter.defaultState();
   }
 
   constructor(state: IfFilterBankState, rfFrontEnd: RFFrontEndCore, unit: number) {
     super(state, rfFrontEnd, 'rf-fe-filter', unit);
-
-    // Calculate the correct insertion loss and noise floor based on bandwidth index
-    this.updateFilterCharacteristics_();
   }
 
-  /**
-   * Update component state and check for faults
-   *
-   * Phase 19.6: each carrier pays the insertion loss plus the overlap
-   * integral of the Butterworth passband with its raised-cosine spectrum (a
-   * 36 MHz carrier in the 40 MHz filter loses a tenth of a dB on the skirts; a
-   * carrier off a configured centre loses what falls outside). The carrier's
-   * `bandwidth` is clipped to the part inside the -3 dB passband, which is
-   * what the demodulator checks against its FEC's tolerance.
-   */
-  update(): void {
-    const filterBandwidthHz = this.state.bandwidth * 1e6;
-    const order = this.state.order ?? DEFAULT_IF_FILTER_ORDER;
-    const fixedCentreHz = this.state.centerFrequency !== undefined ? this.state.centerFrequency * 1e6 : null;
-
-    this.outputSignals = this.inputSignals.map((sig: IfSignal) => {
-      const centreHz = fixedCentreHz ?? sig.frequency;
-      const transmission = carrierTransmission(sig.frequency, sig.bandwidth, bandpassPowerResponse(centreHz, filterBandwidthHz, order));
-      const skirtLossDb = Math.min(200, transmissionLossDb(transmission));
-
-      // The part of the carrier inside the -3 dB passband
-      const low = Math.max(sig.frequency - sig.bandwidth / 2, centreHz - filterBandwidthHz / 2);
-      const high = Math.min(sig.frequency + sig.bandwidth / 2, centreHz + filterBandwidthHz / 2);
-      const clippedBandwidth = Math.max(0, Math.min(sig.bandwidth, high - low)) as Hertz;
-
-      return {
-        ...sig,
-        bandwidth: clippedBandwidth,
-        occupiedBandwidth: sig.occupiedBandwidth ?? sig.bandwidth,
-        power: (sig.power - this.state.insertionLoss - skirtLossDb) as dBm,
-        origin: SignalOrigin.IF_FILTER_BANK,
-      };
-    });
+  protected get device_(): IfFilter {
+    return this.rfFrontEnd_.device.filter;
   }
 
+  /** LNB output plus any transmitter modem looped back at IF */
   get inputSignals(): IfSignal[] {
-    // Get signals from LNB (IF Filter is first in the IF chain)
-    // Signal path: LNB → IF Filter → Notch Filter → AGC
-    const lnbSignals = this.rfFrontEnd_.lnbModule.ifSignals;
-    const txLoopbackSignals = this.rfFrontEnd_.transmitters.flatMap((tx) =>
-      tx.state.modems.filter((modem) => modem.isTransmitting && !modem.isFaulted && modem.isLoopback && !tx.isModemInIntermittentDropout(modem)).map((modem) => modem.ifSignal)
-    );
-
-    return [...lnbSignals, ...txLoopbackSignals];
+    return [...this.rfFrontEnd_.lnbModule.ifSignals, ...this.rfFrontEnd_.modemCarriers(true)];
   }
 
-  /**
-   * Update filter characteristics based on selected bandwidth index
-   */
-  protected updateFilterCharacteristics_(): void {
-    const config = FILTER_BANDWIDTH_CONFIGS[this.state.bandwidthIndex];
-    this.state.bandwidth = config.bandwidth;
-    this.state.insertionLoss = config.insertionLoss;
-    this.state.noiseFloor = config.noiseFloor;
+  get outputSignals(): IfSignal[] {
+    return this.device_.outputs as IfSignal[];
   }
 
-  /**
-   * Sync state from external source
-   */
   sync(state: Partial<IfFilterBankState>): void {
     super.sync(state);
-    this.updateFilterCharacteristics_();
+    // The selected bandwidth decides the loss and noise floor, whatever the save says
+    this.device_.setBandwidthIndex(this.state.bandwidthIndex);
   }
 
-  /**
-   * Check if module has alarms
-   */
   getAlarms(): string[] {
-    const alarms: string[] = [];
-
-    // Check for excessive insertion loss
-    if (this.state.insertionLoss > 3.0) {
-      alarms.push(`Filter insertion loss high (${this.state.insertionLoss.toFixed(1)} dB)`);
-    }
-
-    return alarms;
+    return this.device_.conditions().map((c) => `Filter insertion loss high (${c.insertionLossDb.toFixed(1)} dB)`);
   }
 
-  // Public handlers for UI layer
-  public handleBandwidthChange(bandwidthIndex: number): void {
-    this.state.bandwidthIndex = Math.round(bandwidthIndex);
-    this.updateFilterCharacteristics_();
+  handleBandwidthChange(bandwidthIndex: number): void {
+    this.device_.setBandwidthIndex(bandwidthIndex);
   }
 
-  public getFilterConfig(): FilterBandwidthConfig {
-    return FILTER_BANDWIDTH_CONFIGS[this.state.bandwidthIndex];
+  getFilterConfig(): FilterBandwidthConfig {
+    return this.device_.config;
   }
 }

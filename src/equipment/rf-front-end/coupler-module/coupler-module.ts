@@ -3,29 +3,14 @@ import { qs } from '@app/engine/utils/query-selector';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-module';
 import { SignalPathManager } from '@app/simulation/signal-path-manager';
-import { IfFrequency, IfSignal, RfFrequency, RfSignal } from '@app/types';
-import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
+import { IfFrequency, RfFrequency } from '@app/types';
+import { Coupler, type CouplerState, type RfCarrier, type TapCarriers } from '@klgs/equipment';
 import './coupler-module.css';
 import { TapPoint } from './tap-points';
 
-/**
- * Spectrum Analyzer coupler module state
- */
-export interface CouplerState {
-  isPowered: boolean; // Required by base interface, always true for passive coupler
-  isEngineeringMode: boolean;
-  tapPointA: TapPoint;
-  tapPointB: TapPoint;
-  availableTapPointsA?: TapPoint[];
-  availableTapPointsB?: TapPoint[];
-  couplingFactorA: number; // dB (typically -30)
-  couplingFactorB: number; // dB (typically -30)
-  isEnabledA: boolean;
-  isEnabledB: boolean;
-  isActiveA: boolean;
-  isActiveB: boolean;
-}
+export type { CouplerState } from '@klgs/equipment';
 
+/** The spectrum analyzer's two taps on the RF front end. */
 export class CouplerModule extends RFFrontEndModule<CouplerState> {
   signalPathManager: SignalPathManager;
 
@@ -33,20 +18,11 @@ export class CouplerModule extends RFFrontEndModule<CouplerState> {
    * Get default state for Coupler module
    */
   static getDefaultState(): CouplerState {
-    return {
-      isPowered: true, // Always true for passive coupler
-      isEngineeringMode: false,
-      tapPointA: TapPoint.TX_IF,
-      tapPointB: TapPoint.RX_IF,
-      availableTapPointsA: [TapPoint.TX_IF, TapPoint.RX_IF],
-      availableTapPointsB: [TapPoint.TX_IF, TapPoint.RX_IF],
-      couplingFactorA: -30, // dB
-      couplingFactorB: -20, // dB
-      isEnabledA: false,
-      isEnabledB: true, // RX enabled by default
-      isActiveA: false,
-      isActiveB: true,
-    };
+    return Coupler.defaultState();
+  }
+
+  protected get device_(): Coupler {
+    return this.rfFrontEnd_.device.coupler;
   }
 
   constructor(state: CouplerState, rfFrontEnd: RFFrontEndCore, unit: number = 1) {
@@ -168,8 +144,7 @@ export class CouplerModule extends RFFrontEndModule<CouplerState> {
     if (tapASelect) {
       tapASelect.addEventListener('change', (e) => {
         const target = e.target as HTMLSelectElement;
-        this.state.tapPointA = target.value as TapPoint;
-        this.updateActiveStates_();
+        this.device_.setTapPointA(target.value as TapPoint);
         this.syncDomWithState_();
         cb(this.state);
       });
@@ -180,92 +155,29 @@ export class CouplerModule extends RFFrontEndModule<CouplerState> {
     if (tapBSelect) {
       tapBSelect.addEventListener('change', (e) => {
         const target = e.target as HTMLSelectElement;
-        this.state.tapPointB = target.value as TapPoint;
-        this.updateActiveStates_();
+        this.device_.setTapPointB(target.value as TapPoint);
         this.syncDomWithState_();
         cb(this.state);
       });
     }
   }
 
-  /**
-   * Update component state and check for faults
-   */
+  /** Applies an enable or tap point written straight into the state */
   update(): void {
-    this.updateActiveStates_();
+    this.device_.update();
   }
 
-  /**
-   * Update active states based on enabled toggles and signal flow
-   */
-  private updateActiveStates_(): void {
-    // Active = enabled by user AND tap point has signal
-    this.state.isActiveA = this.state.isEnabledA && this.isTapPointActive_(this.state.tapPointA);
-    this.state.isActiveB = this.state.isEnabledB && this.isTapPointActive_(this.state.tapPointB);
-  }
-
-  /**
-   * Set engineering mode and update available tap points
-   */
+  /** Engineering mode offers all eight tap points */
   setEngineeringMode(enabled: boolean): void {
-    this.state.isEngineeringMode = enabled;
-    this.updateAvailableTapPoints_();
-    this.updateActiveStates_();
+    this.device_.setEngineeringMode(enabled);
   }
 
-  /**
-   * Set enable state for tap point A
-   */
   setEnabledA(enabled: boolean): void {
-    this.state.isEnabledA = enabled;
-    this.updateActiveStates_();
+    this.device_.setEnabledA(enabled);
   }
 
-  /**
-   * Set enable state for tap point B
-   */
   setEnabledB(enabled: boolean): void {
-    this.state.isEnabledB = enabled;
-    this.updateActiveStates_();
-  }
-
-  /**
-   * Update available tap points based on engineering mode
-   */
-  private updateAvailableTapPoints_(): void {
-    if (this.state.isEngineeringMode) {
-      // All 8 tap points available in both selectors
-      const allTapPoints = [
-        TapPoint.TX_IF,
-        TapPoint.RX_IF,
-        TapPoint.TX_RF_POST_BUC,
-        TapPoint.TX_RF_POST_HPA,
-        TapPoint.TX_RF_POST_OMT,
-        TapPoint.RX_RF_PRE_OMT,
-        TapPoint.RX_RF_POST_OMT,
-        TapPoint.RX_RF_POST_LNA,
-      ];
-      this.state.availableTapPointsA = allTapPoints;
-      this.state.availableTapPointsB = allTapPoints;
-    } else {
-      this.state.availableTapPointsA = [TapPoint.TX_IF, TapPoint.RX_IF];
-      this.state.availableTapPointsB = [TapPoint.TX_IF, TapPoint.RX_IF];
-    }
-  }
-
-  /**
-   * Determine if a tap point is active based on signal flow direction
-   */
-  private isTapPointActive_(tapPoint: TapPoint): boolean {
-    const txTapPoints: TapPoint[] = [TapPoint.TX_IF, TapPoint.TX_RF_POST_BUC, TapPoint.TX_RF_POST_HPA, TapPoint.TX_RF_POST_OMT];
-
-    const rxTapPoints: TapPoint[] = [TapPoint.RX_IF, TapPoint.RX_RF_PRE_OMT, TapPoint.RX_RF_POST_OMT, TapPoint.RX_RF_POST_LNA];
-
-    if (txTapPoints.includes(tapPoint) || rxTapPoints.includes(tapPoint)) {
-      return true;
-    }
-
-    return false;
+    this.device_.setEnabledB(enabled);
   }
 
   /**
@@ -293,16 +205,7 @@ export class CouplerModule extends RFFrontEndModule<CouplerState> {
    * Check if module has alarms
    */
   getAlarms(): string[] {
-    const alarms: string[] = [];
-
-    // No alarms for coupler module - it's passive
-    // Could add warnings for same tap point selected twice
-
-    if (this.state.tapPointA === this.state.tapPointB) {
-      alarms.push('Both tap points set to same location');
-    }
-
-    return alarms;
+    return this.device_.conditions().map(() => 'Both tap points set to same location');
   }
 
   /**
@@ -342,62 +245,22 @@ export class CouplerModule extends RFFrontEndModule<CouplerState> {
     if (selectB) selectB.value = this.state.tapPointB;
   }
 
-  /**
-   * Get coupler output for tap point A
-   */
+  /** The strongest carrier's frequency and the total power at tap A, less the coupling */
   getCouplerOutputA(): { frequency: RfFrequency | IfFrequency; power: number } {
-    return this.getCouplerOutput_(this.state.tapPointA, this.state.couplingFactorA);
+    return this.device_.outputA(this.taps_) as { frequency: RfFrequency | IfFrequency; power: number };
   }
 
-  /**
-   * Get coupler output for tap point B
-   */
+  /** The strongest carrier's frequency and the total power at tap B, less the coupling */
   getCouplerOutputB(): { frequency: RfFrequency | IfFrequency; power: number } {
-    return this.getCouplerOutput_(this.state.tapPointB, this.state.couplingFactorB);
+    return this.device_.outputB(this.taps_) as { frequency: RfFrequency | IfFrequency; power: number };
   }
 
-  /** Carriers on the line at a tap point (the analyzer sees these through the coupler) */
-  signalsAtTap(tapPoint: TapPoint): (IfSignal | RfSignal)[] {
-    const fe = this.rfFrontEnd_;
-    switch (tapPoint) {
-      case TapPoint.TX_IF:
-        return fe.bucModule.inputSignals;
-      case TapPoint.TX_RF_POST_BUC:
-        return fe.bucModule.outputSignals;
-      case TapPoint.TX_RF_POST_HPA:
-        return fe.hpaModule.outputSignals;
-      case TapPoint.TX_RF_POST_OMT:
-        return fe.omtModule.txSignalsOut;
-      case TapPoint.RX_RF_PRE_OMT:
-        return fe.antenna?.state.rxSignalsIn ?? [];
-      case TapPoint.RX_RF_POST_OMT:
-        return fe.omtModule.rxSignalsOut;
-      case TapPoint.RX_RF_POST_LNA:
-        return fe.lnbModule.postLNASignals;
-      case TapPoint.RX_IF:
-        return fe.agcModule.outputSignals;
-      default:
-        return [];
-    }
-  }
-
-  /**
-   * The coupled output of a tap point (Phase 19.6; it used to return a random
-   * frequency): the strongest carrier's frequency and the composite power on
-   * the line at the tap, plus the coupling factor (a negative dB figure).
-   * Nothing on the line: frequency 0 and -Infinity dBm.
-   */
-  private getCouplerOutput_(tapPoint: TapPoint, couplingFactor: number): { frequency: RfFrequency | IfFrequency; power: number } {
-    const signals = this.signalsAtTap(tapPoint);
-    if (signals.length === 0) {
-      return { frequency: 0 as RfFrequency, power: Number.NEGATIVE_INFINITY };
-    }
-    const strongest = signals.reduce((a, b) => (b.power > a.power ? b : a));
-    const totalMw = signals.reduce((sum, sig) => sum + dbToLinearPower(sig.power), 0);
-
+  /** The two taps ahead of the front end are read live from the equipment that feeds them */
+  private get taps_(): TapCarriers {
     return {
-      frequency: strongest.frequency,
-      power: linearPowerToDb(totalMw) - Math.abs(couplingFactor),
+      ...this.rfFrontEnd_.device.tapCarriers(),
+      [TapPoint.TX_IF]: this.rfFrontEnd_.bucModule.inputSignals,
+      [TapPoint.RX_RF_PRE_OMT]: (this.rfFrontEnd_.antenna?.state.rxSignalsIn ?? []) as RfCarrier[],
     };
   }
 }

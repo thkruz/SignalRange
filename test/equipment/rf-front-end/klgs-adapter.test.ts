@@ -33,6 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   EventBus.getInstance().clear(Events.UPDATE);
   document.body.innerHTML = '';
 });
@@ -182,6 +183,43 @@ describe('saves', () => {
     expect(frontEnd.device).not.toBe(device);
     expect(frontEnd.omtModule.rxSignalsOut).toEqual([carrier]);
     for (const key of ['buc', 'hpa', 'lnb', 'filter', 'notchFilter', 'agc'] as const) expect(frontEnd.device[key].outputs).toEqual([carrier]);
+  });
+
+  it('a save loaded with its device memory goes into the running devices', () => {
+    busy();
+    const save = JSON.parse(JSON.stringify(frontEnd.saveState)) as RFFrontEndState;
+    const warmup = save.gpsdo.warmupTimeRemaining;
+    const { device } = frontEnd;
+    const { state } = frontEnd.gpsdoModule;
+    steps(10);
+
+    frontEnd.sync(save);
+
+    expect(frontEnd.device).toBe(device);
+    expect(frontEnd.gpsdoModule.state).toBe(state);
+    expect(state.warmupTimeRemaining).toBe(warmup);
+  });
+
+  it('developer mode warms the GPSDO up in 20 s, and a save made in it does not carry that out', () => {
+    const simulation = { isDeveloperMode: true };
+    vi.stubGlobal('signalRange', { simulationManager: simulation });
+    frontEnd = build();
+    frontEnd.gpsdoModule.handlePowerToggle(false);
+    frontEnd.gpsdoModule.state.temperature = 25;
+    steps(1);
+    frontEnd.gpsdoModule.handlePowerToggle(true);
+    const countdown = frontEnd.gpsdoModule.state.warmupTimeRemaining;
+    steps(20);
+    const warmed = { ...frontEnd.gpsdoModule.state };
+    const save = JSON.parse(JSON.stringify(frontEnd.saveState)) as RFFrontEndState;
+    simulation.isDeveloperMode = false;
+    frontEnd.sync(save);
+
+    expect(countdown).toBeLessThanOrEqual(20);
+    expect(warmed.warmupTimeRemaining).toBe(0);
+    expect(warmed.isLocked).toBe(true);
+    expect(warmed.temperature).toBeGreaterThan(65);
+    expect(frontEnd.gpsdoModule.state.warmupDurationS).toBeUndefined();
   });
 
   it('modules follow the restored equipment, and settings changed on them reach it', () => {

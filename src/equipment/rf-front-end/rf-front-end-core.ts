@@ -34,6 +34,7 @@ import {
   type RfCarrier,
   RfFrontEnd,
   type RfFrontEndInput,
+  type RfFrontEndRestore,
   type RfFrontEndSnapshot,
 } from '@klgs/equipment';
 
@@ -80,6 +81,15 @@ export interface RfFrontEndMemory {
 /** The modules that keep a memory */
 const MEMORY_KEYS = ['omt', 'buc', 'hpa', 'lnb', 'agc', 'gpsdo'] as const;
 const MODULE_KEYS = [...MEMORY_KEYS, 'filter', 'notchFilter', 'coupler'] as const;
+
+/** Developer mode shortens the GPSDO warm-up. Outside it the unit's own duration applies, whatever a save holds. */
+const DEVELOPER_WARMUP_S = 20;
+
+function applyWarmupDuration({ gpsdo }: RfFrontEnd): void {
+  // Read without building a SimulationManager: no manager yet means no developer mode
+  if (window.signalRange?.simulationManager?.isDeveloperMode) gpsdo.state.warmupDurationS = DEVELOPER_WARMUP_S;
+  else delete gpsdo.state.warmupDurationS;
+}
 
 /**
  * RFFrontEndCore - Abstract core business logic class
@@ -214,6 +224,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   update(): void {
     this.device.cables = this.state_.cables ?? {};
+    applyWarmupDuration(this.device);
     // The HPA has no supply of its own
     if (!this.device.buc.state.isPowered) this.device.hpa.state.isPowered = false;
 
@@ -278,12 +289,24 @@ export abstract class RFFrontEndCore extends BaseEquipment {
    * Builds the klgs equipment from module states. Devices without a memory start from what their state implies.
    */
   private buildDevice_(states: Pick<RFFrontEndState, (typeof MODULE_KEYS)[number]>, memory?: Partial<RfFrontEndMemory>): RfFrontEnd {
-    const saved = Object.fromEntries(MODULE_KEYS.map((key) => [key, { state: states[key], memory: (memory as Record<string, unknown> | undefined)?.[key] }]));
     // Missing memory is what the devices' own constructors accept; the snapshot type only covers complete saves
-    const device = new RfFrontEnd(this.context_, { ...saved, cables: this.state_.cables ?? {}, links: null } as unknown as RfFrontEndSnapshot);
+    const device = new RfFrontEnd(this.context_, { ...this.deviceSave_(states, memory), links: null } as unknown as RfFrontEndSnapshot);
+    this.afterDeviceLoad_(device);
+
+    return device;
+  }
+
+  /** Module states and memories in the form the klgs front end takes */
+  private deviceSave_(states: Pick<RFFrontEndState, (typeof MODULE_KEYS)[number]>, memory?: Partial<RfFrontEndMemory>): RfFrontEndRestore {
+    const saved = Object.fromEntries(MODULE_KEYS.map((key) => [key, { state: states[key], memory: (memory as Record<string, unknown> | undefined)?.[key] }]));
+
+    return { ...saved, cables: this.state_.cables ?? {} } as unknown as RfFrontEndRestore;
+  }
+
+  private afterDeviceLoad_(device: RfFrontEnd): void {
     // Loss and noise floor follow the selected bandwidth
     device.filter.setBandwidthIndex(device.filter.state.bandwidthIndex);
-    return device;
+    applyWarmupDuration(device);
   }
 
   /**
@@ -341,20 +364,13 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     // The device already holds the values; this brings each module's controls into step
     for (const key of given) (modules[key].sync as (state: object) => void).call(modules[key], data[key] as object);
 
+    // The GPSDO module has just written the saved warm-up duration back: this session's mode decides it
+    applyWarmupDuration(this.device);
     this.syncDomWithState();
   }
 
   private restoreDevice_(data: Partial<RFFrontEndState>): void {
-    // Every autosave is synced back into the running equipment. It holds the memory the devices already
-    // have, so only the settings are merged and the devices keep running.
-    if (data.deviceMemory && JSON.stringify(data.deviceMemory) === JSON.stringify(this.saveState.deviceMemory)) {
-      for (const key of MODULE_KEYS) Object.assign(this.device[key].state, data[key]);
-      this.device.filter.setBandwidthIndex(this.device.filter.state.bandwidthIndex);
-      return;
-    }
-
-    const previous = this.device;
-    const current = previous.states;
+    const current = this.device.states;
     const states = Object.fromEntries(MODULE_KEYS.map((key) => [key, { ...current[key], ...data[key] }])) as unknown as RFFrontEndState;
 
     let memory: Partial<RfFrontEndMemory> | undefined = data.deviceMemory;
@@ -370,6 +386,15 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       }
     }
 
+    // An autosave or a saved game goes back into the running devices, which keep what is on their lines
+    if (data.deviceMemory) {
+      this.device.restore(this.deviceSave_(states, memory));
+      this.afterDeviceLoad_(this.device);
+      return;
+    }
+
+    // A save without device memory (an older one, or a few modules' states) gets new devices
+    const previous = this.device;
     this.device = this.buildDevice_(states, memory);
     // The carriers on each output stay until the next step replaces them
     this.device.omt.outputs = previous.omt.outputs;

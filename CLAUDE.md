@@ -244,8 +244,9 @@ UI and grading.
 
 ## Ground segment (`lib/klgs` submodule)
 
-`lib/klgs` is the public AGPL `thkruz/klgs` library. SignalRange imports individual packages from it, today
-only `@klgs/rf-environment` (tsconfig, rspack and vitest aliases). Change it in klgs (`npm run check` there),
+`lib/klgs` is the public AGPL `thkruz/klgs` library. SignalRange imports individual packages from it:
+`@klgs/rf-environment` and `@klgs/equipment` (tsconfig, rspack and vitest aliases). The RF front end is simulated
+in `@klgs/equipment`; `src/equipment/rf-front-end` only adapts it. Change it in klgs (`npm run check` there),
 push, then bump the pointer here. Saved environments keep the schema name `rftk-rf-environment/1`.
 
 ## Private Content (`src/private` submodule)

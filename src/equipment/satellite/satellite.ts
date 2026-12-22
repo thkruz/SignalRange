@@ -212,6 +212,8 @@ export class Satellite {
   private get rng_(): RngStream {
     return Rng.stream(`satellite:${this.noradId}`);
   }
+  /** The values a run changes, as built */
+  private readonly authored_: Pick<Satellite, 'az' | 'el' | 'ephemerisErrorAz' | 'ephemerisErrorEl' | 'health' | 'txSignal' | 'externalSignal'>;
   private readonly boundUpdateHandler_: () => void;
   private isSubscribedToEventBus_ = false;
 
@@ -353,9 +355,34 @@ export class Satellite {
 
     // Process received signals through transponders to generate transmitted signals
     this.txSignal = this.processSignals();
+    this.authored_ = {
+      az: this.az,
+      el: this.el,
+      ephemerisErrorAz: this.ephemerisErrorAz,
+      ephemerisErrorEl: this.ephemerisErrorEl,
+      health: this.health,
+      txSignal: this.txSignal,
+      externalSignal: [...this.externalSignal],
+    };
 
     // Store bound handler for proper subscription/unsubscription
     this.boundUpdateHandler_ = this.update.bind(this);
+  }
+
+  /**
+   * Put the satellite back as it was built, for a new scenario run: satellites are module singletons that outlive a
+   * scenario. Without this a drifting bird starts where the last run left it, and the last run's relayed uplinks stay
+   * on the downlink until the first update.
+   */
+  resetRunState(): void {
+    const { txSignal, externalSignal, ...authored } = this.authored_;
+    Object.assign(this, authored);
+    this.phase_ = this.geosyncConfig_?.initialPhase ?? 0;
+    this.lastPositionUpdateTime_ = 0;
+    this.rxSignal = [];
+    this.txSignal = [...txSignal];
+    // Interference and jamming managers add here and do not take theirs back on destroy
+    this.externalSignal = [...externalSignal];
   }
 
   /**

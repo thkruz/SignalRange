@@ -4,3 +4,6 @@
 [submodule "lib/rftk"]
 	path = lib/rftk
 	url = https://github.com/thkruz/rftk.git
+[submodule "lib/klgs"]
+	path = lib/klgs
+	url = https://github.com/thkruz/klgs.git

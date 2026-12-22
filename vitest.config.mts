@@ -101,7 +101,7 @@ export default defineConfig({
       '@rftk/dsp-kernels': path.resolve(__dirname, './lib/rftk/packages/dsp/src/kernels.ts'),
       '@rftk/iq-rtlsdr': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts'),
       '@rftk/iq-hackrf': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
-      '@rftk/rf-env': path.resolve(__dirname, './lib/rftk/packages/rf-env/src/index.ts'),
+      '@klgs/rf-environment': path.resolve(__dirname, './lib/klgs/packages/rf-environment/src/index.ts'),
       '@rftk/dsp-wasm': path.resolve(__dirname, './lib/rftk/packages/dsp-wasm/src/index.ts'),
       '@rftk/demod': path.resolve(__dirname, './lib/rftk/packages/demod/src/index.ts'),
       '@rftk/signal-synth': path.resolve(__dirname, './lib/rftk/packages/signal-synth/src/index.ts'),

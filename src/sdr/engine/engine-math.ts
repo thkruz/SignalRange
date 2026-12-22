@@ -3,9 +3,9 @@
  * No worker or DOM globals, so all of it is unit tested.
  */
 
+import type { ContinuityReport, ContinuityVerdict, LossObservability } from '@klgs/rf-environment';
+import { continuityVerdict } from '@klgs/rf-environment';
 import type { DemodMode } from '@rftk/demod';
-import type { ContinuityReport, ContinuityVerdict, LossObservability } from '@rftk/rf-env';
-import { continuityVerdict } from '@rftk/rf-env';
 import type { AudioStats, CostStats, DiscontinuityCause, DspStats, IoContinuity } from './protocol';
 
 /** Part of the sampled bandwidth that is clear of the anti-alias filter's edge, as a fraction of the sample rate. */

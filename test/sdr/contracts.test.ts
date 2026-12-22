@@ -1,4 +1,4 @@
-import type { RfEnvironment } from '@rftk/rf-env';
+import type { RfEnvironment } from '@klgs/rf-environment';
 import { describe, expect, it } from 'vitest';
 import { gradingApproach, type RadioProfile, type TrainingScenario, validateRadioProfile, validateTrainingScenario } from '../../src/sdr/contracts';
 

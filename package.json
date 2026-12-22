@@ -103,7 +103,7 @@
     "draggabilly": "^3.0.0",
     "gl-matrix": "^3.4.4",
     "html2canvas": "1.4.1",
-    "ootk": "^7.1.0",
+    "ootk": "^8.4.0",
     "uuid": "^13.0.0"
   },
   "pnpm": {

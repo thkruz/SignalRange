@@ -49,8 +49,8 @@ importers:
         specifier: 1.4.1
         version: 1.4.1
       ootk:
-        specifier: ^7.1.0
-        version: 7.1.0
+        specifier: ^8.4.0
+        version: 8.4.0
       uuid:
         specifier: ^13.0.0
         version: 13.0.2
@@ -1932,8 +1932,8 @@ packages:
     resolution: {integrity: sha512-oVlzkg3ENAhCk2zdv7IJwd/QUD4z2RxRwpkcGY8psCVcCYZNq4wYnVWALHM+brtuJjePWiYF/ClmuDr8Ch5+kg==}
     engines: {node: '>= 0.8'}
 
-  ootk@7.1.0:
-    resolution: {integrity: sha512-BHrPKjqwYYVpzQ166G5w+Tvu5CPdnbFTRVVQMBL/tfI7XFl88/wWPsvrR6ASimY13B0Euk9t6eb2CSMbSuj16w==}
+  ootk@8.4.0:
+    resolution: {integrity: sha512-8qIcEWg2QZJ8G4Tb3d/80rekO70C7Z/O4PZjlwa7XLYkt7bbclVWgCB+eHW7C+BRf5KMisspKD+7BHoceDUUOQ==}
     engines: {node: '>=20.0.0'}
 
   p-retry@4.6.2:
@@ -4129,7 +4129,7 @@ snapshots:
     dependencies:
       ee-first: 1.1.1
 
-  ootk@7.1.0: {}
+  ootk@8.4.0: {}
 
   p-retry@4.6.2:
     dependencies:

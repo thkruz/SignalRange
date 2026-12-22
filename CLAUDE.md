@@ -239,8 +239,14 @@ UI and grading.
 - Change math in rftk (its own PR, validation suite and accuracy report), then bump the pointer here
   with `chore(rftk): :wrench: update rftk to <tag or sha>`. The bump commit names what changed
   numerically (from rftk's accuracy report and CHANGELOG) and is checked with `REFERENCE_STRICT=1 npx vitest run test/reference`.
-- Never commit a pointer to an unpushed rftk commit. CI fetches only this submodule
+- Never commit a pointer to an unpushed rftk commit. CI fetches only `lib/rftk` and `lib/klgs`
   (`.github/actions/setup-node-project`).
+
+## Ground segment (`lib/klgs` submodule)
+
+`lib/klgs` is the public AGPL `thkruz/klgs` library. SignalRange imports individual packages from it, today
+only `@klgs/rf-environment` (tsconfig, rspack and vitest aliases). Change it in klgs (`npm run check` there),
+push, then bump the pointer here. Saved environments keep the schema name `rftk-rf-environment/1`.
 
 ## Private Content (`src/private` submodule)
 

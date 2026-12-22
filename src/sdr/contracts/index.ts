@@ -3,8 +3,8 @@
  * @description Three documents that are saved and loaded independently:
  *
  *   Radio Profile      the operator's radio and how they like the receiver set up. Belongs to a person and a device.
- *   RF Environment     what is on the air: physical, recorded and simulated sources, reservations, seeds. Defined in rftk
- *                      (`@rftk/rf-env`), because it is RF and not SignalRange.
+ *   RF Environment     what is on the air: physical, recorded and simulated sources, reservations, seeds. Defined in klgs
+ *                      (`@klgs/rf-environment`), because it is RF and not SignalRange.
  *   Training Scenario  objectives, instructions, grading and help, pointing at an RF environment. Belongs to a campaign.
  *
  * The standalone receiver loads a radio profile and, optionally, an RF environment. It never needs a training scenario.
@@ -13,7 +13,7 @@
  * Receive only: no document here has a transmit setting. Simulated transmissions exist only inside an RF environment.
  */
 
-import { type ChannelConditions, classifyEnvironment, DEFAULT_GRADING, type EnvironmentKind, type Issue, type RfEnvironment, validateRfEnvironment } from '@rftk/rf-env';
+import { type ChannelConditions, classifyEnvironment, DEFAULT_GRADING, type EnvironmentKind, type Issue, type RfEnvironment, validateRfEnvironment } from '@klgs/rf-environment';
 
 export type DemodMode = 'wfm' | 'nfm' | 'am' | 'usb' | 'lsb' | 'cw' | 'raw';
 

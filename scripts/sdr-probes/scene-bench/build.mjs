@@ -15,7 +15,7 @@ const alias = {
   '@rftk/dsp-types': `${rftk}packages/dsp-types/src/index.ts`,
   '@rftk/dsp-wasm': `${rftk}packages/dsp-wasm/src/index.ts`,
   '@rftk/demod': `${rftk}packages/demod/src/index.ts`,
-  '@rftk/rf-env': `${rftk}packages/rf-env/src/index.ts`,
+  '@klgs/rf-environment': `${root}lib/klgs/packages/rf-environment/src/index.ts`,
   '@rftk/dsp-kernels': `${rftk}packages/dsp/src/kernels.ts`,
 };
 const common = { bundle: true, format: 'esm', target: 'es2022', logLevel: 'warning', alias };

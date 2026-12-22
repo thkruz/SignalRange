@@ -85,6 +85,7 @@ export class HamStationTab {
   private readonly mounted_ = new Set<string>();
   private readonly boundUpdate_: () => void;
   private readonly boundInspectKey_: (e: KeyboardEvent) => void;
+  private readonly boundDeselectKey_: (e: KeyboardEvent) => void;
   private readonly ctx_: PanelContext;
   private readonly scene_: BenchScene;
   private readonly closeup_: Closeup;
@@ -189,6 +190,9 @@ export class HamStationTab {
     EventBus.getInstance().on(Events.HAM_STATION_UPDATED, this.boundUpdate_);
     this.boundInspectKey_ = (e: KeyboardEvent) => this.onInspectKey_(e);
     document.addEventListener('keydown', this.boundInspectKey_);
+    // Capture: runs before the docked windows' own Escape, whichever was opened first
+    this.boundDeselectKey_ = (e: KeyboardEvent) => this.onDeselectKey_(e);
+    document.addEventListener('keydown', this.boundDeselectKey_, true);
     // A toast shown before an object is picked up would sit under its modal: it goes, and the announcer follows the top dialog
     this.unsubImmersive_ = ImmersiveView.onChange((dialog, change) => {
       if (change === 'open') {
@@ -387,6 +391,7 @@ export class HamStationTab {
     if (DraggableBox.dockLeft === this.dockPolicy_) DraggableBox.dockLeft = null;
     EventBus.getInstance().off(Events.HAM_STATION_UPDATED, this.boundUpdate_);
     document.removeEventListener('keydown', this.boundInspectKey_);
+    document.removeEventListener('keydown', this.boundDeselectKey_, true);
     this.scene_.dispose();
     this.closeup_.dispose();
     for (const p of this.panels_) if (this.mounted_.has(p.id)) p.dispose();
@@ -500,6 +505,23 @@ export class HamStationTab {
     if (document.querySelector('dialog[open]')) return;
     e.preventDefault();
     this.closeInspect_();
+  }
+
+  /**
+   * Escape puts down the item selected on the bench and leaves the windows docked beside it open; a second press
+   * closes those. It yields to anything the bench is holding, to the close-up, and to any dialog or window over the bench.
+   */
+  private onDeselectKey_(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+    if (!this.root_.isConnected || !this.scene_.selection || this.scene_.busy || this.root_.classList.contains('is-inspecting')) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (t && t !== document.body && !this.scene_.el.contains(t)) return;
+    if (t === document.body && this.scene_.el.getClientRects().length === 0) return;
+    if (document.querySelector('dialog[open]')) return;
+    const covered = [...document.querySelectorAll<HTMLElement>('.draggable-box:not(.is-docked-left)')].some((box) => box.getClientRects().length > 0);
+    if (covered) return;
+    e.preventDefault();
+    this.scene_.select(null);
   }
 
   private act_(a: HamAction): ReturnType<HamStationManager['act']> {

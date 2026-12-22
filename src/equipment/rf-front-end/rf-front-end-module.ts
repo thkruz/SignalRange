@@ -47,8 +47,8 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
     this.rfFrontEnd_ = rfFrontEnd;
     this.uniqueId = `${modulePrefix}-${unit}`;
 
-    // Register event listeners
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    // Register event listeners. No UPDATE listener: the front end calls each
+    // module's update() once per step, in signal order (rf-front-end-core.ts).
     EventBus.getInstance().on(Events.DRAW, () => {
       const now = Date.now();
       if (now - this.lastDraw_ > 500) {

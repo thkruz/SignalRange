@@ -2,13 +2,12 @@ import { SimClock } from '@app/simulation/sim-clock';
 /**
  * @file ElectronicAttackManager - Player-driven SATCOM denial (Campaign 4)
  * @description The offensive counterpart of InterferenceManager. Where that
- * class injects a *scripted* uplink interferer on a duty cycle, this one reads
- * the operator's *live* jam chain each tick and, when they are radiating a jam
- * waveform in the target transponder's uplink band while trained on the target,
- * injects a matching interferer into the target satellite's externalSignal. The
- * real transponder then relays it to the co-frequency victim downlink, so the
- * victim's C/I degrades through the existing signal model (observable on a
- * monitor receiver) - denial emerges from the physics rather than a script.
+ * class injects a *scripted* uplink interferer on a duty cycle, this one only
+ * watches the operator's *live* jam chain. The jam reaches the target satellite
+ * the way every ground uplink does (the antenna's transmit path into
+ * `rxSignal`), so the transponder relays it to the co-frequency victim downlink
+ * and the victim's C/I degrades through the existing signal model. Nothing is
+ * injected here: denial emerges from the physics rather than a script.
  *
  * It also computes a deterministic J/S assessment used by the EA Assessment tab
  * and the jamming-uplink-active / jamming-effective objective conditions, and
@@ -21,12 +20,12 @@ import { SimClock } from '@app/simulation/sim-clock';
  */
 
 import { angularSeparationDeg } from '@app/components/sky-plot/sky-geometry';
+import type { AntennaCore } from '@app/equipment/antenna/antenna-core';
+import type { Satellite } from '@app/equipment/satellite/satellite';
 import { EventBus } from '@app/events/event-bus';
 import { Events, ProtectedFreqViolationData } from '@app/events/events';
 import { ScenarioManager } from '@app/scenario-manager';
-import { SignalOrigin } from '@app/signal-origin';
 import { SimulationManager } from '@app/simulation/simulation-manager';
-import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency, RfSignal } from '@app/types';
 
 /** Electronic-attack configuration (settings.electronicAttack) */
 export interface ElectronicAttackConfig {
@@ -37,7 +36,6 @@ export interface ElectronicAttackConfig {
   targetUplinkLowHz: number;
   targetUplinkHighHz: number;
   targetPolarization: 'H' | 'V';
-  jamPathGainDb: number;
   pointingToleranceDeg?: number;
   effectiveJtoSDb?: number;
 }
@@ -62,18 +60,19 @@ export interface EaAssessment {
   isRadiatingInBand: boolean;
   /** The jam antenna is powered and trained on the target within tolerance */
   isOnTarget: boolean;
-  /** Strongest in-band jam as an equivalent uplink EIRP, dBm (null when not radiating; phase 19.3) */
+  /**
+   * Jam reaching the target transponder, stated as the uplink EIRP it equals on
+   * the victim uplink's path, dBm (null when not radiating or nothing reaches the target)
+   */
   jamPowerDbm: number | null;
   /** Victim service carrier's uplink EIRP, dBm */
   victimPowerDbm: number;
-  /** Jam-to-signal ratio, dB (null when not radiating) */
+  /** Jam-to-signal ratio at the target transponder, dB (null when jamPowerDbm is null) */
   jToSDb: number | null;
   /** Pointing error of the jam antenna vs the target, deg (null when target/antenna unknown) */
   pointingErrorDeg: number | null;
   /** Denial achieved: radiating in band + on target + J/S >= threshold */
   isEffective: boolean;
-  /** The in-band jam waveform being relayed (for injection), if any */
-  activeJam: JamOutput | null;
 }
 
 /** Whether a signal's spectrum overlaps a [low, high] band, Hz */
@@ -94,12 +93,9 @@ export class ElectronicAttackManager {
    */
   private static readonly RADIATING_FLOOR_DBM = -50;
 
-  private static readonly INTERFERER_SIGNAL_PREFIX = 'EA-JAM-';
-
   private readonly config_: ElectronicAttackConfig | null;
   private readonly boundUpdateHandler_: () => void;
   private assessment_: EaAssessment | null = null;
-  private injectedSignalId_: string | null = null;
   private deconflictionViolationEmitted_ = false;
 
   private constructor() {
@@ -138,20 +134,21 @@ export class ElectronicAttackManager {
    * Pure assessment of the jam picture. Extracted from the tick so it can be
    * unit-tested without singletons or the simulation. `target` is null when the
    * target satellite is not in the scenario (assessment is then "not on target").
+   * `jamEirpDbm` is the strongest in-band jam as it reaches the target (see
+   * EaAssessment.jamPowerDbm), null when none reaches it.
    */
   static assess(
     jamOutputs: JamOutput[],
     antenna: JamAntennaState | null,
     target: { azimuthDeg: number; elevationDeg: number } | null,
-    config: ElectronicAttackConfig
+    config: ElectronicAttackConfig,
+    jamEirpDbm: number | null
   ): EaAssessment {
     const floor = ElectronicAttackManager.RADIATING_FLOOR_DBM;
     const inBand = jamOutputs.filter((s) => s.power > floor && overlapsBand(s.frequency, s.bandwidth, config.targetUplinkLowHz, config.targetUplinkHighHz));
 
-    // Strongest in-band jam waveform drives the effect
-    const strongest = inBand.reduce<JamOutput | null>((best, s) => (best === null || s.power > best.power ? s : best), null);
-    const isRadiatingInBand = strongest !== null;
-    const jamPowerDbm = strongest !== null ? strongest.power + config.jamPathGainDb : null;
+    const isRadiatingInBand = inBand.length > 0;
+    const jamPowerDbm = isRadiatingInBand ? jamEirpDbm : null;
 
     let pointingErrorDeg: number | null = null;
     let isOnTarget = false;
@@ -172,7 +169,6 @@ export class ElectronicAttackManager {
       jToSDb,
       pointingErrorDeg,
       isEffective,
-      activeJam: strongest,
     };
   }
 
@@ -209,38 +205,28 @@ export class ElectronicAttackManager {
       : null;
     const targetPointing = target ? { azimuthDeg: target.az as unknown as number, elevationDeg: target.el as unknown as number } : null;
 
-    const assessment = ElectronicAttackManager.assess(jamOutputs, antennaState, targetPointing, config);
-    this.assessment_ = assessment;
+    const jamEirpDbm = target && antenna ? ElectronicAttackManager.jamEirpAt_(antenna, target, config) : null;
 
-    // Relay the jam through the target transponder so the victim downlink C/I
-    // degrades via the existing signal model. Only when it would actually reach
-    // the transponder: radiating in band AND the antenna is on the target.
-    if (target && assessment.isRadiatingInBand && assessment.isOnTarget && assessment.activeJam && assessment.jamPowerDbm !== null) {
-      const signalId = `${ElectronicAttackManager.INTERFERER_SIGNAL_PREFIX}${config.targetNoradId}`;
-      const jamSignal: RfSignal = {
-        signalId,
-        serverId: 1,
-        noradId: config.targetNoradId,
-        frequency: assessment.activeJam.frequency as RfFrequency,
-        polarization: config.targetPolarization,
-        power: assessment.jamPowerDbm as dBm,
-        bandwidth: assessment.activeJam.bandwidth as Hertz,
-        modulation: 'null' as ModulationType,
-        fec: 'null' as FECType,
-        feed: '',
-        isDegraded: false,
-        origin: SignalOrigin.SATELLITE_RX,
-        noiseFloor: null,
-        gainInPath: 0 as dBi,
-      };
-      // Replace any prior injection so freq/power track the live jam
-      target.externalSignal = target.externalSignal.filter((s) => s.signalId !== signalId);
-      target.externalSignal.push(jamSignal);
-      this.injectedSignalId_ = signalId;
-    } else if (this.injectedSignalId_ && target) {
-      target.externalSignal = target.externalSignal.filter((s) => s.signalId !== this.injectedSignalId_);
-      this.injectedSignalId_ = null;
+    this.assessment_ = ElectronicAttackManager.assess(jamOutputs, antennaState, targetPointing, config, jamEirpDbm);
+  }
+
+  /**
+   * Strongest in-band carrier the jam antenna has on the target right now, in
+   * the target transponder's polarization port, as EIRP on the victim's path
+   */
+  private static jamEirpAt_(antenna: AntennaCore, target: Satellite, config: ElectronicAttackConfig): number | null {
+    let best: number | null = null;
+    for (const signal of antenna.uplinkArrivalsAt(target.noradId)) {
+      if (!overlapsBand(signal.frequency, signal.bandwidth, config.targetUplinkLowHz, config.targetUplinkHighHz)) {
+        continue;
+      }
+      const eirp = target.uplinkEquivalentEirpDbm(signal, config.targetPolarization);
+      if (eirp !== null && (best === null || eirp > best)) {
+        best = eirp;
+      }
     }
+
+    return best;
   }
 
   private checkDeconfliction_(groundStationId: string, jamOutputs: JamOutput[]): void {

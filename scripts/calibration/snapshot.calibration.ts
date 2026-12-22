@@ -171,9 +171,8 @@ function buildChain(station: GroundStationConfig, index: number) {
   receiver.connectRfFrontEnd(frontEnd);
 
   // Settle the LNB at its steady noise temperature (no warm-up transient)
-  const lnb = frontEnd.lnbModule as unknown as { powerOnTimestamp_: number | null; updateNoiseTemperature_: () => void; state: { noiseTemperature: number; loFrequency: number } };
-  lnb.powerOnTimestamp_ = null;
-  for (let i = 0; i < 3000; i++) lnb.updateNoiseTemperature_();
+  const lnb = frontEnd.lnbModule;
+  for (let i = 0; i < 5000; i++) frontEnd.update();
 
   return { key, antenna, frontEnd, receiver, lnb };
 }

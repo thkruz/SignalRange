@@ -171,6 +171,7 @@ export class SdrApp {
     if (engine.active && !usingEngine) {
       // Swap first: stopping the simulated port can raise a station update, which comes back through here
       const previous = this.audio_;
+      const wasStarting = this.audioStarting_;
       this.audio_ = new EngineAudioPort(engine);
       if (usingReal) {
         previous.dispose();
@@ -180,6 +181,8 @@ export class SdrApp {
       }
       this.audioStarting_ = false;
       this.audioNote_ = 'Sound comes from the wideband receiver.';
+      // A Start audio press made just before the receiver took over still counts
+      if (wasStarting) this.startAudio_();
 
       return;
     }
@@ -250,6 +253,10 @@ export class SdrApp {
 
       return;
     }
+    this.startAudio_();
+  }
+
+  private startAudio_(): void {
     const port = this.audio_;
     this.audioStarting_ = true;
     this.syncAudioButton_();

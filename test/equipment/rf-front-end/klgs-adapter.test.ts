@@ -170,7 +170,7 @@ describe('saves', () => {
     expect(frontEnd.agcModule.outputSignals).toEqual([carrier]);
   });
 
-  it('a restore keeps the carriers on each output until the next step', () => {
+  it('a save without device memory goes into the running devices and keeps the carriers until the next step', () => {
     const carrier = { power: -60 } as never;
     frontEnd.device.omt.outputs = { rx: [carrier], tx: [], txDistortion: [] };
     for (const key of ['buc', 'hpa', 'lnb', 'filter', 'notchFilter', 'agc'] as const) frontEnd.device[key].outputs = [carrier];
@@ -180,7 +180,7 @@ describe('saves', () => {
     frontEnd.sync(save);
 
     expect(deviceMemory).toBeDefined();
-    expect(frontEnd.device).not.toBe(device);
+    expect(frontEnd.device).toBe(device);
     expect(frontEnd.omtModule.rxSignalsOut).toEqual([carrier]);
     for (const key of ['buc', 'hpa', 'lnb', 'filter', 'notchFilter', 'agc'] as const) expect(frontEnd.device[key].outputs).toEqual([carrier]);
   });

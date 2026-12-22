@@ -386,22 +386,9 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       }
     }
 
-    // An autosave or a saved game goes back into the running devices, which keep what is on their lines
-    if (data.deviceMemory) {
-      this.device.restore(this.deviceSave_(states, memory));
-      this.afterDeviceLoad_(this.device);
-      return;
-    }
-
-    // A save without device memory (an older one, or a few modules' states) gets new devices
-    const previous = this.device;
-    this.device = this.buildDevice_(states, memory);
-    // The carriers on each output stay until the next step replaces them
-    this.device.omt.outputs = previous.omt.outputs;
-    this.device.hpa.distortion = previous.hpa.distortion;
-    this.device.lnb.lnaOutputs = previous.lnb.lnaOutputs;
-    for (const key of ['buc', 'hpa'] as const) this.device[key].outputs = previous[key].outputs;
-    for (const key of ['lnb', 'filter', 'notchFilter', 'agc'] as const) this.device[key].outputs = previous[key].outputs;
+    // Every load goes back into the running devices, which keep what is on their lines until the next step
+    this.device.restore(this.deviceSave_(states, memory));
+    this.afterDeviceLoad_(this.device);
   }
 
   /**

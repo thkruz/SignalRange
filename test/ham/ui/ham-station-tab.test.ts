@@ -126,9 +126,18 @@ describe('HamStationTab', () => {
       tab.dispose();
     });
 
+    it('leaves the key to the pause menu when no window is docked', () => {
+      const { tab } = setup();
+      pickOnBench('dev', 'mobile');
+      expect(pressEscape().defaultPrevented).toBe(false);
+      expect(pressed()).toBe('true');
+      tab.dispose();
+    });
+
     it('yields to a window floating over the bench and to a control outside the bench', () => {
       const { tab } = setup();
       pickOnBench('dev', 'mobile');
+      addBox('is-docked-left');
       const box = addBox('');
       expect(pressEscape().defaultPrevented).toBe(false);
       box.remove();

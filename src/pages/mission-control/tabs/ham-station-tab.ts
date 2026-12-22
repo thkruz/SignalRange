@@ -508,8 +508,9 @@ export class HamStationTab {
   }
 
   /**
-   * Escape puts down the item selected on the bench and leaves the windows docked beside it open; a second press
-   * closes those. It yields to anything the bench is holding, to the close-up, and to any dialog or window over the bench.
+   * Escape puts down the item selected on the bench before it closes a window docked beside it, because closing the
+   * window rescales the bench. With no docked window a selection holds nothing, and Escape goes on to the pause menu.
+   * It yields to anything the bench is holding, to the close-up, and to any dialog or window over the bench.
    */
   private onDeselectKey_(e: KeyboardEvent): void {
     if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
@@ -518,8 +519,8 @@ export class HamStationTab {
     if (t && t !== document.body && !this.scene_.el.contains(t)) return;
     if (t === document.body && this.scene_.el.getClientRects().length === 0) return;
     if (document.querySelector('dialog[open]')) return;
-    const covered = [...document.querySelectorAll<HTMLElement>('.draggable-box:not(.is-docked-left)')].some((box) => box.getClientRects().length > 0);
-    if (covered) return;
+    const windows = [...document.querySelectorAll<HTMLElement>('.draggable-box')].filter((box) => box.getClientRects().length > 0);
+    if (windows.length === 0 || windows.some((box) => !box.classList.contains('is-docked-left'))) return;
     e.preventDefault();
     this.scene_.select(null);
   }

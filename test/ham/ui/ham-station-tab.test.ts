@@ -89,6 +89,66 @@ describe('HamStationTab', () => {
     tab.dispose();
   });
 
+  describe('Escape with an item selected on the bench', () => {
+    const rects = (el: Element, shown: boolean): void => {
+      el.getClientRects = () => (shown ? [{}] : []) as unknown as DOMRectList;
+    };
+    const pressEscape = (target: Element = q('ham-bench-dev-mobile')): KeyboardEvent => {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      target.dispatchEvent(e);
+
+      return e;
+    };
+    const pressed = (): string | null => q('ham-bench-dev-mobile').getAttribute('aria-pressed');
+    const addBox = (cls: string): HTMLElement => {
+      const box = document.createElement('div');
+      box.className = `draggable-box ${cls}`;
+      rects(box, true);
+      document.body.append(box);
+
+      return box;
+    };
+
+    it('puts the item down before a docked window sees the key, and leaves the next press alone', () => {
+      const seen: boolean[] = [];
+      const windowKey = (e: KeyboardEvent): void => void seen.push(e.defaultPrevented);
+      // Registered before the tab, as a window opened in an earlier mission is
+      document.addEventListener('keydown', windowKey);
+      const { tab } = setup();
+      addBox('is-docked-left');
+      pickOnBench('dev', 'mobile');
+      expect(pressed()).toBe('true');
+      pressEscape();
+      expect(pressed()).not.toBe('true');
+      pressEscape();
+      expect(seen).toEqual([true, false]);
+      document.removeEventListener('keydown', windowKey);
+      tab.dispose();
+    });
+
+    it('leaves the key to the pause menu when no window is docked', () => {
+      const { tab } = setup();
+      pickOnBench('dev', 'mobile');
+      expect(pressEscape().defaultPrevented).toBe(false);
+      expect(pressed()).toBe('true');
+      tab.dispose();
+    });
+
+    it('yields to a window floating over the bench and to a control outside the bench', () => {
+      const { tab } = setup();
+      pickOnBench('dev', 'mobile');
+      addBox('is-docked-left');
+      const box = addBox('');
+      expect(pressEscape().defaultPrevented).toBe(false);
+      box.remove();
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      expect(pressEscape(outside).defaultPrevented).toBe(false);
+      expect(pressed()).toBe('true');
+      tab.dispose();
+    });
+  });
+
   it('seats a loose connection and clears the fault', () => {
     const { h, tab } = setup();
     expect(h.m.connection('sdr-feed')?.seated).toBe(false);

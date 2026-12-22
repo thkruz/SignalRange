@@ -1,7 +1,7 @@
-import { PHASE_NOISE_CORNER_HZ } from '@app/equipment/rf-front-end/lo-reference';
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { Rng, RngStream } from '@app/simulation/rng';
 import { Hertz } from '@app/types';
+import { PHASE_NOISE_CORNER_HZ } from '@klgs/equipment';
 import { dbToPowerRatio, fieldRatioToDb, gaussianRbwRaisedCosineTraceDbm, phaseNoiseProfileLevelDbcHz, standardNormalCdf } from '@rftk';
 import { RealTimeSpectrumAnalyzer } from './real-time-spectrum-analyzer';
 

@@ -5,6 +5,7 @@ import { HPAModuleUIStandard } from '../../../../src/equipment/rf-front-end/hpa-
 import { RFFrontEndCore } from '../../../../src/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '../../../../src/events/event-bus';
 import { Events } from '../../../../src/events/events';
+import { withKlgsDevice } from '../../../helpers/klgs-device';
 
 // Mock HTMLMediaElement.prototype.play for jsdom compatibility
 Object.defineProperty(HTMLMediaElement.prototype, 'play', {
@@ -55,7 +56,7 @@ vi.mock('../../../../src/components/help-btn/help-btn', () => ({
 
 // Mock RFFrontEndCore
 function createMockRfFrontEnd(): RFFrontEndCore {
-  return {
+  return withKlgsDevice({
     gpsdoModule: {
       get10MhzOutput: () => ({ isPresent: true, isWarmedUp: true }),
     },
@@ -75,7 +76,7 @@ function createMockRfFrontEnd(): RFFrontEndCore {
         isPowered: true,
       },
     },
-  } as unknown as RFFrontEndCore;
+  } as unknown as RFFrontEndCore);
 }
 
 describe('createHPA factory', () => {
@@ -160,7 +161,6 @@ describe('createHPA factory', () => {
       const hpa = createHPA(defaultState, mockRfFrontEnd, 1, '', 'standard');
 
       // Should have all HPAModuleCore methods
-      expect(typeof hpa.update).toBe('function');
       expect(typeof hpa.sync).toBe('function');
       expect(typeof hpa.getAlarms).toBe('function');
       expect(typeof hpa.handleBackOffChange).toBe('function');

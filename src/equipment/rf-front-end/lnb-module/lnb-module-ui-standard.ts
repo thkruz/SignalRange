@@ -156,9 +156,7 @@ export class LNBModuleUIStandard extends LNBModuleCore {
     }
 
     // Power switch handler using base class method
-    this.addPowerSwitchListener(cb, () => {
-      this.simulateLockAcquisition(2000, 2000, () => cb(this.state));
-    });
+    this.addPowerSwitchListener(cb);
 
     // Note: LO knob callback is already set in constructor
     // RotaryKnob doesn't have addEventListeners method

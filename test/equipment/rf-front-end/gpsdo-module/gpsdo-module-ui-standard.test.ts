@@ -5,6 +5,7 @@ import { defaultGpsdoState, GPSDOState } from '../../../../src/equipment/rf-fron
 import { RFFrontEndCore } from '../../../../src/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '../../../../src/events/event-bus';
 import { Events } from '../../../../src/events/events';
+import { withKlgsDevice } from '../../../helpers/klgs-device';
 import { advanceSimTime } from '../../../helpers/sim-time';
 
 // Mock SimulationManager
@@ -24,7 +25,7 @@ Object.defineProperty(HTMLMediaElement.prototype, 'play', {
 
 // Mock RFFrontEndCore
 function createMockRfFrontEnd(): RFFrontEndCore {
-  return {
+  return withKlgsDevice({
     gpsdoModule: {
       get10MhzOutput: () => ({ isPresent: true, isWarmedUp: true }),
     },
@@ -33,7 +34,7 @@ function createMockRfFrontEnd(): RFFrontEndCore {
       serverId: 1,
       uuid: 'test-uuid',
     },
-  } as unknown as RFFrontEndCore;
+  } as unknown as RFFrontEndCore);
 }
 
 describe('GPSDOModuleUIStandard', () => {
@@ -447,17 +448,6 @@ describe('GPSDOModuleUIStandard', () => {
       const statusDisplays = document.querySelector('.status-displays');
       expect(statusDisplays?.classList.contains('status-displays-off')).toBe(false);
     });
-
-    it('should start stability monitor when powered on', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.sync({ temperature: 71 });
-
-      // Check if stability monitor started by advancing time
-      advanceSimTime(5000);
-
-      // Lock duration should have increased if monitor is running
-      expect(gpsdoModule.state.lockDuration).toBeGreaterThan(0);
-    });
   });
 
   describe('event handlers', () => {
@@ -495,67 +485,6 @@ describe('GPSDOModuleUIStandard', () => {
     it('should have GNSS switch with addEventListeners method', () => {
       const components = gpsdoModule.getComponents();
       expect(typeof components.gnssSwitch.addEventListeners).toBe('function');
-    });
-  });
-
-  describe('tick hooks', () => {
-    beforeEach(() => {
-      gpsdoModule = new GPSDOModuleUIStandard(
-        {
-          ...defaultGpsdoState,
-          isPowered: true,
-          warmupTimeRemaining: 5,
-          isLocked: false,
-        },
-        mockRfFrontEnd,
-        1,
-        'test-root'
-      );
-    });
-
-    it('should update DOM on warmup tick', () => {
-      const warmupDisplay = document.querySelector('.gpsdo-warmup');
-      const initialText = warmupDisplay?.textContent;
-
-      // Advance warmup timer
-      advanceSimTime(1000);
-
-      expect(warmupDisplay?.textContent).not.toBe(initialText);
-    });
-
-    it('should update DOM on stability tick', () => {
-      gpsdoModule.state.warmupTimeRemaining = 0;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.gnssSignalPresent = true;
-
-      // Trigger stability monitor start
-      gpsdoModule.sync({ temperature: 70.1 });
-
-      const freqAccuracyBefore = gpsdoModule.state.frequencyAccuracy;
-
-      // Advance stability monitor
-      advanceSimTime(5000);
-
-      // State should have been updated (lock duration increases)
-      expect(gpsdoModule.state.lockDuration).toBeGreaterThan(0);
-    });
-
-    it('should update DOM on holdover tick', () => {
-      gpsdoModule.state.warmupTimeRemaining = 0;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.isGnssSwitchUp = true;
-      gpsdoModule.state.gnssSignalPresent = true;
-
-      // Trigger GNSS off to enter holdover
-      gpsdoModule.handleGnssToggle(false, () => {});
-
-      const holdoverDisplay = document.querySelector('.gpsdo-holdover');
-
-      // Advance holdover monitor
-      advanceSimTime(2000);
-
-      // Holdover error should have increased
-      expect(gpsdoModule.state.holdoverDuration).toBeGreaterThan(0);
     });
   });
 

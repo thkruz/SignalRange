@@ -367,23 +367,13 @@ describe('RFFrontEndCore class', () => {
       rfFrontEnd = createRFFrontEnd('test-root');
     });
 
-    it('should update all modules on update()', () => {
-      const omtUpdateSpy = vi.spyOn(rfFrontEnd.omtModule, 'update');
-      const bucUpdateSpy = vi.spyOn(rfFrontEnd.bucModule, 'update');
-      const hpaUpdateSpy = vi.spyOn(rfFrontEnd.hpaModule, 'update');
-      const lnbUpdateSpy = vi.spyOn(rfFrontEnd.lnbModule, 'update');
+    it('steps the klgs front end on update()', () => {
+      const updateSpy = vi.spyOn(rfFrontEnd.device, 'update');
 
       rfFrontEnd.update();
 
-      expect(omtUpdateSpy).toHaveBeenCalled();
-      expect(bucUpdateSpy).toHaveBeenCalled();
-      expect(hpaUpdateSpy).toHaveBeenCalled();
-      expect(lnbUpdateSpy).toHaveBeenCalled();
-
-      omtUpdateSpy.mockRestore();
-      bucUpdateSpy.mockRestore();
-      hpaUpdateSpy.mockRestore();
-      lnbUpdateSpy.mockRestore();
+      expect(updateSpy).toHaveBeenCalledOnce();
+      updateSpy.mockRestore();
     });
   });
 });

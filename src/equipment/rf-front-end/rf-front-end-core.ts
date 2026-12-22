@@ -7,6 +7,7 @@ import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points'
 import { IfFilterBankModuleCore, IfFilterBankState } from '@app/equipment/rf-front-end/filter-module/filter-module-core';
 import { GPSDOModuleCore } from '@app/equipment/rf-front-end/gpsdo-module/gpsdo-module-core';
 import { defaultGpsdoState, GPSDOState } from '@app/equipment/rf-front-end/gpsdo-module/gpsdo-state';
+import { ReferenceDisturbances } from '@app/equipment/rf-front-end/gpsdo-module/reference-disturbance';
 import { HPAModuleCore, HPAState } from '@app/equipment/rf-front-end/hpa-module/hpa-module-core';
 import { LNBModuleCore, LNBState } from '@app/equipment/rf-front-end/lnb-module/lnb-module-core';
 import { NotchFilterModuleCore, NotchFilterState } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
@@ -14,11 +15,28 @@ import { OMTModule, OMTState } from '@app/equipment/rf-front-end/omt-module/omt-
 import { Transmitter } from '@app/equipment/transmitter/transmitter';
 import { EventBus } from '@app/events/event-bus';
 import { Events, HpaNoiseAmplificationData } from '@app/events/events';
-import { plantPostLnaLossDb } from '@app/physical/plant-bridge';
+import { plantPostLnaLossDb, plantPowers, plantPreLnaLossDb } from '@app/physical/plant-bridge';
 import { clonePlainData } from '@app/simulation/clone-plain-data';
+import { Rng } from '@app/simulation/rng';
 import { SignalPathManager } from '@app/simulation/signal-path-manager';
 import { SimClock } from '@app/simulation/sim-clock';
-import { Hertz, IfFrequency, RfFrequency } from '@app/types';
+import { Hertz, IfFrequency, IfSignal, RfFrequency } from '@app/types';
+import {
+  type AgcMemory,
+  type BucMemory,
+  type EquipmentContext,
+  Gpsdo,
+  type GpsdoMemory,
+  type HpaMemory,
+  type LnbMemory,
+  type OmtMemory,
+  type RfCableLosses,
+  type RfCarrier,
+  RfFrontEnd,
+  type RfFrontEndInput,
+  type RfFrontEndRestore,
+  type RfFrontEndSnapshot,
+} from '@klgs/equipment';
 
 /**
  * Complete RF Front-End state
@@ -39,27 +57,44 @@ export interface RFFrontEndState {
   gpsdo: GPSDOState;
   /** Cable/waveguide losses per segment, dB (Phase 19.6; every segment defaults to 0) */
   cables?: RfCableLosses;
+  /** Device memory, present in saves only (see `saveState`) */
+  deviceMemory?: RfFrontEndMemory;
 }
 
+export type { RfCableLosses } from '@klgs/equipment';
+
 /**
- * Interconnect losses between the front end's boxes, dB. Each is charged to
- * the carriers crossing that segment (receive noise is referred to the LNA
- * input, so a loss after the LNA does not change C/N).
+ * What the devices remember between steps besides their state: pending locks,
+ * timers, drift. Only in saves; a save without it restarts them.
  */
-export interface RfCableLosses {
-  /** TX modem → BUC (IF cable) */
-  txIf?: number;
-  /** BUC → HPA (RF cable) */
-  bucToHpa?: number;
-  /** HPA → OMT / feed (waveguide) */
-  hpaToFeed?: number;
-  /** LNB → IF filter (IF cable) */
-  rxIf?: number;
+export interface RfFrontEndMemory {
+  /** Run time of the save, ms. The pending times inside count from the same clock. */
+  runMs: number;
+  omt: OmtMemory;
+  buc: BucMemory;
+  hpa: HpaMemory;
+  lnb: LnbMemory;
+  agc: AgcMemory;
+  gpsdo: GpsdoMemory;
+}
+
+/** The modules that keep a memory */
+const MEMORY_KEYS = ['omt', 'buc', 'hpa', 'lnb', 'agc', 'gpsdo'] as const;
+const MODULE_KEYS = [...MEMORY_KEYS, 'filter', 'notchFilter', 'coupler'] as const;
+
+/** Developer mode shortens the GPSDO warm-up. Outside it the unit's own duration applies, whatever a save holds. */
+const DEVELOPER_WARMUP_S = 20;
+
+function applyWarmupDuration({ gpsdo }: RfFrontEnd): void {
+  // Read without building a SimulationManager: no manager yet means no developer mode
+  if (window.signalRange?.simulationManager?.isDeveloperMode) gpsdo.state.warmupDurationS = DEVELOPER_WARMUP_S;
+  else delete gpsdo.state.warmupDurationS;
 }
 
 /**
  * RFFrontEndCore - Abstract core business logic class
- * Contains signal routing, state management, alarm aggregation
+ * Owns one klgs RF front end, which does the physics, and connects it to the
+ * antenna, transmitters, satellites and plant. Contains alarm aggregation.
  * No UI components, no HTML generation
  * Subclasses decide what type of modules to instantiate
  */
@@ -70,6 +105,20 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   /** Flag to prevent repeated HPA noise amplification violation events */
   private hpaNoiseViolationEmitted_: boolean = false;
+
+  /** The simulated equipment. A restore replaces it, so read it each time. */
+  device: RfFrontEnd;
+  /** Added to the simulation's run time so times in a restored save stay in step, ms */
+  private clockOffsetMs_ = 0;
+  private readonly context_: EquipmentContext = {
+    clock: { runMs: () => SimClock.runMs() + this.clockOffsetMs_, nowMs: () => SimClock.nowMs() },
+    // Streams are looked up at each draw: a new session replaces them
+    random: (name) => ({
+      next: () => Rng.stream(name).next(),
+      uniform: (min, max) => Rng.stream(name).uniform(min, max),
+      gaussian: () => Rng.stream(name).gaussian(),
+    }),
+  };
 
   // Module references (typed as Core for polymorphism)
   omtModule!: OMTModule;
@@ -116,6 +165,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       ...copyModuleStates_(state),
     };
 
+    this.device = this.buildDevice_(this.state_, this.state_.deviceMemory);
+
     // Subclass creates appropriate module types
     this.createModules();
 
@@ -143,17 +194,25 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       teamId: this.teamId,
       serverId: this.state_.serverId,
 
-      // Module states managed by their respective classes
-      omt: this.omtModule?.state ?? this.state_.omt,
-      buc: this.bucModule?.state ?? this.state_.buc,
-      hpa: this.hpaModule?.state ?? this.state_.hpa,
-      agc: this.agcModule?.state ?? this.state_.agc,
-      notchFilter: this.notchFilterModule?.state ?? this.state_.notchFilter,
-      filter: this.filterModule?.state ?? this.state_.filter,
-      lnb: this.lnbModule?.state ?? this.state_.lnb,
-      coupler: this.couplerModule?.state ?? this.state_.coupler,
-      gpsdo: this.gpsdoModule?.state ?? this.state_.gpsdo,
+      ...this.device.states,
       cables: this.state_.cables,
+    };
+  }
+
+  /** The state plus device memory, for saves and checkpoints */
+  get saveState(): RFFrontEndState {
+    const { omt, buc, hpa, lnb, agc, gpsdo } = this.device;
+    return {
+      ...this.state,
+      deviceMemory: {
+        runMs: this.context_.clock.runMs(),
+        omt: omt.snapshot().memory,
+        buc: buc.snapshot().memory,
+        hpa: hpa.snapshot().memory,
+        lnb: lnb.snapshot().memory,
+        agc: agc.snapshot().memory,
+        gpsdo: gpsdo.snapshot().memory,
+      },
     };
   }
 
@@ -164,19 +223,26 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   protected abstract createModules(): void;
 
   update(): void {
-    // Update component states based on conditions
-    this.updateComponentStates();
+    this.device.cables = this.state_.cables ?? {};
+    applyWarmupDuration(this.device);
+    // The HPA has no supply of its own
+    if (!this.device.buc.state.isPowered) this.device.hpa.state.isPowered = false;
 
-    // Update module states
-    this.omtModule.update();
-    this.bucModule.update();
-    this.hpaModule.update();
-    this.lnbModule.update();
-    this.filterModule.update(); // After LNB
-    this.notchFilterModule.update(); // After IF Filter
-    this.agcModule.update(); // After Notch Filter (last in RX chain)
-    this.couplerModule.update();
-    this.gpsdoModule.update();
+    this.device.update(this.deviceInput());
+
+    for (const module of [
+      this.omtModule,
+      this.bucModule,
+      this.hpaModule,
+      this.lnbModule,
+      this.filterModule,
+      this.notchFilterModule,
+      this.agcModule,
+      this.couplerModule,
+      this.gpsdoModule,
+    ]) {
+      module.afterStep();
+    }
 
     // Check for safety violations (causes scenario failure)
     this.checkHpaNoiseAmplification_();
@@ -185,32 +251,82 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     this.checkForAlarms_();
   }
 
+  /** What the rest of the station gives the front end this step */
+  deviceInput(): RfFrontEndInput {
+    const { antenna, groundStationId } = this;
+    return {
+      antenna: antenna && {
+        isPowered: antenna.state.isPowered,
+        rxCarriers: antenna.state.rxSignalsIn as RfCarrier[],
+        noiseAtLnaK: antenna.systemNoise().antennaAtLnaK,
+        fallbackReceiverNoiseFigureDb: antenna.config?.lnaNF_dB ?? 1.0,
+        polarizationDeg: antenna.state.polarization ?? null,
+        isLoopback: antenna.state.isLoopback,
+        isRepositioning: antenna.isRepositioning,
+        isLinearFeed: (antenna.config?.polType ?? 'linear') === 'linear',
+        xpdDb: antenna.config?.xpd_dB,
+      },
+      transmit: { carriers: this.modemCarriers(false), loopbackCarriers: this.modemCarriers(true) },
+      gnss: { isSignalAvailable: !this.device.gpsdo.isGnssOutage, disturbance: ReferenceDisturbances.forStation(groundStationId) },
+      plant: {
+        isLnbSupplyPowered: plantPowers('lnb'),
+        preLnaLossDb: plantPreLnaLossDb(groundStationId),
+        postLnaLossDb: plantPostLnaLossDb(groundStationId),
+      },
+    };
+  }
+
+  /** IF of the modems on air: those feeding the BUC, or those looped back to the receive IF */
+  modemCarriers(isLoopback: boolean): IfSignal[] {
+    return this.transmitters.flatMap((tx) =>
+      tx.state.modems
+        .filter((modem) => modem.isTransmitting && !modem.isFaulted && !!modem.isLoopback === isLoopback && !tx.isModemInIntermittentDropout(modem))
+        .map((modem) => modem.ifSignal)
+    );
+  }
+
   /**
-   * Check for HPA noise amplification violation.
-   * If HPA is enabled but BUC is muted or off, the HPA amplifies noise,
-   * causing potential equipment damage. This triggers scenario failure.
+   * Builds the klgs equipment from module states. Devices without a memory start from what their state implies.
+   */
+  private buildDevice_(states: Pick<RFFrontEndState, (typeof MODULE_KEYS)[number]>, memory?: Partial<RfFrontEndMemory>): RfFrontEnd {
+    // Missing memory is what the devices' own constructors accept; the snapshot type only covers complete saves
+    const device = new RfFrontEnd(this.context_, { ...this.deviceSave_(states, memory), links: null } as unknown as RfFrontEndSnapshot);
+    this.afterDeviceLoad_(device);
+
+    return device;
+  }
+
+  /** Module states and memories in the form the klgs front end takes */
+  private deviceSave_(states: Pick<RFFrontEndState, (typeof MODULE_KEYS)[number]>, memory?: Partial<RfFrontEndMemory>): RfFrontEndRestore {
+    const saved = Object.fromEntries(MODULE_KEYS.map((key) => [key, { state: states[key], memory: (memory as Record<string, unknown> | undefined)?.[key] }]));
+
+    return { ...saved, cables: this.state_.cables ?? {} } as unknown as RfFrontEndRestore;
+  }
+
+  private afterDeviceLoad_(device: RfFrontEnd): void {
+    // Loss and noise floor follow the selected bandwidth
+    device.filter.setBandwidthIndex(device.filter.state.bandwidthIndex);
+    applyWarmupDuration(device);
+  }
+
+  /**
+   * An HPA amplifying noise (enabled with the BUC muted or off) can damage the
+   * equipment, which fails the scenario. Reported once per session.
    */
   private checkHpaNoiseAmplification_(): void {
-    // Skip if we've already emitted a violation
     if (this.hpaNoiseViolationEmitted_) return;
 
-    const hpaEnabled = this.hpaModule.state.isHpaEnabled;
-    const bucMuted = this.bucModule.state.isMuted;
-    const bucOff = !this.bucModule.state.isPowered;
+    const noise = this.device.hpa.conditions().find((condition) => condition.code === 'hpa.amplifying-noise');
+    if (!noise) return;
 
-    // HPA enabled + BUC muted/off = noise amplification violation
-    if (hpaEnabled && (bucMuted || bucOff)) {
-      this.hpaNoiseViolationEmitted_ = true;
-
-      const eventData: HpaNoiseAmplificationData = {
-        groundStationId: this.state_.uuid,
-        bucMuted,
-        bucOff,
-        detectedAt: SimClock.nowMs(),
-      };
-
-      EventBus.getInstance().emit(Events.HPA_NOISE_AMPLIFICATION, eventData);
-    }
+    this.hpaNoiseViolationEmitted_ = true;
+    const eventData: HpaNoiseAmplificationData = {
+      groundStationId: this.state_.uuid,
+      bucMuted: noise.isBucMuted,
+      bucOff: noise.isBucOff,
+      detectedAt: SimClock.nowMs(),
+    };
+    EventBus.getInstance().emit(Events.HPA_NOISE_AMPLIFICATION, eventData);
   }
 
   /**
@@ -229,46 +345,50 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     this.transmitters.push(transmitter);
   }
 
+  /** Restores a save, or applies the module states given. */
   sync(data: Partial<RFFrontEndState>): void {
-    // Deep merge state
-    if (data.omt) {
-      this.state.omt = { ...this.state.omt, ...data.omt };
-      this.omtModule.sync(data.omt);
-    }
-    if (data.buc) {
-      this.state.buc = { ...this.state.buc, ...data.buc };
-      this.bucModule.sync(data.buc);
-    }
-    if (data.hpa) {
-      this.state.hpa = { ...this.state.hpa, ...data.hpa };
-      this.hpaModule.sync(data.hpa);
-    }
-    if (data.agc) {
-      this.state.agc = { ...this.state.agc, ...data.agc };
-      this.agcModule.sync(data.agc);
-    }
-    if (data.notchFilter) {
-      this.state.notchFilter = { ...this.state.notchFilter, ...data.notchFilter };
-      this.notchFilterModule.sync(data.notchFilter);
-    }
-    if (data.filter) {
-      this.state.filter = { ...this.state.filter, ...data.filter };
-      this.filterModule.sync(data.filter);
-    }
-    if (data.lnb) {
-      this.state.lnb = { ...this.state.lnb, ...data.lnb };
-      this.lnbModule.sync(data.lnb);
-    }
-    if (data.coupler) {
-      this.state.coupler = { ...this.state.coupler, ...data.coupler };
-      this.couplerModule.sync(data.coupler);
-    }
-    if (data.gpsdo) {
-      this.state.gpsdo = { ...this.state.gpsdo, ...data.gpsdo };
-      this.gpsdoModule.sync(data.gpsdo);
+    const given = MODULE_KEYS.filter((key) => data[key]);
+    if (given.length > 0) this.restoreDevice_(clonePlainData(data));
+
+    const modules = {
+      omt: this.omtModule,
+      buc: this.bucModule,
+      hpa: this.hpaModule,
+      agc: this.agcModule,
+      notchFilter: this.notchFilterModule,
+      filter: this.filterModule,
+      lnb: this.lnbModule,
+      coupler: this.couplerModule,
+      gpsdo: this.gpsdoModule,
+    };
+    // The device already holds the values; this brings each module's controls into step
+    for (const key of given) (modules[key].sync as (state: object) => void).call(modules[key], data[key] as object);
+
+    // The GPSDO module has just written the saved warm-up duration back: this session's mode decides it
+    applyWarmupDuration(this.device);
+    this.syncDomWithState();
+  }
+
+  private restoreDevice_(data: Partial<RFFrontEndState>): void {
+    const current = this.device.states;
+    const states = Object.fromEntries(MODULE_KEYS.map((key) => [key, { ...current[key], ...data[key] }])) as unknown as RFFrontEndState;
+
+    let memory: Partial<RfFrontEndMemory> | undefined = data.deviceMemory;
+    if (memory?.runMs !== undefined) {
+      this.clockOffsetMs_ = memory.runMs - SimClock.runMs();
+    } else {
+      const { deviceMemory } = this.saveState;
+      memory = { ...deviceMemory };
+      if (data.gpsdo) {
+        // The GPSDO's timers belong to its old state: start those the new state calls for
+        const { isGnssOutage } = this.device.gpsdo;
+        memory.gpsdo = { ...new Gpsdo(this.context_, states.gpsdo).snapshot().memory, isGnssOutage };
+      }
     }
 
-    this.syncDomWithState();
+    // Every load goes back into the running devices, which keep what is on their lines until the next step
+    this.device.restore(this.deviceSave_(states, memory));
+    this.afterDeviceLoad_(this.device);
   }
 
   /**
@@ -307,23 +427,6 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   /**
    * Protected/Private Methods
    */
-
-  private updateComponentStates(): void {
-    // HPA can only be enabled if BUC is powered
-    if (this.state.hpa.isPowered && !this.state.buc.isPowered) {
-      this.state.hpa.isPowered = false;
-    }
-
-    // HPA output, gain, IMD and temperature are owned by HPAModuleCore
-    // (Phase 19.6: a dBm/10 "output" and a mW thermal model used to be
-    // computed here and overwritten every frame)
-
-    // LNB noise temperature is calculated in LNBModuleCore.updateNoiseTemperature_()
-    // with proper Friis formula, gain dependency, and smoothing - don't override here
-
-    // BUC output power is owned by BUCModuleCore.update(), which derives it
-    // from the actual RF output signals - don't override here
-  }
 
   /**
    * Get status alarms for status bar display

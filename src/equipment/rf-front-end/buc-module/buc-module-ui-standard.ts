@@ -153,9 +153,7 @@ export class BUCModuleUIStandard extends BUCModuleCore {
    */
   addEventListeners(cb: (state: BUCState) => void): void {
     // Power switch handler using base class method
-    this.addPowerSwitchListener(cb, () => {
-      this.simulateLockAcquisition(2000, 2000, () => cb(this.state));
-    });
+    this.addPowerSwitchListener(cb);
 
     // Mute switch handler
     this.muteSwitch_.addEventListeners((isMuted: boolean) => {

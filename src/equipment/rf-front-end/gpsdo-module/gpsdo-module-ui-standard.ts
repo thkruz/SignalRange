@@ -301,10 +301,6 @@ export class GPSDOModuleUIStandard extends GPSDOModuleCore {
       return; // No changes, skip update
     }
 
-    if (this.state.isPowered && !this.stabilityInterval_) {
-      this.startStabilityMonitor_();
-    }
-
     // Update LEDs
     this.domCache_.lockLed.className = `led ${this.getLockLedStatus_()}`;
     this.domCache_.gnssLed.className = `led ${this.getGnssLedStatus_()}`;
@@ -347,18 +343,5 @@ export class GPSDOModuleUIStandard extends GPSDOModuleCore {
     // Sync UI components
     this.powerSwitch_.sync(this.state.isPowered);
     this.gnssSwitch_.sync(this.state.isGnssSwitchUp);
-  }
-
-  // Override hooks to trigger DOM updates
-  protected onWarmupTick(): void {
-    this.syncDomWithState_();
-  }
-
-  protected onStabilityTick(): void {
-    this.syncDomWithState_();
-  }
-
-  protected onHoldoverTick(): void {
-    this.syncDomWithState_();
   }
 }

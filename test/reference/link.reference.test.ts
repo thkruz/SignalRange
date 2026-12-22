@@ -76,16 +76,11 @@ describe('receive-chain noise', () => {
     const frontEnd = createRFFrontEnd('ref-root');
     frontEnd.connectAntenna(antenna);
     antenna.attachRfFrontEnd(frontEnd);
-    const lnb = frontEnd.lnbModule as unknown as {
-      state: { lnaNoiseFigure: number; gain: number; noiseTemperature: number; isPowered: boolean };
-      powerOnTimestamp_: number | null;
-      updateNoiseTemperature_: () => void;
-    };
+    const lnb = frontEnd.lnbModule as unknown as { state: { lnaNoiseFigure: number; gain: number; noiseTemperature: number; isPowered: boolean } };
     lnb.state.isPowered = true;
     lnb.state.lnaNoiseFigure = 0.8;
     lnb.state.gain = 65;
-    lnb.powerOnTimestamp_ = null;
-    for (let i = 0; i < 5000; i++) lnb.updateNoiseTemperature_();
+    for (let i = 0; i < 5000; i++) frontEnd.update();
 
     return { antenna, frontEnd, lnb };
   };

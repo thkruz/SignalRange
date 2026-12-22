@@ -36,6 +36,12 @@
       "@rftk/iq-rtlsdr": [
         "./lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts"
       ],
+      "rftk": [
+        "./lib/rftk/src/index.ts"
+      ],
+      "@klgs/equipment": [
+        "./lib/klgs/packages/equipment/src/index.ts"
+      ],
       "@klgs/rf-environment": [
         "./lib/klgs/packages/rf-environment/src/index.ts"
       ],

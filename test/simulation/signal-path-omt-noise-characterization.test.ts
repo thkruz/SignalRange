@@ -28,8 +28,8 @@ const relDiff = (a: number, b: number): number => (a === b || (Number.isNaN(a) &
 
 function manager(antennaAtLnaK: number, excessRxInsertionLossDb: number | undefined): SignalPathManager {
   const fe = {
-    antenna: { systemNoise: () => ({ antennaAtLnaK }) },
-    omtModule: { excessRxInsertionLossDb },
+    antenna: { state: { isPowered: true }, systemNoise: () => ({ antennaAtLnaK }) },
+    device: { pathState: () => ({ omt: { excessRxInsertionLossDb } }) },
   } as unknown as RFFrontEndCore;
   return new SignalPathManager(fe);
 }
@@ -41,8 +41,7 @@ describe('SignalPathManager OMT excess-loss noise characterization (S2)', () => 
     actual.forEach((v, i) => expect(relDiff(v, EXPECTED[i])).toBeLessThan(1e-9));
   });
 
-  it('no OMT module reads the antenna temperature unchanged', () => {
-    const fe = { antenna: { systemNoise: () => ({ antennaAtLnaK: 77 }) } } as unknown as RFFrontEndCore;
-    expect(new SignalPathManager(fe).antennaNoiseAtLnaK()).toBe(77);
+  it('no OMT excess loss reads the antenna temperature unchanged', () => {
+    expect(manager(77, 0).antennaNoiseAtLnaK()).toBe(77);
   });
 });

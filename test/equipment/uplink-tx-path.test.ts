@@ -6,6 +6,7 @@ import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-
 import { AntennaCore, AntennaState } from '../../src/equipment/antenna/antenna-core';
 import { HPAModuleCore, HPAState } from '../../src/equipment/rf-front-end/hpa-module/hpa-module-core';
 import { geoSlantRangeKm } from '../../src/simulation/geo-geometry';
+import { stepModule, withKlgsDevice } from '../helpers/klgs-device';
 
 /**
  * E2 (Campaign 3 backyard transmit path) unit tests:
@@ -286,11 +287,11 @@ describe('E2: config-driven HPA max output power', () => {
 
   const drive: RfSignal = makeTxSignal({ power: -20 as dBm });
   const makeFrontEnd = () =>
-    ({
+    withKlgsDevice({
       bucModule: { state: { isLoopback: false, isPowered: true, isMuted: false }, outputSignals: [drive] },
       cableLossDb: () => 0,
       state: { buc: { isPowered: true } },
-    }) as any;
+    } as any);
 
   const baseState = (over: Partial<HPAState>): HPAState => ({
     ...HPAModuleCore.getDefaultState(),
@@ -303,7 +304,7 @@ describe('E2: config-driven HPA max output power', () => {
 
   it('a 37 dBm brick (SSPA) ALCs the drive to P1dB - 3 = 31 dBm out', () => {
     const brick = new TestableHPA(baseState({ amplifierType: 'sspa', maxOutputPower: 37 as dBm, p1db: 34 as dBm }), makeFrontEnd(), 1);
-    brick.update();
+    stepModule(brick);
 
     // ALC (19.6): output = P1dB - back-off = 34 - 3 = 31 dBm (~1.3 W); gain = 31 - (-20) = 51 dB
     expect(brick.outputSignals).toHaveLength(1);
@@ -315,7 +316,7 @@ describe('E2: config-driven HPA max output power', () => {
 
   it('without the override the default 59 dBm P1dB, 60 dB gain TWTA cannot reach its setpoint from -20 dBm', () => {
     const legacy = new TestableHPA(baseState({}), makeFrontEnd(), 1);
-    legacy.update();
+    stepModule(legacy);
 
     // 19.6: output follows the drive. The ALC wants 59 - 3 = 56 dBm but the
     // amplifier's 60 dB of gain makes 40 dBm of -20 dBm: the ALC is at its end stop

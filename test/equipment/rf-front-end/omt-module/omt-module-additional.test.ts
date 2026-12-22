@@ -118,36 +118,4 @@ describe('OMTModule Additional Coverage', () => {
       }
     });
   });
-
-  describe('signal passthrough', () => {
-    it('should pass signal through unchanged when polarization matches', () => {
-      // This test verifies line 140: return sig unchanged when polarization matches
-      const matchingSignal: RfSignal = {
-        frequency: 3700e6,
-        bandwidth: 1e6,
-        power: -80 as dBm,
-        polarization: 'V',
-        origin: SignalOrigin.SATELLITE_TX,
-        gainInPath: 30 as dBi,
-      };
-
-      // Require antenna to be defined for this test
-      expect(rfFrontEnd.antenna).toBeDefined();
-      if (!rfFrontEnd.antenna) return;
-
-      // Set up antenna so effectiveRxPol = 'V' after update
-      // At skew 0 with txPolarization = 'H', effectiveRxPol = 'V'
-      rfFrontEnd.antenna.state.polarization = 0;
-      rfFrontEnd.antenna.state.rxSignalsIn = [matchingSignal];
-      omtModule.state.txPolarization = 'H';
-      vi.spyOn(omtModule, 'rxSignalsIn', 'get').mockReturnValue([matchingSignal]);
-
-      omtModule.update();
-
-      expect(omtModule.state.effectiveRxPol).toBe('V');
-      expect(omtModule.rxSignalsOut.length).toBe(1);
-      expect(omtModule.rxSignalsOut[0].power).toBe(-80);
-      expect(omtModule.rxSignalsOut[0].isDegraded).toBeUndefined();
-    });
-  });
 });

@@ -132,13 +132,10 @@ export class HPAModuleUIStandard extends HPAModuleCore {
       return;
     }
 
-    // Enable switch handler using base class method
-    this.addPowerSwitchListener(cb, () => {
-      this.handlePowerToggle(this.state.isPowered, (state) => {
-        // Update power switch to match actual state (may differ from requested)
-        if (this.powerSwitch_) {
-          this.powerSwitch_.sync(state.isPowered);
-        }
+    this.powerSwitch_.addEventListeners((isPowered: boolean) => {
+      this.handlePowerToggle(isPowered, (state) => {
+        // The BUC may have refused it
+        this.powerSwitch_?.sync(state.isPowered);
         this.syncDomWithState_();
         cb(state);
       });

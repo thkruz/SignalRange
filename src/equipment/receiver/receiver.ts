@@ -5,8 +5,6 @@ import { AntennaCore } from '@app/equipment/antenna';
 import { AlarmStatus, BaseEquipment } from '@app/equipment/base-equipment';
 import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
 import { DEFAULT_IF_FILTER_ORDER } from '@app/equipment/rf-front-end/filter-module/filter-module-core';
-import { bandpassPowerResponse } from '@app/equipment/rf-front-end/filter-response';
-import { phaseNoiseSnrLimitDb } from '@app/equipment/rf-front-end/lo-reference';
 import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '@app/events/event-bus';
@@ -15,6 +13,7 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBm, FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
+import { bandpassPowerResponse, phaseNoiseSnrLimitDb } from '@klgs/equipment';
 import {
   carrierToNoisePlusInterferenceDb,
   type DemodEqualizer,

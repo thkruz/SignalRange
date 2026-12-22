@@ -155,6 +155,35 @@ describe('saves', () => {
     expect(Number.isFinite(frontEnd.lnbModule.state.noiseTemperature)).toBe(true);
   });
 
+  it('an autosave synced back into the running equipment leaves it running', () => {
+    busy();
+    const device = frontEnd.device;
+    const carrier = { power: -60 } as never;
+    device.lnb.outputs = [carrier];
+    device.agc.outputs = [carrier];
+
+    frontEnd.sync(JSON.parse(JSON.stringify(frontEnd.saveState)));
+
+    expect(frontEnd.device).toBe(device);
+    expect(frontEnd.lnbModule.ifSignals).toEqual([carrier]);
+    expect(frontEnd.agcModule.outputSignals).toEqual([carrier]);
+  });
+
+  it('a restore keeps the carriers on each output until the next step', () => {
+    const carrier = { power: -60 } as never;
+    frontEnd.device.omt.outputs = { rx: [carrier], tx: [], txDistortion: [] };
+    for (const key of ['buc', 'hpa', 'lnb', 'filter', 'notchFilter', 'agc'] as const) frontEnd.device[key].outputs = [carrier];
+    const { device } = frontEnd;
+
+    const { deviceMemory, ...save } = frontEnd.saveState;
+    frontEnd.sync(save);
+
+    expect(deviceMemory).toBeDefined();
+    expect(frontEnd.device).not.toBe(device);
+    expect(frontEnd.omtModule.rxSignalsOut).toEqual([carrier]);
+    for (const key of ['buc', 'hpa', 'lnb', 'filter', 'notchFilter', 'agc'] as const) expect(frontEnd.device[key].outputs).toEqual([carrier]);
+  });
+
   it('modules follow the restored equipment, and settings changed on them reach it', () => {
     frontEnd.sync({ ...frontEnd.saveState });
 

@@ -345,7 +345,16 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   }
 
   private restoreDevice_(data: Partial<RFFrontEndState>): void {
-    const current = this.device.states;
+    // Every autosave is synced back into the running equipment. It holds the memory the devices already
+    // have, so only the settings are merged and the devices keep running.
+    if (data.deviceMemory && JSON.stringify(data.deviceMemory) === JSON.stringify(this.saveState.deviceMemory)) {
+      for (const key of MODULE_KEYS) Object.assign(this.device[key].state, data[key]);
+      this.device.filter.setBandwidthIndex(this.device.filter.state.bandwidthIndex);
+      return;
+    }
+
+    const previous = this.device;
+    const current = previous.states;
     const states = Object.fromEntries(MODULE_KEYS.map((key) => [key, { ...current[key], ...data[key] }])) as unknown as RFFrontEndState;
 
     let memory: Partial<RfFrontEndMemory> | undefined = data.deviceMemory;
@@ -362,6 +371,12 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     }
 
     this.device = this.buildDevice_(states, memory);
+    // The carriers on each output stay until the next step replaces them
+    this.device.omt.outputs = previous.omt.outputs;
+    this.device.hpa.distortion = previous.hpa.distortion;
+    this.device.lnb.lnaOutputs = previous.lnb.lnaOutputs;
+    for (const key of ['buc', 'hpa'] as const) this.device[key].outputs = previous[key].outputs;
+    for (const key of ['lnb', 'filter', 'notchFilter', 'agc'] as const) this.device[key].outputs = previous[key].outputs;
   }
 
   /**

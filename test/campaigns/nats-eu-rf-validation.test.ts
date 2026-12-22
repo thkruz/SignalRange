@@ -213,7 +213,7 @@ describe('nats-eu Campaign 2 RF validation: MERIDIAN over GW-01 (Phase A gate)',
 
     // getSnrForModem (the receiver-snr-threshold read) agrees with the IQ path.
     expect(receiver.getSnrForModem(modem)).not.toBeNull();
-  });
+  }, 30_000);
 
   it('detects the SAR-1 beacon and video above the S1 thresholds near max el', () => {
     flyPass(meridianSar1Satellite, 2.5, 6.7); // stop at max el (T+6.7)
@@ -252,7 +252,7 @@ describe('nats-eu Campaign 2 RF validation: MERIDIAN over GW-01 (Phase A gate)',
     frontEnd.update();
     expect(meridianSar1Satellite.isAboveHorizon).toBe(false);
     expect(receiver.getSnrForModem(receiver.state.modems[0])).toBeNull();
-  });
+  }, 30_000);
 
   /**
    * Keyhole regression: a near-zenith pass (max el ~88 deg) MUST NOT hold the

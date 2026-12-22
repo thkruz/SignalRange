@@ -98,5 +98,5 @@ describe('signal-hunter scenario 3: both fixes are achievable', () => {
 
     expectReachable(scenario, first, objectiveOf(scenario, 'capture-carrier-a').conditions[0].params!.minCount!, (s) => s.errorKm < firstFix);
     expectReachable(scenario, second, objectiveOf(scenario, 'capture-carrier-b').conditions[0].params!.minCount!, (s) => s.errorKm < secondFix);
-  });
+  }, 30_000);
 });

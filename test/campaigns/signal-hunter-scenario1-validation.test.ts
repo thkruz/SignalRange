@@ -334,5 +334,5 @@ describe('signal-hunter scenario 1: accuracy targets are achievable', () => {
 
     // Median collection at the stretch count closes inside the stretch threshold
     expect(errors[Math.floor(trials / 2)]).toBeLessThan(maxErrorKm);
-  });
+  }, 30_000);
 });

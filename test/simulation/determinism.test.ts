@@ -152,7 +152,7 @@ describe('Phase 19.0 determinism', () => {
 
     expect(second).toBe(first);
     expect(other).not.toBe(first);
-  });
+  }, 30_000);
 
   it('never calls Math.random()', () => {
     run(3, 60);

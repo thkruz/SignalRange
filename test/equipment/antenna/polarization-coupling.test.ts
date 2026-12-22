@@ -72,12 +72,17 @@ function receive(skew: number, feed: number, label: 'H' | 'V'): number {
   document.body.innerHTML = '<div id="test-root"></div>';
   EventBus.getInstance().clear(Events.UPDATE);
   const fe = createRFFrontEnd('test-root');
-  const omt = fe.omtModule as unknown as { state: { crossPolIsolation: number }; unitIsolationDb_: number; rxSignalsOut: RfSignal[]; update(): void };
-  omt.unitIsolationDb_ = ISO_DB;
+  const omt = fe.omtModule;
   omt.state.crossPolIsolation = ISO_DB;
-  (fe as unknown as { antenna: unknown }).antenna = { state: { polarization: feed }, config: { polType: 'linear', xpd_dB: XPD_DB } };
-  Object.defineProperty(fe.omtModule, 'rxSignalsIn', { configurable: true, get: () => [atAntenna] });
-  omt.update();
+  (fe.device.omt as unknown as { memory: { unitIsolationDb: number } }).memory.unitIsolationDb = ISO_DB;
+  fe.device.omt.update({
+    rxCarriers: [atAntenna],
+    txCarriers: [],
+    txDistortion: [],
+    antenna: { polarizationDeg: feed, isLoopback: false, isLinearFeed: true, xpdDb: XPD_DB },
+    hpaToFeedLossDb: 0,
+    preLnaLossDb: 0,
+  });
   return omt.rxSignalsOut[0].power;
 }
 

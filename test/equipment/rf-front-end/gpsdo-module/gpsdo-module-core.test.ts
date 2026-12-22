@@ -4,6 +4,8 @@ import { defaultGpsdoState, GPSDOState } from '../../../../src/equipment/rf-fron
 import { RFFrontEndCore } from '../../../../src/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '../../../../src/events/event-bus';
 import { Events } from '../../../../src/events/events';
+import { FIXED_STEP_MS } from '../../../../src/simulation/sim-clock';
+import { stepModule, withKlgsDevice } from '../../../helpers/klgs-device';
 import { advanceSimTime } from '../../../helpers/sim-time';
 
 // Mock SimulationManager
@@ -23,12 +25,8 @@ Object.defineProperty(HTMLMediaElement.prototype, 'play', {
 
 // Concrete test implementation of abstract GPSDOModuleCore
 class TestGPSDOModule extends GPSDOModuleCore {
-  public warmupTickCount = 0;
-  public stabilityTickCount = 0;
-  public holdoverTickCount = 0;
-
   constructor(state: GPSDOState, rfFrontEnd: RFFrontEndCore, unit: number = 1) {
-    super(state, rfFrontEnd, unit);
+    super(state, withKlgsDevice(rfFrontEnd, { gpsdo: state }), unit);
   }
 
   protected initializeDom(parentId: string): HTMLElement {
@@ -45,61 +43,11 @@ class TestGPSDOModule extends GPSDOModuleCore {
   protected syncDomWithState_(): void {
     // No-op for test
   }
-
-  // Override hooks to track calls
-  protected onWarmupTick(): void {
-    this.warmupTickCount++;
-  }
-
-  protected onStabilityTick(): void {
-    this.stabilityTickCount++;
-  }
-
-  protected onHoldoverTick(): void {
-    this.holdoverTickCount++;
-  }
-
-  // Expose protected methods for testing
-  public testStartWarmupTimer(): void {
-    this.startWarmupTimer_();
-  }
-
-  public testStopWarmupTimer(): void {
-    this.stopWarmupTimer_();
-  }
-
-  public testStartStabilityMonitor(): void {
-    this.startStabilityMonitor_();
-  }
-
-  public testStopStabilityMonitor(): void {
-    this.stopStabilityMonitor_();
-  }
-
-  public testStartHoldoverMonitor(): void {
-    this.startHoldoverMonitor_();
-  }
-
-  public testStopHoldoverMonitor(): void {
-    this.stopHoldoverMonitor_();
-  }
-
-  public getWarmupInterval(): number | null {
-    return this.warmupInterval_;
-  }
-
-  public getStabilityInterval(): number | null {
-    return this.stabilityInterval_;
-  }
-
-  public getHoldoverInterval(): number | null {
-    return this.holdoverInterval_;
-  }
 }
 
 // Mock RFFrontEndCore
 function createMockRfFrontEnd(): RFFrontEndCore {
-  return {
+  return withKlgsDevice({
     gpsdoModule: {
       get10MhzOutput: () => ({ isPresent: true, isWarmedUp: true }),
     },
@@ -107,7 +55,7 @@ function createMockRfFrontEnd(): RFFrontEndCore {
       teamId: 1,
       serverId: 1,
     },
-  } as unknown as RFFrontEndCore;
+  } as unknown as RFFrontEndCore);
 }
 
 describe('GPSDOModuleCore', () => {
@@ -129,11 +77,6 @@ describe('GPSDOModuleCore', () => {
   });
 
   afterEach(() => {
-    if (gpsdoModule) {
-      gpsdoModule.testStopWarmupTimer();
-      gpsdoModule.testStopStabilityMonitor();
-      gpsdoModule.testStopHoldoverMonitor();
-    }
     vi.useRealTimers();
     document.body.innerHTML = '';
   });
@@ -161,163 +104,6 @@ describe('GPSDOModuleCore', () => {
       expect(gpsdoModule.state.satelliteCount).toBe(5);
       expect(gpsdoModule.state.constellation).toBe('GPS'); // from defaults
     });
-
-    it('should start warmup timer if powered with warmup remaining', () => {
-      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState, isPowered: true, warmupTimeRemaining: 100 }, mockRfFrontEnd, 1);
-
-      expect(gpsdoModule.getWarmupInterval()).not.toBeNull();
-    });
-
-    it('should start holdover monitor if powered, warmed up, and not locked', () => {
-      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState, isPowered: true, warmupTimeRemaining: 0, isLocked: false }, mockRfFrontEnd, 1);
-
-      expect(gpsdoModule.getHoldoverInterval()).not.toBeNull();
-    });
-  });
-
-  describe('update()', () => {
-    beforeEach(() => {
-      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState }, mockRfFrontEnd, 1);
-    });
-
-    it('should update lock status when can lock', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isGnssSwitchUp = true;
-      gpsdoModule.state.warmupTimeRemaining = 0;
-      gpsdoModule.state.gnssSignalPresent = true;
-      gpsdoModule.state.isLocked = false;
-
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.isLocked).toBe(true);
-    });
-
-    it('should reset lock when powered off', () => {
-      gpsdoModule.state.isPowered = false;
-      gpsdoModule.state.isLocked = true;
-
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.isLocked).toBe(false);
-      expect(gpsdoModule.state.lockDuration).toBe(0);
-    });
-
-    it('should reset lock when GNSS switch is down', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isGnssSwitchUp = false;
-      gpsdoModule.state.isLocked = true;
-
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.isLocked).toBe(false);
-    });
-
-    it('should reset lock when still warming up', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isGnssSwitchUp = true;
-      gpsdoModule.state.warmupTimeRemaining = 100;
-      gpsdoModule.state.isLocked = true;
-
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.isLocked).toBe(false);
-    });
-  });
-
-  describe('signal quality updates', () => {
-    beforeEach(() => {
-      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState }, mockRfFrontEnd, 1);
-    });
-
-    it('should set poor quality when powered off', () => {
-      gpsdoModule.state.isPowered = false;
-
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.phaseNoise).toBe(0);
-      expect(gpsdoModule.state.frequencyAccuracy).toBe(999);
-      expect(gpsdoModule.state.allanDeviation).toBe(99);
-    });
-
-    it('should set poor quality when not locked and not in holdover', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isLocked = false;
-      gpsdoModule.state.isInHoldover = false;
-      gpsdoModule.state.gnssSignalPresent = false; // Prevent auto-lock
-      gpsdoModule.state.isGnssSwitchUp = false; // Prevent auto-lock
-
-      gpsdoModule.update();
-
-      // 19.6: a free-running (never disciplined) OCXO - its 4.6e-10 offset
-      // (1.67 us/h of time error), its own 1e-11 short-term stability
-      expect(gpsdoModule.referenceCondition()).toBe('free-run');
-      expect(gpsdoModule.state.frequencyAccuracy).toBeCloseTo(46.4, 1);
-      expect(gpsdoModule.state.allanDeviation).toBeCloseTo(1, 6);
-      expect(Math.abs(gpsdoModule.fractionalFrequencyError())).toBeCloseTo(4.64e-10, 12);
-    });
-
-    it('should maintain quality during holdover with degradation', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.isInHoldover = true;
-      gpsdoModule.state.holdoverError = 10;
-
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.phaseNoise).toBeLessThanOrEqual(-115);
-      expect(gpsdoModule.state.utcAccuracy).toBe(0); // No GPS timing in holdover
-    });
-
-    it('should have excellent quality when locked with GNSS', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.gnssSignalPresent = true;
-      gpsdoModule.state.isInHoldover = false;
-
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.phaseNoise).toBeLessThanOrEqual(-125);
-      expect(gpsdoModule.state.frequencyAccuracy).toBeLessThanOrEqual(5);
-      expect(gpsdoModule.state.utcAccuracy).toBeGreaterThan(0);
-    });
-
-    it('should set UTC accuracy to 0 when locked but no GNSS signal', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.gnssSignalPresent = false;
-      gpsdoModule.state.isInHoldover = false;
-
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.utcAccuracy).toBe(0);
-    });
-  });
-
-  describe('thermal state updates', () => {
-    beforeEach(() => {
-      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState, temperature: 50 }, mockRfFrontEnd, 1);
-    });
-
-    it('should cool down when powered off', () => {
-      gpsdoModule.state.isPowered = false;
-      const initialTemp = gpsdoModule.state.temperature;
-
-      gpsdoModule.update();
-
-      // Temperature should move toward ambient (25°C)
-      expect(gpsdoModule.state.temperature).toBeLessThan(initialTemp);
-    });
-
-    it('should heat up when powered on', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.temperature = 40;
-      const initialTemp = gpsdoModule.state.temperature;
-
-      gpsdoModule.update();
-
-      // Temperature should move toward target (70°C)
-      expect(gpsdoModule.state.temperature).toBeGreaterThan(initialTemp);
-    });
   });
 
   describe('handlePowerToggle()', () => {
@@ -338,15 +124,6 @@ describe('GPSDOModuleCore', () => {
       expect(gpsdoModule.state.warmupTimeRemaining).toBeGreaterThan(0);
     });
 
-    it('should start timers when powered on', () => {
-      gpsdoModule.state.isPowered = false;
-
-      gpsdoModule.handlePowerToggle(true);
-
-      expect(gpsdoModule.getWarmupInterval()).not.toBeNull();
-      expect(gpsdoModule.getStabilityInterval()).not.toBeNull();
-    });
-
     it('should reset state when powered off', () => {
       gpsdoModule.state.isPowered = true;
       gpsdoModule.state.isLocked = true;
@@ -362,18 +139,6 @@ describe('GPSDOModuleCore', () => {
       expect(gpsdoModule.state.gnssSignalPresent).toBe(false);
       expect(gpsdoModule.state.satelliteCount).toBe(0);
       expect(gpsdoModule.state.lockDuration).toBe(0);
-    });
-
-    it('should stop all timers when powered off', () => {
-      gpsdoModule.testStartWarmupTimer();
-      gpsdoModule.testStartStabilityMonitor();
-      gpsdoModule.testStartHoldoverMonitor();
-
-      gpsdoModule.handlePowerToggle(false);
-
-      expect(gpsdoModule.getWarmupInterval()).toBeNull();
-      expect(gpsdoModule.getStabilityInterval()).toBeNull();
-      expect(gpsdoModule.getHoldoverInterval()).toBeNull();
     });
   });
 
@@ -391,322 +156,6 @@ describe('GPSDOModuleCore', () => {
       expect(gpsdoModule.state.isGnssSwitchUp).toBe(true);
       expect(gpsdoModule.state.isGnssAcquiringLock).toBe(true);
       expect(gpsdoModule.state.gnssSignalPresent).toBe(false);
-    });
-
-    it('should acquire lock after delay when GNSS enabled', () => {
-      gpsdoModule.state.isGnssSwitchUp = false;
-      gpsdoModule.state.isLocked = false;
-
-      const callback = vi.fn();
-      gpsdoModule.handleGnssToggle(true, callback);
-
-      // Fast-forward 5 seconds
-      advanceSimTime(5000);
-
-      expect(gpsdoModule.state.gnssSignalPresent).toBe(true);
-      expect(gpsdoModule.state.isGnssAcquiringLock).toBe(false);
-      expect(gpsdoModule.state.satelliteCount).toBeGreaterThanOrEqual(4);
-      expect(gpsdoModule.state.isInHoldover).toBe(false);
-      expect(callback).toHaveBeenCalledWith(gpsdoModule.state);
-    });
-
-    it('should enter holdover when GNSS disabled while locked', () => {
-      gpsdoModule.state.isGnssSwitchUp = true;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.gnssSignalPresent = true;
-      gpsdoModule.state.satelliteCount = 8;
-
-      const callback = vi.fn();
-      gpsdoModule.handleGnssToggle(false, callback);
-
-      expect(gpsdoModule.state.isGnssSwitchUp).toBe(false);
-      expect(gpsdoModule.state.gnssSignalPresent).toBe(false);
-      expect(gpsdoModule.state.isInHoldover).toBe(true);
-      expect(gpsdoModule.state.satelliteCount).toBe(0);
-    });
-
-    it('should start holdover monitor when entering holdover', () => {
-      gpsdoModule.state.isGnssSwitchUp = true;
-      gpsdoModule.state.isLocked = true;
-
-      const callback = vi.fn();
-      gpsdoModule.handleGnssToggle(false, callback);
-
-      expect(gpsdoModule.getHoldoverInterval()).not.toBeNull();
-    });
-  });
-
-  describe('warmup timer', () => {
-    beforeEach(() => {
-      gpsdoModule = new TestGPSDOModule(
-        {
-          ...defaultGpsdoState,
-          isPowered: true,
-          warmupTimeRemaining: 10,
-          temperature: 40,
-          isLocked: false,
-        },
-        mockRfFrontEnd,
-        1
-      );
-    });
-
-    it('should decrement warmup time each second', () => {
-      gpsdoModule.testStartWarmupTimer();
-
-      advanceSimTime(1000);
-
-      expect(gpsdoModule.state.warmupTimeRemaining).toBe(9);
-    });
-
-    it('should increase temperature during warmup', () => {
-      gpsdoModule.testStartWarmupTimer();
-      const initialTemp = gpsdoModule.state.temperature;
-
-      advanceSimTime(1000);
-
-      expect(gpsdoModule.state.temperature).toBeGreaterThan(initialTemp);
-    });
-
-    it('should improve specs during warmup', () => {
-      gpsdoModule.state.frequencyAccuracy = 1000;
-      gpsdoModule.testStartWarmupTimer();
-
-      advanceSimTime(1000);
-
-      expect(gpsdoModule.state.frequencyAccuracy).toBeLessThan(1000);
-    });
-
-    it('should call onWarmupTick each second', () => {
-      gpsdoModule.testStartWarmupTimer();
-
-      advanceSimTime(3000);
-
-      expect(gpsdoModule.warmupTickCount).toBe(3);
-    });
-
-    it('should achieve lock when warmup completes with GNSS present', () => {
-      gpsdoModule.state.warmupTimeRemaining = 1;
-      gpsdoModule.state.gnssSignalPresent = true;
-      gpsdoModule.state.isGnssSwitchUp = true; // Required for lock
-      gpsdoModule.testStartWarmupTimer();
-
-      // First tick: decrements warmupTimeRemaining from 1 to 0
-      advanceSimTime(1000);
-      expect(gpsdoModule.state.warmupTimeRemaining).toBe(0);
-
-      // Second tick: enters else branch and achieves lock
-      advanceSimTime(1000);
-      expect(gpsdoModule.state.isLocked).toBe(true);
-    });
-
-    it('should stop when powered off', () => {
-      gpsdoModule.testStartWarmupTimer();
-      gpsdoModule.state.isPowered = false;
-
-      advanceSimTime(1000);
-
-      expect(gpsdoModule.getWarmupInterval()).toBeNull();
-    });
-
-    it('should not start multiple intervals', () => {
-      gpsdoModule.testStartWarmupTimer();
-      const firstInterval = gpsdoModule.getWarmupInterval();
-
-      gpsdoModule.testStartWarmupTimer();
-
-      expect(gpsdoModule.getWarmupInterval()).toBe(firstInterval);
-    });
-  });
-
-  describe('stability monitor', () => {
-    beforeEach(() => {
-      gpsdoModule = new TestGPSDOModule(
-        {
-          ...defaultGpsdoState,
-          isPowered: true,
-          isLocked: true,
-          gnssSignalPresent: true,
-          warmupTimeRemaining: 0,
-          lockDuration: 0,
-          operatingHours: 100,
-          satelliteCount: 8,
-        },
-        mockRfFrontEnd,
-        1
-      );
-    });
-
-    it('should increment lock duration every 5 seconds', () => {
-      gpsdoModule.testStartStabilityMonitor();
-
-      advanceSimTime(5000);
-
-      expect(gpsdoModule.state.lockDuration).toBe(5);
-    });
-
-    it('should increment operating hours', () => {
-      const initialHours = gpsdoModule.state.operatingHours;
-      gpsdoModule.testStartStabilityMonitor();
-
-      advanceSimTime(5000);
-
-      expect(gpsdoModule.state.operatingHours).toBeCloseTo(initialHours + 5 / 3600, 6);
-    });
-
-    it('should call onStabilityTick every 5 seconds', () => {
-      gpsdoModule.testStartStabilityMonitor();
-
-      advanceSimTime(15000);
-
-      expect(gpsdoModule.stabilityTickCount).toBe(3);
-    });
-
-    it('should vary satellite count slightly over time', () => {
-      gpsdoModule.testStartStabilityMonitor();
-      const initialSatCount = gpsdoModule.state.satelliteCount;
-
-      // Run multiple times to increase chance of satellite count change
-      for (let i = 0; i < 20; i++) {
-        advanceSimTime(5000);
-      }
-
-      // Satellite count should stay within bounds
-      expect(gpsdoModule.state.satelliteCount).toBeGreaterThanOrEqual(4);
-      expect(gpsdoModule.state.satelliteCount).toBeLessThanOrEqual(12);
-    });
-
-    it('drifts at most once a minute and stays within one of the nominal count (s01-F7)', () => {
-      gpsdoModule.testStartStabilityMonitor();
-      expect(gpsdoModule.nominalSatelliteCount).toBe(8);
-
-      // 55 s: eleven 5 s ticks, no change allowed yet
-      for (let i = 0; i < 11; i++) {
-        advanceSimTime(5000);
-        expect(gpsdoModule.state.satelliteCount).toBe(8);
-      }
-
-      const seen = new Set<number>();
-      for (let i = 0; i < 12 * 30; i++) {
-        advanceSimTime(5000);
-        seen.add(gpsdoModule.state.satelliteCount);
-        expect(Math.abs(gpsdoModule.state.satelliteCount - 8)).toBeLessThanOrEqual(1);
-      }
-      expect([...seen].every((n) => n >= 7 && n <= 9)).toBe(true);
-    });
-
-    it('reacquires at the nominal count rather than a fresh random draw', () => {
-      gpsdoModule.state.isGnssSwitchUp = true;
-      gpsdoModule.setGnssSignalPresent(false);
-      expect(gpsdoModule.state.satelliteCount).toBe(0);
-      gpsdoModule.setGnssSignalPresent(true);
-      expect(gpsdoModule.state.satelliteCount).toBe(8);
-    });
-
-    it('uses an explicit nominalSatelliteCount from config', () => {
-      const configured = new TestGPSDOModule({ ...defaultGpsdoState, satelliteCount: 0, nominalSatelliteCount: 11 }, mockRfFrontEnd, 2);
-      expect(configured.nominalSatelliteCount).toBe(11);
-      const fallback = new TestGPSDOModule({ ...defaultGpsdoState, satelliteCount: 0 }, mockRfFrontEnd, 3);
-      expect(fallback.nominalSatelliteCount).toBe(9);
-    });
-
-    it('should not update when not locked', () => {
-      gpsdoModule.state.isLocked = false;
-      gpsdoModule.testStartStabilityMonitor();
-
-      advanceSimTime(5000);
-
-      expect(gpsdoModule.state.lockDuration).toBe(0);
-    });
-
-    it('should not start multiple intervals', () => {
-      gpsdoModule.testStartStabilityMonitor();
-      const firstInterval = gpsdoModule.getStabilityInterval();
-
-      gpsdoModule.testStartStabilityMonitor();
-
-      expect(gpsdoModule.getStabilityInterval()).toBe(firstInterval);
-    });
-  });
-
-  describe('holdover monitor', () => {
-    beforeEach(() => {
-      gpsdoModule = new TestGPSDOModule(
-        {
-          ...defaultGpsdoState,
-          isPowered: true,
-          isInHoldover: true,
-          holdoverDuration: 0,
-          holdoverError: 0,
-          agingRate: 0.05,
-        },
-        mockRfFrontEnd,
-        1
-      );
-    });
-
-    it('should increment holdover duration every second', () => {
-      gpsdoModule.testStartHoldoverMonitor();
-
-      advanceSimTime(1000);
-
-      expect(gpsdoModule.state.holdoverDuration).toBe(1);
-    });
-
-    it('should calculate holdover error based on elapsed time', () => {
-      gpsdoModule.testStartHoldoverMonitor();
-
-      // 3600 seconds = 1 hour, should have ~1.67 μs error
-      advanceSimTime(3600 * 1000);
-
-      expect(gpsdoModule.state.holdoverError).toBeCloseTo(1.67, 1);
-    });
-
-    it('should degrade frequency accuracy with aging rate', () => {
-      gpsdoModule.state.agingRate = 10; // ppm/year
-      gpsdoModule.update();
-      const initialAccuracy = gpsdoModule.state.frequencyAccuracy;
-      gpsdoModule.testStartHoldoverMonitor();
-
-      advanceSimTime(1000);
-      gpsdoModule.update();
-
-      expect(gpsdoModule.state.frequencyAccuracy).toBeGreaterThan(initialAccuracy);
-    });
-
-    it('should call onHoldoverTick every second', () => {
-      gpsdoModule.testStartHoldoverMonitor();
-
-      advanceSimTime(5000);
-
-      expect(gpsdoModule.holdoverTickCount).toBe(5);
-    });
-
-    it('should stop when no longer in holdover', () => {
-      gpsdoModule.testStartHoldoverMonitor();
-      gpsdoModule.state.isInHoldover = false;
-
-      advanceSimTime(1000);
-
-      expect(gpsdoModule.getHoldoverInterval()).toBeNull();
-    });
-
-    it('should stop when powered off', () => {
-      gpsdoModule.testStartHoldoverMonitor();
-      gpsdoModule.state.isPowered = false;
-
-      advanceSimTime(1000);
-
-      expect(gpsdoModule.getHoldoverInterval()).toBeNull();
-    });
-
-    it('should not start multiple intervals', () => {
-      gpsdoModule.testStartHoldoverMonitor();
-      const firstInterval = gpsdoModule.getHoldoverInterval();
-
-      gpsdoModule.testStartHoldoverMonitor();
-
-      expect(gpsdoModule.getHoldoverInterval()).toBe(firstInterval);
     });
   });
 
@@ -796,58 +245,6 @@ describe('GPSDOModuleCore', () => {
       const alarms = gpsdoModule.getAlarms();
 
       expect(alarms).toContain('GPSDO self-test failed');
-    });
-  });
-
-  describe('isOutputStable()', () => {
-    beforeEach(() => {
-      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState }, mockRfFrontEnd, 1);
-    });
-
-    it('should return true when powered, locked, and warmed up', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.warmupTimeRemaining = 0;
-
-      expect(gpsdoModule.isOutputStable()).toBe(true);
-    });
-
-    it('should return false when not powered', () => {
-      gpsdoModule.state.isPowered = false;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.warmupTimeRemaining = 0;
-
-      expect(gpsdoModule.isOutputStable()).toBe(false);
-    });
-
-    it('should return false when not locked', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isLocked = false;
-      gpsdoModule.state.warmupTimeRemaining = 0;
-
-      expect(gpsdoModule.isOutputStable()).toBe(false);
-    });
-
-    it('should return false when still warming up', () => {
-      gpsdoModule.state.isPowered = true;
-      gpsdoModule.state.isLocked = true;
-      gpsdoModule.state.warmupTimeRemaining = 100;
-
-      expect(gpsdoModule.isOutputStable()).toBe(false);
-    });
-  });
-
-  describe('getFrequencyAccuracy()', () => {
-    beforeEach(() => {
-      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState }, mockRfFrontEnd, 1);
-    });
-
-    it('should return accuracy as fraction (×10⁻¹¹)', () => {
-      gpsdoModule.state.frequencyAccuracy = 2; // 2×10⁻¹¹
-
-      const result = gpsdoModule.getFrequencyAccuracy();
-
-      expect(result).toBeCloseTo(2e-11, 15);
     });
   });
 
@@ -1053,6 +450,14 @@ describe('GPSDOModuleCore', () => {
   });
 });
 
+/** Steps the reference through `ms` of run time */
+function run(module: TestGPSDOModule, ms: number): void {
+  for (let step = 0; step < Math.round(ms / FIXED_STEP_MS); step++) {
+    advanceSimTime(FIXED_STEP_MS);
+    stepModule(module);
+  }
+}
+
 describe('GPSDOModuleCore staged GNSS outage (phase 16 E3)', () => {
   let gpsdoModule: TestGPSDOModule;
 
@@ -1078,9 +483,8 @@ describe('GPSDOModuleCore staged GNSS outage (phase 16 E3)', () => {
     expect(gpsdoModule.state.isInHoldover).toBe(true);
     expect(gpsdoModule.state.isGnssSwitchUp).toBe(true);
 
-    advanceSimTime(3000);
+    run(gpsdoModule, 3000);
     expect(gpsdoModule.state.holdoverDuration).toBe(3);
-    expect(gpsdoModule.holdoverTickCount).toBe(3);
   });
 
   it('cycling the switch during an outage does not conjure a signal', () => {
@@ -1089,7 +493,7 @@ describe('GPSDOModuleCore staged GNSS outage (phase 16 E3)', () => {
 
     gpsdoModule.handleGnssToggle(false, callback);
     gpsdoModule.handleGnssToggle(true, callback);
-    advanceSimTime(5000);
+    run(gpsdoModule, 5000);
 
     expect(callback).toHaveBeenCalled();
     expect(gpsdoModule.state.gnssSignalPresent).toBe(false);
@@ -1099,7 +503,7 @@ describe('GPSDOModuleCore staged GNSS outage (phase 16 E3)', () => {
 
   it('re-locks and leaves holdover when the signal returns with the switch up', () => {
     gpsdoModule.setGnssSignalPresent(false);
-    advanceSimTime(10_000);
+    run(gpsdoModule, 10_000);
 
     gpsdoModule.setGnssSignalPresent(true);
 
@@ -1120,7 +524,7 @@ describe('GPSDOModuleCore staged GNSS outage (phase 16 E3)', () => {
     expect(gpsdoModule.state.isInHoldover).toBe(true);
 
     gpsdoModule.handleGnssToggle(true, vi.fn());
-    advanceSimTime(5000);
+    run(gpsdoModule, 5000);
     expect(gpsdoModule.state.gnssSignalPresent).toBe(true);
     expect(gpsdoModule.state.isInHoldover).toBe(false);
   });

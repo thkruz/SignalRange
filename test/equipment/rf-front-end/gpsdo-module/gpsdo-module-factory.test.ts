@@ -6,6 +6,7 @@ import { defaultGpsdoState, GPSDOState } from '../../../../src/equipment/rf-fron
 import { RFFrontEndCore } from '../../../../src/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '../../../../src/events/event-bus';
 import { Events } from '../../../../src/events/events';
+import { withKlgsDevice } from '../../../helpers/klgs-device';
 
 // Mock SimulationManager
 vi.mock('../../../../src/simulation/simulation-manager', () => ({
@@ -24,7 +25,7 @@ Object.defineProperty(HTMLMediaElement.prototype, 'play', {
 
 // Mock RFFrontEndCore
 function createMockRfFrontEnd(): RFFrontEndCore {
-  return {
+  return withKlgsDevice({
     gpsdoModule: {
       get10MhzOutput: () => ({ isPresent: true, isWarmedUp: true }),
     },
@@ -33,7 +34,7 @@ function createMockRfFrontEnd(): RFFrontEndCore {
       serverId: 1,
       uuid: 'test-uuid',
     },
-  } as unknown as RFFrontEndCore;
+  } as unknown as RFFrontEndCore);
 }
 
 describe('createGPSDO factory', () => {
@@ -152,7 +153,6 @@ describe('createGPSDO factory', () => {
 
       // Should be usable as base type
       expect(gpsdo.state).toBeDefined();
-      expect(gpsdo.update).toBeDefined();
       expect(gpsdo.getAlarms).toBeDefined();
       expect(gpsdo.isOutputStable).toBeDefined();
       expect(gpsdo.getFrequencyAccuracy).toBeDefined();

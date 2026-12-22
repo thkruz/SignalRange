@@ -23,14 +23,24 @@
  * constant offset y accumulates time error y t (1.67 us/h is 4.64e-10).
  */
 
+import {
+  amplifierFromDatasheet,
+  butterworthBandpassPower,
+  carrierToIm3Db,
+  carrierTransmission,
+  FreeRunDrift,
+  notchCarrierLossDb,
+  outputPowerDbm,
+  p1dbBelowPsatDb,
+  p1dbDbm,
+  phaseNoiseSnrLimitDb,
+  transmissionLossDb,
+  twoToneResponse,
+} from '@klgs/equipment';
 import { bandpassEdges } from '@rftk';
 import { afterEach, describe, expect } from 'vitest';
 import { vermontGroundStation } from '../../src/campaigns/nats/ground-stations';
-import { amplifierFromDatasheet, carrierToIm3Db, outputPowerDbm, p1dbBelowPsatDb, p1dbDbm, twoToneResponse } from '../../src/equipment/rf-front-end/amplifier-models';
-import { butterworthBandpassPower, carrierTransmission, transmissionLossDb } from '../../src/equipment/rf-front-end/filter-response';
 import { ReferenceDisturbances } from '../../src/equipment/rf-front-end/gpsdo-module/reference-disturbance';
-import { FreeRunDrift, phaseNoiseSnrLimitDb } from '../../src/equipment/rf-front-end/lo-reference';
-import { NotchFilterModuleCore } from '../../src/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { createRFFrontEnd } from '../../src/equipment/rf-front-end/rf-front-end-factory';
 import { EventBus } from '../../src/events/event-bus';
 import { RngStream } from '../../src/simulation/rng';
@@ -150,7 +160,7 @@ describe('filter and notch overlap integrals', () => {
   const notch = (centre: number, width: number, depth: number) => ({ centerFrequency: centre as MHz, bandwidth: width as MHz, depth: depth as dB, enabled: true });
 
   referenceCase('an 8 MHz 30 dB notch inside a 36 MHz carrier costs the slice energy, not depth x overlap', undefined, () => {
-    const loss = NotchFilterModuleCore.carrierLossDb(1459 * MHZ, 36 * MHZ, [notch(1470, 8, 30)]);
+    const loss = notchCarrierLossDb(1459 * MHZ, 36 * MHZ, [notch(1470, 8, 30)]);
     // The slice is 8/36 of a flat spectrum: -10 log(1 - 8/36) = 1.09 dB;
     // the raised-cosine shape and the notch skirts move it a little
     expectWithinAbs(loss, 1.09, 0.35);
@@ -158,11 +168,11 @@ describe('filter and notch overlap integrals', () => {
   });
 
   referenceCase('a notch centred on a 1 MHz interferer takes its full depth', undefined, () => {
-    expect(NotchFilterModuleCore.carrierLossDb(1515 * MHZ, 1 * MHZ, [notch(1515, 4, 30)])).toBeGreaterThan(28);
+    expect(notchCarrierLossDb(1515 * MHZ, 1 * MHZ, [notch(1515, 4, 30)])).toBeGreaterThan(28);
   });
 
   referenceCase('a notch clear of a carrier costs it nothing', undefined, () => {
-    expect(NotchFilterModuleCore.carrierLossDb(1459 * MHZ, 36 * MHZ, [notch(1530, 4, 30)])).toBeLessThan(0.05);
+    expect(notchCarrierLossDb(1459 * MHZ, 36 * MHZ, [notch(1530, 4, 30)])).toBeLessThan(0.05);
   });
 
   referenceCase('Butterworth passband is -3 dB at its edges', undefined, () => {

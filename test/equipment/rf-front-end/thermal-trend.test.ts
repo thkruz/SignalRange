@@ -1,5 +1,5 @@
+import { ThermalTrendLog } from '@klgs/equipment';
 import { describe, expect, it } from 'vitest';
-import { ThermalTrendLog } from '../../../src/equipment/rf-front-end/thermal-trend';
 
 /** Drive a log along a first-order approach to `targetC` (tau s), one reading per second of run time */
 function run(log: ThermalTrendLog, fromMs: number, seconds: number, startC: number, targetC: number, tauS = 600): number {

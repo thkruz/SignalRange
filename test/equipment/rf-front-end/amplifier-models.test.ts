@@ -1,4 +1,4 @@
-import { amplifierFromDatasheet, outputPowerDbm, p1dbDbm } from '@app/equipment/rf-front-end/amplifier-models';
+import { amplifierFromDatasheet, outputPowerDbm, p1dbDbm } from '@klgs/equipment';
 import { describe, expect, it } from 'vitest';
 
 describe('amplifier-models (rftk-backed)', () => {

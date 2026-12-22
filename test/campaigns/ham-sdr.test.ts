@@ -7,6 +7,7 @@ import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-
 import { AntennaCore, AntennaState } from '../../src/equipment/antenna/antenna-core';
 import { Receiver } from '../../src/equipment/receiver/receiver';
 import { SignalOrigin } from '../../src/signal-origin';
+import { stepModule, withKlgsDevice } from '../helpers/klgs-device';
 
 // Mock SimulationManager (antenna pulls satellites from it during update)
 vi.mock('../../src/simulation/simulation-manager', () => ({
@@ -413,12 +414,12 @@ describe('Campaign 3: LNB direct sampling', () => {
       }
     }
 
-    const mockFrontEnd = {
+    const mockFrontEnd = withKlgsDevice({
       gpsdoModule: { get10MhzOutput: () => ({ isWarmedUp: true }), fractionalFrequencyError: () => 0 },
       cableLossDb: () => 0,
       omtModule: { rxSignalsOut: [] },
       bucModule: { state: { isLoopback: false }, outputSignals: [] },
-    } as any;
+    } as any);
 
     const lnb = new TestableLNB(
       {
@@ -430,7 +431,7 @@ describe('Campaign 3: LNB direct sampling', () => {
       1
     );
 
-    lnb.update();
+    stepModule(lnb);
 
     expect(lnb.ifSignals).toHaveLength(1);
     // RF frequency preserved (no mixing), no bandpass attenuation at 137 MHz
@@ -442,13 +443,14 @@ describe('Campaign 3: LNB direct sampling', () => {
     const legacy = new TestableLNB(
       {
         ...LNBModuleCore.getDefaultState(),
+        isDirectSampling: false,
         loFrequency: 6080 as MHz,
         gain: 0 as dB,
       },
       mockFrontEnd,
       1
     );
-    legacy.update();
+    stepModule(legacy);
     expect(legacy.ifSignals).toHaveLength(0);
   });
 });

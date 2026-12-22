@@ -725,6 +725,17 @@ export class Satellite {
     });
   }
 
+  /**
+   * A ground arrival (`rxSignal` entry) as it enters the given port, stated as
+   * the EIRP an authored uplink (`externalSignal`) would need to deliver the
+   * same power here. Null when none of it enters that port.
+   */
+  uplinkEquivalentEirpDbm(signal: RfSignal, polarization: RfSignal['polarization']): number | null {
+    const share = this.portShares_(signal).find((port) => port.polarization === polarization);
+
+    return share ? (share.signal.power as number) + freeSpaceLossDb(signal.frequency as number, this.uplinkReferenceRangeKm()) : null;
+  }
+
   /** A relayed carrier below this C/N in its own bandwidth at the transponder input is not relayed, dB */
   static readonly RELAY_FLOOR_CN_DB = -10;
 

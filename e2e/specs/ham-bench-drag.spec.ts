@@ -37,15 +37,34 @@ const deviceRects = (page: Page, scene = false): Promise<Record<string, string>>
     return out;
   }, scene);
 
+/** Press the SDR's body and keep the button down. Riley can speak at that moment and take the press: put the line down and press again */
+async function holdSdr(page: Page): Promise<{ x: number; y: number }> {
+  let body = { x: 0, y: 0 };
+  await expect(async () => {
+    await pressablePortCentre(page, { device: 'sdr', port: 'usb' });
+    body = await centreOf(page, tid('ham-bench-dev', 'sdr'));
+    await page.mouse.move(body.x, body.y);
+    await page.mouse.down();
+    if ((await page.locator('.dialog-overlay').count()) > 0) {
+      await page.mouse.up();
+      throw new Error('a dialog was open over the press');
+    }
+  }).toPass({ timeout: 20000 });
+
+  return body;
+}
+
 /** Pull the SDR by its body so that its USB connector lands near the laptop's USB port 1 and let go over the glow */
 async function plugSdrByBody(page: Page): Promise<void> {
-  const body = await centreOf(page, tid('ham-bench-dev', 'sdr'));
+  const body = await holdSdr(page);
   const own = await centre(portDot(page, 'sdr', 'usb'));
   const host = await centre(portDot(page, 'laptop', 'usb1'));
-  await page.mouse.move(body.x, body.y);
-  await mouseDrag(page, body, { x: body.x + (host.x - own.x) - 14, y: body.y + (host.y - own.y) + 12 }, async () => {
-    await expect(page.locator('.bench-mate-glow')).toBeVisible();
-  });
+  const to = { x: body.x + (host.x - own.x) - 14, y: body.y + (host.y - own.y) + 12 };
+  await page.mouse.move(body.x + 8, body.y + 6, { steps: 2 });
+  await page.mouse.move((body.x + to.x) / 2, (body.y + to.y) / 2, { steps: 6 });
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await expect(page.locator('.bench-mate-glow')).toBeVisible();
+  await page.mouse.up();
 }
 
 for (const vp of [
@@ -99,7 +118,6 @@ for (const vp of [
     await expect(conn).toHaveCount(0);
 
     // Dragging the part itself onto the jack plugs it in
-    await pressablePortCentre(page, { device: 'sdr', port: 'usb' });
     await plugSdrByBody(page);
     await expect(conn).toBeVisible();
     await page.screenshot({ path: `shots/bench-plugged-${size}.png` });
@@ -140,7 +158,40 @@ test('ham bench: dragging the SDR onto the laptop jack plugs it in', async ({ pa
   await openTechScenario(page, mc, 'ham-tech-s01');
   await reviewMissionBrief(page, mc);
   await openStationTab(page, mc);
-  await pressablePortCentre(page, { device: 'sdr', port: 'usb' });
   await plugSdrByBody(page);
   await expect(page.getByTestId('ham-bench-conn-sdr-usb-laptop-usb1')).toBeVisible();
+});
+
+test('ham bench: something opening over the bench between the press and the drag does not lose the drag', async ({ page, missionControlPage: mc }) => {
+  test.setTimeout(90000);
+  await openTechScenario(page, mc, 'ham-tech-s01');
+  await reviewMissionBrief(page, mc);
+  await openStationTab(page, mc);
+  const cover = (on: boolean) =>
+    page.evaluate((show) => {
+      document.getElementById('e2e-cover')?.remove();
+      if (!show) return;
+      const d = document.createElement('div');
+      d.id = 'e2e-cover';
+      d.style.cssText = 'position:fixed;inset:0;z-index:99999';
+      document.body.append(d);
+    }, on);
+  const svg = page.locator('.ham-bench-svg');
+
+  // Released on the cover without moving: the press is over, so a later move with no button drags nothing
+  let body = await holdSdr(page);
+  await cover(true);
+  await page.mouse.up();
+  await cover(false);
+  await page.mouse.move(body.x + 60, body.y - 90, { steps: 6 });
+  await expect(svg).not.toHaveClass(/is-dragging/u);
+
+  // Moved under the cover: the part follows the pointer and the release puts it down
+  body = await holdSdr(page);
+  await cover(true);
+  await page.mouse.move(body.x + 10, body.y - 120, { steps: 6 });
+  await expect(svg).toHaveClass(/is-dragging/u);
+  await page.mouse.up();
+  await expect(svg).not.toHaveClass(/is-dragging/u);
+  await cover(false);
 });

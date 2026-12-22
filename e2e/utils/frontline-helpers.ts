@@ -550,13 +550,18 @@ export async function goToView(page: Page, view: 'inside' | 'outside'): Promise<
     await revealSiteStage(page);
     const flap = page.locator(`#site-stage [data-action="${view === 'outside' ? 'go-outside' : 'go-inside'}"]`).first();
     const hit = flap.locator('.pp-hit, .pp-hit-path').first();
-    await activate(page, (await hit.count()) > 0 ? hit : flap, 'tent flap');
     const confirm = page.locator('#tent-confirm');
-    if (view === 'outside') {
-      await expect(confirm).toBeVisible();
-      await confirm.click();
-    }
-    await expect.poll(() => currentView(page), { message: `now ${view}` }).toBe(view);
+    // A character dialog can open just as the flap is pressed and take the click: put it down and press again
+    await expect(async () => {
+      if ((await currentView(page)) === view) return;
+      await dismissDialogs(page);
+      await activate(page, (await hit.count()) > 0 ? hit : flap, 'tent flap');
+      if (view === 'outside') {
+        await expect(confirm).toBeVisible({ timeout: 2000 });
+        await confirm.click({ timeout: 2000 });
+      }
+      await expect.poll(() => currentView(page), { message: `now ${view}`, timeout: 2000 }).toBe(view);
+    }).toPass({ timeout: 20000 });
 
     return;
   }

@@ -252,6 +252,8 @@ export class BenchScene {
   private drag_: Drag | null = null;
   private suppressClick_ = false;
   private frame_: number | null = null;
+  /** Stops following the current press over the window; null when nothing is pressed */
+  private offPress_: (() => void) | null = null;
   private liveTimer_: ReturnType<typeof setInterval> | null = null;
   private offLiveSource_: (() => void) | null = null;
   private lastClick_: { at: number; what: BenchSelection } | null = null;
@@ -388,6 +390,7 @@ export class BenchScene {
     if (this.frame_ !== null) cancelAnimationFrame(this.frame_);
     if (this.liveTimer_ !== null) clearInterval(this.liveTimer_);
     this.offLiveSource_?.();
+    this.offPress_?.();
     this.el.remove();
   }
 
@@ -1418,6 +1421,38 @@ export class BenchScene {
     }
     const src = this.pressSource_(e.target as Element | null);
     this.press_ = src ? { x: e.clientX, y: e.clientY, id: e.pointerId, src, scene: this.toScene_(e.clientX, e.clientY) } : null;
+    if (this.press_) this.followPress_();
+  }
+
+  /**
+   * Follow a press over the whole window until it ends. A dialog can open over the bench between the press and the first
+   * move: the bench alone would miss the move and the release, and the part would follow the pointer later with no button held.
+   */
+  private followPress_(): void {
+    this.offPress_?.();
+    const outside = (e: PointerEvent): boolean => !(e.target instanceof Node && this.svg_.contains(e.target));
+    const move = (e: PointerEvent): void => {
+      if (this.press_?.id === e.pointerId && outside(e)) this.onPointerMove_(e);
+    };
+    const up = (e: PointerEvent): void => {
+      if (this.press_ && this.press_.id !== e.pointerId) return;
+      this.offPress_?.();
+      if (outside(e)) this.onPointerUp_(e);
+    };
+    const cancel = (e: PointerEvent): void => {
+      if (this.press_ && this.press_.id !== e.pointerId) return;
+      this.offPress_?.();
+      this.cancelDrag_();
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', cancel, true);
+    this.offPress_ = () => {
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', cancel, true);
+      this.offPress_ = null;
+    };
   }
 
   private onPointerMove_(e: PointerEvent): void {

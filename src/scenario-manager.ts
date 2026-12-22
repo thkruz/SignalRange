@@ -219,14 +219,6 @@ export interface SimulationSettings {
     targetUplinkHighHz: number;
     /** Uplink polarization the jam must match to route through the transponder */
     targetPolarization: 'H' | 'V';
-    /**
-     * Calibration: dB added to the jam chain HPA output power to yield the
-     * jammer's equivalent uplink EIRP, on the same footing as the victim's
-     * (the EA-JAM carrier is injected as an authored uplink, like
-     * interferenceEvents). Folds antenna gain and pointing into one term until
-     * phase 19.8 derives J/S from geometry.
-     */
-    jamPathGainDb: number;
     /** Pointing tolerance (deg) for the jam antenna vs the target (default 5) */
     pointingToleranceDeg?: number;
     /** J/S ratio (dB) at/above which denial is considered effective (default 6) */

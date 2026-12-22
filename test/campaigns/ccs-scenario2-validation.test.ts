@@ -416,11 +416,11 @@ describe('ccs scenario 2: fault behaviour (headless)', () => {
     const antenna = { isPowered: true, azimuthDeg: jamAntenna.azimuth as number, elevationDeg: jamAntenna.elevation as number };
     const target = { azimuthDeg: 174.9, elevationDeg: 50.4 };
 
-    const assessment = ElectronicAttackManager.assess([output], antenna, target, ea);
+    // J/S from the real antenna and satellite is in test/electronic-attack/jam-uplink-path.test.ts
+    const assessment = ElectronicAttackManager.assess([output], antenna, target, ea, ea.victimCarrierPowerDbm + 10);
 
     expect(assessment.isRadiatingInBand).toBe(true);
     expect(assessment.isOnTarget).toBe(true);
-    expect(assessment.jToSDb).toBeGreaterThanOrEqual(ea.effectiveJtoSDb ?? 6);
     expect(assessment.isEffective).toBe(true);
 
     for (const band of protectedBands) {
@@ -428,7 +428,7 @@ describe('ccs scenario 2: fault behaviour (headless)', () => {
     }
 
     // With no string radiating (both tripped) the effect is gone - the lapse the operator must close
-    expect(ElectronicAttackManager.assess([], antenna, target, ea).isEffective).toBe(false);
+    expect(ElectronicAttackManager.assess([], antenna, target, ea, null).isEffective).toBe(false);
   });
 });
 

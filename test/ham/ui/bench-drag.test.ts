@@ -114,6 +114,31 @@ describe('bench drag to plug', () => {
     expect(m.connectionAt('sdr', 'usb')).toBeFalsy();
   });
 
+  it('a dialog that opens over the bench after the press does not lose the drag, and its release ends it', () => {
+    const { svg, layout } = setup();
+    const cover = document.createElement('div');
+    document.body.append(cover);
+    const from = layout.ports.get(portKey('sdr', 'usb')) as PortSpot;
+    fire(svg, 'pointerdown', from.x, from.y, port(svg, 'sdr', 'usb'));
+    fire(cover, 'pointermove', from.x + 20, from.y + 400);
+    expect(wireOf(svg)).not.toBeNull();
+    fire(cover, 'pointerup', from.x + 20, from.y + 400);
+    expect(wireOf(svg)).toBeNull();
+    expect(svg.classList.contains('is-dragging')).toBe(false);
+  });
+
+  it('a press released on something over the bench is over: a later move with no button drags nothing', () => {
+    const { svg, layout } = setup();
+    const cover = document.createElement('div');
+    document.body.append(cover);
+    const from = layout.ports.get(portKey('sdr', 'usb')) as PortSpot;
+    fire(svg, 'pointerdown', from.x, from.y, port(svg, 'sdr', 'usb'));
+    fire(cover, 'pointerup', from.x, from.y);
+    fire(svg, 'pointermove', from.x + 60, from.y + 90);
+    expect(wireOf(svg)).toBeNull();
+    expect(svg.classList.contains('is-dragging')).toBe(false);
+  });
+
   it('a gesture that starts on a wired port is not a plug drag (the press becomes a drag of the part, so no wire is pulled)', () => {
     const { svg, layout } = setup();
     const from = layout.ports.get(portKey('sdr', 'ant')) as PortSpot;

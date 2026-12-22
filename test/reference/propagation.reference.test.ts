@@ -6,11 +6,11 @@
  */
 
 import { vi } from 'vitest';
-import { slantPathGasAttenuationP676Annex1 } from '../../lib/rftk/src';
+import { slantPathGasAttenuationP676Annex1, specificRainAttenuationP838 } from '../../lib/rftk/src';
 import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore } from '../../src/equipment/antenna/antenna-core';
 import { LinkBudgetManager } from '../../src/link-budget/link-budget-manager';
-import { annualRainLossDb, specificRainDbPerKm } from '../../src/simulation/rain-loss';
+import { annualRainLossDb } from '../../src/simulation/rain-loss';
 import { expectWithinAbs, expectWithinRel, fsplDb, loadP676LinesOrNull, readItuCsv, referenceCase } from './reference-helpers';
 
 vi.mock('../../src/simulation/simulation-manager', () => ({
@@ -73,10 +73,13 @@ describe('ITU-R P.838-3 specific rain attenuation', () => {
 
   for (const row of table5) {
     referenceCase(`k_H at ${row.fGHz} GHz matches Table 5 within 2 %`, undefined, () => {
-      expectWithinRel(specificRainDbPerKm(row.fGHz, 1, 0, 0), row.kH, 0.02);
+      expectWithinRel(specificRainAttenuationP838({ frequencyGHz: row.fGHz, rainRateMmPerH: 1, elevationDeg: 0, tiltDeg: 0 }), row.kH, 0.02);
     });
     referenceCase(`alpha_H at ${row.fGHz} GHz matches Table 5 within 0.01`, undefined, () => {
-      const alpha = Math.log10(specificRainDbPerKm(row.fGHz, 10, 0, 0) / specificRainDbPerKm(row.fGHz, 1, 0, 0));
+      const alpha = Math.log10(
+        specificRainAttenuationP838({ frequencyGHz: row.fGHz, rainRateMmPerH: 10, elevationDeg: 0, tiltDeg: 0 }) /
+          specificRainAttenuationP838({ frequencyGHz: row.fGHz, rainRateMmPerH: 1, elevationDeg: 0, tiltDeg: 0 })
+      );
       expectWithinAbs(alpha, row.alphaH, 0.01);
     });
   }
@@ -86,7 +89,7 @@ describe('ITU-R P.838-3 specific rain attenuation', () => {
   const rows = readItuCsv('ITURP838-3_rain_specific_attenuation.csv').filter((r, i, all) => all.findIndex((o) => o.f === r.f && o.R === r.R && o.el === r.el) === i);
   referenceCase(`gamma_R within 5 % on all ${rows.length} validation cases (14.25 and 29 GHz, tilted paths)`, undefined, () => {
     for (const row of rows) {
-      expectWithinRel(specificRainDbPerKm(row.f, row.R, row.el, row.tau), row.gamma_r, 0.05);
+      expectWithinRel(specificRainAttenuationP838({ frequencyGHz: row.f, rainRateMmPerH: row.R, elevationDeg: row.el, tiltDeg: row.tau }), row.gamma_r, 0.05);
     }
   });
 });

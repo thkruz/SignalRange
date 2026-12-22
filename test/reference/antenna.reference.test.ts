@@ -5,6 +5,7 @@
  * (one pattern term, true great-circle off-axis angle).
  */
 
+import type { PathArrival, PathSource } from '@klgs/rf-environment';
 import { vi } from 'vitest';
 import { slantPathGasAttenuationP676Annex1 } from '../../lib/rftk/src';
 import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-keys';
@@ -32,7 +33,8 @@ type Internals = {
   patternGain_dBi_: (theta: number, f: number) => number;
   gOverT_dB_perK_: (f: number, el: number) => number;
   systemNoise: (f: number, el: number) => { antennaAtLnaK: number; systemK: number };
-  applyPropagationEffects_: (sat: unknown, signal: RfSignal, view: { az: number; el: number; rangeKm: number | null }) => RfSignal;
+  pathArrivals_: (sources: PathSource[]) => PathArrival[];
+  receive_: (arrival: PathArrival) => RfSignal;
 };
 
 class ReferenceAntenna extends AntennaCore {
@@ -55,7 +57,8 @@ class ReferenceAntenna extends AntennaCore {
   /** Received power for a carrier arriving from (az, el), with the dish pointed at its current az/el */
   receivedDbm(frequencyHz: number, az: number, el: number): number {
     const signal = { signalId: 'ref', frequency: frequencyHz, power: 0, polarization: 'H', rotation: this.state.polarization, bandwidth: 1e6 } as unknown as RfSignal;
-    return this.internals.applyPropagationEffects_(null, signal, { az, el, rangeKm: 38_000 }).power;
+    const [arrival] = this.internals.pathArrivals_([{ id: 'ref', kind: 'space', direction: { azDeg: az, elDeg: el }, rangeKm: 38_000, dopplerFactor: 1, carriers: [signal] }]);
+    return this.internals.receive_(arrival).power;
   }
 }
 

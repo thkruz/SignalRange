@@ -13,6 +13,7 @@
  * at the feed angle and the satellite couples it into its H and V ports.
  */
 
+import type { PathArrival, PathSource } from '@klgs/rf-environment';
 import { vi } from 'vitest';
 import { ANTENNA_CONFIG_KEYS } from '../../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore } from '../../../src/equipment/antenna/antenna-core';
@@ -54,13 +55,13 @@ const ISO_DB = 30; // OMT isolation set in the test
 const LEAK_RX = 10 ** (-XPD_DB / 10) + 10 ** (-ISO_DB / 10);
 const LEAK_SAT = 10 ** (-30 / 10); // satellite port XPD (DEV-POL-01)
 
-/** Power through the production antenna (applyPropagationEffects_) and OMT (update) for a downlink carrier */
+/** Power through the site's path environment, the production antenna (receive_) and OMT (update) for a downlink carrier */
 function receive(skew: number, feed: number, label: 'H' | 'V'): number {
   const antenna = new HeadlessAntenna(ANTENNA_CONFIG_KEYS.KU_BAND_2M4_ANTESTAR, { azimuth: 180, elevation: 30, polarization: feed } as never, 1, 1);
   const signal = { signalId: 'd', frequency: 11.7e9, power: 0, polarization: label, rotation: skew, bandwidth: 1e6 } as unknown as RfSignal;
-  const atAntenna = (
-    antenna as unknown as { applyPropagationEffects_: (s: unknown, x: RfSignal, v: { az: number; el: number; rangeKm: number }) => RfSignal }
-  ).applyPropagationEffects_(null, signal, { az: 180, el: 30, rangeKm: 38_000 });
+  const path = antenna as unknown as { pathArrivals_: (sources: PathSource[]) => PathArrival[]; receive_: (arrival: PathArrival) => RfSignal };
+  const [arrival] = path.pathArrivals_([{ id: 'd', kind: 'space', direction: { azDeg: 180, elDeg: 30 }, rangeKm: 38_000, dopplerFactor: 1, carriers: [signal] }]);
+  const atAntenna = path.receive_(arrival);
 
   document.body.innerHTML = '<div id="test-root"></div>';
   EventBus.getInstance().clear(Events.UPDATE);

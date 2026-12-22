@@ -137,6 +137,18 @@ describe('GroundStation', () => {
     document.body.innerHTML = '';
   });
 
+  it('gives every antenna of a station the same path environment, and another station its own', () => {
+    const environments = [mockConfig, { ...mockConfig, id: 'TEST-02' }].map((config) => {
+      const station = new GroundStation(config);
+      station.initializeEquipment();
+      return station.antennas.map((antenna) => vi.mocked(antenna.attachStationLocation).mock.calls[0][4]);
+    });
+    expect(environments[0]).toHaveLength(2);
+    expect(environments[0][0]).toBeDefined();
+    expect(environments[0][1]).toBe(environments[0][0]);
+    expect(environments[1][0]).not.toBe(environments[0][0]);
+  });
+
   describe('Constructor', () => {
     it('should create a ground station with a unique uuid', () => {
       groundStation = new GroundStation(mockConfig);

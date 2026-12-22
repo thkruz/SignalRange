@@ -55,7 +55,6 @@ export const ccsScenario1Data: ScenarioData = {
       targetUplinkLowHz: 8100e6,
       targetUplinkHighHz: 8150e6,
       targetPolarization: 'H',
-      jamPathGainDb: 57.2, // HPA output -> jammer uplink EIRP equivalent (phase 19.3: -20 + 77.2, J/S unchanged)
       pointingToleranceDeg: 5,
       effectiveJtoSDb: 6,
     },

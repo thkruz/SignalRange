@@ -17,7 +17,7 @@ const CCS_X_BAND_TRANSPONDER: Partial<TransponderPhysics> = { sfdDbwM2: -84, gOv
  *
  * COBALT-4 is the adversary X-band SATCOM bird the operator must deny. Its
  * transponder carries the adversary's own service uplink, which is relayed to
- * the co-frequency downlink; the operator's jam, once injected into the same
+ * the co-frequency downlink; the operator's jam, radiated into the same
  * uplink passband, degrades that downlink's C/I (the denial effect).
  *
  * SGP4-propagated from a real GEO slot, like Campaign 5's SENTRY birds. It was

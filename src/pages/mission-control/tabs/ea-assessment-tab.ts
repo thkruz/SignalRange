@@ -63,7 +63,7 @@ export class EaAssessmentTab extends BaseElement {
                     <tr><td>Jam radiating in target band</td><td id="ea-radiating" class="text-end"></td></tr>
                     <tr><td>Jam antenna on target</td><td id="ea-ontarget" class="text-end"></td></tr>
                     <tr><td>Pointing error</td><td id="ea-pointing" class="text-end"></td></tr>
-                    <tr><td>Jam uplink EIRP (J)</td><td id="ea-jam-power" class="text-end"></td></tr>
+                    <tr><td>Jam equivalent uplink EIRP (J)</td><td id="ea-jam-power" class="text-end"></td></tr>
                     <tr><td>Victim uplink EIRP (S)</td><td id="ea-victim-power" class="text-end"></td></tr>
                     <tr class="ea-jts-row"><td>Jam-to-signal ratio (J/S)</td><td id="ea-jts" class="text-end"></td></tr>
                   </tbody>

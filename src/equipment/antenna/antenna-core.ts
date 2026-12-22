@@ -2509,6 +2509,11 @@ export abstract class AntennaCore extends BaseEquipment {
     return groundPath(lat1Deg, lon1Deg, lat2Deg, lon2Deg);
   }
 
+  /** Carriers this antenna currently has on a satellite, as they arrive there (see updateTxSignals_) */
+  uplinkArrivalsAt(noradId: number): RfSignal[] {
+    return [...(this.txFedSignalIds_.get(noradId) ?? [])];
+  }
+
   /**
    * Radiate this antenna's uplinks into every satellite that can hear them
    * (phase 19.3: one physical path for every antenna). What a satellite

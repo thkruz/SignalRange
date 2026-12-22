@@ -286,6 +286,45 @@ describe('SignalBench receiver view: engine listeners', () => {
     app.dispose();
     expect(live).toBe(0);
   });
+
+  it.each([
+    { name: 'keeps a Start audio press that was still starting', press: true, starts: 1, note: 'Audio on.' },
+    { name: 'starts nothing without a press', press: false, starts: 0, note: 'Sound comes from the wideband receiver.' },
+  ])('when the wideband receiver takes over the sound: $name', async ({ press, starts, note }) => {
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    const engine = sdrEngine();
+    let active = false;
+    vi.spyOn(engine, 'active', 'get').mockImplementation(() => active);
+    let running = false;
+    vi.spyOn(engine, 'audioRunning', 'get').mockImplementation(() => running);
+    const startAudio = vi.spyOn(engine, 'startAudio').mockImplementation(() => {
+      running = true;
+
+      return Promise.resolve(true);
+    });
+    const tab = new HamSdrConsoleTab(m, 'canvas-content');
+    const port: SdrAudioPort = {
+      running: false,
+      // Still starting when the receiver takes over
+      start: () => new Promise<boolean>(() => undefined),
+      stop: () => undefined,
+      setParams: () => undefined,
+      captionAt: () => null,
+      repeatPassage: () => undefined,
+      dispose: () => undefined,
+    };
+    (tab as unknown as { app_: SdrApp }).app_.setAudioPort(port);
+    if (press) q('ham-sdr-sdr-audio-start').click();
+    active = true;
+    EventBus.getInstance().emit(Events.HAM_STATION_UPDATED);
+    await Promise.resolve();
+    await Promise.resolve();
+    EventBus.getInstance().emit(Events.HAM_STATION_UPDATED);
+    expect(startAudio).toHaveBeenCalledTimes(starts);
+    expect(document.querySelector('.sdr-audio-note')?.textContent).toBe(note);
+    tab.dispose();
+  });
 });
 
 describe('live status text', () => {

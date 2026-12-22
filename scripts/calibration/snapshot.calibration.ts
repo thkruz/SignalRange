@@ -73,8 +73,8 @@ import type { AntennaCore } from '@app/equipment/antenna/antenna-core';
 import { createAntenna } from '@app/equipment/antenna/antenna-factory';
 import { Receiver, type ReceiverModemState } from '@app/equipment/receiver/receiver';
 import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
+import type { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { createRFFrontEnd } from '@app/equipment/rf-front-end/rf-front-end-factory';
-import { AGCModuleCore } from '@app/equipment/rf-front-end/agc-module/agc-module-core';
 import { OrbitalSatellite, observerFromLocation } from '@app/equipment/satellite/orbital-satellite';
 import type { Satellite } from '@app/equipment/satellite/satellite';
 import { EventBus } from '@app/events/event-bus';
@@ -92,8 +92,11 @@ const TICK_HZ = 60;
 // sudden drop) runs on SimClock run time, which the flights here do not step
 // (stepping it would also move the authored carrier fading off its HEAD phase),
 // so a hang begun when the dish left one satellite would never release and the
-// next link's IF levels would read the previous link's gain. Fly without it.
-(AGCModuleCore as unknown as { HANG_MS: number }).HANG_MS = 0;
+// next link's IF levels would read the previous link's gain. Fly without it:
+// klgs starts a hang only from a levelled loop.
+const skipAgcHang = (frontEnd: RFFrontEndCore): void => {
+  (frontEnd.device.agc as unknown as { memory: { isLevelled: boolean } }).memory.isLevelled = false;
+};
 const LEO_HORIZON_H = 12;
 const LEO_MIN_EL = 5 as Degrees;
 /** Longest a GEO link may take to settle, s (a 9 m pedestal from stow) */
@@ -170,9 +173,14 @@ function buildChain(station: GroundStationConfig, index: number) {
   const receiver = new Receiver('cal-rx', [antenna], station.receivers?.[0], station.teamId ?? 1);
   receiver.connectRfFrontEnd(frontEnd);
 
-  // Settle the LNB at its steady noise temperature (no warm-up transient)
+  // Settle the LNB at its steady noise temperature (no warm-up transient),
+  // with the AGC bypassed so the links start from the authored gain
   const lnb = frontEnd.lnbModule;
+  const agc = frontEnd.agcModule.state;
+  const { isBypassed, currentGain } = agc;
+  agc.isBypassed = true;
   for (let i = 0; i < 5000; i++) frontEnd.update();
+  Object.assign(agc, { isBypassed, currentGain });
 
   return { key, antenna, frontEnd, receiver, lnb };
 }
@@ -187,7 +195,7 @@ function agcOnNoise(chain: Chain) {
   frontEnd.update();
   const spm = frontEnd.couplerModule.signalPathManager;
   const agc = frontEnd.agcModule.state;
-  const noiseInDbm = spm.getExternalNoise() - spm.agcGain;
+  const noiseInDbm = spm.getExternalNoise() - (agc.isBypassed ? 0 : agc.currentGain);
   const gain = Math.max(agc.minGain, Math.min(agc.maxGain, agc.targetLevel - noiseInDbm));
 
   return {
@@ -278,6 +286,7 @@ function transpondersOf(sat: Satellite) {
 
 function sample(chain: Chain, tracks: Map<string, CarrierTrack>, noradId: number, adjacent: AdjacentTrack): void {
   const { antenna, frontEnd, receiver } = chain;
+  skipAgcHang(frontEnd);
   frontEnd.update();
   const spm = frontEnd.couplerModule.signalPathManager;
   const pathGain = spm.getTotalGainTo(TapPoint.RX_IF);

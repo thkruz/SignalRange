@@ -36,11 +36,11 @@ import {
   PEDESTAL_POWER_UP_MS,
   Pedestal,
   type PedestalInput,
-  type PedestalStepTrack,
   type PredictedDirection,
   patternGainDbi,
   peakGainDbi,
   polarizationMismatchDb,
+  type StepTrack,
   usableBeaconCn,
 } from '@klgs/equipment';
 import { dishMainLobeGainDbi, downconvertIfFrequencyHz, eirpDbw, gOverTDbPerK, powerRatioToDb, rainSlantPathLengthKmP618 } from '@rftk';
@@ -50,8 +50,7 @@ import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
 import { type AntennaConfigId, AntennaRegistry } from './antenna-registry';
 import { dishConfigView } from './dish-config';
-import { pedestalConfigView, pedestalStateView, stepTrackView } from './pedestal-view';
-import { StepTrackController } from './step-track-controller';
+import { pedestalConfigView, pedestalStateView, stepTrackStateView } from './pedestal-view';
 
 /** A satellite's geometry and downlink as seen from one antenna's station. */
 export interface SatelliteView {
@@ -286,7 +285,7 @@ export abstract class AntennaCore extends BaseEquipment {
     },
   };
   /** Power, modes, servo, program track and lock: the klgs pedestal, working directly on `state` */
-  protected readonly pedestal_: Pedestal<PedestalStepTrack>;
+  protected readonly pedestal_: Pedestal;
 
   /** This unit's config as the klgs dish it describes */
   private readonly dishConfig_ = dishConfigView(() => this.config);
@@ -303,9 +302,6 @@ export abstract class AntennaCore extends BaseEquipment {
    * satellite in the sidelobes is heard: adjacent-satellite interference.
    */
   static readonly RX_DETECTION_FLOOR_DB = -10;
-
-  /** Step track controller for beacon signal maximization */
-  protected stepTrackController_: StepTrackController;
 
   constructor(configId: AntennaConfigId = ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK, initialState: Partial<AntennaState> = {}, teamId: number = 1, serverId: number = 1) {
     super(teamId);
@@ -381,7 +377,7 @@ export abstract class AntennaCore extends BaseEquipment {
     // (nats-s12-F2); a dish authored locked on its program-track target is put
     // on it at the first update (Phase 32 D2)
     const view = pedestalStateView(() => this.state);
-    this.pedestal_ = new Pedestal<PedestalStepTrack>(
+    this.pedestal_ = new Pedestal(
       this.klgsContext_,
       pedestalConfigView(() => this.config),
       {
@@ -394,17 +390,11 @@ export abstract class AntennaCore extends BaseEquipment {
       },
       {
         state: view,
-        stepTrack: stepTrackView(
-          () => this.state,
-          () => this.stepTrackController_
-        ),
+        stepTrackState: stepTrackStateView(() => this.state),
       }
     );
 
     this.lastRenderState = structuredClone(this.state);
-
-    // Initialize step track controller
-    this.stepTrackController_ = new StepTrackController(this);
 
     EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
     EventBus.getInstance().on(Events.SYNC, this.syncDomWithState.bind(this));
@@ -482,8 +472,8 @@ export abstract class AntennaCore extends BaseEquipment {
       },
       // No beacon receiver without a front end (bench antennas): the pedestal leaves the readout alone
       get beaconCnDb() {
-        if (!antenna.rfFrontEnd_) return undefined;
         const { power, cn } = antenna.measureBeaconMetrics();
+        if (!antenna.rfFrontEnd_ && cn === null) return undefined;
         antenna.state.beaconPower = power;
         return cn;
       },
@@ -775,7 +765,12 @@ export abstract class AntennaCore extends BaseEquipment {
 
   /** Step-track armed but no beacon to climb yet (the ACU shows SEARCHING) */
   get isStepTrackSearching(): boolean {
-    return this.state.isStepTrackEnabled && this.stepTrackController_.isSearching;
+    return this.state.isStepTrackEnabled && this.pedestal_.stepTrack.isSearching;
+  }
+
+  /** What the step-track loop is doing; its offsets and the beacon readout are in `state` */
+  get stepTrackLoop(): Pick<StepTrack, 'isActive' | 'isConverged' | 'convergedAfterMs'> {
+    return this.pedestal_.stepTrack;
   }
 
   /**

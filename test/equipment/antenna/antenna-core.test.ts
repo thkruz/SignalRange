@@ -34,22 +34,6 @@ vi.mock('../../../src/events/event-bus', () => ({
   },
 }));
 
-// Mock StepTrackController
-vi.mock('../../../src/equipment/antenna/step-track-controller', () => ({
-  StepTrackController: vi.fn(function (this: any) {
-    this.isActive = false;
-    this.start = vi.fn(() => {
-      this.isActive = true;
-    });
-    this.stop = vi.fn(() => {
-      this.isActive = false;
-    });
-    this.isRunning = vi.fn(() => this.isActive);
-    this.update = vi.fn();
-    return this;
-  }),
-}));
-
 /**
  * Concrete implementation of AntennaCore for testing
  * AntennaCore is abstract, so we need a concrete class
@@ -75,9 +59,8 @@ class TestableAntennaCore extends AntennaCore {
     this.drawCalled = true;
   }
 
-  // Expose stepTrackController for testing
   getStepTrackController() {
-    return (this as any).stepTrackController_;
+    return this.stepTrackLoop;
   }
 
   // Expose protected/private methods for testing
@@ -1175,10 +1158,11 @@ describe('AntennaCore', () => {
     });
 
     it('re-arms from the program-track pointing on a new target (phase 27, r2-s06-F2)', () => {
-      antenna.startStepTrack();
+      // Armed with the loop not running, as a loaded save is
+      antenna.state.isStepTrackEnabled = true;
       antenna.state.stepTrackAzOffset = 0.2 as Degrees;
       antenna.state.stepTrackElOffset = -0.1 as Degrees;
-      antenna.getStepTrackController().stop();
+      expect(antenna.getStepTrackController().isActive).toBe(false);
 
       antenna.handleTargetSatelliteChange(99999);
 
@@ -1195,8 +1179,7 @@ describe('AntennaCore', () => {
 
     it('re-arms on Move to Target', () => {
       antenna.state.targetSatelliteId = 99999;
-      antenna.startStepTrack();
-      antenna.getStepTrackController().stop();
+      antenna.state.isStepTrackEnabled = true;
       antenna.moveToTargetSatellite();
       expect(antenna.getStepTrackController().isActive).toBe(true);
     });

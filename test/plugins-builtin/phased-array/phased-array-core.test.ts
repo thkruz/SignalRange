@@ -40,15 +40,6 @@ vi.mock('../../../src/events/event-bus', () => ({
   EventBus: { getInstance: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), emit: vi.fn() })) },
 }));
 
-vi.mock('../../../src/equipment/antenna/step-track-controller', () => ({
-  StepTrackController: vi.fn(function (this: Record<string, unknown>) {
-    this.isActive = false;
-    this.start = vi.fn();
-    this.stop = vi.fn();
-    this.update = vi.fn();
-  }),
-}));
-
 const F = 11.7e9 as Hertz;
 const CFG = KU_PHASED_ARRAY_UT_CONFIG;
 

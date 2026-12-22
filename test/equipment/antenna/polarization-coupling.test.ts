@@ -31,13 +31,6 @@ vi.mock('../../../src/simulation/simulation-manager', () => ({
   },
 }));
 
-vi.mock('../../../src/equipment/antenna/step-track-controller', () => ({
-  StepTrackController: vi.fn(function (this: Record<string, unknown>) {
-    this.isRunning = vi.fn(() => false);
-    return this;
-  }),
-}));
-
 class HeadlessAntenna extends AntennaCore {
   protected override addListeners_(): void {
     // headless

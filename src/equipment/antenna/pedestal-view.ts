@@ -1,12 +1,8 @@
 import { plantPowers } from '@app/physical/plant-bridge';
-import type { PedestalConfig, PedestalState, PedestalStepTrack, StepTrackState, TravelFault } from '@klgs/equipment';
+import type { PedestalConfig, PedestalState, StepTrackState, TravelFault } from '@klgs/equipment';
 import type { Degrees } from 'ootk';
 import type { AntennaConfig } from './antenna-configs';
 import type { AntennaState } from './antenna-core';
-import type { StepTrackController } from './step-track-controller';
-
-/** Share of each new beacon C/N reading in the readout's moving average */
-const BEACON_SMOOTHING = 0.3;
 
 /** An antenna config seen as a klgs pedestal config. A live view, like `dishConfigView`. */
 export function pedestalConfigView(config: () => AntennaConfig): Readonly<PedestalConfig> {
@@ -197,13 +193,13 @@ export function pedestalStateView(state: () => AntennaState): PedestalState {
 }
 
 /**
- * The step-track loop the pedestal drives: SignalRange's controller, with its offsets and the beacon readout in
- * `AntennaState`.
+ * The antenna's state seen as a klgs step-track state: the offsets and the beacon readout live in `AntennaState`. The
+ * readout's moving average is the view's own; a saved or synced `beaconCN` does not seed it.
  */
-export function stepTrackView(state: () => AntennaState, controller: () => StepTrackController): PedestalStepTrack {
-  /** The readout's average; a saved `beaconCN` does not seed it */
+export function stepTrackStateView(state: () => AntennaState): StepTrackState {
   let smoothedCn: number | null = null;
-  const view: StepTrackState = {
+
+  return {
     get isEnabled() {
       return state().isStepTrackEnabled;
     },
@@ -223,44 +219,15 @@ export function stepTrackView(state: () => AntennaState, controller: () => StepT
       state().stepTrackElOffset = value as Degrees;
     },
     get beaconCnDb() {
-      return state().beaconCN;
-    },
-    // The pedestal only ever clears the readout
-    set beaconCnDb(value) {
-      if (value === null) {
-        smoothedCn = null;
-        state().beaconCN = null;
-        state().beaconPower = null;
-      }
-    },
-  };
-  const clearOffsets = () => {
-    view.azOffsetDeg = 0;
-    view.elOffsetDeg = 0;
-  };
-
-  return {
-    state: view,
-    start() {
-      view.isEnabled = true;
-      controller().start();
-    },
-    stop() {
-      controller().stop();
-      view.isEnabled = false;
-      clearOffsets();
-    },
-    clearOffsets,
-    readBeacon(cnDb) {
-      const isFirst = cnDb === null || smoothedCn === null;
-      smoothedCn = isFirst ? cnDb : BEACON_SMOOTHING * cnDb + (1 - BEACON_SMOOTHING) * smoothedCn!;
-      state().beaconCN = smoothedCn;
       return smoothedCn;
     },
-    update() {
-      controller().update();
-      // The controller writes the lock itself
-      return null;
+    set beaconCnDb(value) {
+      smoothedCn = value;
+      state().beaconCN = value;
+      // The receiver reports power and C/N together
+      if (value === null) {
+        state().beaconPower = null;
+      }
     },
   };
 }

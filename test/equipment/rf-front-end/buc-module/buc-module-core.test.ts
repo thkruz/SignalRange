@@ -18,6 +18,8 @@ Object.defineProperty(HTMLMediaElement.prototype, 'play', {
 class TestBUCModule extends BUCModuleCore {
   constructor(state: BUCState, rfFrontEnd: RFFrontEndCore, unit: number = 1) {
     super(state, rfFrontEnd, unit);
+    // The mock front end has no update pass, so the harness stands in for it: one update() per UPDATE
+    EventBus.getInstance().on(Events.UPDATE, () => this.update());
   }
 
   protected initializeDom(parentId: string): HTMLElement {

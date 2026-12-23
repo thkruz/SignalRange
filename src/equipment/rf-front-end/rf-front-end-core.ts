@@ -59,6 +59,8 @@ export interface RFFrontEndState {
   gpsdo: GPSDOState;
   /** Cable/waveguide losses per segment, dB (Phase 19.6; every segment defaults to 0) */
   cables?: RfCableLosses;
+  /** The HPA takes commands at the rack only. Absent = Remote. Held here because klgs has no control place on its HPA. */
+  isHpaLocal?: boolean;
   /** Device memory, present in saves only (see `saveState`) */
   deviceMemory?: RfFrontEndMemory;
 }
@@ -198,7 +200,17 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
       ...this.device.states,
       cables: this.state_.cables,
+      isHpaLocal: this.isHpaLocal,
     };
+  }
+
+  /** True while the HPA is in Local: the rack has control and console commands are refused */
+  get isHpaLocal(): boolean {
+    return this.state_.isHpaLocal === true;
+  }
+
+  set isHpaLocal(isLocal: boolean) {
+    this.state_.isHpaLocal = isLocal;
   }
 
   /** The state plus device memory, for saves and checkpoints */
@@ -372,6 +384,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   sync(data: Partial<RFFrontEndState>): void {
     const given = MODULE_KEYS.filter((key) => data[key]);
     if (given.length > 0) this.restoreDevice_(clonePlainData(data));
+    // Only a whole save has a uuid. One from before this field was taken with the HPA in Remote.
+    if (data.isHpaLocal !== undefined || data.uuid !== undefined) this.isHpaLocal = data.isHpaLocal === true;
 
     const modules = {
       omt: this.omtModule,

@@ -430,8 +430,11 @@ export class TrafficControlManager {
       this.logHandover_('BUC output UNMUTED (handover)', groundStationId, 'RF FE');
     }
 
-    // Then turn on HPA
-    if (!rfFrontEnd.hpaModule.state.isHpaEnabled) {
+    // Then turn on HPA, unless the rack has control of it
+    const refusal = rfFrontEnd.isHpaLocal ? rfFrontEnd.hpaModule.getControlBlockReason() : null;
+    if (refusal) {
+      this.logHandover_(`HPA enable refused (handover): ${refusal}`, groundStationId, 'RF FE');
+    } else if (!rfFrontEnd.hpaModule.state.isHpaEnabled) {
       rfFrontEnd.hpaModule.state.isHpaSwitchEnabled = false; // Ensure switch is off before toggling
       rfFrontEnd.hpaModule.handleHpaToggle();
       if (rfFrontEnd.hpaModule.state.isHpaEnabled) {

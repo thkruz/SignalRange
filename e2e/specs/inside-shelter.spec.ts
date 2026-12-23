@@ -36,7 +36,7 @@ test('goes inside the Vermont shelter, through its rooms, and out again', async 
   await spot('Window').click();
   await expect(spot('Window')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('ArrowRight');
-  await expect(spot('Consoles')).toHaveAttribute('aria-pressed', 'true');
+  await expect(spot('Workstation')).toHaveAttribute('aria-pressed', 'true');
   await spot('Equipment room').click();
   await expect(spot('Equipment room')).toHaveAttribute('aria-pressed', 'true');
 

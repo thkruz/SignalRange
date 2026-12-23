@@ -271,6 +271,9 @@ contributors without access build and test without it.
 ## E2E
 
 - Default: `pnpm exec playwright test` starts (or reuses) `pnpm run dev` on `SR_DEV_PORT` (default 3000).
+- Missions at a station with 3D rooms (VT-01) begin on foot in the operations room (`src/site3d/station`). Specs begin at the
+  computer: `use.storageState` in `playwright.config.ts` sets the cookie `sr-start=seated`. A spec about the rooms uses
+  `test.use({ storageState: { cookies: [], origins: [] } })`. Continued and replayed checkpoints and experiments also begin seated.
 - Static mode: `E2E_STATIC=1 SR_DEV_PORT=3101 pnpm exec playwright test ...` serves a prebuilt development-mode
   bundle from `dist-e2e/` (gitignored) via `scripts/e2e/serve-dist.mjs` (SPA fallback like the dev server, private
   `/__author` and `/__replay` mounted when `src/private` exists). It builds with `pnpm run build:e2e` only when

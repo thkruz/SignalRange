@@ -233,6 +233,9 @@
 
 .cctv.is-inside .cctv-spots {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 96%;
 }
 
 .cctv.is-focused .cctv-spots .cctv-cam {

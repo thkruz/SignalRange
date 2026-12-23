@@ -29,6 +29,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type CctvConditions, cctvConditions } from '../cctv-conditions';
 import type { CctvCamera, CctvSite } from '../cctv-sites';
 import type { IndoorScene } from '../indoor/indoor-scene';
+import { Pace } from '../indoor/prepare';
 import { roomLight } from '../indoor/room-light';
 import { roomsToYard } from '../indoor/room-plan';
 import type { UnitState } from '../indoor/unit-behavior';
@@ -105,6 +106,9 @@ export class CctvScene {
   private isShadowOld_ = true;
   private conditions_: CctvConditions | null = null;
   private indoor_: IndoorScene | null = null;
+  private building_: Promise<IndoorScene> | null = null;
+  private readonly pace_ = new Pace();
+  private isPreparing_ = false;
   private isInside_ = false;
   /** The view through the shelter's window, drawn by a camera in the yard that stands where the viewer stands */
   private windowPicture_: WebGLRenderTarget | null = null;
@@ -159,18 +163,43 @@ export class CctvScene {
     return view;
   }
 
-  /** Go into the shelter. The first visit loads the rooms, which takes a while; rejects when they are not there. */
-  async enter(): Promise<IndoorScene> {
-    if (!this.site_.rooms || !this.toYard_) throw new Error('this station has no rooms');
-    if (!this.indoor_) {
+  /** Builds the rooms a little at a time before anybody goes in. Does not reject: the visit will try again and tell. */
+  async prepareRooms(): Promise<void> {
+    if (!this.site_.rooms || !this.toYard_) return;
+    this.isPreparing_ = true;
+    await this.buildRooms_().catch(() => null);
+    this.isPreparing_ = false;
+  }
+
+  /** The browser is held up now and then, which says nothing about how fast it draws */
+  get isPreparing(): boolean {
+    return this.isPreparing_;
+  }
+
+  private buildRooms_(): Promise<IndoorScene> {
+    const build = async (): Promise<IndoorScene> => {
       const { IndoorScene: Rooms } = await import('../indoor/indoor-scene');
-      const rooms = await Rooms.create(this.renderer_, `${ASSETS}${this.site_.rooms}`);
+      const rooms = await Rooms.create(this.renderer_, `${ASSETS}${this.site_.rooms}`, this.pace_);
       if (this.isDisposed_) {
         rooms.dispose();
         throw new Error('the monitor was closed');
       }
-      this.indoor_ = rooms;
-    }
+
+      return rooms;
+    };
+    this.building_ ??= build().catch((error: unknown) => {
+      this.building_ = null;
+      throw error;
+    });
+
+    return this.building_;
+  }
+
+  /** Go into the shelter. A visit before the rooms are ready waits for them; rejects when they are not there. */
+  async enter(): Promise<IndoorScene> {
+    if (!this.site_.rooms || !this.toYard_) throw new Error('this station has no rooms');
+    this.pace_.isHurried = true;
+    this.indoor_ = await this.buildRooms_();
     this.isInside_ = true;
     this.windowPicture_ ??= new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
     this.indoor_.resize(this.size_.x, this.size_.y);
@@ -192,8 +221,7 @@ export class CctvScene {
 
   /** What the equipment in the rooms shows */
   setRooms(states: Readonly<Record<string, UnitState>>, clockMs: number): void {
-    const { clockToUtcHours } = this.site_;
-    this.indoor_?.setStates(states, clockMs + clockToUtcHours * 3_600_000, clockToUtcHours);
+    this.indoor_?.setStates(states, clockMs);
   }
 
   /** Walk up to a part, or give the picture back to the pole camera with null */
@@ -474,9 +502,11 @@ export class CctvScene {
     this.camera_.quaternion.copy(this.aim_).multiply(this.shake_);
   }
 
-  dispose(): void {
+  /** `isContextKept`: the canvas has lost its context already, and waits for a new one */
+  dispose(isContextKept = false): void {
     if (this.isDisposed_) return;
     this.isDisposed_ = true;
+    this.pace_.isStopped = true;
     this.indoor_?.dispose();
     this.windowPicture_?.dispose();
     this.scene_.traverse((o) => {
@@ -493,6 +523,6 @@ export class CctvScene {
     for (const pass of this.composer_.passes) pass.dispose();
     this.composer_.dispose();
     this.renderer_.dispose();
-    this.renderer_.forceContextLoss();
+    if (!isContextKept) this.renderer_.forceContextLoss();
   }
 }

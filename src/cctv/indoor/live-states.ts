@@ -1,23 +1,56 @@
 import type { GroundStation } from '@app/assets/ground-station/ground-station';
+import { antennaLockLabel, trackingModeLabel } from '@app/equipment/antenna/tracking-mode-label';
+import { wrapAzimuthDeg } from '@app/pages/mission-control/az-display';
+import { isHpaRadiating } from '@app/pages/mission-control/tabs/hpa-adapter';
 import type { UnitState } from './unit-behavior';
 
-/** What the game knows about the equipment that stands in the rooms, by unit. Anything it does not know keeps its idle look. */
-export function liveStates({ antennas, rfFrontEnds, transmitters }: Pick<GroundStation, 'antennas' | 'rfFrontEnds' | 'transmitters'>): Record<string, UnitState> {
+type Equipment = Pick<GroundStation, 'antennas' | 'rfFrontEnds' | 'transmitters' | 'receivers'>;
+/** Name of a satellite by its number, as the pages print it */
+type NameOf = (noradId: number) => string | undefined;
+
+/**
+ * What the game knows about the equipment that stands in the rooms, by unit. Anything it does not know keeps its idle
+ * look. The game changes its objects in place, so these are copies: a unit that kept the object itself would see no change.
+ */
+export function liveStates({ antennas, rfFrontEnds, transmitters, receivers }: Equipment, nameOf: NameOf = () => undefined): Record<string, UnitState> {
   const states: Record<string, UnitState> = {};
   const [antenna] = antennas;
   if (antenna) {
-    const { azimuth, elevation, polarization, isPowered } = antenna.state;
-    states.acu = { azimuth, elevation, polarization, isPowered };
+    const { state } = antenna;
+    states.acu = {
+      azimuth: wrapAzimuthDeg(state.azimuth),
+      elevation: state.elevation,
+      polarization: state.polarization,
+      isPowered: state.isPowered,
+      mode: trackingModeLabel(state),
+      lock: antennaLockLabel(state),
+      beaconCN: state.beaconCN,
+      isMoving: state.isSlewing,
+      isFaulted: state.isAcuAutomationFaulted,
+      target: state.targetSatelliteId === null ? '' : (nameOf(state.targetSatelliteId) ?? ''),
+    };
   }
   for (const [i, frontEnd] of rfFrontEnds.slice(0, 2).entries()) {
     const tag = 'AB'[i];
     const { hpa, gpsdo, agc } = frontEnd.state;
-    states[`hpa.${tag}`] = { ...hpa };
+    states[`hpa.${tag}`] = { ...hpa, isRadiating: isHpaRadiating(frontEnd.hpaModule) };
+    states[`hpa-power.${tag}`] = { isPowered: hpa.isPowered };
     states[`gpsdo.${tag}`] = { ...gpsdo };
     if (i === 0) states.agc = { ...agc };
   }
   for (const { modem_number, isPowered, isTransmitting, isTransmittingSwitchUp, isLoopback, isFaulted, ifSignal } of transmitters[0]?.state.modems ?? []) {
-    states[`tx-modem.${modem_number}`] = { modem_number, isPowered, isTransmitting, isTransmittingSwitchUp, isLoopback, isFaulted, ifSignal };
+    states[`tx-modem.${modem_number}`] = { modem_number, isPowered, isTransmitting, isTransmittingSwitchUp, isLoopback, isFaulted, ifSignal: { ...ifSignal } };
+  }
+  for (const [i, receiver] of receivers.slice(0, 2).entries()) {
+    const { modems } = receiver.state;
+    states[`rx-modem.${'AB'[i]}`] = {
+      isPowered: modems.some((m) => m.isPowered),
+      receivers: modems.map((m) => {
+        const { hasCarrier, hasLock } = m.isPowered ? receiver.getSignalsInBandwidth(m) : { hasCarrier: false, hasLock: false };
+
+        return { hasCarrier, hasLock };
+      }),
+    };
   }
 
   return states;

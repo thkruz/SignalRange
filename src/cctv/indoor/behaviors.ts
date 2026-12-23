@@ -4,7 +4,7 @@
  * draw: the picture on a display, laid out like the display of the real product. Canvas scale is 10 px per mm.
  */
 
-import { BAD, BLUE_LCD, characters, clamp, DIM, dot, fill, GREEN_LCD, INK, minus, noise, OK, sevenSegment, stationClock, text, today, utc, WARN } from './draw';
+import { BAD, BLUE_LCD, characters, clamp, DIM, dot, fill, GREEN_LCD, hertz, INK, minus, noise, OK, sevenSegment, stationClock, text, today, utc, WARN } from './draw';
 import { SUPPORT } from './support-behaviors';
 import { type UnitBehavior, unit } from './unit-behavior';
 
@@ -41,10 +41,10 @@ const rxModem = unit({
   defaults: {
     isPowered: true,
     receivers: [
-      { modemNumber: 1, hasCarrier: true, hasLock: true },
-      { modemNumber: 2, hasCarrier: true, hasLock: true },
-      { modemNumber: 3, hasCarrier: true, hasLock: false },
-      { modemNumber: 4, hasCarrier: false, hasLock: false },
+      { hasCarrier: false, hasLock: false },
+      { hasCarrier: false, hasLock: false },
+      { hasCarrier: false, hasLock: false },
+      { hasCarrier: false, hasLock: false },
     ],
   },
   lamps: (s) =>
@@ -134,6 +134,8 @@ const gpsdo = unit({
     phaseNoise: -110,
     isInHoldover: false,
     holdoverDuration: 0,
+    /** Off in the pictures of the cabinets next door, which are taken once */
+    hasTime: true,
   },
   lamps: (s) =>
     s.isPowered
@@ -147,10 +149,10 @@ const gpsdo = unit({
           holdover: s.isInHoldover && 'amber',
         }
       : {},
-  draw(c, w, h) {
+  draw(c, w, h, s) {
     const at = stationClock.ms / 1000;
     const two = (n: number): string => String(Math.floor(n)).padStart(2, '0');
-    sevenSegment(c, w, h, two((at / 3600) % 24) + two((at / 60) % 60) + two(at % 60), '#47ff5e', '#0d1a0e', [1, 3]);
+    sevenSegment(c, w, h, s.hasTime ? two((at / 3600) % 24) + two((at / 60) % 60) + two(at % 60) : '      ', '#47ff5e', '#0d1a0e', [1, 3]);
   },
 });
 
@@ -165,8 +167,8 @@ const hpa = unit({
     imdLevel: -30,
     temperature: 45,
     isHpaEnabled: true,
-    isHpaSwitchEnabled: true,
-    gain: 44,
+    /** Power goes out only with drive behind it */
+    isRadiating: true,
   },
   running: (s) => s.isPowered,
   draw(c, w, h, s) {
@@ -211,7 +213,7 @@ const hpa = unit({
     text(c, 'Attenuation', 474, 202, 28, '#4b5258', 'left', 500);
     text(c, `${s.backOff.toFixed(1)} dB`, 660, 204, 40, D);
     text(c, 'RF power', 1000, 202, 28, '#4b5258', 'left', 500);
-    text(c, s.isHpaEnabled ? `${minus(s.outputPower)} dBm` : 'Muted', 1140, 206, 52, s.isOverdriven ? '#b3170d' : D);
+    text(c, !s.isHpaEnabled ? 'Muted' : s.isRadiating ? `${minus(s.outputPower)} dBm` : '-- dBm', 1140, 206, 52, s.isOverdriven ? '#b3170d' : D);
     text(c, `Base plate ${s.temperature.toFixed(0)} °C`, 474, 236, 24, '#4b5258', 'left', 500);
     // menu
     ['Status', 'Settings', 'Redundancy', 'Options', 'Communication', 'Fault setup', 'N+1', 'Info'].forEach((label, i) => {
@@ -246,25 +248,24 @@ const hpaPower = unit({
       : {},
 });
 
-const MODES: Readonly<Record<string, string>> = { stow: 'STOW', maint: 'STANDBY', manual: 'MANUAL', program: 'TRACK', step: 'STEP TRACK' };
 const acu = unit({
   defaults: {
     isPowered: true,
-    mode: 'program',
-    azimuth: 143.3,
-    elevation: 31.8,
+    /** As the ACU page prints it */
+    mode: 'MANUAL',
+    azimuth: 0,
+    elevation: 0,
     polarization: 0,
-    targetAzimuth: 143.3,
-    targetElevation: 31.8,
-    beaconCN: 10.2,
-    isBeaconLocked: true,
-    slewing: false,
-    isEstop: false,
-    target: 'TIDEMARK-1',
+    beaconCN: null as number | null,
+    lock: 'UNLOCKED',
+    isMoving: false,
+    isFaulted: false,
+    target: '',
   },
   pose: (s) => ({ power: s.isPowered }),
   draw(c, w, h, s) {
-    const row = (a: string, b: string): string => a.padEnd(22) + b.padStart(18);
+    const row = (a: string, b: string): string => a.padEnd(18) + b.slice(0, 22).padStart(22);
+    const doing = s.isFaulted ? 'AUTOMATION FAULT' : s.isMoving ? 'MOVING' : s.lock === 'LOCKED' ? 'ON SATELLITE' : 'READY';
     characters(
       c,
       w,
@@ -272,10 +273,10 @@ const acu = unit({
       4,
       40,
       [
-        row(`AZIM: ${s.azimuth.toFixed(2)}`, MODES[s.mode] ?? s.mode.toUpperCase()),
-        row(`ELEV:  ${s.elevation.toFixed(2)}`, `SAT: ${s.target}`),
-        row(`POL:    ${s.polarization.toFixed(1)}`, `RF:  ${s.isBeaconLocked ? s.beaconCN.toFixed(1) : '--'} dB`),
-        s.isEstop ? 'EMERGENCY STOP' : s.slewing ? 'MOVING' : s.isBeaconLocked ? 'ON SATELLITE, WATCHING FOR DRIFT' : 'NO BEACON',
+        row(`AZIM: ${s.azimuth.toFixed(2).padStart(6)}`, s.mode),
+        row(`ELEV: ${s.elevation.toFixed(2).padStart(6)}`, s.target ? `SAT: ${s.target.toUpperCase()}` : ''),
+        row(`POL:  ${s.polarization.toFixed(1).padStart(6)}`, `BEACON: ${s.beaconCN === null ? '--' : s.beaconCN.toFixed(1)} dB`),
+        row(doing, `BEACON ${s.lock}`),
       ],
       BLUE_LCD
     );
@@ -284,8 +285,8 @@ const acu = unit({
 
 const spectrumAnalyzer = unit({
   live: true,
-  // `trace` (dBm values left to right) replaces the demonstration spectrum when the simulation supplies one
-  defaults: { isPowered: true, centerFrequency: 1532e6, span: 100e6, rbw: 300e3, referenceLevel: -30, scaleDbPerDiv: 10, trace: null as readonly number[] | null, marker: true },
+  // `trace` (dBm values left to right) replaces the bare noise when the simulation supplies one
+  defaults: { isPowered: true, centerFrequency: 1532e6, span: 100e6, rbw: 300e3, referenceLevel: -30, scaleDbPerDiv: 10, trace: null as readonly number[] | null, marker: false },
   running: (s) => s.isPowered,
   lamps: (s) => (s.isPowered ? { on: 'green' } : { standby: 'amber' }),
   draw(c, w, h, s, _n, t) {
@@ -298,10 +299,9 @@ const spectrumAnalyzer = unit({
     fill(c, 0, 74, w, 118, '#14181c');
     [
       ['Input: RF', 'Coupling: DC'],
-      ['Attenuation: 10 dB', 'Preamp: Off'],
-      ['Average: Log power', 'Trigger: Free run'],
       ['Center freq', `${(s.centerFrequency / 1e9).toFixed(6)} GHz`],
-      ['Sweep', 'Continuous'],
+      ['Span', hertz(s.span, 3)],
+      ['Trigger', 'Free run'],
     ].forEach(([a, b], i) => {
       text(c, a, 26 + i * 400, 118, 31, DIM, 'left', 500);
       text(c, b, 26 + i * 400, 166, 33, INK, 'left', 500);
@@ -309,11 +309,8 @@ const spectrumAnalyzer = unit({
     const [x0, y0, gw, gh] = [110, 296, w - 560, 960];
     const n = 700;
     const level = (i: number): number => {
-      if (s.trace) return s.trace[Math.floor((i / n) * s.trace.length)];
-      const f = s.centerFrequency + (i / n - 0.5) * s.span;
-      const carrier = (fc: number, bw: number, p: number): number => p - 180 * Math.max(0, Math.abs(f - fc) / (bw / 2) - 0.94) ** 0.8;
-      const signal = Math.max(-93, carrier(1532e6, 36e6, -58), carrier(1571e6, 9e6, -66), carrier(1497e6, 0.9e6, -71));
-      return signal + 10 * Math.log10(0.35 + (0.9 * (noise(i, t) + noise(i + 4000, t + 0.1))) / 1.4) - 0.5;
+      if (s.trace?.length) return s.trace[Math.min(s.trace.length - 1, Math.floor((i / n) * s.trace.length))];
+      return -93 + 10 * Math.log10(0.35 + (0.9 * (noise(i, t) + noise(i + 4000, t + 0.1))) / 1.4) - 0.5;
     };
     c.strokeStyle = '#343c43';
     c.lineWidth = 2;
@@ -337,7 +334,7 @@ const spectrumAnalyzer = unit({
     c.strokeStyle = '#ffe24a';
     c.lineWidth = 3;
     c.stroke();
-    text(c, `Scale/Div ${s.scaleDbPerDiv} dB`, x0, 262, 36, INK, 'left', 500);
+    text(c, `Scale/Div ${s.scaleDbPerDiv.toFixed(0)} dB`, x0, 262, 36, INK, 'left', 500);
     text(c, `Ref Level ${minus(s.referenceLevel, 0)} dBm`, x0 + 420, 262, 36, INK, 'left', 500);
     if (s.marker) {
       const [px, py] = [x0 + (gw * peak[0]) / n, y(peak[1])];
@@ -350,20 +347,18 @@ const spectrumAnalyzer = unit({
       text(c, `Mkr1  ${((s.centerFrequency + (peak[0] / n - 0.5) * s.span) / 1e9).toFixed(5)} GHz   ${minus(peak[1])} dBm`, x0 + gw, 262, 36, INK, 'right');
     }
     text(c, `Center ${(s.centerFrequency / 1e9).toFixed(5)} GHz`, x0, 1312, 36, INK, 'left', 500);
-    text(c, `Res BW ${s.rbw / 1e3} kHz`, x0, 1364, 36, DIM, 'left', 500);
-    text(c, 'Video BW 300 kHz', x0 + gw / 2, 1364, 36, DIM, 'center', 500);
-    text(c, `Span ${(s.span / 1e6).toFixed(1)} MHz`, x0 + gw, 1312, 36, INK, 'right', 500);
-    text(c, 'Sweep 1.0 ms (1001 pts)', x0 + gw, 1364, 36, DIM, 'right', 500);
+    text(c, `Res BW ${hertz(s.rbw)}`, x0, 1364, 36, DIM, 'left', 500);
+    text(c, `Span ${hertz(s.span)}`, x0 + gw, 1312, 36, INK, 'right', 500);
     // menu panel
     const mx = w - 420;
     fill(c, mx, 204, 410, 1190, '#1b2026');
     text(c, 'Frequency', mx + 24, 256, 40);
     [
       ['Center', `${(s.centerFrequency / 1e9).toFixed(6)} GHz`],
-      ['Span', `${(s.span / 1e6).toFixed(3)} MHz`],
+      ['Span', hertz(s.span, 3)],
       ['Start', `${((s.centerFrequency - s.span / 2) / 1e9).toFixed(6)} GHz`],
       ['Stop', `${((s.centerFrequency + s.span / 2) / 1e9).toFixed(6)} GHz`],
-      ['CF step', '10.000 MHz'],
+      ['Res BW', hertz(s.rbw)],
       ['Auto tune', ''],
     ].forEach(([a, b], i) => {
       fill(c, mx + 16, 288 + i * 180, 378, 160, i === 0 ? '#0d5d86' : '#2d343c');

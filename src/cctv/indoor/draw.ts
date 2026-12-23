@@ -9,18 +9,16 @@ export const MONO = 'Consolas, Menlo, monospace';
 
 export type Pen = CanvasRenderingContext2D;
 
-/** Station time shown on the screens, ms UTC. The scene sets it. */
-export const stationClock = { ms: 0, hoursToUtc: 5 };
+/** The clock of the game, which Mission Control prints as UTC. Every clock in the rooms shows it. The scene sets it. */
+export const stationClock = { ms: 0 };
 const two = (n: number): string => String(n).padStart(2, '0');
-/** UTC as printed on a screen, `minutes` from now */
-export const utc = (minutes = 0): string => {
-  const t = new Date(stationClock.ms + minutes * 60_000);
+/** Hours and minutes as printed on a screen */
+export const utc = (ms = stationClock.ms): string => {
+  const t = new Date(ms);
 
   return `${two(t.getUTCHours())}:${two(t.getUTCMinutes())}`;
 };
-export const localTime = (): string => utc(-60 * stationClock.hoursToUtc);
-export const today = (options: Intl.DateTimeFormatOptions, hours = 0): string =>
-  new Date(stationClock.ms + hours * 3_600_000).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+export const today = (options: Intl.DateTimeFormatOptions): string => new Date(stationClock.ms).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
 
 export function text(c: Pen, s: string, x: number, y: number, size: number, color = INK, align: CanvasTextAlign = 'left', weight = 600, family = SANS): void {
   c.font = `${weight} ${size}px ${family}`;
@@ -29,6 +27,12 @@ export function text(c: Pen, s: string, x: number, y: number, size: number, colo
   c.fillStyle = color;
   c.fillText(s, x, y);
 }
+/** A frequency in the unit that suits it */
+export const hertz = (hz: number, digits = 1): string => {
+  const [unit, size] = hz >= 1e6 ? ['MHz', 1e6] : hz >= 1e3 ? ['kHz', 1e3] : ['Hz', 1];
+
+  return `${(hz / size).toFixed(size === 1 ? 0 : digits)} ${unit}`;
+};
 export const minus = (n: number, d = 1): string => n.toFixed(d).replace('-', '−');
 export const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 export const noise = (i: number, t: number): number => {
@@ -96,7 +100,7 @@ export function sevenSegment(c: Pen, w: number, h: number, digits: string, lit: 
       e: [x - t / 2, y + b + t / 2, t, b],
       c: [x + a - t / 2, y + b + t / 2, t, b],
     };
-    for (const [k, r] of Object.entries(bars)) fill(c, r[0] + 1.5, r[1] + 1.5, r[2] - 3, r[3] - 3, SEGMENTS[d].includes(k) ? lit : unlit);
+    for (const [k, r] of Object.entries(bars)) fill(c, r[0] + 1.5, r[1] + 1.5, r[2] - 3, r[3] - 3, SEGMENTS[d]?.includes(k) ? lit : unlit);
     dot(c, x + a + cw * 0.17, y + 2 * b + t / 2, t * 0.6, points.includes(i) ? lit : unlit);
   });
 }

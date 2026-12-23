@@ -53,6 +53,75 @@ test('goes inside the Vermont shelter, through its rooms, and out again', async 
   await expect(inside).toBeHidden();
 });
 
+test('shows the pointing and the time of the game on the screens and the clock inside', async ({ page }) => {
+  test.setTimeout(180000);
+  // The screens in the rooms are canvases that never join the page, so the test notes what is written on them
+  await page.addInitScript(() => {
+    const noted: string[] = [];
+    (window as unknown as { __screens: string[] }).__screens = noted;
+    const write = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, ...args: Parameters<typeof write>) {
+      if (!this.canvas.isConnected) noted.push(args[0]);
+      write.apply(this, args);
+    };
+  });
+  const monitor = await openMonitor(page);
+  const inside = monitor.getByRole('button', { name: 'Inside' });
+  await needRooms(page, inside);
+  const written = (): Promise<string> => page.evaluate(() => (window as unknown as { __screens: string[] }).__screens.splice(0).join(''));
+  const enterRack = async (): Promise<void> => {
+    await inside.click();
+    await expect(page.locator('.cctv.is-inside')).toBeVisible({ timeout: 60000 });
+    await page.getByRole('dialog', { name: 'Yard camera monitor' }).getByRole('button', { name: 'Rack 1', exact: true }).click();
+  };
+
+  // The antenna controller in the rack, before and after the pointing is changed at the console
+  await page.locator('[data-mode="manual"]').first().click();
+  await enterRack();
+  let screens = '';
+  const pointing = async (): Promise<number> => {
+    screens += await written();
+
+    return Number([...screens.matchAll(/AZIM: *(\d+\.\d+)/gu)].at(-1)?.[1] ?? Number.NaN);
+  };
+  await expect.poll(pointing, { timeout: 20000 }).toBeGreaterThan(0);
+  const before = await pointing();
+  await page.keyboard.press('Escape');
+  await page.locator('.fine-adjust-control').first().getByTitle('+1°').click();
+  await page.locator('[id$="apply-changes-btn"]').first().click();
+  await enterRack();
+  await expect.poll(async () => (await pointing()) - before, { timeout: 30000 }).toBeCloseTo(1, 1);
+
+  // The wall clock hangs beside the window. Its second hand steps, so the same piece of wall changes.
+  await page.getByRole('dialog', { name: 'Yard camera monitor' }).getByRole('button', { name: 'Window', exact: true }).click();
+  await page.waitForTimeout(3000);
+  const time = await page.locator('.cctv-osd-time').textContent();
+  const picture = await page.locator('.cctv-picture').boundingBox();
+  if (!picture) throw new Error('the monitor has no picture');
+  const clip = { x: picture.x + picture.width * 0.02, y: picture.y + picture.height * 0.1, width: picture.width * 0.06, height: picture.height * 0.18 };
+  const early = await page.screenshot({ clip });
+  await expect.poll(() => page.locator('.cctv-osd-time').textContent()).not.toBe(time);
+  await page.waitForTimeout(3000);
+  expect((await page.screenshot({ clip })).equals(early)).toBe(false);
+});
+
+test('comes back inside after the browser has lost the picture', async ({ page }) => {
+  test.setTimeout(180000);
+  const monitor = await openMonitor(page);
+  const inside = monitor.getByRole('button', { name: 'Inside' });
+  await needRooms(page, inside);
+  await inside.click();
+  await expect(page.locator('.cctv.is-inside')).toBeVisible({ timeout: 60000 });
+  await page.evaluate(() => {
+    const picture = document.querySelector<HTMLCanvasElement>('.cctv-picture');
+    const graphics = picture?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    graphics?.loseContext();
+    setTimeout(() => graphics?.restoreContext(), 1500);
+  });
+  await expect(page.locator('.cctv-message', { hasText: 'NO VIDEO' })).toBeVisible();
+  await expect(page.locator('.cctv.is-live.is-inside')).toBeVisible({ timeout: 60000 });
+});
+
 test('keeps the yard cameras when the rooms cannot be loaded', async ({ page }) => {
   test.setTimeout(120000);
   await page.route('**/vermont/indoor/**/*.glb', (route) => route.abort());

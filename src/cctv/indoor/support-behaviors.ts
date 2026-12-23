@@ -1,5 +1,7 @@
 /** Lights and screens of the switchover, network and power units and of the desk devices. Same rules as behaviors.ts. */
-import { BAD, DIM, dot, fill, INK, localTime, MONO, noise, OK, type Pen, text, today, utc, WARN } from './draw';
+import { BAD, DIM, dot, fill, INK, MONO, OK, type Pen, text, today, utc } from './draw';
+import type { StationBoard } from './station-board';
+import { drawDesk, drawLocked, drawWall } from './station-pages';
 import { type Lamps, type UnitBehavior, unit } from './unit-behavior';
 
 const D = '#1c2024';
@@ -165,157 +167,8 @@ const ats = unit({
   },
 });
 
-/** Head line of a page on a 1000 px wide canvas. Returns the height. */
-function page(c: Pen, w: number, h: number, title: string, units = 1000): number {
-  const k = w / units;
-  c.scale(k, k);
-  const v = h / k;
-  fill(c, 0, 0, units, v, '#101417');
-  fill(c, 0, 0, units, 58, '#1c2226');
-  fill(c, 0, 58, units, 3, '#ba160c');
-  text(c, title, 24, 39, 24);
-  text(c, `${utc()} UTC`, units - 24, 38, 20, DIM, 'right', 500);
-  return v;
-}
-function spectrum(c: Pen, x: number, y: number, w: number, h: number, seed: number): void {
-  fill(c, x, y, w, h, '#0a0d0f');
-  for (let i = 1; i < 10; i++) {
-    fill(c, x + (i * w) / 10, y, 1, h, '#263036');
-    if (i < 6) fill(c, x, y + (i * h) / 6, w, 1, '#263036');
-  }
-  c.beginPath();
-  for (let i = 0; i <= 400; i++) {
-    const f = i / 400;
-    const carrier = (at: number, wide: number, up: number): number => up / (1 + Math.abs((f - at) / wide) ** 12);
-    const level =
-      0.13 + carrier(0.32, 0.11, 0.55) + carrier(0.58, 0.05, 0.4) + carrier(0.8, 0.07, 0.48) + 0.5 * Math.exp(-(((f - 0.94) / 0.004) ** 2)) + 0.05 * (noise(i, seed) - 0.5);
-    c.lineTo(x + f * w, y + h - level * h);
-  }
-  c.strokeStyle = '#ffd34d';
-  c.lineWidth = 2;
-  c.stroke();
-}
-const PAGES: Readonly<Record<string, (c: Pen, w: number, h: number) => void>> = {
-  spectrum(c, w, h) {
-    const v = page(c, w, h, 'VT-01   RECEIVE SPECTRUM');
-    spectrum(c, 24, 80, 952, 270, 0.3);
-    text(c, 'Center 1170 MHz   Span 36 MHz   10 dB per division', 24, 376, 18, DIM, 'left', 500);
-    const rows = Math.floor((v - 410) / 4);
-    for (let r = 0; r < rows; r++)
-      for (let i = 0; i < 238; i++) {
-        const f = i / 238;
-        const on = Math.abs(f - 0.32) < 0.11 || Math.abs(f - 0.58) < 0.05 || Math.abs(f - 0.8) < 0.07 || Math.abs(f - 0.94) < 0.004;
-        const n = noise(i + r * 251, r * 0.1);
-        fill(c, 24 + i * 4, 394 + r * 4, 4, 4, on ? `rgb(${170 + n * 80} ${130 + n * 70} 40)` : `rgb(14 ${28 + n * 32} ${60 + n * 44})`);
-      }
-  },
-  log(c, w, h) {
-    const v = page(c, w, h, 'STATION LOG');
-    (
-      [
-        [-12, 'VT-01', 'Beacon level normal', OK],
-        [-20, 'VT-01', 'Beacon level 1.4 dB low', WARN],
-        [-37, 'VT-04', 'Set to maintenance by operator', DIM],
-        [-90, 'Room', 'Outside door closed', DIM],
-        [-91, 'Room', 'Outside door opened, card 0114', DIM],
-        [-112, 'VT-03', 'Tracking started', OK],
-        [-152, 'Shift', 'Handover, no open alarms', DIM],
-        [-178, 'Power', 'Generator test complete, 12 min', OK],
-        [-190, 'Power', 'Generator test started', DIM],
-        [-267, 'VT-02', 'Set to standby', DIM],
-        [-317, 'BUC A', 'Temperature 41 °C', DIM],
-        [-392, 'Shift', 'Handover, no open alarms', DIM],
-      ] as [number, string, string, string][]
-    ).forEach(([t, u, s, color], i) => {
-      const y = 82 + i * 38;
-      if (y > v - 40) return;
-      if (i % 2 === 0) fill(c, 20, y - 6, 960, 38, '#171d21');
-      dot(c, 40, y + 13, 7, color);
-      text(c, utc(t), 62, y + 20, 20, INK, 'left', 500, MONO);
-      text(c, u, 150, y + 20, 20);
-      text(c, s, 270, y + 20, 20, INK, 'left', 500);
-    });
-  },
-  schedule(c, w, h) {
-    const v = page(c, w, h, `SCHEDULE   ${today({ weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase()}`);
-    for (let i = 0; i <= 8; i++) {
-      const x = 130 + i * 104;
-      text(c, `${utc(i * 60 - 120).slice(0, 2)}:00`, x, 92, 17, DIM, 'center', 500);
-      fill(c, x, 104, 1, v - 130, '#263036');
-    }
-    (
-      [
-        ['VT-01', [[0, 8, 'TIDEMARK-1, full time', '#2b6b45']]],
-        [
-          'VT-02',
-          [
-            [2.6, 1.2, 'Loopback test', '#31536e'],
-            [5, 3, 'Reserve for VT-01', '#4a4f55'],
-          ],
-        ],
-        [
-          'VT-03',
-          [
-            [0.6, 2.6, 'Pass 4471', '#2b6b45'],
-            [4.4, 1.7, 'Pass 4472', '#31536e'],
-          ],
-        ],
-        ['VT-04', [[0, 5.5, 'Maintenance: new feed window', '#7a5a20']]],
-        ['Station', [[4, 0.8, 'Backup test', '#8c2219']]],
-      ] as [string, [number, number, string, string][]][]
-    ).forEach(([u, jobs], i) => {
-      const y = 118 + i * 82;
-      text(c, u, 24, y + 38, 21);
-      for (const [a, n, s, color] of jobs) {
-        fill(c, 130 + a * 104, y, n * 104 - 4, 62, color);
-        text(c, s, 142 + a * 104, y + 38, 18, INK, 'left', 500);
-      }
-    });
-    fill(c, 130 + (2 + Number(utc().slice(3)) / 60) * 104, 98, 3, v - 124, '#ff4b3a');
-  },
-};
-const wallDisplay = unit({
-  defaults: { isPowered: true },
-  draw(c, w, h) {
-    const v = page(c, w, h, 'NATS   VERMONT GROUND STATION', 1600);
-    [
-      ['VT-01', '9.0 m   C-band', 'TIDEMARK-1', '10.2 dB', OK],
-      ['VT-02', '7.3 m', 'Standby', '--', DIM],
-      ['VT-03', '3.7 m   radome', 'Pass 4471', '8.7 dB', OK],
-      ['VT-04', '2.4 m', 'Maintenance', '--', WARN],
-    ].forEach(([a, b, st, q, color], i) => {
-      const x = 24 + i * 390;
-      fill(c, x, 84, 374, 236, '#1a2024');
-      fill(c, x, 84, 374, 8, color);
-      text(c, a, x + 22, 152, 50);
-      text(c, b, x + 352, 150, 22, DIM, 'right', 500);
-      text(c, st, x + 22, 214, 34, INK, 'left', 500);
-      text(c, q, x + 22, 292, 54, q === '--' ? DIM : color);
-      text(c, 'Eb/N0', x + 352, 290, 22, DIM, 'right', 500);
-    });
-    fill(c, 24, 340, 930, v - 364, '#1a2024');
-    text(c, 'VT-01 receive', 46, 378, 24, DIM, 'left', 500);
-    spectrum(c, 46, 396, 886, v - 442, 0.7);
-    fill(c, 974, 340, 602, v - 364, '#1a2024');
-    text(c, 'Next', 998, 378, 24, DIM, 'left', 500);
-    (
-      [
-        [4, 'VT-02', 'Loopback test'],
-        [40, 'VT-03', 'Pass 4471 ends'],
-        [88, 'Station', 'Backup test'],
-        [112, 'VT-03', 'Pass 4472 starts'],
-        [328, 'Shift', 'Handover'],
-      ] as [number, string, string][]
-    ).forEach(([t, u, s], i) => {
-      const y = 424 + i * 48;
-      text(c, utc(t), 998, y, 28, INK, 'left', 600, MONO);
-      text(c, u, 1104, y, 28);
-      text(c, s, 1232, y, 28, INK, 'left', 500);
-    });
-    dot(c, 1010, v - 60, 11, OK);
-    text(c, 'No open alarms', 1034, v - 50, 30);
-  },
-});
+const board = null as StationBoard | null;
+const wallDisplay = unit({ defaults: { isPowered: true, board }, draw: (c, w, h, s) => drawWall(c, w, h, s.board) });
 const deskPhone = unit({
   defaults: { isPowered: true },
   draw(c, w, h) {
@@ -355,84 +208,13 @@ const deskHeight = (inches: string): UnitBehavior =>
 
 const workstation = unit({ defaults: { isPowered: true }, lamps: (s) => (s.isPowered ? { power: 'white', disk: 'white blink' } : {}) });
 const monitor = unit({
-  defaults: { isPowered: true, page: '' },
+  defaults: { isPowered: true, page: '', board },
   lamps: (s) => ({ power: s.isPowered ? 'white' : '' }),
-  draw(c, w, h, s) {
-    if (PAGES[s.page]) {
-      PAGES[s.page](c, w, h);
-      return;
-    }
-    const k = w / 1000;
-    c.scale(k, k);
-    const v = h / k;
-    fill(c, 0, 0, 1000, v, '#101417');
-    fill(c, 0, 0, 1000, 58, '#1c2226');
-    fill(c, 0, 58, 1000, 3, '#ba160c');
-    text(c, 'VERMONT GROUND STATION', 24, 39, 24);
-    text(c, `${utc()} UTC`, 976, 38, 20, DIM, 'right', 500);
-    [
-      ['VT-01', '9.0 m   C-band', 'TIDEMARK-1', 'Az 143.30   El 31.80', '10.2 dB'],
-      ['VT-02', '7.3 m', 'Standby', 'Az 180.00   El 45.00', '--'],
-      ['VT-03', '3.7 m   radome', 'Tracking', 'Az 218.40   El 27.10', '8.7 dB'],
-      ['VT-04', '2.4 m', 'Maintenance', 'Stowed', '--'],
-    ].forEach(([a, b, st, p, q], i) => {
-      const y = 78 + i * 88;
-      fill(c, 20, y, 610, 76, '#1a2024');
-      fill(c, 20, y, 6, 76, ['#35d673', '#8fa0a6', '#35d673', '#ffb13b'][i]);
-      text(c, a, 42, y + 34, 25);
-      text(c, b, 42, y + 60, 17, DIM, 'left', 500);
-      text(c, st, 200, y + 34, 20, INK, 'left', 500);
-      text(c, p, 200, y + 60, 17, DIM, 'left', 500);
-      text(c, q, 610, y + 46, 24, q === '--' ? DIM : OK, 'right');
-    });
-    fill(c, 650, 78, 330, 340, '#1a2024');
-    text(c, 'VT-01 beacon, last hour', 666, 106, 18, DIM, 'left', 500);
-    c.beginPath();
-    for (let i = 0; i <= 100; i++) c.lineTo(666 + i * 3, 220 + 12 * Math.sin(i / 9) + 14 * (noise(i, 0) - 0.5));
-    c.strokeStyle = OK;
-    c.lineWidth = 2.5;
-    c.stroke();
-    text(c, 'Room 21.4 °C', 666, 330, 20, INK, 'left', 500);
-    text(c, 'Utility power, UPS A and B 100%', 666, 362, 18, DIM, 'left', 500);
-    fill(c, 20, 436, 960, v - 456, '#1a2024');
-    [`${utc(-12)}  VT-01  Beacon level normal`, `${utc(-37)}  VT-04  Set to maintenance by operator`, `${utc(-90)}  Room   Door closed`].forEach((s, i) =>
-      text(c, s, 40, 466 + i * 30, 18, DIM, 'left', 500, MONO)
-    );
-  },
+  draw: (c, w, h, s) => drawDesk(c, w, h, s.page, s.board),
 });
 const keyboard = unit({ defaults: { isPowered: true }, lamps: () => ({ num: 'green' }) });
 
-const laptop = unit({
-  defaults: { isPowered: true },
-  draw(c, w, h) {
-    const k = w / 1000;
-    c.scale(k, k);
-    const v = h / k;
-    fill(c, 0, 0, 1000, v, '#101417');
-    fill(c, 0, 0, 1000, 54, '#1c2226');
-    fill(c, 0, 54, 1000, 3, '#ba160c');
-    text(c, 'VT-01   BACKUP PATHS', 24, 37, 24);
-    text(c, `${utc()} UTC`, 976, 36, 20, DIM, 'right', 500);
-    [
-      ['Transmit modem', 'Modem 1', 'Modem 2'],
-      ['Upconverter and amplifier', 'BUC A, HPA A', 'BUC B, HPA B'],
-      ['LNB', 'LNB A', 'LNB B'],
-      ['Receive modem', 'Receiver A', 'Receiver B'],
-      ['10 MHz reference', 'Clock A', 'Clock B'],
-      ['Network', 'Switch A, fiber', 'Switch B, cellular'],
-      ['Power', 'UPS A', 'UPS B'],
-    ].forEach(([a, on, spare], i) => {
-      const y = 74 + i * 68;
-      fill(c, 20, y, 960, 58, '#1a2024');
-      text(c, a, 40, y + 37, 22, INK, 'left', 500);
-      dot(c, 385, y + 30, 8, OK);
-      text(c, on, 404, y + 37, 22);
-      dot(c, 685, y + 30, 8, '#8fa0a6');
-      text(c, spare, 704, y + 37, 22, DIM, 'left', 500);
-    });
-    text(c, 'Green: in use.   Gray: ready to take over.', 24, v - 16, 18, DIM, 'left', 500);
-  },
-});
+const laptop = unit({ defaults: { isPowered: true }, draw: drawLocked });
 
 const phone = unit({
   defaults: { isPowered: true },
@@ -441,25 +223,10 @@ const phone = unit({
     c.scale(k, k);
     const v = h / k;
     fill(c, 0, 0, 400, v, '#152029');
-    text(c, localTime(), 22, 30, 18);
-    text(c, 'LTE   84%', 378, 30, 17, INK, 'right');
-    text(c, localTime(), 200, 170, 92, INK, 'center', 400);
-    text(c, today({ weekday: 'long', month: 'long', day: 'numeric' }, -5), 200, 208, 21, INK, 'center', 500);
-    [
-      ['Station alarms', 'VT-01  Beacon level normal', `${utc(-12)} UTC`, OK],
-      ['Operations center', `Backup test at ${utc(88)} UTC. Call me first?`, `${utc(-27)} UTC`, '#3a8bff'],
-      ['Station alarms', 'VT-04  Set to maintenance', `${utc(-37)} UTC`, WARN],
-    ].forEach(([a, b, t, color], i) => {
-      const y = 270 + i * 112;
-      c.fillStyle = '#26343f';
-      c.beginPath();
-      c.roundRect(16, y, 368, 98, 14);
-      c.fill();
-      dot(c, 40, y + 29, 8, color);
-      text(c, a, 58, y + 36, 19);
-      text(c, t, 368, y + 36, 15, DIM, 'right', 500);
-      text(c, b, 32, y + 72, 17.5, INK, 'left', 500);
-    });
+    text(c, utc(), 22, 30, 18);
+    text(c, 'LTE', 378, 30, 17, INK, 'right');
+    text(c, utc(), 200, 170, 92, INK, 'center', 400);
+    text(c, today({ weekday: 'long', month: 'long', day: 'numeric' }), 200, 208, 21, INK, 'center', 500);
     fill(c, 140, v - 16, 120, 5, '#8fa0a6');
   },
 });

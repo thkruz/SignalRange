@@ -47,6 +47,7 @@ export const SET_TYPE_CONDITIONS: ReadonlySet<ConditionType> = new Set<Condition
   'lnb-gain-set',
   'buc-gain-set',
   'hpa-back-off-set',
+  'hpa-control-set',
   'frequency-set',
   'speca-span-set',
   'speca-rbw-set',

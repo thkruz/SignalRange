@@ -24,7 +24,7 @@ export class HPAModuleUIStandard extends HPAModuleCore {
 
     const backOffKnob = RotaryKnob.create(`${tempId}-backoff-knob`, state.backOff, 0, 30, 0.5, (value: number) => {
       // Direct state update - will be synced through event callback
-      state.backOff = value;
+      if (!rfFrontEnd.isHpaLocal) state.backOff = value;
     });
 
     // Call parent constructor
@@ -134,7 +134,7 @@ export class HPAModuleUIStandard extends HPAModuleCore {
 
     this.powerSwitch_.addEventListeners((isPowered: boolean) => {
       this.handlePowerToggle(isPowered, (state) => {
-        // The BUC may have refused it
+        // The BUC or Local control may have refused it
         this.powerSwitch_?.sync(state.isPowered);
         this.syncDomWithState_();
         cb(state);

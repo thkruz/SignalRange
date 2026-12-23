@@ -35,6 +35,7 @@ import { SecurityConsoleCore } from '@app/security-console/security-console-core
 import { missionNowMs } from '@app/simulation/mission-clock';
 import { SimClock, STEPS_PER_SECOND } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { RoomLog } from '@app/site3d/station/room-log';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
 import { TelemetryManager } from '@app/telemetry/telemetry-manager';
 import { TrafficControlManager } from '@app/traffic/traffic-control-manager';
@@ -57,6 +58,7 @@ import {
   OFF_TAB_NUDGE_SECONDS,
   TAB_HINT_DELAY_SECONDS,
   TimeSkipOffer,
+  UNIT_READ_DWELL_SECONDS,
 } from './objective-types';
 import { escapeWhereText, whereSuffix } from './where-locator';
 import './objectives-manager.css';
@@ -306,6 +308,7 @@ export class ObjectivesManager {
    */
   static destroy(): void {
     LocatePulse.destroy();
+    RoomLog.leave();
     if (ObjectivesManager.instance_) {
       ObjectivesManager.instance_.eventBus_.off(Events.UPDATE, ObjectivesManager.instance_.boundUpdateHandler_);
       ObjectivesManager.instance_.eventBus_.off(Events.QUIZ_PASSED, ObjectivesManager.instance_.boundQuizPassedHandler_);
@@ -1272,6 +1275,7 @@ export class ObjectivesManager {
           currentCondState.changeArmed = savedCondState.changeArmed ?? true;
           currentCondState.changeBaseline = savedCondState.changeBaseline;
           currentCondState.lockLostSeen = savedCondState.lockLostSeen;
+          currentCondState.unitReadSeconds = savedCondState.unitReadSeconds;
         }
       });
     }
@@ -1719,6 +1723,7 @@ export class ObjectivesManager {
       condState.changeBaseline = undefined;
       condState.tabHintSeconds = 0;
       condState.lockLostSeen = undefined;
+      condState.unitReadSeconds = undefined;
     }
   }
 
@@ -2818,6 +2823,16 @@ export class ObjectivesManager {
         });
       }
 
+      case 'hpa-control-set': {
+        const control = condition.params?.control;
+        if (control === undefined) return false;
+        return this.evaluateEquipment_(gs.rfFrontEnds, condition.params, (rfFrontEnd) => {
+          const actual = rfFrontEnd.isHpaLocal ? 'local' : 'remote';
+          this.observe_(actual);
+          return actual === control;
+        });
+      }
+
       case 'hpa-not-overdriven': {
         return this.evaluateEquipment_(gs.rfFrontEnds, condition.params, (rfFrontEnd) => {
           const hpaState = rfFrontEnd.hpaModule.state;
@@ -3483,6 +3498,20 @@ export class ObjectivesManager {
         const maxErrorKm = condition.params?.maxErrorKm ?? 25;
         const state = GeolocationConsoleCore.getInstance().state;
         return state.fix !== null && state.fixErrorKm !== null && state.fixErrorKm <= maxErrorKm;
+      }
+
+      case 'unit-read': {
+        const part = condition.params?.part;
+        const cs = objectiveState.conditionStates.find((state) => state.condition === condition);
+        if (part === undefined || !cs) return false;
+
+        const dwellSeconds = condition.params?.dwellSeconds ?? UNIT_READ_DWELL_SECONDS;
+        const seconds = cs.unitReadSeconds ?? 0;
+        // A read cannot be undone by walking away, so it also holds for a mustMaintain row
+        if (cs.unitReadSeconds !== undefined && seconds >= dwellSeconds) return true;
+
+        cs.unitReadSeconds = RoomLog.isAt(part) ? seconds + (dtSeconds ?? 0) : undefined;
+        return cs.unitReadSeconds !== undefined && cs.unitReadSeconds >= dwellSeconds;
       }
 
       case 'part-inspected':

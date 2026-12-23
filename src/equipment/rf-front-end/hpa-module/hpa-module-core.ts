@@ -66,14 +66,41 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
       .filter((text) => text !== null);
   }
 
+  get isLocal(): boolean {
+    return this.rfFrontEnd_.isHpaLocal;
+  }
+
+  /** The Local and Remote buttons at the rack. The amplifier keeps running as it was. */
+  handleControlPlaceChange(isLocal: boolean): void {
+    if (this.isLocal === isLocal) return;
+
+    this.rfFrontEnd_.isHpaLocal = isLocal;
+    this.logOperatorAction_(`HPA control set to ${isLocal ? 'LOCAL' : 'REMOTE'} at the rack`);
+  }
+
+  /**
+   * Why a console command is refused, or null when the console has control. Real amplifiers accept remote commands
+   * that change their operating state only in REMOTE (CPI T04CO manual, section 5.1).
+   */
+  getControlBlockReason(): string | null {
+    return this.isLocal ? 'HPA is in Local at the rack' : null;
+  }
+
   /** The HPA has no supply of its own: it stays off while the BUC is off */
   handlePowerToggle(isEnabled: boolean, callback: (state: HPAState) => void): void {
+    if (this.isLocal) {
+      callback(this.state);
+      return;
+    }
+
     const action = this.device_.setPower(isEnabled && this.rfFrontEnd_.device.buc.state.isPowered);
     if (action) this.logOperatorAction_(action.code === 'hpa.power-on' ? 'HPA Power ON' : 'HPA Power OFF');
     callback(this.state);
   }
 
   handleBackOffChange(backOff: number): void {
+    if (this.isLocal) return;
+
     const action = this.device_.setBackOff(backOff);
     if (action?.code === 'hpa.back-off-set') {
       this.logOperatorAction_(
@@ -83,16 +110,16 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
   }
 
   handleAlcToggle(isEnabled: boolean): void {
-    this.device_.setAlcEnabled(isEnabled);
+    if (!this.isLocal) this.device_.setAlcEnabled(isEnabled);
   }
 
   /** Why the output cannot be enabled, or null when it can */
   getEnableBlockReason(): string | null {
-    return this.state.isPowered ? null : 'HPA power is off';
+    return this.getControlBlockReason() ?? (this.state.isPowered ? null : 'HPA power is off');
   }
 
   handleHpaToggle(): void {
-    this.device_.toggleOutput();
+    if (!this.isLocal) this.device_.toggleOutput();
   }
 
   /** Five-segment output meter, full scale at saturated power */

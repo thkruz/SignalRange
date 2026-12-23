@@ -53,6 +53,7 @@ export type ConditionType =
   | 'buc-gain-set' // BUC gain set to specific value
   | 'hpa-enabled' // HPA output enabled (dual-action switch)
   | 'hpa-back-off-set' // HPA back-off level configured
+  | 'hpa-control-set' // HPA is under params.control: 'local' (the rack) or 'remote' (the console)
   | 'hpa-not-overdriven' // HPA not in overdrive (IMD check)
   | 'hpa-output-power-set' // HPA output power above threshold
   | 'receiver-signal-locked' // Receiver modem has demodulation lock
@@ -99,6 +100,8 @@ export type ConditionType =
   // Fault injection conditions
   | 'fault-active' // Check if specific fault is currently injected
   | 'fault-cleared' // Check if specific fault has been cleared
+  // Station room conditions (Phase 58, read the room log)
+  | 'unit-read' // The player stood at the unit params.part for params.dwellSeconds while the step was active
   // Physical plant conditions (Phase 38.1, read the plant action log)
   | 'part-inspected' // The player inspected, wiggled or felt params.partId
   | 'part-measured' // The player measured params.partId (optionally with params.tool)
@@ -509,6 +512,14 @@ export interface ConditionParams {
   /** For fault-active/fault-cleared/plant-fault-cleared: fault ID to check */
   faultId?: string;
 
+  // Station room condition parameters (Phase 58)
+  /** For unit-read: part key in the station's layout, such as 'gpsdo.A' */
+  part?: string;
+  /** For unit-read: seconds at the unit without leaving (default UNIT_READ_DWELL_SECONDS) */
+  dwellSeconds?: number;
+  /** For hpa-control-set: who must have control of the HPA */
+  control?: 'local' | 'remote';
+
   // Physical plant condition parameters (Phase 38.1; plant-fault-cleared reuses faultId, ineffective-action reuses minCount)
   /** For part-inspected/part-measured/part-swapped: plant part, connector or cable id */
   partId?: string;
@@ -630,6 +641,9 @@ export interface TimePenalty {
 /**
  * Single condition that must be satisfied
  */
+/** Seconds the player must stand at a unit for it to count as read (unit-read) */
+export const UNIT_READ_DWELL_SECONDS = 3;
+
 /**
  * Default dwell for requiresObservation conditions (see
  * ConditionParams.observationDwellSeconds): long enough to read a panel,
@@ -919,6 +933,8 @@ export interface ConditionState {
    * since the watch started. Latches; the row then ticks on the next lock.
    */
   lockLostSeen?: boolean;
+  /** unit-read: seconds at the unit on this visit. Stops counting once the unit has been read. */
+  unitReadSeconds?: number;
   /**
    * Phase 35 D3: seconds an observation-gated row has read true live while its
    * tab (or station) is not the active one. At OFF_TAB_NUDGE_SECONDS the row

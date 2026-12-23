@@ -258,6 +258,7 @@ export class TxChainTab extends BaseElement {
                       <input type="checkbox" id="hpa-alc" class="form-check-input" role="switch" checked />
                       <label for="hpa-alc" class="form-check-label small">ALC</label>
                     </div>
+                    <div id="hpa-control-note" class="small text-warning mt-2 d-none" role="status"></div>
                   </div>
                 </div>
                 <!-- Power Output Column -->
@@ -308,6 +309,10 @@ export class TxChainTab extends BaseElement {
                 <div class="col-6">
                   <div class="metric-group h-100">
                     <div class="metric-group-title">Amplifier Status</div>
+                    <div class="metric-row">
+                      <span class="metric-label">Control:</span>
+                      <span id="hpa-control-place" class="status-badge status-badge-good">Remote</span>
+                    </div>
                     <div class="metric-row">
                       <span class="metric-label">Gain:</span>
                       <span id="hpa-gain-display" class="metric-value">-- dB</span>

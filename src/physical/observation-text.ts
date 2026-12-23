@@ -32,7 +32,7 @@ export type ObsTargetClass =
   | 'cable-coax';
 
 /** Fault kinds plus derived states. 'cleared' / 'no-effect' / 'not-needed' / 'full' only for fix verbs. */
-export type ObsState = 'healthy' | PlantFaultKind | 'unpowered' | 'booting' | 'supply-absent' | 'supply-low' | 'cleared' | 'no-effect' | 'not-needed' | 'full';
+export type ObsState = 'healthy' | PlantFaultKind | 'unpowered' | 'booting' | 'supply-absent' | 'supply-low' | 'cleared' | 'no-effect' | 'not-needed' | 'full' | 'unplugged';
 
 export interface ObsKey {
   target: ObsTargetClass | '*';
@@ -73,6 +73,9 @@ export const GENERIC_OBS = {
   spotted: ['The instructor notices how often you are going out and asks what you are looking for.'],
   'no-spare': ['The spare bin has none of those left.', 'You check the spares box. Empty for that item.'],
   'no-supply': ['There is no supply to measure here.'],
+  'already-out': ['That plug is already out.'],
+  'already-in': ['That plug is already in.'],
+  'plug-out': ['The plug is out. There is no joint to work on until it is back in.'],
   // Supply hints appended to a 0 V reading (config `supplyHint`); `{feeder}` is the feeding part's label
   'hint-feeder': ['This part is fed from the {feeder}. Check what arrives there.'],
   'hint-generic': ['Nothing is arriving from upstream.'],
@@ -86,6 +89,7 @@ export type GenericObsKey = keyof typeof GENERIC_OBS;
 /** Multi-pin power and data plug (SkyLink cable ends) */
 const PLUG: ClassText = {
   inspect: {
+    unplugged: ['The plug is out of the socket and hangs on its cable. Pins and shell look clean. Not tested electrically.'],
     healthy: [
       'Plug fully home, no gap at the shell, pins clean in the visible part. Not tested electrically.',
       'Shell sits flush, latch engaged, no residue. Contacts not tested.',
@@ -100,6 +104,7 @@ const PLUG: ClassText = {
     'bent-pin': ['One centre pin leans about 15 degrees off line from the others.', "One pin tip sits off-centre and doesn't line up with its socket hole."],
   },
   wiggle: {
+    unplugged: ['Nothing to move. The plug is lying free of the socket.'],
     healthy: [
       'You move the plug by hand. No play at the shell.',
       'Side to side and a gentle pull. It stays solid.',
@@ -112,6 +117,7 @@ const PLUG: ClassText = {
     'bent-pin': ['Plug holds firm when moved.'],
   },
   feel: {
+    unplugged: ['Dry and at air temperature. It hangs loose on the cable.'],
     healthy: ['Dry and cool. Shell is solid in your hand.', 'Shell and boot are dry and at air temperature.', 'No heat and no play at the shell.'],
     'partial-seat': ['There is a little play: the shell rocks a couple of mm against the socket.'],
     unseated: ['It hangs loose. Nothing to feel but the cable.'],
@@ -120,6 +126,7 @@ const PLUG: ClassText = {
     'bent-pin': ['Nothing odd by hand. Shell and boot feel normal.'],
   },
   multimeter: {
+    unplugged: ['0.0 V past this plug. With it out, nothing gets through.'],
     healthy: ['{v} V DC across the supply pins, steady for 10 s. Expect {nom} V.', 'Reads {v} V DC, no drift. That is the supply voltage at this plug only.'],
     'partial-seat': ['Reading jumps between {v} V and 0.0 V as the plug shifts.'],
     unseated: ['0.0 V DC at the socket. Probes touch, no supply.'],
@@ -156,12 +163,18 @@ const PLUG: ClassText = {
       'You replace the connector from the kit. The old one is in your pocket. Check the contacts again.',
     ],
   },
+  unplug: { 'no-effect': ['You release the latch and pull the plug out. It hangs on its cable.'] },
+  plugIn: {
+    cleared: ['You push the plug in until it clicks. The shell sits flush. Check the link.'],
+    'no-effect': ['You look the plug over and push it in until it clicks. It sits flush. Check the link.'],
+  },
 };
 
 /** F connector with a nut (IFL coax); carries the LNB supply */
 const COAX: ClassText = {
   ...PLUG,
   inspect: {
+    unplugged: ['The F connector is off the port and hangs on its cable. Center pin and shell look clean. Not tested electrically.'],
     ...PLUG.inspect,
     healthy: [
       'Nut turned down to the face, no gap at the shell, centre pin clean in the visible part. Not tested electrically.',
@@ -170,14 +183,17 @@ const COAX: ClassText = {
     'loose-nut': ['The nut sits a turn back from the face of the socket. Thread visible behind it.'],
   },
   wiggle: {
+    unplugged: ['Nothing to move. The connector is off the port.'],
     ...PLUG.wiggle,
     'loose-nut': ['The plug turns loosely when you twist it. The nut turns by hand with no resistance.'],
   },
   feel: {
+    unplugged: ['Dry and at air temperature. It hangs loose on the cable.'],
     ...PLUG.feel,
     'loose-nut': ['The nut spins freely by hand. The shell is loose behind it.'],
   },
   multimeter: {
+    unplugged: ['0.0 V past this connector. With it off, nothing gets through.'],
     ...PLUG.multimeter,
     'loose-nut': ['Reading wanders from {v} V down to 0.0 V when the nut is touched.'],
   },
@@ -189,11 +205,17 @@ const COAX: ClassText = {
     cleared: ['You turn the nut down until it is snug. It no longer spins by hand. Check the link.'],
     'no-effect': ['You turn the nut and it stops snug after a quarter turn. Nothing else moves. Check the link.'],
   },
+  unplug: { 'no-effect': ['You unscrew the nut and pull the F connector off. It hangs on its cable.'] },
+  plugIn: {
+    cleared: ['You push the center pin home and screw the nut on. It sits flush. Check the link.'],
+    'no-effect': ['You look the connector over, push the center pin home and screw the nut on. Check the link.'],
+  },
 };
 
 /** Bolted waveguide flange on the VSAT feed port (ahead of the LNA) */
 const FEED: ClassText = {
   inspect: {
+    unplugged: ['The flange is off the feed horn and hangs clear. Both faces look clean. Not tested electrically.'],
     healthy: [
       'Flange sits flush on the feed horn with all four screws in. Gasket line is dry. Not tested electrically.',
       'Flange face is square and the screws are seated. Nothing visible in the opening.',
@@ -206,6 +228,7 @@ const FEED: ClassText = {
     'bent-pin': ['One locating pin on the flange leans off line with its hole.'],
   },
   wiggle: {
+    unplugged: ['Nothing to move. The flange is off the horn.'],
     healthy: ['You push and pull the flange by hand. No play.', 'The flange stays solid under a gentle twist.'],
     'partial-seat': ['The flange shifts a few mm as you press it, then settles back.'],
     'loose-nut': ['The flange turns loosely when you twist it. A screw turns by hand with no resistance.'],
@@ -215,6 +238,7 @@ const FEED: ClassText = {
     'bent-pin': ['Flange holds firm when moved.'],
   },
   feel: {
+    unplugged: ['Dry and at air temperature. It hangs loose.'],
     healthy: ['Dry and cool. The flange is solid in your hand.', 'No heat and no play at the flange.'],
     'partial-seat': ['There is a little play: the flange rocks a couple of mm against the horn.'],
     'loose-nut': ['A flange screw spins freely by hand. The flange is loose behind it.'],
@@ -248,11 +272,17 @@ const FEED: ClassText = {
     cleared: ['You fit a new flange from the kit and bolt it down square. Test the signal.'],
     'no-effect': ['You fit a new flange from the kit and bolt it down square. Test the signal.'],
   },
+  unplug: { 'no-effect': ['You back the screws off and draw the flange off the horn.'] },
+  plugIn: {
+    cleared: ['You seat the flange square on the horn and run the screws down evenly. Check the signal.'],
+    'no-effect': ['You look the faces over, seat the flange and run the screws down evenly. Check the signal.'],
+  },
 };
 
 /** Mains or DC plug and socket on the power path */
 const POWER: ClassText = {
   inspect: {
+    unplugged: ['The plug is out of the socket and hangs on its lead. Pins look clean. Not tested electrically.'],
     healthy: ['Plug fully home in the socket, no gap, no scorch marks. Not tested electrically.', 'Sits flush, pins not visible, no residue around the socket.'],
     'partial-seat': [
       'A thin gap shows between the plug body and the socket face, and the plug sits slightly crooked. It looks pushed in, but not all the way. Not tested electrically.',
@@ -263,6 +293,7 @@ const POWER: ClassText = {
     'bent-pin': ['One pin leans visibly off line from the others.'],
   },
   wiggle: {
+    unplugged: ['Nothing to move. The plug is lying free.'],
     healthy: ['You move the plug by hand. No play at the plug.', 'A gentle pull and twist. It stays solid.'],
     'partial-seat': ['The plug shifts a few mm in the socket as you move it, then settles back.'],
     unseated: ['Nothing to move. The plug is lying free.'],
@@ -271,6 +302,7 @@ const POWER: ClassText = {
     'bent-pin': ['Plug holds firm when moved.'],
   },
   feel: {
+    unplugged: ['Dry and at air temperature. It hangs loose on the lead.'],
     healthy: ['Dry and at air temperature. Plug is solid in the socket.', 'No heat and no play at the plug.'],
     'partial-seat': ['There is a little play: the plug rocks a couple of mm in the socket.'],
     unseated: ['It hangs loose. Nothing to feel but the lead.'],
@@ -279,6 +311,7 @@ const POWER: ClassText = {
     'bent-pin': ['Nothing odd by hand. The plug feels normal.'],
   },
   multimeter: {
+    unplugged: ['0.0 V at the socket. The plug is out, so nothing reaches it.'],
     healthy: ['{v} V at the contacts, steady for 10 s. Expect {nom} V.', 'Reads {v} V, no drift. That is the supply at this plug only.'],
     'partial-seat': ['Reading jumps between {v} V and 0.0 V as the plug shifts.'],
     unseated: ['0.0 V at the socket. Probes touch, no supply.'],
@@ -293,6 +326,11 @@ const POWER: ClassText = {
   swap: {
     cleared: ['You replace the plug from the kit. The new one sits flush. Check what is powered.'],
     'no-effect': ['You replace the plug from the kit. The new one sits flush. Check what is powered.'],
+  },
+  unplug: { 'no-effect': ['You pull the plug out. It hangs on its lead.'] },
+  plugIn: {
+    cleared: ['You push the plug in until it sits flush. Check what is powered.'],
+    'no-effect': ['You look the pins over and push the plug in until it sits flush. Check what is powered.'],
   },
 };
 
@@ -409,6 +447,8 @@ const OBS_BY_CLASS: ObsTable = {
     },
     'cable-tester': { healthy: ['Contact resistance 0.1 ohm on every pin.'] },
     reseat: { cleared: ['Reseated. Check the link.'], 'no-effect': ['Reseated. Nothing looked different afterwards.'] },
+    unplug: { 'no-effect': ['Unplugged. It hangs loose.'] },
+    plugIn: { cleared: ['Plugged in. Check the link.'], 'no-effect': ['Plugged in. Check the link.'] },
     tighten: { cleared: ['Tightened. Check the link.'], 'no-effect': ['Tightened. Nothing looked different afterwards.'] },
     seal: { cleared: ['Sealed. Check the link.'], 'no-effect': ['Sealed. Nothing looked different afterwards.'] },
     swap: { cleared: ['Swapped in the spare. Old unit set aside.'], 'no-effect': ['Swapped in the spare. Old unit set aside.'] },

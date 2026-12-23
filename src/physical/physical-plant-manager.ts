@@ -91,6 +91,9 @@ const DEFAULT_WIFI: RouterWifi = { ssid: 'SKYLINK-5G', password: 'changeme1' };
 
 const INTERMITTENT_KINDS: ReadonlySet<PlantFaultKind> = new Set(['partial-seat', 'loose-nut', 'cable-pinch']);
 
+/** Faults in how a plug sits in its socket: nothing to see of them once it is out */
+const isMatingFault = (kind: PlantFaultKind): boolean => kind === 'partial-seat' || kind === 'loose-nut';
+
 /** Steady loss in dB while the fault is effective (times severity where it scales) */
 const LOSS_DB: Partial<Record<PlantFaultKind, { db: number; scales: boolean }>> = {
   'partial-seat': { db: 2, scales: false },
@@ -108,6 +111,7 @@ const LOSS_DB: Partial<Record<PlantFaultKind, { db: number; scales: boolean }>> 
 /** Which fault kinds each fixing verb clears (swap is handled by target type) */
 const FIXES: Partial<Record<PlantVerb, readonly PlantFaultKind[]>> = {
   reseat: ['partial-seat', 'unseated'],
+  plugIn: ['partial-seat', 'unseated'],
   tighten: ['loose-nut'],
   seal: ['moisture'],
   powerCycle: ['generator-sag'],
@@ -127,6 +131,9 @@ const VERB_COST_S: Record<PlantVerb, number> = {
   multimeter: 30,
   'cable-tester': 45,
   reseat: 60,
+  // Out and in together cost one reseat
+  unplug: 15,
+  plugIn: 45,
   tighten: 30,
   seal: 120,
   swap: 240,
@@ -181,7 +188,7 @@ const MAX_CHAIN_DEPTH = 16;
 const PARTIAL_SEAT_METER_RATIO = 0.93;
 
 /** Verbs that unplug or move something, so what it powers goes down */
-const DISRUPTIVE_VERBS: ReadonlySet<PlantVerb> = new Set(['reseat', 'swap', 'powerCycle', 'reroute']);
+const DISRUPTIVE_VERBS: ReadonlySet<PlantVerb> = new Set(['reseat', 'plugIn', 'swap', 'powerCycle', 'reroute']);
 
 type TargetType = 'part' | 'cable' | 'connector';
 
@@ -198,6 +205,8 @@ interface ActOutcome {
   observation: string;
   revealed?: string[];
   cleared?: string[];
+  /** Downtime on top of what a disruptive verb works out (a plug's time out of its socket) */
+  downtimeSeconds?: number;
   /** Facts the observation showed, as `<target>|<fact>` */
   facts?: string[];
 }
@@ -217,6 +226,8 @@ export class PhysicalPlantManager {
   readonly engineMap: Readonly<Record<EnginePowerRole, string>>;
 
   private faults_: PlantFaultSnapshot[] = [];
+  /** Plugs the player has pulled, by connector id: the time each came out. Not a fault. */
+  private unplugged_: Map<string, number> = new Map();
   private sealed_ = new Set<string>();
   private clearedFaultIds_ = new Set<string>();
   private revealedFacts_ = new Set<string>();
@@ -320,6 +331,7 @@ export class PhysicalPlantManager {
   /** Trainer reset: back to the authored plant (faults, spares, trips, log, supplies) at the current time */
   reset(): void {
     this.faults_ = [];
+    this.unplugged_ = new Map();
     this.supplyRestarts_ = [];
     this.sealed_ = new Set();
     this.clearedFaultIds_ = new Set();
@@ -411,8 +423,11 @@ export class PhysicalPlantManager {
     return supply.ok && !this.isRebooting_(partId);
   }
 
-  /** True while a cable or connector fault on the part's links is cutting the link */
+  /** True while a pulled plug, or a cable or connector fault on the part's links, is cutting the link */
   isLinkDropped(partId: string): boolean {
+    if ([...this.unplugged_.keys()].some((id) => this.linkTouchesPart_(id, partId))) {
+      return true;
+    }
     for (const rt of this.faults_) {
       if (!this.isCutting_(rt) || !this.linkTouchesPart_(rt.fault.target, partId)) {
         continue;
@@ -728,6 +743,9 @@ export class PhysicalPlantManager {
       bentPin: false,
       sealed: this.sealed_.has(connectorId),
     };
+    if (this.unplugged_.has(connectorId)) {
+      state.seated = 'out';
+    }
     for (const rt of this.faults_) {
       if (rt.fault.target !== connectorId || !this.isEffective_(rt)) {
         continue;
@@ -1051,6 +1069,7 @@ export class PhysicalPlantManager {
       [...this.socWh_],
       [...this.fuelL_],
       this.faults_.map((f) => `${f.fault.id}:${f.fault.kind}`),
+      [...this.unplugged_.keys()],
       [...this.supplied_],
       this.terminalSettings_,
       this.isSleeping(),
@@ -1278,7 +1297,8 @@ export class PhysicalPlantManager {
       trips: this.trips_,
       spotted: this.spotted_,
       sparesUsed: [...this.sparesUsed_],
-      downtimeS: this.downtimeS_,
+      // A plug the player has left out is still down
+      downtimeS: [...this.unplugged_.values()].reduce((total, sinceS) => total + Math.max(0, this.deps_.now() - sinceS), this.downtimeS_),
       ineffectiveActions: this.log_.filter((entry) => entry.effective === false).length,
     };
   }
@@ -1314,6 +1334,35 @@ export class PhysicalPlantManager {
 
   reseat(connectorId: string): VerbResult {
     return this.fix_('reseat', connectorId);
+  }
+
+  /**
+   * Pull a plug and leave it out: what it feeds loses its link or power until it goes back. With `plugIn` this
+   * is one reseat (time, faults cleared, restart). The player's own pull is not a fault.
+   */
+  unplug(connectorId: string): VerbResult {
+    if (!this.connectors_.has(connectorId) || !this.verbApplies('unplug', connectorId)) {
+      return this.targetType_(connectorId) ? this.notApplicable_() : this.unknown_();
+    }
+    if (this.isPlugOut_(connectorId)) {
+      return { observation: this.generic_('already-out'), costSeconds: 0 };
+    }
+
+    return this.act_('unplug', connectorId, VERB_COST_S.unplug, false, () => {
+      // Out from the end of the action; `plugIn` counts the time from here
+      this.unplugged_.set(connectorId, this.deps_.now() + VERB_COST_S.unplug);
+
+      return { observation: this.line_(connectorId, 'unplug', 'no-effect'), downtimeSeconds: VERB_COST_S.unplug };
+    });
+  }
+
+  /** Push a plug home, whether the player or a fault pulled it */
+  plugIn(connectorId: string): VerbResult {
+    if (this.connectors_.has(connectorId) && !this.isPlugOut_(connectorId)) {
+      return { observation: this.generic_('already-in'), costSeconds: 0 };
+    }
+
+    return this.fix_('plugIn', connectorId);
   }
 
   tighten(connectorId: string): VerbResult {
@@ -1486,9 +1535,11 @@ export class PhysicalPlantManager {
         if (type === 'connector') {
           this.sealed_.delete(target);
         }
+        // A new connector goes on mated, and a new run is connected at both ends
+        const outS = this.connectBack_(type === 'cable' ? [...this.connectors_.values()].filter((c) => c.cableId === target).map((c) => c.id) : [target]);
         const cleared = this.removeFaults_((rt) => rt.fault.target === target && (type !== 'part' || rt.fault.kind === 'brick-dead'));
 
-        return { observation: this.line_(target, 'swap', cleared.length > 0 ? 'cleared' : 'no-effect'), cleared };
+        return { observation: this.line_(target, 'swap', cleared.length > 0 ? 'cleared' : 'no-effect'), cleared, downtimeSeconds: outS };
       },
       true
     );
@@ -1635,6 +1686,7 @@ export class PhysicalPlantManager {
       JSON.stringify({
         terminalSettings: this.terminalSettings_,
         faults: this.faults_,
+        unplugged: Object.fromEntries(this.unplugged_),
         sealed: [...this.sealed_],
         clearedFaultIds: [...this.clearedFaultIds_],
         revealedFacts: [...this.revealedFacts_],
@@ -1668,6 +1720,7 @@ export class PhysicalPlantManager {
   restoreState(state: PlantState): void {
     const copy = JSON.parse(JSON.stringify(state)) as PlantState;
     this.faults_ = copy.faults;
+    this.unplugged_ = new Map(Object.entries(copy.unplugged ?? {}));
     this.sealed_ = new Set(copy.sealed);
     this.clearedFaultIds_ = new Set(copy.clearedFaultIds ?? []);
     this.revealedFacts_ = new Set(copy.revealedFacts ?? []);
@@ -1858,6 +1911,10 @@ export class PhysicalPlantManager {
       return this.notApplicable_();
     }
     const kinds = FIXES[verb] ?? [];
+    // There is no joint to tighten or wrap while the plug is out
+    if ((verb === 'tighten' || verb === 'seal') && type === 'connector' && this.isPlugOut_(target)) {
+      return { observation: this.generic_('plug-out'), costSeconds: 0 };
+    }
 
     return this.act_(
       verb,
@@ -1868,10 +1925,11 @@ export class PhysicalPlantManager {
         if (verb === 'seal' && type === 'connector') {
           this.sealed_.add(target);
         }
+        const outS = verb === 'reseat' || verb === 'plugIn' ? this.connectBack_([target]) : 0;
         const cleared = this.removeFaults_((rt) => rt.fault.target === target && kinds.includes(rt.fault.kind));
         const state: ObsState = cleared.length > 0 ? 'cleared' : this.unfixedState_(verb, target);
 
-        return { observation: this.line_(target, verb, state), cleared };
+        return { observation: this.line_(target, verb, state), cleared, downtimeSeconds: outS };
       },
       true
     );
@@ -1940,6 +1998,7 @@ export class PhysicalPlantManager {
         downtimeSeconds = Math.max(downtimeSeconds, endS - startS);
       }
     }
+    downtimeSeconds += outcome.downtimeSeconds ?? 0;
     this.downtimeS_ += downtimeSeconds;
 
     if (isFix && cleared.length > 0 && this.firstCorrectS_ === null) {
@@ -2072,9 +2131,14 @@ export class PhysicalPlantManager {
     const revealed: string[] = [];
     const facts: string[] = [];
     const now = this.deps_.now();
+    const out = this.isPlugOut_(target);
 
     for (const rt of this.faults_) {
       if (rt.fault.target !== target || !this.exists_(rt) || !this.hasLine_(target, verb, rt.fault.kind)) {
+        continue;
+      }
+      // A plug that is out has no seat or nut to judge, and moving it moves no contact
+      if (out && (isMatingFault(rt.fault.kind) || (verb === 'wiggle' && rt.fault.kind !== 'unseated'))) {
         continue;
       }
       if (verb === 'wiggle' && INTERMITTENT_KINDS.has(rt.fault.kind)) {
@@ -2093,7 +2157,7 @@ export class PhysicalPlantManager {
       return { observation: lines.join(' '), revealed, facts };
     }
 
-    return { observation: this.line_(target, verb, this.derivedState_(target, verb)) };
+    return { observation: this.line_(target, verb, out ? 'unplugged' : this.derivedState_(target, verb)) };
   }
 
   private readCableTester_(target: string, type: TargetType): ActOutcome {
@@ -2103,8 +2167,10 @@ export class PhysicalPlantManager {
     const lines: string[] = [];
     const revealed: string[] = [];
     const facts: string[] = [];
+    // The tester takes the loose plug, so it still reads the contacts, but not how the plug was mated
+    const out = this.isPlugOut_(target);
     for (const rt of this.faults_) {
-      if (rt.fault.target !== target || !this.exists_(rt) || !this.hasLine_(target, 'cable-tester', rt.fault.kind)) {
+      if (rt.fault.target !== target || !this.exists_(rt) || !this.hasLine_(target, 'cable-tester', rt.fault.kind) || (out && isMatingFault(rt.fault.kind))) {
         continue;
       }
       lines.push(this.line_(target, 'cable-tester', rt.fault.kind, this.faultVars_(rt.fault)));
@@ -2123,6 +2189,10 @@ export class PhysicalPlantManager {
     const supply = partId ? this.solved_.get(partId) : undefined;
     if (!partId || !supply) {
       return { observation: this.generic_('no-supply') };
+    }
+    // Pulled by the player: the probe finds nothing past the gap, and learns nothing about what is behind it
+    if (this.unplugged_.has(target) && !this.faults_.some((rt) => rt.fault.target === target && rt.fault.kind === 'unseated' && this.exists_(rt))) {
+      return { observation: this.line_(target, 'multimeter', 'unplugged') };
     }
     const nominal = this.nominalV_(partId);
     let volts = supply.ratio * nominal;
@@ -2240,10 +2310,34 @@ export class PhysicalPlantManager {
       current = current.poweredBy ? this.parts_.get(current.poweredBy) : undefined;
     }
 
+    // A plug the player pulled explains a dead supply by itself
+    if ([...this.unplugged_.keys()].some((id) => ids.has(id))) {
+      return [];
+    }
+
     return this.faults_.filter((rt) => ids.has(rt.fault.target) && this.isEffective_(rt)).map((rt) => rt.fault.id);
   }
 
   // ------------------------------------------------------------------ faults
+
+  /** Out of its socket, whether the player or a fault pulled it */
+  private isPlugOut_(id: string): boolean {
+    return this.getConnectorState(id)?.seated === 'out';
+  }
+
+  /** Mate any of these plugs the player left out; returns the seconds they were out */
+  private connectBack_(ids: readonly string[]): number {
+    let outS = 0;
+    for (const id of ids) {
+      const sinceS = this.unplugged_.get(id);
+      if (sinceS !== undefined) {
+        outS = Math.max(outS, this.deps_.now() - sinceS);
+        this.unplugged_.delete(id);
+      }
+    }
+
+    return outS;
+  }
 
   private addFault_(fault: PlantFault): void {
     this.faults_.push({ fault: { ...fault }, dropUntilS: 0 });
@@ -2391,7 +2485,7 @@ export class PhysicalPlantManager {
   }
 
   private itemLossDb_(id: string): number {
-    let loss = 0;
+    let loss = this.unplugged_.has(id) ? DROP_LOSS_DB : 0;
     for (const rt of this.faults_) {
       if (rt.fault.target !== id || !this.isEffective_(rt)) {
         continue;
@@ -2618,7 +2712,10 @@ export class PhysicalPlantManager {
 
   /** A plug or socket on the way into this part is out or dropping out */
   private feedCut_(partId: string): boolean {
-    return this.faults_.some((rt) => this.isCutting_(rt) && this.connectors_.get(rt.fault.target)?.feeds === partId);
+    return (
+      [...this.unplugged_.keys()].some((id) => this.connectors_.get(id)?.feeds === partId) ||
+      this.faults_.some((rt) => this.isCutting_(rt) && this.connectors_.get(rt.fault.target)?.feeds === partId)
+    );
   }
 
   /** Ratio lost across corroded or wet plugs and sockets on the way into this part */
@@ -2634,7 +2731,9 @@ export class PhysicalPlantManager {
   }
 
   private cableOpen_(cableId: string): boolean {
-    return this.faults_.some((rt) => this.isCutting_(rt) && this.faultOnCable_(rt.fault.target, cableId));
+    return (
+      [...this.unplugged_.keys()].some((id) => this.faultOnCable_(id, cableId)) || this.faults_.some((rt) => this.isCutting_(rt) && this.faultOnCable_(rt.fault.target, cableId))
+    );
   }
 
   private faultOnCable_(target: string, cableId: string): boolean {

@@ -7,7 +7,7 @@
 
 import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
-import { DISRUPTIVE_ACTIONS } from '@app/physical/plant-verb-rules';
+import { affordanceOf, DISRUPTIVE_ACTIONS } from '@app/physical/plant-verb-rules';
 import { actionCost, batteryText, METER_LABELS, METER_TOOLS, type PlantAction } from './plant-actions';
 import { formatCost, toolAppliesTo, VERB_LABELS, verbsFor } from './plant-ui-helpers';
 import type { CloseupDef, CloseupRegion, SiteHotspot } from './site-types';
@@ -64,7 +64,9 @@ const ORDER = [
   'clearSnow',
   'removeNet',
   'reroute',
+  'plugIn',
   'reseat',
+  'unplug',
   'swap',
   'powerCycle',
 ];
@@ -99,7 +101,7 @@ function targetItems(context: MenuContext, target: string, fallbackLabel: string
     return [goItem(away)];
   }
   const regions = def.regions.filter((r) => r.target === target && (!regionId || r.id === regionId));
-  const regionFor = (what: string): CloseupRegion | undefined => regions.find((r) => !r.affordances || (r.affordances as string[]).includes(what));
+  const regionFor = (what: string): CloseupRegion | undefined => regions.find((r) => !r.affordances || (r.affordances as string[]).includes(affordanceOf(what)));
   const allowed = (what: string): boolean => regions.length === 0 || regionFor(what) !== undefined;
 
   const item = (id: string, label: string, action: PlantAction, what: string): MenuItem => {

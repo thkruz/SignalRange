@@ -84,8 +84,9 @@ const siteMenu = (plant: PhysicalPlantManager, id: string) => buildSiteMenu(plan
 const ids = (items: MenuItem[]): string[] => items.map((i) => i.id);
 
 describe('part menu items', () => {
-  it('are the same with and without every fault, inside and outside', () => {
+  it('change with a fault only when it has a plug fully out, and then as if the player had pulled it', () => {
     let faults = 0;
+    let out = 0;
     for (const outside of [false, true]) {
       let plant = start();
       if (outside) plant.goOutside();
@@ -96,12 +97,22 @@ describe('part menu items', () => {
           plant = start();
           if (outside) plant.goOutside();
           plant.injectFault({ id: 'x', target, kind: def.kind });
-          expect(everyMenu(plant), `${def.kind} on ${target}`).toEqual(healthy);
+          const faulted = everyMenu(plant);
           faults++;
+          if (plant.getConnectorState(target)?.seated !== 'out') {
+            expect(faulted, `${def.kind} on ${target}`).toEqual(healthy);
+            continue;
+          }
+          out++;
+          plant = start();
+          if (outside) plant.goOutside();
+          plant.restoreState({ ...plant.getState(), unplugged: { [target]: 0 } });
+          expect(faulted, `${def.kind} on ${target}`).toEqual(everyMenu(plant));
         }
       }
     }
     expect(faults).toBeGreaterThan(60);
+    expect(out).toBeGreaterThan(10);
   });
 
   it('offer no outdoor action inside and no indoor action outside', () => {

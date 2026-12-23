@@ -362,6 +362,8 @@ export type PlantVerb =
   | 'multimeter'
   | 'cable-tester'
   | 'reseat'
+  | 'unplug'
+  | 'plugIn'
   | 'tighten'
   | 'seal'
   | 'swap'
@@ -446,6 +448,8 @@ export interface PlantState {
   /** Transmit-time intervals [startS, endS] and the last accrual time (E6; optional in older checkpoints) */
   transmit?: { intervals: Array<[number, number]>; baseS: number; lastS: number | null };
   faults: PlantFaultSnapshot[];
+  /** Connector id -> scenario second the player pulled it (optional in older checkpoints) */
+  unplugged?: Record<string, number>;
   sealed: string[];
   /** Fault ids that existed and were removed (fix, recharge or trainer) */
   clearedFaultIds: string[];

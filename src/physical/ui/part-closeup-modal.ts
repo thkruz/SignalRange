@@ -21,7 +21,7 @@ import { TentControl } from '@app/pages/mission-control/tent-control';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import type { PlantWeather } from '@app/physical/physical-plant-types';
-import { DISRUPTIVE_ACTIONS, VERB_COSTS_S } from '@app/physical/plant-verb-rules';
+import { affordanceOf, DISRUPTIVE_ACTIONS, VERB_COSTS_S } from '@app/physical/plant-verb-rules';
 import { ImmersiveView } from '@app/presentation/immersive-view';
 import { getAssetUrl } from '@app/utils/asset-url';
 import { activeLayers, evidenceCallouts } from './closeup-evidence';
@@ -37,7 +37,23 @@ import './faceplate.css';
 import './plant-ui.css';
 
 /** Observation first, then fixes; the disruptive ones are drawn last and styled secondary */
-const VERB_ORDER: UiVerb[] = ['inspect', 'wiggle', 'feel', 'tighten', 'seal', 'refuel', 'setMode', 'clearSnow', 'removeNet', 'reroute', 'reseat', 'swap', 'powerCycle'];
+const VERB_ORDER: UiVerb[] = [
+  'inspect',
+  'wiggle',
+  'feel',
+  'tighten',
+  'seal',
+  'refuel',
+  'setMode',
+  'clearSnow',
+  'removeNet',
+  'reroute',
+  'plugIn',
+  'reseat',
+  'unplug',
+  'swap',
+  'powerCycle',
+];
 
 const PANEL_W = 360;
 const THROW_MS = 650;
@@ -435,7 +451,7 @@ export class PartCloseupModal extends DraggableModal {
   private allows_(what: string): boolean {
     const aff = this.def_?.regions.find((r) => r.id === this.selectedKey_)?.affordances;
 
-    return !aff || (aff as string[]).includes(what);
+    return !aff || (aff as string[]).includes(affordanceOf(what));
   }
 
   private meterTools_(plant: PhysicalPlantManager, target: string): MeterTool[] {

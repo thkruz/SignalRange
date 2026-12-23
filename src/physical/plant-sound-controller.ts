@@ -16,7 +16,10 @@ const LOOPS: Sfx[] = [Sfx.AMB_YARD, Sfx.AMB_TENT, Sfx.GENERATOR_STEADY_OUT, Sfx.
 export function sfxForVerb(entry: PlantLogEntry, isConnector: boolean): Sfx | null {
   switch (entry.verb) {
     case 'reseat':
+    case 'plugIn':
       return isConnector ? Sfx.CONNECTOR_SEAT : null;
+    case 'unplug':
+      return Sfx.CONNECTOR_PULL;
     case 'tighten':
       return Sfx.FCONNECTOR_TIGHTEN;
     case 'wiggle':

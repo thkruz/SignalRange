@@ -51,6 +51,8 @@ export const VERB_RULES: Readonly<Record<RuleVerb, VerbRule>> = {
   multimeter: { parts: ['strip', 'power-station', 'generator', 'router', 'modem'], connectors: 'power' },
   'cable-tester': { connectors: 'signal', cables: true },
   reseat: { connectors: 'all' },
+  unplug: { connectors: 'all' },
+  plugIn: { connectors: 'all' },
   tighten: { connectors: 'threaded' },
   seal: { connectors: 'outdoor' },
   // Everything that has a spare type; the generator has none
@@ -94,7 +96,22 @@ export function verbApplies(verb: PlantVerb, traits: TargetTraits): boolean {
 }
 
 /** Verbs the close-up can offer, in button order */
-export const OFFERED_VERBS: readonly RuleVerb[] = ['inspect', 'wiggle', 'feel', 'reseat', 'tighten', 'seal', 'swap', 'powerCycle', 'refuel', 'clearSnow', 'removeNet', 'reroute'];
+export const OFFERED_VERBS: readonly RuleVerb[] = [
+  'inspect',
+  'wiggle',
+  'feel',
+  'reseat',
+  'unplug',
+  'plugIn',
+  'tighten',
+  'seal',
+  'swap',
+  'powerCycle',
+  'refuel',
+  'clearSnow',
+  'removeNet',
+  'reroute',
+];
 
 /**
  * Seconds each verb takes on the clock, for the close-up's cost labels. A read-only
@@ -108,6 +125,8 @@ export const VERB_COSTS_S: Readonly<Record<RuleVerb, number>> = {
   multimeter: 30,
   'cable-tester': 45,
   reseat: 60,
+  unplug: 15,
+  plugIn: 45,
   tighten: 30,
   seal: 120,
   swap: 240,
@@ -123,4 +142,16 @@ export const VERB_COSTS_S: Readonly<Record<RuleVerb, number>> = {
 export const SWAP_COSTS_S = { connector: 180, cable: 420, part: 240 } as const;
 
 /** Verbs that interrupt the working plant; the close-up styles them below the observation actions */
-export const DISRUPTIVE_ACTIONS: ReadonlySet<string> = new Set(['reseat', 'swap', 'powerCycle']);
+export const DISRUPTIVE_ACTIONS: ReadonlySet<string> = new Set(['reseat', 'unplug', 'swap', 'powerCycle']);
+
+/** Verbs that need the plug in its socket */
+const NEEDS_MATED: ReadonlySet<string> = new Set(['unplug', 'reseat', 'wiggle', 'tighten', 'seal']);
+
+/**
+ * Whether a connector verb makes sense with the plug in or fully out. A half-seated plug counts as in, so
+ * what is offered tells nothing a look at the socket would not.
+ */
+export const offeredForSeat = (verb: string, out: boolean): boolean => (out ? !NEEDS_MATED.has(verb) : verb !== 'plugIn');
+
+/** The close-up affordance a verb comes under: a region that allows a reseat allows its two halves */
+export const affordanceOf = (verb: string): string => (verb === 'unplug' || verb === 'plugIn' ? 'reseat' : verb);

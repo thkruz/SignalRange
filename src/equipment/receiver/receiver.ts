@@ -10,7 +10,15 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { FECType, IfSignal, MHz, ModulationType } from '@app/types';
-import { CARRIER_DETECT_CN_DB, type DemodulatorReading, type EquipmentContext, ReceiveModem, type ReceiveModemInput, TUNER_AGC_RANGE_DB } from '@klgs/equipment';
+import {
+  CARRIER_DETECT_CN_DB,
+  type DemodulatorReading,
+  type EquipmentContext,
+  ReceiveModem,
+  type ReceiveModemEvent,
+  type ReceiveModemInput,
+  TUNER_AGC_RANGE_DB,
+} from '@klgs/equipment';
 import type { DemodEqualizer } from '@rftk';
 import { ADCDegradationResult, adcDegradationFrom } from './adc-degradation';
 import { Modcod, modcodFor, requiredCnDb as requiredCnForModcod, symbolRateHz } from './modcod';
@@ -187,7 +195,7 @@ export class Receiver extends BaseEquipment {
 
     this.build(parentId);
 
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    this.followClock_();
     EventBus.getInstance().on(Events.SYNC, this.syncDomWithState.bind(this));
     EventBus.getInstance().once(Events.SYNC, this.initialSync.bind(this));
   }
@@ -292,10 +300,25 @@ export class Receiver extends BaseEquipment {
 
   update(): void {
     // Run every modem each step, so acquisition time accrues whether or not anything is looking at it
-    for (const modem of this.state.modems) {
-      const event = this.receiveModem_(modem).update(this.modemInput_());
-      if (event) this.emit(event === 'locked' ? Events.RX_SIGNAL_FOUND : Events.RX_SIGNAL_LOST, { uuid: this.uuid, modem: modem.modemNumber });
-    }
+    const input = this.modemInput_();
+    this.receiveModems.forEach((modem, index) => {
+      const event = modem.update(input);
+      if (event) this.onReceiveModemEvent(index, event);
+    });
+    this.afterStep();
+  }
+
+  /** The klgs receive modems, in the order of `state.modems` */
+  get receiveModems(): ReceiveModem[] {
+    return this.state.modems.map((modem) => this.receiveModem_(modem));
+  }
+
+  /** Reports a lock that changed in a step. `index` is the modem's place in `receiveModems`. */
+  onReceiveModemEvent(index: number, event: ReceiveModemEvent): void {
+    this.emit(event === 'locked' ? Events.RX_SIGNAL_FOUND : Events.RX_SIGNAL_LOST, { uuid: this.uuid, modem: this.state.modems[index].modemNumber });
+  }
+
+  afterStep(): void {
     this.checkForAlarms_();
     this.syncDomWithState();
   }

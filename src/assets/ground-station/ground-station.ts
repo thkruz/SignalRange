@@ -9,8 +9,10 @@ import { Transmitter } from '@app/equipment/transmitter/transmitter';
 import { EventBus } from '@app/events/event-bus';
 import { EventMap, Events } from '@app/events/events';
 import { Logger } from '@app/logging/logger';
+import { plantPowers } from '@app/physical/plant-bridge';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { createSiteEnvironment } from '@app/simulation/site-environment';
+import { type ModulatorEvent, type ReceiveModemEvent, RfChain } from '@klgs/equipment';
 import type { GroundStationConfig, GroundStationState } from './ground-station-state';
 
 /**
@@ -34,6 +36,7 @@ export class GroundStation {
   lastStateString: string = '{}';
   /** Kept so destroy() removes the listener the constructor added */
   private readonly boundUpdate_ = this.update.bind(this);
+  private readonly boundStep_ = this.stepEquipment_.bind(this);
 
   constructor(config: GroundStationConfig) {
     this.uuid = generateUuid();
@@ -95,7 +98,53 @@ export class GroundStation {
 
     this.createEquipment_();
     this.wireEquipment_();
+    // The station steps its equipment itself, so the order does not depend on who was created first
+    for (const equipment of [...this.antennas, ...this.rfFrontEnds, ...this.transmitters, ...this.receivers, ...this.spectrumAnalyzers]) equipment.leaveClock();
+    EventBus.getInstance().on(Events.UPDATE, this.boundStep_);
     Logger.info('Equipment initialized and wired');
+  }
+
+  /** The front end that a transmitter, receiver or analyzer belongs to: the first two use the first, the next two the second */
+  private static frontEndIndex_(index: number): number {
+    return index < 2 ? 0 : 1;
+  }
+
+  /** One simulation step in signal order: antennas, each antenna's RF chain, then the analyzers that look at it */
+  private stepEquipment_(dtMs?: number): void {
+    for (const antenna of this.antennas) antenna.update(dtMs);
+    this.rfFrontEnds.forEach((frontEnd, index) => {
+      this.stepChain_(frontEnd, index);
+    });
+    // A modem rack without a front end still runs
+    for (const rack of [this.transmitters, this.receivers]) {
+      rack.forEach((equipment, index) => {
+        if (!this.rfFrontEnds[GroundStation.frontEndIndex_(index)]) equipment.update();
+      });
+    }
+    for (const analyzer of this.spectrumAnalyzers) analyzer.update();
+  }
+
+  private stepChain_(frontEnd: RFFrontEndCore, chainIndex: number): void {
+    const isOnChain = (_: unknown, index: number) => GroundStation.frontEndIndex_(index) === chainIndex;
+    const transmitters = this.transmitters.filter(isOnChain);
+    const receivers = this.receivers.filter(isOnChain);
+    const modulators = transmitters.flatMap((tx) => tx.modulators.map((device, index) => ({ device, report: (e: ModulatorEvent) => tx.onModulatorEvent(index, e) })));
+    const receiveModems = receivers.flatMap((rx) => rx.receiveModems.map((device, index) => ({ device, report: (e: ReceiveModemEvent) => rx.onReceiveModemEvent(index, e) })));
+
+    // Made for each step: a sync can change the modem lists. The devices hold everything that lasts.
+    const chain = new RfChain(
+      frontEnd.device,
+      modulators.map((m) => m.device),
+      receiveModems.map((m) => m.device)
+    );
+    frontEnd.beforeStep();
+    const events = chain.update({ ...frontEnd.deviceInput(), hasModemSupply: plantPowers('modem') });
+    frontEnd.afterStep();
+    for (const event of events) {
+      if (event.device === 'modulator') modulators[event.index].report(event.event);
+      else receiveModems[event.index].report(event.event);
+    }
+    for (const equipment of [...transmitters, ...receivers]) equipment.afterStep();
   }
 
   /**
@@ -134,8 +183,7 @@ export class GroundStation {
     // Create spectrum analyzers (if configured)
     const spectrumAnalyzers = config.spectrumAnalyzers || [null, null, null, null];
     spectrumAnalyzers.forEach((specConfig, index) => {
-      const antennaId = index < 2 ? 0 : 1; // First two use antenna 1, next two use antenna 2
-      const rfFrontEnd = this.rfFrontEnds[antennaId];
+      const rfFrontEnd = this.rfFrontEnds[GroundStation.frontEndIndex_(index)];
 
       if (rfFrontEnd) {
         const specA = new RealTimeSpectrumAnalyzer(`gs-${this.uuid}-specA${index + 1}-container`, rfFrontEnd, specConfig || {}, config.teamId || 1);
@@ -180,8 +228,7 @@ export class GroundStation {
 
     // Wire transmitters to RF front-ends
     this.transmitters.forEach((tx, index) => {
-      const rfIndex = index < 2 ? 0 : 1; // First two use RF 1, next two use RF 2
-      this.rfFrontEnds[rfIndex]?.connectTransmitter(tx);
+      this.rfFrontEnds[GroundStation.frontEndIndex_(index)]?.connectTransmitter(tx);
     });
 
     // Add all transmitters to all antennas
@@ -193,20 +240,17 @@ export class GroundStation {
 
     // Wire receivers to RF front-ends
     this.receivers.forEach((rx, index) => {
-      const rfIndex = index < 2 ? 0 : 1; // First two use RF 1, next two use RF 2
-      rx.connectRfFrontEnd(this.rfFrontEnds[rfIndex]);
+      rx.connectRfFrontEnd(this.rfFrontEnds[GroundStation.frontEndIndex_(index)]);
     });
 
     Logger.info('Equipment wiring complete');
   }
 
   /**
-   * Update ground station state (called on Events.UPDATE)
+   * Update ground station state (called on Events.UPDATE). `stepEquipment_` runs the equipment.
    * Aggregates equipment states and emits GROUND_STATION_STATE_CHANGED
    */
   update(): void {
-    // Equipment updates happen automatically via their own EventBus subscriptions
-
     // Aggregate equipment states
     this.state.equipment.antennas = this.antennas.map((a) => a.state);
     this.state.equipment.rfFrontEnds = this.rfFrontEnds.map((rf) => rf.state);
@@ -279,6 +323,7 @@ export class GroundStation {
   destroy(): void {
     // Clean up EventBus listeners
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdate_);
+    EventBus.getInstance().off(Events.UPDATE, this.boundStep_);
 
     // Equipment cleanup handled by their own destroy methods
     Logger.info(`GroundStation destroyed: ${this.config_.name} (${this.config_.id})`);

@@ -24,6 +24,8 @@ vi.mock('../../../src/equipment/antenna/antenna-ui-headless', () => ({
       attachRfFrontEnd: vi.fn(),
       attachStationLocation: vi.fn(),
       sync: vi.fn(),
+      leaveClock: vi.fn(),
+      update: vi.fn(),
       destroy: vi.fn(),
     };
   }),
@@ -38,6 +40,8 @@ vi.mock('../../../src/equipment/rf-front-end/rf-front-end-factory', () => ({
       connectAntenna: vi.fn(),
       connectTransmitter: vi.fn(),
       sync: vi.fn(),
+      leaveClock: vi.fn(),
+      update: vi.fn(),
       destroy: vi.fn(),
     };
   }),
@@ -50,6 +54,8 @@ vi.mock('../../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-a
       teamId,
       state: { uuid: 'mock-spec-uuid', ...config },
       sync: vi.fn(),
+      leaveClock: vi.fn(),
+      update: vi.fn(),
       destroy: vi.fn(),
     };
   }),
@@ -62,6 +68,8 @@ vi.mock('../../../src/equipment/transmitter/transmitter', () => {
       teamId,
       state: { uuid: 'mock-tx-uuid', isPowered: true, ...config },
       sync: vi.fn(),
+      leaveClock: vi.fn(),
+      update: vi.fn(),
       destroy: vi.fn(),
     };
   });
@@ -82,6 +90,8 @@ vi.mock('../../../src/equipment/receiver/receiver', () => {
       state: { uuid: 'mock-rx-uuid', isPowered: true, ...config },
       connectRfFrontEnd: vi.fn(),
       sync: vi.fn(),
+      leaveClock: vi.fn(),
+      update: vi.fn(),
       destroy: vi.fn(),
     };
   });

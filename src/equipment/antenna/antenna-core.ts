@@ -397,7 +397,7 @@ export abstract class AntennaCore extends BaseEquipment {
 
     this.lastRenderState = structuredClone(this.state);
 
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    this.followClock_();
     EventBus.getInstance().on(Events.SYNC, this.syncDomWithState.bind(this));
     EventBus.getInstance().on(Events.DRAW, this.draw.bind(this));
   }

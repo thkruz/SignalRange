@@ -222,7 +222,7 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
     this.configPanel = new AnalyzerControlBox(this);
     this.build(parentId);
 
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    this.followClock_();
     EventBus.getInstance().on(Events.SYNC, this.sync.bind(this));
     EventBus.getInstance().on(Events.DRAW, this.draw.bind(this));
   }

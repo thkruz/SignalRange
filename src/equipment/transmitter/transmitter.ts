@@ -6,10 +6,11 @@ import { AlarmStatus, BaseEquipment } from '@app/equipment/base-equipment';
 import { EventBus } from '@app/events/event-bus';
 import type { TxModemAction } from '@app/events/events';
 import { Events } from '@app/events/events';
+import { plantPowers } from '@app/physical/plant-bridge';
 import { SignalOrigin } from '@app/signal-origin';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBi, dBm, FECType, Hertz, IfFrequency, IfSignal, ModulationType } from '@app/types';
-import { type IfCarrier, MODEM_BOOT_MS, Modulator, type ModulatorCondition } from '@klgs/equipment';
+import { type IfCarrier, MODEM_BOOT_MS, Modulator, type ModulatorCondition, type ModulatorEvent } from '@klgs/equipment';
 import './transmitter.css';
 
 export interface TransmitterModem {
@@ -113,7 +114,7 @@ export class Transmitter extends BaseEquipment {
 
     this.build(parentId);
 
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    this.followClock_();
     EventBus.getInstance().on(Events.SYNC, this.syncDomWithState.bind(this));
     EventBus.getInstance().once(Events.SYNC, this.initialSync.bind(this));
   }
@@ -164,18 +165,31 @@ export class Transmitter extends BaseEquipment {
   }
 
   update(): void {
-    for (const modem of this.state.modems) {
-      for (const event of this.modulator_(modem.modem_number).update()) {
-        if (event === 'fault-reset') {
-          this.faultResetSwitch.deactivate();
-          modem.isFaultSwitchUp = false;
-          this.emitModemChanged_(modem);
-        } else {
-          this.emitModemChanged_(modem, event);
-          this.syncDomWithState();
-        }
-      }
+    this.modulators.forEach((modulator, index) => {
+      for (const event of modulator.update()) this.onModulatorEvent(index, event);
+    });
+    this.afterStep();
+  }
+
+  /** The klgs modulators, in the order of `state.modems` */
+  get modulators(): Modulator[] {
+    return this.state.modems.map((modem) => this.modulator_(modem.modem_number));
+  }
+
+  /** Shows what a modulator finished in a step. `index` is its place in `modulators`. */
+  onModulatorEvent(index: number, event: ModulatorEvent): void {
+    const modem = this.state.modems[index];
+    if (event === 'fault-reset') {
+      this.faultResetSwitch.deactivate();
+      modem.isFaultSwitchUp = false;
+      this.emitModemChanged_(modem);
+    } else {
+      this.emitModemChanged_(modem, event);
+      this.syncDomWithState();
     }
+  }
+
+  afterStep(): void {
     this.checkForAlarms_();
   }
 
@@ -478,6 +492,8 @@ export class Transmitter extends BaseEquipment {
   };
 
   public getStatusAlarms(): AlarmStatus[] {
+    if (!plantPowers('modem')) return [{ message: 'No Supply Power', severity: 'error' }];
+
     return this.state.modems.flatMap((modem) =>
       this.modulator_(modem.modem_number)
         .conditions()

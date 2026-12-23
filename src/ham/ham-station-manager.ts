@@ -7,6 +7,7 @@
  */
 
 import type { MeterMode, MeterPlacement, RedSocket } from './dc/multimeter';
+import type { EngineReading, EngineReadingSource } from './engine-reading';
 import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet } from './ham-station-config';
 import type { HamContactRecord, HamLocationId, HamMeasurement, PortDef, RadioSettings, TxIntent } from './ham-types';
 import type { PacketAudioConfig, PacketRadioCtx, PacketState, PacketStationConfig } from './ops/packet';
@@ -479,6 +480,16 @@ export class HamStationManager {
   }
 
   /** Latest per-tick reception results for a receiver (what it hears right now) */
+  /** Make the receive engine the SDR's receiver: SNR, squelch and overload come from its readings, and a stopped engine hears nothing */
+  setReceiveEngine(source: EngineReadingSource | null): void {
+    this.core_.receiveEngine = source;
+  }
+
+  /** What the receive engine measures on this SDR now; null when it is stopped, unplugged or not this station's receiver */
+  receiveEngineReading(deviceId: string): EngineReading | null {
+    return this.core_.energized(deviceId) ? (this.core_.receiveEngine?.(deviceId) ?? null) : null;
+  }
+
   liveReception(deviceId: string) {
     return this.core_.state.latest[deviceId] ?? [];
   }

@@ -9,6 +9,7 @@ import { SATELLITE_RX_GAIN_DBI } from '@app/ham/ops/satellite-link';
 import { type BoardState, CircuitBoard } from '../dc/circuit-board';
 import { DcPowerSystem, type DcSystemState, SUPPLY_LIMIT_A } from '../dc/dc-power-system';
 import { type MeterState, Multimeter } from '../dc/multimeter';
+import type { EngineReadingSource } from '../engine-reading';
 import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamFaultConfig, type HamStationConfig } from '../ham-station-config';
 import type { HamConnection, HamLocationId, HamMeasurement, LocalPosition, OnAirEmission, PortDef, ReceptionResult, TxIntent } from '../ham-types';
 import { fsplDb } from '../ops/hf-propagation';
@@ -93,6 +94,8 @@ export const done = (message: string, data?: Record<string, unknown>): ActionRes
 
 export class StationCore {
   readonly cfg: HamStationConfig;
+  /** Set where the receive engine is the SDR's receiver (engine-reading.ts); null = this station's own reception model */
+  receiveEngine: EngineReadingSource | null = null;
   state: HamStationState;
   log: StationLog;
   ops: StationOps;

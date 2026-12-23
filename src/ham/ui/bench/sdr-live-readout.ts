@@ -29,7 +29,9 @@ export type LiveReadoutSource = () => LiveReadout;
 
 /** True where the scenario lets the bench's antenna set the station levels (the sandbox): the laptop prop then carries the live screen */
 export function liveReadoutWanted(): boolean {
-  return source_ !== null || ScenarioManager.getInstance().settings.hamSimulatedRadio?.antennaModel === true;
+  const sim = ScenarioManager.getInstance().settings.hamSimulatedRadio;
+
+  return source_ !== null || sim?.antennaModel === true || sim?.scene !== undefined;
 }
 
 let source_: LiveReadoutSource | null = null;

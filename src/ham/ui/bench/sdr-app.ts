@@ -21,8 +21,10 @@ import { signalbenchAbout } from '@app/sdr/app/signalbench';
 import { sdrEngine } from '@app/sdr/engine/engine-client';
 import { wideSpans } from '@app/sdr/engine/engine-math';
 import { RX_CENTRE_MAX_HZ, RX_CENTRE_MIN_HZ } from '@app/sdr/engine/protocol';
-import { capabilitiesFor } from '@app/sdr/engine/radio-kinds';
+import { capabilitiesFor, nearestTunerGainDb } from '@app/sdr/engine/radio-kinds';
 import { loadSimProgramme } from '@app/sdr/engine/sim/sim-programme-loader';
+import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
+import { readingFromChannel, setEngineReadingSource } from '../../engine-reading';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
 import { buildEngineControls, EngineAudioPort } from '../../hardware/engine-controls';
@@ -84,12 +86,16 @@ export interface SdrAppOptions {
    */
   simulatedRadio?: {
     seed: number;
+    /** A mission's own stations. The engine is then the station's receiver, and the captions and lists stay on. */
+    scene?: SimRadioScene;
     /**
      * The bench's antenna model: the stations the antenna term is worked out for, the default-bench station the real radio's
      * attenuation is measured against (null = none), and whether a real radio's samples follow it. Omitted = levels fixed.
      */
     antenna?: { stations: readonly StationGeometry[]; reference: () => HamStationManager | null; realSamples: boolean };
   };
+  /** Offer a real radio on USB (a host program with hardware). Omitted = no such controls are built; the game never sets it. */
+  realRadio?: boolean;
 }
 
 const SIM_SCALE_TEXT = 'Signal bar: -140 to -50 dBm (simulated receiver)';
@@ -112,7 +118,7 @@ function stoppedMessage(state: string, detail: string): { title: string; hint: s
   }
 }
 
-const REAL_SCALE_TEXT = 'Signal bar: -100 to 0 dBFS (real radio, not calibrated)';
+const REAL_SCALE_TEXT = 'Signal bar: -100 to 0 dBFS (receiver level, not calibrated)';
 
 export class SdrApp {
   readonly el: HTMLElement;
@@ -219,8 +225,15 @@ export class SdrApp {
     // Opened inside the gesture when there is one; reception does not wait for it
     if (gesture) void sdrEngine().startAudio();
     loadSimProgramme()
-      .then((clip) => sdrEngine().startSimulated(sim.seed, clip, { centerFrequencyHz: tunedHz }, view, gesture))
+      .then((clip) =>
+        sdrEngine().startSimulated(sim.seed, clip, { centerFrequencyHz: tunedHz, ...(sim.scene ? { tunerGainDb: this.missionGainDb_() } : {}) }, view, gesture, sim.scene)
+      )
       .catch((e: unknown) => this.ctx_.feedback(`The simulated radio could not start: ${e instanceof Error ? e.message : String(e)}`, 'warning'));
+  }
+
+  /** The mission receiver's tuner gain: the RF gain slider, which the station saves, at the nearest step the tuner has */
+  private missionGainDb_(): number {
+    return nearestTunerGainDb(this.ctx_.manager.radio(this.sdrId_ ?? '')?.rfGainDb ?? 0);
   }
 
   /** Plug in receiver audio (replaces and disposes the current port) */
@@ -303,6 +316,7 @@ export class SdrApp {
 
   dispose(): void {
     setLiveReadoutSource(null);
+    if (this.opts_.simulatedRadio?.scene) setEngineReadingSource(null);
     this.offReal_();
     this.offEngine_();
     this.spectrum_.dispose();
@@ -543,7 +557,7 @@ export class SdrApp {
       applyClickStep();
       if (!isFocused(stepSel)) stepSel.value = this.stepHz_ === null ? 'auto' : String(this.stepHz_);
       const now = effectiveStepHz(this.stepHz_, rxTunedHz(r), r.mode);
-      stepNote.textContent = real ? (this.stepHz_ === null ? `Auto ${formatStep(now)}` : '') : 'Real radio only';
+      stepNote.textContent = real ? (this.stepHz_ === null ? `Auto ${formatStep(now)}` : '') : 'Live receiver only';
       stepNote.title = `Default step by band and mode: ${formatStep(defaultStepHz(rxTunedHz(r), r.mode))}`;
     });
 
@@ -671,6 +685,7 @@ export class SdrApp {
       spanVal.textContent = formatSpan(spanHz);
     });
 
+    const mission = this.opts_.simulatedRadio?.scene !== undefined;
     // --- Sliders (apply while dragging, so the speaker line follows the thumb)
     const slider = (key: string, label: string, min: number, max: number, read: (r: RadioSettings) => number, write: (v: number) => Partial<RadioSettings>): HTMLElement => {
       const i = h('input', { type: 'range', class: 'form-range', min, max, step: 1, 'aria-label': label });
@@ -678,7 +693,7 @@ export class SdrApp {
       i.setAttribute('data-testid', i.id);
       const val = h('span', { class: 'ham-sdr-slider-val font-monospace' });
       const fmt = (v: number): string => {
-        if (min < 0) return `${v} dB`;
+        if (min < 0) return `${mission ? nearestTunerGainDb(v) : v} dB`;
         if (v >= max) return `${v} / ${max} max`;
 
         return v <= min ? `${v} / ${max} off` : `${v} / ${max}`;
@@ -905,7 +920,7 @@ export class SdrApp {
     const real = realReceiver();
     const engine = sdrEngine();
     this.spectrum_.measured = real;
-    const realRadio = buildRealRadioControls(real, { tunedHz, say: (msg, kind) => this.ctx_.feedback(msg, kind) });
+    const realRadio = this.opts_.realRadio ? buildRealRadioControls(real, { tunedHz, say: (msg, kind) => this.ctx_.feedback(msg, kind) }) : null;
     const engineView = (): { centerHz: number; spanHz: number } => {
       const r = this.ctx_.manager.radio(id);
 
@@ -930,12 +945,31 @@ export class SdrApp {
           }
         : null
     );
-    const engineControls = buildEngineControls(engine, {
-      tunedHz,
-      view: engineView,
-      say: (msg, kind) => this.ctx_.feedback(msg, kind),
-      ...(this.opts_.simulatedRadio ? { simulated: () => this.startSimulated_(Math.round(tunedHz()), engineView(), true) } : {}),
-    });
+    if (mission) {
+      setEngineReadingSource((receiverId) => {
+        if (receiverId !== this.sdrId_ || engine.state !== 'running' || !engine.simulated) return null;
+        const d = engine.diagnostics();
+        const gain = engine.config.tunerGainDb;
+
+        return readingFromChannel({
+          tunedHz: tunedHz(),
+          gainDb: typeof gain === 'number' ? gain : null,
+          channel: d.dsp?.receiver ?? null,
+          fullScaleFraction: d.fullScaleFraction,
+        });
+      });
+    }
+    const engineControls =
+      this.opts_.realRadio || this.opts_.simulatedRadio
+        ? buildEngineControls(engine, {
+            tunedHz,
+            view: engineView,
+            say: (msg, kind) => this.ctx_.feedback(msg, kind),
+            realRadio: this.opts_.realRadio === true,
+            mission,
+            ...(this.opts_.simulatedRadio ? { simulated: () => this.startSimulated_(Math.round(tunedHz()), engineView(), true) } : {}),
+          })
+        : null;
     // A rebuild must not leave the last build's listener on the engine
     this.offEngine_();
     this.offEngine_ = engine.onChange(() => this.update(this.ctx_.manager));
@@ -961,18 +995,19 @@ export class SdrApp {
         // Not a user gesture: the sound card stays closed until the learner starts audio
         this.startSimulated_(Math.round(tunedHz()), engineView(), false);
       }
-      engineControls.sync();
+      if (mission && engine.simulated && engine.config.tunerGainDb !== this.missionGainDb_()) engine.setTunerGain(this.missionGainDb_());
+      engineControls?.sync();
       this.followRealAudio_();
-      realRadio.sync();
+      realRadio?.sync();
       const engineOn = engine.active;
       // Training aids belong to the simulated station; a real radio has none of them
       const realOn = engineOn || real.radio !== null;
-      describeRow.style.display = realOn ? 'none' : '';
-      earlier.style.display = realOn ? 'none' : '';
+      describeRow.style.display = realOn && !mission ? 'none' : '';
+      earlier.style.display = realOn && !mission ? 'none' : '';
       if (!realOn && this.opts_.simulatedRadio) {
         // A stopped radio shows no live values: dashes in place of the modelled meter, status line and numbers
         describeRow.style.display = 'none';
-        earlier.style.display = 'none';
+        earlier.style.display = mission ? '' : 'none';
         levelTrack.title = REAL_SCALE_TEXT;
         levelBar.style.width = '2%';
         levelText.textContent = '-- dBFS';
@@ -1021,12 +1056,14 @@ export class SdrApp {
       }
       levelBar.style.width = `${levelDbfs !== null ? Math.max(2, Math.min(100, ((levelDbfs + 100) / 100) * 100)) : 2}%`;
       levelText.textContent = levelDbfs !== null ? `${levelDbfs.toFixed(0)} dBFS` : 'No samples yet';
-      const status = `${who}. ${audioOn ? (sqlOpen ? 'Audio on.' : 'Audio on, squelch closed.') : 'Audio is off.'}`;
-      if (audio.textContent !== status) audio.textContent = status;
-      audio.className = 'ham-sdr-audio sdr-live-status is-neutral';
       const aboveText =
         above !== null ? `${above.toFixed(0)} dB above noise in ${formatFilter(filterNow)}` : estimated && levelDbfs !== null ? 'Measuring the noise floor' : 'No signal level yet';
       numbers.textContent = `${aboveText} | squelch ${sqlOpen ? 'open' : 'closed'} | volume ${r.volume}/10 | audio ${audioOn ? 'on' : 'off'}`;
+      // A mission's transmissions have a known text: its status line and captions come from the station, fed by this engine
+      if (mission) return;
+      const status = `${who}. ${audioOn ? (sqlOpen ? 'Audio on.' : 'Audio on, squelch closed.') : 'Audio is off.'}`;
+      if (audio.textContent !== status) audio.textContent = status;
+      audio.className = 'ham-sdr-audio sdr-live-status is-neutral';
       const text = '(live reception: no captions for a real radio)';
       if (lastCaption !== text) {
         caption.textContent = text;
@@ -1035,10 +1072,11 @@ export class SdrApp {
       caption.classList.add('is-empty');
       repeat.disabled = true;
     });
+    const sources = [realRadio?.el, engineControls?.el].filter((el) => el !== undefined);
     const left = h(
       'div',
       { class: 'sdr-side' },
-      section('RADIO SOURCE', realRadio.el, engineControls.el),
+      ...(sources.length > 0 ? [section('RADIO SOURCE', ...sources)] : []),
       section('RECEIVE FILTER', bws),
       section('DISPLAY', spans, pans, centreTuning, peakRow),
       section('TRACE & WATERFALL', traceBox),

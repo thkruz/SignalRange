@@ -1,4 +1,4 @@
-import type { CableKind } from './format';
+import type { CableKind } from '../layout/site-layout';
 
 export interface CableSpec {
   /** Name in the shared material library of the rooms */

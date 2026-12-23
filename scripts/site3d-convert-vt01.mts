@@ -9,7 +9,7 @@ import { EQUIPMENT_ROOM } from '../src/cctv/indoor/room-plan';
 import { SPOTS } from '../src/cctv/indoor/spots';
 import { layoutText } from '../src/site3d/layout/layout-text';
 import { explain } from '../src/site3d/layout/problems';
-import type { CableKind, CableRoute, PartsCatalog, PlacedItem, RackPlan, SiteLayout, Vec3 } from '../src/site3d/layout/site-layout';
+import type { CableKind, CableRoute, ConnectorId, Fittings, PartsCatalog, SocketRow, PlacedItem, RackPlan, SiteLayout, Vec3 } from '../src/site3d/layout/site-layout';
 import { parseLayout } from '../src/site3d/layout/validate';
 import { AGAIN, type ArtThing, artConnections, artLayout, boxOf, MODELS, readJson } from './site3d-art.mts';
 
@@ -145,6 +145,21 @@ const routes: CableRoute[] = [
 ];
 
 const { links, outside } = artConnections();
+const row = (connector: ConnectorId, x: number, y: number, z: number, step: number, count: number): SocketRow => ({ connector, first: [x, y, z], step: [step, 0, 0], out: [0, 0, 1], count });
+const fittings: Fittings = {
+  outlets: {
+    'room:Overhead outlets': { connector: 'nema-5-20r', first: [1.37, 2.48, -0.594], step: [0.09, 0, 0], out: [0, -1, 0], count: 10, pair: [0, 0, -0.052] },
+    'room:Desk power outlets': row('nema-5-15r', -2.895, 1.13, -1.553, 0.04, 4),
+    'ops-room:Position 1 outlets': row('nema-5-15r', -7.594, 0.3, -2.755, 0.06, 5),
+    'ops-room:Position 2 outlets': row('nema-5-15r', -5.874, 0.3, -2.755, 0.06, 5),
+    'ops-room:Display outlets': row('nema-5-15r', -6.637, 1.93, -2.766, 0.06, 1),
+  },
+  wallSockets: {
+    'service-desk-drop': [row('rj45', -2.7, 1.144, -1.553, 0.024, 4), row('bnc', -2.7, 1.112, -1.545, 0.04, 3)],
+    'ops-raceway': [row('rj45', -7.286, 0.3, -2.755, 0.034, 2)],
+  },
+  exits: ['ladder', 'waveguide'],
+};
 const layout: SiteLayout = {
   version: 1,
   station: 'VT-01',
@@ -159,6 +174,7 @@ const layout: SiteLayout = {
   routes,
   outside: Object.fromEntries(Object.entries(outside).map(([id, [name, where, model]]) => [id, { name, where, ...(model ? { model } : {}) }])),
   spots: SPOTS.map(({ id, button, room, from, to }) => ({ id, room, name: button, eye: from, look: to })),
+  fittings,
 };
 
 const checked = parseLayout(layout, readJson<PartsCatalog>('src/site3d/catalog/parts-catalog.json'));

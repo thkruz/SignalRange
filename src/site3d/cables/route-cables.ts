@@ -1,11 +1,13 @@
-import type { CableLink, RoutedCable, SiteLayout, Vec3 } from '../layout/site-layout';
+import type { CableFill, CableKind, CableLink, CableWarning, Fittings, RoutedCable, SiteLayout, SocketRow, Vec3 } from '../layout/site-layout';
 import { CABLE_SPECS, FEED_RADIUS, flagName, WAVEGUIDE } from './cable-kinds';
-import { type PlugSpec, plugFor } from './connectors';
-import type { CableKind, CableRoute } from './format';
+import { NEVER_CABLED, type PlugSpec, plugFor } from './connectors';
+
+export type { CableWarning } from '../layout/site-layout';
+
 import { guideSides } from './guide';
 import { along, bendThrough, type Corner, type Curve, cross, dist, dot, type P, sub, unit } from './path';
 import { type Placement, partOf, type ResolvedPort, rackLookup } from './ports';
-import { type Access, type Fittings, LANE, type Lane, laneCorners, lanePoint, middleOf, nearest, RouteGraph, type SocketRow, type Visit, type Way } from './routes';
+import { type Access, LANE, type Lane, laneCorners, lanePoint, middleOf, nearest, RouteGraph, type Visit, type Way } from './routes';
 import { type Body, enters, Space, type Tube } from './space';
 
 /** Two connectors in the same rack or on the same desk that are closer than this may be joined directly, meters */
@@ -49,18 +51,12 @@ export interface RoutedRun extends RoutedCable {
   readonly flag?: { readonly at: Vec3; readonly text: string };
 }
 
-export interface CableWarning {
-  readonly cable: string;
-  readonly reason: string;
-}
-
 export interface CablePlan {
   readonly cables: readonly RoutedRun[];
   readonly warnings: readonly CableWarning[];
   /** Straps around the bundles in the lacing */
   readonly ties: readonly Tie[];
-  /** Percent of width x depth that is taken at the fullest place of each route */
-  readonly fill: Readonly<Record<string, number>>;
+  readonly fill: CableFill;
 }
 
 /** A strap: its middle, the directions of its sides and their half lengths, meters */
@@ -73,7 +69,7 @@ export interface Tie {
 }
 
 export interface CableInput {
-  readonly layout: SiteLayout & { readonly routes: readonly CableRoute[] };
+  readonly layout: SiteLayout;
   readonly placement: Placement;
   readonly fittings: Fittings;
 }
@@ -198,7 +194,18 @@ export class CableRouter {
 
     const uses = plan.flatMap((k) => k.lanes);
 
-    return { cables: plan.map((k) => k.run), warnings: plan.flatMap((k) => k.warnings), fill: fillOf(graph.ways, uses), ties: tiesOf(graph.ways, uses) };
+    return {
+      cables: plan.map((k) => k.run),
+      warnings: [
+        ...plan.flatMap((k) => k.warnings),
+        ...overlaps(
+          plan.map((k) => ({ kind: k.run.kind, tube: k.solved.tube })),
+          input.placement.bodies
+        ),
+      ],
+      fill: fillOf(graph.ways, uses),
+      ties: tiesOf(graph.ways, uses),
+    };
   }
 
   /** Where a cable found no free way, it goes first and the ones it runs into look for another. Kept only when that is better. */
@@ -249,6 +256,42 @@ function differing(before: ReadonlyMap<string, string>, now: ReadonlyMap<string,
   const ids = new Set([...before.keys(), ...now.keys()]);
 
   return new Set([...ids].filter((id) => before.get(id) !== now.get(id)));
+}
+
+/** Every pair of cables that touch or pass through each other, and every cable that goes into a body, as they ended up */
+function overlaps(laid: readonly { kind: CableKind; tube: Tube }[], bodies: readonly Body[]): CableWarning[] {
+  const space = new Space();
+  const found: CableWarning[] = [];
+  for (const { kind, tube } of laid) {
+    const tubes = tubesOf(tube, kind);
+    const hit = new Set<string>([tube.id]);
+    const into = new Set<string>();
+    for (const t of tubes) {
+      for (let i = 1; i < t.points.length; i++) {
+        space.touching(t.points[i - 1], t.points[i], t.radius, t.shared, hit);
+        // The pieces at the two ends go into the parts that the cable is plugged into
+        if (i > 1 && i < t.points.length - 1) {
+          for (const k of bodies) {
+            if (!k.key.endsWith(' front') && enters(k, t.points[i - 1], t.points[i], t.radius - 1)) {
+              into.add(k.key);
+            }
+          }
+        }
+      }
+    }
+    hit.delete(tube.id);
+    for (const other of hit) {
+      found.push({ cable: tube.id, other, reason: `${tube.id} and ${other} touch or pass through each other` });
+    }
+    for (const other of into) {
+      found.push({ cable: tube.id, other, reason: `${tube.id} goes into ${other}` });
+    }
+    for (const t of tubes) {
+      space.add(t);
+    }
+  }
+
+  return found;
 }
 
 /** A waveguide is wide and flat: three thin tubes side by side */
@@ -368,6 +411,9 @@ class Job {
       return this.socket_(row, ref);
     }
     const port: ResolvedPort | undefined = this.input_.placement.port(ref);
+    if (port && NEVER_CABLED.has(port.connector)) {
+      return 'fitting';
+    }
     if (port) {
       return { ref, at: mm(port.at), out: unit(port.out), plug: plugFor(port.connector, port.gender, ref), rack: this.rackOf_(partOf(ref)) };
     }
@@ -400,6 +446,9 @@ class Job {
       return null;
     }
     const [from, to] = [typeof a === 'string' ? null : a, typeof b === 'string' ? null : b];
+    if (!from && !to) {
+      return null;
+    }
     // Only what is near the connectors can be in the way of the pieces that are off the routes
     const reach = REACH_LIMIT * 1000;
     const bodies = this.input_.placement.bodies.filter((k) => [from, to].some((e) => e && [0, 1, 2].every((i) => e.at[i] > k.low[i] - reach && e.at[i] < k.high[i] + reach)));
@@ -463,7 +512,8 @@ class Job {
     let through: ReadonlySet<string> = new Set();
     const isJumper = a && b && this.isJumper_(link, a, b);
     if (link.kind === 'waveguide') {
-      draft = () => [{ corners: rigid(a, b, this.exit_(link, a ?? b)), ends: [a, b].filter((e) => e !== null) }];
+      const wall = this.exit_(link, a ?? b);
+      draft = (pick) => [{ corners: aside(rigid(a, b, wall), a, b, pick(1, DETOURS)), ends: [a, b].filter((e) => e !== null) }];
     } else if (a && b && isJumper) {
       draft = direct(a, b, spec.bend, link.via);
     } else {
@@ -830,7 +880,10 @@ class Job {
           }
           const found = new Set<string>();
           const [p, q] = [c.points[i - 1], c.points[i]];
-          if (this.space.touching(p, q, isGuide ? WAVEGUIDE.narrow / 2 : radius, shared, found)) {
+          if (!isGuide) {
+            this.space.touching(p, q, radius, shared, found);
+          }
+          if (found.size) {
             blame(c.stages[i - 1], found.size * 2);
           }
           if (!isGuide && i > 1 && i < c.points.length - 1 && plan.bodies.some((k) => enters(k, p, q, radius - 1))) {
@@ -839,7 +892,21 @@ class Job {
         }
       }
 
-      return { curves, lines, penalty, trouble, tube: { id: link.id, radius, points, shared } };
+      const tube = { id: link.id, radius, points, shared };
+      // A guide is wide and flat, so its three tubes are tried, not its center line
+      if (isGuide) {
+        const found = new Set<string>();
+        for (const t of tubesOf(tube, link.kind)) {
+          for (let i = 1; i < t.points.length; i++) {
+            this.space.touching(t.points[i - 1], t.points[i], t.radius, shared, found);
+          }
+        }
+        if (found.size) {
+          blame(1, found.size * 2);
+        }
+      }
+
+      return penalty >= limit ? null : { curves, lines, penalty, trouble, tube };
     };
     let best = attempt(Number.POSITIVE_INFINITY) as Attempt;
     let bestChosen = [...chosen];
@@ -1155,3 +1222,18 @@ function rigid(a: End | null, b: End | null, wall: P): Corner[] {
   return [c(a.at), c([x, a.at[1], a.at[2]]), c([x, b.at[1], b.at[2]]), c(b.at)];
 }
 const RIGID_LEAD = 95;
+
+/** How far a guide can go round another one: out of each connector by this much, then this far to the front or back */
+type Detour = readonly [lead: number, z: number];
+const DETOURS: readonly Detour[] = [[0, 0], ...[95, 170, 260].flatMap((lead) => [-70, 70, -140, 140, -220, 220].map((z): Detour => [lead, z]))];
+
+function aside(corners: Corner[], a: End | null, b: End | null, [lead, z]: Detour): Corner[] {
+  if (!a || !b || !z) {
+    return corners;
+  }
+  const c = (at: P): Corner => ({ at, stage: 1 });
+  const back = ([x, y, was]: P): P => [x, y, was + z];
+  const [from, to] = [along(a.at, a.out, lead), along(b.at, b.out, lead)];
+
+  return [corners[0], c(from), c(back(from)), ...corners.slice(1, -1).map((k) => c(back(k.at))), c(back(to)), c(to), corners[corners.length - 1]];
+}

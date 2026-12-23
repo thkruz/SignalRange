@@ -1,5 +1,5 @@
 import { scaleLineLossDb } from '@rftk';
-import type { CableKind } from './format';
+import type { CableKind } from '../layout/site-layout';
 
 /**
  * Matched loss of the game's RG-58 at 150 MHz, dB per 100 m, for the 5 mm coax that is drawn. Its other point, 10.5 dB

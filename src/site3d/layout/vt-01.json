@@ -141,6 +141,17 @@
     {"part":"office-chair.1","model":"office-chair","room":"operations","at":[-7.42,0,-1.42],"rot":[0,170,0],"baked":true},
     {"part":"office-chair.2","model":"office-chair","room":"operations","at":[-4.72,0,-1.05],"rot":[0,-128,0],"baked":true},
     {"part":"wall-display","model":"wall-display","room":"operations","at":[-6.61,1.93,-2.725],"rot":[0,0,0],"baked":true},
+    {"part":"ceiling-panel.1","model":"ceiling-panel","room":"equipment","at":[-2.7,2.75,-0.62],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel.2","model":"ceiling-panel","room":"equipment","at":[-0.9,2.75,-0.62],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel.3","model":"ceiling-panel","room":"equipment","at":[0.9,2.75,-0.62],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel.4","model":"ceiling-panel","room":"equipment","at":[2.7,2.75,-0.62],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel-soft.1","model":"ceiling-panel-soft","room":"operations","at":[-8.22,2.75,-1.5],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel-soft.2","model":"ceiling-panel-soft","room":"operations","at":[-8.22,2.75,0.3],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel-soft.3","model":"ceiling-panel-soft","room":"operations","at":[-6.42,2.75,-1.5],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel-soft.4","model":"ceiling-panel-soft","room":"operations","at":[-6.42,2.75,0.3],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel-soft.5","model":"ceiling-panel-soft","room":"operations","at":[-4.92,2.75,-1.5],"rot":[90,0,0],"baked":true},
+    {"part":"ceiling-panel-soft.6","model":"ceiling-panel-soft","room":"operations","at":[-4.92,2.75,0.3],"rot":[90,0,0],"baked":true},
+    {"part":"floor-lamp","model":"floor-lamp","room":"operations","at":[-6.18,0,1.3],"rot":[0,0,0],"baked":true},
     {"part":"box.1","model":"box","room":"equipment","at":[3.4,0.33,-1.24],"rot":[0,21,0],"prop":true,"baked":true},
     {"part":"box.2","model":"box","room":"equipment","at":[3.45,0,-1.2],"rot":[0,-14,0],"prop":true,"baked":true},
     {"part":"ladder","model":"ladder","room":"equipment","at":[3.3,0,1.44],"rot":[-4,184,0],"prop":true,"baked":true},
@@ -403,5 +414,6 @@
     {"id":"consoles","room":"operations","name":"Consoles","eye":[-6.35,1.6,-0.35],"look":[-6.65,1.2,-2.6]},
     {"id":"equipment","room":"equipment","name":"Equipment room","eye":[-2.3,1.62,1.15],"look":[1.3,1.1,-0.35]},
     {"id":"racks","room":"equipment","name":"Rack 1","eye":[1.35,1.45,1.3],"look":[1.6,1.15,0.1]}
-  ]
+  ],
+  "fittings": {"outlets":{"room:Overhead outlets":{"connector":"nema-5-20r","first":[1.37,2.48,-0.594],"step":[0.09,0,0],"out":[0,-1,0],"count":10,"pair":[0,0,-0.052]},"room:Desk power outlets":{"connector":"nema-5-15r","first":[-2.895,1.13,-1.553],"step":[0.04,0,0],"out":[0,0,1],"count":4},"ops-room:Position 1 outlets":{"connector":"nema-5-15r","first":[-7.594,0.3,-2.755],"step":[0.06,0,0],"out":[0,0,1],"count":5},"ops-room:Position 2 outlets":{"connector":"nema-5-15r","first":[-5.874,0.3,-2.755],"step":[0.06,0,0],"out":[0,0,1],"count":5},"ops-room:Display outlets":{"connector":"nema-5-15r","first":[-6.637,1.93,-2.766],"step":[0.06,0,0],"out":[0,0,1],"count":1}},"wallSockets":{"service-desk-drop":[{"connector":"rj45","first":[-2.7,1.144,-1.553],"step":[0.024,0,0],"out":[0,0,1],"count":4},{"connector":"bnc","first":[-2.7,1.112,-1.545],"step":[0.04,0,0],"out":[0,0,1],"count":3}],"ops-raceway":[{"connector":"rj45","first":[-7.286,0.3,-2.755],"step":[0.034,0,0],"out":[0,0,1],"count":2}]},"exits":["ladder","waveguide"]}
 }

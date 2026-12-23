@@ -27,6 +27,29 @@ export interface SiteLayout {
   readonly routes: readonly CableRoute[];
   readonly outside: Readonly<Record<string, OutsideEnd>>;
   readonly spots: readonly Spot[];
+  /** Places for cable ends that are not on a part */
+  readonly fittings?: Fittings;
+}
+
+/** Sockets of the building: the first one, and the step from one to the next, meters */
+export interface SocketRow {
+  readonly connector: ConnectorId;
+  readonly first: Vec3;
+  readonly step: Vec3;
+  readonly out: Vec3;
+  readonly count: number;
+  /** Sockets in pairs: from the first of a pair to the second */
+  readonly pair?: Vec3;
+}
+
+/** What the shells offer besides routes */
+export interface Fittings {
+  /** Fittings that cables are plugged into, by their name in the links (`room:Overhead outlets`) */
+  readonly outlets: Readonly<Record<PortRef, SocketRow>>;
+  /** Wall sockets where cables come out of a duct, by the id of the duct */
+  readonly wallSockets: Readonly<Record<string, readonly SocketRow[]>>;
+  /** Routes that lead outside, taken by every link to an `@` end or to a fitting without sockets */
+  readonly exits: readonly string[];
 }
 
 export interface RoomPlan {
@@ -99,6 +122,8 @@ export interface CableRoute {
   /** `pass` is an opening that cables go through: one point is enough */
   readonly type: 'tray' | 'ladder' | 'lacing' | 'pass' | 'duct' | 'floor';
   readonly path: readonly Vec3[];
+  /** Which way the opening of a one-point `pass` faces */
+  readonly out?: Vec3;
   readonly width: number;
   readonly depth: number;
   readonly kinds: readonly CableKind[];
@@ -142,7 +167,7 @@ export interface PortType {
   readonly out: Vec3;
   readonly connector: ConnectorId;
   /** `plug` has the pins or goes in, `socket` takes them, `none` where both halves are alike or wires are clamped */
-  readonly gender: 'plug' | 'socket' | 'none';
+  readonly gender: Gender;
   /** What may run here. Empty where the maker reserves the connector or a cable only passes through. */
   readonly signals: readonly SignalId[];
   /** Absent means both ways */
@@ -151,6 +176,8 @@ export interface PortType {
   /** How many cables it takes. Absent means one. */
   readonly capacity?: number;
 }
+
+export type Gender = 'plug' | 'socket' | 'none';
 
 /** A connector on a unit, or the plug of a cable. `iec-c13` is only ever a plug: it goes on an `iec-c14` inlet. */
 export type ConnectorId =
@@ -266,3 +293,14 @@ export interface RoutedCable {
   readonly points: readonly Vec3[];
   readonly lengthM: number;
 }
+
+/** Something about a laid cable that needs looking at */
+export interface CableWarning {
+  readonly cable: string;
+  readonly reason: string;
+  /** The other cable or body, where two things are in each other's way */
+  readonly other?: string;
+}
+
+/** Percent of width x depth that is taken at the fullest place of each route */
+export type CableFill = Readonly<Record<string, number>>;

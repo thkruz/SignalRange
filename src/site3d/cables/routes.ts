@@ -1,28 +1,6 @@
-import type { PortRef, Vec3 } from '../layout/site-layout';
-import type { CableKind, CableRoute, ConnectorId } from './format';
+import type { CableKind, CableRoute, Vec3 } from '../layout/site-layout';
 import { add, along, cross, dist, dot, type P, sub, unit } from './path';
 import type { Placement } from './ports';
-
-/** Sockets of the building: the first one, and the step from one to the next, meters */
-export interface SocketRow {
-  readonly connector: ConnectorId;
-  readonly first: Vec3;
-  readonly step: Vec3;
-  readonly out: Vec3;
-  readonly count: number;
-  /** Sockets in pairs: from the first of a pair to the second */
-  readonly pair?: Vec3;
-}
-
-/** What the shells offer besides routes */
-export interface Fittings {
-  /** Fittings that cables are plugged into, by their name in the links (`room:Overhead outlets`) */
-  readonly outlets: Readonly<Record<PortRef, SocketRow>>;
-  /** Wall sockets where cables come out of a duct, by the id of the duct */
-  readonly wallSockets: Readonly<Record<string, readonly SocketRow[]>>;
-  /** Routes that lead outside, taken by every link to an `@` end or to a fitting without sockets */
-  readonly exits: readonly string[];
-}
 
 /** Room for one cable, mm: a little more than the thickest signal cable */
 export const LANE = 7.4;
@@ -45,6 +23,9 @@ const HOLE = 0.02;
 
 /** Direction through a one-point hole: along the main axis to the nearest point of a route that it joins, else front to back */
 function holeWay(route: CableRoute, all: readonly CableRoute[]): Vec3 {
+  if (route.out) {
+    return route.out;
+  }
   const isJoined = (r: CableRoute): boolean => r !== route && r.on === route.on && Boolean(route.joins?.includes(r.id) || r.joins?.includes(route.id));
   const [at] = route.path;
   const steps = all.filter(isJoined).flatMap((r) => r.path.map((p) => sub(p, at)));
@@ -89,7 +70,11 @@ export function wayOf(route: CableRoute, placement: Placement, through: Vec3 = [
   }
   const lanes = (m: number): number => Math.max(1, Math.floor((m * 1000) / LANE + 0.01));
 
-  return { route, path, start, length: start[start.length - 1], across, up, wide: lanes(route.width), high: lanes(route.depth) };
+  // Across an upright route runs front to back, which the format calls its depth
+  const isUpright = Math.abs(path[1][1] - path[0][1]) > 0.9 * dist(path[1], path[0]);
+  const [wide, high] = isUpright ? [route.depth, route.width] : [route.width, route.depth];
+
+  return { route, path, start, length: start[start.length - 1], across, up, wide: lanes(wide), high: lanes(high) };
 }
 
 export interface Lane {

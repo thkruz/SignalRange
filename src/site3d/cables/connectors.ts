@@ -1,6 +1,6 @@
-import type { ConnectorId, Gender } from './format';
+import type { ConnectorId, Gender } from '../layout/site-layout';
 
-export type { ConnectorId, Gender } from './format';
+export type { ConnectorId, Gender } from '../layout/site-layout';
 
 /** What the cable end looks like: named after what it is, so a test can compare it with the port */
 export interface PlugSpec {
@@ -51,7 +51,23 @@ const PLUGS: Readonly<Partial<Record<ConnectorId, PlugSpec>>> = {
   'mini-displayport': plug('mini-displayport', 24, -3),
   hdmi: plug('hdmi', 30, -3),
   'audio-3.5': plug('audio-3.5', 26, 0),
+  rj11: plug('rj11', 24, -4),
+  vga: plug('vga', 38, 1),
+  gpib: plug('gpib', 40, 1),
+  'multi-pin': plug('multi-pin', 40, 1),
+  'digital-bus': plug('digital-bus', 30, 1),
+  pcie: plug('pcie', 14, 1),
+  cpr229: plug('cpr229', 9, 0.2),
+  'round-flange': plug('round-flange', 8, 0.2),
+  'iec-c13': plug('iec-c13', 30, -8),
+  'nema-5-15p': plug('nema-5-15p', 28, 0),
+  'nema-5-20p': plug('nema-5-20p', 30, 0),
+  'wall-outlets': plug('wall-outlets', 28, 0),
+  'overhead-outlets': plug('overhead-outlets', 30, 0),
 };
+
+/** Nothing is ever plugged in by hand here, so these have no plug: fans, parts inside a case, a breaker cabinet, a cable exit plate */
+export const NEVER_CABLED: ReadonlySet<ConnectorId> = new Set<ConnectorId>(['fan', 'internal-power', 'panel', 'bulkhead']);
 
 /** A cord that cannot be taken off its device: its port is the plug at the far end, so only a sleeve shows here */
 const isFixed = (connector: ConnectorId, gender: Gender): boolean => gender === 'plug' && /^(?:nema-|usb-)/u.test(connector);

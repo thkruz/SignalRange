@@ -1,5 +1,5 @@
+import type { ConnectorId } from '../layout/site-layout';
 import type { PlugSpec } from './connectors';
-import type { ConnectorId } from './format';
 import type { Frame, Shape } from './shapes';
 
 /** What a plug is drawn with: the shape for a material, the frame at the face of the port, and the cable */
@@ -133,6 +133,19 @@ const DRAWINGS: Readonly<Partial<Record<ConnectorId, Draw>>> = {
   },
   stack: molded(17, 13, 'BlackOxide'),
   cpr137: flange,
+  cpr229: flange,
+  'round-flange': flange,
+  rj11: molded(9.7, 6.6, 'Plastic'),
+  vga: dsub(31),
+  gpib: dsub(52),
+  'multi-pin': dsub(40),
+  'digital-bus': molded(30, 10, 'BlackOxide'),
+  pcie: molded(20, 8, 'BlackOxide'),
+  'iec-c13': molded(25, 17, 'Rubber'),
+  'nema-5-15p': molded(25, 24, 'Rubber'),
+  'nema-5-20p': molded(29, 27, 'Rubber'),
+  'wall-outlets': molded(25, 24, 'Rubber'),
+  'overhead-outlets': molded(29, 27, 'Rubber'),
 };
 
 export function drawPlug(job: PlugJob): void {

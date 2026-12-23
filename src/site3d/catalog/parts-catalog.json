@@ -63,6 +63,8 @@
     {"label":"Fan connector","at":[0.06,0.046,0.002],"out":[0,0,1],"connector":"fan","gender":"socket","signals":[]},
     {"label":"RF output","at":[0,-0.014,-0.2795],"out":[0,0,-1],"connector":"cpr137","gender":"none","signals":["rf-c-band"],"direction":"out"}
   ]},
+  "ceiling-panel": {"model":"ceiling-panel","title":"Ceiling light","size":[1.23,0.33,0.028],"ports":[]},
+  "ceiling-panel-soft": {"model":"ceiling-panel-soft","title":"Dimmed ceiling light","size":[0.598,0.598,0.006],"ports":[]},
   "coupler": {"model":"coupler","title":"Directional coupler","size":[0.127,0.058,0.3302],"ports":[
     {"label":"Main line, input","at":[-0.0635,0,0],"out":[-1,0,0],"connector":"cpr137","gender":"none","signals":["rf-c-band"],"direction":"in"},
     {"label":"Main line, output","at":[0.0635,0,0],"out":[1,0,0],"connector":"cpr137","gender":"none","signals":["rf-c-band"],"direction":"out"},
@@ -80,6 +82,7 @@
     {"label":"Waveguide input","at":[0,0,0.001],"out":[0,0,1],"connector":"cpr137","gender":"none","signals":["rf-c-band"],"direction":"in"}
   ]},
   "filter-shelf": {"model":"filter-shelf","title":"Rack shelf","size":[0.4826,0.0881,0.3],"rackUnits":2,"ports":[]},
+  "floor-lamp": {"model":"floor-lamp","title":"Floor lamp","size":[0.4,1.63,0.4],"ports":[]},
   "gpsdo": {"model":"gpsdo","title":"GPS frequency reference","size":[0.4826,0.04365,0.305],"rackUnits":1,"ports":[
     {"label":"1 PPS out","at":[0.16364,-0.00216,0.003],"out":[0,0,1],"connector":"bnc","gender":"socket","signals":["1pps"],"direction":"out","ohms":50},
     {"label":"10 MHz out","at":[0.1828,-0.00216,0.003],"out":[0,0,1],"connector":"bnc","gender":"socket","signals":["ref-10mhz"],"direction":"out","ohms":50},

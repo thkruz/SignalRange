@@ -16,7 +16,7 @@ export function layoutText(layout: SiteLayout): string {
   "cables": ${lines(layout.cables, '  ')},
   "routes": ${lines(layout.routes, '  ')},
   "outside": {${outside.length ? `\n${outside.join(',\n')}\n  ` : ''}},
-  "spots": ${lines(layout.spots, '  ')}
+  "spots": ${lines(layout.spots, '  ')}${layout.fittings ? `,\n  "fittings": ${JSON.stringify(layout.fittings)}` : ''}
 }
 `;
 }

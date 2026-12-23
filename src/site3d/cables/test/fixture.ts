@@ -1,5 +1,4 @@
-import type { SiteLayout, Vec3 } from '../../layout/site-layout';
-import type { CableKind, CableRoute, ConnectorId } from '../format';
+import type { CableKind, CableRoute, ConnectorId, SiteLayout, Vec3 } from '../../layout/site-layout';
 import { partOf, type ResolvedPort } from '../ports';
 import type { CableInput } from '../route-cables';
 

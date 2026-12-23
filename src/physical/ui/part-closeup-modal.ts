@@ -402,7 +402,7 @@ export class PartCloseupModal extends DraggableModal {
     const box = target.getBoundingClientRect();
     const below = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2);
 
-    return below.find((el) => el.matches('[data-sel][data-target]')) ?? target;
+    return below.map((el) => el.closest('[data-sel][data-target]')).find((el) => el !== null) ?? target;
   }
 
   private menuFor_(anchor: Element): MenuRequest | null {

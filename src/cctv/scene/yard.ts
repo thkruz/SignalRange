@@ -31,11 +31,12 @@ import {
 } from 'three';
 import type { CctvSite, CctvVehicle } from '../cctv-sites';
 import { isMesh, loadModel } from './load-model';
+import { buildOpsAnnex, type OpsAnnex } from './ops-annex';
 import type { PassingClouds } from './passing-clouds';
 import { Sky } from './sky';
 import { addCloudShade, addWeathering, addWind, groundMaterial, type SharedUniforms } from './surface-shaders';
 
-const ASSETS = '/cctv/';
+export const ASSETS = '/cctv/';
 const GROUND = -0.12;
 const UP = new Vector3(0, 1, 0);
 /** Materials that show rain, ice and snow, and how rain has streaked them */
@@ -78,6 +79,8 @@ export interface Yard {
   skipOcclusion: Object3D[];
   /** Low plants that disappear under snow */
   buriedBySnow: Object3D[];
+  /** The operations room as it looks from the yard; null where the shelter has none */
+  annex: OpsAnnex | null;
   setLamps(areOn: boolean): void;
   /** Cars come and go with the shifts. Returns true when one did, so shadows are new. */
   setHour(hour: number): boolean;
@@ -249,6 +252,7 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
     return placed;
   };
 
+  const annex = addShelterRooms(scene, site, dress);
   if (site.fence !== 'own') addFence(site, plot, place);
   for (const { name, east, north, up = 0.02, turn = 0 } of site.pieces) place(name, [spot(east, up, -north, turn)]);
   addPowerLine(scene, site.powerLine, (spots) => place('pole', spots));
@@ -273,6 +277,7 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
     sky,
     skipOcclusion,
     buriedBySnow,
+    annex,
     setHour: (hour) => {
       let isChanged = false;
       for (const { shift, objects } of cars) {
@@ -297,9 +302,25 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
     },
     setLamps: (areOn) => {
       areLampsOn = areOn;
+      annex?.setLit(areOn);
       for (const { material, brightness } of glowing) material.emissiveIntensity = areOn ? brightness : 0;
     },
   };
+}
+
+/** Puts the shelter where the site wants it, and builds on the operations room its rooms need */
+function addShelterRooms(scene: Scene, { shelter, rooms }: CctvSite, dress: (material: MeshStandardMaterial) => void): OpsAnnex | null {
+  if (!shelter) return null;
+  const hut = scene.children.find(({ name }) => name.startsWith('YardShelter'));
+  if (!hut) throw new Error('Yard model has no shelter to move');
+  hut.position.set(shelter.east, GROUND, -shelter.north);
+  hut.rotation.set(0, shelter.turn, 0);
+  if (!rooms) return null;
+  const annex = buildOpsAnnex(hut);
+  for (const material of annex.materials) dress(material);
+  hut.add(annex.object);
+
+  return annex;
 }
 
 /** Lets passing clouds dim every lit material below `root`. Call it once per object, after all other shader changes. */

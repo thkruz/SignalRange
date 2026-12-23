@@ -10,7 +10,10 @@ export type Vec3 = readonly [x: number, y: number, z: number];
 
 /** Unique in a layout: the model, then a tag when there is more than one (`hpa.A`) */
 export type PartKey = string;
-/** `part:label of the connector`; `room:` is a fitting of the room, `@` something outside (see `outside`) */
+/**
+ * `part:label of the connector`; the shell of a room as the part (`room:`) is a fitting of the room, `@` something
+ * outside (see `outside`). A part without a label is wireless: a phone on its cell network.
+ */
 export type PortRef = string;
 
 export interface SiteLayout {
@@ -67,6 +70,10 @@ export interface PlacedItem {
   readonly prop?: boolean;
   /** Its light or shadow is baked: moving it makes the light of the room out of date */
   readonly baked?: boolean;
+  /** Flipped left to right in its own axes: the other leaf of a double door */
+  readonly mirrored?: boolean;
+  /** The part outside that it can replace (`buc.A`) */
+  readonly spare?: string;
 }
 
 export type CableKind = 'data' | 'tx' | 'power' | 'waveguide' | 'rx' | 'ref' | 'control' | 'lan' | 'stack' | 'fiber' | 'rf' | 'dc' | 'ground' | 'video' | 'usb';

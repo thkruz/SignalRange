@@ -4,7 +4,7 @@ import { closeupFor, FORWARD_SITE_ASPECT, FORWARD_SITE_IMAGE, forwardSceneLayers
 import { sceneLayerImageFor, siteImageFor } from '@app/campaigns/frontline/site-layers';
 import { modeOf, placeSpots, viewPose } from '@app/campaigns/frontline/site3d/overlay';
 import { partsOf, type SceneView, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
-import { dragToLook, Site3dStage, type StageClient } from '@app/campaigns/frontline/site3d/site3d-stage';
+import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
 import { BaseElement } from '@app/components/base-element';
 import { html } from '@app/engine/utils/development/formatter';
@@ -29,15 +29,18 @@ import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import type { SampleProvenance } from '@app/physical/service-types';
 import { GLOW_FILTERS_SVG } from '@app/physical/ui/glow-filters';
 import { PartCloseupModal } from '@app/physical/ui/part-closeup-modal';
-import { bindPartMenu, type MenuRequest, PartMenu } from '@app/physical/ui/part-menu';
-import { buildSiteMenu, goItem } from '@app/physical/ui/part-menu-model';
+import { buildSiteMenu, goItem, type MenuCommand } from '@app/physical/ui/part-menu-model';
 import { runPlantAction } from '@app/physical/ui/plant-actions';
-import { morphInto, shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/physical/ui/plant-svg';
 import { PlantTrainerBox } from '@app/physical/ui/plant-trainer-box';
 import { entryDisplayText, escapeHtml, hotspotPip, internetPaths, skylinkPathLabel } from '@app/physical/ui/plant-ui-helpers';
 import { hideResultNote, prepareResultNote, showResultNote } from '@app/physical/ui/result-note';
 import type { SceneLayer, SiteHotspot, SiteView } from '@app/physical/ui/site-types';
 import { ScenarioManager } from '@app/scenario-manager';
+import { bindParts } from '@app/site3d/interaction/bind';
+import { dragToLook } from '@app/site3d/interaction/drag';
+import { type MenuRequest, PartMenu } from '@app/site3d/interaction/menu';
+import { morphInto, shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/site3d/interaction/overlay-svg';
+import type { StageClient } from '@app/site3d/interaction/stage';
 import { getAssetUrl } from '@app/utils/asset-url';
 import '@app/physical/ui/plant-ui.css';
 import './site-workspace.css';
@@ -308,7 +311,7 @@ export class SiteTab extends BaseElement {
     }
     morphInto(svg, this.overlaySvg_());
     svg.classList.toggle('is-walking', shared.isWalking());
-    this.showTag_(this.hoverTagId_ ?? this.focusTagId_);
+    this.showTag_(this.pointedId_);
   }
 
   /** A hotspot reached with the keyboard while the player looks elsewhere: look back at the site */
@@ -454,8 +457,8 @@ export class SiteTab extends BaseElement {
     return `<g class="pp-label-layer" pointer-events="none">${tags}</g>`;
   }
 
-  private hoverTagId_: string | null = null;
-  private focusTagId_: string | null = null;
+  /** The hotspot under the pointer, or the one with keyboard focus */
+  private pointedId_: string | null = null;
   /** The hotspot whose object is outlined in the 3D scene */
   private lit3d_: string | null = null;
 
@@ -567,7 +570,7 @@ export class SiteTab extends BaseElement {
     for (const node of parse(this.labelLayerHtml_())) {
       svg.appendChild(node);
     }
-    this.showTag_(this.hoverTagId_ ?? this.focusTagId_);
+    this.showTag_(this.pointedId_);
 
     return true;
   }
@@ -596,7 +599,7 @@ export class SiteTab extends BaseElement {
   }
 
   /** The right-click menu of a hotspot: the same things its close-up offers, done from where the player stands */
-  private menuFor_(spot: SVGElement): MenuRequest | null {
+  private menuFor_(spot: SVGElement): MenuRequest<MenuCommand> | null {
     const plant = PhysicalPlantService.plantOrNull();
     const data = this.spots_().find((item) => item.id === spot.dataset.hotspot);
     if (!plant || !data) return null;
@@ -772,8 +775,19 @@ export class SiteTab extends BaseElement {
 
   protected addEventListeners_(): void {
     const root = qs<HTMLElement>('.site-tab');
-    dragToLook(qs<HTMLElement>('#site-stage'), () => this.client3d_ !== null);
-    bindPartMenu(root, '.pp-hotspot', (spot) => this.menuFor_(spot as SVGElement));
+    dragToLook(qs<HTMLElement>('#site-stage'), Site3dStage.getInstance(), () => this.client3d_ !== null);
+    bindParts(root, {
+      selector: '.pp-hotspot',
+      point: (spot) => {
+        this.pointedId_ = spot?.getAttribute('data-hotspot') ?? null;
+        this.showTag_(this.pointedId_);
+      },
+      choose: (spot) => {
+        if (!spot.hasAttribute('data-pending')) this.activateSpot_(spot as SVGElement);
+      },
+      reached: (spot) => this.bringIntoView_(spot.getAttribute('data-hotspot')),
+      menu: (spot) => this.menuFor_(spot as SVGElement),
+    });
     prepareResultNote();
     root.addEventListener('click', (ev) => {
       const target = ev.target as Element;
@@ -801,46 +815,9 @@ export class SiteTab extends BaseElement {
         ev.preventDefault();
         return;
       }
-      const spot = target.closest<SVGElement>('[data-closeup], [data-action]');
-      if (spot) {
-        this.activateSpot_(spot);
-
-        return;
-      }
       const btn = target.closest<HTMLElement>('button');
       if (btn?.id === 'site-open-trainer') {
         PlantTrainerBox.getInstance().show();
-      }
-    });
-    const tagFor = (ev: Event): string | null => (ev.target as Element).closest?.('.pp-hotspot')?.getAttribute('data-hotspot') ?? null;
-    // Hover and keyboard focus are tracked apart: leaving one hotspot with the mouse must not hide another hotspot's focused tag.
-    root.addEventListener('pointerover', (ev) => {
-      this.hoverTagId_ = tagFor(ev);
-      this.showTag_(this.hoverTagId_ ?? this.focusTagId_);
-    });
-    root.addEventListener('pointerout', (ev) => {
-      if (tagFor(ev)) {
-        this.hoverTagId_ = null;
-        this.showTag_(this.focusTagId_);
-      }
-    });
-    root.addEventListener('focusin', (ev) => {
-      this.focusTagId_ = tagFor(ev);
-      if ((ev.target as Element).matches?.(':focus-visible')) this.bringIntoView_(this.focusTagId_);
-      this.showTag_(this.hoverTagId_ ?? this.focusTagId_);
-    });
-    root.addEventListener('focusout', () => {
-      this.focusTagId_ = null;
-      this.showTag_(this.hoverTagId_);
-    });
-    root.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'Enter' && ev.key !== ' ') {
-        return;
-      }
-      const spot = (ev.target as Element).closest<SVGElement>('[data-closeup], [data-action]');
-      if (spot) {
-        ev.preventDefault();
-        this.activateSpot_(spot);
       }
     });
   }

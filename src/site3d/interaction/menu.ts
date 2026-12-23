@@ -1,17 +1,36 @@
 /**
- * @file part-menu - The right-click menu on a part, plug or cable
+ * @file menu - The right-click menu on a part, plug or cable
  * @description Opens on right click, the Menu key, Shift+F10 or a long press. Every item is reachable with
  * four directions, choose and back, so a gamepad can drive it. The camera never moves.
  */
 
-import type { MenuCommand, MenuItem, MenuModel } from './part-menu-model';
-import './part-menu.css';
+import './menu.css';
 
-export interface MenuRequest {
+export interface MenuItem<Command = unknown> {
+  id: string;
+  label: string;
+  /** Time, and the spares a swap uses, shown beside the name */
+  detail?: string;
+  disabled?: boolean;
+  /** The mode the part is in now (mode items only) */
+  checked?: boolean;
+  command?: Command;
+  /** A list of its own: the rest of the actions, the plugs and cables, or one of those */
+  children?: Array<MenuItem<Command>>;
+  /** Asked once before the command runs */
+  confirm?: string;
+}
+
+export interface MenuModel<Command = unknown> {
+  title: string;
+  items: Array<MenuItem<Command>>;
+}
+
+export interface MenuRequest<Command = unknown> {
   /** The focusable shape the menu is about; focus goes back to it */
   anchor: Element;
-  model: MenuModel;
-  run: (command: MenuCommand, at: { x: number; y: number }) => void;
+  model: MenuModel<Command>;
+  run: (command: Command, at: { x: number; y: number }) => void;
 }
 
 const LONG_PRESS_MS = 500;
@@ -30,9 +49,9 @@ export class PartMenu {
   private readonly listeners_ = new AbortController();
   private graceTimer_: ReturnType<typeof setTimeout> | null = null;
 
-  static open(request: MenuRequest, x: number, y: number): void {
+  static open<Command>(request: MenuRequest<Command>, x: number, y: number): void {
     PartMenu.close(false);
-    PartMenu.current_ = new PartMenu(request, x, y);
+    PartMenu.current_ = new PartMenu(request as MenuRequest, x, y);
   }
 
   static close(returnFocus = true): void {
@@ -325,7 +344,7 @@ export function anchorPoint(anchor: Element): { x: number; y: number } {
 /**
  * Give the targets under `root` their menu. `resolve` answers for a target element, or null for anything else.
  */
-export function bindPartMenu(root: HTMLElement, selector: string, resolve: (target: Element) => MenuRequest | null): void {
+export function bindPartMenu<Command>(root: HTMLElement, selector: string, resolve: (target: Element) => MenuRequest<Command> | null): void {
   const targetOf = (ev: Event): Element | null => (ev.target as Element).closest?.(selector) ?? null;
   const openFor = (target: Element, x: number, y: number): boolean => {
     const request = resolve(target);

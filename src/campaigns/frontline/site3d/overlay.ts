@@ -5,12 +5,12 @@
  */
 
 import type { ActiveLayer } from '@app/physical/ui/closeup-evidence';
-import type { CloseupDef, CloseupId, CloseupRegion, SiteHotspot, SiteShape } from '@app/physical/ui/site-types';
-import { alongPath, distance, inFrame, lookPose, type Pose, standPose, viewProjection } from './camera';
+import type { CloseupDef, CloseupId, CloseupRegion, SiteHotspot } from '@app/physical/ui/site-types';
+import { alongPath, distance, inFrame, lookPose, type Pose, standPose, viewProjection } from '@app/site3d/interaction/camera';
+import { middle, type OutlinePoints, type Placed, type PlacementView, placeParts } from '@app/site3d/interaction/placement';
+import { type Point2, projectPoint, type Vec3 } from '@app/site3d/interaction/projection';
 import campLayout from './camp.json';
-import type { Area } from './pick-areas';
 import postLayout from './post.json';
-import { type Point2, projectPoint, type Vec3 } from './projection';
 import { cordKey, hasFocus, isMarked, LABELS, type Look, lookAt, type SceneView, type SiteMode3d, STANDS, TARGETS, targetKey } from './site3d-map';
 import type { CableHarm } from './site3d-state';
 
@@ -20,28 +20,8 @@ interface Marks {
   cables: Record<string, number[][]>;
 }
 
-/** What the player sees while the camera is still: where from, and the area on screen of each target that is not hidden */
-export interface Sight {
-  pose: Pose;
-  areas: (keys: readonly string[]) => ReadonlyMap<string, Area>;
-}
-
-export interface OutlinePoints {
-  /** World points around an object */
-  (part: string): readonly Vec3[];
-  /** Null while the camera moves */
-  sight?: () => Sight | null;
-}
-
 const MARKS: Record<SiteMode3d, Marks> = { camp: campLayout.marks as unknown as Marks, post: postLayout.marks as unknown as Marks };
 const world = (p: ArrayLike<number>): Vec3 => [p[0], p[2], -p[1]];
-const middle = (points: readonly Vec3[]): Vec3 =>
-  [0, 1, 2].map((k) => {
-    const v = points.map((p) => p[k]);
-
-    return (Math.min(...v) + Math.max(...v)) / 2;
-  }) as unknown as Vec3;
-
 export const modeOf = (view: SceneView): SiteMode3d => (view === 'forward' ? 'post' : 'camp');
 
 /** The whole run of a cable from the dish to the router or modem */
@@ -168,68 +148,14 @@ function lookedAt(mode: SiteMode3d, look: Look, parts: OutlinePoints, harm: Cabl
   return points.length > 0 ? middle(points) : null;
 }
 
-export interface OverlayView {
+export interface OverlayView extends PlacementView {
   mode: SiteMode3d;
-  pose: Pose;
-  aspect: number;
-  parts: OutlinePoints;
 }
 
 const clamp = (v: number): number => Math.max(0.015, Math.min(0.985, v));
 
-/** Outlines as one: there and back between them, so the way takes up no room */
-const joined = (a: readonly Point2[], b: readonly Point2[]): Point2[] => (a.length === 0 || b.length === 0 ? [...a, ...b] : [...a, a[0], ...b, b[0], a[0]]);
-
-/** An outline as an overlay shape. The overlay puts the mark of a shape at its middle point, so the line goes to `anchor` and back there. */
-function shapeOf(outline: readonly Point2[], anchor: Point2): SiteShape {
-  const half = Math.floor((outline.length + 2) / 2);
-  const back = outline[half - 1] ?? anchor;
-
-  return { kind: 'path', points: [...outline.slice(0, half), anchor, back, ...outline.slice(half)], width: 0 };
-}
-
-interface Placed {
-  shape: SiteShape;
-  anchor: Point2;
-}
-
-/**
- * Where the targets are on screen, by key. Something hidden keeps its place without a clickable area, so the keyboard can
- * still reach it. A target that is out of the picture is left out once the camera is still.
- */
-function placeAll(view: OverlayView, keys: ReadonlyArray<string | null>, passing: readonly string[] = []): Map<string, Placed> {
-  const matrix = viewProjection(view.pose, view.aspect);
-  const asked = [...new Set(keys)].filter((k): k is string => k !== null);
-  // The cord of a plug counts as the plug. Those of other things only when they are seen.
-  const others = passing.filter((k) => !asked.includes(k));
-  const cable = (k: string): boolean => 'cable' in TARGETS[k];
-  const areas = view.parts.sight?.()?.areas([...asked, ...asked.map(cordKey), ...others.map((k) => (cable(k) ? k : cordKey(k)))]);
-  const placed = new Map<string, Placed>();
-  for (const key of asked) {
-    const area = areas?.get(key);
-    const cord = areas?.get(cordKey(key));
-    if (area) {
-      placed.set(key, { shape: shapeOf(cord ? joined(area.outline, cord.outline) : area.outline, area.anchor), anchor: area.anchor });
-      continue;
-    }
-    const points = pointsOf(view.mode, key, view.parts);
-    const spots = 'cable' in TARGETS[key] ? points : points.slice(0, 1).map(() => middle(points));
-    const at = spots.map((p) => projectPoint(matrix, p)).filter((p): p is Point2 => p !== null);
-    const anchor = at.find((p) => inFrame(p)) ?? (areas ? undefined : at[0]);
-    if (anchor) {
-      placed.set(key, { shape: shapeOf(joined([anchor, anchor], cord?.outline ?? []), anchor), anchor });
-    } else if (cord) {
-      // The plug is out of the picture, its cord is not
-      placed.set(key, { shape: shapeOf(cord.outline, cord.anchor), anchor: cord.anchor });
-    }
-  }
-  for (const key of others) {
-    const area = areas?.get(cable(key) ? key : cordKey(key));
-    if (area) placed.set(key, { shape: shapeOf(area.outline, area.anchor), anchor: area.anchor });
-  }
-
-  return placed;
-}
+const placeAll = (view: OverlayView, keys: ReadonlyArray<string | null>, passing: readonly string[] = []): Map<string, Placed> =>
+  placeParts(view, { points: (key) => pointsOf(view.mode, key, view.parts), isRun: (key) => 'cable' in TARGETS[key], cordOf: cordKey }, keys, passing);
 
 /** The hotspots of a view where their things are on screen. One whose thing is out of the picture has no shapes. */
 export function placeSpots(spots: SiteHotspot[], view: OverlayView, _home?: Pose): SiteHotspot[] {

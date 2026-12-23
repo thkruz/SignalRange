@@ -4,13 +4,13 @@
  * of shared shader values (wet, snow), so a change of weather never reloads anything.
  */
 
+import type { Vec3 } from '@app/site3d/interaction/projection';
 import { getAssetUrl } from '@app/utils/asset-url';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { dress } from './dressing';
-import type { Vec3 } from './projection';
 import type { SiteMode3d } from './site3d-map';
 import { campPlan, FULL, groundMaterial, NOISE, postPlan, random, relief, type Sky, wander } from './terrain';
 

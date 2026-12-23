@@ -1,11 +1,20 @@
 /**
- * @file plant-svg - SVG string helpers for the image-relative overlays
+ * @file overlay-svg - SVG string helpers for the image-relative overlays
  * @description Overlays use a viewBox of 1000 x (1000 / aspect) so coordinates
  * stay in the 0..1 image space of the data file and scale with the picture.
  */
 
-import { polygonCentre } from '@app/campaigns/frontline/site3d/projection';
-import type { SiteShape } from './site-types';
+import { polygonCentre } from './projection';
+
+/** A shape in the 0..1 space of the picture */
+export type OverlayShape =
+  | { kind: 'rect'; x: number; y: number; w: number; h: number }
+  | { kind: 'path'; points: Array<[number, number]>; width: number }
+  | { kind: 'poly'; points: Array<[number, number]> };
+
+export function escapeHtml(text: string): string {
+  return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;');
+}
 
 export const VIEW_W = 1000;
 
@@ -20,7 +29,7 @@ export function svgOpen(aspect: number, extraClass = ''): string {
 const f = (n: number): string => n.toFixed(1);
 
 /** One shape as an SVG element string; `cls` is the rect class, `pathCls` the polyline class */
-export function shapeSvg(shape: SiteShape, aspect: number, cls: string, pathCls: string): string {
+export function shapeSvg(shape: OverlayShape, aspect: number, cls: string, pathCls: string): string {
   const h = viewHeight(aspect);
   if (shape.kind === 'rect') {
     return `<rect class="${cls}" x="${f(shape.x * VIEW_W)}" y="${f(shape.y * h)}" width="${f(shape.w * VIEW_W)}" height="${f(shape.h * h)}" rx="4"/>`;
@@ -34,7 +43,7 @@ export function shapeSvg(shape: SiteShape, aspect: number, cls: string, pathCls:
 }
 
 /** Centre of a shape in view units */
-export function shapeCentre(shape: SiteShape, aspect: number): [number, number] {
+export function shapeCentre(shape: OverlayShape, aspect: number): [number, number] {
   const h = viewHeight(aspect);
   if (shape.kind === 'rect') {
     return [(shape.x + shape.w / 2) * VIEW_W, (shape.y + shape.h / 2) * h];

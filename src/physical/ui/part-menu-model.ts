@@ -8,6 +8,7 @@
 import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import { affordanceOf, DISRUPTIVE_ACTIONS } from '@app/physical/plant-verb-rules';
+import type { MenuItem as PartMenuItem, MenuModel as PartMenuModel } from '@app/site3d/interaction/menu';
 import { actionCost, METER_LABELS, METER_TOOLS, type PlantAction } from './plant-actions';
 import { formatCost, toolAppliesTo, VERB_LABELS, verbsFor } from './plant-ui-helpers';
 import type { CloseupDef, CloseupRegion, SiteHotspot } from './site-types';
@@ -18,25 +19,8 @@ export type MenuCommand =
   | { type: 'look' }
   | { type: 'go'; view: 'inside' | 'outside' };
 
-export interface MenuItem {
-  id: string;
-  label: string;
-  /** Time, and the spares a swap uses, shown beside the name */
-  detail?: string;
-  disabled?: boolean;
-  /** The mode the part is in now (mode items only) */
-  checked?: boolean;
-  command?: MenuCommand;
-  /** A list of its own: the rest of the actions, the plugs and cables, or one of those */
-  children?: MenuItem[];
-  /** Asked once before the command runs */
-  confirm?: string;
-}
-
-export interface MenuModel {
-  title: string;
-  items: MenuItem[];
-}
+export type MenuItem = PartMenuItem<MenuCommand>;
+export type MenuModel = PartMenuModel<MenuCommand>;
 
 export interface MenuContext {
   plant: PhysicalPlantManager;

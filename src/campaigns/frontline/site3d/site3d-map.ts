@@ -5,7 +5,7 @@
  */
 
 import type { CloseupId } from '@app/physical/ui/site-types';
-import type { Vec3 } from './projection';
+import type { Vec3 } from '@app/site3d/interaction/projection';
 
 export type SiteMode3d = 'camp' | 'post';
 export type SceneView = 'inside' | 'outside' | 'forward';

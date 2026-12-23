@@ -1,11 +1,11 @@
 import { CLOSEUPS, hotspotsForView } from '@app/campaigns/frontline/site-hotspots';
-import { lookPose, viewProjection } from '@app/campaigns/frontline/site3d/camera';
 import { CONNECTIONS, connectionPieces, cordPieces, cordsLeft } from '@app/campaigns/frontline/site3d/connectors';
 import { closeupPose, type OutlinePoints, placeCloseup, placeSpots } from '@app/campaigns/frontline/site3d/overlay';
-import { type Area, areasOf, type Claim, grow } from '@app/campaigns/frontline/site3d/pick-areas';
-import { claimFor, claimOf } from '@app/campaigns/frontline/site3d/picker';
-import { type Point2, projectPoint } from '@app/campaigns/frontline/site3d/projection';
+import { claimFor, claimOf } from '@app/campaigns/frontline/site3d/pick-rules';
 import { cordKey, isMarked, partsOf, TARGETS } from '@app/campaigns/frontline/site3d/site3d-map';
+import { lookPose, viewProjection } from '@app/site3d/interaction/camera';
+import { type Area, areasOf, type Claim, grow } from '@app/site3d/interaction/pick-areas';
+import { type Point2, projectPoint } from '@app/site3d/interaction/projection';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 

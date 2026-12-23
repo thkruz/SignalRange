@@ -3,23 +3,25 @@
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Site3dStage.
  */
 
+import type { Pose } from '@app/site3d/interaction/camera';
+import { Outline, outlinePoints } from '@app/site3d/interaction/outline';
+import type { Area } from '@app/site3d/interaction/pick-areas';
+import { type Layer, Picker } from '@app/site3d/interaction/picker';
+import type { Vec3 } from '@app/site3d/interaction/projection';
+import type { SceneChange, StageScene } from '@app/site3d/interaction/stage';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import type { Pose } from './camera';
 import { CONNECTIONS, CORD_ITEMS, type CordPiece, connectionPieces, cordPieces, cordsByPlug, cordsLeft, trianglesOf } from './connectors';
 import { FaultView } from './faults';
 import HANGING from './hanging.json';
 import { HangingPlugs } from './hanging-plugs';
 import { doorSheet, markCorners } from './overlay';
-import type { Area } from './pick-areas';
-import { Picker } from './picker';
-import type { Vec3 } from './projection';
+import { PICK_RULES, type SitePiece } from './pick-rules';
 import { cordKey, type SiteMode3d } from './site3d-map';
 import type { SiteState } from './site3d-state';
 import { buildWorld, type SceneLayout, type World } from './world';
@@ -47,39 +49,6 @@ const CAMERA = {
 const OUTSIDE = 1.5;
 const INSIDE = 3.9;
 
-/** Outline points kept per object: enough for a tight outline from any side */
-const DIRECTIONS = 220;
-
-function outlinePoints(item: THREE.Object3D): Vec3[] {
-  const best = new Float64Array(DIRECTIONS).fill(Number.NEGATIVE_INFINITY);
-  const found: Vec3[] = new Array(DIRECTIONS);
-  const dirs = Array.from({ length: DIRECTIONS }, (_, i): Vec3 => {
-    const y = 1 - (2 * i + 1) / DIRECTIONS;
-    const a = i * 2.399963;
-    const r = Math.sqrt(1 - y * y);
-
-    return [Math.cos(a) * r, y, Math.sin(a) * r];
-  });
-  item.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) {
-      return;
-    }
-    const p = (o.geometry as THREE.BufferGeometry).getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-      for (let k = 0; k < DIRECTIONS; k++) {
-        const d = dirs[k][0] * x + dirs[k][1] * y + dirs[k][2] * z;
-        if (d > best[k]) {
-          best[k] = d;
-          found[k] = [x, y, z];
-        }
-      }
-    }
-  });
-
-  return [...new Set(found.filter(Boolean).map((p) => p.join()))].map((s) => s.split(',').map(Number) as unknown as Vec3);
-}
-
 /** Contact shading that leaves out nets, plants and clear sheets */
 class ContactShading extends GTAOPass {
   skip: THREE.Object3D[] = [];
@@ -93,42 +62,40 @@ class ContactShading extends GTAOPass {
   }
 }
 
-/** The highlight looks at the models only: snow, nets, dirt and damage on a thing do not change how it lights up */
-class Highlight extends OutlinePass {
-  faults: () => readonly THREE.Object3D[] = () => [];
-
-  override render(...args: Parameters<OutlinePass['render']>): void {
-    const shown = this.faults().filter((o) => o.visible);
-    for (const o of shown) o.visible = false;
-    super.render(...args);
-    for (const o of shown) o.visible = true;
-  }
-}
-
-/** A connection lit up on its own is drawn this much closer to the eye than the model it is part of, meters */
-const LIFT = 0.0015;
-
 const pointsIn = (g?: THREE.BufferGeometry): THREE.Vector3[] => (g ? trianglesOf(g).flat() : []);
 
-export class SiteScene {
+type Pieces = ReadonlyMap<string, THREE.BufferGeometry>;
+
+/** The pieces of one connection by model: a plug wins from its cord, and a cord from the model it is part of */
+const plugLayer = (connector: string, found: Pieces): Layer<SitePiece> => ({ above: 2, pieces: [...found].map(([item, geometry]) => ({ piece: { item, connector }, geometry })) });
+const cordLayer = (cords: readonly CordPiece[]): Layer<SitePiece> => ({
+  above: 1,
+  owned: true,
+  pieces: cords.map(({ item, geometry, plugs, things }) => ({ piece: { item, cord: { plugs, things } }, geometry })),
+});
+const doorLayer = (door: readonly Vec3[]): Layer<SitePiece> => ({
+  above: 0,
+  owned: true,
+  standing: true,
+  pieces: [{ piece: { item: 'door' }, geometry: new THREE.BufferGeometry().setFromPoints([0, 1, 2, 2, 1, 3].map((i) => new THREE.Vector3(...door[i]))) }],
+});
+
+export class SiteScene implements StageScene<SiteState> {
   readonly canvas: HTMLCanvasElement;
   private readonly renderer_: THREE.WebGLRenderer;
   private readonly camera_ = new THREE.PerspectiveCamera(50, 1.6, 0.04, 1500);
   private readonly composer_: EffectComposer;
   private readonly shading_: ContactShading;
-  private readonly outline_: Highlight;
+  private readonly outline_: Outline;
   private readonly lens_ = new ShaderPass(CAMERA);
   private readonly outlines_ = new Map<string, Vec3[]>();
   private readonly faults_: FaultView;
-  private readonly picker_: Picker;
-  private readonly connectors_ = new Map<string, THREE.Group>();
+  private readonly picker_: Picker<SitePiece>;
   private readonly hanging_: HangingPlugs;
   /** The pieces of every connection while its plug is in */
   private readonly pieces_ = new Map<string, Map<string, THREE.BufferGeometry>>();
   /** The cords in the shared wiring while every plug is in */
   private readonly cords_: CordPiece[];
-  private readonly unseen_ = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
-  private lit_: string[] = [];
   private size_ = [0, 0];
   private quality_ = 1;
 
@@ -145,16 +112,12 @@ export class SiteScene {
     this.shading_.skip = world_.skipOcclusion;
     this.shading_.updateGtaoMaterial({ radius: 0.4, distanceExponent: 1.3, thickness: 1, scale: 1.15, samples: 16 });
     this.shading_.blendIntensity = 0.95;
-    this.outline_ = new Highlight(new THREE.Vector2(4, 4), world_.scene, this.camera_);
-    this.outline_.visibleEdgeColor.set(0xffd866);
-    // Nothing shows through walls and ground: a cable behind the canvas would look like a line drawn across it
-    this.outline_.hiddenEdgeColor.set(0x000000);
-    Object.assign(this.outline_, { edgeStrength: 5, edgeGlow: 0.5, edgeThickness: 2, enabled: false });
+    this.outline_ = new Outline(world_.scene, this.camera_, { item: (key) => world_.items.get(key), also: (key) => this.cordItems_(key), ignore: () => this.faults_.added });
     for (const pass of [
       new RenderPass(world_.scene, this.camera_),
       this.shading_,
       new UnrealBloomPass(new THREE.Vector2(4, 4), 0.09, 0.5, 2.2),
-      this.outline_,
+      this.outline_.pass,
       new OutputPass(),
       this.lens_,
     ]) {
@@ -165,14 +128,17 @@ export class SiteScene {
     }
     this.hanging_ = new HangingPlugs(world_.items, HANGING[mode_]);
     this.faults_ = new FaultView(world_, mode_, (id, at) => this.hanging_.moved(id, at));
-    this.outline_.faults = () => this.faults_.added;
     for (const [key, connection] of Object.entries(CONNECTIONS)) {
       const corners = markCorners(mode_, key);
       if (corners.length > 0) this.pieces_.set(key, connectionPieces(connection, corners, world_.items));
     }
     this.cords_ = cordPieces((key) => markCorners(mode_, key), world_.items);
-    this.picker_ = new Picker(world_.scene, world_.items, world_.skipOcclusion, this.pieces_, this.cords_, mode_ === 'camp' ? doorSheet() : null);
-    this.addConnectors_(new Map([...this.pieces_, ...cordsByPlug(this.cords_)]));
+    this.picker_ = new Picker(world_.scene, world_.items, PICK_RULES, world_.skipOcclusion);
+    this.picker_.setLayer('cords', cordLayer(this.cords_));
+    for (const [key, found] of this.pieces_) this.picker_.setLayer(key, plugLayer(key, found));
+    if (mode_ === 'camp') this.picker_.setLayer('door', doorLayer(doorSheet()));
+    // Every connection as a thing of its own that only the highlight can see
+    for (const [key, found] of [...this.pieces_, ...cordsByPlug(this.cords_)]) this.shading_.skip.push(this.light_(key, found));
   }
 
   /** Null when this machine has no real 3D hardware (the painted site is used instead) */
@@ -205,65 +171,50 @@ export class SiteScene {
     }
   }
 
-  /** Every connection as a thing of its own that only the highlight can see */
-  private addConnectors_(pieces: ReadonlyMap<string, ReadonlyMap<string, THREE.BufferGeometry>>): void {
-    for (const [key, found] of pieces) {
-      const group = new THREE.Group();
-      group.visible = false;
-      group.userData.through = true;
-      this.fill_(group, found);
-      this.connectors_.set(key, group);
-      this.world_.scene.add(group);
-      this.shading_.skip.push(group);
-    }
+  private light_(key: string, found: Pieces): THREE.Group {
+    return this.outline_.setShapes(
+      key,
+      [...found].map(([item, geometry]) => ({ geometry, item: this.world_.items.get(item) }))
+    );
   }
 
-  private fill_(group: THREE.Group, found: ReadonlyMap<string, THREE.BufferGeometry>): void {
-    group.clear();
-    const box = new THREE.Box3();
-    for (const [item, geometry] of found) {
-      geometry.computeVertexNormals();
-      const mesh = new THREE.Mesh(geometry, this.unseen_);
-      mesh.userData.item = this.world_.items.get(item);
-      group.add(mesh);
-      box.expandByObject(mesh);
-    }
-    group.userData.middle = box.getCenter(new THREE.Vector3());
+  /** The cords of a plug that are models of their own */
+  private cordItems_(key: string): THREE.Object3D[] {
+    return Object.keys(CORD_ITEMS)
+      .filter((name) => CORD_ITEMS[name].plugs.some((plug) => cordKey(plug) === key))
+      .flatMap((name) => this.world_.items.get(name) ?? []);
   }
 
   /** Plugs that came out or went in since: what lights up and what can be picked goes with them */
   private movePlugs_(out: readonly string[]): void {
     const moved = this.hanging_.apply(out);
     for (const key of moved) {
-      const group = this.connectors_.get(key);
       const whole = this.pieces_.get(key);
-      if (!group || !whole) continue;
-      const before = group.children.map((c) => (c as THREE.Mesh).geometry);
+      if (!whole) continue;
+      const before = this.outline_.shapesOf(key);
       const plug = this.hanging_.pieces(key);
       const found = plug ? connectionPieces(CONNECTIONS[key], markCorners(this.mode_, key), this.world_.items) : whole;
       for (const [item, points] of plug ?? []) {
         found.set(item, new THREE.BufferGeometry().setFromPoints([...pointsIn(found.get(item)), ...points]));
       }
-      group.position.set(0, 0, 0);
-      this.fill_(group, found);
-      this.picker_.setConnector(key, found);
+      this.light_(key, found);
+      this.picker_.setLayer(key, plugLayer(key, found));
       for (const g of before) if (![...whole.values()].includes(g)) g.dispose();
     }
     if (moved.length > 0) {
       this.moveCords_(out);
-      this.highlight(this.lit_);
+      this.outline_.again();
     }
   }
 
   /** The cords in the shared wiring end at the plugs that are out, not at their sockets */
   private moveCords_(out: readonly string[]): void {
     const cords = cordsLeft(this.cords_, this.world_.items, new Map(out.map((id) => [id, this.hanging_.lead(id)])));
-    this.picker_.setCords(cords);
+    this.picker_.setLayer('cords', cordLayer(cords));
     for (const [key, found] of cordsByPlug(cords)) {
-      const group = this.connectors_.get(key);
-      if (!group) continue;
-      for (const c of group.children) (c as THREE.Mesh).geometry.dispose();
-      this.fill_(group, found);
+      if (!this.outline_.has(key)) continue;
+      for (const g of this.outline_.shapesOf(key)) g.dispose();
+      this.light_(key, found);
     }
   }
 
@@ -271,8 +222,7 @@ export class SiteScene {
     return this.outlines_.get(part) ?? [];
   }
 
-  /** What has to be done again: nothing, the picture, or also finding out what can be picked */
-  setState(state: SiteState): 'none' | 'picture' | 'things' {
+  setState(state: SiteState): SceneChange {
     this.movePlugs_(state.out);
     const changed = this.faults_.apply(state);
     if (changed === 'none' || changed === 'display') {
@@ -287,25 +237,8 @@ export class SiteScene {
     return 'things';
   }
 
-  highlight(parts: string[]): void {
-    this.lit_ = parts;
-    for (const group of this.connectors_.values()) group.visible = false;
-    this.outline_.selectedObjects = parts.flatMap((p): THREE.Object3D[] => {
-      const item = this.world_.items.get(p);
-      const cords = Object.keys(CORD_ITEMS)
-        .filter((name) => CORD_ITEMS[name].plugs.some((key) => cordKey(key) === p))
-        .flatMap((name) => this.world_.items.get(name) ?? [])
-        .filter((o) => o.visible);
-      const group = this.connectors_.get(p);
-      if (group) {
-        group.visible = true;
-
-        return [...cords, ...group.children.filter((c) => (c.userData.item as THREE.Object3D | undefined)?.visible)];
-      }
-
-      return item?.visible ? [...cords, item] : cords;
-    });
-    this.outline_.enabled = this.outline_.selectedObjects.length > 0;
+  highlight(parts: readonly string[]): void {
+    this.outline_.light(parts);
   }
 
   resize(width: number, height: number): void {
@@ -349,13 +282,7 @@ export class SiteScene {
     c.fov = pose.fov;
     c.aspect = this.size_[0] / this.size_[1];
     c.updateProjectionMatrix();
-    for (const group of this.connectors_.values()) {
-      if (group.visible)
-        group.position
-          .copy(c.position)
-          .sub(group.userData.middle as THREE.Vector3)
-          .setLength(LIFT);
-    }
+    this.outline_.follow(c);
     this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * within;
     this.world_.setTime(seconds);
     this.composer_.render();
@@ -373,7 +300,7 @@ export class SiteScene {
 
   /** Which of the targets asked for last is seen at a place on the picture (for checks) */
   seen(x: number, y: number): string | null {
-    return this.picker_.seen(x, y);
+    return this.picker_.seen(x, y)?.replace(cordKey(''), '') ?? null;
   }
 
   /** The object in front at a place on the picture (for checks) */

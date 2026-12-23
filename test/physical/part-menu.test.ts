@@ -28,13 +28,13 @@ import { EventBus } from '@app/events/event-bus';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { PartCloseupModal } from '@app/physical/ui/part-closeup-modal';
-import { PartMenu } from '@app/physical/ui/part-menu';
 import { buildPartMenu, buildSiteMenu, type MenuItem } from '@app/physical/ui/part-menu-model';
 import { actionHistory, runPlantAction } from '@app/physical/ui/plant-actions';
-import { FAULT_KINDS, validTargets } from '@app/physical/ui/plant-ui-helpers';
+import { FAULT_KINDS, validTargets, verbsFor } from '@app/physical/ui/plant-ui-helpers';
 import { ScenarioManager } from '@app/scenario-manager';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
+import { PartMenu } from '@app/site3d/interaction/menu';
 
 const start = (): PhysicalPlantManager => {
   PhysicalPlantService.destroy();
@@ -85,7 +85,22 @@ const ids = (items: MenuItem[]): string[] => items.map((i) => i.id);
 /** An item wherever it is in the menu */
 const deep = (items: MenuItem[], id: string): MenuItem | undefined => items.find((i) => i.id === id) ?? items.map((i) => deep(i.children ?? [], id)).find(Boolean);
 
+/** The faults in plain view, and the action offered only while they are there */
+const CLEARS: Record<string, string> = { snow: 'verb:clearSnow', net: 'verb:removeNet' };
+const without = (menus: unknown, id: string): unknown =>
+  JSON.parse(JSON.stringify(menus), (_, v) => (Array.isArray(v) ? v.filter((item) => !Array.isArray(item) || item[0] !== id) : v));
+
 describe('part menu items', () => {
+  it('offer clearing snow or a net only when there is some', () => {
+    const plant = start();
+    plant.goOutside();
+    const [healthy, dish] = [JSON.stringify(everyMenu(plant)), 'skylink-dish'];
+    expect(healthy).not.toMatch(/clearSnow|removeNet/u);
+    plant.injectFault({ id: 'x', target: dish, kind: 'snow' });
+    expect(verbsFor(plant, dish)).toContain('clearSnow');
+    expect(verbsFor(plant, dish)).not.toContain('removeNet');
+  });
+
   it('change with a fault only when it has a plug fully out, and then as if the player had pulled it', () => {
     let faults = 0;
     let out = 0;
@@ -102,7 +117,9 @@ describe('part menu items', () => {
           const faulted = everyMenu(plant);
           faults++;
           if (plant.getConnectorState(target)?.seated !== 'out') {
-            expect(faulted, `${def.kind} on ${target}`).toEqual(healthy);
+            const clears = CLEARS[def.kind];
+            if (clears && outside) expect(JSON.stringify(faulted), `${def.kind} on ${target}`).toContain(`"${clears}"`);
+            expect(clears ? without(faulted, clears) : faulted, `${def.kind} on ${target}`).toEqual(healthy);
             continue;
           }
           out++;

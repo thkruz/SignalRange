@@ -91,7 +91,19 @@ export abstract class BaseEquipment {
    * Update equipment state
    * called in game loop
    */
-  public abstract update(): void;
+  public abstract update(dtMs?: number): void;
+
+  private readonly onClock_ = (dtMs?: number): void => this.update(dtMs);
+
+  /** Steps this equipment with the simulation. */
+  protected followClock_(): void {
+    EventBus.getInstance().on(Events.UPDATE, this.onClock_);
+  }
+
+  /** The station that owns this equipment steps it from now on, in its own order. */
+  leaveClock(): void {
+    EventBus.getInstance().off(Events.UPDATE, this.onClock_);
+  }
 
   /**
    * Sync equipment state

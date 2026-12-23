@@ -30,6 +30,7 @@ import {
   type HpaMemory,
   type LnbMemory,
   type OmtMemory,
+  type ReceiveLine,
   type RfCableLosses,
   type RfCarrier,
   RfFrontEnd,
@@ -177,7 +178,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     (window as any).debugSignalPath = this.debugSignalPath.bind(this);
 
     // Register event handlers
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    this.followClock_();
     EventBus.getInstance().on(Events.SYNC, this.syncDomWithState.bind(this));
   }
 
@@ -222,14 +223,23 @@ export abstract class RFFrontEndCore extends BaseEquipment {
    */
   protected abstract createModules(): void;
 
+  /** Steps the front end on its own. In a ground station the chain steps the device between `beforeStep` and `afterStep`. */
   update(): void {
+    this.beforeStep();
+    this.device.update(this.deviceInput());
+    this.afterStep();
+  }
+
+  /** Brings the device up to date with what this simulation sets on it */
+  beforeStep(): void {
     this.device.cables = this.state_.cables ?? {};
     applyWarmupDuration(this.device);
     // The HPA has no supply of its own
     if (!this.device.buc.state.isPowered) this.device.hpa.state.isPowered = false;
+  }
 
-    this.device.update(this.deviceInput());
-
+  /** Lets the modules, the violation check and the alarms react to the step */
+  afterStep(): void {
     for (const module of [
       this.omtModule,
       this.bucModule,
@@ -276,8 +286,15 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     };
   }
 
+  /** What the receive modems on the IF output get */
+  receiveLine(): ReceiveLine {
+    return this.device.receiveLine();
+  }
+
   /** IF of the modems on air: those feeding the BUC, or those looped back to the receive IF */
   modemCarriers(isLoopback: boolean): IfSignal[] {
+    if (!plantPowers('modem')) return [];
+
     return this.transmitters.flatMap((tx) =>
       tx.state.modems
         .filter((modem) => modem.isTransmitting && !modem.isFaulted && !!modem.isLoopback === isLoopback && !tx.isModemInIntermittentDropout(modem))

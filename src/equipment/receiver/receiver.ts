@@ -3,22 +3,20 @@ import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { AntennaCore } from '@app/equipment/antenna';
 import { AlarmStatus, BaseEquipment } from '@app/equipment/base-equipment';
-import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
-import { FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
+import { FECType, IfSignal, MHz, ModulationType } from '@app/types';
 import {
   CARRIER_DETECT_CN_DB,
-  Demodulator,
-  type DemodulatorInput,
   type DemodulatorReading,
-  type DemodulatorTuning,
   type EquipmentContext,
-  type IfCarrier,
+  ReceiveModem,
+  type ReceiveModemEvent,
+  type ReceiveModemInput,
   TUNER_AGC_RANGE_DB,
 } from '@klgs/equipment';
 import type { DemodEqualizer } from '@rftk';
@@ -197,7 +195,7 @@ export class Receiver extends BaseEquipment {
 
     this.build(parentId);
 
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    this.followClock_();
     EventBus.getInstance().on(Events.SYNC, this.syncDomWithState.bind(this));
     EventBus.getInstance().once(Events.SYNC, this.initialSync.bind(this));
   }
@@ -229,24 +227,45 @@ export class Receiver extends BaseEquipment {
       };
     },
   };
-  /** The klgs demodulator behind each modem number, built when it is first read */
-  private readonly demodulators_ = new Map<number, Demodulator>();
+  /** The klgs modem behind each modem number, built when it is first read */
+  private readonly receiveModems_ = new Map<number, { device: ReceiveModem; modem: ReceiverModemState }>();
 
-  private demodulator_(modemNumber: number): Demodulator {
-    let demodulator = this.demodulators_.get(modemNumber);
-    if (!demodulator) {
-      const receiver = this;
-      demodulator = new Demodulator(this.klgsContext_, {
-        get id() {
-          return `${receiver.state.server_id}:${modemNumber}`;
-        },
-        get equalizer() {
-          return receiver.state.equalizer;
-        },
-      });
-      this.demodulators_.set(modemNumber, demodulator);
+  /** The klgs modem working on this state object. Apply and sync replace the object; the lock carries on. */
+  private receiveModem_(modem: ReceiverModemState): ReceiveModem {
+    const known = this.receiveModems_.get(modem.modemNumber);
+    if (known) {
+      known.modem = modem;
+      return known.device;
     }
-    return demodulator;
+
+    const receiver = this;
+    const config = {
+      get id() {
+        return `${receiver.state.server_id}:${modem.modemNumber}`;
+      },
+      get equalizer() {
+        return receiver.state.equalizer;
+      },
+    };
+    const entry = { modem } as { device: ReceiveModem; modem: ReceiverModemState };
+    entry.device = new ReceiveModem(this.klgsContext_, config, {
+      get isPowered() {
+        return entry.modem.isPowered;
+      },
+      get isAfcEnabled() {
+        return entry.modem.isAfcEnabled ?? false;
+      },
+      get tuning() {
+        const { frequency, bandwidth, modulation, fec } = entry.modem;
+        return { centerHz: frequency * 1e6, bandwidthHz: bandwidth * 1e6, modulation, fec };
+      },
+      // Only automatic frequency control writes here, and it moves the frequency alone
+      set tuning({ centerHz }) {
+        entry.modem.frequency = (centerHz / 1e6) as MHz;
+      },
+    });
+    this.receiveModems_.set(modem.modemNumber, entry);
+    return entry.device;
   }
 
   static getDefaultState(): ReceiverState {
@@ -274,48 +293,34 @@ export class Receiver extends BaseEquipment {
     };
   }
 
-  private readonly reportedLocks_ = new Map<number, boolean>();
-
   /** The modem's power switch AND the physical plant's supply (read time only; the switch state is never rewritten) */
   private modemLive_(modem: { isPowered: boolean }): boolean {
     return modem.isPowered && plantPowers('modem');
   }
 
   update(): void {
-    this.updateAfc_();
-    // Run every powered modem's lock tracker each step, so acquisition time
-    // accrues whether or not anything is looking at that modem
-    for (const modem of this.state.modems) {
-      const locked = this.modemLive_(modem) && this.getSignalsInBandwidth(modem).hasLock;
-      const previous = this.reportedLocks_.get(modem.modemNumber);
-      this.reportedLocks_.set(modem.modemNumber, locked);
-      if (previous !== undefined && previous !== locked) {
-        this.emit(locked ? Events.RX_SIGNAL_FOUND : Events.RX_SIGNAL_LOST, { uuid: this.uuid, modem: modem.modemNumber });
-      }
-      // A dead modem forgets its lock, also without a front end
-      if (!this.modemLive_(modem)) this.getLockTransition(modem);
-    }
-    this.checkForAlarms_();
-    this.syncDomWithState();
+    // Run every modem each step, so acquisition time accrues whether or not anything is looking at it
+    const input = this.modemInput_();
+    this.receiveModems.forEach((modem, index) => {
+      const event = modem.update(input);
+      if (event) this.onReceiveModemEvent(index, event);
+    });
+    this.afterStep();
   }
 
-  /**
-   * Automatic frequency control: slew each AFC-enabled modem toward the
-   * carrier it is receiving. Only acts when a carrier is present; opt-in per
-   * modem via isAfcEnabled (absent on all legacy configs).
-   */
-  private updateAfc_(): void {
-    for (const modem of this.state.modems) {
-      if (!modem.isAfcEnabled || !this.modemLive_(modem)) continue;
+  /** The klgs receive modems, in the order of `state.modems` */
+  get receiveModems(): ReceiveModem[] {
+    return this.state.modems.map((modem) => this.receiveModem_(modem));
+  }
 
-      const reading = this.readModem_(modem);
-      const stepHz = reading ? Demodulator.afcStepHz(reading) : 0;
-      if (stepHz === 0) continue;
+  /** Reports a lock that changed in a step. `index` is the modem's place in `receiveModems`. */
+  onReceiveModemEvent(index: number, event: ReceiveModemEvent): void {
+    this.emit(event === 'locked' ? Events.RX_SIGNAL_FOUND : Events.RX_SIGNAL_LOST, { uuid: this.uuid, modem: this.state.modems[index].modemNumber });
+  }
 
-      modem.frequency = (modem.frequency + stepHz / 1e6) as MHz;
-      // AFC tracking is not a retune: carry the lock history along
-      this.demodulator_(modem.modemNumber).followTuning(Receiver.tuning_(modem));
-    }
+  afterStep(): void {
+    this.checkForAlarms_();
+    this.syncDomWithState();
   }
 
   public handleAfcToggle(modemNumber: number, isEnabled: boolean): void {
@@ -759,33 +764,14 @@ export class Receiver extends BaseEquipment {
     };
   }
 
-  /** The klgs demodulator's reading for a modem, or null without a front end */
-  private readModem_(modem: ReceiverModemState): DemodulatorReading | null {
-    const rf = this.rfFrontEnd_;
-    if (!rf) return null;
-
-    const spm = rf.couplerModule.signalPathManager;
-    const totalGain = spm.getTotalRxGain();
-    const filter = rf.filterModule?.state;
-    const notch = rf.notchFilterModule?.state;
-    const input: DemodulatorInput = {
-      isPowered: this.modemLive_(modem),
-      carriers: (rf.agcModule.outputSignals ?? []) as readonly IfCarrier[],
-      noiseDbm: (bandwidthHz) => spm.getNoiseFloorAt(TapPoint.RX_IF, bandwidthHz as Hertz).noiseFloorNoGain + totalGain,
-      driveTargetDbm: rf.agcModule.state.targetLevel,
-      filter: filter && {
-        centerHz: filter.centerFrequency === undefined ? undefined : filter.centerFrequency * 1e6,
-        bandwidthHz: filter.bandwidth * 1e6,
-        order: filter.order,
-      },
-      notches: notch?.isPowered ? notch.notches.filter((n) => n.enabled) : [],
-    };
-
-    return this.demodulator_(modem.modemNumber).update(input, Receiver.tuning_(modem));
+  /** What reaches every modem now. No line without a front end. */
+  private modemInput_(): ReceiveModemInput {
+    return { hasSupply: plantPowers('modem'), line: this.rfFrontEnd_?.receiveLine() ?? null };
   }
 
-  private static tuning_(modem: ReceiverModemState): DemodulatorTuning {
-    return { centerHz: modem.frequency * 1e6, bandwidthHz: modem.bandwidth * 1e6, modulation: modem.modulation, fec: modem.fec };
+  /** The klgs modem's reading, or null without a front end */
+  private readModem_(modem: ReceiverModemState): DemodulatorReading | null {
+    return this.receiveModem_(modem).read(this.modemInput_());
   }
 
   /** A carrier below this C/N in its own bandwidth is not a carrier to the modem (dB; the antenna's carriage floor too, 19.4) */
@@ -801,7 +787,7 @@ export class Receiver extends BaseEquipment {
    * first to advance the tracker to now.
    */
   public getLockTransition(modem: ReceiverModemState): ModemLockTransition | null {
-    const history = this.demodulators_.get(modem.modemNumber)?.lockHistory(this.modemLive_(modem), Receiver.tuning_(modem));
+    const history = this.receiveModem_(modem).lockHistory(plantPowers('modem'));
 
     return history ? { hadLock: true, lockLostAtMs: history.lostAtMs, lastSignalId: history.signalId } : null;
   }

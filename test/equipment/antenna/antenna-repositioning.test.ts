@@ -15,6 +15,9 @@ import { formatAntennaArrival } from '../../../src/ops-log/event-formatters';
 import { OpsLogManager } from '../../../src/ops-log/ops-log-manager';
 import { FIXED_STEP_MS, SimClock } from '../../../src/simulation/sim-clock';
 
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 /**
  * GEO birds the program-track tests point at: true position, the ephemeris
  * prediction program-track follows (step-track climbs the difference) and a

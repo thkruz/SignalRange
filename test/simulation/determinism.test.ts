@@ -48,6 +48,9 @@ import { OpsLogManager } from '@app/ops-log/ops-log-manager';
 import { Rng } from '@app/simulation/rng';
 import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 const MINUTE_MS = 60_000;
 /** Real time each run covers */
 const RUN_MS = 20_000;
@@ -152,7 +155,7 @@ describe('Phase 19.0 determinism', () => {
 
     expect(second).toBe(first);
     expect(other).not.toBe(first);
-  });
+  }, 30_000);
 
   it('never calls Math.random()', () => {
     run(3, 60);

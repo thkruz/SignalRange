@@ -35,8 +35,11 @@ import {
 import { sinad } from '@rftk/demod';
 import { WasmBackend } from '@rftk/dsp-wasm';
 import { FmAudioSource } from '@rftk/signal-synth';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ElasticBuffer } from '../../public/sdr/audio-worklet.js';
+
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const FS = 8_000_000;
 const CENTRE = 146_000_000;

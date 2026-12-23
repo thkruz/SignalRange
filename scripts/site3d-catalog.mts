@@ -1,0 +1,74 @@
+/**
+ * Makes src/site3d/catalog/parts-catalog.json from the model files. Run it again when a model changes:
+ *   npx tsx scripts/site3d-catalog.mts [--models <folder with models/ and props/>]
+ *
+ * A tag of a model is a port when its `kind` names a connector, or when a cable of connections.json ends at it. The
+ * second rule finds the few whose kind is a word for something else, such as the electrical panel or a network card.
+ * Two tags with one label cannot be told apart by a cable, so the first is the port, as in the art scripts.
+ */
+import { readdirSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import type { PartsCatalog, PartType, Vec3 } from '../src/site3d/layout/site-layout';
+import { artConnections, artLayout, boxOf, MODELS, readJson } from './site3d-art.mts';
+
+const OUT = 'src/site3d/catalog/parts-catalog.json';
+const CONNECTOR =
+  /\b(?:sockets?|jack|inlet|outlets?|connector|flange|D-sub|RJ-45|terminal block|plug|SFP cage|pin header|ground stud|threaded stud|bus bar|10-32 thread|M5 screw|USB cable|bulkhead panel)\b/iu;
+
+interface ModelFile {
+  title: string;
+  size: Vec3;
+  tags: { label: string; kind: string; pos: Vec3; dir: Vec3 }[];
+}
+
+const meters = (mm: number): number => Number((mm / 1000).toFixed(5));
+const each = (v: Vec3, f: (n: number) => number): Vec3 => [f(v[0]), f(v[1]), f(v[2])];
+const layout = artLayout();
+const { links, outside } = artConnections();
+
+const used = new Set<string>();
+for (const end of links.flatMap(([from, to]) => [from, to])) {
+  const colon = end.indexOf(':');
+  if (colon < 0) continue;
+  const part = end.slice(0, colon);
+  used.add(`${part.startsWith('@') ? outside[part.slice(1)][2] : part.split('.')[0]}:${end.slice(colon + 1)}`);
+}
+const racked = new Set([...layout.units, ...layout.neighbors.flatMap((n) => n.units)].map(([id]) => id));
+const files = (folder: string, ext: string): string[] =>
+  readdirSync(join(MODELS, folder))
+    .filter((f) => f.endsWith(ext))
+    .map((f) => basename(f, ext))
+    .sort();
+
+const catalog: Record<string, PartType> = {};
+const repeated: string[] = [];
+const byCableOnly: string[] = [];
+for (const model of files('models', '.json')) {
+  const { title, size, tags } = readJson<ModelFile>(join(MODELS, `models/${model}.json`));
+  const ports = new Map<string, PartType['ports'][number]>();
+  for (const { label, kind, pos, dir } of tags) {
+    const isUsed = used.has(`${model}:${label}`);
+    if (!CONNECTOR.test(kind) && !isUsed) continue;
+    if (!CONNECTOR.test(kind)) byCableOnly.push(`${model}:${label} (${kind})`);
+    if (ports.has(label)) repeated.push(`${model}:${label}`);
+    else ports.set(label, { label, at: each(pos, meters), out: each(dir, (n) => n + 0) });
+  }
+  catalog[model] = { model, title, size: each(size, meters), ...(racked.has(model) ? { rackUnits: layout.heights[model] ?? 1 } : {}), ports: [...ports.values()] };
+}
+for (const model of files('props', '.glb')) {
+  if (catalog[model]) throw new Error(`${model} is both a model and a prop`);
+  const { min, max } = boxOf(join(MODELS, `props/${model}.glb`));
+  const words = model.replace(/-([ab])$/u, '').replaceAll('-', ' ');
+  catalog[model] = { model, title: words[0].toUpperCase() + words.slice(1), size: each([max.x - min.x, max.y - min.y, max.z - min.z], (m) => Number(m.toFixed(5))), ports: [] };
+}
+
+const line = ({ ports, ...part }: PartType): string =>
+  `${JSON.stringify(part).slice(0, -1)},"ports":[${ports.map((p) => `\n    ${JSON.stringify(p)}`).join(',')}${ports.length ? '\n  ' : ''}]}`;
+const made: PartsCatalog = catalog;
+writeFileSync(OUT, `{\n${Object.entries(made).map(([id, part]) => `  ${JSON.stringify(id)}: ${line(part)}`).join(',\n')}\n}\n`);
+
+const all = Object.values(made);
+console.log(`${OUT}: ${all.length} models, ${all.filter((p) => p.rackUnits).length} for racks, ${all.reduce((n, p) => n + p.ports.length, 0)} ports`);
+console.log(`Ports only because a cable ends there: ${byCableOnly.join(', ')}`);
+console.log(`Second tag of the same label, left out: ${repeated.join(', ')}`);
+for (const { model, size, rackUnits } of all) if (rackUnits && Math.abs(size[1] - rackUnits * 0.04445) > 0.002) console.log(`${model}: ${size[1]} m is not ${rackUnits} rack units`);

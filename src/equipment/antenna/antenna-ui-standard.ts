@@ -244,8 +244,8 @@ export class AntennaUIStandard extends AntennaCore {
 
     qs('.status-indicator.auto-track').classList.toggle('fault', this.state.isAutoTrackSwitchUp && !this.state.isAutoTrackEnabled);
 
-    // Update skew knob
-    this.polarizationKnob_.sync(this.state.polarization);
+    // The skew knob shows the command too: the feed takes time to turn there
+    this.polarizationKnob_.sync(this.state.targetPolarization);
     // The knobs show the command, the readouts where the dish is
     this.azKnob_.sync(azControlValueDeg(this.config, this.state.targetAzimuth, this.azKnob_.getValue()));
     this.elKnob_.sync(this.state.targetElevation);

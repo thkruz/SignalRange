@@ -195,7 +195,11 @@ describe('AntennaUIModern', () => {
       polSlider.value = '25';
       polSlider.dispatchEvent(new Event('input'));
 
-      expect(antenna.state.polarization).toBe(25);
+      expect(antenna.state.targetPolarization).toBe(25);
+      expect(antenna.state.polarization).toBe(0);
+      // The slider stays where the hand put it while the feed turns there
+      antenna.syncDomWithState();
+      expect(polSlider.value).toBe('25');
     });
   });
 
@@ -293,14 +297,19 @@ describe('AntennaUIModern', () => {
       const antenna = new AntennaUIModern('test-parent');
       antenna.state.hasFault = true;
       antenna.state.faultMessage = 'Azimuth 600.0° exceeds limit [-180°, 540°]';
+      // The bar changes at most once a second, and the constructor has just drawn it
+      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1500);
       antenna.syncDomWithState();
+      now.mockRestore();
 
-      expect(document.querySelector('.bottom-status-bar')?.textContent).toContain('exceeds limit');
+      // jsdom does not turn innerText into textContent
+      expect(document.querySelector<HTMLElement>('.bottom-status-bar')?.innerText).toContain('exceeds limit');
     });
 
     it('should update polarization slider and value display', () => {
       const antenna = new AntennaUIModern('test-parent');
       antenna.state.polarization = -45 as Degrees;
+      antenna.state.targetPolarization = -45 as Degrees;
       antenna.syncDomWithState();
 
       const polSlider = document.querySelector('#pol-slider') as HTMLInputElement;

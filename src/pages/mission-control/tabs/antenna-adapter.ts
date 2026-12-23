@@ -175,13 +175,13 @@ export class AntennaAdapter {
       }
     }
 
-    // Update polarization
+    // The polarization slider shows the command too, and its readout where the feed is
+    const polSlider = this.domCache_.get('polSlider') as HTMLInputElement | null;
+    if (polSlider && state.targetPolarization !== undefined) {
+      polSlider.value = state.targetPolarization.toString();
+    }
     if (state.polarization !== undefined) {
-      const slider = this.domCache_.get('polSlider') as HTMLInputElement;
       const display = this.domCache_.get('polValue');
-      if (slider) {
-        slider.value = state.polarization.toString();
-      }
       if (display) {
         display.textContent = `${state.polarization.toFixed(1)}°`;
       }

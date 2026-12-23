@@ -464,7 +464,9 @@ describe('AntennaCore', () => {
       antenna.state.isPowered = true;
       antenna.handlePolarizationChange(30);
 
-      expect(antenna.state.polarization).toBe(30);
+      // The feed turns there: it is not there at once
+      expect(antenna.state.targetPolarization).toBe(30);
+      expect(antenna.state.polarization).toBe(0);
     });
 
     it('should not update polarization when not powered', () => {
@@ -774,21 +776,22 @@ describe('AntennaCore', () => {
     it('should adjust polarization by delta', () => {
       antenna.adjustPolarization(15);
 
-      expect(antenna.state.polarization).toBe(15);
+      expect(antenna.state.targetPolarization).toBe(15);
+      expect(antenna.state.polarization).toBe(0);
     });
 
     it('should clamp polarization to maximum 90', () => {
-      antenna.state.polarization = 85 as Degrees;
+      antenna.state.targetPolarization = 85 as Degrees;
       antenna.adjustPolarization(10);
 
-      expect(antenna.state.polarization).toBe(90);
+      expect(antenna.state.targetPolarization).toBe(90);
     });
 
     it('should clamp polarization to minimum -90', () => {
-      antenna.state.polarization = -85 as Degrees;
+      antenna.state.targetPolarization = -85 as Degrees;
       antenna.adjustPolarization(-10);
 
-      expect(antenna.state.polarization).toBe(-90);
+      expect(antenna.state.targetPolarization).toBe(-90);
     });
   });
 
@@ -2578,7 +2581,8 @@ describe('AntennaCore', () => {
 
       antenna.applyChanges();
 
-      expect(antenna.state.targetAzimuth).toBe(200);
+      // 200 degrees the short way round from 0: a continuous mount has no cable wrap
+      expect(antenna.state.targetAzimuth).toBe(-160);
       expect(antenna.state.targetElevation).toBe(50);
       expect(antenna.state.targetPolarization).toBe(25);
       expect(antenna.state.beaconFrequencyHz).toBe(4100000000);

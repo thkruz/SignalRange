@@ -185,7 +185,7 @@ export class AntennaUIModern extends AntennaCore {
     (this.domCache['loopbackSwitch'] as HTMLInputElement).checked = this.state.isLoopback;
     (this.domCache['autotrackSwitch'] as HTMLInputElement).checked = this.state.isAutoTrackSwitchUp;
 
-    // The az/el sliders show the command, the readouts where the dish is
+    // The sliders show the command, the readouts where the dish and its feed are
     const azSlider = this.domCache['azSlider'] as HTMLInputElement;
     const elSlider = this.domCache['elSlider'] as HTMLInputElement;
     azSlider.value = azControlValueDeg(this.config, this.state.targetAzimuth, parseFloat(azSlider.value)).toString();
@@ -195,7 +195,7 @@ export class AntennaUIModern extends AntennaCore {
     this.domCache['azValue'].textContent = this.state.azimuth.toFixed(1);
     elSlider.value = this.state.targetElevation.toString();
     this.domCache['elValue'].textContent = this.state.elevation.toFixed(1);
-    (this.domCache['polSlider'] as HTMLInputElement).value = this.state.polarization.toString();
+    (this.domCache['polSlider'] as HTMLInputElement).value = this.state.targetPolarization.toString();
     this.domCache['polValue'].textContent = this.state.polarization.toFixed(1);
 
     // Update switch statuses

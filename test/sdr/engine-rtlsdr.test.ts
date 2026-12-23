@@ -197,6 +197,25 @@ describe('SdrEngine with the simulated RTL-SDR Blog V3', () => {
     expect(r.engine.simulated).toBe(false);
   });
 
+  it("measures a mission's channel with the sound off, and the sandbox's only for its audio", async () => {
+    const r = rig(null);
+    const settings = { tunedHz: 146.55e6, mode: 'FM', filterHz: 15_000, view: { centerHz: 146.55e6, spanHz: 1e5 }, volume: 5, squelch: 0 };
+    await runSim(r);
+    r.engine.follow(settings, 0);
+    expect(r.engine.diagnostics().vfo).toMatchObject({ enabled: false });
+    r.engine.dispose();
+
+    const m = rig(null);
+    const p = m.engine.startSimulated(7, programme, { centerFrequencyHz: 146.3e6 }, undefined, false, { stations: [] });
+    await m.settle();
+    m.dspW.emit({ type: 'ready', variant: 'wasm-simd' });
+    await p;
+    m.engine.follow(settings, 0);
+    expect(m.engine.diagnostics().vfo).toMatchObject({ enabled: true, muted: true });
+    m.engine.stopAudio();
+    expect(m.engine.diagnostics().vfo).toMatchObject({ enabled: true, muted: true });
+  });
+
   it('does not wait for a USB device to come back when the simulated radio fails', async () => {
     const r = rig(TUNER_3);
     await runSim(r);

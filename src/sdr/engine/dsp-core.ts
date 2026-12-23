@@ -224,13 +224,17 @@ export class DspCore {
     };
   }
 
-  stopAudio(): void {
+  private flushAudio_(): void {
     if (this.audioFlowing_) {
       const m: AudioMessage = { type: 'flush' };
       this.out_.audio(m, []);
     }
     this.audioFlowing_ = false;
     this.audioBreak_ = true;
+  }
+
+  stopAudio(): void {
+    this.flushAudio_();
     this.squelch_.reset();
   }
 
@@ -472,10 +476,14 @@ export class DspCore {
           blockMs: (samples / this.sampleRateHz_) * 1000,
           afterBreak: this.audioBreak_,
         };
-        this.out_.audio(msg, [copy.buffer]);
-        this.audioSamplesSent_ += copy.length;
-        this.audioBreak_ = false;
-        this.audioFlowing_ = true;
+        if (this.vfo_?.muted) {
+          this.flushAudio_();
+        } else {
+          this.out_.audio(msg, [copy.buffer]);
+          this.audioSamplesSent_ += copy.length;
+          this.audioBreak_ = false;
+          this.audioFlowing_ = true;
+        }
       }
     }
     this.out_.ack(m.seq);

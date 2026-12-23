@@ -17,7 +17,7 @@
 import type { DemodMode } from '@rftk/demod';
 import type { BiasTeeForcedOff, BiasTeeObserved } from './bias-tee';
 import type { ProgrammeTracks } from './sim/sim-programme';
-import type { VirtualTransmitter } from './sim/sim-scene';
+import type { SimRadioScene, VirtualTransmitter } from './sim/sim-scene';
 
 export type EngineSourceKind = 'hackrf' | 'rtlsdr' | 'test-signal';
 
@@ -56,7 +56,7 @@ export interface EngineConfig {
    * RTL-SDR only: run the simulated RTL-SDR Blog V3 (virtual stations through the rftk front-end model, cu8 bytes on
    * this computer's clock) instead of opening a radio. The programme audio comes first with `sim-programme`.
    */
-  simulated?: { seed: number };
+  simulated?: { seed: number /** Stations on the air; absent = the sandbox scene. */; scene?: SimRadioScene };
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -250,6 +250,8 @@ export interface VfoSettings {
   bandwidthHz: number | null;
   /** False silences the channel and stops its processing. */
   enabled: boolean;
+  /** The channel is demodulated and measured but its audio goes nowhere (a mission reads the receiver with the sound off). */
+  muted?: boolean;
   /** Squelch slider position, 0 to 10: dB above the channel noise is 2 per step; 0 or absent is off (always open). */
   squelch?: number;
 }

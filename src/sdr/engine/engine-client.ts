@@ -55,6 +55,7 @@ import {
   SDR_USB_FILTERS,
 } from './radio-kinds';
 import type { ProgrammeTracks } from './sim/sim-programme';
+import type { SimRadioScene } from './sim/sim-scene';
 
 /** A zoom spectrum older than this is not drawn (the receiver stopped or moved). */
 const ZOOM_STALE_MS = 500;
@@ -372,7 +373,7 @@ export class SdrEngine implements MeasuredSource {
       frequencyHz: s.tunedHz,
       mode,
       bandwidthHz: mode !== 'wfm' && Number.isFinite(s.filterHz) && s.filterHz > 0 ? s.filterHz : null,
-      enabled: this.audioWanted_ && this.audio_ !== null,
+      ...this.channelSwitches_(),
       ...(s.squelch ? { squelch: s.squelch } : {}),
     };
     this.sendVfo_();
@@ -506,7 +507,8 @@ export class SdrEngine implements MeasuredSource {
     programme: { samples: Float32Array; audioRateHz: number },
     over: Partial<EngineConfig> = {},
     view?: { centerHz: number; spanHz: number },
-    openAudio = true
+    openAudio = true,
+    scene?: SimRadioScene
   ): Promise<void> {
     if (this.state_ === 'starting' || this.state_ === 'stopping') {
       return;
@@ -516,7 +518,7 @@ export class SdrEngine implements MeasuredSource {
       this.simProgrammeSentTo_ = null;
     }
     this.picked_ = null;
-    await this.start_('rtlsdr', { ...over, simulated: { seed } }, view, true, openAudio);
+    await this.start_('rtlsdr', { ...over, simulated: { seed, ...(scene ? { scene } : {}) } }, view, true, openAudio);
   }
 
   /** True while the configured source is the simulated RTL-SDR rather than a radio on USB. */
@@ -648,6 +650,13 @@ export class SdrEngine implements MeasuredSource {
     }
   }
 
+  /** Whether the channel runs and is heard. A mission's scene is measured with the sound off too; elsewhere the channel runs for its audio only. */
+  private channelSwitches_(): Pick<VfoSettings, 'enabled' | 'muted'> {
+    const heard = this.audioWanted_ && this.audio_ !== null;
+
+    return this.config_.simulated?.scene ? { enabled: true, muted: !heard } : { enabled: heard };
+  }
+
   /** Opens the sound card (first call, from a user gesture) and lets the receiver be heard. */
   async startAudio(): Promise<boolean> {
     this.audioWanted_ = true;
@@ -670,7 +679,7 @@ export class SdrEngine implements MeasuredSource {
     }
     const ok = this.audio_ ? await this.audio_.resume().catch(() => false) : false;
     if (this.vfo_) {
-      this.vfo_ = { ...this.vfo_, enabled: this.audioWanted_ && this.audio_ !== null };
+      this.vfo_ = { ...this.vfo_, ...this.channelSwitches_() };
     }
     this.sendVfo_();
     this.changed_();
@@ -682,7 +691,7 @@ export class SdrEngine implements MeasuredSource {
   stopAudio(): void {
     this.audioWanted_ = false;
     if (this.vfo_) {
-      this.vfo_ = { ...this.vfo_, enabled: false };
+      this.vfo_ = { ...this.vfo_, ...this.channelSwitches_() };
     }
     this.sendVfo_();
     this.changed_();

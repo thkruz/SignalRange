@@ -62,6 +62,7 @@ import { FieldTabPolicy } from '@app/physical/field-tab-policy';
 import type { PlantConfig } from '@app/physical/physical-plant-types';
 import { SandboxLoadoutService } from '@app/sandbox/sandbox-loadout';
 import { sandboxData } from '@app/scenarios/sandbox';
+import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
 import { Rng, resolveScenarioSeed } from '@app/simulation/rng';
 import type { ConstellationRef } from '@app/simulation/satellite-registry';
 import type { Degrees } from 'ootk';
@@ -104,8 +105,11 @@ export interface SimulationSettings {
    * started by itself when no radio is running. `seed` fixes the stations' offsets and level wobble. Absent = none.
    * `antennaModel`: the bench's antenna, feed line and connections set each station's level (rf/station-antenna-term.ts),
    * and a real radio's samples are attenuated by the bench's non-directional loss against the default bench. Absent = off.
+   * `scene`: a mission's own radio scene. The engine is then the station's receiver: reception, captions and objectives follow
+   * what it measures (ham/engine-reading.ts). A station that carries an authored emitter uses the same frequency. Absent = the
+   * sandbox's stations, and the station's own reception model.
    */
-  hamSimulatedRadio?: { seed: number; antennaModel?: boolean };
+  hamSimulatedRadio?: { seed: number; antennaModel?: boolean; scene?: SimRadioScene };
   /**
    * Engineering tab ids (e.g. 'rx-analysis', 'dashboard') a 'field' station may
    * show without the trainer unlock. Absent: the Site tab and plugin tabs only.

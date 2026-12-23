@@ -257,6 +257,8 @@ describe('the overlay of a still camera', () => {
     const away = lookPose([50, 1, 50], [0, 0.4, 1], 0.6, 1.6);
     const view = { mode: 'camp' as const, pose: away, aspect: 1.6 };
     expect(placeCloseup(CLOSEUPS.router, { ...view, parts: partsWith({}, away) }).regions).toEqual([]);
+    const cord = placeCloseup(CLOSEUPS.router, { ...view, parts: partsWith({ [cordKey('router:dc')]: [0.7, 0.5] }, away) }).regions;
+    expect(cord.map((r) => r.target)).toEqual(['router:dc']);
     const dish = CLOSEUPS.lnb;
     expect(placeCloseup(dish, { ...view, parts: partsWith({ 'vsat-feed': [0.5, 0.5] }, away) }).regions.map((r) => r.label)).toEqual(['Feed flange']);
     const spots = placeSpots(hotspotsForView('inside'), { ...view, parts: partsWith({}, away) });

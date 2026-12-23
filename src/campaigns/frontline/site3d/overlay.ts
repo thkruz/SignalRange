@@ -218,6 +218,9 @@ function placeAll(view: OverlayView, keys: ReadonlyArray<string | null>, passing
     const anchor = at.find((p) => inFrame(p)) ?? (areas ? undefined : at[0]);
     if (anchor) {
       placed.set(key, { shape: shapeOf(joined([anchor, anchor], cord?.outline ?? []), anchor), anchor });
+    } else if (cord) {
+      // The plug is out of the picture, its cord is not
+      placed.set(key, { shape: shapeOf(cord.outline, cord.anchor), anchor: cord.anchor });
     }
   }
   for (const key of others) {

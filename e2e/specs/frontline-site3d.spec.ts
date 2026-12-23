@@ -149,15 +149,24 @@ test.describe('Campaign 6 site in 3D', () => {
     await page.locator('#site-stage [data-hotspot="site-in-router"]').focus();
     await page.keyboard.press('Enter');
     await cameraStill(page);
-    const areaOf = (id: string): Promise<number> => page.locator(`#pcu-overlay [data-sel="${id}"] .pp-region-box`).evaluate((el) => el.getBoundingClientRect().width);
+    // What a click on the dot of a target reaches
+    const atDot = (id: string): Promise<string | null | undefined> =>
+      page.locator(`#pcu-overlay [data-sel="${id}"] .pp-marker`).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+
+        return document
+          .elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          ?.closest('[data-sel]')
+          ?.getAttribute('data-sel');
+      });
     const device = (): Promise<number> => page.locator('#pcu-overlay [data-sel="cu-router"] .pp-region-box').evaluate((el) => el.getBoundingClientRect().x);
-    expect(await areaOf('cu-router-dc')).toBeLessThan(1);
+    expect(await atDot('cu-router-dc')).toBe('cu-router');
     const wide = await device();
     // The keyboard still reaches it, and the camera goes to where it is seen
     await page.locator('#pcu-overlay [data-sel="cu-router-dc"]').focus();
     await page.keyboard.press('Enter');
     await cameraStill(page);
-    expect(await areaOf('cu-router-dc')).toBeGreaterThan(20);
+    expect((await visiblePoints(page, '#pcu-stage')).map((p) => p.key)).toContain('router:dc');
     const near = await device();
     expect(Math.abs(near - wide)).toBeGreaterThan(20);
     // The second plug is in the picture now: nothing moves

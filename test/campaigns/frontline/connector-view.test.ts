@@ -121,6 +121,26 @@ describe('what the picture may show', () => {
     expect(reportedCondition(plant, 'skylink-cable:router', before)).toEqual(CLEAN);
   });
 
+  it('shows a plug the player pulled as out, with whatever is on its contacts', () => {
+    for (const id of CONNECTORS) {
+      const plant = start();
+      runPlantAction(plant, { kind: 'verb', verb: 'unplug' }, { target: id, label: id, scope: new Set([id]) });
+      const clean = inspect(plant, id).observation;
+      expect(reportedCondition(plant, id, clean), `${id}: ${clean}`).toEqual({ ...CLEAN, seat: 'out' });
+      plant.injectFault({ id: 'x', target: id, kind: 'corrosion', severity: 0.8 });
+      expect(reportedCondition(plant, id, inspect(plant, id).observation)).toMatchObject({ seat: 'out', corrosion: 0.8 });
+    }
+  });
+
+  it('describes a pulled F connector as an F connector, with its one pin', () => {
+    const plant = start();
+    const pull = { target: 'vsat-ifl:modem', label: 'x', scope: new Set(['vsat-ifl:modem']) };
+    runPlantAction(plant, { kind: 'verb', verb: 'unplug' }, pull);
+    expect(inspect(plant, 'vsat-ifl:modem').observation).toContain('F connector is off the port');
+    plant.injectFault({ id: 'x', target: 'vsat-ifl:modem', kind: 'bent-pin' });
+    expect(inspect(plant, 'vsat-ifl:modem').observation).not.toMatch(/others|One pin/u);
+  });
+
   it('scales with severity', () => {
     const amount = (severity: number): number => {
       const plant = start();

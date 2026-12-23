@@ -1356,6 +1356,11 @@ export class PhysicalPlantManager {
     });
   }
 
+  /** True for a plug the player pulled. A plug a fault left out is for the player to find. */
+  isPulledByHand(connectorId: string): boolean {
+    return this.unplugged_.has(connectorId);
+  }
+
   /** Push a plug home, whether the player or a fault pulled it */
   plugIn(connectorId: string): VerbResult {
     if (this.connectors_.has(connectorId) && !this.isPlugOut_(connectorId)) {

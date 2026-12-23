@@ -29,7 +29,7 @@ const KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight:
 export function firstPose(c: ConnectorCondition): ConnectorPose {
   const contacts = c.corrosion || c.moisture || c.bentPin;
 
-  return !contacts && (c.seat === 'partial' || c.looseNut) ? 'found' : 'faces';
+  return !contacts && c.seat !== 'out' ? 'found' : 'faces';
 }
 
 const drawnIn3d = (): boolean => {

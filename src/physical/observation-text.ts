@@ -101,7 +101,7 @@ const PLUG: ClassText = {
     unseated: ['The plug is out of the socket and hangs on its cable. Socket face is empty.'],
     corrosion: ['Green crust on the pins and the inside of the shell. Pin tips look dull.', 'White and green powder around two pins.'],
     moisture: ['Beads of water inside the shell and a wet ring at the boot.', 'Water bead on the pin insulator. Boot is damp inside.'],
-    'bent-pin': ['One centre pin leans about 15 degrees off line from the others.', "One pin tip sits off-centre and doesn't line up with its socket hole."],
+    'bent-pin': ['One pin leans about 15 degrees off line from the others.', "One pin tip sits off-center and doesn't line up with its socket hole."],
   },
   wiggle: {
     unplugged: ['Nothing to move. The plug is lying free of the socket.'],
@@ -138,7 +138,7 @@ const PLUG: ClassText = {
     healthy: ['All pins continuous to the far end, 0.2 ohm per pin. Insulation not tested here.', 'Contacts show continuity, no shorts between pins. Leakage not tested.'],
     'partial-seat': ['Resistance jumps between 0.2 ohm and open as you press on the plug. Settles when held.'],
     unseated: ['Open circuit on every pin at the plug.'],
-    corrosion: ['Centre pin reads 4.7 ohm, the others 0.2 ohm. Climbs a little on the second try.'],
+    corrosion: ['Center pin reads 4.7 ohm, the others 0.2 ohm. Climbs a little on the second try.'],
     moisture: ['Pin-to-shield leakage 12 kohm. A dry connector reads open. Falls further after a minute.'],
     'bent-pin': ['One pin reads open to the far end. Same pin shorts to the shell when pushed.'],
   },
@@ -174,27 +174,29 @@ const PLUG: ClassText = {
 const COAX: ClassText = {
   ...PLUG,
   inspect: {
-    unplugged: ['The F connector is off the port and hangs on its cable. Center pin and shell look clean. Not tested electrically.'],
     ...PLUG.inspect,
+    unplugged: ['The F connector is off the port and hangs on its cable. Center pin and shell look clean. Not tested electrically.'],
     healthy: [
-      'Nut turned down to the face, no gap at the shell, centre pin clean in the visible part. Not tested electrically.',
+      'Nut turned down to the face, no gap at the shell, center pin clean in the visible part. Not tested electrically.',
       'Shell sits flush, nut engaged, no residue. Contacts not tested.',
     ],
+    corrosion: ['Green crust on the center pin and the inside of the shell. The pin tip looks dull.', 'White and green powder around the center pin.'],
+    'bent-pin': ['The center pin leans about 15 degrees off line.', "The center pin tip sits off-center and doesn't line up with the socket hole."],
     'loose-nut': ['The nut sits a turn back from the face of the socket. Thread visible behind it.'],
   },
   wiggle: {
-    unplugged: ['Nothing to move. The connector is off the port.'],
     ...PLUG.wiggle,
+    unplugged: ['Nothing to move. The connector is off the port.'],
     'loose-nut': ['The plug turns loosely when you twist it. The nut turns by hand with no resistance.'],
   },
   feel: {
-    unplugged: ['Dry and at air temperature. It hangs loose on the cable.'],
     ...PLUG.feel,
+    unplugged: ['Dry and at air temperature. It hangs loose on the cable.'],
     'loose-nut': ['The nut spins freely by hand. The shell is loose behind it.'],
   },
   multimeter: {
-    unplugged: ['0.0 V past this connector. With it off, nothing gets through.'],
     ...PLUG.multimeter,
+    unplugged: ['0.0 V past this connector. With it off, nothing gets through.'],
     'loose-nut': ['Reading wanders from {v} V down to 0.0 V when the nut is touched.'],
   },
   'cable-tester': {
@@ -252,7 +254,7 @@ const FEED: ClassText = {
     'partial-seat': ['Resistance jumps between 0.2 ohm and open as you press on the flange. Settles when held.'],
     'loose-nut': ['Contact resistance jumps between 0.2 ohm and open when a screw is turned.'],
     unseated: ['Open circuit through the flange.'],
-    corrosion: ['Centre contact reads 4.7 ohm, the others 0.2 ohm. Climbs a little on the second try.'],
+    corrosion: ['Center contact reads 4.7 ohm, the others 0.2 ohm. Climbs a little on the second try.'],
     moisture: ['Contact-to-shell leakage 12 kohm. A dry flange reads open. Falls further after a minute.'],
     'bent-pin': ['One contact reads open through the flange. It shorts to the shell when pushed.'],
   },

@@ -53,7 +53,7 @@ export function reportedCondition(plant: PhysicalPlantManager, target: string, o
   if (!table) {
     return null;
   }
-  const said = (kind: PlantFaultKind | 'healthy'): string | undefined => table[kind]?.find((line) => observation.includes(line));
+  const said = (kind: PlantFaultKind | 'healthy' | 'unplugged'): string | undefined => table[kind]?.find((line) => observation.includes(line));
   const corrosion = said('corrosion');
   const moisture = said('moisture');
   const condition: ConnectorCondition = { ...CLEAN };
@@ -68,9 +68,9 @@ export function reportedCondition(plant: PhysicalPlantManager, target: string, o
   }
   condition.bentPin = said('bent-pin') !== undefined;
   condition.looseNut = said('loose-nut') !== undefined;
-  condition.seat = said('unseated') ? 'out' : said('partial-seat') ? 'partial' : 'home';
+  condition.seat = said('unseated') || plant.isPulledByHand(target) ? 'out' : said('partial-seat') ? 'partial' : 'home';
 
-  return isClean(condition) && !said('healthy') ? null : condition;
+  return isClean(condition) && !said('healthy') && !said('unplugged') ? null : condition;
 }
 
 export const isClean = (c: ConnectorCondition): boolean => !c.corrosion && !c.moisture && !c.bentPin && !c.looseNut && c.seat === 'home';

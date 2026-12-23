@@ -88,7 +88,7 @@ export const sentry7Satellite = new OrbitalSatellite(
       {
         // Same passband as TP-1, opposite polarization: takes V uplinks and reverses them to H, the polarization PA-22's
         // OMT receives. A hostile uplink authored H is accepted by TP-1 and comes down V, 29 dB under the analyzer
-        // (phase 47 P33 B1), so the S1 and S2 interferers are authored V and ride this transponder.
+        // (phase 47 P33 B1), so every relayed uplink in this campaign is authored V and rides this transponder.
         id: 'TP-1V',
         uplinkCenterFrequency: 6010e6 as RfFrequency,
         physics: SENTRY_C_BAND_TRANSPONDER,

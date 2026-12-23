@@ -102,6 +102,8 @@ export function expectRoutedThroughTp1(scenario: ScenarioData, event: Interferen
 
   expect(transponder, `${event.id}: no transponder covers ${event.frequency / 1e6} MHz`).toBeDefined();
   expect(transponder!.polarization).toBe(event.polarization);
+  // Relayed carriers come down on the opposite polarization, and PA-22 receives H
+  expect(event.polarization).toBe('V');
   expect(event.emitter, `${event.id}: emitter ground truth`).toBeDefined();
   expectIfOnTheTrace(scenario, relayedIfHz(event), event.bandwidth, event.id);
 }

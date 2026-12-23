@@ -1422,7 +1422,8 @@ export abstract class AntennaCore extends BaseEquipment {
       return {
         az: g.az,
         el: g.el,
-        rangeKm: g.rangeKm,
+        // Null in a view means a legacy GEO satellite; 0 means there is no path
+        rangeKm: g.rangeKm ?? 0,
         predictedAz: predicted.az,
         predictedEl: predicted.el,
         txSignal: sat.txSignalsFor(this.stationObserver_),

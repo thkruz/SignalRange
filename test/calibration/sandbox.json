@@ -11,9 +11,9 @@
       "antennaIndex": 0,
       "antennaConfig": "C_BAND_9M_VORTEK",
       "lnbLoMHz": 5250,
-      "lnbNoiseTempK": 42.97,
+      "lnbNoiseTempK": 44.09,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -40.26,
+        "noiseInDbm": -40.18,
         "filterMHz": 40,
         "settledGainDb": 10,
         "maxGainDb": 10,
@@ -28,9 +28,9 @@
           "atPeak": {
             "elevationDeg": 32,
             "frequencyMHz": 4165,
-            "gainDbi": 50.68,
-            "gOverTDbPerK": 31.09,
-            "tsysK": 82.22
+            "gainDbi": 50.69,
+            "gOverTDbPerK": 31.02,
+            "tsysK": 83.59
           },
           "carriers": [
             {
@@ -41,13 +41,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 26.99,
-              "medianCnDb": 26.99,
-              "peakEsN0Db": 27.78,
+              "peakCnDb": 26.47,
+              "medianCnDb": 26.47,
+              "peakEsN0Db": 27.26,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -69.28,
-              "noiseIfDbm": -96.27,
+              "peakRxIfDbm": -69.71,
+              "noiseIfDbm": -96.18,
               "lockedSamples": 0
             }
           ],
@@ -62,9 +62,9 @@
           "atPeak": {
             "elevationDeg": 35.1,
             "frequencyMHz": 4175.5,
-            "gainDbi": 50.7,
-            "gOverTDbPerK": 31.12,
-            "tsysK": 81.95
+            "gainDbi": 50.71,
+            "gOverTDbPerK": 31.06,
+            "tsysK": 83.22
           },
           "carriers": [
             {
@@ -75,13 +75,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 52.56,
-              "medianCnDb": 52.56,
-              "peakEsN0Db": 43.07,
+              "peakCnDb": 52.36,
+              "medianCnDb": 52.36,
+              "peakEsN0Db": 43.05,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -43.74,
-              "noiseIfDbm": -96.3,
+              "peakRxIfDbm": -43.86,
+              "noiseIfDbm": -96.23,
               "lockedSamples": 0
             }
           ],

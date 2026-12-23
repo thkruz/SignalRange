@@ -11,9 +11,9 @@
       "antennaIndex": 0,
       "antennaConfig": "X_BAND_5M",
       "lnbLoMHz": 8925,
-      "lnbNoiseTempK": 92.31,
+      "lnbNoiseTempK": 93.42,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -42.91,
+        "noiseInDbm": -42.9,
         "filterMHz": 40,
         "settledGainDb": 10,
         "maxGainDb": 10,
@@ -58,9 +58,9 @@
       "antennaIndex": 1,
       "antennaConfig": "X_BAND_3M_ANTESTAR_RS",
       "lnbLoMHz": 8925,
-      "lnbNoiseTempK": 75.1,
+      "lnbNoiseTempK": 76.21,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -41.34,
+        "noiseInDbm": -41.09,
         "filterMHz": 40,
         "settledGainDb": 10,
         "maxGainDb": 10,

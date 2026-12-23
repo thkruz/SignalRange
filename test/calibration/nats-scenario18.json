@@ -20,9 +20,9 @@
       "antennaIndex": 0,
       "antennaConfig": "C_BAND_9M_VORTEK",
       "lnbLoMHz": 5250,
-      "lnbNoiseTempK": 42.97,
+      "lnbNoiseTempK": 44.09,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -40.28,
+        "noiseInDbm": -40.2,
         "filterMHz": 40,
         "settledGainDb": 10,
         "maxGainDb": 10,
@@ -37,9 +37,9 @@
           "atPeak": {
             "elevationDeg": 31.8,
             "frequencyMHz": 4180,
-            "gainDbi": 50.71,
-            "gOverTDbPerK": 31.11,
-            "tsysK": 82.27
+            "gainDbi": 50.72,
+            "gOverTDbPerK": 31.05,
+            "tsysK": 83.64
           },
           "carriers": [
             {
@@ -50,13 +50,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 28.65,
-              "medianCnDb": 28.65,
-              "peakEsN0Db": 29.27,
+              "peakCnDb": 27.41,
+              "medianCnDb": 27.41,
+              "peakEsN0Db": 28.08,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -47.63,
-              "noiseIfDbm": -76.28,
+              "peakRxIfDbm": -48.79,
+              "noiseIfDbm": -76.2,
               "lockedSamples": 0
             }
           ],
@@ -71,9 +71,9 @@
           "atPeak": {
             "elevationDeg": 35.1,
             "frequencyMHz": 3718,
-            "gainDbi": 49.7,
-            "gOverTDbPerK": 30.19,
-            "tsysK": 80.85
+            "gainDbi": 49.71,
+            "gOverTDbPerK": 30.12,
+            "tsysK": 82.3
           },
           "carriers": [
             {
@@ -84,13 +84,13 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 5,
-              "peakCnDb": 13.47,
-              "medianCnDb": 13.47,
-              "peakEsN0Db": 14.25,
+              "peakCnDb": 13.12,
+              "medianCnDb": 13.12,
+              "peakEsN0Db": 13.92,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 9.22,
-              "peakRxIfDbm": -27.67,
-              "noiseIfDbm": -41.53,
+              "peakLockMarginDb": 8.89,
+              "peakRxIfDbm": -27.75,
+              "noiseIfDbm": -41.21,
               "lockedSamples": 5
             },
             {
@@ -101,13 +101,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 52.56,
-              "medianCnDb": 52.56,
-              "peakEsN0Db": 43.07,
+              "peakCnDb": 52.36,
+              "medianCnDb": 52.36,
+              "peakEsN0Db": 43.05,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -54.53,
-              "noiseIfDbm": -107.09,
+              "peakRxIfDbm": -54.41,
+              "noiseIfDbm": -106.77,
               "lockedSamples": 0
             }
           ],
@@ -115,15 +115,15 @@
           "transponders": [
             {
               "id": "TP-1",
-              "iboDb": 3.22,
-              "oboDb": 0.58,
+              "iboDb": 2.99,
+              "oboDb": 0.51,
               "carrierToImDb": null,
               "carriers": [
                 {
                   "signalId": "TIDEMARK-1-Teleport",
-                  "eirpDbw": 26.4,
-                  "cnUpDbHz": 99.93,
-                  "upstreamCn0DbHz": 99.93
+                  "eirpDbw": 26.48,
+                  "cnUpDbHz": 100.15,
+                  "upstreamCn0DbHz": 100.15
                 }
               ]
             }
@@ -138,8 +138,8 @@
             "elevationDeg": 38.4,
             "frequencyMHz": 3644,
             "gainDbi": 49.53,
-            "gOverTDbPerK": 30.05,
-            "tsysK": 80.43
+            "gOverTDbPerK": 29.98,
+            "tsysK": 81.83
           },
           "carriers": [
             {
@@ -150,13 +150,13 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 5,
-              "peakCnDb": 15.8,
-              "medianCnDb": 15.8,
-              "peakEsN0Db": 16.58,
+              "peakCnDb": 15.66,
+              "medianCnDb": 15.66,
+              "peakEsN0Db": 16.46,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 11.55,
-              "peakRxIfDbm": -29.64,
-              "noiseIfDbm": -46.03,
+              "peakLockMarginDb": 11.43,
+              "peakRxIfDbm": -29.6,
+              "noiseIfDbm": -45.84,
               "lockedSamples": 5
             },
             {
@@ -167,13 +167,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 53.34,
-              "medianCnDb": 53.34,
-              "peakEsN0Db": 43.13,
+              "peakCnDb": 53.08,
+              "medianCnDb": 53.08,
+              "peakEsN0Db": 43.11,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -58.26,
-              "noiseIfDbm": -111.6,
+              "peakRxIfDbm": -58.32,
+              "noiseIfDbm": -111.4,
               "lockedSamples": 0
             }
           ],
@@ -181,13 +181,13 @@
           "transponders": [
             {
               "id": "TP-1",
-              "iboDb": 2.86,
+              "iboDb": 2.85,
               "oboDb": 0.46,
               "carrierToImDb": null,
               "carriers": [
                 {
                   "signalId": "SES-10-TDMA-Composite",
-                  "eirpDbw": 29.52,
+                  "eirpDbw": 29.53,
                   "cnUpDbHz": 100.4,
                   "upstreamCn0DbHz": 100.4
                 }
@@ -215,14 +215,14 @@
         "hpaOutDbm": 50,
         "hpaOutW": 100,
         "hpaOutputBackoffDb": 10,
-        "hpaIm3Dbc": -43.06,
+        "hpaIm3Dbc": -43.05,
         "hpaAlcAtLimit": false,
         "hpaTempEqC": 43.61,
         "radiated": [
           {
             "signalId": "TIDEMARK-1-Teleport",
             "rfMHz": 5943,
-            "eirpDbm": 102.73
+            "eirpDbm": 102.74
           }
         ]
       }
@@ -232,9 +232,9 @@
       "antennaIndex": 0,
       "antennaConfig": "C_BAND_9M_VORTEK",
       "lnbLoMHz": 5250,
-      "lnbNoiseTempK": 42.97,
+      "lnbNoiseTempK": 44.09,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -40.26,
+        "noiseInDbm": -40.19,
         "filterMHz": 40,
         "settledGainDb": 10,
         "maxGainDb": 10,
@@ -249,9 +249,9 @@
           "atPeak": {
             "elevationDeg": 31.8,
             "frequencyMHz": 3792,
-            "gainDbi": 49.87,
-            "gOverTDbPerK": 30.34,
-            "tsysK": 81.33
+            "gainDbi": 49.88,
+            "gOverTDbPerK": 30.26,
+            "tsysK": 82.88
           },
           "carriers": [
             {
@@ -262,13 +262,13 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 5,
-              "peakCnDb": 8.16,
-              "medianCnDb": 8.16,
-              "peakEsN0Db": 8.95,
+              "peakCnDb": 6.92,
+              "medianCnDb": 6.92,
+              "peakEsN0Db": 7.72,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 3.92,
-              "peakRxIfDbm": -28.77,
-              "noiseIfDbm": -38.21,
+              "peakLockMarginDb": 2.69,
+              "peakRxIfDbm": -29.07,
+              "noiseIfDbm": -37.43,
               "lockedSamples": 5
             },
             {
@@ -279,13 +279,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 28.7,
-              "medianCnDb": 28.7,
-              "peakEsN0Db": 29.32,
+              "peakCnDb": 27.48,
+              "medianCnDb": 27.48,
+              "peakEsN0Db": 28.14,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -55.07,
-              "noiseIfDbm": -83.77,
+              "peakRxIfDbm": -55.51,
+              "noiseIfDbm": -82.99,
               "lockedSamples": 0
             }
           ],
@@ -293,15 +293,15 @@
           "transponders": [
             {
               "id": "TP-1",
-              "iboDb": 13.19,
+              "iboDb": 14.8,
               "oboDb": 0.5,
               "carrierToImDb": null,
               "carriers": [
                 {
                   "signalId": "TIDEMARK-2-Teleport",
-                  "eirpDbw": 26.34,
-                  "cnUpDbHz": 89.7,
-                  "upstreamCn0DbHz": 89.7
+                  "eirpDbw": 26.26,
+                  "cnUpDbHz": 88.02,
+                  "upstreamCn0DbHz": 88.02
                 }
               ]
             }
@@ -315,9 +315,9 @@
           "atPeak": {
             "elevationDeg": 35.1,
             "frequencyMHz": 4175.5,
-            "gainDbi": 50.7,
-            "gOverTDbPerK": 31.12,
-            "tsysK": 81.95
+            "gainDbi": 50.71,
+            "gOverTDbPerK": 31.06,
+            "tsysK": 83.24
           },
           "carriers": [
             {
@@ -328,13 +328,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 52.57,
-              "medianCnDb": 52.57,
-              "peakEsN0Db": 43.07,
+              "peakCnDb": 52.37,
+              "medianCnDb": 52.37,
+              "peakEsN0Db": 43.05,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -47.69,
-              "noiseIfDbm": -104.09,
+              "peakRxIfDbm": -47.48,
+              "noiseIfDbm": -103.3,
               "lockedSamples": 0
             }
           ],
@@ -350,8 +350,8 @@
             "elevationDeg": 38.4,
             "frequencyMHz": 3644,
             "gainDbi": 49.53,
-            "gOverTDbPerK": 30.05,
-            "tsysK": 80.43
+            "gOverTDbPerK": 29.98,
+            "tsysK": 81.85
           },
           "carriers": [
             {
@@ -362,13 +362,13 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 5,
-              "peakCnDb": 15.87,
-              "medianCnDb": 15.87,
-              "peakEsN0Db": 16.65,
+              "peakCnDb": 15.73,
+              "medianCnDb": 15.73,
+              "peakEsN0Db": 16.53,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 11.62,
-              "peakRxIfDbm": -27.86,
-              "noiseIfDbm": -44.33,
+              "peakLockMarginDb": 11.5,
+              "peakRxIfDbm": -27.81,
+              "noiseIfDbm": -44.13,
               "lockedSamples": 5
             },
             {
@@ -379,13 +379,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 53.32,
-              "medianCnDb": 53.32,
-              "peakEsN0Db": 43.13,
+              "peakCnDb": 53.06,
+              "medianCnDb": 53.06,
+              "peakEsN0Db": 43.11,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -56.58,
-              "noiseIfDbm": -109.9,
+              "peakRxIfDbm": -56.64,
+              "noiseIfDbm": -109.69,
               "lockedSamples": 0
             }
           ],
@@ -393,13 +393,13 @@
           "transponders": [
             {
               "id": "TP-1",
-              "iboDb": 2.86,
+              "iboDb": 2.85,
               "oboDb": 0.46,
               "carrierToImDb": null,
               "carriers": [
                 {
                   "signalId": "SES-10-TDMA-Composite",
-                  "eirpDbw": 29.52,
+                  "eirpDbw": 29.53,
                   "cnUpDbHz": 100.4,
                   "upstreamCn0DbHz": 100.4
                 }
@@ -427,14 +427,14 @@
         "hpaOutDbm": 50,
         "hpaOutW": 100,
         "hpaOutputBackoffDb": 10,
-        "hpaIm3Dbc": -43.06,
+        "hpaIm3Dbc": -43.05,
         "hpaAlcAtLimit": false,
         "hpaTempEqC": 43.61,
         "radiated": [
           {
             "signalId": "TIDEMARK-2-Teleport",
             "rfMHz": 6017,
-            "eirpDbm": 102.83
+            "eirpDbm": 102.84
           }
         ]
       }

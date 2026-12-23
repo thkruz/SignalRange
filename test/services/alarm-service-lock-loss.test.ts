@@ -8,6 +8,7 @@ import { OpsLogManager } from '../../src/ops-log/ops-log-manager';
 import { AlarmService } from '../../src/services/alarm-service';
 import { SimClock } from '../../src/simulation/sim-clock';
 import { SimulationManager } from '../../src/simulation/simulation-manager';
+import { withReceiveLine } from '../helpers/receive-line';
 import { advanceSimTime } from '../helpers/sim-time';
 
 Object.defineProperty(HTMLMediaElement.prototype, 'play', {
@@ -40,7 +41,7 @@ function carrier(): IfSignal {
 }
 
 function rfFrontEnd(signals: IfSignal[]) {
-  return {
+  return withReceiveLine({
     externalNoise: -120,
     agcModule: { outputSignals: signals, state: { outputPower: -30 } },
     couplerModule: {
@@ -50,7 +51,7 @@ function rfFrontEnd(signals: IfSignal[]) {
       },
     },
     notchFilterModule: null,
-  };
+  });
 }
 
 describe('AlarmService: Carrier lock lost (Phase 31 D1, nats-r6-s17-F1)', () => {

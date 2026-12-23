@@ -30,6 +30,7 @@ import {
   type HpaMemory,
   type LnbMemory,
   type OmtMemory,
+  type ReceiveLine,
   type RfCableLosses,
   type RfCarrier,
   RfFrontEnd,
@@ -274,6 +275,11 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         postLnaLossDb: plantPostLnaLossDb(groundStationId),
       },
     };
+  }
+
+  /** What the receive modems on the IF output get */
+  receiveLine(): ReceiveLine {
+    return this.device.receiveLine();
   }
 
   /** IF of the modems on air: those feeding the BUC, or those looped back to the receive IF */

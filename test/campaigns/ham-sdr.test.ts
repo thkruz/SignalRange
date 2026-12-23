@@ -8,6 +8,7 @@ import { AntennaCore, AntennaState } from '../../src/equipment/antenna/antenna-c
 import { Receiver } from '../../src/equipment/receiver/receiver';
 import { SignalOrigin } from '../../src/signal-origin';
 import { stepModule, withKlgsDevice } from '../helpers/klgs-device';
+import { withReceiveLine } from '../helpers/receive-line';
 
 // Mock SimulationManager (antenna pulls satellites from it during update)
 vi.mock('../../src/simulation/simulation-manager', () => ({
@@ -303,7 +304,7 @@ describe('Campaign 3: receiver AFC', () => {
   /** Put a carrier at a frequency into the IF ahead of the receiver */
   function tuneCarrier(receiver: Receiver, frequencyHz: number): void {
     const carrier = { signalId: 'sat', power: -60, frequency: frequencyHz, bandwidth: 30e3, modulation: 'QPSK', fec: '1/2' };
-    receiver['rfFrontEnd_'] = {
+    receiver['rfFrontEnd_'] = withReceiveLine({
       agcModule: { outputSignals: [carrier], state: {} },
       couplerModule: {
         signalPathManager: {
@@ -311,7 +312,7 @@ describe('Campaign 3: receiver AFC', () => {
           getNoiseFloorAt: (_tap: unknown, bandwidthHz: number) => ({ noiseFloorNoGain: -125 + 10 * Math.log10(bandwidthHz) }),
         },
       },
-    } as any;
+    }) as any;
   }
 
   it('slews the modem toward the carrier, rate-limited to 200 Hz per tick', () => {

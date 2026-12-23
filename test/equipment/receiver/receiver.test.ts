@@ -4,6 +4,7 @@ import { Receiver, ReceiverModemState, ReceiverState } from '../../../src/equipm
 import { TapPoint } from '../../../src/equipment/rf-front-end/coupler-module/tap-points';
 import { EventBus } from '../../../src/events/event-bus';
 import { Events } from '../../../src/events/events';
+import { withReceiveLine } from '../../helpers/receive-line';
 import { advanceSimTime } from '../../helpers/sim-time';
 
 // Mock HTMLMediaElement.prototype.play for jsdom compatibility
@@ -46,7 +47,7 @@ function createMockRfFrontEnd(
 ) {
   const { externalNoise = -120, totalRxGain = 60, noiseFloorNoGain = -174, agcOutputPower = -30, notchState = null } = options;
 
-  return {
+  return withReceiveLine({
     externalNoise,
     agcModule: {
       outputSignals: signals,
@@ -65,7 +66,7 @@ function createMockRfFrontEnd(
       },
     },
     notchFilterModule: notchState ? { state: notchState } : null,
-  };
+  });
 }
 
 /**
@@ -557,7 +558,7 @@ describe('Receiver class', () => {
 
   describe('IF filter distortion at the demodulator (phase 51 MODEM-BW-01)', () => {
     // 20 MHz carrier at 1400 MHz (Rs 16.7 MHz) through a 12 MHz sixth-order IF filter: well inside the occupied band
-    const withFilter = (signals: IfSignal[]) => ({ ...createMockRfFrontEnd(signals), filterModule: { state: { bandwidth: 12, order: 6 } } });
+    const withFilter = (signals: IfSignal[]) => Object.assign(createMockRfFrontEnd(signals), { filterModule: { state: { bandwidth: 12, order: 6 } } });
 
     it('charges no distortion without a filter module', () => {
       const rx = new Receiver('test-root', []);

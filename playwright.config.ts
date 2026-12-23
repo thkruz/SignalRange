@@ -42,6 +42,11 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
+    // Missions begin at the computer, not on foot in the 3D rooms. A spec about the rooms sets this back to { cookies: [], origins: [] }.
+    storageState: {
+      cookies: [{ name: 'sr-start', value: 'seated', domain: '127.0.0.1', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' }],
+      origins: [],
+    },
   },
   // 2026-12-19: sdr-engine.spec.ts measures real-time continuity (audio underruns, level reads) and reports "loss" when the
   // machine is saturated. Measured: each simulated-radio page uses about 0.75 core, and at page start the branch builds

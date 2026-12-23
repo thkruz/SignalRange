@@ -1,0 +1,86 @@
+import { cctvSiteFor } from '@app/cctv/cctv-sites';
+import { Walk } from '@app/cctv/indoor/walk';
+import { ANTENNA_CONFIGS } from '@app/equipment/antenna/antenna-configs';
+import { StationRoom } from '@app/site3d/station/station-room';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const scene = vi.hoisted(() => ({ create: vi.fn() }));
+vi.mock('@app/cctv/scene/cctv-scene', () => ({ CctvScene: scene }));
+vi.mock('@app/cctv/picture-quality', async (original) => ({ ...(await original<object>()), needHardware3d: () => undefined }));
+vi.mock('@app/game-menu/display-preferences', () => ({ prefersReducedMotion: () => true }));
+
+const site = cctvSiteFor('VT-01', 0, ANTENNA_CONFIGS.C_BAND_9M_VORTEK)!;
+const reading = { azimuth: 153, elevation: 35, polarization: 0, isPowered: true, clockMs: 0, runMs: 0, events: [], windMps: 0, iceDb: 0 };
+
+describe('StationRoom', () => {
+  const picture = { setContactShading: vi.fn(), enter: vi.fn(), setRooms: vi.fn(), setConditions: vi.fn(), setPose: vi.fn(), draw: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
+  let room: StationRoom;
+  let computer: HTMLElement;
+  const press = (key: string): boolean => document.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    document.body.innerHTML = '<div id="app"><div class="app-shell-main"><input id="gain" value="3"></div></div>';
+    computer = document.querySelector('.app-shell-main')!;
+    picture.enter.mockResolvedValue({ walk: new Walk() });
+    scene.create.mockResolvedValue(picture);
+    room = new StationRoom(document.querySelector('#app')!, site, () => reading);
+    document.querySelector('#app')?.append(room.standButton);
+  });
+
+  afterEach(() => {
+    room.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  it('loads nothing until the player stands up', () => {
+    expect(scene.create).not.toHaveBeenCalled();
+    expect(room.el.inert).toBe(true);
+    expect(computer.inert).toBeFalsy();
+  });
+
+  it('covers the computer, and gives it back as it was', async () => {
+    await expect(room.standUp(true)).resolves.toBe(true);
+    expect(room.seat).toBe('standing');
+    expect(computer.inert).toBe(true);
+    await room.sitDown();
+    expect(room.seat).toBe('seated');
+    expect(computer.inert).toBe(false);
+    expect(picture.resize).toHaveBeenLastCalledWith(2, 2);
+    expect(picture.dispose).not.toHaveBeenCalled();
+    await room.standUp();
+    expect(scene.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays at the computer when the room cannot be drawn, and can try again', async () => {
+    scene.create.mockRejectedValueOnce(new Error('no hardware 3D'));
+    await expect(room.standUp(true)).resolves.toBe(false);
+    expect(room.seat).toBe('seated');
+    expect(room.standButton.disabled).toBe(false);
+    await expect(room.standUp()).resolves.toBe(true);
+  });
+
+  it('puts the player back at the computer when the graphics are lost', async () => {
+    await room.standUp(true);
+    room.el.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost'));
+    expect(room.seat).toBe('seated');
+    expect(computer.inert).toBe(false);
+  });
+
+  it('leads back with Escape, which then goes to the game menu', async () => {
+    await room.standUp(true);
+    room.goTo('racks');
+    expect(press('Escape')).toBe(false);
+    expect(room.el.dataset.spot).toBe('operations');
+    expect(press('Escape')).toBe(true);
+  });
+
+  it('leaves the keys to a window that lies over it', async () => {
+    await room.standUp(true);
+    document.body.insertAdjacentHTML('beforeend', '<div class="dialog-overlay"></div>');
+    expect(press('ArrowRight')).toBe(true);
+    expect(room.el.dataset.spot).toBe('operations');
+  });
+});

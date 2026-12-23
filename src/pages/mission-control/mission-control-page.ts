@@ -1,6 +1,9 @@
 import { App } from '@app/app';
 import { GroundStation } from '@app/assets/ground-station/ground-station';
 import { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
+import { stationReading } from '@app/cctv/cctv-reading';
+import { cctvSiteFor } from '@app/cctv/cctv-sites';
+import { hasRooms } from '@app/cctv/picture-quality';
 import { CommandingManager } from '@app/commanding/commanding-manager';
 import { ContactScheduleManager } from '@app/contact-schedule/contact-schedule-manager';
 import { ElectronicAttackManager } from '@app/electronic-attack/electronic-attack-manager';
@@ -42,6 +45,8 @@ import { SelectionService } from '@app/services/selection-service';
 import { SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { startsSeated } from '@app/site3d/station/start-seat';
+import type { StationRoom } from '@app/site3d/station/station-room';
 import { MenuMusic } from '@app/sound/menu-music';
 import { SoundEvents } from '@app/sound/sound-events';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
@@ -80,6 +85,7 @@ export class MissionControlPage extends BasePage {
   private loadingScreen_: MissionLoadingScreen | null = null;
   private opening_: SceneModal | null = null;
   private disposed_ = false;
+  private stationRoom_: StationRoom | null = null;
 
   private boundHamUnlock_: (() => void) | null = null;
 
@@ -254,6 +260,9 @@ export class MissionControlPage extends BasePage {
     await SimulationManager.getInstance().scheduler?.whenPrimed(getSimulatedNowMs, (text) => this.loadingScreen_?.setStatus(text));
     if (this.disposed_) return;
 
+    await this.enterStationRoom_();
+    if (this.disposed_) return;
+
     await this.loadingScreen_?.reveal();
     if (this.disposed_) return;
     await this.initializeObjectivesAndDialogs_();
@@ -265,6 +274,26 @@ export class MissionControlPage extends BasePage {
     MenuMusic.getInstance().setActive(false);
     SoundEvents.arm(ScenarioManager.getInstance().settings.groundStations);
     this.navigationOptions_.experiment?.onReady();
+  }
+
+  /** A station with rooms is a place: the mission begins on the player's feet there, and the computer is one thing in it. */
+  private async enterStationRoom_(): Promise<void> {
+    const [station] = this.groundStations_;
+    const [antenna] = station?.antennas ?? [];
+    const site = antenna && cctvSiteFor(station.state.id, 0, antenna.config);
+    if (!site || !(await hasRooms(site)) || this.disposed_) return;
+    const { StationRoom: Room } = await import('@app/site3d/station/station-room');
+    if (this.disposed_) return;
+    const room = new Room(this.dom_, site, stationReading(station, 0), {
+      onPause: () => void import('@app/game-menu/game-menu').then(({ GameMenu }) => GameMenu.getInstance().openMenu()),
+    });
+    this.stationRoom_ = room;
+    qs('.mission-heading-row', this.dom_).append(room.standButton);
+    const { experiment, continueFromCheckpoint } = this.navigationOptions_;
+    const isCheckpoint = !!continueFromCheckpoint || ReplaySession.checkpointFor(ScenarioManager.getInstance().data.id) !== null;
+    if (startsSeated({ isExperiment: !!experiment, isCheckpoint, cookies: document.cookie })) return;
+    this.loadingScreen_?.setStatus('Opening the operations room');
+    await room.standUp(true);
   }
 
   protected override async prepareMissionOpening_(): Promise<boolean> {
@@ -416,6 +445,7 @@ export class MissionControlPage extends BasePage {
       }
       MissionControlPage.instance_.opening_?.dispose();
       MissionControlPage.instance_.loadingScreen_?.dispose();
+      MissionControlPage.instance_.stationRoom_?.dispose();
       SimClock.resume('loading');
       // Clean up progress save manager
       MissionControlPage.instance_.disposeProgressSaveManager_();

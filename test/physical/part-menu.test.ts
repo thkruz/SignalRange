@@ -82,6 +82,8 @@ function everyMenu(plant: PhysicalPlantManager): Record<string, unknown> {
 
 const siteMenu = (plant: PhysicalPlantManager, id: string) => buildSiteMenu(plant, SITE_HOTSPOTS.find((s) => s.id === id)!)!;
 const ids = (items: MenuItem[]): string[] => items.map((i) => i.id);
+/** An item wherever it is in the menu */
+const deep = (items: MenuItem[], id: string): MenuItem | undefined => items.find((i) => i.id === id) ?? items.map((i) => deep(i.children ?? [], id)).find(Boolean);
 
 describe('part menu items', () => {
   it('change with a fault only when it has a plug fully out, and then as if the player had pulled it', () => {
@@ -127,20 +129,34 @@ describe('part menu items', () => {
   it('list the plugs of a device and the ends of a cable', () => {
     const plant = start();
     const router = siteMenu(plant, 'site-in-router').model.items;
-    expect(ids(router)).toEqual(expect.arrayContaining(['child:router:dc', 'child:skylink-cable:router', 'child:skylink-cable', 'look']));
-    const plug = router.find((i) => i.id === 'child:skylink-cable:router')!.children!;
+    expect(ids(router)).toEqual(['verb:inspect', 'verb:powerCycle', 'plugs', 'more', 'look']);
+    expect(ids(deep(router, 'plugs')!.children!)).toEqual(expect.arrayContaining(['child:router:dc', 'child:skylink-cable:router', 'child:skylink-cable']));
+    const plug = deep(router, 'child:skylink-cable:router')!.children!;
     expect(ids(plug)).toEqual(expect.arrayContaining(['verb:wiggle', 'measure:cable-tester']));
-    expect(plug.every((i) => i.detail && /\d+ (s|min)/u.test(i.detail))).toBe(true);
+    expect(plug.every((i) => i.children || (i.detail && /\d+ (s|min)/u.test(i.detail)))).toBe(true);
     plant.goOutside();
     const cable = siteMenu(plant, 'site-out-skylink-cable').model.items;
-    expect(ids(cable)).toContain('child:skylink-cable:dish');
-    expect(ids(cable.find((i) => i.id === 'child:skylink-cable:router')!.children!)).toEqual(['go:inside']);
+    expect(deep(cable, 'child:skylink-cable:dish')).toBeDefined();
+    expect(ids(deep(cable, 'child:skylink-cable:router')!.children!)).toEqual(['go:inside']);
+  });
+
+  it('open with a short list, and everything the part can do is still in it', () => {
+    const plant = start();
+    const all = (items: MenuItem[]): number => items.reduce((n, i) => n + (i.children ? all(i.children) : 1), 0);
+    for (const outside of [false, true]) {
+      if (outside) plant.goOutside();
+      for (const spot of visibleHotspots(outside ? 'outside' : 'inside', () => true)) {
+        const items = buildSiteMenu(plant, spot)?.model.items ?? [];
+        expect(items.length, spot.id).toBeLessThanOrEqual(7);
+      }
+    }
+    expect(all(deep(siteMenu(start(), 'site-in-router').model.items, 'child:router:dc')!.children!)).toBe(7);
   });
 
   it('give each generator region its verbs in one list', () => {
     const plant = start();
     plant.goOutside();
-    expect(ids(siteMenu(plant, 'site-out-generator').model.items)).toEqual(expect.arrayContaining(['verb:inspect', 'verb:feel', 'verb:refuel', 'verb:powerCycle']));
+    expect(ids(siteMenu(plant, 'site-out-generator').model.items)).toEqual(expect.arrayContaining(['verb:inspect', 'verb:refuel', 'verb:powerCycle']));
   });
 });
 
@@ -150,7 +166,7 @@ describe('part menu actions', () => {
       const plant = start();
       if (fromMenu) {
         const { model, scope, viewParts } = siteMenu(plant, 'site-in-router');
-        const item = model.items.find((i) => i.id === 'child:skylink-cable:router')!.children!.find((i) => i.id === 'verb:wiggle')!;
+        const item = deep(deep(model.items, 'child:skylink-cable:router')!.children!, 'verb:wiggle')!;
         if (item.command?.type !== 'action') throw new Error('no command');
         runPlantAction(plant, item.command.action, { target: item.command.target, label: item.command.label, scope, viewParts });
       } else {
@@ -214,7 +230,8 @@ describe('part menu in a close-up', () => {
     const plant = start();
     const menu = open('cu-router');
     const t0 = plant.getTimeSeconds();
-    menu.querySelector<HTMLElement>('[data-item="verb:swap"]')!.click();
+    menu.querySelector<HTMLElement>('[data-item="more"]')!.click();
+    document.querySelector<HTMLElement>('[role="menu"] [data-item="verb:swap"]')!.click();
     expect(plant.getTimeSeconds()).toBe(t0);
     expect(item()).toBe('cancel');
     document.querySelector<HTMLElement>('[role="menu"] [data-item="verb:swap"]')!.click();

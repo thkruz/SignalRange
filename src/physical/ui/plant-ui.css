@@ -192,6 +192,10 @@
 .pp-point .pp-ring { fill: transparent; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: all; }
 .pp-point .pp-cable-line { fill: none; stroke: transparent; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
 .pp-point:hover .pp-region-box, .pp-point:focus-visible .pp-region-box, .pp-show-points .pp-region-box { fill: rgba(255, 220, 120, 0.1); stroke: rgba(255, 216, 102, 0.9); }
+/* On the 3D site the thing itself lights up: a line around the shape would also show the jumps between its pieces */
+.pp-closeup.is-3d .pp-point .pp-region-box { stroke: none; stroke-width: 0; fill: transparent; }
+#part-closeup-modal .is-3d .pp-point:focus-visible, #part-closeup-modal.is-3d .pp-point:focus-visible { outline: none; }
+.pp-closeup.is-3d .pp-show-points .pp-point .pp-region-box { fill: rgba(255, 220, 120, 0.12); }
 /* A selected part is marked by its lit marker and a soft glow around it, never by a box that spreads past the device */
 .pp-point.pp-selected .pp-region-box { fill: transparent; stroke: transparent; }
 .pp-point.pp-selected .pp-marker { stroke-width: 3; filter: drop-shadow(0 0 5px rgba(255, 216, 102, 0.95)); }

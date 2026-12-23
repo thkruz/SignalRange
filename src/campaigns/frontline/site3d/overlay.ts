@@ -11,7 +11,7 @@ import campLayout from './camp.json';
 import type { Area } from './pick-areas';
 import postLayout from './post.json';
 import { type Point2, projectPoint, type Vec3 } from './projection';
-import { hasFocus, LABELS, type Look, lookAt, type SceneView, type SiteMode3d, STANDS, TARGETS, targetKey } from './site3d-map';
+import { cordKey, hasFocus, isMarked, LABELS, type Look, lookAt, type SceneView, type SiteMode3d, STANDS, TARGETS, targetKey } from './site3d-map';
 import type { CableHarm } from './site3d-state';
 
 interface Marks {
@@ -177,6 +177,9 @@ export interface OverlayView {
 
 const clamp = (v: number): number => Math.max(0.015, Math.min(0.985, v));
 
+/** Outlines as one: there and back between them, so the way takes up no room */
+const joined = (a: readonly Point2[], b: readonly Point2[]): Point2[] => (a.length === 0 || b.length === 0 ? [...a, ...b] : [...a, a[0], ...b, b[0], a[0]]);
+
 /** An outline as an overlay shape. The overlay puts the mark of a shape at its middle point, so the line goes to `anchor` and back there. */
 function shapeOf(outline: readonly Point2[], anchor: Point2): SiteShape {
   const half = Math.floor((outline.length + 2) / 2);
@@ -194,15 +197,19 @@ interface Placed {
  * Where the targets are on screen, by key. Something hidden keeps its place without a clickable area, so the keyboard can
  * still reach it. A target that is out of the picture is left out once the camera is still.
  */
-function placeAll(view: OverlayView, keys: ReadonlyArray<string | null>): Map<string, Placed> {
+function placeAll(view: OverlayView, keys: ReadonlyArray<string | null>, passing: readonly string[] = []): Map<string, Placed> {
   const matrix = viewProjection(view.pose, view.aspect);
   const asked = [...new Set(keys)].filter((k): k is string => k !== null);
-  const areas = view.parts.sight?.()?.areas(asked);
+  // The cord of a plug counts as the plug. Those of other things only when they are seen.
+  const others = passing.filter((k) => !asked.includes(k));
+  const cable = (k: string): boolean => 'cable' in TARGETS[k];
+  const areas = view.parts.sight?.()?.areas([...asked, ...asked.map(cordKey), ...others.map((k) => (cable(k) ? k : cordKey(k)))]);
   const placed = new Map<string, Placed>();
   for (const key of asked) {
     const area = areas?.get(key);
+    const cord = areas?.get(cordKey(key));
     if (area) {
-      placed.set(key, { shape: shapeOf(area.outline, area.anchor), anchor: area.anchor });
+      placed.set(key, { shape: shapeOf(cord ? joined(area.outline, cord.outline) : area.outline, area.anchor), anchor: area.anchor });
       continue;
     }
     const points = pointsOf(view.mode, key, view.parts);
@@ -210,8 +217,12 @@ function placeAll(view: OverlayView, keys: ReadonlyArray<string | null>): Map<st
     const at = spots.map((p) => projectPoint(matrix, p)).filter((p): p is Point2 => p !== null);
     const anchor = at.find((p) => inFrame(p)) ?? (areas ? undefined : at[0]);
     if (anchor) {
-      placed.set(key, { shape: shapeOf([anchor, anchor], anchor), anchor });
+      placed.set(key, { shape: shapeOf(joined([anchor, anchor], cord?.outline ?? []), anchor), anchor });
     }
+  }
+  for (const key of others) {
+    const area = areas?.get(cable(key) ? key : cordKey(key));
+    if (area) placed.set(key, { shape: shapeOf(area.outline, area.anchor), anchor: area.anchor });
   }
 
   return placed;
@@ -232,9 +243,9 @@ export function placeSpots(spots: SiteHotspot[], view: OverlayView, _home?: Pose
 
 /**
  * A close-up with its parts and lights where they are on screen. Plugs and cables become regions like the rest: all of them
- * are the visible outline of the thing itself.
+ * are the visible outline of the thing itself. `passing` are other things: they are regions where a cord of theirs is seen.
  */
-export function placeCloseup(def: CloseupDef, view: OverlayView): CloseupDef {
+export function placeCloseup(def: CloseupDef, view: OverlayView, selected: string | null = null, passing: ReadonlyArray<{ target: string; label: string }> = []): CloseupDef {
   const matrix = viewProjection(view.pose, view.aspect);
   const regions: Array<Omit<CloseupRegion, 'shape'>> = [
     ...def.regions,
@@ -243,17 +254,28 @@ export function placeCloseup(def: CloseupDef, view: OverlayView): CloseupDef {
   ];
   const placed = placeAll(
     view,
-    regions.map((r) => targetKey(r.id, r.target))
+    regions.map((r) => targetKey(r.id, r.target)),
+    passing.map((p) => p.target)
   );
+  const own = new Set(regions.map((r) => targetKey(r.id, r.target)));
 
   return {
     ...def,
     aspect: view.aspect,
-    regions: regions.flatMap((r) => {
-      const at = placed.get(targetKey(r.id, r.target) ?? '');
+    regions: [
+      // First, so that they are below the things of the close-up
+      ...passing.flatMap(({ target, label }) => {
+        const at = own.has(target) ? undefined : placed.get(target);
 
-      return at ? [{ ...r, shape: at.shape }] : [];
-    }),
+        return at ? [{ id: target, target, label, shape: at.shape, unmarked: true }] : [];
+      }),
+      ...regions.flatMap((r) => {
+        const key = targetKey(r.id, r.target);
+        const at = placed.get(key ?? '');
+
+        return at ? [{ ...r, shape: at.shape, ...(isMarked(view.mode, def.id, key, selected) ? {} : { unmarked: true }) }] : [];
+      }),
+    ],
     probes: [],
     cables: [],
     leds: def.leds?.map((l) => {

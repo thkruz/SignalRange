@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { cameraStill, dismissDialogs, openFrontlineScenario } from '../utils/frontline-helpers';
+import { cameraStill, dismissDialogs, menuPlug, openFrontlineScenario } from '../utils/frontline-helpers';
 
 /**
  * Inspect on a connector of the Campaign 6 site shows the connector itself, beside the words of the result.
@@ -18,7 +18,7 @@ async function open(page: Page): Promise<void> {
 
 async function inspect(page: Page, hotspot: string, connector: string): Promise<void> {
   await page.locator(`#site-stage [data-hotspot="${hotspot}"] .pp-pip-svg`).click({ button: 'right' });
-  await menu(page).first().locator(`[data-item="child:${connector}"]`).hover();
+  await menuPlug(page, connector);
   await menu(page).last().locator('[data-item="verb:inspect"]').click();
   await expect(note(page)).toContainText('Time used:');
 }

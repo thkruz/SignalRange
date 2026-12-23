@@ -12,13 +12,13 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Pose } from './camera';
-import { CONNECTIONS, connectionPieces } from './connectors';
+import { CONNECTIONS, CORD_ITEMS, connectionPieces, cordPieces, cordsByPlug } from './connectors';
 import { FaultView } from './faults';
 import { doorSheet, markCorners } from './overlay';
 import type { Area } from './pick-areas';
 import { Picker } from './picker';
 import type { Vec3 } from './projection';
-import type { SiteMode3d } from './site3d-map';
+import { cordKey, type SiteMode3d } from './site3d-map';
 import type { SiteState } from './site3d-state';
 import { buildWorld, type SceneLayout, type World } from './world';
 
@@ -136,7 +136,8 @@ export class SiteScene {
     this.shading_.blendIntensity = 0.95;
     this.outline_ = new Highlight(new THREE.Vector2(4, 4), world_.scene, this.camera_);
     this.outline_.visibleEdgeColor.set(0xffd866);
-    this.outline_.hiddenEdgeColor.set(0x6b5a28);
+    // Nothing shows through walls and ground: a cable behind the canvas would look like a line drawn across it
+    this.outline_.hiddenEdgeColor.set(0x000000);
     Object.assign(this.outline_, { edgeStrength: 5, edgeGlow: 0.5, edgeThickness: 2, enabled: false });
     for (const pass of [
       new RenderPass(world_.scene, this.camera_),
@@ -158,8 +159,9 @@ export class SiteScene {
       const corners = markCorners(mode, key);
       if (corners.length > 0) pieces.set(key, connectionPieces(connection, corners, world_.items));
     }
-    this.picker_ = new Picker(world_.scene, world_.items, world_.skipOcclusion, pieces, mode === 'camp' ? doorSheet() : null);
-    this.addConnectors_(pieces);
+    const cords = cordPieces((key) => markCorners(mode, key), world_.items);
+    this.picker_ = new Picker(world_.scene, world_.items, world_.skipOcclusion, pieces, cords, mode === 'camp' ? doorSheet() : null);
+    this.addConnectors_(new Map([...pieces, ...cordsByPlug(cords)]));
   }
 
   /** Null when this machine has no real 3D hardware (the painted site is used instead) */
@@ -237,14 +239,18 @@ export class SiteScene {
     for (const group of this.connectors_.values()) group.visible = false;
     this.outline_.selectedObjects = parts.flatMap((p): THREE.Object3D[] => {
       const item = this.world_.items.get(p);
+      const cords = Object.keys(CORD_ITEMS)
+        .filter((name) => CORD_ITEMS[name].plugs.some((key) => cordKey(key) === p))
+        .flatMap((name) => this.world_.items.get(name) ?? [])
+        .filter((o) => o.visible);
       const group = this.connectors_.get(p);
       if (group) {
         group.visible = true;
 
-        return group.children.filter((c) => (c.userData.item as THREE.Object3D | undefined)?.visible);
+        return [...cords, ...group.children.filter((c) => (c.userData.item as THREE.Object3D | undefined)?.visible)];
       }
 
-      return item?.visible ? [item] : [];
+      return item?.visible ? [...cords, item] : cords;
     });
     this.outline_.enabled = this.outline_.selectedObjects.length > 0;
   }

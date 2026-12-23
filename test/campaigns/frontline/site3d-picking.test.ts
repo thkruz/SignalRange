@@ -1,11 +1,11 @@
 import { CLOSEUPS, hotspotsForView } from '@app/campaigns/frontline/site-hotspots';
 import { lookPose, viewProjection } from '@app/campaigns/frontline/site3d/camera';
-import { CONNECTIONS, connectionPieces } from '@app/campaigns/frontline/site3d/connectors';
+import { CONNECTIONS, connectionPieces, cordPieces } from '@app/campaigns/frontline/site3d/connectors';
 import { closeupPose, type OutlinePoints, placeCloseup, placeSpots } from '@app/campaigns/frontline/site3d/overlay';
 import { type Area, areasOf, type Claim, grow } from '@app/campaigns/frontline/site3d/pick-areas';
 import { claimFor, claimOf } from '@app/campaigns/frontline/site3d/picker';
 import { type Point2, projectPoint } from '@app/campaigns/frontline/site3d/projection';
-import { partsOf, TARGETS } from '@app/campaigns/frontline/site3d/site3d-map';
+import { cordKey, isMarked, partsOf, TARGETS } from '@app/campaigns/frontline/site3d/site3d-map';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
@@ -193,6 +193,28 @@ describe('the pieces of a connection', () => {
     boundsOf(found.get('w')).forEach((v, i) => expect(v).toBeCloseTo([0.01, 0.01, 0.035][i], 5));
   });
 
+  it('give every cord of the shared wiring to the plug or thing it leads to', () => {
+    const wire = (from: number[], to: number[]): THREE.Mesh => {
+      const size = to.map((v, i) => Math.abs(v - from[i]) + 0.004) as [number, number, number];
+
+      return box(from.map((v, i) => (v + to[i]) / 2) as [number, number, number], size, 'Cable');
+    };
+    const wiring = new THREE.Group().add(
+      wire([0, 0, 0], [0.5, 0, 0]),
+      wire([0, 1, 0], [0.5, 1, 0]),
+      wire([0, 0, 1], [0, 2, 1]),
+      box([0.5, 1.02, 0], [0.02, 0.02, 0.02], 'BlackPlastic')
+    );
+    const cords = cordPieces((key) => (key === 'router:dc' ? [[0.5, 0, 0]] : []), new Map([['table-wiring', wiring]]));
+    expect(cords.map((c) => c.plugs)).toEqual([['router:dc', 'strip:router'], ['laptop'], ['power-strip']]);
+    expect(cords.map((c) => c.geometry.getAttribute('position').count)).toEqual([36, 72, 36]);
+    const claims = ['skylink-router', 'router:dc', cordKey('router:dc'), cordKey('strip:router')].map(claimOf);
+    expect(claimFor({ item: 'table-wiring', cord: cords[0] }, claims)).toBe(3);
+    expect(claimFor({ item: 'table-wiring', cord: cords[1] }, claims)).toBe(0);
+    // From where the player stands: the thing at its end
+    expect(claimFor({ item: 'table-wiring', cord: cords[0] }, [claimOf('skylink-router'), claimOf(cordKey('skylink-router'))])).toBe(2);
+  });
+
   it('are the front of the device inside the mark for a panel', () => {
     const device = new THREE.Group().add(box([0, 0, -0.05], [0.3, 0.2, 0.1], 'Paint'));
     const found = connectionPieces({ leads: [], device: 'd', panel: true }, corners, new Map([['d', device]]));
@@ -226,6 +248,7 @@ describe('the overlay of a still camera', () => {
     expect(device.shape.kind === 'path' && middleOf(device.shape.points as Point2[])).toEqual([0.4, 0.6]);
     expect(placed.probes).toEqual([]);
     for (const r of placed.regions.filter((x) => x !== device)) {
+      expect(r.shape.kind === 'path' && r.shape.points.every((p) => p?.every(Number.isFinite)), r.id).toBe(true);
       expect(new Set(r.shape.kind === 'path' ? r.shape.points.map(String) : []).size, r.id).toBe(1);
     }
   });
@@ -238,6 +261,30 @@ describe('the overlay of a still camera', () => {
     expect(placeCloseup(dish, { ...view, parts: partsWith({ 'vsat-feed': [0.5, 0.5] }, away) }).regions.map((r) => r.label)).toEqual(['Feed flange']);
     const spots = placeSpots(hotspotsForView('inside'), { ...view, parts: partsWith({}, away) });
     expect(spots.every((s) => s.shapes?.length === 0)).toBe(true);
+  });
+
+  it('makes a cord part of its plug, and a cord that only runs through a region without a dot', () => {
+    const view = { mode: 'camp' as const, pose, aspect: 1.6 };
+    const parts = partsWith({ 'skylink-router': [0.4, 0.6], 'router:dc': [0.5, 0.5], [cordKey('router:dc')]: [0.7, 0.5], [cordKey('strip:modem')]: [0.2, 0.2] });
+    const { regions } = placeCloseup(CLOSEUPS.router, { ...view, parts }, null, [
+      { target: 'router:dc', label: 'again' },
+      { target: 'strip:modem', label: 'Modem plug' },
+      { target: 'strip:in', label: 'not seen' },
+    ]);
+    const plug = regions.find((r) => r.target === 'router:dc')!;
+    const line = plug.shape.kind === 'path' ? (plug.shape.points as Point2[]) : [];
+    expect(middleOf(line)).toEqual([0.5, 0.5]);
+    expect([inside(line, 0.7, 0.5), inside(line, 0.5, 0.505), inside(line, 0.6, 0.5)]).toEqual([true, true, false]);
+    expect(regions.filter((r) => r.id === r.target).map((r) => [r.label, r.unmarked])).toEqual([['Modem plug', true]]);
+  });
+
+  it('marks what the camera can still move to, not the thing it already shows', () => {
+    expect(isMarked('camp', 'skylink-dish', 'skylink-dish', null)).toBe(false);
+    expect(isMarked('camp', 'skylink-dish', 'skylink-cable:dish', null)).toBe(true);
+    expect(isMarked('camp', 'skylink-dish', 'skylink-cable:dish', 'skylink-cable:dish')).toBe(false);
+    expect(isMarked('camp', 'skylink-cable', 'skylink-cable', null)).toBe(false);
+    // Selecting a plug of the strip does not move the camera: its dot shows what is selected
+    expect(isMarked('camp', 'power-strip', 'strip:router', 'strip:router')).toBe(true);
   });
 
   it('keeps the camera for a second plug that is seen well, and moves it for a hidden one', () => {

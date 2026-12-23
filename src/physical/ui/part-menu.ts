@@ -176,7 +176,11 @@ export class PartMenu {
     sub.dataset.opener = item.id;
     const from = button.getBoundingClientRect();
     const beside = panel.getBoundingClientRect();
-    this.place_(sub, beside.right - 2, from.top - 4, beside.left + 2);
+    const depth = this.panels_.indexOf(panel);
+    const before = depth > 0 ? this.panels_[depth - 1].getBoundingClientRect().left : beside.left;
+    // Lists that already open to the left keep going left, so that none covers the one before it
+    const left = beside.left < before && beside.left + 2 - sub.offsetWidth >= EDGE;
+    this.place_(sub, left ? beside.left + 2 - sub.offsetWidth : beside.right - 2, from.top - 4, beside.left + 2);
   }
 
   /** Close every panel from `depth` on */

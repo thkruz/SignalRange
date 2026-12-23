@@ -93,6 +93,32 @@ export const partsOf = (key: string | null): string[] => {
   return 'corners' in anchor || !key ? [] : [key];
 };
 
+/** Name of the cord of a connection, next to the connection itself */
+export const cordKey = (key: string): string => `cord:${key}`;
+
+/** The same in a close-up, where the cord of a plug lights up with it */
+export const partsWithCords = (key: string | null): string[] => [...partsOf(key), ...(key ? [cordKey(key)] : [])];
+
+/** Things whose cord may run through a close-up of something else. What comes first is what a cord with two ends counts as. */
+export const PASSING = [
+  'skylink-cable',
+  'vsat-ifl',
+  'laptop',
+  'router:dc',
+  'modem:dc',
+  'strip:router',
+  'strip:modem',
+  'strip:in',
+  'ps:in',
+  'generator:out',
+  'ps:ac-out',
+  'power-strip',
+];
+
+/** Whether a close-up marks a target: not the thing it is of, nor what the camera has already moved to */
+export const isMarked = (mode: SiteMode3d, id: CloseupId, key: string | null, selected: string | null): boolean =>
+  key !== null && looksFor(mode)[id].look.at !== key && looksFor(mode)[id].look.at !== `damage:${key}` && !(key === selected && hasFocus(mode, id, key));
+
 /** Plant ids an object needs on the site; anything not listed is always there */
 export const NEEDS: Record<string, string> = {
   'vsat-dish': 'vsat-dish',

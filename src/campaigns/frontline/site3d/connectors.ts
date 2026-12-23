@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { Vec3 } from './projection';
+import { cordKey } from './site3d-map';
 
 /** Where to look for the pieces of a connection */
 export interface Connection {
@@ -40,6 +41,32 @@ export const CONNECTIONS: Record<string, Connection> = {
   'vsat-ifl:lnb': { leads: ['vsat-ifl', 'vsat-lnb'], device: 'vsat-lnb', around: 0.032 },
   'vsat-feed': { leads: ['vsat-lnb'], device: 'vsat-lnb', around: 0.032 },
 };
+
+/** The cords that are models of their own, with the connections and things they lead to */
+export const CORD_ITEMS: Record<string, Cord> = {
+  'skylink-power': { plugs: ['router:dc', 'strip:router'], things: ['skylink-router'] },
+  'generator-lead': { plugs: ['generator:out', 'ps:in'], things: ['generator', 'power-station'] },
+  'generator-lead-inside': { plugs: ['ps:in', 'generator:out'], things: ['power-station', 'generator'] },
+};
+
+/** What a cord counts as: one of its plugs in a close-up, or the thing it is plugged into from where the player stands */
+export interface Cord {
+  plugs: readonly string[];
+  things: readonly string[];
+}
+
+/** A cord out of a model that has several */
+export interface CordPiece extends Cord {
+  item: string;
+  geometry: THREE.BufferGeometry;
+}
+
+/** How near the end of a cord comes to the mark of its connection, meters. Other cords pass a little farther away. */
+const ENDS: Record<string, number> = { 'router:dc': 0.005, 'modem:dc': 0.005, 'strip:in': 0.01, 'strip:router': 0.027, 'strip:modem': 0.027, 'ps:ac-out': 0.027 };
+/** Higher than any cord on the table: the one of the tent lights */
+const CLIMBS = 1.5;
+/** A loose piece (a plug, a clip, the laptop's supply) goes with the cord this near */
+const ON_CORD = 0.08;
 
 /** A box in any direction: its middle, and per axis the direction and half the length */
 interface Mark {
@@ -118,6 +145,86 @@ export function piecesOf(triangles: Triangle[]): Triangle[][] {
   });
 
   return [...pieces.values()];
+}
+
+/** Every cord of the shared wiring, with what it leads to */
+export function cordPieces(cornersOf: (key: string) => readonly Vec3[], items: ReadonlyMap<string, THREE.Object3D>): CordPiece[] {
+  const marks = Object.keys(ENDS).flatMap((key) => {
+    const corners = cornersOf(key);
+
+    return corners.length > 0 ? [{ key, mark: markOf(corners) }] : [];
+  });
+  const found: CordPiece[] = [];
+  for (const item of WIRING) {
+    const cords: Array<{ points: THREE.Vector3[]; triangles: Triangle[]; cord: Cord }> = [];
+    const loose: Triangle[][] = [];
+    items.get(item)?.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) {
+        return;
+      }
+      const pieces = piecesOf(trianglesOf(o.geometry as THREE.BufferGeometry));
+      if ((o.material as THREE.Material).name !== 'Cable') {
+        loose.push(...pieces);
+
+        return;
+      }
+      for (const triangles of pieces) {
+        const points = triangles.flat();
+        const plugs = marks
+          // Where the modem has wiring of its own, the shared wiring only passes by it
+          .filter(({ key }) => item === 'modem-wiring' || !items.has('modem-wiring') || !key.includes('modem'))
+          .filter(({ key, mark }) => points.some((p) => within(mark, p, ENDS[key])))
+          .map(({ key }) => key);
+        cords.push({ points, triangles, cord: cordOf(plugs, points) });
+      }
+    });
+    for (const triangles of loose) {
+      const middle = new THREE.Box3().setFromPoints(triangles.flat()).getCenter(new THREE.Vector3());
+      let best = ON_CORD;
+      let owner: (typeof cords)[number] | undefined;
+      for (const c of cords) {
+        const d = Math.min(...c.points.map((p) => p.distanceTo(middle)));
+        if (d < best) [best, owner] = [d, c];
+      }
+      owner?.triangles.push(...triangles);
+    }
+    for (const { cord, triangles } of cords) found.push({ ...cord, item, geometry: geometryOf(triangles) });
+  }
+
+  return found;
+}
+
+function cordOf(plugs: string[], points: readonly THREE.Vector3[]): Cord {
+  if (plugs.includes('router:dc') || plugs.includes('strip:router')) {
+    return { plugs: ['router:dc', 'strip:router'], things: ['skylink-router', 'power-strip'] };
+  }
+  if (plugs.length === 0) {
+    const [low, high] = points.reduce(([a, b], p) => [Math.min(a, p.y), Math.max(b, p.y)], [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]);
+    const thing = high - low > CLIMBS ? 'power-strip' : 'laptop';
+
+    return { plugs: [thing], things: [thing] };
+  }
+  // The only other cord in the battery's sockets is the laptop's
+  if (plugs.join() === 'ps:ac-out') {
+    return { plugs: ['laptop', 'ps:ac-out'], things: ['laptop', 'power-station'] };
+  }
+
+  return { plugs, things: plugs.map((key) => CONNECTIONS[key].device) };
+}
+
+/** The cords of each connection by model, to light them up with it */
+export function cordsByPlug(cords: readonly CordPiece[]): Map<string, Map<string, THREE.BufferGeometry>> {
+  const found = new Map<string, Map<string, THREE.BufferGeometry>>();
+  for (const key of new Set(cords.flatMap((c) => c.plugs))) {
+    const models = new Map<string, THREE.BufferGeometry>();
+    for (const item of new Set(cords.map((c) => c.item))) {
+      const mine = cords.filter((c) => c.item === item && c.plugs.includes(key));
+      if (mine.length > 0) models.set(item, geometryOf(mine.flatMap((c) => trianglesOf(c.geometry))));
+    }
+    found.set(cordKey(key), models);
+  }
+
+  return found;
 }
 
 /** The part of the triangles inside the mark */

@@ -72,6 +72,11 @@ const centre_ = (shape: SiteShape): [number, number] => {
   if (shape.kind === 'rect') {
     return [shape.x + shape.w / 2, shape.y + shape.h / 2];
   }
+  // An outline on the 3D site has its mark in the middle, on the plug itself and not on its cord
+  const mark = shape.kind === 'path' && shape.width === 0 ? shape.points[Math.floor(shape.points.length / 2)] : undefined;
+  if (mark) {
+    return [mark[0], mark[1]];
+  }
   const n = shape.points.length || 1;
 
   return [shape.points.reduce((a, q) => a + q[0], 0) / n, shape.points.reduce((a, q) => a + q[1], 0) / n];

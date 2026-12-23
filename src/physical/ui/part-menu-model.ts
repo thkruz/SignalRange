@@ -8,7 +8,7 @@
 import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import { affordanceOf, DISRUPTIVE_ACTIONS } from '@app/physical/plant-verb-rules';
-import { actionCost, batteryText, METER_LABELS, METER_TOOLS, type PlantAction } from './plant-actions';
+import { actionCost, METER_LABELS, METER_TOOLS, type PlantAction } from './plant-actions';
 import { formatCost, toolAppliesTo, VERB_LABELS, verbsFor } from './plant-ui-helpers';
 import type { CloseupDef, CloseupRegion, SiteHotspot } from './site-types';
 
@@ -21,13 +21,13 @@ export type MenuCommand =
 export interface MenuItem {
   id: string;
   label: string;
-  /** Time, battery and spares, shown beside the name */
+  /** Time, and the spares a swap uses, shown beside the name */
   detail?: string;
   disabled?: boolean;
   /** The mode the part is in now (mode items only) */
   checked?: boolean;
   command?: MenuCommand;
-  /** A plug or cable of the part, with its own items */
+  /** A list of its own: the rest of the actions, the plugs and cables, or one of those */
   children?: MenuItem[];
   /** Asked once before the command runs */
   confirm?: string;
@@ -70,6 +70,15 @@ const ORDER = [
   'swap',
   'powerCycle',
 ];
+/**
+ * What the menu opens with for each kind of thing. Everything else is one step further, under "More". Follows from the kind
+ * alone, so a short list says nothing about a fault.
+ */
+const FIRST: Record<'part' | 'connector' | 'cable', readonly string[]> = {
+  part: ['inspect', 'refuel', 'setMode', 'clearSnow', 'removeNet', 'powerCycle'],
+  connector: ['inspect', 'wiggle', 'tighten', 'unplug', 'plugIn', 'cable-tester', 'multimeter'],
+  cable: ['inspect', 'cable-tester', 'reroute'],
+};
 const rank = (key: string): number => {
   const i = ORDER.indexOf(key);
 
@@ -106,13 +115,12 @@ function targetItems(context: MenuContext, target: string, fallbackLabel: string
 
   const item = (id: string, label: string, action: PlantAction, what: string): MenuItem => {
     const seconds = actionCost(plant, action, target);
-    const battery = batteryText(plant, seconds);
     const name = action.kind === 'mode' ? plant.getLabel(target) : shortLabel(regionFor(what)?.label ?? fallbackLabel);
 
-    return { id, label, detail: [formatCost(seconds), battery].filter(Boolean).join(' · '), command: { type: 'action', action, target, label: name } };
+    return { id, label, detail: formatCost(seconds), command: { type: 'action', action, target, label: name } };
   };
 
-  const entries: Array<{ rank: number; item: MenuItem }> = [];
+  const entries: Array<{ what: string; item: MenuItem }> = [];
   for (const verb of verbsFor(plant, target)) {
     if (verb === 'setMode' || !allowed(verb)) continue;
     const entry = item(`verb:${verb}`, VERB_LABELS[verb], { kind: 'verb', verb }, verb);
@@ -125,21 +133,27 @@ function targetItems(context: MenuContext, target: string, fallbackLabel: string
       entry.label += '...';
       entry.confirm = `${VERB_LABELS[verb]} ${entry.command?.type === 'action' ? entry.command.label : ''}?`;
     }
-    entries.push({ rank: rank(verb), item: entry });
+    entries.push({ what: verb, item: entry });
   }
   for (const tool of METER_TOOLS) {
     if (toolAppliesTo(plant, tool, target) && allowed(tool)) {
-      entries.push({ rank: rank(tool), item: item(`measure:${tool}`, METER_LABELS[tool].action, { kind: 'measure', tool }, tool) });
+      entries.push({ what: tool, item: item(`measure:${tool}`, METER_LABELS[tool].action, { kind: 'measure', tool }, tool) });
     }
   }
   if (allowed('setMode')) {
     const current = plant.getPartMode(target);
     for (const mode of plant.getModeOptions(target)) {
-      entries.push({ rank: rank('setMode'), item: { ...item(`mode:${mode.id}`, mode.label, { kind: 'mode', mode: mode.id }, 'setMode'), checked: current === mode.id } });
+      entries.push({ what: 'setMode', item: { ...item(`mode:${mode.id}`, mode.label, { kind: 'mode', mode: mode.id }, 'setMode'), checked: current === mode.id } });
     }
   }
 
-  return entries.sort((a, b) => a.rank - b.rank).map((e) => e.item);
+  entries.sort((a, b) => rank(a.what) - rank(b.what));
+  const type = plant.getTargetTraits(target)?.type ?? 'part';
+  const first = entries.filter((e) => FIRST[type].includes(e.what)).map((e) => e.item);
+  const rest = entries.filter((e) => !FIRST[type].includes(e.what)).map((e) => e.item);
+
+  // A list of one is no shorter than the thing itself
+  return rest.length > 1 ? [...first, { id: 'more', label: 'More', children: rest }] : [...first, ...rest];
 }
 
 /** The plugs, ports and cables that belong with what was clicked */
@@ -180,10 +194,16 @@ export function buildPartMenu(context: MenuContext): MenuModel {
     items.push(...targetItems(context, target, title, regionId));
   }
   if (!away) {
-    for (const child of childTargets(context)) {
+    const plugs = childTargets(context).flatMap((child): MenuItem[] => {
       const children = targetItems(context, child.target, child.label);
-      if (children.length > 0) items.push({ id: `child:${child.target}`, label: child.label, children });
-    }
+
+      return children.length > 0 ? [{ id: `child:${child.target}`, label: child.label, children }] : [];
+    });
+    if (plugs.length > 1) items.push({ id: 'plugs', label: 'Plugs and cables', children: plugs });
+    else items.push(...plugs);
+    // The rest of the actions goes below the plugs
+    const more = items.findIndex((i) => i.id === 'more');
+    if (more >= 0) items.push(...items.splice(more, 1));
     if (where === 'site') {
       items.push({ id: 'look', label: 'Look closer', command: { type: 'look' } });
     }

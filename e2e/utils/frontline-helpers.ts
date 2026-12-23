@@ -1309,3 +1309,12 @@ export async function workloadsInspect(page: Page, cardId: string): Promise<void
   await selectMissionApp(d, cardId);
   await d.locator('button[data-wl-act="inspect"]').click();
 }
+
+/** Point at a plug or cable in the open right-click menu of a part, so that its own actions are the last panel */
+export async function menuPlug(page: Page, target: string): Promise<void> {
+  const list = page.locator('.pp-menu [data-item="plugs"]');
+  if (await list.count()) await list.hover();
+  const plug = page.locator(`.pp-menu [data-item="child:${target}"]`);
+  await plug.hover();
+  await expect(plug).toHaveAttribute('aria-expanded', 'true');
+}

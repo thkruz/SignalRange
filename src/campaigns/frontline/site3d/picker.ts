@@ -6,19 +6,22 @@
  */
 
 import * as THREE from 'three';
-import { CONNECTIONS } from './connectors';
+import { CONNECTIONS, CORD_ITEMS, type Cord, type CordPiece } from './connectors';
 import { type Area, areasOf, type Claim } from './pick-areas';
 import type { Vec3 } from './projection';
-import { TARGETS } from './site3d-map';
+import { cordKey, TARGETS } from './site3d-map';
 
 /** The most pixels to look at; a larger picture is looked at with fewer */
 const MOST = 2_100_000;
 /** How far from a cable or a small plug a click still counts, in screen pixels */
 export const REACH = 10;
 
+const CORD = cordKey('');
+
 interface Piece {
   item: string;
   connector?: string;
+  cord?: Cord;
 }
 
 function numbered(id: number, side: THREE.Side): THREE.ShaderMaterial {
@@ -32,13 +35,16 @@ function numbered(id: number, side: THREE.Side): THREE.ShaderMaterial {
 
 /** How a target is picked, by the kind of thing it is */
 export function claimOf(key: string): Claim {
+  if (key.startsWith(CORD)) {
+    return { key, kind: 'cable' };
+  }
   const anchor = TARGETS[key];
   if ('cable' in anchor) {
     return { key, kind: 'cable' };
   }
   const connection = CONNECTIONS[key];
 
-  return connection ? { key, kind: 'plug', over: [connection.device, key.split(':')[0]] } : { key, kind: 'exact' };
+  return connection ? { key, kind: 'plug', over: [connection.device, key.split(':')[0], cordKey(key)] } : { key, kind: 'exact' };
 }
 
 /** The place in `claims` (plus one) that a piece of the scene counts for, 0 when nobody asks for it */
@@ -47,9 +53,21 @@ export function claimFor(piece: Piece, claims: readonly Claim[]): number {
   if (piece.connector && own >= 0) {
     return own + 1;
   }
+  const cord = piece.cord ?? CORD_ITEMS[piece.item] ?? (piece.connector ? { plugs: [piece.connector], things: [] } : null);
+  if (cord) {
+    // The plug that comes first among the claims: those of the close-up itself are ahead of the ones that only pass by
+    const plug = claims.findIndex((c) => c.key.startsWith(CORD) && cord.plugs.includes(c.key.slice(CORD.length)));
+    const thing = plug >= 0 ? plug : (cord.things.map((t) => claims.findIndex((c) => c.key === cordKey(t))).find((i) => i >= 0) ?? -1);
+    if (thing >= 0) {
+      return thing + 1;
+    }
+  }
 
   return (
     claims.findIndex(({ key }) => {
+      if (key.startsWith(CORD)) {
+        return false;
+      }
       const anchor = TARGETS[key];
       if ('parts' in anchor) {
         return anchor.parts.includes(piece.item) || (anchor.also?.includes(piece.item) ?? false);
@@ -84,19 +102,22 @@ export class Picker {
     items: ReadonlyMap<string, THREE.Object3D>,
     skip: readonly THREE.Object3D[],
     connectors: ReadonlyMap<string, ReadonlyMap<string, THREE.BufferGeometry>>,
+    cords: readonly CordPiece[],
     door: readonly Vec3[] | null
   ) {
     this.skip_ = new Set(skip);
     for (const name of items.keys()) this.number_({ item: name });
+    // Same surface as the model it was taken from: a hair closer, so that it wins; a plug wins from its cord
+    const over = (piece: Piece, geometry: THREE.BufferGeometry, by: number): void => {
+      const mesh = new THREE.Mesh(geometry, this.material_(this.number_(piece), THREE.DoubleSide));
+      Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -by, polygonOffsetUnits: -2 * by });
+      mesh.renderOrder = by;
+      mesh.userData.item = items.get(piece.item);
+      this.scene_.add(mesh);
+    };
+    for (const { item, geometry, plugs, things } of cords) over({ item, cord: { plugs, things } }, geometry, 1);
     for (const [connector, found] of connectors) {
-      for (const [item, geometry] of found) {
-        const mesh = new THREE.Mesh(geometry, this.material_(this.number_({ item, connector }), THREE.DoubleSide));
-        // Same surface as the model it was taken from: a hair closer, so that it wins
-        Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-        mesh.renderOrder = 1;
-        mesh.userData.item = items.get(item);
-        this.scene_.add(mesh);
-      }
+      for (const [item, geometry] of found) over({ item, connector }, geometry, 2);
     }
     this.door_ = door
       ? new THREE.Mesh(
@@ -158,7 +179,7 @@ export class Picker {
     if (!twin) {
       const id = Math.max(
         0,
-        this.pieces_.findIndex((p) => p.item === item && !p.connector)
+        this.pieces_.findIndex((p) => p.item === item && !p.connector && !p.cord)
       );
       const material = this.material_(id, side);
       if (o instanceof THREE.InstancedMesh) {
@@ -229,7 +250,7 @@ export class Picker {
     const [w, h] = this.size_;
     const piece = this.numbers_[Math.floor(y * h) * w + Math.floor(x * w)];
 
-    return this.asked_?.claims[this.asked_.table[piece] - 1]?.key ?? null;
+    return this.asked_?.claims[this.asked_.table[piece] - 1]?.key.replace(/^cord:/u, '') ?? null;
   }
 
   dispose(): void {

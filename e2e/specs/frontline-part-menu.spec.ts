@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { cameraStill, dismissDialogs, openFrontlineScenario } from '../utils/frontline-helpers';
+import { cameraStill, dismissDialogs, menuPlug, openFrontlineScenario } from '../utils/frontline-helpers';
 
 /**
  * The right-click menu of the Campaign 6 site: act on a part, plug or cable from where the player stands.
@@ -20,10 +20,7 @@ async function act(page: Page, hotspot: string, child: string | null, item: stri
   await dismissDialogs(page);
   await spot(page, hotspot).locator('.pp-pip-svg').click({ button: 'right' });
   await expect(menu(page)).toHaveCount(1);
-  if (child) {
-    await menu(page).first().locator(`[data-item="child:${child}"]`).hover();
-    await expect(menu(page)).toHaveCount(2);
-  }
+  if (child) await menuPlug(page, child);
   await menu(page).last().locator(`[data-item="${item}"]`).click();
   await expect(menu(page)).toHaveCount(0);
   await expect(page.locator('#part-closeup-modal')).toBeHidden();

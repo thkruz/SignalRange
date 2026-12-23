@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { cameraStill, dismissDialogs, openFrontlineScenario } from '../utils/frontline-helpers';
+import { cameraStill, dismissDialogs, menuPlug, openFrontlineScenario } from '../utils/frontline-helpers';
 
 /** Pulling a power cord on the Campaign 6 site: two clicks out, two clicks in, and the equipment really loses its supply. */
 const menu = (page: Page) => page.locator('.pp-menu');
@@ -8,8 +8,7 @@ const item = (page: Page, name: RegExp) => menu(page).last().locator('[data-item
 async function routerPowerMenu(page: Page): Promise<void> {
   await dismissDialogs(page);
   await page.locator('#site-stage [data-hotspot="site-in-router"] .pp-pip-svg').click({ button: 'right' });
-  await item(page, /^\s*DC input/u).hover();
-  await expect(menu(page)).toHaveCount(2);
+  await menuPlug(page, 'router:dc');
 }
 
 test('the router cord comes out and goes back from the right-click menu', async ({ page }, info) => {

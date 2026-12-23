@@ -74,6 +74,8 @@ export interface CloseupRegion {
   shape: SiteShape;
   /** Opens the SkyLink app instead of selecting (the laptop) */
   opensApp?: boolean;
+  /** Clickable, but without a dot: the thing the picture is of, or a cord that runs through it */
+  unmarked?: boolean;
   /** Verbs and tools this region offers; omitted means everything that applies to the target */
   affordances?: Array<UiVerb | 'multimeter' | 'cable-tester'>;
 }

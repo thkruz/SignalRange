@@ -11,7 +11,7 @@ import { showConnectorView } from '@app/campaigns/frontline/connector-view/conne
 import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
 import { closeupImageFor } from '@app/campaigns/frontline/site-layers';
 import { closeupPose, modeOf, type OverlayView, placeCloseup, placeFault } from '@app/campaigns/frontline/site3d/overlay';
-import { partsOf, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
+import { PASSING, partsWithCords, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
 import { dragToLook, Site3dStage, type StageClient } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { type SiteState, siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
 import { DraggableModal } from '@app/engine/ui/draggable-modal';
@@ -591,7 +591,9 @@ export class PartCloseupModal extends DraggableModal {
       return;
     }
     const view = this.view3d_(plant, this.def_);
-    const def = view ? placeCloseup(this.def_, view) : this.def_;
+    const chosen = this.selectedKey_ ? targetKey(this.selectedKey_, this.selected_ ?? undefined) : null;
+    const passing = PASSING.filter((id) => plant.getTargetTraits(id) !== null).map((id) => ({ target: id, label: plant.getLabel(id) }));
+    const def = view ? placeCloseup(this.def_, view, chosen, passing) : this.def_;
     this.renderEvidence_(root, plant, def, plant.getWeather(), view);
     if (view) {
       const at = (id: string): LedAnchor | undefined => def.leds?.find((l) => l.target === this.ledOwners_[id]);
@@ -699,7 +701,7 @@ export class PartCloseupModal extends DraggableModal {
   private showCallout_(el: Element): void {
     const root = this.root_();
     const hit = el.closest?.('#pcu-overlay [data-label]') as HTMLElement | null;
-    if (this.client3d_) Site3dStage.getInstance().highlight(hit ? partsOf(targetKey(hit.dataset.sel ?? '', hit.dataset.target)) : []);
+    if (this.client3d_) Site3dStage.getInstance().highlight(hit ? partsWithCords(targetKey(hit.dataset.sel ?? '', hit.dataset.target)) : []);
     const box = root?.querySelector<HTMLElement>('#pcu-stagebox');
     const callout = root?.querySelector<HTMLElement>('#pcu-callout');
     // The plate engraves the device name once; the tooltip only names parts of it
@@ -866,7 +868,9 @@ export class PartCloseupModal extends DraggableModal {
   /** Plant ids this close-up shows: its regions, probes and cables */
   private ownTargets_(): Set<string> {
     const def = this.def_;
-    return new Set(def ? [...def.regions.map((r) => r.target), ...def.probes.map((p) => p.target), ...def.cables.map((c) => c.target)] : []);
+    return new Set(
+      def ? [...def.regions.map((r) => r.target), ...def.probes.map((p) => p.target), ...def.cables.map((c) => c.target), ...(this.selected_ ? [this.selected_] : [])] : []
+    );
   }
 
   /** The shared history, narrowed to what this close-up shows */
@@ -937,9 +941,15 @@ export class PartCloseupModal extends DraggableModal {
       const pip = targetType(plant, region.target) === 'part' ? partPip(plant, region.target) : 'ok';
       const app = region.opensApp ? ' data-opens-app="1"' : '';
       const label = region.opensApp ? `${region.label}: internet ${internetPaths(plant).up ? 'up' : 'down'}` : region.label;
-      const problem = pip === 'ok' ? '' : `<circle class="pp-pip-svg ${pip}" cx="${(cx + 12).toFixed(1)}" cy="${(cy - 12).toFixed(1)}" r="8"/>`;
+      const marker = region.unmarked && !this.showPoints_ ? '' : `<circle class="pp-marker" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7"/>`;
+      const problem =
+        region.unmarked && region.id === region.target
+          ? ''
+          : pip === 'ok'
+            ? ''
+            : `<circle class="pp-pip-svg ${pip}" cx="${(cx + 12).toFixed(1)}" cy="${(cy - 12).toFixed(1)}" r="8"/>`;
       parts.push(
-        `<g class="pp-point pp-region${sel}" ${attrs(region.target, region.id, label)}${app}>${shapeSvg(region.shape, def.aspect, 'pp-region-box', 'pp-region-box')}<circle class="pp-marker" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7"/>${problem}</g>`
+        `<g class="pp-point pp-region${sel}" ${attrs(region.target, region.id, label)}${app}>${shapeSvg(region.shape, def.aspect, 'pp-region-box', 'pp-region-box')}${marker}${problem}</g>`
       );
     }
 

@@ -4,57 +4,27 @@ import { qs } from '@app/engine/utils/query-selector';
 import { AntennaCore } from '@app/equipment/antenna';
 import { AlarmStatus, BaseEquipment } from '@app/equipment/base-equipment';
 import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
-import { DEFAULT_IF_FILTER_ORDER } from '@app/equipment/rf-front-end/filter-module/filter-module-core';
-import { NotchFilterModuleCore } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
-import { dBm, FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
-import { bandpassPowerResponse, phaseNoiseSnrLimitDb } from '@klgs/equipment';
+import { FECType, Hertz, IfSignal, MHz, ModulationType } from '@app/types';
 import {
-  carrierToNoisePlusInterferenceDb,
-  type DemodEqualizer,
-  dbmToWatts,
-  dbToPowerRatio,
-  demodFilterDistortion,
-  esN0DbFromCarrierPower,
-  esN0PenaltyDb,
-  interferencePowerInBandW,
-  powerRatioToDb,
-  raisedCosineSpectrum,
-  wattsToDbm,
-} from '@rftk';
-import { ADCDegradationResult, calculateADCDegradation } from './adc-degradation';
-import {
-  acquisitionTimeS,
-  DEGRADED_MARGIN_DB,
-  DEGRADED_RECOVERY_MARGIN_DB,
-  DVB_S2_ROLL_OFF,
-  LOCK_HYSTERESIS_DB,
-  Modcod,
-  modcodFor,
-  raisedCosineIntegralHz,
-  requiredCnDb as requiredCnForModcod,
-  symbolRateHz,
-} from './modcod';
+  CARRIER_DETECT_CN_DB,
+  Demodulator,
+  type DemodulatorInput,
+  type DemodulatorReading,
+  type DemodulatorTuning,
+  type EquipmentContext,
+  type IfCarrier,
+  TUNER_AGC_RANGE_DB,
+} from '@klgs/equipment';
+import type { DemodEqualizer } from '@rftk';
+import { ADCDegradationResult, adcDegradationFrom } from './adc-degradation';
+import { Modcod, modcodFor, requiredCnDb as requiredCnForModcod, symbolRateHz } from './modcod';
 import './receiver.css';
-
-/** Per-modem demodulator lock tracker (phase 19.5) */
-interface LockTrack {
-  signalId: string;
-  locked: boolean;
-  /** Run time (ms) spent above the acquisition threshold while unlocked */
-  heldMs: number;
-  /** Acquisition time drawn for this attempt, ms */
-  acquireMs: number;
-  /** Run time of the last evaluation, ms */
-  lastMs: number;
-  lowMargin: boolean;
-  attempt: number;
-}
 
 /**
  * A modem's lock history on its current tuning (Phase 31 D1): whether it has
@@ -69,11 +39,6 @@ export interface ModemLockTransition {
   lockLostAtMs: number | null;
   /** Carrier the modem was last locked to */
   lastSignalId: string;
-}
-
-interface LockHistory extends ModemLockTransition {
-  /** Tuning the lock was held on (frequency|bandwidth|modulation|FEC) */
-  tuningKey: string;
 }
 
 export interface ReceiverModemState {
@@ -250,10 +215,39 @@ export class Receiver extends BaseEquipment {
     return requiredCnForModcod(modcod, 1, rs);
   }
 
-  /** Lock trackers by modem number */
-  private readonly lockTracks_ = new Map<number, LockTrack>();
-  /** Lock history (had lock / lost at) by modem number */
-  private readonly lockHistory_ = new Map<number, LockHistory>();
+  private readonly klgsContext_: EquipmentContext = {
+    clock: { runMs: () => SimClock.runMs(), nowMs: () => SimClock.nowMs() },
+    // One draw per name, not a stream: an attempt draws the same acquisition time in every run of a seed
+    random: (name) => {
+      const next = () => Rng.hashUniform(`${Rng.getSeed()}:${name}`);
+      return {
+        next,
+        uniform: (min, max) => min + (max - min) * next(),
+        gaussian: () => {
+          throw new Error('the demodulator draws no gaussian numbers');
+        },
+      };
+    },
+  };
+  /** The klgs demodulator behind each modem number, built when it is first read */
+  private readonly demodulators_ = new Map<number, Demodulator>();
+
+  private demodulator_(modemNumber: number): Demodulator {
+    let demodulator = this.demodulators_.get(modemNumber);
+    if (!demodulator) {
+      const receiver = this;
+      demodulator = new Demodulator(this.klgsContext_, {
+        get id() {
+          return `${receiver.state.server_id}:${modemNumber}`;
+        },
+        get equalizer() {
+          return receiver.state.equalizer;
+        },
+      });
+      this.demodulators_.set(modemNumber, demodulator);
+    }
+    return demodulator;
+  }
 
   static getDefaultState(): ReceiverState {
     const modems: ReceiverModemState[] = Array.from({ length: 4 }, (_, idx) => {
@@ -298,16 +292,12 @@ export class Receiver extends BaseEquipment {
       if (previous !== undefined && previous !== locked) {
         this.emit(locked ? Events.RX_SIGNAL_FOUND : Events.RX_SIGNAL_LOST, { uuid: this.uuid, modem: modem.modemNumber });
       }
-      if (!this.modemLive_(modem)) this.lockHistory_.delete(modem.modemNumber);
+      // A dead modem forgets its lock, also without a front end
+      if (!this.modemLive_(modem)) this.getLockTransition(modem);
     }
     this.checkForAlarms_();
     this.syncDomWithState();
   }
-
-  /** Max AFC retune per update tick (Hz) — slow enough to feel like a tracking loop */
-  private static readonly AFC_MAX_STEP_HZ = 200;
-  /** Offsets below this are considered centered; AFC holds (Hz) */
-  private static readonly AFC_DEADBAND_HZ = 10;
 
   /**
    * Automatic frequency control: slew each AFC-enabled modem toward the
@@ -318,17 +308,13 @@ export class Receiver extends BaseEquipment {
     for (const modem of this.state.modems) {
       if (!modem.isAfcEnabled || !this.modemLive_(modem)) continue;
 
-      const info = this.getSignalsInBandwidth(modem);
-      if (!info.hasCarrier) continue;
+      const reading = this.readModem_(modem);
+      const stepHz = reading ? Demodulator.afcStepHz(reading) : 0;
+      if (stepHz === 0) continue;
 
-      const offsetHz = info.frequencyOffset_Hz;
-      if (Math.abs(offsetHz) < Receiver.AFC_DEADBAND_HZ) continue;
-
-      const stepHz = Math.max(-Receiver.AFC_MAX_STEP_HZ, Math.min(Receiver.AFC_MAX_STEP_HZ, offsetHz));
       modem.frequency = (modem.frequency + stepHz / 1e6) as MHz;
       // AFC tracking is not a retune: carry the lock history along
-      const history = this.lockHistory_.get(modem.modemNumber);
-      if (history) history.tuningKey = Receiver.tuningKey_(modem);
+      this.demodulator_(modem.modemNumber).followTuning(Receiver.tuning_(modem));
     }
   }
 
@@ -720,278 +706,93 @@ export class Receiver extends BaseEquipment {
    * threshold - 0.5 dB.
    */
   public getSignalsInBandwidth(modem: ReceiverModemState = this.activeModem): IQSignalInfo {
-    const noSignalResult: IQSignalInfo = {
-      hasCarrier: false,
-      hasLock: false,
-      actualModulation: null,
-      configuredModulation: modem.modulation,
-      cnRatio_dB: -Infinity,
-      frequencyOffset_Hz: 0,
-      modulationMismatch: false,
-      fecMismatch: false,
-      formatMismatch: false,
-      lockState: 'unlocked',
-    };
-
-    if (!this.rfFrontEnd_) return noSignalResult;
-
-    const spm = this.rfFrontEnd_.couplerModule.signalPathManager;
-    const totalGain = spm.getTotalRxGain();
-    const modemLowHz = (modem.frequency - modem.bandwidth / 2) * 1e6;
-    const modemHighHz = (modem.frequency + modem.bandwidth / 2) * 1e6;
-    const modemBandwidthHz = (modem.bandwidth * 1e6) as Hertz;
-
-    // Every carrier the modem could see: clears the noise in the IF filter,
-    // fits the modem bandwidth and overlaps the passband (all in Hz)
-    const allSignals = this.rfFrontEnd_.agcModule.outputSignals ?? [];
-    const signalsInBand = allSignals.filter((s) => {
-      if (!this.clearsReceiveNoise_(s)) return false;
-      if (s.bandwidth > modemBandwidthHz) return false;
-      const signalLower = s.frequency - s.bandwidth / 2;
-      const signalUpper = s.frequency + s.bandwidth / 2;
-      return !(signalUpper < modemLowHz || signalLower > modemHighHz);
-    });
-
-    if (signalsInBand.length === 0) {
-      this.resetLock_(modem.modemNumber);
-      this.noteLockState_(modem, false, '');
-      return noSignalResult;
+    const reading = this.readModem_(modem);
+    const carrier = reading?.carrier;
+    if (!carrier) {
+      return {
+        hasCarrier: false,
+        hasLock: false,
+        actualModulation: null,
+        configuredModulation: modem.modulation,
+        cnRatio_dB: -Infinity,
+        frequencyOffset_Hz: 0,
+        modulationMismatch: false,
+        fecMismatch: false,
+        formatMismatch: false,
+        lockState: 'unlocked',
+      };
     }
-
-    // Target: the widest carrier, preferring ones whose labels match the
-    // modem (a narrowband interferer is never mistaken for the payload)
-    const modFecMatches = signalsInBand.filter((s) => s.modulation === modem.modulation && s.fec === modem.fec);
-    const candidates = modFecMatches.length > 0 ? modFecMatches : signalsInBand;
-    const targetSignal = candidates.reduce((a, b) => (b.bandwidth > a.bandwidth || (b.bandwidth === a.bandwidth && b.power > a.power) ? b : a), candidates[0]);
-    const signalLevel = targetSignal.power; // AGC output: already includes all chain gains
-
-    // C/(N+I) in the modem's bandwidth: the operator's C/N readout
-    const thermalNoiseFloor = spm.getNoiseFloorAt(TapPoint.RX_IF, modemBandwidthHz).noiseFloorNoGain + totalGain;
-    const modemCenterHz = modem.frequency * 1e6;
-    // Interference: every other carrier at the AGC output that overlaps, at
-    // any level (a co-channel carrier under the noise still adds to N + I)
-    const interferencePower = this.calculateInterferencePower_(targetSignal, allSignals, modemBandwidthHz, modemCenterHz);
-    // What the carrier brought down from the satellite (uplink thermal noise
-    // and transponder IM, phase 19.3): a noise density that rides with it,
-    // C/N0_up below the carrier at every point of the chain
-    const upstreamN0Mw = Receiver.upstreamNoiseDensityMw_(targetSignal);
-    const thermalNoiseMw = dbToPowerRatio(thermalNoiseFloor) + upstreamN0Mw * modemBandwidthHz;
-    const interferenceMw = interferencePower > -Infinity ? dbToPowerRatio(interferencePower) : 0;
-    const effectiveNoiseFloor = powerRatioToDb(thermalNoiseMw + interferenceMw);
-    // C/(N+I) (rftk). A carrier at -Infinity dBm has no defined ratio: it keeps the dB difference (-Infinity)
-    const cnRatio =
-      Number.isFinite(signalLevel) && thermalNoiseMw + interferenceMw > 0
-        ? carrierToNoisePlusInterferenceDb({ carrierW: dbmToWatts(signalLevel), noiseW: thermalNoiseMw / 1000, interferenceW: [interferenceMw / 1000] })
-        : signalLevel - powerRatioToDb(thermalNoiseMw + interferenceMw);
-
-    // Es/N0: matched filter, noise bandwidth = symbol rate. The symbol rate is
-    // the transmitted carrier's: an IF filter that clips the carrier takes
-    // power off it (already in signalLevel) but does not slow its symbols.
-    // Interference is what the root-raised-cosine matched filter passes of
-    // each interferer's flat PSD (phase 51 INTF-CI-01): a same-shape
-    // co-channel carrier passes I x Rs/B, a spike at the band edge half.
-    const symbolRate = symbolRateHz(targetSignal.occupiedBandwidth ?? targetSignal.bandwidth, DVB_S2_ROLL_OFF);
-    const noiseInRsDbm = spm.getNoiseFloorAt(TapPoint.RX_IF, symbolRate as Hertz).noiseFloorNoGain + totalGain;
-    const n0DbmHz = spm.getNoiseFloorAt(TapPoint.RX_IF, 1 as Hertz).noiseFloorNoGain + totalGain;
-    const inCarrierInterferenceMw = Receiver.matchedFilterInterferenceMw_(targetSignal, allSignals, symbolRate);
-    // Noise density in the matched filter (mW/Hz): thermal, upstream and in-carrier interference, each over Rs
-    const matchedNoiseDensityMwHz = (dbToPowerRatio(noiseInRsDbm) + upstreamN0Mw * symbolRate + inCarrierInterferenceMw) / symbolRate;
-    // A CW target (zero bandwidth) has no symbol rate and so no Es/N0 (kTB at 0 Hz is -Infinity, not a 1 Hz floor)
-    const esN0 =
-      symbolRate > 0
-        ? esN0DbFromCarrierPower({
-            carrierPowerDbw: signalLevel - 30,
-            noiseDensityDbwPerHz: powerRatioToDb(matchedNoiseDensityMwHz) - 30,
-            symbolRateHz: symbolRate,
-          })
-        : Number.NEGATIVE_INFINITY;
-    // C/N0 on the same footing as the C/N readout (nats-r3-s05-F3): thermal
-    // plus upstream noise density plus the interference in the modem
-    // bandwidth spread over it, C/(N0 + I0). So C/N0 - C/N = 10 log10(B_modem)
-    // always, and an interferer moves both readouts together.
-    const interferenceDensityMw = interferenceMw / modemBandwidthHz;
-    const cn0 = signalLevel - powerRatioToDb(dbToPowerRatio(n0DbmHz) + upstreamN0Mw + interferenceDensityMw);
-
-    // ADC: the demodulator's tuner filters the modem's channel out of the AGC
-    // output and its IF AGC lifts it toward the target level (up to 30 dB of
-    // gain, never attenuating), then the ADC samples it. The in-channel
-    // composite (every overlapping carrier + the noise in the modem bandwidth)
-    // sets the drive; its quantization and clipping noise add to the
-    // carrier's own. A channel driven hot by the station AGC still clips; one
-    // more than 30 dB low still sinks into quantization noise.
-    const inChannelMw = thermalNoiseMw + this.inChannelCarrierMw_(allSignals, modemLowHz, modemHighHz);
-    const inChannelDbm = powerRatioToDb(inChannelMw);
-    const agcTarget = this.rfFrontEnd_.agcModule?.state.targetLevel ?? -30;
-    const channelGainDb = Math.min(Receiver.TUNER_IF_AGC_RANGE_DB, Math.max(0, agcTarget - inChannelDbm));
-    const adcDegradation = calculateADCDegradation((inChannelDbm + channelGainDb) as dBm, {
-      power_dBm: signalLevel + channelGainDb,
-      esN0_dB: esN0,
-      symbolRate_Hz: symbolRate,
-    });
-    // LO phase noise the carrier recovery cannot track (Phase 19.6): an SNR
-    // ceiling 1/σ² that adds to the noise like any other impairment. Tiny for
-    // locked converters; real when an LO has lost its reference.
-    const phaseNoisePenaltyDb = Receiver.phaseNoisePenaltyDb_(esN0 - adcDegradation.totalPenalty_dB, targetSignal.phaseNoiseDbcHz, symbolRate);
-    // IF filter and notches at the decision point (phase 51 MODEM-BW-01): truncation ISI, and the noise a notch
-    // takes with the signal, for this receiver's equalizer. Replaces the old code-rate clip ratios.
-    const filterDistortionDb = this.filterDistortionDb_(targetSignal, symbolRate, esN0);
-    const effectiveEsN0 = esN0 - adcDegradation.totalPenalty_dB - phaseNoisePenaltyDb - filterDistortionDb;
-    const effectiveCnRatio = cnRatio - adcDegradation.totalPenalty_dB - phaseNoisePenaltyDb - filterDistortionDb;
-
-    const expectedBandwidth_Hz = modem.bandwidth * 1e6;
-    const usableBandwidth_Hz = targetSignal.bandwidth;
-    // Informational: the IF filter's -3 dB passband cuts into the carrier (what it costs is in effectiveEsN0)
-    const isBandwidthClipped = usableBandwidth_Hz < (targetSignal.occupiedBandwidth ?? targetSignal.bandwidth);
-    // The modem's set symbol rate against the carrier's. A timing loop pulls in ppm offsets, not a wrong
-    // setting: 1 % absorbs rounding of a typed bandwidth and is far below any real setting error
-    const modemSymbolRate = symbolRateHz(expectedBandwidth_Hz, DVB_S2_ROLL_OFF);
-    const rateRatio = symbolRate > 0 ? modemSymbolRate / symbolRate : 1;
-    const symbolRateMismatch: 'wide' | 'narrow' | undefined =
-      rateRatio > 1 + Receiver.SYMBOL_RATE_TOLERANCE ? 'wide' : rateRatio < 1 - Receiver.SYMBOL_RATE_TOLERANCE ? 'narrow' : undefined;
-
-    const frequencyOffset = targetSignal.frequency - modemCenterHz;
-    const modulationMismatch = targetSignal.modulation !== modem.modulation;
-    const fecMismatch = targetSignal.fec !== modem.fec;
-    const formatMismatch = modulationMismatch || fecMismatch;
-
-    // The demodulator acquires only a carrier centred inside its passband
-    const isCentred = Math.abs(frequencyOffset) <= expectedBandwidth_Hz / 2;
-    const modcod = modcodFor(modem.modulation, modem.fec);
-    const requiredEsN0 = modcod?.thresholdEsN0Db ?? Number.POSITIVE_INFINITY;
-    const lockMargin = effectiveEsN0 - requiredEsN0;
-    const canAcquire = this.modemLive_(modem) && !formatMismatch && !symbolRateMismatch && isCentred && modcod !== null;
-    const lock = this.trackLock_(modem.modemNumber, targetSignal.signalId, canAcquire, lockMargin, symbolRate);
-    this.noteLockState_(modem, lock.locked, targetSignal.signalId);
 
     return {
       hasCarrier: true,
-      hasLock: lock.locked,
-      actualModulation: targetSignal.modulation,
+      hasLock: reading.lock === 'locked',
+      actualModulation: carrier.modulation,
       configuredModulation: modem.modulation,
-      cnRatio_dB: cnRatio,
-      frequencyOffset_Hz: frequencyOffset,
-      modulationMismatch,
-      fecMismatch,
-      formatMismatch,
-      adcDegradation,
-      effectiveCnRatio_dB: effectiveCnRatio,
-      noiseFloor_dBm: effectiveNoiseFloor, // includes interference
-      signalLevel_dBm: signalLevel,
-      expectedBandwidth_Hz,
-      usableBandwidth_Hz,
-      isBandwidthClipped,
-      symbolRateMismatch,
-      filterDistortion_dB: filterDistortionDb,
-      thermalNoiseFloor_dBm: thermalNoiseFloor,
-      interferencePower_dBm: interferencePower > -Infinity ? interferencePower : undefined,
-      interferenceCount: signalsInBand.length - 1,
-      targetSignalId: targetSignal.signalId,
-      symbolRate_Hz: symbolRate,
-      esN0_dB: esN0,
-      effectiveEsN0_dB: effectiveEsN0,
-      phaseNoisePenalty_dB: phaseNoisePenaltyDb,
-      cn0_dBHz: cn0,
-      modcod,
-      requiredEsN0_dB: requiredEsN0,
-      lockMargin_dB: lockMargin,
-      // Above the acquire line and acquirable reads 'acquiring' from the first
-      // evaluation: right after an Apply the tracker has held for 0 ms, and
-      // the badge read "Below threshold" over its own Es/N0 (Phase 32 D10, nats-r7-s19-F1)
-      lockState: lock.locked ? 'locked' : lock.heldMs > 0 || (canAcquire && lockMargin >= LOCK_HYSTERESIS_DB) ? 'acquiring' : 'unlocked',
-      isLowMargin: lock.locked && lock.lowMargin,
+      cnRatio_dB: carrier.cnDb,
+      frequencyOffset_Hz: carrier.offsetHz,
+      modulationMismatch: carrier.isModulationWrong,
+      fecMismatch: carrier.isFecWrong,
+      formatMismatch: carrier.isModulationWrong || carrier.isFecWrong,
+      adcDegradation: adcDegradationFrom(carrier.adc),
+      effectiveCnRatio_dB: carrier.effectiveCnDb,
+      noiseFloor_dBm: carrier.noiseDbm, // includes interference
+      signalLevel_dBm: carrier.powerDbm,
+      expectedBandwidth_Hz: modem.bandwidth * 1e6,
+      usableBandwidth_Hz: carrier.bandwidthHz,
+      isBandwidthClipped: carrier.isClipped,
+      symbolRateMismatch: carrier.symbolRateError,
+      filterDistortion_dB: carrier.filterDistortionDb,
+      thermalNoiseFloor_dBm: carrier.thermalNoiseDbm,
+      interferencePower_dBm: carrier.interferenceDbm,
+      interferenceCount: carrier.interfererCount,
+      targetSignalId: carrier.signalId,
+      symbolRate_Hz: carrier.symbolRateHz,
+      esN0_dB: carrier.esN0Db,
+      effectiveEsN0_dB: carrier.effectiveEsN0Db,
+      phaseNoisePenalty_dB: carrier.phaseNoisePenaltyDb,
+      cn0_dBHz: carrier.cn0DbHz,
+      modcod: reading.modcod,
+      requiredEsN0_dB: reading.requiredEsN0Db,
+      lockMargin_dB: reading.marginDb,
+      lockState: reading.lock,
+      isLowMargin: reading.isLowMargin,
     };
   }
 
-  /** Noise density (mW/Hz, at the carrier's level here) a relayed carrier brought down from its transponder */
-  private static upstreamNoiseDensityMw_(signal: IfSignal): number {
-    const cn0 = signal.upstreamCn0DbHz;
-    if (cn0 === undefined || cn0 === Number.POSITIVE_INFINITY) {
-      return 0;
-    }
+  /** The klgs demodulator's reading for a modem, or null without a front end */
+  private readModem_(modem: ReceiverModemState): DemodulatorReading | null {
+    const rf = this.rfFrontEnd_;
+    if (!rf) return null;
 
-    return dbToPowerRatio((signal.power as number) - cn0);
+    const spm = rf.couplerModule.signalPathManager;
+    const totalGain = spm.getTotalRxGain();
+    const filter = rf.filterModule?.state;
+    const notch = rf.notchFilterModule?.state;
+    const input: DemodulatorInput = {
+      isPowered: this.modemLive_(modem),
+      carriers: (rf.agcModule.outputSignals ?? []) as readonly IfCarrier[],
+      noiseDbm: (bandwidthHz) => spm.getNoiseFloorAt(TapPoint.RX_IF, bandwidthHz as Hertz).noiseFloorNoGain + totalGain,
+      driveTargetDbm: rf.agcModule.state.targetLevel,
+      filter: filter && {
+        centerHz: filter.centerFrequency === undefined ? undefined : filter.centerFrequency * 1e6,
+        bandwidthHz: filter.bandwidth * 1e6,
+        order: filter.order,
+      },
+      notches: notch?.isPowered ? notch.notches.filter((n) => n.enabled) : [],
+    };
+
+    return this.demodulator_(modem.modemNumber).update(input, Receiver.tuning_(modem));
   }
 
-  /**
-   * How much an SNR ceiling from LO phase noise lowers an Es/N0, dB:
-   * 1/(1/snr + σ²) against snr.
-   */
-  private static phaseNoisePenaltyDb_(esN0Db: number, phaseNoiseDbcHz: number | undefined, symbolRateHz: number): number {
-    if (phaseNoiseDbcHz === undefined || !Number.isFinite(esN0Db)) {
-      return 0;
-    }
-    const limitDb = phaseNoiseSnrLimitDb(phaseNoiseDbcHz, symbolRateHz);
-    if (!Number.isFinite(limitDb)) {
-      return 0;
-    }
-    return esN0PenaltyDb({ esN0Db, distortionSnrDb: [limitDb] });
+  private static tuning_(modem: ReceiverModemState): DemodulatorTuning {
+    return { centerHz: modem.frequency * 1e6, bandwidthHz: modem.bandwidth * 1e6, modulation: modem.modulation, fec: modem.fec };
   }
 
   /** A carrier below this C/N in its own bandwidth is not a carrier to the modem (dB; the antenna's carriage floor too, 19.4) */
-  static readonly CARRIER_DETECT_CN_DB = -10;
-
-  /**
-   * One carrier-presence gate for every receive path (before 19.5 one path
-   * compared against the noise in the whole IF filter and another added the
-   * chain gain a second time): the carrier's C/N in its own occupied
-   * bandwidth must reach -10 dB, the floor below which the antenna stops
-   * carrying it at all. Weaker co-channel carriers still count as
-   * interference.
-   */
-  private clearsReceiveNoise_(signal: IfSignal): boolean {
-    const spm = this.rfFrontEnd_?.couplerModule.signalPathManager;
-    if (!spm) return false;
-    if (!(signal.bandwidth > 0)) return true;
-    const noiseInCarrierBw = spm.getNoiseFloorAt(TapPoint.RX_IF, signal.bandwidth).noiseFloorNoGain + spm.getTotalRxGain();
-    return signal.power - noiseInCarrierBw >= Receiver.CARRIER_DETECT_CN_DB;
-  }
+  static readonly CARRIER_DETECT_CN_DB = CARRIER_DETECT_CN_DB;
 
   /** Gain range of the demodulator tuner's IF AGC ahead of its ADC, dB */
-  static readonly TUNER_IF_AGC_RANGE_DB = 30;
-
-  /** Power (mW) of every carrier inside [lowHz, highHz], by bandwidth overlap */
-  private inChannelCarrierMw_(signals: IfSignal[], lowHz: number, highHz: number): number {
-    const receiver = { centerHz: (lowHz + highHz) / 2, bandwidthHz: highHz - lowHz };
-    let totalW = 0;
-    for (const s of signals) {
-      totalW += interferencePowerInBandW({
-        interfererPowerW: dbmToWatts(s.power),
-        interferer: { centerHz: s.frequency, bandwidthHz: Math.max(0, s.bandwidth) },
-        receiver,
-      });
-    }
-
-    return totalW * 1000;
-  }
-
-  /** What counts as a retune for the lock history: frequency, bandwidth, modulation, FEC */
-  private static tuningKey_(modem: ReceiverModemState): string {
-    return `${modem.frequency}|${modem.bandwidth}|${modem.modulation}|${modem.fec}`;
-  }
-
-  /**
-   * Record a lock evaluation in the modem's lock history: locked starts (or
-   * refreshes) it, the first unlocked evaluation after that stamps the loss,
-   * and a retune or power-off forgets it.
-   */
-  private noteLockState_(modem: ReceiverModemState, locked: boolean, signalId: string): void {
-    const key = Receiver.tuningKey_(modem);
-    if (!this.modemLive_(modem)) {
-      this.lockHistory_.delete(modem.modemNumber);
-      return;
-    }
-    if (locked) {
-      this.lockHistory_.set(modem.modemNumber, { hadLock: true, lockLostAtMs: null, lastSignalId: signalId, tuningKey: key });
-      return;
-    }
-    const history = this.lockHistory_.get(modem.modemNumber);
-    if (!history) return;
-    if (history.tuningKey !== key) {
-      this.lockHistory_.delete(modem.modemNumber);
-      return;
-    }
-    history.lockLostAtMs ??= SimClock.runMs();
-  }
+  static readonly TUNER_IF_AGC_RANGE_DB = TUNER_AGC_RANGE_DB;
 
   /**
    * The modem's lock transition on its current tuning (Phase 31 D1), or null
@@ -1000,195 +801,9 @@ export class Receiver extends BaseEquipment {
    * first to advance the tracker to now.
    */
   public getLockTransition(modem: ReceiverModemState): ModemLockTransition | null {
-    const history = this.lockHistory_.get(modem.modemNumber);
-    if (!history) return null;
-    if (!this.modemLive_(modem) || history.tuningKey !== Receiver.tuningKey_(modem)) {
-      this.lockHistory_.delete(modem.modemNumber);
-      return null;
-    }
-    return { hadLock: history.hadLock, lockLostAtMs: history.lockLostAtMs, lastSignalId: history.lastSignalId };
-  }
+    const history = this.demodulators_.get(modem.modemNumber)?.lockHistory(this.modemLive_(modem), Receiver.tuning_(modem));
 
-  private resetLock_(modemNumber: number): void {
-    const track = this.lockTracks_.get(modemNumber);
-    if (track) {
-      track.locked = false;
-      track.heldMs = 0;
-      track.lowMargin = false;
-      track.signalId = '';
-      track.lastMs = SimClock.runMs();
-    }
-  }
-
-  /**
-   * Advance a modem's lock tracker to the current run time. Idempotent within
-   * a step (several readers per frame see the same state).
-   */
-  private trackLock_(modemNumber: number, signalId: string, canAcquire: boolean, marginDb: number, symbolRate: number): LockTrack {
-    const now = SimClock.runMs();
-    let track = this.lockTracks_.get(modemNumber);
-    if (!track) {
-      track = { signalId: '', locked: false, heldMs: 0, acquireMs: 0, lastMs: now, lowMargin: false, attempt: 0 };
-      this.lockTracks_.set(modemNumber, track);
-    }
-    // Run time restarts at 0 each scenario
-    const dt = Math.max(0, now - track.lastMs);
-    track.lastMs = now;
-
-    // The same carrier under a copy suffix ("X" <-> "X#2") is not a new
-    // carrier: another station's sidelobe copy reorders the suffixes, the
-    // demodulator keeps its lock (Phase 32 D3, nats-r7-s04-F2)
-    if (track.signalId !== signalId && Receiver.isSameCarrier_(track.signalId, signalId)) {
-      track.signalId = signalId;
-    }
-    if (track.signalId !== signalId || !canAcquire) {
-      track.locked = false;
-      track.heldMs = 0;
-      track.lowMargin = false;
-      if (track.signalId !== signalId) {
-        track.signalId = signalId;
-        track.acquireMs = this.drawAcquisitionMs_(modemNumber, signalId, track.attempt++, symbolRate);
-      }
-      if (!canAcquire) return track;
-    }
-
-    if (track.locked) {
-      if (marginDb < -LOCK_HYSTERESIS_DB) {
-        track.locked = false;
-        track.heldMs = 0;
-        track.lowMargin = false;
-        track.acquireMs = this.drawAcquisitionMs_(modemNumber, signalId, track.attempt++, symbolRate);
-      }
-    } else if (marginDb >= LOCK_HYSTERESIS_DB) {
-      track.heldMs += dt;
-      if (track.heldMs >= track.acquireMs) {
-        track.locked = true;
-        track.lowMargin = marginDb < DEGRADED_MARGIN_DB;
-      }
-    } else {
-      track.heldMs = 0;
-    }
-
-    if (track.locked) {
-      if (marginDb < DEGRADED_MARGIN_DB) {
-        track.lowMargin = true;
-      } else if (marginDb >= DEGRADED_RECOVERY_MARGIN_DB) {
-        track.lowMargin = false;
-      }
-    }
-
-    return track;
-  }
-
-  /** A carrier id without the satellite's copy suffix ("TIDEMARK-1-Teleport#2" -> "TIDEMARK-1-Teleport") */
-  private static carrierBaseId_(signalId: string): string {
-    return signalId.replace(/#\d+$/u, '');
-  }
-
-  /** Two ids that differ only by a `#n` copy suffix name the same carrier */
-  private static isSameCarrier_(a: string, b: string): boolean {
-    return a !== '' && b !== '' && Receiver.carrierBaseId_(a) === Receiver.carrierBaseId_(b);
-  }
-
-  /** Seeded acquisition time for one attempt on one carrier, ms */
-  private drawAcquisitionMs_(modemNumber: number, signalId: string, attempt: number, symbolRate: number): number {
-    const u = Rng.hashUniform(`${Rng.getSeed()}:rx-acquire:${this.state.server_id}:${modemNumber}:${signalId}:${attempt}`);
-    return acquisitionTimeS(symbolRate, u) * 1000;
-  }
-
-  /**
-   * Private Methods
-   */
-
-  /**
-   * Calculate total interference power within the modem's demodulation bandwidth.
-   * Uses proportional overlap for partial frequency overlaps.
-   *
-   * @param targetSignal - The wanted signal
-   * @param allSignals - All signals in band (including target)
-   * @param modemBandwidthHz - Modem's demodulation bandwidth in Hz
-   * @param modemCenterHz - Modem's center frequency in Hz
-   * @returns Total interference power in dBm, or -Infinity if no interference
-   */
-  /** Relative symbol-rate error between the modem setting and the carrier beyond which it cannot lock */
-  private static readonly SYMBOL_RATE_TOLERANCE = 0.01;
-  private readonly filterDistortionCache_ = new Map<string, number>();
-
-  /**
-   * Es/N0 the IF filter bank and the notches cost the carrier at the decision point, dB (rftk demodFilterDistortion).
-   * The chain's Es/N0 already charges the carrier the filters' power transmission T without lowering the noise,
-   * so the reference Es/N0 with no filter is esN0 / T, and the cost is esN0 less the model's SNR.
-   */
-  private filterDistortionDb_(target: IfSignal, symbolRate: number, esN0Db: number): number {
-    const filter = this.rfFrontEnd_?.filterModule?.state;
-    if (!filter || !(symbolRate > 0) || !Number.isFinite(esN0Db)) return 0;
-    const notchModule = this.rfFrontEnd_?.notchFilterModule?.state;
-    const notches = notchModule?.isPowered ? notchModule.notches.filter((n) => n.enabled) : [];
-    const equalizer: DemodEqualizer = this.state.equalizer ?? 'mmse';
-    const centreHz = filter.centerFrequency !== undefined ? filter.centerFrequency * 1e6 : target.frequency;
-    const order = filter.order ?? DEFAULT_IF_FILTER_ORDER;
-    const key = `${equalizer}|${target.frequency}|${symbolRate}|${filter.bandwidth}|${centreHz}|${order}|${JSON.stringify(notches)}|${esN0Db.toFixed(2)}`;
-    const cached = this.filterDistortionCache_.get(key);
-    if (cached !== undefined) return cached;
-
-    const bandpass = bandpassPowerResponse(centreHz, filter.bandwidth * 1e6, order);
-    const notchResponse = notches.length > 0 ? NotchFilterModuleCore.response(notches) : null;
-    const response = (offsetHz: number): number => {
-      const f = target.frequency + offsetHz;
-      const h = bandpass(f);
-      return Math.max(0, notchResponse ? h * notchResponse(f) : h);
-    };
-    // Reference Es/N0 with no filter: undo the transmission the chain charged the carrier
-    const unit = demodFilterDistortion({ esN0Linear: 1, powerResponse: response, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF, equalizer: 'none' });
-    const esN0RefLinear = dbToPowerRatio(esN0Db) / Math.max(unit.noiseRel, 1e-30);
-    const d = demodFilterDistortion({ esN0Linear: esN0RefLinear, powerResponse: response, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF, equalizer });
-    const costDb = d.snrLinear > 0 ? esN0Db - (d.snrLinear === Infinity ? Infinity : powerRatioToDb(d.snrLinear)) : 200;
-
-    if (this.filterDistortionCache_.size > 256) this.filterDistortionCache_.clear();
-    this.filterDistortionCache_.set(key, costDb);
-
-    return costDb;
-  }
-
-  /**
-   * Interference power (mW) the carrier's root-raised-cosine matched filter passes: each other carrier's flat PSD
-   * (power over its bandwidth, the same model as calculateInterferencePower_) integrated against |H(f)|^2.
-   */
-  private static matchedFilterInterferenceMw_(targetSignal: IfSignal, allSignals: IfSignal[], symbolRate: number): number {
-    let totalMw = 0;
-    for (const signal of allSignals) {
-      // By object, not id: two satellites can relay one uplink, and each copy is the other's interference
-      if (signal === targetSignal || !(signal.bandwidth >= 0)) continue;
-      if (signal.bandwidth === 0) {
-        // A CW tone: its full power times the matched filter's |H(f)|^2 at its frequency
-        totalMw += dbToPowerRatio(signal.power) * raisedCosineSpectrum({ offsetHz: signal.frequency - targetSignal.frequency, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF });
-        continue;
-      }
-      const lo = signal.frequency - signal.bandwidth / 2 - targetSignal.frequency;
-      const hi = signal.frequency + signal.bandwidth / 2 - targetSignal.frequency;
-      totalMw += (dbToPowerRatio(signal.power) / signal.bandwidth) * raisedCosineIntegralHz(lo, hi, symbolRate, DVB_S2_ROLL_OFF);
-    }
-
-    return totalMw;
-  }
-
-  private calculateInterferencePower_(targetSignal: IfSignal, allSignals: IfSignal[], modemBandwidthHz: number, modemCenterHz: number): dBm {
-    const receiver = { centerHz: modemCenterHz, bandwidthHz: modemBandwidthHz };
-    let totalInterferenceW = 0;
-
-    for (const signal of allSignals) {
-      // Skip the target signal. A CW tone (zero bandwidth) counts at its full power when it is inside the modem's band
-      // (rftk); its power here already carries the IF filter and notch response at its frequency
-      if (signal === targetSignal || !(signal.bandwidth >= 0)) continue;
-
-      totalInterferenceW += interferencePowerInBandW({
-        interfererPowerW: dbmToWatts(signal.power),
-        interferer: { centerHz: signal.frequency, bandwidthHz: signal.bandwidth },
-        receiver,
-      });
-    }
-
-    return (totalInterferenceW > 0 ? wattsToDbm(totalInterferenceW) : -Infinity) as dBm;
+    return history ? { hadLock: true, lockLostAtMs: history.lostAtMs, lastSignalId: history.signalId } : null;
   }
 
   private handleInputChange(e: Event): void {

@@ -1,4 +1,5 @@
 import { dBFS, dBm } from '@app/types';
+import { type AdcConfig, DEFAULT_ADC_CONFIG as KLGS_ADC_CONFIG } from '@klgs/equipment';
 
 /**
  * ADC configuration for the demodulator front end (phase 19.5).
@@ -36,13 +37,25 @@ export interface ADCConfig {
  * dB of full scale (DEV-MODEM-07: class values, not a datasheet).
  */
 export const DEFAULT_ADC_CONFIG: ADCConfig = {
-  targetLevel_dBFS: -8 as dBFS,
-  clipThreshold_dBFS: -2 as dBFS,
-  quantizationThreshold_dBFS: -20 as dBFS,
-  fullScale_dBm: -22 as dBm,
-  enob: 8,
-  sampleRate_Hz: 200e6,
+  targetLevel_dBFS: KLGS_ADC_CONFIG.targetLevelDbfs as dBFS,
+  clipThreshold_dBFS: KLGS_ADC_CONFIG.clipThresholdDbfs as dBFS,
+  quantizationThreshold_dBFS: KLGS_ADC_CONFIG.quantizationThresholdDbfs as dBFS,
+  fullScale_dBm: KLGS_ADC_CONFIG.fullScaleDbm as dBm,
+  enob: KLGS_ADC_CONFIG.effectiveBits,
+  sampleRate_Hz: KLGS_ADC_CONFIG.sampleRateHz,
 };
+
+/** The same converter in klgs's terms */
+export function toKlgsAdcConfig(config: ADCConfig): AdcConfig {
+  return {
+    targetLevelDbfs: config.targetLevel_dBFS,
+    clipThresholdDbfs: config.clipThreshold_dBFS,
+    quantizationThresholdDbfs: config.quantizationThreshold_dBFS,
+    fullScaleDbm: config.fullScale_dBm,
+    effectiveBits: config.enob,
+    sampleRateHz: config.sampleRate_Hz,
+  };
+}
 
 /**
  * Convert power in dBm to dBFS using ADC reference.

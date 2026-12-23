@@ -7,6 +7,7 @@
  * result large with the history (repeats collapsed) beneath it.
  */
 
+import { showConnectorView } from '@app/campaigns/frontline/connector-view/connector-view';
 import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
 import { closeupImageFor } from '@app/campaigns/frontline/site-layers';
 import { closeupPose, modeOf, type OverlayView, placeCloseup, placeFault } from '@app/campaigns/frontline/site3d/overlay';
@@ -32,6 +33,7 @@ import { buildPartMenu, type MenuCommand } from './part-menu-model';
 import { actionCost, actionHistory, batteryText, type LogLine, METER_LABELS, METER_TOOLS, type MeterTool, type PlantAction, runPlantAction } from './plant-actions';
 import { morphInto, pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from './plant-svg';
 import { escapeHtml, formatCost, internetPaths, partPip, plantUiState, targetType, toolAppliesTo, type UiVerb, VERB_LABELS, verbsFor } from './plant-ui-helpers';
+import { hideResultNote } from './result-note';
 import type { CloseupDef, CloseupId } from './site-types';
 import './faceplate.css';
 import './plant-ui.css';
@@ -167,6 +169,7 @@ export class PartCloseupModal extends DraggableModal {
 
   override close(cb?: () => void): void {
     PartMenu.close(false);
+    hideResultNote();
     this.clearThrown_();
     this.immersive_.close();
     this.leave3d_();
@@ -414,10 +417,10 @@ export class PartCloseupModal extends DraggableModal {
     const name = (label ?? '').split(': internet')[0] || plant.getLabel(target);
     const context = { plant, def, target, title: name, regionId: region?.id, where: 'closeup' as const };
 
-    return { anchor, model: buildPartMenu(context), run: (command) => this.runCommand_(plant, command, sel ?? target) };
+    return { anchor, model: buildPartMenu(context), run: (command, at) => this.runCommand_(plant, command, sel ?? target, at) };
   }
 
-  private runCommand_(plant: PhysicalPlantManager, command: MenuCommand, sel: string): void {
+  private runCommand_(plant: PhysicalPlantManager, command: MenuCommand, sel: string, at: { x: number; y: number }): void {
     if (command.type === 'laptop') {
       this.openLaptop_();
     } else if (command.type === 'go') {
@@ -425,11 +428,13 @@ export class PartCloseupModal extends DraggableModal {
       TentControl.active()?.requestToggle();
     } else if (command.type === 'action') {
       const { action, target, label } = command;
-      if (runPlantAction(plant, action, { target, label, scope: this.ownTargets_() })) this.render_();
+      const line = runPlantAction(plant, action, { target, label, scope: this.ownTargets_() });
+      if (line) this.render_();
       // The plate may have rebuilt the shape the menu was opened on
       this.root_()
         ?.querySelector<SVGElement>(`[data-sel="${CSS.escape(sel)}"]`)
         ?.focus({ preventScroll: true });
+      if (line) showConnectorView(plant, line, at);
     }
   }
 
@@ -470,7 +475,13 @@ export class PartCloseupModal extends DraggableModal {
 
   private run_(plant: PhysicalPlantManager, action: PlantAction, target: string): void {
     const label = action.kind === 'mode' ? plant.getLabel(target) : this.targetName_(plant, target);
-    if (runPlantAction(plant, action, { target, label, scope: this.ownTargets_() })) this.render_();
+    const line = runPlantAction(plant, action, { target, label, scope: this.ownTargets_() });
+    if (!line) return;
+    this.render_();
+    const part = this.root_()
+      ?.querySelector(`#pcu-overlay [data-sel="${CSS.escape(this.selectedKey_ ?? target)}"]`)
+      ?.getBoundingClientRect();
+    if (part) showConnectorView(plant, line, { x: part.left + part.width / 2, y: part.top + part.height / 2 });
   }
 
   private targetName_(plant: PhysicalPlantManager, target: string): string {

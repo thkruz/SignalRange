@@ -1,3 +1,4 @@
+import { showConnectorView } from '@app/campaigns/frontline/connector-view/connector-view';
 import { isFrontlineAllowed, isTrainerVisible } from '@app/campaigns/frontline/frontline-gate';
 import { closeupFor, FORWARD_SITE_ASPECT, FORWARD_SITE_IMAGE, forwardSceneLayers, SITE_ASPECT, SITE_IMAGES, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
 import { sceneLayerImageFor, siteImageFor } from '@app/campaigns/frontline/site-layers';
@@ -623,7 +624,7 @@ export class SiteTab extends BaseElement {
           this.renderStage_();
           this.syncDomWithState_();
           this.dom_?.querySelector<SVGElement>(`#site-stage [data-hotspot="${data.id}"]`)?.focus({ preventScroll: true });
-          if (line) showResultNote(line, at);
+          if (line && !showConnectorView(plant, line, at)) showResultNote(line, at);
         }
       },
     };

@@ -107,7 +107,8 @@ test('the sandbox receives from the simulated RTL-SDR Blog V3 when no radio is c
   await gain.selectOption('49.6');
   await expect(engine).toHaveAttribute('data-overload', 'true', { timeout: 15000 });
   await expect(page.getByTestId('ham-engine-detail')).toContainText('Lower the tuner gain', { timeout: 10000 });
-  await page.getByTestId('ham-engine-detail').getByText('Overload').scrollIntoViewIfNeeded();
+  // The rows are replaced at each refresh, so scroll the list and not a row in it
+  await page.getByTestId('ham-engine-detail').scrollIntoViewIfNeeded();
   await shot(page, '04-clipping-49.6db');
   // biome-ignore lint/suspicious/noConsole: figures for the result report
   console.log(

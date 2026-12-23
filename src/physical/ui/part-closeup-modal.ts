@@ -130,7 +130,8 @@ export class PartCloseupModal extends DraggableModal {
   showCloseup(id: CloseupId): void {
     const plant = PhysicalPlantService.plantOrNull();
     const def = closeupFor(id, plant?.getSiteMode() ?? 'camp', (target) => plant?.getTargetTraits(target) != null);
-    if (this.def_?.id !== id) {
+    // Opening starts from the whole device; an earlier selection would leave its neighbors out of frame
+    if (this.def_?.id !== id || !this.isOpen()) {
       this.selected_ = null;
       this.selectedKey_ = null;
       this.selectedLabel_ = '';
@@ -335,7 +336,7 @@ export class PartCloseupModal extends DraggableModal {
     dragToLook(root.querySelector<HTMLElement>('#pcu-stage')!, () => this.client3d_ !== null);
     root.addEventListener('click', (ev) => this.onClick_(ev));
     root.addEventListener('keydown', (ev) => this.onRootKeydown_(ev));
-    bindPartMenu(root, '[data-sel][data-target]', (target) => this.menuFor_(target));
+    bindPartMenu(root, '[data-sel][data-target], .fp-lens-row [data-fp-led]', (target) => this.menuFor_(PartCloseupModal.underLens_(target)));
     root.addEventListener('mouseover', (ev) => this.showCallout_(ev.target as Element));
     root.addEventListener('focusin', (ev) => this.showCallout_(ev.target as Element));
     root.addEventListener('mouseout', () => this.hideCallout_());
@@ -395,6 +396,15 @@ export class PartCloseupModal extends DraggableModal {
   }
 
   /** Right click on a region, probe or cable: that target's actions, as the plate would offer them */
+  /** The status lights lie over their device, so their menu is the menu of the part below them */
+  private static underLens_(target: Element): Element {
+    if (!target.matches('[data-fp-led]')) return target;
+    const box = target.getBoundingClientRect();
+    const below = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+    return below.find((el) => el.matches('[data-sel][data-target]')) ?? target;
+  }
+
   private menuFor_(anchor: Element): MenuRequest | null {
     const plant = PhysicalPlantService.plantOrNull();
     const def = this.def_;

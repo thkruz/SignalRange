@@ -406,7 +406,7 @@ function flyLink(chain: Chain, station: GroundStationConfig, sat: Satellite, sta
     }
   }
 
-  const internals = antenna as unknown as { antennaGain_dBi: (f: number) => number; gOverT_dB_perK_: (f: number, el: number) => number; systemTempK_: (f: number, el: number) => number };
+  const internals = antenna as unknown as { antennaGain_dBi: (f: number) => number; gOverTDbPerK: (f: number, el: number) => number; systemNoise: (f: number, el: number) => { systemK: number } };
   const refHz = [...tracks.values()][0]?.rfMHz ? [...tracks.values()][0].rfMHz * 1e6 : null;
 
   return {
@@ -421,8 +421,8 @@ function flyLink(chain: Chain, station: GroundStationConfig, sat: Satellite, sta
             elevationDeg: r2(peakEl),
             frequencyMHz: r2(refHz / 1e6),
             gainDbi: r2(internals.antennaGain_dBi(refHz)),
-            gOverTDbPerK: r2(internals.gOverT_dB_perK_(refHz, peakEl)),
-            tsysK: r2(internals.systemTempK_(refHz, peakEl)),
+            gOverTDbPerK: r2(internals.gOverTDbPerK(refHz, peakEl)),
+            tsysK: r2(internals.systemNoise(refHz, peakEl).systemK),
           },
     carriers: [...tracks.values()].map(summarise),
     adjacentCarriers: adjacent.signalIds.size,

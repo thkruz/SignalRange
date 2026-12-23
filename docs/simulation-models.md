@@ -28,8 +28,8 @@ to show how far the engine is from each reference.
 |---|---|---|---|---|---|
 | Boresight gain | `AntennaCore.antennaGain_dBi` | 10 log(η (πD/λ)²), η with Ruze and blockage; efficiencies fitted to the anchors (19.4) | CPI 9.0 m and Prodelin 1244 datasheets (`test/reference/anchors.ts`) | `antenna`: gain at the flange within 0.5 dB for both dishes | |
 | −3 dB beamwidth | `AntennaCore.beamwidth3dB_deg_` | 70 λ/D | datasheets | `antenna`: both dishes within 15 % | |
-| Off-axis pattern | `AntennaCore.patternGain_dBi_` | Gmax − 12(θ/θ3)² down to G1 = 2 + 15 log(D/λ), then the sidelobe envelope: S.580-6 (29 − 25 log θ) for D/λ > 50, else S.465-6 (32 − 25 log θ), −10 dBi beyond 48°; `patternModel` overrides; wire antennas: main lobe capped at the front-to-back ratio | ITU-R S.580-6, S.465-6, RR Appendix 8 | `antenna`: S.580 envelope at 2/10/30/60°, 4 dBi at 10°, never above G1 beyond the main lobe | |
-| Pointing loss | `AntennaCore.applyPropagationEffects_` (the pattern only) | one pattern term at the effective off-axis angle | one pattern term | `antenna`: θ3/2 costs 3 dB, charged once | |
+| Off-axis pattern | `AntennaCore.patternGain_dBi_` | Gmax − 12(θ/θ3)² down to G1 = 2 + 15 log(D/λ), then the sidelobe envelope: S.580-6 (29 − 25 log θ) for D/λ > 50, else S.465-6 (32 − 25 log θ), −10 dBi beyond 48°; `patternModel` overrides; wire antennas (klgs `wirePattern`): main lobe capped at the front-to-back ratio. The klgs `Antenna` takes every gain from this pattern | ITU-R S.580-6, S.465-6, RR Appendix 8 | `antenna`: S.580 envelope at 2/10/30/60°, 4 dBi at 10°, never above G1 beyond the main lobe | |
+| Pointing loss | klgs `Antenna.receive` (the pattern only) | one pattern term at the effective off-axis angle | one pattern term | `antenna`: θ3/2 costs 3 dB, charged once | |
 | Off-axis angle | `AntennaCore.effectiveOffAxisDeg_` | great-circle separation (azimuth wrap, cos el), with wind de-pointing and servo jitter in quadrature | spherical geometry | `antenna`: Δaz at 60° el is cos(el) of itself; azimuth wraps through north | DEV-ANT-08 |
 | Satellites heard | `AntennaCore.rxSignals`, `updateRxSignals_` | every satellite above the horizon in the RX band, through the pattern; dropped under −10 dB C/N in its own bandwidth | | (ledger: `adjacentCarriers` per link) | DEV-ANT-09 |
 | Program-track lock | `AntennaCore.checkProgramTrackLock_` | servo error from the commanded track (ephemeris + step-track offsets) costs < 1 dB of beam | ACU "on track" | `pointing`: LOCKED on a stale track, not when driven 1.5 dB off it | |
@@ -39,7 +39,7 @@ to show how far the engine is from each reference.
 | Polarization skew | `geo-geometry.ts` `geoPolarizationSkewDeg` via `Satellite.stationOffsets`; program-track drives the feed to it | atan(sin Δλ / tan φ) | GEO geometry | `pointing`: zero on the station meridian, sign by side | DEV-ANT-04 |
 | OMT isolation | `OMTModule` | authored spec + 0-5 dB per-unit scatter, drawn once | | `omt-module` unit tests | DEV-RF-05 |
 | G/T | `AntennaCore.gOverT_dB_perK_` | (G - feed loss - ice) - 10 log Tsys at the LNA plane, at the pointing elevation | datasheet G - 10 log(T_ant + T_LNA) | `antenna`: both dishes within 1 dB | |
-| Antenna temperature | `AntennaCore.systemNoise().antennaAtLnaK` | sky + spillover through the feed; the spillover grows toward the horizon with the share of the pattern below it (`groundFraction`, `@klgs/equipment`) | datasheet T_ant at 20 deg | `antenna`: both dishes within 15 % | |
+| Antenna temperature | `AntennaCore.systemNoise().antennaAtLnaK` | sky + spillover through the feed; the spillover grows toward the horizon with the share of the antenna's own pattern below it (`groundFraction`, `@klgs/equipment`; the phased array uses a dish of the panel's size, because its flat sidelobe floor is a mask) | datasheet T_ant at 20 deg | `antenna`: both dishes within 15 % | |
 
 ## Noise and link
 

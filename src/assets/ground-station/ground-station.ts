@@ -10,6 +10,7 @@ import { EventBus } from '@app/events/event-bus';
 import { EventMap, Events } from '@app/events/events';
 import { Logger } from '@app/logging/logger';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { createSiteEnvironment } from '@app/simulation/site-environment';
 import type { GroundStationConfig, GroundStationState } from './ground-station-state';
 
 /**
@@ -31,6 +32,8 @@ export class GroundStation {
 
   private readonly config_: GroundStationConfig;
   lastStateString: string = '{}';
+  /** Kept so destroy() removes the listener the constructor added */
+  private readonly boundUpdate_ = this.update.bind(this);
 
   constructor(config: GroundStationConfig) {
     this.uuid = generateUuid();
@@ -57,7 +60,7 @@ export class GroundStation {
     // Will be called by initializeEquipment() when tabs are created in Phase 4+
 
     // Register with EventBus for UPDATE cycle
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    EventBus.getInstance().on(Events.UPDATE, this.boundUpdate_);
 
     SimulationManager.getInstance().groundStations.push(this);
 
@@ -102,6 +105,10 @@ export class GroundStation {
   private createEquipment_(): void {
     const config = this.config_;
 
+    const { latitude, longitude, elevation, surfaceWaterVapourGm3 } = config.location;
+    // One path environment for the site, shared by its antennas
+    const environment = createSiteEnvironment({ elevationM: elevation, surfaceWaterVapourGm3 });
+
     // Create antennas (headless mode for mission control)
     config.antennas.forEach((antennaConfigId, index) => {
       const acuSerialNumber = GroundStation.acuSerialFor(config, index);
@@ -112,7 +119,7 @@ export class GroundStation {
 
       // Terrestrial-emitter reception (E1) needs the station's geodetic
       // position; without it the antenna hears ground emitters never
-      antenna.attachStationLocation(config.location.latitude, config.location.longitude, config.location.elevation, config.location.surfaceWaterVapourGm3);
+      antenna.attachStationLocation(latitude, longitude, elevation, surfaceWaterVapourGm3, environment);
 
       this.antennas.push(antenna);
     });
@@ -271,7 +278,7 @@ export class GroundStation {
    */
   destroy(): void {
     // Clean up EventBus listeners
-    EventBus.getInstance().off(Events.UPDATE, this.update.bind(this));
+    EventBus.getInstance().off(Events.UPDATE, this.boundUpdate_);
 
     // Equipment cleanup handled by their own destroy methods
     Logger.info(`GroundStation destroyed: ${this.config_.name} (${this.config_.id})`);

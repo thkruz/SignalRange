@@ -625,7 +625,7 @@ describe('WeatherManager', () => {
       });
     });
 
-    it('should track ice accumulation time per antenna', () => {
+    it('carries the buildup from one update to the next', () => {
       vi.useFakeTimers();
       const startTime = Date.now();
       vi.setSystemTime(startTime);
@@ -645,19 +645,37 @@ describe('WeatherManager', () => {
       mockAntennas = [createMockAntenna('antenna-1', false, 0)];
       mockGroundStations.push({ state: { id: 'gs-1' }, antennas: mockAntennas });
 
-      const manager = WeatherManager.getInstance();
+      WeatherManager.getInstance();
+      const { maxDegradation_dB, timeConstant_s } = WeatherManager.SEVERITY_CONFIG.moderate;
+      const iceAfter = (seconds: number) => maxDegradation_dB * (1 - Math.exp(-seconds / timeConstant_s));
 
       // First update
       setScenarioElapsed(10000);
       updateHandler(10000);
 
-      expect(manager.getIceAccumulationTime('antenna-1')).toBe(10);
+      expect(mockAntennas[0].state.iceAccumulation_dB).toBeCloseTo(iceAfter(10), 9);
 
       // Second update
       setScenarioElapsed(25000);
       updateHandler(15000);
 
-      expect(manager.getIceAccumulationTime('antenna-1')).toBe(25);
+      expect(mockAntennas[0].state.iceAccumulation_dB).toBeCloseTo(iceAfter(25), 9);
+    });
+
+    it('loads a save made before FeedIce and goes on from the ice on the feed', () => {
+      mockScenarioSettings.weatherEvents = [{ id: 'event-1', groundStationId: 'gs-1', type: 'snow', severity: 'moderate', startTime: 0, duration: 3600, linkMarginDegradation: 2 }];
+      mockAntennas = [createMockAntenna('antenna-1', false, 1.5)];
+      mockGroundStations.push({ state: { id: 'gs-1' }, antennas: mockAntennas });
+      const manager = WeatherManager.getInstance();
+      // The clock the old save carried beside the antenna state; it does not agree with it, and is not read
+      const oldSave = { missionStartTimeMs: manager.getCheckpointState().missionStartTimeMs, events: [], iceAccumulation: [['antenna-1', 3000]] };
+
+      expect(() => manager.restoreCheckpointState(oldSave as unknown as Parameters<typeof manager.restoreCheckpointState>[0])).not.toThrow();
+      setScenarioElapsed(10000);
+      updateHandler(10000);
+
+      const { maxDegradation_dB, timeConstant_s } = WeatherManager.SEVERITY_CONFIG.moderate;
+      expect(mockAntennas[0].state.iceAccumulation_dB).toBeCloseTo(maxDegradation_dB - (maxDegradation_dB - 1.5) * Math.exp(-10 / timeConstant_s), 9);
     });
   });
 
@@ -714,7 +732,7 @@ describe('WeatherManager', () => {
       expect(mockAntennas[0].updateIceAccumulation).toHaveBeenCalledWith(0);
     });
 
-    it('should reset accumulation time to 0 when ice fully melts', () => {
+    it('should melt the last of the ice to exactly 0', () => {
       vi.useFakeTimers();
       const startTime = Date.now();
       vi.setSystemTime(startTime);
@@ -724,13 +742,13 @@ describe('WeatherManager', () => {
       mockAntennas = [createMockAntenna('antenna-1', true, 0.5)];
       mockGroundStations.push({ state: { id: 'gs-1' }, antennas: mockAntennas });
 
-      const manager = WeatherManager.getInstance();
+      WeatherManager.getInstance();
 
       // Melt all ice
       setScenarioElapsed(60000);
       updateHandler(60000);
 
-      expect(manager.getIceAccumulationTime('antenna-1')).toBe(0);
+      expect(mockAntennas[0].state.iceAccumulation_dB).toBe(0);
     });
 
     it('should verify melt rate constant', () => {
@@ -738,7 +756,7 @@ describe('WeatherManager', () => {
       expect(WeatherManager.MELT_RATE_DB_PER_SECOND).toBeCloseTo(1 / 60, 6);
     });
 
-    it('should handle melting when ice ratio is at or above max (ratio >= 1)', () => {
+    it("should melt from above the active severity's maximum", () => {
       vi.useFakeTimers();
       const startTime = Date.now();
       vi.setSystemTime(startTime);
@@ -762,7 +780,7 @@ describe('WeatherManager', () => {
       mockAntennas = [createMockAntenna('antenna-1', true, 3.0)];
       mockGroundStations.push({ state: { id: 'gs-1' }, antennas: mockAntennas });
 
-      const manager = WeatherManager.getInstance();
+      WeatherManager.getInstance();
 
       // Simulate 30 seconds (should melt 0.5 dB, leaving 2.5 dB)
       setScenarioElapsed(30000);
@@ -770,11 +788,6 @@ describe('WeatherManager', () => {
 
       // Ice should be melted by 0.5 dB (30s * 1/60 dB/s)
       expect(mockAntennas[0].updateIceAccumulation).toHaveBeenCalledWith(2.5);
-
-      // Since ratio = 2.5/2 = 1.25 >= 1, the accumulation time recalculation
-      // should be skipped (we can't take log of non-positive number)
-      // The accumulation time should not be updated (remains at 0 from creation)
-      expect(manager.getIceAccumulationTime('antenna-1')).toBe(0);
     });
   });
 
@@ -1092,13 +1105,6 @@ describe('WeatherManager', () => {
         expect(manager.isPrecipitationActive('gs-1')).toBe(false);
       });
     });
-
-    describe('getIceAccumulationTime', () => {
-      it('should return 0 for unknown antenna', () => {
-        const manager = WeatherManager.getInstance();
-        expect(manager.getIceAccumulationTime('unknown-antenna')).toBe(0);
-      });
-    });
   });
 
   describe('Multiple Antennas', () => {
@@ -1199,7 +1205,7 @@ describe('WeatherManager', () => {
       });
     });
 
-    it('should reset accumulation time when no weather and no ice', () => {
+    it('should leave a clean feed alone with no weather', () => {
       vi.useFakeTimers();
       const startTime = Date.now();
       vi.setSystemTime(startTime);
@@ -1210,12 +1216,12 @@ describe('WeatherManager', () => {
       mockAntennas = [createMockAntenna('antenna-1', false, 0)];
       mockGroundStations.push({ state: { id: 'gs-1' }, antennas: mockAntennas });
 
-      const manager = WeatherManager.getInstance();
+      WeatherManager.getInstance();
 
       setScenarioElapsed(60000);
       updateHandler(60000);
 
-      expect(manager.getIceAccumulationTime('antenna-1')).toBe(0);
+      expect(mockAntennas[0].updateIceAccumulation).not.toHaveBeenCalled();
     });
 
     it('should handle event at exactly start time boundary', () => {

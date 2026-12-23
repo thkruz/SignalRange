@@ -137,6 +137,18 @@ describe('GroundStation', () => {
     document.body.innerHTML = '';
   });
 
+  it('gives every antenna of a station the same path environment, and another station its own', () => {
+    const environments = [mockConfig, { ...mockConfig, id: 'TEST-02' }].map((config) => {
+      const station = new GroundStation(config);
+      station.initializeEquipment();
+      return station.antennas.map((antenna) => vi.mocked(antenna.attachStationLocation).mock.calls[0][4]);
+    });
+    expect(environments[0]).toHaveLength(2);
+    expect(environments[0][0]).toBeDefined();
+    expect(environments[0][1]).toBe(environments[0][0]);
+    expect(environments[1][0]).not.toBe(environments[0][0]);
+  });
+
   describe('Constructor', () => {
     it('should create a ground station with a unique uuid', () => {
       groundStation = new GroundStation(mockConfig);
@@ -545,6 +557,20 @@ describe('GroundStation', () => {
       expect(offSpy).toHaveBeenCalledWith(Events.UPDATE, expect.any(Function));
 
       offSpy.mockRestore();
+    });
+
+    it('no longer updates once destroyed', () => {
+      const updateSpy = vi.spyOn(GroundStation.prototype, 'update');
+      const station = new GroundStation(mockConfig);
+      EventBus.getInstance().emit(Events.UPDATE, 16 as never);
+      expect(updateSpy.mock.contexts).toContain(station);
+
+      station.destroy();
+      updateSpy.mockClear();
+      EventBus.getInstance().emit(Events.UPDATE, 16 as never);
+
+      expect(updateSpy.mock.contexts).not.toContain(station);
+      updateSpy.mockRestore();
     });
   });
 

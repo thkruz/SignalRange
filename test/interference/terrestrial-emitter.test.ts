@@ -63,7 +63,8 @@ class TestableAntenna extends AntennaCore {
   }
 
   terrestrialSignals(): { power: number; frequency: number; signalId: string }[] {
-    return (this as any).terrestrialRxSignals_();
+    const antenna = this as any;
+    return antenna.pathArrivals_(antenna.surfaceSources_()).map((arrival: unknown) => antenna.receive_(arrival));
   }
 }
 

@@ -65,7 +65,8 @@ export interface OrbitalSatelliteConfig {
 export interface ObserverGeometry {
   az: Degrees;
   el: Degrees;
-  rangeKm: Kilometers;
+  /** Null when no propagation has ever succeeded: the satellite is nowhere, so also not above the horizon */
+  rangeKm: Kilometers | null;
   /** observed = transmitted * factor; 1 when Doppler is disabled */
   dopplerFactor: number;
   /** Above the satellite's minimum receivable elevation for this observer */
@@ -281,7 +282,7 @@ export class OrbitalSatellite extends Satellite {
           isAboveHorizon: rae.el > this.minElevation_,
         }
       : // Propagation failed: fall back to canonical telemetry rather than a hole in the sky
-        { az: this.az, el: this.el, rangeKm: (this.rangeKm ?? 0) as Kilometers, dopplerFactor: this.dopplerFactor, isAboveHorizon: this.isAboveHorizon };
+        { az: this.az, el: this.el, rangeKm: this.rangeKm as Kilometers | null, dopplerFactor: this.dopplerFactor, isAboveHorizon: this.rangeKm !== null && this.isAboveHorizon };
 
     this.observerCache_.set(key, { atMs: this.propagatedAtMs_, geometry });
     return geometry;

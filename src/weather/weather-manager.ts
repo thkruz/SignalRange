@@ -10,8 +10,10 @@ import { ObjectiveAnchors } from '@app/objectives/objective-anchor';
 import { ScenarioManager } from '@app/scenario-manager';
 import { missionNowMs } from '@app/simulation/mission-clock';
 import { SimClock } from '@app/simulation/sim-clock';
+import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import type { WeatherSnapshot } from '@app/sync/manager-state-types';
+import { FeedIce } from '@klgs/rf-environment';
 import type { Milliseconds } from 'ootk';
 
 /** Configuration for ice accumulation based on weather severity */
@@ -48,8 +50,10 @@ export class WeatherManager {
   private missionStartTime_: number = 0;
   private anchors_ = new ObjectiveAnchors([]);
 
-  /** Ice accumulation time in seconds per antenna (keyed by antenna uniqueId) */
-  private iceAccumulationTime_: Map<string, number> = new Map();
+  /** The ice on each antenna's feed (keyed by antenna uniqueId) */
+  private readonly feedIce_: Map<string, FeedIce> = new Map();
+  /** Scenario time the ice is being stepped over, ms: what each FeedIce reads as its clock */
+  private iceStepMs_: number = 0;
 
   /** Severity-based ice accumulation configuration (slowed 4x for gameplay) */
   static readonly SEVERITY_CONFIG: Record<string, IceAccumulationConfig> = {
@@ -119,7 +123,6 @@ export class WeatherManager {
       missionStartTimeMs: this.missionStartTime_,
       anchors: this.anchors_.getState(),
       events: this.weatherEvents_.map(({ id, startTime, isActive, isAwaitingAnchor }) => ({ id, startTime, isActive, isAwaitingAnchor: Boolean(isAwaitingAnchor) })),
-      iceAccumulation: [...this.iceAccumulationTime_],
     };
   }
 
@@ -135,10 +138,6 @@ export class WeatherManager {
       event.startTime = saved.startTime;
       event.isActive = saved.isActive === true;
       event.isAwaitingAnchor = saved.isAwaitingAnchor === true;
-    }
-    this.iceAccumulationTime_.clear();
-    for (const entry of Array.isArray(snapshot.iceAccumulation) ? snapshot.iceAccumulation : []) {
-      if (Array.isArray(entry) && typeof entry[0] === 'string' && Number.isFinite(entry[1]) && entry[1] >= 0) this.iceAccumulationTime_.set(entry[0], entry[1]);
     }
   }
 
@@ -359,81 +358,45 @@ export class WeatherManager {
   /** Update ice accumulation for all antennas */
   private updateIceAccumulation_(dtSeconds: number): void {
     const sim = SimulationManager.getInstance();
+    this.iceStepMs_ = dtSeconds * 1000;
 
     for (const gs of sim.groundStations) {
-      const gsId = gs.state.id;
-      const activeIceEvent = this.getActiveIceEvent_(gsId);
+      const activeIceEvent = this.getActiveIceEvent_(gs.state.id);
 
       for (const antenna of gs.antennas) {
-        const antennaId = antenna.state.uuid;
+        const { uuid, isHeaterEnabled, iceAccumulation_dB } = antenna.state;
+        const config = activeIceEvent ? WeatherManager.SEVERITY_CONFIG[activeIceEvent.severity] : null;
+        const stormMelt = activeIceEvent?.heaterMeltDbPerMin;
+        // Snow loads an unheated feed, and a heated one only when the storm
+        // outpaces the heater (phase 27 Q5): the ice then settles where the
+        // two balance (max - melt x tau), so the heater buys time, not the link
+        const load = config && (!isHeaterEnabled || stormMelt !== undefined) ? { maxDb: config.maxDegradation_dB, timeConstantS: config.timeConstant_s } : null;
+        const ice = this.feedIceFor_(uuid);
 
-        if (activeIceEvent && !antenna.state.isHeaterEnabled) {
-          // Ice is accumulating - heater OFF during ice/snow weather
-          const config = WeatherManager.SEVERITY_CONFIG[activeIceEvent.severity];
-          // Ice already on the feed (a scenario's starting state, or what is
-          // left after the heater went off again) is where the buildup resumes
-          // from, not a clean feed (nats-s20-F7)
-          const currentTime = this.iceAccumulationTime_.get(antennaId) || WeatherManager.accumulationTimeForIce_(antenna.state.iceAccumulation_dB, config);
-          const newTime = currentTime + dtSeconds;
-          this.iceAccumulationTime_.set(antennaId, newTime);
+        // The antenna state is the value: scenarios and saves write it
+        ice.restore({ lossDb: iceAccumulation_dB, lastRunMs: 0 });
+        ice.update({ load, isHeaterOn: isHeaterEnabled, meltDbPerS: stormMelt === undefined ? WeatherManager.MELT_RATE_DB_PER_SECOND : stormMelt / 60 });
 
-          // Calculate exponential ice buildup
-          const iceDegradation = config.maxDegradation_dB * (1 - Math.exp(-newTime / config.timeConstant_s));
-
-          antenna.updateIceAccumulation(iceDegradation);
-        } else if (activeIceEvent && antenna.state.isHeaterEnabled && activeIceEvent.heaterMeltDbPerMin !== undefined) {
-          // Phase 27 Q5: a storm that outpaces the heater. Snow loads the feed
-          // at the unheated rate (the exponential's slope, (max - ice) / tau)
-          // and the heater melts what it can; the ice settles where the two
-          // balance (max - melt x tau), so the heater buys time, not the link
-          const config = WeatherManager.SEVERITY_CONFIG[activeIceEvent.severity];
-          const currentIce = antenna.state.iceAccumulation_dB;
-          const loadDbPerS = (config.maxDegradation_dB - currentIce) / config.timeConstant_s;
-          const meltDbPerS = activeIceEvent.heaterMeltDbPerMin / 60;
-          const newIce = Math.min(config.maxDegradation_dB, Math.max(0, currentIce + (loadDbPerS - meltDbPerS) * dtSeconds));
-
-          if (newIce !== currentIce) {
-            antenna.updateIceAccumulation(newIce);
-          }
-          // Where an unheated buildup would resume if the heater goes off
-          this.iceAccumulationTime_.set(antennaId, WeatherManager.accumulationTimeForIce_(newIce, config));
-        } else if (antenna.state.isHeaterEnabled && antenna.state.iceAccumulation_dB > 0) {
-          // Ice is melting - heater ON
-          const currentIce = antenna.state.iceAccumulation_dB;
-          const meltAmount = WeatherManager.MELT_RATE_DB_PER_SECOND * dtSeconds;
-          const newIce = Math.max(0, currentIce - meltAmount);
-
-          antenna.updateIceAccumulation(newIce);
-
-          // Reset accumulation time proportionally
-          if (newIce === 0) {
-            this.iceAccumulationTime_.set(antennaId, 0);
-          } else if (activeIceEvent) {
-            // Recalculate accumulation time from current ice level
-            const config = WeatherManager.SEVERITY_CONFIG[activeIceEvent.severity];
-            const ratio = newIce / config.maxDegradation_dB;
-            // ice = max * (1 - e^(-t/tau)) => t = -tau * ln(1 - ice/max)
-            if (ratio < 1) {
-              const newTime = -config.timeConstant_s * Math.log(1 - ratio);
-              this.iceAccumulationTime_.set(antennaId, Math.max(0, newTime));
-            }
-          }
-        } else if (!activeIceEvent && antenna.state.iceAccumulation_dB === 0) {
-          // No weather, no ice - reset accumulation time
-          this.iceAccumulationTime_.set(antennaId, 0);
+        if (ice.lossDb !== iceAccumulation_dB) {
+          antenna.updateIceAccumulation(ice.lossDb);
         }
       }
     }
   }
 
-  /** Time into an exponential buildup that has reached `iceDb`: ice = max (1 - e^(-t/tau)) => t = -tau ln(1 - ice/max) */
-  private static accumulationTimeForIce_(iceDb: number, config: IceAccumulationConfig): number {
-    if (!(iceDb > 0)) {
-      return 0;
+  private feedIceFor_(antennaId: string): FeedIce {
+    let ice = this.feedIce_.get(antennaId);
+    if (!ice) {
+      ice = new FeedIce({
+        clock: { runMs: () => this.iceStepMs_, nowMs: () => getSimulatedNowMs() },
+        random: () => {
+          throw new Error('feed ice draws no random numbers');
+        },
+      });
+      this.feedIce_.set(antennaId, ice);
     }
-    const ratio = Math.min(0.999, iceDb / config.maxDegradation_dB);
 
-    return -config.timeConstant_s * Math.log(1 - ratio);
+    return ice;
   }
 
   /** Get active ice-producing weather event for a ground station */
@@ -532,11 +495,6 @@ export class WeatherManager {
   /** Check if precipitation is currently active at a ground station */
   isPrecipitationActive(groundStationId: string): boolean {
     return this.weatherEvents_.some((e) => e.groundStationId === groundStationId && e.isActive && ['snow', 'rain', 'hail', 'ice'].includes(e.type));
-  }
-
-  /** Get the current ice accumulation time for an antenna */
-  getIceAccumulationTime(antennaId: string): number {
-    return this.iceAccumulationTime_.get(antennaId) ?? 0;
   }
 
   /** Get all weather events (active and inactive) */

@@ -19,6 +19,7 @@ import type { Satellite } from '@app/equipment/satellite/satellite';
 import { noiseFigureToK } from '@app/simulation/noise-model';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import type { Hertz, RfSignal } from '@app/types';
+import type { PathEnvironment } from '@klgs/rf-environment';
 import { dishMainLobeGainDbi, phasedArrayScanLossDb, phasedArrayScannedBeamwidthDeg } from '@rftk';
 import type { Degrees } from 'ootk';
 import { type BeamMode, BeamScheduler, type BeamSchedulerConfig, type LinkDropRecord, type LockResult, type SchedulerSnapshot, type SkySource } from './beam-scheduler';
@@ -386,8 +387,8 @@ export class PhasedArrayCore extends AntennaCore {
     return zone ? zone.contains(this.normalizedAzimuth, this.state.elevation) : false;
   }
 
-  override attachStationLocation(latitude: number, longitude: number, elevationM = 0, surfaceWaterVapourGm3?: number): void {
-    super.attachStationLocation(latitude, longitude, elevationM, surfaceWaterVapourGm3);
+  override attachStationLocation(latitude: number, longitude: number, elevationM = 0, surfaceWaterVapourGm3?: number, environment?: PathEnvironment): void {
+    super.attachStationLocation(latitude, longitude, elevationM, surfaceWaterVapourGm3, environment);
     this.geoZone_ = null;
     this.geoZoneKey_ = '';
     this.scheduler_.invalidate();

@@ -25,6 +25,7 @@ export function simulationGeometry(noradId: number): SatGeometry | null {
   const gs = sim.groundStations?.[0];
   if (!(sat instanceof OrbitalSatellite) || !gs) return null;
   const g = sat.geometryFor(observerFromLocation(gs.state.location));
+  if (g.rangeKm === null) return null;
 
   return { az: g.az as number, el: g.el as number, rangeKm: g.rangeKm as number, dopplerFactor: g.dopplerFactor, isAboveHorizon: g.isAboveHorizon };
 }

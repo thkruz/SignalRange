@@ -2,7 +2,7 @@ import { OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { Satellite } from '@app/equipment/satellite/satellite';
 import { SignalOrigin } from '@app/signal-origin';
 import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency } from '@app/types';
-import type { Degrees, Kilometers, TleLine1, TleLine2 } from 'ootk';
+import { type Degrees, type Kilometers, Satellite as OotkSatellite, type TleLine1, type TleLine2 } from 'ootk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Scenario clock start used to author the test TLE: 2027-03-15 14:00:00 UTC */
@@ -169,5 +169,20 @@ describe('OrbitalSatellite', () => {
     expect(geoSat.el).toBe(34.2);
     expect(geoSat.rangeKm).toBeNull();
     expect(geoSat.orbitType).toBe('geostationary');
+  });
+});
+
+describe('OrbitalSatellite whose propagation never succeeded', () => {
+  it('has no range and is not visible, instead of being 0 km away', () => {
+    const rae = vi.spyOn(OotkSatellite.prototype, 'rae').mockReturnValue(null as never);
+    try {
+      const galway = { lat: 53.27 as Degrees, lon: -9.05 as Degrees, alt: 0.02 as Kilometers };
+      const sat = createOrbitalSatellite();
+      expect(sat.geometryFor(galway).rangeKm).toBeNull();
+      expect(sat.isAboveHorizonFor(galway)).toBe(false);
+      expect(sat.txSignalsFor(galway)).toEqual([]);
+    } finally {
+      rae.mockRestore();
+    }
   });
 });

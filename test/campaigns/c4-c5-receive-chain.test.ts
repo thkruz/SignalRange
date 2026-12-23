@@ -200,6 +200,37 @@ describe('C5 signal-hunter S1: PA-22 receive chain', () => {
     expect(diffDb).toBeLessThan(10);
   });
 
+  it('passes on a carrier under a stronger co-channel one, marked degraded, instead of deleting it', () => {
+    type HostileEvent = { id: string; frequency: number; bandwidth: number; power: number; polarization: string };
+    const events = signalHunterScenario1Data.settings.interferenceEvents as unknown as HostileEvent[];
+    const quay = events.find((e) => e.id === 'quay-hostile')!;
+    // Same channel, 6 dB more uplink power
+    (sentry7Satellite as unknown as { externalSignal: RfSignal[] }).externalSignal.push({
+      signalId: 'STRONGER-test',
+      serverId: 1,
+      noradId: 71001,
+      frequency: quay.frequency,
+      polarization: quay.polarization,
+      power: quay.power + 6,
+      bandwidth: quay.bandwidth,
+      modulation: 'null',
+      fec: 'null',
+      feed: '',
+      isDegraded: false,
+      origin: 'SATELLITE_RX',
+      noiseFloor: null,
+      gainInPath: 0,
+    } as never);
+    const { atAntenna, atIf } = receiveHostile('quay-hostile', signalHunterScenario1Data as never);
+    const stronger = chain.antenna.state.rxSignalsIn.find((s) => s.signalId === 'STRONGER-test');
+
+    expect(atAntenna).toBeDefined();
+    expect(atIf).toBeDefined();
+    expect(stronger).toBeDefined();
+    expect((stronger!.power as number) - (atAntenna!.power as number)).toBeCloseTo(6, 1);
+    expect(atAntenna!.isDegraded).toBe(true);
+  });
+
   it('relays the S2 hostile uplink to 1374 MHz IF with a visible C/N', () => {
     const { atAntenna, atIf } = receiveHostile('dalhart-uplink', signalHunterScenario2Data as never);
 

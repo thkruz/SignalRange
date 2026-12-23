@@ -44,7 +44,7 @@ import {
   usableBeaconCn,
 } from '@klgs/equipment';
 import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb } from '@klgs/rf-environment';
-import { dishMainLobeGainDbi, downconvertIfFrequencyHz, eirpDbw, gOverTDbPerK, powerRatioToDb } from '@rftk';
+import { dbToPowerRatio, dishMainLobeGainDbi, downconvertIfFrequencyHz, eirpDbw, gOverTDbPerK, interferencePowerInBandW, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
@@ -818,7 +818,7 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   /**
-   * Measure current beacon power and C/N ratio
+   * Measure current beacon power and C/(N+I) in the tracking bandwidth
    * Filters received signals to find beacon within configured frequency range
    * @returns Object with power (dBm) and cn (dB), both null if no signal
    */
@@ -842,7 +842,8 @@ export abstract class AntennaCore extends BaseEquipment {
     const searchBw = this.state.beaconSearchBwHz;
 
     // Find signals within beacon search bandwidth (use AGC output for consistency with spectrum analyzer)
-    const beaconSignals = this.rfFrontEnd_.agcModule.outputSignals.filter((sig) => {
+    const { outputSignals } = this.rfFrontEnd_.agcModule;
+    const beaconSignals = outputSignals.filter((sig) => {
       const freqDiff = Math.abs((sig.frequency as number) - beaconFreq);
       return freqDiff <= searchBw / 2;
     });
@@ -851,8 +852,9 @@ export abstract class AntennaCore extends BaseEquipment {
       return { power: null, cn: null };
     }
 
-    // Get strongest signal power in beacon range (includes full RX chain gain)
-    const strongestPower = beaconSignals.reduce((max, sig) => Math.max(max, sig.power as number), -Infinity);
+    // Get strongest signal in beacon range (its power includes full RX chain gain)
+    const beacon = beaconSignals.reduce((a, b) => (b.power > a.power ? b : a));
+    const strongestPower = beacon.power as number;
 
     if (strongestPower === -Infinity) {
       return { power: null, cn: null };
@@ -865,9 +867,22 @@ export abstract class AntennaCore extends BaseEquipment {
     // Apply gain to noise floor to match signal reference frame
     const noiseFloor = shouldApplyGain ? noiseFloorNoGain + this.rfFrontEnd_.couplerModule.signalPathManager.getTotalRxGain() : noiseFloorNoGain;
 
-    // C/N = Signal Power - Noise Floor (both with full RX chain gain applied).
+    // Every other carrier's power inside the tracking bandwidth adds to the noise, once
+    const trackingBand = { centerHz: beacon.frequency, bandwidthHz: trackingBw };
+    let interferenceMw = 0;
+    for (const sig of outputSignals) {
+      if (sig === beacon || !(sig.bandwidth >= 0)) continue;
+      interferenceMw += interferencePowerInBandW({
+        interfererPowerW: dbToPowerRatio(sig.power),
+        interferer: { centerHz: sig.frequency, bandwidthHz: sig.bandwidth },
+        receiver: trackingBand,
+      });
+    }
+    const noiseAndInterference = interferenceMw > 0 ? powerRatioToDb(dbToPowerRatio(noiseFloor) + interferenceMw) : noiseFloor;
+
+    // C/(N+I) (all with full RX chain gain applied).
     // An unpowered LNB or a carrier far under the floor is no beacon at all.
-    const cn = usableBeaconCn(strongestPower - noiseFloor, this.rfFrontEnd_.lnbModule.isLivePowered);
+    const cn = usableBeaconCn(strongestPower - noiseAndInterference, this.rfFrontEnd_.lnbModule.isLivePowered);
     if (cn === null) {
       return { power: null, cn: null };
     }
@@ -1641,74 +1656,44 @@ export abstract class AntennaCore extends BaseEquipment {
 
   private updateRxSignals_() {
     // Satellites and any terrestrial emitters this antenna can hear (E1) go
-    // through the site's path environment, then the antenna. Both go through
-    // the same C/I blocking/degradation pass below, so a strong ground emitter
-    // degrades wanted downlinks exactly like any interferer.
+    // through the site's path environment, then the antenna. Every carrier
+    // above the floor is passed on, however strong its neighbors are: the
+    // receivers add the overlapping ones to N + I and that sum decides.
     const noiseK = this.systemNoise(this.noiseReferenceHz).systemK;
-    let receivedSignals = this.pathArrivals_([...this.satelliteSources_(), ...this.surfaceSources_()])
+    const receivedSignals = this.pathArrivals_([...this.satelliteSources_(), ...this.surfaceSources_()])
       .map((arrival) => ({ isSurface: AntennaCore.isSurfaceSource_(arrival.sourceId), signal: this.receive_(arrival) }))
       .filter(({ isSurface, signal }) => isSurface || AntennaCore.clearsDetectionFloor_(signal, noiseK))
       .map(({ signal }) => signal);
 
-    // Apply interference and adjacency logic
-    receivedSignals = receivedSignals.filter((signal) => {
-      // Get the frequency bounds of this signal
-      const halfBandwidth = signal.bandwidth * 0.5;
-      const lowerBound = signal.frequency - halfBandwidth;
-      const upperBound = signal.frequency + halfBandwidth;
+    AntennaCore.markLowCi_(receivedSignals);
+    this.state.rxSignalsIn = receivedSignals;
+  }
 
-      // Check for stronger interfering signals
-      let isBlocked = false;
+  /** Mark each carrier that another one overlaps at a low C/I. Displays read the mark; it takes no power and removes nothing */
+  private static markLowCi_(signals: readonly RfSignal[]): void {
+    for (const signal of signals) {
+      const isLowCi = signals.some((other) => {
+        if (other === signal) return false;
 
-      for (const other of receivedSignals) {
-        if (other.signalId === signal.signalId) continue;
+        const overlapLower = Math.max(signal.frequency - signal.bandwidth / 2, other.frequency - other.bandwidth / 2);
+        const overlapUpper = Math.min(signal.frequency + signal.bandwidth / 2, other.frequency + other.bandwidth / 2);
+        const overlapPercent = (Math.max(0, overlapUpper - overlapLower) / signal.bandwidth) * 100;
+        // A CW tone (zero bandwidth) has no share to compare and is never marked
+        if (!(overlapPercent >= 25)) return false;
 
-        const otherHalfBandwidth = other.bandwidth * 0.5;
-        const otherLowerBound = other.frequency - otherHalfBandwidth;
-        const otherUpperBound = other.frequency + otherHalfBandwidth;
-
-        // Calculate overlap
-        const overlapLower = Math.max(lowerBound, otherLowerBound);
-        const overlapUpper = Math.min(upperBound, otherUpperBound);
-        const overlapBandwidth = Math.max(0, overlapUpper - overlapLower);
-        const overlapPercent = (overlapBandwidth / signal.bandwidth) * 100;
-
-        if (overlapPercent === 0) continue;
-
-        // Carrier-to-interference ratio in the band they share: spectral
-        // densities, not total powers (phase 19.5). A narrowband spike inside a
-        // wideband carrier stands above it when its density is higher, however
-        // much more total power the carrier has; for carriers of equal
-        // bandwidth this is the total-power ratio, as before.
+        // C/I in the band they share: spectral densities, not total powers
+        // (phase 19.5). A narrowband spike inside a wideband carrier stands
+        // above it when its density is higher, however much more total power
+        // the carrier has; for carriers of equal bandwidth this is the
+        // total-power ratio.
         const signalDensity = signal.power - powerRatioToDb(Math.max(1, signal.bandwidth));
         const otherDensity = other.power - powerRatioToDb(Math.max(1, other.bandwidth));
-        const ci_ratio = signalDensity - otherDensity;
 
-        // If C/I is less than 10 dB and overlap is significant, signal is degraded or blocked
-        if (ci_ratio < 10 && overlapPercent >= 50) {
-          // Only a carrier occupying the same slot (sharing at least half of
-          // each one's band) can block another outright; a narrower carrier
-          // inside a wider one always reaches the receiver, which adds it to
-          // the wanted carrier's N + I (phase 19.5, DEV-ANT-09)
-          const otherOverlapPercent = (overlapBandwidth / Math.max(1, other.bandwidth)) * 100;
-          if (ci_ratio < 0 && otherOverlapPercent >= 50) {
-            // A denser co-channel carrier blocks this one
-            isBlocked = true;
-            break;
-          } else {
-            // Similar strength causes degradation
-            signal.isDegraded = true;
-          }
-        } else if (ci_ratio < 15 && overlapPercent >= 25) {
-          // Partial overlap with marginal C/I causes degradation
-          signal.isDegraded = true;
-        }
-      }
+        return signalDensity - otherDensity < 15;
+      });
 
-      return !isBlocked;
-    });
-
-    this.state.rxSignalsIn = receivedSignals;
+      if (isLowCi) signal.isDegraded = true;
+    }
   }
 
   /**

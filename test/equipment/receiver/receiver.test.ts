@@ -791,6 +791,25 @@ describe('Receiver class', () => {
       expect(result.interferenceCount).toBe(1);
       expect(result.interferencePower_dBm).toBeDefined();
     });
+
+    it('counts a second copy of the same uplink as interference, the same as any other carrier', () => {
+      const measure = (interfererId: string) => {
+        const wanted = createMockIfSignal({ signalId: 'uplink-1', noradId: 1 });
+        const copy = createMockIfSignal({ signalId: interfererId, noradId: 2, power: -50 as dBm });
+        receiver.connectRfFrontEnd(createMockRfFrontEnd([wanted, copy]) as any);
+        settle(receiver);
+
+        return receiver.getSignalsInBandwidth();
+      };
+
+      const other = measure('uplink-2');
+      const sameId = measure('uplink-1');
+
+      expect(other.interferenceCount).toBe(1);
+      expect(sameId.interferenceCount).toBe(1);
+      expect(sameId.interferencePower_dBm).toBeCloseTo(other.interferencePower_dBm as number, 6);
+      expect(sameId.cnRatio_dB).toBeCloseTo(other.cnRatio_dB as number, 6);
+    });
   });
 
   describe('getVisibleSignals with RF front-end', () => {

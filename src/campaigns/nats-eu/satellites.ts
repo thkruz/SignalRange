@@ -91,9 +91,9 @@ function sar1Options() {
         polarization: 'H',
         beacon: {
           // Ku telemetry beacon (CW). Must stay OUTSIDE the video carrier's
-          // occupied band (11686 +/- 18 MHz): a CW tone inside a ~23 dB
-          // stronger co-channel carrier is blocked by the antenna's
-          // adjacency filter (Phase A RF validation finding).
+          // occupied band (11686 +/- 18 MHz): inside a ~23 dB stronger
+          // co-channel carrier, the video power in the tracking bandwidth
+          // adds to the beacon receiver's noise.
           frequency: 11711e6 as RfFrequency,
           signalId: 'MERIDIAN-SAR-1-Beacon',
           serverId: 1,

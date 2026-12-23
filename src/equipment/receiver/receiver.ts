@@ -743,7 +743,8 @@ export class Receiver extends BaseEquipment {
 
     // Every carrier the modem could see: clears the noise in the IF filter,
     // fits the modem bandwidth and overlaps the passband (all in Hz)
-    const signalsInBand = (this.rfFrontEnd_.agcModule.outputSignals ?? []).filter((s) => {
+    const allSignals = this.rfFrontEnd_.agcModule.outputSignals ?? [];
+    const signalsInBand = allSignals.filter((s) => {
       if (!this.clearsReceiveNoise_(s)) return false;
       if (s.bandwidth > modemBandwidthHz) return false;
       const signalLower = s.frequency - s.bandwidth / 2;
@@ -769,7 +770,6 @@ export class Receiver extends BaseEquipment {
     const modemCenterHz = modem.frequency * 1e6;
     // Interference: every other carrier at the AGC output that overlaps, at
     // any level (a co-channel carrier under the noise still adds to N + I)
-    const allSignals = this.rfFrontEnd_.agcModule.outputSignals ?? [];
     const interferencePower = this.calculateInterferencePower_(targetSignal, allSignals, modemBandwidthHz, modemCenterHz);
     // What the carrier brought down from the satellite (uplink thermal noise
     // and transponder IM, phase 19.3): a noise density that rides with it,
@@ -1157,7 +1157,8 @@ export class Receiver extends BaseEquipment {
   private static matchedFilterInterferenceMw_(targetSignal: IfSignal, allSignals: IfSignal[], symbolRate: number): number {
     let totalMw = 0;
     for (const signal of allSignals) {
-      if (signal.signalId === targetSignal.signalId || !(signal.bandwidth >= 0)) continue;
+      // By object, not id: two satellites can relay one uplink, and each copy is the other's interference
+      if (signal === targetSignal || !(signal.bandwidth >= 0)) continue;
       if (signal.bandwidth === 0) {
         // A CW tone: its full power times the matched filter's |H(f)|^2 at its frequency
         totalMw += dbToPowerRatio(signal.power) * raisedCosineSpectrum({ offsetHz: signal.frequency - targetSignal.frequency, symbolRateHz: symbolRate, rollOff: DVB_S2_ROLL_OFF });
@@ -1178,7 +1179,7 @@ export class Receiver extends BaseEquipment {
     for (const signal of allSignals) {
       // Skip the target signal. A CW tone (zero bandwidth) counts at its full power when it is inside the modem's band
       // (rftk); its power here already carries the IF filter and notch response at its frequency
-      if (signal.signalId === targetSignal.signalId || !(signal.bandwidth >= 0)) continue;
+      if (signal === targetSignal || !(signal.bandwidth >= 0)) continue;
 
       totalInterferenceW += interferencePowerInBandW({
         interfererPowerW: dbmToWatts(signal.power),
@@ -1266,10 +1267,12 @@ export class Receiver extends BaseEquipment {
     const info = this.getSignalsInBandwidth(activeModemData);
     if (!info.hasLock) return [];
 
-    const target = (this.rfFrontEnd_.agcModule.outputSignals ?? []).find(
+    // The strongest copy, when more than one satellite relays the same uplink
+    const copies = (this.rfFrontEnd_.agcModule.outputSignals ?? []).filter(
       (s) => s.signalId === info.targetSignalId && s.modulation === activeModemData.modulation && s.fec === activeModemData.fec
     );
-    if (!target) return [];
+    if (copies.length === 0) return [];
+    const target = copies.reduce((a, b) => (b.power > a.power ? b : a));
 
     const isOffCentre = Math.abs(info.frequencyOffset_Hz) > activeModemData.bandwidth * 1e6 * 0.1;
 

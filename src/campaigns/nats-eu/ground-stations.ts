@@ -15,7 +15,7 @@ import type { Degrees } from 'ootk';
  * - LNB LO 13100 MHz (high-side): 11686 MHz video -> 1414 MHz IF,
  *   11711 MHz beacon -> 1389 MHz IF (both inside the 950-2150 MHz L-band IF;
  *   the beacon sits above the video's 11668-11704 MHz occupied band so the
- *   CW tone is not blocked by the stronger co-channel carrier)
+ *   video power does not add to the noise in the beacon receiver)
  * - BUC LO 12600 MHz (low-side): 1405 MHz IF -> 14005 MHz Ku uplink
  * - Fast 4m pedestal (KU_BAND_4M_LEO_TRACKER, 10 deg/s) for LEO tracking
  */

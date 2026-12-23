@@ -1892,6 +1892,40 @@ describe('AntennaCore', () => {
       expect(antenna.state.beaconCN).toBeCloseTo(12, 5);
     });
 
+    describe('interference in the tracking bandwidth', () => {
+      const beaconIfHz = 5150e6 - 3_948_000_000;
+
+      /** Beacon C/N, dB, with a -108 dBm CW-like beacon over a -120 dBm noise floor in 1 kHz */
+      const beaconCnWith = (others: { frequency: number; power: number; bandwidth: number }[]): number | null => {
+        antenna.state.isPowered = true;
+        antenna.state.isOperational = true;
+        antenna.state.beaconFrequencyHz = 3_948_000_000;
+        antenna.state.beaconSearchBwHz = 500_000;
+        antenna.state.beaconTrackingBwHz = 1_000;
+        (antenna as any).rfFrontEnd_ = {
+          lnbModule: { isLivePowered: true, state: { loFrequency: 5150, isPowered: true } },
+          agcModule: { outputSignals: [{ frequency: beaconIfHz, power: -108, bandwidth: 10 }, ...others] },
+          couplerModule: { signalPathManager: { getNoiseFloorAt: () => ({ noiseFloorNoGain: -120, shouldApplyGain: false }), getTotalRxGain: () => 0 } },
+        };
+
+        return antenna.measureBeaconMetrics().cn;
+      };
+
+      it('adds the in-band share of a wide carrier to the noise once', () => {
+        // -80 dBm over 10 MHz, centered 2 MHz off: -80 - 40 = -120 dBm in 1 kHz, the same as the noise
+        expect(beaconCnWith([{ frequency: beaconIfHz + 2e6, power: -80, bandwidth: 10e6 }])).toBeCloseTo(12 - 10 * Math.log10(2), 5);
+      });
+
+      it('ignores a carrier outside the tracking bandwidth', () => {
+        expect(beaconCnWith([{ frequency: beaconIfHz + 20e6, power: -60, bandwidth: 10e6 }])).toBeCloseTo(12, 5);
+      });
+
+      it('takes the strongest carrier as the beacon and counts the weaker one, not itself', () => {
+        // -120 dBm CW inside 1 kHz equals the noise
+        expect(beaconCnWith([{ frequency: beaconIfHz + 100, power: -120, bandwidth: 0 }])).toBeCloseTo(12 - 10 * Math.log10(2), 5);
+      });
+    });
+
     it('should not change metrics when no RF front-end attached', () => {
       antenna.state.isPowered = true;
       antenna.state.isOperational = true;

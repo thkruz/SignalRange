@@ -1,6 +1,7 @@
 /**
  * @file bench-scene - Clickable drawing of the equipment at the current location
- * @description Draws every visible device with bench-shapes, its ports as connector dots and each
+ * @description The drawing and its pointer handling only: what the bench knows and does is in bench-model.
+ * Draws every visible device with bench-shapes, its ports as connector dots and each
  * connection as a cable. Click a device or a cable to select it (the close-up shows what you can
  * do with it). Click a free port to pick up that plug, then click another port to plug it in, or
  * drag from a port and drop on another (compatible connectors glow, a drop snaps to the nearest
@@ -21,34 +22,19 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { SIGNALBENCH_NAME, SIGNALBENCH_NOT_RUNNING } from '@app/sdr/app/signalbench';
 import type { BenchBuildConfig } from '../../ham-station-config';
-import type { HamAction, HamStationManager } from '../../ham-station-manager';
+import type { HamStationManager } from '../../ham-station-manager';
 import type { PortDef } from '../../ham-types';
 import type { CoaxTypeId } from '../../rf/feedline';
-import { validateConnection } from '../../rf/rf-path';
 import type { DeviceRuntime } from '../../station/station-devices';
 import type { PortRef } from '../../station/station-physical';
-import type { HamActionResult, PanelContext } from '../station-panel';
-import { h, PASSIVE_KINDS, PORTABLE_KINDS, tid } from '../ui-kit';
-import {
-  cableSvg,
-  coilSvg,
-  DRAWER_H,
-  type DrawerPart,
-  drawerSvg,
-  looseSpot,
-  partIcon,
-  rulerFractionAt,
-  TAG_CARD_H,
-  TAG_CARD_W,
-  tagCardSvg,
-  tagSize,
-  tagSvg,
-} from './bench-build-draw';
+import type { PanelContext } from '../station-panel';
+import { h, PASSIVE_KINDS, tid } from '../ui-kit';
+import { cableSvg, coilSvg, DRAWER_H, drawerSvg, looseSpot, partIcon, rulerFractionAt, TAG_CARD_H, TAG_CARD_W, tagCardSvg, tagSize, tagSvg } from './bench-build-draw';
 import { type BenchLayout, cableMid, cablePath, layoutBench, type PortSpot, portKey, type SeatLink } from './bench-layout';
+import { type BenchEvent, type BenchFocus, BenchModel, type BenchSelection, type BenchTarget, type HeldPlug, SDR_PROGRAM, SPARE_COAX, sdrOnLaptop } from './bench-model';
 import { deviceShape } from './bench-shapes';
 import {
   type BuiltCableView,
-  builtCables,
   clampToArea,
   coaxLabel,
   coaxTypesOf,
@@ -59,64 +45,20 @@ import {
   formatCoaxTag,
   formatLength,
   groupOf,
-  hiddenBuiltIds,
-  type LinkEnd,
-  type LinkPlan,
   lengthAtFraction,
-  lengthStops,
   type MateCandidate,
-  mateHint,
   mateSnap,
   nearestFreeSpot,
   nearestTarget,
-  orderTargets,
-  planLink,
-  planWire,
   pulledFree,
   type Rect,
-  remapId,
-  remapRef,
   type Spot,
-  spotInDirection,
-  stepLength,
-  stepPreset,
-  UndoStack,
 } from './bench-wiring';
 import { jobTags } from './job-tags';
 import { LIVE_TRACE_FLOOR_DBFS, type LiveReadout, liveReadoutSource, liveReadoutWanted, meterText, onLiveReadoutSourceChange, tracePoints } from './sdr-live-readout';
 
-export type BenchSelection = { kind: 'device'; id: string } | { kind: 'conn'; id: string } | null;
-
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const esc = (s: string): string => s.replace(/[&<>"]/gu, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] ?? ch);
-const CABLE_KINDS: readonly string[] = ['coax', 'dc-lead'];
-const NUDGE = 10;
-const NUDGE_BIG = 40;
-/** Shelf slot ids: an authored part put away, and the coil of spare coax */
-const STOWED_PREFIX = 'stowed:';
-const SPARE_COAX = 'spare-coax';
-
-export function benchDevices(m: HamStationManager): Readonly<DeviceRuntime>[] {
-  return m.devices().filter((d) => !d.removed && !d.spare && (d.location === m.location || PORTABLE_KINDS.includes(d.kind)));
-}
-
-/** The SDR (if any) whose USB plug is in this laptop */
-export function sdrOnLaptop(m: HamStationManager, laptopId: string): string | null {
-  return sdrsOnLaptop(m, laptopId)[0] ?? null;
-}
-
-/** Every SDR whose USB is in this laptop, in plug-in order */
-export function sdrsOnLaptop(m: HamStationManager, laptopId: string): string[] {
-  const out: string[] = [];
-  for (const c of m.connections()) {
-    const ends = [c.a, c.b];
-    const lap = ends.find((e) => e.deviceId === laptopId);
-    const other = ends.find((e) => e.deviceId !== laptopId);
-    if (lap && other && m.device(other.deviceId)?.kind === 'sdr' && !out.includes(other.deviceId)) out.push(other.deviceId);
-  }
-
-  return out;
-}
 
 /** Small job-tag text under a device's name, when the learner has tagged it */
 function tagLabel(m: HamStationManager, deviceId: string, b: { x: number; y: number; w: number; h: number }): string {
@@ -127,58 +69,7 @@ function tagLabel(m: HamStationManager, deviceId: string, b: { x: number; y: num
     : '';
 }
 
-/** "an SMA to UHF adapter": the planner's label without plug/jack, with the article it is read with */
-export function fittedText(label: string): string {
-  const short = label.replace(/ (plug|jack)\b/gu, '');
-  // Initialisms read letter by letter: "an SMA", "a UHF", "an N", "a BNC"
-  const vowelSound = /^[AEFHILMNORSX](?:[A-Z]|\b)/u.test(short) || /^[aeiou]/iu.test(short);
-
-  return `${vowelSound ? 'an' : 'a'} ${short}`;
-}
-
-/** A plug the player holds: picked off a free connector, lifted off one it was in, or a loose cable end */
-interface HeldPlug {
-  plug: PortRef;
-  /** The mating this plug is lifted out of (null: it was free) */
-  conn: { id: string; a: PortRef; b: PortRef } | null;
-  /** Built cable this plug ends, and which end */
-  coaxId: string | null;
-  side: 'a' | 'b' | null;
-  /** For a built cable: where its other end is plugged in */
-  builtOther?: PortRef | null;
-}
-
-type UndoOp =
-  | { op: 'add'; deviceId: string }
-  | { op: 'cable'; coaxId: string }
-  | { op: 'remove-part'; deviceId: string; partId: string; conns: { a: PortRef; b: PortRef }[]; pin: { x: number; y: number } | null }
-  | { op: 'remove-cable'; coaxId: string; a: PortRef | null; b: PortRef | null; type: CoaxTypeId; lengthM: number; adapterIds: [string | null, string | null] }
-  | { op: 'connect'; a: PortRef; b: PortRef }
-  | { op: 'disconnect'; a: PortRef; b: PortRef }
-  | { op: 'coax'; deviceId: string; type: CoaxTypeId; lengthM: number }
-  | { op: 'move'; deviceId: string; from: { x: number; y: number } | null }
-  | { op: 'loose'; key: string; from: { x: number; y: number } | null }
-  /** An authored part went onto the shelf: take it out again and plug it back where it was */
-  | { op: 'restore'; deviceId: string; conns: { a: PortRef; b: PortRef }[]; pin: { x: number; y: number } | null }
-  /** An authored part came off the shelf: put it back */
-  | { op: 'stow'; deviceId: string };
-
-interface UndoEntry {
-  label: string;
-  ops: UndoOp[];
-}
-
-interface Target {
-  ref: PortRef;
-  spot: PortSpot;
-  plan: LinkPlan;
-  /** The connector the held plug is already in: dropping there changes nothing */
-  home: boolean;
-  /** The two parts plug straight into each other: a wire is never drawn, the hint says to move the part */
-  mate?: boolean;
-  /** Names of the shelf adapters a new cable here would be fitted with (the drop note names the real parts) */
-  shelf?: string[];
-}
+type Target = BenchTarget & { spot: PortSpot };
 
 type Drag =
   | { type: 'plug'; held: HeldPlug; anchor: PortSpot; targets: Map<string, Target>; snap: string | null }
@@ -216,6 +107,7 @@ interface View {
 
 export class BenchScene {
   readonly el: HTMLElement;
+  private readonly model_: BenchModel;
   private readonly svg_: SVGSVGElement;
   private readonly static_: SVGGElement;
   private readonly overlay_: SVGGElement;
@@ -223,29 +115,17 @@ export class BenchScene {
   private readonly ctx_: PanelContext;
   private readonly onSelect_: (s: BenchSelection) => void;
   private readonly onInspect_: (s: BenchSelection) => void;
-  private selection_: BenchSelection = null;
-  private armed_: HeldPlug | null = null;
-  private sig_ = '';
   private readonly boundKey_: (e: KeyboardEvent) => void;
-  // Build mode UI state: session only, dropped when the station is rebuilt (Reset)
-  private manager_: HamStationManager | null = null;
-  /** Where the player put each part, per location: the bench is a fixed canvas after its first layout */
-  private readonly pinsAt_ = new Map<string, Map<string, { x: number; y: number }>>();
-  private readonly loose_ = new Map<string, { x: number; y: number }>();
+  /** Times drawn, and what the last drawing showed that the model does not track */
+  private draws_ = 0;
+  private drawnLive_ = false;
+  private drawnHeld_ = false;
+  /** The fixed canvas per location, set by its first layout */
   private readonly extents_ = new Map<string, Rect>();
   /** Pan and zoom per location (the viewBox); absent = the whole extent */
   private readonly views_ = new Map<string, Rect>();
-  private drawerOpen_ = false;
-  private tagOpen_: string | null = null;
-  /** The undo entry the open tag is writing into, so one tag visit undoes as one step */
-  private tagEntry_: UndoEntry | null = null;
-  private pendingPin_: { x: number; y: number } | null = null;
-  /** The mating a dragged part is being pulled out of: left out of the seating while the drag lasts */
-  private unseat_: string | null = null;
   /** A hint left near the pointer after a drop (cleared by the next press) */
   private keepNote_: { text: string; x: number; y: number } | null = null;
-  private readonly undo_ = new UndoStack<UndoEntry>();
-  private readonly remap_ = new Map<string, string>();
   private view_: View | null = null;
   // Pointer
   private press_: { x: number; y: number; id: number; src: PressSource; scene: { x: number; y: number } | null } | null = null;
@@ -256,12 +136,25 @@ export class BenchScene {
   private offPress_: (() => void) | null = null;
   private liveTimer_: ReturnType<typeof setInterval> | null = null;
   private offLiveSource_: (() => void) | null = null;
-  private lastClick_: { at: number; what: BenchSelection } | null = null;
 
   constructor(ctx: PanelContext, onSelect: (s: BenchSelection) => void, onInspect: (s: BenchSelection) => void = onSelect) {
     this.ctx_ = ctx;
     this.onSelect_ = onSelect;
     this.onInspect_ = onInspect;
+    this.model_ = new BenchModel(ctx, {
+      spots: () => this.view_?.layout.ports.values() ?? [],
+      anchor: (held) => this.anchorFor_(held),
+      box: (id) => this.view_?.layout.boxes.get(id) ?? null,
+      clamp: (id, to) => {
+        const area = this.view_?.area;
+        const box = this.view_?.layout.boxes.get(id);
+
+        return area && box ? clampToArea({ x: to.x, y: to.y, w: box.w, h: box.h }, area) : to;
+      },
+      settle: (id, at) => this.settle_(id, at),
+      seats: () => this.view_?.layout.parent ?? new Map<string, SeatLink>(),
+    });
+    this.model_.on((e) => this.onModel_(e));
     this.svg_ = document.createElementNS(SVG_NS, 'svg');
     this.svg_.setAttribute('class', 'ham-bench-svg');
     this.svg_.setAttribute('role', 'group');
@@ -330,19 +223,60 @@ export class BenchScene {
     screen.setAttribute('data-floor', String(LIVE_TRACE_FLOOR_DBFS));
   }
 
-  private loc_(): string {
-    return this.manager_?.location ?? '';
+  private onModel_(e: BenchEvent): void {
+    switch (e.type) {
+      case 'changed':
+        this.draw_();
+        break;
+      case 'station':
+        this.extents_.clear();
+        this.views_.clear();
+        this.press_ = null;
+        if (this.drag_) this.endDragVisuals_();
+        break;
+      case 'selected':
+        this.onSelect_(e.selection);
+        break;
+      case 'inspected':
+        this.onInspect_(e.selection);
+        break;
+      case 'said':
+        this.live_.textContent = '';
+        this.live_.textContent = e.text;
+        break;
+      case 'focus':
+        this.focusOn_(e.focus);
+        break;
+      default:
+        // The close-up opens the instruments and the other programs itself
+        if (e.id === SDR_PROGRAM) EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'sdr-console' });
+    }
   }
 
-  private get pins_(): Map<string, { x: number; y: number }> {
-    const loc = this.loc_();
-    let m = this.pinsAt_.get(loc);
-    if (!m) {
-      m = new Map();
-      this.pinsAt_.set(loc, m);
-    }
+  private focusOn_(f: BenchFocus): void {
+    const id = ((): string => {
+      switch (f.at) {
+        case 'connector':
+          return tid('ham-port', f.ref.deviceId, f.ref.portId);
+        case 'device':
+          return tid('ham-bench-dev', f.id);
+        case 'part':
+          return tid('ham-bench-part', f.partId);
+        case 'tag':
+          return tid('ham-bench-tag', f.coaxId);
+        case 'tag-length':
+          return tid('ham-bench-tag-len', f.coaxId);
+        case 'tag-type':
+          return tid('ham-bench-tag-type', f.coaxId, f.type);
+        default:
+          return '';
+      }
+    })();
+    (document.getElementById(id) as unknown as SVGElement | null)?.focus?.();
+  }
 
-    return m;
+  private loc_(): string {
+    return this.ctx_.manager.location;
   }
 
   private get extent_(): Rect | null {
@@ -359,7 +293,11 @@ export class BenchScene {
   }
 
   get selection(): BenchSelection {
-    return this.selection_;
+    return this.model_.selection;
+  }
+
+  private get undo_(): { size: number } {
+    return { size: this.model_.undoDepth };
   }
 
   /** Build actions that Ctrl+Z can take back */
@@ -368,21 +306,27 @@ export class BenchScene {
   }
 
   select(s: BenchSelection): void {
-    this.selection_ = s;
-    this.render(this.ctx_.manager, true);
-    this.onSelect_(s);
+    this.model_.select(s);
   }
 
   /** Select and open the close-up over the bench (double-click, Enter, the Inspect tab) */
   inspect(s: BenchSelection): void {
-    this.selection_ = s;
-    this.render(this.ctx_.manager, true);
-    this.onInspect_(s);
+    this.model_.inspect(s);
+  }
+
+  /** Take back the last build action */
+  undo(): void {
+    this.model_.undo();
+  }
+
+  /** Public so the close-up's port list can pick up a plug the same way a click on the drawing does */
+  clickPort(deviceId: string, portId: string): void {
+    this.model_.clickConnector({ deviceId, portId });
   }
 
   /** The bench is holding something (a plug, a drag, an open tag): Escape is for that first */
   get busy(): boolean {
-    return this.armed_ !== null || this.drag_ !== null || this.tagOpen_ !== null;
+    return this.model_.busy || this.drag_ !== null;
   }
 
   dispose(): void {
@@ -396,66 +340,25 @@ export class BenchScene {
 
   /** Say something in the bench's own live region (what was fitted, picked up, undone) */
   announce(msg: string): void {
-    this.live_.textContent = '';
-    this.live_.textContent = msg;
+    this.model_.announce(msg);
   }
 
-  private build_(m: HamStationManager = this.ctx_.manager): BenchBuildConfig | undefined {
-    return m.config.build;
+  render(_m: HamStationManager, force = false): void {
+    const before = this.draws_;
+    this.model_.sync();
+    if (this.draws_ === before && (force || this.drawnLive_ !== liveReadoutWanted())) this.draw_();
   }
 
-  /** A new manager is a new station (launch or Reset): placements, loose ends and undo history go with the old one */
-  private adoptManager_(m: HamStationManager): void {
-    if (this.manager_ === m) return;
-    this.manager_ = m;
-    this.pinsAt_.clear();
-    this.loose_.clear();
-    this.undo_.clear();
-    this.remap_.clear();
-    this.extents_.clear();
-    this.views_.clear();
-    this.tagOpen_ = null;
-    this.tagEntry_ = null;
-    this.drawerOpen_ = false;
-    this.armed_ = null;
-    this.cancelDrag_();
-  }
-
-  render(m: HamStationManager, force = false): void {
-    this.adoptManager_(m);
-    const build = this.build_(m);
-    const built = build ? m.built() : [];
-    const allDevs = benchDevices(m);
-    const hidden = this.hiddenIds_(m, allDevs);
-    const builtIds = new Set(built.map((b) => b.cfg.id));
-    const authored = allDevs.filter((d) => d.kind === 'coax' && !builtIds.has(d.id)).map((d) => d.id);
-    const devs = allDevs.filter((d) => !hidden.has(d.id));
+  private draw_(): void {
+    const m = this.ctx_.manager;
+    const build = this.model_.build;
+    const hidden = this.model_.hiddenIds();
+    const devs = this.model_.devices();
     const conns = m.connections();
-    const cableViews = builtCables(
-      built,
-      conns,
-      (id) => m.device(id)?.coax,
-      (id) => m.device(id)?.label ?? id,
-      authored
-    );
-    if (this.tagOpen_ && !cableViews.some((c) => c.coaxId === this.tagOpen_)) this.tagOpen_ = null;
-    const sig = JSON.stringify([
-      m.location,
-      devs.map((d) => [d.id, d.powered, d.location, m.energized(d.id)]),
-      conns.map((c) => [c.id, c.seated, c.a, c.b, m.events(`inspect:${c.id}`).length > 0]),
-      this.selection_,
-      this.armed_,
-      jobTags.version(m),
-      [...this.pins_],
-      [cableViews, [...this.loose_], this.unseat_],
-      build ? [this.drawerOpen_, this.tagOpen_] : null,
-      liveReadoutWanted(),
-    ]);
-    if (!force && sig === this.sig_) return;
-    this.sig_ = sig;
-    // Drop a selection whose target is gone (moved away, unplugged)
-    if (this.selection_?.kind === 'device' && !allDevs.some((d) => d.id === this.selection_?.id)) this.selection_ = null;
-    if (this.selection_?.kind === 'conn' && !conns.some((c) => c.id === this.selection_?.id)) this.selection_ = null;
+    this.draws_++;
+    this.drawnLive_ = liveReadoutWanted();
+    if (this.drawnHeld_ && !this.model_.held) this.showNote_(null);
+    this.drawnHeld_ = this.model_.held !== null;
 
     const layout = this.layout_(m, devs, build, hidden);
     const vb = this.viewBox_() ?? layout.bounds;
@@ -468,7 +371,7 @@ export class BenchScene {
       : null;
     const drawer = this.extent_ && drawerH ? { x: this.extent_.x + 8, y: this.extent_.y + this.extent_.h - DRAWER_H, w: this.extent_.w - 16, h: DRAWER_H - 8 } : null;
     const cables = new Map<string, { view: BuiltCableView; a: PortSpot; b: PortSpot }>();
-    for (const v of cableViews) {
+    for (const v of this.model_.cables()) {
       const spots = this.cableSpots_(v, layout, area);
       if (!spots) continue;
       cables.set(v.coaxId, { view: v, ...spots });
@@ -481,7 +384,7 @@ export class BenchScene {
       }
     }
     let tagCard: View['tagCard'] = null;
-    const open = this.tagOpen_ ? cables.get(this.tagOpen_) : undefined;
+    const open = this.model_.openTagId ? cables.get(this.model_.openTagId) : undefined;
     if (open && area) {
       const mid = cableMid(open.a, open.b);
       const pos = clampToArea({ x: mid.x - TAG_CARD_W / 2, y: mid.y + 14, w: TAG_CARD_W, h: TAG_CARD_H }, { ...area, h: area.h + DRAWER_H });
@@ -498,7 +401,7 @@ export class BenchScene {
       if (again && again !== document.activeElement) again.focus?.();
     }
     this.updateLive_();
-    this.svg_.classList.toggle('is-arming', this.armed_ !== null);
+    this.svg_.classList.toggle('is-arming', this.model_.held !== null);
     this.svg_.classList.toggle('is-build', !!build);
     if (this.drag_?.type === 'plug') this.decorateTargets_(this.drag_.targets, this.drag_.snap);
     if (this.keepNote_ && !this.drag_) this.showNote_(this.keepNote_);
@@ -515,8 +418,8 @@ export class BenchScene {
     // authored wiring, so unplugging a part never flips it); parts seat on what they are plugged into now
     const live = m.connections();
     const links = collapseLinks(build ? live : (m.config.connections ?? []).map((c) => ({ id: c.id ?? '', a: c.a, b: c.b })), hidden);
-    const seat = live.filter((c) => c.id !== this.unseat_ && !hidden.has(c.a.deviceId) && !hidden.has(c.b.deviceId));
-    const layout = layoutBench(devs, portsOf, links, this.pins_, seat);
+    const seat = live.filter((c) => c.id !== this.model_.unseat && !hidden.has(c.a.deviceId) && !hidden.has(c.b.deviceId));
+    const layout = layoutBench(devs, portsOf, links, this.model_.pins, seat);
     if (!this.extent_) {
       const b = layout.bounds;
       if (this.drawerH_(build)) {
@@ -524,9 +427,9 @@ export class BenchScene {
         this.extent_ = { x: b.x + b.w / 2 - w / 2, y: b.y - 10, w, h: b.h + 170 + DRAWER_H };
       } else this.extent_ = { ...b };
     }
-    const unpinned = devs.filter((d) => !this.pins_.has(d.id));
+    const unpinned = devs.filter((d) => !this.model_.pins.has(d.id));
     if (unpinned.length === 0) return layout;
-    const first = this.pins_.size === 0;
+    const first = this.model_.pins.size === 0;
     const e = this.extent_ as Rect;
     const area = this.drawerH_(build) ? { x: e.x + 16, y: e.y + 12, w: e.w - 32, h: e.h - DRAWER_H - 24 } : e;
     for (const d of unpinned) {
@@ -534,18 +437,17 @@ export class BenchScene {
       const placed = layout.placed.get(d.id);
       if (!box || !placed) continue;
       if (first) {
-        this.pins_.set(d.id, placed);
+        this.model_.pins.set(d.id, placed);
         continue;
       }
-      const others = [...layout.boxes.values()].filter((b) => this.pins_.has(b.id));
-      const drop = this.pendingPin_;
-      this.pendingPin_ = null;
+      const others = [...layout.boxes.values()].filter((b) => this.model_.pins.has(b.id));
+      const drop = this.model_.takeDropPoint();
       // A part dropped from the shelf on top of another (the laptop, say) is nudged to the nearest clear spot
       const at = drop ? clampToArea({ x: drop.x - box.w / 2, y: drop.y - box.h / 2, w: box.w, h: box.h }, area) : null;
-      this.pins_.set(d.id, at ? nearestFreeSpot(others, { x: at.x, y: at.y, w: box.w, h: box.h }, area) : findFreeSpot(others, box.w, box.h, area));
+      this.model_.pins.set(d.id, at ? nearestFreeSpot(others, { x: at.x, y: at.y, w: box.w, h: box.h }, area) : findFreeSpot(others, box.w, box.h, area));
     }
 
-    return first ? layout : layoutBench(devs, portsOf, links, this.pins_, seat);
+    return first ? layout : layoutBench(devs, portsOf, links, this.model_.pins, seat);
   }
 
   /** Height kept for the parts drawer: none on a bench that builds cables only */
@@ -554,21 +456,13 @@ export class BenchScene {
     return build ? DRAWER_H : 0;
   }
 
-  /** Devices drawn as wires, not boxes: every coax (authored or laid in build mode) and the adapters made for one */
-  private hiddenIds_(m: HamStationManager, devs: readonly Readonly<DeviceRuntime>[]): Set<string> {
-    const hidden = hiddenBuiltIds(this.build_(m) ? m.built() : []);
-    for (const d of devs) if (d.kind === 'coax' && !m.built().some((b) => b.cfg.id === d.id && b.partId)) hidden.add(d.id);
-
-    return hidden;
-  }
-
   /** Where a built cable's two ends are drawn: at the connectors they are in, or where a loose end was left */
   private cableSpots_(v: BuiltCableView, layout: BenchLayout, area: Rect | null): { a: PortSpot; b: PortSpot } | null {
     const mated = v.ends.map((e) => (e.mate ? (layout.ports.get(portKey(e.mate.deviceId, e.mate.portId)) ?? null) : null));
     const fallback = area ? { x: area.x + area.w / 2, y: area.y + area.h - 40 } : { x: 0, y: 0 };
     const at = v.ends.map((e, i): { x: number; y: number } => {
       if (mated[i]) return mated[i] as PortSpot;
-      const stored = this.loose_.get(`${v.coaxId}:${e.side}`);
+      const stored = this.model_.loose.get(`${v.coaxId}:${e.side}`);
       const other = mated[1 - i];
       const pos = stored ?? (other ? { x: other.x + (other.side === 'left' ? -70 : 70), y: other.y + 80 } : { x: fallback.x + (i === 0 ? -60 : 60), y: fallback.y });
 
@@ -640,7 +534,7 @@ export class BenchScene {
       if (!b) continue;
       const passive = PASSIVE_KINDS.includes(d.kind);
       const sdr = d.kind === 'laptop' ? sdrOnLaptop(m, d.id) : null;
-      const sel = this.selection_?.kind === 'device' && this.selection_.id === d.id;
+      const sel = this.model_.selection?.kind === 'device' && this.model_.selection.id === d.id;
       const shape = deviceShape(b, {
         powered: m.energized(d.id) || (d.kind === 'laptop' && d.powered),
         passive,
@@ -674,10 +568,10 @@ export class BenchScene {
         parts.push(this.jointSvg_(m, c, a));
         continue;
       }
-      const looseKnown = !c.seated && m.events(`inspect:${c.id}`).length > 0;
-      const sel = this.selection_?.kind === 'conn' && this.selection_.id === c.id;
+      const looseKnown = this.model_.looseKnown(c);
+      const sel = this.model_.selection?.kind === 'conn' && this.model_.selection.id === c.id;
       const role = m.ports(c.a.deviceId).find((p) => p.id === c.a.portId)?.role ?? 'rf';
-      const label = `${m.device(c.a.deviceId)?.label ?? c.a.deviceId} ${c.a.portId} to ${m.device(c.b.deviceId)?.label ?? c.b.deviceId} ${c.b.portId}`;
+      const label = this.model_.linkName(c);
       const id = tid('ham-bench-conn', c.id);
       const d = cablePath(a, b);
       const mid = cableMid(a, b);
@@ -691,7 +585,7 @@ export class BenchScene {
     for (const { view, a, b } of cables.values()) {
       const loose: [boolean, boolean] = [!view.ends[0].mate, !view.ends[1].mate];
       const lifted = this.drag_?.type === 'plug' && this.drag_.held.coaxId === view.coaxId;
-      const sel = this.selection_?.kind === 'device' && this.selection_.id === view.coaxId;
+      const sel = this.model_.selection?.kind === 'device' && this.model_.selection.id === view.coaxId;
       const wire = cableSvg(
         { coaxId: view.coaxId, a, b, adapters: [view.ends[0].adapterLabel, view.ends[1].adapterLabel], loose, selected: sel, lifted },
         `${formatCoaxTag(view.type, view.lengthM)} coax`
@@ -710,7 +604,7 @@ export class BenchScene {
       const tagAria = editable
         ? `${label}: ${formatCoaxTag(view.type, view.lengthM, anyLoose)}. Enter to change type or length, Delete to put it on the shelf.`
         : `${label}: ${formatCoaxTag(view.type, view.lengthM, anyLoose)}. Fixed to the bench.`;
-      const tag = this.tagOpen_ === view.coaxId ? '' : tagSvg(view.coaxId, a, b, text, anyLoose, tagAria, placeTag(a, b, text));
+      const tag = this.model_.openTagId === view.coaxId ? '' : tagSvg(view.coaxId, a, b, text, anyLoose, tagAria, placeTag(a, b, text));
       const id = tid('ham-bench-dev', view.coaxId);
       const wireOut = wire.replace(/ data-plug="[^"]*"/gu, '').replace(/ (?:role|tabindex)="[^"]*"/gu, '');
       const tagOut = editable ? tag : tag.replace(/ data-tag="[^"]*"/gu, '').replace(/ (?:role|tabindex)="[^"]*"/gu, '');
@@ -720,7 +614,7 @@ export class BenchScene {
       );
     }
     // Ports (drawn after cables so they sit on top)
-    const armedTargets = this.armed_ ? this.targetsFor_(this.armed_, layout) : null;
+    const armedTargets = this.model_.held ? this.model_.targets(this.model_.held) : null;
     // Connector names show on hover or focus (the tip); the side labels appear only while a plug is held
     const labels: string[] = [];
     for (const p of layout.ports.values()) {
@@ -728,11 +622,11 @@ export class BenchScene {
       if (!def) continue;
       const key = portKey(p.deviceId, p.portId);
       const used = usedPorts.has(key);
-      const armed = this.armed_?.plug.deviceId === p.deviceId && this.armed_.plug.portId === p.portId;
+      const armed = this.model_.held?.plug.deviceId === p.deviceId && this.model_.held.plug.portId === p.portId;
       const devLabel = m.device(p.deviceId)?.label ?? p.deviceId;
       const id = tid('ham-port', p.deviceId, p.portId);
       const target = armedTargets?.get(key);
-      const showLabel = armed || (this.armed_ !== null && (!used || target?.plan.ok === true));
+      const showLabel = armed || (this.model_.held !== null && (!used || target?.plan.ok === true));
       // On a large box (laptop, rig) side labels go inside it so they do not cover the neighbour's name
       const inside = (layout.boxes.get(p.deviceId)?.w ?? 0) >= 120 && (p.side === 'left' || p.side === 'right');
       const lx = p.side === 'left' ? p.x + (inside ? 12 : -10) : p.side === 'right' ? p.x + (inside ? -12 : 10) : p.x;
@@ -764,7 +658,7 @@ export class BenchScene {
     }
     // Tags on built cables, above the ports, below the labels
     for (const { view, a, b } of cables.values()) {
-      if (this.tagOpen_ === view.coaxId || view.authored) continue;
+      if (this.model_.openTagId === view.coaxId || view.authored) continue;
       const loose = !view.ends[0].mate || !view.ends[1].mate;
       const text = loose ? `${formatCoaxTag(view.type, view.lengthM)} · loose end` : formatCoaxTag(view.type, view.lengthM);
       parts.push(
@@ -779,7 +673,7 @@ export class BenchScene {
         )
       );
     }
-    if (build && drawer) parts.push(drawerSvg(drawer, this.drawerParts_(m, build), this.drawerOpen_));
+    if (build && drawer) parts.push(drawerSvg(drawer, this.model_.shelf(), this.model_.shelfOpen));
     if (build && tagCard) {
       const c = cables.get(tagCard.coaxId);
       if (c)
@@ -802,10 +696,10 @@ export class BenchScene {
 
   /** Two connectors mated where they meet: a coupling ring (selectable, double-click inspects) instead of a wire */
   private jointSvg_(m: HamStationManager, c: ReturnType<HamStationManager['connections']>[number], at: PortSpot): string {
-    const looseKnown = !c.seated && m.events(`inspect:${c.id}`).length > 0;
-    const sel = this.selection_?.kind === 'conn' && this.selection_.id === c.id;
+    const looseKnown = this.model_.looseKnown(c);
+    const sel = this.model_.selection?.kind === 'conn' && this.model_.selection.id === c.id;
     const role = m.ports(c.a.deviceId).find((p) => p.id === c.a.portId)?.role ?? 'rf';
-    const label = `${m.device(c.a.deviceId)?.label ?? c.a.deviceId} ${c.a.portId} to ${m.device(c.b.deviceId)?.label ?? c.b.deviceId} ${c.b.portId}`;
+    const label = this.model_.linkName(c);
     const id = tid('ham-bench-conn', c.id);
 
     return (
@@ -816,7 +710,7 @@ export class BenchScene {
 
   /** A small "Inspect" tab on the selected part or cable: the close-up opens over the bench from here */
   private inspectChip_(m: HamStationManager, layout: BenchLayout, cables: View['cables'], labels: readonly Rect[] = []): string {
-    const s = this.selection_;
+    const s = this.model_.selection;
     if (!s || this.drag_) return '';
     let at: { x: number; y: number } | null = null;
     let name = '';
@@ -841,7 +735,7 @@ export class BenchScene {
     }
     if (!at) return '';
     const w = 74;
-    const away = s.kind === 'device' && !!this.build_(m) && !m.isLocked(s.id) && !!m.device(s.id);
+    const away = s.kind === 'device' && !!this.model_.build && !m.isLocked(s.id) && !!m.device(s.id);
     // Keep the chips off every connector (and its hover name), off the laptop and off the other parts: try above, below
     // and to either side of the spot, and take the first that clears them all
     const avoid: Rect[] = [
@@ -878,504 +772,6 @@ export class BenchScene {
     );
   }
 
-  /** The shelf: what the player put away first, then the parts with their counts, then the spare coax */
-  private drawerParts_(m: HamStationManager, build: BenchBuildConfig): DrawerPart[] {
-    const stowed: DrawerPart[] = m.stowed().map((id) => {
-      const d = m.device(id);
-
-      return {
-        partId: `${STOWED_PREFIX}${id}`,
-        label: d?.label ?? id,
-        left: 1,
-        kind: d?.kind ?? 'adapter',
-        note: 'put away',
-        ...(d?.antenna ? { antennaKind: d.antenna.kind } : {}),
-      };
-    });
-    const parts: DrawerPart[] = build.parts.map((p) => ({
-      partId: p.partId,
-      label: p.label,
-      left: m.partsLeft(p.partId),
-      kind: p.template.kind,
-      ...(p.template.antenna ? { antennaKind: p.template.antenna.kind } : {}),
-    }));
-
-    return [...stowed, ...parts, { partId: SPARE_COAX, label: 'Spare coax', left: 1, kind: 'coax', note: 'drag between connectors' }];
-  }
-
-  /* ---------------- Linking ---------------- */
-
-  private portDef_(ref: PortRef): PortDef | undefined {
-    return this.ctx_.manager.ports(ref.deviceId).find((p) => p.id === ref.portId);
-  }
-
-  private isCableEnd_(deviceId: string): boolean {
-    const m = this.ctx_.manager;
-    const kind = m.device(deviceId)?.kind ?? '';
-
-    return CABLE_KINDS.includes(kind) || (!!this.build_() && hiddenBuiltIds(m.built()).has(deviceId));
-  }
-
-  private heldEnd_(held: HeldPlug): LinkEnd | null {
-    const port = this.portDef_(held.plug);
-    if (!port) return null;
-    const end: LinkEnd = { ref: held.plug, port, busy: false, cableEnd: this.isCableEnd_(held.plug.deviceId) };
-    if (held.coaxId && held.builtOther !== undefined) end.builtOther = held.builtOther;
-
-    return end;
-  }
-
-  /** Every drawn connector the held plug could go to, with the plan (or the reason it cannot) */
-  /**
-   * `wire`: the player is drawing a wire from a connector with the pointer, so two parts that plug straight into
-   * each other are a hint, not a target. Click-click and the keyboard plug them in directly (the part then seats).
-   */
-  private targetsFor_(held: HeldPlug, layout: BenchLayout, wire = false): Map<string, Target> {
-    const m = this.ctx_.manager;
-    const out = new Map<string, Target>();
-    const from = this.heldEnd_(held);
-    if (!from) return out;
-    const home = held.conn ? (held.conn.a.deviceId === held.plug.deviceId && held.conn.a.portId === held.plug.portId ? held.conn.b : held.conn.a) : null;
-    for (const spot of layout.ports.values()) {
-      if (spot.deviceId === held.plug.deviceId) continue;
-      const ref = { deviceId: spot.deviceId, portId: spot.portId };
-      const port = this.portDef_(ref);
-      if (!port) continue;
-      const isHome = !!home && home.deviceId === ref.deviceId && home.portId === ref.portId;
-      const busyConn = m.connectionAt(ref.deviceId, ref.portId);
-      const to: LinkEnd = { ref, port, busy: !!busyConn && busyConn.id !== held.conn?.id, cableEnd: this.isCableEnd_(ref.deviceId) };
-      const route = isHome ? null : wire ? planWire(from, to, this.build_()) : planLink(from, to, this.build_());
-      let plan: LinkPlan = isHome ? { ok: true, via: 'connect', replaces: false, adapters: [] } : (route as LinkPlan);
-      // A new cable that needs an adapter the shelf no longer holds is refused here, naming the missing part
-      if (plan.ok && plan.via === 'cable' && plan.adapters.length) {
-        const short = m.cableShortfall(from.port, port);
-        if (short) plan = { ok: false, reason: short };
-      }
-      const shelf = plan.ok && plan.via === 'cable' && plan.adapters.length ? m.cableAdapters(from.port, port) : undefined;
-      const mate = !!route && 'mate' in route;
-      out.set(
-        portKey(ref.deviceId, ref.portId),
-        mate ? { ref, spot, plan: { ok: false, reason: this.mateText_(held.plug.deviceId, ref.deviceId) }, home: false, mate } : { ref, spot, plan, home: isHome, shelf }
-      );
-    }
-
-    return out;
-  }
-
-  /** "That plugs straight in. Drag the dongle to the laptop." */
-  private mateText_(a: string, b: string): string {
-    const m = this.ctx_.manager;
-    const boxes = this.view_?.layout.boxes;
-    const info = (id: string): { label: string; area: number } => {
-      const box = boxes?.get(id);
-
-      // "the laptop", "the USB SDR receiver": lower-case a leading capital only when it starts an ordinary word
-      return { label: (m.device(id)?.label ?? id).replace(/^\p{Lu}(?=\p{Ll})/u, (ch) => ch.toLowerCase()), area: box ? box.w * box.h : 0 };
-    };
-
-    return mateHint(info(a), info(b));
-  }
-
-  /** Plug the held plug into `target`, by the plan's route; record one undo step */
-  private link_(held: HeldPlug, target: PortRef): boolean {
-    const m = this.ctx_.manager;
-    const from = this.heldEnd_(held);
-    const toPort = this.portDef_(target);
-    if (!from || !toPort) return false;
-    const busyConn = m.connectionAt(target.deviceId, target.portId);
-    const to: LinkEnd = { ref: target, port: toPort, busy: !!busyConn && busyConn.id !== held.conn?.id, cableEnd: this.isCableEnd_(target.deviceId) };
-    const plan = planLink(from, to, this.build_());
-    if (plan.ok === false) {
-      this.ctx_.feedback(plan.reason, 'warning');
-      this.announce(plan.reason);
-
-      return false;
-    }
-    const ops: UndoOp[] = [];
-    const fail = (): boolean => {
-      for (const op of [...ops].reverse()) {
-        const bad = this.invert_(op);
-        if (bad) {
-          this.announce(bad.reason);
-          break;
-        }
-      }
-
-      return false;
-    };
-    const unplugBusy = (): boolean => {
-      if (!plan.replaces || !busyConn) return true;
-      const r = this.ctx_.act({ type: 'disconnect', connectionId: busyConn.id });
-      if (!r.ok) return false;
-      ops.push({ op: 'disconnect', a: busyConn.a, b: busyConn.b });
-
-      return true;
-    };
-    let label = 'plug in';
-    let done: HamActionResult | null = null;
-    if (plan.via === 'recable' && held.coaxId && held.builtOther) {
-      const v = this.view_?.cables.get(held.coaxId)?.view;
-      if (!v) return false;
-      if (!unplugBusy()) return fail();
-      const removed = this.removeCable_(v, ops);
-      if (!removed) return fail();
-      done = this.ctx_.act({ type: 'build.cable', a: held.builtOther, b: target, coax: { type: v.type, lengthM: v.exactLengthM }, withAdapters: true });
-      if (!done.ok) return fail();
-      ops.push({ op: 'cable', coaxId: String(done.data?.coaxId) });
-      label = 're-lay the cable';
-    } else {
-      if (held.conn) {
-        const r = this.ctx_.act({ type: 'disconnect', connectionId: held.conn.id });
-        if (!r.ok) return fail();
-        ops.push({ op: 'disconnect', a: held.conn.a, b: held.conn.b });
-      }
-      if (!unplugBusy()) return fail();
-      if (plan.via === 'cable') {
-        // Dropping on a target whose note named the adapters is the player taking the offer
-        done = this.ctx_.act({ type: 'build.cable', a: held.plug, b: target, withAdapters: true });
-        if (!done.ok) return fail();
-        ops.push({ op: 'cable', coaxId: String(done.data?.coaxId) });
-        label = 'lay a cable';
-      } else {
-        done = this.ctx_.act({ type: 'connect', a: held.plug, b: target });
-        if (!done.ok) return fail();
-        ops.push({ op: 'connect', a: held.plug, b: target });
-      }
-    }
-    if (held.coaxId && held.side) this.loose_.delete(`${held.coaxId}:${held.side}`);
-    if (this.build_()) this.undo_.push({ label, ops });
-    const adapters = (done?.data?.adapterIds as string[] | undefined) ?? [];
-    const fitted = adapters.map((id) => fittedText(m.device(id)?.label ?? 'adapter'));
-    const busyNote = plan.replaces ? ` Unplugged what was in ${toPort.label} first.` : '';
-    if (fitted.length || busyNote) {
-      const msg = `${done?.message ?? ''}${fitted.length ? ` Fitted ${fitted.join(' and ')}.` : ''}${busyNote}`.trim();
-      this.ctx_.feedback(msg, 'success');
-      this.announce(msg);
-    } else if (done) this.announce(done.message);
-    // Select what was made so the close-up shows it
-    const coaxId = done?.data?.coaxId;
-    if (typeof coaxId === 'string') this.selection_ = { kind: 'device', id: coaxId };
-    else {
-      const c = m.connectionAt(target.deviceId, target.portId);
-      if (c) this.selection_ = { kind: 'conn', id: c.id };
-    }
-    this.onSelect_(this.selection_);
-    this.render(m, true);
-
-    return true;
-  }
-
-  /** Take a built cable away (its adapters go with it), recording how to lay it again */
-  private removeCable_(v: BuiltCableView, ops: UndoOp[]): boolean {
-    const r = this.ctx_.act({ type: 'build.remove', deviceId: v.coaxId });
-    if (!r.ok) return false;
-    ops.push({
-      op: 'remove-cable',
-      coaxId: v.coaxId,
-      a: v.ends[0].mate,
-      b: v.ends[1].mate,
-      type: v.type,
-      lengthM: v.exactLengthM,
-      adapterIds: [v.ends[0].adapterId, v.ends[1].adapterId],
-    });
-    this.loose_.delete(`${v.coaxId}:a`);
-    this.loose_.delete(`${v.coaxId}:b`);
-    if (this.tagOpen_ === v.coaxId) this.tagOpen_ = null;
-
-    return true;
-  }
-
-  /* ---------------- Build actions ---------------- */
-
-  private addPart_(partId: string, at: { x: number; y: number } | null): void {
-    const m = this.ctx_.manager;
-    if (partId.startsWith(STOWED_PREFIX)) {
-      this.restorePart_(partId.slice(STOWED_PREFIX.length), at);
-
-      return;
-    }
-    if (partId === SPARE_COAX) {
-      this.announce('Spare coax: drag from one connector to another and a cable is cut to length for you.');
-
-      return;
-    }
-    this.pendingPin_ = at;
-    const r = this.ctx_.act({ type: 'build.add', partId });
-    this.pendingPin_ = null;
-    if (!r.ok) {
-      this.announce(r.message);
-
-      return;
-    }
-    const id = String(r.data?.deviceId);
-    this.undo_.push({ label: `add ${m.device(id)?.label ?? partId}`, ops: [{ op: 'add', deviceId: id }] });
-    this.selection_ = { kind: 'device', id };
-    this.onSelect_(this.selection_);
-    this.render(m, true);
-    this.announce(`${r.message} It is on the bench; drag from its connector to lay a cable.`);
-    (document.getElementById(tid('ham-bench-dev', id)) as unknown as SVGElement | null)?.focus?.();
-  }
-
-  /**
-   * Delete key, the "Put away" chip or a drop on the shelf: a built part or cable goes back to the shelf count; an
-   * authored one (the jumper, the adapter, an antenna) is stowed on the shelf as it is, so it can come back. A part
-   * fixed to the bench says why it stays.
-   */
-  private removeDevice_(id: string): void {
-    const m = this.ctx_.manager;
-    const v = this.view_?.cables.get(id)?.view;
-    if (v && !v.authored) {
-      const ops: UndoOp[] = [];
-      if (this.removeCable_(v, ops)) {
-        this.undo_.push({ label: 'take the cable away', ops });
-        this.announce(`Coiled up the ${formatCoaxTag(v.type, v.lengthM)} cable and put it away.`);
-      }
-      this.selection_ = null;
-      this.render(m, true);
-
-      return;
-    }
-    const d = m.device(id);
-    const entry = m.built().find((b) => b.cfg.id === id);
-    if (!d) return;
-    if (m.isLocked(id) || (entry && !entry.partId)) {
-      const msg = `The ${d.label} is fixed to this bench and cannot be put away.`;
-      this.ctx_.feedback(msg, 'warning');
-      this.announce(msg);
-
-      return;
-    }
-    const conns = m
-      .connections()
-      .filter((c) => c.a.deviceId === id || c.b.deviceId === id)
-      .map((c) => ({ a: c.a, b: c.b }));
-    const pin = this.pins_.get(id) ?? null;
-    const r = this.ctx_.act({ type: 'build.remove', deviceId: id });
-    if (!r.ok) {
-      this.ctx_.feedback(r.message, 'warning');
-      this.announce(r.message);
-
-      return;
-    }
-    this.pins_.delete(id);
-    if (this.tagOpen_ === id) this.tagOpen_ = null;
-    this.loose_.delete(`${id}:a`);
-    this.loose_.delete(`${id}:b`);
-    this.selection_ = null;
-    if (entry?.partId) this.undo_.push({ label: `put the ${d.label} away`, ops: [{ op: 'remove-part', deviceId: id, partId: entry.partId, conns, pin }] });
-    else this.undo_.push({ label: `put the ${d.label} on the shelf`, ops: [{ op: 'restore', deviceId: id, conns, pin }] });
-    this.announce(d.kind === 'coax' ? `Coiled up the ${d.label} and put it on the shelf.` : `Put the ${d.label} on the shelf.`);
-    this.render(m, true);
-  }
-
-  /** Take an authored part back off the shelf (drag out, Enter or a click on its slot) */
-  private restorePart_(id: string, at: { x: number; y: number } | null): void {
-    const m = this.ctx_.manager;
-    const r = this.ctx_.act({ type: 'build.restore', deviceId: id });
-    if (!r.ok) {
-      this.announce(r.message);
-
-      return;
-    }
-    const box = this.view_?.layout.boxes.get(id);
-    if (at) this.pendingPin_ = at;
-    this.pins_.delete(id);
-    if (at && box) this.pins_.set(id, { x: at.x - box.w / 2, y: at.y - box.h / 2 });
-    this.undo_.push({ label: `take the ${m.device(id)?.label ?? id} off the shelf`, ops: [{ op: 'stow', deviceId: id }] });
-    this.selection_ = { kind: 'device', id };
-    this.onSelect_(this.selection_);
-    this.render(m, true);
-    this.pendingPin_ = null;
-    this.announce(`${r.message} ${m.device(id)?.kind === 'coax' ? 'Plug its ends into two connectors.' : 'It is on the bench.'}`);
-  }
-
-  private setCoax_(coaxId: string, patch: { type?: CoaxTypeId; lengthM?: number }): void {
-    const m = this.ctx_.manager;
-    const v = this.view_?.cables.get(coaxId)?.view;
-    if (!v) return;
-    if ((patch.type === undefined || patch.type === v.type) && (patch.lengthM === undefined || Math.abs(patch.lengthM - v.lengthM) < 1e-6)) return;
-    const r = this.ctx_.act({
-      type: 'coax.set',
-      deviceId: coaxId,
-      ...(patch.type ? { coaxType: patch.type } : {}),
-      ...(patch.lengthM !== undefined ? { lengthM: patch.lengthM } : {}),
-    });
-    if (!r.ok) {
-      this.announce(r.message);
-
-      return;
-    }
-    if (!this.tagEntry_ || this.undo_.peek() !== this.tagEntry_) {
-      this.tagEntry_ = { label: 'change the cable', ops: [{ op: 'coax', deviceId: coaxId, type: v.type, lengthM: v.exactLengthM }] };
-      this.undo_.push(this.tagEntry_);
-    }
-    const now = m.device(coaxId)?.coax;
-    if (now) this.announce(`Cable set to ${formatCoaxTag(now.type, now.lengthFt * 0.3048)}.`);
-    this.render(m, true);
-  }
-
-  private openTag_(coaxId: string): void {
-    this.tagOpen_ = coaxId;
-    this.tagEntry_ = null;
-    this.render(this.ctx_.manager, true);
-    (document.getElementById(tid('ham-bench-tag-len', coaxId)) as unknown as SVGElement | null)?.focus?.();
-    const v = this.view_?.cables.get(coaxId)?.view;
-    if (v) this.announce(`Holding the cable tag: ${formatCoaxTag(v.type, v.lengthM)}. Arrow keys change the length, Tab to the coax type, Escape to put it down.`);
-  }
-
-  private closeTag_(): void {
-    const id = this.tagOpen_;
-    if (!id) return;
-    this.tagOpen_ = null;
-    this.tagEntry_ = null;
-    this.render(this.ctx_.manager, true);
-    (document.getElementById(tid('ham-bench-tag', id)) as unknown as SVGElement | null)?.focus?.();
-  }
-
-  private setDrawer_(open: boolean, focusFirst = false): void {
-    const build = this.build_();
-    if (!build) return;
-    this.drawerOpen_ = open;
-    this.render(this.ctx_.manager, true);
-    if (open && focusFirst) {
-      const first = this.drawerParts_(this.ctx_.manager, build)[0];
-      if (first) (document.getElementById(tid('ham-bench-part', first.partId)) as unknown as SVGElement | null)?.focus?.();
-    }
-    this.announce(
-      open
-        ? `Parts drawer open: ${this.drawerParts_(this.ctx_.manager, build)
-            .map((p) => `${p.label}, ${p.left} left`)
-            .join('; ')}.`
-        : 'Parts drawer closed.'
-    );
-  }
-
-  private move_(id: string, to: { x: number; y: number }, from: { x: number; y: number } | null, record: boolean): void {
-    const area = this.view_?.area;
-    const box = this.view_?.layout.boxes.get(id);
-    const pos = area && box ? clampToArea({ x: to.x, y: to.y, w: box.w, h: box.h }, area) : to;
-    this.pins_.set(id, pos);
-    if (record) {
-      const top = this.undo_.peek();
-      const same = top?.ops.length === 1 && top.ops[0].op === 'move' && top.ops[0].deviceId === id && top.label.startsWith('nudge');
-      if (!same) this.undo_.push({ label: record === true ? `move the ${this.ctx_.manager.device(id)?.label ?? id}` : 'move', ops: [{ op: 'move', deviceId: id, from }] });
-    }
-  }
-
-  /** Take back the last build action by running its inverse */
-  undo(): void {
-    const e = this.undo_.pop();
-    if (!e) {
-      this.announce('Nothing to undo.');
-
-      return;
-    }
-    if (this.tagEntry_ === e) this.tagEntry_ = null;
-    const ops = [...e.ops].reverse();
-    for (const [i, op] of ops.entries()) {
-      const bad = this.invert_(op);
-      if (!bad) continue;
-      // Refused by the station: keep what has not been undone so Ctrl+Z can try again, and say why
-      const rest = bad.retry ? e.ops.slice(0, e.ops.length - i) : e.ops.slice(0, e.ops.length - i - 1);
-      if (rest.length) this.undo_.push({ label: e.label, ops: rest });
-      this.render(this.ctx_.manager, true);
-      this.ctx_.feedback(`Could not undo ${e.label}: ${bad.reason}`, 'warning');
-      this.announce(`Could not undo ${e.label}: ${bad.reason}`);
-
-      return;
-    }
-    this.render(this.ctx_.manager, true);
-    this.ctx_.feedback(`Undone: ${e.label}.`, 'info');
-    this.announce(`Undone: ${e.label}.`);
-  }
-
-  /** Run the inverse of one step; a station refusal comes back (retry when nothing of the step was done yet) */
-  private invert_(op: UndoOp): { reason: string; retry: boolean } | null {
-    const m = this.ctx_.manager;
-    const map = this.remap_;
-    let bad: { reason: string; retry: boolean } | null = null;
-    let acts = 0;
-    const act = (a: HamAction): HamActionResult => {
-      const r = this.ctx_.act(a);
-      acts++;
-      if (!r.ok && !bad) bad = { reason: r.message, retry: acts === 1 };
-
-      return r;
-    };
-    switch (op.op) {
-      case 'add':
-        act({ type: 'build.remove', deviceId: remapId(op.deviceId, map) });
-        this.pins_.delete(remapId(op.deviceId, map));
-        break;
-      case 'cable':
-        act({ type: 'build.remove', deviceId: remapId(op.coaxId, map) });
-        break;
-      case 'remove-part': {
-        this.pendingPin_ = op.pin;
-        const r = act({ type: 'build.add', partId: op.partId });
-        this.pendingPin_ = null;
-        if (!r.ok) break;
-        const id = String(r.data?.deviceId);
-        map.set(op.deviceId, id);
-        if (op.pin) this.pins_.set(id, op.pin);
-        for (const c of op.conns) act({ type: 'connect', a: remapRef(c.a, map), b: remapRef(c.b, map) });
-        break;
-      }
-      case 'remove-cable': {
-        if (!op.a || !op.b) {
-          this.announce('That cable had a loose end, so it cannot be laid again by undo. Drag a new one.');
-          break;
-        }
-        const r = act({ type: 'build.cable', a: remapRef(op.a, map), b: remapRef(op.b, map), coax: { type: op.type, lengthM: op.lengthM }, withAdapters: true });
-        if (!r.ok) break;
-        map.set(op.coaxId, String(r.data?.coaxId));
-        const fresh = builtCables(m.built(), m.connections(), (id) => m.device(id)?.coax).find((c) => c.coaxId === r.data?.coaxId);
-        op.adapterIds.forEach((old, i) => {
-          const now = fresh?.ends[i].adapterId;
-          if (old && now) map.set(old, now);
-        });
-        break;
-      }
-      case 'connect': {
-        const a = remapRef(op.a, map);
-        const c = m.connectionAt(a.deviceId, a.portId);
-        if (c) act({ type: 'disconnect', connectionId: c.id });
-        break;
-      }
-      case 'disconnect':
-        act({ type: 'connect', a: remapRef(op.a, map), b: remapRef(op.b, map) });
-        break;
-      case 'coax':
-        act({ type: 'coax.set', deviceId: remapId(op.deviceId, map), coaxType: op.type, lengthM: op.lengthM });
-        break;
-      case 'move':
-        if (op.from) this.pins_.set(remapId(op.deviceId, map), op.from);
-        else this.pins_.delete(remapId(op.deviceId, map));
-        break;
-      case 'loose':
-        if (op.from) this.loose_.set(op.key, op.from);
-        else this.loose_.delete(op.key);
-        break;
-      case 'restore': {
-        const r = act({ type: 'build.restore', deviceId: op.deviceId });
-        if (!r.ok) break;
-        if (op.pin) this.pins_.set(op.deviceId, op.pin);
-        for (const c of op.conns) act({ type: 'connect', a: remapRef(c.a, map), b: remapRef(c.b, map) });
-        break;
-      }
-      case 'stow':
-        act({ type: 'build.remove', deviceId: op.deviceId });
-        this.pins_.delete(op.deviceId);
-        break;
-      default:
-        break;
-    }
-
-    return bad;
-  }
-
-  /* ---------------- Pointer ---------------- */
-
   private toScene_(clientX: number, clientY: number): { x: number; y: number } | null {
     const ctm = this.svg_.getScreenCTM?.();
     if (!ctm) return null;
@@ -1386,7 +782,7 @@ export class BenchScene {
 
   private pressSource_(t: Element | null): PressSource | null {
     if (!t || t.closest('[data-tagcard]') || t.closest('[data-drawer-handle]') || t.closest('[data-inspect]') || t.closest('[data-putaway]')) return null;
-    const build = !!this.build_();
+    const build = !!this.model_.build;
     const port = t.closest('[data-port]');
     if (port) return { type: 'port', ref: { deviceId: port.getAttribute('data-dev') ?? '', portId: port.getAttribute('data-port') ?? '' } };
     if (!build) {
@@ -1475,7 +871,7 @@ export class BenchScene {
     }
     if (!p) return;
     if (this.drag_) this.updateDrag_(p);
-    else if (this.armed_) this.hoverNote_(e.target as Element | null, p);
+    else if (this.model_.held) this.hoverNote_(e.target as Element | null, p);
   }
 
   private onPointerUp_(e: PointerEvent): void {
@@ -1509,35 +905,31 @@ export class BenchScene {
 
       return;
     }
-    this.armed_ = null;
-    this.closeTagQuiet_();
+    this.model_.beginDrag();
     switch (src.type) {
       case 'port': {
-        const held = this.heldFromPort_(src.ref);
+        const held = this.model_.hold(src.ref);
         if (!held) {
           // A connector of two parts plugged straight together: the part seated there moves (and can be pulled off)
           const c = m.connectionAt(src.ref.deviceId, src.ref.portId);
-          const seated = c ? [...view.layout.parent].find(([, s]) => s.connId === c.id)?.[0] : undefined;
+          const seated = c ? this.model_.seatedBy(c.id) : undefined;
           this.startDrag_({ type: 'body', id: seated ?? src.ref.deviceId }, at);
 
           return;
         }
         const anchor = this.anchorFor_(held) ?? view.layout.ports.get(portKey(src.ref.deviceId, src.ref.portId));
         if (!anchor) return;
-        this.drag_ = { type: 'plug', held, anchor, targets: this.targetsFor_(held, view.layout, true), snap: null };
-        this.announce(`Holding ${this.plugName_(held)}. Drop it on a glowing connector${held.conn ? ', or on the bench to leave it unplugged' : ''}.`);
+        this.drag_ = { type: 'plug', held, anchor, targets: this.targetsFor_(held, true), snap: null };
+        this.model_.announce(`Holding ${this.model_.heldName(held)}. Drop it on a glowing connector${held.conn ? ', or on the bench to leave it unplugged' : ''}.`);
         break;
       }
       case 'plug': {
-        const v = view.cables.get(src.coaxId)?.view;
-        if (!v) return;
-        const end = v.ends[src.side === 'a' ? 0 : 1];
-        const other = v.ends[src.side === 'a' ? 1 : 0];
-        const held: HeldPlug = { plug: end.plug, conn: null, coaxId: v.coaxId, side: src.side, builtOther: other.mate };
-        const anchor = this.anchorFor_(held);
-        if (!anchor) return;
-        this.drag_ = { type: 'plug', held, anchor, targets: this.targetsFor_(held, view.layout), snap: null };
-        this.announce(`Holding the loose end of the ${formatCoaxTag(v.type, v.lengthM)} cable.`);
+        const v = this.model_.cable(src.coaxId);
+        const held = this.model_.holdEnd(src.coaxId, src.side);
+        const anchor = held && this.anchorFor_(held);
+        if (!v || !held || !anchor) return;
+        this.drag_ = { type: 'plug', held, anchor, targets: this.targetsFor_(held), snap: null };
+        this.model_.announce(`Holding the loose end of the ${formatCoaxTag(v.type, v.lengthM)} cable.`);
         break;
       }
       case 'part':
@@ -1551,9 +943,9 @@ export class BenchScene {
         if (!box) return;
         const seat = view.layout.parent.get(src.id) ?? null;
         // A seated part is where its connector puts it, not where it was last pinned
-        const from = seat ? { x: box.x, y: box.y } : (this.pins_.get(src.id) ?? { x: box.x, y: box.y });
+        const from = seat ? { x: box.x, y: box.y } : (this.model_.pins.get(src.id) ?? { x: box.x, y: box.y });
         this.drag_ = { type: 'body', id: src.id, from, grab: { x: at.x - from.x, y: at.y - from.y }, seat, start: at, pulled: false, mate: null };
-        if (seat) this.announce(`Holding the ${this.ctx_.manager.device(src.id)?.label ?? src.id}. Pull it to unplug it.`);
+        if (seat) this.model_.announce(`Holding the ${this.ctx_.manager.device(src.id)?.label ?? src.id}. Pull it to unplug it.`);
         break;
       }
       default:
@@ -1562,142 +954,6 @@ export class BenchScene {
     this.svg_.classList.add('is-dragging');
     this.render(m, true);
     this.updateDrag_(at);
-  }
-
-  /** Free connector pairs the dragged part could plug straight into, with the part's top-left at `to`; the closest in range */
-  private mateFor_(id: string, to: { x: number; y: number }, seat: SeatLink | null): MateCandidate | null {
-    const m = this.ctx_.manager;
-    const layout = this.view_?.layout;
-    const box = layout?.boxes.get(id);
-    if (!layout || !box) return null;
-    const dx = to.x - box.x;
-    const dy = to.y - box.y;
-    const group = groupOf(id, layout.parent);
-    const free = (d: string, port: string): boolean => {
-      const c = m.connectionAt(d, port);
-
-      return !c || (!!seat && c.id === seat.connId);
-    };
-    const pairs: MateCandidate[] = [];
-    for (const own of m.ports(id)) {
-      const spot = layout.ports.get(portKey(id, own.id));
-      if (!spot || !free(id, own.id)) continue;
-      const ownAt = { x: spot.x + dx, y: spot.y + dy };
-      for (const t of layout.ports.values()) {
-        if (group.has(t.deviceId) || !layout.boxes.has(t.deviceId) || this.isCableEnd_(t.deviceId) || !free(t.deviceId, t.portId)) continue;
-        const def = this.portDef_({ deviceId: t.deviceId, portId: t.portId });
-        if (!def || !validateConnection(own, def).ok) continue;
-        pairs.push({ own: { deviceId: id, portId: own.id }, target: { deviceId: t.deviceId, portId: t.portId }, ownAt, targetAt: { x: t.x, y: t.y } });
-      }
-    }
-
-    return mateSnap(pairs);
-  }
-
-  /** A dragged part let go: plugged into what it snapped to, unplugged if it was pulled off, else just moved */
-  private dropPart_(drag: Extract<Drag, { type: 'body' }>): void {
-    const m = this.ctx_.manager;
-    const name = (id: string): string => m.device(id)?.label ?? id;
-    const ops: UndoOp[] = [{ op: 'move', deviceId: drag.id, from: drag.from }];
-    const seat = drag.seat;
-    if (seat && !drag.pulled) return;
-    const mate = drag.mate;
-    if (seat && mate && mate.target.deviceId === seat.parentId && mate.target.portId === seat.host && mate.own.portId === seat.own) {
-      this.announce(`The ${name(drag.id)} is back in the ${name(seat.parentId)}.`);
-
-      return;
-    }
-    if (seat) {
-      const c = m.connections().find((x) => x.id === seat.connId);
-      const r = this.ctx_.act({ type: 'disconnect', connectionId: seat.connId });
-      if (!r.ok) {
-        this.ctx_.feedback(r.message, 'warning');
-        this.announce(r.message);
-
-        return;
-      }
-      if (c) ops.push({ op: 'disconnect', a: c.a, b: c.b });
-    }
-    if (mate) {
-      const r = this.ctx_.act({ type: 'connect', a: mate.own, b: mate.target });
-      if (r.ok) {
-        ops.push({ op: 'connect', a: mate.own, b: mate.target });
-        if (this.build_()) this.undo_.push({ label: `plug in the ${name(drag.id)}`, ops });
-        const msg = `Plugged the ${name(drag.id)} into the ${name(mate.target.deviceId)} ${this.portDef_(mate.target)?.label ?? mate.target.portId}.`;
-        this.announce(msg);
-        this.ctx_.feedback(msg, 'success');
-
-        return;
-      }
-      this.ctx_.feedback(r.message, 'warning');
-      this.announce(r.message);
-    }
-    this.settle_(drag.id);
-    if (this.build_()) this.undo_.push({ label: seat ? `unplug the ${name(drag.id)}` : `move the ${name(drag.id)}`, ops });
-    if (seat) this.announce(`Unplugged the ${name(drag.id)} from the ${name(seat.parentId)}. It is free on the bench.`);
-  }
-
-  /** A part put down on top of another is nudged to the nearest clear spot */
-  private settle_(id: string): void {
-    const layout = this.view_?.layout;
-    const box = layout?.boxes.get(id);
-    const pin = this.pins_.get(id);
-    const area = this.view_?.area ?? this.extent_;
-    if (!layout || !box || !pin || !area) return;
-    const group = groupOf(id, layout.parent);
-    const others = [...layout.boxes.values()].filter((b) => !group.has(b.id));
-    this.pins_.set(id, nearestFreeSpot(others, { x: pin.x, y: pin.y, w: box.w, h: box.h }, area));
-  }
-
-  /** Keyboard: take the focused part off whatever it is plugged straight into */
-  private unplugPart_(id: string): void {
-    const m = this.ctx_.manager;
-    const layout = this.view_?.layout;
-    const seat = layout?.parent.get(id);
-    const box = layout?.boxes.get(id);
-    if (!seat || !box) {
-      this.announce(`The ${m.device(id)?.label ?? id} is not plugged into anything.`);
-
-      return;
-    }
-    const from = { x: box.x, y: box.y };
-    this.pins_.set(id, { x: box.x, y: box.y + box.h + 30 });
-    this.dropPart_({ type: 'body', id, from, grab: { x: 0, y: 0 }, seat, start: { x: 0, y: 0 }, pulled: true, mate: null });
-    this.render(m, true);
-    (document.getElementById(tid('ham-bench-dev', id)) as unknown as SVGElement | null)?.focus?.();
-  }
-
-  /** Which plug a press on a connector picks up: a free connector's own, or (build bench) the plug sitting in it */
-  private heldFromPort_(ref: PortRef): HeldPlug | null {
-    const m = this.ctx_.manager;
-    const c = m.connectionAt(ref.deviceId, ref.portId);
-    const cables = [...(this.view_?.cables.values() ?? [])].map((x) => x.view);
-    const own = (v: BuiltCableView, i: number): PortRef | null | undefined => (v.authored ? undefined : v.ends[1 - i].mate);
-    if (!c) {
-      // A loose plug of a cable: the player holds that end
-      for (const v of cables) {
-        const i = v.ends.findIndex((e) => e.plug.deviceId === ref.deviceId && e.plug.portId === ref.portId);
-        if (i >= 0) return { plug: ref, conn: null, coaxId: v.coaxId, side: v.ends[i].side, builtOther: own(v, i) };
-      }
-
-      return { plug: ref, conn: null, coaxId: null, side: null };
-    }
-    const conn = { id: c.id, a: c.a, b: c.b };
-    // A cable's plug in this jack comes out with the drag, on every bench
-    for (const v of cables) {
-      const i = v.ends.findIndex((e) => e.connId === c.id);
-      if (i >= 0) return { plug: v.ends[i].plug, conn, coaxId: v.coaxId, side: v.ends[i].side, builtOther: own(v, i) };
-    }
-    // Parts plugged straight into each other come apart by moving the part, never by a drawn wire
-    if (this.view_?.layout.parent && [...this.view_.layout.parent.values()].some((s) => s.connId === c.id)) return null;
-    if (!this.build_()) return null;
-    const other = c.a.deviceId === ref.deviceId && c.a.portId === ref.portId ? c.b : c.a;
-    const movable = (id: string): boolean => CABLE_KINDS.includes(m.device(id)?.kind ?? '');
-    let plug = other;
-    if (!movable(other.deviceId) && movable(ref.deviceId)) plug = ref;
-    else if (!movable(other.deviceId) && this.portDef_(ref)?.gender === 'plug') plug = ref;
-
-    return { plug, conn, coaxId: null, side: null };
   }
 
   /** Where the rubber band starts: the far end of a built cable, else the plug's own connector */
@@ -1712,16 +968,46 @@ export class BenchScene {
     return view.layout.ports.get(portKey(held.plug.deviceId, held.plug.portId)) ?? null;
   }
 
-  private plugName_(held: HeldPlug): string {
-    const m = this.ctx_.manager;
-    if (held.coaxId) {
-      const v = this.view_?.cables.get(held.coaxId)?.view;
+  /** A part put down on top of another is nudged to the nearest clear spot */
+  private settle_(id: string, at: { x: number; y: number }): { x: number; y: number } | null {
+    const layout = this.view_?.layout;
+    const box = layout?.boxes.get(id);
+    const area = this.view_?.area ?? this.extent_;
+    if (!layout || !box || !area) return null;
+    const group = groupOf(id, layout.parent);
+    const others = [...layout.boxes.values()].filter((b) => !group.has(b.id));
 
-      return v ? `the end of the ${formatCoaxTag(v.type, v.lengthM)} cable` : 'the cable end';
+    return nearestFreeSpot(others, { x: at.x, y: at.y, w: box.w, h: box.h }, area);
+  }
+
+  /** The held plug's targets with where each is drawn */
+  private targetsFor_(held: HeldPlug, wire = false): Map<string, Target> {
+    const out = new Map<string, Target>();
+    for (const [key, t] of this.model_.targets(held, wire)) {
+      const spot = this.view_?.layout.ports.get(key);
+      if (spot) out.set(key, { ...t, spot });
     }
-    const d = m.device(held.plug.deviceId);
 
-    return `the ${d?.label ?? held.plug.deviceId} ${this.portDef_(held.plug)?.label ?? held.plug.portId}`;
+    return out;
+  }
+
+  /** What the dragged part would plug straight into with its top-left at `to`: the closest in range */
+  private mateFor_(id: string, to: { x: number; y: number }, seat: SeatLink | null): MateCandidate | null {
+    const layout = this.view_?.layout;
+    const box = layout?.boxes.get(id);
+    if (!layout || !box) return null;
+    const pairs = this.model_.matesFor(id, seat).flatMap(({ own, target }): MateCandidate[] => {
+      const from = layout.ports.get(portKey(own.deviceId, own.portId));
+      const t = layout.ports.get(portKey(target.deviceId, target.portId));
+
+      return from && t ? [{ own, target, ownAt: { x: from.x + to.x - box.x, y: from.y + to.y - box.y }, targetAt: { x: t.x, y: t.y } }] : [];
+    });
+
+    return mateSnap(pairs);
+  }
+
+  private setCoax_(coaxId: string, patch: { type?: CoaxTypeId; lengthM?: number }): void {
+    this.model_.setCoax(coaxId, patch);
   }
 
   private inDrawer_(p: { x: number; y: number }): boolean {
@@ -1755,14 +1041,12 @@ export class BenchScene {
       );
       // The offer: a snapped cable that needs adapters says which ones the drop takes off the shelf
       const snapTarget = snap ? drag.targets.get(snap.key) : undefined;
-      const snapPlan = snapTarget?.plan;
-      const offerNames = snapTarget?.shelf?.length ? snapTarget.shelf : snapPlan?.ok ? snapPlan.adapters : [];
-      const offer = snapPlan?.ok && snapPlan.adapters.length ? offerNames.map(fittedText).join(' and ') : '';
+      const offer = snapTarget ? this.model_.offerText(snapTarget) : '';
       this.showNote_(
         refused && refused.plan.ok === false
           ? { text: refused.plan.reason, x: p.x, y: p.y }
           : offer
-            ? { text: `Needs ${offer}. Drop to fit it from the shelf.`, x: p.x, y: p.y }
+            ? { text: offer, x: p.x, y: p.y }
             : overDrawer
               ? { text: drag.held.coaxId ? 'Drop to put the cable away' : 'Drop to leave it unplugged', x: p.x, y: p.y }
               : null
@@ -1771,8 +1055,7 @@ export class BenchScene {
       return;
     }
     if (drag.type === 'part') {
-      const build = this.build_();
-      const part = build ? this.drawerParts_(this.ctx_.manager, build).find((x) => x.partId === drag.partId) : undefined;
+      const part = this.model_.shelf().find((x) => x.partId === drag.partId);
       if (!part || part.partId === SPARE_COAX) return;
       this.drawOverlay_(`<g class="bench-drag-ghost">${partIcon(part, { x: p.x - 40, y: p.y - 50, w: 80, h: 100 })}</g>`);
       this.showNote_(overDrawer ? { text: 'Drop on the bench to add it', x: p.x, y: p.y } : null);
@@ -1791,14 +1074,14 @@ export class BenchScene {
     if (drag.seat && !drag.pulled) {
       if (!pulledFree(drag.start, p)) return;
       drag.pulled = true;
-      this.unseat_ = drag.seat.connId;
-      this.pins_.set(drag.id, drag.from);
+      this.model_.unseat = drag.seat.connId;
+      this.model_.pins.set(drag.id, drag.from);
     }
     let to = { x: p.x - drag.grab.x, y: p.y - drag.grab.y };
     drag.mate = this.mateFor_(drag.id, to, drag.seat);
     if (drag.mate) to = { x: to.x + drag.mate.targetAt.x - drag.mate.ownAt.x, y: to.y + drag.mate.targetAt.y - drag.mate.ownAt.y };
     this.drawOverlay_(drag.mate ? `<circle class="bench-mate-glow" cx="${drag.mate.targetAt.x.toFixed(1)}" cy="${drag.mate.targetAt.y.toFixed(1)}" r="16"/>` : '');
-    this.move_(drag.id, to, null, false);
+    this.model_.move(drag.id, to);
     this.showNote_(overDrawer ? { text: this.ctx_.manager.isLocked(drag.id) ? 'This part is fixed to the bench' : 'Drop to put it away', x: p.x, y: p.y } : null);
     if (this.frame_ === null) {
       this.frame_ = requestAnimationFrame(() => {
@@ -1818,61 +1101,40 @@ export class BenchScene {
       case 'plug': {
         const snap = drag.snap ? drag.targets.get(drag.snap) : undefined;
         if (overDrawer && drag.held.coaxId) {
-          this.removeDevice_(drag.held.coaxId);
+          this.model_.putAway(drag.held.coaxId);
           break;
         }
         if (snap && !overDrawer) {
-          if (!snap.home) this.link_(drag.held, snap.ref);
+          if (!snap.home) this.model_.link(drag.held, snap.ref);
           break;
         }
         // Dropped on a connector it cannot go to (a direct mating, or a cable with no adapter left): say why
         const mate = [...drag.targets.values()].find((t) => (t.mate || t.plan.ok === false) && Math.hypot(t.spot.x - p.x, t.spot.y - p.y) < 28);
         if (mate && mate.plan.ok === false && !drag.held.conn) {
-          this.announce(mate.plan.reason);
+          this.model_.announce(mate.plan.reason);
           if (!mate.mate) this.ctx_.feedback(mate.plan.reason, 'warning');
           this.keepNote_ = { text: mate.plan.reason, x: p.x, y: p.y };
           break;
         }
-        if (drag.held.conn) {
-          // Dropped on the bench: unplugged, the end left where it fell
-          const r = this.ctx_.act({ type: 'disconnect', connectionId: drag.held.conn.id });
-          if (r.ok) {
-            const ops: UndoOp[] = [{ op: 'disconnect', a: drag.held.conn.a, b: drag.held.conn.b }];
-            if (drag.held.coaxId && drag.held.side) {
-              const key = `${drag.held.coaxId}:${drag.held.side}`;
-              ops.push({ op: 'loose', key, from: this.loose_.get(key) ?? null });
-              this.loose_.set(key, overDrawer ? { x: p.x, y: (this.view_?.drawer?.y ?? p.y) - 30 } : p);
-            }
-            this.undo_.push({ label: 'unplug', ops });
-            // A plug pulled off one jack and dropped on a jack it cannot go to says why, as a fresh plug would
-            const why = mate && mate.plan.ok === false ? mate.plan.reason : null;
-            this.announce(`Unplugged ${this.plugName_(drag.held)}; the end is loose on the bench.${why ? ` ${why}` : ''}`);
-            if (why) {
-              this.ctx_.feedback(why, 'warning');
-              this.keepNote_ = { text: why, x: p.x, y: p.y };
-            }
-          }
-        } else if (drag.held.coaxId && drag.held.side) {
-          const key = `${drag.held.coaxId}:${drag.held.side}`;
-          this.undo_.push({ label: 'move the loose end', ops: [{ op: 'loose', key, from: this.loose_.get(key) ?? null }] });
-          this.loose_.set(key, p);
-        } else this.announce('Put the plug down.');
+        // A plug pulled off one jack and dropped on a jack it cannot go to says why, as a fresh plug would
+        const why = mate && mate.plan.ok === false ? mate.plan.reason : null;
+        if (this.model_.leaveLoose(drag.held, p, why) && why) this.keepNote_ = { text: why, x: p.x, y: p.y };
         break;
       }
       case 'part':
-        if (!overDrawer) this.addPart_(drag.partId, p);
+        if (!overDrawer) this.model_.addPart(drag.partId, p);
         break;
       case 'cable':
-        if (overDrawer) this.removeDevice_(drag.coaxId);
+        if (overDrawer) this.model_.putAway(drag.coaxId);
         break;
       case 'pan':
         return;
       case 'body':
-        this.unseat_ = null;
+        this.model_.unseat = null;
         if (overDrawer) {
-          this.pins_.set(drag.id, drag.from);
-          this.removeDevice_(drag.id);
-        } else this.dropPart_(drag);
+          this.model_.pins.set(drag.id, drag.from);
+          this.model_.putAway(drag.id);
+        } else this.model_.dropPart(drag);
         break;
       default:
         break;
@@ -1884,8 +1146,8 @@ export class BenchScene {
     const drag = this.drag_;
     this.press_ = null;
     if (!drag) return;
-    if (drag.type === 'body') this.pins_.set(drag.id, drag.from);
-    this.unseat_ = null;
+    if (drag.type === 'body') this.model_.pins.set(drag.id, drag.from);
+    this.model_.unseat = null;
     this.endDragVisuals_();
     this.render(this.ctx_.manager, true);
   }
@@ -1968,12 +1230,6 @@ export class BenchScene {
     }
   }
 
-  private closeTagQuiet_(): void {
-    if (!this.tagOpen_) return;
-    this.tagOpen_ = null;
-    this.tagEntry_ = null;
-  }
-
   /** Drag on empty bench: slide the view (the parts stay where they are on the bench) */
   private panTo_(drag: Extract<Drag, { type: 'pan' }>, cx: number, cy: number): void {
     const vb = { ...drag.from, x: drag.from.x - (cx - drag.client.x) * drag.scale, y: drag.from.y - (cy - drag.client.y) * drag.scale };
@@ -2004,24 +1260,56 @@ export class BenchScene {
   private onDblClick_(e: MouseEvent): void {
     const t = e.target as Element | null;
     if (!t || t.closest('[data-port]') || t.closest('[data-tagcard]') || t.closest('[data-drawer]') || t.closest('[data-tag]')) return;
-    const what = this.selectionAt_(t);
-    if (what) this.inspect(what);
-  }
-
-  private selectionAt_(t: Element): BenchSelection {
-    const cable = t.closest('[data-cable]');
-    if (cable) return { kind: 'device', id: cable.getAttribute('data-cable') ?? '' };
-    const conn = t.closest('[data-conn]');
-    if (conn) return { kind: 'conn', id: conn.getAttribute('data-conn') ?? '' };
-    const dev = t.closest('[data-dev]');
-    if (dev) return { kind: 'device', id: dev.getAttribute('data-dev') ?? '' };
-
-    return null;
+    const what = this.model_.selectionAt(this.selectable_(t));
+    if (what) this.model_.inspect(what);
   }
 
   /* ---------------- Click and keys ---------------- */
 
-  private onClick_(e: Event): void {
+  /** What the bench calls the thing drawn here */
+  private focusOf_(t: Element | null): BenchFocus {
+    if (!t) return { at: 'bench' };
+    const attr = (name: string): string | null => t.closest(`[${name}]`)?.getAttribute(name) ?? null;
+    const coaxId = attr('data-coax') ?? this.model_.openTagId ?? '';
+    if (attr('data-live') !== null) return { at: 'screen', id: attr('data-dev') ?? '' };
+    if (attr('data-inspect') !== null) return { at: 'inspect' };
+    if (attr('data-putaway') !== null) return { at: 'put-away' };
+    if (attr('data-tag-close') !== null) return { at: 'tag-close', coaxId };
+    const type = attr('data-coax-type');
+    if (type !== null) return { at: 'tag-type', coaxId, type: type as CoaxTypeId };
+    const step = attr('data-len-step');
+    if (step !== null) return { at: 'tag-step', coaxId, dir: Number(step) > 0 ? 1 : -1 };
+    if (attr('data-len') !== null) return { at: 'tag-length', coaxId };
+    if (attr('data-tagcard') !== null) return { at: 'tag-card', coaxId };
+    const tag = attr('data-tag');
+    if (tag !== null) return { at: 'tag', coaxId: tag };
+    if (attr('data-drawer-handle') !== null) return { at: 'drawer' };
+    const partId = attr('data-part');
+    if (partId !== null) return { at: 'part', partId };
+    const plug = attr('data-plug');
+    if (plug !== null) {
+      const [id, side] = plug.split(':');
+
+      return { at: 'plug', coaxId: id, side: side === 'b' ? 'b' : 'a' };
+    }
+    const portId = attr('data-port');
+    if (portId !== null) return { at: 'connector', ref: { deviceId: attr('data-dev') ?? '', portId } };
+
+    return this.selectable_(t);
+  }
+
+  private selectable_(t: Element): BenchFocus {
+    const attr = (name: string): string | null => t.closest(`[${name}]`)?.getAttribute(name) ?? null;
+    const cable = attr('data-cable');
+    if (cable !== null) return { at: 'cable', id: cable };
+    const conn = attr('data-conn');
+    if (conn !== null) return { at: 'connection', id: conn };
+    const dev = attr('data-dev');
+
+    return dev !== null ? { at: 'device', id: dev } : { at: 'bench' };
+  }
+
+  private onClick_(e: MouseEvent): void {
     if (this.suppressClick_) {
       this.suppressClick_ = false;
       e.stopPropagation();
@@ -2029,275 +1317,30 @@ export class BenchScene {
       return;
     }
     const t = e.target as Element | null;
-    if (t?.closest('[data-live]')) {
-      EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'sdr-console' });
-
-      return;
-    }
-    if (t?.closest('[data-inspect]')) {
-      this.inspect(this.selection_);
-
-      return;
-    }
-    if (t?.closest('[data-putaway]')) {
-      if (this.selection_?.kind === 'device') this.removeDevice_(this.selection_.id);
-
-      return;
-    }
-    const close = t?.closest('[data-tag-close]');
-    if (close) {
-      this.closeTag_();
-
-      return;
-    }
-    const typeEl = t?.closest('[data-coax-type]');
-    if (typeEl) {
-      this.setCoax_(typeEl.getAttribute('data-coax') ?? '', { type: typeEl.getAttribute('data-coax-type') as CoaxTypeId });
-      (document.getElementById(typeEl.id) as unknown as SVGElement | null)?.focus?.();
-
-      return;
-    }
-    const step = t?.closest('[data-len-step]');
-    if (step) {
-      this.stepTag_(step.getAttribute('data-coax') ?? '', Number(step.getAttribute('data-len-step')) > 0 ? 1 : -1, false);
-
-      return;
-    }
-    const ruler = t?.closest('[data-ruler]');
-    if (ruler && e instanceof MouseEvent) {
+    const f = this.focusOf_(t);
+    if (f.at !== 'tag-step' && t?.closest('[data-ruler]')) {
       const p = this.toScene_(e.clientX, e.clientY);
       const card = this.view_?.tagCard;
-      const build = this.build_();
+      const build = this.model_.build;
       if (p && card && build) this.setCoax_(card.coaxId, { lengthM: lengthAtFraction(rulerFractionAt(card, p.x), build) });
 
       return;
     }
-    if (t?.closest('[data-tagcard]')) return;
-    const tag = t?.closest('[data-tag]');
-    if (tag) {
-      this.openTag_(tag.getAttribute('data-tag') ?? '');
-
-      return;
-    }
-    if (this.tagOpen_) this.closeTagQuiet_();
-    if (t?.closest('[data-drawer-handle]')) {
-      this.setDrawer_(!this.drawerOpen_);
-
-      return;
-    }
-    const part = t?.closest('[data-part]');
-    if (part) {
-      if (part.getAttribute('aria-disabled') !== 'true') this.addPart_(part.getAttribute('data-part') ?? '', null);
-
-      return;
-    }
-    const plug = t?.closest('[data-plug]');
-    if (plug) {
-      this.armPlug_(plug.getAttribute('data-plug') ?? '');
-
-      return;
-    }
-    const port = t?.closest('[data-port]');
-    if (port) {
-      e.stopPropagation();
-      this.clickPort_(port.getAttribute('data-dev') ?? '', port.getAttribute('data-port') ?? '');
-
-      return;
-    }
-    const what = t ? this.selectionAt_(t) : null;
-    if (what) {
-      this.armed_ = null;
-      // The first click re-draws the bench (the outline), so the browser's own dblclick never fires: a second
-      // click on the same thing soon after is the double-click
-      const now = performance.now();
-      const again = this.lastClick_ !== null && now - this.lastClick_.at < 450 && JSON.stringify(this.lastClick_.what) === JSON.stringify(what);
-      this.lastClick_ = again ? null : { at: now, what };
-      if (again) this.inspect(what);
-      else this.select(what);
-
-      return;
-    }
-    if (this.armed_) {
-      this.armed_ = null;
-      this.ctx_.feedback('', 'info');
-      this.showNote_(null);
-    }
-    this.render(this.ctx_.manager, true);
-  }
-
-  /** Pick up a built cable's loose end by click or Enter, then choose a connector for it */
-  private armPlug_(spec: string): void {
-    const [coaxId, sideRaw] = spec.split(':');
-    const side = sideRaw === 'b' ? 'b' : 'a';
-    const v = this.view_?.cables.get(coaxId)?.view;
-    if (!v) return;
-    const end = v.ends[side === 'a' ? 0 : 1];
-    const other = v.ends[side === 'a' ? 1 : 0];
-    this.armed_ = { plug: end.plug, conn: null, coaxId, side, builtOther: other.mate };
-    const msg = `Holding the loose end of the ${formatCoaxTag(v.type, v.lengthM)} cable. Tab or arrow keys go to the connectors it can go to; Enter plugs it in; Escape puts it down.`;
-    this.ctx_.feedback(msg, 'info', { sticky: true, log: false });
-    this.announce(msg);
-    this.render(this.ctx_.manager, true);
-    this.focusTarget_(1);
-  }
-
-  private stepTag_(coaxId: string, dir: 1 | -1, preset: boolean): void {
-    const build = this.build_();
-    const v = this.view_?.cables.get(coaxId)?.view;
-    if (!build || !v) return;
-    this.setCoax_(coaxId, { lengthM: preset ? stepPreset(v.lengthM, dir, build) : stepLength(v.lengthM, dir, build) });
+    if (f.at === 'connector') e.stopPropagation();
+    this.model_.activate(f);
   }
 
   private onKey_(e: KeyboardEvent): void {
-    const t = e.target as Element | null;
     // The "plugs straight in" hint stays up until the player does something else
     if (this.keepNote_ && e.key !== 'Tab' && e.key !== 'Shift') {
       this.keepNote_ = null;
       this.showNote_(null);
     }
-    const build = this.build_();
-    const key = e.key;
-    // The open tag
-    const len = t?.closest('[data-len]');
-    if (len && build) {
-      const coaxId = len.getAttribute('data-coax') ?? '';
-      const v = this.view_?.cables.get(coaxId)?.view;
-      const stops = lengthStops(build);
-      const set = (lengthM: number): void => {
-        e.preventDefault();
-        this.setCoax_(coaxId, { lengthM });
-      };
-      if (key === 'ArrowRight' || key === 'ArrowUp') return set(stepLength(v?.lengthM ?? 0, 1, build));
-      if (key === 'ArrowLeft' || key === 'ArrowDown') return set(stepLength(v?.lengthM ?? 0, -1, build));
-      if (key === 'PageUp') return set(stepPreset(v?.lengthM ?? 0, 1, build));
-      if (key === 'PageDown') return set(stepPreset(v?.lengthM ?? 0, -1, build));
-      if (key === 'Home') return set(stops[0]);
-      if (key === 'End') return set(stops[stops.length - 1]);
-    }
-    const typeEl = t?.closest('[data-coax-type]');
-    if (typeEl && build && (key.startsWith('Arrow') || key === 'Enter' || key === ' ')) {
-      e.preventDefault();
-      const coaxId = typeEl.getAttribute('data-coax') ?? '';
-      const types = coaxTypesOf(build);
-      const cur = types.indexOf(typeEl.getAttribute('data-coax-type') as CoaxTypeId);
-      const next = key === 'Enter' || key === ' ' ? cur : (cur + (key === 'ArrowRight' || key === 'ArrowDown' ? 1 : types.length - 1)) % types.length;
-      this.setCoax_(coaxId, { type: types[next] });
-      (document.getElementById(tid('ham-bench-tag-type', coaxId, types[next])) as unknown as SVGElement | null)?.focus?.();
-
-      return;
-    }
-    if (key === 'Escape' && this.tagOpen_) {
-      e.preventDefault();
-      e.stopPropagation();
-      this.closeTag_();
-
-      return;
-    }
-    if (key === 'Enter' || key === ' ') {
-      e.preventDefault();
-      const what =
-        key === 'Enter' && t && !t.closest('[data-port]') && !t.closest('[data-live]') && !t.closest('[data-tag]') && !t.closest('[data-part]') && !t.closest('[data-plug]')
-          ? this.selectionAt_(t)
-          : null;
-      if (what) this.inspect(what);
-      else this.onClick_(e);
-
-      return;
-    }
-    if ((key === 'u' || key === 'U') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      const dev = t?.closest('[data-dev]');
-      if (dev && !t?.closest('[data-port]')) {
-        e.preventDefault();
-        this.unplugPart_(dev.getAttribute('data-dev') ?? '');
-
-        return;
-      }
-    }
-    if ((key === 'Enter' || key === ' ') && t?.closest('[data-putaway]') && this.selection_?.kind === 'device') {
-      e.preventDefault();
-      this.removeDevice_(this.selection_.id);
-
-      return;
-    }
-    if ((key === 'Delete' || key === 'Backspace') && build) {
-      const sel = this.selection_?.kind === 'device' ? this.selection_.id : undefined;
-      const target =
-        t?.closest('[data-tag]')?.getAttribute('data-tag') ??
-        t?.closest('[data-cable]')?.getAttribute('data-cable') ??
-        t?.closest('[data-dev]')?.getAttribute('data-dev') ??
-        (t?.closest('[data-putaway]') ? sel : undefined) ??
-        (t === (this.svg_ as unknown as Element) ? sel : undefined);
-      if (target && !t?.closest('[data-port]')) {
-        e.preventDefault();
-        this.removeDevice_(target);
-      }
-
-      return;
-    }
-    const arrow = key === 'ArrowLeft' ? 'left' : key === 'ArrowRight' ? 'right' : key === 'ArrowUp' ? 'up' : key === 'ArrowDown' ? 'down' : null;
-    if (this.armed_ && (arrow || key === 'Tab')) {
-      e.preventDefault();
-      this.focusTarget_(key === 'Tab' ? (e.shiftKey ? -1 : 1) : arrow === 'left' || arrow === 'up' ? -1 : 1);
-
-      return;
-    }
-    if (!arrow) return;
-    const port = t?.closest('[data-port]');
-    if (port && this.view_) {
-      const from = this.view_.layout.ports.get(portKey(port.getAttribute('data-dev') ?? '', port.getAttribute('data-port') ?? ''));
-      if (!from) return;
-      const spots = [...this.view_.layout.ports.values()].filter((s) => s !== from).map((s) => ({ key: tid('ham-port', s.deviceId, s.portId), x: s.x, y: s.y }));
-      const next = spotInDirection(from, spots, arrow);
-      e.preventDefault();
-      if (next) (document.getElementById(next.key) as unknown as SVGElement | null)?.focus?.();
-
-      return;
-    }
-    const dev = t?.closest('[data-dev]');
-    if (dev && build && !t?.closest('[data-port]')) {
-      e.preventDefault();
-      const id = dev.getAttribute('data-dev') ?? '';
-      const box = this.view_?.layout.boxes.get(id);
-      if (!box) return;
-      const d = e.shiftKey ? NUDGE_BIG : NUDGE;
-      const [dx, dy] = arrow === 'left' ? [-d, 0] : arrow === 'right' ? [d, 0] : arrow === 'up' ? [0, -d] : [0, d];
-      const from = this.pins_.get(id) ?? { x: box.x, y: box.y };
-      const top = this.undo_.peek();
-      const coalesce = top?.label === `nudge ${id}`;
-      this.move_(id, { x: from.x + dx, y: from.y + dy }, from, false);
-      if (!coalesce) this.undo_.push({ label: `nudge ${id}`, ops: [{ op: 'move', deviceId: id, from }] });
-      this.render(this.ctx_.manager, true);
-      this.announce(`Moved the ${this.ctx_.manager.device(id)?.label ?? id} ${arrow}.`);
-    }
-  }
-
-  /** Keyboard while a plug is held: visit only the connectors it can go to, nearest first */
-  private focusTarget_(dir: 1 | -1): void {
-    const held = this.armed_;
-    const view = this.view_;
-    if (!held || !view) return;
-    const targets = [...this.targetsFor_(held, view.layout).values()].filter((t) => t.plan.ok && !t.home);
-    if (targets.length === 0) {
-      this.announce('There is no connector this plug can go to.');
-
-      return;
-    }
-    const from = this.anchorFor_(held) ?? targets[0].spot;
-    const order = orderTargets(
-      from,
-      targets.map((t) => ({ key: tid('ham-port', t.ref.deviceId, t.ref.portId), x: t.spot.x, y: t.spot.y }))
-    );
-    const cur = order.findIndex((s) => s.key === document.activeElement?.id);
-    const next = order[cur < 0 ? (dir > 0 ? 0 : order.length - 1) : (cur + dir + order.length) % order.length];
-    const el = document.getElementById(next.key) as unknown as SVGElement | null;
-    el?.focus?.();
-    const t = targets.find((x) => tid('ham-port', x.ref.deviceId, x.ref.portId) === next.key);
-    if (t?.plan.ok) {
-      const m = this.ctx_.manager;
-      const what = t.plan.via === 'cable' ? 'lays a new coax' : t.plan.via === 'recable' ? 're-lays the cable' : 'plugs it in';
-      const extra = t.plan.adapters.length ? ` with ${t.plan.adapters.map(fittedText).join(' and ')}` : '';
-      this.announce(`${m.device(t.ref.deviceId)?.label ?? t.ref.deviceId} ${this.portDef_(t.ref)?.label ?? t.ref.portId}: Enter ${what}${extra}.`);
-    }
+    const f = this.focusOf_(e.target as Element | null);
+    const own = (e.key === 'Escape' && this.model_.openTagId !== null) || (f.at === 'connector' && (e.key === 'Enter' || e.key === ' '));
+    if (!this.model_.handleKey(e, f)) return;
+    e.preventDefault();
+    if (own) e.stopPropagation();
   }
 
   private onDocKey_(e: KeyboardEvent): void {
@@ -2305,79 +1348,19 @@ export class BenchScene {
     if (e.key === 'Escape' && this.drag_) {
       e.preventDefault();
       this.cancelDrag_();
-      this.announce('Put it back.');
+      this.model_.announce('Put it back.');
 
       return;
     }
-    if (e.key === 'Escape' && this.armed_) {
-      e.preventDefault();
-      this.armed_ = null;
-      this.ctx_.feedback('', 'info');
-      this.showNote_(null);
-      this.render(this.ctx_.manager, true);
-
-      return;
-    }
-    if (!this.build_()) return;
     const t = e.target as HTMLElement | null;
     const typing = !!t && (/^(INPUT|TEXTAREA|SELECT)$/u.test(t.tagName) || t.isContentEditable);
     const inBench = !!t && this.el.contains(t);
     const onPage = !t || t === document.body;
-    if (typing || (!inBench && !(onPage && this.el.getClientRects().length > 0))) return;
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
-      e.preventDefault();
-      this.undo();
-
-      return;
-    }
-    // Delete with the selection made by a click (focus left on the page): put the selected part or cable away
-    if ((e.key === 'Delete' || e.key === 'Backspace') && !inBench && this.selection_?.kind === 'device') {
-      e.preventDefault();
-      this.removeDevice_(this.selection_.id);
-
-      return;
-    }
-    if ((e.key === 'a' || e.key === 'A') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      this.setDrawer_(true, true);
-    }
-  }
-
-  /** Public so the close-up's port list can pick up a plug the same way a click on the drawing does */
-  clickPort(deviceId: string, portId: string): void {
-    this.clickPort_(deviceId, portId);
-  }
-
-  private clickPort_(deviceId: string, portId: string): void {
-    const m = this.ctx_.manager;
-    const label = (d: string, p: string): string => `${m.device(d)?.label ?? d} ${m.ports(d).find((x) => x.id === p)?.label ?? p}`;
-    const armed = this.armed_;
-    if (armed && armed.plug.deviceId === deviceId && armed.plug.portId === portId) {
-      this.armed_ = null;
-      this.ctx_.feedback('', 'info');
-      this.render(m, true);
-
-      return;
-    }
-    if (!armed) {
-      const existing = m.connectionAt(deviceId, portId);
-      if (existing) {
-        this.select({ kind: 'conn', id: existing.id });
-
-        return;
-      }
-      this.armed_ = { plug: { deviceId, portId }, conn: null, coaxId: null, side: null };
-      const msg = `Holding the ${label(deviceId, portId)}. Click the connector to plug it into${this.build_() ? ' (another device lays a coax)' : ''}, or Esc to put it down. Keyboard: Tab or arrows visit the connectors it fits, Enter plugs in.`;
-      this.ctx_.feedback(msg, 'info', { sticky: true, log: false });
-      this.announce(msg);
-      this.render(m, true);
-
-      return;
-    }
-    this.armed_ = null;
-    this.showNote_(null);
-    if (!this.link_(armed, { deviceId, portId })) this.render(m, true);
+    if (e.key !== 'Escape' && (typing || (!inBench && !(onPage && this.el.getClientRects().length > 0)))) return;
+    if (this.model_.handleGlobalKey(e, inBench)) e.preventDefault();
   }
 }
 
+export type { BenchSelection } from './bench-model';
+export { benchDevices, fittedText, sdrOnLaptop, sdrsOnLaptop } from './bench-model';
 export { coaxLabel, formatLength };

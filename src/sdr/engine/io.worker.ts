@@ -348,7 +348,7 @@ function biasTeeFields(hardware: unknown): Partial<SourceInfo> {
   return biasTeeStatusOf(hardware) ?? {};
 }
 
-async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void> {
+async function startSimulatedRtlsdr(c: EngineConfig, { seed, scene }: NonNullable<EngineConfig['simulated']>): Promise<void> {
   if (!simClip) {
     throw new Error('The simulated radio has no programme audio yet.');
   }
@@ -363,7 +363,8 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
     tunerGainDb: c.tunerGainDb ?? 'auto',
     transferBytes: c.transferBytes,
     seed,
-    scene: SANDBOX_SCENE,
+    scene: scene?.stations ?? SANDBOX_SCENE,
+    ambient: scene?.ambient !== false,
     tracks: simTracks,
     ...(simBuilder ? { builder: simBuilder } : {}),
     // Each listening session starts the stations at a different point of their programmes
@@ -397,7 +398,7 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
 
 async function startRtlsdr(c: EngineConfig): Promise<void> {
   if (c.simulated) {
-    await startSimulatedRtlsdr(c, c.simulated.seed);
+    await startSimulatedRtlsdr(c, c.simulated);
 
     return;
   }

@@ -140,7 +140,7 @@
       "polarization": "V",
       "payload": {
         "kind": "voice",
-        "text": "Club training net tonight at seven, check in on one four six five five zero",
+        "text": "Good evening, this is the Pine Ridge Amateur Radio Club training bulletin. Saturday's antenna workshop begins at nine thirty. Please bring your coax jumper, and meet at the north entrance. I'll repeat that information.",
         "callsign": "W0SRC"
       }
     }
@@ -186,14 +186,14 @@
           "label": "Received message",
           "kind": "choice",
           "options": [
-            "Club training net tonight at seven, check in on one four six five five zero",
-            "Club picnic is cancelled, no net tonight",
-            "Repeater is down for maintenance until Friday"
+            "Saturday's antenna workshop begins at nine thirty",
+            "Saturday's club picnic is cancelled",
+            "The repeater is down for maintenance until Friday"
           ],
-          "answer": "Club training net tonight at seven, check in on one four six five five zero"
+          "answer": "Saturday's antenna workshop begins at nine thirty"
         }
       ],
-      "explanation": "The transcript shows the club training net announcement. Writing down what you heard is the first habit of a good log.",
+      "explanation": "The transcript shows the club bulletin with the time of the antenna workshop. Writing down what you heard is the first habit of a good log.",
       "wrongFeedback": {
         "text": "Listen again and compare each word of the transcript with the options."
       }

@@ -6,6 +6,7 @@
  * is reported as a ReceptionImpairment so the UI can say why.
  */
 
+import type { EngineReading } from '../engine-reading';
 import type { HamCapabilityProfile, HamMode, LocalPosition, OnAirEmission, RadioSettings, ReceptionImpairment, ReceptionResult } from '../ham-types';
 import { FM_VOICE_REFERENCE, fmVoiceIntelligibility } from './fm-voice';
 import { defaultNoiseFigureDb, linkLoss, noiseFloorDbm, polarizationMismatchDb, receivedPowerDbm } from './link-model';
@@ -47,6 +48,8 @@ export interface ReceptionEnv {
   obstructionDb?: Readonly<Record<string, number>>;
   /** Path loss override by emission id (satellite or pre-computed paths), dB */
   pathLossDb?: Readonly<Record<string, number>>;
+  /** What the receive engine measures, where it is the receiver; null = it is stopped. Absent = no engine, this model decides */
+  engine?: EngineReading | null;
 }
 
 /** Squelch dial 0..10 to a threshold in dBm: 0 opens always, 10 needs about S9 */
@@ -139,6 +142,10 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
   if (!rx.antennaPresent) {
     return emissions.map((e) => dead(e.id, ['no-antenna']));
   }
+  const engine = env.engine;
+  if (engine === null || (engine && engine.snrDb === null)) {
+    return emissions.map((e) => dead(e.id, ['receiver-stopped']));
+  }
   if (rx.transmitting && rx.profile.duplex === 'half') {
     return emissions.map((e) => dead(e.id, ['transmitting']));
   }
@@ -185,7 +192,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
 
   // SDR front-end overload from strong signals anywhere in the passband
   let overloadDb = 0;
-  if (isSdr) {
+  if (isSdr && !engine) {
     const half = (rx.frontEndPassbandHz ?? 2_400_000) / 2;
     overloadDb = overloadRiseDb({
       signals: levels.filter((l) => Math.abs(l.offsetHz) <= half).map((l) => ({ rssiDbm: l.rssiDbm })),
@@ -194,7 +201,10 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
     });
   }
   const nf = isSdr ? effectiveNoiseFigureDb(rx.noiseFigureDb ?? defaultNoiseFigureDb(rx.profile.kind), s.rfGainDb) : (rx.noiseFigureDb ?? defaultNoiseFigureDb(rx.profile.kind));
-  const floorDbm = combinedFloorDbm(s.filterHz, nf, env.rfiNoiseDbm, [env.noiseRiseDb ?? 0, overloadDb]);
+  const modelFloorDbm = combinedFloorDbm(s.filterHz, nf, env.rfiNoiseDbm, [env.noiseRiseDb ?? 0, overloadDb]);
+  // The engine measures one channel: its SNR belongs to the strongest emission in the filter, and sets the floor for all of them
+  const strongestDbm = Math.max(-200, ...levels.map((l) => l.inFilterDbm));
+  const floorDbm = engine && engine.snrDb !== null && strongestDbm > -200 ? strongestDbm - engine.snrDb : modelFloorDbm;
   // External (RFI plus desense) rise over the floor in use, for the interference flag
   const rfiRise = combinedFloorDbm(s.filterHz, nf, env.rfiNoiseDbm, [env.noiseRiseDb ?? 0]) - noiseFloorDbm(s.filterHz, nf);
 
@@ -230,7 +240,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
     }
 
     // Squelch gating: level, then access tone, then DMR addressing
-    let open = s.monitor || inFilterDbm >= threshold;
+    let open = s.monitor || (engine ? engine.squelchOpen : inFilterDbm >= threshold);
     let toneClosed = false;
     if (!s.monitor && s.rxToneHz && e.ctcssHz !== s.rxToneHz) {
       toneClosed = true;
@@ -272,7 +282,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
       q *= clamp01(1 - (tuneErr - spec.tuneTolHz) / Math.max(s.filterHz / 2 - spec.tuneTolHz, 1));
       impairments.push('off-frequency');
     }
-    if (overloadDb > 10) {
+    if (overloadDb > 10 || engine?.overloaded) {
       impairments.push('overload');
     } else if (overloadDb > 3) {
       impairments.push('desense');

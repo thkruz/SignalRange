@@ -68,6 +68,16 @@ export type StationPolarization = 'vertical' | 'horizontal' | 'circular';
 /** The antenna term is ramped over this long when the bench changes, seconds (no click, no zipper noise). */
 export const ANTENNA_RAMP_S = 0.05;
 
+/** What a mission puts on the air for the simulated radio. */
+export interface SimRadioScene {
+  stations: readonly VirtualTransmitter[];
+  /**
+   * False: a quiet site, where the receiver's own noise is the floor and nothing else is on the air. Default true, the city bench of
+   * sim-ambient.ts, whose antenna noise is far above the receiver's: there a loss in the feed line lowers signal and noise alike.
+   */
+  ambient?: boolean;
+}
+
 export interface VirtualTransmitter {
   id: string;
   /** Carrier, Hz, before the per-station offset. */

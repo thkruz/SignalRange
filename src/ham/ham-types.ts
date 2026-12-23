@@ -341,6 +341,7 @@ export type ReceptionImpairment =
   | 'no-power'
   | 'no-antenna'
   | 'usb-disconnected'
+  | 'receiver-stopped'
   | 'fading'
   | 'desense';
 

@@ -54,9 +54,19 @@ function defaultBench_(): HamStationManager | null {
 function simulatedRadioOption(): Pick<SdrAppOptions, 'simulatedRadio'> {
   const sim = ScenarioManager.getInstance().settings.hamSimulatedRadio;
   if (!sim) return {};
+  if (sim.scene) {
+    return { simulatedRadio: { seed: sim.seed, scene: sim.scene, antenna: { stations: sim.scene.stations, reference: () => null, realSamples: false } } };
+  }
   const antenna = sim.antennaModel ? { antenna: { stations: SANDBOX_SCENE, reference: defaultBench_, realSamples: true } } : {};
 
   return { simulatedRadio: { seed: sim.seed, ...antenna } };
+}
+
+/** The game has no real radio. The specs of the shared hardware code open it here, never in a production build. */
+function testHostOption(): Pick<SdrAppOptions, 'realRadio'> {
+  const wanted = process.env.NODE_ENV !== 'production' && (window as { SR_TEST_REAL_RADIO?: boolean }).SR_TEST_REAL_RADIO === true;
+
+  return wanted ? { realRadio: true } : {};
 }
 
 /** SignalBench workspace backed by the Technician station's actual USB receiver. */
@@ -94,7 +104,7 @@ export class HamSdrConsoleTab {
           this.feedback_.hidden = !message;
         },
       },
-      { audioPort: this.createAudioPort_(), ...this.sessionOptions_(), ...simulatedRadioOption() }
+      { audioPort: this.createAudioPort_(), ...this.sessionOptions_(), ...simulatedRadioOption(), ...testHostOption() }
     );
     this.dom = h(
       'div',

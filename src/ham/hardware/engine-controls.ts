@@ -9,6 +9,7 @@
  * (spectra delivered by the engine in the last second) and data-long-tasks.
  */
 
+import { OVERLOAD_THRESHOLD } from '@app/ham/engine-reading';
 import { decodeAudioFile } from '@app/sdr/engine/audio-decode';
 import { biasTeeNote, plainStartError } from '@app/sdr/engine/bias-tee';
 import { type EngineDiagnostics, type SdrEngine, webUsbAvailable } from '@app/sdr/engine/engine-client';
@@ -64,8 +65,7 @@ const VERDICT_TEXT = {
   'no-loss-detected': 'No loss seen',
 } as const;
 
-/** Show an overload warning when more than this fraction of the raw 8-bit values sit at full scale. */
-export const OVERLOAD_THRESHOLD = 0.001;
+export { OVERLOAD_THRESHOLD };
 
 const mhz = (hz: number): string => `${(hz / 1e6).toFixed(3)} MHz`;
 
@@ -204,6 +204,10 @@ export function buildEngineControls(
     say: (msg: string, kind: 'info' | 'warning') => void;
     /** Starts the simulated RTL-SDR Blog V3 (scenarios that offer it); omitted = no such button. */
     simulated?: () => void;
+    /** Offer a real radio on USB. Omitted = never: no button is built and nothing asks for a USB device. */
+    realRadio?: boolean;
+    /** The receiver of a mission: no test signal, extra stations or second gain control. Omitted = shown. */
+    mission?: boolean;
   }
 ): EngineControls {
   const status = h('div', { class: 'ham-real-status small', id: 'ham-engine-status', 'data-testid': 'ham-engine-status', role: 'status' });
@@ -337,7 +341,7 @@ export function buildEngineControls(
     'div',
     { class: 'ham-real-radio ham-engine', id: 'ham-engine', 'data-testid': 'ham-engine' },
     status,
-    h('div', { class: 'ham-real-buttons' }, start, simButton, test, stop),
+    h('div', { class: 'ham-real-buttons' }, ...(o.realRadio ? [start] : []), simButton, test, stop),
     gainRow,
     scene,
     verdict,
@@ -375,7 +379,7 @@ export function buildEngineControls(
     h('div', { class: 'ham-engine-locked small', id: 'ham-engine-amp-locked', 'data-testid': 'ham-engine-amp-locked', text: 'RF amplifier: off (locked)' }),
     h('div', { class: 'ham-engine-locked small', id: 'ham-engine-antpower-locked', 'data-testid': 'ham-engine-antpower-locked', text: 'Antenna power: off (locked)' })
   );
-  el.insertBefore(gainsBox, verdict);
+  if (o.realRadio) el.insertBefore(gainsBox, verdict);
   let lastDetail = '';
   let lastSaid = '';
   const row = (name: string, value: string): string => `${name}\u0001${value}`;
@@ -388,9 +392,9 @@ export function buildEngineControls(
     // A stopped simulated radio: this is the obvious next step
     simButton.classList.toggle('is-start-cta', idle && Boolean(o.simulated));
     el.dataset.simulated = String(engine.simulated && !idle);
-    test.hidden = !idle;
+    test.hidden = !idle || o.mission === true;
     stop.hidden = idle;
-    scene.hidden = idle;
+    scene.hidden = idle || o.mission === true;
     const realRunning = d.state === 'running' && engine.source === 'hackrf';
     gainsBox.hidden = !realRunning;
     for (const [ctl, key, unit] of [
@@ -413,7 +417,7 @@ export function buildEngineControls(
     const overloaded = rawRunning && d.fullScaleFraction !== null && d.fullScaleFraction > OVERLOAD_THRESHOLD;
     el.dataset.overload = String(overloaded);
     el.dataset.fullScalePct = d.fullScaleFraction === null ? '' : (d.fullScaleFraction * 100).toFixed(2);
-    gainRow.hidden = idle || engine.radioKind !== 'rtlsdr';
+    gainRow.hidden = idle || o.mission === true || engine.radioKind !== 'rtlsdr';
     // The gain in force (a start sets the RTL default after this list was built)
     const gainNow = String(engine.config.tunerGainDb ?? 'auto');
     if (document.activeElement !== gainSelect && gainSelect.value !== gainNow) {

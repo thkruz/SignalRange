@@ -71,7 +71,7 @@ class FakeEngine {
 
 function setup() {
   const engine = new FakeEngine();
-  const controls = buildEngineControls(engine as unknown as SdrEngine, { tunedHz: () => 98.3e6, view: () => ({ centerHz: 98.3e6, spanHz: 2e6 }), say: () => {} });
+  const controls = buildEngineControls(engine as unknown as SdrEngine, { tunedHz: () => 98.3e6, view: () => ({ centerHz: 98.3e6, spanHz: 2e6 }), realRadio: true, say: () => {} });
   document.body.append(controls.el);
   const q = (id: string): HTMLElement => document.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 

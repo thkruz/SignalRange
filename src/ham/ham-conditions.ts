@@ -8,6 +8,7 @@
 
 import type { Condition } from '@app/objectives/objective-types';
 import { boardTestPointNode } from './dc/circuit-board';
+import type { EngineReading } from './engine-reading';
 import { HamStationManager } from './ham-station-manager';
 import type { HamContactRecord, HamMeasurement, RadioSettings } from './ham-types';
 import type { DmrAccessCode } from './ops/dmr';
@@ -81,13 +82,25 @@ export function heardNow(emitterId: string, minIntelligibility: number, opts: { 
 
 /** The emitter is visible above the noise at a receiver right now (waterfall evidence, independent of audio) */
 export function signalVisible(emitterId: string, deviceId: string, minSnrDb: number, description = `See ${emitterId} in the waterfall`): Condition {
-  const blocking = ['off-frequency', 'mode-mismatch', 'no-antenna', 'usb-disconnected', 'no-power'];
+  const blocking = ['off-frequency', 'mode-mismatch', 'no-antenna', 'usb-disconnected', 'no-power', 'receiver-stopped'];
 
   return make(`signalVisible:${emitterId}:${deviceId}:${minSnrDb}`, description, (m) =>
     m
       .liveReception(deviceId)
       .some((r) => (r.emissionId === emitterId || r.emissionId.startsWith(`${emitterId}#`)) && r.snrDb >= minSnrDb && !r.impairments.some((i) => blocking.includes(i)))
   );
+}
+
+/**
+ * What the receive engine measures on this SDR satisfies `predicate`: tuned frequency, gain, level, SNR, overload, demodulated.
+ * Only in a mission that states a radio scene; false while the receiver is stopped or unplugged.
+ */
+export function receiverReads(deviceId: string, predicate: (r: Readonly<EngineReading>) => boolean, label: string, description = label): Condition {
+  return make(`receiverReads:${deviceId}:${label}`, description, (m) => {
+    const r = m.receiveEngineReading(deviceId);
+
+    return r !== null && predicate(r);
+  });
 }
 
 // ---- measuring ----

@@ -3,6 +3,13 @@ import { expect, type Page } from '@playwright/test';
 /** Experiment PDKW4: the HTQRV receive bench with bench building on (parts drawer, coax, cable tags) */
 export const OPEN_BENCH_CODE = 'PDKW4';
 
+/** The game offers no real radio. The specs of the shared radio code ask the test build for its controls; call before opening a page. */
+export async function offerRealRadio(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as { SR_TEST_REAL_RADIO?: boolean }).SR_TEST_REAL_RADIO = true;
+  });
+}
+
 export async function openOpenBench(page: Page): Promise<void> {
   await page.goto('/experiment');
   await page.getByLabel('Experiment code').fill(OPEN_BENCH_CODE);

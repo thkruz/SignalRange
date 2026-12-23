@@ -1014,6 +1014,12 @@ describe('AntennaCore', () => {
   });
 
   describe('sync', () => {
+    it('keeps the control unit of the station, not the name in an older save', () => {
+      antenna.sync({ acuModel: 'Retired Model 1' });
+
+      expect(antenna.state.acuModel).toBe('Kruczek Labs KD-3');
+    });
+
     it('should merge state data', () => {
       const newData: Partial<AntennaState> = {
         azimuth: 180 as Degrees,

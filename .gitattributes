@@ -136,6 +136,8 @@ Procfile          text
 *.tiff            binary
 *.wbmp            binary
 *.webp            binary
+*.glb             binary
+*.hdr             binary
 # Audio
 *.kar             binary
 *.m4a             binary

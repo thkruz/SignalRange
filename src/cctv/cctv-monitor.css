@@ -1,0 +1,225 @@
+/* The yard monitor: a small rack screen on the antenna console, and the same screen held up fullscreen */
+.cctv {
+  container-type: inline-size;
+  max-width: 640px;
+  margin-inline: auto;
+  padding: 7px 7px 0;
+  border: 1px solid #0a0b0b;
+  border-radius: 5px;
+  background: linear-gradient(#3a3d3e, #25282a 12%, #1d2021);
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 3px 8px #0008;
+}
+
+.cctv-glass {
+  position: relative;
+}
+
+.cctv-screen {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #000;
+  border-radius: 3px;
+  background: #060807;
+  box-shadow: 0 0 0 2px #121415;
+  cursor: zoom-in;
+}
+
+.cctv-screen:focus-visible,
+.cctv-cam:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.cctv-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.cctv.is-live .cctv-picture {
+  opacity: 1;
+}
+
+/* Glass: a faint reflection from the room lights */
+.cctv-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, #ffffff12, transparent 45%);
+  pointer-events: none;
+}
+
+.cctv-osd,
+.cctv-message {
+  position: absolute;
+  z-index: 1;
+  font: 600 clamp(10px, 2.9cqw, 22px) / 1.2 ui-monospace, Consolas, monospace;
+  white-space: pre;
+  color: #f4f6f4;
+  text-shadow:
+    0 0 2px #000,
+    0 1px 2px #000;
+}
+
+.cctv-osd-camera {
+  top: 4%;
+  left: 2.5%;
+}
+
+.cctv-osd-clock {
+  top: 4%;
+  right: 2.5%;
+}
+
+.cctv-osd-pointing {
+  bottom: 4%;
+  left: 2.5%;
+}
+
+.cctv-message {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  letter-spacing: 0.15em;
+}
+
+.cctv.is-live .cctv-message {
+  display: none;
+}
+
+.cctv-chin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  padding: 0 4px;
+}
+
+.cctv-brand {
+  font: 700 10px/1 system-ui, sans-serif;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  color: #b9bfc1;
+}
+
+.cctv-cams {
+  display: flex;
+  gap: 6px;
+}
+
+.cctv-cam {
+  width: 30px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #0b0c0c;
+  border-radius: 3px;
+  background: linear-gradient(#54595b, #3b3f41);
+  box-shadow:
+    inset 0 1px 0 #ffffff30,
+    0 2px 0 #0e0f10;
+  font: 700 12px/1 system-ui, sans-serif;
+  color: #eef1f1;
+  cursor: pointer;
+}
+
+.cctv-cam.cctv-close-ups {
+  width: auto;
+  white-space: nowrap;
+  margin-right: 8px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.cctv-cam[aria-pressed='true'] {
+  background: linear-gradient(#8f1009, #ba160c);
+  box-shadow:
+    inset 0 2px 3px #0007,
+    0 0 6px #ba160c88;
+  transform: translateY(1px);
+}
+
+/* A narrow console has room for the time and the camera buttons only */
+@container (max-width: 330px) {
+  .cctv-osd-date,
+  .cctv-brand {
+    display: none;
+  }
+
+  .cctv-chin {
+    justify-content: center;
+  }
+}
+
+/* Held up: the monitor fills the view and keeps the picture's proportions */
+.immersive-view:has(> .cctv) {
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  background: #050606;
+}
+
+.cctv.is-focused {
+  width: min(100%, calc((100% - 60px) * 16 / 9));
+  max-width: min(100vw, calc((100vh - 72px) * 16 / 9));
+  padding: 10px 10px 0;
+}
+
+.cctv.is-focused .cctv-screen {
+  cursor: default;
+}
+
+.cctv.is-focused .cctv-osd {
+  font-size: clamp(14px, 1.7cqw, 28px);
+}
+
+.cctv.is-focused .cctv-chin {
+  min-height: 52px;
+}
+
+.cctv.is-focused .cctv-brand {
+  font-size: 14px;
+}
+
+.cctv.is-focused .cctv-cam {
+  width: 56px;
+  height: 34px;
+  font-size: 18px;
+}
+
+.cctv.is-focused .cctv-cam.cctv-close-ups {
+  width: auto;
+  padding: 0 16px;
+  font-size: 16px;
+}
+
+/* A close-up is seen by a person who stands there, not by a camera */
+.cctv.is-close-up .cctv-osd,
+.cctv.is-close-up .cctv-screen::after {
+  display: none;
+}
+
+.cctv.is-close-up .cctv-screen {
+  cursor: grab;
+  touch-action: none;
+}
+
+.cctv.is-close-up .cctv-screen:active {
+  cursor: grabbing;
+}
+
+.cctv .immersive-leave {
+  position: static;
+  padding: 7px 16px;
+  border-radius: 3px;
+  font-size: 16px;
+}

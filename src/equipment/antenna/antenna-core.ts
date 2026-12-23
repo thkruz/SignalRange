@@ -78,6 +78,8 @@ function slantRangeKm(view: SatelliteView): number {
   return view.rangeKm ?? geoSlantRangeKm(view.el as number);
 }
 
+/** The control unit fitted when a station does not name one */
+const DEFAULT_ACU_MODEL = 'Kruczek Labs KD-3';
 /** Marks a path source as a ground emitter rather than a satellite */
 const SURFACE_SOURCE_PREFIX = 'surface:';
 
@@ -360,7 +362,7 @@ export abstract class AntennaCore extends BaseEquipment {
       windSpeed_mps: 0,
       isAcuAutomationFaulted: false,
       // ACU Identification
-      acuModel: this.config.acuModel ?? 'Kratos NGC-2200',
+      acuModel: this.config.acuModel ?? DEFAULT_ACU_MODEL,
       acuSerialNumber: this.config.acuSerialNumber ?? 'ACU-01',
       // Target Position (for slew simulation)
       targetAzimuth: 0 as Degrees,
@@ -593,7 +595,8 @@ export abstract class AntennaCore extends BaseEquipment {
     if ((data.azimuth !== undefined && data.azimuth !== this.state.azimuth) || (data.elevation !== undefined && data.elevation !== this.state.elevation)) {
       this.pedestal_.placeAt({ azDeg: data.azimuth, elDeg: data.elevation });
     }
-    this.state = { ...this.state, ...data };
+    // The control unit is part of the station, not of the save: older saves carry a name the game no longer uses
+    this.state = { ...this.state, ...data, acuModel: this.config.acuModel ?? DEFAULT_ACU_MODEL };
     // Saved while the control unit was starting up: start it again, the delay is not in the save
     if (this.state.isPowered && !this.state.isOperational) {
       this.pedestal_.setPower(true);

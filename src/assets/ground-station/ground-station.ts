@@ -32,6 +32,8 @@ export class GroundStation {
 
   private readonly config_: GroundStationConfig;
   lastStateString: string = '{}';
+  /** Kept so destroy() removes the listener the constructor added */
+  private readonly boundUpdate_ = this.update.bind(this);
 
   constructor(config: GroundStationConfig) {
     this.uuid = generateUuid();
@@ -58,7 +60,7 @@ export class GroundStation {
     // Will be called by initializeEquipment() when tabs are created in Phase 4+
 
     // Register with EventBus for UPDATE cycle
-    EventBus.getInstance().on(Events.UPDATE, this.update.bind(this));
+    EventBus.getInstance().on(Events.UPDATE, this.boundUpdate_);
 
     SimulationManager.getInstance().groundStations.push(this);
 
@@ -276,7 +278,7 @@ export class GroundStation {
    */
   destroy(): void {
     // Clean up EventBus listeners
-    EventBus.getInstance().off(Events.UPDATE, this.update.bind(this));
+    EventBus.getInstance().off(Events.UPDATE, this.boundUpdate_);
 
     // Equipment cleanup handled by their own destroy methods
     Logger.info(`GroundStation destroyed: ${this.config_.name} (${this.config_.id})`);

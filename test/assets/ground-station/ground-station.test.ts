@@ -558,6 +558,20 @@ describe('GroundStation', () => {
 
       offSpy.mockRestore();
     });
+
+    it('no longer updates once destroyed', () => {
+      const updateSpy = vi.spyOn(GroundStation.prototype, 'update');
+      const station = new GroundStation(mockConfig);
+      EventBus.getInstance().emit(Events.UPDATE, 16 as never);
+      expect(updateSpy.mock.contexts).toContain(station);
+
+      station.destroy();
+      updateSpy.mockClear();
+      EventBus.getInstance().emit(Events.UPDATE, 16 as never);
+
+      expect(updateSpy.mock.contexts).not.toContain(station);
+      updateSpy.mockRestore();
+    });
   });
 
   describe('Equipment creation with defaults', () => {

@@ -53,8 +53,8 @@ import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points'
 import type { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { createRFFrontEnd } from '@app/equipment/rf-front-end/rf-front-end-factory';
 import { EventBus } from '@app/events/event-bus';
-import { thermalNoiseDbm } from '@app/simulation/noise-model';
 import type { RfSignal } from '@app/types';
+import { thermalNoiseDbm } from '@klgs/equipment';
 
 /** A carrier must clear the noise in its own bandwidth by about this much to show as a trace peak */
 const MIN_VISIBLE_CN_DB = 8;

@@ -16,10 +16,9 @@ import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys'
 import { AntennaCore, type AntennaState, type TrackingMode } from '@app/equipment/antenna/antenna-core';
 import type { AntennaConfigId } from '@app/equipment/antenna/antenna-registry';
 import type { Satellite } from '@app/equipment/satellite/satellite';
-import { noiseFigureToK } from '@app/simulation/noise-model';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import type { Hertz, RfSignal } from '@app/types';
-import { patternGainDbi } from '@klgs/equipment';
+import { noiseFigureToK, patternGainDbi } from '@klgs/equipment';
 import type { PathEnvironment } from '@klgs/rf-environment';
 import { dishMainLobeGainDbi, phasedArrayScanLossDb, phasedArrayScannedBeamwidthDeg } from '@rftk';
 import type { Degrees } from 'ootk';

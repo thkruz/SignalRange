@@ -5,12 +5,12 @@
  * (one pattern term, true great-circle off-axis angle).
  */
 
+import { clearSkyNoiseK, lossNoiseAtOutputK, skyWithRainK } from '@klgs/equipment';
 import type { PathArrival, PathSource } from '@klgs/rf-environment';
 import { vi } from 'vitest';
 import { slantPathGasAttenuationP676Annex1 } from '../../lib/rftk/src';
 import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore } from '../../src/equipment/antenna/antenna-core';
-import { clearSkyNoiseK, lossNoiseAtOutputK, skyWithRainK } from '../../src/simulation/noise-model';
 import type { RfSignal } from '../../src/types';
 import { CPI_9M_C_LINEAR, type DishAnchor, PRODELIN_1244_KU, S580_ENVELOPE_POINTS } from './anchors';
 import { expectWithinAbs, expectWithinRel, loadP676LinesOrNull, referenceCase } from './reference-helpers';

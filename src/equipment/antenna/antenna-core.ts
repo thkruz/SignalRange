@@ -11,7 +11,6 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { SignalOrigin } from '@app/signal-origin';
 import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { geoSlantRangeKm } from '@app/simulation/geo-geometry';
-import { noiseFigureToK, type SystemNoise, thermalNoiseDbm } from '@app/simulation/noise-model';
 import { groundPath } from '@app/simulation/rf-geometry';
 import { RfSelector } from '@app/simulation/rf-narrowing';
 import { SimClock } from '@app/simulation/sim-clock';
@@ -34,6 +33,7 @@ import {
   isDishFrequencyInRange,
   mainLobeEdgeDeg,
   measureBeacon,
+  noiseFigureToK,
   PEDESTAL_POWER_UP_MS,
   Pedestal,
   type PedestalInput,
@@ -42,6 +42,8 @@ import {
   peakGainDbi,
   polarizationMismatchDb,
   type StepTrack,
+  type SystemNoise,
+  thermalNoiseDbm,
   wirePattern,
 } from '@klgs/equipment';
 import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb } from '@klgs/rf-environment';
@@ -2017,7 +2019,7 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   // ========================================================================
-  // RECEIVE NOISE (Phase 19.2: src/simulation/noise-model.ts)
+  // RECEIVE NOISE (Phase 19.2: `noise.ts` of @klgs/equipment)
   // ========================================================================
 
   /**

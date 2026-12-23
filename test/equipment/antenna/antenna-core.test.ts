@@ -1,10 +1,9 @@
-import { shortestPathAzimuth } from '@klgs/equipment';
+import { lossNoiseAtOutputK, shortestPathAzimuth } from '@klgs/equipment';
 import { Degrees } from 'ootk';
 import { vi } from 'vitest';
 import { ANTENNA_CONFIG_KEYS } from '../../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore, AntennaState } from '../../../src/equipment/antenna/antenna-core';
 import { setActivePlant } from '../../../src/physical/plant-bridge';
-import { lossNoiseAtOutputK } from '../../../src/simulation/noise-model';
 import { FIXED_STEP_MS, SimClock } from '../../../src/simulation/sim-clock';
 import { Hertz } from '../../../src/types';
 import { advanceSimTime } from '../../helpers/sim-time';

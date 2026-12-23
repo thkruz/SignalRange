@@ -4,8 +4,8 @@
  * mismatch, and the receiver noise floor. Pure functions, no state.
  */
 
-import { thermalNoiseDbm } from '@app/simulation/noise-model';
 import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
+import { thermalNoiseDbm } from '@klgs/equipment';
 import { linearOnCircularLossDb, linearPolarizationLossWithXpdDb, maxLineOfSightDistanceM } from '@rftk';
 import type { HamDeviceKind, LocalPosition } from '../ham-types';
 

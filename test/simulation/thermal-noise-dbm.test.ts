@@ -1,5 +1,5 @@
+import { thermalNoiseDbm } from '@klgs/equipment';
 import { describe, expect, it } from 'vitest';
-import { thermalNoiseDbm } from '../../src/simulation/noise-model';
 
 // Expected values are k T B by hand with k = 1.380649e-23 J/K (CODATA 2018, exact): 10 log10(k T B) + 30
 describe('thermalNoiseDbm (kTB, no clamps)', () => {

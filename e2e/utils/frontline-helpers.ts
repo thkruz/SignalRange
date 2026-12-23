@@ -196,6 +196,19 @@ export async function advanceClock(page: Page, ms: number): Promise<void> {
 // Generic input: click an element where a player could, else use the keyboard
 // ---------------------------------------------------------------------------
 
+/** In the 3D site markers cannot be picked while the camera walks; wait for it to arrive (at once with the painted views) */
+export async function cameraStill(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const site = (window as unknown as { __site3d?: { status(): string; walking(): boolean } }).__site3d;
+
+      return !site || (site.status() !== 'loading' && !site.walking());
+    },
+    undefined,
+    { timeout: 60_000 }
+  );
+}
+
 /**
  * Click `el` at a point where it is the top element (SVG hotspots overlap their
  * neighbours, so the bounding-box centre can belong to another one). When no
@@ -204,6 +217,7 @@ export async function advanceClock(page: Page, ms: number): Promise<void> {
  */
 export async function activate(page: Page, el: Locator, what: string, key: 'Enter' | 'Space' = 'Enter'): Promise<void> {
   await el.waitFor({ state: 'attached' });
+  await cameraStill(page);
   await el.evaluate((node) => (node as HTMLElement).scrollIntoView({ block: 'center', inline: 'nearest' }));
   const pt = await el.evaluate((node) => {
     const r = node.getBoundingClientRect();

@@ -9,6 +9,10 @@
 
 import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
 import { closeupImageFor } from '@app/campaigns/frontline/site-layers';
+import { closeupPose, modeOf, type OverlayView, placeCloseup, placeFault } from '@app/campaigns/frontline/site3d/overlay';
+import { partsOf, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
+import { dragToLook, Site3dStage, type StageClient } from '@app/campaigns/frontline/site3d/site3d-stage';
+import { type SiteState, siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
 import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
@@ -22,7 +26,7 @@ import { getAssetUrl } from '@app/utils/asset-url';
 import { activeLayers, evidenceCallouts } from './closeup-evidence';
 import { type FaceTone, fpPlate, fpPush, fpSelector } from './faceplate-kit';
 import { FaceplateLights, type LedAnchor } from './faceplate-lights';
-import { pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from './plant-svg';
+import { morphInto, pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from './plant-svg';
 import {
   escapeHtml,
   formatCost,
@@ -89,6 +93,12 @@ export class PartCloseupModal extends DraggableModal {
   private opener_: Element | null = null;
   private lastOverlay_ = '';
   private lastImage_ = '';
+  /** This close-up's place in the shared 3D view, while it is drawn in 3D */
+  private client3d_: StageClient | null = null;
+  /** Close-up, selection and picture shape the camera was last sent to */
+  private framed_ = '';
+  /** Which service's lenses belong to which LED anchor */
+  private ledOwners_: Record<string, string> = {};
   private lastRenderMs_ = 0;
   private subscribed_ = false;
   private readonly boundUpdate_: () => void;
@@ -171,6 +181,7 @@ export class PartCloseupModal extends DraggableModal {
   override close(cb?: () => void): void {
     this.clearThrown_();
     this.immersive_.close();
+    this.leave3d_();
     const id = this.def_?.id;
     this.unsubscribe_();
     PhysicalPlantService.plantOrNull()?.setViewParts(null);
@@ -256,12 +267,16 @@ export class PartCloseupModal extends DraggableModal {
     const ids: string[] = [];
     const anchors: Record<string, LedAnchor | undefined> = {};
     const owners: Record<string, string | undefined> = {};
+    this.ledOwners_ = {};
     for (const id of model?.getServiceIds() ?? []) {
       const path = model!.getPath(id);
       if (!path || ![path.terminalPartId, ...path.localPartIds.filter((part) => !part.includes('laptop'))].some((part) => targets.has(part))) continue;
       ids.push(id);
       const led = this.def_?.leds?.find((anchor) => [path.terminalPartId, ...path.localPartIds].includes(anchor.target));
-      if (led) anchors[id] = { x: led.x, y: led.y };
+      if (led) {
+        anchors[id] = { x: led.x, y: led.y };
+        this.ledOwners_[id] = led.target;
+      }
       owners[id] = led?.target ?? (targets.has(path.terminalPartId) ? path.terminalPartId : path.localPartIds.find((part) => targets.has(part)));
     }
     this.lights_ = new FaceplateLights(
@@ -277,6 +292,7 @@ export class PartCloseupModal extends DraggableModal {
       }
     );
     this.lights_.setServices(ids, anchors);
+    this.renderPicture_();
   }
 
   protected getModalContentHtml(): string {
@@ -329,6 +345,7 @@ export class PartCloseupModal extends DraggableModal {
       return;
     }
     this.bound_ = true;
+    dragToLook(root.querySelector<HTMLElement>('#pcu-stage')!, () => this.client3d_ !== null);
     root.addEventListener('click', (ev) => this.onClick_(ev));
     root.addEventListener('keydown', (ev) => this.onRootKeydown_(ev));
     root.addEventListener('mouseover', (ev) => this.showCallout_(ev.target as Element));
@@ -493,6 +510,7 @@ export class PartCloseupModal extends DraggableModal {
     }
     this.lastRenderMs_ = Date.now();
     this.sizeFrame_(def);
+    this.enter3d_(root, plant, def);
     const img = root.querySelector<HTMLImageElement>('#pcu-img')!;
     const weather = plant.getWeather();
     const image = closeupImageFor(def, weather);
@@ -501,10 +519,101 @@ export class PartCloseupModal extends DraggableModal {
       img.src = getAssetUrl(image);
       img.alt = def.title;
     }
-    this.renderEvidence_(root, plant, def, weather);
+    this.renderPicture_();
+    root.querySelector('#pcu-title')!.textContent = def.title;
+    this.renderSide_(root, plant);
+    root.querySelector('#pcu-xray')?.setAttribute('aria-checked', String(plantUiState.xray));
+    root.querySelector('#pcu-points')?.setAttribute('aria-checked', String(this.showPoints_));
+    this.fitPlate_(root);
+  }
+
+  /** Whether the site this close-up belongs to is drawn in 3D */
+  private is3d_(plant: PhysicalPlantManager): boolean {
+    return Site3dStage.getInstance().isReady(modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside'));
+  }
+
+  /** Step up to the thing (or to the selected point on it) in the 3D scene */
+  private enter3d_(root: HTMLElement, plant: PhysicalPlantManager, def: CloseupDef): void {
+    if (!this.is3d_(plant)) {
+      this.leave3d_();
+
+      return;
+    }
+    const shared = Site3dStage.getInstance();
+    const state = siteStateOf(plant);
+    shared.setState(state);
+    if (!this.client3d_) {
+      const stage = root.querySelector<HTMLElement>('#pcu-stage')!;
+      const host = document.createElement('div') as unknown as HTMLElement;
+      host.className = 'site3d-host';
+      host.setAttribute('role', 'img');
+      stage.prepend(host);
+      root.classList.add('is-3d');
+      this.lastOverlay_ = '';
+      this.framed_ = '';
+      this.client3d_ = { host, moved: () => this.renderPicture_() };
+      shared.attach(this.client3d_);
+      shared.highlight([]);
+    }
+    this.client3d_.host.setAttribute('aria-label', def.title);
+    this.frame3d_(plant, def, state);
+  }
+
+  private frame3d_(plant: PhysicalPlantManager, def: CloseupDef, state: SiteState): void {
+    const aspect = this.frameAspect_(def);
+    const key = this.selectedKey_ ? targetKey(this.selectedKey_, this.selected_ ?? undefined) : null;
+    const framed = `${def.id}|${key}|${aspect.toFixed(2)}`;
+    if (framed === this.framed_) {
+      return;
+    }
+    const resized = this.framed_.split('|').slice(0, 2).join('|') === `${def.id}|${key}`;
+    this.framed_ = framed;
+    const mode = modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside');
+    const pose = closeupPose(mode, def.id, key, Site3dStage.getInstance().parts, state.harm, aspect);
+    if (pose) Site3dStage.getInstance().goTo(pose, resized);
+  }
+
+  /** Put the thing down: the camera goes back to the site view behind this close-up */
+  private leave3d_(): void {
+    if (!this.client3d_) {
+      return;
+    }
+    Site3dStage.getInstance().detach(this.client3d_);
+    this.client3d_.host.remove();
+    this.client3d_ = null;
+    this.framed_ = '';
+    this.lastOverlay_ = '';
+    this.root_()?.classList.remove('is-3d', 'is-walking');
+  }
+
+  private view3d_(plant: PhysicalPlantManager, def: CloseupDef): OverlayView | null {
+    const shared = Site3dStage.getInstance();
+    const pose = this.client3d_ && this.is3d_(plant) ? shared.pose() : null;
+
+    return pose ? { mode: modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside'), pose, aspect: this.frameAspect_(def), parts: shared.parts } : null;
+  }
+
+  /** What lies over the picture: points, rings and lenses. In 3D this follows the camera. */
+  private renderPicture_(): void {
+    const root = this.root_();
+    const plant = PhysicalPlantService.plantOrNull();
+    if (!root || !plant || !this.def_) {
+      return;
+    }
+    const view = this.view3d_(plant, this.def_);
+    const def = view ? placeCloseup(this.def_, view) : this.def_;
+    this.renderEvidence_(root, plant, def, plant.getWeather(), view);
+    if (view) {
+      const at = (id: string): LedAnchor | undefined => def.leds?.find((l) => l.target === this.ledOwners_[id]);
+      this.lights_?.moveAnchors(Object.fromEntries(Object.keys(this.ledOwners_).map((id) => [id, at(id)])));
+      root.classList.toggle('is-walking', Site3dStage.getInstance().isWalking());
+    }
     const overlay = root.querySelector<HTMLElement>('#pcu-overlay')!;
     const html = this.overlaySvg_(plant, def);
-    if (html !== this.lastOverlay_) {
+    if (view && this.lastOverlay_ && overlay.firstElementChild) {
+      this.lastOverlay_ = html;
+      morphInto(overlay.firstElementChild, html);
+    } else if (html !== this.lastOverlay_) {
       const focused = (document.activeElement as HTMLElement | null)?.closest?.('#pcu-overlay [data-sel]') as HTMLElement | null;
       const focusedKey = focused?.dataset.sel;
       this.lastOverlay_ = html;
@@ -513,11 +622,6 @@ export class PartCloseupModal extends DraggableModal {
         overlay.querySelector<HTMLElement | SVGElement>(`[data-sel="${focusedKey}"]`)?.focus();
       }
     }
-    root.querySelector('#pcu-title')!.textContent = def.title;
-    this.renderSide_(root, plant);
-    root.querySelector('#pcu-xray')?.setAttribute('aria-checked', String(plantUiState.xray));
-    root.querySelector('#pcu-points')?.setAttribute('aria-checked', String(this.showPoints_));
-    this.fitPlate_(root);
   }
 
   /**
@@ -537,9 +641,10 @@ export class PartCloseupModal extends DraggableModal {
   }
 
   /** Paint layers (always, when the fault is present) and callouts (only after the reveal) */
-  private renderEvidence_(root: HTMLElement, plant: PhysicalPlantManager, def: CloseupDef, weather: PlantWeather): void {
+  private renderEvidence_(root: HTMLElement, plant: PhysicalPlantManager, def: CloseupDef, weather: PlantWeather, view: OverlayView | null): void {
     const pct = (v: number): string => `${(v * 100).toFixed(3)}%`;
-    const layers = activeLayers(plant, def, weather)
+    // In 3D the fault is on the object itself
+    const layers = (view ? [] : activeLayers(plant, def, weather))
       .map(
         ({ layer, src }) =>
           `<img class="pp-layer" data-layer="${layer.id}" alt="" draggable="false" src="${getAssetUrl(src)}" style="left:${pct(layer.bbox[0])};top:${pct(layer.bbox[1])};width:${pct(layer.bbox[2])};height:${pct(layer.bbox[3])}"/>`
@@ -549,7 +654,7 @@ export class PartCloseupModal extends DraggableModal {
     if (layerHost && layerHost.innerHTML !== layers) {
       layerHost.innerHTML = layers;
     }
-    const callouts = evidenceCallouts(plant, def, weather, plantUiState.xray)
+    const callouts = evidenceCallouts(plant, def, weather, plantUiState.xray, view ? (active) => placeFault(active, view, siteStateOf(plant).harm) : undefined)
       .map((c) => {
         const flip = c.x > 0.62 ? ' pp-evidence-left' : '';
 
@@ -562,17 +667,30 @@ export class PartCloseupModal extends DraggableModal {
     }
   }
 
+  private room_(): [number, number] {
+    const viewport = displayViewport();
+
+    return [viewport.width - PANEL_W - FRAME_PAD * 3, viewport.height - FRAME_PAD * 3 - TAG_H];
+  }
+
+  /** The 3D view takes the whole room; a painting keeps its own shape */
+  private frameAspect_(def: CloseupDef): number {
+    const plant = PhysicalPlantService.plantOrNull();
+    const [w, h] = this.room_();
+
+    return plant && this.is3d_(plant) && w > 0 && h > 0 ? w / h : def.aspect;
+  }
+
   /** The painting fills what the plate and the service tag leave; only the close-up changes it */
   private sizeFrame_(def: CloseupDef): void {
     const modal = document.getElementById(PartCloseupModal.MODAL_ID);
     if (!modal) {
       return;
     }
-    const viewport = displayViewport();
-    const availW = viewport.width - PANEL_W - FRAME_PAD * 3;
-    const availH = viewport.height - FRAME_PAD * 3 - TAG_H;
-    const imgW = Math.floor(Math.min(availW, availH * def.aspect));
-    const imgH = Math.floor(imgW / def.aspect);
+    const [availW, availH] = this.room_();
+    const aspect = this.frameAspect_(def);
+    const imgW = Math.floor(Math.min(availW, availH * aspect));
+    const imgH = Math.floor(imgW / aspect);
     modal.style.setProperty('--pcu-img-w', `${imgW}px`);
     modal.style.setProperty('--pcu-img-h', `${imgH}px`);
   }
@@ -591,6 +709,7 @@ export class PartCloseupModal extends DraggableModal {
   private showCallout_(el: Element): void {
     const root = this.root_();
     const hit = el.closest?.('#pcu-overlay [data-label]') as HTMLElement | null;
+    if (this.client3d_) Site3dStage.getInstance().highlight(hit ? partsOf(targetKey(hit.dataset.sel ?? '', hit.dataset.target)) : []);
     const box = root?.querySelector<HTMLElement>('#pcu-stagebox');
     const callout = root?.querySelector<HTMLElement>('#pcu-callout');
     // The plate engraves the device name once; the tooltip only names parts of it

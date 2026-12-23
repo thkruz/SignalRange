@@ -71,6 +71,24 @@
 .pp-stage > img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
 .pp-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
+/* ---- 3D site (site3d) ---- */
+.site3d-host { position: absolute; inset: 0; }
+.site3d-canvas { display: block; width: 100%; height: 100%; }
+.site-tab .site-stage-box.is-3d > .site-backdrop { display: none; }
+.site-tab .site-stage-box.is-3d > .pp-stage { width: 100%; height: 100%; aspect-ratio: auto; }
+.site-tab .site-stage-box.is-3d > .pp-stage, .pp-closeup.is-3d .pp-stage { cursor: grab; touch-action: none; user-select: none; }
+.pp-stage.is-dragging, .pp-stage.is-dragging .pp-hotspot, .pp-stage.is-dragging .pp-point { cursor: grabbing !important; }
+.pp-closeup.is-3d #pcu-img, .pp-closeup.is-3d #pcu-layers { display: none; }
+.pp-stage > svg.site-overlay, .pp-closeup.is-3d .pp-overlay, .pp-closeup.is-3d .pp-evidence, .pp-closeup.is-3d .pp-lenses { transition: opacity 0.2s; }
+.pp-stage > svg.site-overlay.is-walking, .pp-closeup.is-walking .pp-overlay, .pp-closeup.is-walking .pp-evidence, .pp-closeup.is-walking .pp-lenses { opacity: 0; }
+/* Nothing can be picked by pointer while the camera walks: the markers are hidden and overlap */
+.site-overlay.is-walking *, .pp-closeup.is-walking .pp-overlay *, .pp-closeup.is-walking .pp-lenses * { pointer-events: none !important; }
+/* While the 3D site loads its painting stands in, out of focus */
+.site-loading { display: none; }
+.site-stage-box.is-loading-3d > .site-loading { display: block; position: absolute; z-index: 2; bottom: 12%; left: 0; right: 0; text-align: center; pointer-events: none; font: 700 1.25rem 'Roboto Condensed', 'Arial Narrow', sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #ebe3cb; text-shadow: 0 2px 8px #000; }
+.site-stage-box.is-loading-3d > .pp-stage > img { filter: blur(14px) brightness(0.6); }
+.site-stage-box.is-loading-3d .site-overlay { opacity: 0; }
+
 .pp-hotspot { cursor: pointer; }
 /* Hit shapes are invisible click/hover areas; the glow (mask image, or blurred shape copy) fades in on hover and keyboard focus */
 .pp-hotspot .pp-hit, .pp-hotspot .pp-hit-path { fill: transparent; stroke: transparent; }

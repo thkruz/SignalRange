@@ -7,7 +7,10 @@
 
 import type { UiVerb } from './plant-ui-helpers';
 
-export type SiteShape = { kind: 'rect'; x: number; y: number; w: number; h: number } | { kind: 'path'; points: Array<[number, number]>; width: number };
+export type SiteShape =
+  | { kind: 'rect'; x: number; y: number; w: number; h: number }
+  | { kind: 'path'; points: Array<[number, number]>; width: number }
+  | { kind: 'poly'; points: Array<[number, number]> };
 
 /** One close-up per item: never group two items in one painting */
 export type CloseupId =

@@ -77,8 +77,14 @@ const centre_ = (shape: SiteShape): [number, number] => {
   return [shape.points.reduce((a, q) => a + q[0], 0) / n, shape.points.reduce((a, q) => a + q[1], 0) / n];
 };
 
-/** Callouts for every revealed fact of this close-up. `xray` (the trainer toggle) counts everything as revealed. */
-export function evidenceCallouts(plant: PhysicalPlantManager, def: CloseupDef, weather: PlantWeather, xray: boolean): EvidenceCallout[] {
+/** Callouts for every revealed fact of this close-up. `xray` (the trainer toggle) counts everything as revealed. `locate` finds a fault in the 3D scene (null: out of the picture). */
+export function evidenceCallouts(
+  plant: PhysicalPlantManager,
+  def: CloseupDef,
+  weather: PlantWeather,
+  xray: boolean,
+  locate?: (active: ActiveLayer) => [number, number] | null
+): EvidenceCallout[] {
   const out: EvidenceCallout[] = [];
   const seen = (target: string, fact: string): boolean => xray || plant.isFactRevealed(target, fact);
   const covered = new Set<string>();
@@ -91,8 +97,9 @@ export function evidenceCallouts(plant: PhysicalPlantManager, def: CloseupDef, w
     covered.add(`${active.target}|${c.fact}`);
     if (seen(active.target, c.fact)) {
       const text = typeof c.text === 'string' ? c.text : (c.text[active.kind ?? ''] ?? '');
-      if (text) {
-        out.push({ key: `${active.layer.id}`, x: c.at[0], y: c.at[1], text });
+      const at = locate ? locate(active) : c.at;
+      if (text && at) {
+        out.push({ key: `${active.layer.id}`, x: at[0], y: at[1], text });
       }
     }
   }

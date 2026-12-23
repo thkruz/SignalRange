@@ -4,6 +4,7 @@
  * stay in the 0..1 image space of the data file and scale with the picture.
  */
 
+import { polygonCentre } from '@app/campaigns/frontline/site3d/projection';
 import type { SiteShape } from './site-types';
 
 export const VIEW_W = 1000;
@@ -25,6 +26,9 @@ export function shapeSvg(shape: SiteShape, aspect: number, cls: string, pathCls:
     return `<rect class="${cls}" x="${f(shape.x * VIEW_W)}" y="${f(shape.y * h)}" width="${f(shape.w * VIEW_W)}" height="${f(shape.h * h)}" rx="4"/>`;
   }
   const points = shape.points.map(([x, y]) => `${f(x * VIEW_W)},${f(y * h)}`).join(' ');
+  if (shape.kind === 'poly') {
+    return `<polygon class="${cls}" points="${points}"/>`;
+  }
 
   return `<polyline class="${pathCls}" points="${points}" stroke-width="${f(shape.width * VIEW_W)}"/>`;
 }
@@ -34,6 +38,11 @@ export function shapeCentre(shape: SiteShape, aspect: number): [number, number] 
   const h = viewHeight(aspect);
   if (shape.kind === 'rect') {
     return [(shape.x + shape.w / 2) * VIEW_W, (shape.y + shape.h / 2) * h];
+  }
+  if (shape.kind === 'poly') {
+    const [x, y] = polygonCentre(shape.points);
+
+    return [x * VIEW_W, y * h];
   }
   const mid = shape.points[Math.floor(shape.points.length / 2)];
 
@@ -60,4 +69,48 @@ export function pointAlong(points: Array<[number, number]>, t: number): [number,
   }
 
   return points[0];
+}
+
+/** What makes an overlay node the same thing in the next picture */
+const keyOf = (el: Element): string => `${el.tagName}|${el.getAttribute('data-hotspot') ?? el.getAttribute('data-sel') ?? el.getAttribute('data-for') ?? ''}`;
+
+/**
+ * Make `el` match `markup` (one element) by changing attributes in place. The overlay of a moving camera is redrawn many
+ * times a second: replacing nodes would drop keyboard focus and swallow a click that is under way.
+ */
+export function morphInto(el: Element, markup: string): void {
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  const next = template.content.firstElementChild;
+  if (next) {
+    morph(el, next);
+  }
+}
+
+function morph(old: Element, next: Element): void {
+  for (const { name } of [...old.attributes]) {
+    if (!next.hasAttribute(name)) old.removeAttribute(name);
+  }
+  for (const { name, value } of next.attributes) {
+    if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+  }
+  if (next.children.length === 0 && old.children.length === 0) {
+    if (old.textContent !== next.textContent) old.textContent = next.textContent;
+
+    return;
+  }
+  const wanted = [...next.children];
+  wanted.forEach((child, i) => {
+    const now = old.children[i];
+    if (now && keyOf(now) === keyOf(child)) {
+      morph(now, child);
+    } else if (now) {
+      now.replaceWith(child);
+    } else {
+      old.append(child);
+    }
+  });
+  while (old.children.length > wanted.length) {
+    old.lastElementChild?.remove();
+  }
 }

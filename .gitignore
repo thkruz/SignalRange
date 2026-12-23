@@ -61,6 +61,7 @@ public/assets/campaigns/**/*.ogg
 public/assets/campaigns/**/*.png
 public/assets/campaigns/**/*.jpg
 public/assets/campaigns/**/*.webp
+public/assets/campaigns/frontline/site3d/
 public/assets/characters/**/*.png
 public/assets/achievements/**/*.png
 public/**/wip/

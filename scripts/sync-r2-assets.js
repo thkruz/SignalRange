@@ -113,6 +113,7 @@ ${colors.bright}Notes:${colors.reset}
     the ETag the public URL returns (R2 single-part ETag = MD5)
   - Syncs audio files: .mp3, .wav, .ogg
   - Syncs image files: .png, .jpg, .jpeg, .webp
+  - Syncs 3D scene files: .glb, .hdr
   - Pull downloads from public URL (no auth needed)
   - Sync/upload requires wrangler to be installed and authenticated
   `);
@@ -144,7 +145,7 @@ function getAssetFiles(dir, fileList = []) {
         return;
       }
       getAssetFiles(filePath, fileList);
-    } else if (/\.(mp3|wav|ogg|png|jpe?g|webp)$/i.test(file)) {
+    } else if (/\.(mp3|wav|ogg|png|jpe?g|webp|glb|hdr)$/i.test(file)) {
       fileList.push(filePath);
     }
   });

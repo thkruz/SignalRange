@@ -9,7 +9,7 @@ import { Events } from '@app/events/events';
 import { SignalOrigin } from '@app/signal-origin';
 import { SimClock } from '@app/simulation/sim-clock';
 import { dBi, dBm, FECType, Hertz, IfFrequency, IfSignal, ModulationType } from '@app/types';
-import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
+import { type IfCarrier, MODEM_BOOT_MS, Modulator, type ModulatorCondition } from '@klgs/equipment';
 import './transmitter.css';
 
 export interface TransmitterModem {
@@ -33,10 +33,6 @@ export interface TransmitterModem {
   ifSignal: IfSignal;
   /** Intermittent hardware fault causing periodic signal dropout (defaults to false) */
   intermittentFault?: boolean;
-  /** Internal timing state: cycle start timestamp */
-  intermittentFaultCycleStart?: number;
-  /** True when signal is currently suppressed due to intermittent fault */
-  isIntermittentDropout?: boolean;
 }
 
 export interface TransmitterState {
@@ -61,23 +57,10 @@ export class Transmitter extends BaseEquipment {
   private lastRenderState: TransmitterState | null = null;
 
   /** Firmware boot time after power-on (ms of run time) */
-  static readonly BOOT_TIME_MS = 4000;
-  /** Overdue margin after which update() finishes a boot whose timer never fired */
-  private static readonly BOOT_GRACE_MS = 1000;
-  /** Power-down time (ms of run time) */
-  private static readonly POWER_DOWN_MS = 250;
-  /** Pending power-sequence timer per modem_number */
-  private readonly powerTimers_: Map<number, number> = new Map();
-  /** Run time each booting modem started its boot, per modem_number */
-  private readonly bootStartRunMs_: Map<number, number> = new Map();
+  static readonly BOOT_TIME_MS = MODEM_BOOT_MS;
+  /** The klgs modulator behind each modem number, built when it is first used */
+  private readonly modulators_: Map<number, Modulator> = new Map();
 
-  // Power management
-  private readonly powerBudget = 10 as dBm; // dBm (10 mW) total power budget
-
-  // Intermittent fault timing constants (milliseconds)
-  private static readonly FAULT_ON_MS = 4000; // ~4s signal active
-  private static readonly FAULT_OFF_MS = 1000; // ~1s dropout
-  private static readonly FAULT_VARIATION_MS = 500; // +-500ms variation
   powerSwitch: PowerSwitch;
   txToggleSwitch: ToggleSwitch;
   loopbackSwitch: ToggleSwitch;
@@ -181,84 +164,83 @@ export class Transmitter extends BaseEquipment {
   }
 
   update(): void {
-    this.recoverOrphanedBoots_();
-    this.updateIntermittentFaultState_();
+    for (const modem of this.state.modems) {
+      for (const event of this.modulator_(modem.modem_number).update()) {
+        if (event === 'fault-reset') {
+          this.faultResetSwitch.deactivate();
+          modem.isFaultSwitchUp = false;
+          this.emitModemChanged_(modem);
+        } else {
+          this.emitModemChanged_(modem, event);
+          this.syncDomWithState();
+        }
+      }
+    }
     this.checkForAlarms_();
   }
 
-  /**
-   * Update intermittent fault timing state for all modems.
-   * Toggles signal dropout on a ~5 second cycle with variation.
-   */
-  private updateIntermittentFaultState_(): void {
-    const now = SimClock.runMs();
-
-    for (const modem of this.state.modems) {
-      if (!modem.intermittentFault) {
-        modem.isIntermittentDropout = false;
-        modem.intermittentFaultCycleStart = undefined;
-        continue;
-      }
-
-      // Initialize cycle start if needed
-      // Modem state outlives a scenario; run time restarts at 0 with each one
-      if (modem.intermittentFaultCycleStart === undefined || modem.intermittentFaultCycleStart > now) {
-        modem.intermittentFaultCycleStart = now;
-      }
-
-      // Compute current dropout state (also stored for UI display)
-      modem.isIntermittentDropout = this.computeIntermittentDropout_(modem, now);
-    }
-  }
-
-  /**
-   * Compute whether a modem is currently in intermittent dropout state.
-   * This is computed dynamically based on timing to avoid stale state issues.
-   */
-  private computeIntermittentDropout_(modem: TransmitterModem, now: number): boolean {
-    if (!modem.intermittentFault) return false;
-    if (modem.intermittentFaultCycleStart === undefined) return false;
-
-    // Calculate cycle position
-    const cycleIndex = Math.floor(now / 10000);
-    const variation = Math.sin(modem.id * 12.9898 + cycleIndex) * Transmitter.FAULT_VARIATION_MS;
-    const onPeriod = Transmitter.FAULT_ON_MS + variation;
-
-    // Calculate time within current cycle
-    const timeSinceStart = now - modem.intermittentFaultCycleStart;
-    const cyclePosition = timeSinceStart % (onPeriod + Transmitter.FAULT_OFF_MS);
-
-    // In dropout if we're past the on period
-    return cyclePosition >= onPeriod;
-  }
-
-  /**
-   * Check if a modem is currently in intermittent dropout state.
-   * Called by RF front-end modules to get real-time dropout status.
-   */
-  public isModemInIntermittentDropout(modem: TransmitterModem): boolean {
-    const now = SimClock.runMs();
-    const result = this.computeIntermittentDropout_(modem, now);
-
-    // Debug logging (remove after debugging)
-    if (modem.intermittentFault && Math.floor(now / 1000) !== this.lastDebugSecond_) {
-      this.lastDebugSecond_ = Math.floor(now / 1000);
-      const cycleStart = modem.intermittentFaultCycleStart ?? 0;
-      const timeSinceStart = now - cycleStart;
-      const cycleIndex = Math.floor(now / 10000);
-      const variation = Math.sin(modem.id * 12.9898 + cycleIndex) * Transmitter.FAULT_VARIATION_MS;
-      const onPeriod = Transmitter.FAULT_ON_MS + variation;
-      const cycleLen = onPeriod + Transmitter.FAULT_OFF_MS;
-      const cyclePosition = timeSinceStart % cycleLen;
-      console.log(
-        `[IntermittentFault] Modem ${modem.modem_number}: dropout=${result}, cyclePos=${cyclePosition.toFixed(0)}/${cycleLen.toFixed(0)}, onPeriod=${onPeriod.toFixed(0)}`
+  /** The modem's physics. It reads the modem from the state on every access, because a sync replaces the modem objects. */
+  private modulator_(modemNumber: number): Modulator {
+    let modulator = this.modulators_.get(modemNumber);
+    if (!modulator) {
+      const live = () => this.findModem_(modemNumber)!;
+      modulator = new Modulator(
+        { runMs: () => SimClock.runMs(), nowMs: () => SimClock.nowMs() },
+        { unit: live().id },
+        {
+          get isPowered() {
+            return live().isPowered;
+          },
+          set isPowered(value) {
+            live().isPowered = value;
+          },
+          get isBooting() {
+            return live().isBooting === true;
+          },
+          set isBooting(value) {
+            live().isBooting = value;
+          },
+          get isTransmitting() {
+            return live().isTransmitting;
+          },
+          set isTransmitting(value) {
+            live().isTransmitting = value;
+          },
+          get isLoopback() {
+            return live().isLoopback;
+          },
+          set isLoopback(value) {
+            live().isLoopback = value;
+          },
+          get isFaulted() {
+            return live().isFaulted;
+          },
+          set isFaulted(value) {
+            live().isFaulted = value;
+          },
+          get hasIntermittentFault() {
+            return live().intermittentFault === true;
+          },
+          set hasIntermittentFault(value) {
+            live().intermittentFault = value;
+          },
+          get carrier() {
+            return live().ifSignal as unknown as IfCarrier;
+          },
+          set carrier(value) {
+            live().ifSignal = value as unknown as IfSignal;
+          },
+        }
       );
+      this.modulators_.set(modemNumber, modulator);
     }
-
-    return result;
+    return modulator;
   }
 
-  private lastDebugSecond_: number = 0;
+  /** True while an intermittent fault has the modem's carrier off. The RF front end asks it each step. */
+  public isModemInIntermittentDropout(modem: TransmitterModem): boolean {
+    return this.modulator_(modem.modem_number).isInDropout;
+  }
 
   initialSync(): void {
     this.inputData = structuredClone(this.activeModem);
@@ -487,48 +469,23 @@ export class Transmitter extends BaseEquipment {
     this.updateStatusBar(this.domCache['bottom-status-bar'], this.getStatusAlarms());
   }
 
+  private static readonly ALARMS_: Record<ModulatorCondition['code'], { text: string; severity: AlarmStatus['severity'] }> = {
+    'modulator.faulted': { text: 'Faulted', severity: 'error' },
+    'modulator.intermittent-fault': { text: 'Intermittent Fault', severity: 'warning' },
+    'modulator.loopback': { text: 'in Loopback Mode', severity: 'info' },
+    'modulator.over-budget': { text: 'Power Exceeds Max Transmit Power', severity: 'error' },
+    'modulator.near-budget': { text: 'Power Approaching Max Transmit Power', severity: 'warning' },
+  };
+
   public getStatusAlarms(): AlarmStatus[] {
-    const alarms: AlarmStatus[] = [];
-
-    for (const modem of this.state.modems) {
-      if (modem.isFaulted) {
-        alarms.push({
-          message: `Modem ${modem.modem_number} Faulted`,
-          severity: 'error',
-        });
-      }
-      // A powered-down modem reports nothing; the fault stays latched and
-      // alarms again when it is powered (phase 27, s08-F2)
-      if (modem.intermittentFault && modem.isPowered) {
-        alarms.push({
-          message: `Modem ${modem.modem_number} Intermittent Fault`,
-          severity: 'warning',
-        });
-      }
-      if (modem.isLoopback) {
-        alarms.push({
-          message: `Modem ${modem.modem_number} in Loopback Mode`,
-          severity: 'info',
-        });
-      }
-      if (modem.isTransmitting) {
-        const modemPower = this.calculatePowerBudgetLoad_(modem.ifSignal.bandwidth, modem.ifSignal.power);
-        if (!this.validatePowerConsumption(modemPower, 100)) {
-          alarms.push({
-            message: `Modem ${modem.modem_number} Power Exceeds Max Transmit Power`,
-            severity: 'error',
-          });
-        }
-        if (!this.validatePowerConsumption(modemPower, 90)) {
-          alarms.push({
-            message: `Modem ${modem.modem_number} Power Approaching Max Transmit Power`,
-            severity: 'warning',
-          });
-        }
-      }
-    }
-
-    return alarms;
+    return this.state.modems.flatMap((modem) =>
+      this.modulator_(modem.modem_number)
+        .conditions()
+        .map(({ code }) => {
+          const { text, severity } = Transmitter.ALARMS_[code];
+          return { message: `Modem ${modem.modem_number} ${text}`, severity };
+        })
+    );
   }
 
   private togglePower(isOn: boolean): void {
@@ -613,22 +570,9 @@ export class Transmitter extends BaseEquipment {
   }
 
   private toggleFaultReset(): void {
-    const modemNumber = this.activeModem.modem_number;
+    // The modem clears the fault after a short press; update() releases the switch then
     this.activeModem.isFaultSwitchUp = true;
-
-    // Clear the fault and release the reset switch after a short press
-    SimClock.setTimeout(() => {
-      const modem = this.findModem_(modemNumber);
-      if (!modem) return;
-      if (!modem.isTransmitting) {
-        modem.isFaulted = false;
-      }
-      this.faultResetSwitch.deactivate();
-      modem.isFaultSwitchUp = false;
-
-      this.emitModemChanged_(modem);
-    }, 250);
-
+    this.modulator_(this.activeModem.modem_number).resetFault();
     this.emitModemChanged_(this.activeModem, 'fault-reset');
   }
 
@@ -639,57 +583,11 @@ export class Transmitter extends BaseEquipment {
     this.syncDomWithState();
   }
 
-  private updateTransmissionState() {
-    // Check power budget if turning on
-    if (this.activeModem.isTransmitting) {
-      const modemPower = this.calculatePowerBudgetLoad_(this.activeModem.ifSignal.bandwidth, this.activeModem.ifSignal.power);
-      if (!this.validatePowerConsumption(modemPower)) {
-        this.activeModem.isFaulted = true;
-      }
-    }
-  }
-
-  /**
-   * Calculate power budget load for transmitter resource allocation.
-   *
-   * Wider bandwidth signals at the same power level use more transmitter capacity.
-   * This is NOT the RF signal power - it's a metric for budget/resource management.
-   *
-   * The formula accounts for total energy content: a wider bandwidth signal at
-   * the same power level represents more total energy that the transmitter must handle.
-   *
-   * @param bandwidth Signal bandwidth in Hz
-   * @param powerDbm Signal power in dBm (total power, not power density)
-   * @returns Power budget load metric in dBm-equivalent
-   */
-  private calculatePowerBudgetLoad_(bandwidth: Hertz, powerDbm: dBm): dBm {
-    const bandwidthMHz = bandwidth / 1e6;
-    return (powerDbm + linearPowerToDb(bandwidthMHz)) as dBm;
-  }
-
   /**
    * Public API for adapters - Power budget percentage
    */
   public getPowerPercentage(): number {
-    const activeModem = this.activeModem;
-
-    if (!activeModem.isPowered) return 0;
-
-    const modemPower = this.calculatePowerBudgetLoad_(activeModem.ifSignal.bandwidth, activeModem.ifSignal.power);
-    return Math.round(this.budgetPercent_(modemPower));
-  }
-
-  /**
-   * Share of the budget a load uses, %: a ratio of powers, 100·10^((load −
-   * budget)/10) (Phase 19.6; it was a ratio of the two dB numbers, which went
-   * negative for a load under 0 dBm). 100 % is still load = budget.
-   */
-  private budgetPercent_(loadDbm: number): number {
-    return 100 * dbToLinearPower(loadDbm - this.powerBudget);
-  }
-
-  private validatePowerConsumption(modemPower: number, maxPercent = 100): boolean {
-    return Math.round(this.budgetPercent_(modemPower)) <= maxPercent;
+    return this.activeModem.isPowered ? this.modulator_(this.activeModem.modem_number).budgetPercent : 0;
   }
 
   /**
@@ -744,14 +642,13 @@ export class Transmitter extends BaseEquipment {
     const stoppedModems: TransmitterModem[] = [];
     for (const modem of this.state.modems) {
       if (modem.isTransmitting && modem.ifSignal?.noradId === noradId) {
-        modem.isTransmitting = false;
+        this.modulator_(modem.modem_number).setKeyed(false);
         modem.isTransmittingSwitchUp = false;
         stoppedModems.push(modem);
       }
     }
     const stopped = stoppedModems.length;
     if (stopped > 0) {
-      this.updateTransmissionState();
       // One event per stopped modem, so each stop is logged like a manual one,
       // marked with its reason so it does not read as an operator action
       for (const modem of stoppedModems) {
@@ -776,22 +673,18 @@ export class Transmitter extends BaseEquipment {
    * @returns true when the request was applied
    */
   public handleTransmitToggle(isEnabled: boolean): boolean {
-    const activeModem = this.activeModem;
-    const modemIndex = this.state.modems.findIndex((m) => m.modem_number === this.state.activeModem);
+    const modem = this.activeModem;
+    const wasTransmitting = modem.isTransmitting;
 
-    if (isEnabled && (!activeModem.isPowered || activeModem.isBooting)) {
-      activeModem.isTransmittingSwitchUp = false;
+    if (!this.modulator_(modem.modem_number).setKeyed(isEnabled)) {
+      modem.isTransmittingSwitchUp = false;
       // Force a re-render even though no state changed, so the switch snaps back
       this.lastRenderState = null;
       this.syncDomWithState();
 
       return false;
     }
-
-    const wasTransmitting = this.state.modems[modemIndex].isTransmitting;
-    this.activeModem.isTransmittingSwitchUp = isEnabled;
-    this.state.modems[modemIndex].isTransmitting = isEnabled;
-    this.updateTransmissionState();
+    modem.isTransmittingSwitchUp = isEnabled;
 
     // The event carries the modem that was switched (not modems[modem.id]:
     // an authored id that is not the array index named the wrong modem in
@@ -800,7 +693,7 @@ export class Transmitter extends BaseEquipment {
     if (isEnabled !== wasTransmitting) {
       action = isEnabled ? 'transmit-on' : 'transmit-off';
     }
-    this.emitModemChanged_(this.state.modems[modemIndex], action);
+    this.emitModemChanged_(modem, action);
 
     this.syncDomWithState();
 
@@ -833,59 +726,15 @@ export class Transmitter extends BaseEquipment {
    */
   public handlePowerToggle(isEnabled: boolean): void {
     const modem = this.activeModem;
-    const modemNumber = modem.modem_number;
+    const change = this.modulator_(modem.modem_number).setPower(isEnabled);
 
-    if (isEnabled && modem.isBooting) {
-      return; // Already booting; a second power-on does not restart the boot
-    }
+    // After the next boot the operator must key the carrier deliberately
+    if (!isEnabled) modem.isTransmittingSwitchUp = false;
 
-    // A new power command supersedes any pending power sequence
-    SimClock.clearTimer(this.powerTimers_.get(modemNumber));
-    this.powerTimers_.delete(modemNumber);
-
-    if (isEnabled) {
-      if (modem.isPowered) {
-        return; // Already up (a pending power-down, if any, is cancelled above)
-      }
-
-      modem.isBooting = true;
-      this.bootStartRunMs_.set(modemNumber, SimClock.runMs());
-      this.emitModemChanged_(modem, 'power-on');
-      this.syncDomWithState();
-
-      this.powerTimers_.set(
-        modemNumber,
-        SimClock.setTimeout(() => this.completeBoot_(modemNumber), Transmitter.BOOT_TIME_MS)
-      );
-
-      return;
-    }
-
-    // Turning off power stops transmission and drops the carrier switch:
-    // after the next boot the operator must key the carrier deliberately
-    modem.isTransmitting = false;
-    modem.isTransmittingSwitchUp = false;
-    modem.isFaulted = false;
-
-    if (modem.isBooting) {
-      modem.isBooting = false;
-      this.bootStartRunMs_.delete(modemNumber);
-      this.emitModemChanged_(modem);
+    if (change === 'booting' || change === 'boot-stopped') {
+      this.emitModemChanged_(modem, change === 'booting' ? 'power-on' : undefined);
       this.syncDomWithState();
     }
-
-    this.powerTimers_.set(
-      modemNumber,
-      SimClock.setTimeout(() => {
-        this.powerTimers_.delete(modemNumber);
-        // Look the modem up again: state may hold a new object by now
-        const current = this.findModem_(modemNumber);
-        if (!current) return;
-        current.isPowered = false;
-        this.emitModemChanged_(current, 'power-off');
-        this.syncDomWithState();
-      }, Transmitter.POWER_DOWN_MS)
-    );
   }
 
   /** True while the given modem (default: the active one) is booting */
@@ -898,50 +747,11 @@ export class Transmitter extends BaseEquipment {
    * The front panel shows it as the boot countdown.
    */
   public getBootRemainingMs(modemNumber: number = this.state.activeModem): number {
-    const startedAt = this.bootStartRunMs_.get(modemNumber);
-    if (startedAt === undefined || !this.isModemBooting(modemNumber)) return 0;
-
-    return Math.max(0, Transmitter.BOOT_TIME_MS - (SimClock.runMs() - startedAt));
+    return this.findModem_(modemNumber) ? this.modulator_(modemNumber).bootRemainingMs : 0;
   }
 
   private findModem_(modemNumber: number): TransmitterModem | undefined {
     return this.state.modems.find((m) => m.modem_number === modemNumber);
-  }
-
-  /**
-   * Finish a boot. The modem is looked up by number at completion time, not
-   * captured at power-on: an Apply or a sync during the boot may have put a
-   * new modem object into state, and finishing the stale one left the live
-   * modem in BOOTING forever (nats-r3-s03-F1).
-   */
-  private completeBoot_(modemNumber: number): void {
-    this.powerTimers_.delete(modemNumber);
-    this.bootStartRunMs_.delete(modemNumber);
-    const modem = this.findModem_(modemNumber);
-    if (!modem) return;
-    modem.isBooting = false;
-    modem.isPowered = true;
-    this.emitModemChanged_(modem, 'boot-complete');
-    this.syncDomWithState();
-  }
-
-  /**
-   * SimClock.reset() drops pending timers. A boot whose timer was dropped (run
-   * time went backwards) would leave the modem locked out forever, so finish it.
-   */
-  private recoverOrphanedBoots_(): void {
-    if (this.bootStartRunMs_.size === 0) return;
-
-    const now = SimClock.runMs();
-    for (const modem of this.state.modems) {
-      const startedAt = this.bootStartRunMs_.get(modem.modem_number);
-      if (startedAt === undefined) continue;
-      // Timer dropped by a clock reset, or overdue (the boot must always finish)
-      const overdue = now - startedAt > Transmitter.BOOT_TIME_MS + Transmitter.BOOT_GRACE_MS;
-      if (modem.isBooting && (now < startedAt || overdue)) {
-        this.completeBoot_(modem.modem_number);
-      }
-    }
   }
 
   private emitModemChanged_(modem: TransmitterModem, action?: TxModemAction, reason?: string): void {
@@ -958,8 +768,6 @@ export class Transmitter extends BaseEquipment {
    * Public API for adapters - Apply pending configuration changes
    */
   public applyChanges(): void {
-    this.updateTransmissionState();
-
     // Find the correct array index for the active modem
     const modemIndex = this.state.modems.findIndex((m) => m.modem_number === this.state.activeModem);
     if (modemIndex === -1) {
@@ -973,10 +781,7 @@ export class Transmitter extends BaseEquipment {
     // wedged a boot started before the Apply (nats-r3-s03-F1).
     const modem = this.state.modems[modemIndex];
     modem.antenna_id = this.inputData.antenna_id ?? modem.antenna_id;
-    modem.ifSignal = {
-      ...modem.ifSignal,
-      ...this.inputData.ifSignal,
-    };
+    this.modulator_(modem.modem_number).configure(this.inputData.ifSignal as Partial<IfCarrier>);
 
     this.emitModemChanged_(modem, 'config');
 

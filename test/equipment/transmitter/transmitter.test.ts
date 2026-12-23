@@ -674,7 +674,7 @@ describe('Transmitter class', () => {
       // Power on has 4000ms delay
       expect(transmitter.activeModem.isPowered).toBe(false);
 
-      advanceSimTime(4100);
+      advanceSimTime(4100, { emitUpdate: true });
 
       expect(transmitter.activeModem.isPowered).toBe(true);
     });
@@ -687,7 +687,7 @@ describe('Transmitter class', () => {
       // Power off has 250ms delay
       expect(transmitter.activeModem.isPowered).toBe(true);
 
-      advanceSimTime(300);
+      advanceSimTime(300, { emitUpdate: true });
 
       expect(transmitter.activeModem.isPowered).toBe(false);
     });
@@ -718,7 +718,7 @@ describe('Transmitter class', () => {
 
       expect(emitSpy).not.toHaveBeenCalledWith(Events.TX_CONFIG_CHANGED, expect.any(Object));
 
-      advanceSimTime(300);
+      advanceSimTime(300, { emitUpdate: true });
 
       expect(emitSpy).toHaveBeenCalledWith(Events.TX_CONFIG_CHANGED, expect.any(Object));
 
@@ -738,7 +738,7 @@ describe('Transmitter class', () => {
         expect(transmitter.activeModem.isBooting).toBe(true);
         expect(transmitter.isModemBooting()).toBe(true);
 
-        advanceSimTime(Transmitter.BOOT_TIME_MS + 100);
+        advanceSimTime(Transmitter.BOOT_TIME_MS + 100, { emitUpdate: true });
 
         expect(transmitter.activeModem.isBooting).toBe(false);
         expect(transmitter.activeModem.isPowered).toBe(true);
@@ -769,7 +769,7 @@ describe('Transmitter class', () => {
         transmitter.handlePowerToggle(true);
         transmitter.handleTransmitToggle(true);
 
-        advanceSimTime(Transmitter.BOOT_TIME_MS + 100);
+        advanceSimTime(Transmitter.BOOT_TIME_MS + 100, { emitUpdate: true });
 
         expect(transmitter.activeModem.isPowered).toBe(true);
         expect(transmitter.activeModem.isTransmitting).toBe(false);
@@ -777,7 +777,7 @@ describe('Transmitter class', () => {
 
       it('keys the carrier once the boot has completed', () => {
         transmitter.handlePowerToggle(true);
-        advanceSimTime(Transmitter.BOOT_TIME_MS + 100);
+        advanceSimTime(Transmitter.BOOT_TIME_MS + 100, { emitUpdate: true });
 
         const accepted = transmitter.handleTransmitToggle(true);
 
@@ -799,12 +799,12 @@ describe('Transmitter class', () => {
 
       it('cancels the boot when powered off mid-boot', () => {
         transmitter.handlePowerToggle(true);
-        advanceSimTime(1000);
+        advanceSimTime(1000, { emitUpdate: true });
         transmitter.handlePowerToggle(false);
 
         expect(transmitter.activeModem.isBooting).toBe(false);
 
-        advanceSimTime(Transmitter.BOOT_TIME_MS + 100);
+        advanceSimTime(Transmitter.BOOT_TIME_MS + 100, { emitUpdate: true });
 
         expect(transmitter.activeModem.isPowered).toBe(false);
         expect(transmitter.activeModem.isBooting).toBe(false);
@@ -814,7 +814,7 @@ describe('Transmitter class', () => {
         transmitter.handlePowerToggle(true);
         transmitter.setActiveModem(2);
 
-        advanceSimTime(Transmitter.BOOT_TIME_MS + 100);
+        advanceSimTime(Transmitter.BOOT_TIME_MS + 100, { emitUpdate: true });
 
         const modem1 = transmitter.state.modems.find((m) => m.modem_number === 1)!;
         expect(modem1.isPowered).toBe(true);
@@ -823,10 +823,10 @@ describe('Transmitter class', () => {
 
       it('ignores a second power-on while already booting (no boot restart)', () => {
         transmitter.handlePowerToggle(true);
-        advanceSimTime(3000);
+        advanceSimTime(3000, { emitUpdate: true });
         transmitter.handlePowerToggle(true);
 
-        advanceSimTime(1100);
+        advanceSimTime(1100, { emitUpdate: true });
 
         expect(transmitter.activeModem.isPowered).toBe(true);
         expect(transmitter.activeModem.isBooting).toBe(false);
@@ -834,7 +834,7 @@ describe('Transmitter class', () => {
 
       it('finishes the boot when the config is applied during it (nats-r3-s03-F1)', () => {
         transmitter.handlePowerToggle(true);
-        advanceSimTime(1000);
+        advanceSimTime(1000, { emitUpdate: true });
 
         transmitter.handleFrequencyChange(1057);
         transmitter.handleModulationChange('QPSK');
@@ -844,7 +844,7 @@ describe('Transmitter class', () => {
         expect(transmitter.activeModem.ifSignal.frequency).toBe(1057e6);
         expect(transmitter.activeModem.isBooting).toBe(true);
 
-        advanceSimTime(Transmitter.BOOT_TIME_MS);
+        advanceSimTime(Transmitter.BOOT_TIME_MS, { emitUpdate: true });
 
         expect(transmitter.activeModem.isBooting).toBe(false);
         expect(transmitter.activeModem.isPowered).toBe(true);
@@ -857,7 +857,7 @@ describe('Transmitter class', () => {
         transmitter.handlePowerToggle(true);
         transmitter.sync({ modems: structuredClone(transmitter.state.modems) });
 
-        advanceSimTime(Transmitter.BOOT_TIME_MS + 100);
+        advanceSimTime(Transmitter.BOOT_TIME_MS + 100, { emitUpdate: true });
 
         expect(transmitter.activeModem.isBooting).toBe(false);
         expect(transmitter.activeModem.isPowered).toBe(true);
@@ -868,11 +868,11 @@ describe('Transmitter class', () => {
 
         expect(transmitter.getBootRemainingMs()).toBe(Transmitter.BOOT_TIME_MS);
 
-        advanceSimTime(1500);
+        advanceSimTime(1500, { emitUpdate: true });
 
         expect(transmitter.getBootRemainingMs()).toBeCloseTo(Transmitter.BOOT_TIME_MS - 1500, -2);
 
-        advanceSimTime(Transmitter.BOOT_TIME_MS);
+        advanceSimTime(Transmitter.BOOT_TIME_MS, { emitUpdate: true });
 
         expect(transmitter.getBootRemainingMs()).toBe(0);
       });
@@ -930,7 +930,7 @@ describe('Transmitter class', () => {
 
       transmitter.handleFaultReset();
 
-      advanceSimTime(300);
+      advanceSimTime(300, { emitUpdate: true });
 
       expect(transmitter.activeModem.isFaulted).toBe(false);
       expect(transmitter.activeModem.isFaultSwitchUp).toBe(false);
@@ -942,7 +942,7 @@ describe('Transmitter class', () => {
 
       transmitter.handleFaultReset();
 
-      advanceSimTime(300);
+      advanceSimTime(300, { emitUpdate: true });
 
       expect(transmitter.activeModem.isFaulted).toBe(true);
     });
@@ -955,7 +955,7 @@ describe('Transmitter class', () => {
       // Should emit immediately
       expect(emitSpy).toHaveBeenCalledWith(Events.TX_CONFIG_CHANGED, expect.any(Object));
 
-      advanceSimTime(300);
+      advanceSimTime(300, { emitUpdate: true });
 
       // Should emit again after timeout
       expect(emitSpy).toHaveBeenCalledTimes(2);
@@ -1228,18 +1228,28 @@ describe('Transmitter class', () => {
       transmitter = new Transmitter('test-root');
     });
 
-    it('should calculate correct power budget load', () => {
-      // Test the formula: powerBudgetLoad = power + 10*log10(bandwidth_MHz)
-      const calculateLoad = (transmitter as any).calculatePowerBudgetLoad_.bind(transmitter);
+    it('trips when a new configuration puts a keyed carrier over the budget', () => {
+      transmitter.handleTransmitToggle(true);
+      expect(transmitter.activeModem.isFaulted).toBe(false);
 
-      // 10 MHz at 0 dBm = 0 + 10*log10(10) = 10 dBm
-      expect(calculateLoad(10e6 as Hertz, 0 as dBm)).toBeCloseTo(10);
+      transmitter.handlePowerChange(10);
+      transmitter.applyChanges();
 
-      // 1 MHz at 0 dBm = 0 + 10*log10(1) = 0 dBm
-      expect(calculateLoad(1e6 as Hertz, 0 as dBm)).toBeCloseTo(0);
-
-      // 100 MHz at -10 dBm = -10 + 10*log10(100) = -10 + 20 = 10 dBm
-      expect(calculateLoad(100e6 as Hertz, -10 as dBm)).toBeCloseTo(10);
+      expect(transmitter.activeModem.isFaulted).toBe(true);
     });
+  });
+
+  it('drops the carrier about one second in five with an intermittent fault', () => {
+    transmitter = new Transmitter('test-root');
+    const modem = transmitter.state.modems[0];
+    modem.intermittentFault = true;
+    let off = 0;
+    for (let i = 0; i < 100; i++) {
+      advanceSimTime(100, { emitUpdate: true });
+      if (transmitter.isModemInIntermittentDropout(modem)) off++;
+    }
+    expect(off).toBeGreaterThan(15);
+    expect(off).toBeLessThan(25);
+    expect(transmitter.isModemInIntermittentDropout(transmitter.state.modems[1])).toBe(false);
   });
 });

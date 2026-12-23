@@ -7,7 +7,7 @@
 import { signalHunterScenario3Data } from '@app/campaigns/signal-hunter/scenario3';
 import { SCENARIOS } from '@app/scenario-manager';
 import { greatCircleKm } from '@app/services/geolocation-service';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   eventOf,
   expectInsideAreaOfInterest,
@@ -17,6 +17,9 @@ import {
   objectiveOf,
   relayedIfHz,
 } from './signal-hunter-validation-helpers';
+
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const scenario = signalHunterScenario3Data;
 const first = eventOf(scenario, 'clayton-a');

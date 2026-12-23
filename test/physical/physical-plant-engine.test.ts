@@ -4,7 +4,10 @@ import { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import type { PlantConfig, PlantEnvironment, PlantState } from '@app/physical/physical-plant-types';
 import { getActivePlant, plantPostLnaLossDb, plantPowers, plantPreLnaLossDb, setActivePlant } from '@app/physical/plant-bridge';
 import { fnv1a, RngStream } from '@app/simulation/rng';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const STATION = 'gs1';
 

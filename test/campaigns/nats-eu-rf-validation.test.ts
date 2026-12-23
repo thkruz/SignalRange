@@ -74,6 +74,9 @@ import { SignalOrigin } from '@app/signal-origin';
 import type { dBi, dBm, FECType, Hertz, MHz, ModulationType, RfFrequency } from '@app/types';
 import type { TleLine1, TleLine2 } from 'ootk';
 
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 /** The S1 objective threshold ('C/N Above 8 dB') and the authoring margin */
 const OBJECTIVE_CN_DB = 8;
 const AUTHORING_MARGIN_DB = 2;

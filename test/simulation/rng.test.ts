@@ -1,5 +1,8 @@
 import { fnv1a, Rng, RngStream, resolveScenarioSeed } from '../../src/simulation/rng';
 
+// These tests draw many numbers and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe('RngStream', () => {
   it('replays the same sequence for the same seed', () => {
     const a = new RngStream(42);

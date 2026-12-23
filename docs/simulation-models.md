@@ -73,6 +73,7 @@ to show how far the engine is from each reference.
 | Frame sync, frame errors | `FECSimulator.calculate` | sync = lock and PER < 0.1; uncorrectable frames = PER × frames/s (64 800-bit FECFRAMEs) | | `fec-simulator` tests | DEV-MODEM-06 |
 | IQ scatter | `IQConstellationAdapter.noiseSpreadForEsN0` | σ = 1/√(2 Es/N0) per axis, unit symbol energy | complex AWGN | `modem`: 10 dB and 0 dB | |
 | ADC | klgs `adc.ts` (drive from klgs `Demodulator`: the modem's channel after a 0-30 dB tuner IF AGC) | SNR_q = 6.02 N + 1.76 dB below a full-scale sine over fs/2 (processing gain to Rs); Bussgang clipping of a Gaussian composite; penalties as added noise | ADI MT-001 | `modem`: SQNR, numerical Bussgang integral, sweet spot | DEV-MODEM-07 |
+| Transmit modem | klgs `Modulator` | start-up 4 s, shutdown 250 ms, no key in either; output budget = carrier power + 10 log B(MHz) against 10 dBm, over it a keyed modem trips; intermittent fault about 4 s on, 1 s off | class values, not a datasheet | `transmitter` unit tests | |
 
 ## RF modules and the reference chain
 

@@ -209,7 +209,6 @@ describe('weather and telemetry collectors (#243, #246)', () => {
     expect(weather).toBeDefined();
     expect(Number.isFinite(weather!.missionStartTimeMs)).toBe(true);
     expect(weather!.anchors).toBeDefined();
-    expect(weather!.iceAccumulation).toEqual([]);
     expect(weather!.events.map((e) => e.id)).toEqual(['w-expired', 'w-pending', 'w-anchored']);
     expect(weather!.events.find((e) => e.id === 'w-anchored')).toMatchObject({ isActive: false, isAwaitingAnchor: true });
     expect(weather!.events.find((e) => e.id === 'w-pending')).toMatchObject({ startTime: 5000, isActive: false, isAwaitingAnchor: false });

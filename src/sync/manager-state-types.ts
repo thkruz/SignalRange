@@ -78,7 +78,6 @@ export type WeatherSnapshot = {
   missionStartTimeMs: number;
   anchors: AnchorsSnapshot;
   events: Array<{ id: string; startTime: number; isActive: boolean; isAwaitingAnchor: boolean }>;
-  iceAccumulation: Array<[string, number]>;
 };
 
 export type TelemetrySnapshot = {

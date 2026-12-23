@@ -23,6 +23,7 @@ import { SimClock } from '@app/simulation/sim-clock';
 import { Hertz, IfFrequency, IfSignal, RfFrequency } from '@app/types';
 import {
   type AgcMemory,
+  type AnalyzerLine,
   type BucMemory,
   type EquipmentContext,
   Gpsdo,
@@ -284,6 +285,11 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         postLnaLossDb: plantPostLnaLossDb(groundStationId),
       },
     };
+  }
+
+  /** What a spectrum analyzer on the two coupled ports sees */
+  tapLines(): { a: AnalyzerLine; b: AnalyzerLine } {
+    return this.device.tapLines();
   }
 
   /** What the receive modems on the IF output get */

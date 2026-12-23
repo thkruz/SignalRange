@@ -1,8 +1,8 @@
 import { OrbitalObserver, OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { TransponderConfig } from '@app/equipment/satellite/satellite';
-import type { TransponderPhysics } from '@app/equipment/satellite/transponder-model';
 import { SignalOrigin } from '@app/signal-origin';
 import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency } from '@app/types';
+import type { TransponderPhysics } from '@klgs/equipment';
 import type { Degrees, Kilometers, TleLine1, TleLine2 } from 'ootk';
 
 /** C-band transponder physics for the SENTRY birds (phase 19.3) */

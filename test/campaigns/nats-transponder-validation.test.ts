@@ -51,13 +51,13 @@ import { createAntenna } from '@app/equipment/antenna/antenna-factory';
 import { Receiver } from '@app/equipment/receiver/receiver';
 import { createRFFrontEnd } from '@app/equipment/rf-front-end/rf-front-end-factory';
 import type { Satellite } from '@app/equipment/satellite/satellite';
-import { combineCn0DbHz } from '@app/equipment/satellite/transponder-model';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
 import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import type { dBi, dBm, FECType, Hertz, IfFrequency, ModulationType } from '@app/types';
+import { combineCn0DbHz } from '@klgs/equipment';
 
 const TM1 = 61525;
 

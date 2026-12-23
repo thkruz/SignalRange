@@ -11,15 +11,15 @@
  */
 
 import {
-  carrierToIm3AtIboDb,
   combineCn0DbHz,
   fluxToIsoPowerDbm,
-  inputBackoffForOutputDb,
   isoPowerToFluxDbwM2,
   operateTransponder,
-  outputBackoffDb,
   type TransponderPhysics,
-} from '../../src/equipment/satellite/transponder-model';
+  transponderCarrierToIm3Db,
+  transponderInputBackoffDb,
+  transponderOutputBackoffDb,
+} from '@klgs/equipment';
 import { geoSlantRangeKm } from '../../src/simulation/geo-geometry';
 import { BOLTZMANN_DBW, expectWithinAbs, fsplDb, referenceCase } from './reference-helpers';
 
@@ -81,29 +81,29 @@ describe('textbook C-band uplink: 72 dBW from a 9 m into a GEO bent pipe at 30 d
 
 describe('TWTA transfer (Saleh, normalised to saturation)', () => {
   referenceCase('small signal: OBO = IBO - 6.02 dB (Saleh linear gain twice the saturating ratio)', undefined, () => {
-    expectWithinAbs(outputBackoffDb('twta', 30), 30 - 6.02, 0.01);
+    expectWithinAbs(transponderOutputBackoffDb('twta', 30), 30 - 6.02, 0.01);
   });
 
   referenceCase('the knee: IBO 3 dB gives OBO 0.51 dB, IBO 10 dB gives OBO 4.4 dB', undefined, () => {
     // 4x/(1+x)^2 at x = 10^-0.3 and 10^-1
-    expectWithinAbs(outputBackoffDb('twta', 3), -10 * Math.log10((4 * 10 ** -0.3) / (1 + 10 ** -0.3) ** 2), 0.005);
-    expectWithinAbs(outputBackoffDb('twta', 10), -10 * Math.log10((4 * 0.1) / 1.1 ** 2), 0.005);
+    expectWithinAbs(transponderOutputBackoffDb('twta', 3), -10 * Math.log10((4 * 10 ** -0.3) / (1 + 10 ** -0.3) ** 2), 0.005);
+    expectWithinAbs(transponderOutputBackoffDb('twta', 10), -10 * Math.log10((4 * 0.1) / 1.1 ** 2), 0.005);
   });
 
   referenceCase('overdrive folds back: 3 dB past saturation gives the same OBO as 3 dB short of it', undefined, () => {
-    expectWithinAbs(outputBackoffDb('twta', -3), outputBackoffDb('twta', 3), 0.005);
+    expectWithinAbs(transponderOutputBackoffDb('twta', -3), transponderOutputBackoffDb('twta', 3), 0.005);
   });
 
   referenceCase('inverse: the IBO for an OBO round-trips on the rising side', undefined, () => {
     for (const obo of [0.5, 2, 6, 15]) {
-      expectWithinAbs(outputBackoffDb('twta', inputBackoffForOutputDb('twta', obo)), obo, 0.01);
+      expectWithinAbs(transponderOutputBackoffDb('twta', transponderInputBackoffDb('twta', obo)), obo, 0.01);
     }
   });
 
   referenceCase('two-tone C/IM3 improves with back-off and approaches the 2 dB/dB third-order slope', undefined, () => {
-    const atIbo20 = carrierToIm3AtIboDb('twta', 20);
-    const atIbo30 = carrierToIm3AtIboDb('twta', 30);
-    expect(atIbo20).toBeGreaterThan(carrierToIm3AtIboDb('twta', 3));
+    const atIbo20 = transponderCarrierToIm3Db('twta', 20);
+    const atIbo30 = transponderCarrierToIm3Db('twta', 30);
+    expect(atIbo20).toBeGreaterThan(transponderCarrierToIm3Db('twta', 3));
     expectWithinAbs((atIbo30 - atIbo20) / 10, 2, 0.1);
   });
 });

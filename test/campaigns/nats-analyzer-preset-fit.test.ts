@@ -48,9 +48,8 @@ import { scenario21Data } from '@app/campaigns/nats/scenario21';
 import { scenario22Data } from '@app/campaigns/nats/scenario22';
 import { scenario23Data } from '@app/campaigns/nats/scenario23';
 import { scenario24Data } from '@app/campaigns/nats/scenario24';
-import { autoRbwHz, minRbwForSpanHz } from '@app/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
-import { SpectrumDataProcessor } from '@app/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
 import type { ScenarioData } from '@app/ScenarioData';
+import { autoRbwHz, minRbwForSpanHz, resolutionFilterPowerMw } from '@klgs/equipment';
 import { gaussianRbwRaisedCosineTraceDbm } from '@rftk';
 
 const SCENARIOS: ScenarioData[] = [
@@ -116,7 +115,7 @@ function displayedDbm(carrier: LedgerCarrier, rbwHz: number, freqHz: number): nu
   const sigmaShape = (0.2 * symbolRate) / 2.56;
   const sigma = Math.sqrt(sigmaRbw ** 2 + sigmaShape ** 2);
   if (isCw) {
-    return 10 * Math.log10(SpectrumDataProcessor.rbwResponse(powerMw, carrier.ifMHz * 1e6, symbolRate, sigmaRbw, sigma, freqHz));
+    return 10 * Math.log10(resolutionFilterPowerMw({ powerMw, offsetHz: freqHz - carrier.ifMHz * 1e6, symbolRateHz: symbolRate, rbwSigmaHz: sigmaRbw, sigmaHz: sigma }));
   }
 
   // A modulated carrier is drawn by the exact raised cosine through the Gaussian RBW (rftk trace)

@@ -9,9 +9,9 @@ import { SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { dBi, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
 import { linearPowerToDb } from '@app/utils/rftk-db';
+import { DEFAULT_TRANSPONDER_PHYSICS, operateTransponder, type TransponderOperatingPoint, type TransponderPhysics } from '@klgs/equipment';
 import { linearPolarizationLossWithXpdDb } from '@rftk';
 import { Degrees } from 'ootk';
-import { DEFAULT_TRANSPONDER_PHYSICS, operateTransponder, type TransponderOperatingPoint, type TransponderPhysics } from './transponder-model';
 
 /** Free-space path loss, dB (ITU-R P.525); range floored at 1 m. */
 function freeSpaceLossDb(frequencyHz: number, distanceKm: number): number {

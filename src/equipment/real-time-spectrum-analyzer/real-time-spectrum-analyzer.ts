@@ -3,7 +3,6 @@ import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { BaseEquipment } from '@app/equipment/base-equipment';
 import type { TraceMode } from '@app/equipment/real-time-spectrum-analyzer/analyzer-control/ac-trace-btn/ac-trace-btn';
-import { TapPoint } from '@app/equipment/rf-front-end/coupler-module/tap-points';
 import { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
@@ -12,64 +11,17 @@ import { Rng } from '@app/simulation/rng';
 import { dB, Hertz, IfSignal, RfSignal } from '@app/types';
 import { AnalyzerControlBox } from './analyzer-control-box';
 import { defaultSpectrumAnalyzerState } from './defaultSpectrumAnalyzerState';
-import { findPeakPlateau } from './peak-plateau';
 import './real-time-spectrum-analyzer.css';
 import { SpectralDensityPlot } from '@app/equipment/real-time-spectrum-analyzer/rtsa-screen/spectral-density-plot';
 import { WaterfallDisplay } from '@app/equipment/real-time-spectrum-analyzer/rtsa-screen/waterfall-display';
-import { analyzerNoiseFloorDbm, dbToPowerRatio, GAUSSIAN_RBW_ENBW_FACTOR, gaussianRbwNoiseBandwidthHz, powerRatioToDb } from '@rftk';
+import { type AnalyzerBandwidths, type AnalyzerLine, analyzerBandwidths, findPeakPlateau, instrumentNoiseDbm, type SpectrumDetector } from '@klgs/equipment';
+import { dbToPowerRatio, powerRatioToDb } from '@rftk';
 import { SpectrumDataProcessor } from './spectrum-data-processor';
-
-/** Noise bandwidth of a Gaussian RBW filter relative to its -3 dB width (rftk) */
-export { GAUSSIAN_RBW_ENBW_FACTOR };
 
 /** Seeded draws for this module (see simulation/rng.ts). */
 const random = (): number => Rng.stream('display:analyzer').next();
 
 type MarkerPoint = { x: number; y: number; signal: number };
-
-export type SpectrumDetector = 'sample' | 'peak' | 'average';
-
-/** Default instrument noise figure (no preamp), dB */
-export const DEFAULT_ANALYZER_NF_DB = 22;
-
-/** Auto VBW as a fraction of the RBW */
-export const AUTO_VBW_RATIO = 0.1;
-
-/**
- * Auto-coupled RBW for a span: about span / 300, rounded down to the 1-3-10
- * sequence, between 1 Hz and 10 MHz.
- */
-export function autoRbwHz(spanHz: number): number {
-  const target = Math.max(1, spanHz / 300);
-  const decade = 10 ** Math.floor(Math.log10(target));
-  const step = target / decade >= 3 ? 3 : 1;
-
-  return Math.min(10e6, Math.max(1, step * decade));
-}
-
-/**
- * Most span/RBW one acquisition may resolve. An FFT analyzer's bin count caps
- * the ratio (real-time analyzers allow roughly 10,000 to 20,000), so a manual
- * RBW narrower than span / MAX_SPAN_TO_RBW is coupled up to the narrowest RBW
- * the span allows, and the instrument flags "RBW limited". The redraw pace is
- * capped separately (MAX_TRACE_INTERVAL_MS).
- */
-export const MAX_SPAN_TO_RBW = 10_000;
-
-/** The narrowest RBW a span allows: span / MAX_SPAN_TO_RBW rounded up to the 1-3-10 sequence */
-export function minRbwForSpanHz(spanHz: number): number {
-  const target = Math.max(1, spanHz / MAX_SPAN_TO_RBW);
-  const decade = 10 ** Math.floor(Math.log10(target));
-  const ratio = target / decade;
-  let step = 10;
-  if (ratio <= 1 + 1e-9) {
-    step = 1;
-  } else if (ratio <= 3 + 1e-9) {
-    step = 3;
-  }
-
-  return Math.min(10e6, step * decade);
-}
 
 /**
  * Longest the display waits for a new trace, ms. An FFT (real-time) analyzer
@@ -449,16 +401,16 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
    * coupled up to the narrowest the span allows (see MAX_SPAN_TO_RBW)
    */
   get effectiveRbwHz(): number {
-    if (this.state.rbw === null || this.state.rbw === undefined) {
-      return autoRbwHz(this.state.span);
-    }
-
-    return Math.max(this.state.rbw, minRbwForSpanHz(this.state.span));
+    return this.bandwidths_().rbwHz;
   }
 
   /** True when a manual RBW is too narrow for the span and the instrument is using a wider one */
   get isRbwLimited(): boolean {
-    return this.state.rbw !== null && this.state.rbw !== undefined && this.state.rbw < minRbwForSpanHz(this.state.span);
+    return this.bandwidths_().isRbwLimited;
+  }
+
+  private bandwidths_(): AnalyzerBandwidths {
+    return analyzerBandwidths(this.state.span, this.state.rbw ?? null, this.state.vbw ?? null);
   }
 
   /**
@@ -526,105 +478,38 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
     this.visibleSpectralPlot?.redrawFrozen();
   }
 
-  /** The VBW in use: the set value, or RBW x AUTO_VBW_RATIO */
+  /** The VBW in use: the set value, or a tenth of the RBW */
   get effectiveVbwHz(): number {
-    return this.state.vbw ?? this.effectiveRbwHz * AUTO_VBW_RATIO;
+    return this.bandwidths_().vbwHz;
   }
 
   /** Noise bandwidth of the (Gaussian) RBW filter, Hz */
   get noiseBandwidthHz(): number {
-    return gaussianRbwNoiseBandwidthHz(this.effectiveRbwHz);
+    return this.bandwidths_().noiseBandwidthHz;
   }
 
-  getInputSignals(): (IfSignal | RfSignal)[] {
-    const coupler = this.rfFrontEnd_.couplerModule;
-    const spm = coupler.signalPathManager;
-    const enbw = this.noiseBandwidthHz as Hertz;
-    this.lastEnbwHz_ = enbw;
-
-    const signals: (IfSignal | RfSignal)[] = [];
-    const taps: TapPoint[] = [];
-    if (this.state.isUseTapA) {
-      taps.push(coupler.state.tapPointA);
-    }
-    if (this.state.isUseTapB) {
-      taps.push(coupler.state.tapPointB);
-    }
-
-    // Displayed noise (Phase 19.2, Phase 30 D7, phase 51 SA-RBW-01): the line noise at each tap
-    // (k·T·B in the RBW's noise bandwidth, with the gain up to the tap) plus the instrument's own
-    // kT0·B·F, power-summed once. The display reads line power (the coupler loss is entered as an
-    // amplitude offset), so the instrument floor, fixed at the analyzer's input connector, is raised
-    // by the same offset: DANL + |coupling| (Agilent AN 150, displayed average noise level). With both
-    // taps enabled the smaller offset is used. A weak line signal at a heavily coupled tap therefore
-    // sits under the analyzer's own floor, as on a real unit.
-    const nf = this.state.noiseFigureDb ?? DEFAULT_ANALYZER_NF_DB;
-    const couplingOffsetDb = Math.min(
-      ...[this.state.isUseTapA ? -coupler.state.couplingFactorA : Number.POSITIVE_INFINITY, this.state.isUseTapB ? -coupler.state.couplingFactorB : Number.POSITIVE_INFINITY]
-    );
-    const instrumentDbm = analyzerNoiseFloorDbm({ noiseFigureDb: Math.max(0, nf), noiseBandwidthHz: enbw }) + (Number.isFinite(couplingOffsetDb) ? couplingOffsetDb : 0);
-    let lineMw = 0;
-    for (const tapPoint of taps) {
-      signals.push(...this.getSignalsAtTapPoint(tapPoint));
-
-      const { noiseFloorNoGain } = spm.getNoiseFloorAt(tapPoint, enbw);
-      const line = noiseFloorNoGain + spm.getTotalGainTo(tapPoint);
-      if (Number.isFinite(line)) {
-        lineMw += dbToPowerRatio(line);
-      }
-    }
-    const totalMw = dbToPowerRatio(instrumentDbm) + lineMw;
-
-    // NOTE: signals are deliberately NOT clamped to the RBW. RBW sets the
-    // display resolution and noise floor, not a signal's occupied bandwidth —
-    // a 2 MHz signal viewed with a 30 kHz RBW still spans 2 MHz on screen.
-    // (The data processor convolves each signal with the RBW filter.)
-
-    this.state.noiseFloorNoGain = powerRatioToDb(totalMw);
-    this.lineNoiseDbm = lineMw > 0 ? powerRatioToDb(lineMw) : Number.NEGATIVE_INFINITY;
-    this.state.isSkipLnaGainDuringDraw = true;
-
-    return signals;
-  }
-
-  /** Line noise alone at the enabled taps (dBm in the noise bandwidth), for the notch dip */
-  lineNoiseDbm: number = Number.NEGATIVE_INFINITY;
-
-  /** True when an enabled tap is downstream of the notch filter (RX IF), so its dip is on screen */
-  get isNotchInView(): boolean {
-    const coupler = this.rfFrontEnd_.couplerModule.state;
-
-    return (this.state.isUseTapA && coupler.tapPointA === TapPoint.RX_IF) || (this.state.isUseTapB && coupler.tapPointB === TapPoint.RX_IF);
-  }
+  /** The lines on the taps in use, as of the last `getInputSignals` */
+  lines: readonly AnalyzerLine[] = [];
+  /** The instrument's own noise as displayed, dBm in the noise bandwidth */
+  instrumentNoiseDbm: number = Number.NEGATIVE_INFINITY;
 
   /**
-   * Get signals at a specific tap point in the signal chain
-   * @param tapPoint - The tap point location
-   * @returns Array of signals at that tap point
+   * Reads the taps in use: their lines, the carriers on them and the displayed noise floor (the noise on each line
+   * plus the instrument's own, added as power).
    */
-  private getSignalsAtTapPoint(tapPoint: TapPoint): (IfSignal | RfSignal)[] {
-    switch (tapPoint) {
-      case TapPoint.TX_IF:
-        return this.rfFrontEnd_.bucModule.inputSignals;
-      case TapPoint.TX_RF_POST_BUC:
-        return this.rfFrontEnd_.bucModule.outputSignals;
-      case TapPoint.TX_RF_POST_HPA:
-        // Carriers plus the amplifier's IM3 products / regrowth (Phase 19.6)
-        return [...this.rfFrontEnd_.hpaModule.outputSignals, ...this.rfFrontEnd_.hpaModule.distortionSignals];
-      case TapPoint.TX_RF_POST_OMT:
-        return [...this.rfFrontEnd_.omtModule.txSignalsOut, ...this.rfFrontEnd_.omtModule.txDistortionOut];
-      case TapPoint.RX_RF_PRE_OMT:
-        return this.rfFrontEnd_.antenna.state.rxSignalsIn;
-      case TapPoint.RX_RF_POST_OMT:
-        return this.rfFrontEnd_.omtModule.rxSignalsOut;
-      case TapPoint.RX_RF_POST_LNA:
-        return this.rfFrontEnd_.lnbModule.postLNASignals;
-      case TapPoint.RX_IF:
-        // Signal path: LNB → IF Filter → Notch Filter → AGC
-        return this.rfFrontEnd_.agcModule.outputSignals;
-      default:
-        throw new Error(`Unknown tap point: ${tapPoint}`);
-    }
+  getInputSignals(): (IfSignal | RfSignal)[] {
+    const enbwHz = this.noiseBandwidthHz;
+    this.lastEnbwHz_ = enbwHz;
+
+    const taps = this.rfFrontEnd_.tapLines();
+    this.lines = [...(this.state.isUseTapA ? [taps.a] : []), ...(this.state.isUseTapB ? [taps.b] : [])];
+    this.instrumentNoiseDbm = instrumentNoiseDbm(this.lines, enbwHz, this.state.noiseFigureDb);
+
+    const noiseDbm = [this.instrumentNoiseDbm, ...this.lines.map((line) => line.noiseDbm(enbwHz))];
+    this.state.noiseFloorNoGain = powerRatioToDb(noiseDbm.filter(Number.isFinite).reduce((sum, dbm) => sum + dbToPowerRatio(dbm), 0));
+    this.state.isSkipLnaGainDuringDraw = true;
+
+    return this.lines.flatMap((line) => line.carriers) as (IfSignal | RfSignal)[];
   }
 
   draw(): void {

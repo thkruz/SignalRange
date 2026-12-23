@@ -1,5 +1,5 @@
+import { findPeakPlateau } from '@klgs/equipment';
 import { Mock, vi } from 'vitest';
-import { findPeakPlateau } from '../../../../src/equipment/real-time-spectrum-analyzer/peak-plateau';
 import { RealTimeSpectrumAnalyzer } from '../../../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectralDensityPlot } from '../../../../src/equipment/real-time-spectrum-analyzer/rtsa-screen/spectral-density-plot';
 import { SpectrumDataProcessor } from '../../../../src/equipment/real-time-spectrum-analyzer/spectrum-data-processor';

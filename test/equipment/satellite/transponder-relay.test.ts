@@ -4,12 +4,12 @@
  */
 
 import { Satellite, type TransponderConfig } from '@app/equipment/satellite/satellite';
-import { fluxToIsoPowerDbm, outputBackoffDb } from '@app/equipment/satellite/transponder-model';
 import { SignalOrigin } from '@app/signal-origin';
 import { gasAttenuationDb } from '@app/simulation/gas-loss';
 import { geoLookAngles } from '@app/simulation/geo-geometry';
 import { SimClock } from '@app/simulation/sim-clock';
 import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency, RfSignal } from '@app/types';
+import { fluxToIsoPowerDbm, transponderOutputBackoffDb } from '@klgs/equipment';
 import type { Degrees } from 'ootk';
 
 const UPLINK_HZ = 5943e6;
@@ -70,7 +70,7 @@ describe('transponder relay (phase 19.3)', () => {
     expect(out).toHaveLength(1);
     expect(out[0].frequency).toBe(3718e6);
     expect(out[0].polarization).toBe('V');
-    expect(out[0].power - 30).toBeCloseTo(30 - outputBackoffDb('twta', 3), 1);
+    expect(out[0].power - 30).toBeCloseTo(30 - transponderOutputBackoffDb('twta', 3), 1);
     expect(out[0].upstreamCn0DbHz).toBeGreaterThan(90);
   });
 

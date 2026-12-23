@@ -1,0 +1,275 @@
+import {
+  Box3,
+  BoxGeometry,
+  DoubleSide,
+  Group,
+  HalfFloatType,
+  HemisphereLight,
+  LinearMipmapLinearFilter,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  OrthographicCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  Scene,
+  type Texture,
+  TextureLoader,
+  type WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { isMesh, loadModel } from '../scene/load-model';
+import { joinMeshes } from './join-meshes';
+import { bakedMaterial, createMaterials, type Materials, printMaterial, type RoomUniforms, roomMaterial } from './materials';
+import { ROOM_DOOR } from './room-plan';
+import { RoomUnit } from './room-unit';
+import type { UnitState } from './unit-behavior';
+
+type Vector = [number, number, number];
+interface Thing {
+  id: string;
+  at: Vector;
+  rot?: Vector;
+  tag?: string;
+  spare?: string;
+  stand?: boolean;
+}
+
+/** rooms.json, which pack-indoor.mjs in the art folder writes beside the models */
+export interface RoomsFile {
+  rack: { x: number; z: number; floor: number };
+  neighbors: { x: number; units: [id: string, u: number, color?: string][] }[];
+  units: [id: string, u: number, tag?: string][];
+  heights: Record<string, number>;
+  shelf: [id: string, x: number][];
+  things: Thing[];
+  props: Thing[];
+  mounted: Thing[];
+  states: Record<string, UnitState>;
+  models: string[];
+  prints: string[];
+  surfaces: string[];
+  textures: string[];
+  white: Record<string, number>;
+}
+
+export interface Furnished {
+  object: Group;
+  /** Equipment with lamps, screens or switches */
+  live: RoomUnit[];
+  materials: Materials;
+  /** Flat things that contact shading would draw as solid cards */
+  overlays: Object3D[];
+}
+
+/** Rack unit, meters */
+const U = 0.04445;
+const RACK_WIDTH = 0.4826;
+/** These shine or are clear, so there is no light to look up for them */
+const UNBAKED = new Set(['Lamp', 'Daylight', 'Glass', 'WarmLamp', 'SoftLamp', 'Window']);
+
+const once = <T>(make: (id: string) => Promise<T>): ((id: string) => Promise<T>) => {
+  const made = new Map<string, Promise<T>>();
+
+  return (id) => {
+    const known = made.get(id) ?? make(id);
+    made.set(id, known);
+
+    return known;
+  };
+};
+
+const turn = (o: Object3D, [x, y, z]: Vector): void => {
+  o.rotation.set(MathUtils.degToRad(x), MathUtils.degToRad(y), MathUtils.degToRad(z), 'YXZ');
+};
+
+/** Loads both rooms and puts everything where the plan says */
+export async function furnish(renderer: WebGLRenderer, base: string, uniforms: RoomUniforms): Promise<Furnished> {
+  const response = await fetch(`${base}rooms.json`);
+  if (!response.ok) throw new Error(`the plan of the rooms is missing (${response.status})`);
+  const plan = (await response.json()) as RoomsFile;
+  const materials = await createMaterials(base, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
+
+  const model = once((id) => loadModel(`${base}models/${id}.glb`));
+  const wardrobe = once(async (id): Promise<Materials> => {
+    const own = { ...materials };
+    if (plan.surfaces.includes(`${id}-light`)) {
+      const light = Object.assign(await new TextureLoader().loadAsync(`${base}surfaces/${id}-light.webp`), { flipY: false, channel: 1, anisotropy: 4 });
+      for (const [name, m] of Object.entries(materials)) if (!UNBAKED.has(name)) own[name] = bakedMaterial(m, uniforms, light, plan.white[id], m.metalness > 0 || !m.map);
+    }
+    if (plan.prints.includes(id)) own.Print = printMaterial(await new TextureLoader().loadAsync(`${base}prints/${id}.webp`), uniforms);
+
+    return own;
+  });
+  const create = async (id: string): Promise<RoomUnit> => {
+    const [m, own] = await Promise.all([model(id), wardrobe(id)]);
+
+    return new RoomUnit(id, m.clone(true), own);
+  };
+  const prop = once(async (id) => {
+    const p = await loadModel(`${base}props/${id}.glb`);
+    p.traverse((o) => {
+      if (!isMesh(o)) return;
+      o.castShadow = o.receiveShadow = true;
+      const m = o.material as MeshStandardMaterial;
+      if (m.transparent && !/glass/iu.test(m.name)) Object.assign(m, { transparent: false, alphaTest: 0.45, side: DoubleSide }); // leaves
+      roomMaterial(m, uniforms);
+    });
+
+    return p;
+  });
+
+  const pictures = standIns(renderer, create);
+  // Load side by side, then place in order
+  await Promise.all([...plan.models.map((id) => Promise.all([model(id), wardrobe(id)])), ...[...new Set(plan.props.map((t) => t.id))].map(prop)]);
+
+  const stage = new Group();
+  const units: RoomUnit[] = [];
+  const put = async (id: string, x: number, y: number, z: number, turnDeg = 0): Promise<RoomUnit> => {
+    const e = await create(id);
+    e.position.set(x, y, z);
+    e.rotation.y = MathUtils.degToRad(turnDeg);
+    stage.add(e);
+    units.push(e);
+
+    return e;
+  };
+  const name = (e: RoomUnit, tag?: string): void => {
+    e.key = tag ? `${e.name}.${tag}` : e.name;
+    if (plan.states[e.key]) e.setState(plan.states[e.key]);
+  };
+  for (const id of ['room', 'ops-room', 'ops-cables']) await put(id, 0, 0, 0);
+  const { x, z, floor } = plan.rack;
+  const heightOf = (id: string): number => plan.heights[id] ?? 1;
+  for (const [id, u, tag] of plan.units) {
+    const e = await put(id, x, floor + (u + heightOf(id) / 2) * U, z);
+    name(e, tag);
+    if (id === 'filter-shelf') for (const [f, dx] of plan.shelf) name(await put(f, x + dx, e.position.y - 0.00145, z - 0.01));
+  }
+  for (const t of plan.mounted) {
+    const e = await put(t.id, x + t.at[0], floor + t.at[1], z + t.at[2]);
+    turn(e, t.rot ?? [0, 0, 0]);
+    name(e, t.tag);
+  }
+  await put('rack-cables', x, floor, z);
+  for (const [i, rx] of [x, ...plan.neighbors.map((n) => n.x)].entries()) {
+    await put('rack', rx, floor, z);
+    const [front, back] = [z + 0.118, z - 1.008];
+    await put(i ? 'rack-door-plain' : 'rack-door', rx - 0.298, 0.045, front, i ? 0 : -112);
+    await put('rack-rear-door', rx + 0.298, 0.045, back, i ? 180 : 72);
+    (await put('rack-rear-door', rx - 0.298, 0.045, back, i ? 180 : 288)).scale.x = -1;
+  }
+  for (const n of plan.neighbors) {
+    for (const [id, u, color] of n.units) {
+      const e = await pictures.create(id, heightOf(id), color);
+      e.position.set(n.x, floor + (u + heightOf(id) / 2) * U, z);
+      stage.add(e);
+    }
+  }
+  pictures.finish();
+  for (const t of plan.props) {
+    const e = (await prop(t.id)).clone(true);
+    e.position.set(...t.at);
+    turn(e, t.rot ?? [0, 0, 0]);
+    stage.add(e);
+  }
+  for (const t of plan.things) {
+    const e = await put(t.id, ...t.at);
+    turn(e, t.rot ?? [0, 0, 0]);
+    name(e, t.tag);
+    if (t.spare) e.key = `spare:${t.spare}`;
+    e.updateMatrixWorld(true);
+    if (t.stand) e.position.y += t.at[1] - new Box3().setFromObject(e).min.y; // stands on its table
+  }
+
+  stage.updateMatrixWorld(true);
+  const still = new Set<Mesh>();
+  stage.traverse((o) => {
+    if (isMesh(o)) still.add(o);
+  });
+  for (const m of units.flatMap((u) => u.moving)) still.delete(m);
+  const joined = joinMeshes([...still], (at) => (at.x < ROOM_DOOR.x ? 'operations' : 'equipment'));
+  for (const m of still) m.removeFromParent();
+  const live = units.filter((u) => u.isLive);
+  for (const u of units) if (!u.isLive) u.removeFromParent();
+  const object = new Group();
+  object.add(...joined, ...live);
+  const overlays: Object3D[] = [];
+  object.traverse((o) => {
+    if (o.userData.isOverlay) overlays.push(o);
+  });
+
+  return { object, live, materials, overlays };
+}
+
+/** Units in the neighboring cabinets are seen only through a closed perforated door, so a box with pictures will do */
+function standIns(renderer: WebGLRenderer, create: (id: string) => Promise<RoomUnit>): { create(id: string, units: number, color?: string): Promise<Group>; finish(): void } {
+  const scene = new Scene();
+  const pmrem = new PMREMGenerator(renderer);
+  const studio = new RoomEnvironment();
+  const reflections = pmrem.fromScene(studio, 0.04);
+  scene.environment = reflections.texture;
+  scene.environmentIntensity = 0.55;
+  scene.add(new HemisphereLight('#ffffff', '#9a9a9a', 1.7));
+  const take = (height: number, side: 1 | -1): Texture => {
+    const target = new WebGLRenderTarget(512, Math.max(48, Math.round((512 * height) / RACK_WIDTH)), {
+      type: HalfFloatType,
+      samples: 4,
+      generateMipmaps: true,
+      minFilter: LinearMipmapLinearFilter,
+      anisotropy: 8,
+    });
+    const camera = new OrthographicCamera(-RACK_WIDTH / 2, RACK_WIDTH / 2, height / 2, -height / 2, 0.01, 3);
+    camera.position.z = side * 1.5;
+    if (side < 0) camera.rotation.y = Math.PI;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+
+    return target.texture;
+  };
+  const dark = new MeshStandardMaterial({ color: '#2c2f33', roughness: 0.6 });
+  const painted = once(async (color) => new MeshStandardMaterial({ color, roughness: 0.5 }));
+  const shot = once(async (key) => {
+    const [id, units] = key.split(' ');
+    const unit = await create(id);
+    const height = Number(units) * U - 0.001;
+    unit.tick(0);
+    scene.add(unit);
+    const depth = Math.max(0.02, -new Box3().setFromObject(unit).min.z);
+    const [front, rear] = ([1, -1] as const).map((side) => {
+      const map = take(height, side);
+
+      return new MeshStandardMaterial({ map, roughness: 0.55, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.05 });
+    });
+    scene.remove(unit);
+    const face = new PlaneGeometry(RACK_WIDTH - 0.002, height);
+
+    return {
+      box: new BoxGeometry(RACK_WIDTH - 0.002, height, depth).translate(0, 0, 0.004 - depth / 2),
+      faces: [
+        { geometry: face.clone().translate(0, 0, 0.0045), material: front },
+        { geometry: face.rotateY(Math.PI).translate(0, 0, 0.0035 - depth), material: rear },
+      ],
+    };
+  });
+
+  return {
+    create: async (id, units, color) => {
+      const { box, faces } = await shot(`${id} ${units}`);
+      const group = new Group();
+      group.add(new Mesh(box, color ? await painted(color) : dark));
+      if (!color) group.add(...faces.map(({ geometry, material }) => new Mesh(geometry, material)));
+      for (const o of group.children) o.castShadow = o.receiveShadow = true;
+
+      return group;
+    },
+    finish: () => {
+      reflections.dispose();
+      studio.dispose();
+      pmrem.dispose();
+    },
+  };
+}

@@ -115,6 +115,7 @@ export function groundMaterial(t: GroundTextures, { yard, ground, parking, vehic
   const [near, far] = ground.fade;
   const [tintA, tintB] = ground.tint.map((c) => `vec3(${c.map(num).join()})`);
   const mid = { x: (yard.west + yard.east) / 2, z: -(yard.south + yard.north) / 2 };
+  const shadeAt = ground.shadeAt ?? { east: mid.x, north: -mid.z };
   const half = { x: (yard.east - yard.west) / 2, z: (yard.north - yard.south) / 2 };
   // Engines drip where cars stand day after day
   const drips = vehicles.map(({ east, north, turn = 0, nose }, i) => {
@@ -194,7 +195,7 @@ export function groundMaterial(t: GroundTextures, { yard, ground, parking, vehic
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(mix(roughnessFactor,.45,oil),.62,wet*(1.-wS)),.05,wP);')
       .replace(
         '#include <aomap_fragment>',
-        `float yard=texture2D(shade,vec2(mid.x,-mid.y)/${num(SHADE)}+.5).r; if(max(abs(mid.x),abs(mid.y))>${num(SHADE / 2 - 0.2)}) yard=1.;
+        `vec2 baked=vG-vec2(${num(shadeAt.east)},${num(-shadeAt.north)}); float yard=texture2D(shade,vec2(baked.x,-baked.y)/${num(SHADE)}+.5).r; if(max(abs(baked.x),abs(baked.y))>${num(SHADE / 2 - 0.2)}) yard=1.;
         reflectedLight.indirectDiffuse*=yard; reflectedLight.directDiffuse*=mix(1.,yard,.35);`
       );
   };

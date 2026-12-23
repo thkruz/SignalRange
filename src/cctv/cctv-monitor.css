@@ -131,12 +131,16 @@
   cursor: pointer;
 }
 
-.cctv-cam.cctv-close-ups {
+.cctv-cam:is(.cctv-close-ups, .cctv-inside) {
   width: auto;
   white-space: nowrap;
-  margin-right: 8px;
   padding: 0 9px;
   font-size: 11px;
+}
+
+/* The numbered cameras stand apart from the places a person goes to */
+.cctv-cam[data-cam='0'] {
+  margin-left: 8px;
 }
 
 .cctv-cam[aria-pressed='true'] {
@@ -196,25 +200,65 @@
   font-size: 18px;
 }
 
-.cctv.is-focused .cctv-cam.cctv-close-ups {
+.cctv.is-focused .cctv-cam:is(.cctv-close-ups, .cctv-inside) {
   width: auto;
   padding: 0 16px;
   font-size: 16px;
 }
 
 /* A close-up is seen by a person who stands there, not by a camera */
-.cctv.is-close-up .cctv-osd,
-.cctv.is-close-up .cctv-screen::after {
+.cctv:is(.is-close-up, .is-inside) .cctv-osd,
+.cctv:is(.is-close-up, .is-inside) .cctv-screen::after {
   display: none;
 }
 
-.cctv.is-close-up .cctv-screen {
+.cctv:is(.is-close-up, .is-inside) .cctv-screen {
   cursor: grab;
   touch-action: none;
 }
 
-.cctv.is-close-up .cctv-screen:active {
+.cctv:is(.is-close-up, .is-inside) .cctv-screen:active {
   cursor: grabbing;
+}
+
+/* Places to stand in the rooms, along the foot of the picture */
+.cctv-spots {
+  position: absolute;
+  bottom: 3%;
+  left: 50%;
+  display: none;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.cctv.is-inside .cctv-spots {
+  display: flex;
+}
+
+.cctv.is-focused .cctv-spots .cctv-cam {
+  width: auto;
+  padding: 0 16px;
+  white-space: nowrap;
+  font-size: 16px;
+}
+
+.cctv-note {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: 90%;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 3px;
+  transform: translate(-50%, -50%);
+  background: #101213e6;
+  font: 500 clamp(12px, 1.7cqw, 20px) / 1.4 system-ui, sans-serif;
+  color: #f4f6f4;
+  pointer-events: none;
+}
+
+.cctv-note:empty {
+  display: none;
 }
 
 .cctv .immersive-leave {

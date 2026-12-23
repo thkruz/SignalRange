@@ -69,6 +69,14 @@ describe('CctvMonitor', () => {
     expect(text('.cctv-osd-camera')).toBe(site.cameras[2].label);
   });
 
+  it('offers no way inside, and stays on the camera, when it has no picture', async () => {
+    step(16);
+    await vi.waitFor(() => expect(text('.cctv-message')).toBe('NO VIDEO'));
+    expect(monitor.el.querySelector<HTMLButtonElement>('.cctv-inside')?.hidden).toBe(true);
+    await expect(monitor.goInside()).resolves.toBe(false);
+    expect(monitor.el.classList.contains('is-inside')).toBe(false);
+  });
+
   it('stops when the console drops its page', () => {
     step(16);
     monitor.el.remove();

@@ -74,7 +74,7 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
         { text: 'Equipment room', at: [29.38, 0.88, 16.51] },
       ],
     },
-    { ...TIMING, from: [-8.9, 4.2, -11.6], to: [-10.86, 4.2, -14.06], fov: 32, labels: [{ text: 'GPS antenna', at: [-10.82, 4.42, -14.02] }] },
+    { ...TIMING, from: [-10.5, 4.2, -17.4], to: [-13.58, 4.2, -15.22], fov: 32, labels: [{ text: 'GPS antenna', at: [-13.63, 4.42, -15.21] }] },
     {
       ...TRANSFORMER,
       from: [-6.2, 2, -9.4],

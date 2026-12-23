@@ -76,6 +76,8 @@ export interface CctvSite {
     far: Triple;
     /** Meters from the middle of the yard where the ground gives way to the panorama */
     fade: readonly [number, number];
+    /** Middle of the picture with the baked ground shade, where that is not the middle of the yard; meters from the first dish */
+    shadeAt?: { east: number; north: number };
     /** Wheel tracks loop round the dish at about this radius, meters */
     trackRadius: number;
   };
@@ -98,6 +100,10 @@ export interface CctvSite {
   };
   /** Meters from the cameras down to the sea; null inland */
   sea: number | null;
+  /** Where the equipment shelter stands, when it is not where the yard model puts it. `turn` as for a piece. */
+  shelter?: { east: number; north: number; turn: number };
+  /** Folder under public/cctv/ with the rooms inside the shelter; left out, the station has yard cameras only */
+  rooms?: string;
   /** Yard lamps on their poles, which light the yard after dark */
   lamps: readonly { from: Triple; to: Triple }[];
   pieces: readonly CctvPiece[];
@@ -135,7 +141,8 @@ function poleLamp(east: number, north: number, aim: readonly [number, number]): 
   return { from: [east + dx * reach, 6.98, -(north + dy * reach)], to: [east + dx * 0.55, 0, -(north + dy * 0.55)] };
 }
 
-const VERMONT_SHELTER = { east: -15, north: 14.5, turn: -0.25 };
+/** Turned so that the window of the operations room looks at the antennas, with its cable entry at the end of the trench */
+const VERMONT_SHELTER = { east: -16.4, north: 12.1, turn: 0.7 };
 const MAINE_SHELTER = { east: -12, north: 14.2, turn: -0.12 };
 
 const VERMONT: CctvSite = {
@@ -143,7 +150,7 @@ const VERMONT: CctvSite = {
   antenna: { band: 'C', diameter: 9 },
   latitude: 44.5588,
   longitude: -72.5778,
-  yard: { west: -24, east: 40, south: -24, north: 24, gateNorth: -6 },
+  yard: { west: -30, east: 40, south: -24, north: 24, gateNorth: -6 },
   fence: 'chain-link',
   ground: {
     field: 'grass',
@@ -153,6 +160,7 @@ const VERMONT: CctvSite = {
     ],
     far: [0.13, 0.15, 0.07],
     fade: [56, 95],
+    shadeAt: { east: 8, north: 0 },
     trackRadius: 11.6,
   },
   plants: {
@@ -164,6 +172,8 @@ const VERMONT: CctvSite = {
   },
   climate: { snow: { startsDay: 332, fullDay: 344, thawsDay: 88, goneDay: 105 }, cloudiness: 0.45, damp: 0 },
   sea: null,
+  shelter: VERMONT_SHELTER,
+  rooms: 'vermont/indoor/',
   lamps: [poleLamp(14, 21.5, [14, 0]), poleLamp(-21.5, -21.5, [0, 0]), poleLamp(37.8, 21.5, [28, 2]), poleLamp(38, -11.5, [28, -6]), poleLamp(6, -21.8, [8, 0])],
   pieces: [
     onBuilding('aircon', VERMONT_SHELTER, 0.35, 1.74),
@@ -199,9 +209,9 @@ const VERMONT: CctvSite = {
     { name: 'pallets', east: -10.9, north: 9.2, turn: 0.28 },
     { name: 'cone', east: 6.3, north: 4.9 },
     { name: 'cone', east: 19.2, north: 3.1 },
-    { name: 'barrel', east: -20.9, north: 10.7 },
-    { name: 'tire', east: -20.7, north: 9.4, turn: 1 },
-    { name: 'trash_can', east: -11.3, north: 12.1, turn: 2 },
+    { name: 'barrel', east: -27.6, north: 17.6 },
+    { name: 'tire', east: -26.9, north: 18.8, turn: 1 },
+    { name: 'trash_can', east: -10.6, north: 14.1, turn: 2 },
     { name: 'picnic_table', east: -17.5, north: 19.8, turn: 0.35 },
     { name: 'ladder', east: 22.4, north: 5.2, turn: 0.6 },
   ],

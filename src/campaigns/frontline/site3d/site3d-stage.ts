@@ -68,7 +68,7 @@ export class Site3dStage {
       // at a place on the picture, and the target of an overlay element (keyOf)
       (window as unknown as { __site3d?: unknown }).__site3d = {
         status: () => stage.status_,
-        walking: () => stage.isWalking() || (stage.status_ === 'ready' && stage.lookAt_ !== null),
+        walking: () => stage.isWalking() || (stage.status_ === 'ready' && stage.lookAt_ !== null && stage.onView_()),
         hit: (x: number, y: number) => stage.hit(x, y),
         seen: (x: number, y: number) => stage.scene_?.seen(x, y) ?? null,
         keyOf: targetKey,
@@ -185,6 +185,13 @@ export class Site3dStage {
 
   private front_(): StageClient | undefined {
     return this.clients_[this.clients_.length - 1];
+  }
+
+  /** False while a paper or another full screen object covers the site: the scene then waits, and looks again on return */
+  private onView_(): boolean {
+    const host = this.front_()?.host;
+
+    return host !== undefined && host.clientWidth >= 8 && host.clientHeight >= 8;
   }
 
   private seat_(): void {
@@ -320,8 +327,7 @@ export class Site3dStage {
       return;
     }
     this.frame_ = requestAnimationFrame((t) => this.tick_(t));
-    const [w, h] = [front.host.clientWidth, front.host.clientHeight];
-    if (w < 8 || h < 8 || !this.pose_) {
+    if (!this.onView_() || !this.pose_) {
       this.lastFrame_ = 0;
 
       return;
@@ -344,7 +350,7 @@ export class Site3dStage {
     }
     this.dirty_ = false;
     this.lastDraw_ = now;
-    scene.resize(w, h);
+    scene.resize(front.host.clientWidth, front.host.clientHeight);
     scene.draw(this.pose() ?? this.pose_, this.within_, now / 1000);
     if (flight) front.moved();
     this.look_(scene, front, performance.now());

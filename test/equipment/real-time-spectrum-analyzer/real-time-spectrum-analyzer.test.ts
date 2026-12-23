@@ -4,6 +4,7 @@ import { TapPoint } from '../../../src/equipment/rf-front-end/coupler-module/tap
 import { EventBus } from '../../../src/events/event-bus';
 import { Events } from '../../../src/events/events';
 import { Hertz } from '../../../src/types';
+import { tapLine } from '../../helpers/tap-lines';
 
 // Mock HTMLMediaElement.prototype.play for jsdom compatibility
 Object.defineProperty(HTMLMediaElement.prototype, 'play', {
@@ -131,6 +132,8 @@ describe('RealTimeSpectrumAnalyzer', () => {
   let mockRfFrontEnd: any;
   let parentElement: HTMLElement;
 
+  const taps = { a: tapLine(), b: tapLine() };
+
   // Create mock signal path manager
   const createMockSignalPathManager = () => ({
     getTotalRxGain: vi.fn().mockReturnValue(30),
@@ -190,7 +193,10 @@ describe('RealTimeSpectrumAnalyzer', () => {
     EventBus.getInstance().clear(Events.ANTENNA_STATE_CHANGED);
 
     // Create mock RF front end
+    taps.a = tapLine();
+    taps.b = tapLine();
     mockRfFrontEnd = {
+      tapLines: () => taps,
       state: { uuid: 'rf-front-end-uuid' },
       couplerModule: createMockCouplerModule(),
       bucModule: createMockModule(),
@@ -545,43 +551,41 @@ describe('RealTimeSpectrumAnalyzer', () => {
       specA = new RealTimeSpectrumAnalyzer('test-root', mockRfFrontEnd);
     });
 
-    it('should return empty array when no signals present', () => {
-      mockRfFrontEnd.agcModule.outputSignals = [];
+    const useTaps = (a: boolean, b: boolean) => {
+      specA.state.isUseTapA = a;
+      specA.state.isUseTapB = b;
+      return specA.getInputSignals();
+    };
 
-      const signals = specA.getInputSignals();
-
-      expect(signals).toEqual([]);
+    beforeEach(() => {
+      specA.state.rbw = 10e3;
+      specA.state.noiseFigureDb = undefined;
+      taps.a = tapLine({ carriers: [{ signalId: 'a' } as never], noiseDbm: () => -40, couplingLossDb: 30 });
+      taps.b = tapLine({ carriers: [{ signalId: 'b' } as never], noiseDbm: () => -40, couplingLossDb: 20 });
     });
 
-    it('should update noiseFloorNoGain in state', () => {
-      mockRfFrontEnd.couplerModule.signalPathManager.getNoiseFloorAt.mockReturnValue({
-        noiseFloorNoGain: -100,
-        shouldApplyGain: true,
-      });
-
-      specA.getInputSignals();
-
-      expect(specA.state.noiseFloorNoGain).toBeDefined();
+    it('reads only the taps in use', () => {
+      expect(useTaps(true, false).map((s) => s.signalId)).toEqual(['a']);
+      expect(useTaps(false, true).map((s) => s.signalId)).toEqual(['b']);
+      expect(useTaps(true, true).map((s) => s.signalId)).toEqual(['a', 'b']);
+      expect(useTaps(false, false)).toEqual([]);
+      expect(specA.lines).toEqual([]);
     });
 
-    it('should respect isUseTapA setting', () => {
-      specA.state.isUseTapA = false;
-      specA.state.isUseTapB = true;
-
-      specA.getInputSignals();
-
-      // Should only process tap B
-      expect(mockRfFrontEnd.couplerModule.signalPathManager.getNoiseFloorAt).toHaveBeenCalled();
+    it('adds the line noise of both taps as power', () => {
+      useTaps(true, false);
+      expect(specA.state.noiseFloorNoGain).toBeCloseTo(-40, 2);
+      useTaps(true, true);
+      expect(specA.state.noiseFloorNoGain).toBeCloseTo(-40 + 10 * Math.log10(2), 2);
     });
 
-    it('should respect isUseTapB setting', () => {
-      specA.state.isUseTapA = true;
-      specA.state.isUseTapB = false;
-
-      specA.getInputSignals();
-
-      // Should only process tap A
-      expect(mockRfFrontEnd.couplerModule.signalPathManager.getNoiseFloorAt).toHaveBeenCalled();
+    it("raises the instrument's own noise by the smaller coupling loss", () => {
+      // kT0 -173.98 dBm/Hz + 10 log(10 kHz x 1.0645) + NF 22 dB
+      const danl = -173.98 + 10 * Math.log10(10e3 * 1.0645) + 22;
+      useTaps(true, false);
+      expect(specA.instrumentNoiseDbm).toBeCloseTo(danl + 30, 1);
+      useTaps(true, true);
+      expect(specA.instrumentNoiseDbm).toBeCloseTo(danl + 20, 1);
     });
   });
 

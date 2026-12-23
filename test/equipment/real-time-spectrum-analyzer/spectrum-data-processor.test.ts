@@ -1,7 +1,9 @@
+import type { NotchConfig } from '@klgs/equipment';
 import { Mocked, vi } from 'vitest';
 import { RealTimeSpectrumAnalyzer, RealTimeSpectrumAnalyzerState } from '../../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectrumDataProcessor } from '../../../src/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
 import { Hertz, IfSignal } from '../../../src/types';
+import { tapLine } from '../../helpers/tap-lines';
 
 // Mock HTMLMediaElement.prototype.play for jsdom compatibility
 Object.defineProperty(HTMLMediaElement.prototype, 'play', {
@@ -13,6 +15,7 @@ describe('SpectrumDataProcessor', () => {
   let mockSpecA: Mocked<Partial<RealTimeSpectrumAnalyzer>>;
   let processor: SpectrumDataProcessor;
   const testWidth = 100;
+  let line: { carriers: IfSignal[]; noiseDbm: number; notches: NotchConfig[] };
 
   // Create minimal mock state
   const createMockState = (): Partial<RealTimeSpectrumAnalyzerState> => ({
@@ -22,41 +25,18 @@ describe('SpectrumDataProcessor', () => {
     isSkipLnaGainDuringDraw: true,
   });
 
-  // Create mock signal path manager
-  const createMockSignalPathManager = () => ({
-    getTotalRxGain: vi.fn().mockReturnValue(0),
-  });
-
-  // Create mock coupler module
-  const createMockCouplerModule = () => ({
-    signalPathManager: createMockSignalPathManager(),
-  });
-
-  // Create mock notch filter module
-  const createMockNotchFilterModule = () => ({
-    state: {
-      isPowered: false,
-      notches: [],
-    },
-  });
-
-  // Create mock RF front end
-  const createMockRfFrontEnd = () => ({
-    couplerModule: createMockCouplerModule(),
-    notchFilterModule: createMockNotchFilterModule(),
-  });
-
   beforeEach(() => {
     // Create mock spectrum analyzer
+    line = { carriers: [], noiseDbm: -100, notches: [] };
     mockSpecA = {
       state: createMockState() as RealTimeSpectrumAnalyzerState,
-      inputSignals: [],
-      rfFrontEnd_: createMockRfFrontEnd() as any,
-      // Phase 19.2: the analyzer hands the processor its RBW/VBW and the line
-      // share of the displayed noise (the rest is instrument noise)
+      get lines() {
+        const { carriers, noiseDbm, notches } = line;
+        return [tapLine({ carriers, noiseDbm: () => noiseDbm, notches })];
+      },
+      instrumentNoiseDbm: Number.NEGATIVE_INFINITY,
       effectiveRbwHz: 1e6,
       effectiveVbwHz: 1e5,
-      lineNoiseDbm: -100,
     } as any;
 
     processor = new SpectrumDataProcessor(mockSpecA as any, testWidth);
@@ -153,7 +133,7 @@ describe('SpectrumDataProcessor', () => {
     });
 
     it('should handle empty input signals', () => {
-      mockSpecA.inputSignals = [];
+      line.carriers = [];
 
       expect(() => processor.generateData()).not.toThrow();
     });
@@ -166,7 +146,7 @@ describe('SpectrumDataProcessor', () => {
         signalId: 'test-signal-1',
         origin: 1,
       };
-      mockSpecA.inputSignals = [signal];
+      line.carriers = [signal];
 
       processor.generateData();
 
@@ -190,7 +170,7 @@ describe('SpectrumDataProcessor', () => {
         signalId: 'test-signal-2',
         origin: 1,
       };
-      mockSpecA.inputSignals = [signal1, signal2];
+      line.carriers = [signal1, signal2];
 
       processor.generateData();
 
@@ -218,7 +198,7 @@ describe('SpectrumDataProcessor', () => {
         signalId: 'test-signal-1',
         origin: 1,
       };
-      mockSpecA.inputSignals = [signal];
+      line.carriers = [signal];
 
       processor.generateData();
 
@@ -275,7 +255,7 @@ describe('SpectrumDataProcessor', () => {
       const before = processor.noiseData.reduce((a, b) => a + b, 0) / processor.noiseData.length;
 
       mockSpecA.state!.noiseFloorNoGain = -70;
-      (mockSpecA as any).lineNoiseDbm = -70;
+      line.noiseDbm = -70;
       processor.generateData();
       const after = processor.noiseData.reduce((a, b) => a + b, 0) / processor.noiseData.length;
 
@@ -288,21 +268,8 @@ describe('SpectrumDataProcessor', () => {
       processor.setFrequencyRange(500e6 as Hertz, 600e6 as Hertz);
     });
 
-    it('should not apply notch when notch filter is not powered', () => {
-      mockSpecA.rfFrontEnd_!.notchFilterModule.state.isPowered = false;
-      mockSpecA.rfFrontEnd_!.notchFilterModule.state.notches = [{ enabled: true, centerFrequency: 550, bandwidth: 10, depth: 30 }];
-
-      processor.generateData();
-
-      // Values at center should be around the noise floor (not reduced by notch depth)
-      const centerIndex = Math.floor(testWidth / 2);
-      // Since notch is not powered, the value should be around noise floor, not drastically reduced
-      expect(processor.combinedData[centerIndex]).toBeGreaterThan(mockSpecA.state!.noiseFloorNoGain! - 10);
-    });
-
-    it('should apply notch when notch filter is powered and enabled', () => {
-      mockSpecA.rfFrontEnd_!.notchFilterModule.state.isPowered = true;
-      mockSpecA.rfFrontEnd_!.notchFilterModule.state.notches = [{ enabled: true, centerFrequency: 550, bandwidth: 10, depth: 30 }];
+    it('should apply notch of the line', () => {
+      line.notches = [{ enabled: true, centerFrequency: 550, bandwidth: 10, depth: 30 }];
 
       processor.generateData();
 
@@ -313,19 +280,6 @@ describe('SpectrumDataProcessor', () => {
       // The combined data at the notch should be lower than noise floor
       expect(processor.combinedData[centerIndex]).toBeLessThan(mockSpecA.state!.noiseFloorNoGain!);
     });
-
-    it('should not apply notch when notch is disabled', () => {
-      mockSpecA.rfFrontEnd_!.notchFilterModule.state.isPowered = true;
-      mockSpecA.rfFrontEnd_!.notchFilterModule.state.notches = [{ enabled: false, centerFrequency: 550, bandwidth: 10, depth: 30 }];
-
-      // Get baseline noise
-      processor.generateData();
-      const baselineAverage = processor.combinedData.reduce((a, b) => a + b, 0) / testWidth;
-
-      // All values should be around baseline (no significant dips)
-      const centerIndex = Math.floor(testWidth / 2);
-      expect(processor.combinedData[centerIndex]).toBeGreaterThan(baselineAverage - 10);
-    });
   });
 
   describe('Data integrity', () => {
@@ -335,7 +289,6 @@ describe('SpectrumDataProcessor', () => {
 
       for (let i = 0; i < testWidth; i++) {
         expect(Number.isFinite(processor.noiseData[i])).toBe(true);
-        expect(Number.isFinite(processor.signalData[i])).toBe(true);
         expect(Number.isFinite(processor.combinedData[i])).toBe(true);
       }
     });
@@ -354,8 +307,8 @@ describe('SpectrumDataProcessor', () => {
 
   describe('Modulated carrier through the RBW (exact raised cosine, rftk trace)', () => {
     const meanMw = (): Float64Array => {
-      (processor as any).computeMeanPower_();
-      return (processor as any).signalMw_ as Float64Array;
+      processor.generateData();
+      return Float64Array.from(processor.signalData, (dbm) => 10 ** (dbm / 10));
     };
     const carrier = (bandwidth: number): IfSignal => ({ frequency: 550e6 as Hertz, power: 0, bandwidth: bandwidth as Hertz, signalId: 'mod', origin: 1 });
 
@@ -363,7 +316,7 @@ describe('SpectrumDataProcessor', () => {
       // 100 kHz carrier, 20 MHz RBW: the Gaussian is flat (>0.9999) across the carrier, so the
       // centre pixel reads the full 0 dBm = 1 mW.
       (mockSpecA as any).effectiveRbwHz = 20e6;
-      mockSpecA.inputSignals = [carrier(100e3)];
+      line.carriers = [carrier(100e3)];
       processor.setFrequencyRange(545e6 as Hertz, 555e6 as Hertz);
       const centre = meanMw()[50];
       expect(10 * Math.log10(centre)).toBeCloseTo(0, 2);
@@ -374,7 +327,7 @@ describe('SpectrumDataProcessor', () => {
       // Gaussian (sigma 4.247 kHz, noise bandwidth sigma sqrt(2 pi) = 10.645 kHz) in the flat top reads
       // (1 mW / 5 MHz) x 10.645 kHz = 2.129e-3 mW = -26.72 dBm.
       (mockSpecA as any).effectiveRbwHz = 10e3;
-      mockSpecA.inputSignals = [carrier(6e6)];
+      line.carriers = [carrier(6e6)];
       processor.setFrequencyRange(545e6 as Hertz, 555e6 as Hertz);
       const centre = meanMw()[50];
       const sigmaRbw = 10e3 / (2 * Math.sqrt(2 * Math.LN2));

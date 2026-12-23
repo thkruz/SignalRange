@@ -4,7 +4,7 @@
  * grading of downlink-only worksheets.
  */
 
-import { combineCn0DbHz } from '@app/equipment/satellite/transponder-model';
+import { combineCn0DbHz } from '@klgs/equipment';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { natsEuSandboxData } from '../../src/campaigns/nats-eu/sandbox';
 import { EventBus } from '../../src/events/event-bus';

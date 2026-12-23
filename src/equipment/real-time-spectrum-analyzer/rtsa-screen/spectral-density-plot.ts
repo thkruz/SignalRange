@@ -1,10 +1,10 @@
 import type { TraceMode } from '@app/equipment/real-time-spectrum-analyzer/analyzer-control/ac-trace-btn/ac-trace-btn';
-import { findPeakPlateau, plateauAt } from '@app/equipment/real-time-spectrum-analyzer/peak-plateau';
 import { RealTimeSpectrumAnalyzer } from '@app/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectrumDataProcessor } from '@app/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
 import { Rng } from '@app/simulation/rng';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { Hertz, IfSignal, RfSignal } from '@app/types';
+import { findPeakPlateau, plateauAt } from '@klgs/equipment';
 import { RTSAScreen } from './rtsa-screen';
 
 /** The frequency axis: one label per tick, and the unit they are in (drawn once) */

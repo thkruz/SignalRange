@@ -30,7 +30,7 @@ vi.mock('@app/simulation/simulation-manager', () => ({
 }));
 
 import type { Satellite, Transponder } from '@app/equipment/satellite/satellite';
-import { operateTransponder } from '@app/equipment/satellite/transponder-model';
+import { operateTransponder } from '@klgs/equipment';
 import { SCENARIOS } from '@app/scenario-manager';
 import type { RfSignal } from '@app/types';
 

@@ -1,7 +1,7 @@
 import { Satellite, TransponderConfig } from '@app/equipment/satellite/satellite';
-import type { TransponderPhysics } from '@app/equipment/satellite/transponder-model';
 import { SignalOrigin } from '@app/signal-origin';
 import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency } from '@app/types';
+import type { TransponderPhysics } from '@klgs/equipment';
 import type { Degrees } from 'ootk';
 
 /**

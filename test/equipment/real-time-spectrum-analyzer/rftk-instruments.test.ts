@@ -7,6 +7,7 @@ import { detectorNoiseBiasDb, LOG_DETECTED_NOISE_BIAS_DB, LOG_DETECTED_NOISE_STD
 import { vi } from 'vitest';
 import { SpectrumDataProcessor } from '../../../src/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
 import { Hertz } from '../../../src/types';
+import { tapLine } from '../../helpers/tap-lines';
 
 Object.defineProperty(HTMLMediaElement.prototype, 'play', { configurable: true, value: vi.fn().mockResolvedValue(undefined) });
 
@@ -16,12 +17,11 @@ const TRUE_NOISE_DBM = -100;
 function noiseTrace(detector: 'sample' | 'peak' | 'average', binsPerPixel: number): Float32Array {
   const rbw = 1e6;
   const specA = {
-    state: { noiseFloorNoGain: TRUE_NOISE_DBM, minAmplitude: -160, maxAmplitude: -40, isSkipLnaGainDuringDraw: true, detector },
-    inputSignals: [],
-    rfFrontEnd_: { couplerModule: { signalPathManager: { getTotalRxGain: () => 0 } }, notchFilterModule: { state: { isPowered: false, notches: [] } } },
+    state: { minAmplitude: -160, detector },
+    lines: [tapLine({ noiseDbm: () => TRUE_NOISE_DBM })],
+    instrumentNoiseDbm: Number.NEGATIVE_INFINITY,
     effectiveRbwHz: rbw,
     effectiveVbwHz: rbw, // no video averaging
-    lineNoiseDbm: TRUE_NOISE_DBM,
   };
   const processor = new SpectrumDataProcessor(specA as never, WIDTH);
   processor.setFrequencyRange(0 as Hertz, (WIDTH * rbw * binsPerPixel) as Hertz);

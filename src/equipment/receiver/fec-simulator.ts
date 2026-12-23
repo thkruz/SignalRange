@@ -1,20 +1,18 @@
 import { SimClock } from '@app/simulation/sim-clock';
 /**
  * @file FEC Simulator Module
- * @description Payload decoder metrics from the coded error curves (phase 19.5).
+ * @description Payload decoder panel over the klgs frame decoder.
  *
- * The modem's MODCOD (`modcod.ts`) fixes the frame-error rate at the carrier's
- * Es/N0: PER from the DVB-S2 waterfall, decoded BER = PER x pre-FEC BER,
- * frames lost per second = PER x frames/s. Frame sync needs modem lock and a
- * PER below 0.1. The panel's concatenated-decoder view (an inner "Viterbi"
- * decoder and an outer RS(255,223)) is a teaching display of those numbers:
- * an RS block fails when more than 16 of its 255 symbols are wrong, and the
- * RS input symbol-error rate is the one whose binomial tail equals the PER.
+ * klgs decides frame sync, the error rates, the channel quality and the failed frames. The panel's
+ * concatenated-decoder view (an inner "Viterbi" decoder and an outer RS(255,223)) is a teaching display of those
+ * numbers: an RS block fails when more than 16 of its 255 symbols are wrong, and the RS input symbol-error rate is
+ * the one whose binomial tail equals the PER.
  */
 
 import { FECType, ModulationType } from '@app/types';
+import { type ChannelQuality, FrameDecoder } from '@klgs/equipment';
 import { esN0DbFromCnDb, reedSolomonCorrectableSymbols, reedSolomonSymbolErrorForBlockFailure } from '@rftk';
-import { codedPer, DEGRADED_MARGIN_DB, DVB_S2_ROLL_OFF, framesPerSecond, informationRateBps, Modcod, modcodFor, uncodedBer } from './modcod';
+import { DVB_S2_ROLL_OFF, Modcod, modcodFor } from './modcod';
 import type { IQSignalInfo } from './receiver';
 
 /**
@@ -107,12 +105,8 @@ const RS_N = 255;
 const RS_K = 223;
 const RS_T = reedSolomonCorrectableSymbols({ n: RS_N, k: RS_K });
 
-/** Frame sync holds while fewer than this fraction of frames fail */
-const FRAME_SYNC_MAX_PER = 0.1;
-/** Frame errors at or above this rate make the channel Critical (about one a second or more) */
-const CRITICAL_PER = 1e-3;
-/** Any frame errors at all (QEF is 1e-7) make the channel Degraded */
-const QEF_PER = 1e-7;
+/** The panel's words for the decoder's channel quality */
+const CHANNEL_STATUS: Record<ChannelQuality, FECMetrics['channelStatus']> = { 'no-sync': 'No Lock', critical: 'Critical', degraded: 'Degraded', good: 'Good' };
 
 /** Symbol rate assumed when the caller does not know the carrier's (2.048 Msps, the old display rate) */
 const DEFAULT_SYMBOL_RATE_HZ = 2.048e6;
@@ -131,9 +125,7 @@ export function rsSymbolErrorRateForPer(per: number): number {
 export class FECSimulator {
   // Cumulative counters (persist across updates)
   private rsCorrectedTotal_: number = 0;
-  private rsUncorrectableTotal_: number = 0;
-  /** Fractional uncorrectable blocks carried to the next sample (deterministic counting) */
-  private uncorrectableCarry_: number = 0;
+  private readonly decoder_ = new FrameDecoder();
 
   // Smoothing for display stability
   private smoothedBer_: number = 1e-12;
@@ -167,11 +159,20 @@ export class FECSimulator {
     const modcod = modcodFor(input.modulation, input.fec);
     const symbolRate = input.symbolRate_Hz ?? DEFAULT_SYMBOL_RATE_HZ;
     const esN0 = FECSimulator.esN0Of_(input);
-    const isDecoding = input.hasCarrier && input.hasLock && modcod !== null;
-
-    const per = isDecoding && modcod ? codedPer(esN0, modcod) : 1;
-    const preFecBer = input.hasCarrier ? uncodedBer(esN0, input.modulation) : 0.5;
-    const rawBer = isDecoding ? Math.max(1e-12, per * preFecBer) : 0.5;
+    const reading = this.decoder_.update(
+      {
+        modulation: input.modulation,
+        fec: input.fec,
+        esN0Db: esN0,
+        symbolRateHz: symbolRate,
+        hasCarrier: input.hasCarrier,
+        hasLock: input.hasLock,
+        isLowMargin: input.isLowMargin,
+      },
+      deltaTime
+    );
+    const { hasFrameSync: frameSyncLocked, packetErrorRate: per } = reading;
+    const rawBer = Math.max(1e-12, reading.decodedBitErrorRate);
     const rawViterbi = modcod && input.hasCarrier ? FECSimulator.viterbiMetric_(esN0, modcod) : 0.1;
 
     // On the first sample, or when the modem (re)acquires lock, seed the
@@ -183,60 +184,35 @@ export class FECSimulator {
       this.isFirstSample_ = false;
       this.smoothedBer_ = rawBer;
       this.smoothedViterbi_ = rawViterbi;
-      this.uncorrectableCarry_ = 0;
     }
 
     this.smoothBer_(rawBer, deltaTime);
     const alpha = FECSimulator.smoothingAlpha_(deltaTime);
     this.smoothedViterbi_ = alpha * rawViterbi + (1 - alpha) * this.smoothedViterbi_;
 
-    const frameSyncLocked = isDecoding && per < FRAME_SYNC_MAX_PER;
-
-    // Frame accounting: PER x frames/s, counted deterministically (whole
-    // frames, the fraction carried to the next sample)
-    const fps = modcod ? framesPerSecond(symbolRate, modcod) : 0;
-    const frames = (deltaTime / 1000) * fps;
     let rsUncorrectableBlocks = 0;
     let rsCorrectedErrors = 0;
     if (frameSyncLocked) {
-      this.uncorrectableCarry_ += per * frames;
-      const whole = Math.floor(this.uncorrectableCarry_);
-      this.uncorrectableCarry_ -= whole;
-      this.rsUncorrectableTotal_ += whole;
       // "Recent" = the expected count over the last second
-      rsUncorrectableBlocks = Math.round(per * fps);
+      rsUncorrectableBlocks = Math.round(per * reading.framesPerSecond);
       const symbolErrorRate = rsSymbolErrorRateForPer(per);
       rsCorrectedErrors = Math.min(RS_T, Math.round(RS_N * symbolErrorRate));
-      this.rsCorrectedTotal_ += Math.round(RS_N * symbolErrorRate * frames);
+      this.rsCorrectedTotal_ += Math.round(RS_N * symbolErrorRate * (deltaTime / 1000) * reading.framesPerSecond);
     }
-
-    const isLowMargin = input.isLowMargin ?? (modcod ? esN0 - modcod.thresholdEsN0Db < DEGRADED_MARGIN_DB : false);
-    let channelStatus: FECMetrics['channelStatus'];
-    if (!frameSyncLocked) {
-      channelStatus = 'No Lock';
-    } else if (per >= CRITICAL_PER || rsUncorrectableBlocks > 0) {
-      channelStatus = 'Critical';
-    } else if (per >= QEF_PER || isLowMargin) {
-      channelStatus = 'Degraded';
-    } else {
-      channelStatus = 'Good';
-    }
-
-    const dataRate = FECSimulator.formatRate_(modcod ? informationRateBps(symbolRate, modcod) : 0);
 
     // Apply overrides (fault injection) and return
     return {
       frameSyncLocked: this.overrides_.frameSyncLocked ?? frameSyncLocked,
       ber: this.overrides_.ber ?? this.smoothedBer_,
-      preFecBer,
+      preFecBer: reading.channelBitErrorRate,
       per,
       viterbiPathMetric: this.overrides_.viterbiPathMetric ?? this.smoothedViterbi_,
       rsCorrectedErrors: this.overrides_.rsCorrectedErrors ?? rsCorrectedErrors,
       rsCorrectedTotal: this.rsCorrectedTotal_,
       rsUncorrectableBlocks: this.overrides_.rsUncorrectableBlocks ?? rsUncorrectableBlocks,
-      rsUncorrectableTotal: this.rsUncorrectableTotal_,
-      channelStatus: this.overrides_.channelStatus ?? channelStatus,
-      dataRate,
+      rsUncorrectableTotal: this.decoder_.state.failedFrames,
+      channelStatus: this.overrides_.channelStatus ?? CHANNEL_STATUS[reading.quality],
+      dataRate: formatDataRate(reading.informationRateBps),
     };
   }
 
@@ -266,8 +242,7 @@ export class FECSimulator {
    */
   reset(): void {
     this.rsCorrectedTotal_ = 0;
-    this.rsUncorrectableTotal_ = 0;
-    this.uncorrectableCarry_ = 0;
+    this.decoder_.reset();
     this.smoothedBer_ = 1e-12;
     this.smoothedViterbi_ = 0.95;
     this.isFirstSample_ = true;
@@ -314,11 +289,6 @@ export class FECSimulator {
   /** EMA weight for a sample taken deltaTime_ms after the previous one. */
   private static smoothingAlpha_(deltaTime_ms: number): number {
     return 1 - Math.exp(-Math.max(0, deltaTime_ms) / FECSimulator.SMOOTHING_TAU_MS);
-  }
-
-  /** Format an information rate for display */
-  private static formatRate_(bps: number): string {
-    return formatDataRate(bps);
   }
 }
 

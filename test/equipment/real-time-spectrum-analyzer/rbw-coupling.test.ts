@@ -1,6 +1,6 @@
+import { minRbwForSpanHz, resolutionFilterPowerMw } from '@klgs/equipment';
 import { describe, expect, it } from 'vitest';
-import { MAX_TRACE_INTERVAL_MS, minRbwForSpanHz, RealTimeSpectrumAnalyzer, roundUp125 } from '../../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
-import { SpectrumDataProcessor } from '../../../src/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
+import { MAX_TRACE_INTERVAL_MS, RealTimeSpectrumAnalyzer, roundUp125 } from '../../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 
 /** The analyzer's RBW/timing getters on a bare state (no DOM, no front end) */
 function analyzerWith(state: { span: number; rbw: number | null; refreshRate?: number }): RealTimeSpectrumAnalyzer {
@@ -59,7 +59,7 @@ describe('Phase 27 AN: a CW line reads its power at any RBW', () => {
       const sigmaRbw = sigmaOf(rbw);
       const symbolRate = 10 / 1.2;
       const sigma = Math.sqrt(sigmaRbw ** 2 + ((0.2 * symbolRate) / 2.56) ** 2);
-      const peak = SpectrumDataProcessor.rbwResponse(1, 0, symbolRate, sigmaRbw, sigma, 0);
+      const peak = resolutionFilterPowerMw({ powerMw: 1, offsetHz: 0, symbolRateHz: symbolRate, rbwSigmaHz: sigmaRbw, sigmaHz: sigma });
       // (narrower RBWs draw CW carriers through the symbol-rate-0 path below)
       expect(10 * Math.log10(peak)).toBeGreaterThan(-0.5);
     }
@@ -67,8 +67,8 @@ describe('Phase 27 AN: a CW line reads its power at any RBW', () => {
 
   it('a CW carrier (symbol rate 0) draws the filter shape at full power', () => {
     const sigmaRbw = sigmaOf(30);
-    expect(SpectrumDataProcessor.rbwResponse(1, 0, 0, sigmaRbw, sigmaRbw, 0)).toBeCloseTo(1, 6);
+    expect(resolutionFilterPowerMw({ powerMw: 1, offsetHz: 0, symbolRateHz: 0, rbwSigmaHz: sigmaRbw, sigmaHz: sigmaRbw })).toBeCloseTo(1, 6);
     // -3 dB at half the RBW off the line
-    expect(10 * Math.log10(SpectrumDataProcessor.rbwResponse(1, 0, 0, sigmaRbw, sigmaRbw, 15))).toBeCloseTo(-3, 1);
+    expect(10 * Math.log10(resolutionFilterPowerMw({ powerMw: 1, offsetHz: 15, symbolRateHz: 0, rbwSigmaHz: sigmaRbw, sigmaHz: sigmaRbw }))).toBeCloseTo(-3, 1);
   });
 });

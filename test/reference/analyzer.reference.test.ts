@@ -10,11 +10,13 @@
  * deviation; Gaussian RBW filters; noise bandwidth ~1.065 x RBW).
  */
 
-import { autoRbwHz, GAUSSIAN_RBW_ENBW_FACTOR, RealTimeSpectrumAnalyzer } from '../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
+import { autoRbwHz } from '@klgs/equipment';
+import { GAUSSIAN_RBW_ENBW_FACTOR } from '@rftk';
+import { RealTimeSpectrumAnalyzer } from '../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectrumDataProcessor } from '../../src/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
-import { TapPoint } from '../../src/equipment/rf-front-end/coupler-module/tap-points';
 import { BOLTZMANN_DBM_PER_K_HZ } from '../../src/simulation/noise-model';
 import type { IfSignal } from '../../src/types';
+import { tapLine } from '../helpers/tap-lines';
 import { expectWithinAbs, referenceCase } from './reference-helpers';
 
 const WIDTH = 4000;
@@ -49,17 +51,15 @@ function fakeAnalyzer(options: FakeAnalyzerOptions = {}): RealTimeSpectrumAnalyz
     isSkipLnaGainDuringDraw: true,
   } as never;
   (analyzer as unknown as { rfFrontEnd_: unknown }).rfFrontEnd_ = {
-    couplerModule: {
-      state: { tapPointA: TapPoint.TX_IF, tapPointB: TapPoint.RX_IF, couplingFactorA: -20, couplingFactorB: options.couplingDb ?? -20 },
-      signalPathManager: {
-        getNoiseFloorAt: (_tap: TapPoint, bandwidth: number) => ({ noiseFloorNoGain: (lineDbmPerHz ?? -300) + 10 * Math.log10(bandwidth), shouldApplyGain: true }),
-        getTotalGainTo: () => 0,
-      },
-    },
-    agcModule: { outputSignals: options.signals ?? [] },
-    notchFilterModule: { state: { isPowered: false, notches: [] } },
+    tapLines: () => ({
+      a: tapLine(),
+      b: tapLine({
+        carriers: (options.signals ?? []) as never,
+        noiseDbm: (bandwidthHz) => (lineDbmPerHz ?? -300) + 10 * Math.log10(bandwidthHz),
+        couplingLossDb: -(options.couplingDb ?? -20),
+      }),
+    }),
   };
-  analyzer.lineNoiseDbm = Number.NEGATIVE_INFINITY;
   analyzer.inputSignals = analyzer.getInputSignals() as IfSignal[];
 
   return analyzer;

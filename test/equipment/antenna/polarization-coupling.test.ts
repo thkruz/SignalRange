@@ -13,13 +13,13 @@
  * at the feed angle and the satellite couples it into its H and V ports.
  */
 
+import { fluxToIsoPowerDbm } from '@klgs/equipment';
 import type { PathArrival, PathSource } from '@klgs/rf-environment';
 import { vi } from 'vitest';
 import { ANTENNA_CONFIG_KEYS } from '../../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore } from '../../../src/equipment/antenna/antenna-core';
 import { createRFFrontEnd } from '../../../src/equipment/rf-front-end/rf-front-end-factory';
 import { Satellite } from '../../../src/equipment/satellite/satellite';
-import { fluxToIsoPowerDbm } from '../../../src/equipment/satellite/transponder-model';
 import { EventBus } from '../../../src/events/event-bus';
 import { Events } from '../../../src/events/events';
 import { SignalOrigin } from '../../../src/signal-origin';

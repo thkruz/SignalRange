@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '../fixtures/test-fixtures';
-import { openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
+import { offerRealRadio, openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
 
 /**
  * A real radio behind the SDR program, exercised with a recording in place of the hardware (a USB radio cannot be
@@ -45,6 +45,7 @@ function writeRecording(): { meta: string; data: string } {
 
 test('a recording plays through the SDR program in place of the simulated station', async ({ page }) => {
   const rec = writeRecording();
+  await offerRealRadio(page);
   await openOpenBench(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
   await page.getByTestId('ham-bench-dev-laptop').dblclick();

@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures/test-fixtures';
-import { openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
+import { offerRealRadio, openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
 
 /**
  * The wideband receiver engine (Phase 51 stages 1 and 2), exercised with its built-in test signal in place of a radio (a USB
@@ -46,6 +46,7 @@ function toneWav(hz: number, seconds: number, rate: number): Buffer {
 }
 
 test('the wideband engine draws its test signal and reports continuity', async ({ page }) => {
+  await offerRealRadio(page);
   await openOpenBench(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
   await page.getByTestId('ham-bench-dev-laptop').dblclick();
@@ -244,6 +245,7 @@ test('the wideband engine draws its test signal and reports continuity', async (
 
 /** Open the bench SDR app, tune 146.00 and start the test signal; returns the handles the steps below use. */
 async function startTestSignal(page: import('@playwright/test').Page) {
+  await offerRealRadio(page);
   await openOpenBench(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
   await page.getByTestId('ham-bench-dev-laptop').dblclick();

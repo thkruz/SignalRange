@@ -44,9 +44,9 @@
       "antennaIndex": 0,
       "antennaConfig": "C_BAND_9M_VORTEK",
       "lnbLoMHz": 5150,
-      "lnbNoiseTempK": 42.97,
+      "lnbNoiseTempK": 44.09,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -40.32,
+        "noiseInDbm": -40.29,
         "filterMHz": 40,
         "settledGainDb": 10,
         "maxGainDb": 10,

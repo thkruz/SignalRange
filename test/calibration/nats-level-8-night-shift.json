@@ -20,9 +20,9 @@
       "antennaIndex": 0,
       "antennaConfig": "C_BAND_9M_VORTEK",
       "lnbLoMHz": 5250,
-      "lnbNoiseTempK": 42.97,
+      "lnbNoiseTempK": 44.09,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -40.26,
+        "noiseInDbm": -40.18,
         "filterMHz": 40,
         "settledGainDb": 10,
         "maxGainDb": 10,
@@ -35,11 +35,11 @@
           "kind": "fixed",
           "pass": null,
           "atPeak": {
-            "elevationDeg": 29.03,
+            "elevationDeg": 32,
             "frequencyMHz": 3828,
-            "gainDbi": 49.95,
-            "gOverTDbPerK": 30.4,
-            "tsysK": 81.73
+            "gainDbi": 49.96,
+            "gOverTDbPerK": 30.34,
+            "tsysK": 82.91
           },
           "carriers": [
             {
@@ -50,13 +50,13 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 5,
-              "peakCnDb": 10.2,
-              "medianCnDb": 10.2,
-              "peakEsN0Db": 9.37,
+              "peakCnDb": 9.51,
+              "medianCnDb": 9.51,
+              "peakEsN0Db": 8.89,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 4.34,
-              "peakRxIfDbm": -29,
-              "noiseIfDbm": -39.41,
+              "peakLockMarginDb": 3.86,
+              "peakRxIfDbm": -29.19,
+              "noiseIfDbm": -38.92,
               "lockedSamples": 5
             },
             {
@@ -67,13 +67,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 26.99,
-              "medianCnDb": 26.99,
-              "peakEsN0Db": 27.79,
+              "peakCnDb": 26.48,
+              "medianCnDb": 26.48,
+              "peakEsN0Db": 27.27,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -76.22,
-              "noiseIfDbm": -103.21,
+              "peakRxIfDbm": -76.24,
+              "noiseIfDbm": -102.72,
               "lockedSamples": 0
             }
           ],
@@ -81,15 +81,15 @@
           "transponders": [
             {
               "id": "TP-1",
-              "iboDb": 5.81,
-              "oboDb": 1.81,
+              "iboDb": 6.64,
+              "oboDb": 2.32,
               "carrierToImDb": null,
               "carriers": [
                 {
                   "signalId": "AURORA-7-Uplink",
-                  "eirpDbw": 23.17,
-                  "cnUpDbHz": 97.17,
-                  "upstreamCn0DbHz": 97.17
+                  "eirpDbw": 22.65,
+                  "cnUpDbHz": 96.34,
+                  "upstreamCn0DbHz": 96.34
                 }
               ]
             }
@@ -103,9 +103,9 @@
           "atPeak": {
             "elevationDeg": 35.1,
             "frequencyMHz": 4175.5,
-            "gainDbi": 50.7,
-            "gOverTDbPerK": 31.12,
-            "tsysK": 81.95
+            "gainDbi": 50.71,
+            "gOverTDbPerK": 31.06,
+            "tsysK": 83.22
           },
           "carriers": [
             {
@@ -116,13 +116,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 5,
-              "peakCnDb": 52.56,
-              "medianCnDb": 52.56,
-              "peakEsN0Db": 43.07,
+              "peakCnDb": 52.36,
+              "medianCnDb": 52.36,
+              "peakEsN0Db": 43.05,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -47.41,
-              "noiseIfDbm": -103.53,
+              "peakRxIfDbm": -47.36,
+              "noiseIfDbm": -103.05,
               "lockedSamples": 0
             }
           ],
@@ -149,14 +149,14 @@
         "hpaOutDbm": 50,
         "hpaOutW": 100,
         "hpaOutputBackoffDb": 10,
-        "hpaIm3Dbc": -43.06,
+        "hpaIm3Dbc": -43.05,
         "hpaAlcAtLimit": false,
         "hpaTempEqC": 43.61,
         "radiated": [
           {
             "signalId": "AURORA-7-Uplink",
             "rfMHz": 6053,
-            "eirpDbm": 102.88
+            "eirpDbm": 102.89
           }
         ]
       }

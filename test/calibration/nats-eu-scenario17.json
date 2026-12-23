@@ -52,11 +52,11 @@
       "antennaIndex": 0,
       "antennaConfig": "KU_BAND_4M_LEO_TRACKER",
       "lnbLoMHz": 13100,
-      "lnbNoiseTempK": 58.66,
+      "lnbNoiseTempK": 59.78,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -38.26,
+        "noiseInDbm": -37.27,
         "filterMHz": 40,
-        "settledGainDb": 8.26,
+        "settledGainDb": 7.27,
         "maxGainDb": 10,
         "railedAtMax": false
       },
@@ -73,9 +73,9 @@
           "atPeak": {
             "elevationDeg": 29.99,
             "frequencyMHz": 11711.26,
-            "gainDbi": 51.1,
-            "gOverTDbPerK": 29.5,
-            "tsysK": 122.8
+            "gainDbi": 51.11,
+            "gOverTDbPerK": 29.74,
+            "tsysK": 116.38
           },
           "carriers": [
             {
@@ -86,13 +86,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 434,
-              "peakCnDb": 26.31,
-              "medianCnDb": 22.31,
-              "peakEsN0Db": 27.1,
+              "peakCnDb": 26.71,
+              "medianCnDb": 22.78,
+              "peakEsN0Db": 27.49,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -61.58,
-              "noiseIfDbm": -80.07,
+              "peakRxIfDbm": -61.56,
+              "noiseIfDbm": -79.77,
               "lockedSamples": 0
             },
             {
@@ -103,14 +103,14 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 434,
-              "peakCnDb": 12.04,
-              "medianCnDb": 8.04,
-              "peakEsN0Db": 12.82,
+              "peakCnDb": 12.43,
+              "medianCnDb": 8.51,
+              "peakEsN0Db": 13.23,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 7.79,
-              "peakRxIfDbm": -30.28,
-              "noiseIfDbm": -34.5,
-              "lockedSamples": 404
+              "peakLockMarginDb": 8.2,
+              "peakRxIfDbm": -30.25,
+              "noiseIfDbm": -34.21,
+              "lockedSamples": 388
             }
           ],
           "adjacentCarriers": 0,
@@ -129,8 +129,8 @@
             "elevationDeg": 26.27,
             "frequencyMHz": 11703.26,
             "gainDbi": 51.1,
-            "gOverTDbPerK": 29.44,
-            "tsysK": 124.51
+            "gOverTDbPerK": 29.7,
+            "tsysK": 117.34
           },
           "carriers": [
             {
@@ -141,13 +141,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 427,
-              "peakCnDb": 25.15,
-              "medianCnDb": 21.86,
-              "peakEsN0Db": 25.94,
+              "peakCnDb": 25.58,
+              "medianCnDb": 22.3,
+              "peakEsN0Db": 26.37,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -61.66,
-              "noiseIfDbm": -81.06,
+              "peakRxIfDbm": -61.62,
+              "noiseIfDbm": -80.59,
               "lockedSamples": 0
             },
             {
@@ -158,14 +158,14 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 427,
-              "peakCnDb": 10.86,
-              "medianCnDb": 7.57,
-              "peakEsN0Db": 11.65,
+              "peakCnDb": 11.3,
+              "medianCnDb": 8.01,
+              "peakEsN0Db": 12.1,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 6.62,
-              "peakRxIfDbm": -30.36,
-              "noiseIfDbm": -35.5,
-              "lockedSamples": 389
+              "peakLockMarginDb": 7.07,
+              "peakRxIfDbm": -30.33,
+              "noiseIfDbm": -35.03,
+              "lockedSamples": 375
             }
           ],
           "adjacentCarriers": 0,
@@ -202,11 +202,11 @@
       "antennaIndex": 0,
       "antennaConfig": "KU_BAND_4M_LEO_TRACKER",
       "lnbLoMHz": 13100,
-      "lnbNoiseTempK": 58.66,
+      "lnbNoiseTempK": 59.78,
       "agcOnNoiseAlone": {
-        "noiseInDbm": -38.26,
+        "noiseInDbm": -37.27,
         "filterMHz": 40,
-        "settledGainDb": 8.26,
+        "settledGainDb": 7.27,
         "maxGainDb": 10,
         "railedAtMax": false
       },
@@ -223,9 +223,9 @@
           "atPeak": {
             "elevationDeg": 13.7,
             "frequencyMHz": 11711.21,
-            "gainDbi": 51.1,
-            "gOverTDbPerK": 29.27,
-            "tsysK": 129.41
+            "gainDbi": 51.11,
+            "gOverTDbPerK": 29.46,
+            "tsysK": 124.22
           },
           "carriers": [
             {
@@ -236,13 +236,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 351,
-              "peakCnDb": 21.35,
-              "medianCnDb": 20.24,
-              "peakEsN0Db": 22.15,
+              "peakCnDb": 21.7,
+              "medianCnDb": 20.4,
+              "peakEsN0Db": 22.5,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
-              "peakRxIfDbm": -62.02,
-              "noiseIfDbm": -80.05,
+              "peakRxIfDbm": -62.09,
+              "noiseIfDbm": -79.76,
               "lockedSamples": 0
             },
             {
@@ -253,14 +253,14 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 351,
-              "peakCnDb": 7.08,
-              "medianCnDb": 5.97,
-              "peakEsN0Db": 7.87,
+              "peakCnDb": 7.43,
+              "medianCnDb": 6.12,
+              "peakEsN0Db": 8.24,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 2.84,
-              "peakRxIfDbm": -30.71,
-              "noiseIfDbm": -34.49,
-              "lockedSamples": 313
+              "peakLockMarginDb": 3.21,
+              "peakRxIfDbm": -30.78,
+              "noiseIfDbm": -34.2,
+              "lockedSamples": 292
             }
           ],
           "adjacentCarriers": 0,
@@ -279,8 +279,8 @@
             "elevationDeg": 83.54,
             "frequencyMHz": 11703.28,
             "gainDbi": 51.1,
-            "gOverTDbPerK": 29.74,
-            "tsysK": 116
+            "gOverTDbPerK": 29.86,
+            "tsysK": 113.09
           },
           "carriers": [
             {
@@ -291,13 +291,13 @@
               "modulation": "CW",
               "fec": "null",
               "samples": 468,
-              "peakCnDb": 31.91,
-              "medianCnDb": 23.37,
-              "peakEsN0Db": 32.68,
+              "peakCnDb": 32.11,
+              "medianCnDb": 23.92,
+              "peakEsN0Db": 32.87,
               "requiredEsN0Db": null,
               "peakLockMarginDb": null,
               "peakRxIfDbm": -61.34,
-              "noiseIfDbm": -81.04,
+              "noiseIfDbm": -80.58,
               "lockedSamples": 0
             },
             {
@@ -308,14 +308,14 @@
               "modulation": "QPSK",
               "fec": "3/4",
               "samples": 468,
-              "peakCnDb": 17.63,
-              "medianCnDb": 9.09,
-              "peakEsN0Db": 18.4,
+              "peakCnDb": 17.83,
+              "medianCnDb": 9.63,
+              "peakEsN0Db": 18.61,
               "requiredEsN0Db": 5.03,
-              "peakLockMarginDb": 13.37,
-              "peakRxIfDbm": -30.05,
-              "noiseIfDbm": -35.48,
-              "lockedSamples": 433
+              "peakLockMarginDb": 13.58,
+              "peakRxIfDbm": -30.04,
+              "noiseIfDbm": -35.01,
+              "lockedSamples": 421
             }
           ],
           "adjacentCarriers": 0,

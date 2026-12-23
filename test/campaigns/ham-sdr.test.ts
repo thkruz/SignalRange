@@ -300,22 +300,23 @@ describe('Campaign 3: receiver AFC', () => {
     } as any);
   }
 
-  function mockSignalInfo(receiver: Receiver, offsetHz: number, hasCarrier = true): void {
-    vi.spyOn(receiver, 'getSignalsInBandwidth').mockReturnValue({
-      hasCarrier,
-      hasLock: hasCarrier,
-      actualModulation: 'QPSK' as ModulationType,
-      configuredModulation: 'QPSK' as ModulationType,
-      cnRatio_dB: 20,
-      frequencyOffset_Hz: offsetHz,
-      modulationMismatch: false,
-      fecMismatch: false,
-    });
+  /** Put a carrier at a frequency into the IF ahead of the receiver */
+  function tuneCarrier(receiver: Receiver, frequencyHz: number): void {
+    const carrier = { signalId: 'sat', power: -60, frequency: frequencyHz, bandwidth: 30e3, modulation: 'QPSK', fec: '1/2' };
+    receiver['rfFrontEnd_'] = {
+      agcModule: { outputSignals: [carrier], state: {} },
+      couplerModule: {
+        signalPathManager: {
+          getTotalRxGain: () => 0,
+          getNoiseFloorAt: (_tap: unknown, bandwidthHz: number) => ({ noiseFloorNoGain: -125 + 10 * Math.log10(bandwidthHz) }),
+        },
+      },
+    } as any;
   }
 
   it('slews the modem toward the carrier, rate-limited to 200 Hz per tick', () => {
     const receiver = createReceiver();
-    mockSignalInfo(receiver, 5000); // carrier 5 kHz above the VFO
+    tuneCarrier(receiver, 435.255e6); // carrier 5 kHz above the VFO
 
     receiver.update();
     expect(receiver.state.modems[0].frequency).toBeCloseTo(435.25 + 200 / 1e6, 9);
@@ -326,12 +327,12 @@ describe('Campaign 3: receiver AFC', () => {
 
   it('takes the final sub-step and holds inside the deadband', () => {
     const receiver = createReceiver();
-    mockSignalInfo(receiver, -150); // 150 Hz low: single partial step
+    tuneCarrier(receiver, 435.25e6 - 150); // 150 Hz low: single partial step
 
     receiver.update();
     expect(receiver.state.modems[0].frequency).toBeCloseTo(435.25 - 150 / 1e6, 9);
 
-    mockSignalInfo(receiver, -5); // inside the 10 Hz deadband: hold
+    tuneCarrier(receiver, 435.25e6 - 155); // 5 Hz off, inside the 10 Hz deadband: hold
     receiver.update();
     expect(receiver.state.modems[0].frequency).toBeCloseTo(435.25 - 150 / 1e6, 9);
   });
@@ -356,12 +357,12 @@ describe('Campaign 3: receiver AFC', () => {
 
   it('does nothing without a carrier or when AFC is off', () => {
     const receiver = createReceiver();
-    mockSignalInfo(receiver, 5000, false); // no carrier
+    tuneCarrier(receiver, 436e6); // none in the band
     receiver.update();
     expect(receiver.state.modems[0].frequency).toBe(435.25);
 
     receiver.handleAfcToggle(1, false);
-    mockSignalInfo(receiver, 5000, true);
+    tuneCarrier(receiver, 435.255e6);
     receiver.update();
     expect(receiver.state.modems[0].frequency).toBe(435.25);
   });

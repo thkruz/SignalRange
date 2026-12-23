@@ -99,26 +99,16 @@ export class Picker {
   /** `connectors` are the pieces of each connection by model; `door` is the sheet across the tent door */
   constructor(
     private readonly world_: THREE.Scene,
-    items: ReadonlyMap<string, THREE.Object3D>,
+    private readonly items_: ReadonlyMap<string, THREE.Object3D>,
     skip: readonly THREE.Object3D[],
     connectors: ReadonlyMap<string, ReadonlyMap<string, THREE.BufferGeometry>>,
     cords: readonly CordPiece[],
     door: readonly Vec3[] | null
   ) {
     this.skip_ = new Set(skip);
-    for (const name of items.keys()) this.number_({ item: name });
-    // Same surface as the model it was taken from: a hair closer, so that it wins; a plug wins from its cord
-    const over = (piece: Piece, geometry: THREE.BufferGeometry, by: number): void => {
-      const mesh = new THREE.Mesh(geometry, this.material_(this.number_(piece), THREE.DoubleSide));
-      Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -by, polygonOffsetUnits: -2 * by });
-      mesh.renderOrder = by;
-      mesh.userData.item = items.get(piece.item);
-      this.scene_.add(mesh);
-    };
-    for (const { item, geometry, plugs, things } of cords) over({ item, cord: { plugs, things } }, geometry, 1);
-    for (const [connector, found] of connectors) {
-      for (const [item, geometry] of found) over({ item, connector }, geometry, 2);
-    }
+    for (const name of items_.keys()) this.number_({ item: name });
+    this.setCords(cords);
+    for (const [connector, found] of connectors) this.setConnector(connector, found);
     this.door_ = door
       ? new THREE.Mesh(
           new THREE.BufferGeometry().setFromPoints([0, 1, 2, 2, 1, 3].map((i) => new THREE.Vector3(...door[i]))),
@@ -128,8 +118,36 @@ export class Picker {
     if (this.door_) this.scene_.add(this.door_);
   }
 
+  /** The pieces of one connection by model, instead of the ones it had (a plug that is out is somewhere else) */
+  setConnector(connector: string, found: ReadonlyMap<string, THREE.BufferGeometry>): void {
+    for (const mesh of this.scene_.children.filter((c) => c.userData.connector === connector)) mesh.removeFromParent();
+    for (const [item, geometry] of found) this.over_({ item, connector }, geometry, 2);
+    this.areas_.clear();
+  }
+
+  /** The cords in the shared wiring, instead of the ones there were */
+  setCords(cords: readonly CordPiece[]): void {
+    for (const mesh of this.scene_.children.filter((c) => c.userData.cord)) {
+      mesh.removeFromParent();
+      (mesh as THREE.Mesh).geometry.dispose();
+    }
+    for (const { item, geometry, plugs, things } of cords) this.over_({ item, cord: { plugs, things } }, geometry, 1);
+    this.areas_.clear();
+  }
+
+  /** Same surface as the model it was taken from: a hair closer, so that it wins; a plug wins from its cord */
+  private over_(piece: Piece, geometry: THREE.BufferGeometry, by: number): void {
+    const mesh = new THREE.Mesh(geometry, this.material_(this.number_(piece), THREE.DoubleSide));
+    Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -by, polygonOffsetUnits: -2 * by });
+    mesh.renderOrder = by;
+    Object.assign(mesh.userData, { connector: piece.connector, cord: piece.cord, item: this.items_.get(piece.item) });
+    this.scene_.add(mesh);
+  }
+
   private number_(piece: Piece): number {
-    return this.pieces_.push(piece) - 1;
+    const known = this.pieces_.findIndex((p) => p.item === piece.item && p.connector === piece.connector && p.cord?.plugs.join() === piece.cord?.plugs.join());
+
+    return known >= 0 ? known : this.pieces_.push(piece) - 1;
   }
 
   private material_(id: number, side: THREE.Side): THREE.ShaderMaterial {

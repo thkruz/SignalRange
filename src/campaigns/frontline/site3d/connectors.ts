@@ -94,11 +94,12 @@ const within = (mark: Mark, p: THREE.Vector3, more: number): boolean => {
   return mark.axes.every((a, i) => Math.abs(d.dot(a)) <= mark.half[i] + more);
 };
 
-type Triangle = [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+export type Triangle = [THREE.Vector3, THREE.Vector3, THREE.Vector3];
 
-function trianglesOf(g: THREE.BufferGeometry): Triangle[] {
+/** The triangles that are drawn */
+export function trianglesOf(g: THREE.BufferGeometry): Triangle[] {
   const p = g.getAttribute('position');
-  const count = g.index ? g.index.count : p.count;
+  const count = Math.min(g.index ? g.index.count : p.count, g.drawRange.count);
   const at = (i: number): THREE.Vector3 => new THREE.Vector3().fromBufferAttribute(p, g.index ? g.index.getX(i) : i);
 
   return Array.from({ length: Math.floor(count / 3) }, (_, i): Triangle => [at(i * 3), at(i * 3 + 1), at(i * 3 + 2)]);
@@ -212,6 +213,29 @@ function cordOf(plugs: string[], points: readonly THREE.Vector3[]): Cord {
   return { plugs, things: plugs.map((key) => CONNECTIONS[key].device) };
 }
 
+/**
+ * The cords once some plugs are out: without what left the models, and with the end that hangs now. `leads` has the
+ * plug and the cable that are drawn for each plug that is out, by model.
+ */
+export function cordsLeft(cords: readonly CordPiece[], items: ReadonlyMap<string, THREE.Object3D>, leads: ReadonlyMap<string, ReadonlyMap<string, Triangle[]>>): CordPiece[] {
+  const nameOf = (t: Triangle): string => t.map((p) => p.toArray().join()).join();
+  const there = new Map<string, Set<string>>();
+  for (const item of new Set(cords.map((c) => c.item))) {
+    const names = new Set<string>();
+    items.get(item)?.traverse((o) => {
+      if (o instanceof THREE.Mesh && !o.userData.hanging) for (const t of trianglesOf(o.geometry as THREE.BufferGeometry)) names.add(nameOf(t));
+    });
+    there.set(item, names);
+  }
+
+  return cords.map((c) => {
+    const left = trianglesOf(c.geometry).filter((t) => there.get(c.item)?.has(nameOf(t)));
+    const hanging = c.plugs.flatMap((plug) => leads.get(plug)?.get(c.item) ?? []);
+
+    return { ...c, geometry: geometryOf([...left, ...hanging]) };
+  });
+}
+
 /** The cords of each connection by model, to light them up with it */
 export function cordsByPlug(cords: readonly CordPiece[]): Map<string, Map<string, THREE.BufferGeometry>> {
   const found = new Map<string, Map<string, THREE.BufferGeometry>>();
@@ -262,7 +286,7 @@ export function connectionPieces(connection: Connection, corners: readonly Vec3[
   for (const name of new Set([connection.device, ...connection.leads])) {
     const take: Triangle[] = [];
     items.get(name)?.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) {
+      if (!(o instanceof THREE.Mesh) || o.userData.hanging) {
         return;
       }
       const material = (o.material as THREE.Material).name;

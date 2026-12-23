@@ -85,7 +85,7 @@ describe('the modeled sites', () => {
 describe('without 3D graphics', () => {
   it('stays idle so that the painted views are used', () => {
     expect(Site3dStage.supported()).toBe(false);
-    Site3dStage.getInstance().load('camp', { weather: 'clear', missing: [], crust: [], drops: [], harm: [], snow: [], net: [], dark: [] });
+    Site3dStage.getInstance().load('camp', { weather: 'clear', missing: [], crust: [], drops: [], harm: [], snow: [], net: [], dark: [], out: [] });
     expect(Site3dStage.getInstance().isLoading('camp')).toBe(false);
     expect(Site3dStage.getInstance().isReady('camp')).toBe(false);
   });
@@ -113,6 +113,7 @@ describe('siteStateOf', () => {
       getCableState: () => null,
       getWeather: () => 'clear',
       getTargetTraits: () => ({}),
+      getConnectorIds: () => [],
       getConnectorState: () => null,
       isFaultActive: () => false,
       getPartState: () => ({ lit: true }),

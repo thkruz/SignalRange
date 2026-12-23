@@ -1,6 +1,6 @@
 import { CLOSEUPS, hotspotsForView } from '@app/campaigns/frontline/site-hotspots';
 import { lookPose, viewProjection } from '@app/campaigns/frontline/site3d/camera';
-import { CONNECTIONS, connectionPieces, cordPieces } from '@app/campaigns/frontline/site3d/connectors';
+import { CONNECTIONS, connectionPieces, cordPieces, cordsLeft } from '@app/campaigns/frontline/site3d/connectors';
 import { closeupPose, type OutlinePoints, placeCloseup, placeSpots } from '@app/campaigns/frontline/site3d/overlay';
 import { type Area, areasOf, type Claim, grow } from '@app/campaigns/frontline/site3d/pick-areas';
 import { claimFor, claimOf } from '@app/campaigns/frontline/site3d/picker';
@@ -211,6 +211,15 @@ describe('the pieces of a connection', () => {
     const claims = ['skylink-router', 'router:dc', cordKey('router:dc'), cordKey('strip:router')].map(claimOf);
     expect(claimFor({ item: 'table-wiring', cord: cords[0] }, claims)).toBe(3);
     expect(claimFor({ item: 'table-wiring', cord: cords[1] }, claims)).toBe(0);
+    // Its plug comes out: the end that hangs belongs to the cord, and what left the model does not
+    const lead: [THREE.Vector3, THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(9, 0, 0), new THREE.Vector3(9, 1, 0), new THREE.Vector3(9, 0, 1)];
+    (wiring.children[0] as THREE.Mesh).geometry.setDrawRange(0, 30);
+    const out = cordsLeft(cords, new Map([['table-wiring', wiring]]), new Map([['router:dc', new Map([['table-wiring', [lead]]])]]));
+    expect(out.map((c) => [c.plugs.join(), c.geometry.getAttribute('position').count])).toEqual([
+      ['router:dc,strip:router', 33],
+      ['laptop', 72],
+      ['power-strip', 36],
+    ]);
     // From where the player stands: the thing at its end
     expect(claimFor({ item: 'table-wiring', cord: cords[0] }, [claimOf('skylink-router'), claimOf(cordKey('skylink-router'))])).toBe(2);
   });

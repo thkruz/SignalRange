@@ -12,7 +12,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { geoSlantRangeKm } from '@app/simulation/geo-geometry';
 import { noiseFigureToK, type SystemNoise, thermalNoiseDbm } from '@app/simulation/noise-model';
-import { freeSpacePathLossDb, groundPath } from '@app/simulation/rf-geometry';
+import { groundPath } from '@app/simulation/rf-geometry';
 import { RfSelector } from '@app/simulation/rf-narrowing';
 import { SimClock } from '@app/simulation/sim-clock';
 import { candidateSatellites } from '@app/simulation/sim-queries';
@@ -43,7 +43,7 @@ import {
   type StepTrack,
   usableBeaconCn,
 } from '@klgs/equipment';
-import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb, rainTiltDeg } from '@klgs/rf-environment';
+import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb } from '@klgs/rf-environment';
 import { dishMainLobeGainDbi, downconvertIfFrequencyHz, eirpDbw, gOverTDbPerK, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
@@ -965,11 +965,6 @@ export abstract class AntennaCore extends BaseEquipment {
     return this.config.polType === 'circular' ? 45 : (this.state.polarization as number);
   }
 
-  /** P.838-3 tilt for one uplink carrier; a carrier with no polarization recorded uses the feed's. */
-  private carrierRainTiltDeg_(polarization: string | null | undefined, rotation_deg: number | undefined): number {
-    return rainTiltDeg((polarization ?? null) as RfSignal['polarization'], rotation_deg ?? 0, this.feedRainTiltDeg_());
-  }
-
   /**
    * Rain attenuation at the middle of this antenna's receive band and its current elevation (for alarms and
    * displays). Phase 51 FUND-FREQ-01: was a band-letter table (V at 40 GHz, Ka at 20 GHz) that ignored what the
@@ -1236,10 +1231,9 @@ export abstract class AntennaCore extends BaseEquipment {
             Math.abs((sig.rotation ?? 0) - this.state.polarization) as Degrees
           );
 
-      // Frequency-dependent feed loss + ice accumulation on feed horn + rain
-      // on the uplink path (Ku/Ka uplinks fade harder than the downlink)
-      const feedLoss =
-        this.feedLossAt_(f_Hz) + this.state.iceAccumulation_dB + this.rainAttenuation_dB(f_Hz, this.state.elevation, this.carrierRainTiltDeg_(sig.polarization, sig.rotation));
+      // Frequency-dependent feed loss + ice accumulation on feed horn. Rain is on the path to each satellite
+      // (updateTxSignals_), not here
+      const feedLoss = this.feedLossAt_(f_Hz) + this.state.iceAccumulation_dB;
 
       // Antenna gain with Ruze + blockage
       const antennaGain = this.antennaGain_dBi(sig.frequency);
@@ -1832,10 +1826,10 @@ export abstract class AntennaCore extends BaseEquipment {
    * Radiate this antenna's uplinks into every satellite that can hear them
    * (phase 19.3: one physical path for every antenna). What a satellite
    * receives is the power an isotropic antenna there would collect:
-   * EIRP − FSPL over the slant range − gaseous loss on the path − the
-   * pattern's off-axis drop toward it (rain on the uplink is already in
-   * `txSignalsOut`), at the frequency the satellite sees (uplink Doppler for
-   * a moving satellite). The transponder (`transponder-model.ts`) turns that
+   * EIRP minus FSPL, gas and rain on that satellite's own path and the
+   * pattern's off-axis drop toward it, at the frequency the satellite sees
+   * (uplink Doppler for a moving satellite), all from the site's path
+   * environment. The transponder (`transponder-model.ts`) turns that
    * into flux against its SFD. Dishes radiate through the whole pattern, so a
    * neighbour in the sidelobes picks up the uplink at its real level (it was
    * main-lobe only while the uplink had no path loss, DEV-XPDR-01); wire
@@ -1869,9 +1863,11 @@ export abstract class AntennaCore extends BaseEquipment {
       const view = this.satView_(sat);
       const offAxis_deg = this.effectiveOffAxisDeg_(view.az, view.el);
       const canHear = view.el > 0 && (!isWire || offAxis_deg <= beamwidth);
+      const rangeKm = slantRangeKm(view);
       const prevIds = fedIds.get(sat.noradId);
 
-      if (!canHear || txSignals.length === 0) {
+      // A satellite whose propagation failed has no range, so no path
+      if (!canHear || txSignals.length === 0 || !(rangeKm > 0)) {
         if (prevIds) {
           sat.rxSignal = sat.rxSignal.filter((s) => !prevIds.has(s));
           fedIds.delete(sat.noradId);
@@ -1884,28 +1880,24 @@ export abstract class AntennaCore extends BaseEquipment {
       // id (a handover partner) is its own arrival (phase 27)
       sat.rxSignal = prevIds ? sat.rxSignal.filter((s) => !prevIds.has(s)) : sat.rxSignal;
       const pushedIds = new Set<RfSignal>();
-      const rangeKm = slantRangeKm(view);
-      const pathEl_deg = Math.max(1, view.el as number);
-
-      for (const sig of txSignals) {
-        const f_Hz = sig.frequency as number;
-        const fspl = this.calculateFreeSpacePathLoss_(f_Hz, rangeKm);
-        const atmosphericLoss = this.calculateAtmosphericLoss_(f_Hz, pathEl_deg);
+      const radiated = this.siteEnvironment_().uplink(txSignals, {
+        id: `${sat.noradId}`,
+        direction: { azDeg: view.az, elDeg: view.el },
+        rangeKm,
+        dopplerFactor: view.dopplerFactor,
+        // The feed angle is in this station's frame; the satellite's ports are
+        // at its reference skew, so shift by the station's skew difference
+        rotationShiftDeg: (view.rotation as number) - (sat.rotation as number),
         // txSignalsOut already includes boresight gain; charge only the
         // off-axis drop (capped at front-to-back for wire antennas)
-        const offAxisDrop = this.antennaGain_dBi(sig.frequency) - this.patternGain_dBi_(offAxis_deg, f_Hz);
+        pointingLossDb: (f_Hz) => this.antennaGain_dBi(f_Hz as RfFrequency) - this.patternGain_dBi_(offAxis_deg, f_Hz),
+      }) as RfSignal[];
 
+      for (const sig of radiated) {
         const arrival: RfSignal = {
           ...sig,
-          frequency: (f_Hz * view.dopplerFactor) as RfFrequency,
-          power: (sig.power - fspl - atmosphericLoss - offAxisDrop) as dBm,
           polarization: isWire && this.config.polType === 'circular' ? (this.state.circularHandedness ?? sig.polarization) : sig.polarization,
           origin: SignalOrigin.ANTENNA_TX,
-          // The feed angle is in this station's frame; the satellite's ports are
-          // at its reference skew, so shift by the station's skew difference
-          ...(sig.rotation !== undefined && Number.isFinite(view.rotation as number)
-            ? { rotation: ((sig.rotation as number) - ((view.rotation as number) - (sat.rotation as number))) as Degrees }
-            : {}),
         };
         sat.rxSignal.push(arrival);
         pushedIds.add(arrival);
@@ -1922,17 +1914,6 @@ export abstract class AntennaCore extends BaseEquipment {
   // ========================================================================
   // RF PHYSICS CALCULATIONS
   // ========================================================================
-
-  /**
-   * Calculate Free-Space Path Loss (FSPL) in dB
-   * FSPL = 20*log10(d) + 20*log10(f) + 20*log10(4π/c)
-   * where d = distance (m), f = frequency (Hz), c = speed of light (m/s)
-   *
-   * Simplified: FSPL (dB) = 32.45 + 20*log10(d_km) + 20*log10(f_MHz)
-   */
-  private calculateFreeSpacePathLoss_(frequencyHz: number, distanceKm: number): number {
-    return freeSpacePathLossDb(frequencyHz, distanceKm);
-  }
 
   /**
    * Clear-sky gaseous attenuation in dB: ITU-R P.676-13 Annex 1 slant path from the ground station's height above

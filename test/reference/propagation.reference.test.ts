@@ -5,6 +5,7 @@
  * and the ITU software validation examples (`data/README.md`).
  */
 
+import type { PathEnvironment } from '@klgs/rf-environment';
 import { vi } from 'vitest';
 import { slantPathGasAttenuationP676Annex1, specificRainAttenuationP838 } from '../../lib/rftk/src';
 import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-keys';
@@ -38,7 +39,9 @@ class ReferenceAntenna extends AntennaCore {
   }
 
   fspl(frequencyHz: number, distanceKm: number): number {
-    return (this as unknown as { calculateFreeSpacePathLoss_: (f: number, d: number) => number }).calculateFreeSpacePathLoss_(frequencyHz, distanceKm);
+    const path = { id: '', kind: 'surface' as const, direction: { azDeg: 0, elDeg: 0 }, rangeKm: distanceKm, dopplerFactor: 1 };
+
+    return (this as unknown as { environment_: PathEnvironment }).environment_.pathLoss(path, frequencyHz).freeSpaceDb;
   }
 
   gas(frequencyHz: number, elevationDeg: number): number {

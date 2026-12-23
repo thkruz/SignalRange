@@ -65,7 +65,9 @@ class TestableAntennaCore extends AntennaCore {
 
   // Expose protected/private methods for testing
   public testCalculateFreeSpacePathLoss(frequencyHz: number, distanceKm: number): number {
-    return (this as any).calculateFreeSpacePathLoss_(frequencyHz, distanceKm);
+    const path = { id: '', kind: 'surface' as const, direction: { azDeg: 0, elDeg: 0 }, rangeKm: distanceKm, dopplerFactor: 1 };
+
+    return (this as any).environment_.pathLoss(path, frequencyHz).freeSpaceDb;
   }
 
   public testCalculateAtmosphericLoss(frequencyHz: number, elevationAngleDeg: number): number {

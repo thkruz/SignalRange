@@ -9,6 +9,18 @@ import { SignalOrigin } from '@app/signal-origin';
 import type { dB, dBi, dBm, FECType, Hertz, IfFrequency, MHz, ModulationType } from '@app/types';
 import type { Degrees } from 'ootk';
 
+/**
+ * Drive into the 1 kW TWTA at both stations. The converter saturates at +30.2 dBm and the amplifier input (J1) takes
+ * +15 dBm, ahead of its own attenuator, so a fixed 20 dB pad sits at J1. The amplifier has the 20 dB back as gain (80 dB
+ * small-signal), so output, back-off and level control are those of a 60 dB amplifier without the pad.
+ */
+const HPA_INPUT_PAD_DB = 20;
+const HPA_INPUT_LIMIT_DBM = 15;
+const HPA_DRIVE = {
+  smallSignalGain: (60 + HPA_INPUT_PAD_DB) as dB,
+  ratedInputDbm: -HPA_INPUT_PAD_DB as dBm, // 0 dBm at the converter
+};
+
 export const vermontGroundStation = {
   id: 'VT-01',
   name: 'Vermont Ground Station',
@@ -38,6 +50,8 @@ export const vermontGroundStation = {
   ],
   rfFrontEnds: [
     {
+      cables: { bucToHpa: HPA_INPUT_PAD_DB },
+      hpaInputLimitDbm: HPA_INPUT_LIMIT_DBM,
       omt: {
         isPowered: true,
         txPolarization: 'H',
@@ -87,7 +101,8 @@ export const vermontGroundStation = {
         isHpaEnabled: true,
         isHpaSwitchEnabled: true,
         noiseFloor: -140,
-        gain: 44 as dB,
+        gain: 54 as dB, // 50 dBm out less -4 dBm in
+        ...HPA_DRIVE,
       },
       filter: {
         isPowered: true,
@@ -254,6 +269,8 @@ export const maineGroundStation = {
   antennas: [ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK],
   rfFrontEnds: [
     {
+      cables: { bucToHpa: HPA_INPUT_PAD_DB },
+      hpaInputLimitDbm: HPA_INPUT_LIMIT_DBM,
       omt: {
         isPowered: true,
         txPolarization: 'H',
@@ -300,6 +317,7 @@ export const maineGroundStation = {
         isHpaSwitchEnabled: false,
         noiseFloor: -140,
         gain: 44 as dB,
+        ...HPA_DRIVE,
       },
       filter: {
         isPowered: true,

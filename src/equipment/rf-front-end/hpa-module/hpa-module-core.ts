@@ -8,6 +8,9 @@ export type HPAState = HpaState;
 /** 1 W is 30 dBm */
 const DBM_PER_DBW = 30;
 
+/** Keeps a drive set exactly on the limit from raising the alarm */
+const INPUT_LIMIT_MARGIN_DB = 0.05;
+
 /** High power amplifier. The klgs Hpa does gain, compression, distortion, ALC and heating. */
 export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
   /** Knob travel */
@@ -60,10 +63,24 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
   }
 
   getAlarms(): string[] {
-    return this.device_
+    const alarms = this.device_
       .conditions()
       .map(alarmText)
       .filter((text) => text !== null);
+    const limitDbm = this.rfFrontEnd_.hpaInputLimitDbm;
+    if (this.isInputOverdriven) {
+      alarms.push(`HPA input overdrive (${this.state.inputPower?.toFixed(1)} dBm, limit ${limitDbm?.toFixed(1)} dBm)`);
+    }
+
+    return alarms;
+  }
+
+  /** More drive at the input connector than it is rated for, whether or not the output is enabled */
+  get isInputOverdriven(): boolean {
+    const limitDbm = this.rfFrontEnd_.hpaInputLimitDbm;
+    const { isPowered, inputPower } = this.state;
+
+    return isPowered && limitDbm !== null && inputPower !== undefined && inputPower > limitDbm + INPUT_LIMIT_MARGIN_DB;
   }
 
   get isLocal(): boolean {

@@ -16,9 +16,9 @@ import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys'
 import { AntennaCore, type AntennaState, type TrackingMode } from '@app/equipment/antenna/antenna-core';
 import type { AntennaConfigId } from '@app/equipment/antenna/antenna-registry';
 import type { Satellite } from '@app/equipment/satellite/satellite';
-import { noiseFigureToK } from '@app/simulation/noise-model';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import type { Hertz, RfSignal } from '@app/types';
+import { noiseFigureToK, patternGainDbi } from '@klgs/equipment';
 import type { PathEnvironment } from '@klgs/rf-environment';
 import { dishMainLobeGainDbi, phasedArrayScanLossDb, phasedArrayScannedBeamwidthDeg } from '@rftk';
 import type { Degrees } from 'ootk';
@@ -204,6 +204,11 @@ export class PhasedArrayCore extends AntennaCore {
         : peak - 12 * (theta_deg / bw) ** 2;
 
     return Math.min(peak, Math.max(mainLobe, peak + this.arrayConfig_.sidelobeFloor_dBc));
+  }
+
+  /** The flat sidelobe floor is a mask, with more power than a panel can have. The ground noise takes a dish of the panel's size, pointed at broadside */
+  protected override groundNoiseGain_dBi_(theta_deg: number, f_Hz: number): number {
+    return patternGainDbi(this.dishConfig_, theta_deg, f_Hz);
   }
 
   /**

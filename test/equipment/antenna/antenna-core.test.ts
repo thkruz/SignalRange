@@ -1,10 +1,9 @@
-import { shortestPathAzimuth } from '@klgs/equipment';
+import { lossNoiseAtOutputK, shortestPathAzimuth } from '@klgs/equipment';
 import { Degrees } from 'ootk';
 import { vi } from 'vitest';
 import { ANTENNA_CONFIG_KEYS } from '../../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore, AntennaState } from '../../../src/equipment/antenna/antenna-core';
 import { setActivePlant } from '../../../src/physical/plant-bridge';
-import { lossNoiseAtOutputK } from '../../../src/simulation/noise-model';
 import { FIXED_STEP_MS, SimClock } from '../../../src/simulation/sim-clock';
 import { Hertz } from '../../../src/types';
 import { advanceSimTime } from '../../helpers/sim-time';
@@ -77,7 +76,7 @@ class TestableAntennaCore extends AntennaCore {
   }
 
   public testCalculateEirp(txPowerDbm: number, frequencyHz: number): number {
-    return (this as any).calculateEirp_(txPowerDbm, frequencyHz);
+    return (this as any).rfAntenna_().eirpDbw(txPowerDbm, frequencyHz);
   }
 
   public testPolMismatchLoss(signalPol: 'H' | 'V' | 'RHCP' | 'LHCP', rxPol: 'linear' | 'circular', polarizationMismatch: Degrees): number {
@@ -112,7 +111,7 @@ class TestableAntennaCore extends AntennaCore {
   }
 
   public testSystemTempK(frequency: Hertz, elevation: Degrees): number {
-    return (this as any).systemTempK_(frequency, elevation);
+    return this.systemNoise(frequency, elevation).systemK;
   }
 
   public testCurrentDePointing(wind_mps = 0): number {
@@ -1865,7 +1864,17 @@ describe('AntennaCore', () => {
     });
   });
 
-  describe('systemTempK_', () => {
+  describe('system noise temperature', () => {
+    it('follows a change of the antenna config, ground noise included', () => {
+      const other = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.KU_BAND_9M_LIMIT);
+      const noiseAt = (a: TestableAntennaCore) => a.systemNoise(12e9, 10, false).systemK;
+      const swapped = new TestableAntennaCore(ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK);
+      noiseAt(swapped);
+      swapped.configId = ANTENNA_CONFIG_KEYS.KU_BAND_9M_LIMIT;
+
+      expect(noiseAt(swapped)).toBe(noiseAt(other));
+    });
+
     it('should return reasonable system temperature', () => {
       const temp = antenna.testSystemTempK(4e9 as Hertz, 45 as Degrees);
 
@@ -2699,7 +2708,7 @@ describe('AntennaCore', () => {
     });
   });
 
-  describe('gOverT_dB_perK_', () => {
+  describe('gOverTDbPerK', () => {
     it('should calculate G/T correctly', () => {
       const gain = antenna.antennaGain_dBi(4e9 as Hertz);
       const sysTemp = antenna.testSystemTempK(4e9 as Hertz, 45 as Degrees);

@@ -23,8 +23,8 @@
 
 import { ScenarioManager } from '@app/scenario-manager';
 import type { LinkBudgetSnapshot } from '@app/sync/manager-state-types';
+import { T_MR_K } from '@klgs/equipment';
 import { BOLTZMANN_DBW_PER_K_HZ, BOLTZMANN_J_PER_K, combineCarrierToNoiseDb, powerRatioToDb, skyNoiseTemperatureK, thermalNoisePowerW, wattsToDbm } from '@rftk';
-import { T_MR_K } from '../simulation/noise-model';
 import { annualRainLossDb, type RainClimatePath } from '../simulation/rain-loss';
 
 /** settings.linkBudget */

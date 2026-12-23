@@ -5,12 +5,12 @@
  * (one pattern term, true great-circle off-axis angle).
  */
 
+import { clearSkyNoiseK, lossNoiseAtOutputK, skyWithRainK } from '@klgs/equipment';
 import type { PathArrival, PathSource } from '@klgs/rf-environment';
 import { vi } from 'vitest';
 import { slantPathGasAttenuationP676Annex1 } from '../../lib/rftk/src';
 import { ANTENNA_CONFIG_KEYS } from '../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore } from '../../src/equipment/antenna/antenna-core';
-import { clearSkyNoiseK, lossNoiseAtOutputK, skyWithRainK } from '../../src/simulation/noise-model';
 import type { RfSignal } from '../../src/types';
 import { CPI_9M_C_LINEAR, type DishAnchor, PRODELIN_1244_KU, S580_ENVELOPE_POINTS } from './anchors';
 import { expectWithinAbs, expectWithinRel, loadP676LinesOrNull, referenceCase } from './reference-helpers';
@@ -31,7 +31,7 @@ type Internals = {
   feedLossAt_: (f: number) => number;
   beamwidth3dB_deg_: (f: number) => number;
   patternGain_dBi_: (theta: number, f: number) => number;
-  gOverT_dB_perK_: (f: number, el: number) => number;
+  gOverTDbPerK: (f: number, el: number) => number;
   systemNoise: (f: number, el: number) => { antennaAtLnaK: number; systemK: number };
   pathArrivals_: (sources: PathSource[]) => PathArrival[];
   receive_: (arrival: PathArrival) => RfSignal;
@@ -109,7 +109,7 @@ describe('dish configs against datasheet anchors', () => {
     // engine's own LNA: G - 10 log(T_ant + T_LNA)
     referenceCase(`${key} G/T at 20 deg within 1 dB of the datasheet gain and antenna temperature`, undefined, () => {
       const reference = anchor.rxGainDbi - 10 * Math.log10(anchor.antennaNoiseK[20] + lnaK(antenna));
-      expectWithinAbs(antenna.internals.gOverT_dB_perK_(anchor.rxFrequencyHz, 20), reference, 1);
+      expectWithinAbs(antenna.internals.gOverTDbPerK(anchor.rxFrequencyHz, 20), reference, 1);
     });
   }
 
@@ -209,7 +209,7 @@ describe.skipIf(loadP676LinesOrNull() === undefined)('clear-sky noise chain at t
     systemNoise: (f: number, el: number, weather?: boolean) => Chain;
     feedLossAt_: (f: number) => number;
     antennaGain_dBi: (f: number) => number;
-    gOverT_dB_perK_: (f: number, el: number) => number;
+    gOverTDbPerK: (f: number, el: number) => number;
     patternGain_dBi_: (offAxisDeg: number, f: number) => number;
     config: { spilloverK?: number };
   };
@@ -270,7 +270,7 @@ describe.skipIf(loadP676LinesOrNull() === undefined)('clear-sky noise chain at t
       });
       referenceCase(`${key} ${el} deg: G/T is gain at the LNA input over the system temperature at the same plane (0.01 dB)`, undefined, () => {
         const n = a.systemNoise(f, el, false);
-        expectWithinAbs(a.gOverT_dB_perK_(f, el), a.antennaGain_dBi(f) - lf - 10 * Math.log10(atLna + n.receiverK), 0.01);
+        expectWithinAbs(a.gOverTDbPerK(f, el), a.antennaGain_dBi(f) - lf - 10 * Math.log10(atLna + n.receiverK), 0.01);
       });
     }
   }

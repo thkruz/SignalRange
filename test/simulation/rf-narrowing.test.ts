@@ -1,11 +1,11 @@
 import { Events } from '@app/events/events';
-import { BOLTZMANN_DBM_PER_K_HZ } from '@app/simulation/noise-model';
 import { InlineBackend, type PropagationSample, PropagationService, type PropagationStation } from '@app/simulation/propagation/propagation-service';
 import { directionEci, type RfAntennaPort, RfSelector, stationFrame } from '@app/simulation/rf-narrowing';
 import { SatelliteRegistry } from '@app/simulation/satellite-registry';
 import { getRfTemplate } from '@app/simulation/satellite-rf-templates';
 import { TierScheduler } from '@app/simulation/tier-scheduler';
 import type { TleSet } from '@app/tle-sets/tle-set-types';
+import { BOLTZMANN_DBM_PER_K_HZ } from '@klgs/equipment';
 import { describe, expect, it } from 'vitest';
 import { generateSyntheticTles } from '../../scripts/tle-sets/synth';
 

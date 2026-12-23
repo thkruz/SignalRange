@@ -1,9 +1,9 @@
 import type { Satellite } from '@app/equipment/satellite/satellite';
-import { BOLTZMANN_DBM_PER_K_HZ, thermalNoiseDbm } from '@app/simulation/noise-model';
 import type { PropagationSample } from '@app/simulation/propagation/propagation-service';
 import { getRfTemplate, type RfBandEnvelope, type RfEnvelope } from '@app/simulation/satellite-rf-templates';
 import type { TierScheduler } from '@app/simulation/tier-scheduler';
 import { dbToLinearPower, linearPowerToDb } from '@app/utils/rftk-db';
+import { BOLTZMANN_DBM_PER_K_HZ, thermalNoiseDbm } from '@klgs/equipment';
 
 /**
  * RF candidate narrowing (Phase 3, P3-WP5, plan 2.4 and P3-D3).

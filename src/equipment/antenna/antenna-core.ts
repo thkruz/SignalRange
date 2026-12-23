@@ -11,7 +11,6 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { SignalOrigin } from '@app/signal-origin';
 import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { geoSlantRangeKm } from '@app/simulation/geo-geometry';
-import { noiseFigureToK, type SystemNoise, thermalNoiseDbm } from '@app/simulation/noise-model';
 import { groundPath } from '@app/simulation/rf-geometry';
 import { RfSelector } from '@app/simulation/rf-narrowing';
 import { SimClock } from '@app/simulation/sim-clock';
@@ -23,6 +22,7 @@ import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
 import {
   Antenna,
   type AntennaNoiseInput,
+  type AntennaPattern,
   AUTO_TRACK_ACQUIRE_MS,
   apertureEfficiency,
   beamwidthDeg,
@@ -30,9 +30,10 @@ import {
   type EquipmentContext,
   effectiveOffAxisDeg,
   feedLossDb,
-  isAngleCoupled,
   isDishFrequencyInRange,
   mainLobeEdgeDeg,
+  measureBeacon,
+  noiseFigureToK,
   PEDESTAL_POWER_UP_MS,
   Pedestal,
   type PedestalInput,
@@ -41,10 +42,12 @@ import {
   peakGainDbi,
   polarizationMismatchDb,
   type StepTrack,
-  usableBeaconCn,
+  type SystemNoise,
+  thermalNoiseDbm,
+  wirePattern,
 } from '@klgs/equipment';
 import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb } from '@klgs/rf-environment';
-import { dbToPowerRatio, dishMainLobeGainDbi, downconvertIfFrequencyHz, eirpDbw, gOverTDbPerK, interferencePowerInBandW, powerRatioToDb } from '@rftk';
+import { downconvertIfFrequencyHz, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
@@ -289,9 +292,16 @@ export abstract class AntennaCore extends BaseEquipment {
   protected readonly pedestal_: Pedestal;
 
   /** This unit's config as the klgs dish it describes */
-  private readonly dishConfig_ = dishConfigView(() => this.config);
-  /** Noise and weather loss come from klgs; its context is unused by the antenna */
-  private readonly klgsAntenna_ = new Antenna(this.klgsContext_, this.dishConfig_);
+  protected readonly dishConfig_ = dishConfigView(() => this.config);
+  /** Gain by direction. It goes through this unit's own methods, so a subclass that changes them (scan loss) reshapes the pattern everywhere */
+  private readonly pattern_: AntennaPattern = {
+    peakGainDbi: (f) => this.antennaGain_dBi(f as Hertz),
+    beamwidthDeg: (f) => this.beamwidth3dB_deg_(f),
+    gainDbi: (theta, f) => this.patternGain_dBi_(theta, f),
+    groundNoiseGainDbi: (theta, f) => this.groundNoiseGain_dBi_(theta, f),
+  };
+  /** Carriers, noise and weather loss come from klgs; its context is unused by the antenna */
+  private klgsAntenna_ = new Antenna(this.klgsContext_, this.dishConfig_, {}, undefined, this.pattern_);
 
   /** Antenna physical configuration */
   config: AntennaConfig;
@@ -404,6 +414,8 @@ export abstract class AntennaCore extends BaseEquipment {
 
   set configId(configId: AntennaConfigId) {
     this.config = AntennaRegistry.getInstance().get(configId);
+    // It keeps the ground noise pattern of the config it has used. Its state is set at each use
+    this.klgsAntenna_ = new Antenna(this.klgsContext_, this.dishConfig_, {}, undefined, this.pattern_);
   }
 
   // ========================================================================
@@ -874,55 +886,20 @@ export abstract class AntennaCore extends BaseEquipment {
     } else {
       beaconFreq = beaconHz > 0 && loHz > 0 ? downconvertIfFrequencyHz({ rfHz: beaconHz, loHz }) : Math.abs(loHz - beaconHz);
     }
-    const searchBw = this.state.beaconSearchBwHz;
 
-    // Find signals within beacon search bandwidth (use AGC output for consistency with spectrum analyzer)
-    const { outputSignals } = this.rfFrontEnd_.agcModule;
-    const beaconSignals = outputSignals.filter((sig) => {
-      const freqDiff = Math.abs((sig.frequency as number) - beaconFreq);
-      return freqDiff <= searchBw / 2;
+    // The receiver sits on the AGC output, like the spectrum analyzer. The noise in its narrow tracking bandwidth gets the same gain
+    const trackingBandwidthHz = this.state.beaconTrackingBwHz;
+    const { noiseFloorNoGain, shouldApplyGain } = this.rfFrontEnd_.couplerModule.signalPathManager.getNoiseFloorAt(TapPoint.RX_IF, trackingBandwidthHz as Hertz);
+    const beacon = measureBeacon({
+      carriers: this.rfFrontEnd_.agcModule.outputSignals,
+      tunedHz: beaconFreq,
+      searchBandwidthHz: this.state.beaconSearchBwHz,
+      trackingBandwidthHz,
+      noiseDbm: shouldApplyGain ? noiseFloorNoGain + this.rfFrontEnd_.couplerModule.signalPathManager.getTotalRxGain() : noiseFloorNoGain,
+      isReceiverPowered: this.rfFrontEnd_.lnbModule.isLivePowered,
     });
 
-    if (beaconSignals.length === 0) {
-      return { power: null, cn: null };
-    }
-
-    // Get strongest signal in beacon range (its power includes full RX chain gain)
-    const beacon = beaconSignals.reduce((a, b) => (b.power > a.power ? b : a));
-    const strongestPower = beacon.power as number;
-
-    if (strongestPower === -Infinity) {
-      return { power: null, cn: null };
-    }
-
-    // Get noise floor using TRACKING bandwidth (narrow beacon receiver)
-    const trackingBw = this.state.beaconTrackingBwHz;
-    const { noiseFloorNoGain, shouldApplyGain } = this.rfFrontEnd_.couplerModule.signalPathManager.getNoiseFloorAt(TapPoint.RX_IF, trackingBw as Hertz);
-
-    // Apply gain to noise floor to match signal reference frame
-    const noiseFloor = shouldApplyGain ? noiseFloorNoGain + this.rfFrontEnd_.couplerModule.signalPathManager.getTotalRxGain() : noiseFloorNoGain;
-
-    // Every other carrier's power inside the tracking bandwidth adds to the noise, once
-    const trackingBand = { centerHz: beacon.frequency, bandwidthHz: trackingBw };
-    let interferenceMw = 0;
-    for (const sig of outputSignals) {
-      if (sig === beacon || !(sig.bandwidth >= 0)) continue;
-      interferenceMw += interferencePowerInBandW({
-        interfererPowerW: dbToPowerRatio(sig.power),
-        interferer: { centerHz: sig.frequency, bandwidthHz: sig.bandwidth },
-        receiver: trackingBand,
-      });
-    }
-    const noiseAndInterference = interferenceMw > 0 ? powerRatioToDb(dbToPowerRatio(noiseFloor) + interferenceMw) : noiseFloor;
-
-    // C/(N+I) (all with full RX chain gain applied).
-    // An unpowered LNB or a carrier far under the floor is no beacon at all.
-    const cn = usableBeaconCn(strongestPower - noiseAndInterference, this.rfFrontEnd_.lnbModule.isLivePowered);
-    if (cn === null) {
-      return { power: null, cn: null };
-    }
-
-    return { power: strongestPower, cn };
+    return { power: beacon?.powerDbm ?? null, cn: beacon?.cnDb ?? null };
   }
 
   // ========================================================================
@@ -1257,38 +1234,11 @@ export abstract class AntennaCore extends BaseEquipment {
       return [];
     }
 
-    return this.rfFrontEnd_.omtModule.txSignalsOut.map((sig: RfSignal) => {
-      const f_Hz = sig.frequency as number;
+    // A linear carrier leaves the feed at the feed angle and is charged no polarization loss here: the satellite couples it
+    // into its own ports from the angle. Rain is on the path to each satellite (updateTxSignals_), not here
+    const antenna = this.rfAntenna_();
 
-      // A linear carrier leaves the feed at the feed angle (its H or V label
-      // adds the 90 deg of the V port) and is charged no polarization loss
-      // here: the satellite couples it into its own ports from the angle. A
-      // circular carrier keeps the handedness model.
-      const isLinear = this.isLinearCarrier_(sig);
-      const polLoss = isLinear
-        ? 0
-        : this.polMismatchLoss_dB_(
-            sig.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
-            this.config.polType ?? 'linear',
-            Math.abs((sig.rotation ?? 0) - this.state.polarization) as Degrees
-          );
-
-      // Frequency-dependent feed loss + ice accumulation on feed horn. Rain is on the path to each satellite
-      // (updateTxSignals_), not here
-      const feedLoss = this.feedLossAt_(f_Hz) + this.state.iceAccumulation_dB;
-
-      // Antenna gain with Ruze + blockage
-      const antennaGain = this.antennaGain_dBi(sig.frequency);
-
-      // Calculate transmitted power
-      const txPower = (sig.power - polLoss - feedLoss + antennaGain) as dBm;
-
-      return {
-        ...sig,
-        power: txPower,
-        ...(isLinear ? { rotation: this.state.polarization } : {}),
-      };
-    });
+    return this.rfFrontEnd_.omtModule.txSignalsOut.map((sig: RfSignal) => ({ ...sig, ...antenna.radiate(sig, this.state.polarization), origin: sig.origin }) as RfSignal);
   }
 
   /**
@@ -1320,11 +1270,6 @@ export abstract class AntennaCore extends BaseEquipment {
     }
     const coupling = omt.rxLinearCoupling(carrier);
     return (Number.isNaN(coupling) ? Number.NaN : -powerRatioToDb(coupling)) as dB;
-  }
-
-  /** True for an H or V carrier on a linear feed: its polarization is handled by angle, once, at the receiving port */
-  private isLinearCarrier_(sig: { polarization: RfSignal['polarization'] }): boolean {
-    return isAngleCoupled(this.dishConfig_, sig.polarization ?? undefined);
   }
 
   /**
@@ -1991,13 +1936,13 @@ export abstract class AntennaCore extends BaseEquipment {
     if (txSignals.length > 0 && this.rfFrontEnd_) {
       const txSignal = txSignals[0];
       const txFreq = txSignal.frequency as Hertz;
-      eirp_dBW = this.calculateEirp_(txSignal.power, txFreq);
+      eirp_dBW = this.rfAntenna_().eirpDbw(txSignal.power, txFreq);
     }
 
     this.state.rfMetrics = {
       gain_dBi: this.antennaGain_dBi(frequency),
       beamwidth_deg: this.beamwidth3dB_deg_(frequency),
-      gOverT_dBK: this.gOverT_dB_perK_(frequency, elevation),
+      gOverT_dBK: this.gOverTDbPerK(frequency, elevation),
       tsys_K: noise.systemK,
       polLoss_dB: this.trackedPolLoss_dB_(frequency),
       atmosLoss_dB: this.calculateAtmosphericLoss_(frequency, Math.max(1, elevation)),
@@ -2007,35 +1952,6 @@ export abstract class AntennaCore extends BaseEquipment {
       frequency_GHz: frequency / 1e9,
       eirp_dBW,
     };
-  }
-
-  /**
-   * Calculate EIRP (Effective Isotropic Radiated Power)
-   *
-   * EIRP = Pt (dBW) + Gt (dBi) - feed losses
-   *
-   * EIRP represents the power that would need to be radiated by an isotropic
-   * antenna to produce the same power flux density in the direction of
-   * maximum antenna gain.
-   *
-   * @param txPowerDbm Transmit power at antenna feed input in dBm
-   * @param frequencyHz Transmit frequency in Hz
-   * @returns EIRP in dBW
-   */
-  private calculateEirp_(txPowerDbm: dBm, frequencyHz: Hertz): number {
-    const antennaGain = this.antennaGain_dBi(frequencyHz);
-    const feedLoss = this.feedLossAt_(frequencyHz as number);
-
-    // Convert dBm to dBW: dBW = dBm - 30
-    const txPowerDbW = (txPowerDbm as number) - 30;
-
-    // EIRP = Pt + Gt - feed-side losses, ice on the feed included as the radiated uplink charges it
-    // (phase 51 ANT-EIRP-01). Rain is path loss and polarization a receive-side match: neither is in EIRP.
-    const lossesDb = feedLoss + this.state.iceAccumulation_dB;
-    // rftk eirpDbw needs finite inputs; a dead transmitter (-Infinity dBW) keeps -Infinity
-    return Number.isFinite(txPowerDbW) && Number.isFinite(antennaGain) && lossesDb >= 0
-      ? eirpDbw({ txPowerDbw: txPowerDbW, antennaGainDbi: antennaGain, lossesDb })
-      : txPowerDbW + antennaGain - lossesDb;
   }
 
   /**
@@ -2077,16 +1993,20 @@ export abstract class AntennaCore extends BaseEquipment {
    */
   protected patternGain_dBi_(theta_deg: number, f_Hz: number): number {
     if (this.config.gainModel === 'fixed') {
-      // Wire antennas are not dishes: parabolic main lobe (-3 dB at half the beamwidth) down to the front-to-back floor
-      const Gmax = this.antennaGain_dBi(f_Hz as Hertz);
-      const bw = this.beamwidth3dB_deg_(f_Hz);
-      const mainLobe =
-        Number.isFinite(Gmax) && theta_deg >= 0 && bw > 0 ? dishMainLobeGainDbi({ peakGainDbi: Gmax, offAxisDeg: theta_deg, beamwidthDeg: bw }) : Gmax - 12 * (theta_deg / bw) ** 2;
-      return Math.max(mainLobe, Gmax - (this.config.fixedFrontToBack_dB ?? 20));
+      return wirePattern({
+        gainDbi: this.antennaGain_dBi(f_Hz as Hertz),
+        beamwidthDeg: this.beamwidth3dB_deg_(f_Hz),
+        frontToBackDb: this.config.fixedFrontToBack_dB ?? 20,
+      }).gainDbi(theta_deg, f_Hz);
     }
 
     // Through this unit's own gain and beamwidth, so a subclass that changes them (scan loss) reshapes the pattern
     return patternGainDbi(this.dishConfig_, theta_deg, f_Hz, { peakGainDbi: this.antennaGain_dBi(f_Hz as Hertz), beamwidthDeg: this.beamwidth3dB_deg_(f_Hz) });
+  }
+
+  /** The pattern the ground noise is summed from. A subclass whose pattern is a mask gives another one */
+  protected groundNoiseGain_dBi_(theta_deg: number, f_Hz: number): number {
+    return this.patternGain_dBi_(theta_deg, f_Hz);
   }
 
   /**
@@ -2099,7 +2019,7 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   // ========================================================================
-  // RECEIVE NOISE (Phase 19.2: src/simulation/noise-model.ts)
+  // RECEIVE NOISE (Phase 19.2: `noise.ts` of @klgs/equipment)
   // ========================================================================
 
   /**
@@ -2193,27 +2113,9 @@ export abstract class AntennaCore extends BaseEquipment {
     return this.rfAntenna_().antennaNoiseFloorDbm(this.noiseInput_(frequency), noiseBandwidth) as dBm;
   }
 
-  /** System noise temperature at the LNA input (K), weather included */
-  private systemTempK_(frequency: Hertz | number, elevation: Degrees | number): number {
-    return this.systemNoise(frequency, elevation).systemK;
-  }
-
-  /**
-   * G/T (dB/K) at a frequency and elevation, current conditions: gain at the
-   * LNA input (aperture gain less feed loss) over the system temperature at
-   * the same plane. Equal to G_aperture - 10 log(T_sys referred to the flange).
-   */
-  private gOverT_dB_perK_(frequency: Hertz | number, elevation: Degrees | number): number {
-    const gainAtLna = this.antennaGain_dBi(frequency as Hertz) - this.feedLossAt_(frequency) - this.state.iceAccumulation_dB;
-
-    const systemK = this.systemTempK_(frequency, elevation);
-    // rftk throws on a non-finite gain or a non-positive temperature, where the plain difference gives +/-Infinity or NaN
-    if (Number.isFinite(gainAtLna) && Number.isFinite(systemK) && systemK > 0) {
-      return gOverTDbPerK({ gainDbi: gainAtLna, systemTemperatureK: systemK });
-    }
-
-    // Edge inputs (infinite gain, zero or non-finite temperature) keep the plain difference
-    return gainAtLna - 10 * Math.log10(systemK);
+  /** G/T at the LNA input under current conditions, dB/K */
+  gOverTDbPerK(frequency: number, elevation: number = this.state.elevation): number {
+    return this.rfAntenna_().gOverTDbPerK(this.noiseInput_(frequency, elevation));
   }
 
   /**
@@ -2221,32 +2123,11 @@ export abstract class AntennaCore extends BaseEquipment {
    * loss and ice. Free space, gas and rain are already in the arrival.
    */
   private receive_({ direction, carrier }: PathArrival): RfSignal {
-    const signal = carrier as RfSignal;
-    const f_Hz = signal.frequency as number;
+    const offAxisDeg = this.angularSeparationDeg_(direction.azDeg, direction.elDeg);
 
-    // A linear carrier, from a satellite or a ground emitter, is coupled into
-    // the OMT's receive port from its angle, once, in OMTModule.update (cos^2
-    // of the angle plus the XPD and isolation leakage); charging it here too
-    // counted it twice.
-    const polarizationLoss = this.isLinearCarrier_(signal)
-      ? 0
-      : this.polMismatchLoss_dB_(
-          signal.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
-          this.config.polType ?? 'linear',
-          Math.abs((signal.rotation ?? 0) - this.state.polarization) as Degrees
-        );
-
-    // The pattern is the whole pointing story: gain at the true great-circle
-    // angle from boresight, with any wind de-pointing. (Phase 19.4 removed a
-    // second 12 (theta/theta3)^2 "pointing loss" that charged the main-lobe
-    // error twice, DEV-ANT-02.)
-    const Grx_dBi = this.patternGain_dBi_(this.effectiveOffAxisDeg_(direction.azDeg, direction.elDeg), f_Hz);
-
-    // Sun transit is not a loss: it raises the system noise temperature
-    // (systemNoise), which is what costs the C/N.
-    const feedLoss = this.feedLossAt_(f_Hz) + this.state.iceAccumulation_dB;
-
-    return { ...signal, power: (signal.power - polarizationLoss - feedLoss + Grx_dBi) as dBm };
+    // A linear carrier is coupled into the OMT's receive port from its angle (OMTModule.update), so the antenna charges it
+    // nothing. Sun transit is not a loss either: it raises the system noise temperature (systemNoise)
+    return this.rfAntenna_().receive({ carrier, offAxisDeg }, { polarizationDeg: this.state.polarization, windDePointingDeg: this.windDePointingDeg }) as RfSignal;
   }
 
   /**

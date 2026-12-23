@@ -10,11 +10,10 @@
  * deviation; Gaussian RBW filters; noise bandwidth ~1.065 x RBW).
  */
 
-import { autoRbwHz } from '@klgs/equipment';
+import { autoRbwHz, BOLTZMANN_DBM_PER_K_HZ } from '@klgs/equipment';
 import { GAUSSIAN_RBW_ENBW_FACTOR } from '@rftk';
 import { RealTimeSpectrumAnalyzer } from '../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectrumDataProcessor } from '../../src/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
-import { BOLTZMANN_DBM_PER_K_HZ } from '../../src/simulation/noise-model';
 import type { IfSignal } from '../../src/types';
 import { tapLine } from '../helpers/tap-lines';
 import { expectWithinAbs, referenceCase } from './reference-helpers';

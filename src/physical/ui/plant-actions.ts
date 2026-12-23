@@ -99,9 +99,9 @@ export function actionCost(plant: PhysicalPlantManager, action: PlantAction, tar
   return action.verb === 'swap' ? SWAP_COSTS_S[targetType(plant, target) ?? 'part'] : VERB_COSTS_S[action.verb];
 }
 
-/** Battery energy a timed action will use at the present draw (null when nothing runs off a battery or it rounds to nothing) */
+/** Stored energy a timed action will use if draw and charging hold (null when nothing runs off a battery, it is charging, or it rounds to nothing) */
 export function batteryText(plant: PhysicalPlantManager, seconds: number): string | null {
-  const wh = (plant.getBatteryDrawW() * seconds) / 3600;
+  const wh = (plant.getBatteryNetDrawW() * seconds) / 3600;
 
   return wh >= 0.05 ? `about ${whText(wh)} of battery` : null;
 }
@@ -118,5 +118,8 @@ function storedWh(plant: PhysicalPlantManager): number {
 }
 
 function whText(wh: number): string {
-  return `${wh >= 10 ? Math.round(wh) : wh.toFixed(1)} Wh`;
+  // The measured figure carries float noise from the one-second steps; drop it so both round the same way
+  const clean = Math.round(wh * 1e6) / 1e6;
+
+  return `${clean >= 10 ? Math.round(clean) : clean.toFixed(1)} Wh`;
 }

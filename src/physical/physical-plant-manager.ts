@@ -300,6 +300,23 @@ export class PhysicalPlantManager {
     return total;
   }
 
+  /**
+   * Watts the stored energy is falling by: what the parts draw less what is charging them, as a timed action's
+   * log line measures it. A full battery takes no charge, so a surplus into it does not count.
+   */
+  getBatteryNetDrawW(): number {
+    let total = 0;
+    for (const part of this.parts_.values()) {
+      if (part.kind === 'battery') {
+        const net = this.loadOf_(part.id, 0) - this.chargeInto_(part);
+        const full = (this.socWh_.get(part.id) ?? 0) >= (part.capacityWh ?? Infinity);
+        total += full ? Math.max(0, net) : net;
+      }
+    }
+
+    return total;
+  }
+
   /** Trainer reset: back to the authored plant (faults, spares, trips, log, supplies) at the current time */
   reset(): void {
     this.faults_ = [];

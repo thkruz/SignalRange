@@ -6,11 +6,12 @@
 
 import { type Pose, turned, walk } from './camera';
 import campLayout from './camp.json';
-import { doorWalk, indoors, type OutlinePoints } from './overlay';
+import { doorWalk, indoors, type OutlinePoints, type Sight } from './overlay';
 import postLayout from './post.json';
 import type { SiteScene } from './scene';
-import type { SiteMode3d } from './site3d-map';
+import { type SiteMode3d, targetKey } from './site3d-map';
 import type { SiteState } from './site3d-state';
+import './site3d.css';
 
 export interface StageClient {
   /** The picture fills this element */
@@ -28,6 +29,8 @@ const IDLE_MS = 60_000;
 const DRAG_YAW = 0.62;
 const DRAG_PITCH = 0.28;
 const SLOW_FRAME_MS = 42;
+/** After a drag the picture has to be still this long before the outlines are taken again */
+const STILL_MS = 100;
 
 const clamp = (v: number, m: number): number => Math.max(-m, Math.min(m, v));
 
@@ -42,6 +45,12 @@ export class Site3dStage {
   private pose_: Pose | null = null;
   private flight_: { start: number; seconds: number; at: (t: number) => Pose; end: Pose } | null = null;
   private drag_ = [0, 0];
+  /** What the player sees from here; null while the camera moves */
+  private sight_: Sight | null = null;
+  /** The time from which the scene has to be looked at again, null when that is done */
+  private lookAt_: number | null = 0;
+  /** Milliseconds the last look took, overlay included (for checks) */
+  private lookedMs_ = 0;
   private within_ = 0;
   private dirty_ = true;
   private frame_ = 0;
@@ -55,8 +64,16 @@ export class Site3dStage {
     if (!Site3dStage.instance_) {
       const stage = new Site3dStage();
       Site3dStage.instance_ = stage;
-      // For e2e: is the 3D site up, is the camera still, and which object is in front at a place on the picture
-      (window as unknown as { __site3d?: unknown }).__site3d = { status: () => stage.status_, walking: () => stage.isWalking(), hit: (x: number, y: number) => stage.hit(x, y) };
+      // For e2e: is the 3D site up, is the camera still with everything clickable, which object (hit) or target (seen) is in front
+      // at a place on the picture, and the target of an overlay element (keyOf)
+      (window as unknown as { __site3d?: unknown }).__site3d = {
+        status: () => stage.status_,
+        walking: () => stage.isWalking() || (stage.status_ === 'ready' && stage.lookAt_ !== null),
+        hit: (x: number, y: number) => stage.hit(x, y),
+        seen: (x: number, y: number) => stage.scene_?.seen(x, y) ?? null,
+        keyOf: targetKey,
+        lookedMs: () => stage.lookedMs_,
+      };
     }
 
     return Site3dStage.instance_;
@@ -99,6 +116,7 @@ export class Site3dStage {
       }
       over = true;
       this.scene_ = scene;
+      this.blink_();
       this.status_ = scene ? 'ready' : 'failed';
       scene?.canvas.addEventListener('webglcontextlost', () => this.lost_(scene));
       this.tell_();
@@ -181,12 +199,19 @@ export class Site3dStage {
     this.start_();
   }
 
+  /** The camera moved: nothing is known about what can be clicked until it is still for `wait` */
+  private blink_(wait = 0): void {
+    this.sight_ = null;
+    this.lookAt_ = performance.now() + wait;
+  }
+
   private resized_(): void {
     this.dirty_ = true;
+    this.blink_();
     this.front_()?.moved();
   }
 
-  readonly parts: OutlinePoints = (part) => this.scene_?.pointsOf(part) ?? [];
+  readonly parts: OutlinePoints = Object.assign((part: string) => this.scene_?.pointsOf(part) ?? [], { sight: () => this.sight_ });
 
   /** Where the eye is now, or where it will be when nothing is set yet */
   pose(): Pose | null {
@@ -198,6 +223,7 @@ export class Site3dStage {
     const from = this.pose();
     this.drag_ = [0, 0];
     this.dirty_ = true;
+    this.blink_();
     if (!from || instant || !this.scene_ || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       this.flight_ = null;
       this.pose_ = pose;
@@ -226,7 +252,15 @@ export class Site3dStage {
     const k = this.pose_.pivot ? 2.2 : (this.pose_.fov * Math.PI) / 180;
     this.drag_ = [clamp(this.drag_[0] + (this.pose_.pivot ? -dx : dx) * k, DRAG_YAW), clamp(this.drag_[1] + dy * k * 0.7, DRAG_PITCH)];
     this.dirty_ = true;
+    this.blink_(STILL_MS);
     this.front_()?.moved();
+  }
+
+  /** The player let go: do not wait to see if the drag goes on */
+  settle(): void {
+    if (this.lookAt_ !== null) {
+      this.lookAt_ = 0;
+    }
   }
 
   /** Look straight ahead again */
@@ -237,8 +271,13 @@ export class Site3dStage {
   }
 
   setState(state: SiteState): void {
-    if (this.scene_?.setState(state)) {
+    const changed = this.scene_?.setState(state) ?? 'none';
+    if (changed !== 'none') {
       this.dirty_ = true;
+    }
+    if (changed === 'things') {
+      // The camera did not move: what was clickable stays so until the scene is looked at again
+      this.lookAt_ ??= 0;
     }
   }
 
@@ -250,6 +289,20 @@ export class Site3dStage {
   /** Name of the object in front at a place on the picture (for checks) */
   hit(x: number, y: number): string | null {
     return this.scene_?.hit(x, y) ?? null;
+  }
+
+  /** Once the camera is still: find what is in front at every pixel, and place the overlay on it */
+  private look_(scene: SiteScene, front: StageClient, now: number): void {
+    const pose = this.pose();
+    if (this.flight_ || this.lookAt_ === null || now < this.lookAt_ || !pose) {
+      return;
+    }
+    this.lookAt_ = null;
+    const start = performance.now();
+    scene.look(!pose.pivot);
+    this.sight_ = { pose, areas: (keys) => scene.areas(keys) };
+    front.moved();
+    this.lookedMs_ = performance.now() - start;
   }
 
   private start_(): void {
@@ -286,7 +339,7 @@ export class Site3dStage {
     this.within_ = adapting ? this.within_ + (goal - this.within_) * Math.min(1, step / 260) : goal;
     // Outside, grass and weather keep moving at half rate; in the tent nothing does
     const alive = goal === 0 && now - this.lastDraw_ > 31;
-    if (!flight && !this.dirty_ && !alive && !adapting) {
+    if (!flight && !this.dirty_ && !alive && !adapting && this.lookAt_ === null) {
       return;
     }
     this.dirty_ = false;
@@ -294,6 +347,7 @@ export class Site3dStage {
     scene.resize(w, h);
     scene.draw(this.pose() ?? this.pose_, this.within_, now / 1000);
     if (flight) front.moved();
+    this.look_(scene, front, performance.now());
     this.watchSpeed_(step);
   }
 
@@ -312,6 +366,7 @@ export class Site3dStage {
     const scene = this.scene_;
     this.scene_ = null;
     this.pose_ = null;
+    this.sight_ = null;
     this.flight_ = null;
     scene?.dispose();
   }
@@ -346,6 +401,7 @@ export function dragToLook(el: HTMLElement, active: () => boolean): void {
   });
   const end = (): void => {
     last = null;
+    Site3dStage.getInstance().settle();
     el.classList.remove('is-dragging');
   };
   el.addEventListener('pointerup', end);

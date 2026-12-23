@@ -10,15 +10,17 @@ import type { Vec3 } from './projection';
 export type SiteMode3d = 'camp' | 'post';
 export type SceneView = 'inside' | 'outside' | 'forward';
 
-/** One thing the overlay can point at */
-export type Anchor = { parts: string[] } | { box: string } | { point: string } | { cable: string } | { corners: Vec3[] };
+/** One thing the overlay can point at. `also` counts as the thing, but does not move the place the camera looks at. */
+export type Anchor = { parts: string[]; also?: string[] } | { box: string } | { point: string } | { cable: string } | { corners: Vec3[] };
 
 /** The tent door, as a sheet just outside the canvas */
 const DOOR: Vec3[] = [-0.85, 0.85].flatMap((x) => [0.12, 1.92].map((z): Vec3 => [x, -0.02, z]));
 
 export const TARGETS: Record<string, Anchor> = {
   'skylink-dish': { parts: ['skylink-dish'] },
-  'vsat-dish': { parts: ['vsat-dish'] },
+  'skylink-antenna': { parts: ['skylink-dish'], also: ['skylink-stand'] },
+  'vsat-dish': { parts: ['vsat-dish'], also: ['vsat-feed'] },
+  'vsat-antenna': { parts: ['vsat-dish'], also: ['vsat-feed', 'vsat-mount'] },
   'vsat-mount': { parts: ['vsat-mount'] },
   'vsat-lnb': { parts: ['vsat-lnb'] },
   'vsat-feed': { point: 'vsat-feed' },
@@ -56,6 +58,11 @@ const OVERRIDES: Record<string, string> = {
   'site-out-cable-entry': 'cable-entry',
   'site-in-door': 'door',
   'site-out-door': 'door',
+  // From where the player stands, the stand of an antenna is the antenna
+  'site-out-skylink-dish': 'skylink-antenna',
+  'site-fwd-skylink-dish': 'skylink-antenna',
+  'site-out-vsat-dish': 'vsat-antenna',
+  'site-fwd-vsat-dish': 'vsat-antenna',
   'cu-vsat-mount': 'vsat-mount',
   'cu-gen-fuel': 'generator:fuel',
 };
@@ -67,17 +74,23 @@ export const targetKey = (id: string, plantId: string | undefined): string | nul
   return key && key in TARGETS ? key : null;
 };
 
-/** Scene objects lit up while the player points at a target */
+/** Names a target goes by in 3D when the painting shows it from another side */
+export const LABELS: Record<string, string> = { 'cu-feed-port': 'Feed flange' };
+
+/** Scene objects (or the connection itself) lit up while the player points at a target */
 export const partsOf = (key: string | null): string[] => {
   const anchor = key ? TARGETS[key] : undefined;
   if (!anchor) {
     return [];
   }
   if ('parts' in anchor) {
-    return key === 'vsat-dish' ? ['vsat-dish', 'vsat-mount'] : anchor.parts;
+    return [...anchor.parts, ...(anchor.also ?? [])];
+  }
+  if ('cable' in anchor) {
+    return [anchor.cable, `${anchor.cable}-inside`];
   }
 
-  return 'cable' in anchor ? [anchor.cable, `${anchor.cable}-inside`] : [];
+  return 'corners' in anchor || !key ? [] : [key];
 };
 
 /** Plant ids an object needs on the site; anything not listed is always there */
@@ -142,13 +155,13 @@ const CAMP_LOOKS: Looks = {
   'flap-in': { look: { at: 'cable-entry', dir: [0.3, 0.88, 0.38], size: 0.85 } },
   'skylink-dish': {
     look: { at: 'skylink-dish', dir: [0.35, -0.9, 0.34], size: 0.95 },
-    focus: { 'skylink-cable:dish': { at: 'skylink-cable:dish', dir: [0.72, -0.66, -0.3], size: 0.2 } },
+    focus: { 'skylink-cable:dish': { at: 'skylink-cable:dish', dir: [-0.5, -0.87, -0.1], size: 0.2 } },
   },
   'vsat-dish': { look: { at: 'vsat-dish', dir: [0.5, -0.82, 0.2], size: 1.9, shift: [0, 0, -0.18] } },
   lnb: {
     look: { at: 'vsat-lnb', dir: [0.86, 0.5, 0.3], size: 0.95 },
     focus: {
-      'vsat-feed': { at: 'vsat-feed', dir: [0.8, -0.5, 0.25], size: 0.36 },
+      'vsat-feed': { at: 'vsat-feed', dir: [-0.43, 0.75, 0.5], size: 0.36 },
       'vsat-ifl:lnb': { at: 'vsat-ifl:lnb', dir: [-0.35, 0.9, 0.35], size: 0.18 },
     },
   },
@@ -185,13 +198,13 @@ const POST_LOOKS: Looks = {
   'power-strip': { look: { at: 'power-strip', dir: [-0.06, -0.9, 0.3], size: 0.52 } },
   'skylink-dish': {
     look: { at: 'skylink-dish', dir: [-0.62, -0.72, 0.34], size: 0.95 },
-    focus: { 'skylink-cable:dish': { at: 'skylink-cable:dish', dir: [-0.74, -0.6, -0.3], size: 0.2 } },
+    focus: { 'skylink-cable:dish': { at: 'skylink-cable:dish', dir: [0.17, -0.95, -0.26], size: 0.2 } },
   },
   'vsat-dish': { look: { at: 'vsat-dish', dir: [-0.42, -0.86, 0.2], size: 1.9, shift: [0, 0, -0.18] } },
   lnb: {
     look: { at: 'vsat-lnb', dir: [-0.3, -0.88, 0.3], size: 1.3 },
     focus: {
-      'vsat-feed': { at: 'vsat-feed', dir: [-0.55, -0.75, 0.25], size: 0.36 },
+      'vsat-feed': { at: 'vsat-feed', dir: [0.81, -0.3, 0.5], size: 0.36 },
       'vsat-ifl:lnb': { at: 'vsat-ifl:lnb', dir: [0.3, -0.88, 0.4], size: 0.18 },
     },
   },
@@ -205,6 +218,9 @@ const POST_LOOKS: Looks = {
 };
 
 export const looksFor = (mode: SiteMode3d): Looks => (mode === 'post' ? POST_LOOKS : CAMP_LOOKS);
+
+/** Whether a close-up has a look of its own for a target (its plugs do) */
+export const hasFocus = (mode: SiteMode3d, id: CloseupId, key: string): boolean => looksFor(mode)[id].focus?.[key] !== undefined;
 
 /** The look of a close-up while a target is selected (the close-up's own look when the target has none) */
 export const lookAt = (mode: SiteMode3d, id: CloseupId, key: string | null): Look => {

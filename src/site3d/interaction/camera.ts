@@ -1,5 +1,5 @@
 /**
- * @file camera - Where the player stands and looks in the 3D site
+ * @file camera - Where the player stands and looks in a 3D place
  * @description Pure math in world axes (x right, y up, z toward the camp's south), so views can be tested without a GPU.
  */
 
@@ -78,7 +78,7 @@ export function viewProjection(pose: Pose, aspect: number): number[] {
 const ease = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/** A walk from one pose to another, through `via` when there is something in between (the tent door). Looks at close things are quick. */
+/** A walk from one pose to another, through `via` when there is something in between (a door). Looks at close things are quick. */
 export function walk(a: Pose, b: Pose, via: Vec3[] = []): { seconds: number; at: (t: number) => Pose } {
   const stops = [a.from, ...via, b.from];
   const marks = [0];

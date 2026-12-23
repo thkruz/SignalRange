@@ -4,7 +4,7 @@
  */
 
 import type { LogLine } from './plant-actions';
-import './part-menu.css';
+import '@app/site3d/interaction/menu.css';
 
 const GAP = 24;
 const EDGE = 8;

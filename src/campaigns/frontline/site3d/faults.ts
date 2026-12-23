@@ -3,9 +3,9 @@
  * @description Crust and water on connectors, cut or crushed cable, snow and a snagged net on the dishes, dark lights.
  */
 
+import type { Vec3 } from '@app/site3d/interaction/projection';
 import * as THREE from 'three';
 import { harmSpot } from './overlay';
-import type { Vec3 } from './projection';
 import { NEEDS, type SiteMode3d } from './site3d-map';
 import type { CableHarm, SiteState } from './site3d-state';
 import type { World } from './world';

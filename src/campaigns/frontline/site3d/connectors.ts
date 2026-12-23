@@ -4,8 +4,8 @@
  * the models that make up that connection are taken out as a mesh of their own, for picking and for the highlight.
  */
 
+import type { Vec3 } from '@app/site3d/interaction/projection';
 import * as THREE from 'three';
-import type { Vec3 } from './projection';
 import { cordKey } from './site3d-map';
 
 /** Where to look for the pieces of a connection */

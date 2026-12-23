@@ -5,10 +5,10 @@
  * rest. The resting places in hanging.json were worked out by scripts/site3d-hanging.mts. Nothing here runs per frame.
  */
 
+import type { Vec3 } from '@app/site3d/interaction/projection';
 import * as THREE from 'three';
 import { CONNECTIONS, piecesOf, type Triangle, trianglesOf } from './connectors';
 import { type Shape, SOCKETS, TIPS } from './hanging-shapes';
-import type { Vec3 } from './projection';
 
 /** How one plug hangs, world meters */
 export interface Hang {

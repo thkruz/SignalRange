@@ -12,7 +12,7 @@ import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
 import { closeupImageFor } from '@app/campaigns/frontline/site-layers';
 import { closeupPose, modeOf, type OverlayView, placeCloseup, placeFault } from '@app/campaigns/frontline/site3d/overlay';
 import { PASSING, partsWithCords, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
-import { dragToLook, Site3dStage, type StageClient } from '@app/campaigns/frontline/site3d/site3d-stage';
+import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { type SiteState, siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
 import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { EventBus } from '@app/events/event-bus';
@@ -24,14 +24,17 @@ import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import type { PlantWeather } from '@app/physical/physical-plant-types';
 import { affordanceOf, DISRUPTIVE_ACTIONS, VERB_COSTS_S } from '@app/physical/plant-verb-rules';
 import { ImmersiveView } from '@app/presentation/immersive-view';
+import { bindParts } from '@app/site3d/interaction/bind';
+import { dragToLook } from '@app/site3d/interaction/drag';
+import { type MenuRequest, PartMenu } from '@app/site3d/interaction/menu';
+import { morphInto, pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/site3d/interaction/overlay-svg';
+import type { StageClient } from '@app/site3d/interaction/stage';
 import { getAssetUrl } from '@app/utils/asset-url';
 import { activeLayers, evidenceCallouts } from './closeup-evidence';
 import { type FaceTone, fpPlate, fpPush, fpSelector } from './faceplate-kit';
 import { FaceplateLights, type LedAnchor } from './faceplate-lights';
-import { bindPartMenu, type MenuRequest, PartMenu } from './part-menu';
 import { buildPartMenu, type MenuCommand } from './part-menu-model';
 import { actionCost, actionHistory, batteryText, type LogLine, METER_LABELS, METER_TOOLS, type MeterTool, type PlantAction, runPlantAction } from './plant-actions';
-import { morphInto, pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from './plant-svg';
 import { escapeHtml, formatCost, internetPaths, partPip, plantUiState, targetType, toolAppliesTo, type UiVerb, VERB_LABELS, verbsFor } from './plant-ui-helpers';
 import { hideResultNote } from './result-note';
 import type { CloseupDef, CloseupId } from './site-types';
@@ -336,14 +339,15 @@ export class PartCloseupModal extends DraggableModal {
       return;
     }
     this.bound_ = true;
-    dragToLook(root.querySelector<HTMLElement>('#pcu-stage')!, () => this.client3d_ !== null);
+    dragToLook(root.querySelector<HTMLElement>('#pcu-stage')!, Site3dStage.getInstance(), () => this.client3d_ !== null);
     root.addEventListener('click', (ev) => this.onClick_(ev));
-    root.addEventListener('keydown', (ev) => this.onRootKeydown_(ev));
-    bindPartMenu(root, '[data-sel][data-target], .fp-lens-row [data-fp-led]', (target) => this.menuFor_(PartCloseupModal.underLens_(target)));
-    root.addEventListener('mouseover', (ev) => this.showCallout_(ev.target as Element));
-    root.addEventListener('focusin', (ev) => this.showCallout_(ev.target as Element));
-    root.addEventListener('mouseout', () => this.hideCallout_());
-    root.addEventListener('focusout', () => this.hideCallout_());
+    bindParts(root, {
+      selector: '#pcu-overlay [data-target]',
+      point: (part, by) => this.pointAt_(part as SVGElement | null, by),
+      choose: (part) => this.select_(part as SVGElement),
+      menuSelector: '[data-sel][data-target], .fp-lens-row [data-fp-led]',
+      menu: (target) => this.menuFor_(PartCloseupModal.underLens_(target)),
+    });
     root.querySelector<HTMLElement>('#pcu-xray')?.addEventListener('click', () => {
       plantUiState.xray = !plantUiState.xray;
       this.render_();
@@ -389,16 +393,9 @@ export class PartCloseupModal extends DraggableModal {
     if (verbBtn && this.selected_) {
       this.markThrown_(verbBtn);
       this.run_(plant, { kind: 'verb', verb: verbBtn.dataset.verb as UiVerb }, this.selected_);
-
-      return;
-    }
-    const hit = el.closest<SVGElement>('[data-target]');
-    if (hit) {
-      this.select_(hit);
     }
   }
 
-  /** Right click on a region, probe or cable: that target's actions, as the plate would offer them */
   /** The status lights lie over their device, so their menu is the menu of the part below them */
   private static underLens_(target: Element): Element {
     if (!target.matches('[data-fp-led]')) return target;
@@ -408,7 +405,8 @@ export class PartCloseupModal extends DraggableModal {
     return below.map((el) => el.closest('[data-sel][data-target]')).find((el) => el !== null) ?? target;
   }
 
-  private menuFor_(anchor: Element): MenuRequest | null {
+  /** Right click on a region, probe or cable: that target's actions, as the plate would offer them */
+  private menuFor_(anchor: Element): MenuRequest<MenuCommand> | null {
     const plant = PhysicalPlantService.plantOrNull();
     const def = this.def_;
     const { target, sel, label } = (anchor as SVGElement).dataset;
@@ -441,17 +439,6 @@ export class PartCloseupModal extends DraggableModal {
   private openLaptop_(): void {
     this.close();
     EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'field-service', desktop: true });
-  }
-
-  private onRootKeydown_(ev: KeyboardEvent): void {
-    if (ev.key !== 'Enter' && ev.key !== ' ') {
-      return;
-    }
-    const hit = (ev.target as Element).closest<SVGElement>('[data-target]');
-    if (hit) {
-      ev.preventDefault();
-      this.select_(hit);
-    }
   }
 
   /** Selecting is free: it never touches the clock */
@@ -688,7 +675,7 @@ export class PartCloseupModal extends DraggableModal {
   }
 
   /** True when a hover tooltip would only say the device name the plate already engraves (the "internet up" suffix does not make it new) */
-  private repeatsPlate_(hit: HTMLElement): boolean {
+  private repeatsPlate_(hit: SVGElement): boolean {
     const title = (this.def_?.title ?? '').toLowerCase();
     const base = (hit.dataset.label ?? '').split(': internet')[0].toLowerCase();
     if (base === title) {
@@ -698,14 +685,22 @@ export class PartCloseupModal extends DraggableModal {
     return hit.dataset.sel === this.selectedKey_ && base !== '' && (title.includes(base) || base.includes(title));
   }
 
-  private showCallout_(el: Element): void {
-    const root = this.root_();
-    const hit = el.closest?.('#pcu-overlay [data-label]') as HTMLElement | null;
+  /** What a mouse click leaves focused does not stay lit, what the keyboard is on does */
+  private pointAt_(part: SVGElement | null, by: 'pointer' | 'focus' | null): void {
+    const hit = by === 'pointer' || part?.matches(':focus-visible') ? part : null;
     if (this.client3d_) Site3dStage.getInstance().highlight(hit ? partsWithCords(targetKey(hit.dataset.sel ?? '', hit.dataset.target)) : []);
+    if (hit) this.showCallout_(hit);
+    else this.hideCallout_();
+  }
+
+  private showCallout_(hit: SVGElement): void {
+    const root = this.root_();
     const box = root?.querySelector<HTMLElement>('#pcu-stagebox');
     const callout = root?.querySelector<HTMLElement>('#pcu-callout');
     // The plate engraves the device name once; the tooltip only names parts of it
-    if (!hit || !box || !callout || this.repeatsPlate_(hit)) {
+    if (!box || !callout || this.repeatsPlate_(hit)) {
+      this.hideCallout_();
+
       return;
     }
     callout.textContent = hit.dataset.label ?? '';

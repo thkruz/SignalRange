@@ -6,6 +6,9 @@
 
 import type { Point2 } from './projection';
 
+/** A number for each pixel */
+type Numbers = Uint8Array | Uint16Array;
+
 /** One thing that can be picked. In the picture it is its place in the list plus one; 0 is everything else. */
 export interface Claim {
   key: string;
@@ -45,7 +48,7 @@ interface Box {
   n: number;
 }
 
-function boxesOf(ids: Uint8Array, w: number, count: number): Box[] {
+function boxesOf(ids: Numbers, w: number, count: number): Box[] {
   const boxes = Array.from({ length: count + 1 }, (): Box => ({ x0: w, y0: Number.POSITIVE_INFINITY, x1: -1, y1: -1, n: 0 }));
   for (let p = 0, x = 0, y = 0; p < ids.length; p++) {
     const id = ids[p];
@@ -67,7 +70,7 @@ function boxesOf(ids: Uint8Array, w: number, count: number): Box[] {
 }
 
 /** Who gets each pixel once the small things have grown by up to `reach` pixels */
-export function grow(ids: Uint8Array, w: number, h: number, claims: readonly Claim[], reach: number): Uint8Array {
+export function grow(ids: Numbers, w: number, h: number, claims: readonly Claim[], reach: number): Numbers {
   const boxes = boxesOf(ids, w, claims.length);
   const owner = ids.slice();
   const near = new Uint16Array(ids.length).fill(0xffff);
@@ -120,7 +123,7 @@ const STEP = [
 ];
 
 /** The lines around one thing, along the pixel edges with the thing on the right hand; holes run the other way round */
-function loopsOf(owner: Uint8Array, w: number, h: number, id: number, b: Box): Point2[][] {
+function loopsOf(owner: Numbers, w: number, h: number, id: number, b: Box): Point2[][] {
   const has = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && owner[y * w + x] === id;
   const width = b.x1 - b.x0 + 1;
   const done = new Uint8Array(width * (b.y1 - b.y0 + 1));
@@ -191,7 +194,7 @@ function simplify(loop: Point2[], slack: number): Point2[] {
 }
 
 /** A place deep inside what is seen, as near the middle as that allows */
-function deepest(ids: Uint8Array, w: number, id: number, b: Box): Point2 {
+function deepest(ids: Numbers, w: number, id: number, b: Box): Point2 {
   const step = Math.max(1, Math.floor(Math.sqrt(((b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1)) / 40_000)));
   const [nx, ny] = [Math.floor((b.x1 - b.x0) / step) + 1, Math.floor((b.y1 - b.y0) / step) + 1];
   const deep = new Uint16Array((nx + 2) * (ny + 2));
@@ -228,7 +231,7 @@ function deepest(ids: Uint8Array, w: number, id: number, b: Box): Point2 {
 }
 
 /** The clickable area of every claim that is seen in the picture (rows from the top) */
-export function areasOf(ids: Uint8Array, w: number, h: number, claims: readonly Claim[], reach = 10): Map<string, Area> {
+export function areasOf(ids: Numbers, w: number, h: number, claims: readonly Claim[], reach = 10): Map<string, Area> {
   const seen = boxesOf(ids, w, claims.length);
   const owner = grow(ids, w, h, claims, reach);
   const grown = boxesOf(owner, w, claims.length);

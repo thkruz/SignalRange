@@ -13,8 +13,8 @@ import {
   SITE_ASPECT,
   SITE_HOTSPOTS,
 } from '@app/campaigns/frontline/site-hotspots';
-import { VIEW_W, viewHeight } from '@app/physical/ui/plant-svg';
 import type { SiteShape } from '@app/physical/ui/site-types';
+import { VIEW_W, viewHeight } from '@app/site3d/interaction/overlay-svg';
 import { describe, expect, it } from 'vitest';
 
 /** Must match the hit circle radius in part-closeup-modal.ts */

@@ -1,9 +1,9 @@
-import { alongPath, inFrame, lookPose, standPose, turned, viewProjection, walk } from '@app/campaigns/frontline/site3d/camera';
 import { cablePath, closeupPose, doorWalk, entryShare, harmSpot, indoors, viewPose } from '@app/campaigns/frontline/site3d/overlay';
-import { projectPoint } from '@app/campaigns/frontline/site3d/projection';
 import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
-import { morphInto } from '@app/physical/ui/plant-svg';
+import { alongPath, inFrame, lookPose, standPose, turned, viewProjection, walk } from '@app/site3d/interaction/camera';
+import { morphInto } from '@app/site3d/interaction/overlay-svg';
+import { projectPoint } from '@app/site3d/interaction/projection';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 

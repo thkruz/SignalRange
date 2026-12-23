@@ -796,8 +796,11 @@ export class PhysicalPlantManager {
   }
 
   /** The close-up now open shows these parts (null when none is open) */
-  setViewParts(partIds: Iterable<string> | null): void {
+  setViewParts(partIds: Iterable<string> | null): string[] | null {
+    const previous = this.viewParts_ ? [...this.viewParts_] : null;
     this.viewParts_ = partIds ? new Set(partIds) : null;
+
+    return previous;
   }
 
   /** The player read a part's status lights: that is looking at the part */

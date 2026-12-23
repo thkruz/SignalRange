@@ -28,9 +28,13 @@ import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import type { SampleProvenance } from '@app/physical/service-types';
 import { GLOW_FILTERS_SVG } from '@app/physical/ui/glow-filters';
 import { PartCloseupModal } from '@app/physical/ui/part-closeup-modal';
+import { bindPartMenu, type MenuRequest, PartMenu } from '@app/physical/ui/part-menu';
+import { buildSiteMenu, goItem } from '@app/physical/ui/part-menu-model';
+import { runPlantAction } from '@app/physical/ui/plant-actions';
 import { morphInto, shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/physical/ui/plant-svg';
 import { PlantTrainerBox } from '@app/physical/ui/plant-trainer-box';
 import { entryDisplayText, escapeHtml, hotspotPip, internetPaths, skylinkPathLabel } from '@app/physical/ui/plant-ui-helpers';
+import { hideResultNote, prepareResultNote, showResultNote } from '@app/physical/ui/result-note';
 import type { SceneLayer, SiteHotspot, SiteView } from '@app/physical/ui/site-types';
 import { ScenarioManager } from '@app/scenario-manager';
 import { getAssetUrl } from '@app/utils/asset-url';
@@ -590,6 +594,41 @@ export class SiteTab extends BaseElement {
     }
   }
 
+  /** The right-click menu of a hotspot: the same things its close-up offers, done from where the player stands */
+  private menuFor_(spot: SVGElement): MenuRequest | null {
+    const plant = PhysicalPlantService.plantOrNull();
+    const data = this.spots_().find((item) => item.id === spot.dataset.hotspot);
+    if (!plant || !data) return null;
+    if (data.action) {
+      const view = data.action === 'go-outside' ? 'outside' : 'inside';
+
+      return { anchor: spot, model: { title: data.label, items: [goItem(view)] }, run: () => this.useFlap_(view, spot) };
+    }
+    const menu = buildSiteMenu(plant, data);
+    if (!menu) return null;
+    const { model, viewParts, scope } = menu;
+
+    return {
+      anchor: spot,
+      model,
+      run: (command, at) => {
+        if (command.type === 'look') {
+          PartCloseupModal.getInstance().showCloseup(data.closeup!);
+        } else if (command.type === 'laptop') {
+          SiteTab.openLaptop();
+        } else if (command.type === 'go') {
+          this.useFlap_(command.view, spot);
+        } else {
+          const line = runPlantAction(plant, command.action, { target: command.target, label: command.label, scope, viewParts });
+          this.renderStage_();
+          this.syncDomWithState_();
+          this.dom_?.querySelector<SVGElement>(`#site-stage [data-hotspot="${data.id}"]`)?.focus({ preventScroll: true });
+          if (line) showResultNote(line, at);
+        }
+      },
+    };
+  }
+
   private visitPart_(partId: string): void {
     const spots = this.isForward_() ? visibleHotspots('forward', this.hasTarget_) : [...visibleHotspots('inside', this.hasTarget_), ...visibleHotspots('outside', this.hasTarget_)];
     // A part can sit in another hotspot's close-up (the forward EuroSat modem is on the router shelf)
@@ -733,6 +772,8 @@ export class SiteTab extends BaseElement {
   protected addEventListeners_(): void {
     const root = qs<HTMLElement>('.site-tab');
     dragToLook(qs<HTMLElement>('#site-stage'), () => this.client3d_ !== null);
+    bindPartMenu(root, '.pp-hotspot', (spot) => this.menuFor_(spot as SVGElement));
+    prepareResultNote();
     root.addEventListener('click', (ev) => {
       const target = ev.target as Element;
       const mission = target.closest<HTMLElement>('[data-field-mission]');
@@ -935,6 +976,8 @@ export class SiteTab extends BaseElement {
 
   public deactivate(): void {
     this.active_ = false;
+    PartMenu.close(false);
+    hideResultNote();
     this.notebookPanel_?.setImmersive(false);
     PhysicalPlantService.setSiteTabShown(false);
     if (this.dom_) {
@@ -943,6 +986,8 @@ export class SiteTab extends BaseElement {
   }
 
   public dispose(): void {
+    PartMenu.close(false);
+    hideResultNote();
     PhysicalPlantService.setSiteTabShown(false);
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdateHandler_);
     this.stop3dStatus_?.();

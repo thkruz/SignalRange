@@ -17,53 +17,24 @@ import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { displayViewport } from '@app/game-menu/display-viewport';
+import { TentControl } from '@app/pages/mission-control/tent-control';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import type { PlantWeather } from '@app/physical/physical-plant-types';
-import { DISRUPTIVE_ACTIONS, SWAP_COSTS_S, VERB_COSTS_S } from '@app/physical/plant-verb-rules';
+import { DISRUPTIVE_ACTIONS, VERB_COSTS_S } from '@app/physical/plant-verb-rules';
 import { ImmersiveView } from '@app/presentation/immersive-view';
 import { getAssetUrl } from '@app/utils/asset-url';
 import { activeLayers, evidenceCallouts } from './closeup-evidence';
 import { type FaceTone, fpPlate, fpPush, fpSelector } from './faceplate-kit';
 import { FaceplateLights, type LedAnchor } from './faceplate-lights';
+import { bindPartMenu, type MenuRequest, PartMenu } from './part-menu';
+import { buildPartMenu, type MenuCommand } from './part-menu-model';
+import { actionCost, actionHistory, batteryText, type LogLine, METER_LABELS, METER_TOOLS, type MeterTool, type PlantAction, runPlantAction } from './plant-actions';
 import { morphInto, pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from './plant-svg';
-import {
-  escapeHtml,
-  formatCost,
-  formatSimTime,
-  internetPaths,
-  type PlantTool,
-  partPip,
-  plantUiState,
-  runVerb,
-  targetType,
-  toolAppliesTo,
-  type UiVerb,
-  VERB_LABELS,
-  verbsFor,
-} from './plant-ui-helpers';
+import { escapeHtml, formatCost, internetPaths, partPip, plantUiState, targetType, toolAppliesTo, type UiVerb, VERB_LABELS, verbsFor } from './plant-ui-helpers';
 import type { CloseupDef, CloseupId } from './site-types';
 import './faceplate.css';
 import './plant-ui.css';
-
-interface LogLine {
-  t: string;
-  verb: string;
-  target: string;
-  /** Plant id of the target, used to keep each close-up's history to its own items */
-  targetId: string;
-  observation: string;
-  cost: string;
-  count: number;
-}
-
-type MeterTool = Exclude<PlantTool, 'hand'>;
-
-const METER_LABELS: Record<MeterTool, { action: string; log: string }> = {
-  multimeter: { action: 'Measure (multimeter)', log: 'Multimeter' },
-  'cable-tester': { action: 'Test cable (cable tester)', log: 'Cable tester' },
-};
-const METER_TOOLS: MeterTool[] = ['multimeter', 'cable-tester'];
 
 /** Observation first, then fixes; the disruptive ones are drawn last and styled secondary */
 const VERB_ORDER: UiVerb[] = ['inspect', 'wiggle', 'feel', 'tighten', 'seal', 'refuel', 'setMode', 'clearSnow', 'removeNet', 'reroute', 'reseat', 'swap', 'powerCycle'];
@@ -88,7 +59,6 @@ export class PartCloseupModal extends DraggableModal {
   private selectedKey_: string | null = null;
   /** Friendly name of the selection (never an internal id) */
   private selectedLabel_ = '';
-  private log_: LogLine[] = [];
   private showPoints_ = false;
   private opener_: Element | null = null;
   private lastOverlay_ = '';
@@ -179,6 +149,7 @@ export class PartCloseupModal extends DraggableModal {
   }
 
   override close(cb?: () => void): void {
+    PartMenu.close(false);
     this.clearThrown_();
     this.immersive_.close();
     this.leave3d_();
@@ -348,6 +319,7 @@ export class PartCloseupModal extends DraggableModal {
     dragToLook(root.querySelector<HTMLElement>('#pcu-stage')!, () => this.client3d_ !== null);
     root.addEventListener('click', (ev) => this.onClick_(ev));
     root.addEventListener('keydown', (ev) => this.onRootKeydown_(ev));
+    bindPartMenu(root, '[data-sel][data-target]', (target) => this.menuFor_(target));
     root.addEventListener('mouseover', (ev) => this.showCallout_(ev.target as Element));
     root.addEventListener('focusin', (ev) => this.showCallout_(ev.target as Element));
     root.addEventListener('mouseout', () => this.hideCallout_());
@@ -369,8 +341,7 @@ export class PartCloseupModal extends DraggableModal {
   private onClick_(ev: Event): void {
     const el = ev.target as HTMLElement;
     if (el.closest('[data-open-laptop]')) {
-      this.close();
-      EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'field-service', desktop: true });
+      this.openLaptop_();
       return;
     }
     const plant = PhysicalPlantService.plantOrNull();
@@ -384,31 +355,20 @@ export class PartCloseupModal extends DraggableModal {
     }
     const mode = el.closest<HTMLElement>('[data-equipment-mode]');
     if (mode && this.selected_) {
-      const t = formatSimTime(plant.getTimeSeconds());
-      const whBefore = storedWh_(plant);
-      const result = plant.setPartMode(this.selected_, mode.dataset.equipmentMode!);
-      this.pushLog_({
-        t,
-        verb: 'Set mode',
-        target: plant.getLabel(this.selected_),
-        targetId: this.selected_,
-        observation: result.observation,
-        cost: costText(result, whBefore - storedWh_(plant)),
-        count: 1,
-      });
+      this.run_(plant, { kind: 'mode', mode: mode.dataset.equipmentMode! }, this.selected_);
       return;
     }
     const measureBtn = el.closest<HTMLElement>('[data-measure]');
     if (measureBtn && this.selected_) {
       this.markThrown_(measureBtn);
-      this.measure_(plant, measureBtn.dataset.measure as MeterTool, this.selected_);
+      this.run_(plant, { kind: 'measure', tool: measureBtn.dataset.measure as MeterTool }, this.selected_);
 
       return;
     }
     const verbBtn = el.closest<HTMLElement>('[data-verb]');
     if (verbBtn && this.selected_) {
       this.markThrown_(verbBtn);
-      this.perform_(plant, verbBtn.dataset.verb as UiVerb, this.selected_);
+      this.run_(plant, { kind: 'verb', verb: verbBtn.dataset.verb as UiVerb }, this.selected_);
 
       return;
     }
@@ -416,6 +376,40 @@ export class PartCloseupModal extends DraggableModal {
     if (hit) {
       this.select_(hit);
     }
+  }
+
+  /** Right click on a region, probe or cable: that target's actions, as the plate would offer them */
+  private menuFor_(anchor: Element): MenuRequest | null {
+    const plant = PhysicalPlantService.plantOrNull();
+    const def = this.def_;
+    const { target, sel, label } = (anchor as SVGElement).dataset;
+    if (!plant || !def || !target) return null;
+    const region = def.regions.find((r) => r.id === sel);
+    const name = (label ?? '').split(': internet')[0] || plant.getLabel(target);
+    const context = { plant, def, target, title: name, regionId: region?.id, where: 'closeup' as const };
+
+    return { anchor, model: buildPartMenu(context), run: (command) => this.runCommand_(plant, command, sel ?? target) };
+  }
+
+  private runCommand_(plant: PhysicalPlantManager, command: MenuCommand, sel: string): void {
+    if (command.type === 'laptop') {
+      this.openLaptop_();
+    } else if (command.type === 'go') {
+      this.close();
+      TentControl.active()?.requestToggle();
+    } else if (command.type === 'action') {
+      const { action, target, label } = command;
+      if (runPlantAction(plant, action, { target, label, scope: this.ownTargets_() })) this.render_();
+      // The plate may have rebuilt the shape the menu was opened on
+      this.root_()
+        ?.querySelector<SVGElement>(`[data-sel="${CSS.escape(sel)}"]`)
+        ?.focus({ preventScroll: true });
+    }
+  }
+
+  private openLaptop_(): void {
+    this.close();
+    EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'field-service', desktop: true });
   }
 
   private onRootKeydown_(ev: KeyboardEvent): void {
@@ -448,54 +442,13 @@ export class PartCloseupModal extends DraggableModal {
     return METER_TOOLS.filter((tool) => toolAppliesTo(plant, tool, target) && this.allows_(tool));
   }
 
-  private measure_(plant: PhysicalPlantManager, tool: MeterTool, target: string): void {
-    if (!toolAppliesTo(plant, tool, target)) {
-      return;
-    }
-    const t = formatSimTime(plant.getTimeSeconds());
-    const whBefore = storedWh_(plant);
-    const result = plant.measure(tool, target);
-    this.pushLog_({
-      t,
-      verb: METER_LABELS[tool].log,
-      target: this.targetName_(plant, target),
-      targetId: target,
-      observation: result.observation,
-      cost: costText(result, whBefore - storedWh_(plant)),
-      count: 1,
-    });
-  }
-
-  private perform_(plant: PhysicalPlantManager, verb: UiVerb, target: string): void {
-    const t = formatSimTime(plant.getTimeSeconds());
-    const whBefore = storedWh_(plant);
-    const result = runVerb(plant, verb, target);
-    this.pushLog_({
-      t,
-      verb: VERB_LABELS[verb],
-      target: this.targetName_(plant, target),
-      targetId: target,
-      observation: result.observation,
-      cost: costText(result, whBefore - storedWh_(plant)),
-      count: 1,
-    });
+  private run_(plant: PhysicalPlantManager, action: PlantAction, target: string): void {
+    const label = action.kind === 'mode' ? plant.getLabel(target) : this.targetName_(plant, target);
+    if (runPlantAction(plant, action, { target, label, scope: this.ownTargets_() })) this.render_();
   }
 
   private targetName_(plant: PhysicalPlantManager, target: string): string {
     return this.selectedLabel_ || plant.getLabel(target);
-  }
-
-  /** A repeat of the previous line (same action, target, cost and answer) bumps its count instead of adding a row */
-  private pushLog_(line: LogLine): void {
-    const last = this.viewLog_().at(-1);
-    if (last && last.verb === line.verb && last.target === line.target && last.observation === line.observation && last.cost === line.cost) {
-      last.count += 1;
-      last.t = line.t;
-    } else {
-      this.log_.push(line);
-      this.log_ = this.log_.slice(-60);
-    }
-    this.render_();
   }
 
   // ------------------------------------------------------------------ render
@@ -810,7 +763,7 @@ export class PartCloseupModal extends DraggableModal {
       })
     );
     for (const verb of verbs) {
-      const cost = verbCost_(plant, verb, target);
+      const cost = actionCost(plant, { kind: 'verb', verb }, target);
       const costHtml = `${formatCost(cost)}${energyText_(plant, cost)}`;
       if (DISRUPTIVE_ACTIONS.has(verb)) {
         const spare = verb === 'swap' ? sparesText_(plant.getSwapSpares(target)) : '';
@@ -879,10 +832,12 @@ export class PartCloseupModal extends DraggableModal {
     return new Set(def ? [...def.regions.map((r) => r.target), ...def.probes.map((p) => p.target), ...def.cables.map((c) => c.target)] : []);
   }
 
-  /** The history for the open close-up only; other close-ups keep theirs in log_ */
+  /** The shared history, narrowed to what this close-up shows */
   private viewLog_(): LogLine[] {
     const own = this.ownTargets_();
-    return this.log_.filter((l) => own.has(l.targetId));
+    const plant = PhysicalPlantService.plantOrNull();
+
+    return plant ? actionHistory(plant).filter((l) => own.has(l.targetId)) : [];
   }
 
   private renderLog_(root: HTMLElement): void {
@@ -975,36 +930,13 @@ function fuelGauge_(litres: number, tankL: number): string {
   return `<span class="fp-gauge" role="meter" aria-label="Fuel" aria-valuemin="0" aria-valuemax="${tankL}" aria-valuenow="${litres.toFixed(1)}" aria-valuetext="${litres.toFixed(1)} litres"><span class="fp-gauge-legend">FUEL</span><span class="fp-gauge-bar"><span class="fp-gauge-fill" style="width:${pct.toFixed(0)}%"></span></span><span class="fp-gauge-val">${litres.toFixed(1)} L</span></span>`;
 }
 
-function verbCost_(plant: PhysicalPlantManager, verb: UiVerb, target: string): number {
-  if (verb === 'swap') {
-    return SWAP_COSTS_S[targetType(plant, target) ?? 'part'];
-  }
-
-  return VERB_COSTS_S[verb];
-}
-
 function sparesText_(left: number): string {
   return left <= 0 ? ' &middot; no spares left' : ` &middot; uses 1 of ${left} spare${left === 1 ? '' : 's'}`;
 }
 
-function costText(result: { costSeconds: number; downtimeSeconds?: number }, usedWh = 0): string {
-  const down = result.downtimeSeconds ? `, ${formatCost(result.downtimeSeconds)} down` : '';
-  const energy = usedWh >= 0.05 ? `, ${whText_(usedWh)} of battery used` : '';
-
-  return `${formatCost(result.costSeconds)}${down}${energy}`;
-}
-
-function storedWh_(plant: PhysicalPlantManager): number {
-  return Object.values(plant.getPowerReadings().socWh).reduce((a, b) => a + b, 0);
-}
-
-function whText_(wh: number): string {
-  return `${wh >= 10 ? Math.round(wh) : wh.toFixed(1)} Wh`;
-}
-
 /** Battery energy a timed action will cost at the present draw (empty when nothing runs off a battery or it rounds to nothing) */
 function energyText_(plant: PhysicalPlantManager, seconds: number): string {
-  const wh = (plant.getBatteryDrawW() * seconds) / 3600;
+  const text = batteryText(plant, seconds);
 
-  return wh >= 0.05 ? ` &middot; about ${whText_(wh)} of battery` : '';
+  return text ? ` &middot; ${text}` : '';
 }

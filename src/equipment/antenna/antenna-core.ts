@@ -1804,6 +1804,8 @@ export abstract class AntennaCore extends BaseEquipment {
             noradId: 0,
             frequency: emission.frequencyHz,
             polarization: emission.polarization,
+            // The emitter's H is horizontal at the site. The OMT couples the carrier by angle and adds 90 for V
+            rotation: 0 as Degrees,
             power: emission.eirpDbm as dBm,
             bandwidth: emission.bandwidthHz as Hertz,
             modulation: 'null',
@@ -2193,23 +2195,21 @@ export abstract class AntennaCore extends BaseEquipment {
    * What this antenna makes of one arrival: pattern gain, polarization, feed
    * loss and ice. Free space, gas and rain are already in the arrival.
    */
-  private receive_({ sourceId, direction, carrier }: PathArrival): RfSignal {
+  private receive_({ direction, carrier }: PathArrival): RfSignal {
     const signal = carrier as RfSignal;
-    const isSurface = AntennaCore.isSurfaceSource_(sourceId);
     const f_Hz = signal.frequency as number;
 
-    // A linear satellite carrier is coupled into the OMT's receive port from
-    // its angle, once, in OMTModule.update (cos^2 of the angle plus the XPD and
-    // isolation leakage); charging it here too counted it twice. A ground
-    // emitter is still charged here.
-    const polarizationLoss =
-      !isSurface && this.isLinearCarrier_(signal)
-        ? 0
-        : this.polMismatchLoss_dB_(
-            signal.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
-            this.config.polType ?? 'linear',
-            Math.abs((signal.rotation ?? 0) - this.state.polarization) as Degrees
-          );
+    // A linear carrier, from a satellite or a ground emitter, is coupled into
+    // the OMT's receive port from its angle, once, in OMTModule.update (cos^2
+    // of the angle plus the XPD and isolation leakage); charging it here too
+    // counted it twice.
+    const polarizationLoss = this.isLinearCarrier_(signal)
+      ? 0
+      : this.polMismatchLoss_dB_(
+          signal.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
+          this.config.polType ?? 'linear',
+          Math.abs((signal.rotation ?? 0) - this.state.polarization) as Degrees
+        );
 
     // The pattern is the whole pointing story: gain at the true great-circle
     // angle from boresight, with any wind de-pointing. (Phase 19.4 removed a

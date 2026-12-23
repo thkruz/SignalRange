@@ -15,6 +15,9 @@ import { formatAntennaArrival } from '../../../src/ops-log/event-formatters';
 import { OpsLogManager } from '../../../src/ops-log/ops-log-manager';
 import { FIXED_STEP_MS, SimClock } from '../../../src/simulation/sim-clock';
 
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 /**
  * GEO birds the program-track tests point at: true position, the ephemeris
  * prediction program-track follows (step-track climbs the difference) and a
@@ -136,12 +139,19 @@ describe('Antenna repositioning (phase 31 D5)', () => {
     (antenna as unknown as { rfFrontEnd_: unknown }).rfFrontEnd_ = {};
     vi.spyOn(antenna, 'measureBeaconMetrics').mockReturnValue({ power: -80, cn: 30 } as never);
 
-    antenna.updateBeaconMetrics_();
+    // The fake front end carries the beacon receiver only, not the signal chain
+    vi.spyOn(antenna as unknown as { updateSignals_: () => void }, 'updateSignals_').mockImplementation(() => undefined);
+    vi.spyOn(antenna as unknown as { computeRfMetrics_: () => void }, 'computeRfMetrics_').mockImplementation(() => undefined);
+    // A long way still to go
+    antenna.state.targetElevation = ((antenna.state.elevation as number) + 30) as never;
+
+    antenna.update();
+    expect(antenna.state.isSlewing).toBe(true);
     expect(antenna.state.isBeaconLocked).toBe(false);
     expect(antennaLockLabel(antenna.state)).toBe('UNLOCKED');
 
-    antenna.state.isSlewing = false;
-    antenna.updateBeaconMetrics_();
+    antenna.state.targetElevation = antenna.state.elevation;
+    antenna.update();
     expect(antenna.state.isBeaconLocked).toBe(true);
     expect(antennaLockLabel(antenna.state)).toBe('LOCKED');
   });

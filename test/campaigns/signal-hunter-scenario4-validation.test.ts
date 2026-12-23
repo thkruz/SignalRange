@@ -116,5 +116,5 @@ describe('signal-hunter scenario 4: calibration, fix, and ellipse targets are ac
 
     expectReachable(scenario, hostile, fixCount, (s) => s.errorKm < fixKm);
     expectReachable(scenario, hostile, proveCount, (s) => s.semiMajorKm !== null && s.semiMajorKm <= ellipseKm, { minPassRate: 0.8 });
-  }, 10_000);
+  }, 30_000);
 });

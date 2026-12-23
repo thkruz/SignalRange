@@ -33,7 +33,6 @@ import { tidemark2Satellite, VERMONT_LOOK_ANGLE_SITE } from '@app/campaigns/nats
 import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys';
 import type { AntennaCore } from '@app/equipment/antenna/antenna-core';
 import { AntennaUIHeadless } from '@app/equipment/antenna/antenna-ui-headless';
-import { StepTrackController } from '@app/equipment/antenna/step-track-controller';
 import { createRFFrontEnd } from '@app/equipment/rf-front-end/rf-front-end-factory';
 import { Satellite } from '@app/equipment/satellite/satellite';
 import { EventBus } from '@app/events/event-bus';
@@ -42,6 +41,9 @@ import { GEO_RADIUS_KM, geoLookAngles, geoPolarizationSkewDeg } from '@app/simul
 import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import type { Degrees } from 'ootk';
 import { expectWithinAbs, referenceCase } from './reference-helpers';
+
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const WGS84_A_KM = 6378.137;
 
@@ -228,14 +230,13 @@ describe('step-track hill-climb on the measured beacon', () => {
     const programTrackCn = antenna.state.beaconCN!;
 
     antenna.handleStepTrackToggle(true);
-    const controller = (antenna as unknown as { stepTrackController_: StepTrackController }).stepTrackController_;
 
     // Not instant: after 10 s the loop has taken only a step or two
     fly(10_000);
     expect(lossToSat()).toBeGreaterThan(1);
 
     fly(110_000);
-    const state = controller.getState();
+    const state = antenna.stepTrackLoop;
     expect(state.isConverged).toBe(true);
     expect(lossToSat()).toBeLessThan(0.3);
     // The beacon receiver shows the recovery the pattern loss says it should

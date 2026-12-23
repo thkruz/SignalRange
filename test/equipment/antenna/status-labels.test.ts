@@ -1,4 +1,4 @@
-import { BEACON_CN_FLOOR_DB, usableBeaconCn } from '../../../src/equipment/antenna/beacon-cn';
+import { BEACON_CN_FLOOR_DB, usableBeaconCn } from '@klgs/equipment';
 import { trackingModeLabel } from '../../../src/equipment/antenna/tracking-mode-label';
 
 describe('trackingModeLabel', () => {

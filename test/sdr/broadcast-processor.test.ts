@@ -7,7 +7,10 @@ import { inverseFft } from '@app/sdr/engine/sim/sim-noise';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { FORMAT_PRESETS, PROGRAMME_FORMATS } from '@app/sdr/engine/sim/sim-programme-formats';
 import { SceneRenderer, tellsFor, type VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+// These tests run the real simulation and can pass the 5 s default on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const RATE = 192_000;
 

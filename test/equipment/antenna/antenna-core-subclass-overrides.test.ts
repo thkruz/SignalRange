@@ -37,15 +37,6 @@ vi.mock('../../../src/events/event-bus', () => ({
   EventBus: { getInstance: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), emit: vi.fn() })) },
 }));
 
-vi.mock('../../../src/equipment/antenna/step-track-controller', () => ({
-  StepTrackController: vi.fn(function (this: Record<string, unknown>) {
-    this.isActive = false;
-    this.start = vi.fn();
-    this.stop = vi.fn();
-    this.update = vi.fn();
-  }),
-}));
-
 const SCAN_LOSS_DB = 2.5;
 const F = 4e9 as Hertz;
 

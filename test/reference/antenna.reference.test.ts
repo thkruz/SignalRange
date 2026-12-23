@@ -25,13 +25,6 @@ vi.mock('../../src/events/event-bus', () => ({
   EventBus: { getInstance: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), emit: vi.fn() })) },
 }));
 
-vi.mock('../../src/equipment/antenna/step-track-controller', () => ({
-  StepTrackController: vi.fn(function (this: Record<string, unknown>) {
-    this.isRunning = vi.fn(() => false);
-    return this;
-  }),
-}));
-
 type Internals = {
   antennaGain_dBi: (f: number) => number;
   feedLossAt_: (f: number) => number;

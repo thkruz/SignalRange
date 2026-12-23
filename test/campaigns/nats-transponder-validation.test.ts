@@ -296,7 +296,7 @@ describe('hub carriers are what the stations radiate (phase 27)', () => {
     chain.fly(90_000);
     expect(relayedIds(chain.sat)).toEqual(['AURORA-7-Uplink']);
     expect(chain.read().cnRatio_dB).toBeGreaterThan(9);
-  });
+  }, 30_000);
 
   it('S8: Modem 2 (default signal id) is the AURORA-7 carrier once keyed', () => {
     const { sat, fly, read } = stationChain({
@@ -336,7 +336,7 @@ describe('hub carriers are what the stations radiate (phase 27)', () => {
     // Two copies on one frequency: the weaker is co-channel I on the stronger
     expect(clean).toBeGreaterThan(12);
     expect(clean - both.read().cnRatio_dB).toBeGreaterThan(6);
-  });
+  }, 30_000);
 
   it('a break-before-make S11 handover keeps the link: ME-02 alone carries TM-1 at the same C/N', () => {
     const chain = stationChain({

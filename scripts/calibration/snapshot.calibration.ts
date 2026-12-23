@@ -436,9 +436,8 @@ function snapshot(scenario: ScenarioData) {
   Rng.setSeed(resolveScenarioSeed(scenario.id, scenario.seed, ''));
   simSatellites = settings.satellites ?? [];
   simNowMs = startMs;
-  for (const sat of simSatellites) {
-    (sat as unknown as { health: number }).health = 1;
-  }
+  // As SimulationManager does on load: nothing carries over from the scenario flown before
+  for (const sat of simSatellites) sat.resetRunState();
 
   const stations = (settings.groundStations ?? []).flatMap((station) =>
     station.antennas.map((_, index) => {

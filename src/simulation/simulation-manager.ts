@@ -112,11 +112,10 @@ export class SimulationManager {
       }
     }
 
-    // Satellites are module singletons that outlive a scenario: uplinks the
-    // last run's antennas left on them would be relayed beside this run's own
-    // carriers as co-channel copies (phase 27: arrivals are no longer merged)
+    // Satellites are module singletons that outlive a scenario: position, health
+    // and the last run's uplinks and downlinks must not carry into this run
     this.satellites.forEach((sat) => {
-      sat.rxSignal = [];
+      sat.resetRunState();
     });
 
     this.satelliteSignals = this.satellites.flatMap((sat) => sat.txSignal);

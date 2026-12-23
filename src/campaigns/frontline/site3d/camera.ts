@@ -78,7 +78,7 @@ export function viewProjection(pose: Pose, aspect: number): number[] {
 const ease = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/** A walk from one pose to another, through `via` when there is something in between (the tent door) */
+/** A walk from one pose to another, through `via` when there is something in between (the tent door). Looks at close things are quick. */
 export function walk(a: Pose, b: Pose, via: Vec3[] = []): { seconds: number; at: (t: number) => Pose } {
   const stops = [a.from, ...via, b.from];
   const marks = [0];
@@ -107,7 +107,7 @@ export function walk(a: Pose, b: Pose, via: Vec3[] = []): { seconds: number; at:
   };
 
   return {
-    seconds: Math.max(0.55, Math.min(2.4, total / 4.5 + Math.abs(turn) * 0.25)),
+    seconds: via.length > 0 ? Math.max(0.55, Math.min(2.4, total / 4.5 + Math.abs(turn) * 0.25)) : Math.max(0.28, Math.min(1.2, total / 9 + Math.abs(turn) * 0.125)),
     at: (t) => {
       if (t >= 1) {
         return b;

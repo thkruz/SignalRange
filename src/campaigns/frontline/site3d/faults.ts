@@ -323,8 +323,13 @@ export class FaultView {
     }
   }
 
-  /** Returns what changed: nothing, the picture, or the light as well */
-  apply({ power, ...state }: SiteState): 'none' | 'picture' | 'light' {
+  /** Things on the site that are not part of the models: snow, nets, dirt and damage */
+  get added(): readonly THREE.Object3D[] {
+    return this.made_;
+  }
+
+  /** Returns what changed: nothing, only a display, the picture, or the light as well */
+  apply({ power, ...state }: SiteState): 'none' | 'display' | 'picture' | 'light' {
     const read = JSON.stringify(power);
     const reads = power !== undefined && read !== this.read_;
     if (reads) {
@@ -333,7 +338,7 @@ export class FaultView {
     }
     const key = JSON.stringify(state);
     if (key === this.shown_) {
-      return reads ? 'picture' : 'none';
+      return reads ? 'display' : 'none';
     }
     this.shown_ = key;
     const missing = new Set(state.missing);
@@ -348,6 +353,8 @@ export class FaultView {
     const { points } = this.world_.layout.marks;
     const spot = (id: string): Vec3 | null => (missing.has(id.split(':')[0]) || !points[id] ? null : worldVec(points[id]));
     const add = (...list: THREE.Object3D[]): void => {
+      // They never get in the way of pointing at the thing they are on
+      for (const o of list) o.userData.through = true;
       this.made_.push(...list);
       this.world_.scene.add(...list);
     };
@@ -364,14 +371,18 @@ export class FaultView {
     for (const h of state.harm) {
       if (!missing.has(h.cable)) add(...harmOn(this.mode_, h));
     }
-    for (const [ids, make] of [
-      [state.snow, snowOn],
-      [state.net, (item: THREE.Object3D) => netOn(item, this.world_.net)],
-    ] as const) {
-      for (const id of ids) {
-        const item = this.world_.items.get(id);
-        if (item?.visible) add(make(item));
+    for (const id of state.snow) {
+      const item = this.world_.items.get(id);
+      if (item?.visible) {
+        const snow = snowOn(item);
+        add(snow);
+        // Snow on a dish is the dish for the player
+        Object.assign(snow.userData, { through: false, pickAs: id });
       }
+    }
+    for (const id of state.net) {
+      const item = this.world_.items.get(id);
+      if (item?.visible) add(netOn(item, this.world_.net));
     }
     if (this.weather_ !== state.weather) {
       this.weather_ = state.weather;

@@ -1,0 +1,9 @@
+/* In 3D a hotspot is the outline of what is seen of its thing (site3d/pick-areas.ts): the area inside the line is clickable,
+   the line itself is not, and the thing lights up in the scene instead of a box over it. */
+.is-3d .pp-hotspot .pp-hit-path, .is-3d .pp-point .pp-region-box, .is-3d .pp-hotspot .pp-glow-fb-path { fill: transparent; stroke: none; fill-rule: nonzero; }
+.is-3d .pp-hotspot .pp-hit-path, .is-3d .pp-point .pp-region-box { pointer-events: fill; }
+.is-3d .pp-hotspot .pp-glow-fb-path { fill: rgba(255, 216, 102, 0.28); }
+.is-3d .pp-hotspot .pp-pip-svg, .is-3d .pp-point .pp-marker, .is-3d .pp-point .pp-pip-svg { pointer-events: none; }
+.is-3d .pp-show-points .pp-point .pp-region-box { fill: rgba(255, 220, 120, 0.22); }
+/* Out of the picture: not clickable, and the keyboard skips it */
+.is-3d .pp-hotspot:not(:has(.pp-hit-path)) { visibility: hidden; }

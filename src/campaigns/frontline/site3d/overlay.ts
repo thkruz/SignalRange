@@ -5,12 +5,13 @@
  */
 
 import type { ActiveLayer } from '@app/physical/ui/closeup-evidence';
-import type { CloseupDef, CloseupId, SiteHotspot, SiteShape } from '@app/physical/ui/site-types';
+import type { CloseupDef, CloseupId, CloseupRegion, SiteHotspot, SiteShape } from '@app/physical/ui/site-types';
 import { alongPath, distance, inFrame, lookPose, type Pose, standPose, viewProjection } from './camera';
 import campLayout from './camp.json';
+import type { Area } from './pick-areas';
 import postLayout from './post.json';
-import { outlineOf, type Point2, polygonArea, polygonCentre, projectPoint, type Vec3, visibleRun } from './projection';
-import { type Look, lookAt, type SceneView, type SiteMode3d, STANDS, TARGETS, targetKey } from './site3d-map';
+import { type Point2, projectPoint, type Vec3 } from './projection';
+import { hasFocus, LABELS, type Look, lookAt, type SceneView, type SiteMode3d, STANDS, TARGETS, targetKey } from './site3d-map';
 import type { CableHarm } from './site3d-state';
 
 interface Marks {
@@ -19,7 +20,18 @@ interface Marks {
   cables: Record<string, number[][]>;
 }
 
-export type OutlinePoints = (part: string) => readonly Vec3[];
+/** What the player sees while the camera is still: where from, and the area on screen of each target that is not hidden */
+export interface Sight {
+  pose: Pose;
+  areas: (keys: readonly string[]) => ReadonlyMap<string, Area>;
+}
+
+export interface OutlinePoints {
+  /** World points around an object */
+  (part: string): readonly Vec3[];
+  /** Null while the camera moves */
+  sight?: () => Sight | null;
+}
 
 const MARKS: Record<SiteMode3d, Marks> = { camp: campLayout.marks as unknown as Marks, post: postLayout.marks as unknown as Marks };
 const world = (p: ArrayLike<number>): Vec3 => [p[0], p[2], -p[1]];
@@ -53,6 +65,16 @@ export function harmSpot(mode: SiteMode3d, harm: CableHarm): { at: Vec3; dir: Ve
 
   return alongPath(cablePath(mode, harm.cable), share);
 }
+
+/** World corners of the box or point the build marked for a connection */
+export function markCorners(mode: SiteMode3d, key: string): Vec3[] {
+  const { points, boxes } = MARKS[mode];
+
+  return (boxes[key] ?? (points[key] ? [points[key]] : [])).map(world);
+}
+
+/** The sheet across the tent door */
+export const doorSheet = (): Vec3[] => ('corners' in TARGETS.door ? TARGETS.door.corners.map(world) : []);
 
 /** World points of a target: outline points of its objects, box corners, or a single point */
 function pointsOf(mode: SiteMode3d, key: string, parts: OutlinePoints): Vec3[] {
@@ -98,11 +120,31 @@ export const viewPose = (view: SceneView, aspect: number): Pose => {
   return standPose(world(from), world(to), fov, aspect);
 };
 
-/** The camera for a close-up, framed on the selected target or on the harmed stretch of a cable */
+/** A plug at least this large, compared with its own look, is close enough */
+const CLOSE_ENOUGH = 0.6;
+/** Less of a plug than this (pixels, the narrow way) counts as hidden */
+const SLIVER = 14;
+
+/** Whether a plug can be seen well from where the camera is, so that selecting it does not have to move the camera */
+function seenWell(mode: SiteMode3d, id: CloseupId, key: string, at: Vec3, parts: OutlinePoints): boolean {
+  const sight = hasFocus(mode, id, key) ? parts.sight?.() : null;
+  const area = sight?.areas([key]).get(key);
+  if (!sight || !area) {
+    return false;
+  }
+  const height = 2 * distance(sight.pose.from, at) * Math.tan((sight.pose.fov * Math.PI) / 360);
+
+  return Math.min(...area.size) >= SLIVER && inFrame(area.anchor) && lookAt(mode, id, key).size / height > CLOSE_ENOUGH;
+}
+
+/**
+ * The camera for a close-up, framed on the selected target or on the harmed stretch of a cable. Null when it can stay
+ * where it is.
+ */
 export function closeupPose(mode: SiteMode3d, id: CloseupId, key: string | null, parts: OutlinePoints, harm: CableHarm[], aspect: number): Pose | null {
   const look = lookAt(mode, id, key);
   const at = lookedAt(mode, look, parts, harm);
-  if (!at) {
+  if (!at || (key && seenWell(mode, id, key, at, parts))) {
     return null;
   }
   const [dx, dy, dz] = world(look.dir);
@@ -133,95 +175,91 @@ export interface OverlayView {
   parts: OutlinePoints;
 }
 
-const centreOf = (shape: SiteShape): Point2 => (shape.kind === 'rect' ? [shape.x + shape.w / 2, shape.y + shape.h / 2] : polygonCentre(shape.points));
 const clamp = (v: number): number => Math.max(0.015, Math.min(0.985, v));
 
+/** An outline as an overlay shape. The overlay puts the mark of a shape at its middle point, so the line goes to `anchor` and back there. */
+function shapeOf(outline: readonly Point2[], anchor: Point2): SiteShape {
+  const half = Math.floor((outline.length + 2) / 2);
+  const back = outline[half - 1] ?? anchor;
+
+  return { kind: 'path', points: [...outline.slice(0, half), anchor, back, ...outline.slice(half)], width: 0 };
+}
+
 interface Placed {
-  shapes: SiteShape[];
-  centre: Point2 | null;
+  shape: SiteShape;
+  anchor: Point2;
 }
-
-function place(view: OverlayView, key: string, width: number, minSize: number): Placed {
-  const matrix = viewProjection(view.pose, view.aspect);
-  const points = pointsOf(view.mode, key, view.parts);
-  if (points.length === 0) {
-    return { shapes: [], centre: null };
-  }
-  const none = { shapes: [], centre: null };
-  const anchor = TARGETS[key];
-  if ('cable' in anchor) {
-    // From a distance only the run outside the tent can be picked
-    const run = visibleRun(matrix, (MARKS[view.mode].cables[anchor.cable] ?? []).map(world));
-
-    return run
-      ? {
-          shapes: [{ kind: 'path', points: run.points, width }],
-          centre: run.points[Math.floor(run.points.length / 2)],
-        }
-      : none;
-  }
-  const outline = outlineOf(matrix, points, view.aspect, minSize);
-
-  return outline ? { shapes: [outline], centre: centreOf(outline) } : none;
-}
-
-/** What has to be picked first when two hotspots overlap: cables lie under everything, small things on top of big ones */
-const rank = ({ shapes: [shape] }: Placed): number => {
-  if (shape?.kind === 'path') {
-    return 2;
-  }
-
-  return shape?.kind === 'poly' ? polygonArea(shape.points) : 0;
-};
 
 /**
- * The hotspots of a view where their things are on screen. `home` is the pose the view starts from: the drawing order is
- * taken there, so it stays the same while the player looks around.
+ * Where the targets are on screen, by key. Something hidden keeps its place without a clickable area, so the keyboard can
+ * still reach it. A target that is out of the picture is left out once the camera is still.
  */
-export function placeSpots(spots: SiteHotspot[], view: OverlayView, home: Pose): SiteHotspot[] {
-  return spots
-    .map((spot) => {
-      const key = targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0]);
-      const placed = key ? place(view, key, 0.016, 0.022) : { shapes: [], centre: null };
-      const at = placed.centre ?? [0.5, 0.985];
-      const out: SiteHotspot = { ...spot, mask: undefined, shapes: placed.shapes, anchor: [clamp(at[0]), clamp(at[1])] };
+function placeAll(view: OverlayView, keys: ReadonlyArray<string | null>): Map<string, Placed> {
+  const matrix = viewProjection(view.pose, view.aspect);
+  const asked = [...new Set(keys)].filter((k): k is string => k !== null);
+  const areas = view.parts.sight?.()?.areas(asked);
+  const placed = new Map<string, Placed>();
+  for (const key of asked) {
+    const area = areas?.get(key);
+    if (area) {
+      placed.set(key, { shape: shapeOf(area.outline, area.anchor), anchor: area.anchor });
+      continue;
+    }
+    const points = pointsOf(view.mode, key, view.parts);
+    const spots = 'cable' in TARGETS[key] ? points : points.slice(0, 1).map(() => middle(points));
+    const at = spots.map((p) => projectPoint(matrix, p)).filter((p): p is Point2 => p !== null);
+    const anchor = at.find((p) => inFrame(p)) ?? (areas ? undefined : at[0]);
+    if (anchor) {
+      placed.set(key, { shape: shapeOf([anchor, anchor], anchor), anchor });
+    }
+  }
 
-      return { out, rank: key ? rank(place({ ...view, pose: home }, key, 0.016, 0.022)) : 0 };
-    })
-    .sort((a, b) => b.rank - a.rank)
-    .map((s) => s.out);
+  return placed;
 }
 
-/** A close-up with its regions, probes, cables and lights where they are on screen */
+/** The hotspots of a view where their things are on screen. One whose thing is out of the picture has no shapes. */
+export function placeSpots(spots: SiteHotspot[], view: OverlayView, _home?: Pose): SiteHotspot[] {
+  const keys = spots.map((spot) => targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0]));
+  const placed = placeAll(view, keys);
+
+  return spots.map((spot, i) => {
+    const at = placed.get(keys[i] ?? '');
+    const [x, y] = at?.anchor ?? [0.5, 0.985];
+
+    return { ...spot, mask: undefined, shapes: at ? [at.shape] : [], anchor: [clamp(x), clamp(y)] };
+  });
+}
+
+/**
+ * A close-up with its parts and lights where they are on screen. Plugs and cables become regions like the rest: all of them
+ * are the visible outline of the thing itself.
+ */
 export function placeCloseup(def: CloseupDef, view: OverlayView): CloseupDef {
   const matrix = viewProjection(view.pose, view.aspect);
-  const point = (key: string | null): Point2 | null => {
-    const [p] = key ? pointsOf(view.mode, key, view.parts) : [];
-
-    return p ? projectPoint(matrix, p) : null;
-  };
-  const off: SiteShape = { kind: 'rect', x: -0.2, y: -0.2, w: 0.01, h: 0.01 };
+  const regions: Array<Omit<CloseupRegion, 'shape'>> = [
+    ...def.regions,
+    ...def.cables.map(({ target, label }) => ({ id: target, target, label })),
+    ...def.probes.map(({ id, target, label }) => ({ id, target, label: LABELS[id] ?? label })),
+  ];
+  const placed = placeAll(
+    view,
+    regions.map((r) => targetKey(r.id, r.target))
+  );
 
   return {
     ...def,
     aspect: view.aspect,
-    regions: def.regions.map((r) => {
-      const key = targetKey(r.id, r.target);
+    regions: regions.flatMap((r) => {
+      const at = placed.get(targetKey(r.id, r.target) ?? '');
 
-      return { ...r, shape: (key && place(view, key, 0.03, 0.035).shapes[0]) || off };
+      return at ? [{ ...r, shape: at.shape }] : [];
     }),
-    probes: def.probes.map((p) => {
-      const [x, y] = point(targetKey(p.id, p.target)) ?? [-0.2, -0.2];
-
-      return { ...p, x, y };
-    }),
-    cables: def.cables.map((c) => {
-      const run = visibleRun(matrix, cablePath(view.mode, c.target));
-
-      return { ...c, points: run?.points ?? [[-0.2, -0.2] as Point2, [-0.19, -0.2] as Point2] };
-    }),
+    probes: [],
+    cables: [],
     leds: def.leds?.map((l) => {
-      const [x, y] = point(targetKey('', `led:${l.target}`)) ?? [-0.2, -0.2];
+      const key = targetKey('', `led:${l.target}`);
+      const [p] = key ? pointsOf(view.mode, key, view.parts) : [];
+      const [x, y] = (p && projectPoint(matrix, p)) ?? [-0.2, -0.2];
 
       return { ...l, x, y };
     }),

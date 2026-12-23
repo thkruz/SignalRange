@@ -1,6 +1,6 @@
 import { alongPath, inFrame, lookPose, standPose, turned, viewProjection, walk } from '@app/campaigns/frontline/site3d/camera';
 import { cablePath, closeupPose, doorWalk, entryShare, harmSpot, indoors, viewPose } from '@app/campaigns/frontline/site3d/overlay';
-import { clipToFrame, convexHull, outlineOf, polygonArea, polygonCentre, projectPoint, visibleRun } from '@app/campaigns/frontline/site3d/projection';
+import { projectPoint } from '@app/campaigns/frontline/site3d/projection';
 import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
 import { morphInto } from '@app/physical/ui/plant-svg';
@@ -44,67 +44,6 @@ describe('camera and projection', () => {
     way.at(0).from.forEach((v, i) => expect(v).toBeCloseTo(a.from[i], 4));
     way.at(1).from.forEach((v, i) => expect(v).toBeCloseTo(b.from[i], 4));
     expect(way.at(1).fov).toBeCloseTo(b.fov, 4);
-  });
-
-  it('measures and clips outlines', () => {
-    const hull = convexHull([
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 1],
-      [0.5, 0.5],
-    ]);
-    expect(hull).toHaveLength(4);
-    expect(polygonArea(hull)).toBeCloseTo(1);
-    expect(polygonCentre(hull)[0]).toBeCloseTo(0.5);
-    expect(
-      polygonArea(
-        clipToFrame([
-          [-1, 0],
-          [0.5, 0],
-          [0.5, 1],
-          [-1, 1],
-        ])
-      )
-    ).toBeCloseTo(0.5);
-  });
-
-  it('gives a far-away object an outline large enough to click, and none behind the eye', () => {
-    const m = viewProjection(standPose([0, 1, 0], [0, 1, -10], 50, ASPECT), ASPECT);
-    expect(
-      outlineOf(
-        m,
-        [
-          [0, 1, -60],
-          [0.01, 1, -60],
-          [0, 1.01, -60],
-        ],
-        ASPECT
-      )
-    ).not.toBeNull();
-    expect(
-      outlineOf(
-        m,
-        [
-          [0, 1, 9],
-          [0.1, 1, 9],
-          [0, 1.1, 9],
-        ],
-        ASPECT
-      )
-    ).toBeNull();
-  });
-
-  it('finds the part of a cable that is in the picture', () => {
-    const m = viewProjection(standPose([0, 1, 0], [0, 1, -10], 50, ASPECT), ASPECT);
-    const run = visibleRun(m, [
-      [0, 1, 5],
-      [0, 1, -5],
-      [1, 1, -5],
-      [90, 1, -5],
-    ])!;
-    expect([run.from, run.to].every((v) => v >= 0)).toBe(true);
-    expect(run.points).toHaveLength(2);
   });
 
   it('finds a place along a path', () => {

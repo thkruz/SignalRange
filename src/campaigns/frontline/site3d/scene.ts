@@ -12,7 +12,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Pose } from './camera';
+import { CONNECTIONS, connectionPieces } from './connectors';
 import { FaultView } from './faults';
+import { doorSheet, markCorners } from './overlay';
+import type { Area } from './pick-areas';
+import { Picker } from './picker';
 import type { Vec3 } from './projection';
 import type { SiteMode3d } from './site3d-map';
 import type { SiteState } from './site3d-state';
@@ -87,16 +91,33 @@ class ContactShading extends GTAOPass {
   }
 }
 
+/** The highlight looks at the models only: snow, nets, dirt and damage on a thing do not change how it lights up */
+class Highlight extends OutlinePass {
+  faults: () => readonly THREE.Object3D[] = () => [];
+
+  override render(...args: Parameters<OutlinePass['render']>): void {
+    const shown = this.faults().filter((o) => o.visible);
+    for (const o of shown) o.visible = false;
+    super.render(...args);
+    for (const o of shown) o.visible = true;
+  }
+}
+
+/** A connection lit up on its own is drawn this much closer to the eye than the model it is part of, meters */
+const LIFT = 0.0015;
+
 export class SiteScene {
   readonly canvas: HTMLCanvasElement;
   private readonly renderer_: THREE.WebGLRenderer;
   private readonly camera_ = new THREE.PerspectiveCamera(50, 1.6, 0.04, 1500);
   private readonly composer_: EffectComposer;
   private readonly shading_: ContactShading;
-  private readonly outline_: OutlinePass;
+  private readonly outline_: Highlight;
   private readonly lens_ = new ShaderPass(CAMERA);
   private readonly outlines_ = new Map<string, Vec3[]>();
   private readonly faults_: FaultView;
+  private readonly picker_: Picker;
+  private readonly connectors_ = new Map<string, THREE.Group>();
   private size_ = [0, 0];
   private quality_ = 1;
 
@@ -113,7 +134,7 @@ export class SiteScene {
     this.shading_.skip = world_.skipOcclusion;
     this.shading_.updateGtaoMaterial({ radius: 0.4, distanceExponent: 1.3, thickness: 1, scale: 1.15, samples: 16 });
     this.shading_.blendIntensity = 0.95;
-    this.outline_ = new OutlinePass(new THREE.Vector2(4, 4), world_.scene, this.camera_);
+    this.outline_ = new Highlight(new THREE.Vector2(4, 4), world_.scene, this.camera_);
     this.outline_.visibleEdgeColor.set(0xffd866);
     this.outline_.hiddenEdgeColor.set(0x6b5a28);
     Object.assign(this.outline_, { edgeStrength: 5, edgeGlow: 0.5, edgeThickness: 2, enabled: false });
@@ -131,6 +152,14 @@ export class SiteScene {
       this.outlines_.set(name, outlinePoints(item));
     }
     this.faults_ = new FaultView(world_, mode);
+    this.outline_.faults = () => this.faults_.added;
+    const pieces = new Map<string, Map<string, THREE.BufferGeometry>>();
+    for (const [key, connection] of Object.entries(CONNECTIONS)) {
+      const corners = markCorners(mode, key);
+      if (corners.length > 0) pieces.set(key, connectionPieces(connection, corners, world_.items));
+    }
+    this.picker_ = new Picker(world_.scene, world_.items, world_.skipOcclusion, pieces, mode === 'camp' ? doorSheet() : null);
+    this.addConnectors_(pieces);
   }
 
   /** Null when this machine has no real 3D hardware (the painted site is used instead) */
@@ -163,15 +192,37 @@ export class SiteScene {
     }
   }
 
+  /** Every connection as a thing of its own that only the highlight can see */
+  private addConnectors_(pieces: ReadonlyMap<string, ReadonlyMap<string, THREE.BufferGeometry>>): void {
+    const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+    for (const [key, found] of pieces) {
+      const group = new THREE.Group();
+      group.visible = false;
+      group.userData.through = true;
+      const box = new THREE.Box3();
+      for (const [item, geometry] of found) {
+        geometry.computeVertexNormals();
+        const mesh = new THREE.Mesh(geometry, unseen);
+        mesh.userData.item = this.world_.items.get(item);
+        group.add(mesh);
+        box.expandByObject(mesh);
+      }
+      group.userData.middle = box.getCenter(new THREE.Vector3());
+      this.connectors_.set(key, group);
+      this.world_.scene.add(group);
+      this.shading_.skip.push(group);
+    }
+  }
+
   pointsOf(part: string): readonly Vec3[] {
     return this.outlines_.get(part) ?? [];
   }
 
-  /** True when the picture has to be drawn again */
-  setState(state: SiteState): boolean {
+  /** What has to be done again: nothing, the picture, or also finding out what can be picked */
+  setState(state: SiteState): 'none' | 'picture' | 'things' {
     const changed = this.faults_.apply(state);
-    if (changed === 'none') {
-      return false;
+    if (changed === 'none' || changed === 'display') {
+      return changed === 'none' ? 'none' : 'picture';
     }
     this.renderer_.shadowMap.needsUpdate = true;
     if (changed === 'light') {
@@ -179,12 +230,19 @@ export class SiteScene {
       this.renderer_.shadowMap.needsUpdate = true;
     }
 
-    return true;
+    return 'things';
   }
 
   highlight(parts: string[]): void {
-    this.outline_.selectedObjects = parts.flatMap((p) => {
+    for (const group of this.connectors_.values()) group.visible = false;
+    this.outline_.selectedObjects = parts.flatMap((p): THREE.Object3D[] => {
       const item = this.world_.items.get(p);
+      const group = this.connectors_.get(p);
+      if (group) {
+        group.visible = true;
+
+        return group.children.filter((c) => (c.userData.item as THREE.Object3D | undefined)?.visible);
+      }
 
       return item?.visible ? [item] : [];
     });
@@ -232,9 +290,31 @@ export class SiteScene {
     c.fov = pose.fov;
     c.aspect = this.size_[0] / this.size_[1];
     c.updateProjectionMatrix();
+    for (const group of this.connectors_.values()) {
+      if (group.visible)
+        group.position
+          .copy(c.position)
+          .sub(group.userData.middle as THREE.Vector3)
+          .setLength(LIFT);
+    }
     this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * within;
     this.world_.setTime(seconds);
     this.composer_.render();
+  }
+
+  /** Find out what is in front at every pixel of the picture drawn last */
+  look(standing: boolean): void {
+    this.picker_.look(this.renderer_, this.camera_, this.size_[0], this.size_[1], standing);
+  }
+
+  /** Where each of these targets can be picked in the picture last looked at */
+  areas(keys: readonly string[]): Map<string, Area> {
+    return this.picker_.areas(keys);
+  }
+
+  /** Which of the targets asked for last is seen at a place on the picture (for checks) */
+  seen(x: number, y: number): string | null {
+    return this.picker_.seen(x, y);
   }
 
   /** The object in front at a place on the picture (for checks) */
@@ -251,6 +331,7 @@ export class SiteScene {
 
   dispose(): void {
     this.world_.dispose();
+    this.picker_.dispose();
     this.composer_.dispose();
     this.renderer_.dispose();
     this.renderer_.forceContextLoss();

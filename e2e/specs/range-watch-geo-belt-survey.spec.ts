@@ -80,15 +80,15 @@ test.describe('Range Watch: GEO Belt Survey', () => {
     }, target!.norad);
     await waitForObjectiveComplete(missionControlPage, 'Pin a GEO Satellite');
 
-    // Slew is slow in real time: set the dish state onto the slot directly
+    // Slew is slow in real time: place the dish on the slot (this spec is about the survey, not the drive)
     await page.evaluate((t) => {
-      const st = (window as unknown as { signalRange: { simulationManager: { groundStations: Array<{ antennas: Array<{ state: Record<string, number> }> }> } } }).signalRange
-        .simulationManager.groundStations[0].antennas[0].state;
+      const antenna = (
+        window as unknown as {
+          signalRange: { simulationManager: { groundStations: Array<{ antennas: Array<{ placeAt(position: { azimuth: number; elevation: number }): void }> }> } };
+        }
+      ).signalRange.simulationManager.groundStations[0].antennas[0];
 
-      st.azimuth = t.az;
-      st.elevation = t.el;
-      st.targetAzimuth = t.az;
-      st.targetElevation = t.el;
+      antenna.placeAt({ azimuth: t.az, elevation: t.el });
     }, target!);
     await waitForObjectiveComplete(missionControlPage, 'Point the Dish at It');
 

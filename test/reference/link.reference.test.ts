@@ -85,7 +85,7 @@ describe('receive-chain noise', () => {
     return { antenna, frontEnd, lnb };
   };
 
-  referenceCase('the noise floor behind the modem C/N is k(T_ant + T_LNB)B with the datasheet antenna temperature (within 0.5 dB)', 'DEV-NOISE-08', () => {
+  referenceCase('the noise floor behind the modem C/N is k(T_ant + T_LNB)B with the datasheet antenna temperature (within 0.5 dB)', undefined, () => {
     const { frontEnd, lnb } = chain();
     const reference = BOLTZMANN_DBW + 30 + 10 * Math.log10(LINK.antennaK + lnb.state.noiseTemperature) + 10 * Math.log10(LINK.bandwidthHz);
     const floor = frontEnd.couplerModule.signalPathManager.getNoiseFloorAt(TapPoint.RX_IF, LINK.bandwidthHz as Hertz).noiseFloorNoGain;

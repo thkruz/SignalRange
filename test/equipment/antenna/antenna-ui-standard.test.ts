@@ -242,6 +242,31 @@ describe('AntennaUIStandard', () => {
       const antenna = new AntennaUIStandard('test-parent');
       expect(antenna.elKnob_).toBeDefined();
     });
+
+    it('should show the command on the knob and the dish on the readout while it drives', () => {
+      const antenna = new AntennaUIStandard('test-parent');
+      antenna.placeAt({ azimuth: 100, elevation: 40 });
+      antenna.handleAzimuthChange(135);
+      antenna.handleElevationChange(50);
+      antenna.syncDomWithState();
+
+      expect(antenna.azKnob_.getValue()).toBe(135);
+      expect(antenna.elKnob_.getValue()).toBe(50);
+      expect(document.querySelector('.ant-az-actual')?.textContent).toBe('100.0');
+      expect(document.querySelector('.ant-el-actual')?.textContent).toBe('40.0');
+    });
+
+    it('should disable the knobs and say why outside MANUAL', () => {
+      const antenna = new AntennaUIStandard('test-parent');
+      antenna.syncDomWithState();
+      expect(document.querySelectorAll('.rotary-knob--disabled')).toHaveLength(0);
+
+      antenna.state.trackingMode = 'program-track';
+      antenna.syncDomWithState();
+      const disabled = [...document.querySelectorAll<HTMLElement>('.rotary-knob--disabled')];
+      expect(disabled).toHaveLength(2);
+      expect(disabled[0].title).toContain('MANUAL');
+    });
   });
 
   describe('status alarms', () => {

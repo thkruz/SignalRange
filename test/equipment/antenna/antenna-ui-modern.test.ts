@@ -165,22 +165,26 @@ describe('AntennaUIModern', () => {
       const antenna = new AntennaUIModern('test-parent');
       antenna.state.isPowered = true;
 
+      const start = antenna.state.azimuth;
       const azSlider = document.querySelector('#az-slider') as HTMLInputElement;
       azSlider.value = '123.5';
       azSlider.dispatchEvent(new Event('input'));
 
-      expect(antenna.state.azimuth).toBe(123.5);
+      expect(antenna.state.targetAzimuth).toBe(123.5);
+      expect(antenna.state.azimuth).toBe(start); // the servo drives there
     });
 
     it('should handle elevation slider input', () => {
       const antenna = new AntennaUIModern('test-parent');
       antenna.state.isPowered = true;
 
+      const start = antenna.state.elevation;
       const elSlider = document.querySelector('#el-slider') as HTMLInputElement;
       elSlider.value = '45.5';
       elSlider.dispatchEvent(new Event('input'));
 
-      expect(antenna.state.elevation).toBe(45.5);
+      expect(antenna.state.targetElevation).toBe(45.5);
+      expect(antenna.state.elevation).toBe(start);
     });
 
     it('should handle polarization slider input', () => {
@@ -241,7 +245,7 @@ describe('AntennaUIModern', () => {
 
     it('should update azimuth slider and value display', () => {
       const antenna = new AntennaUIModern('test-parent');
-      antenna.state.azimuth = 135 as Degrees;
+      antenna.placeAt({ azimuth: 135 });
       antenna.syncDomWithState();
 
       const azSlider = document.querySelector('#az-slider') as HTMLInputElement;
@@ -252,13 +256,46 @@ describe('AntennaUIModern', () => {
 
     it('should update elevation slider and value display', () => {
       const antenna = new AntennaUIModern('test-parent');
-      antenna.state.elevation = 67.5 as Degrees;
+      antenna.placeAt({ elevation: 67.5 });
       antenna.syncDomWithState();
 
       const elSlider = document.querySelector('#el-slider') as HTMLInputElement;
       const elValue = document.querySelector('#el-value');
       expect(elSlider.value).toBe('67.5');
       expect(elValue?.textContent).toBe('67.5');
+    });
+
+    it('should show the command on the slider and the dish on the readout while it drives', () => {
+      const antenna = new AntennaUIModern('test-parent');
+      antenna.placeAt({ azimuth: 100, elevation: 40 });
+      antenna.handleAzimuthChange(135);
+      antenna.syncDomWithState();
+
+      expect((document.querySelector('#az-slider') as HTMLInputElement).value).toBe('135');
+      expect(document.querySelector('#az-value')?.textContent).toBe('100.0');
+    });
+
+    it('should disable the az/el sliders and say why outside MANUAL', () => {
+      const antenna = new AntennaUIModern('test-parent');
+      const controls = () => ['#az-slider', '#el-slider'].map((id) => (document.querySelector(id) as HTMLInputElement).disabled);
+      const note = document.querySelector('.pointing-note') as HTMLElement;
+      antenna.syncDomWithState();
+      expect(controls()).toEqual([false, false]);
+      expect(note.hidden).toBe(true);
+
+      antenna.state.trackingMode = 'program-track';
+      antenna.syncDomWithState();
+      expect(controls()).toEqual([true, true]);
+      expect(note.hidden).toBe(false);
+    });
+
+    it('should show a travel fault on the status bar', () => {
+      const antenna = new AntennaUIModern('test-parent');
+      antenna.state.hasFault = true;
+      antenna.state.faultMessage = 'Azimuth 600.0° exceeds limit [-180°, 540°]';
+      antenna.syncDomWithState();
+
+      expect(document.querySelector('.bottom-status-bar')?.textContent).toContain('exceeds limit');
     });
 
     it('should update polarization slider and value display', () => {

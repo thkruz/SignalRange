@@ -18,6 +18,8 @@ describe('AntennaAdapter', () => {
   const mockState: AntennaState = {
     azimuth: 180 as Degrees,
     elevation: 45 as Degrees,
+    targetAzimuth: 180 as Degrees,
+    targetElevation: 45 as Degrees,
     polarization: 0 as Degrees,
     isPowered: true,
     isAutoTrackSwitchUp: false,
@@ -48,6 +50,8 @@ describe('AntennaAdapter', () => {
     // Setup mock AntennaCore
     mockAntennaCore = {
       state: { ...mockState },
+      config: { azContinuous: false },
+      canPointManually: true,
       handleAzimuthChange: vi.fn(),
       handleElevationChange: vi.fn(),
       handlePolarizationChange: vi.fn(),
@@ -187,6 +191,29 @@ describe('AntennaAdapter', () => {
       const elValue = containerEl.querySelector('#el-value') as HTMLElement;
 
       expect(elValue.textContent).toBe('45.0°');
+    });
+
+    it('should show the command on the sliders and the dish on the readouts', () => {
+      mockAntennaCore.state.targetAzimuth = 90 as Degrees;
+      mockAntennaCore.state.targetElevation = 30 as Degrees;
+      adapter.update();
+
+      expect((containerEl.querySelector('#az-slider') as HTMLInputElement).value).toBe('90');
+      expect((containerEl.querySelector('#el-slider') as HTMLInputElement).value).toBe('30');
+      expect(containerEl.querySelector('#az-value')?.textContent).toBe('180.0°');
+      expect(containerEl.querySelector('#el-value')?.textContent).toBe('45.0°');
+    });
+
+    it('should disable the az/el sliders and say why when the pedestal takes no hand command', () => {
+      const azSlider = containerEl.querySelector('#az-slider') as HTMLInputElement;
+      adapter.update();
+      expect(azSlider.disabled).toBe(false);
+
+      Object.assign(mockAntennaCore, { canPointManually: false });
+      mockAntennaCore.state.trackingMode = 'program-track';
+      adapter.update();
+      expect(azSlider.disabled).toBe(true);
+      expect(azSlider.title).toContain('MANUAL');
     });
 
     it('should update polarization display', () => {

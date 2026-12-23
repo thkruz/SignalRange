@@ -9,7 +9,7 @@ import { EQUIPMENT_ROOM } from '../src/cctv/indoor/room-plan';
 import { SPOTS } from '../src/cctv/indoor/spots';
 import { layoutText } from '../src/site3d/layout/layout-text';
 import { explain } from '../src/site3d/layout/problems';
-import type { CableKind, PartsCatalog, PlacedItem, RackPlan, SiteLayout, Vec3 } from '../src/site3d/layout/site-layout';
+import type { CableKind, CableRoute, PartsCatalog, PlacedItem, RackPlan, SiteLayout, Vec3 } from '../src/site3d/layout/site-layout';
 import { parseLayout } from '../src/site3d/layout/validate';
 import { AGAIN, type ArtThing, artConnections, artLayout, boxOf, MODELS, readJson } from './site3d-art.mts';
 
@@ -25,6 +25,7 @@ const ON: Record<string, string[]> = {
 };
 const art = artLayout();
 const { x, z, floor } = art.rack;
+const EQUIPMENT = art.room;
 const round = (n: number): number => Number(n.toFixed(6)) + 0;
 const vec = (a: number, b: number, c: number): Vec3 => [round(a), round(b), round(c)];
 const roomOf = (atX: number): string => (atX < EQUIPMENT_ROOM.west ? 'operations' : 'equipment');
@@ -101,6 +102,48 @@ const doors = racks.flatMap((rack, i): PlacedItem[] => {
   ];
 });
 
+// The ways that station.py and ops_room.py draw the old cables along. Numbers are theirs, in meters.
+const LADDER = { y: 2.23, z: z - 0.445 };
+const RACEWAY = { y: 2.2, z: round(-EQUIPMENT.depth / 2 + 0.025) };
+const OPS = { east: art.ops.x + art.ops.width / 2, back: art.ops.z - art.ops.depth / 2 + 0.02 };
+const signals: CableKind[] = ['rx', 'ref', 'lan', 'data', 'fiber', 'rf', 'usb', 'video'];
+const controls: CableKind[] = ['tx', 'control', 'ground', 'power'];
+const toDesks: CableKind[] = ['power', 'lan', 'rx', 'ref'];
+const inOps: CableKind[] = ['power', 'lan'];
+const onRack = { room: 'equipment', on: 'rack-1' } as const;
+const wgSwitch = art.mounted.find((m) => m.id === 'wg-switch').at;
+const riser = round(wgSwitch[0] + 0.09);
+const route = (id: string, rest: Omit<CableRoute, 'id'>): CableRoute => ({ id, ...rest });
+const desks = [['1', 'sit-stand-desk.1', 0.612], ['2', 'sit-stand-desk-up.2', 0.905]] as const;
+const routes: CableRoute[] = [
+  route('ladder', { room: 'equipment', type: 'ladder', path: [vec(0, LADDER.y, LADDER.z), vec(EQUIPMENT.width / 2, LADDER.y, LADDER.z)], width: 0.3, depth: 0.1, kinds: [...signals, ...controls], joins: ['entry-plate', 'tray'] }),
+  route('entry-plate', { room: 'equipment', type: 'pass', path: [vec(EQUIPMENT.width / 2, 2.295, LADDER.z)], width: 0.3, depth: 0.14, kinds: [...signals, ...controls] }),
+  route('rack-1-signal', { ...onRack, type: 'lacing', path: [[0.239, 0.1, -0.644], [0.239, 1.8, -0.644]], width: 0.026, depth: 0.11, kinds: signals, joins: ['rack-1-roof-signal'] }),
+  route('rack-1-control', { ...onRack, type: 'lacing', path: [[-0.239, 0.1, -0.644], [-0.239, 1.8, -0.644]], width: 0.026, depth: 0.11, kinds: controls, joins: ['rack-1-roof-control', 'rack-1-roof-feeds'] }),
+  route('rack-1-cords-right', { ...onRack, type: 'lacing', path: [[0.229, 0.1, -0.71], [0.229, 1.8, -0.71]], width: 0.02, depth: 0.03, kinds: ['power'] }),
+  route('rack-1-cords-left', { ...onRack, type: 'lacing', path: [[-0.229, 0.1, -0.71], [-0.229, 1.8, -0.71]], width: 0.02, depth: 0.03, kinds: ['power'] }),
+  route('rack-1-roof-signal', { ...onRack, type: 'pass', path: [[0.19, 1.916, -0.415]], width: 0.05, depth: 0.19, kinds: signals, joins: ['ladder'] }),
+  route('rack-1-roof-control', { ...onRack, type: 'pass', path: [[-0.19, 1.916, -0.415]], width: 0.05, depth: 0.19, kinds: ['tx', 'control', 'ground'], joins: ['ladder'] }),
+  route('rack-1-roof-feeds', { ...onRack, type: 'pass', path: [[-0.19, 1.916, -0.675]], width: 0.05, depth: 0.19, kinds: ['power'] }),
+  ...racks[0].units.filter((u) => u.model === 'brush-panel').map(({ part }) =>
+    route(part, { room: 'equipment', on: part, type: 'pass', path: [[0, 0, -0.006]], width: 0.4, depth: 0.025, kinds: [...signals, ...controls],
+      joins: ['rack-1-signal', 'rack-1-control', 'rack-1-cords-right', 'rack-1-cords-left'] })),
+  route('waveguide', { ...onRack, type: 'duct', path: [vec(riser, wgSwitch[1], -0.835), vec(riser, 2.42 - floor, -0.835), vec(EQUIPMENT.width / 2 - x, 2.42 - floor, -0.835)], width: 0.07, depth: 0.05, kinds: ['waveguide'], joins: ['waveguide-entry'] }),
+  route('waveguide-entry', { room: 'equipment', type: 'pass', path: [vec(EQUIPMENT.width / 2, 2.42, z - 0.835)], width: 0.11, depth: 0.09, kinds: ['waveguide'] }),
+  route('tray', { room: 'equipment', type: 'tray', path: [[0.06, RACEWAY.y, -0.54], [0.06, RACEWAY.y, RACEWAY.z]], width: 0.09, depth: 0.06, kinds: toDesks, joins: ['raceway'] }),
+  route('raceway', { room: 'equipment', type: 'duct', path: [[0.06, RACEWAY.y, RACEWAY.z], vec(-EQUIPMENT.width / 2, RACEWAY.y, RACEWAY.z)], width: 0.06, depth: 0.05, kinds: toDesks, joins: ['service-desk-drop', 'wall-pass'] }),
+  route('service-desk-drop', { room: 'equipment', type: 'duct', path: [vec(-2.745, RACEWAY.y, RACEWAY.z), vec(-2.745, 1.175, RACEWAY.z)], width: 0.07, depth: 0.044, kinds: toDesks }),
+  route('service-desk', { room: 'equipment', type: 'floor', path: [[-3, 0.757, -1.48], [-2.1, 0.757, -1.48]], width: 0.05, depth: 0.03, kinds: toDesks, joins: ['service-desk-drop'] }),
+  route('wall-pass', { room: 'equipment', type: 'pass', path: [vec(-EQUIPMENT.width / 2, RACEWAY.y, RACEWAY.z)], width: 0.06, depth: 0.05, kinds: inOps, joins: ['ops-riser'] }),
+  route('ops-riser', { room: 'operations', type: 'duct', path: [vec(OPS.east - 0.04, RACEWAY.y, OPS.back), vec(OPS.east - 0.04, 0.3, OPS.back)], width: 0.06, depth: 0.04, kinds: inOps, joins: ['ops-raceway'] }),
+  route('ops-raceway', { room: 'operations', type: 'duct', path: [vec(OPS.east - 0.04, 0.3, OPS.back), vec(-7.43, 0.3, OPS.back)], width: 0.06, depth: 0.04, kinds: inOps, joins: desks.map(([n]) => `desk-${n}`) }),
+  ...desks.flatMap(([n, on, y]) => [
+    route(`desk-${n}`, { room: 'operations', on, type: 'tray', path: [[-0.56, y, -0.3], [0.44, y, -0.3]], width: 0.11, depth: 0.05, kinds: ['power', 'lan', 'video', 'usb', 'audio'] }),
+    ...(['left', 'right'] as const).map((side) =>
+      route(`desk-${n}-${side}`, { room: 'operations', on, type: 'pass', path: [[side === 'left' ? -0.56 : 0.56, y + 0.125, -0.3]], width: 0.06, depth: 0.06, kinds: ['power', 'lan', 'video', 'usb', 'audio'], joins: [`desk-${n}`] })),
+  ]),
+];
+
 const { links, outside } = artConnections();
 const layout: SiteLayout = {
   version: 1,
@@ -113,11 +156,13 @@ const layout: SiteLayout = {
   items: [...doors, ...mounted, ...filters, ...stood],
   // The number is the line in connections.json, which the nodes Link_<n> of the old cable models carry too
   cables: links.map(([from, to, kind, carries], i) => ({ id: `link-${i}`, from, to, kind: kind as CableKind, carries })),
+  routes,
   outside: Object.fromEntries(Object.entries(outside).map(([id, [name, where, model]]) => [id, { name, where, ...(model ? { model } : {}) }])),
   spots: SPOTS.map(({ id, button, room, from, to }) => ({ id, room, name: button, eye: from, look: to })),
 };
 
 const checked = parseLayout(layout, readJson<PartsCatalog>('src/site3d/catalog/parts-catalog.json'));
 if (checked.ok === false) throw new Error(checked.problems.map((p) => `${explain(p)}${p.where ? ` (${p.where})` : ''}`).join('\n'));
+for (const p of checked.warnings) console.log(`Finding: ${explain(p)} (${p.where ?? p.parts?.join(', ')})`);
 writeFileSync(OUT, layoutText(layout));
-console.log(`${OUT}: ${racks.length} racks, ${racks.flatMap((r) => r.units).length} units, ${layout.items.length} items, ${layout.cables.length} cables`);
+console.log(`${OUT}: ${racks.length} racks, ${racks.flatMap((r) => r.units).length} units, ${layout.items.length} items, ${layout.cables.length} cables, ${routes.length} routes`);

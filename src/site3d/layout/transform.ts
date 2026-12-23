@@ -72,6 +72,18 @@ export function partTransform(layout: SiteLayout, catalog: PartsCatalog, part: P
 const portOf = (catalog: PartsCatalog, model: string, label: string): PortType | undefined =>
   Object.hasOwn(catalog, model) ? catalog[model].ports.find((p) => p.label === label) : undefined;
 
+/** What the catalog knows about the connector at the end of a cable, also one outside. Undefined when that is not known. */
+export function portType(layout: SiteLayout, catalog: PartsCatalog, ref: PortRef): PortType | undefined {
+  const isOutside = ref.startsWith('@');
+  const { part, label } = splitRef(isOutside ? ref.slice(1) : ref);
+  if (label === undefined) return undefined;
+  if (isOutside) return Object.hasOwn(layout.outside, part) ? portOf(catalog, layout.outside[part].model ?? '', label) : undefined;
+  if (layout.rooms.some((r) => r.shell === part)) return portOf(catalog, part, label);
+  const found = findPart(layout, part);
+
+  return found && portOf(catalog, 'unit' in found ? found.unit.model : found.item.model, label);
+}
+
 /** Where a connector is, in its room */
 export function portInRoom(layout: SiteLayout, catalog: PartsCatalog, ref: PortRef): PlacedPort | Refusal {
   if (ref.startsWith('@')) return refuse('outside-end', ref);

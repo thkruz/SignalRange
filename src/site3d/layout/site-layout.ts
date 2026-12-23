@@ -207,6 +207,8 @@ export type ConnectorId =
   | 'circular-10'
   | 'circular-19'
   | 'circular-23'
+  /** A cabinet of breakers, wired by an electrician */
+  | 'panel'
   /** The plate where cables leave the building: nothing is plugged in there */
   | 'bulkhead';
 

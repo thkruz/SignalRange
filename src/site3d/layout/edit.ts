@@ -1,6 +1,8 @@
 import { type Problem, type Refusal, refuse } from './problems';
-import type { CableLink, PartKey, PartsCatalog, PlacedItem, RackPlan, RackUnit, SiteLayout, Vec3 } from './site-layout';
-import { findPart, heightOf, splitRef } from './transform';
+import { withoutRoutes } from './routes';
+import type { CableLink, CableRoute, PartKey, PartsCatalog, PlacedItem, RackPlan, RackUnit, SiteLayout, Vec3 } from './site-layout';
+import { findPart, heightOf, portType, splitRef } from './transform';
+import { cableTrouble } from './validate';
 
 /** Every edit leaves the layout it was given as it was. A valid layout stays valid. */
 export type Edit<T = unknown> = ({ readonly ok: true; readonly layout: SiteLayout } & T) | Refusal;
@@ -41,7 +43,18 @@ function standingOn(layout: SiteLayout, base: string): PlacedItem[] {
 function bring(layout: SiteLayout, base: string, room: string): SiteLayout {
   const along = new Set(standingOn(layout, base).filter((i) => i.room !== room));
 
-  return along.size === 0 ? layout : { ...layout, items: layout.items.map((i) => (along.has(i) ? { ...i, room } : i)) };
+  const parts = new Set([base, ...standingOn(layout, base).map((i) => i.part)]);
+  const isAlong = (r: CableRoute): boolean => r.on !== undefined && parts.has(r.on) && r.room !== room;
+  const routes = layout.routes.some(isAlong) ? layout.routes.map((r) => (isAlong(r) ? { ...r, room } : r)) : layout.routes;
+
+  return along.size === 0 && routes === layout.routes ? layout : { ...layout, routes, items: layout.items.map((i) => (along.has(i) ? { ...i, room } : i)) };
+}
+
+/** The trouble with cables that an edit brought, not what was wrong before it */
+export function newTrouble(before: SiteLayout, after: SiteLayout, catalog: PartsCatalog): Problem[] {
+  const known = new Set(cableTrouble(before, catalog).map((p) => JSON.stringify(p)));
+
+  return cableTrouble(after, catalog).filter((p) => !known.has(JSON.stringify(p)));
 }
 
 /** `moving` is a unit whose own slot counts as free */
@@ -101,12 +114,15 @@ export function moveUnit(layout: SiteLayout, catalog: PartsCatalog, part: PartKe
   };
 }
 
-/** Two units trade places. Neighbors of different heights share out the space they fill together. */
-export function swapUnits(layout: SiteLayout, catalog: PartsCatalog, a: PartKey, b: PartKey): Edit {
+/**
+ * Two units trade places. Neighbors of different heights share out the space they fill together. Each keeps its cables,
+ * so `trouble` is empty unless the swap made a cable wrong.
+ */
+export function swapUnits(layout: SiteLayout, catalog: PartsCatalog, a: PartKey, b: PartKey): Edit<{ readonly trouble: readonly Problem[] }> {
   const [one, two] = [unitOf(layout, a), unitOf(layout, b)];
   if (one.ok === false) return one;
   if (two.ok === false) return two;
-  if (a === b) return { ok: true, layout };
+  if (a === b) return { ok: true, layout, trouble: [] };
   const [low, high] = one.unit.u <= two.unit.u ? [one, two] : [two, one];
   const [lowHeight, highHeight] = [low, high].map((x) => heightOf(catalog, x.unit.model) ?? 1);
   const areNeighbors = low.rack.id === high.rack.id && low.unit.u + lowHeight === high.unit.u;
@@ -121,7 +137,9 @@ export function swapUnits(layout: SiteLayout, catalog: PartsCatalog, a: PartKey,
   const second = put(first.layout, low, lowTo);
   if (second.ok === false) return second;
 
-  return { ok: true, layout: bring(bring(second.layout, high.unit.part, low.rack.room), low.unit.part, high.rack.room) };
+  const swapped = bring(bring(second.layout, high.unit.part, low.rack.room), low.unit.part, high.rack.room);
+
+  return { ok: true, layout: swapped, trouble: newTrouble(layout, swapped, catalog) };
 }
 
 /** A name for one more of a model: `acu` for the first, then `acu.2`, `acu.3` */
@@ -136,12 +154,60 @@ export function freshKey(layout: SiteLayout, model: string): PartKey {
   return `${model}.${n}`;
 }
 
-export function addUnit(layout: SiteLayout, catalog: PartsCatalog, model: string, to: Slot, color?: string): Edit<{ readonly part: PartKey }> {
+export function addUnit(
+  layout: SiteLayout,
+  catalog: PartsCatalog,
+  model: string,
+  to: Slot,
+  color?: string
+): Edit<{ readonly part: PartKey; readonly trouble: readonly Problem[] }> {
   const refusal = refusalOf(canPlace(layout, catalog, model, to), model, to.rack);
   if (refusal) return refusal;
   const part = freshKey(layout, model);
 
-  return { ok: true, part, layout: withUnits(layout, to.rack, (units) => [...units, { part, model, u: to.u, ...(color === undefined ? {} : { color }) }]) };
+  const added = withUnits(layout, to.rack, (units) => [...units, { part, model, u: to.u, ...(color === undefined ? {} : { color }) }]);
+
+  return { ok: true, part, layout: added, trouble: newTrouble(layout, added, catalog) };
+}
+
+/**
+ * Puts another model where a unit is. A cable stays when the new unit has a connector of the same label that takes it;
+ * the others are taken off and listed with the reason.
+ */
+export function replaceUnit(
+  layout: SiteLayout,
+  catalog: PartsCatalog,
+  old: PartKey,
+  model: string
+): Edit<{ readonly part: PartKey; readonly cables: readonly CableLink[]; readonly trouble: readonly Problem[] }> {
+  const found = unitOf(layout, old);
+  if (found.ok === false) return found;
+  const refusal = refusalOf(canPlace(layout, catalog, model, { rack: found.rack.id, u: found.unit.u }, old), model, found.rack.id);
+  if (refusal) return refusal;
+  const part = freshKey(layout, model);
+  const renamed = (ref: string): string => (splitRef(ref).part === old ? `${part}${ref.slice(old.length)}` : ref);
+  const placed: SiteLayout = {
+    ...withUnits(layout, found.rack.id, (units) => units.map((o) => (o === found.unit ? { part, model, u: o.u } : o))),
+    items: layout.items.map((i) => (i.on === old ? { ...i, on: part } : i)),
+    routes: layout.routes.map((r) => (r.on === old ? { ...r, on: part } : r)),
+    spots: layout.spots.map((s) => (s.part === old ? { ...s, part } : s)),
+    cables: layout.cables.map((c) => ({ ...c, from: renamed(c.from), to: renamed(c.to) })),
+  };
+  const isMissing = (ref: string): boolean => splitRef(ref).part === part && !portType(placed, catalog, ref);
+  const off = new Set(placed.cables.filter((c) => isMissing(c.from) || isMissing(c.to)).map((c) => c.id));
+  const trouble: Problem[] = [...off].map((id) => ({
+    code: 'missing-port',
+    subject: [placed.cables.find((c) => c.id === id)].flatMap((c) => [c.from, c.to]).find(isMissing),
+    where: id,
+  }));
+  const isKnown = new Set(cableTrouble(layout, catalog).map((p) => p.subject));
+  for (const p of cableTrouble(placed, catalog)) {
+    if (p.code !== 'does-not-connect' || isKnown.has(p.subject)) continue;
+    off.add(p.subject);
+    trouble.push(p);
+  }
+
+  return { ok: true, part, trouble, cables: layout.cables.filter((c) => off.has(c.id)), layout: { ...placed, cables: placed.cables.filter((c) => !off.has(c.id)) } };
 }
 
 const linksOf = (layout: SiteLayout, parts: ReadonlySet<PartKey>): CableLink[] => layout.cables.filter((c) => [c.from, c.to].some((end) => parts.has(splitRef(end).part)));
@@ -149,19 +215,24 @@ const linksOf = (layout: SiteLayout, parts: ReadonlySet<PartKey>): CableLink[] =
 /** Every cable with an end on the part */
 export const cablesOf = (layout: SiteLayout, part: PartKey): CableLink[] => linksOf(layout, new Set([part]));
 
-/** Takes out a unit with whatever stands on it, and lists the things and the cables that went with it */
-export function removeUnit(layout: SiteLayout, part: PartKey): Edit<{ readonly items: readonly PlacedItem[]; readonly cables: readonly CableLink[] }> {
+/** Takes out a unit with whatever stands on it, and lists the things, the cables and the routes that went with it */
+export function removeUnit(
+  layout: SiteLayout,
+  part: PartKey
+): Edit<{ readonly items: readonly PlacedItem[]; readonly cables: readonly CableLink[]; readonly routes: readonly CableRoute[] }> {
   const found = unitOf(layout, part);
   if (found.ok === false) return found;
   const items = standingOn(layout, part);
   const gone = new Set([part, ...items.map((i) => i.part)]);
   const cables = linksOf(layout, gone);
-  const without = withUnits(layout, found.rack.id, (units) => units.filter((o) => o !== found.unit));
+  const routes = layout.routes.filter((r) => r.on !== undefined && gone.has(r.on));
+  const without = withUnits(withoutRoutes(layout, new Set(routes.map((r) => r.id))), found.rack.id, (units) => units.filter((o) => o !== found.unit));
 
   return {
     ok: true,
     items,
     cables,
+    routes,
     layout: {
       ...without,
       items: layout.items.filter((i) => !gone.has(i.part)),

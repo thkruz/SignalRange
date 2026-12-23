@@ -1,8 +1,9 @@
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
-import { addUnit, cablesOf, canPlace, type Edit, freeSlots, moveItem, moveUnit, removeUnit, swapUnits } from '@app/site3d/layout/edit';
+import { addUnit, cablesOf, canPlace, type Edit, freeSlots, moveItem, moveUnit, removeUnit, replaceUnit, swapUnits } from '@app/site3d/layout/edit';
 import { record, redo, startHistory, undo } from '@app/site3d/layout/history';
 import { layoutText } from '@app/site3d/layout/layout-text';
 import { explain } from '@app/site3d/layout/problems';
+import { addRoute, moveRoute, removeRoute, routePath } from '@app/site3d/layout/routes';
 import type { PartsCatalog, SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
 import { findPart, partTransform, portInRoom, RACK_UNIT, roomToStation } from '@app/site3d/layout/transform';
 import { parseLayout, validate } from '@app/site3d/layout/validate';
@@ -44,6 +45,82 @@ describe('the Vermont layout', () => {
 
   it('reads back what it writes', () => {
     expect(JSON.parse(layoutText(vt01))).toEqual(vt01File);
+  });
+});
+
+// Mistakes in the art's list of cables, not in the rule: four links name a connector that cannot take that cable
+const FINDINGS = ['link-2', 'link-3', 'link-51', 'link-52'];
+const errors = (layout: SiteLayout) => {
+  const found = validate(layout, catalog);
+
+  return found.filter((p) => !FINDINGS.includes(p.subject));
+};
+
+describe('the cables of Vermont', () => {
+  it('all connect, but for the four that are known to be wrong', () => {
+    const parsed = good(parseLayout(vt01File, catalog));
+    expect(parsed.warnings.map((p) => [p.code, p.subject])).toEqual(FINDINGS.map((id) => ['does-not-connect', id]));
+  });
+
+  it('warns about a second cable in one socket and still opens the layout', () => {
+    const l = copy();
+    for (const n of [1, 2]) l.cables.push({ id: `extra-${n}`, from: `net-switch.A:Port ${n + 21}`, to: 'router:GE 0/0/1', kind: 'lan', carries: 'x' });
+    expect(good(parseLayout(l, catalog)).warnings).toContainEqual(expect.objectContaining({ code: 'port-full', subject: 'router:GE 0/0/1' }));
+  });
+});
+
+describe('the cable routes of Vermont', () => {
+  it('join into one way from the rack to the outside and to the desks', () => {
+    const near = new Map<string, string[]>(vt01.routes.map((r) => [r.id, []]));
+    for (const { id, joins = [] } of vt01.routes) for (const other of joins) near.get(id)?.push(other) && near.get(other)?.push(id);
+    const reached = new Set(['rack-1-signal']);
+    for (const id of reached) for (const other of near.get(id) ?? []) reached.add(other);
+    for (const id of ['entry-plate', 'brush-panel.1', 'service-desk', 'desk-1', 'desk-2-right']) expect(reached).toContain(id);
+  });
+
+  it('move with their rack and their unit', () => {
+    const at = (layout: SiteLayout, id: string) => good(routePath(layout, catalog, layout.routes.find((r) => r.id === id) as any)).path[0];
+    const rackMoved: SiteLayout = { ...vt01, racks: vt01.racks.map((r) => (r.id === 'rack-1' ? { ...r, at: [r.at[0] + 1, r.at[1], r.at[2]] } : r)) };
+    for (const id of ['rack-1-signal', 'brush-panel.1']) expect(at(rackMoved, id)[0] - at(vt01, id)[0]).toBeCloseTo(1, 9);
+    const { layout } = good(moveUnit(vt01, catalog, 'brush-panel.1', { rack: 'rack-2', u: 14 }));
+    expect(at(layout, 'brush-panel.1')[0]).not.toBeCloseTo(at(vt01, 'brush-panel.1')[0], 3);
+  });
+
+  it('are refused when they make no sense', () => {
+    const route = {
+      id: 'new',
+      room: 'equipment',
+      type: 'tray',
+      path: [
+        [0, 2, 0],
+        [1, 2, 0],
+      ],
+      width: 0.1,
+      depth: 0.1,
+      kinds: ['lan'],
+    } as any;
+    expect(good(addRoute(vt01, catalog, route)).layout.routes).toHaveLength(vt01.routes.length + 1);
+    expect(good(addRoute(vt01, catalog, { ...route, type: 'pass', path: [[0, 2, 0]] })).ok).toBe(true);
+    const codes = [
+      { id: 'ladder' },
+      { path: [[0, 2, 0]] },
+      { kinds: [] },
+      { joins: ['nothing'] },
+      { joins: ['new'] },
+      { room: 'attic' },
+      { on: 'nothing' },
+      { room: 'operations', on: 'rack-1' },
+    ].map((change) => (bad(addRoute(vt01, catalog, { ...route, ...change })) as any).code);
+    expect(codes).toEqual(['duplicate-id', 'bad-shape', 'bad-shape', 'unknown-route', 'unknown-route', 'unknown-room', 'unknown-part', 'wrong-room']);
+    expect(bad(moveRoute(vt01, catalog, 'ladder', { kinds: [] }))).toMatchObject({ code: 'bad-shape' });
+    expect(bad(removeRoute(vt01, 'nothing'))).toMatchObject({ code: 'unknown-route' });
+  });
+
+  it('go with a removed unit, and out of the joins of the others', () => {
+    const { layout, routes } = good(removeUnit(vt01, 'brush-panel.1'));
+    expect(routes.map((r) => r.id)).toEqual(['brush-panel.1']);
+    expect(errors(layout)).toEqual([]);
+    expect(errors(good(removeRoute(vt01, 'ladder')).layout)).toEqual([]);
   });
 });
 
@@ -136,9 +213,9 @@ describe('editing', () => {
       racks: vt01.racks.map((r) => (r.id === 'rack-4' ? { ...r, room: 'operations' } : r)),
       items: vt01.items.map((i) => (i.on === 'rack-4' ? { ...i, room: 'operations' } : i)),
     };
-    expect(validate(far, catalog)).toEqual([]);
+    expect(errors(far)).toEqual([]);
     const { layout } = good(moveUnit(far, catalog, 'filter-shelf', { rack: 'rack-4', u: 20 }));
-    expect(validate(layout, catalog)).toEqual([]);
+    expect(errors(layout)).toEqual([]);
     expect(good(partTransform(layout, catalog, 'if-filter'))).toMatchObject({ room: 'operations' });
     expect(layout.cables).toBe(far.cables);
   });
@@ -154,7 +231,7 @@ describe('editing', () => {
       ['rack-1', 18],
       ['rack-1', 21],
     ]);
-    expect(validate(layout, catalog)).toEqual([]);
+    expect(errors(layout)).toEqual([]);
   });
 
   it('swaps units of two racks, and refuses when one does not fit', () => {
@@ -169,7 +246,17 @@ describe('editing', () => {
   it('adds a unit under a name of its own', () => {
     const { layout, part } = good(addUnit(vt01, catalog, 'gpsdo', { rack: 'rack-3', u: 40 }));
     expect([part, slot(layout, part)]).toEqual(['gpsdo.2', ['rack-3', 40]]);
-    expect(validate(layout, catalog)).toEqual([]);
+    expect(errors(layout)).toEqual([]);
+  });
+
+  it('keeps the cables that fit when another model takes the place of a unit, and lists the others', () => {
+    const same = good(replaceUnit(vt01, catalog, 'gpsdo.A', 'gpsdo'));
+    expect([same.cables, same.trouble, slot(same.layout, same.part)]).toEqual([[], [], slot(vt01, 'gpsdo.A')]);
+    expect(cablesOf(same.layout, same.part)).toHaveLength(cablesOf(vt01, 'gpsdo.A').length);
+    const other = good(replaceUnit(vt01, catalog, 'gpsdo.A', 'blank-1u'));
+    expect(other.cables).toEqual(cablesOf(vt01, 'gpsdo.A'));
+    expect(other.trouble).toHaveLength(other.cables.length);
+    expect(errors(other.layout)).toEqual([]);
   });
 
   it('lists the cables and things that go with a removed unit', () => {
@@ -177,14 +264,14 @@ describe('editing', () => {
     expect(items.map((i) => i.part)).toEqual(['if-filter', 'notch-filter']);
     expect(cables).toHaveLength(3);
     expect(layout.cables).toHaveLength(172);
-    expect(validate(layout, catalog)).toEqual([]);
+    expect(errors(layout)).toEqual([]);
     expect(good(removeUnit(vt01, 'hpa.A')).cables).toEqual(cablesOf(vt01, 'hpa.A'));
   });
 
   it('moves a thing, carries what is on it, and refuses a loop', () => {
     const { layout } = good(moveItem(vt01, 'coffee-table', { at: [1, 0.008, 0], room: 'equipment' }));
     expect(good(partTransform(layout, catalog, 'croissant')).room).toBe('equipment');
-    expect(validate(layout, catalog)).toEqual([]);
+    expect(errors(layout)).toEqual([]);
     expect(bad(moveItem(vt01, 'coffee-table', { on: 'croissant' }))).toMatchObject({ code: 'loop' });
     expect(bad(moveItem(vt01, 'croissant', { on: 'nothing' }))).toMatchObject({ code: 'unknown-part' });
     expect(bad(moveItem(vt01, 'croissant', { at: [Number.NaN, 0, 0] }))).toMatchObject({ code: 'bad-shape' });
@@ -197,11 +284,15 @@ describe('editing', () => {
     ['swapUnits', () => swapUnits(vt01, catalog, 'tx-modem.1', 'rx-modem.B')],
     ['addUnit', () => addUnit(vt01, catalog, 'blank-2u', { rack: 'rack-2', u: 14 }, '#ffffff')],
     ['removeUnit', () => removeUnit(vt01, 'net-switch.A')],
+    ['replaceUnit', () => replaceUnit(vt01, catalog, 'gpsdo.A', 'blank-1u')],
+    ['addRoute', () => addRoute(vt01, catalog, { ...vt01.routes[0], id: 'second' })],
+    ['moveRoute', () => moveRoute(vt01, catalog, 'ladder', { by: [0, -0.1, 0] })],
+    ['removeRoute', () => removeRoute(vt01, 'tray')],
     ['moveItem', () => moveItem(vt01, 'spectrum-analyzer', { at: [-2, 0.8555, -1.02], rot: [0, 5, 0] })],
   ])('undoes and redoes %s', (_, edit) => {
     const { layout } = good(edit());
     expect(layout).not.toEqual(vt01);
-    expect(validate(layout, catalog)).toEqual([]);
+    expect(errors(layout)).toEqual([]);
     const after = record(startHistory(vt01), layout);
     const back = undo(after);
     expect(back.now).toEqual(copy());

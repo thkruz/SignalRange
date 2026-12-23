@@ -13,7 +13,13 @@ export type ProblemCode =
   | 'outside-rack'
   | 'overlap'
   | 'loop'
-  | 'wrong-room';
+  | 'wrong-room'
+  | 'unknown-route'
+  | 'does-not-connect'
+  | 'port-full';
+
+/** The cables are wrong, but everything has a place: such a layout can still be opened and put right */
+export const isCableTrouble = ({ code }: Problem): boolean => code === 'does-not-connect' || code === 'port-full';
 
 /** Why a layout is wrong, or why an edit is refused */
 export interface Problem {
@@ -24,6 +30,8 @@ export interface Problem {
   readonly where?: string;
   /** The parts that are in the way */
   readonly parts?: readonly string[];
+  /** Said by the check itself, for the player */
+  readonly why?: string;
 }
 
 export type Refusal = { readonly ok: false; readonly reason: Problem };
@@ -46,6 +54,9 @@ const TEXT: Record<ProblemCode, (p: Problem) => string> = {
   overlap: (p) => `${p.subject} needs the space of ${p.parts?.join(', ')}`,
   loop: (p) => `${p.subject} would stand on itself`,
   'wrong-room': (p) => `${p.subject} is in another room than what it stands on`,
+  'unknown-route': (p) => `There is no cable route ${p.subject}`,
+  'does-not-connect': (p) => p.why ?? `${p.subject} does not connect`,
+  'port-full': (p) => `${p.subject} has no room for ${p.parts?.length} cables`,
 };
 
 export const explain = (problem: Problem): string => TEXT[problem.code](problem);

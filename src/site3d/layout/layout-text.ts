@@ -14,6 +14,7 @@ export function layoutText(layout: SiteLayout): string {
   "racks": [${racks.length ? `\n${racks.join(',\n')}\n  ` : ''}],
   "items": ${lines(layout.items, '  ')},
   "cables": ${lines(layout.cables, '  ')},
+  "routes": ${lines(layout.routes, '  ')},
   "outside": {${outside.length ? `\n${outside.join(',\n')}\n  ` : ''}},
   "spots": ${lines(layout.spots, '  ')}
 }

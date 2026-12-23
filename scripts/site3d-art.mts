@@ -15,6 +15,8 @@ export const MODELS = resolve(values.models ?? values.art);
 export const readJson = <T,>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
 
 export interface ArtLayout {
+  room: { width: number; depth: number; height: number };
+  ops: { x: number; z: number; width: number; depth: number };
   rack: { x: number; z: number; floor: number };
   neighbors: { x: number; label: string; units: [id: string, u: number, color?: string][] }[];
   units: [id: string, u: number, tag?: string][];

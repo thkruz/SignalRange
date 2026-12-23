@@ -576,11 +576,16 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   sync(data: Partial<AntennaState>): void {
-    // A restored or synced pointing that moved the dish is where it really is: no load snap
+    // A restored or synced pointing that moved the dish is where it really is: at rest there, with no load snap. The
+    // data's own target and lock go on top, so a dish saved on its way drives on.
     if ((data.azimuth !== undefined && data.azimuth !== this.state.azimuth) || (data.elevation !== undefined && data.elevation !== this.state.elevation)) {
-      this.pedestal_.cancelSnap();
+      this.pedestal_.placeAt({ azDeg: data.azimuth, elDeg: data.elevation });
     }
     this.state = { ...this.state, ...data };
+    // Saved while the control unit was starting up: start it again, the delay is not in the save
+    if (this.state.isPowered && !this.state.isOperational) {
+      this.pedestal_.setPower(true);
+    }
     this.updateSignals_();
     this.computeRfMetrics_();
     this.notifyStateChange_();
@@ -607,20 +612,50 @@ export abstract class AntennaCore extends BaseEquipment {
     this.notifyStateChange_();
   }
 
-  handleAzimuthChange(value: number): void {
-    if (!this.isLivePowered || value === this.state.azimuth) {
-      return;
-    }
-    this.pedestal_.setAzimuth(value);
+  /**
+   * Puts the dish at a position at once, at rest and inside its travel. For a setup, a scenario start or a test: no
+   * player control may call it. The controls command the servo.
+   */
+  placeAt(position: { azimuth?: number; elevation?: number }): void {
+    this.pedestal_.placeAt({ azDeg: position.azimuth, elDeg: position.elevation });
+    this.updateSignals_();
+    this.computeRfMetrics_();
     this.notifyStateChange_();
+    this.syncDomWithState();
   }
 
-  handleElevationChange(value: number): void {
-    if (!this.isLivePowered || value === this.state.elevation) {
+  /** The pedestal takes a position from the operator: powered, started up and in MANUAL */
+  get canPointManually(): boolean {
+    return this.isLivePowered && this.state.isOperational && this.state.trackingMode === 'manual';
+  }
+
+  /** The azimuth control: commands the servo, which drives there. Only in MANUAL. */
+  handleAzimuthChange(value: number): void {
+    // Against the command, not the dish: the dish may still be on its way
+    if (!Number.isFinite(value) || (value === this.state.targetAzimuth && !this.state.hasFault)) {
       return;
     }
-    this.pedestal_.setElevation(value);
-    this.notifyStateChange_();
+    this.commandPointing_(() => this.pedestal_.setAzimuth(value));
+  }
+
+  /** The elevation control: commands the servo, which drives there. Only in MANUAL. */
+  handleElevationChange(value: number): void {
+    if (!Number.isFinite(value) || (value === this.state.targetElevation && !this.state.hasFault)) {
+      return;
+    }
+    this.commandPointing_(() => this.pedestal_.setElevation(value));
+  }
+
+  /** Runs a hand command and reports it when it changed what the servo was told, or raised or cleared a travel fault */
+  private commandPointing_(command: () => void): void {
+    if (!this.canPointManually) {
+      return;
+    }
+    const { targetAzimuth, targetElevation, faultMessage } = this.state;
+    command();
+    if (this.state.targetAzimuth !== targetAzimuth || this.state.targetElevation !== targetElevation || this.state.faultMessage !== faultMessage) {
+      this.notifyStateChange_();
+    }
   }
 
   handleLoopbackToggle(isSwitchUp: boolean): void {
@@ -994,27 +1029,19 @@ export abstract class AntennaCore extends BaseEquipment {
   // ========================================================================
 
   /**
-   * Adjust azimuth by delta degrees
+   * Move the commanded azimuth by delta degrees; the servo drives there
    * Used by fine adjustment buttons (+/- 0.01, 1, 10 degrees)
    */
   adjustAzimuth(delta: number): void {
-    const before = this.state.azimuth;
-    this.pedestal_.adjustAzimuth(delta);
-    if (this.state.azimuth !== before) {
-      this.notifyStateChange_();
-    }
+    this.commandPointing_(() => this.pedestal_.adjustAzimuth(delta));
   }
 
   /**
-   * Adjust elevation by delta degrees
+   * Move the commanded elevation by delta degrees; the servo drives there
    * Used by fine adjustment buttons (+/- 0.01, 1, 10 degrees)
    */
   adjustElevation(delta: number): void {
-    const before = this.state.elevation;
-    this.pedestal_.adjustElevation(delta);
-    if (this.state.elevation !== before) {
-      this.notifyStateChange_();
-    }
+    this.commandPointing_(() => this.pedestal_.adjustElevation(delta));
   }
 
   /**
@@ -1519,6 +1546,18 @@ export abstract class AntennaCore extends BaseEquipment {
   // ========================================================================
   // PROTECTED STATUS ALARMS
   // ========================================================================
+
+  /**
+   * What the unit's own status bar and LED show: the status alarms and the travel fault. The fault is not in
+   * `getStatusAlarms`, which feeds the alarm service: Mission Control adds it to the ACU LED itself.
+   */
+  protected panelAlarms_(): AlarmStatus[] {
+    const alarms = this.getStatusAlarms();
+    if (this.isLivePowered && this.state.hasFault) {
+      alarms.unshift({ severity: 'error', message: this.state.faultMessage ?? 'Antenna fault' });
+    }
+    return alarms;
+  }
 
   /**
    * Get status alarms for status bar display
@@ -2084,8 +2123,9 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   /**
-   * The path and receiver inputs to the noise model at this frequency and elevation. The environment holds the noise above
-   * its lowest elevation; the carrier's rain path, for the C/N loss readouts, is where the dish points.
+   * The path and receiver inputs to the noise model at this frequency and elevation. The environment passes the elevation
+   * on, which sets the ground noise the pattern picks up, and holds gas and rain above its lowest elevation; the
+   * carrier's rain path, for the C/N loss readouts, is where the dish points.
    */
   private noiseInput_(frequency: number, el: number = this.state.elevation): AntennaNoiseInput {
     return {
@@ -2108,7 +2148,7 @@ export abstract class AntennaCore extends BaseEquipment {
   /**
    * System noise temperature at the LNA input (the plane carrier powers are
    * referred to: gain minus feed loss). Sky (gas, background, galactic) at
-   * the pointing elevation, rain noise rise, spillover, sun-transit noise,
+   * the pointing elevation, rain noise rise, spillover and the ground the pattern sees at that elevation, sun-transit noise,
    * then the feed (with any ice) at its physical temperature, then the LNB.
    *
    * @param weather include rain and ice (false: clear-sky reference)

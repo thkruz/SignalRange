@@ -6,6 +6,7 @@ import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaCore, AntennaState } from './antenna-core';
 import type { AntennaConfigId } from './antenna-registry';
+import { azControlRangeDeg, azControlValueDeg, elControlRangeDeg, MANUAL_ONLY_NOTE } from './pointing-control';
 import './antenna-ui-modern.css';
 
 /**
@@ -47,6 +48,8 @@ export class AntennaUIModern extends AntennaCore {
 
   protected override initializeDom(parentId: string): HTMLElement {
     const parentDom = super.initializeDom(parentId);
+    const [azMin, azMax] = azControlRangeDeg(this.config);
+    const [elMin, elMax] = elControlRangeDeg(this.config);
 
     parentDom.innerHTML = html`
       <div class="equipment-case antenna-container antenna-modern">
@@ -69,13 +72,14 @@ export class AntennaUIModern extends AntennaCore {
             <!-- Pointing Controls -->
             <div class="control-section">
               <h2>Pointing</h2>
+              <p class="pointing-note" ${this.canPointManually ? 'hidden' : ''}>${MANUAL_ONLY_NOTE}</p>
               <div class="control-group">
                 <label for="az-slider" class="form-label">Azimuth: <span id="az-value">${this.state.azimuth.toFixed(1)}</span>°</label>
-                <input type="range" class="form-range" id="az-slider" min="-270" max="270" step="0.1" value="${this.state.azimuth}">
+                <input type="range" class="form-range" id="az-slider" min="${azMin}" max="${azMax}" step="0.1" value="${this.state.targetAzimuth}">
               </div>
               <div class="control-group">
                 <label for="el-slider" class="form-label">Elevation: <span id="el-value">${this.state.elevation.toFixed(1)}</span>°</label>
-                <input type="range" class="form-range" id="el-slider" min="-5" max="90" step="0.1" value="${this.state.elevation}">
+                <input type="range" class="form-range" id="el-slider" min="${elMin}" max="${elMax}" step="0.1" value="${this.state.targetElevation}">
               </div>
               <div class="control-group">
                 <label for="pol-slider" class="form-label">Polarization: <span id="pol-value">${this.state.polarization.toFixed(1)}</span>°</label>
@@ -134,6 +138,7 @@ export class AntennaUIModern extends AntennaCore {
     this.domCache['powerSwitch'] = qs('#power-switch', parentDom);
     this.domCache['azSlider'] = qs('#az-slider', parentDom);
     this.domCache['elSlider'] = qs('#el-slider', parentDom);
+    this.domCache['pointingNote'] = qs('.pointing-note', parentDom);
     this.domCache['polSlider'] = qs('#pol-slider', parentDom);
     this.domCache['azValue'] = qs('#az-value', parentDom);
     this.domCache['elValue'] = qs('#el-value', parentDom);
@@ -180,10 +185,15 @@ export class AntennaUIModern extends AntennaCore {
     (this.domCache['loopbackSwitch'] as HTMLInputElement).checked = this.state.isLoopback;
     (this.domCache['autotrackSwitch'] as HTMLInputElement).checked = this.state.isAutoTrackSwitchUp;
 
-    // Sync sliders and value displays
-    (this.domCache['azSlider'] as HTMLInputElement).value = this.state.azimuth.toString();
+    // The az/el sliders show the command, the readouts where the dish is
+    const azSlider = this.domCache['azSlider'] as HTMLInputElement;
+    const elSlider = this.domCache['elSlider'] as HTMLInputElement;
+    azSlider.value = azControlValueDeg(this.config, this.state.targetAzimuth, parseFloat(azSlider.value)).toString();
+    azSlider.disabled = !this.canPointManually;
+    elSlider.disabled = !this.canPointManually;
+    this.domCache['pointingNote'].hidden = this.canPointManually;
     this.domCache['azValue'].textContent = this.state.azimuth.toFixed(1);
-    (this.domCache['elSlider'] as HTMLInputElement).value = this.state.elevation.toString();
+    elSlider.value = this.state.targetElevation.toString();
     this.domCache['elValue'].textContent = this.state.elevation.toFixed(1);
     (this.domCache['polSlider'] as HTMLInputElement).value = this.state.polarization.toString();
     this.domCache['polValue'].textContent = this.state.polarization.toFixed(1);
@@ -218,7 +228,7 @@ export class AntennaUIModern extends AntennaCore {
    * Check for alarms and update status bar and LED
    */
   private checkForAlarms_(): void {
-    const statusAlarms = this.getStatusAlarms();
+    const statusAlarms = this.panelAlarms_();
 
     const statusBarElement = this.domCache['bottomStatusBar'];
 

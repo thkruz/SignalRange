@@ -6,6 +6,7 @@ import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaCore, AntennaState } from './antenna-core';
 import type { AntennaConfigId } from './antenna-registry';
+import { azControlRangeDeg, azControlValueDeg, elControlRangeDeg, MANUAL_ONLY_NOTE } from './pointing-control';
 import './antenna.css';
 
 /**
@@ -58,8 +59,8 @@ export class AntennaUIBasic extends AntennaCore {
 
     const tempId = `antenna-basic-temp`;
     this.powerSwitch_ = PowerSwitch.create(`${tempId}-power-switch`, tempState.isPowered, true, true);
-    this.azKnob_ = RotaryKnob.create(`${tempId}-az-knob`, tempState.azimuth, -270, 270, 0.1, (value) => this.handleAzimuthChange(value));
-    this.elKnob_ = RotaryKnob.create(`${tempId}-el-knob`, tempState.elevation, -5, 90, 0.1, (value) => this.handleElevationChange(value));
+    this.azKnob_ = RotaryKnob.create(`${tempId}-az-knob`, this.state.targetAzimuth, ...azControlRangeDeg(this.config), 0.1, (value) => this.handleAzimuthChange(value));
+    this.elKnob_ = RotaryKnob.create(`${tempId}-el-knob`, this.state.targetElevation, ...elControlRangeDeg(this.config), 0.1, (value) => this.handleElevationChange(value));
 
     super.build(parentId);
   }
@@ -88,12 +89,12 @@ export class AntennaUIBasic extends AntennaCore {
             <div class="antenna-config">
               <div class="row">
                 <div class="config-row">
-                  <label>Azimuth</label>
+                  <label>Azimuth: dish at <span class="ant-az-actual">${this.state.azimuth.toFixed(1)}</span>°</label>
                   ${this.azKnob_.html}
                 </div>
 
                 <div class="config-row">
-                  <label>Elevation</label>
+                  <label>Elevation: dish at <span class="ant-el-actual">${this.state.elevation.toFixed(1)}</span>°</label>
                   ${this.elKnob_.html}
                 </div>
               </div>
@@ -122,6 +123,8 @@ export class AntennaUIBasic extends AntennaCore {
     this.domCache['status'] = qs('.equipment-case-status-label', parentDom);
     this.domCache['led'] = qs('.led', parentDom);
     this.domCache['bottomStatusBar'] = qs('.bottom-status-bar', parentDom);
+    this.domCache['azActual'] = qs('.ant-az-actual', parentDom);
+    this.domCache['elActual'] = qs('.ant-el-actual', parentDom);
 
     return parentDom;
   }
@@ -141,8 +144,13 @@ export class AntennaUIBasic extends AntennaCore {
     this.checkForAlarms_();
 
     this.powerSwitch_.sync(this.state.isPowered);
-    this.azKnob_.sync(this.state.azimuth);
-    this.elKnob_.sync(this.state.elevation);
+    // The knobs show the command, the readouts where the dish is
+    this.azKnob_.sync(azControlValueDeg(this.config, this.state.targetAzimuth, this.azKnob_.getValue()));
+    this.elKnob_.sync(this.state.targetElevation);
+    this.domCache['azActual'].textContent = this.state.azimuth.toFixed(1);
+    this.domCache['elActual'].textContent = this.state.elevation.toFixed(1);
+    this.azKnob_.setEnabled(this.canPointManually, MANUAL_ONLY_NOTE);
+    this.elKnob_.setEnabled(this.canPointManually, MANUAL_ONLY_NOTE);
 
     // Save last render state
     this.lastRenderState = structuredClone(this.state);
@@ -180,7 +188,7 @@ export class AntennaUIBasic extends AntennaCore {
    * Check for alarms and update status bar and LED
    */
   private checkForAlarms_(): void {
-    const statusAlarms = this.getStatusAlarms();
+    const statusAlarms = this.panelAlarms_();
 
     const statusBarElement = this.domCache['bottomStatusBar'];
     const ledElement = this.domCache['led'];

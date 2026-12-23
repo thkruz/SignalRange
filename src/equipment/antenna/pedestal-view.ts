@@ -45,6 +45,10 @@ const faultMessage = (fault: TravelFault): string =>
  * copy and the save format. `state` is read on each access: a sync replaces the object.
  */
 export function pedestalStateView(state: () => AntennaState): PedestalState {
+  // The supply the pedestal was last told of, so it sees the plant come back and starts its control unit again. The plant
+  // owns the supply; it is not saved with the antenna.
+  let hasSupply = plantPowers('antenna');
+
   return {
     get isPowered() {
       return state().isPowered;
@@ -53,10 +57,11 @@ export function pedestalStateView(state: () => AntennaState): PedestalState {
       state().isPowered = value;
     },
     get hasSupply() {
-      return plantPowers('antenna');
+      return hasSupply;
     },
-    // The plant owns the supply; it is not saved with the antenna
-    set hasSupply(_value) {},
+    set hasSupply(value) {
+      hasSupply = value;
+    },
     get isOperational() {
       return state().isOperational;
     },

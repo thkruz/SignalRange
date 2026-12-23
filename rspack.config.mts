@@ -202,6 +202,9 @@ const config: rspack.Configuration = {
         },
         // Phase 3 TLE sets (fetched into public/assets/tle-sets by scripts/fetch-tle-sets.mjs). Absent is fine.
         { from: 'public/assets/tle-sets/', to: 'assets/tle-sets/', noErrorOnMissing: true },
+        // Yard camera models and textures, loaded when the antenna console first shows the monitor. Not in git: without
+        // them the monitor says NO VIDEO.
+        { from: 'public/cctv/', to: 'cctv/', noErrorOnMissing: true },
         // Self-hosted web fonts. Copied verbatim (not run through the
         // asset/resource rule) so the URLs in src/fonts.css stay stable.
         {

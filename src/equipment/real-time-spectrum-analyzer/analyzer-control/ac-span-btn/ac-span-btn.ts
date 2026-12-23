@@ -47,7 +47,7 @@ export class ACSpanBtn extends BaseControlButton {
 
   private handleFullSpanClick(): void {
     // Set to full span on the frequency range
-    // Rohde & Schwarz FPH: 5kHz to 25.5 GHz
+    // Handheld analyzer: 5kHz to 25.5 GHz
     const startFreq = this.analyzerControl.specA.state.minFrequency;
     const stopFreq = this.analyzerControl.specA.state.maxFrequency;
     this.analyzerControl.specA.state.lastSpan = this.analyzerControl.specA.state.span;

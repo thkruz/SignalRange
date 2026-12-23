@@ -69,7 +69,7 @@ describe('ACUControlTab', () => {
   const PREFIX = 'acu-test-uuid-ant0-';
 
   const mockAntennaState = {
-    acuModel: 'Kratos NGC-2200',
+    acuModel: 'Kruczek Labs KD-3',
     acuSerialNumber: 'ACU-001',
     azimuth: 180,
     elevation: 45,
@@ -208,7 +208,7 @@ describe('ACUControlTab', () => {
   describe('HTML rendering', () => {
     it('should render ACU identification', () => {
       const modelEl = document.querySelector(`#${PREFIX}model`);
-      expect(modelEl?.textContent).toContain('Kratos');
+      expect(modelEl?.textContent).toContain('Kruczek Labs KD-3');
     });
 
     it('should render tracking mode selector', () => {

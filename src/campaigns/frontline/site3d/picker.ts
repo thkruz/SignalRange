@@ -81,23 +81,14 @@ export class Picker {
   /** `connectors` are the pieces of each connection by model; `door` is the sheet across the tent door */
   constructor(
     private readonly world_: THREE.Scene,
-    items: ReadonlyMap<string, THREE.Object3D>,
+    private readonly items_: ReadonlyMap<string, THREE.Object3D>,
     skip: readonly THREE.Object3D[],
     connectors: ReadonlyMap<string, ReadonlyMap<string, THREE.BufferGeometry>>,
     door: readonly Vec3[] | null
   ) {
     this.skip_ = new Set(skip);
-    for (const name of items.keys()) this.number_({ item: name });
-    for (const [connector, found] of connectors) {
-      for (const [item, geometry] of found) {
-        const mesh = new THREE.Mesh(geometry, this.material_(this.number_({ item, connector }), THREE.DoubleSide));
-        // Same surface as the model it was taken from: a hair closer, so that it wins
-        Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-        mesh.renderOrder = 1;
-        mesh.userData.item = items.get(item);
-        this.scene_.add(mesh);
-      }
-    }
+    for (const name of items_.keys()) this.number_({ item: name });
+    for (const [connector, found] of connectors) this.setConnector(connector, found);
     this.door_ = door
       ? new THREE.Mesh(
           new THREE.BufferGeometry().setFromPoints([0, 1, 2, 2, 1, 3].map((i) => new THREE.Vector3(...door[i]))),
@@ -107,8 +98,24 @@ export class Picker {
     if (this.door_) this.scene_.add(this.door_);
   }
 
+  /** The pieces of one connection by model, instead of the ones it had (a plug that is out is somewhere else) */
+  setConnector(connector: string, found: ReadonlyMap<string, THREE.BufferGeometry>): void {
+    for (const mesh of this.scene_.children.filter((c) => c.userData.connector === connector)) mesh.removeFromParent();
+    for (const [item, geometry] of found) {
+      const mesh = new THREE.Mesh(geometry, this.material_(this.number_({ item, connector }), THREE.DoubleSide));
+      // Same surface as the model it was taken from: a hair closer, so that it wins
+      Object.assign(mesh.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+      mesh.renderOrder = 1;
+      Object.assign(mesh.userData, { connector, item: this.items_.get(item) });
+      this.scene_.add(mesh);
+    }
+    this.areas_.clear();
+  }
+
   private number_(piece: Piece): number {
-    return this.pieces_.push(piece) - 1;
+    const known = this.pieces_.findIndex((p) => p.item === piece.item && p.connector === piece.connector);
+
+    return known >= 0 ? known : this.pieces_.push(piece) - 1;
   }
 
   private material_(id: number, side: THREE.Side): THREE.ShaderMaterial {

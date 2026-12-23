@@ -306,7 +306,9 @@ export class FaultView {
 
   constructor(
     private readonly world_: World,
-    private readonly mode_: SiteMode3d
+    private readonly mode_: SiteMode3d,
+    /** Where a spot on a plug is now, when the plug is out */
+    private readonly moved_: (id: string, at: Vec3) => Vec3 = (_, at) => at
   ) {
     // Each device gets its own copy of the glowing materials, so one can go dark alone
     for (const id of ['skylink-router', 'vsat-modem', 'power-station', 'laptop']) {
@@ -351,7 +353,7 @@ export class FaultView {
     }
     for (const o of this.made_.splice(0)) free(o, this.world_.net);
     const { points } = this.world_.layout.marks;
-    const spot = (id: string): Vec3 | null => (missing.has(id.split(':')[0]) || !points[id] ? null : worldVec(points[id]));
+    const spot = (id: string): Vec3 | null => (missing.has(id.split(':')[0]) || !points[id] ? null : this.moved_(id, worldVec(points[id])));
     const add = (...list: THREE.Object3D[]): void => {
       // They never get in the way of pointing at the thing they are on
       for (const o of list) o.userData.through = true;

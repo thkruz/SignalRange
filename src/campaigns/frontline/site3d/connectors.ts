@@ -67,11 +67,12 @@ const within = (mark: Mark, p: THREE.Vector3, more: number): boolean => {
   return mark.axes.every((a, i) => Math.abs(d.dot(a)) <= mark.half[i] + more);
 };
 
-type Triangle = [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+export type Triangle = [THREE.Vector3, THREE.Vector3, THREE.Vector3];
 
-function trianglesOf(g: THREE.BufferGeometry): Triangle[] {
+/** The triangles that are drawn */
+export function trianglesOf(g: THREE.BufferGeometry): Triangle[] {
   const p = g.getAttribute('position');
-  const count = g.index ? g.index.count : p.count;
+  const count = Math.min(g.index ? g.index.count : p.count, g.drawRange.count);
   const at = (i: number): THREE.Vector3 => new THREE.Vector3().fromBufferAttribute(p, g.index ? g.index.getX(i) : i);
 
   return Array.from({ length: Math.floor(count / 3) }, (_, i): Triangle => [at(i * 3), at(i * 3 + 1), at(i * 3 + 2)]);
@@ -155,7 +156,7 @@ export function connectionPieces(connection: Connection, corners: readonly Vec3[
   for (const name of new Set([connection.device, ...connection.leads])) {
     const take: Triangle[] = [];
     items.get(name)?.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) {
+      if (!(o instanceof THREE.Mesh) || o.userData.hanging) {
         return;
       }
       const material = (o.material as THREE.Material).name;

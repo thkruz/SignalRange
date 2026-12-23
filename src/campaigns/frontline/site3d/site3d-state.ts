@@ -23,6 +23,8 @@ export interface SiteState {
   snow: string[];
   net: string[];
   dark: string[];
+  /** Connectors whose plug is out of its socket */
+  out: string[];
   /** What the display of the power station reads */
   power?: { pct: number; inW: number; outW: number };
 }
@@ -61,6 +63,8 @@ export function siteStateOf(plant: PhysicalPlantManager): SiteState {
     snow: DISHES.filter((id) => plant.isFaultActive(id, 'snow')),
     net: DISHES.filter((id) => plant.isFaultActive(id, 'net')),
     dark: LIT.filter((id) => plant.getPartState(id)?.lit === false),
+    // A plug that is only half in must not show
+    out: plant.getConnectorIds().filter((id) => plant.getConnectorState(id)?.seated === 'out'),
     power: displayOf(plant),
   };
 }

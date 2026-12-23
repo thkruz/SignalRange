@@ -414,6 +414,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
       continue;
     }
     const within = !post && o.userData.zone === 'in';
+    group.userData.within = within;
     for (const c of group.children as Array<THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>) {
       if (within) {
         let copy = inner.get(c.material);

@@ -7,6 +7,7 @@ import type { CctvSite } from './cctv-sites';
 import type { IndoorScene } from './indoor/indoor-scene';
 import { SPOTS } from './indoor/spots';
 import type { UnitState } from './indoor/unit-behavior';
+import { hasRooms, needHardware3d, PictureQuality } from './picture-quality';
 import type { CctvScene } from './scene/cctv-scene';
 import { PartTour } from './training/part-tour';
 import { partViewsFor } from './training/part-views';
@@ -32,12 +33,6 @@ export interface CctvReading {
   rooms?(): Readonly<Record<string, UnitState>>;
 }
 
-/** Steps a slow computer takes down: contact shading off, then a smaller and slower picture */
-const QUALITY = [
-  { hasContactShading: true, scale: 1.5, fps: 30 },
-  { hasContactShading: false, scale: 1, fps: 20 },
-  { hasContactShading: false, scale: 0.6, fps: 8 },
-] as const;
 /** The small picture on the console needs no more than this */
 const SMALL_FPS = 12;
 /** Looking around by hand needs a smoother picture than a camera gives */
@@ -45,7 +40,6 @@ const INSIDE_FPS = 60;
 /** Radians the head turns when the pointer crosses the whole screen */
 const LOOK_ACROSS = 1.47;
 /** A picture that holds the browser up longer than this is too costly, ms */
-const SLOW_MS = 45;
 const READOUT_MS = 250;
 /** The rooms are made ready this long after the yard is on the screen */
 const ROOMS_AFTER_MS = 1500;
@@ -55,7 +49,6 @@ const SLEW_DEG_S = 0.05;
 const HEAVY_ICE_DB = 3;
 /** Radians the view turns when the pointer crosses the whole screen */
 const LEAN_ACROSS = 1.6;
-const MAX_PICTURE = { width: 1920, height: 1080 };
 
 const prefersStill = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -91,8 +84,7 @@ export class CctvMonitor {
   private lastDrawMs_ = 0;
   private lastFrameMs_ = 0;
   private didJustDraw_ = false;
-  private slowness_ = 0;
-  private quality_ = 0;
+  private readonly quality_ = new PictureQuality();
   private size_ = { width: 0, height: 0 };
   private lastReadoutMs_ = Number.NEGATIVE_INFINITY;
   private lastPointing_: { azimuth: number; elevation: number; runMs: number } | null = null;
@@ -116,7 +108,7 @@ export class CctvMonitor {
       </button>
       <p class="cctv-note" role="status"></p>
       <div class="cctv-spots" role="group" aria-label="Where to stand">
-        ${SPOTS.map(({ id, button }) => `<button type="button" class="cctv-cam" data-spot="${id}">${button}</button>`).join('')}
+        ${SPOTS.map(({ id, name }) => `<button type="button" class="cctv-cam" data-spot="${id}">${name}</button>`).join('')}
       </div>
       </div>
       <div class="cctv-chin">
@@ -329,11 +321,11 @@ export class CctvMonitor {
       this.lastReadoutMs_ = now;
       this.syncReadouts_();
     }
-    const { fps } = QUALITY[this.quality_];
-    const most = this.rooms_ && this.quality_ === 0 ? INSIDE_FPS : fps;
+    const { fps, isBest } = this.quality_;
+    const most = this.rooms_ && isBest ? INSIDE_FPS : fps;
     const wait = 1000 / (this.immersive_.isOpen() ? most : Math.min(fps, SMALL_FPS));
     // On a computer that can hardly draw the yard, the rooms wait until somebody wants them
-    if (now - this.liveSinceMs_ >= ROOMS_AFTER_MS && this.quality_ === 0) {
+    if (now - this.liveSinceMs_ >= ROOMS_AFTER_MS && isBest) {
       this.liveSinceMs_ = Number.POSITIVE_INFINITY;
       void this.scene_?.prepareRooms();
     }
@@ -381,10 +373,7 @@ export class CctvMonitor {
 
   private async load_(): Promise<void> {
     const connection = ++this.connections_;
-    // Look before loading some 10 MB: a computer without hardware 3D cannot show it
-    const probe = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-    if (!probe) throw new Error('this browser has no hardware 3D');
-    probe.getExtension('WEBGL_lose_context')?.loseContext();
+    needHardware3d();
     const { CctvScene: Scene } = await import('./scene/cctv-scene');
     const scene = await Scene.create(this.canvas_, this.site_);
     if (this.isDisposed_ || connection !== this.connections_) {
@@ -395,22 +384,14 @@ export class CctvMonitor {
     this.size_ = { width: 0, height: 0 };
     scene.setCamera(this.site_.cameras[this.camera_]);
     if (this.tour_.view) scene.inspect(this.tour_.view, true);
-    scene.setContactShading(QUALITY[this.quality_].hasContactShading);
+    scene.setContactShading(this.quality_.hasContactShading);
     this.syncReadouts_();
     this.el.classList.add('is-live');
-    this.insideButton_.hidden = !(await this.hasRooms_()) || this.scene_ !== scene;
+    this.insideButton_.hidden = !(await hasRooms(this.site_)) || this.scene_ !== scene;
     if (this.insideButton_.hidden) return;
     this.liveSinceMs_ = performance.now();
     if (this.isBackInside_ && !this.tour_.view) void this.goInside();
     this.isBackInside_ = false;
-  }
-
-  /** The rooms are files of their own, which a copy of the game may be without. A server may answer with its start page. */
-  private async hasRooms_(): Promise<boolean> {
-    if (!this.site_.rooms) return false;
-    const response = await fetch(`/cctv/${this.site_.rooms}rooms.json`, { method: 'HEAD' }).catch(() => null);
-
-    return response?.ok === true && /json/u.test(response.headers.get('content-type') ?? '');
   }
 
   private syncReadouts_(): void {
@@ -440,10 +421,7 @@ export class CctvMonitor {
 
   /** Match the picture to the screen, in real pixels */
   private fit_(): void {
-    const scale = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality_].scale);
-    const shrink = Math.min(1, MAX_PICTURE.width / (this.screen_.clientWidth * scale), MAX_PICTURE.height / (this.screen_.clientHeight * scale));
-    const width = Math.max(2, Math.round(this.screen_.clientWidth * scale * shrink));
-    const height = Math.max(2, Math.round(this.screen_.clientHeight * scale * shrink));
+    const { width, height } = this.quality_.fit(this.screen_.clientWidth, this.screen_.clientHeight);
     if (width === this.size_.width && height === this.size_.height) return;
     this.size_ = { width, height };
     this.scene_?.resize(width, height);
@@ -452,10 +430,6 @@ export class CctvMonitor {
   private watchSpeed_(holdMs: number): void {
     // Loading the rooms holds the browser up once, which says nothing about how fast it draws
     if ((this.isGoingInside_ && !this.rooms_) || this.scene_?.isPreparing) return;
-    this.slowness_ += (Math.min(holdMs, 250) - this.slowness_) * 0.05;
-    if (this.slowness_ < SLOW_MS || this.quality_ === QUALITY.length - 1) return;
-    this.quality_++;
-    this.slowness_ = 0;
-    this.scene_?.setContactShading(QUALITY[this.quality_].hasContactShading);
+    if (this.quality_.watch(holdMs)) this.scene_?.setContactShading(this.quality_.hasContactShading);
   }
 }

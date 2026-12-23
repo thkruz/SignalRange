@@ -1,20 +1,17 @@
-import type { RoomName } from './room-plan';
+import type { Spot } from '@app/site3d/layout/site-layout';
 
-type Point = readonly [number, number, number];
+/** Where a visit begins and Escape leads back to */
+export const HOME = 'operations';
+/** The chair in front of the player's computer */
+export const SEAT = 'workstation';
 
-export interface Spot {
-  id: string;
-  button: string;
-  room: RoomName;
-  from: Point;
-  to: Point;
-}
-
-/** Places to stand, at eye height, in the coordinates of the rooms */
+/** Places to stand in the rooms, in their coordinates */
 export const SPOTS: readonly Spot[] = [
-  { id: 'operations', button: 'Operations room', room: 'operations', from: [-6.15, 1.62, -1.35], to: [-7.75, 1.15, 1.6] },
-  { id: 'window', button: 'Window', room: 'operations', from: [-7.75, 1.62, 0.62], to: [-7.05, 1.6, 1.74] },
-  { id: 'consoles', button: 'Consoles', room: 'operations', from: [-6.35, 1.6, -0.35], to: [-6.65, 1.2, -2.6] },
-  { id: 'equipment', button: 'Equipment room', room: 'equipment', from: [-2.3, 1.62, 1.15], to: [1.3, 1.1, -0.35] },
-  { id: 'racks', button: 'Rack 1', room: 'equipment', from: [1.35, 1.45, 1.3], to: [1.6, 1.15, 0.1] },
+  { id: HOME, room: 'operations', name: 'Operations room', eye: [-4.4, 1.62, -0.25], look: [-7.9, 1.15, -0.85] },
+  { id: 'window', room: 'operations', name: 'Window', eye: [-7.75, 1.62, 0.62], look: [-7.05, 1.6, 1.74] },
+  { id: SEAT, room: 'operations', name: 'Workstation', eye: [-7.47, 1.18, -1.62], look: [-7.47, 1.04, -2.36], part: 'workstation.1' },
+  { id: 'equipment', room: 'equipment', name: 'Equipment room', eye: [-2.3, 1.62, 1.15], look: [1.3, 1.1, -0.35] },
+  { id: 'racks', room: 'equipment', name: 'Rack 1', eye: [1.35, 1.45, 1.3], look: [1.6, 1.15, 0.1] },
+  { id: 'racks-rear', room: 'equipment', name: 'Behind rack 1', eye: [1.72, 1.5, -1.52], look: [1.6, 1.1, -0.8] },
+  { id: 'bench', room: 'equipment', name: 'Bench', eye: [-1.7, 1.55, 0.2], look: [-1.7, 0.95, -1.15], part: 'spectrum-analyzer' },
 ];

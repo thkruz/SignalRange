@@ -1,8 +1,7 @@
 import { GroundStation } from '@app/assets/ground-station/ground-station';
 import { CctvMonitor } from '@app/cctv/cctv-monitor';
+import { stationReading } from '@app/cctv/cctv-reading';
 import { type CctvSite, cctvSiteFor } from '@app/cctv/cctv-sites';
-import { liveStates } from '@app/cctv/indoor/live-states';
-import { boardStates, StationBoardReader } from '@app/cctv/indoor/station-board';
 import { BaseElement } from '@app/components/base-element';
 import { FineAdjustControl } from '@app/components/fine-adjust-control/fine-adjust-control';
 import { PolarPlot } from '@app/components/polar-plot/polar-plot';
@@ -558,7 +557,7 @@ export class ACUControlTab extends BaseElement {
     // Initialize power and loopback controls
     this.initPowerControls_(antenna);
 
-    this.initCamera_(antenna);
+    this.initCamera_();
 
     // Create and initialize polar plot with unique ID
     const plotSize = this.cctvSite_ ? 210 : 300;
@@ -614,25 +613,9 @@ export class ACUControlTab extends BaseElement {
     this.syncAlarmReadouts_(antenna, true);
   }
 
-  private initCamera_(antenna: (typeof this.groundStation.antennas)[0]): void {
+  private initCamera_(): void {
     if (!this.cctvSite_) return;
-    const stationId = this.groundStation.state.id;
-    const board = new StationBoardReader(this.groundStation);
-    this.cctv_ = new CctvMonitor(this.cctvSite_, stationId, () => ({
-      azimuth: antenna.state.azimuth,
-      elevation: antenna.state.elevation,
-      polarization: antenna.state.polarization,
-      isPowered: antenna.state.isPowered,
-      clockMs: SimClock.nowMs(),
-      runMs: SimClock.runMs(),
-      events: WeatherManager.getInstance().getActiveWeatherEvents(stationId),
-      windMps: antenna.state.windSpeed_mps,
-      iceDb: antenna.state.iceAccumulation_dB,
-      rooms: () => ({
-        ...liveStates(this.groundStation, (id) => SimulationManager.getInstance().getSatByNoradId(id)?.name),
-        ...boardStates(board.read(SimClock.nowMs())),
-      }),
-    }));
+    this.cctv_ = new CctvMonitor(this.cctvSite_, this.groundStation.state.id, stationReading(this.groundStation, this.antennaIndex_));
     this.qs_('cctv')?.append(this.cctv_.el);
   }
 

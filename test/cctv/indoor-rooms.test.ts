@@ -102,7 +102,7 @@ describe('the view through the window', () => {
   });
 
   it('is not drawn at all with the back to it', () => {
-    expect(windowInPicture(eyeAt('consoles'), 1600, 900)).toBeNull();
+    expect(windowInPicture(eyeAt('workstation'), 1600, 900)).toBeNull();
   });
 
   it('shows a point outside at the same place in the picture as the room would', () => {
@@ -143,7 +143,7 @@ describe('walking through the rooms', () => {
     }
     expect(isCrossed).toBe(true);
     expect(walk.isWalking).toBe(false);
-    expect(walk.position.distanceTo(new Vector3(...SPOTS.find((s) => s.id === 'racks')!.from))).toBeLessThan(1e-9);
+    expect(walk.position.distanceTo(new Vector3(...SPOTS.find((s) => s.id === 'racks')!.eye))).toBeLessThan(1e-9);
   });
 
   it('steps round all the spots and back', () => {
@@ -164,12 +164,12 @@ describe('walking through the rooms', () => {
   });
 
   it('stands inside a room at every spot', () => {
-    for (const { room, from } of SPOTS) {
+    for (const { room, eye } of SPOTS) {
       const { west, east, north, south } = room === 'equipment' ? EQUIPMENT_ROOM : OPS_ROOM;
-      expect(from[0]).toBeGreaterThan(west);
-      expect(from[0]).toBeLessThan(east);
-      expect(from[2]).toBeGreaterThan(north);
-      expect(from[2]).toBeLessThan(south);
+      expect(eye[0]).toBeGreaterThan(west);
+      expect(eye[0]).toBeLessThan(east);
+      expect(eye[2]).toBeGreaterThan(north);
+      expect(eye[2]).toBeLessThan(south);
     }
   });
 });

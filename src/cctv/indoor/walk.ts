@@ -1,6 +1,7 @@
+import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
 import { type PerspectiveCamera, Vector3 } from 'three';
 import { ROOM_DOOR } from './room-plan';
-import { SPOTS, type Spot } from './spots';
+import { SPOTS } from './spots';
 
 const FOV = 54;
 const MAX_PITCH = 1.25;
@@ -8,11 +9,35 @@ const SECONDS = 0.9;
 const STRAIGHT = Math.PI;
 
 const nearestTurn = (from: number, to: number): number => from + ((((to - from + STRAIGHT) % (2 * STRAIGHT)) + 2 * STRAIGHT) % (2 * STRAIGHT)) - STRAIGHT;
-const facing = ({ from, to }: Spot): { yaw: number; pitch: number } => {
-  const [x, y, z] = to.map((v, i) => v - from[i]);
+const facing = ({ eye, look }: Spot): { yaw: number; pitch: number } => {
+  const [x, y, z] = look.map((v, i) => v - eye[i]);
 
   return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
 };
+
+/** The way round the east end of the racks, from the front to the back */
+const ROUND_THE_RACKS: readonly Vec3[] = [
+  [2.95, 1.62, 0.95],
+  [2.95, 1.6, -1.3],
+];
+
+interface Place {
+  x: number;
+  z: number;
+}
+const isBehindRacks = ({ x, z }: Place): boolean => x > 0 && z < -1;
+
+/** Where the way from one place to another bends, so that nobody walks through a wall or a rack */
+function corners(from: Place, to: Place): readonly Vec3[] {
+  const isThroughDoor = from.x < ROOM_DOOR.x !== to.x < ROOM_DOOR.x;
+  if (isBehindRacks(from) && isBehindRacks(to)) return [];
+
+  return [
+    ...(isBehindRacks(from) ? [...ROUND_THE_RACKS].reverse() : []),
+    ...(isThroughDoor ? [[ROOM_DOOR.x, 1.62, ROOM_DOOR.z] as const] : []),
+    ...(isBehindRacks(to) ? ROUND_THE_RACKS : []),
+  ];
+}
 
 /** Somebody walking through the rooms: stands at a spot, looks around, and goes to the next one through the door */
 export class Walk {
@@ -41,14 +66,13 @@ export class Walk {
     const spot = SPOTS.find((s) => s.id === id);
     if (!spot) return false;
     const aim = facing(spot);
-    const target = new Vector3(...spot.from);
+    const target = new Vector3(...spot.eye);
     if (isStill) {
       this.position.copy(target);
       Object.assign(this, aim);
       this.progress_ = 1;
     } else {
-      const isThroughDoor = this.position.x < ROOM_DOOR.x !== target.x < ROOM_DOOR.x;
-      this.path_ = [this.position.clone(), ...(isThroughDoor ? [new Vector3(ROOM_DOOR.x, 1.62, ROOM_DOOR.z)] : []), target];
+      this.path_ = [this.position.clone(), ...corners(this.position, target).map((p) => new Vector3(...p)), target];
       this.turn_ = { yaw: [this.yaw, nearestTurn(this.yaw, aim.yaw)], pitch: [this.pitch, aim.pitch] };
       this.progress_ = 0;
     }

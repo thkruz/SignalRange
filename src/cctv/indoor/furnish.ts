@@ -15,7 +15,6 @@ import {
   PMREMGenerator,
   Scene,
   type Texture,
-  TextureLoader,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -23,9 +22,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isMesh, loadModel } from '../scene/load-model';
 import { joinMeshes } from './join-meshes';
 import { bakedMaterial, createMaterials, type Materials, printMaterial, type RoomUniforms, roomMaterial } from './materials';
+import { loadPicture, type Pace, prepare } from './prepare';
 import { ROOM_DOOR } from './room-plan';
 import { RoomUnit } from './room-unit';
 import type { UnitState } from './unit-behavior';
+import { WallClock } from './wall-clock';
 
 type Vector = [number, number, number];
 interface Thing {
@@ -59,6 +60,7 @@ export interface Furnished {
   object: Group;
   /** Equipment with lamps, screens or switches */
   live: RoomUnit[];
+  clock: WallClock;
   materials: Materials;
   /** Flat things that contact shading would draw as solid cards */
   overlays: Object3D[];
@@ -86,7 +88,7 @@ const turn = (o: Object3D, [x, y, z]: Vector): void => {
 };
 
 /** Loads both rooms and puts everything where the plan says */
-export async function furnish(renderer: WebGLRenderer, base: string, uniforms: RoomUniforms): Promise<Furnished> {
+export async function furnish(renderer: WebGLRenderer, base: string, uniforms: RoomUniforms, pace: Pace): Promise<Furnished> {
   const response = await fetch(`${base}rooms.json`);
   if (!response.ok) throw new Error(`the plan of the rooms is missing (${response.status})`);
   const plan = (await response.json()) as RoomsFile;
@@ -96,10 +98,10 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
   const wardrobe = once(async (id): Promise<Materials> => {
     const own = { ...materials };
     if (plan.surfaces.includes(`${id}-light`)) {
-      const light = Object.assign(await new TextureLoader().loadAsync(`${base}surfaces/${id}-light.webp`), { flipY: false, channel: 1, anisotropy: 4 });
+      const light = Object.assign(await loadPicture(`${base}surfaces/${id}-light.webp`), { channel: 1, anisotropy: 4 });
       for (const [name, m] of Object.entries(materials)) if (!UNBAKED.has(name)) own[name] = bakedMaterial(m, uniforms, light, plan.white[id], m.metalness > 0 || !m.map);
     }
-    if (plan.prints.includes(id)) own.Print = printMaterial(await new TextureLoader().loadAsync(`${base}prints/${id}.webp`), uniforms);
+    if (plan.prints.includes(id)) own.Print = printMaterial(await loadPicture(`${base}prints/${id}.webp`), uniforms);
 
     return own;
   });
@@ -121,7 +123,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     return p;
   });
 
-  const pictures = standIns(renderer, create);
+  const pictures = standIns(renderer, create, pace);
   // Load side by side, then place in order
   await Promise.all([...plan.models.map((id) => Promise.all([model(id), wardrobe(id)])), ...[...new Set(plan.props.map((t) => t.id))].map(prop)]);
 
@@ -133,6 +135,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     e.rotation.y = MathUtils.degToRad(turnDeg);
     stage.add(e);
     units.push(e);
+    await pace.rest();
 
     return e;
   };
@@ -169,11 +172,15 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     }
   }
   pictures.finish();
+  const hands: Object3D[] = [];
   for (const t of plan.props) {
     const e = (await prop(t.id)).clone(true);
     e.position.set(...t.at);
     turn(e, t.rot ?? [0, 0, 0]);
     stage.add(e);
+    e.traverse((o) => {
+      if (t.id === 'clock' && o.name.endsWith('_hand')) hands.push(o);
+    });
   }
   for (const t of plan.things) {
     const e = await put(t.id, ...t.at);
@@ -190,22 +197,29 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     if (isMesh(o)) still.add(o);
   });
   for (const m of units.flatMap((u) => u.moving)) still.delete(m);
-  const joined = joinMeshes([...still], (at) => (at.x < ROOM_DOOR.x ? 'operations' : 'equipment'));
+  for (const hand of hands) hand.traverse((o) => still.delete(o as Mesh));
+  const joined = await joinMeshes([...still], (at) => (at.x < ROOM_DOOR.x ? 'operations' : 'equipment'), pace);
   for (const m of still) m.removeFromParent();
   const live = units.filter((u) => u.isLive);
   for (const u of units) if (!u.isLive) u.removeFromParent();
   const object = new Group();
   object.add(...joined, ...live);
+  const clock = new WallClock();
+  for (const hand of hands) clock.add(hand, object);
   const overlays: Object3D[] = [];
   object.traverse((o) => {
     if (o.userData.isOverlay) overlays.push(o);
   });
 
-  return { object, live, materials, overlays };
+  return { object, live, clock, materials, overlays };
 }
 
 /** Units in the neighboring cabinets are seen only through a closed perforated door, so a box with pictures will do */
-function standIns(renderer: WebGLRenderer, create: (id: string) => Promise<RoomUnit>): { create(id: string, units: number, color?: string): Promise<Group>; finish(): void } {
+function standIns(
+  renderer: WebGLRenderer,
+  create: (id: string) => Promise<RoomUnit>,
+  pace: Pace
+): { create(id: string, units: number, color?: string): Promise<Group>; finish(): void } {
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
   const studio = new RoomEnvironment();
@@ -213,6 +227,8 @@ function standIns(renderer: WebGLRenderer, create: (id: string) => Promise<RoomU
   scene.environment = reflections.texture;
   scene.environmentIntensity = 0.55;
   scene.add(new HemisphereLight('#ffffff', '#9a9a9a', 1.7));
+  const eye = new OrthographicCamera();
+  const canvas = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
   const take = (height: number, side: 1 | -1): Texture => {
     const target = new WebGLRenderTarget(512, Math.max(48, Math.round((512 * height) / RACK_WIDTH)), {
       type: HalfFloatType,
@@ -236,7 +252,9 @@ function standIns(renderer: WebGLRenderer, create: (id: string) => Promise<RoomU
     const [id, units] = key.split(' ');
     const unit = await create(id);
     const height = Number(units) * U - 0.001;
+    if (id === 'gpsdo') unit.setState({ hasTime: false });
     unit.tick(0);
+    await prepare(renderer, unit, eye, scene, canvas, pace);
     scene.add(unit);
     const depth = Math.max(0.02, -new Box3().setFromObject(unit).min.z);
     const [front, rear] = ([1, -1] as const).map((side) => {
@@ -269,6 +287,7 @@ function standIns(renderer: WebGLRenderer, create: (id: string) => Promise<RoomU
     finish: () => {
       reflections.dispose();
       studio.dispose();
+      canvas.dispose();
       pmrem.dispose();
     },
   };

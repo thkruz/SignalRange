@@ -4,11 +4,14 @@ import { joinGeometries } from '@app/cctv/indoor/join-meshes';
 import { liveStates } from '@app/cctv/indoor/live-states';
 import { type OutdoorLight, roomLight } from '@app/cctv/indoor/room-light';
 import { EQUIPMENT_ROOM, GRAVEL, OPS_ROOM, ROOM_DOOR, roomsToYard, SHELTER_FLOOR } from '@app/cctv/indoor/room-plan';
+import { isSame } from '@app/cctv/indoor/room-unit';
 import { SPOTS } from '@app/cctv/indoor/spots';
+import { boardStates, type StationBoard, thinTrace } from '@app/cctv/indoor/station-board';
 import { Walk } from '@app/cctv/indoor/walk';
+import { handTurns, WallClock } from '@app/cctv/indoor/wall-clock';
 import { GLASS, standAtWindow, windowInPicture } from '@app/cctv/indoor/window-view';
 import { ANTENNA_CONFIGS } from '@app/equipment/antenna/antenna-configs';
-import { Matrix4, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three';
+import { Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 const vermont = cctvSiteFor('VT-01', 0, ANTENNA_CONFIGS.C_BAND_9M_VORTEK)!;
@@ -192,18 +195,87 @@ describe('what the equipment shows', () => {
   const state = (s: object): { state: object } => ({ state: s });
 
   it('follows the antenna, the amplifiers and the modems of the game', () => {
-    const states = liveStates({
-      antennas: [state({ azimuth: 153.2, elevation: 35, polarization: 0, isPowered: true })],
-      rfFrontEnds: [state({ hpa: { isHpaEnabled: true }, gpsdo: { isLocked: true }, agc: { isPowered: true } })],
-      transmitters: [state({ modems: [{ modem_number: 2, isPowered: true, isFaulted: false }] })],
-    } as unknown as GroundStation);
-    expect(states.acu).toMatchObject({ azimuth: 153.2, isPowered: true });
-    expect(states['hpa.A']).toEqual({ isHpaEnabled: true });
+    const ifSignal = { power: -20 };
+    const station = {
+      antennas: [state({ azimuth: -206.8, elevation: 35, polarization: 0, isPowered: true, trackingMode: 'manual', beaconCN: 9.4, isBeaconLocked: true, targetSatelliteId: 7 })],
+      rfFrontEnds: [{ ...state({ hpa: { isHpaEnabled: true }, gpsdo: { isLocked: true }, agc: { isPowered: true } }), hpaModule: state({ isPowered: false }) }],
+      transmitters: [state({ modems: [{ modem_number: 2, isPowered: true, isFaulted: false, ifSignal }] })],
+      receivers: [
+        { state: { modems: [{ isPowered: true }, { isPowered: false }] }, getSignalsInBandwidth: () => ({ hasCarrier: true, hasLock: true }) },
+        { state: { modems: [{ isPowered: false }] }, getSignalsInBandwidth: () => ({ hasCarrier: true, hasLock: true }) },
+      ],
+    } as unknown as GroundStation;
+    const states = liveStates(station, (id) => `SAT ${id}`);
+    expect(states.acu).toMatchObject({ isPowered: true, beaconCN: 9.4, lock: 'LOCKED', target: 'SAT 7' });
+    expect(states.acu.azimuth).toBeCloseTo(153.2);
+    expect(states['hpa.A']).toEqual({ isHpaEnabled: true, isRadiating: false });
     expect(states['tx-modem.2']).toMatchObject({ isPowered: true });
     expect(states['hpa.B']).toBeUndefined();
+    expect(states['rx-modem.A']).toEqual({
+      isPowered: true,
+      receivers: [
+        { hasCarrier: true, hasLock: true },
+        { hasCarrier: false, hasLock: false },
+      ],
+    });
+    expect(states['rx-modem.B']).toMatchObject({ isPowered: false });
+    // The game changes its objects in place, and the unit has to see that
+    ifSignal.power = -10;
+    expect(isSame(states['tx-modem.2'], liveStates(station)['tx-modem.2'])).toBe(false);
   });
 
   it('leaves everything idle at a station without equipment', () => {
-    expect(liveStates({ antennas: [], rfFrontEnds: [], transmitters: [] })).toEqual({});
+    expect(liveStates({ antennas: [], rfFrontEnds: [], transmitters: [], receivers: [] })).toEqual({});
+  });
+});
+
+describe('the clock on the wall', () => {
+  it('turns its hands to the time of the game', () => {
+    const at = handTurns(Date.UTC(2026, 11, 23, 15, 30, 45, 900));
+    expect(at.hours * 12).toBeCloseTo(3.5125, 3);
+    expect(at.minute * 60).toBeCloseTo(30.75);
+    expect(at.second * 60).toBeCloseTo(45);
+  });
+
+  it('allows for the time at which the model was made', () => {
+    // A hand that points to three in the model, on a clock that hangs on a wall facing west
+    const hand = new Group();
+    hand.name = 'wall_clock_minute_hand';
+    hand.add(new Mesh(new PlaneGeometry(1, 0.02).translate(0.4, 0, 0)));
+    const model = new Group();
+    model.rotation.y = -Math.PI / 2;
+    model.add(hand);
+    const room = new Group();
+    model.updateMatrixWorld(true);
+    const clock = new WallClock();
+    clock.add(hand, room);
+    clock.set(Date.UTC(2026, 11, 23, 15, 0));
+    room.updateMatrixWorld(true);
+    const tip = new Vector3(0.9, 0, 0).applyMatrix4(hand.matrixWorld);
+    expect(tip.y).toBeCloseTo(0.9, 2);
+  });
+});
+
+describe('what the screens show', () => {
+  it('keeps a narrow carrier when it thins a trace', () => {
+    const data = new Float32Array(824).fill(-95.04);
+    data[401] = -52.26;
+    const trace = thinTrace(data);
+    expect(trace).toHaveLength(206);
+    expect(Math.max(...trace)).toBe(-52.3);
+    expect(trace.filter((v) => v === -95)).toHaveLength(205);
+    expect(thinTrace(null)).toEqual([]);
+  });
+
+  it('leaves the bench analyzer alone at a station without one', () => {
+    const board: StationBoard = { station: 'VT-01', name: 'Vermont', cards: [], alarms: [], log: [], passes: [], spectrum: null, waterfall: [] };
+    expect(boardStates(board)['wall-display']).toEqual({ board });
+    expect(boardStates(board)['spectrum-analyzer']).toBeUndefined();
+  });
+
+  it('sees changes inside of what the game sends', () => {
+    expect(isSame({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] })).toBe(true);
+    expect(isSame({ a: [1, { b: 2 }] }, { a: [1, { b: 3 }] })).toBe(false);
+    expect(isSame(null, {})).toBe(false);
   });
 });

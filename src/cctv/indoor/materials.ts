@@ -9,11 +9,11 @@ import {
   ShaderChunk,
   SRGBColorSpace,
   type Texture,
-  TextureLoader,
   Vector2,
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { loadPicture } from './prepare';
 import { OPS_ROOM } from './room-plan';
 import { GLASS } from './window-view';
 
@@ -85,6 +85,7 @@ export const roomUniforms = (): RoomUniforms => ({ daylight: { value: new Vector
 
 /** The view that bake_light.py hung outside the window: the mean of its picture times its strength */
 const BAKED_VIEW = 'vec3(3.43,3.32,3.29)';
+const FILL = '.36,.345,.32';
 /** Toward the sun of the bake, which made two small patches that the real sun replaces */
 const BAKED_SUN = 'vec3(.656,.583,.479)';
 const num = (v: number): string => v.toFixed(4);
@@ -189,6 +190,8 @@ if (vPlace.x < ${num(OPS_ROOM.east)}) baked = min(baked, mix(vec3(9.), vec3(.42,
 // The picture is not exact, so the lamps always keep a quarter, in their own color
 float day = share * dot(${BAKED_VIEW}, vec3(.333)) / max(dot(baked, vec3(.333)), 1e-4), part = min(day, .75);
 baked = baked * (1. - part) * lamps + daylight * share * part / max(day, 1e-4);
+// Light that has been round the room too often for the picture to have it: the shade under a desk is dim, not black
+baked += vec3(${FILL}) * lamps / (1. + dot(baked, vec3(3.5)));
 reflectedLight.indirectDiffuse = baked * material.diffuseContribution;
 reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));`
       );
@@ -199,14 +202,14 @@ reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));`
   return m;
 }
 
-const picture = async (url: string, anisotropy: number): Promise<Texture> => Object.assign(await new TextureLoader().loadAsync(url), { anisotropy });
+const picture = async (url: string, anisotropy: number, isFlipped = false): Promise<Texture> => Object.assign(await loadPicture(url, isFlipped), { anisotropy });
 
 /** Loads the textures and makes every material but the baked ones. `painted` names the pictures of walls, floors and table tops. */
 export async function createMaterials(base: string, textures: readonly string[], painted: readonly string[], uniforms: RoomUniforms, anisotropy: number): Promise<Materials> {
   const maps = Object.fromEntries(
     await Promise.all(
       textures.map(async (name) => {
-        const t = await picture(`${base}textures/${name}.webp`, anisotropy);
+        const t = await picture(`${base}textures/${name}.webp`, anisotropy, true);
         t.wrapS = t.wrapT = RepeatWrapping;
 
         return [name, t] as const;
@@ -236,10 +239,9 @@ export async function createMaterials(base: string, textures: readonly string[],
       .map(async (n) => {
         const [map, roughnessMap] = await Promise.all([n, `${n}-rough`].map((f) => picture(`${base}surfaces/${f}.webp`, anisotropy)));
         map.colorSpace = SRGBColorSpace;
-        map.flipY = roughnessMap.flipY = false;
         const name = n.replace(/(?:^|-)(\w)/gu, (_, c: string) => c.toUpperCase()); // room-floor -> RoomFloor
         const normalMap = maps[n.includes('floor') ? 'plastic_normal' : 'powder_normal'].clone();
-        const { width, height } = map.image as HTMLImageElement;
+        const { width, height } = map.image as ImageBitmap;
         normalMap.repeat.set((width * 2) / 100, (height * 2) / 100); // the pictures have 2 mm pixels
         library[name] = roomMaterial(new MeshStandardMaterial({ name, map, roughnessMap, roughness: 1, normalMap, normalScale: new Vector2(0.3, 0.3) }), uniforms);
       })
@@ -296,7 +298,7 @@ function perforation(anisotropy: number, tiles: number): CanvasTexture {
 }
 
 export function printMaterial(texture: Texture, uniforms: RoomUniforms): MeshStandardMaterial {
-  Object.assign(texture, { flipY: false, colorSpace: SRGBColorSpace, anisotropy: 16 });
+  Object.assign(texture, { colorSpace: SRGBColorSpace, anisotropy: 16 });
 
   return roomMaterial(
     new MeshStandardMaterial({

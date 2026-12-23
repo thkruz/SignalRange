@@ -38,6 +38,15 @@ interface Screen {
 const AXIS = new Vector3();
 const TURN = new Quaternion();
 
+/** The game often sends new objects that say the same thing */
+export function isSame(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  const [x, y] = [Object.entries(a), b as Record<string, unknown>];
+
+  return x.length === Object.keys(b).length && x.every(([k, v]) => isSame(v, y[k]));
+}
+
 /** One piece of equipment: its lamps, switches, fans and screens follow the state it is given */
 export class RoomUnit extends Group {
   /** Parts that the room may join with others of the same material, because nothing about them changes */
@@ -117,7 +126,7 @@ export class RoomUnit extends Group {
 
   /** New state goes on top of the old. Fields with undefined are left as they are. */
   setState(patch: UnitState): void {
-    const news = Object.entries(patch).filter(([k, v]) => v !== undefined && this.state_[k] !== v);
+    const news = Object.entries(patch).filter(([k, v]) => v !== undefined && !isSame(this.state_[k], v));
     this.state_ = { ...this.state_, ...Object.fromEntries(news) };
     if (news.length > 0) this.isDirty_ = true;
     const pose = this.behavior_.pose?.(this.state_) ?? {};

@@ -26,6 +26,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { stationClock } from './draw';
 import { type Furnished, furnish } from './furnish';
 import { type RoomUniforms, roomUniforms } from './materials';
+import { type Pace, prepare } from './prepare';
 import type { RoomLight } from './room-light';
 import { EQUIPMENT_ROOM, OPS_ROOM, ROOM_DOOR } from './room-plan';
 import type { UnitState } from './unit-behavior';
@@ -40,6 +41,9 @@ const NEW_LIGHT = 0.2;
 const REFLECTIONS_EVERY_S = 4;
 const REACH_OF_SUN = 9;
 
+/** Light from all around where no lamp shines, for the things that have no light in a picture */
+const SKY = 2.6;
+
 const brightness = ([r, g, b]: readonly number[]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** Both rooms of the shelter, from inside. The yard behind the window is drawn by somebody else and handed in. */
@@ -50,7 +54,7 @@ export class IndoorScene {
   private readonly scene_ = new Scene();
   private readonly sun_ = new DirectionalLight('#ffffff', 0);
   private readonly spots_: { light: SpotLight; full: number }[] = [];
-  private readonly sky_ = new HemisphereLight('#f4f3ee', '#8d9296', 0.85);
+  private readonly sky_ = new HemisphereLight('#f4f3ee', '#a3a5a4', SKY);
   private readonly composer_: EffectComposer;
   private readonly contact_: GTAOPass;
   private readonly pmrem_: PMREMGenerator;
@@ -67,7 +71,7 @@ export class IndoorScene {
     private readonly uniforms_: RoomUniforms
   ) {
     this.scene_.background = new Color('#1b1d20');
-    this.scene_.environmentIntensity = 1.15;
+    this.scene_.environmentIntensity = 1.6;
     this.scene_.add(furnished_.object, this.pane.mesh, this.sky_);
     this.addLamps_();
     this.addWalls_();
@@ -90,15 +94,20 @@ export class IndoorScene {
     this.walk.apply(this.camera);
   }
 
-  static async create(renderer: WebGLRenderer, base: string): Promise<IndoorScene> {
+  static async create(renderer: WebGLRenderer, base: string, pace: Pace): Promise<IndoorScene> {
     const uniforms = roomUniforms();
-    const rooms = new IndoorScene(renderer, await furnish(renderer, base, uniforms), uniforms);
-    // As in the yard: shaders built for the target and the reflections they will be used with
+    const rooms = new IndoorScene(renderer, await furnish(renderer, base, uniforms, pace), uniforms);
+    // Shaders are built for the target and the reflections they will be used with, so something must be there to reflect
+    const nothing = rooms.pmrem_.fromScene(new Scene());
+    rooms.scene_.environment = nothing.texture;
+    for (const u of rooms.furnished_.live) {
+      u.tick(0);
+      await pace.rest();
+    }
+    await prepare(renderer, rooms.furnished_.object, rooms.camera, rooms.scene_, rooms.composer_.readBuffer, pace);
+    await prepare(renderer, rooms.scene_, rooms.camera, rooms.scene_, rooms.composer_.readBuffer, pace);
     rooms.takeReflections_();
-    renderer.setRenderTarget(rooms.composer_.readBuffer);
-    const isReady = renderer.compileAsync(rooms.scene_, rooms.camera);
-    renderer.setRenderTarget(null);
-    await isReady;
+    nothing.dispose();
 
     return rooms;
   }
@@ -159,7 +168,7 @@ export class IndoorScene {
     this.uniforms_.daylight.value.set(...light.daylight);
     this.uniforms_.lamps.value = light.lamps;
     for (const { light: spot, full } of this.spots_) spot.intensity = full * light.lamps;
-    this.sky_.intensity = 0.85 * light.lamps;
+    this.sky_.intensity = SKY * light.lamps;
     this.furnished_.materials.Daylight.emissive.setRGB(...light.daylight);
     this.pane.mesh.material.uniforms.rain.value = rain;
     this.pane.mesh.material.uniforms.flat_.value.set(...light.daylight);
@@ -174,9 +183,9 @@ export class IndoorScene {
   }
 
   /** What the equipment shows, by unit: `hpa.A` */
-  setStates(states: Readonly<Record<string, UnitState>>, clockMs: number, hoursToUtc: number): void {
-    stationClock.hoursToUtc = hoursToUtc;
+  setStates(states: Readonly<Record<string, UnitState>>, clockMs: number): void {
     stationClock.ms = clockMs;
+    this.furnished_.clock.set(clockMs);
     for (const u of this.furnished_.live) if (states[u.key]) u.setState(states[u.key]);
     if (Math.floor(clockMs / 60_000) === this.lastRedraw_) return;
     this.lastRedraw_ = Math.floor(clockMs / 60_000);

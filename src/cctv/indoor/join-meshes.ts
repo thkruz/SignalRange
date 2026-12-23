@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Matrix3, type Matrix4, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
+import type { Pace } from './prepare';
 
 /** Meshes with the same material and the same treatment, in the coordinates of the rooms */
 interface Batch {
@@ -58,7 +59,7 @@ export function joinGeometries(parts: readonly { geometry: BufferGeometry; matri
 }
 
 /** A furnished room has thousands of parts; drawn one by one they would cost more than everything else together */
-export function joinMeshes(meshes: readonly Mesh[], roomOf: (at: Vector3) => string): Mesh[] {
+export async function joinMeshes(meshes: readonly Mesh[], roomOf: (at: Vector3) => string, pace: Pace): Promise<Mesh[]> {
   const batches = new Map<string, Batch>();
   const at = new Vector3();
   for (const mesh of meshes) {
@@ -73,7 +74,9 @@ export function joinMeshes(meshes: readonly Mesh[], roomOf: (at: Vector3) => str
     batches.set(key, batch);
   }
 
-  return [...batches.values()].map(({ material, castShadow, receiveShadow, isOverlay, renderOrder, meshes: group }) => {
+  const all: Mesh[] = [];
+  for (const { material, castShadow, receiveShadow, isOverlay, renderOrder, meshes: group } of batches.values()) {
+    await pace.rest();
     const joined = new Mesh(
       joinGeometries(
         group.map(({ geometry, matrixWorld }) => ({ geometry, matrix: matrixWorld })),
@@ -82,7 +85,8 @@ export function joinMeshes(meshes: readonly Mesh[], roomOf: (at: Vector3) => str
       material
     );
     joined.matrixAutoUpdate = false;
+    all.push(Object.assign(joined, { castShadow, receiveShadow, renderOrder, userData: { isOverlay } }));
+  }
 
-    return Object.assign(joined, { castShadow, receiveShadow, renderOrder, userData: { isOverlay } });
-  });
+  return all;
 }

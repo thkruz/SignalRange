@@ -47,6 +47,8 @@ const LOOK_ACROSS = 1.47;
 /** A picture that holds the browser up longer than this is too costly, ms */
 const SLOW_MS = 45;
 const READOUT_MS = 250;
+/** The rooms are made ready this long after the yard is on the screen */
+const ROOMS_AFTER_MS = 1500;
 /** Slower than this is tracking or wind, not a slew, degrees per second */
 const SLEW_DEG_S = 0.05;
 /** Ice that costs this much signal hides the paint, dB */
@@ -81,6 +83,10 @@ export class CctvMonitor {
   private camera_ = 0;
   private frame_ = 0;
   private hasStarted_ = false;
+  /** Counts the connections, so one that was cut while loading does not take the place of the next */
+  private connections_ = 0;
+  private isBackInside_ = false;
+  private liveSinceMs_ = Number.POSITIVE_INFINITY;
   private isDisposed_ = false;
   private lastDrawMs_ = 0;
   private lastFrameMs_ = 0;
@@ -149,6 +155,10 @@ export class CctvMonitor {
     this.screen_.addEventListener('pointermove', (event) => this.lean_(event));
     for (const [i, button] of this.camButtons_.entries()) button.addEventListener('click', () => this.selectCamera(i));
     this.el.addEventListener('keydown', (event) => this.onKey_(event));
+    this.canvas_.addEventListener('webglcontextlost', (event) => this.lose_(event));
+    this.canvas_.addEventListener('webglcontextrestored', () => {
+      if (!this.isDisposed_ && !this.scene_) this.connect_();
+    });
     this.selectCamera(0);
     this.frame_ = requestAnimationFrame(this.tick_);
   }
@@ -322,6 +332,11 @@ export class CctvMonitor {
     const { fps } = QUALITY[this.quality_];
     const most = this.rooms_ && this.quality_ === 0 ? INSIDE_FPS : fps;
     const wait = 1000 / (this.immersive_.isOpen() ? most : Math.min(fps, SMALL_FPS));
+    // On a computer that can hardly draw the yard, the rooms wait until somebody wants them
+    if (now - this.liveSinceMs_ >= ROOMS_AFTER_MS && this.quality_ === 0) {
+      this.liveSinceMs_ = Number.POSITIVE_INFINITY;
+      void this.scene_?.prepareRooms();
+    }
     if (!this.scene_ || now - this.lastDrawMs_ < wait - 4) return;
     const dt = Math.min((now - this.lastDrawMs_) / 1000, 0.2);
     this.lastDrawMs_ = now;
@@ -349,32 +364,45 @@ export class CctvMonitor {
     });
   }
 
+  /** The graphics driver took the picture away. The browser says when it can be drawn again. */
+  private lose_(event: Event): void {
+    if (this.isDisposed_) return;
+    event.preventDefault(); // without this there is no second chance
+    this.connections_++;
+    this.isBackInside_ ||= this.isGoingInside_;
+    this.liveSinceMs_ = Number.POSITIVE_INFINITY;
+    this.comeOut_();
+    this.scene_?.dispose(true);
+    this.scene_ = null;
+    this.insideButton_.hidden = true;
+    this.el.classList.remove('is-live');
+    this.osd_.message.textContent = 'NO VIDEO';
+  }
+
   private async load_(): Promise<void> {
+    const connection = ++this.connections_;
     // Look before loading some 10 MB: a computer without hardware 3D cannot show it
     const probe = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     if (!probe) throw new Error('this browser has no hardware 3D');
     probe.getExtension('WEBGL_lose_context')?.loseContext();
     const { CctvScene: Scene } = await import('./scene/cctv-scene');
     const scene = await Scene.create(this.canvas_, this.site_);
-    if (this.isDisposed_) {
-      scene.dispose();
+    if (this.isDisposed_ || connection !== this.connections_) {
+      scene.dispose(!this.isDisposed_);
       return;
     }
     this.scene_ = scene;
-    this.canvas_.addEventListener('webglcontextlost', () => {
-      if (this.isDisposed_) return;
-      this.scene_ = null;
-      this.comeOut_();
-      this.insideButton_.hidden = true;
-      this.el.classList.remove('is-live');
-      this.osd_.message.textContent = 'NO VIDEO';
-    });
+    this.size_ = { width: 0, height: 0 };
     scene.setCamera(this.site_.cameras[this.camera_]);
     if (this.tour_.view) scene.inspect(this.tour_.view, true);
     scene.setContactShading(QUALITY[this.quality_].hasContactShading);
     this.syncReadouts_();
     this.el.classList.add('is-live');
     this.insideButton_.hidden = !(await this.hasRooms_()) || this.scene_ !== scene;
+    if (this.insideButton_.hidden) return;
+    this.liveSinceMs_ = performance.now();
+    if (this.isBackInside_ && !this.tour_.view) void this.goInside();
+    this.isBackInside_ = false;
   }
 
   /** The rooms are files of their own, which a copy of the game may be without. A server may answer with its start page. */
@@ -423,7 +451,7 @@ export class CctvMonitor {
 
   private watchSpeed_(holdMs: number): void {
     // Loading the rooms holds the browser up once, which says nothing about how fast it draws
-    if (this.isGoingInside_ && !this.rooms_) return;
+    if ((this.isGoingInside_ && !this.rooms_) || this.scene_?.isPreparing) return;
     this.slowness_ += (Math.min(holdMs, 250) - this.slowness_) * 0.05;
     if (this.slowness_ < SLOW_MS || this.quality_ === QUALITY.length - 1) return;
     this.quality_++;

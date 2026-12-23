@@ -1,6 +1,7 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { SignalOrigin } from '@app/signal-origin';
+import { GAS_MIN_ELEVATION_DEG, gasAttenuationDb } from '@app/simulation/gas-loss';
 import { type GeoSite, geoLongitudeFromAzimuth, geoLookAngles, geoPolarizationSkewDeg, geoSlantRangeKm } from '@app/simulation/geo-geometry';
 import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
 import { Rng, type RngStream } from '@app/simulation/rng';
@@ -525,7 +526,8 @@ export class Satellite {
    * uplinks (`rxSignal`) arrive as isotropic received power, already through
    * the uplink path; authored third-party carriers and injected interference
    * (`externalSignal`) are their uplinker's EIRP, put through the free-space
-   * loss from this satellite's reference range (`uplinkReferenceRangeKm`).
+   * loss from this satellite's reference range (`uplinkReferenceRangeKm`) and,
+   * when the emitter's position is known, the gas loss at its own elevation.
    * Each transponder's carriers are operated together (`operateTransponder`):
    * shared output power, with uplink noise and IM riding along as
    * `upstreamCn0DbHz`.
@@ -597,9 +599,10 @@ export class Satellite {
       const copyId = copyIds.get(index);
       accept(copyId ? { ...a.signal, signalId: copyId } : a.signal, a.isoPowerDbm);
     });
-    for (const signal of this.externalSignal) {
+    for (const { emitterSite, ...signal } of this.externalSignal) {
+      const pathLossDb = freeSpaceLossDb(signal.frequency as number, externalRangeKm) + this.emitterGasLossDb_(signal.frequency as number, emitterSite);
       for (const port of this.portShares_(signal)) {
-        accept(port.signal, (port.signal.power as number) - freeSpaceLossDb(signal.frequency as number, externalRangeKm));
+        accept(port.signal, (port.signal.power as number) - pathLossDb);
       }
     }
 
@@ -724,10 +727,28 @@ export class Satellite {
    * interference reach this satellite: the slant range from its reference
    * station (a legacy GEO satellite's authored elevation is that station's;
    * an orbital satellite's propagated range from its configured observer).
-   * The uplinker's own site is not modelled (DEV-XPDR-06).
+   * The uplinker's own range is not modeled (DEV-XPDR-06).
    */
   uplinkReferenceRangeKm(): number {
     return this.rangeKm ?? geoSlantRangeKm(this.el as number);
+  }
+
+  /** True elevation (degrees) of this satellite from a ground site, or null when its orbital position is not known */
+  elevationFrom(site: { latitude: number; longitude: number }): number | null {
+    return this.slotLongitudeDeg === null ? null : geoLookAngles(site, this.slotLongitudeDeg).el;
+  }
+
+  /**
+   * Clear-sky gas loss (dB) on a third-party uplink, at the emitter's own
+   * elevation to this satellite and from sea level. An emitter with no position
+   * is not charged: its authored EIRP already stands for what reaches the
+   * satellite over free space.
+   */
+  private emitterGasLossDb_(frequencyHz: number, site: RfSignal['emitterSite']): number {
+    const elevationDeg = site ? this.elevationFrom(site) : null;
+
+    // The table starts at 1 degree; a lower emitter is charged the 1 degree loss
+    return elevationDeg === null ? 0 : gasAttenuationDb(frequencyHz, Math.max(GAS_MIN_ELEVATION_DEG, elevationDeg));
   }
 
   /** The transponder's operating point from the last update (IBO, OBO, C/IM, per-carrier C/N0), or null when nothing is in its passband */

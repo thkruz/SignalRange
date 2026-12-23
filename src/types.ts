@@ -97,6 +97,8 @@ export interface BaseSignal {
 export interface RfSignal extends BaseSignal {
   /** RF frequency */
   frequency: RfFrequency;
+  /** Where a third-party uplink is radiated from, when the scenario gives a position (degrees; never rendered) */
+  emitterSite?: { latitude: number; longitude: number };
 }
 
 export interface IfSignal extends BaseSignal {

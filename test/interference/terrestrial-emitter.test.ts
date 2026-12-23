@@ -125,7 +125,16 @@ describe('E1: terrestrial emitter path', () => {
 
     expect(fakeSatellite.externalSignal).toHaveLength(1);
     expect((fakeSatellite.externalSignal[0] as { signalId: string }).signalId).toBe('INTERFERER-pirate');
+    expect(fakeSatellite.externalSignal[0]).not.toHaveProperty('emitterSite');
     expect(manager.getActiveTerrestrialEmissions()).toHaveLength(0);
+  });
+
+  it('a transponder event with an emitter carries its position to the satellite', () => {
+    scenarioSettings.interferenceEvents = [{ ...RFI_EVENT, id: 'placed', path: 'transponder', satelliteNoradId: 63002 }];
+    const manager = InterferenceManager.getInstance();
+    (manager as any).update_();
+
+    expect(fakeSatellite.externalSignal[0]).toMatchObject({ signalId: 'INTERFERER-placed', emitterSite: EMITTER });
   });
 
   it('an antenna with a station location hears the emitter at link-budget power', () => {

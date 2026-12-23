@@ -238,8 +238,6 @@ describe.skipIf(loadP676LinesOrNull() === undefined)('clear-sky noise chain at t
     }
     return (atElevation - atZenith) / total;
   };
-  /** The two sums differ by 0.08 K at most over these dishes and elevations */
-  const GROUND_SUM_K = 0.1;
   const SPILLOVER_DEFAULT_K = 5; // AntennaCore default for parabolic dishes; read back below, not assumed
 
   for (const { key, anchor } of DISHES) {
@@ -264,11 +262,11 @@ describe.skipIf(loadP676LinesOrNull() === undefined)('clear-sky noise chain at t
       referenceCase(`${key} ${el} deg: sky brightness is the slab emission of that attenuation over the background (0.05 K)`, undefined, () => {
         expectWithinAbs(a.systemNoise(f, el, false).skyK, sky, 0.05);
       });
-      referenceCase(`${key} ${el} deg: antenna temperature at the LNA input is sky + spillover and ground through the feed (0.1 K)`, undefined, () => {
+      referenceCase(`${key} ${el} deg: antenna temperature at the LNA input is sky + spillover and ground through the feed (0.05 K)`, undefined, () => {
         const n = a.systemNoise(f, el, false);
-        expectWithinAbs(n.antennaK, sky + spill, GROUND_SUM_K);
-        expectWithinAbs(n.antennaAtLnaK, atLna, GROUND_SUM_K);
-        expectWithinAbs(n.systemK, atLna + n.receiverK, GROUND_SUM_K);
+        expectWithinAbs(n.antennaK, sky + spill, 0.05);
+        expectWithinAbs(n.antennaAtLnaK, atLna, 0.05);
+        expectWithinAbs(n.systemK, atLna + n.receiverK, 0.05);
       });
       referenceCase(`${key} ${el} deg: G/T is gain at the LNA input over the system temperature at the same plane (0.01 dB)`, undefined, () => {
         const n = a.systemNoise(f, el, false);

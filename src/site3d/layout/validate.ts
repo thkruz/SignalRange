@@ -60,6 +60,8 @@ const KINDS: Record<CableKind, true> = {
   ground: true,
   video: true,
   usb: true,
+  audio: true,
+  probe: true,
 };
 
 const layoutRule = record({

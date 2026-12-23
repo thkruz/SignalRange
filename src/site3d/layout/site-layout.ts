@@ -24,6 +24,7 @@ export interface SiteLayout {
   readonly racks: readonly RackPlan[];
   readonly items: readonly PlacedItem[];
   readonly cables: readonly CableLink[];
+  readonly routes: readonly CableRoute[];
   readonly outside: Readonly<Record<string, OutsideEnd>>;
   readonly spots: readonly Spot[];
 }
@@ -76,7 +77,7 @@ export interface PlacedItem {
   readonly spare?: string;
 }
 
-export type CableKind = 'data' | 'tx' | 'power' | 'waveguide' | 'rx' | 'ref' | 'control' | 'lan' | 'stack' | 'fiber' | 'rf' | 'dc' | 'ground' | 'video' | 'usb';
+export type CableKind = 'data' | 'tx' | 'power' | 'waveguide' | 'rx' | 'ref' | 'control' | 'lan' | 'stack' | 'fiber' | 'rf' | 'dc' | 'ground' | 'video' | 'usb' | 'audio' | 'probe';
 
 export interface CableLink {
   readonly id: string;
@@ -87,6 +88,22 @@ export interface CableLink {
   readonly carries: string;
   /** Hand-placed points the cable must pass, in the room. Rarely needed. */
   readonly via?: readonly Vec3[];
+}
+
+/** A way made for cables. A cable goes to the nearest one that takes its kind and follows it. */
+export interface CableRoute {
+  readonly id: string;
+  readonly room: string;
+  /** The rack, rack unit or item it moves with; `path` is then measured from that */
+  readonly on?: PartKey;
+  /** `pass` is an opening that cables go through: one point is enough */
+  readonly type: 'tray' | 'ladder' | 'lacing' | 'pass' | 'duct' | 'floor';
+  readonly path: readonly Vec3[];
+  readonly width: number;
+  readonly depth: number;
+  readonly kinds: readonly CableKind[];
+  /** Routes a cable can cross to from here, also in another room. Naming it on one side is enough. */
+  readonly joins?: readonly string[];
 }
 
 export interface OutsideEnd {
@@ -123,7 +140,120 @@ export interface PortType {
   readonly at: Vec3;
   /** The way a plug points out of it, unit length */
   readonly out: Vec3;
+  readonly connector: ConnectorId;
+  /** `plug` has the pins or goes in, `socket` takes them, `none` where both halves are alike or wires are clamped */
+  readonly gender: 'plug' | 'socket' | 'none';
+  /** What may run here. Empty where the maker reserves the connector or a cable only passes through. */
+  readonly signals: readonly SignalId[];
+  /** Absent means both ways */
+  readonly direction?: 'in' | 'out' | 'both';
+  readonly ohms?: number;
+  /** How many cables it takes. Absent means one. */
+  readonly capacity?: number;
 }
+
+/** A connector on a unit, or the plug of a cable. `iec-c13` is only ever a plug: it goes on an `iec-c14` inlet. */
+export type ConnectorId =
+  | 'rj45'
+  | 'rj11'
+  | 'dsub9'
+  | 'dsub15'
+  | 'dsub25'
+  | 'dsub37'
+  | 'hssi'
+  | 'header-40'
+  | 'sma'
+  | 'bnc'
+  | 'n'
+  | 'f'
+  | 'cpr137'
+  | 'cpr229'
+  | 'round-flange'
+  | 'iec-c14'
+  | 'iec-c13'
+  | 'nema-5-15r'
+  | 'nema-5-20r'
+  | 'nema-5-15p'
+  | 'nema-5-20p'
+  /** Outlets in a wall, or the box over the racks with outlets for 120 V and for 208 V: see `capacity` */
+  | 'wall-outlets'
+  | 'overhead-outlets'
+  /** Bare wires under a screw */
+  | 'terminal-block'
+  | 'bus-bar'
+  | 'ground-stud'
+  | 'dc-jack'
+  | 'dc-quick-connect'
+  | 'internal-power'
+  | 'fan'
+  | 'usb-a'
+  | 'usb-b'
+  | 'usb-c'
+  | 'usb-mini'
+  | 'displayport'
+  | 'mini-displayport'
+  | 'hdmi'
+  | 'vga'
+  | 'audio-3.5'
+  | 'sfp'
+  | 'stack'
+  | 'gpib'
+  | 'pcie'
+  | 'digital-bus'
+  | 'multi-pin'
+  /** Round connectors by the number of their contacts */
+  | 'circular-6'
+  | 'circular-9'
+  | 'circular-10'
+  | 'circular-19'
+  | 'circular-23'
+  /** The plate where cables leave the building: nothing is plugged in there */
+  | 'bulkhead';
+
+export type SignalId =
+  | 'ethernet'
+  | 'optical'
+  | 'stack'
+  | 'cellular'
+  | 'rs232'
+  | 'rs422'
+  | 'rs485'
+  | 'hssi'
+  | 'asi'
+  | 'usb'
+  | 'gpib'
+  | 'digital-iq'
+  | 'mains-120'
+  | 'mains-208'
+  | 'dc'
+  | 'ground'
+  | 'if-l-band'
+  | 'rf-c-band'
+  | 'gps'
+  | 'ref-10mhz'
+  | '1pps'
+  | 'video'
+  | 'audio'
+  | 'infrared'
+  | 'phone'
+  | 'resolver'
+  | 'compass'
+  | 'antenna-sensors'
+  | 'limit-switches'
+  | 'motor-drive'
+  | 'hand-control'
+  | 'signal-level'
+  | 'switch-control'
+  | 'parallel-io'
+  | 'alarm-contacts'
+  | 'shelf-link'
+  | 'pair-link'
+  | 'emergency-off'
+  | 'mixer'
+  | 'noise-source'
+  | 'trigger'
+  | 'analog'
+  | 'probe-power';
 
 export type PartsCatalog = Readonly<Record<string, PartType>>;
 

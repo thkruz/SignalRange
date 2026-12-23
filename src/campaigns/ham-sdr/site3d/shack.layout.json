@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "station": "HAM-SHACK",
+  "rooms": [
+    {"id":"shack","shell":"shack-room","at":[0,0,0],"turn":0},
+    {"id":"yard","shell":"shack-yard","at":[0,0,0],"turn":0}
+  ],
+  "racks": [],
+  "items": [
+    {"part":"bench","model":"shack-bench","room":"shack","at":[0,0,-0.93],"rot":[0,0,0],"baked":true},
+    {"part":"parts-shelf","model":"shack-shelf","room":"shack","at":[-1.09,1.4,-1.18],"rot":[0,0,0],"baked":true},
+    {"part":"top-shelf","model":"shack-shelf","room":"shack","at":[-1.09,1.76,-1.18],"rot":[0,0,0],"baked":true},
+    {"part":"power-shelf","model":"shack-power-shelf","room":"shack","at":[0.5,0.34,-0.97],"rot":[0,0,0],"baked":true},
+    {"part":"parts-tray","model":"shack-tray","room":"shack","at":[-1.02,1.42,-1.16],"rot":[0,0,0],"baked":true},
+    {"part":"wall-plate","model":"shack-wall-plate","room":"shack","at":[1.12,1.18,-1.296],"rot":[0,0,0]},
+    {"part":"laptop","model":"laptop","room":"shack","at":[-0.05,0.76,-0.73],"rot":[0,0,0]},
+    {"part":"sdr-dongle","model":"sdr-dongle","room":"shack","at":[0.3,0.76,-0.8],"rot":[0,90,0]},
+    {"part":"sdr-transceiver","model":"sdr-transceiver","room":"shack","at":[0.52,0.76,-0.86],"rot":[0,0,0]},
+    {"part":"antenna-tripod","model":"sdr-tripod","room":"shack","at":[0.5,1.04,-1.215],"rot":[0,0,0]},
+    {"part":"dipole-base","model":"sdr-dipole-base","room":"shack","on":"antenna-tripod","at":[0,0.106,0],"rot":[0,0,0]},
+    {"part":"whip-long.L","model":"sdr-whip-long","room":"shack","on":"dipole-base","at":[-0.0246,0.0255,0],"rot":[0,0,90]},
+    {"part":"whip-long.R","model":"sdr-whip-long","room":"shack","on":"dipole-base","at":[0.0246,0.0255,0],"rot":[0,0,-90]},
+    {"part":"sma-bnc","model":"sdr-sma-bnc","room":"shack","at":[-1.13,1.431,-1.14],"rot":[0,0,0]},
+    {"part":"attenuator","model":"sdr-attenuator","room":"shack","at":[-1.09,1.429,-1.14],"rot":[0,0,0]},
+    {"part":"terminator","model":"sdr-terminator","room":"shack","at":[-1.05,1.429,-1.145],"rot":[0,0,0]},
+    {"part":"whip-short.1","model":"sdr-whip-short","room":"shack","at":[-1,1.427,-1.13],"rot":[0,0,-90]},
+    {"part":"whip-short.2","model":"sdr-whip-short","room":"shack","at":[-1,1.427,-1.16],"rot":[0,0,-90]},
+    {"part":"usb-hub","model":"sdr-usb-hub","room":"shack","at":[-0.8,1.42,-1.16],"rot":[0,0,0]},
+    {"part":"chair","model":"office-chair","room":"shack","at":[-0.62,0,0.12],"rot":[0,205,0],"prop":true},
+    {"part":"desk-lamp","model":"desk-lamp","room":"shack","at":[-0.72,0.76,-1],"rot":[0,40,0],"prop":true},
+    {"part":"clock","model":"clock","room":"shack","at":[1.12,1.62,-1.27],"rot":[0,0,0],"prop":true},
+    {"part":"books","model":"books","room":"shack","at":[-1.13,1.78,-1.18],"rot":[0,0,0],"prop":true},
+    {"part":"mast","model":"shack-mast","room":"yard","at":[1.5,-0.15,-6.5],"rot":[0,0,0],"baked":true}
+  ],
+  "cables": [
+    {"id":"mast-coax","from":"@mast-antenna","to":"wall-plate:Antenna A, outside","kind":"rf","carries":"Signals from the antenna on the mast"}
+  ],
+  "routes": [
+    {"id":"bench-edge","room":"shack","on":"bench","type":"tray","path":[[-0.88,0.772,-0.325],[0.88,0.772,-0.325]],"width":0.05,"depth":0.03,"kinds":["rx","ref","rf","usb","dc","audio","probe","control"],"joins":["plate-run","power-drop"]},
+    {"id":"plate-run","room":"shack","type":"lacing","path":[[1,0.79,-1.28],[1,1.1,-1.28]],"width":0.05,"depth":0.03,"kinds":["rx","ref","rf"],"joins":["entry"]},
+    {"id":"entry","room":"shack","type":"pass","path":[[1.12,1.18,-1.3]],"out":[0,0,1],"width":0.14,"depth":0.1,"kinds":["rx","rf","ground"]},
+    {"id":"power-drop","room":"shack","type":"lacing","path":[[0.84,0.71,-1.27],[0.84,0.38,-1.27]],"width":0.05,"depth":0.03,"kinds":["dc","power","ground"],"joins":["bench-edge"]},
+    {"id":"wall-raceway","room":"shack","type":"duct","path":[[0.3,0.9,-1.285],[0.84,0.9,-1.285]],"width":0.05,"depth":0.03,"kinds":["power"],"joins":["power-drop"]},
+    {"id":"shelf-drop","room":"shack","type":"lacing","path":[[-0.7,1.36,-1.28],[-0.7,0.79,-1.28]],"width":0.03,"depth":0.02,"kinds":["rx","ref","rf","usb","dc","audio","probe","control"],"joins":["bench-edge"]}
+  ],
+  "outside": {
+    "mast-antenna": {"name":"Mast antenna","where":"On top of the tilt-over mast in the yard"}
+  },
+  "spots": [
+    {"id":"door","room":"shack","name":"Door","eye":[1.2,1.6,1.12],"look":[-0.3,1.02,-1.1]},
+    {"id":"bench","room":"shack","name":"Bench","eye":[0.08,1.36,0.2],"look":[0.08,0.98,-1.15]},
+    {"id":"laptop","room":"shack","name":"Laptop","eye":[-0.05,1.02,-0.52],"look":[-0.05,0.868,-0.97],"part":"laptop"},
+    {"id":"connectors","room":"shack","name":"Connectors","eye":[0.42,1.06,-0.52],"look":[0.42,0.77,-0.84]},
+    {"id":"shelf","room":"shack","name":"Parts shelf","eye":[-0.93,1.68,-0.6],"look":[-1,1.44,-1.17]},
+    {"id":"window","room":"shack","name":"Window","eye":[0.12,1.42,-0.55],"look":[0.2,1.3,-2]},
+    {"id":"mast","room":"yard","name":"Mast","eye":[0.75,1.4,-4.55],"look":[1.45,0.72,-6.5],"part":"mast"}
+  ],
+  "fittings": {"outlets":{"shack-room:Bench outlets":{"connector":"nema-5-15r","first":[0.36,0.9,-1.27],"step":[0.12,0,0],"out":[0,0,1],"count":4}},"wallSockets":{},"exits":["entry"]}
+}

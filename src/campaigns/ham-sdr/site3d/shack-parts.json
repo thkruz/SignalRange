@@ -1,0 +1,542 @@
+{
+  "shack-room": {
+    "model": "shack-room",
+    "title": "Radio shack",
+    "size": [
+      3.2,
+      2.3,
+      2.6
+    ],
+    "ports": []
+  },
+  "shack-yard": {
+    "model": "shack-yard",
+    "title": "Backyard",
+    "size": [
+      24,
+      6,
+      16
+    ],
+    "ports": []
+  },
+  "shack-bench": {
+    "model": "shack-bench",
+    "title": "Workbench",
+    "size": [
+      1.8,
+      0.76,
+      0.7
+    ],
+    "ports": []
+  },
+  "shack-shelf": {
+    "model": "shack-shelf",
+    "title": "Wall shelf",
+    "size": [
+      0.82,
+      0.02,
+      0.22
+    ],
+    "ports": []
+  },
+  "shack-power-shelf": {
+    "model": "shack-power-shelf",
+    "title": "Shelf under the bench",
+    "size": [
+      0.72,
+      0.02,
+      0.5
+    ],
+    "ports": []
+  },
+  "shack-tray": {
+    "model": "shack-tray",
+    "title": "Parts tray",
+    "size": [
+      0.36,
+      0.03,
+      0.15
+    ],
+    "ports": []
+  },
+  "shack-mast": {
+    "model": "shack-mast",
+    "title": "Tilt-over mast",
+    "size": [
+      0.5,
+      4.8,
+      0.5
+    ],
+    "ports": []
+  },
+  "shack-wall-plate": {
+    "model": "shack-wall-plate",
+    "title": "Antenna wall plate",
+    "size": [
+      0.18,
+      0.12,
+      0.06
+    ],
+    "ports": [
+      {
+        "label": "Antenna A",
+        "at": [
+          -0.05,
+          0,
+          0.03
+        ],
+        "out": [
+          0,
+          0,
+          1
+        ],
+        "connector": "n",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50
+      },
+      {
+        "label": "Antenna B",
+        "at": [
+          0,
+          0,
+          0.03
+        ],
+        "out": [
+          0,
+          0,
+          1
+        ],
+        "connector": "n",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50
+      },
+      {
+        "label": "Antenna C",
+        "at": [
+          0.05,
+          0,
+          0.024
+        ],
+        "out": [
+          0,
+          0,
+          1
+        ],
+        "connector": "sma",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50
+      },
+      {
+        "label": "Antenna A, outside",
+        "at": [
+          -0.05,
+          0,
+          -0.12
+        ],
+        "out": [
+          0,
+          0,
+          -1
+        ],
+        "connector": "n",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50
+      },
+      {
+        "label": "Antenna B, outside",
+        "at": [
+          0,
+          0,
+          -0.12
+        ],
+        "out": [
+          0,
+          0,
+          -1
+        ],
+        "connector": "n",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50
+      },
+      {
+        "label": "Antenna C, outside",
+        "at": [
+          0.05,
+          0,
+          -0.12
+        ],
+        "out": [
+          0,
+          0,
+          -1
+        ],
+        "connector": "sma",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50
+      }
+    ]
+  },
+  "sdr-attenuator": {
+    "model": "sdr-attenuator",
+    "title": "20 dB attenuator",
+    "size": [
+      0.0092,
+      0.0092,
+      0.0218
+    ],
+    "ports": [
+      {
+        "label": "Output",
+        "at": [
+          0.0,
+          0.0,
+          -0.0193
+        ],
+        "out": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "connector": "sma",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50
+      },
+      {
+        "label": "Input",
+        "at": [
+          0.0,
+          0.0,
+          0.0025
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "sma",
+        "gender": "plug",
+        "signals": [],
+        "ohms": 50
+      }
+    ]
+  },
+  "sdr-dipole-base": {
+    "model": "sdr-dipole-base",
+    "title": "Dipole base",
+    "size": [
+      0.0579,
+      0.0326,
+      0.0135
+    ],
+    "ports": []
+  },
+  "sdr-dongle": {
+    "model": "sdr-dongle",
+    "title": "USB SDR receiver",
+    "size": [
+      0.027,
+      0.013,
+      0.0904
+    ],
+    "ports": [
+      {
+        "label": "RF IN",
+        "at": [
+          0.0,
+          0.0065,
+          0.043
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "sma",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50,
+        "direction": "in"
+      },
+      {
+        "label": "USB",
+        "at": [
+          0.0,
+          0.0065,
+          -0.0474
+        ],
+        "out": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "connector": "usb-a",
+        "gender": "plug",
+        "signals": [
+          "usb"
+        ]
+      }
+    ]
+  },
+  "sdr-sma-bnc": {
+    "model": "sdr-sma-bnc",
+    "title": "SMA to BNC adapter",
+    "size": [
+      0.01346,
+      0.01346,
+      0.02794
+    ],
+    "ports": [
+      {
+        "label": "BNC jack",
+        "at": [
+          0.0,
+          0.0,
+          -0.02544
+        ],
+        "out": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "connector": "bnc",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50
+      },
+      {
+        "label": "SMA plug",
+        "at": [
+          0.0,
+          0.0,
+          0.0025
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "sma",
+        "gender": "plug",
+        "signals": [],
+        "ohms": 50
+      }
+    ]
+  },
+  "sdr-terminator": {
+    "model": "sdr-terminator",
+    "title": "50 ohm terminator",
+    "size": [
+      0.0094,
+      0.0094,
+      0.01473
+    ],
+    "ports": [
+      {
+        "label": "SMA plug",
+        "at": [
+          0.0,
+          0.0,
+          0.0025
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "sma",
+        "gender": "plug",
+        "signals": [],
+        "ohms": 50
+      }
+    ]
+  },
+  "sdr-transceiver": {
+    "model": "sdr-transceiver",
+    "title": "Wideband SDR",
+    "size": [
+      0.08,
+      0.0184,
+      0.1454
+    ],
+    "ports": [
+      {
+        "label": "ANTENNA",
+        "at": [
+          0.0235,
+          0.00725,
+          0.0727
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "sma",
+        "gender": "socket",
+        "signals": [],
+        "ohms": 50,
+        "direction": "in"
+      },
+      {
+        "label": "CLKOUT",
+        "at": [
+          0.0075,
+          0.00725,
+          -0.0727
+        ],
+        "out": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "connector": "sma",
+        "gender": "socket",
+        "signals": [
+          "ref-10mhz"
+        ],
+        "ohms": 50,
+        "direction": "out"
+      },
+      {
+        "label": "CLKIN",
+        "at": [
+          0.0255,
+          0.00725,
+          -0.0727
+        ],
+        "out": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "connector": "sma",
+        "gender": "socket",
+        "signals": [
+          "ref-10mhz"
+        ],
+        "ohms": 50,
+        "direction": "in"
+      }
+    ]
+  },
+  "sdr-tripod": {
+    "model": "sdr-tripod",
+    "title": "Bendable tripod",
+    "size": [
+      0.1508,
+      0.114,
+      0.1328
+    ],
+    "ports": []
+  },
+  "sdr-usb-hub": {
+    "model": "sdr-usb-hub",
+    "title": "USB hub, 4 ports",
+    "size": [
+      0.1158,
+      0.0162,
+      0.034
+    ],
+    "ports": [
+      {
+        "label": "Port 1",
+        "at": [
+          -0.0345,
+          0.0085,
+          0.017
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "usb-a",
+        "gender": "socket",
+        "signals": [
+          "usb"
+        ]
+      },
+      {
+        "label": "Port 2",
+        "at": [
+          -0.0115,
+          0.0085,
+          0.017
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "usb-a",
+        "gender": "socket",
+        "signals": [
+          "usb"
+        ]
+      },
+      {
+        "label": "Port 3",
+        "at": [
+          0.0115,
+          0.0085,
+          0.017
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "usb-a",
+        "gender": "socket",
+        "signals": [
+          "usb"
+        ]
+      },
+      {
+        "label": "Port 4",
+        "at": [
+          0.0345,
+          0.0085,
+          0.017
+        ],
+        "out": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "connector": "usb-a",
+        "gender": "socket",
+        "signals": [
+          "usb"
+        ]
+      }
+    ]
+  },
+  "sdr-whip-long": {
+    "model": "sdr-whip-long",
+    "title": "Long telescopic rod",
+    "size": [
+      0.0068,
+      0.23,
+      0.0068
+    ],
+    "ports": []
+  },
+  "sdr-whip-short": {
+    "model": "sdr-whip-short",
+    "title": "Short telescopic rod",
+    "size": [
+      0.0064,
+      0.05,
+      0.0064
+    ],
+    "ports": []
+  }
+}

@@ -23,6 +23,8 @@ import type { dB, dBm, IfSignal } from '../../src/types';
 const CONVERTER = { ifMHz: [950, 1750], rfMHz: [5850, 6425], loMHz: [7000, 7100, 7500], p1dbDbm: 28 };
 const HPA_INPUT_LIMIT_DBM = 15;
 const PAD_DB = 20;
+/** T22CI data sheet: least gain, attenuator range, guaranteed continuous output */
+const HPA_DATA_SHEET = { gainDb: 70, attenuatorDb: 30, ratedDbm: 63 };
 /** Converter output at saturation, whatever its gain and the number of carriers */
 const CONVERTER_PSAT_DBM = 30.16;
 const LNB_GAINS_DB = [60, 65];
@@ -67,13 +69,13 @@ function run(frontEnd: RFFrontEndCore, seconds = 0.1): RFFrontEndCore {
   return frontEnd;
 }
 
-/** The front end as it was before the pad: a 60 dB amplifier straight on the converter */
+/** The front end the exercises were written on: a 60 dB amplifier with a 40 dB attenuator straight on the converter */
 function withoutPad(config: RFFrontEndState): RFFrontEndState {
-  const { smallSignalGain: _gain, ratedInputDbm: _rated, ...hpa } = config.hpa;
+  const { smallSignalGain: _gain, ratedInputDbm: _rated, attenuatorRangeDb: _range, ...hpa } = config.hpa;
   return { ...config, cables: {}, hpaInputLimitDbm: undefined, hpa } as RFFrontEndState;
 }
 
-/** What the operator and the exercise conditions see of the amplifier, apart from its input level and gain */
+/** What the operator and the exercise conditions see of the amplifier, apart from its input level, gain and attenuator */
 function outcome(hpa: RFFrontEndCore['hpaModule']) {
   const { state } = hpa;
   const round = (value: number | null | undefined) => (value === null || value === undefined ? null : Math.round(value * 1e6) / 1e6);
@@ -81,7 +83,6 @@ function outcome(hpa: RFFrontEndCore['hpaModule']) {
     output: round(state.outputPower),
     backOff: state.backOff,
     outputBackoff: round(state.outputBackoffDb),
-    attenuation: round(state.attenuationDb),
     im3: round(state.imdLevel),
     temperature: round(state.temperature),
     isOverdriven: state.isOverdriven,
@@ -308,25 +309,62 @@ describe('HPA drive envelope', () => {
     expect(state.gain - PAD_DB).toBeCloseTo(44, 1);
   });
 
-  it('J1 stays under its limit, and the outputs are those of the chain without the pad, at every setting the player has', () => {
+  it('gain and attenuator are those of the data sheet, and the four output levels are apart', () => {
+    const amplifier = at(base, {}, {});
+
+    expect(base.hpa.smallSignalGain).toBe(HPA_DATA_SHEET.gainDb);
+    expect(amplifier.attenuatorRangeDb).toBe(HPA_DATA_SHEET.attenuatorDb);
+    expect(base.hpaRatedOutputDbm).toBe(HPA_DATA_SHEET.ratedDbm);
+    expect(amplifier.p1db).toBe(60);
+    expect(amplifier.psatDbm).toBeCloseTo(64.1, 1);
+    expect(base.hpaOutputLimitDbm).toBeUndefined();
+  });
+
+  it('J1 stays under its limit, and level control gives the outputs the exercises were written on until its gain runs out', () => {
     let highestDbm = Number.NEGATIVE_INFINITY;
+    let short = 0;
 
     for (const modems of [[modem], [modem, second]]) {
-      for (const isAlcEnabled of [true, false]) {
-        for (const gain of [0, 15, 23, 33, 50, 70]) {
-          for (const backOff of [0, 1, 8, 10, 30]) {
-            const now = at(base, { gain }, { backOff, isAlcEnabled }, modems);
-            const before = at(withoutPad(base), { gain }, { backOff, isAlcEnabled }, modems);
+      for (const gain of [0, 15, 23, 33, 50, 70]) {
+        for (const backOff of [0, 1, 8, 10, 30]) {
+          const now = at(base, { gain }, { backOff }, modems);
+          const before = at(withoutPad(base), { gain }, { backOff }, modems);
 
-            highestDbm = Math.max(highestDbm, now.state.inputPower ?? 0);
+          highestDbm = Math.max(highestDbm, now.state.inputPower ?? 0);
+          // The amplifier has 10 dB less gain behind the pad than the exercises' one
+          if ((before.state.attenuationDb ?? 0) >= 10) {
             expect(outcome(now)).toEqual(outcome(before));
+          } else {
+            short++;
+            expect(gain).toBeLessThanOrEqual(15);
+            expect(now.state.attenuationDb).toBe(0);
+            expect(now.state.outputPower).toBeLessThan(before.state.outputPower);
+            expect(now.getAlarms()).toContain('HPA ALC at maximum gain - drive too low for the setpoint');
           }
         }
       }
     }
 
+    expect(short).toBeGreaterThan(0);
     expect(highestDbm).toBeCloseTo(CONVERTER_PSAT_DBM - PAD_DB, 1);
     expect(highestDbm).toBeLessThan(HPA_INPUT_LIMIT_DBM);
+  });
+
+  it('with level control off, the back-off acts from 10 dB up, where the outputs are as before', () => {
+    const fixed = (backOff: number, config = base) => at(config, {}, { backOff, isAlcEnabled: false });
+
+    for (const backOff of [10, 15, 30]) expect(outcome(fixed(backOff))).toEqual(outcome(fixed(backOff, withoutPad(base))));
+    expect(fixed(0).state.outputPower).toBe(fixed(10).state.outputPower);
+  });
+
+  it('a station limit is off unless set, and only warns', () => {
+    const limited = { ...base, hpaOutputLimitDbm: 59 } as RFFrontEndState;
+
+    expect(at(base, {}, { backOff: 0 }).isOverStationLimit).toBe(false);
+    expect(at(limited, {}, { backOff: 1 }).isOverStationLimit).toBe(false);
+    expect(at(limited, {}, { backOff: 0 }).getAlarms()).toContain('HPA output over station limit (60.0 dBm, limit 59.0 dBm)');
+    expect(at(limited, {}, { backOff: 0 }).state.outputPower).toBe(at(base, {}, { backOff: 0 }).state.outputPower);
+    expect(at(limited, {}, { backOff: 0, isHpaEnabled: false }).isOverStationLimit).toBe(false);
   });
 
   it('a hotter modem cannot push the converter past saturation', () => {
@@ -339,12 +377,12 @@ describe('HPA drive envelope', () => {
     const high = at(base, { gain: 50 }, { backOff: 10 });
     const low = at(base, { gain: 0 }, { backOff: 0 });
 
-    expect(high.state.attenuationDb).toBe(40);
+    expect(high.state.attenuationDb).toBe(30);
     expect(high.state.outputPower - 50).toBeGreaterThan(0.05);
     expect(high.state.outputPower - 50).toBeLessThan(0.1);
     expect(high.getAlarms()).toEqual(['HPA ALC at minimum gain - drive too high']);
     expect(low.state.attenuationDb).toBe(0);
-    expect(low.state.outputPower).toBeCloseTo(52.8, 1);
+    expect(low.state.outputPower).toBeCloseTo(43, 1);
     expect(low.getAlarms()).toEqual(['HPA ALC at maximum gain - drive too low for the setpoint']);
   });
 

@@ -10,14 +10,32 @@ import type { dB, dBi, dBm, FECType, Hertz, IfFrequency, MHz, ModulationType } f
 import type { Degrees } from 'ootk';
 
 /**
- * Drive into the 1 kW TWTA at both stations. The converter saturates at +30.2 dBm and the amplifier input (J1) takes
- * +15 dBm, ahead of its own attenuator, so a fixed 20 dB pad sits at J1. The amplifier has the 20 dB back as gain (80 dB
- * small-signal), so output, back-off and level control are those of a 60 dB amplifier without the pad.
+ * The C-band TWTA at both stations, a CPI T22CI (data sheet MKT-326 Rev 15, page 2). Four output levels at its flange,
+ * which are not the same thing:
+ * - Rated continuous output: 63.0 dBm (2 kW), the data sheet minimum. A guarantee, not saturation.
+ * - P1dB, 60 dBm: ASSUMPTION. The data sheet gives no compression point, only 59.5 dBm (890 W) of linear power, two
+ *   carriers at -25 dBc.
+ * - Saturation, 64.1 dBm: ASSUMPTION. It follows from P1dB on a Saleh curve (P1dB + 4.1 dB) and cannot be set apart
+ *   from it. The data sheet states no saturated output. The tube is rated 2250 W continuous (63.5 dBm).
+ * - Station limit: what the parts after the amplifier may carry (`hpaOutputLimitDbm`). None is set.
+ *
+ * The Saleh curve, and with it the IM3 and the compression, are ASSUMPTIONS too. To replace them, a source has to give
+ * output against drive to saturation at 5.9 to 6.4 GHz, two-carrier IM3 against output back-off, and AM/PM conversion.
+ */
+const HPA_RATED_OUTPUT_DBM = 63;
+const HPA_P1DB_DBM = 60 as dBm;
+
+/**
+ * Drive. The converter saturates at +30.2 dBm and the amplifier input (J1) takes +15 dBm (ASSUMPTION, the data sheet
+ * states no damage level), ahead of its own attenuator, so a fixed 20 dB pad sits at J1. The gain is the data sheet
+ * minimum, 70 dB, used as the small-signal gain. A real unit may have more. The attenuator range is the documented
+ * 0 to 30 dB.
  */
 const HPA_INPUT_PAD_DB = 20;
 const HPA_INPUT_LIMIT_DBM = 15;
 const HPA_DRIVE = {
-  smallSignalGain: (60 + HPA_INPUT_PAD_DB) as dB,
+  smallSignalGain: 70 as dB,
+  attenuatorRangeDb: 30,
   ratedInputDbm: -HPA_INPUT_PAD_DB as dBm, // 0 dBm at the converter
 };
 
@@ -52,6 +70,7 @@ export const vermontGroundStation = {
     {
       cables: { bucToHpa: HPA_INPUT_PAD_DB },
       hpaInputLimitDbm: HPA_INPUT_LIMIT_DBM,
+      hpaRatedOutputDbm: HPA_RATED_OUTPUT_DBM,
       omt: {
         isPowered: true,
         txPolarization: 'H',
@@ -88,10 +107,9 @@ export const vermontGroundStation = {
       },
       hpa: {
         isPowered: true,
-        // 1 kW (P1dB 60 dBm) C-band TWTA in ALC (19.6): output = P1dB - backOff,
-        // 10 dB -> 50 dBm (100 W); Saleh curve, Psat 64.1 dBm (2.6 kW)
+        // TWTA in ALC (19.6): output = P1dB - backOff, 10 dB -> 50 dBm (100 W)
         amplifierType: 'twta',
-        p1db: 60 as dBm,
+        p1db: HPA_P1DB_DBM,
         isAlcEnabled: true,
         backOff: 10,
         outputPower: 50 as dBm,
@@ -271,6 +289,7 @@ export const maineGroundStation = {
     {
       cables: { bucToHpa: HPA_INPUT_PAD_DB },
       hpaInputLimitDbm: HPA_INPUT_LIMIT_DBM,
+      hpaRatedOutputDbm: HPA_RATED_OUTPUT_DBM,
       omt: {
         isPowered: true,
         txPolarization: 'H',
@@ -305,8 +324,8 @@ export const maineGroundStation = {
       },
       hpa: {
         isPowered: true,
-        amplifierType: 'twta', // same 1 kW TWTA as VT-01 (19.6)
-        p1db: 60 as dBm,
+        amplifierType: 'twta', // same TWTA as VT-01 (19.6)
+        p1db: HPA_P1DB_DBM,
         isAlcEnabled: true,
         backOff: 6,
         outputPower: 50 as dBm,

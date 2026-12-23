@@ -71,6 +71,9 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
     if (this.isInputOverdriven) {
       alarms.push(`HPA input overdrive (${this.state.inputPower?.toFixed(1)} dBm, limit ${limitDbm?.toFixed(1)} dBm)`);
     }
+    if (this.isOverStationLimit) {
+      alarms.push(`HPA output over station limit (${this.state.outputPower.toFixed(1)} dBm, limit ${this.rfFrontEnd_.hpaOutputLimitDbm?.toFixed(1)} dBm)`);
+    }
 
     return alarms;
   }
@@ -81,6 +84,14 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
     const { isPowered, inputPower } = this.state;
 
     return isPowered && limitDbm !== null && inputPower !== undefined && inputPower > limitDbm + INPUT_LIMIT_MARGIN_DB;
+  }
+
+  /** More output than the station's parts after the amplifier may carry. It warns and changes nothing. */
+  get isOverStationLimit(): boolean {
+    const limitDbm = this.rfFrontEnd_.hpaOutputLimitDbm;
+    const { isPowered, isHpaEnabled, outputPower } = this.state;
+
+    return isPowered && isHpaEnabled && limitDbm !== null && outputPower > limitDbm + INPUT_LIMIT_MARGIN_DB;
   }
 
   get isLocal(): boolean {

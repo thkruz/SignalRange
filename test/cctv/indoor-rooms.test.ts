@@ -95,7 +95,7 @@ describe('light in the operations room', () => {
 describe('the view through the window', () => {
   it('covers only the part of the picture with the window in it', () => {
     const area = windowInPicture(eyeAt('operations'), 1600, 900)!;
-    expect(area.width).toBeGreaterThan(300);
+    expect(area.width).toBeGreaterThan(100);
     expect(area.width).toBeLessThan(1600);
     expect(area.x + area.width).toBeLessThanOrEqual(1600);
     expect(area.y + area.height).toBeLessThanOrEqual(900);

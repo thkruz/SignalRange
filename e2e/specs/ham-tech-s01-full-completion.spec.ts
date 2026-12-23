@@ -26,7 +26,7 @@ test.use({ testClock: true });
  * Campaign 3 Technician S1 "The First Signal" - full completion through the Station tab.
  * Mirrors test/campaigns/ham-tech/s01.solve.test.ts. Quizzes surface once an objective's practical rows are done.
  */
-const MESSAGE = 'Club training net tonight at seven, check in on one four six five five zero';
+const MESSAGE = "Saturday's antenna workshop begins at nine thirty";
 
 test('ham-tech-s01 completes all objectives', async ({ page, missionControlPage: mc }) => {
   test.setTimeout(170000);

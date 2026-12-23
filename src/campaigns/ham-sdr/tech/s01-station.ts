@@ -17,6 +17,7 @@ import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamStationConfig, type W
 import type { HamConnection, RadioSettings } from '@app/ham/ham-types';
 import type { CoaxTypeId } from '@app/ham/rf/feedline';
 import { SIGNALBENCH_NAME } from '@app/sdr/app/signalbench';
+import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
 
 /** Feed line between the SMA adapter and the antenna. */
 export interface ReceiveBenchFeedLine {
@@ -111,7 +112,32 @@ export function createReceiveStation(opts: ReceiveStationOptions): HamStationCon
   return station;
 }
 
-export const S01_MESSAGE = 'Club training net tonight at seven, check in on one four six five five zero';
+/** What the recording on 146.55 MHz says (experiments/pine-ridge-bulletin-audio.ts): the radio plays it, so the captions must match it */
+export const S01_BULLETIN =
+  "Good evening, this is the Pine Ridge Amateur Radio Club training bulletin. Saturday's antenna workshop begins at nine thirty. Please bring your coax jumper, and meet at the north entrance. I'll repeat that information.";
+export const S01_MESSAGE = "Saturday's antenna workshop begins at nine thirty";
+
+/**
+ * The mission's radio scene: the club bulletin alone on the air. The level is what an isotropic antenna would receive; the bench adds its
+ * own antenna and feed line. In a 15 kHz filter it gives about 18 dB SNR with the plug seated and 6 dB with it loose, so
+ * squelch 10 (20 dB above the noise) stays closed either way and only the seated plug passes the 10 dB the mission asks for. The site is quiet: with city noise coming in at the antenna, a loose plug
+ * would lower signal and noise alike and change nothing on the screen.
+ */
+export const S01_SCENE: SimRadioScene = {
+  ambient: false,
+  stations: [
+    {
+      id: 'training',
+      frequencyHz: 146_550_000,
+      levelDbm: -98,
+      bearing: { azDeg: 90, elDeg: 0 },
+      polarization: 'vertical',
+      kind: 'nfm',
+      deviationHz: 5000,
+      programmeOffsetS: 0,
+    },
+  ],
+};
 
 const traceSheet: Worksheet = {
   id: 's01-trace',
@@ -151,11 +177,11 @@ const messageSheet: Worksheet = {
       id: 'text',
       label: 'Received message',
       kind: 'choice',
-      options: [S01_MESSAGE, 'Club picnic is cancelled, no net tonight', 'Repeater is down for maintenance until Friday'],
+      options: [S01_MESSAGE, "Saturday's club picnic is cancelled", 'The repeater is down for maintenance until Friday'],
       answer: S01_MESSAGE,
     },
   ],
-  explanation: 'The transcript shows the club training net announcement. Writing down what you heard is the first habit of a good log.',
+  explanation: 'The transcript shows the club bulletin with the time of the antenna workshop. Writing down what you heard is the first habit of a good log.',
   wrongFeedback: { text: 'Listen again and compare each word of the transcript with the options.' },
 };
 
@@ -182,7 +208,7 @@ export const s01Station: HamStationConfig = createReceiveStation({
       erpDbm: -13,
       position: { xKm: 8, yKm: 0, heightM: 20 },
       polarization: 'V',
-      payload: { kind: 'voice', text: S01_MESSAGE, callsign: 'W0SRC' },
+      payload: { kind: 'voice', text: S01_BULLETIN, callsign: 'W0SRC' },
     },
   ],
   worksheets: [traceSheet, messageSheet],

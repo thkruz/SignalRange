@@ -107,7 +107,7 @@ export class GroundStation {
 
     const { latitude, longitude, elevation, surfaceWaterVapourGm3 } = config.location;
     // One path environment for the site, shared by its antennas
-    const environment = createSiteEnvironment({ elevationM: elevation, surfaceWaterVapourGm3 });
+    const environment = createSiteEnvironment({ elevationM: elevation, surfaceWaterVapourGm3, stationId: config.id });
 
     // Create antennas (headless mode for mission control)
     config.antennas.forEach((antennaConfigId, index) => {

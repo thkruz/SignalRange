@@ -125,7 +125,16 @@ describe('E1: terrestrial emitter path', () => {
 
     expect(fakeSatellite.externalSignal).toHaveLength(1);
     expect((fakeSatellite.externalSignal[0] as { signalId: string }).signalId).toBe('INTERFERER-pirate');
+    expect(fakeSatellite.externalSignal[0]).not.toHaveProperty('emitterSite');
     expect(manager.getActiveTerrestrialEmissions()).toHaveLength(0);
+  });
+
+  it('a transponder event with an emitter carries its position to the satellite', () => {
+    scenarioSettings.interferenceEvents = [{ ...RFI_EVENT, id: 'placed', path: 'transponder', satelliteNoradId: 63002 }];
+    const manager = InterferenceManager.getInstance();
+    (manager as any).update_();
+
+    expect(fakeSatellite.externalSignal[0]).toMatchObject({ signalId: 'INTERFERER-placed', emitterSite: EMITTER });
   });
 
   it('an antenna with a station location hears the emitter at link-budget power', () => {
@@ -145,6 +154,17 @@ describe('E1: terrestrial emitter path', () => {
     // 30 dBm EIRP - ~105 dB FSPL(10 km, 435 MHz) - pol - feed + 12 dBi boresight
     expect(signals[0].power).toBeGreaterThan(-85);
     expect(signals[0].power).toBeLessThan(-55);
+  });
+
+  it('gives the emitter polarization angle to the receive chain, whatever the feed angle', () => {
+    scenarioSettings.interferenceEvents = [RFI_EVENT];
+    const manager = InterferenceManager.getInstance();
+    (manager as any).update_();
+
+    const antenna = new TestableAntenna(ANTENNA_CONFIG_KEYS.UHF_CROSSED_YAGI_70CM, { azimuth: 0 as Degrees, elevation: 0 as Degrees, polarization: 30 as Degrees });
+    antenna.attachStationLocation(STATION.latitude, STATION.longitude);
+
+    expect(antenna.terrestrialSignals()[0]).toMatchObject({ rotation: 0, polarization: 'V' });
   });
 
   it('sweeping the yagi off the bearing drops the signal by the front-to-back ratio', () => {

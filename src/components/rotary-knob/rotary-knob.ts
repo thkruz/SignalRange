@@ -19,6 +19,7 @@ export class RotaryKnob {
   private readonly step: number;
   private angle: number = 0; // -135° to +135° (270° total range)
   private isDragging: boolean = false;
+  private isEnabled_: boolean = true;
   private startY: number = 0;
   private startValue: number = 0;
   private readonly callback?: (value: number) => void;
@@ -62,6 +63,7 @@ export class RotaryKnob {
   }
 
   private onDragStart(e: MouseEvent): void {
+    if (!this.isEnabled_) return;
     this.isDragging = true;
     this.startY = e.clientY;
     this.startValue = this.value;
@@ -90,6 +92,7 @@ export class RotaryKnob {
 
   private onWheel_(e: WheelEvent): void {
     e.preventDefault();
+    if (!this.isEnabled_) return;
     const delta = -Math.sign(e.deltaY) * this.step;
 
     Logger.warn('RotaryKnob', `Wheel event delta: ${delta}`);
@@ -158,6 +161,14 @@ export class RotaryKnob {
     this.value = newValue;
     this.updateAngleFromValue_();
     this.updateDisplay();
+  }
+
+  /** A disabled knob does not turn; `reason` is its tooltip, so the player can see why. */
+  setEnabled(isEnabled: boolean, reason = ''): void {
+    this.isEnabled_ = isEnabled;
+    if (!isEnabled) this.isDragging = false;
+    this.dom.classList.toggle('rotary-knob--disabled', !isEnabled);
+    this.dom.title = isEnabled ? '' : reason;
   }
 
   static create(id: string, initialValue: number, min: number, max: number, step: number = 1, callback?: (value: number) => void, valueOverride?: string): RotaryKnob {

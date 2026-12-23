@@ -45,10 +45,10 @@ export const signalHunterSandboxData: ScenarioData = {
       {
         id: 'pa22-hostile',
         satelliteNoradId: 71001,
-        frequency: 6013e6, // Uplink, inside SENTRY-7 TP-1 passband (5990-6030), H-pol
+        frequency: 6013e6, // Uplink, inside SENTRY-7 TP-1 passband (5990-6030)
         bandwidth: 5e6,
         power: 78.2, // uplink EIRP, dBm (phase 19.3 migration: was 6 dBm at the transponder input, same downlink)
-        polarization: 'H',
+        polarization: 'V', // Uplink V: TP-1 reverses it, so it comes down H and PA-22 sees it co-polar
         startTime: 15,
         duration: 7200, // Persists across the session
         periodSeconds: 105, // 60 s on / 45 s off - a deliberate cadence

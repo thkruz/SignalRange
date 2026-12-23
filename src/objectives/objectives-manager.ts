@@ -73,6 +73,11 @@ export function conditionNextHtml(next: string | undefined, completed: boolean, 
   return `<span class="condition-next">Next: ${fillDialogTokens(next)}</span>`;
 }
 
+/** The strongest carrier with this id: two satellites can relay one uplink, and the analyzer hears both copies */
+function strongestCopy<T extends { signalId: string; power: number }>(signals: readonly T[], signalId: string | undefined): T | undefined {
+  return signals.filter((s) => s.signalId === signalId).reduce<T | undefined>((best, s) => (best && best.power >= s.power ? best : s), undefined);
+}
+
 /**
  * Manages objective tracking for scenario-based learning
  */
@@ -2499,7 +2504,7 @@ export class ObjectivesManager {
           }
 
           // Find the specific signal by ID
-          const targetSignal = signals.find((s) => s.signalId === condition.params?.signalId);
+          const targetSignal = strongestCopy(signals, condition.params?.signalId);
           if (!targetSignal) return false;
 
           // If minPower specified, check signal meets threshold (include path gain)
@@ -2526,7 +2531,7 @@ export class ObjectivesManager {
 
         return this.evaluateEquipment_(gs.spectrumAnalyzers, condition.params, (specA) => {
           const signals = specA.getInputSignals();
-          const targetSignal = signals.find((s) => s.signalId === targetSignalId);
+          const targetSignal = strongestCopy(signals, targetSignalId);
           if (!targetSignal) return false;
 
           // Include path gain to get effective power at spectrum analyzer

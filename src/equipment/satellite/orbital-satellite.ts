@@ -307,6 +307,12 @@ export class OrbitalSatellite extends Satellite {
     return { az, el };
   }
 
+  override elevationFrom(site: { latitude: number; longitude: number }): number | null {
+    const { el, rangeKm } = this.geometryFor(observerFromLocation(site));
+
+    return rangeKm === null ? null : (el as number);
+  }
+
   /** Canonical predicted pointing, from the station's element set. */
   override get predictedAz(): Degrees {
     return this.predictedFor(this.observerConfig_).az;

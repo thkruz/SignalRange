@@ -88,12 +88,12 @@ function stationChain(opts: ChainOptions = {}) {
   for (const s of simSatellites) {
     (s as unknown as { health: number }).health = 1;
     s.rxSignal = [];
-    s.configureDegradation({ powerVariation: false });
   }
   const sat = simSatellites.find((s) => s.noradId === target) as Satellite;
 
   const state = { ...(gs.antennasState?.[0] ?? {}), isPowered: true, isOperational: true };
   const antenna = createAntenna('tv-ant', 'headless', gs.antennaConfigKey ?? gs.antennas[0], state, gs.teamId ?? 1) as AntennaCore;
+  // No shared environment, so the paths do not fade and C/N readings are exact
   antenna.attachStationLocation(gs.location.latitude, gs.location.longitude, gs.location.elevation);
   const frontEnd = createRFFrontEnd('tv-fe', gs.rfFrontEnds[0], 'standard');
   opts.prep?.(frontEnd);
@@ -189,7 +189,6 @@ describe('C1 transponder (phase 19.3)', () => {
   });
 
   afterEach(() => {
-    for (const s of simSatellites) s.configureDegradation({ powerVariation: true });
     EventBus.destroy();
     vi.restoreAllMocks();
   });
@@ -274,7 +273,6 @@ describe('hub carriers are what the stations radiate (phase 27)', () => {
   });
 
   afterEach(() => {
-    for (const s of simSatellites) s.configureDegradation({ powerVariation: true });
     EventBus.destroy();
     vi.restoreAllMocks();
   });

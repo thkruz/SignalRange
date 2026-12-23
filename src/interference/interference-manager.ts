@@ -328,6 +328,7 @@ export class InterferenceManager {
           origin: SignalOrigin.SATELLITE_RX,
           noiseFloor: null,
           gainInPath: 0 as dBi,
+          ...(event.emitter && { emitterSite: { latitude: event.emitter.latitude, longitude: event.emitter.longitude } }),
         };
         satellite.externalSignal.push(signal);
         this.activeSignalIds_.add(signalId);

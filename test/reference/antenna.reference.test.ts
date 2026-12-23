@@ -210,7 +210,33 @@ describe.skipIf(loadP676LinesOrNull() === undefined)('clear-sky noise chain at t
     feedLossAt_: (f: number) => number;
     antennaGain_dBi: (f: number) => number;
     gOverT_dB_perK_: (f: number, el: number) => number;
+    patternGain_dBi_: (offAxisDeg: number, f: number) => number;
     config: { spilloverK?: number };
+  };
+  /**
+   * Ground the pattern sees at an elevation beyond what it sees at the zenith, as a share of all it receives: summed over
+   * the sphere point by point, apart from the engine's rings. The ground replaces sky, at 290 K.
+   */
+  const RAD = Math.PI / 180;
+  const AROUND = Array.from({ length: 720 }, (_, j) => Math.cos(((j + 0.5) / 720) * 2 * Math.PI));
+  const extraGroundShare = (gainDbi: (offAxisDeg: number) => number, el: number) => {
+    const steps = 3000;
+    const [sinEl, cosEl] = [Math.sin(el * RAD), Math.cos(el * RAD)];
+    let total = 0;
+    let atElevation = 0;
+    let atZenith = 0;
+    for (let i = 0; i < steps; i++) {
+      const from = 180 * (i / steps) ** 2;
+      const to = 180 * ((i + 1) / steps) ** 2;
+      const middle = (from + to) / 2;
+      const power = 10 ** (gainDbi(middle) / 10) * (Math.cos(from * RAD) - Math.cos(to * RAD));
+      const up = sinEl * Math.cos(middle * RAD);
+      const out = cosEl * Math.sin(middle * RAD);
+      total += power;
+      atElevation += (power * AROUND.filter((c) => up + out * c < 0).length) / AROUND.length;
+      if (middle > 90) atZenith += power;
+    }
+    return (atElevation - atZenith) / total;
   };
   const SPILLOVER_DEFAULT_K = 5; // AntennaCore default for parabolic dishes; read back below, not assumed
 
@@ -220,7 +246,13 @@ describe.skipIf(loadP676LinesOrNull() === undefined)('clear-sky noise chain at t
     for (const el of [5, 20, 40]) {
       const gas = annex1(f, el);
       const sky = 275 * (1 - t(gas)) + (2.725 + galacticK(f)) * t(gas);
-      const spill = a.config.spilloverK ?? SPILLOVER_DEFAULT_K;
+      const ground =
+        Math.max(
+          0,
+          extraGroundShare((offAxisDeg) => a.patternGain_dBi_(offAxisDeg, f), el)
+        ) *
+        (290 - sky);
+      const spill = (a.config.spilloverK ?? SPILLOVER_DEFAULT_K) + ground;
       const lf = a.feedLossAt_(f);
       const atLna = (sky + spill) * t(lf) + 290 * (1 - t(lf));
 
@@ -230,7 +262,7 @@ describe.skipIf(loadP676LinesOrNull() === undefined)('clear-sky noise chain at t
       referenceCase(`${key} ${el} deg: sky brightness is the slab emission of that attenuation over the background (0.05 K)`, undefined, () => {
         expectWithinAbs(a.systemNoise(f, el, false).skyK, sky, 0.05);
       });
-      referenceCase(`${key} ${el} deg: antenna temperature at the LNA input is sky + spillover through the feed (0.05 K)`, undefined, () => {
+      referenceCase(`${key} ${el} deg: antenna temperature at the LNA input is sky + spillover and ground through the feed (0.05 K)`, undefined, () => {
         const n = a.systemNoise(f, el, false);
         expectWithinAbs(n.antennaK, sky + spill, 0.05);
         expectWithinAbs(n.antennaAtLnaK, atLna, 0.05);

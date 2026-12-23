@@ -19,7 +19,8 @@ to show how far the engine is from each reference.
 | Live rain fade | `AntennaCore.rainAttenuation_dB` | Instantaneous rate over a finite rain cell | Scenario weather | Galway Atlantic Low | DEV-PROP-01 |
 | Rain rate over time | `WeatherManager.rainRateAt` | trapezoid, severity defaults 4/12/30/50 mm/h | (authored weather) | | |
 | Gaseous attenuation | `AntennaCore.calculateAtmosphericLoss_` -> `src/simulation/gas-loss.ts` | P.676-13 Annex 1 slant path through the P.835-6 atmosphere (station surface water vapour, default 7.5 g/m3, station height to 100 km), precomputed offline from rftk into `src/simulation/data/gas-attenuation-table.json` (1-31 GHz, elevation 1-90 degrees, the 11 station heights exactly, fixed 7.5 g/m3) and read by local cubic Lagrange interpolation in ln A; 0 dB below 1 GHz; inputs outside the table throw | ITU-R P.676-13 | `propagation`: 10 validation slant paths against rftk directly (private data); `gas-loss`: interpolation against direct Annex 1 (0.2% or 0.005 dB, private test) | DEV-PROP-03 |
-| Cloud, scintillation | none (19.2 deleted the random per-frame terms) | | ITU-R P.840, P.618 §2.4 | | DEV-PROP-02, DEV-PROP-03 |
+| Scintillation | `createSiteEnvironment` -> `PathFading` (`lib/klgs`) | Zero-mean Gaussian fade in dB for each satellite path, shared by the dishes of a station; standard deviation for each dish and carrier frequency; time constant about a second | P.618 §2.4.1 (rftk) | `test/simulation/path-fading.test.ts` | DEV-PROP-02 |
+| Cloud | none | | ITU-R P.840 | | DEV-PROP-05 |
 
 ## Antenna
 
@@ -33,12 +34,12 @@ to show how far the engine is from each reference.
 | Satellites heard | `AntennaCore.rxSignals`, `updateRxSignals_` | every satellite above the horizon in the RX band, through the pattern; dropped under −10 dB C/N in its own bandwidth | | (ledger: `adjacentCarriers` per link) | DEV-ANT-09 |
 | Program-track lock | `AntennaCore.checkProgramTrackLock_` | servo error from the commanded track (ephemeris + step-track offsets) costs < 1 dB of beam | ACU "on track" | `pointing`: LOCKED on a stale track, not when driven 1.5 dB off it | |
 | Step-track | `StepTrack` (`@klgs/equipment`) | dither ±0.1 θ3 per axis (cross-elevation), arrive + 0.5 s settle + 1 s dwell per beacon reading, keep the higher; keeps dithering | hill-climb on beacon power | `pointing`: 5 dB stale ephemeris climbed to < 0.3 dB in 20-120 s; follows a drifting satellite; `nats-step-track-validation` (C1 S18, S22) | DEV-ANT-10 |
-| Servo | `AntennaCore.updateSlew_` | per-axis rate and acceleration limits (`maxRate_deg_s`, `maxAccel_deg_s2`) with target-rate feed-forward; a clock skip is spent at the rate limit | pedestal limits (`LEO_TRACKER_SERVO`) | `pointing`: 20° of elevation in 41 s on the 9 m | DEV-ANT-08 |
+| Servo | `Pedestal` (`@klgs/equipment`) | every player command, hand controls included, drives there (`AntennaCore.placeAt` is for setups and tests only); per-axis rate and acceleration limits (`maxRate_deg_s`, `maxAccel_deg_s2`) with target-rate feed-forward; a clock skip is spent at the rate limit | pedestal limits (`LEO_TRACKER_SERVO`) | `pointing`: 20° of elevation in 41 s on the 9 m | DEV-ANT-08 |
 | Wind de-pointing | `AntennaCore.windDePointingDeg` (+ `WeatherManager.windSpeedAt`) | coefficient × wind speed | | `antenna-core` unit tests | DEV-ANT-08 |
 | Polarization skew | `geo-geometry.ts` `geoPolarizationSkewDeg` via `Satellite.stationOffsets`; program-track drives the feed to it | atan(sin Δλ / tan φ) | GEO geometry | `pointing`: zero on the station meridian, sign by side | DEV-ANT-04 |
 | OMT isolation | `OMTModule` | authored spec + 0-5 dB per-unit scatter, drawn once | | `omt-module` unit tests | DEV-RF-05 |
 | G/T | `AntennaCore.gOverT_dB_perK_` | (G - feed loss - ice) - 10 log Tsys at the LNA plane, at the pointing elevation | datasheet G - 10 log(T_ant + T_LNA) | `antenna`: both dishes within 1 dB | |
-| Antenna temperature | `AntennaCore.systemNoise().antennaAtLnaK` | sky + spillover through the feed | datasheet T_ant at 20 deg | `antenna`: both dishes within 15 % | |
+| Antenna temperature | `AntennaCore.systemNoise().antennaAtLnaK` | sky + spillover through the feed; the spillover grows toward the horizon with the share of the pattern below it (`groundFraction`, `@klgs/equipment`) | datasheet T_ant at 20 deg | `antenna`: both dishes within 15 % | |
 
 ## Noise and link
 

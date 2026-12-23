@@ -643,6 +643,26 @@ describe('RotaryKnob', () => {
     });
   });
 
+  describe('setEnabled', () => {
+    it('should ignore the wheel and give the reason while disabled, and work again after', () => {
+      const knob = createKnobInDom('enable-knob', 50);
+      EventBus.getInstance().emit(Events.DOM_READY);
+      const knobBody = knob.dom.querySelector('.knob-body') as HTMLElement;
+      const turn = () => knobBody.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+
+      knob.setEnabled(false, 'Needs MANUAL');
+      turn();
+      expect(knob.getValue()).toBe(50);
+      expect(knob.dom.title).toBe('Needs MANUAL');
+      expect(knob.dom.classList.contains('rotary-knob--disabled')).toBe(true);
+
+      knob.setEnabled(true);
+      turn();
+      expect(knob.getValue()).toBeGreaterThan(50);
+      expect(knob.dom.title).toBe('');
+    });
+  });
+
   describe('floating point precision', () => {
     it('should handle decimal step values', () => {
       const knob = createKnobInDom('decimal-step-knob', 0.5, 0, 1, 0.1);

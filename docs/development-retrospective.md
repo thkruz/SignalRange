@@ -103,25 +103,24 @@ Satellite (source) → Antenna (propagation) → Spectrum Analyzer (display)
 
 | Layer | Source | Type | Notes |
 |-------|--------|------|-------|
-| Satellite | Perlin noise, rain fade, scintillation | Random | Primary source of realistic variation |
-| Antenna | FSPL, atmospheric, pointing loss | Deterministic | Physics-based, not random |
+| Satellite | None (the old Perlin noise is gone) | - | Radiates a steady power |
+| Path and antenna | FSPL, gas, rain, pointing loss | Deterministic | Physics-based, not random |
+| Path | Scintillation (ITU-R P.618) | Random | Standard deviation 0.03 dB for a 9 m C-band dish at 35 degrees, 0.3 dB for a 4 m Ku-band dish at 10 degrees; moves in about a second |
 | Display | Noise floor, signal jitter | Random | Visual realism only |
 
 **Key insight**: Variations stack approximately additively. Each layer's contribution seems small in isolation but combines to excessive total variation if not tuned together.
 
 ### Tuning Recommendations
 
-- **Perlin noise** for smooth, slow-varying drift (satellite layer) is the primary realism dial
-- **Atmospheric effects** (rain, scintillation) should be subtle additions, not major contributors
+- **Path effects** (rain, scintillation) come from the propagation model. Do not author a fade to add realism
 - **Display jitter** is purely cosmetic—keep it minimal to avoid masking real signal changes
 - Consider a centralized "realism" dial that scales all noise sources proportionally
 
 ### Stacking Math
 
 ```
-Total ≈ Satellite + Antenna + Display
-      ≈ (±1.0 Perlin + ±0.15 scint + 0.12 rain) + 0 + ±0.07 jitter
-      ≈ ±0.8 to ±1.0 dB typical
+Total ≈ Satellite + Path + Display
+      ≈ 0 + (scintillation, plus rain when it rains) + ±0.07 jitter
 ```
 
 ---

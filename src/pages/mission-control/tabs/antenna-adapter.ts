@@ -1,4 +1,5 @@
 import { AntennaCore, AntennaState } from '@app/equipment/antenna';
+import { azControlValueDeg, MANUAL_ONLY_NOTE } from '@app/equipment/antenna/pointing-control';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
@@ -143,37 +144,44 @@ export class AntennaAdapter {
     }
     this.lastStateString = stateStr;
 
-    // Update azimuth
-    if (state.azimuth !== undefined) {
-      const slider = this.domCache_.get('azSlider') as HTMLInputElement;
-      const display = this.domCache_.get('azValue');
+    // The az/el sliders show the command, so they stay where the hand put them while the dish drives there
+    const azSlider = this.domCache_.get('azSlider') as HTMLInputElement | null;
+    const elSlider = this.domCache_.get('elSlider') as HTMLInputElement | null;
+    for (const slider of [azSlider, elSlider]) {
       if (slider) {
-        slider.value = state.azimuth.toString();
+        slider.disabled = !this.antenna.canPointManually;
+        slider.title = slider.disabled ? MANUAL_ONLY_NOTE : '';
       }
+    }
+    if (azSlider && state.targetAzimuth !== undefined) {
+      azSlider.value = azControlValueDeg(this.antenna.config, state.targetAzimuth, parseFloat(azSlider.value)).toString();
+    }
+    if (elSlider && state.targetElevation !== undefined) {
+      elSlider.value = state.targetElevation.toString();
+    }
+
+    // The readouts show where the dish is
+    if (state.azimuth !== undefined) {
+      const display = this.domCache_.get('azValue');
       if (display) {
         display.textContent = `${wrapAzimuthDeg(state.azimuth).toFixed(1)}°`;
       }
     }
 
-    // Update elevation
     if (state.elevation !== undefined) {
-      const slider = this.domCache_.get('elSlider') as HTMLInputElement;
       const display = this.domCache_.get('elValue');
-      if (slider) {
-        slider.value = state.elevation.toString();
-      }
       if (display) {
         display.textContent = `${state.elevation.toFixed(1)}°`;
       }
     }
 
-    // Update polarization
+    // The polarization slider shows the command too, and its readout where the feed is
+    const polSlider = this.domCache_.get('polSlider') as HTMLInputElement | null;
+    if (polSlider && state.targetPolarization !== undefined) {
+      polSlider.value = state.targetPolarization.toString();
+    }
     if (state.polarization !== undefined) {
-      const slider = this.domCache_.get('polSlider') as HTMLInputElement;
       const display = this.domCache_.get('polValue');
-      if (slider) {
-        slider.value = state.polarization.toString();
-      }
       if (display) {
         display.textContent = `${state.polarization.toFixed(1)}°`;
       }

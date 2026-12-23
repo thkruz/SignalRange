@@ -6,6 +6,8 @@
 import { Satellite, type TransponderConfig } from '@app/equipment/satellite/satellite';
 import { fluxToIsoPowerDbm, outputBackoffDb } from '@app/equipment/satellite/transponder-model';
 import { SignalOrigin } from '@app/signal-origin';
+import { gasAttenuationDb } from '@app/simulation/gas-loss';
+import { geoLookAngles } from '@app/simulation/geo-geometry';
 import { SimClock } from '@app/simulation/sim-clock';
 import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency, RfSignal } from '@app/types';
 import type { Degrees } from 'ootk';
@@ -34,13 +36,14 @@ const carrier = (over: Partial<RfSignal> = {}): RfSignal => ({
 /** The isotropic input that sits `iboDb` under single-carrier saturation */
 const isoAt = (iboDb: number): dBm => (fluxToIsoPowerDbm(SFD, UPLINK_HZ) - iboDb) as dBm;
 
-function makeSat(external: RfSignal[] = [], physics: TransponderConfig['physics'] = {}): Satellite {
+function makeSat(external: RfSignal[] = [], physics: TransponderConfig['physics'] = {}, lookAnglesFrom?: { latitude: number; longitude: number }): Satellite {
   const sat = new Satellite('TEST', 1, external, [], {
     az: 180 as Degrees,
     el: 40 as Degrees,
     rotation: 0 as Degrees,
+    lookAnglesFrom,
     frequencyOffset: 2.225e9 as Hertz,
-    degradationConfig: { powerVariation: false, randomDropout: false },
+    degradationConfig: { randomDropout: false },
     transponderConfigs: [
       {
         id: 'TP-1',
@@ -165,28 +168,60 @@ describe('transponder relay (phase 19.3)', () => {
     expect(point?.carriers[0].upstreamCn0DbHz).toBeLessThan(point?.carriers[0].cn0UpDbHz as number);
   });
 
-  it('the downlink fade is slow and shallow by default: about 0.3 dB, tens of seconds per swing (Phase 30 D10)', () => {
-    const steady = makeSat();
-    const fading = makeSat();
-    fading.configureDegradation({ powerVariation: true });
+  it('the relayed carrier leaves the satellite at a steady power: fading belongs to the path', () => {
+    const sat = makeSat();
     const powers: number[] = [];
-    let clear = 0;
-    // Ten minutes of run time, read once a second like the modem panel
-    for (let s = 0; s < 600; s++) {
-      for (const sat of [steady, fading]) {
-        sat.rxSignal = [carrier({ power: isoAt(3) })];
-        sat.update();
-      }
-      clear = relayed(steady)[0].power;
-      powers.push(relayed(fading)[0].power - clear);
+    for (let s = 0; s < 60; s++) {
+      sat.rxSignal = [carrier({ power: isoAt(3) })];
+      sat.update();
+      powers.push(relayed(sat)[0].power);
       SimClock.advanceRun(1000);
     }
-    const deviation = Math.max(...powers.map(Math.abs));
-    const maxStep = Math.max(...powers.slice(1).map((p, i) => Math.abs(p - powers[i])));
-    expect(deviation).toBeGreaterThan(0.02);
-    expect(deviation).toBeLessThanOrEqual(Satellite.DEFAULT_POWER_VARIATION_RANGE_DB + 1e-6);
-    // A 1 dB lock hysteresis band is never crossed by one second of fading
-    expect(maxStep).toBeLessThan(0.06);
+    expect(new Set(powers).size).toBe(1);
+  });
+});
+
+describe('third-party uplink gas loss', () => {
+  const REFERENCE = { latitude: 40, longitude: -75 };
+  const EMITTER = { latitude: 60, longitude: -110 };
+  const eirpDbm = makeSat().uplinkEquivalentEirpDbm(carrier({ power: isoAt(20) }), 'H')!;
+
+  const relayedPower = (over: Partial<RfSignal>, lookAnglesFrom?: typeof REFERENCE): number => {
+    const sat = makeSat([carrier({ power: eirpDbm as dBm, ...over })], {}, lookAnglesFrom);
+    sat.update();
+
+    return relayed(sat)[0].power as number;
+  };
+
+  it('charges the loss at the elevation of the emitter, not of the reference station', () => {
+    const sat = makeSat([], {}, REFERENCE);
+    const elevationDeg = geoLookAngles(EMITTER, sat.slotLongitudeDeg!).el;
+    const gasDb = gasAttenuationDb(UPLINK_HZ, elevationDeg);
+
+    expect(sat.elevationFrom(EMITTER)).toBe(elevationDeg);
+    expect(elevationDeg).toBeLessThan(sat.el as number);
+    expect(gasDb).toBeGreaterThan(0);
+    // Same as an emitter with no position and that much less EIRP
+    expect(relayedPower({ emitterSite: EMITTER }, REFERENCE)).toBeCloseTo(relayedPower({ power: (eirpDbm - gasDb) as dBm }, REFERENCE), 9);
+  });
+
+  it('charges free space only when the emitter or the satellite has no known position', () => {
+    expect(relayedPower({}, REFERENCE)).toBeCloseTo(relayedPower({}), 9);
+    expect(relayedPower({ emitterSite: EMITTER })).toBeCloseTo(relayedPower({}), 9);
+  });
+
+  it('charges an emitter below the horizon the loss at 1 degree', () => {
+    const farSide = { latitude: 0, longitude: 105 };
+
+    expect(makeSat([], {}, REFERENCE).elevationFrom(farSide)).toBeLessThan(1);
+    expect(relayedPower({ emitterSite: farSide }, REFERENCE)).toBeCloseTo(relayedPower({ power: (eirpDbm - gasAttenuationDb(UPLINK_HZ, 1)) as dBm }, REFERENCE), 9);
+  });
+
+  it('does not pass the emitter position on to the downlink', () => {
+    const sat = makeSat([carrier({ power: eirpDbm as dBm, emitterSite: EMITTER })], {}, REFERENCE);
+    sat.update();
+
+    expect(relayed(sat)[0].emitterSite).toBeUndefined();
   });
 });
 

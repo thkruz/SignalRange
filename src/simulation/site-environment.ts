@@ -1,6 +1,7 @@
-// The paths into one station: free space, gas and rain, from klgs. SignalRange brings the gas table, the authored rain
-// cell and the rain height. The antennas of a station share one environment.
+// The paths into one station: free space, gas, rain and scintillation, from klgs. SignalRange brings the gas table, the
+// authored rain cell, the rain height and the random streams. The antennas of a station share one environment.
 import { gasAttenuationDb } from '@app/simulation/gas-loss';
+import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { authoredRainCellFactor, PathEnvironment } from '@klgs/rf-environment';
@@ -15,22 +16,28 @@ export interface SiteConditions {
   elevationM?: number;
   /** Surface water vapour, g/m^3; the gas table's global mean when absent */
   surfaceWaterVapourGm3?: number;
+  /** Turns scintillation on and names the station's random stream. Without it the paths do not fade. */
+  stationId?: string;
 }
 
-/** The path environment of one station. Its rain rate is set by the antennas, which hold it in their saved state. */
-export function createSiteEnvironment({ elevationM = 0, surfaceWaterVapourGm3 }: SiteConditions = {}): PathEnvironment {
+/**
+ * The path environment of one station. Its rain rate is set by the antennas, which hold it in their saved state. The
+ * fades are not saved: they last a second or so, and a restored session starts new ones.
+ */
+export function createSiteEnvironment({ elevationM = 0, surfaceWaterVapourGm3, stationId }: SiteConditions = {}): PathEnvironment {
   return new PathEnvironment(
     {
       clock: { runMs: () => SimClock.runMs(), nowMs: () => getSimulatedNowMs() },
-      random: () => {
-        throw new Error('the path environment draws no random numbers');
-      },
+      // Looked up at each draw: a new session replaces the streams
+      random: (name) => Rng.stream(name),
     },
     {
       gasLossDb: (frequencyHz, elevationDeg) => gasAttenuationDb(frequencyHz, elevationDeg, elevationM / 1000, surfaceWaterVapourGm3),
       rainPathFactor: authoredRainCellFactor,
       rainHeightKm: RAIN_HEIGHT_KM,
       minElevationDeg: MIN_ELEVATION_DEG,
+      // The dishes of a station differ, so each names its own in every call
+      ...(stationId === undefined ? {} : { fading: { stationId } }),
     }
   );
 }

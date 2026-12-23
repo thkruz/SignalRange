@@ -3,7 +3,9 @@ import { Degrees } from 'ootk';
 import { vi } from 'vitest';
 import { ANTENNA_CONFIG_KEYS } from '../../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore, AntennaState } from '../../../src/equipment/antenna/antenna-core';
+import { setActivePlant } from '../../../src/physical/plant-bridge';
 import { lossNoiseAtOutputK } from '../../../src/simulation/noise-model';
+import { FIXED_STEP_MS, SimClock } from '../../../src/simulation/sim-clock';
 import { Hertz } from '../../../src/types';
 import { advanceSimTime } from '../../helpers/sim-time';
 
@@ -144,6 +146,14 @@ class TestableAntennaCore extends AntennaCore {
   }
 }
 
+/** Runs the servo for some simulated seconds, a fixed step at a time */
+function drive(antenna: AntennaCore, seconds: number): void {
+  for (let i = 0; i < (seconds * 1000) / FIXED_STEP_MS; i++) {
+    SimClock.step();
+    antenna.update();
+  }
+}
+
 describe('AntennaCore', () => {
   let antenna: TestableAntennaCore;
 
@@ -240,68 +250,212 @@ describe('AntennaCore', () => {
   });
 
   describe('handleAzimuthChange', () => {
-    it('should update azimuth when powered', () => {
-      antenna.state.isPowered = true;
-      antenna.handleAzimuthChange(90);
-
-      expect(antenna.state.azimuth).toBe(90);
+    beforeEach(() => {
+      antenna.placeAt({ azimuth: 80, elevation: 40 });
     });
 
-    it('should not update azimuth when not powered', () => {
-      antenna.state.isPowered = false;
-      antenna.state.azimuth = 0 as Degrees;
-      antenna.handleAzimuthChange(90);
-
-      expect(antenna.state.azimuth).toBe(0);
-    });
-
-    it('should break lock when azimuth changes', () => {
-      antenna.state.isPowered = true;
-      antenna.state.isLocked = true;
-      antenna.handleAzimuthChange(90);
-
-      expect(antenna.state.isLocked).toBe(false);
-    });
-
-    it('should disable auto-track when azimuth changes', () => {
-      antenna.state.isPowered = true;
-      antenna.state.isAutoTrackEnabled = true;
-      antenna.handleAzimuthChange(90);
-
-      expect(antenna.state.isAutoTrackEnabled).toBe(false);
-    });
-
-    it('should keep target in sync in manual mode', () => {
-      antenna.state.isPowered = true;
-      antenna.state.trackingMode = 'manual';
+    it('should command the servo, which drives there at its own rate', () => {
       antenna.handleAzimuthChange(90);
 
       expect(antenna.state.targetAzimuth).toBe(90);
+      expect(antenna.state.azimuth).toBe(80);
+
+      drive(antenna, 1);
+      expect(antenna.state.azimuth).toBeGreaterThan(80);
+      expect(antenna.state.azimuth).toBeLessThan(90);
+
+      drive(antenna, 90);
+      expect(antenna.state.azimuth).toBeCloseTo(90, 2);
+      expect(antenna.state.isSlewing).toBe(false);
+    });
+
+    it('should not move or take a command when not powered', () => {
+      antenna.state.isPowered = false;
+      antenna.handleAzimuthChange(90);
+      drive(antenna, 1);
+
+      expect(antenna.state.targetAzimuth).toBe(80);
+      expect(antenna.state.azimuth).toBe(80);
+    });
+
+    it('should not move or take a command outside MANUAL', () => {
+      antenna.state.trackingMode = 'stow';
+      antenna.handleAzimuthChange(90);
+
+      expect(antenna.state.targetAzimuth).toBe(80);
+      expect(antenna.state.azimuth).toBe(80);
+    });
+
+    it('should break lock and disable auto-track when the command changes', () => {
+      antenna.state.isLocked = true;
+      antenna.state.isAutoTrackEnabled = true;
+      antenna.handleAzimuthChange(90);
+
+      expect(antenna.state.isLocked).toBe(false);
+      expect(antenna.state.isAutoTrackEnabled).toBe(false);
+    });
+
+    it('should compare with the command, not with where the dish is', () => {
+      const notify = vi.spyOn(antenna as any, 'notifyStateChange_');
+      antenna.handleAzimuthChange(90);
+      drive(antenna, 1);
+      notify.mockClear();
+
+      antenna.handleAzimuthChange(90);
+      expect(notify).not.toHaveBeenCalled();
+
+      antenna.handleAzimuthChange(80); // back to where it began, while the dish is still on its way
+      expect(antenna.state.targetAzimuth).toBe(80);
+      expect(notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep the lock when the command does not change', () => {
+      antenna.state.isLocked = true;
+      antenna.handleAzimuthChange(80);
+
+      expect(antenna.state.isLocked).toBe(true);
     });
   });
 
   describe('handleElevationChange', () => {
-    it('should update elevation when powered', () => {
-      antenna.state.isPowered = true;
-      antenna.handleElevationChange(45);
-
-      expect(antenna.state.elevation).toBe(45);
+    beforeEach(() => {
+      antenna.placeAt({ azimuth: 80, elevation: 40 });
     });
 
-    it('should not update elevation when not powered', () => {
+    it('should command the servo, which drives there at its own rate', () => {
+      antenna.handleElevationChange(45);
+
+      expect(antenna.state.targetElevation).toBe(45);
+      expect(antenna.state.elevation).toBe(40);
+
+      drive(antenna, 1);
+      expect(antenna.state.elevation).toBeGreaterThan(40);
+      expect(antenna.state.elevation).toBeLessThan(45);
+
+      drive(antenna, 90);
+      expect(antenna.state.elevation).toBeCloseTo(45, 2);
+      expect(antenna.state.isSlewing).toBe(false);
+    });
+
+    it('should not move or take a command when not powered', () => {
       antenna.state.isPowered = false;
-      antenna.state.elevation = 0 as Degrees;
       antenna.handleElevationChange(45);
+      drive(antenna, 1);
 
-      expect(antenna.state.elevation).toBe(0);
+      expect(antenna.state.targetElevation).toBe(40);
+      expect(antenna.state.elevation).toBe(40);
     });
 
-    it('should break lock when elevation changes', () => {
-      antenna.state.isPowered = true;
+    it('should not move or take a command outside MANUAL', () => {
+      antenna.state.trackingMode = 'stow';
+      antenna.handleElevationChange(45);
+
+      expect(antenna.state.targetElevation).toBe(40);
+      expect(antenna.state.elevation).toBe(40);
+    });
+
+    it('should break lock and disable auto-track when the command changes', () => {
       antenna.state.isLocked = true;
+      antenna.state.isAutoTrackEnabled = true;
       antenna.handleElevationChange(45);
 
       expect(antenna.state.isLocked).toBe(false);
+      expect(antenna.state.isAutoTrackEnabled).toBe(false);
+    });
+
+    it('should compare with the command, not with where the dish is', () => {
+      const notify = vi.spyOn(antenna as any, 'notifyStateChange_');
+      antenna.handleElevationChange(45);
+      drive(antenna, 1);
+      notify.mockClear();
+
+      antenna.handleElevationChange(45);
+      expect(notify).not.toHaveBeenCalled();
+
+      antenna.handleElevationChange(40); // back to where it began, while the dish is still on its way
+      expect(antenna.state.targetElevation).toBe(40);
+      expect(notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep the lock when the command does not change', () => {
+      antenna.state.isLocked = true;
+      antenna.handleElevationChange(40);
+
+      expect(antenna.state.isLocked).toBe(true);
+    });
+  });
+
+  describe('travel fault from a hand command', () => {
+    it('should raise the fault, tell the panel and leave the dish where it is; the next good command clears it', () => {
+      antenna.placeAt({ azimuth: 80, elevation: 40 });
+      const notify = vi.spyOn(antenna as any, 'notifyStateChange_');
+      antenna.handleElevationChange(2); // the 9 m travels 5 to 90 degrees
+
+      expect(antenna.state.hasFault).toBe(true);
+      expect(antenna.state.targetElevation).toBe(40);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect((antenna as any).panelAlarms_()[0]).toEqual({ severity: 'error', message: antenna.state.faultMessage });
+      expect(antenna.state.faultMessage).toContain('Elevation 2.0°');
+
+      antenna.handleElevationChange(40);
+      expect(antenna.state.hasFault).toBe(false);
+      expect(antenna.state.faultMessage).toBeNull();
+    });
+  });
+
+  describe('placeAt', () => {
+    it('should put the dish there at once, at rest', () => {
+      antenna.handleAzimuthChange(20);
+      drive(antenna, 1);
+      antenna.placeAt({ azimuth: 100, elevation: 45 });
+
+      expect(antenna.state).toMatchObject({ azimuth: 100, elevation: 45, targetAzimuth: 100, targetElevation: 45, isSlewing: false });
+      drive(antenna, 1);
+      expect(antenna.state).toMatchObject({ azimuth: 100, elevation: 45 });
+    });
+
+    it('should stop at the end of the travel', () => {
+      antenna.placeAt({ elevation: 0 });
+      expect(antenna.state.elevation).toBe(5);
+    });
+  });
+
+  describe('restored pointing', () => {
+    it('should drive on to the saved command when the dish was saved on its way', () => {
+      antenna.sync({ trackingMode: 'manual', azimuth: 100 as Degrees, elevation: 45 as Degrees, targetAzimuth: 105 as Degrees, targetElevation: 45 as Degrees });
+      expect(antenna.state).toMatchObject({ azimuth: 100, targetAzimuth: 105 });
+
+      drive(antenna, 60);
+      expect(antenna.state.azimuth).toBeCloseTo(105, 2);
+    });
+
+    it('should finish the startup of a control unit that was saved while starting', () => {
+      antenna.sync({ isPowered: true, isOperational: false });
+      expect(antenna.canPointManually).toBe(false);
+
+      drive(antenna, 3.2);
+      expect(antenna.canPointManually).toBe(true);
+    });
+  });
+
+  describe('plant supply', () => {
+    afterEach(() => setActivePlant(null));
+
+    it('should start the control unit again for 3 s after the supply returns', () => {
+      let hasSupply = true;
+      setActivePlant({ engineMap: { antenna: 'dish' }, isPartPowered: () => hasSupply, preLnaLossDb: () => 0, postLnaLossDb: () => 0 } as never);
+      drive(antenna, 1);
+      expect(antenna.canPointManually).toBe(true);
+
+      hasSupply = false;
+      drive(antenna, 1);
+      expect(antenna.canPointManually).toBe(false);
+
+      hasSupply = true;
+      drive(antenna, 2);
+      expect(antenna.canPointManually).toBe(false);
+      drive(antenna, 1.5);
+      expect(antenna.canPointManually).toBe(true);
     });
   });
 
@@ -310,7 +464,9 @@ describe('AntennaCore', () => {
       antenna.state.isPowered = true;
       antenna.handlePolarizationChange(30);
 
-      expect(antenna.state.polarization).toBe(30);
+      // The feed turns there: it is not there at once
+      expect(antenna.state.targetPolarization).toBe(30);
+      expect(antenna.state.polarization).toBe(0);
     });
 
     it('should not update polarization when not powered', () => {
@@ -538,19 +694,24 @@ describe('AntennaCore', () => {
       antenna.state.isPowered = true;
       antenna.state.isOperational = true;
       antenna.state.trackingMode = 'manual';
-      antenna.state.azimuth = 100 as Degrees;
+      antenna.placeAt({ azimuth: 100 });
     });
 
-    it('should adjust azimuth by delta', () => {
-      antenna.adjustAzimuth(10);
+    it('should adjust the commanded azimuth by delta, and steps add up while the dish drives', () => {
+      antenna.adjustAzimuth(4);
+      antenna.adjustAzimuth(6);
 
-      expect(antenna.state.azimuth).toBe(110);
+      expect(antenna.state.targetAzimuth).toBe(110);
+      expect(antenna.state.azimuth).toBe(100);
+      drive(antenna, 90);
+      expect(antenna.state.azimuth).toBeCloseTo(110, 2);
     });
 
     it('should not adjust when not powered', () => {
       antenna.state.isPowered = false;
       antenna.adjustAzimuth(10);
 
+      expect(antenna.state.targetAzimuth).toBe(100);
       expect(antenna.state.azimuth).toBe(100);
     });
 
@@ -558,6 +719,7 @@ describe('AntennaCore', () => {
       antenna.state.isOperational = false;
       antenna.adjustAzimuth(10);
 
+      expect(antenna.state.targetAzimuth).toBe(100);
       expect(antenna.state.azimuth).toBe(100);
     });
 
@@ -565,6 +727,7 @@ describe('AntennaCore', () => {
       antenna.state.trackingMode = 'program-track';
       antenna.adjustAzimuth(10);
 
+      expect(antenna.state.targetAzimuth).toBe(100);
       expect(antenna.state.azimuth).toBe(100);
     });
   });
@@ -574,27 +737,32 @@ describe('AntennaCore', () => {
       antenna.state.isPowered = true;
       antenna.state.isOperational = true;
       antenna.state.trackingMode = 'manual';
-      antenna.state.elevation = 45 as Degrees;
+      antenna.placeAt({ elevation: 45 });
     });
 
     it('should adjust elevation by delta', () => {
       antenna.adjustElevation(5);
 
-      expect(antenna.state.elevation).toBe(50);
+      expect(antenna.state.targetElevation).toBe(50);
+      expect(antenna.state.elevation).toBe(45);
+      drive(antenna, 60);
+      expect(antenna.state.elevation).toBeCloseTo(50, 2);
     });
 
     it('should clamp elevation to maximum 90', () => {
-      antenna.state.elevation = 85 as Degrees;
+      antenna.placeAt({ elevation: 85 });
       antenna.adjustElevation(10);
 
-      expect(antenna.state.elevation).toBe(90);
+      expect(antenna.state.targetElevation).toBe(90);
+      expect(antenna.state.hasFault).toBe(false);
     });
 
-    it('should clamp elevation to minimum 0', () => {
-      antenna.state.elevation = 5 as Degrees;
+    it('should clamp elevation to the low end of the travel', () => {
+      antenna.placeAt({ elevation: 10 });
       antenna.adjustElevation(-10);
 
-      expect(antenna.state.elevation).toBe(0);
+      expect(antenna.state.targetElevation).toBe(5);
+      expect(antenna.state.hasFault).toBe(false);
     });
   });
 
@@ -608,21 +776,22 @@ describe('AntennaCore', () => {
     it('should adjust polarization by delta', () => {
       antenna.adjustPolarization(15);
 
-      expect(antenna.state.polarization).toBe(15);
+      expect(antenna.state.targetPolarization).toBe(15);
+      expect(antenna.state.polarization).toBe(0);
     });
 
     it('should clamp polarization to maximum 90', () => {
-      antenna.state.polarization = 85 as Degrees;
+      antenna.state.targetPolarization = 85 as Degrees;
       antenna.adjustPolarization(10);
 
-      expect(antenna.state.polarization).toBe(90);
+      expect(antenna.state.targetPolarization).toBe(90);
     });
 
     it('should clamp polarization to minimum -90', () => {
-      antenna.state.polarization = -85 as Degrees;
+      antenna.state.targetPolarization = -85 as Degrees;
       antenna.adjustPolarization(-10);
 
-      expect(antenna.state.polarization).toBe(-90);
+      expect(antenna.state.targetPolarization).toBe(-90);
     });
   });
 
@@ -1711,6 +1880,18 @@ describe('AntennaCore', () => {
 
       expect(tempLow).toBeGreaterThan(tempHigh);
     });
+
+    it('should count more ground at low elevation, where the dish points and at another elevation alike', () => {
+      const groundK = (el: number) => {
+        const noise = antenna.systemNoise(4e9, el, false);
+        return noise.antennaK - noise.skyK;
+      };
+      expect(groundK(5)).toBeGreaterThan(groundK(20) + 2);
+      expect(groundK(20)).toBeGreaterThan(groundK(60));
+
+      antenna.placeAt({ elevation: 5 });
+      expect(antenna.systemNoise(4e9).antennaK).toBeCloseTo(antenna.systemNoise(4e9, 5).antennaK, 6);
+    });
   });
 
   describe('currentDePointing_deg_', () => {
@@ -1892,6 +2073,40 @@ describe('AntennaCore', () => {
       expect(antenna.state.beaconCN).toBeCloseTo(12, 5);
     });
 
+    describe('interference in the tracking bandwidth', () => {
+      const beaconIfHz = 5150e6 - 3_948_000_000;
+
+      /** Beacon C/N, dB, with a -108 dBm CW-like beacon over a -120 dBm noise floor in 1 kHz */
+      const beaconCnWith = (others: { frequency: number; power: number; bandwidth: number }[]): number | null => {
+        antenna.state.isPowered = true;
+        antenna.state.isOperational = true;
+        antenna.state.beaconFrequencyHz = 3_948_000_000;
+        antenna.state.beaconSearchBwHz = 500_000;
+        antenna.state.beaconTrackingBwHz = 1_000;
+        (antenna as any).rfFrontEnd_ = {
+          lnbModule: { isLivePowered: true, state: { loFrequency: 5150, isPowered: true } },
+          agcModule: { outputSignals: [{ frequency: beaconIfHz, power: -108, bandwidth: 10 }, ...others] },
+          couplerModule: { signalPathManager: { getNoiseFloorAt: () => ({ noiseFloorNoGain: -120, shouldApplyGain: false }), getTotalRxGain: () => 0 } },
+        };
+
+        return antenna.measureBeaconMetrics().cn;
+      };
+
+      it('adds the in-band share of a wide carrier to the noise once', () => {
+        // -80 dBm over 10 MHz, centered 2 MHz off: -80 - 40 = -120 dBm in 1 kHz, the same as the noise
+        expect(beaconCnWith([{ frequency: beaconIfHz + 2e6, power: -80, bandwidth: 10e6 }])).toBeCloseTo(12 - 10 * Math.log10(2), 5);
+      });
+
+      it('ignores a carrier outside the tracking bandwidth', () => {
+        expect(beaconCnWith([{ frequency: beaconIfHz + 20e6, power: -60, bandwidth: 10e6 }])).toBeCloseTo(12, 5);
+      });
+
+      it('takes the strongest carrier as the beacon and counts the weaker one, not itself', () => {
+        // -120 dBm CW inside 1 kHz equals the noise
+        expect(beaconCnWith([{ frequency: beaconIfHz + 100, power: -120, bandwidth: 0 }])).toBeCloseTo(12 - 10 * Math.log10(2), 5);
+      });
+    });
+
     it('should not change metrics when no RF front-end attached', () => {
       antenna.state.isPowered = true;
       antenna.state.isOperational = true;
@@ -2002,23 +2217,27 @@ describe('AntennaCore', () => {
       antenna.state.isPowered = true;
       antenna.state.isOperational = true;
       antenna.state.trackingMode = 'manual';
-      antenna.state.azimuth = 180 as Degrees;
+      antenna.placeAt({ azimuth: 180 });
     });
 
     it('should adjust azimuth by negative delta', () => {
       antenna.adjustAzimuth(-30);
-      expect(antenna.state.azimuth).toBe(150);
+      expect(antenna.state.targetAzimuth).toBe(150);
+      drive(antenna, 1);
+      expect(antenna.state.azimuth).toBeLessThan(180);
     });
 
     it('should not adjust when in program-track mode', () => {
       antenna.state.trackingMode = 'program-track';
       antenna.adjustAzimuth(30);
+      expect(antenna.state.targetAzimuth).toBe(180);
       expect(antenna.state.azimuth).toBe(180);
     });
 
     it('should not adjust when in stow mode', () => {
       antenna.state.trackingMode = 'stow';
       antenna.adjustAzimuth(30);
+      expect(antenna.state.targetAzimuth).toBe(180);
       expect(antenna.state.azimuth).toBe(180);
     });
   });
@@ -2028,18 +2247,20 @@ describe('AntennaCore', () => {
       antenna.state.isPowered = true;
       antenna.state.isOperational = true;
       antenna.state.trackingMode = 'manual';
-      antenna.state.elevation = 45 as Degrees;
+      antenna.placeAt({ elevation: 45 });
     });
 
     it('should not adjust when in program-track mode', () => {
       antenna.state.trackingMode = 'program-track';
       antenna.adjustElevation(10);
+      expect(antenna.state.targetElevation).toBe(45);
       expect(antenna.state.elevation).toBe(45);
     });
 
     it('should not adjust when in maintenance mode', () => {
       antenna.state.trackingMode = 'maintenance';
       antenna.adjustElevation(10);
+      expect(antenna.state.targetElevation).toBe(45);
       expect(antenna.state.elevation).toBe(45);
     });
   });
@@ -2149,29 +2370,16 @@ describe('AntennaCore', () => {
     });
   });
 
-  describe('handleElevationChange in manual mode', () => {
-    it('should sync target elevation in manual mode', () => {
-      antenna.state.isPowered = true;
-      antenna.state.trackingMode = 'manual';
-      antenna.state.elevation = 30 as Degrees;
-      antenna.state.targetElevation = 30 as Degrees;
-
-      antenna.handleElevationChange(45);
-
-      expect(antenna.state.elevation).toBe(45);
-      expect(antenna.state.targetElevation).toBe(45);
-    });
-
-    it('should not sync target in non-manual mode', () => {
-      antenna.state.isPowered = true;
+  describe('handleElevationChange by mode', () => {
+    it('should leave the target of another mode alone', () => {
       antenna.state.trackingMode = 'program-track';
       antenna.state.elevation = 30 as Degrees;
       antenna.state.targetElevation = 60 as Degrees;
 
       antenna.handleElevationChange(45);
 
-      expect(antenna.state.elevation).toBe(45);
-      expect(antenna.state.targetElevation).toBe(60); // Unchanged
+      expect(antenna.state.elevation).toBe(30);
+      expect(antenna.state.targetElevation).toBe(60);
     });
   });
 
@@ -2211,31 +2419,6 @@ describe('AntennaCore', () => {
       expect(antenna.state.isLocked).toBe(false);
 
       vi.useRealTimers();
-    });
-  });
-
-  describe('handleAzimuthChange in manual mode', () => {
-    it('should sync target azimuth in manual mode', () => {
-      antenna.state.isPowered = true;
-      antenna.state.trackingMode = 'manual';
-      antenna.state.azimuth = 100 as Degrees;
-      antenna.state.targetAzimuth = 100 as Degrees;
-
-      antenna.handleAzimuthChange(150);
-
-      expect(antenna.state.azimuth).toBe(150);
-      expect(antenna.state.targetAzimuth).toBe(150);
-    });
-
-    it('should not update if value unchanged', () => {
-      antenna.state.isPowered = true;
-      antenna.state.isLocked = true;
-      antenna.state.azimuth = 100 as Degrees;
-
-      antenna.handleAzimuthChange(100);
-
-      // isLocked should remain true because value didn't change
-      expect(antenna.state.isLocked).toBe(true);
     });
   });
 
@@ -2398,7 +2581,8 @@ describe('AntennaCore', () => {
 
       antenna.applyChanges();
 
-      expect(antenna.state.targetAzimuth).toBe(200);
+      // 200 degrees the short way round from 0: a continuous mount has no cable wrap
+      expect(antenna.state.targetAzimuth).toBe(-160);
       expect(antenna.state.targetElevation).toBe(50);
       expect(antenna.state.targetPolarization).toBe(25);
       expect(antenna.state.beaconFrequencyHz).toBe(4100000000);

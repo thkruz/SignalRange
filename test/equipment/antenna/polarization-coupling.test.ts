@@ -56,11 +56,11 @@ const LEAK_RX = 10 ** (-XPD_DB / 10) + 10 ** (-ISO_DB / 10);
 const LEAK_SAT = 10 ** (-30 / 10); // satellite port XPD (DEV-POL-01)
 
 /** Power through the site's path environment, the production antenna (receive_) and OMT (update) for a downlink carrier */
-function receive(skew: number, feed: number, label: 'H' | 'V'): number {
+function receive(skew: number, feed: number, label: 'H' | 'V', kind: PathSource['kind'] = 'space'): number {
   const antenna = new HeadlessAntenna(ANTENNA_CONFIG_KEYS.KU_BAND_2M4_ANTESTAR, { azimuth: 180, elevation: 30, polarization: feed } as never, 1, 1);
   const signal = { signalId: 'd', frequency: 11.7e9, power: 0, polarization: label, rotation: skew, bandwidth: 1e6 } as unknown as RfSignal;
   const path = antenna as unknown as { pathArrivals_: (sources: PathSource[]) => PathArrival[]; receive_: (arrival: PathArrival) => RfSignal };
-  const [arrival] = path.pathArrivals_([{ id: 'd', kind: 'space', direction: { azDeg: 180, elDeg: 30 }, rangeKm: 38_000, dopplerFactor: 1, carriers: [signal] }]);
+  const [arrival] = path.pathArrivals_([{ id: 'd', kind, direction: { azDeg: 180, elDeg: 30 }, rangeKm: 38_000, dopplerFactor: 1, carriers: [signal] }]);
   const atAntenna = path.receive_(arrival);
 
   document.body.innerHTML = '<div id="test-root"></div>';
@@ -110,6 +110,18 @@ describe('receive polarization coupling from angles', () => {
   });
 });
 
+describe('ground emitter polarization coupling from angles', () => {
+  // The emitter's H is horizontal (0) and its V is at 90; the receive port is at feed + 90
+  const REF_SURFACE_DBM = receive(0, 0, 'V', 'surface');
+
+  for (const feed of [0, 20, 45, 90]) {
+    it(`feed ${feed}: H and V emitters are each coupled once`, () => {
+      expect(receive(0, feed, 'V', 'surface') - REF_SURFACE_DBM).toBeCloseTo(couplingDb(90, feed + 90, LEAK_RX), 1);
+      expect(receive(0, feed, 'H', 'surface') - REF_SURFACE_DBM).toBeCloseTo(couplingDb(0, feed + 90, LEAK_RX), 1);
+    });
+  }
+});
+
 describe('uplink polarization coupling at the satellite', () => {
   const UPLINK_HZ = 14.25e9;
   const carrier = (rotation: number, polarization: 'H' | 'V' = 'H'): RfSignal => ({
@@ -138,7 +150,7 @@ describe('uplink polarization coupling at the satellite', () => {
       el: 40 as never,
       rotation: skew as never,
       frequencyOffset: 2.225e9 as Hertz,
-      degradationConfig: { powerVariation: false, randomDropout: false },
+      degradationConfig: { randomDropout: false },
       transponderConfigs: (['H', 'V'] as const).map((polarization) => ({
         id: `TP-${polarization}`,
         uplinkCenterFrequency: UPLINK_HZ as RfFrequency,

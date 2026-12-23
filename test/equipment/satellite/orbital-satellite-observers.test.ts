@@ -83,6 +83,15 @@ describe('OrbitalSatellite per-station geometry', () => {
     expect(view.el).toBeGreaterThan(70);
   });
 
+  it('gives the elevation a ground emitter sees, from that emitter', () => {
+    simNowMs = START_MS + 846_000;
+    propagate(sat);
+
+    const site = { latitude: SHETLAND.lat as number, longitude: SHETLAND.lon as number };
+    expect(sat.elevationFrom(site)).toBeCloseTo(sat.geometryFor(SHETLAND).el as number, 1);
+    expect(sat.elevationFrom({ latitude: -site.latitude, longitude: site.longitude + 180 })).toBeLessThan(0);
+  });
+
   it('keeps the canonical (Galway) telemetry unchanged and different from Shetland', () => {
     simNowMs = START_MS + 846_000; // Shetland max elevation (72.8 deg); Galway is on the way down
     propagate(sat);

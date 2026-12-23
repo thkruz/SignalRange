@@ -265,7 +265,7 @@ export const natsEuScenario2Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "Everything in front of the first amplifier (the LNA) adds noise: the sky the beam looks through, the atmosphere at that elevation, and the feed and OMT, the part that separates transmit from receive. Tsys is the sum of those, referenced to the LNA input. That's why the same LNB gives a different Tsys at a different elevation, and why the GPSDO and the survey rounding don't belong in the sum.",
+              "Everything in front of the first amplifier (the LNA) adds noise: the sky the beam looks through, the atmosphere at that elevation, the warm ground its sidelobes pick up, and the feed and OMT, the part that separates transmit from receive. Tsys is the sum of those, referenced to the LNA input. That's why the same LNB gives a different Tsys at a different elevation, and why the GPSDO and the survey rounding don't belong in the sum.",
             pointPenalty: 5,
           },
           mustMaintain: false,

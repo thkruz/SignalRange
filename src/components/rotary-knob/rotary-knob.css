@@ -98,3 +98,11 @@
   text-align: center;
   box-shadow: 0 1px 2px #0002;
 }
+.rotary-knob--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rotary-knob--disabled .knob-body {
+  cursor: not-allowed;
+}

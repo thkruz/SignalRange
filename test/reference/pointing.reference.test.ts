@@ -267,8 +267,17 @@ describe('step-track hill-climb on the measured beacon', () => {
       worst = Math.max(worst, lossToSat());
     });
     expect(worst).toBeLessThan(0.6);
-    expect(lossToSat()).toBeLessThan(0.3);
-    void antenna;
+    // Mean over a minute: each dither step off the peak costs up to about 0.3 dB for a moment, by design
+    let sum = 0;
+    let samples = 0;
+    fly(60_000, () => {
+      const loss = lossToSat();
+      worst = Math.max(worst, loss);
+      sum += loss;
+      samples++;
+    });
+    expect(sum / samples).toBeLessThan(0.3);
+    expect(worst).toBeLessThan(0.6);
   });
 });
 

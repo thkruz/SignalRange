@@ -44,7 +44,7 @@ import {
   usableBeaconCn,
 } from '@klgs/equipment';
 import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb } from '@klgs/rf-environment';
-import { dishMainLobeGainDbi, downconvertIfFrequencyHz, eirpDbw, gOverTDbPerK, powerRatioToDb } from '@rftk';
+import { dbToPowerRatio, dishMainLobeGainDbi, downconvertIfFrequencyHz, eirpDbw, gOverTDbPerK, interferencePowerInBandW, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
@@ -255,7 +255,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * without it the antenna simply hears no ground emitters, as before.
    */
   protected stationLocation_: { latitude: number; longitude: number; elevationM: number; surfaceWaterVapourGm3?: number } | null = null;
-  /** Free space, gas and rain on the paths into this site, shared by the station's antennas. Use `siteEnvironment_` for rain. */
+  /** Free space, gas, rain and scintillation on the paths into this site, shared by the station's antennas. Use `siteEnvironment_` for rain. */
   private environment_: PathEnvironment = createSiteEnvironment();
   /** Same location as an orbital observer; null until the station attaches */
   protected stationObserver_: OrbitalObserver | null = null;
@@ -576,11 +576,16 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   sync(data: Partial<AntennaState>): void {
-    // A restored or synced pointing that moved the dish is where it really is: no load snap
+    // A restored or synced pointing that moved the dish is where it really is: at rest there, with no load snap. The
+    // data's own target and lock go on top, so a dish saved on its way drives on.
     if ((data.azimuth !== undefined && data.azimuth !== this.state.azimuth) || (data.elevation !== undefined && data.elevation !== this.state.elevation)) {
-      this.pedestal_.cancelSnap();
+      this.pedestal_.placeAt({ azDeg: data.azimuth, elDeg: data.elevation });
     }
     this.state = { ...this.state, ...data };
+    // Saved while the control unit was starting up: start it again, the delay is not in the save
+    if (this.state.isPowered && !this.state.isOperational) {
+      this.pedestal_.setPower(true);
+    }
     this.updateSignals_();
     this.computeRfMetrics_();
     this.notifyStateChange_();
@@ -607,20 +612,50 @@ export abstract class AntennaCore extends BaseEquipment {
     this.notifyStateChange_();
   }
 
-  handleAzimuthChange(value: number): void {
-    if (!this.isLivePowered || value === this.state.azimuth) {
-      return;
-    }
-    this.pedestal_.setAzimuth(value);
+  /**
+   * Puts the dish at a position at once, at rest and inside its travel. For a setup, a scenario start or a test: no
+   * player control may call it. The controls command the servo.
+   */
+  placeAt(position: { azimuth?: number; elevation?: number }): void {
+    this.pedestal_.placeAt({ azDeg: position.azimuth, elDeg: position.elevation });
+    this.updateSignals_();
+    this.computeRfMetrics_();
     this.notifyStateChange_();
+    this.syncDomWithState();
   }
 
-  handleElevationChange(value: number): void {
-    if (!this.isLivePowered || value === this.state.elevation) {
+  /** The pedestal takes a position from the operator: powered, started up and in MANUAL */
+  get canPointManually(): boolean {
+    return this.isLivePowered && this.state.isOperational && this.state.trackingMode === 'manual';
+  }
+
+  /** The azimuth control: commands the servo, which drives there. Only in MANUAL. */
+  handleAzimuthChange(value: number): void {
+    // Against the command, not the dish: the dish may still be on its way
+    if (!Number.isFinite(value) || (value === this.state.targetAzimuth && !this.state.hasFault)) {
       return;
     }
-    this.pedestal_.setElevation(value);
-    this.notifyStateChange_();
+    this.commandPointing_(() => this.pedestal_.setAzimuth(value));
+  }
+
+  /** The elevation control: commands the servo, which drives there. Only in MANUAL. */
+  handleElevationChange(value: number): void {
+    if (!Number.isFinite(value) || (value === this.state.targetElevation && !this.state.hasFault)) {
+      return;
+    }
+    this.commandPointing_(() => this.pedestal_.setElevation(value));
+  }
+
+  /** Runs a hand command and reports it when it changed what the servo was told, or raised or cleared a travel fault */
+  private commandPointing_(command: () => void): void {
+    if (!this.canPointManually) {
+      return;
+    }
+    const { targetAzimuth, targetElevation, faultMessage } = this.state;
+    command();
+    if (this.state.targetAzimuth !== targetAzimuth || this.state.targetElevation !== targetElevation || this.state.faultMessage !== faultMessage) {
+      this.notifyStateChange_();
+    }
   }
 
   handleLoopbackToggle(isSwitchUp: boolean): void {
@@ -818,7 +853,7 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   /**
-   * Measure current beacon power and C/N ratio
+   * Measure current beacon power and C/(N+I) in the tracking bandwidth
    * Filters received signals to find beacon within configured frequency range
    * @returns Object with power (dBm) and cn (dB), both null if no signal
    */
@@ -842,7 +877,8 @@ export abstract class AntennaCore extends BaseEquipment {
     const searchBw = this.state.beaconSearchBwHz;
 
     // Find signals within beacon search bandwidth (use AGC output for consistency with spectrum analyzer)
-    const beaconSignals = this.rfFrontEnd_.agcModule.outputSignals.filter((sig) => {
+    const { outputSignals } = this.rfFrontEnd_.agcModule;
+    const beaconSignals = outputSignals.filter((sig) => {
       const freqDiff = Math.abs((sig.frequency as number) - beaconFreq);
       return freqDiff <= searchBw / 2;
     });
@@ -851,8 +887,9 @@ export abstract class AntennaCore extends BaseEquipment {
       return { power: null, cn: null };
     }
 
-    // Get strongest signal power in beacon range (includes full RX chain gain)
-    const strongestPower = beaconSignals.reduce((max, sig) => Math.max(max, sig.power as number), -Infinity);
+    // Get strongest signal in beacon range (its power includes full RX chain gain)
+    const beacon = beaconSignals.reduce((a, b) => (b.power > a.power ? b : a));
+    const strongestPower = beacon.power as number;
 
     if (strongestPower === -Infinity) {
       return { power: null, cn: null };
@@ -865,9 +902,22 @@ export abstract class AntennaCore extends BaseEquipment {
     // Apply gain to noise floor to match signal reference frame
     const noiseFloor = shouldApplyGain ? noiseFloorNoGain + this.rfFrontEnd_.couplerModule.signalPathManager.getTotalRxGain() : noiseFloorNoGain;
 
-    // C/N = Signal Power - Noise Floor (both with full RX chain gain applied).
+    // Every other carrier's power inside the tracking bandwidth adds to the noise, once
+    const trackingBand = { centerHz: beacon.frequency, bandwidthHz: trackingBw };
+    let interferenceMw = 0;
+    for (const sig of outputSignals) {
+      if (sig === beacon || !(sig.bandwidth >= 0)) continue;
+      interferenceMw += interferencePowerInBandW({
+        interfererPowerW: dbToPowerRatio(sig.power),
+        interferer: { centerHz: sig.frequency, bandwidthHz: sig.bandwidth },
+        receiver: trackingBand,
+      });
+    }
+    const noiseAndInterference = interferenceMw > 0 ? powerRatioToDb(dbToPowerRatio(noiseFloor) + interferenceMw) : noiseFloor;
+
+    // C/(N+I) (all with full RX chain gain applied).
     // An unpowered LNB or a carrier far under the floor is no beacon at all.
-    const cn = usableBeaconCn(strongestPower - noiseFloor, this.rfFrontEnd_.lnbModule.isLivePowered);
+    const cn = usableBeaconCn(strongestPower - noiseAndInterference, this.rfFrontEnd_.lnbModule.isLivePowered);
     if (cn === null) {
       return { power: null, cn: null };
     }
@@ -979,27 +1029,19 @@ export abstract class AntennaCore extends BaseEquipment {
   // ========================================================================
 
   /**
-   * Adjust azimuth by delta degrees
+   * Move the commanded azimuth by delta degrees; the servo drives there
    * Used by fine adjustment buttons (+/- 0.01, 1, 10 degrees)
    */
   adjustAzimuth(delta: number): void {
-    const before = this.state.azimuth;
-    this.pedestal_.adjustAzimuth(delta);
-    if (this.state.azimuth !== before) {
-      this.notifyStateChange_();
-    }
+    this.commandPointing_(() => this.pedestal_.adjustAzimuth(delta));
   }
 
   /**
-   * Adjust elevation by delta degrees
+   * Move the commanded elevation by delta degrees; the servo drives there
    * Used by fine adjustment buttons (+/- 0.01, 1, 10 degrees)
    */
   adjustElevation(delta: number): void {
-    const before = this.state.elevation;
-    this.pedestal_.adjustElevation(delta);
-    if (this.state.elevation !== before) {
-      this.notifyStateChange_();
-    }
+    this.commandPointing_(() => this.pedestal_.adjustElevation(delta));
   }
 
   /**
@@ -1391,7 +1433,7 @@ export abstract class AntennaCore extends BaseEquipment {
     return this.pedestal_.isRepositioning;
   }
 
-  /** @param environment the station's shared path environment; without one the antenna gets its own for this site */
+  /** @param environment the station's shared path environment; without one the antenna gets its own for this site, with no fading */
   attachStationLocation(
     latitude: number,
     longitude: number,
@@ -1504,6 +1546,18 @@ export abstract class AntennaCore extends BaseEquipment {
   // ========================================================================
   // PROTECTED STATUS ALARMS
   // ========================================================================
+
+  /**
+   * What the unit's own status bar and LED show: the status alarms and the travel fault. The fault is not in
+   * `getStatusAlarms`, which feeds the alarm service: Mission Control adds it to the ACU LED itself.
+   */
+  protected panelAlarms_(): AlarmStatus[] {
+    const alarms = this.getStatusAlarms();
+    if (this.isLivePowered && this.state.hasFault) {
+      alarms.unshift({ severity: 'error', message: this.state.faultMessage ?? 'Antenna fault' });
+    }
+    return alarms;
+  }
 
   /**
    * Get status alarms for status bar display
@@ -1641,74 +1695,44 @@ export abstract class AntennaCore extends BaseEquipment {
 
   private updateRxSignals_() {
     // Satellites and any terrestrial emitters this antenna can hear (E1) go
-    // through the site's path environment, then the antenna. Both go through
-    // the same C/I blocking/degradation pass below, so a strong ground emitter
-    // degrades wanted downlinks exactly like any interferer.
+    // through the site's path environment, then the antenna. Every carrier
+    // above the floor is passed on, however strong its neighbors are: the
+    // receivers add the overlapping ones to N + I and that sum decides.
     const noiseK = this.systemNoise(this.noiseReferenceHz).systemK;
-    let receivedSignals = this.pathArrivals_([...this.satelliteSources_(), ...this.surfaceSources_()])
+    const receivedSignals = this.pathArrivals_([...this.satelliteSources_(), ...this.surfaceSources_()])
       .map((arrival) => ({ isSurface: AntennaCore.isSurfaceSource_(arrival.sourceId), signal: this.receive_(arrival) }))
       .filter(({ isSurface, signal }) => isSurface || AntennaCore.clearsDetectionFloor_(signal, noiseK))
       .map(({ signal }) => signal);
 
-    // Apply interference and adjacency logic
-    receivedSignals = receivedSignals.filter((signal) => {
-      // Get the frequency bounds of this signal
-      const halfBandwidth = signal.bandwidth * 0.5;
-      const lowerBound = signal.frequency - halfBandwidth;
-      const upperBound = signal.frequency + halfBandwidth;
+    AntennaCore.markLowCi_(receivedSignals);
+    this.state.rxSignalsIn = receivedSignals;
+  }
 
-      // Check for stronger interfering signals
-      let isBlocked = false;
+  /** Mark each carrier that another one overlaps at a low C/I. Displays read the mark; it takes no power and removes nothing */
+  private static markLowCi_(signals: readonly RfSignal[]): void {
+    for (const signal of signals) {
+      const isLowCi = signals.some((other) => {
+        if (other === signal) return false;
 
-      for (const other of receivedSignals) {
-        if (other.signalId === signal.signalId) continue;
+        const overlapLower = Math.max(signal.frequency - signal.bandwidth / 2, other.frequency - other.bandwidth / 2);
+        const overlapUpper = Math.min(signal.frequency + signal.bandwidth / 2, other.frequency + other.bandwidth / 2);
+        const overlapPercent = (Math.max(0, overlapUpper - overlapLower) / signal.bandwidth) * 100;
+        // A CW tone (zero bandwidth) has no share to compare and is never marked
+        if (!(overlapPercent >= 25)) return false;
 
-        const otherHalfBandwidth = other.bandwidth * 0.5;
-        const otherLowerBound = other.frequency - otherHalfBandwidth;
-        const otherUpperBound = other.frequency + otherHalfBandwidth;
-
-        // Calculate overlap
-        const overlapLower = Math.max(lowerBound, otherLowerBound);
-        const overlapUpper = Math.min(upperBound, otherUpperBound);
-        const overlapBandwidth = Math.max(0, overlapUpper - overlapLower);
-        const overlapPercent = (overlapBandwidth / signal.bandwidth) * 100;
-
-        if (overlapPercent === 0) continue;
-
-        // Carrier-to-interference ratio in the band they share: spectral
-        // densities, not total powers (phase 19.5). A narrowband spike inside a
-        // wideband carrier stands above it when its density is higher, however
-        // much more total power the carrier has; for carriers of equal
-        // bandwidth this is the total-power ratio, as before.
+        // C/I in the band they share: spectral densities, not total powers
+        // (phase 19.5). A narrowband spike inside a wideband carrier stands
+        // above it when its density is higher, however much more total power
+        // the carrier has; for carriers of equal bandwidth this is the
+        // total-power ratio.
         const signalDensity = signal.power - powerRatioToDb(Math.max(1, signal.bandwidth));
         const otherDensity = other.power - powerRatioToDb(Math.max(1, other.bandwidth));
-        const ci_ratio = signalDensity - otherDensity;
 
-        // If C/I is less than 10 dB and overlap is significant, signal is degraded or blocked
-        if (ci_ratio < 10 && overlapPercent >= 50) {
-          // Only a carrier occupying the same slot (sharing at least half of
-          // each one's band) can block another outright; a narrower carrier
-          // inside a wider one always reaches the receiver, which adds it to
-          // the wanted carrier's N + I (phase 19.5, DEV-ANT-09)
-          const otherOverlapPercent = (overlapBandwidth / Math.max(1, other.bandwidth)) * 100;
-          if (ci_ratio < 0 && otherOverlapPercent >= 50) {
-            // A denser co-channel carrier blocks this one
-            isBlocked = true;
-            break;
-          } else {
-            // Similar strength causes degradation
-            signal.isDegraded = true;
-          }
-        } else if (ci_ratio < 15 && overlapPercent >= 25) {
-          // Partial overlap with marginal C/I causes degradation
-          signal.isDegraded = true;
-        }
-      }
+        return signalDensity - otherDensity < 15;
+      });
 
-      return !isBlocked;
-    });
-
-    this.state.rxSignalsIn = receivedSignals;
+      if (isLowCi) signal.isDegraded = true;
+    }
   }
 
   /**
@@ -1716,14 +1740,20 @@ export abstract class AntennaCore extends BaseEquipment {
    * syncs overwrite, so it is handed over at each use and a sync has nothing else to reset.
    */
   private siteEnvironment_(): PathEnvironment {
-    this.environment_.restore({ rainRateMmH: this.state.rainRate_mmh ?? 0 });
+    // An update without sources sets the rate and steps no path; a restore would clear the fades of the whole site
+    this.environment_.update({ rainRateMmH: this.state.rainRate_mmh ?? 0, sources: [] });
 
     return this.environment_;
   }
 
+  /** The aperture that averages the scintillation. A wire antenna's config gives its physical size here. */
+  private get fadingDish_(): { diameterM: number; efficiency: number } {
+    return { diameterM: this.config.diameter, efficiency: this.config.efficiency };
+  }
+
   /** What an isotropic antenna at this site receives from `sources` */
   private pathArrivals_(sources: readonly PathSource[]): readonly PathArrival[] {
-    this.environment_.update({ rainRateMmH: this.state.rainRate_mmh ?? 0, sources });
+    this.environment_.update({ rainRateMmH: this.state.rainRate_mmh ?? 0, sources, antenna: this.fadingDish_ });
 
     return this.environment_.arrivals;
   }
@@ -1798,6 +1828,8 @@ export abstract class AntennaCore extends BaseEquipment {
             noradId: 0,
             frequency: emission.frequencyHz,
             polarization: emission.polarization,
+            // The emitter's H is horizontal at the site. The OMT couples the carrier by angle and adds 90 for V
+            rotation: 0 as Degrees,
             power: emission.eirpDbm as dBm,
             bandwidth: emission.bandwidthHz as Hertz,
             modulation: 'null',
@@ -1827,7 +1859,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * Radiate this antenna's uplinks into every satellite that can hear them
    * (phase 19.3: one physical path for every antenna). What a satellite
    * receives is the power an isotropic antenna there would collect:
-   * EIRP minus FSPL, gas and rain on that satellite's own path and the
+   * EIRP minus FSPL, gas, rain and scintillation on that satellite's own path and the
    * pattern's off-axis drop toward it, at the frequency the satellite sees
    * (uplink Doppler for a moving satellite), all from the site's path
    * environment. The transponder (`transponder-model.ts`) turns that
@@ -1885,6 +1917,7 @@ export abstract class AntennaCore extends BaseEquipment {
         id: `${sat.noradId}`,
         direction: { azDeg: view.az, elDeg: view.el },
         rangeKm,
+        antenna: this.fadingDish_,
         dopplerFactor: view.dopplerFactor,
         // The feed angle is in this station's frame; the satellite's ports are
         // at its reference skew, so shift by the station's skew difference
@@ -2090,8 +2123,9 @@ export abstract class AntennaCore extends BaseEquipment {
   }
 
   /**
-   * The path and receiver inputs to the noise model at this frequency and elevation. The environment holds the noise above
-   * its lowest elevation; the carrier's rain path, for the C/N loss readouts, is where the dish points.
+   * The path and receiver inputs to the noise model at this frequency and elevation. The environment passes the elevation
+   * on, which sets the ground noise the pattern picks up, and holds gas and rain above its lowest elevation; the
+   * carrier's rain path, for the C/N loss readouts, is where the dish points.
    */
   private noiseInput_(frequency: number, el: number = this.state.elevation): AntennaNoiseInput {
     return {
@@ -2114,7 +2148,7 @@ export abstract class AntennaCore extends BaseEquipment {
   /**
    * System noise temperature at the LNA input (the plane carrier powers are
    * referred to: gain minus feed loss). Sky (gas, background, galactic) at
-   * the pointing elevation, rain noise rise, spillover, sun-transit noise,
+   * the pointing elevation, rain noise rise, spillover and the ground the pattern sees at that elevation, sun-transit noise,
    * then the feed (with any ice) at its physical temperature, then the LNB.
    *
    * @param weather include rain and ice (false: clear-sky reference)
@@ -2186,23 +2220,21 @@ export abstract class AntennaCore extends BaseEquipment {
    * What this antenna makes of one arrival: pattern gain, polarization, feed
    * loss and ice. Free space, gas and rain are already in the arrival.
    */
-  private receive_({ sourceId, direction, carrier }: PathArrival): RfSignal {
+  private receive_({ direction, carrier }: PathArrival): RfSignal {
     const signal = carrier as RfSignal;
-    const isSurface = AntennaCore.isSurfaceSource_(sourceId);
     const f_Hz = signal.frequency as number;
 
-    // A linear satellite carrier is coupled into the OMT's receive port from
-    // its angle, once, in OMTModule.update (cos^2 of the angle plus the XPD and
-    // isolation leakage); charging it here too counted it twice. A ground
-    // emitter is still charged here.
-    const polarizationLoss =
-      !isSurface && this.isLinearCarrier_(signal)
-        ? 0
-        : this.polMismatchLoss_dB_(
-            signal.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
-            this.config.polType ?? 'linear',
-            Math.abs((signal.rotation ?? 0) - this.state.polarization) as Degrees
-          );
+    // A linear carrier, from a satellite or a ground emitter, is coupled into
+    // the OMT's receive port from its angle, once, in OMTModule.update (cos^2
+    // of the angle plus the XPD and isolation leakage); charging it here too
+    // counted it twice.
+    const polarizationLoss = this.isLinearCarrier_(signal)
+      ? 0
+      : this.polMismatchLoss_dB_(
+          signal.polarization as 'H' | 'V' | 'RHCP' | 'LHCP',
+          this.config.polType ?? 'linear',
+          Math.abs((signal.rotation ?? 0) - this.state.polarization) as Degrees
+        );
 
     // The pattern is the whole pointing story: gain at the true great-circle
     // angle from boresight, with any wind de-pointing. (Phase 19.4 removed a

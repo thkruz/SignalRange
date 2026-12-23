@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { createTidemark1Satellite, ses10Satellite, tidemark2Satellite } from './satellites';
+import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 20: "Dual Outage"
@@ -206,11 +206,9 @@ export const scenario20Data: ScenarioData = {
         ],
       },
     ],
-    // TIDEMARK-1 fades +/-1 dB here (the roster default is 0.3 dB, Phase 30):
-    // VT-01's clear-sky margin sits at 1.4-2.1 dB, so the wider fade swings it
-    // about 0.8-2.8 dB over tens of seconds and the "Degraded margin" warning
-    // comes and goes, as the brief says.
-    satellites: [createTidemark1Satellite({ powerVariationRange: 1.0 as dBm }), tidemark2Satellite, ses10Satellite],
+    // VT-01's falling margin is the ice on the feed. The scintillation on a 9 m
+    // C-band dish is under 0.1 dB and plays no part in it.
+    satellites: [tidemark1Satellite, tidemark2Satellite, ses10Satellite],
     weatherEvents: [
       {
         id: 'vermont-winter-storm',

@@ -9,6 +9,7 @@ import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaCore, AntennaState } from './antenna-core';
 import type { AntennaConfigId } from './antenna-registry';
+import { azControlRangeDeg, azControlValueDeg, elControlRangeDeg, MANUAL_ONLY_NOTE } from './pointing-control';
 import './antenna.css';
 
 /**
@@ -66,8 +67,8 @@ export class AntennaUIStandard extends AntennaCore {
     this.autoTrackSwitch_ = ToggleSwitch.create(`${tempId}-auto-track`, tempState.isAutoTrackSwitchUp, false);
     this.powerSwitch_ = PowerSwitch.create(`${tempId}-power-switch`, tempState.isPowered, true, true);
     this.polarizationKnob_ = RotaryKnob.create(`${tempId}-skew-knob`, tempState.polarization, -90, 90, 1, (value) => this.handlePolarizationChange(value));
-    this.azKnob_ = RotaryKnob.create(`${tempId}-az-knob`, tempState.azimuth, -270, 270, 0.1, (value) => this.handleAzimuthChange(value));
-    this.elKnob_ = RotaryKnob.create(`${tempId}-el-knob`, tempState.elevation, -5, 90, 0.1, (value) => this.handleElevationChange(value));
+    this.azKnob_ = RotaryKnob.create(`${tempId}-az-knob`, this.state.targetAzimuth, ...azControlRangeDeg(this.config), 0.1, (value) => this.handleAzimuthChange(value));
+    this.elKnob_ = RotaryKnob.create(`${tempId}-el-knob`, this.state.targetElevation, ...elControlRangeDeg(this.config), 0.1, (value) => this.handleElevationChange(value));
     this.loopbackSwitch_ = ToggleSwitch.create(`${tempId}-loopback`, tempState.isLoopback, false);
     this.helpBtn_ = HelpButton.create(
       `${tempId}-help-btn`,
@@ -141,12 +142,12 @@ export class AntennaUIStandard extends AntennaCore {
 
               <div class="row">
                 <div class="config-row">
-                  <label>Azimuth</label>
+                  <label>Azimuth: dish at <span class="ant-az-actual">${this.state.azimuth.toFixed(1)}</span>°</label>
                   ${this.azKnob_.html}
                 </div>
 
                 <div class="config-row">
-                  <label>Elevation</label>
+                  <label>Elevation: dish at <span class="ant-el-actual">${this.state.elevation.toFixed(1)}</span>°</label>
                   ${this.elKnob_.html}
                 </div>
               </div>
@@ -204,6 +205,8 @@ export class AntennaUIStandard extends AntennaCore {
     this.domCache['antLoopbackLight'] = qs('#ant-loopback-light', parentDom);
     this.domCache['antAutoTrackLight'] = qs('#ant-auto-track-light', parentDom);
     this.domCache['bottomStatusBar'] = qs('.bottom-status-bar', parentDom);
+    this.domCache['azActual'] = qs('.ant-az-actual', parentDom);
+    this.domCache['elActual'] = qs('.ant-el-actual', parentDom);
     // RF metrics
     this.domCache['rfMetricFreq'] = qs('.rf-metric-freq', parentDom);
     this.domCache['rfMetricGain'] = qs('.rf-metric-gain', parentDom);
@@ -241,10 +244,15 @@ export class AntennaUIStandard extends AntennaCore {
 
     qs('.status-indicator.auto-track').classList.toggle('fault', this.state.isAutoTrackSwitchUp && !this.state.isAutoTrackEnabled);
 
-    // Update skew knob
-    this.polarizationKnob_.sync(this.state.polarization);
-    this.azKnob_.sync(this.state.azimuth);
-    this.elKnob_.sync(this.state.elevation);
+    // The skew knob shows the command too: the feed takes time to turn there
+    this.polarizationKnob_.sync(this.state.targetPolarization);
+    // The knobs show the command, the readouts where the dish is
+    this.azKnob_.sync(azControlValueDeg(this.config, this.state.targetAzimuth, this.azKnob_.getValue()));
+    this.elKnob_.sync(this.state.targetElevation);
+    this.domCache['azActual'].textContent = this.state.azimuth.toFixed(1);
+    this.domCache['elActual'].textContent = this.state.elevation.toFixed(1);
+    this.azKnob_.setEnabled(this.canPointManually, MANUAL_ONLY_NOTE);
+    this.elKnob_.setEnabled(this.canPointManually, MANUAL_ONLY_NOTE);
 
     this.autoTrackSwitch_.sync(this.state.isAutoTrackSwitchUp);
 
@@ -279,7 +287,7 @@ export class AntennaUIStandard extends AntennaCore {
    * Check for alarms and update status bar and LED
    */
   private checkForAlarms_(): void {
-    const statusAlarms = this.getStatusAlarms();
+    const statusAlarms = this.panelAlarms_();
 
     const statusBarElement = this.domCache['bottomStatusBar'];
     const ledElement = this.domCache['led'];

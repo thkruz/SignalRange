@@ -203,7 +203,6 @@ export class SiteScene implements StageScene<SiteState> {
     }
     if (moved.length > 0) {
       this.moveCords_(out);
-      this.outline_.again();
     }
   }
 
@@ -225,6 +224,7 @@ export class SiteScene implements StageScene<SiteState> {
   setState(state: SiteState): SceneChange {
     this.movePlugs_(state.out);
     const changed = this.faults_.apply(state);
+    this.outline_.again();
     if (changed === 'none' || changed === 'display') {
       return changed === 'none' ? 'none' : 'picture';
     }

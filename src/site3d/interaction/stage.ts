@@ -127,7 +127,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       this.status_ = scene ? 'ready' : 'failed';
       scene?.canvas.addEventListener('webglcontextlost', () => this.lost_(scene));
       this.tell_();
-      this.start_();
+      this.seat_();
     };
     setTimeout(() => finish(null), LOAD_LIMIT_MS);
     this.sites_

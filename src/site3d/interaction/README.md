@@ -74,6 +74,7 @@ composer.addPass(picking.pass); // after what draws the scene
 
 Pass `look`, `areas`, `pointsOf` and `highlight` on to it, and call `picking.follow()` before every drawing. When objects
 moved, call `picking.again()` and return `'things'` from `setState`. When parts were added or removed, call `setParts`.
+In `resize`, set the size of the renderer and of the composer: the composer does not size the canvas.
 `new SceneStage({ open })` then shows the scene.
 
 `test/site3d/example-place.ts` is a complete small place.

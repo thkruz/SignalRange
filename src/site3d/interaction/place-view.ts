@@ -189,7 +189,10 @@ export class PlaceView {
         );
       }
     }
+    // A shape that takes the place of another one loses the keyboard
+    const focused = this.svg_.contains(document.activeElement) ? document.activeElement?.getAttribute('data-sel') : null;
     morphInto(this.svg_, `${svgOpen(aspect, 'pv-overlay')}${shapes}</svg>`);
+    if (focused && document.activeElement?.getAttribute('data-sel') !== focused) this.focusNext_ = focused;
     this.showTag_();
   }
 
@@ -209,7 +212,7 @@ export class PlaceView {
     this.tag_.hidden = !part || !at || id === this.here_.look;
     if (part && at) {
       this.tag_.innerHTML = `${escapeHtml(part.name)}${part.state ? `<span class="pv-tag-state">${escapeHtml(part.state())}</span>` : ''}`;
-      Object.assign(this.tag_.style, { left: `${at[0] * 100}%`, top: `${at[1] * 100}%` });
+      Object.assign(this.tag_.style, { left: `clamp(6rem, ${at[0] * 100}%, calc(100% - 6rem))`, top: `max(5rem, ${at[1] * 100}%)` });
     }
   }
 

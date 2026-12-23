@@ -90,6 +90,11 @@ describe('picking in a room', () => {
     }
   });
 
+  it('keeps the depth the outline compares with in bytes, or a small part would count as hidden', () => {
+    const { pass } = new RoomPicking(new THREE.Scene(), new THREE.PerspectiveCamera(), []);
+    expect(pass.renderTargetDepthBuffer.texture.type).toBe(THREE.UnsignedByteType);
+  });
+
   it('lights up one copy or one hit area, and follows when it moves', () => {
     const scene = new THREE.Scene();
     const mesh = new THREE.InstancedMesh(cube, solid, 2);

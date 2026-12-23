@@ -59,6 +59,8 @@ export class Outline {
     // Nothing shows through walls and ground: a cable behind a wall would look like a line drawn across it
     pass.hiddenEdgeColor.set(0x000000);
     Object.assign(pass, { edgeStrength: 5, edgeGlow: 0.5, edgeThickness: 2, enabled: false });
+    // The pass packs its depth for four bytes. In its half floats that is centimeters off, and a small shape counts as hidden.
+    pass.renderTargetDepthBuffer.texture.type = THREE.UnsignedByteType;
     this.pass = pass;
   }
 

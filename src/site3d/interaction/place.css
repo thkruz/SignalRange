@@ -16,7 +16,7 @@
   font-family: 'JetBrains Mono', monospace;
   font-size: 1rem;
 }
-.pv-tag { max-width: 20rem; padding: 4px 8px; transform: translate(-50%, 14px); pointer-events: none; }
+.pv-tag { max-width: 20rem; padding: 4px 8px; transform: translate(-50%, calc(-100% - 24px)); pointer-events: none; }
 .pv-tag[hidden], .pv-panel[hidden] { display: none; }
 .pv-tag-state { display: block; color: #b9b99f; }
 .pv-panel { right: 16px; bottom: 16px; width: min(20rem, calc(100% - 32px)); padding: 12px; cursor: default; }

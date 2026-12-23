@@ -11,6 +11,13 @@ const EDGE = 8;
 let note: HTMLDivElement | null = null;
 let listeners: AbortController | null = null;
 
+/** Something shown with the note. It goes when the note goes; clicks and keys on it do not close the note. */
+export interface NoteCompanion {
+  el: HTMLDivElement;
+  close(): void;
+}
+let companion: NoteCompanion | null = null;
+
 function element(): HTMLDivElement {
   if (!note?.isConnected) {
     note = document.createElement('div');
@@ -28,7 +35,25 @@ export function prepareResultNote(): void {
   element();
 }
 
+/** Keep a companion with the note now shown. In a modal dialog the note has to be inside it to be seen. */
+export function dockToNote(next: NoteCompanion, host: Element): HTMLDivElement {
+  companion?.close();
+  companion = next;
+  const el = element();
+  if (el.parentElement !== host) host.appendChild(el);
+
+  return el;
+}
+
+function dropCompanion(): void {
+  const old = companion;
+  companion = null;
+  old?.close();
+  if (old && note && note.parentElement !== document.body) document.body.appendChild(note);
+}
+
 export function showResultNote(line: LogLine, at: { x: number; y: number }): void {
+  dropCompanion();
   const el = element();
   const row = (cls: string, text: string): HTMLDivElement => {
     const div = document.createElement('div');
@@ -44,11 +69,19 @@ export function showResultNote(line: LogLine, at: { x: number; y: number }): voi
   el.style.top = `${Math.max(EDGE, Math.min(at.y - h / 2, window.innerHeight - h - EDGE))}px`;
   listeners?.abort();
   listeners = new AbortController();
-  window.addEventListener('pointerdown', hideResultNote, { capture: true, signal: listeners.signal });
+  const onCompanion = (ev: Event): boolean => !!companion?.el.contains(ev.target as Node);
+  window.addEventListener('pointerdown', (ev) => !onCompanion(ev) && hideResultNote(), { capture: true, signal: listeners.signal });
   window.addEventListener(
     'keydown',
     (ev) => {
-      if (ev.key === 'Enter' || ev.key === 'Escape' || ev.key === ' ') hideResultNote();
+      if (ev.key === 'Escape' && companion) {
+        // Closes what is on top only, not the close-up under it
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        hideResultNote();
+      } else if ((ev.key === 'Enter' || ev.key === 'Escape' || ev.key === ' ') && !onCompanion(ev)) {
+        hideResultNote();
+      }
     },
     { capture: true, signal: listeners.signal }
   );
@@ -57,5 +90,6 @@ export function showResultNote(line: LogLine, at: { x: number; y: number }): voi
 export function hideResultNote(): void {
   listeners?.abort();
   listeners = null;
+  dropCompanion();
   note?.replaceChildren();
 }

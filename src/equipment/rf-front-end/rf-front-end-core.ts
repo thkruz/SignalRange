@@ -61,6 +61,12 @@ export interface RFFrontEndState {
   cables?: RfCableLosses;
   /** The HPA takes commands at the rack only. Absent = Remote. Held here because klgs has no control place on its HPA. */
   isHpaLocal?: boolean;
+  /** Most drive the HPA input takes without an alarm, dBm composite. Absent = no input alarm. */
+  hpaInputLimitDbm?: number;
+  /** Continuous output the HPA maker guarantees at the flange, dBm. For reference: neither saturation nor a limit. */
+  hpaRatedOutputDbm?: number;
+  /** Most HPA output the station's own parts after the amplifier may carry, dBm composite. Absent = no limit. */
+  hpaOutputLimitDbm?: number;
   /** Device memory, present in saves only (see `saveState`) */
   deviceMemory?: RfFrontEndMemory;
 }
@@ -202,6 +208,18 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       cables: this.state_.cables,
       isHpaLocal: this.isHpaLocal,
     };
+  }
+
+  get hpaInputLimitDbm(): number | null {
+    return this.state_.hpaInputLimitDbm ?? null;
+  }
+
+  get hpaRatedOutputDbm(): number | null {
+    return this.state_.hpaRatedOutputDbm ?? null;
+  }
+
+  get hpaOutputLimitDbm(): number | null {
+    return this.state_.hpaOutputLimitDbm ?? null;
   }
 
   /** True while the HPA is in Local: the rack has control and console commands are refused */

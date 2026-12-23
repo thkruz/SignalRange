@@ -117,7 +117,6 @@ export const scenario10Data: ScenarioData = {
               backOff: 10, // Conservative - player optimizes to ~6 dB for pass
               outputPower: 50 as dBm,
               isOverdriven: false,
-              gain: 44 as dB,
             },
             gpsdo: {
               isPowered: true,

@@ -19,7 +19,8 @@ to show how far the engine is from each reference.
 | Live rain fade | `AntennaCore.rainAttenuation_dB` | Instantaneous rate over a finite rain cell | Scenario weather | Galway Atlantic Low | DEV-PROP-01 |
 | Rain rate over time | `WeatherManager.rainRateAt` | trapezoid, severity defaults 4/12/30/50 mm/h | (authored weather) | | |
 | Gaseous attenuation | `AntennaCore.calculateAtmosphericLoss_` -> `src/simulation/gas-loss.ts` | P.676-13 Annex 1 slant path through the P.835-6 atmosphere (station surface water vapour, default 7.5 g/m3, station height to 100 km), precomputed offline from rftk into `src/simulation/data/gas-attenuation-table.json` (1-31 GHz, elevation 1-90 degrees, the 11 station heights exactly, fixed 7.5 g/m3) and read by local cubic Lagrange interpolation in ln A; 0 dB below 1 GHz; inputs outside the table throw | ITU-R P.676-13 | `propagation`: 10 validation slant paths against rftk directly (private data); `gas-loss`: interpolation against direct Annex 1 (0.2% or 0.005 dB, private test) | DEV-PROP-03 |
-| Cloud, scintillation | none (19.2 deleted the random per-frame terms) | | ITU-R P.840, P.618 §2.4 | | DEV-PROP-02, DEV-PROP-03 |
+| Scintillation | `createSiteEnvironment` -> `PathFading` (`lib/klgs`) | Zero-mean Gaussian fade in dB for each satellite path, shared by the dishes of a station; standard deviation for each dish and carrier frequency; time constant about a second | P.618 §2.4.1 (rftk) | `test/simulation/path-fading.test.ts` | DEV-PROP-02 |
+| Cloud | none | | ITU-R P.840 | | DEV-PROP-05 |
 
 ## Antenna
 

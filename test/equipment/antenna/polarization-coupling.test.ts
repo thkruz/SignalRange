@@ -138,7 +138,7 @@ describe('uplink polarization coupling at the satellite', () => {
       el: 40 as never,
       rotation: skew as never,
       frequencyOffset: 2.225e9 as Hertz,
-      degradationConfig: { powerVariation: false, randomDropout: false },
+      degradationConfig: { randomDropout: false },
       transponderConfigs: (['H', 'V'] as const).map((polarization) => ({
         id: `TP-${polarization}`,
         uplinkCenterFrequency: UPLINK_HZ as RfFrequency,

@@ -42,7 +42,6 @@ function createOrbitalSatellite(): OrbitalSatellite {
       degradationConfig: {
         atmosphericEffects: false,
         randomDropout: false,
-        powerVariation: false,
         interference: false,
       },
       transponderConfigs: [
@@ -158,7 +157,6 @@ describe('OrbitalSatellite', () => {
       degradationConfig: {
         atmosphericEffects: false,
         randomDropout: false,
-        powerVariation: false,
         interference: false,
       },
     });

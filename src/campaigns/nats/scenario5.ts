@@ -135,10 +135,9 @@ export const scenario5Data: ScenarioData = {
           // rotation: derived from geometry (Phase 29 D8, geoPolarizationSkewDeg)
           frequencyOffset: 2.225e9 as Hertz, // Legacy fallback
           lookAnglesFrom: VERMONT_LOOK_ANGLE_SITE,
-          // The spike and the carrier fade independently; at the default +/-1 dB
-          // their ratio would swing the half-dB lock margin across the lock
-          // threshold. A calm +/-0.25 dB keeps the story "degraded, still locked".
-          degradationConfig: { powerVariationRange: 0.25 as dBm },
+          // The spike and the carrier come down one path, so they fade together
+          // and their ratio, which sets the half-dB lock margin, holds within
+          // 0.1 dB: "degraded, still locked".
           transponderConfigs: [
             {
               id: 'TP-1',

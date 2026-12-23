@@ -147,6 +147,8 @@ describe('GroundStation', () => {
     expect(environments[0][0]).toBeDefined();
     expect(environments[0][1]).toBe(environments[0][0]);
     expect(environments[1][0]).not.toBe(environments[0][0]);
+    // The station id names the random stream of its fades, so two stations fade apart
+    expect(environments.map(([environment]) => environment?.config.fading)).toEqual([{ stationId: mockConfig.id }, { stationId: 'TEST-02' }]);
   });
 
   describe('Constructor', () => {

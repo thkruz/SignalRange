@@ -255,7 +255,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * without it the antenna simply hears no ground emitters, as before.
    */
   protected stationLocation_: { latitude: number; longitude: number; elevationM: number; surfaceWaterVapourGm3?: number } | null = null;
-  /** Free space, gas and rain on the paths into this site, shared by the station's antennas. Use `siteEnvironment_` for rain. */
+  /** Free space, gas, rain and scintillation on the paths into this site, shared by the station's antennas. Use `siteEnvironment_` for rain. */
   private environment_: PathEnvironment = createSiteEnvironment();
   /** Same location as an orbital observer; null until the station attaches */
   protected stationObserver_: OrbitalObserver | null = null;
@@ -1391,7 +1391,7 @@ export abstract class AntennaCore extends BaseEquipment {
     return this.pedestal_.isRepositioning;
   }
 
-  /** @param environment the station's shared path environment; without one the antenna gets its own for this site */
+  /** @param environment the station's shared path environment; without one the antenna gets its own for this site, with no fading */
   attachStationLocation(
     latitude: number,
     longitude: number,
@@ -1716,14 +1716,20 @@ export abstract class AntennaCore extends BaseEquipment {
    * syncs overwrite, so it is handed over at each use and a sync has nothing else to reset.
    */
   private siteEnvironment_(): PathEnvironment {
-    this.environment_.restore({ rainRateMmH: this.state.rainRate_mmh ?? 0 });
+    // An update without sources sets the rate and steps no path; a restore would clear the fades of the whole site
+    this.environment_.update({ rainRateMmH: this.state.rainRate_mmh ?? 0, sources: [] });
 
     return this.environment_;
   }
 
+  /** The aperture that averages the scintillation. A wire antenna's config gives its physical size here. */
+  private get fadingDish_(): { diameterM: number; efficiency: number } {
+    return { diameterM: this.config.diameter, efficiency: this.config.efficiency };
+  }
+
   /** What an isotropic antenna at this site receives from `sources` */
   private pathArrivals_(sources: readonly PathSource[]): readonly PathArrival[] {
-    this.environment_.update({ rainRateMmH: this.state.rainRate_mmh ?? 0, sources });
+    this.environment_.update({ rainRateMmH: this.state.rainRate_mmh ?? 0, sources, antenna: this.fadingDish_ });
 
     return this.environment_.arrivals;
   }
@@ -1827,7 +1833,7 @@ export abstract class AntennaCore extends BaseEquipment {
    * Radiate this antenna's uplinks into every satellite that can hear them
    * (phase 19.3: one physical path for every antenna). What a satellite
    * receives is the power an isotropic antenna there would collect:
-   * EIRP minus FSPL, gas and rain on that satellite's own path and the
+   * EIRP minus FSPL, gas, rain and scintillation on that satellite's own path and the
    * pattern's off-axis drop toward it, at the frequency the satellite sees
    * (uplink Doppler for a moving satellite), all from the site's path
    * environment. The transponder (`transponder-model.ts`) turns that
@@ -1885,6 +1891,7 @@ export abstract class AntennaCore extends BaseEquipment {
         id: `${sat.noradId}`,
         direction: { azDeg: view.az, elDeg: view.el },
         rangeKm,
+        antenna: this.fadingDish_,
         dopplerFactor: view.dopplerFactor,
         // The feed angle is in this station's frame; the satellite's ports are
         // at its reference skew, so shift by the station's skew difference

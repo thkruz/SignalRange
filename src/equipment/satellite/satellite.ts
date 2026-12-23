@@ -2,7 +2,6 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { SignalOrigin } from '@app/signal-origin';
 import { type GeoSite, geoLongitudeFromAzimuth, geoLookAngles, geoPolarizationSkewDeg, geoSlantRangeKm } from '@app/simulation/geo-geometry';
-import { PerlinNoise } from '@app/simulation/perlin-noise';
 import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
 import { Rng, type RngStream } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
@@ -79,18 +78,14 @@ export interface Transponder {
 export interface SignalDegradationConfig {
   /**
    * Atmospheric effects on relayed carriers. No effect since Phase 19.2: rain
-   * is modelled once, at the receiving antenna (attenuation and noise rise),
-   * and scintillation is a 19.7 item (a seeded P.618 §2.4 process).
+   * and scintillation are modelled once, on each path into a station
+   * (simulation/site-environment.ts), not on what the satellite radiates.
    */
   atmosphericEffects: boolean;
   /** Enable random signal dropout simulation */
   randomDropout: boolean;
   /** Dropout probability (0-1) */
   dropoutProbability: number;
-  /** Enable power variation simulation */
-  powerVariation: boolean;
-  /** Power variation range in dB */
-  powerVariationRange: dBm;
   /** Enable interference simulation */
   interference: boolean;
   /**
@@ -199,9 +194,6 @@ export class Satellite {
   /** Signal degradation configuration */
   degradationConfig: SignalDegradationConfig;
 
-  /** Perlin noise instances for smooth signal variations (keyed by signal ID) */
-  private readonly noiseGenerators: Map<string, PerlinNoise>;
-
   /** Current satellite health status (0-1, where 1 is healthy) */
   health: number;
 
@@ -260,12 +252,6 @@ export class Satellite {
   /** Position update interval (ms) */
   protected static readonly POSITION_UPDATE_INTERVAL_MS = 1000;
 
-  /** Default downlink fade depth when a scenario does not author one: about +/-0.3 dB */
-  static readonly DEFAULT_POWER_VARIATION_RANGE_DB = 0.3 as dBm;
-
-  /** Run time per Perlin noise unit for the downlink fade: tens of seconds per swing */
-  static readonly FADE_TIME_SCALE_MS = 30_000;
-
   /**
    * Slant range from the ground station to the satellite (km).
    * Null for legacy fixed-telemetry satellites, in which case the antenna
@@ -282,7 +268,6 @@ export class Satellite {
     this.externalSignal = rxSignal;
     this.rxSignal = [];
     this.frequencyOffset = satelliteState.frequencyOffset;
-    this.noiseGenerators = new Map();
     this.health = 1.0;
     this.az = satelliteState.az;
     this.el = satelliteState.el;
@@ -313,11 +298,6 @@ export class Satellite {
       atmosphericEffects: true,
       randomDropout: true,
       dropoutProbability: 0.0001,
-      powerVariation: true,
-      // Slow GEO C-band scintillation, a few tenths of a dB (Phase 30 D10: the
-      // old +/-1 dB made a link near the lock line flap). A scenario that wants
-      // a larger fade authors powerVariationRange.
-      powerVariationRange: Satellite.DEFAULT_POWER_VARIATION_RANGE_DB,
       interference: false,
       interferencePower: -110 as dBm,
       ...satelliteState.degradationConfig,
@@ -779,23 +759,15 @@ export class Satellite {
   }
 
   /**
-   * Apply various degradation effects to the transmitted signal.
-   * Optimized to minimize object allocations by mutating power in-place.
+   * Apply interference and health loss to the transmitted signal. Fading belongs to the path, not to the satellite.
    */
   private applyDegradationEffects(signal: RfSignal): RfSignal {
     // Early exit if all degradation effects are disabled
-    if (!this.degradationConfig.powerVariation && !this.degradationConfig.atmosphericEffects && !this.degradationConfig.interference && this.health >= 1.0) {
+    if (!this.degradationConfig.atmosphericEffects && !this.degradationConfig.interference && this.health >= 1.0) {
       return signal;
     }
 
-    // Single object copy at the start
     const degradedSignal = { ...signal };
-    let power = degradedSignal.power;
-
-    // Mutate power in place instead of creating new objects at each step
-    if (this.degradationConfig.powerVariation) {
-      power = this.applyPowerVariation_inPlace(degradedSignal.signalId, power);
-    }
 
     if (this.degradationConfig.interference) {
       degradedSignal.isDegraded = true;
@@ -803,46 +775,12 @@ export class Satellite {
 
     // Health degradation
     const healthLossDeb = (1 - this.health) * 10;
-    power = (power - healthLossDeb) as dBm;
+    degradedSignal.power = (signal.power - healthLossDeb) as dBm;
     if (this.health < 0.9 || degradedSignal.isDegraded) {
       degradedSignal.isDegraded = true;
     }
 
-    degradedSignal.power = power;
     return degradedSignal;
-  }
-
-  /**
-   * Apply smooth power variations using Perlin noise (in-place optimization).
-   * @param signalId - The signal identifier
-   * @param currentPower - Current power level in dBm
-   * @returns Updated power level in dBm
-   */
-  private applyPowerVariation_inPlace(signalId: string, currentPower: dBm): dBm {
-    // One generator per (run seed, signal); rebuilt when a scenario load re-seeds
-    const noiseSeed = `${Rng.getSeed()}:${this.noradId}:${signalId}`;
-    let noiseGen = this.noiseGenerators.get(signalId);
-    if (noiseGen?.seed !== noiseSeed) {
-      noiseGen = new PerlinNoise(noiseSeed);
-      this.noiseGenerators.set(signalId, noiseGen);
-    }
-
-    // Slow fading on run time (a physical process, not a scheduled one), with a
-    // per-signal phase so carriers do not fade together. One noise unit per
-    // FADE_TIME_SCALE_MS: tens of seconds, the way GEO scintillation moves, not
-    // the per-second wobble that flapped a near-threshold lock (Phase 30 D10)
-    const phase = Rng.hashUniform(noiseSeed) * 1000;
-    const time = SimClock.runMs() / Satellite.FADE_TIME_SCALE_MS + phase;
-
-    // Perlin output is zero-mean within about +/-0.5 on one axis: scale it to
-    // +/-1 (Phase 19.2 removed the old `* 2 - 1`, a -1 dB bias on every
-    // relayed downlink, DEV-NOISE-05)
-    const noiseValue = noiseGen.get(time) * 2;
-
-    // Apply variation
-    const variation = noiseValue * this.degradationConfig.powerVariationRange;
-
-    return (currentPower + variation) as dBm;
   }
 
   /**
@@ -973,15 +911,5 @@ export class Satellite {
     if (transponder) {
       transponder.isActive = active;
     }
-  }
-
-  /**
-   * Configure signal degradation parameters.
-   */
-  configureDegradation(config: Partial<SignalDegradationConfig>): void {
-    this.degradationConfig = {
-      ...this.degradationConfig,
-      ...config,
-    };
   }
 }

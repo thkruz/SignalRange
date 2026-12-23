@@ -4,6 +4,9 @@ import { Logger } from '@app/logging/logger';
 import { ImmersiveView } from '@app/presentation/immersive-view';
 import { type CctvWeatherEvent, cctvConditions } from './cctv-conditions';
 import type { CctvSite } from './cctv-sites';
+import type { IndoorScene } from './indoor/indoor-scene';
+import { SPOTS } from './indoor/spots';
+import type { UnitState } from './indoor/unit-behavior';
 import type { CctvScene } from './scene/cctv-scene';
 import { PartTour } from './training/part-tour';
 import { partViewsFor } from './training/part-views';
@@ -25,6 +28,8 @@ export interface CctvReading {
   windMps: number;
   /** Signal the ice on this dish costs, dB */
   iceDb: number;
+  /** What the equipment indoors shows, by unit; asked for only while somebody is inside */
+  rooms?(): Readonly<Record<string, UnitState>>;
 }
 
 /** Steps a slow computer takes down: contact shading off, then a smaller and slower picture */
@@ -35,6 +40,10 @@ const QUALITY = [
 ] as const;
 /** The small picture on the console needs no more than this */
 const SMALL_FPS = 12;
+/** Looking around by hand needs a smoother picture than a camera gives */
+const INSIDE_FPS = 60;
+/** Radians the head turns when the pointer crosses the whole screen */
+const LOOK_ACROSS = 1.47;
 /** A picture that holds the browser up longer than this is too costly, ms */
 const SLOW_MS = 45;
 const READOUT_MS = 250;
@@ -45,6 +54,8 @@ const HEAVY_ICE_DB = 3;
 /** Radians the view turns when the pointer crosses the whole screen */
 const LEAN_ACROSS = 1.6;
 const MAX_PICTURE = { width: 1920, height: 1080 };
+
+const prefersStill = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /**
  * The yard monitor on the antenna console: a small screen that shows the real dish moving. Pressing the screen brings
@@ -57,9 +68,16 @@ export class CctvMonitor {
   private readonly screen_: HTMLButtonElement;
   private readonly camButtons_: HTMLButtonElement[];
   private readonly closeUps_: HTMLButtonElement;
+  private readonly insideButton_: HTMLButtonElement;
+  private readonly spotButtons_: HTMLButtonElement[];
+  private readonly note_: HTMLElement;
   private readonly tour_: PartTour;
   private readonly osd_: Record<'camera' | 'date' | 'time' | 'pointing' | 'message', HTMLElement>;
   private scene_: CctvScene | null = null;
+  /** The rooms, while somebody is in them */
+  private rooms_: IndoorScene | null = null;
+  /** Counts the times the view was changed, so rooms that finish loading too late do not take it over */
+  private visit_ = 0;
   private camera_ = 0;
   private frame_ = 0;
   private hasStarted_ = false;
@@ -90,11 +108,16 @@ export class CctvMonitor {
         <span class="cctv-osd cctv-osd-pointing"></span>
         <span class="cctv-message">CONNECTING</span>
       </button>
+      <p class="cctv-note" role="status"></p>
+      <div class="cctv-spots" role="group" aria-label="Where to stand">
+        ${SPOTS.map(({ id, button }) => `<button type="button" class="cctv-cam" data-spot="${id}">${button}</button>`).join('')}
+      </div>
       </div>
       <div class="cctv-chin">
         <span class="cctv-brand">KRUCZEK LABS</span>
         <div class="cctv-cams" role="group" aria-label="Camera">
           <button type="button" class="cctv-cam cctv-close-ups" title="Close-ups of the parts (C)" aria-pressed="false">Close-ups</button>
+          <button type="button" class="cctv-cam cctv-inside" title="Go inside the shelter (I)" aria-pressed="false" hidden>Inside</button>
           ${this.site_.cameras.map(({ button }, i) => `<button type="button" class="cctv-cam" data-cam="${i}" title="${button} camera" aria-label="Camera ${i + 1}: ${button}">${i + 1}</button>`).join('')}
         </div>
       </div>
@@ -110,14 +133,19 @@ export class CctvMonitor {
       message: qs('.cctv-message', this.el),
     };
     this.closeUps_ = qs<HTMLButtonElement>('.cctv-close-ups', this.el);
+    this.insideButton_ = qs<HTMLButtonElement>('.cctv-inside', this.el);
+    this.spotButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-spot]')];
+    this.note_ = qs('.cctv-note', this.el);
     this.tour_ = new PartTour(partViewsFor(this.site_), (view) => {
-      this.scene_?.inspect(view, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      this.scene_?.inspect(view, prefersStill());
       this.lastDrawMs_ = 0;
     });
     qs('.cctv-glass', this.el).append(this.tour_.el);
     this.closeUps_.addEventListener('click', () => (this.tour_.view ? this.selectCamera(this.camera_) : this.inspect()));
+    this.insideButton_.addEventListener('click', () => (this.isGoingInside_ ? this.selectCamera(this.camera_) : void this.goInside()));
+    for (const button of this.spotButtons_) button.addEventListener('click', () => this.goTo_(button.dataset.spot ?? ''));
     this.screen_.addEventListener('click', () => this.focus_());
-    this.screen_.addEventListener('pointerdown', ({ pointerId }) => this.tour_.view && this.screen_.setPointerCapture(pointerId));
+    this.screen_.addEventListener('pointerdown', ({ pointerId }) => (this.tour_.view || this.rooms_) && this.screen_.setPointerCapture(pointerId));
     this.screen_.addEventListener('pointermove', (event) => this.lean_(event));
     for (const [i, button] of this.camButtons_.entries()) button.addEventListener('click', () => this.selectCamera(i));
     this.el.addEventListener('keydown', (event) => this.onKey_(event));
@@ -129,6 +157,7 @@ export class CctvMonitor {
     const camera = this.site_.cameras[index];
     if (!camera) return;
     this.endTour_();
+    this.comeOut_();
     this.camera_ = index;
     this.osd_.camera.textContent = camera.label;
     for (const [i, button] of this.camButtons_.entries()) button.setAttribute('aria-pressed', String(i === index));
@@ -139,12 +168,70 @@ export class CctvMonitor {
   /** Walk up to a part and explain it, fullscreen. Without an id: where the last visit ended. False when it is not at this station. */
   inspect(partId?: string): boolean {
     if (!this.tour_.open(partId)) return false;
+    this.comeOut_();
+    this.scene_?.inspect(this.tour_.view, true);
     this.focus_();
     this.el.classList.add('is-close-up');
     this.closeUps_.setAttribute('aria-pressed', 'true');
     for (const button of this.camButtons_) button.setAttribute('aria-pressed', 'false');
 
     return true;
+  }
+
+  /** Walk into the shelter, fullscreen. False when this station has no rooms to show, or they could not be loaded. */
+  async goInside(): Promise<boolean> {
+    if (!this.site_.rooms || !this.scene_) return false;
+    this.endTour_();
+    const visit = ++this.visit_;
+    this.focus_();
+    this.insideButton_.setAttribute('aria-pressed', 'true');
+    for (const button of this.camButtons_) button.setAttribute('aria-pressed', 'false');
+    this.note_.textContent = 'Opening the door';
+    try {
+      const rooms = await this.scene_.enter();
+      if (visit !== this.visit_ || this.isDisposed_) {
+        // Somebody chose another view meanwhile
+        if (!this.isGoingInside_) this.scene_?.leave();
+        return false;
+      }
+      this.rooms_ = rooms;
+      this.note_.textContent = '';
+      this.el.classList.add('is-inside');
+      this.goTo_(SPOTS[0].id, true);
+      this.syncReadouts_();
+
+      return true;
+    } catch (error) {
+      if (visit !== this.visit_ || this.isDisposed_) return false;
+      Logger.warn(`The shelter has no picture: ${error instanceof Error ? error.message : String(error)}`);
+      this.selectCamera(this.camera_);
+      this.note_.textContent = 'The rooms cannot be shown. The yard cameras still work.';
+
+      return false;
+    }
+  }
+
+  private get isGoingInside_(): boolean {
+    return this.insideButton_.getAttribute('aria-pressed') === 'true';
+  }
+
+  private goTo_(spot: string, isStill = false): void {
+    this.rooms_?.walk.go(spot, isStill || prefersStill());
+    this.markSpot_();
+  }
+
+  private markSpot_(): void {
+    for (const button of this.spotButtons_) button.setAttribute('aria-pressed', String(button.dataset.spot === this.rooms_?.walk.spot.id));
+  }
+
+  private comeOut_(): void {
+    this.visit_++;
+    this.note_.textContent = '';
+    this.insideButton_.setAttribute('aria-pressed', 'false');
+    if (!this.rooms_) return;
+    this.rooms_ = null;
+    this.el.classList.remove('is-inside');
+    this.scene_?.leave();
   }
 
   private endTour_(): void {
@@ -156,7 +243,13 @@ export class CctvMonitor {
   }
 
   private lean_({ buttons, movementX, movementY }: PointerEvent): void {
-    if (!(buttons & 1) || !this.tour_.view) return;
+    if (!(buttons & 1)) return;
+    if (this.rooms_) {
+      const turn = LOOK_ACROSS / Math.max(1, this.screen_.clientWidth);
+      this.rooms_.walk.look(movementX * turn, movementY * turn);
+      return;
+    }
+    if (!this.tour_.view) return;
     const scale = LEAN_ACROSS / Math.max(1, this.screen_.clientWidth);
     this.scene_?.lean(-movementX * scale, movementY * scale);
   }
@@ -164,7 +257,7 @@ export class CctvMonitor {
   /** Put the monitor back on the console */
   stepBack(): void {
     if (!this.immersive_.isOpen()) return;
-    if (this.tour_.view) this.selectCamera(this.camera_);
+    if (this.tour_.view || this.isGoingInside_) this.selectCamera(this.camera_);
     this.immersive_.close();
     this.el.classList.remove('is-focused');
     this.screen_.focus({ preventScroll: true });
@@ -201,7 +294,11 @@ export class CctvMonitor {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (/^[1-9]$/u.test(event.key)) this.selectCamera(Number(event.key) - 1);
     else if (/^c$/iu.test(event.key)) this.closeUps_.click();
-    else if (this.tour_.view && event.key === 'ArrowRight') this.tour_.step(1);
+    else if (/^i$/iu.test(event.key) && !this.insideButton_.hidden) this.insideButton_.click();
+    else if (this.rooms_ && /^Arrow(?:Left|Right)$/u.test(event.key)) {
+      this.rooms_.walk.step(event.key === 'ArrowRight' ? 1 : -1, prefersStill());
+      this.markSpot_();
+    } else if (this.tour_.view && event.key === 'ArrowRight') this.tour_.step(1);
     else if (this.tour_.view && event.key === 'ArrowLeft') this.tour_.step(-1);
   }
 
@@ -223,7 +320,8 @@ export class CctvMonitor {
       this.syncReadouts_();
     }
     const { fps } = QUALITY[this.quality_];
-    const wait = 1000 / (this.immersive_.isOpen() ? fps : Math.min(fps, SMALL_FPS));
+    const most = this.rooms_ && this.quality_ === 0 ? INSIDE_FPS : fps;
+    const wait = 1000 / (this.immersive_.isOpen() ? most : Math.min(fps, SMALL_FPS));
     if (!this.scene_ || now - this.lastDrawMs_ < wait - 4) return;
     const dt = Math.min((now - this.lastDrawMs_) / 1000, 0.2);
     this.lastDrawMs_ = now;
@@ -266,6 +364,8 @@ export class CctvMonitor {
     this.canvas_.addEventListener('webglcontextlost', () => {
       if (this.isDisposed_) return;
       this.scene_ = null;
+      this.comeOut_();
+      this.insideButton_.hidden = true;
       this.el.classList.remove('is-live');
       this.osd_.message.textContent = 'NO VIDEO';
     });
@@ -274,10 +374,20 @@ export class CctvMonitor {
     scene.setContactShading(QUALITY[this.quality_].hasContactShading);
     this.syncReadouts_();
     this.el.classList.add('is-live');
+    this.insideButton_.hidden = !(await this.hasRooms_()) || this.scene_ !== scene;
+  }
+
+  /** The rooms are files of their own, which a copy of the game may be without. A server may answer with its start page. */
+  private async hasRooms_(): Promise<boolean> {
+    if (!this.site_.rooms) return false;
+    const response = await fetch(`/cctv/${this.site_.rooms}rooms.json`, { method: 'HEAD' }).catch(() => null);
+
+    return response?.ok === true && /json/u.test(response.headers.get('content-type') ?? '');
   }
 
   private syncReadouts_(): void {
     const reading = this.read_();
+    if (this.rooms_) this.scene_?.setRooms(reading.rooms?.() ?? {}, reading.clockMs);
     this.scene_?.setConditions(cctvConditions(this.site_, reading.clockMs, reading.events, reading.windMps), Math.min(1, reading.iceDb / HEAVY_ICE_DB));
     const [date, time] = new Date(reading.clockMs).toISOString().split('T');
     this.osd_.date.textContent = `${date}  `;
@@ -312,6 +422,8 @@ export class CctvMonitor {
   }
 
   private watchSpeed_(holdMs: number): void {
+    // Loading the rooms holds the browser up once, which says nothing about how fast it draws
+    if (this.isGoingInside_ && !this.rooms_) return;
     this.slowness_ += (Math.min(holdMs, 250) - this.slowness_) * 0.05;
     if (this.slowness_ < SLOW_MS || this.quality_ === QUALITY.length - 1) return;
     this.quality_++;

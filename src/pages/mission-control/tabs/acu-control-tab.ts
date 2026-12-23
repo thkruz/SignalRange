@@ -1,6 +1,7 @@
 import { GroundStation } from '@app/assets/ground-station/ground-station';
 import { CctvMonitor } from '@app/cctv/cctv-monitor';
 import { type CctvSite, cctvSiteFor } from '@app/cctv/cctv-sites';
+import { liveStates } from '@app/cctv/indoor/live-states';
 import { BaseElement } from '@app/components/base-element';
 import { FineAdjustControl } from '@app/components/fine-adjust-control/fine-adjust-control';
 import { PolarPlot } from '@app/components/polar-plot/polar-plot';
@@ -625,6 +626,7 @@ export class ACUControlTab extends BaseElement {
       events: WeatherManager.getInstance().getActiveWeatherEvents(stationId),
       windMps: antenna.state.windSpeed_mps,
       iceDb: antenna.state.iceAccumulation_dB,
+      rooms: () => liveStates(this.groundStation),
     }));
     this.qs_('cctv')?.append(this.cctv_.el);
   }

@@ -1,0 +1,253 @@
+import {
+  BoxGeometry,
+  Color,
+  DirectionalLight,
+  HalfFloatType,
+  HemisphereLight,
+  type Material,
+  Mesh,
+  MeshBasicMaterial,
+  NeutralToneMapping,
+  PerspectiveCamera,
+  PMREMGenerator,
+  Scene,
+  SpotLight,
+  Texture,
+  Vector2,
+  Vector3,
+  type WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { stationClock } from './draw';
+import { type Furnished, furnish } from './furnish';
+import { type RoomUniforms, roomUniforms } from './materials';
+import type { RoomLight } from './room-light';
+import { EQUIPMENT_ROOM, OPS_ROOM, ROOM_DOOR } from './room-plan';
+import type { UnitState } from './unit-behavior';
+import { Walk } from './walk';
+import { WindowPane } from './window-pane';
+import { GLASS } from './window-view';
+
+/** Where the reflections of each room are taken from */
+const REFLECTIONS = { equipment: [1, 1.4, 0.75], operations: [-6.6, 1.35, 0.1] } as const;
+/** Reflections are taken again when the light has changed by this part, and no more often than this */
+const NEW_LIGHT = 0.2;
+const REFLECTIONS_EVERY_S = 4;
+const REACH_OF_SUN = 9;
+
+const brightness = ([r, g, b]: readonly number[]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** Both rooms of the shelter, from inside. The yard behind the window is drawn by somebody else and handed in. */
+export class IndoorScene {
+  readonly walk = new Walk();
+  readonly camera = new PerspectiveCamera(54, 1, 0.02, 40);
+  readonly pane = new WindowPane();
+  private readonly scene_ = new Scene();
+  private readonly sun_ = new DirectionalLight('#ffffff', 0);
+  private readonly spots_: { light: SpotLight; full: number }[] = [];
+  private readonly sky_ = new HemisphereLight('#f4f3ee', '#8d9296', 0.85);
+  private readonly composer_: EffectComposer;
+  private readonly contact_: GTAOPass;
+  private readonly pmrem_: PMREMGenerator;
+  private environments_: { equipment: WebGLRenderTarget; operations: WebGLRenderTarget } | null = null;
+  private light_: RoomLight = { daylight: [0, 0, 0], beam: [0, 0, 0], lamps: 1 };
+  private capturedAt_ = Number.NaN;
+  private sinceCapture_ = REFLECTIONS_EVERY_S;
+  private isShadowOld_ = true;
+  private lastRedraw_ = 0;
+
+  private constructor(
+    private readonly renderer_: WebGLRenderer,
+    private readonly furnished_: Furnished,
+    private readonly uniforms_: RoomUniforms
+  ) {
+    this.scene_.background = new Color('#1b1d20');
+    this.scene_.environmentIntensity = 1.15;
+    this.scene_.add(furnished_.object, this.pane.mesh, this.sky_);
+    this.addLamps_();
+    this.addWalls_();
+    this.pmrem_ = new PMREMGenerator(renderer_);
+    this.composer_ = new EffectComposer(renderer_, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
+    this.composer_.addPass(new RenderPass(this.scene_, this.camera));
+    this.contact_ = new GTAOPass(this.scene_, this.camera, 1, 1);
+    this.contact_.updateGtaoMaterial({ radius: 0.09, distanceExponent: 1.4, thickness: 0.5, scale: 1.1, samples: 16 });
+    this.contact_.blendIntensity = 0.9;
+    const drawContact = this.contact_.render.bind(this.contact_);
+    this.contact_.render = (...args: Parameters<GTAOPass['render']>): void => {
+      const shown = furnished_.overlays.filter((o) => o.visible);
+      for (const o of shown) o.visible = false;
+      drawContact(...args);
+      for (const o of shown) o.visible = true;
+    };
+    this.composer_.addPass(this.contact_);
+    this.composer_.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.05, 0.3, 1.6));
+    this.composer_.addPass(new OutputPass());
+    this.walk.apply(this.camera);
+  }
+
+  static async create(renderer: WebGLRenderer, base: string): Promise<IndoorScene> {
+    const uniforms = roomUniforms();
+    const rooms = new IndoorScene(renderer, await furnish(renderer, base, uniforms), uniforms);
+    // As in the yard: shaders built for the target and the reflections they will be used with
+    rooms.takeReflections_();
+    renderer.setRenderTarget(rooms.composer_.readBuffer);
+    const isReady = renderer.compileAsync(rooms.scene_, rooms.camera);
+    renderer.setRenderTarget(null);
+    await isReady;
+
+    return rooms;
+  }
+
+  private addLamps_(): void {
+    const lamp = (color: string, power: number, distance: number, angle: number, from: readonly [number, number, number], toZ: number, radius: number, intensity: number): void => {
+      const light = new SpotLight(color, power, distance, angle, 1, 1.6);
+      light.position.set(...from);
+      light.target.position.set(from[0], 0, toZ);
+      light.castShadow = true;
+      light.shadow.mapSize.setScalar(2048);
+      Object.assign(light.shadow, { radius, bias: -0.0006, normalBias: 0.004, intensity, autoUpdate: false, needsUpdate: true });
+      Object.assign(light.shadow.camera, { near: 0.1, far: 6 });
+      this.spots_.push({ light, full: power });
+      this.scene_.add(light, light.target);
+    };
+    for (const x of [-2.4, 0.2, 2.6]) lamp('#fff4e8', 11, 7, 1.25, [x, 2.68, 0.7], -0.35, 6, 0.75);
+    lamp('#ffe2bd', 6, 6, 1.2, [-7.6, 2.68, -0.4], -1.2, 7, 0.7);
+    lamp('#ffe2bd', 6, 6, 1.2, [-5.6, 2.68, -0.2], -1, 7, 0.7);
+
+    const { shadow, target } = this.sun_;
+    this.sun_.castShadow = true;
+    shadow.mapSize.setScalar(2048);
+    Object.assign(shadow, { radius: 2, bias: -0.0008, normalBias: 0.006 });
+    Object.assign(shadow.camera, { left: -7.6, right: 7.6, top: 7.6, bottom: -7.6, near: 0.5, far: REACH_OF_SUN * 2.2 });
+    target.position.set((OPS_ROOM.west + EQUIPMENT_ROOM.east) / 2, 1.2, -0.6);
+    this.scene_.add(this.sun_, target);
+  }
+
+  /** The rooms' walls are open to the lamps, so the sun needs walls of its own: a box with a hole where the window is */
+  private addWalls_(): void {
+    const material = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const [west, east, north, south, low, high] = [OPS_ROOM.west - 0.1, EQUIPMENT_ROOM.east + 0.1, OPS_ROOM.north - 0.1, 1.68, -0.1, 2.95];
+    const wall = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void => {
+      const mesh = new Mesh(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
+      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      mesh.castShadow = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
+      this.furnished_.overlays.push(mesh);
+      this.scene_.add(mesh);
+    };
+    const thick = 0.08;
+    wall(west, GLASS.left, low, high, south, south + thick);
+    wall(GLASS.right, east, low, high, south, south + thick);
+    wall(GLASS.left, GLASS.right, low, GLASS.low, south, south + thick);
+    wall(GLASS.left, GLASS.right, GLASS.high, high, south, south + thick);
+    wall(west, east, low, high, north - thick, north);
+    wall(west - thick, west, low, high, north, south);
+    wall(east, east + thick, low, high, north, south);
+    wall(west, east, high, high + thick, north, south + 0.28); // the roof, with its eave
+    this.furnished_.overlays.push(this.pane.mesh);
+  }
+
+  /** `toSun` points to the sun or moon, in the coordinates of the rooms */
+  setLight(light: RoomLight, toSun: Vector3, rain: number): void {
+    this.light_ = light;
+    this.uniforms_.daylight.value.set(...light.daylight);
+    this.uniforms_.lamps.value = light.lamps;
+    for (const { light: spot, full } of this.spots_) spot.intensity = full * light.lamps;
+    this.sky_.intensity = 0.85 * light.lamps;
+    this.furnished_.materials.Daylight.emissive.setRGB(...light.daylight);
+    this.pane.mesh.material.uniforms.rain.value = rain;
+    this.pane.mesh.material.uniforms.flat_.value.set(...light.daylight);
+    const isIn = toSun.z > 0.02 && toSun.y > 0;
+    const peak = Math.max(...light.beam, 1e-6);
+    this.sun_.color.setRGB(light.beam[0] / peak, light.beam[1] / peak, light.beam[2] / peak);
+    this.sun_.intensity = isIn ? peak : 0;
+    const at = toSun.clone().multiplyScalar(REACH_OF_SUN).add(this.sun_.target.position);
+    if (this.sun_.position.distanceToSquared(at) < 1e-4) return;
+    this.sun_.position.copy(at);
+    this.isShadowOld_ = true;
+  }
+
+  /** What the equipment shows, by unit: `hpa.A` */
+  setStates(states: Readonly<Record<string, UnitState>>, clockMs: number, hoursToUtc: number): void {
+    stationClock.hoursToUtc = hoursToUtc;
+    stationClock.ms = clockMs;
+    for (const u of this.furnished_.live) if (states[u.key]) u.setState(states[u.key]);
+    if (Math.floor(clockMs / 60_000) === this.lastRedraw_) return;
+    this.lastRedraw_ = Math.floor(clockMs / 60_000);
+    for (const u of this.furnished_.live) u.redraw();
+  }
+
+  setContactShading(isOn: boolean): void {
+    this.contact_.enabled = isOn;
+  }
+
+  resize(width: number, height: number): void {
+    this.composer_.setSize(width, height);
+    this.camera.aspect = width / height;
+    this.walk.apply(this.camera);
+  }
+
+  /** Before the yard is drawn, so both are seen by the same eye */
+  tick(dt: number): void {
+    this.walk.tick(dt);
+    this.walk.apply(this.camera);
+    this.sinceCapture_ += dt;
+    const { uniforms } = this.pane.mesh.material;
+    uniforms.time.value = (uniforms.time.value + dt) % 1000;
+    const isInOps = this.camera.position.x < ROOM_DOOR.x;
+    for (const u of this.furnished_.live) if (u.position.x < ROOM_DOOR.x === isInOps) u.tick(dt);
+  }
+
+  draw(dt: number): void {
+    const { toneMapping, toneMappingExposure } = this.renderer_;
+    this.renderer_.toneMapping = NeutralToneMapping;
+    this.renderer_.toneMappingExposure = 1;
+    const now = brightness(this.light_.daylight) + 0.1;
+    if (this.sinceCapture_ >= REFLECTIONS_EVERY_S && !(Math.abs(now / this.capturedAt_ - 1) < NEW_LIGHT)) this.takeReflections_();
+    this.scene_.environment = this.environments_?.[this.camera.position.x < ROOM_DOOR.x ? 'operations' : 'equipment'].texture ?? null;
+    this.renderer_.shadowMap.needsUpdate = this.isShadowOld_;
+    this.isShadowOld_ = false;
+    this.composer_.render(dt);
+    this.renderer_.shadowMap.needsUpdate = false;
+    Object.assign(this.renderer_, { toneMapping, toneMappingExposure });
+  }
+
+  private takeReflections_(): void {
+    const { isFlat } = this.pane.mesh.material.uniforms;
+    isFlat.value = 1;
+    this.renderer_.shadowMap.needsUpdate = true;
+    const take = (at: readonly [number, number, number]): WebGLRenderTarget => this.pmrem_.fromScene(this.scene_, 0.01, 0.05, 20, { position: new Vector3(...at) });
+    const old = this.environments_;
+    this.environments_ = { equipment: take(REFLECTIONS.equipment), operations: take(REFLECTIONS.operations) };
+    old?.equipment.dispose();
+    old?.operations.dispose();
+    this.scene_.environment = this.environments_.operations.texture;
+    isFlat.value = 0;
+    this.capturedAt_ = brightness(this.light_.daylight) + 0.1;
+    this.sinceCapture_ = 0;
+  }
+
+  dispose(): void {
+    this.scene_.traverse((o) => {
+      const { geometry, material } = o as Partial<{ geometry: { dispose(): void }; material: Material | Material[] }>;
+      geometry?.dispose();
+      for (const m of [material ?? []].flat()) {
+        for (const value of Object.values(m)) if (value instanceof Texture) value.dispose();
+        m.dispose();
+      }
+    });
+    for (const { light } of this.spots_) light.dispose();
+    this.sun_.dispose();
+    this.environments_?.equipment.dispose();
+    this.environments_?.operations.dispose();
+    this.pmrem_.dispose();
+    for (const pass of this.composer_.passes) pass.dispose();
+    this.composer_.dispose();
+  }
+}

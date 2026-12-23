@@ -28,6 +28,11 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { type CctvConditions, cctvConditions } from '../cctv-conditions';
 import type { CctvCamera, CctvSite } from '../cctv-sites';
+import type { IndoorScene } from '../indoor/indoor-scene';
+import { roomLight } from '../indoor/room-light';
+import { roomsToYard } from '../indoor/room-plan';
+import type { UnitState } from '../indoor/unit-behavior';
+import { standAtWindow, windowInPicture } from '../indoor/window-view';
 import { PART_CENTER, type PartLabel, type PartView } from '../training/part-views';
 import { type AntennaJoint, AntennaRig } from './antenna-rig';
 import { Birds } from './birds';
@@ -37,7 +42,7 @@ import { HubCables } from './hub-cables';
 import { isMesh } from './load-model';
 import { PassingClouds } from './passing-clouds';
 import { addWeathering, type SharedUniforms } from './surface-shaders';
-import { buildYard, loadDish, shadeAll, type Yard } from './yard';
+import { ASSETS, buildYard, loadDish, shadeAll, type Yard } from './yard';
 
 const EXPOSURE = 0.95;
 /** Seconds the camera takes to get used to a change of light */
@@ -96,10 +101,24 @@ export class CctvScene {
   /** 1 on arrival, falling to 0 as the last step is taken */
   private approach_ = 0;
   private isDark_ = false;
+  /** Two scenes share the renderer, so each keeps its own note that its shadows are out of date */
+  private isShadowOld_ = true;
+  private conditions_: CctvConditions | null = null;
+  private indoor_: IndoorScene | null = null;
+  private isInside_ = false;
+  /** The view through the shelter's window, drawn by a camera in the yard that stands where the viewer stands */
+  private windowPicture_: WebGLRenderTarget | null = null;
+  private readonly windowCamera_ = new PerspectiveCamera(54, 1, 0.02, 2000);
+  private readonly toYard_: Matrix4 | null;
+  private readonly toRooms_ = new Matrix4();
   private camera0_: CctvCamera | null = null;
   private isDisposed_ = false;
 
-  private constructor(private readonly renderer_: WebGLRenderer) {
+  private constructor(
+    private readonly renderer_: WebGLRenderer,
+    private readonly site_: CctvSite
+  ) {
+    this.toYard_ = roomsToYard(site_);
     renderer_.shadowMap.enabled = true;
     renderer_.shadowMap.type = PCFShadowMap;
     renderer_.shadowMap.autoUpdate = false;
@@ -129,7 +148,7 @@ export class CctvScene {
 
   /** Rejects when the browser has no hardware 3D: a processor drawing this scene would stall the simulation */
   static async create(canvas: HTMLCanvasElement, site: CctvSite): Promise<CctvScene> {
-    const view = new CctvScene(new WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: true }));
+    const view = new CctvScene(new WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: true }), site);
     try {
       await view.load_(site);
     } catch (error) {
@@ -138,6 +157,43 @@ export class CctvScene {
     }
 
     return view;
+  }
+
+  /** Go into the shelter. The first visit loads the rooms, which takes a while; rejects when they are not there. */
+  async enter(): Promise<IndoorScene> {
+    if (!this.site_.rooms || !this.toYard_) throw new Error('this station has no rooms');
+    if (!this.indoor_) {
+      const { IndoorScene: Rooms } = await import('../indoor/indoor-scene');
+      const rooms = await Rooms.create(this.renderer_, `${ASSETS}${this.site_.rooms}`);
+      if (this.isDisposed_) {
+        rooms.dispose();
+        throw new Error('the monitor was closed');
+      }
+      this.indoor_ = rooms;
+    }
+    this.isInside_ = true;
+    this.windowPicture_ ??= new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    this.indoor_.resize(this.size_.x, this.size_.y);
+    this.indoor_.setContactShading(this.contact_.enabled);
+    this.windowPicture_.setSize(this.size_.x, this.size_.y);
+    this.gain_ = this.isDark_ ? 1.3 : 1;
+    this.light_();
+
+    return this.indoor_;
+  }
+
+  /** Back to the camera on the pole. The rooms stay loaded for the next visit. */
+  leave(): void {
+    if (!this.isInside_) return;
+    this.isInside_ = false;
+    if (this.yard_?.annex) this.yard_.annex.pane.visible = true;
+    this.light_();
+  }
+
+  /** What the equipment in the rooms shows */
+  setRooms(states: Readonly<Record<string, UnitState>>, clockMs: number): void {
+    const { clockToUtcHours } = this.site_;
+    this.indoor_?.setStates(states, clockMs + clockToUtcHours * 3_600_000, clockToUtcHours);
   }
 
   /** Walk up to a part, or give the picture back to the pole camera with null */
@@ -200,7 +256,8 @@ export class CctvScene {
 
   private light_(): void {
     this.lamp_.color.set(this.view_ ? 0xfff0dc : 0xffffff);
-    if (!this.view_) this.lamp_.intensity = this.isDark_ ? 34 : 0;
+    if (this.isInside_) this.lamp_.intensity = 0;
+    else if (!this.view_) this.lamp_.intensity = this.isDark_ ? 34 : 0;
     else if (this.view_.isInHub) this.lamp_.intensity = 2.2;
     else this.lamp_.intensity = this.isDark_ ? 7 : 0.8;
   }
@@ -273,7 +330,7 @@ export class CctvScene {
     const [az, el] = this.shadowPose_;
     if (Math.abs(az - azimuthDeg) < SHADOW_STEP_DEG && Math.abs(el - elevationDeg) < SHADOW_STEP_DEG) return;
     this.shadowPose_ = [azimuthDeg, elevationDeg];
-    this.renderer_.shadowMap.needsUpdate = true;
+    this.isShadowOld_ = true;
   }
 
   setCamera(camera: CctvCamera): void {
@@ -295,6 +352,7 @@ export class CctvScene {
   /** `dishIce` is 0 to 1: how much ice the game says is on the first dish */
   setConditions(c: CctvConditions, dishIce: number): void {
     if (!this.yard_) return;
+    this.conditions_ = c;
     const { sun, sky, buriedBySnow } = this.yard_;
     const { direct } = sky.atmosphere;
     const { air } = sky;
@@ -302,10 +360,10 @@ export class CctvScene {
       this.scene_.environment = sky.environment;
       sun.color.setRGB(direct.x, direct.y, direct.z);
       sun.position.copy(sky.source).multiplyScalar(110).add(sun.target.position);
-      this.renderer_.shadowMap.needsUpdate = true;
+      this.isShadowOld_ = true;
     }
     sun.intensity = (1 - 0.96 * c.overcast) * (1 - c.fog);
-    if (this.yard_.setHour(c.hour)) this.renderer_.shadowMap.needsUpdate = true;
+    if (this.yard_.setHour(c.hour)) this.isShadowOld_ = true;
     this.passing_.set(c.clouds, c.overcast);
     this.yard_.setLamps(c.areLampsOn || c.overcast * c.fog > 0.75);
     this.isDark_ = c.isInfrared;
@@ -334,6 +392,7 @@ export class CctvScene {
   /** Contact shading is the costliest pass, so a slow computer goes without */
   setContactShading(isOn: boolean): void {
     this.contact_.enabled = isOn;
+    this.indoor_?.setContactShading(isOn);
   }
 
   /** Picture size in real pixels */
@@ -342,6 +401,10 @@ export class CctvScene {
     this.composer_.setSize(width, height);
     this.camera_.aspect = width / height;
     this.size_.set(width, height);
+    if (this.isInside_) {
+      this.indoor_?.resize(width, height);
+      this.windowPicture_?.setSize(width, height);
+    }
     this.frame_();
     this.look_.uniforms.size.value.set(Math.min(width, 960), Math.min(height, 540));
   }
@@ -356,10 +419,44 @@ export class CctvScene {
     this.birds_.tick(dt);
     this.passing_.tick(dt, this.windMps_);
     this.meter_(dt);
+    if (this.isInside_ && this.indoor_) {
+      this.drawInside_(this.indoor_, dt);
+      return;
+    }
+    this.renderer_.shadowMap.needsUpdate = this.isShadowOld_;
+    this.isShadowOld_ = false;
     if (this.view_) this.stand_(this.view_, dt);
     else this.sway_();
     this.weather_.tick(dt, this.camera_, this.renderer_.domElement.height, this.camera_.fov);
     this.composer_.render(dt);
+  }
+
+  private drawInside_(rooms: IndoorScene, dt: number): void {
+    const c = this.conditions_;
+    if (!this.yard_ || !this.toYard_ || !this.windowPicture_ || !c) return;
+    const { sky, annex } = this.yard_;
+    const { air, source, atmosphere } = sky;
+    const open = 1 - this.passing_.shade(this.toYard_.elements[12], this.toYard_.elements[14]);
+    const light = roomLight(c, { sky: air.toArray(), direct: atmosphere.direct.toArray(), height: source.y }, open);
+    rooms.setLight(light, source.clone().transformDirection(this.toRooms_.copy(this.toYard_).invert()), c.precipitation === 'snow' ? 0 : c.intensity);
+    rooms.tick(dt);
+    const { x: width, y: height } = this.size_;
+    const seen = windowInPicture(rooms.camera, width, height);
+    if (seen) {
+      standAtWindow(this.windowCamera_, rooms.camera, this.toYard_);
+      this.weather_.tick(dt, this.windowCamera_, height, this.windowCamera_.fov);
+      if (annex) annex.pane.visible = false;
+      const picture = this.windowPicture_;
+      picture.scissorTest = true;
+      picture.scissor.set(seen.x, seen.y, seen.width, seen.height);
+      this.renderer_.shadowMap.needsUpdate = this.isShadowOld_;
+      this.isShadowOld_ = false;
+      this.renderer_.setRenderTarget(picture);
+      this.renderer_.render(this.scene_, this.windowCamera_);
+      this.renderer_.setRenderTarget(null);
+      rooms.pane.set(picture.texture, this.renderer_.toneMappingExposure, width, height, seen);
+    }
+    rooms.draw(dt);
   }
 
   /** The camera opens up when a cloud covers the sun, always a moment late */
@@ -380,6 +477,8 @@ export class CctvScene {
   dispose(): void {
     if (this.isDisposed_) return;
     this.isDisposed_ = true;
+    this.indoor_?.dispose();
+    this.windowPicture_?.dispose();
     this.scene_.traverse((o) => {
       const { geometry, material } = o as Partial<{ geometry: { dispose(): void }; material: Material | Material[] }>;
       geometry?.dispose();

@@ -36,6 +36,7 @@ export const TIPS: Readonly<Record<string, () => Shape[]>> = {
   'generator:out': pins,
   'ps:in': () => [rod('SoftBlack', 0.0098, -0.001, 0.011), rod('Void', 0.0078, 0.011, 0.0112), ...[-0.0035, 0.0035].map((y) => rod('Brass', 0.0014, 0.011, 0.0114, 0, y))],
   'ps:ac-out': pins,
+  'ps:dc-out': () => [rod('Chrome', 0.0042, -0.001, 0.01), rod('Void', 0.003, 0.01, 0.0102)],
   'strip:in': () => [0, 1, 2].map((k) => rod('Void', 0.0036, 0.014, 0.0143, 0.011 * Math.cos(k * 2.094), 0.011 * Math.sin(k * 2.094))),
   'strip:router': pins,
   'strip:modem': pins,
@@ -48,6 +49,7 @@ export const SOCKETS: Readonly<Record<string, () => Shape[]>> = {
   'vsat-ifl:lnb': () => [rod('Chrome', 0.0076, -0.006, 0.014), rod('Void', 0.0056, -0.0063, -0.006), rod('Brass', 0.0011, -0.0066, -0.0062)],
   'vsat-ifl:modem': () => [rod('Void', 0.0016, -0.0003, 0)],
   'ps:in': () => [rod('CastGrey', 0.0135, -0.0008, 0), rod('Void', 0.0112, -0.0011, -0.0008), ...[-0.0035, 0.0035].map((y) => rod('Brass', 0.0013, -0.003, -0.001, 0, y))],
+  'ps:dc-out': () => [rod('Void', 0.0046, -0.0006, 0)],
   'strip:in': () => [0, 1, 2].map((k) => rod('Chrome', 0.0024, 0.002, 0.018, 0.011 * Math.cos(k * 2.094), 0.011 * Math.sin(k * 2.094))),
   'modem:dc': () => [rod('Chrome', 0.0046, -0.0006, 0), rod('Void', 0.0035, -0.0008, -0.0006), rod('Brass', 0.0008, -0.0014, -0.0008)],
 };

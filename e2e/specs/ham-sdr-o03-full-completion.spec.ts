@@ -1,8 +1,6 @@
 import { expect, test } from '../fixtures/test-fixtures';
 import {
   answerTechQuizzes,
-  connectPorts,
-  disconnectConnection,
   expectMissionComplete,
   openStationTab,
   openTechScenario,
@@ -31,6 +29,23 @@ test('ham-sdr-o03 is played to the end', async ({ page, missionControlPage: mc }
     const exit = page.locator('.immersive-view[open] .immersive-leave');
     if (await exit.isVisible()) await exit.click();
   };
+  /** Unplug a mating from its close-up on the 3D bench */
+  const unplug = async (testId: string): Promise<void> => {
+    await leave();
+    await dismissDialogIfPresent(page);
+    await page.getByTestId(testId).focus();
+    await page.keyboard.press('Enter');
+    await page.locator('.pv-panel').getByRole('button', { name: 'Unplug' }).click();
+    await page.keyboard.press('Escape');
+  };
+  /** Take one plug in hand and put it on another part, by keyboard */
+  const join = async (from: string, to: string): Promise<void> => {
+    await dismissDialogIfPresent(page);
+    await page.getByTestId(from).focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId(to).focus();
+    await page.keyboard.press('Enter');
+  };
   const tune = async (mhz: number): Promise<void> => {
     await program();
     await tuneRadio(page, 'sdr', mhz);
@@ -53,9 +68,8 @@ test('ham-sdr-o03 is played to the end', async ({ page, missionControlPage: mc }
   for (const mhz of [446.1, 446.4003, 445.5027]) await visit(mhz);
   await step('Read the Marks', 4);
 
-  await leave();
-  await disconnectConnection(page, 'sdr-sma');
-  await connectPorts(page, { device: 'sdr', port: 'ant' }, { device: 'term', port: 'in' });
+  await unplug('ham-bench-conn-sdr-sma');
+  await join('ham-port-sdr-ant', 'ham-port-term-in');
   await visit(446.1);
   await step('Take the Antenna Off', 1);
 
@@ -65,9 +79,8 @@ test('ham-sdr-o03 is played to the end', async ({ page, missionControlPage: mc }
   await visit(447.2);
   await step('Move the Receiver', 2);
 
-  await leave();
-  await disconnectConnection(page, 'sdr.ant~term.in');
-  await connectPorts(page, { device: 'sdr', port: 'ant' }, { device: 'sdr-adapter', port: 'a' });
+  await unplug('ham-bench-conn-sdr-ant-term-in');
+  await join('ham-port-sdr-ant', 'ham-port-sdr-adapter-a');
   await visit(446.1);
   await submitWorksheet(page, 'o03-sort', { m445503: 'Made by the receiver', center: 'Made by the receiver', m446100: 'On the air', m446400: 'Made by the receiver' });
   await answerTechQuizzes(page, 2);

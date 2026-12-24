@@ -1,8 +1,6 @@
 import { expect, test } from '../fixtures/test-fixtures';
 import {
   answerTechQuizzes,
-  connectPorts,
-  disconnectConnection,
   expectMissionComplete,
   openStationTab,
   openTechScenario,
@@ -30,6 +28,23 @@ test('ham-sdr-o02 is played to the end', async ({ page, missionControlPage: mc }
   const leave = async (): Promise<void> => {
     const exit = page.locator('.immersive-view[open] .immersive-leave');
     if (await exit.isVisible()) await exit.click();
+  };
+  /** Unplug a mating from its close-up on the 3D bench */
+  const unplug = async (testId: string): Promise<void> => {
+    await leave();
+    await dismissDialogIfPresent(page);
+    await page.getByTestId(testId).focus();
+    await page.keyboard.press('Enter');
+    await page.locator('.pv-panel').getByRole('button', { name: 'Unplug' }).click();
+    await page.keyboard.press('Escape');
+  };
+  /** Take one plug in hand and put it on another part, by keyboard */
+  const join = async (from: string, to: string): Promise<void> => {
+    await dismissDialogIfPresent(page);
+    await page.getByTestId(from).focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId(to).focus();
+    await page.keyboard.press('Enter');
   };
   const tune = async (mhz: number): Promise<void> => {
     await program();
@@ -61,9 +76,8 @@ test('ham-sdr-o02 is played to the end', async ({ page, missionControlPage: mc }
   await submitWorksheet(page, 'o02-floor', { floor: 'The noise floor jumped, the overload warning showed, and the station was still not clear' });
   await step('Turn It All the Way Up', 3);
 
-  await leave();
-  await disconnectConnection(page, 'sdr-feed');
-  await connectPorts(page, { device: 'sdr-coax', port: 'b' }, { device: 'sdr-dipole', port: 'in' });
+  await unplug('ham-bench-conn-sdr-feed');
+  await join('ham-port-sdr-coax-b', 'ham-port-sdr-dipole-in');
   await tune(89.1);
   await step('Try the Other Antenna', 2);
 

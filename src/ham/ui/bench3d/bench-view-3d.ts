@@ -4,13 +4,19 @@
 
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { prefersReducedMotion } from '@app/game-menu/display-preferences';
 import type { HamAction } from '@app/ham/ham-station-manager';
 import type { AntennaPlace } from '@app/ham/ham-types';
 import type { PortRef } from '@app/ham/station/station-physical';
 import { h, tid } from '@app/ham/ui/ui-kit';
+import { cableClient, type Laid } from '@app/site3d/cables/cable-client';
+import type { PlacedInput } from '@app/site3d/cables/placed-input';
+import { between, spread } from '@app/site3d/cables/quick-form';
+import type { CableEnd } from '@app/site3d/cables/route-cables';
 import type { Pose } from '@app/site3d/interaction/camera';
 import type { CloseLook, PartAction, PickablePart } from '@app/site3d/interaction/place';
 import { PlaceView } from '@app/site3d/interaction/place-view';
+import { unit } from '@app/site3d/layout/pose';
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
 import type { SeatLink } from '../bench/bench-layout';
 import { type BenchAction, type BenchEvent, BenchModel, type BenchTarget, type Point, portKey, SDR_PROGRAM } from '../bench/bench-model';
@@ -18,13 +24,15 @@ import type { BenchSelection } from '../bench/bench-scene';
 import { connectorName } from '../bench/bench-wiring';
 import type { HamActionResult, PanelContext } from '../station-panel';
 import { readBench } from './bench-input';
-import { BenchSpace, type BenchState, connPick, devPick, type PlacedJack, placePick, portPick } from './bench-layout-3d';
+import { BenchSpace, type BenchState, connPick, devPick, type PlacedCable, type PlacedJack, placePick, portPick } from './bench-layout-3d';
 import { type BenchView3dState, PLACE_NAMES } from './bench-scene-3d';
 import { BenchScreen, SCREEN_EVERY_MS } from './bench-screen';
 import { Bench3dStage } from './bench-stage-3d';
 import type { BenchPlace } from './places';
 import { ANTENNA_KIT } from './sdr-parts';
 
+/** A cable goes from its quick form to its full one in this time, ms */
+const SWAP_MS = 200;
 /** Travel of the pointer before a press on a part is a drag, pixels */
 const DRAG_START = 6;
 /** A plugged-in part comes off after this pull, meters */
@@ -65,6 +73,24 @@ interface Drag {
   isOn: boolean;
 }
 
+/** The forms of a cable between a quick and a full one. Its plugs are the same in both. */
+function swapOf(from: PlacedCable, to: PlacedCable): (t: number) => PlacedCable {
+  const [a, b] = [from.runs, to.runs];
+  if (a.length !== 1 || b.length !== 1 || JSON.stringify(a) === JSON.stringify(b)) return () => to;
+  const count = Math.max(a[0].points.length, b[0].points.length);
+  const [p, q] = [spread(a[0].points, count), spread(b[0].points, count)];
+
+  const ends = (t: number): CableEnd[] =>
+    b[0].ends.map((e, i) => {
+      const old = a[0].ends[i] ?? e;
+      const [at, out] = between([old.at, old.out], [e.at, e.out], t);
+
+      return { ...e, at, out: Math.hypot(...out) > 0.01 ? unit(out) : e.out };
+    });
+
+  return (t) => ({ ...to, runs: [{ points: between(p, q, t), ends: ends(t) }] });
+}
+
 /** Where a pointer at 0..1 of the picture meets a level plane; null when it does not */
 export function onPlane(pose: Pose, aspect: number, [u, v]: readonly [number, number], height: number): Point | null {
   const [cy, sy, cp, sp] = [Math.cos(pose.yaw), Math.sin(pose.yaw), Math.cos(pose.pitch), Math.sin(pose.pitch)];
@@ -86,6 +112,9 @@ export class BenchView3d {
   private view_: PlaceView | null = null;
   private state_: BenchState;
   private sig_ = '';
+  private readonly laid_ = cableClient.room();
+  /** The next picture of a cable on its way to its full form */
+  private swap_ = 0;
   private drag_: Drag | null = null;
   private look_: string | null = null;
   /** The click after a drag is not a click */
@@ -117,6 +146,8 @@ export class BenchView3d {
     const input = readBench(this.model_, this.ctx_.manager);
     this.space_ = new BenchSpace(place_, BenchSpace.takenBy(place_, input.parts));
     this.state_ = this.space_.layOut(input);
+    // The routes after these depend on them
+    this.lay_(this.space_.quick(input, this.state_.cables).lay);
     this.spot_ = place_.spot;
     this.screen_.paint(this.ctx_.manager, input.parts);
     this.live_ = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'data-testid': 'ham-bench-live' });
@@ -253,6 +284,8 @@ export class BenchView3d {
     this.abortDrag_();
     this.endNudge_();
     if (this.screenTimer_) clearInterval(this.screenTimer_);
+    cancelAnimationFrame(this.swap_);
+    this.laid_.end();
     this.view_?.dispose();
     this.view_ = null;
     this.el.remove();
@@ -288,11 +321,52 @@ export class BenchView3d {
     ]);
     if (sig !== this.sig_) {
       this.sig_ = sig;
-      this.state_ = this.space_.layOut(input);
-      this.el.dataset.routeMs = this.space_.routeMs.toFixed(2);
+      cancelAnimationFrame(this.swap_);
+      const { state, lay } = this.space_.quick(input, this.state_.cables);
+      this.state_ = state;
+      this.el.dataset.cables = 'quick';
       this.stage_.setState(this.sceneState());
+      this.lay_(lay);
     }
     if (!isMoving) this.view_?.refresh();
+  }
+
+  /** The full routes come later; an answer that is too late is dropped */
+  private lay_(lay: PlacedInput): void {
+    this.laid_.request('route', lay).then(
+      (laid) => laid && this.useRoutes_(laid),
+      (error: unknown) => console.warn('The cables on the bench could not be laid:', error)
+    );
+  }
+
+  private useRoutes_({ plan, ms }: Laid): void {
+    const from = this.state_.cables;
+    this.state_ = this.space_.routed(this.state_, plan);
+    this.el.dataset.routeMs = ms.toFixed(2);
+    const forms = this.state_.cables.map((c, i) => swapOf(from[i], c));
+    const start = performance.now();
+    const step = (): void => {
+      const t = Math.min(1, (performance.now() - start) / SWAP_MS);
+      if (t < 1) {
+        const eased = t * t * (3 - 2 * t);
+        this.stage_.setState({ ...this.sceneState(), cables: forms.map((at) => at(eased)), isMoving: true });
+        this.swap_ = requestAnimationFrame(step);
+
+        return;
+      }
+      this.showFull_();
+    };
+    const isSame = JSON.stringify(from) === JSON.stringify(this.state_.cables);
+    if (isSame) this.el.dataset.cables = 'full';
+    // Under the pointer the cable has to be where the part is
+    else if (this.isMoving_ || prefersReducedMotion()) this.showFull_();
+    else step();
+  }
+
+  private showFull_(): void {
+    this.el.dataset.cables = 'full';
+    // The same things can be clicked as before, so the view only looks at the picture again
+    this.stage_.setState(this.sceneState());
   }
 
   // ─── What can be clicked ───────────────────────────────────────────────

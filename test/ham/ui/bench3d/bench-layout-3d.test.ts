@@ -6,6 +6,8 @@ import { BenchModel } from '../../../../src/ham/ui/bench/bench-model';
 import { readBench } from '../../../../src/ham/ui/bench3d/bench-input';
 import { BenchSpace, type BenchState } from '../../../../src/ham/ui/bench3d/bench-layout-3d';
 import { openPlace } from '../../../../src/ham/ui/bench3d/places';
+import { CableClient, type Open } from '../../../../src/site3d/cables/cable-client';
+import { buffersIn, CableWork } from '../../../../src/site3d/cables/cable-work';
 import { harness } from '../../manager/harness';
 
 async function bench() {
@@ -121,5 +123,46 @@ describe('3D bench layout', () => {
     const { space } = await bench();
     expect(space.clamp({ x: 5, y: -9 }).x).toBeLessThan(0.9);
     expect(space.clamp({ x: 5, y: -9 }).y).toBeGreaterThan(-1.28);
+  });
+});
+
+describe('3D bench cables, laid beside the page', () => {
+  /** Another thread as far as data goes: everything is copied on the way */
+  const beside: Open = (onReply) => {
+    const work = new CableWork((reply) => onReply(structuredClone(reply, { transfer: buffersIn(reply) })));
+
+    return { send: (msg) => work.receive(structuredClone(msg)), end: () => undefined };
+  };
+
+  it('come out as on the page after every change, and have a form with both ends in place at once', async () => {
+    const { m, model, space, look } = await bench();
+    const page = new BenchSpace(space.place, BenchSpace.takenBy(space.place, readBench(model, m).parts));
+    const room = new CableClient(beside).room();
+    let shown = look();
+    const steps = [
+      () => undefined,
+      () => {
+        const at = space.where('sdr-ant');
+        if (at) model.pins.set('sdr-ant', space.clamp({ x: at.x - 0.1, y: at.y + 0.05 }));
+      },
+      () => m.act(plugIn),
+    ];
+    for (const step of steps) {
+      step();
+      model.sync();
+      const input = readBench(model, m);
+      const { state, lay } = space.quick(input, shown.cables);
+      for (const { runs, plugs } of state.cables) {
+        const line = runs[0].points;
+        expect(away(line[0], plugs[0].at)).toBeLessThan(0.06);
+        expect(away(line[line.length - 1], plugs[1].at)).toBeLessThan(0.06);
+        expect(runs[0].ends).toHaveLength(2);
+      }
+      const laid = await room.request('route', lay);
+      if (!laid) throw new Error('no answer');
+      shown = space.routed(state, laid.plan);
+
+      expect(JSON.stringify(shown)).toBe(JSON.stringify(page.layOut(input)));
+    }
   });
 });

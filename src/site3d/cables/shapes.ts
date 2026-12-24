@@ -172,3 +172,24 @@ export function frame(origin: P, out: P, level: P = sideways(out)): Frame {
 
 /** Level and square to a direction; to the right when looking against it */
 export const sideways = (d: P): P => (Math.abs(d[1]) > 0.9 ? [1, 0, 0] : unit(cross([0, 1, 0], d)));
+
+/** A shape as plain numbers, which can be given to another thread without a copy */
+export interface Buffers {
+  readonly position: Float32Array<ArrayBuffer>;
+  readonly normal: Float32Array<ArrayBuffer>;
+  readonly uv: Float32Array<ArrayBuffer>;
+  readonly index: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>;
+}
+
+export const buffersOf = (g: BufferGeometry): Buffers =>
+  ({ position: g.getAttribute('position').array, normal: g.getAttribute('normal').array, uv: g.getAttribute('uv').array, index: g.getIndex()?.array }) as Buffers;
+
+export function geometryOf({ position, normal, uv, index }: Buffers): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(position, 3));
+  g.setAttribute('normal', new BufferAttribute(normal, 3));
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setIndex(new BufferAttribute(index, 1));
+
+  return g;
+}

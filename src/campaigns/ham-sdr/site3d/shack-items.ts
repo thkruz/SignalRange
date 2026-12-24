@@ -18,7 +18,7 @@ const KITS: readonly (readonly [RegExp, string])[] = [
   [/^sdr-/u, '/cctv/ham/sdr/'],
   [/^yard-/u, '/cctv/ham/yard/'],
   [
-    /^(?:ham|cal)-|^(?:ant-analyzer|hf-radio|ht-antenna|ht-dmr|ht-fm|packet-interface|portable-mast|practice-board|wire-dipole|mob-radio|mob-mic|swr-meter|psu-clean|psu-noisy|psu-charger|dummy-load-100w|battery|duplexer|vertical-outdoor|yagi-df|yagi-sat)$/u,
+    /^(?:ham|cal)-|^(?:ant-analyzer|hf-radio|ht-antenna|ht-dmr|ht-fm|packet-interface|portable-mast|practice-board|wire-dipole|mm-multimeter|mob-radio|mob-mic|swr-meter|psu-clean|psu-noisy|psu-charger|dummy-load-100w|battery|duplexer|vertical-outdoor|yagi-df|yagi-sat)$/u,
     '/cctv/ham/bench/',
   ],
 ];
@@ -34,6 +34,7 @@ const PRINTED: ReadonlySet<string> = new Set([
   'sdr-transceiver',
   'sdr-usb-hub',
   'ant-analyzer',
+  'mm-multimeter',
   'ht-dmr',
   'ht-fm',
   'practice-board',

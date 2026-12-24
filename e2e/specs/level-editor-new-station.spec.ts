@@ -35,7 +35,11 @@ async function trialServer(repo: string): Promise<string> {
 const text = (page: Page): Promise<string> => page.evaluate(() => window.levelEditor?.text ?? '');
 
 async function open(page: Page, site: string, server = ''): Promise<void> {
-  await page.addInitScript(() => Object.assign(window, { DEVELOPER_MODE: true, AUTO_CLOSE_DIALOGS: true, SR_E2E_FAST_UI: true }));
+  await page.addInitScript(() => {
+    Object.assign(window, { DEVELOPER_MODE: true, AUTO_CLOSE_DIALOGS: true, SR_E2E_FAST_UI: true });
+    // The game in the editor's frame gets a copy of this: the test presses the buttons of the room with a cursor
+    localStorage.__SR_DISPLAY__ ??= '{"lookAround":"drag"}';
+  });
   page.on('dialog', (d) => void d.accept());
   await page.goto(`${server}/level-editor/${site}`);
   const hasGpu = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }));

@@ -49,6 +49,8 @@ for (const { site, mission, campaign, part, blank, spot } of RUNS) {
     test.setTimeout(420000);
     await page.addInitScript(() => {
       Object.assign(window, { DEVELOPER_MODE: true, AUTO_CLOSE_DIALOGS: true, SR_E2E_FAST_UI: true });
+      // The game in the editor's frame gets a copy of this: the test presses the buttons of the room with a cursor
+      localStorage.__SR_DISPLAY__ ??= '{"lookAround":"drag"}';
       if (window === window.top && !localStorage.getItem('test-progress')) localStorage.setItem('test-progress', 'real');
     });
     const writes: string[] = [];

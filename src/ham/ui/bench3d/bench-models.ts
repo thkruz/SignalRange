@@ -6,6 +6,7 @@
 
 import type { ConnectorFamily, HamDeviceKind, PortDef } from '@app/ham/ham-types';
 import type { ConnectorId, PartsCatalog, Vec3 } from '@app/site3d/layout/site-layout';
+import { KIT } from './mates';
 import { kitModel } from './sdr-parts';
 
 export interface PartPort {
@@ -26,6 +27,8 @@ export interface PartModel {
   round?: boolean;
   /** A vertical rod on top, meters */
   rod?: number;
+  /** The model is drawn turned by this around its left-right axis, degrees */
+  tilt?: number;
   /** The model is drawn this far above its origin */
   lift?: number;
   ports: ReadonlyMap<string, PartPort>;
@@ -55,6 +58,31 @@ interface KnownModel {
 }
 
 const KNOWN: readonly KnownModel[] = [{ kind: 'laptop', model: 'laptop', ports: { usb1: 'USB port, right', usb2: 'USB port, left', audio: 'Headset jack' } }];
+
+interface HamPart {
+  kind: HamDeviceKind;
+  profileId?: string;
+  antennaKind?: string;
+  /** Family and gender of each port the model has, when the model is only for those */
+  fits?: Readonly<Record<string, string>>;
+  model: string;
+  /** Port id of the station to the connector's label on the model */
+  ports: Readonly<Record<string, string>>;
+  /** Ports that are inside or under a cover on the model: nothing on the bench plugs into them */
+  hidden?: readonly string[];
+  /** Stands on its connector: the model lies along its connector's axis, and is turned upright */
+  isUpright?: boolean;
+}
+
+/** The equipment of the Technician missions */
+const HAM_PARTS: readonly HamPart[] = [
+  { kind: 'analyzer', fits: { rf: 'UHF jack' }, model: 'ant-analyzer', ports: { rf: 'ANT' } },
+  { kind: 'circuit-board', model: 'practice-board', ports: {} },
+  { kind: 'handheld', profileId: 'dual-band-ht', fits: { ant: 'SMA jack' }, model: 'ht-fm', ports: { ant: 'ANT' }, hidden: ['batt', 'spk'] },
+  { kind: 'dmr-handheld', profileId: 'loaner-dmr-ht', fits: { ant: 'SMA jack' }, model: 'ht-dmr', ports: { ant: 'ANT' }, hidden: ['batt'] },
+  { kind: 'antenna', antennaKind: 'rubber-duck', fits: { in: 'SMA plug' }, model: 'ht-antenna', ports: { in: 'ANT' }, isUpright: true },
+  { kind: 'adapter', fits: { a: 'SMA plug', b: 'UHF jack' }, model: 'ham-sma-uhf', ports: { a: 'SMA', b: 'UHF' } },
+];
 
 const BOXES: Readonly<Partial<Record<HamDeviceKind, Vec3>>> = {
   adapter: [0.016, 0.016, 0.034],
@@ -87,6 +115,33 @@ function adapter(size: Vec3, ports: readonly PortDef[]): PartModel {
   return { model: null, size, round: true, ports: new Map(ports.map((p, i) => [p.id, place(p, i)])) };
 }
 
+/** The model of a piece of ham equipment; null when there is none with the connectors this one has */
+function hamModel(part: BenchPart): PartModel | null {
+  const known = HAM_PARTS.find(
+    (k) =>
+      k.kind === part.kind &&
+      (k.profileId === undefined || k.profileId === part.profileId) &&
+      (k.antennaKind === undefined || k.antennaKind === part.antennaKind) &&
+      Object.entries(k.fits ?? {}).every(([id, what]) => part.ports.some((p) => p.id === id && `${p.family} ${p.gender}` === what))
+  );
+  const data = known && KIT[known.model];
+  if (!known || !data) return null;
+  const [w, h, d] = data.size;
+  const upright = ([x, y, z]: readonly number[]): Vec3 => (known.isUpright ? [x, -z, y] : [x, y, z]);
+  // Small adapters are drawn around their axis, not on their underside
+  const lift = !known.isUpright && data.mates.length > 0 && data.mates.every((m) => m.at[1] === 0) ? h / 2 : 0;
+  const ports = new Map<string, PartPort>();
+  for (const p of part.ports) {
+    const mate = data.mates.find((m) => m.label === known.ports[p.id]);
+    if (mate) {
+      const [x, y, z] = upright(mate.at);
+      ports.set(p.id, { id: p.id, at: [x, y + lift, z], out: upright(mate.out), family: p.family, radius: radiusOf(p.family) });
+    } else if (known.ports[p.id] || !known.hidden?.includes(p.id)) return null;
+  }
+
+  return { model: known.model, size: known.isUpright ? [w, d, h] : [w, h, d], lift, ports, ...(known.isUpright ? { tilt: 90 } : {}) };
+}
+
 /** Which 3D part stands for a bench object */
 export function modelFor(part: BenchPart, catalog: PartsCatalog): PartModel {
   const kit = kitModel(part);
@@ -99,6 +154,8 @@ export function modelFor(part: BenchPart, catalog: PartsCatalog): PartModel {
 
     return { model: kit.model, size: kit.size, lift: kit.lift, ports: new Map(ports) };
   }
+  const ham = hamModel(part);
+  if (ham) return ham;
   const known = KNOWN.find((k) => k.kind === part.kind);
   const type = known && catalog[known.model];
   if (known && type) {

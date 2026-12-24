@@ -16,7 +16,7 @@ const STATION_ASSETS = '/cctv/vermont/indoor/';
 /** Where the models of each kit are */
 const KITS: readonly (readonly [RegExp, string])[] = [
   [/^sdr-/u, '/cctv/ham/sdr/'],
-  [/^(?:ham|cal)-|^(?:packet-interface|portable-mast|wire-dipole)$/u, '/cctv/ham/bench/'],
+  [/^(?:ham|cal)-|^(?:ant-analyzer|ht-antenna|ht-dmr|ht-fm|packet-interface|portable-mast|practice-board|wire-dipole)$/u, '/cctv/ham/bench/'],
 ];
 const kitOf = (model: string): string | null => KITS.find(([names]) => names.test(model))?.[1] ?? null;
 const RELIEFS = ['powder', 'brushed', 'cast', 'plastic', 'plated'].flatMap((n) => [`${n}_normal`, `${n}_rough`]);
@@ -29,6 +29,10 @@ const PRINTED: ReadonlySet<string> = new Set([
   'sdr-terminator',
   'sdr-transceiver',
   'sdr-usb-hub',
+  'ant-analyzer',
+  'ht-dmr',
+  'ht-fm',
+  'practice-board',
   'ham-dipole-050',
   'ham-dipole-080',
   'cal-open',

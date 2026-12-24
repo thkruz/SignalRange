@@ -94,6 +94,7 @@ const conn = (id: string, a: [string, string], b: [string, string]): HamConnecti
 
 export const s03Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 103,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },

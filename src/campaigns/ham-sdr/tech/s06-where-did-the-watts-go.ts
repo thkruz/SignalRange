@@ -10,7 +10,7 @@ import { S06_FAULT_ID, s06Station } from './s06-station';
  * Fixtures (see s06-station.ts and the S6 mission brief):
  * - Mobile radio at 25 W on 146.550 FM, reaching the SWR meter through a 1 m reference lead.
  * - The 15 m outdoor feed line is crushed: SWR about 3 on the antenna, and the same with a dummy
- *   load at its far end. A centre-to-shield DC test (powered off, both ends disconnected) reads about 40 ohms.
+ *   load at its far end. A center-to-shield DC test (powered off, both ends disconnected) reads about 40 ohms.
  * - Into a dummy load directly from the meter, SWR is about 1.0, which clears the radio.
  * - Installing the spare coax clears the fault; the player reconnects the meter and antenna to it.
  * - Short test keys only (holdS 2 to 4 s), never a sustained transmission into the fault.
@@ -77,13 +77,13 @@ export const hamTechS06Data: ScenarioData = {
         id: 'inspect-route',
         nice: ['T1588', 'S0672'],
         title: 'Inspect the Cable Route',
-        description: 'Inspect the long coax and find the damage. Then power the radio off, disconnect both ends of the cable and run the centre-to-shield DC test.',
+        description: 'Inspect the long coax and find the damage. Then power the radio off, disconnect both ends of the cable and run the center-to-shield DC test.',
         points: 20,
         conditions: [
           eventHappened('inspect:long-coax', {}, 'Cable route inspected'),
           measured(
             { instrument: 'multimeter', quantity: 'centre-shield-ohm', placement: { coax: 'long-coax' }, max: 100, current: false },
-            'Centre-to-shield reading is low on the disconnected cable'
+            'Center-to-shield reading is low on the disconnected cable'
           ),
         ],
       },

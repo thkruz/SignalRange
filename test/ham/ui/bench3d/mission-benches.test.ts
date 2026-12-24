@@ -1,0 +1,101 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { withEquipment } from '../../../../src/campaigns/ham-sdr/site3d/shack-equipment';
+import { s02Station } from '../../../../src/campaigns/ham-sdr/tech/s02-station';
+import { s03Station } from '../../../../src/campaigns/ham-sdr/tech/s03-station';
+import { s04Station } from '../../../../src/campaigns/ham-sdr/tech/s04-station';
+import { s05Station } from '../../../../src/campaigns/ham-sdr/tech/s05-station';
+import { HamStationManager } from '../../../../src/ham/ham-station-manager';
+import { standHandhelds } from '../../../../src/ham/ui/bench3d/bench-host';
+import { modelFor } from '../../../../src/ham/ui/bench3d/bench-models';
+import { BenchView3d } from '../../../../src/ham/ui/bench3d/bench-view-3d';
+import { openPlace } from '../../../../src/ham/ui/bench3d/places';
+import { harness } from '../../manager/harness';
+
+afterEach(() => {
+  document.body.replaceChildren();
+  HamStationManager.destroy();
+});
+
+const CABLES: readonly string[] = ['coax', 'dc-lead'];
+/** Pack contacts and the speaker jack are inside the handheld; nothing on the bench plugs into them */
+const INSIDE: Readonly<Record<string, readonly string[]>> = { ht: ['batt', 'spk'], 'dmr-ht': ['batt'] };
+
+describe.each([
+  ['s02', s02Station],
+  ['s03', s03Station],
+  ['s04', s04Station],
+  ['s05', s05Station],
+])('the 3D bench of %s', (_id, station) => {
+  async function open() {
+    const { m } = harness(structuredClone(station));
+    const room = await openPlace('shack');
+    const models = m.devices().map((d) => {
+      const part = { kind: d.kind, profileId: d.profileId, antennaKind: d.antenna?.kind, elementsM: d.antenna?.elementLengthsM, ports: m.ports(d.id) };
+
+      return modelFor(part, room.catalog).model;
+    });
+    const place = { ...room, layout: withEquipment(room.layout, models) };
+    const ctx = { manager: m, act: (a: Parameters<typeof m.act>[0]) => m.act(a), feedback: () => undefined, journal: [] };
+    const view = new BenchView3d(ctx, place);
+    standHandhelds(view['model_'], m);
+    view.render();
+
+    return { m, view, state: view.sceneState(), place };
+  }
+
+  it('asks for the shack', () => {
+    expect(station.bench3d).toBe('shack');
+  });
+
+  it('has a model and every connector of every device', async () => {
+    const { m, view, state } = await open();
+    const parts = m.devices().filter((d) => !CABLES.includes(d.kind));
+    expect(state.parts.map((p) => p.id).sort()).toEqual(parts.map((d) => d.id).sort());
+    for (const p of state.parts) {
+      expect(p.model.model, p.id).not.toBeNull();
+      const wanted = m.ports(p.id).map((q) => q.id);
+      expect(
+        wanted.filter((q) => !p.model.ports.has(q)),
+        p.id
+      ).toEqual(INSIDE[p.id] ?? []);
+    }
+    view.dispose();
+  });
+
+  it('puts each joined pair together, connector to connector', async () => {
+    const { m, view } = await open();
+    const at = (e: { deviceId: string; portId: string }) => view['space_'].jackOf(e);
+    for (const c of m.connections()) {
+      const [a, b] = [at(c.a), at(c.b)];
+      if (!a || !b || c.a.deviceId === 'laptop' || c.b.deviceId === 'laptop') continue;
+      expect(Math.hypot(...a.at.map((v, i) => v - b.at[i])), c.id).toBeLessThan(0.004);
+      expect(
+        a.out.reduce((sum, v, i) => sum + v * b.out[i], 0),
+        c.id
+      ).toBeCloseTo(-1, 3);
+    }
+    view.dispose();
+  });
+
+  it('stands every part on the bench, clear of the others and of the things in the room', async () => {
+    const { view, state, place } = await open();
+    const seated = new Set(view['model_'].seats().keys());
+    const turned = (size: readonly number[], yaw: number): [number, number] => (Math.round(yaw / 90) % 2 ? [size[2], size[0]] : [size[0], size[2]]);
+    const boxes = [
+      ...state.parts.filter((p) => !seated.has(p.id)).map((p) => ({ id: p.id, at: p.at, foot: turned(p.model.size, p.yaw) })),
+      ...state.scenery
+        .filter((i) => !i.on && Math.abs(i.at[1] - 0.76) < 0.02)
+        .map((i) => ({ id: i.part, at: i.at, foot: turned(place.catalog[i.model]?.size ?? [0, 0, 0], i.rot[1]) })),
+    ];
+    for (const [i, a] of boxes.entries()) {
+      if (!state.parts.some((p) => p.id === a.id)) continue;
+      expect(a.at[1], a.id).toBeCloseTo(0.76, 3);
+      expect(Math.abs(a.at[0]) + a.foot[0] / 2, a.id).toBeLessThanOrEqual(0.9);
+      for (const b of boxes.slice(i + 1)) {
+        const apart = Math.abs(a.at[0] - b.at[0]) >= (a.foot[0] + b.foot[0]) / 2 || Math.abs(a.at[2] - b.at[2]) >= (a.foot[1] + b.foot[1]) / 2;
+        expect(apart, `${a.id} and ${b.id}`).toBe(true);
+      }
+    }
+    view.dispose();
+  });
+});

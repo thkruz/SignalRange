@@ -74,6 +74,7 @@ const exposureSheet: Worksheet = {
 
 export const s05Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 505,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },

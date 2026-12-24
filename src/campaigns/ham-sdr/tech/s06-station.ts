@@ -5,7 +5,7 @@
  * - test channel 146.550 FM; dummy load rated 100 W for 5 min; the radio runs 25 W
  * - the radio reaches the SWR meter through a 1 m reference lead; the meter feeds the long coax and the antenna
  * - the long coax is crushed where it passes the window: high SWR on the antenna and with a load at the far end,
- *   and a centre-to-shield DC reading of about 40 ohms with both ends disconnected
+ *   and a center-to-shield DC reading of about 40 ohms with both ends disconnected
  * - a spare 15 m coax sits on the shelf; installing it clears the fault
  * - the remote station is Riley (KD0RLY), simplex on the test channel
  */

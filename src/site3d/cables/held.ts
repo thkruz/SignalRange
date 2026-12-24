@@ -30,6 +30,8 @@ export function chance(text: string): number {
 }
 
 interface Disc {
+  /** Where the router put it across the route */
+  readonly lane: number;
   readonly id: string;
   readonly radius: number;
   readonly group: number;
@@ -76,7 +78,7 @@ class Packing {
         .map(({ id, kind, use }): Disc => {
           const old = last.get(id);
 
-          return { id, radius: use.radius, group: GROUPS[kind] ?? 1, w: old?.w ?? use.w, d: old?.d ?? use.d };
+          return { id, radius: use.radius, group: GROUPS[kind] ?? 1, lane: use.w, w: old?.w ?? use.w, d: old?.d ?? use.d };
         });
       const isUpright = Math.abs(directionAt(way, s).d[1]) > 0.5;
       settle(discs, way, isLaced ? middles : isUpright ? undefined : 'down', k);
@@ -105,14 +107,17 @@ class Packing {
 const WANDER = 7;
 /** Sections from one place to the next */
 const SPAN = 5;
+/** The same on a tray, where network cables are laid by hand one after the other and cross */
+const STRAYS = 16;
+const TRAY_SPAN = 2;
 
-function wander(name: string, k: number): number {
-  const at = k / SPAN + chance(name);
+function wander(name: string, k: number, far = WANDER, span = SPAN): number {
+  const at = k / span + chance(name);
   const n = Math.floor(at);
   const f = at - n;
   const [a, b] = [chance(`${name} ${n}`), chance(`${name} ${n + 1}`)];
 
-  return (a + (b - a) * f * f * (3 - 2 * f) - 0.5) * 2 * WANDER;
+  return (a + (b - a) * f * f * (3 - 2 * f) - 0.5) * 2 * far;
 }
 
 /** Lets the cables of one section fall to the bottom, or draws each group to its middle, until they only touch */
@@ -125,6 +130,13 @@ function settle(discs: Disc[], way: Way, how: ReadonlyMap<number, { w: number; d
   const [halfWide, halfHigh] = (isUpright ? [route.depth, route.width] : [route.width, route.depth]).map((v) => v * 500);
   const drift = discs.map((c) => (chance(`${c.id} ${route.id} ${k >> 1}`) - 0.5) * 0.5);
   const aside = discs.map((c) => ({ w: wander(`${c.id} ${route.id} w`, k), d: wander(`${c.id} ${route.id} d`, k) }));
+  const laid = discs.map((c) => (route.type === 'tray' && c.group === 0 ? c.lane + wander(`${c.id} ${route.id}`, k, STRAYS, TRAY_SPAN) : undefined));
+  for (const [i, c] of discs.entries()) {
+    if (laid[i] !== undefined) {
+      // One above the other, so that they can change places before they fall
+      c.d = -halfHigh + c.radius + chance(`${c.id} ${route.id} over`) * 2 * (halfHigh - c.radius);
+    }
+  }
   // After the first section the cables already lie almost right
   const rounds = k ? ROUNDS / 3 : ROUNDS;
   for (let round = 0; round < rounds; round++) {
@@ -132,7 +144,7 @@ function settle(discs: Disc[], way: Way, how: ReadonlyMap<number, { w: number; d
     for (const [i, c] of discs.entries()) {
       if (how === 'down') {
         c.d -= 4.8 * ease;
-        c.w += drift[i];
+        c.w += drift[i] + ((laid[i] ?? c.w) - c.w) * 0.4 * ease;
       } else {
         const to = how.get(c.group);
         c.w += ((to?.w ?? c.w) + aside[i].w - c.w) * 0.4 * ease;
@@ -224,7 +236,7 @@ export class Holders {
         if (gap > Math.hypot(use.w, use.d) + 4 || s < from || s > to || dist(p, lane) > ASIDE) {
           continue;
         }
-        if (way.start.some((c, k) => k > 0 && k < way.path.length - 1 && Math.abs(c - s) < bend + 15)) {
+        if (way.start.some((c, k) => k > 0 && k < way.path.length - 1 && Math.abs(c - s) < bend + 15 + (kind === 'tray' && cable.kind === 'lan' ? STRAYS : 0))) {
           continue;
         }
         const there = pack?.at(cable.id, s);

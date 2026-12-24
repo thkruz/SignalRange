@@ -1,8 +1,11 @@
+import { vi } from 'vitest';
 import { displayPreferences } from '../../src/game-menu/display-preferences';
 import { endTour, startTour, TOUR_STEPS } from '../../src/onboarding/controls-tour';
-import { firstRunAllowed, hasSeen, setSeen } from '../../src/onboarding/first-run';
+import { adoptFromAccount, firstRunAllowed, hasSeen, setSeen } from '../../src/onboarding/first-run';
 import { SHORTCUTS } from '../../src/onboarding/shortcuts';
 import { PAPER_KEYS } from '../../src/site3d/station/room-input';
+import { AudioPreferences } from '../../src/sound/audio-preferences';
+import * as account from '../../src/user-account/user-data-service';
 
 describe('first run', () => {
   beforeEach(() => localStorage.clear());
@@ -36,6 +39,24 @@ describe('first run', () => {
     document.querySelector<HTMLButtonElement>('[data-tour="skip"]')?.click();
     expect(document.querySelector('.controls-tour')).toBeNull();
     expect(hasSeen('tour')).toBe(true);
+  });
+
+  const reply = (body: object) => vi.spyOn(account, 'getUserDataService').mockReturnValue({ getUserPreferences: async () => body } as never);
+
+  it('keeps the device settings when the account reply lacks them', async () => {
+    displayPreferences.set({ textSize: 'large', lookSpeed: 2 });
+    AudioPreferences.getInstance().set({ voiceVolume: 0.4 });
+    reply({ theme: 'dark' });
+    expect(await adoptFromAccount()).toBe(false);
+    expect(hasSeen('setup')).toBe(false);
+
+    reply({ firstRunSeen: true, display: { textSize: null, invertLook: true }, audio: null });
+    expect(await adoptFromAccount()).toBe(true);
+    expect(displayPreferences.prefs).toMatchObject({ textSize: 'large', lookSpeed: 2, invertLook: true });
+    expect(AudioPreferences.getInstance().prefs.voiceVolume).toBe(0.4);
+    displayPreferences.set({ textSize: 'standard', lookSpeed: 1, invertLook: false });
+    AudioPreferences.getInstance().set({ voiceVolume: 1 });
+    vi.restoreAllMocks();
   });
 
   it('lists the keys of the papers', () => {

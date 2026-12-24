@@ -1,3 +1,4 @@
+import { isLocalDevServer } from '@app/campaigns/frontline/frontline-gate';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { contactUrl, feedbackEntry } from '@app/feedback/feedback-entry';
@@ -10,6 +11,7 @@ import { setupFullscreenButton } from '@app/pages/layout/header/fullscreen-butto
 import { selectionText } from '@app/pages/selection-browser';
 import { minimalHudShown } from '@app/presentation/minimal-hud/minimal-hud-policy';
 import { guardTab } from '@app/presentation/tab-guard';
+import { markVersionSeen, notesSince, RELEASE_NOTES, type ReleaseNotes, renderNotes, unseenNotes } from '@app/release-notes/whats-new';
 import { Router } from '@app/router';
 import { SimClock } from '@app/simulation/sim-clock';
 import { AudioPreferences, type VolumeChannel } from '@app/sound/audio-preferences';
@@ -21,7 +23,7 @@ import { displayViewport, type GameResolution } from './display-viewport';
 import { setMenuPause } from './menu-pause';
 import './game-menu.css';
 
-type Screen = 'pause' | 'settings' | 'restart' | 'return' | 'setup' | 'shortcuts';
+type Screen = 'pause' | 'settings' | 'restart' | 'return' | 'setup' | 'shortcuts' | 'whats-new';
 const CHANNELS: [VolumeChannel, string][] = [
   ['master', 'Master'],
   ['voice', 'Voice'],
@@ -32,6 +34,14 @@ const CHANNELS: [VolumeChannel, string][] = [
 ];
 
 const CREDITS_LINK = '<a class="game-menu-link" href="/credits.txt" target="_blank" rel="noopener">Credits and licenses<small>Opens in a new tab.</small></a>';
+
+const versionLine = (): string => `<p class="game-menu-note" id="game-menu-version">Version ${__APP_VERSION__}, build ${__GIT_COMMIT_SHA__}</p>`;
+
+/** For missions whose brief is an object in the scene: the page about this mission on the docs site */
+const docsLink = (url: string | undefined): string =>
+  url
+    ? `<a class="game-menu-link" data-docs-link href="${selectionText(url)}" target="_blank" rel="noopener noreferrer">Mission guide<small>Opens in a new tab. Your mission stays paused here.</small></a>`
+    : '';
 
 /** Native modal dialog makes the underlying mission inert and contains keyboard focus. */
 export class GameMenu {
@@ -49,6 +59,10 @@ export class GameMenu {
   private isTourNext_ = false;
   /** True while the field report is open from the pause menu: the menu is put away but still holds the pause. */
   private reporting_ = false;
+
+  /** Notes of the versions since the last visit, until the player has seen them */
+  private unseen_: ReleaseNotes[] = [];
+  private notes_: readonly ReleaseNotes[] = [];
 
   static getInstance(): GameMenu {
     return (this.instance_ ??= new GameMenu());
@@ -83,11 +97,40 @@ export class GameMenu {
       if (document.hidden && !this.dialog_?.open) this.openPause();
     });
     const subscribe = (bus: EventBus): void => {
-      bus.on(Events.ROUTE_CHANGED, () => this.close_());
+      bus.on(Events.ROUTE_CHANGED, () => {
+        this.close_();
+        this.offerWhatsNew_();
+      });
     };
     subscribe(EventBus.getInstance());
     EventBus.getInstance().on(Events.ROUTE_CHANGED, () => endTour());
     EventBus.onRecreate(subscribe);
+    if (isFirstRunAllowed()) {
+      this.unseen_ = unseenNotes(__APP_VERSION__);
+      if (!this.unseen_.length) markVersionSeen(__APP_VERSION__);
+      this.offerWhatsNew_();
+    }
+  }
+
+  /** Once after an update, on a selection page: a mission is never interrupted for it */
+  private offerWhatsNew_(): void {
+    if (!this.unseen_.length || !this.inSelection_() || this.dialog_?.open) return;
+    this.notes_ = this.unseen_;
+    this.unseen_ = [];
+    markVersionSeen(__APP_VERSION__);
+    this.settingsFromPause_ = false;
+    this.open_('whats-new');
+  }
+
+  /** The local server also shows notes of a version that is not out yet, so that their text can be read */
+  private static menuNotes_(): readonly ReleaseNotes[] {
+    return isLocalDevServer() ? RELEASE_NOTES : notesSince('0.0.0', __APP_VERSION__);
+  }
+
+  private openWhatsNew_(): void {
+    this.settingsFromPause_ = !!this.dialog_?.open;
+    this.notes_ = GameMenu.menuNotes_();
+    this.open_('whats-new');
   }
 
   private inMission_(): boolean {
@@ -204,7 +247,7 @@ export class GameMenu {
 
   private back_(): void {
     if (this.busy_) return;
-    const isAlone = this.screen_ === 'setup' || ((this.screen_ === 'settings' || this.screen_ === 'shortcuts') && !this.settingsFromPause_);
+    const isAlone = this.screen_ === 'setup' || ((this.screen_ === 'settings' || this.screen_ === 'shortcuts' || this.screen_ === 'whats-new') && !this.settingsFromPause_);
     if (this.screen_ === 'settings') void saveToAccount();
     if (this.screen_ !== 'pause' && !isAlone) this.render_('pause');
     else this.close_();
@@ -227,9 +270,11 @@ export class GameMenu {
             ? 'Set up your game'
             : screen === 'shortcuts'
               ? 'Keyboard shortcuts'
-              : screen === 'restart'
-                ? 'Restart mission?'
-                : 'Return to missions?';
+              : screen === 'whats-new'
+                ? 'What is new'
+                : screen === 'restart'
+                  ? 'Restart mission?'
+                  : 'Return to missions?';
     const body =
       screen === 'settings'
         ? this.settingsHtml_()
@@ -237,12 +282,14 @@ export class GameMenu {
           ? this.setupHtml_()
           : screen === 'shortcuts'
             ? this.shortcutsHtml_()
-            : screen === 'pause'
-              ? selectionMenu
-                ? `<nav class="game-menu-actions" aria-label="Game menu"><button data-action="resume" class="game-menu-primary" autofocus>Continue browsing</button><button data-action="settings">Settings</button><button data-action="shortcuts">Keyboard shortcuts</button><button data-action="setup">Setup and controls tour</button>${CREDITS_LINK}<a class="game-menu-quit" href="https://signalrange.space/" rel="noreferrer" referrerpolicy="no-referrer">Quit game</a></nav>`
-                : `<p class="game-menu-mission">${selectionText(mission?.title ?? 'Mission')}</p><p class="game-menu-note">Simulation and dialogue paused.</p>
-        <nav class="game-menu-actions" aria-label="Pause menu"><button data-action="resume" class="game-menu-primary" autofocus>Resume mission</button><button data-action="settings">Settings</button><button data-action="shortcuts">Keyboard shortcuts</button><button data-action="setup">Setup and controls tour</button><button data-action="restart">Restart mission</button><button data-action="return">Return to missions</button>${this.reportHtml_(mission)}${CREDITS_LINK}</nav>${this.quickHtml_(mission !== null)}`
-              : `<p class="game-menu-mission">${selectionText(mission?.title ?? 'Mission')}</p><p>${screen === 'restart' ? 'Start this mission from the beginning. This replaces its checkpoint and current run progress; completed mission status is preserved.' : 'Return to mission selection. Your last saved checkpoint will be available to continue.'}</p><p id="game-menu-save-note" class="game-menu-note"></p>
+            : screen === 'whats-new'
+              ? `${renderNotes(this.notes_, __APP_VERSION__)}<div class="game-menu-actions"><button data-action="back" class="game-menu-primary" autofocus>Continue</button></div>`
+              : screen === 'pause'
+                ? selectionMenu
+                  ? `<nav class="game-menu-actions" aria-label="Game menu"><button data-action="resume" class="game-menu-primary" autofocus>Continue browsing</button><button data-action="settings">Settings</button><button data-action="shortcuts">Keyboard shortcuts</button><button data-action="setup">Setup and controls tour</button>${GameMenu.menuNotes_().length ? '<button data-action="whats-new">What is new</button>' : ''}${CREDITS_LINK}<a class="game-menu-quit" href="https://signalrange.space/" rel="noreferrer" referrerpolicy="no-referrer">Quit game</a></nav>${versionLine()}`
+                  : `<p class="game-menu-mission">${selectionText(mission?.title ?? 'Mission')}</p><p class="game-menu-note">Simulation and dialogue paused.</p>
+        <nav class="game-menu-actions" aria-label="Pause menu"><button data-action="resume" class="game-menu-primary" autofocus>Resume mission</button><button data-action="settings">Settings</button><button data-action="shortcuts">Keyboard shortcuts</button><button data-action="setup">Setup and controls tour</button><button data-action="restart">Restart mission</button><button data-action="return">Return to missions</button>${docsLink(mission?.settings?.docsUrl)}${this.reportHtml_(mission)}${CREDITS_LINK}</nav>${this.quickHtml_(mission !== null)}${versionLine()}`
+                : `<p class="game-menu-mission">${selectionText(mission?.title ?? 'Mission')}</p><p>${screen === 'restart' ? 'Start this mission from the beginning. This replaces its checkpoint and current run progress; completed mission status is preserved.' : 'Return to mission selection. Your last saved checkpoint will be available to continue.'}</p><p id="game-menu-save-note" class="game-menu-note"></p>
         <div class="game-menu-actions"><button data-action="confirm" class="game-menu-primary">${screen === 'restart' ? 'Restart mission' : 'Save and return'}</button><button data-action="back">Keep playing</button></div>`;
     this.dialog_!.innerHTML =
       `<header class="game-menu-heading"><div><span class="game-menu-eyebrow">SignalRange</span><h1 id="game-menu-title">${title}</h1></div><button data-action="back" class="game-menu-close" aria-label="${selectionMenu ? 'Continue browsing' : screen === 'pause' ? 'Resume mission' : 'Back'}">&#215;</button></header><div class="game-menu-body">${body}<p id="game-menu-status" role="status"></p></div><footer class="game-menu-footer"><span>${screen === 'settings' || screen === 'setup' ? 'Changes saved on this device' : mission ? 'Mission control' : location.pathname === '/' ? 'Campaign selection' : 'Mission selection'}</span><button data-action="back">${selectionMenu ? 'Esc / Back' : screen === 'pause' ? 'Esc / Resume' : 'Back'}</button></footer>`;
@@ -260,6 +307,9 @@ export class GameMenu {
             break;
           case 'shortcuts':
             this.openShortcuts();
+            break;
+          case 'whats-new':
+            this.openWhatsNew_();
             break;
           case 'setup':
             this.openSetup();

@@ -1,0 +1,21 @@
+#selection-notice {
+  position: fixed;
+  z-index: 900;
+  top: 64px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  border: 1px solid #666;
+  border-left: 4px solid #ba160c;
+  background: #1b1b1b;
+  color: #fff;
+}
+#selection-notice p { margin: 0; line-height: 1.4; }
+#selection-notice button { min-height: 36px; padding: 0 14px; border: 1px solid #777; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#selection-notice button:hover, #selection-notice button:focus-visible { background: #333; }

@@ -14,7 +14,7 @@ import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SIGNALBENCH_NAME, SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
-import { inlineBrief, openingQuiz } from './o02-03-helpers';
+import { openingBrief, openingQuiz } from './o02-03-helpers';
 import { briefObjective, chain, locatedAt, riley, techSettings } from './s01-04-helpers';
 import { createReceiveBench, createReceiveStation } from './s01-station';
 
@@ -187,12 +187,7 @@ export const hamSdrO05Data: ScenarioData = {
   equipment: ['USB SDR receiver', 'Laptop', 'Short coax jumper and SMA adapter', 'Simple vertical antenna'],
   settings: {
     ...techSettings(5, o05Station),
-    missionBriefUrl: inlineBrief('How Far Off?', [
-      'Riley logs a station on 446.000 MHz. You log the same one a few hundred hertz higher. One of the two receivers is off.',
-      'Every receiver makes its frequencies from one small crystal, and no crystal is perfect. The error is given in ppm: parts per million.',
-      'Tonight the club sends a reference on 446.000 000 and 1296.000 000 MHz. It is locked to GPS and good to 0.01 ppm.',
-      'This session is receive-only.',
-    ]),
+    missionBriefUrl: openingBrief(5),
     hamSimulatedRadio: { seed: O05_SEED, scene: O05_SCENE },
   },
   objectives: [

@@ -1,0 +1,116 @@
+# Changelog
+
+## 1.1.0 (2026-02-02)
+
+### Features
+
+- **base-page**
+  - Handle HPA noise amplification failure
+- **campaigns**
+  - Add NATS sandbox scenario
+  - Add placeholder campaigns
+  - Add custom locked/disabled text support
+  - Expand NATS scenarios with payload objectives
+- **condition-types**
+  - Add satellite selection condition
+- **coupler**
+  - Add engineering mode and enable toggles
+- **dev-menu**
+  - Add uncomplete last objective button
+  - Add force engineering button toggle
+  - Add unlock all scenarios toggle and DEVELOPER_MODE
+- **engineering-mode**
+  - Add engineering mode service
+- **events**
+  - Add HPA noise amplification violation event
+  - Add hint system events and interfaces
+- **general**
+  - Add TTS enable/disable functionality
+  - Add TTS fallback and indicator support
+  - Expand NATS campaign scenarios with new objectives
+  - Add crypto module, fault injection, and FEC conditions
+  - Add ephemeris error simulation for satellite tracking
+  - Add DegreesPerSecond type and document tsc usage
+  - Add geosynchronous orbit support
+  - Add tx-modem-not-transmitting condition
+  - Add preserveOptionOrder to quiz options
+  - Add signal status indicator to filter adapter
+  - Add encryption and payload adapters
+  - Add character support in quiz management
+  - Add support for new BUC conditions
+  - Enhance color gradient for amplitude visualization
+  - Add Scenario 2 objectives and tests
+  - Support prefix matching for tab selection
+  - Add NICE Framework codes to Objective
+  - Add loopback control and input power display
+  - Add tab-active condition for objectives
+  - Add logging level configuration
+  - Add developer menu and access control
+  - Configure Playwright for end-to-end testing
+  - Add simulated time management and UI updates
+  - Implement dynamic antenna options in UI
+  - Add operations log management and UI
+- **global-command-bar**
+  - Add scenario info display
+- **header**
+  - Add engineering mode toggle button
+- **lnb**
+  - Add sticky ref lock fault with power-cycle clear
+- **modal**
+  - Add hint system components
+  - Add System character for solo scenarios
+- **objectives**
+  - Add TX modem condition types
+  - Add hint button to checklist UI
+  - Add hint support to objective types
+- **objectives-manager**
+  - Add uncomplete last objective feature
+- **omt-adapter**
+  - Add status badge and engineering mode controls
+- **ops-log**
+  - Add automatic event logging for equipment
+  - Add manual log entry input
+- **pages**
+  - Support DEVELOPER_MODE and UNLOCK_ALL_SCENARIOS flags
+- **quiz-manager**
+  - Emit pending for next incomplete quiz
+- **quiz-modal**
+  - Support System character for self-checks
+- **rf-front-end**
+  - Add intermittent dropout filtering and HPA safety check
+- **rx-analysis**
+  - Add tap point selection card with adapter
+- **scenario1**
+  - Refactor objectives handling and tests
+  - Add tap points configuration step
+- **scenario2**
+  - Refactor scenario 2 tests and objectives
+- **scenario4**
+  - Add full completion tests for Scenario 4
+  - Add transmitters and update explanation
+- **scenario5**
+  - Add full completion tests for Scenario 5
+- **scenario6**
+  - Add full completion tests for Scenario 6
+  - Add amplitude specs and RBW setting
+- **scenario7**
+  - Add full completion tests for Scenario 7
+- **scenario8**
+  - Update tracking and signal checks
+  - Add TX modem fault diagnosis phase
+  - Update quizzes for solo mode and add hints
+- **scoring**
+  - Integrate hint penalties into scoring
+- **sidebar**
+  - Add hint button click handling
+- **spectrum-analyzer**
+  - Reorganize controls with engineering mode
+- **transmitter**
+  - Add throttled output power display
+  - Add intermittent fault simulation
+- **tx-chain**
+  - Add output power display
+- **user-account**
+  - Add hintPenalties to progress tracking
+
+Also 34 fixes and 0 performance changes.

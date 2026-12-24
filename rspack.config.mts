@@ -21,9 +21,9 @@ const IS_PRIVATE = fs.existsSync(path.join(PRIVATE_APP_DIR, 'index.ts'));
 const IS_AUTHORING = IS_PRIVATE && process.env.NODE_ENV === 'development';
 
 // Get git commit SHA at build time
-const getGitCommitSha = (): string => {
+const getGitCommitSha = (format = '--short'): string => {
   try {
-    return execSync('git rev-parse --short HEAD').toString().trim();
+    return execSync(`git rev-parse ${format} HEAD`).toString().trim();
   } catch {
     return 'unknown';
   }
@@ -194,6 +194,13 @@ const config: rspack.Configuration = {
           globOptions: {
             ignore: ['**/wip/**'],
           },
+        },
+        // What is deployed, for scripts/smoke-check.mjs: the whole commit, as the deploy job knows it
+        {
+          from: 'package.json',
+          to: 'version.json',
+          toType: 'file',
+          transform: () => `${JSON.stringify({ version: pkg.version, commit: getGitCommitSha('--verify') })}\n`,
         },
         // Credits and licenses, linked from the game menu
         { from: 'public/credits.txt', to: 'credits.txt' },

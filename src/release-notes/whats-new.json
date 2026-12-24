@@ -1,0 +1,33 @@
+[
+  {
+    "version": "2.0.0",
+    "draft": true,
+    "intro": "You now work inside the station. Look around, walk to the racks and sit down at the computer.",
+    "items": [
+      {
+        "title": "3D station rooms",
+        "text": "The Vermont and Galway stations have rooms you can walk through. Look with the mouse and walk with the arrow keys."
+      },
+      {
+        "title": "Backyard Operator: a 3D bench and new missions",
+        "text": "Work with antennas, cables and a simulated receiver on Riley's bench. Five missions are new: gain, false signals, a second receiver, frequency error and antenna position."
+      },
+      {
+        "title": "Frontline Signals: full-screen field view",
+        "text": "See the camp and the forward post on the whole screen. Pick up equipment and papers where they lie."
+      },
+      {
+        "title": "Setup and controls tour",
+        "text": "Choose your settings and try the controls. You can open both again from the game menu."
+      },
+      {
+        "title": "Easier to read and control",
+        "text": "Status lamps have shapes as well as colors, and you can switch to a palette for color vision differences. More of the game works with the keyboard alone."
+      },
+      {
+        "title": "Your data",
+        "text": "Open your profile to download your SignalRange data or delete it."
+      }
+    ]
+  }
+]

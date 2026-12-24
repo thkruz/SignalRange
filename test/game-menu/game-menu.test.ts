@@ -237,4 +237,47 @@ describe('game menus', () => {
     click('back');
     expect(document.querySelector<HTMLDialogElement>('#game-menu')!.open).toBe(false);
   });
+
+  describe('what is new', () => {
+    const start = (path: string): string => {
+      (globalThis as any).__APP_VERSION__ = '2.0.0';
+      history.replaceState({}, '', path);
+      (GameMenu as any).instance_ = undefined;
+      GameMenu.getInstance().initialize();
+
+      return document.querySelector<HTMLDialogElement>('#game-menu')?.open ? document.querySelector('#game-menu-title')!.textContent! : '';
+    };
+    beforeEach(() => localStorage.clear());
+
+    it('opens once after an update', () => {
+      localStorage.setItem('__SR_LAST_VERSION__', '1.1.0');
+      expect(start('/')).toBe('What is new');
+      expect(document.querySelector('#game-menu h2')?.textContent).toBe('Version 2.0.0');
+      click('back');
+      expect(document.querySelector<HTMLDialogElement>('#game-menu')!.open).toBe(false);
+      document.body.innerHTML = '';
+      expect(start('/')).toBe('');
+    });
+
+    it('stays closed for a new player, now and next time', () => {
+      expect(start('/')).toBe('');
+      expect(localStorage.getItem('__SR_LAST_VERSION__')).toBe('2.0.0');
+    });
+
+    it('waits while a mission is on', () => {
+      localStorage.setItem('__SR_LAST_VERSION__', '1.1.0');
+      expect(start('/campaigns/nats/scenarios/one')).toBe('');
+      expect(localStorage.getItem('__SR_LAST_VERSION__')).toBe('1.1.0');
+    });
+
+    it('opens from the menu, goes back to it, and the menu names the version', () => {
+      start('/');
+      GameMenu.getInstance().openMenu();
+      expect(document.querySelector('#game-menu-version')?.textContent).toBe('Version 2.0.0, build abc1234');
+      click('whats-new');
+      expect(document.querySelector('#game-menu-title')?.textContent).toBe('What is new');
+      click('back');
+      expect(document.querySelector('#game-menu [data-action="whats-new"]')).not.toBeNull();
+    });
+  });
 });

@@ -1,0 +1,233 @@
+/*
+ * The question and the papers while the player stands in the rooms. room-input.ts works out the band under the unit:
+ * --room-band (its height), --room-band-bottom and --room-panel-bottom. The !important beats the places their own
+ * windows write on them.
+ */
+body:has(.station-room[data-seat='standing']) #quiz-modal {
+  display: flex;
+  flex-direction: column;
+  top: auto !important;
+  bottom: var(--room-band-bottom, 124px) !important;
+  left: 50% !important;
+  width: min(1240px, calc(100% - 24px)) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: var(--room-band, 40%) !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden;
+  outline: none;
+  transform: translateX(-50%);
+}
+
+/* Answered: only Continue is left, and the room behind it is dark */
+body:has(.station-room[data-seat='standing']):has(.quiz-modal-overlay) #quiz-modal {
+  height: auto !important;
+  min-height: var(--room-band, 40%) !important;
+  max-height: calc(var(--mc-viewport-height, 100vh) - var(--room-band-bottom, 124px) - 12px) !important;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded {
+  height: 46px !important;
+  bottom: 126px !important;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded .draggable-box__content,
+body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded .draggable-box__title {
+  display: none;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__title-bar {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 46px;
+  min-height: 0;
+  padding: 0 4px 0 12px;
+  cursor: default;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__title {
+  flex: 1;
+  font-size: 18px;
+}
+
+.quiz-fold {
+  display: none;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-fold:not([hidden]) {
+  display: block;
+  order: 1;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 14px;
+  overflow: hidden;
+  border: 0;
+  background: #ffffff1c;
+  color: inherit;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded .quiz-fold {
+  flex: 1;
+  text-align: left;
+}
+
+body:has(.station-room[data-seat='standing']) :is(#quiz-modal, [id^='draggable-html-box-']) .draggable-box__close-btn {
+  order: 2;
+  min-width: 72px;
+  min-height: 44px;
+  font-size: 17px;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__content {
+  flex: 1;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto;
+}
+
+/* The question on the left, its answers on the right */
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-modal-content {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  grid-auto-rows: min-content;
+  gap: 8px 14px;
+  padding: 10px 14px;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-modal-content > * {
+  grid-column: 1;
+  margin: 0;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-header {
+  display: none;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-question {
+  padding: 4px 0;
+  background: none;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-options {
+  display: grid;
+  grid-row: 1 / span 6;
+  grid-column: 2;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: minmax(48px, auto);
+  gap: 8px;
+  align-content: start;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-option-btn {
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-option-single {
+  grid-column: 1 / -1;
+}
+
+/* The box has one height, so the answer to an answer needs no space kept for it */
+body:has(.station-room[data-seat='standing']) #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice) {
+  min-height: 0 !important;
+  font-size: 18px;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice):empty {
+  display: none !important;
+}
+
+body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-continue-btn {
+  min-height: 44px;
+  font-size: 18px;
+}
+
+/* The papers: a column on the left of a room, clear of the watch, the buttons and the question */
+body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) {
+  flex-direction: column;
+  top: auto !important;
+  bottom: var(--room-panel-bottom, 132px) !important;
+  left: 12px !important;
+  z-index: 9000 !important;
+  width: min(480px, 42%) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: calc(var(--mc-viewport-height, 100vh) - var(--room-panel-bottom, 132px) - 12px) !important;
+  outline: none;
+  transform: none !important;
+}
+
+body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history):not([style*='display: none']) {
+  display: flex !important;
+}
+
+body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history).is-front {
+  z-index: 9001 !important;
+}
+
+body:has(.station-room[data-seat='standing']) #draggable-html-box-mission-brief {
+  height: 760px !important;
+}
+
+/* At a unit they lie under it, where a question lies */
+body:has(.station-room.is-close[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) {
+  left: 50% !important;
+  width: min(1240px, calc(100% - 24px)) !important;
+  max-height: calc(var(--room-band, 40%) - 8px) !important;
+  transform: translateX(-50%) !important;
+}
+
+body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .draggable-box__title-bar {
+  flex: none;
+}
+
+body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .draggable-box__content {
+  flex: 1;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto;
+}
+
+body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-content-'] {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-content-'] > iframe {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+}
+
+/* A gamepad cannot scroll inside the page of the brief, so the page is laid out long and its window scrolls */
+html[data-input='pad'] body:has(.station-room[data-seat='standing']) #draggable-html-box-content-mission-brief > iframe {
+  height: 2600px !important;
+}
+
+/* Where the player is, with any device: white on dark, red on the light papers */
+html:is([data-input='pad'], [data-input='keys']) body:has(.station-room) :is(#quiz-modal, [id^='draggable-html-box-'], dialog, .dialog-overlay) :is(button, select, input, a, [tabindex]):focus {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+  box-shadow: 0 0 0 3px #ba160c;
+}
+
+html:is([data-input='pad'], [data-input='keys']) body:has(.station-room[data-seat='standing']) :is(#quiz-modal, [id^='draggable-html-box-']):focus {
+  outline: 3px solid #fff;
+}

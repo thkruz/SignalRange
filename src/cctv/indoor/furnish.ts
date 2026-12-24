@@ -43,6 +43,8 @@ export interface RoomsFile {
   rack: { x: number; z: number; floor: number };
   neighbors: { x: number; units: [id: string, u: number, color?: string][] }[];
   units: [id: string, u: number, tag?: string][];
+  /** The wider rack with the amplifiers, on the same line and floor. Rooms packed before it was built have none. */
+  rack2?: { x: number; units: [id: string, u: number, tag?: string][]; mounted: Thing[] };
   heights: Record<string, number>;
   shelf: [id: string, x: number][];
   things: Thing[];
@@ -144,6 +146,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     if (plan.states[e.key]) e.setState(plan.states[e.key]);
   };
   for (const id of ['room', 'ops-room', 'ops-cables']) await put(id, 0, 0, 0);
+  const { rack2 } = plan;
   const { x, z, floor } = plan.rack;
   const heightOf = (id: string): number => plan.heights[id] ?? 1;
   for (const [id, u, tag] of plan.units) {
@@ -151,16 +154,28 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     name(e, tag);
     if (id === 'filter-shelf') for (const [f, dx] of plan.shelf) name(await put(f, x + dx, e.position.y - 0.00145, z - 0.01));
   }
-  for (const t of plan.mounted) {
-    const e = await put(t.id, x + t.at[0], floor + t.at[1], z + t.at[2]);
-    turn(e, t.rot ?? [0, 0, 0]);
-    name(e, t.tag);
+  for (const [id, u, tag] of rack2?.units ?? []) name(await put(id, rack2?.x ?? 0, floor + (u + heightOf(id) / 2) * U, z), tag);
+  for (const [list, rx] of [
+    [plan.mounted, x],
+    [rack2?.mounted ?? [], rack2?.x ?? 0],
+  ] as const) {
+    for (const t of list) {
+      const e = await put(t.id, rx + t.at[0], floor + t.at[1], z + t.at[2]);
+      turn(e, t.rot ?? [0, 0, 0]);
+      name(e, t.tag);
+    }
+  }
+  if (rack2) {
+    await put('rack-wide', rack2.x, floor, z);
+    await put('rack-door-wide', rack2.x - 0.373, 0.045, z + 0.118, -112);
+    await put('rack-rear-door-wide', rack2.x + 0.373, 0.045, z - 1.008, 72);
+    (await put('rack-rear-door-wide', rack2.x - 0.373, 0.045, z - 1.008, 288)).scale.x = -1;
   }
   await put('rack-cables', x, floor, z);
   for (const [i, rx] of [x, ...plan.neighbors.map((n) => n.x)].entries()) {
     await put('rack', rx, floor, z);
     const [front, back] = [z + 0.118, z - 1.008];
-    await put(i ? 'rack-door-plain' : 'rack-door', rx - 0.298, 0.045, front, i ? 0 : -112);
+    await put(i ? (rack2 ? 'rack-door-reserved' : 'rack-door-plain') : 'rack-door', rx - 0.298, 0.045, front, i ? 0 : -112);
     await put('rack-rear-door', rx + 0.298, 0.045, back, i ? 180 : 72);
     (await put('rack-rear-door', rx - 0.298, 0.045, back, i ? 180 : 288)).scale.x = -1;
   }

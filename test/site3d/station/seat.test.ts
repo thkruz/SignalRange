@@ -59,13 +59,15 @@ describe('the way behind the racks', () => {
     for (const [from, to] of [
       ['racks', 'racks-rear'],
       ['racks-rear', HOME],
+      ['racks-2', 'racks-2-rear'],
+      ['racks-2-rear', 'racks'],
     ]) {
       const walk = new Walk();
       walk.go(from, true);
       walk.go(to);
       for (let i = 0; i < 400 && walk.isWalking; i++) {
         const { x, z } = walk.position;
-        expect(x > 0.1 && x < 2.5 && z > -0.95 && z < 0.2).toBe(false);
+        expect(x > 0.1 && x < 2.65 && z > -0.7 && z < 0.43).toBe(false);
         walk.tick(0.02);
       }
       expect(walk.isWalking).toBe(false);

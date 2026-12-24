@@ -1,0 +1,555 @@
+{
+ "sdr-attenuator": {
+  "size": [
+   0.0092,
+   0.0092,
+   0.0218
+  ],
+  "mates": [
+   {
+    "label": "In",
+    "type": "sma-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "Out",
+    "type": "sma-jack",
+    "at": [
+     0,
+     0,
+     -0.01737
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-dipole-base": {
+  "size": [
+   0.0579,
+   0.0326,
+   0.0135
+  ],
+  "mates": [
+   {
+    "label": "Rod right",
+    "type": "whip-stud",
+    "at": [
+     0.0246,
+     0.0255,
+     0
+    ],
+    "out": [
+     1,
+     0,
+     0
+    ]
+   },
+   {
+    "label": "Rod left",
+    "type": "whip-stud",
+    "at": [
+     -0.0246,
+     0.0255,
+     0
+    ],
+    "out": [
+     -1,
+     0,
+     0
+    ]
+   },
+   {
+    "label": "Mount",
+    "type": "tripod-socket",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     -1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-dongle": {
+  "size": [
+   0.027,
+   0.013,
+   0.0904
+  ],
+  "mates": [
+   {
+    "label": "RF IN",
+    "type": "sma-jack",
+    "at": [
+     0,
+     0.0065,
+     0.04107
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "USB",
+    "type": "usb-a-plug",
+    "at": [
+     0,
+     0.0065,
+     -0.03852
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-ferrite": {
+  "size": [
+   0.0184,
+   0.0126,
+   0.028
+  ],
+  "mates": [],
+  "leds": []
+ },
+ "sdr-micro-b-end": {
+  "size": [
+   0.0104,
+   0.0076,
+   0.0402
+  ],
+  "mates": [
+   {
+    "label": "Plug",
+    "type": "micro-b-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-sma-bnc": {
+  "size": [
+   0.01346,
+   0.01346,
+   0.02794
+  ],
+  "mates": [
+   {
+    "label": "SMA",
+    "type": "sma-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "BNC",
+    "type": "bnc-jack",
+    "at": [
+     0,
+     0,
+     -0.02544
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-sma-jack-end": {
+  "size": [
+   0.0092,
+   0.0092,
+   0.036
+  ],
+  "mates": [
+   {
+    "label": "Jack",
+    "type": "sma-jack",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-sma-plug-end": {
+  "size": [
+   0.0092,
+   0.0092,
+   0.032
+  ],
+  "mates": [
+   {
+    "label": "Plug",
+    "type": "sma-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-terminator": {
+  "size": [
+   0.0094,
+   0.0094,
+   0.01473
+  ],
+  "mates": [
+   {
+    "label": "In",
+    "type": "sma-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-transceiver": {
+  "size": [
+   0.08,
+   0.0184,
+   0.1454
+  ],
+  "mates": [
+   {
+    "label": "ANTENNA",
+    "type": "sma-jack",
+    "at": [
+     0.0235,
+     0.00725,
+     0.07077
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "USB",
+    "type": "micro-b-socket",
+    "at": [
+     -0.0135,
+     0.00783,
+     -0.0609
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "CLKOUT",
+    "type": "sma-jack",
+    "at": [
+     0.0075,
+     0.00725,
+     -0.07077
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "CLKIN",
+    "type": "sma-jack",
+    "at": [
+     0.0255,
+     0.00725,
+     -0.07077
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_3V3",
+    "color": "#2bd04a"
+   },
+   {
+    "node": "LED_1V8",
+    "color": "#ffc21a"
+   },
+   {
+    "node": "LED_RF",
+    "color": "#ff2a1c"
+   },
+   {
+    "node": "LED_USB",
+    "color": "#2bd04a"
+   },
+   {
+    "node": "LED_RX",
+    "color": "#ffc21a"
+   },
+   {
+    "node": "LED_TX",
+    "color": "#ff2a1c"
+   }
+  ]
+ },
+ "sdr-tripod": {
+  "size": [
+   0.1508,
+   0.114,
+   0.1328
+  ],
+  "mates": [
+   {
+    "label": "Screw",
+    "type": "tripod-screw",
+    "at": [
+     0,
+     0.106,
+     0
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-usb-hub": {
+  "size": [
+   0.1158,
+   0.0162,
+   0.034
+  ],
+  "mates": [
+   {
+    "label": "Port 1",
+    "type": "usb-a-socket",
+    "at": [
+     -0.0345,
+     0.0085,
+     0.017
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "Port 2",
+    "type": "usb-a-socket",
+    "at": [
+     -0.0115,
+     0.0085,
+     0.017
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "Port 3",
+    "type": "usb-a-socket",
+    "at": [
+     0.0115,
+     0.0085,
+     0.017
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "Port 4",
+    "type": "usb-a-socket",
+    "at": [
+     0.0345,
+     0.0085,
+     0.017
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_PWR",
+    "color": "#3f7dff"
+   }
+  ]
+ },
+ "sdr-usb-plug-end": {
+  "size": [
+   0.0156,
+   0.0078,
+   0.0551
+  ],
+  "mates": [
+   {
+    "label": "Plug",
+    "type": "usb-a-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-usb-socket-end": {
+  "size": [
+   0.017,
+   0.009,
+   0.0491
+  ],
+  "mates": [
+   {
+    "label": "Socket",
+    "type": "usb-a-socket",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-whip-long": {
+  "size": [
+   0.0068,
+   0.23,
+   0.0068
+  ],
+  "mates": [
+   {
+    "label": "Thread",
+    "type": "whip-thread",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     -1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "sdr-whip-short": {
+  "size": [
+   0.0064,
+   0.05,
+   0.0064
+  ],
+  "mates": [
+   {
+    "label": "Thread",
+    "type": "whip-thread",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     -1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ }
+}

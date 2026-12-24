@@ -14,6 +14,12 @@ export interface BenchPlace {
   room: string;
   /** Item of the layout the equipment stands on */
   bench: string;
+  /** Where the telescopic antenna can stand: on the bench (x and z from the middle of its top), the sill, or the mast */
+  antenna: {
+    bench: readonly [number, number];
+    sill: Vec3;
+    mast: { body: Vec3; mark: Vec3; wall: { part: string; port: string } };
+  };
   /** Equipment that is out only in missions that use it */
   spare: readonly string[];
   /** Places to stand that the layout does not have */
@@ -52,6 +58,11 @@ const PLACES = {
       catalog: shackCatalog,
       room: 'shack',
       bench: 'bench',
+      antenna: {
+        bench: [-0.5, -0.04],
+        sill: [0.5, 1.04, -1.215],
+        mast: { body: [1.5, 4.65, -6.5], mark: [1.45, 0.95, -6.25], wall: { part: 'wall-plate', port: 'Antenna C' } },
+      },
       spare: ['sdr-transceiver', 'antenna-tripod'],
       spots: [CLOSE_TO_BENCH],
       spot: CLOSE_TO_BENCH.id,

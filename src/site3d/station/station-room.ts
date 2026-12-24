@@ -91,6 +91,8 @@ export class StationRoom {
   private didJustDraw_ = false;
   private isDisposed_ = false;
   private standUpMs_ = 0;
+  /** Which call of standUp is the newest: an older load that ends late changes nothing */
+  private attempt_ = 0;
   private focusBefore_: HTMLElement | null = null;
 
   constructor(
@@ -164,11 +166,12 @@ export class StationRoom {
     this.focusBefore_ = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.standUpMs_ = performance.now();
     const isFirst = !this.scene_;
+    const attempt = ++this.attempt_;
     this.move_('stand-up');
     try {
       await this.load_();
     } catch (error) {
-      if (this.isDisposed_) return false;
+      if (this.isDisposed_ || attempt !== this.attempt_) return false;
       Logger.warn(`The operations room has no picture: ${error instanceof Error ? error.message : String(error)}`);
       this.unload_();
       if (!this.isNeeded_) {
@@ -179,7 +182,7 @@ export class StationRoom {
       this.flatWalk_ = new Walk();
     }
     // Disposed, or the graphics were lost, while loading
-    if (this.isDisposed_ || this.seat !== 'opening') return false;
+    if (this.isDisposed_ || attempt !== this.attempt_ || this.seat !== 'opening') return false;
     this.el.classList.toggle('is-flat', !this.rooms_);
     this.walk_?.go(isArriving ? HOME : SEAT, true);
     this.lastDrawMs_ = performance.now();

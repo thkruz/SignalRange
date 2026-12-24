@@ -91,6 +91,45 @@ describe('StationRoom', () => {
     expect(computer.inert).toBe(false);
   });
 
+  describe('when the graphics are lost while the rooms load, and the player stands up again', () => {
+    const rooms = () => ({ walk: new Walk() });
+    let first: PromiseWithResolvers<ReturnType<typeof rooms>>;
+    let older: Promise<boolean>;
+    const loseFirst = async (): Promise<void> => {
+      first = Promise.withResolvers();
+      picture.enter.mockReturnValueOnce(first.promise);
+      older = room.standUp(true);
+      await vi.waitFor(() => expect(picture.enter).toHaveBeenCalledTimes(1));
+      room.el.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost'));
+      expect(room.seat).toBe('seated');
+      picture.dispose.mockClear();
+    };
+
+    it('keeps the newer room when the older load fails late', async () => {
+      await loseFirst();
+      await expect(room.standUp(true)).resolves.toBe(true);
+      const canvas = room.el.querySelector('canvas');
+      first.reject(new Error('disposed'));
+      await expect(older).resolves.toBe(false);
+      expect(room.seat).toBe('standing');
+      expect(picture.dispose).not.toHaveBeenCalled();
+      expect(room.el.querySelector('canvas')).toBe(canvas);
+    });
+
+    it('waits for the newer load when the older one succeeds late', async () => {
+      await loseFirst();
+      const second = Promise.withResolvers<ReturnType<typeof rooms>>();
+      picture.enter.mockReturnValueOnce(second.promise);
+      const newer = room.standUp(true);
+      await vi.waitFor(() => expect(picture.enter).toHaveBeenCalledTimes(2));
+      first.resolve(rooms());
+      await expect(older).resolves.toBe(false);
+      expect(room.seat).toBe('opening');
+      second.resolve(rooms());
+      await expect(newer).resolves.toBe(true);
+    });
+  });
+
   it('tells at which unit the player stands, until they walk on, sit down or close the room', async () => {
     await room.standUp(true);
     expect(RoomLog.isAt('gpsdo.A')).toBe(false);

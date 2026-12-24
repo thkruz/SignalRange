@@ -293,6 +293,8 @@ const config: rspack.Configuration = {
       middlewares.unshift({ name: 'site3d-bake', middleware: lightBake({ root: __dirname }) });
       const { stationNew } = require('./scripts/site3d-station-new.mjs');
       middlewares.unshift({ name: 'site3d-station-new', middleware: stationNew({ root: __dirname }) });
+      const { variantSave } = require('./scripts/site3d-variant-save.mjs');
+      middlewares.unshift({ name: 'site3d-variant-save', middleware: variantSave({ root: __dirname }) });
       const privateMiddleware = path.join(PRIVATE_APP_DIR, 'dev-middleware.cjs');
 
       if (IS_AUTHORING && fs.existsSync(privateMiddleware)) {

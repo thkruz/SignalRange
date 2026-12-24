@@ -4,6 +4,7 @@
  */
 
 import { CampaignManager } from '@app/campaigns/campaign-manager';
+import { natsPilotsData } from '@app/campaigns/nats/pilots/wrong-port';
 import { useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { Router } from '@app/router';
 import { SITES, type StationSite } from '@app/site3d/sites';
@@ -20,6 +21,7 @@ import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transfor
 import { validate } from '../layout/validate';
 import './editor.css';
 import { button, el, numberField, section } from './dom';
+import { FaultsPanel } from './faults-panel';
 import { type LightRecord, SHELL, staleLight } from './light';
 import { type BakeState, bakeState, bakeWords, startBake } from './light-bake';
 import { lostParts, missionParts, missionsOf, namesOf, type StationMission } from './mission-parts';
@@ -154,6 +156,8 @@ export class LevelEditor {
   readonly checkMs: { readonly first: number; readonly laid: number; readonly check: number }[] = [];
   private firstCheck_ = { at: 0, took: 0 };
   private missions_: readonly StationMission[] = [];
+  /** Missions for developers only. They can be played here, but the station does not have to have what they need. */
+  private pilots_: readonly StationMission[] = [];
   private needs_: ReadonlyMap<PartKey, readonly StationMission[]> = new Map();
   /** The mission in the list beside the button */
   private mission_ = '';
@@ -176,6 +180,21 @@ export class LevelEditor {
     catalog
   );
 
+  private readonly faults_ = new FaultsPanel(
+    {
+      layout: () => this.session_.layout,
+      chosenPart: () => this.selected_,
+      chosenCable: () => this.cable_,
+      show: (fault, words) => {
+        this.goToProblem_({ text: words, ...this.where_(fault.kind === 'no-power' ? fault.part : fault.cable) });
+        this.say_(words);
+      },
+      say: (message, isBad) => this.say_(message, isBad),
+      redraw: () => this.panel_(),
+    },
+    catalog
+  );
+
   constructor(private readonly site_: string) {
     this.root_.append(this.canvas_, this.bar_, this.side_, this.status_, this.boxMark_, this.fileInput_);
     document.body.append(this.root_);
@@ -189,7 +208,14 @@ export class LevelEditor {
       return;
     }
     this.say_('Loading the rooms and laying the cables ...');
-    const [built, choices, text, light, bake] = await Promise.all([site.layout(), site.savedChoices(), loadFromRepo(this.site_), site.light(), bakeState(this.site_)]);
+    const [built, choices, text, light, bake] = await Promise.all([
+      site.layout(),
+      site.savedChoices(),
+      loadFromRepo(this.site_),
+      site.light(),
+      bakeState(this.site_),
+      this.faults_.load(),
+    ]);
     this.bake_ = bake;
     this.light_ = bake?.light ?? light;
     const repo = text === undefined ? undefined : readLayout(text, built.station, catalog);
@@ -205,6 +231,8 @@ export class LevelEditor {
       if (at === this.site_ && !SITES[at]) SITES[at] = site;
     }
     this.needs_ = missionParts(this.missions_, site);
+    const pilots = CampaignManager.getInstance().getCampaign(natsPilotsData.id);
+    this.pilots_ = pilots ? missionsOf(this.playedAs_.toUpperCase(), [pilots]) : [];
     this.session_ = new EditSession(this.site_, layout, catalog, window.localStorage);
     this.room_ = await EditorRoom.create(this.canvas_, site, catalog, choices);
     if (this.isClosed_) {
@@ -482,7 +510,7 @@ export class LevelEditor {
       button('New station from this one', () => this.newStation_()),
       ...this.playButtons_()
     );
-    this.side_.replaceChildren(this.selection_(), this.adding_(), this.rooms_.spots(), this.rooms_.rooms(), this.stale_(), this.problems_(), this.fill_());
+    this.side_.replaceChildren(this.selection_(), this.adding_(), this.rooms_.spots(), this.rooms_.rooms(), this.stale_(), this.problems_(), this.faults_.panel(), this.fill_());
   }
 
   /** Asks for the id and the name, and opens the copy at once */
@@ -528,28 +556,36 @@ export class LevelEditor {
 
   private playButtons_(): HTMLElement[] {
     const list = el('select', { name: 'mission', ariaLabel: 'Mission to play' });
-    for (const campaign of new Set(this.missions_.map((m) => m.campaign))) {
-      const missions = this.missions_.filter((m) => m.campaign === campaign);
+    const all = [...this.missions_, ...this.pilots_];
+    for (const campaign of new Set(all.map((m) => m.campaign))) {
+      const missions = all.filter((m) => m.campaign === campaign);
       list.append(el('optgroup', { label: campaign }, ...missions.map((m) => el('option', { value: m.id, textContent: m.name, selected: m.id === this.mission_ }))));
     }
     list.onchange = () => {
       this.mission_ = list.value;
     };
 
-    return [list, button('Play this layout', () => this.playLayout_(list.value), { disabled: this.missions_.length === 0 })];
+    return [list, button('Play this layout', () => this.playLayout_(list.value), { disabled: all.length === 0 })];
   }
 
   private playLayout_(id: string): void {
-    const mission = this.missions_.find((m) => m.id === id);
+    const mission = [...this.missions_, ...this.pilots_].find((m) => m.id === id);
     if (!mission || this.play_) return;
+    const broken = this.faults_.trouble();
+    if (broken !== undefined) return this.say_(`The deliberate faults do not fit this layout. ${broken}`, true);
     const { layout, text } = this.session_;
     if (this.checked_ !== layout) this.check_();
     const wrong = validate(layout, catalog).filter(isMild).length + this.station_.filter((p) => p.severity === 'error' && p.approved === undefined).length;
     if (wrong > 0 && !window.confirm(`This draft has ${wrong} connection ${wrong === 1 ? 'problem' : 'problems'}. Play it anyway?`)) return;
-    this.play_ = new PlayWindow(this.root_, mission, { site: this.playedAs_, layoutText: text, assets: this.home_.assets }, () => {
-      this.stopPlay_();
-      this.say_(`Back from the test run of ${mission.name}. Nothing of it was saved.`);
-    });
+    this.play_ = new PlayWindow(
+      this.root_,
+      mission,
+      { site: this.playedAs_, layoutText: text, assets: this.home_.assets, variant: this.faults_.variantFor(this.playedAs_.toUpperCase()) },
+      () => {
+        this.stopPlay_();
+        this.say_(`Back from the test run of ${mission.name}. Nothing of it was saved.`);
+      }
+    );
   }
 
   private stopPlay_(): void {
@@ -1161,6 +1197,7 @@ export class LevelEditor {
     this.cable_ = id;
     this.room_.lightCable(id);
     this.isDirty_ = true;
+    this.panel_();
   }
 
   private choosePort_(x: number, y: number): boolean {

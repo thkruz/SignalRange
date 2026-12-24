@@ -1,0 +1,73 @@
+/**
+ * @file faults-panel.test - The editor's panel for deliberate faults
+ */
+import { readFileSync } from 'node:fs';
+import rawCatalog from '@app/site3d/catalog/parts-catalog.json';
+import { FaultsPanel, idOf } from '@app/site3d/editor/faults-panel';
+import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
+import { vi } from 'vitest';
+
+const layout = JSON.parse(readFileSync('src/site3d/layout/vt-01.json', 'utf8')) as SiteLayout;
+
+describe('the panel', () => {
+  let part: string | undefined;
+  let cable: string | undefined;
+  let said: string[];
+  let panel: FaultsPanel;
+  let root: HTMLElement;
+  const press = (name: string): void => [...root.querySelectorAll('button')].find((b) => b.textContent === name)?.click();
+  const pick = (label: string, value: string): void => {
+    const list = root.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`);
+    if (!list) throw new Error(`no list ${label}`);
+    list.value = value;
+    list.dispatchEvent(new Event('change'));
+  };
+  const draw = (): void => root.replaceChildren(panel.panel());
+
+  beforeEach(() => {
+    [part, cable, said, root] = [undefined, undefined, [], document.createElement('div')];
+    panel = new FaultsPanel(
+      { layout: () => layout, chosenPart: () => part, chosenCable: () => cable, show: () => undefined, say: (text) => said.push(text), redraw: draw },
+      rawCatalog as unknown as PartsCatalog
+    );
+    draw();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('makes a variant with the three kinds of fault, and says which only the room shows', () => {
+    const before = JSON.stringify(layout);
+    expect(panel.variantFor('VT-01')).toBeUndefined();
+    press('New variant');
+    cable = 'link-48';
+    draw();
+    press('Take this cable away');
+    cable = 'link-59';
+    draw();
+    pick('Wrong port for the plug', 'to gpsdo.A:10 MHz out 3');
+    [part, cable] = ['agc', undefined];
+    draw();
+    press('Take the power from this part');
+    expect(panel.variantFor('VT-01')?.faults).toEqual([
+      { kind: 'missing-cable', cable: 'link-48' },
+      { kind: 'wrong-port', cable: 'link-59', end: 'to', port: 'gpsdo.A:10 MHz out 3' },
+      { kind: 'no-power', part: 'agc' },
+    ]);
+    expect(panel.trouble()).toBeUndefined();
+    expect([...root.querySelectorAll('li small')].map((s) => s.textContent)).toEqual(['Room and simulation', 'Room and simulation', 'Room only: no simulated effect yet']);
+    expect(root.querySelector('h2')?.textContent).toBe('Deliberate faults (3)');
+    expect(JSON.stringify(layout)).toBe(before);
+  });
+
+  it('opens a variant of this station, and says when the server cannot save it', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('no', { status: 404 })));
+    pick('Fault variant to open', 'gps-antenna-wrong-port');
+    expect(root.textContent).toContain('Wrong port');
+    press('Save variant');
+    await vi.waitFor(() => expect(said.at(-1)).toContain('not saved: this server cannot save (404)'));
+  });
+
+  it('makes a file name of a name', () => {
+    expect(idOf('  GPS cable, wrong port! ')).toBe('gps-cable-wrong-port');
+    expect(idOf('???')).toBe('');
+  });
+});

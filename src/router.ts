@@ -2,6 +2,8 @@ import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { rangeWatchCampaignData } from '@app/campaigns/constellation-sandbox/campaign-data';
 import { isLocalDevServer, watchFrontlineGate } from '@app/campaigns/frontline/frontline-gate';
 import { ccsCampaignData, geolocationCampaignData, hamSdrCampaignData, natsCampaignData } from '@app/campaigns/nats/campaign-data';
+import { watchPilotsGate } from '@app/campaigns/nats/pilots/pilots-gate';
+import { natsPilotsData } from '@app/campaigns/nats/pilots/wrong-port';
 import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
 import { registerPerfHarness } from '@app/campaigns/perf/perf-constellation';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
@@ -116,6 +118,9 @@ export class Router {
       }
     });
     campaignManager.registerCampaign(rangeWatchCampaignData);
+    watchPilotsGate(() => {
+      if (window.location.pathname.startsWith(`/campaigns/${natsPilotsData.id}`)) this.handleRoute();
+    });
     // Dev-only perf harness (Phase 3 P3-WP0): dev server builds only, never listed in menus
     if (process.env.NODE_ENV === 'development') {
       registerPerfHarness(campaignManager);

@@ -33,6 +33,8 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft:
 
 /** A loose cable end being dragged */
 interface EndDrag {
+  /** The pointer that holds it; no other ends or steers the drag */
+  pointer: number;
   coax: string;
   side: 'a' | 'b';
   down: readonly [number, number];
@@ -42,6 +44,7 @@ interface EndDrag {
 }
 
 interface Drag {
+  pointer: number;
   id: string;
   down: readonly [number, number];
   height: number;
@@ -80,6 +83,8 @@ export class BenchView3d {
   /** The click after a drag is not a click */
   private skipClick_ = false;
   private end_: EndDrag | null = null;
+  /** The part the arrow keys are moving, and where it stood before */
+  private nudge_: { id: string; from: Point | null } | null = null;
   /** The spot the player went to */
   private spot_: string;
   private readonly screen_ = new BenchScreen();
@@ -89,7 +94,7 @@ export class BenchView3d {
     private readonly ctx_: PanelContext,
     private readonly place_: BenchPlace
   ) {
-    this.model_ = new BenchModel(ctx_, { clamp: (_id, to) => this.space_.clamp(to), settle: (id, at) => this.settle_(id, at) });
+    this.model_ = new BenchModel(ctx_, { space: 'room', clamp: (_id, to) => this.space_.clamp(to), settle: (id, at) => this.settle_(id, at) });
     this.model_.sync();
     const input = readBench(this.model_, ctx_.manager);
     this.space_ = new BenchSpace(place_, BenchSpace.takenBy(place_, input.parts));
@@ -102,9 +107,12 @@ export class BenchView3d {
     this.el.addEventListener('pointerdown', this.onDown_, true);
     this.el.addEventListener('pointermove', this.onMove_, true);
     this.el.addEventListener('pointerup', this.onUp_, true);
-    this.el.addEventListener('pointercancel', this.onUp_, true);
+    this.el.addEventListener('pointercancel', this.onCancel_, true);
+    this.el.addEventListener('lostpointercapture', this.onCancel_, true);
     this.el.addEventListener('click', this.onClick_, true);
     this.el.addEventListener('keydown', this.onArrow_, true);
+    window.addEventListener('keyup', this.onArrowUp_, true);
+    window.addEventListener('blur', this.endNudge_);
     document.addEventListener('keydown', this.onEscape_, true);
   }
 
@@ -191,6 +199,7 @@ export class BenchView3d {
   }
 
   undo(): void {
+    this.endNudge_();
     this.model_.undo();
   }
 
@@ -218,6 +227,10 @@ export class BenchView3d {
 
   dispose(): void {
     document.removeEventListener('keydown', this.onEscape_, true);
+    window.removeEventListener('keyup', this.onArrowUp_, true);
+    window.removeEventListener('blur', this.endNudge_);
+    this.abortDrag_();
+    this.endNudge_();
     if (this.screenTimer_) clearInterval(this.screenTimer_);
     this.view_?.dispose();
     this.view_ = null;
@@ -401,7 +414,14 @@ export class BenchView3d {
   }
 
   private readonly onDown_ = (ev: PointerEvent): void => {
+    // Another finger while something is carried: it neither takes over nor turns the picture
+    if (this.drag_?.isOn || this.end_?.isOn) {
+      ev.stopPropagation();
+
+      return;
+    }
     this.skipClick_ = false;
+    this.endNudge_();
     const pick = (ev.target as Element).closest?.('.pv-part')?.getAttribute('data-sel') ?? '';
     const id = pick.startsWith('dev:') ? pick.slice(4) : '';
     const from = this.space_.where(id);
@@ -409,7 +429,7 @@ export class BenchView3d {
     if (ev.button !== 0 || this.look_ !== null || this.stage_.isWalking()) return;
     const end = this.model_.held ? null : this.looseEnd_(pick);
     if (end) {
-      this.end_ = { ...end, down: [ev.clientX, ev.clientY], from: this.model_.loose.get(`${end.coax}:${end.side}`) ?? null, isOn: false };
+      this.end_ = { ...end, pointer: ev.pointerId, down: [ev.clientX, ev.clientY], from: this.model_.loose.get(`${end.coax}:${end.side}`) ?? null, isOn: false };
 
       return;
     }
@@ -417,7 +437,17 @@ export class BenchView3d {
     const height = this.space_.height + 0.01;
     const grab = this.pointAt_(ev, height);
     if (grab)
-      this.drag_ = { id, down: [ev.clientX, ev.clientY], height, grab, from, pin: this.model_.pins.get(id) ?? null, seat: this.model_.seats().get(id) ?? null, isOn: false };
+      this.drag_ = {
+        pointer: ev.pointerId,
+        id,
+        down: [ev.clientX, ev.clientY],
+        height,
+        grab,
+        from,
+        pin: this.model_.pins.get(id) ?? null,
+        seat: this.model_.seats().get(id) ?? null,
+        isOn: false,
+      };
   };
 
   /** The loose cable end a pick stands for */
@@ -476,6 +506,12 @@ export class BenchView3d {
   }
 
   private readonly onMove_ = (ev: PointerEvent): void => {
+    const carried = this.end_ ?? this.drag_;
+    if (carried && carried.pointer !== ev.pointerId) {
+      if (carried.isOn) ev.stopPropagation();
+
+      return;
+    }
     if (this.end_) {
       this.moveEnd_(ev, this.end_);
 
@@ -494,13 +530,41 @@ export class BenchView3d {
       d.isOn = true;
       this.el.setPointerCapture(ev.pointerId);
       this.el.classList.add('is-moving-part');
-      if (d.seat) this.model_.unseat = d.id;
+      if (d.seat) this.model_.unseat = d.seat.connId;
     }
     this.model_.move(d.id, { x: d.from.x + pull.x, y: d.from.y + pull.y });
     this.draw_();
   };
 
+  /** The system took the pointer away: what was carried goes back, and nothing is recorded */
+  private readonly onCancel_ = (ev: PointerEvent): void => {
+    // Touch capture moving from the part to the bench is no loss
+    if (ev.type === 'lostpointercapture' && ev.target !== this.el) return;
+    if ((this.end_ ?? this.drag_)?.pointer === ev.pointerId) this.abortDrag_();
+  };
+
+  private abortDrag_(): void {
+    const [end, d] = [this.end_, this.drag_];
+    this.end_ = null;
+    this.drag_ = null;
+    if (!end?.isOn && !d?.isOn) return;
+    this.el.classList.remove('is-moving-part');
+    if (end?.isOn) {
+      const key = `${end.coax}:${end.side}`;
+      if (end.from) this.model_.loose.set(key, end.from);
+      else this.model_.loose.delete(key);
+    }
+    if (d?.isOn) {
+      this.model_.unseat = null;
+      if (d.pin) this.model_.pins.set(d.id, d.pin);
+      else this.model_.pins.delete(d.id);
+    }
+    this.draw_();
+  }
+
   private readonly onUp_ = (ev: PointerEvent): void => {
+    const carried = this.end_ ?? this.drag_;
+    if (carried && carried.pointer !== ev.pointerId) return;
     const end = this.end_;
     this.end_ = null;
     if (end?.isOn) this.dropEnd_(ev, end);
@@ -532,7 +596,9 @@ export class BenchView3d {
     const own = this.state_.parts.find((p) => p.id === id);
     if (!own) return at;
     const others = this.state_.parts.filter((p) => p.id !== id && !this.model_.seats().has(p.id));
-    const isFree = (p: Point): boolean => others.every((o) => Math.hypot(o.at[0] - p.x, o.at[2] - p.y) > (size(own) + size(o)) * 0.85);
+    const isFree = (p: Point): boolean =>
+      others.every((o) => Math.hypot(o.at[0] - p.x, o.at[2] - p.y) > (size(own) + size(o)) * 0.85) &&
+      this.space_.hasCableRoom(id, p, (x) => (this.model_.seats().has(x) ? undefined : this.model_.thing(x)?.kind));
     for (let r = 0; r < 0.5; r += 0.03) {
       for (let k = 0; k < 12; k++) {
         const a = (k * Math.PI) / 6;
@@ -562,7 +628,22 @@ export class BenchView3d {
     if (!step || !from || this.look_ !== null || this.model_.seats().has(id)) return;
     ev.preventDefault();
     ev.stopPropagation();
+    if (this.nudge_?.id !== id) this.endNudge_();
+    this.nudge_ ??= { id, from: this.model_.pins.get(id) ?? null };
     this.model_.move(id, { x: from.x + step[0], y: from.y + step[1] });
+    this.draw_();
+  };
+
+  private readonly onArrowUp_ = (ev: KeyboardEvent): void => {
+    if (ARROWS[ev.key]) this.endNudge_();
+  };
+
+  /** A keyboard move ends as a drag does: the part settles, and the whole move is one undo step */
+  private readonly endNudge_ = (): void => {
+    const moved = this.nudge_;
+    this.nudge_ = null;
+    if (!moved) return;
+    this.model_.dropPart({ ...moved, seat: null, pulled: false, mate: null });
     this.draw_();
   };
 

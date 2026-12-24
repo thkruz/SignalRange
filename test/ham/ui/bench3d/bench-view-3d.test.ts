@@ -1,0 +1,162 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { s01Station } from '../../../../src/campaigns/ham-sdr/tech/s01-station';
+import { HamStationManager } from '../../../../src/ham/ham-station-manager';
+import { Bench3dStage } from '../../../../src/ham/ui/bench3d/bench-stage-3d';
+import { BenchView3d } from '../../../../src/ham/ui/bench3d/bench-view-3d';
+import { openPlace } from '../../../../src/ham/ui/bench3d/places';
+import { harness } from '../../manager/harness';
+
+/** A level picture seen from straight above the bench: enough for a pointer to have a place on it */
+const PICTURE = 1000;
+
+beforeAll(() => {
+  if (typeof PointerEvent === 'undefined') {
+    class Fake extends MouseEvent {
+      readonly pointerId: number;
+      readonly pointerType: string;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+        this.pointerType = init.pointerType ?? 'touch';
+      }
+    }
+    vi.stubGlobal('PointerEvent', Fake);
+  }
+  Element.prototype.setPointerCapture ??= () => undefined;
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  HamStationManager.destroy();
+  vi.restoreAllMocks();
+});
+
+async function bench(edit: (s: ReturnType<typeof structuredClone<typeof s01Station>>) => void = () => undefined) {
+  const config = structuredClone(s01Station);
+  edit(config);
+  const { m } = harness(config);
+  const place = await openPlace('shack');
+  const ctx = { manager: m, act: (a: Parameters<typeof m.act>[0]) => m.act(a), feedback: () => undefined, journal: [] };
+  const view = new BenchView3d(ctx, place);
+  const from: [number, number, number] = [...(view.sceneState().parts[0].at as [number, number, number])];
+  vi.spyOn(Bench3dStage.getInstance(), 'pose').mockReturnValue({ from: [from[0], from[1] + 1, from[2]], yaw: 0, pitch: -Math.PI / 2, fov: 60 });
+  vi.spyOn(view.el, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, width: PICTURE, height: PICTURE } as DOMRect);
+  document.body.append(view.el);
+  const model = view['model_'];
+  const part = (sel: string): HTMLElement => {
+    const el = document.createElement('div');
+    el.className = 'pv-part';
+    el.dataset.sel = sel;
+    el.tabIndex = 0;
+    view.el.append(el);
+
+    return el;
+  };
+  const at = (id: string): { x: number; y: number } => view['space_'].where(id)!;
+
+  return { m, view, model, part, at };
+}
+
+const send = (el: Element, type: string, pointerId: number, x: number, y: number): void => {
+  el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX: x, clientY: y, button: 0, pointerType: 'touch' }));
+};
+const key = (el: Element, type: 'keydown' | 'keyup', name = 'ArrowLeft'): void => {
+  el.dispatchEvent(new KeyboardEvent(type, { key: name, bubbles: true }));
+};
+
+describe('dragging on the 3D bench', () => {
+  it.each(['pointercancel', 'lostpointercapture'])('puts the part back and records nothing on %s', async (how) => {
+    const { m, view, model, part, at } = await bench();
+    const adapter = part('dev:sdr-adapter');
+    const before = { where: at('sdr-adapter'), pin: model.pins.get('sdr-adapter'), links: m.connections().length, undo: model.undoDepth };
+    send(adapter, 'pointerdown', 7, 500, 500);
+    send(adapter, 'pointermove', 7, 800, 500);
+    expect(at('sdr-adapter')).not.toEqual(before.where);
+    send(view.el, how, 7, 800, 500);
+
+    expect(at('sdr-adapter')).toEqual(before.where);
+    expect(model.pins.get('sdr-adapter')).toEqual(before.pin);
+    expect(model.unseat).toBeNull();
+    expect(m.connections().length).toBe(before.links);
+    expect(model.undoDepth).toBe(before.undo);
+    view.dispose();
+  });
+
+  it('is neither ended nor steered by another pointer', async () => {
+    const { view, part, at } = await bench();
+    const laptop = part('dev:laptop');
+    send(laptop, 'pointerdown', 1, 500, 500);
+    send(laptop, 'pointermove', 1, 560, 500);
+    const where = at('laptop');
+    send(laptop, 'pointerdown', 2, 100, 100);
+    send(laptop, 'pointermove', 2, 900, 900);
+    send(laptop, 'pointerup', 2, 900, 900);
+    expect(at('laptop')).toEqual(where);
+    expect(view.busy).toBe(true);
+    send(laptop, 'pointerup', 1, 560, 500);
+    expect(view.busy).toBe(false);
+    view.dispose();
+  });
+});
+
+describe('arrow keys on the 3D bench', () => {
+  const free = (s: Parameters<Parameters<typeof bench>[0] & object>[0]): void => {
+    s.build = { shelf: [] } as never;
+  };
+
+  it('records one undo step per key-up and undoes it', async () => {
+    const { view, model, part, at } = await bench(free);
+    const laptop = part('dev:laptop');
+    const before = at('laptop');
+    const depth = model.undoDepth;
+    for (let i = 0; i < 4; i++) key(laptop, 'keydown');
+    expect(model.undoDepth).toBe(depth);
+    key(laptop, 'keyup');
+    expect(model.undoDepth).toBe(depth + 1);
+    view.undo();
+    expect(at('laptop').x).toBeCloseTo(before.x, 5);
+    view.dispose();
+  });
+
+  it('settles the part off the one it was moved into, as a drag does', async () => {
+    const { view, part, at } = await bench(free);
+    const laptop = part('dev:laptop');
+    const sdr = at('sdr');
+    for (let i = 0; i < 300 && Math.hypot(at('laptop').x - sdr.x, at('laptop').y - at('sdr').y) > 0.02; i++) {
+      key(laptop, 'keydown', at('laptop').x > sdr.x + 0.005 ? 'ArrowLeft' : at('laptop').x < sdr.x - 0.005 ? 'ArrowRight' : at('laptop').y > sdr.y ? 'ArrowUp' : 'ArrowDown');
+    }
+    const overlapped = Math.hypot(at('laptop').x - sdr.x, at('laptop').y - sdr.y);
+    key(laptop, 'keyup');
+    expect(Math.hypot(at('laptop').x - sdr.x, at('laptop').y - sdr.y)).toBeGreaterThan(overlapped + 0.05);
+    view.dispose();
+  });
+});
+
+describe('the antenna and the receiver', () => {
+  it('are set down far enough apart for the cable to pass the antenna box', async () => {
+    const { view, model, at } = await bench();
+    const plug = view['space_'].jackOf({ deviceId: 'sdr', portId: 'ant' })!.at;
+    const antenna = model.devices().find((d) => d.kind === 'antenna')!.id;
+    model.move(antenna, { x: plug[0] + 0.06, y: plug[2] + 0.02 });
+    view.render();
+    model.dropPart({ id: antenna, from: null, seat: null, pulled: false, mate: null });
+    view.render();
+
+    expect(Math.hypot(at(antenna).x - plug[0], at(antenna).y - plug[2])).toBeGreaterThanOrEqual(0.149);
+    view.dispose();
+  });
+});
+
+describe('where parts stand', () => {
+  it('is remembered by the next view of the same station', async () => {
+    const { m, view, part, at } = await bench();
+    const laptop = part('dev:laptop');
+    key(laptop, 'keydown');
+    key(laptop, 'keyup');
+    const moved = at('laptop');
+    view.dispose();
+    const next = new BenchView3d({ manager: m, act: (a) => m.act(a), feedback: () => undefined, journal: [] }, await openPlace('shack'));
+    expect(next['space_'].where('laptop')).toEqual(moved);
+    next.dispose();
+  });
+});

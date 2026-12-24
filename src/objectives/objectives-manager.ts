@@ -730,6 +730,18 @@ export class ObjectivesManager {
   }
 
   /**
+   * Charge the mission limit for an equipment wait the operator fast-forwards. It costs what waiting in real time
+   * costs there, so the time bonus is the same either way. Objective countdowns are left alone.
+   */
+  applyEquipmentWait(deltaMs: number): void {
+    if (!Number.isFinite(deltaMs) || deltaMs <= 0 || this.isMissionComplete_()) return;
+    if (!this.scenarioTimerRunning_ || this.scenarioTimeRemaining_ <= 0 || this.getMissionClockHold() !== null) return;
+
+    this.scenarioTimeRemaining_ = Math.max(0, this.scenarioTimeRemaining_ - deltaMs / 1000);
+    if (this.scenarioTimeRemaining_ <= 0) this.handleScenarioTimeout_();
+  }
+
+  /**
    * Whether any objective countdown timer is currently running. A time skip is
    * blocked while one is, because skipping would burn the operator's clock on
    * an objective they are actively being timed on.

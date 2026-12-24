@@ -139,6 +139,7 @@ export class SatelliteDashboardTab extends BaseElement {
                     </button>
                   </div>
                 </div>
+                <div id="sat-handover-reason" class="text-warning mt-2 d-none" role="status"></div>
               </div>
             </div>
           </div>
@@ -386,6 +387,8 @@ export class SatelliteDashboardTab extends BaseElement {
     if (targetStatusEl) this.domCache_.set('sat-target-status', targetStatusEl);
     if (targetCnEl) this.domCache_.set('sat-target-cn', targetCnEl);
     if (executeBtnEl) this.domCache_.set('sat-execute-handover', executeBtnEl);
+    const reasonEl = this.dom_.querySelector<HTMLElement>('#sat-handover-reason');
+    if (reasonEl) this.domCache_.set('sat-handover-reason', reasonEl);
   }
 
   /**
@@ -401,12 +404,14 @@ export class SatelliteDashboardTab extends BaseElement {
       ownerDisplay.textContent = ownership?.owningGroundStationId ?? '--';
     }
 
+    let handoverReason: string | null = null;
     // Update target status and C/N
     const targetStatusEl = this.domCache_.get('sat-target-status');
     const targetCnEl = this.domCache_.get('sat-target-cn');
 
     if (ownership?.isHandoverInProgress && ownership.handoverTargetStationId) {
       const readiness = tcm.checkStationReadiness(ownership.handoverTargetStationId, this.satellite.noradId);
+      handoverReason = readiness.notReadyReason ?? null;
 
       if (targetStatusEl) {
         const led = targetStatusEl.querySelector('.led');
@@ -430,6 +435,13 @@ export class SatelliteDashboardTab extends BaseElement {
       if (targetCnEl) {
         targetCnEl.textContent = '-- dB';
       }
+    }
+
+    const reasonEl = this.domCache_.get('sat-handover-reason');
+    if (reasonEl) {
+      const text = handoverReason ? `Handover not available. ${handoverReason}.` : '';
+      if (reasonEl.textContent !== text) reasonEl.textContent = text;
+      reasonEl.classList.toggle('d-none', text === '');
     }
 
     // Update execute button state

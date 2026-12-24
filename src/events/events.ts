@@ -459,6 +459,8 @@ export interface TimeSkipStartedData {
   satelliteName: string;
   /** Objective wait being skipped ("rain cell"), Phase 27 Q4; absent for a pass skip */
   label?: string;
+  /** The operator may stop this skip */
+  isCancelable?: boolean;
   /** Scenario-clock timestamp the skip stops at, Unix ms */
   targetMs: number;
   /** Total scenario time the skip will cover, ms */

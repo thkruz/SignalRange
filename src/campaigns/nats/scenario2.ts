@@ -62,7 +62,7 @@ export const scenario2Data: ScenarioData = {
   missionType: 'Routine Operations',
   description: `The maintenance crew needs to perform work on the TIDEMARK-1 antenna feed assembly. You'll power down the transmit chain in the proper sequence to ensure safety (don't radiate the maintenance crew), move the antenna to maintenance position for access, then restore service after the maintenance window.<br><br>This is your first time actually controlling the equipment. Charlie will provide all frequency values and configuration settings - you just need to execute the procedures in the correct order.<br><br>Key lesson: Sequence matters. RF safety protocols exist for a reason.`,
   equipment: ['9-meter C-band Antenna', 'RF Front End', 'Spectrum Analyzer', 'RX/TX Modems', 'ME-02: Unavailable'],
-  timeLimitSeconds: 35 * 60, // 35 minutes
+  timeLimitSeconds: 40 * 60, // 40 minutes: 35, and 5 for the HPA warm-up
   settings: {
     isSync: true,
     groundStations: [
@@ -1140,10 +1140,11 @@ export const scenario2Data: ScenarioData = {
       // S0421: Skill in operating network equipment - executing HPA enable control
       nice: ['T1567', 'S0421'],
       title: 'Enable HPA Output',
-      description: 'Enable the High Power Amplifier output to restore full service.',
+      description:
+        'Enable the High Power Amplifier output to restore full service. It was off for the whole window, so it warms up first; enable it now and it goes on air by itself, or use Wait Until Ready on the TX Chain tab.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['power-on-hpa'],
-      timeLimitSeconds: 2 * 60,
+      timeLimitSeconds: 7 * 60, // 2 min, and 5 for the warm-up
       timerStartTrigger: 'on-activate',
       conditions: [
         {

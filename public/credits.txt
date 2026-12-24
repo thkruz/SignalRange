@@ -35,6 +35,7 @@ Portraits of Francis Martin: Google Gemini image models.
 Portraits of James Okafor and Marcus Chen: Z-Image-Turbo and Google Gemini image models.
 Portraits of Catherine Vega, Charlie Brooks, Dana Torres and Theodore Kruczek: Z-Image-Turbo.
 Portraits of Riley Brooks: Krea 2 and Qwen Image 2.1.
+Other portraits, logos and video clips: made for SignalRange.
 Flat site pictures of Frontline Signals: Krea 2 and Qwen Image 2.1.
 Workbench pictures: Qwen Image 2.1 and Z-Image.
 Sign-in and social network logos are trademarks of their owners.

@@ -181,10 +181,31 @@ export const natsEuScenario28Data: ScenarioData = {
       id: 'review-the-log',
       nice: ['S0838', 'T1084'],
       title: 'Read the Log Against the Baseline',
-      description: 'Open the Security console. Three entries since 21:12 aren’t on the baseline; the two polls are.',
+      description: 'Open the Security console, read every entry since 21:00 against the baseline and sign the log off. Then say which entries don’t belong.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['read-the-baseline'],
-      conditions: [{ type: 'audit-log-reviewed', description: 'Audit Log Reviewed', params: {}, mustMaintain: false }],
+      conditions: [
+        { type: 'audit-log-reviewed', description: 'Audit Log Reviewed', params: {}, mustMaintain: false },
+        {
+          type: 'status-check',
+          description: 'Entries off the Baseline Named',
+          params: {
+            character: Character.SYSTEM,
+            question: 'Which entries in tonight’s log are not on the baseline?',
+            options: [
+              'The vendor session at 21:12, the outbound flow at 21:14 and the ACU read burst at 21:15',
+              'Only the outbound flow at 21:14, because it’s the only entry the log marks as critical',
+              'The polls at 21:00 and 21:20, because both of them reach the ACU, the modems and the GPSDO',
+              'The time check at 21:05 and the console login at 21:10, because neither one is a poll of the equipment',
+            ],
+            correctIndex: 0,
+            explanation:
+              'All three come from the vendor account. The session has no change ticket and falls outside the maintenance window, the outbound flow goes to an address the baseline has never carried, and 212 reads in 40 seconds is not the monitoring service’s poll. The polls and the time check are on the baseline, and the 21:10 login is the operator on duty.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+      ],
       conditionLogic: 'AND',
       points: 5,
     },

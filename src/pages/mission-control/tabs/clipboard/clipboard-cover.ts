@@ -92,7 +92,7 @@ export class ClipboardCover {
   private onClick_(e: Event): void {
     if ((e.target as HTMLElement).closest(WINDOW_BUTTONS)) this.beforeWindow_?.();
     handleChecklistClick(e, true);
-    // The header's own onclick has already toggled the row; mirror it for assistive tech
+    // The capture listener in markup-listeners.ts has already toggled the row; mirror it for assistive tech
     const header = (e.target as HTMLElement).closest<HTMLElement>('.objective-header');
     if (header) this.syncExpanded_(header);
   }

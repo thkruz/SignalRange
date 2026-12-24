@@ -1385,7 +1385,7 @@ export class ObjectivesManager {
       }
 
       html += `<li class="objective-item ${stateClass} ${collapsedClass}" data-objective-id="${objective.id}">`;
-      html += `<div class="objective-header" onclick="this.parentElement.classList.toggle('collapsed');">`;
+      html += '<div class="objective-header">';
       html += `<span class="accordion-icon"></span>`;
       html += `<strong>${fillDialogTokens(objective.title)}</strong> - ${stateLabel}`;
 

@@ -480,7 +480,7 @@ export class ScenarioSelectionPage extends MenuPage {
     return html`
       <article class="scenario-card ${isDisabledOrLocked ? 'disabled' : ''}" data-scenario-url="${scenario.url}" data-scenario-id="${scenario.id}" data-scenario="${selectionText(scenario.title)}" aria-labelledby="scenario-detail-title">
         <div class="selection-art scenario-image">
-          <img style="object-position: ${selectionArtworkPosition(scenario.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + scenario.imageUrl)}" alt="${selectionText(scenario.title)}" onerror="this.onerror=null; this.src='/images/placeholder.png'" />
+          <img style="object-position: ${selectionArtworkPosition(scenario.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + scenario.imageUrl)}" alt="${selectionText(scenario.title)}" data-fallback-src="/images/placeholder.png" />
           <span class="selection-art-caption">${scenario.number === 0 ? 'Free play' : `Mission ${String(scenario.number).padStart(2, '0')}`}</span>
         </div>
         <div class="selection-briefing">

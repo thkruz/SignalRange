@@ -159,7 +159,7 @@ export class CampaignSelectionPage extends MenuPage {
             : `${progress.completedScenarios.length} of ${progress.totalScenarios} missions completed`;
     const stage = getReleaseStage(campaign);
     return html`<article aria-labelledby="campaign-detail-title">
-      <div class="selection-art campaign-image"><img style="object-position: ${selectionArtworkPosition(campaign.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + campaign.imageUrl)}" alt="${selectionText(campaign.title)}" onerror="this.onerror=null; this.src='/images/placeholder.png'" />
+      <div class="selection-art campaign-image"><img style="object-position: ${selectionArtworkPosition(campaign.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + campaign.imageUrl)}" alt="${selectionText(campaign.title)}" data-fallback-src="/images/placeholder.png" />
         <span class="selection-art-caption">${selectionText(campaign.campaignType)}</span>
       </div>
       <div class="selection-briefing">

@@ -68,20 +68,20 @@ describe('a layout file with a wrong room', () => {
 
 describe('walls and openings', () => {
   it('moves both faces of the wall between the rooms with its door', () => {
-    const { shape } = good(moveWall(vt, 'ops', 'east', -4.52)).layout;
+    const { shape } = good(moveWall(vt, catalog, 'ops', 'east', -4.52)).layout;
     expect([shape!.ops.east, shape!.door.x, shape!.equipment.west]).toEqual([-4.52, -4.46, -4.4]);
   });
 
   it('refuses rooms that cannot be', () => {
-    expect(why(moveWall(vt, 'equipment', 'east', -3))).toContain('at least 2 m');
-    expect(why(moveWall(vt, 'ops', 'west', -8))).toContain('window');
+    expect(why(moveWall(vt, catalog, 'equipment', 'east', -3))).toContain('at least 2 m');
+    expect(why(moveWall(vt, catalog, 'ops', 'west', -8))).toContain('window');
     expect(why(setOpenings(vt, { sill: 2 }))).toContain('at least 0.4 m');
     expect(why(setOpenings(vt, { doorZ: 1.5 }))).toContain('corners');
     expect(why(moveLamp(vt, 'equipment', 0, 9))).toContain('light');
   });
 
   it('bends the shell at the wall and at the window only', () => {
-    const { layout } = good(setOpenings(good(moveWall(vt, 'ops', 'south', 2)).layout, { left: -8.82 }));
+    const { layout } = good(setOpenings(good(moveWall(vt, catalog, 'ops', 'south', 2)).layout, { left: -8.82 }));
     const bend = bender(layout.shape, 'operations')!;
     expect(bend([-8.52, 1, 1.6]).map((n) => +n.toFixed(4))).toEqual([-0.3, 0, 0.4]);
     expect(bend([-6.12, 1, 1.6]).map((n) => +n.toFixed(4))).toEqual([0, 0, 0.4]);
@@ -96,19 +96,22 @@ describe('walls and openings', () => {
 
       return port.at;
     };
-    const wide = good(moveWall(vt, 'equipment', 'south', 2)).layout;
+    const wide = good(moveWall(vt, catalog, 'equipment', 'south', 2)).layout;
     expect(at(wide)[2] - at(vt)[2]).toBeCloseTo(0.4);
     expect(at(wide)[0]).toBeCloseTo(at(vt)[0]);
   });
 
   it('lists the light of the changed room as out of date', () => {
-    const wide = good(moveWall(vt, 'equipment', 'east', 4.2)).layout;
+    const wide = good(moveWall(vt, catalog, 'equipment', 'east', 4.2)).layout;
     expect(staleLight(lightRecord(vt, catalog), wide, catalog)).toEqual(['shell equipment']);
-    expect(staleLight(lightRecord(vt, catalog), good(moveLamp(vt, 'ops', 1, -5, 0)).layout, catalog)).toEqual(['shell operations']);
+    expect(staleLight(lightRecord(vt, catalog), good(moveLamp(vt, 'ops', 1, -5, 0)).layout, catalog)).toEqual([
+      'shell operations',
+      ...[3, 4, 5, 6].map((n) => `ceiling-panel-soft.${n}`),
+    ]);
   });
 
   it('lists what is left outside, and the layout still opens', () => {
-    const small = good(moveWall(good(moveLamp(vt, 'equipment', 2, 2)).layout, 'equipment', 'east', 2.2)).layout;
+    const small = good(moveWall(good(moveLamp(vt, 'equipment', 2, 2)).layout, catalog, 'equipment', 'east', 2.2)).layout;
     const out = outsideWalls(small, catalog).map((p) => p.subject);
     expect(out).toContain('rack-2');
     expect(out.some((s) => vt.routes.some((r) => r.id === s))).toBe(true);

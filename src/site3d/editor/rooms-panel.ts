@@ -3,7 +3,8 @@
  * @description Builds the fields and says what they change. The edits themselves are in layout/spots and layout/room-shape.
  */
 import type { Edit } from '../layout/edit';
-import { moveLamp, moveWall, type Openings, type RoomPart, type RoomSide, setOpenings } from '../layout/room-shape';
+import { lampCount, lampLimit } from '../layout/lamps';
+import { addLamp, moveLamp, moveWall, type Openings, type RoomPart, type RoomSide, removeLamp, setOpenings } from '../layout/room-shape';
 import type { PartKey, PartsCatalog, SiteLayout, Vec3 } from '../layout/site-layout';
 import { addSpot, changeSpot, removeSpot, renameSpotId } from '../layout/spots';
 import { button, el, numberField, section } from './dom';
@@ -98,7 +99,9 @@ export class RoomsPanel {
       (isOpen) => {
         this.areRoomsOpen_ = isOpen;
       },
-      ...ROOMS.flatMap(([part, title]) => group(title, ...SIDES.map(([side, label]) => field(label, shape[part][side], (n) => moveWall(this.host_.layout(), part, side, n))))),
+      ...ROOMS.flatMap(([part, title]) =>
+        group(title, ...SIDES.map(([side, label]) => field(label, shape[part][side], (n) => moveWall(this.host_.layout(), this.catalog_, part, side, n))))
+      ),
       ...group(
         'Window of the operations room',
         open('left x', glass.left, 'left'),
@@ -115,7 +118,29 @@ export class RoomsPanel {
           field(`operations ${i + 1} z`, z, (n) => moveLamp(this.host_.layout(), 'ops', i, x, n)),
         ])
       ),
+      ...ROOMS.map(([part, title]) => this.lampButtons_(part, title)),
+      el('small', { textContent: 'A light and its fittings in the ceiling move together. Every light needs a shadow picture, so a room has no more than it was made with.' }),
       el('small', { textContent: 'Meters. x goes east, z goes south. The wall between the rooms moves for both rooms.' })
+    );
+  }
+
+  private lampButtons_(part: RoomPart, title: string): HTMLDivElement {
+    const layout = this.host_.layout();
+    const { shape } = layout;
+    const count = shape ? lampCount(shape, part) : 0;
+    const room = title.toLowerCase();
+
+    return el(
+      'div',
+      { className: 'level-editor-lamps' },
+      button(`Add a light: ${room}`, () => this.host_.edit(addLamp(this.host_.layout(), this.catalog_, part), `Added a ceiling light to the ${room}.`), {
+        disabled: !shape || count >= lampLimit(shape, part),
+      }),
+      ...[...Array(count).keys()].map((i) =>
+        button(`Remove light ${i + 1}: ${room}`, () => this.host_.edit(removeLamp(this.host_.layout(), this.catalog_, part, i), `Removed ceiling light ${i + 1} of the ${room}.`), {
+          disabled: count <= 1,
+        })
+      )
     );
   }
 

@@ -1,7 +1,8 @@
 /**
  * @file room-shape - The walls, openings and lights of the rooms: their rules, their edits, and what a wall leaves outside
  */
-import type { Edit } from './edit';
+import { addItem, type Edit, removeItem } from './edit';
+import { FITTING_OF, fittingsOf, type LampRoom, lampCount, lampLimit, moveFittings, roomIdOf } from './lamps';
 import { add, turned } from './pose';
 import { type Problem, refuse } from './problems';
 import { routePath } from './routes';
@@ -9,11 +10,12 @@ import { doorEdges } from './shell-bend';
 import type { PartKey, PartsCatalog, RoomShape, ShellShape, SiteLayout, Vec3 } from './site-layout';
 import { spotsOf } from './spots';
 import { partTransform, rackPose } from './transform';
+import { offWalls, withWallParts } from './wall-parts';
 
 const SHARED: readonly string[] = ['equipment.west', 'ops.east'];
 
 export type RoomSide = 'west' | 'east' | 'north' | 'south' | 'height';
-export type RoomPart = 'equipment' | 'ops';
+export type RoomPart = LampRoom;
 
 const NAMES: Readonly<Record<RoomPart, string>> = { equipment: 'equipment room', ops: 'operations room' };
 
@@ -41,7 +43,12 @@ export function shapeTrouble(shape: RoomShape): Problem[] {
   need(window.right - window.left >= 0.4 && window.head - window.sill >= 0.4, 'The window must be at least 0.4 m wide and high');
   need(isInWall(window.left, window.right, ops.west, ops.east), 'The window must fit between the corners of the operations room');
   need(window.sill >= 0.2 && window.head <= ops.height - 0.2, 'The window must stay 0.2 m clear of the floor and the ceiling');
-  need(ceilingX.length === modeled.ceilingX.length && opsLamps.length === modeled.opsLamps.length, 'The rooms have a fixed number of ceiling lights');
+  for (const [name, lamps, limit] of [
+    ['equipment', ceilingX, modeled.ceilingX],
+    ['ops', opsLamps, modeled.opsLamps],
+  ] as const) {
+    need(lamps.length >= 1 && lamps.length <= limit.length, `The ${NAMES[name]} can have 1 to ${limit.length} ceiling lights`);
+  }
   need(
     ceilingX.every((x) => x > equipment.west && x < equipment.east) && opsLamps.every(([x, z]) => x > ops.west && x < ops.east && z > ops.north && z < ops.south),
     'Every ceiling light must be inside its room'
@@ -50,8 +57,8 @@ export function shapeTrouble(shape: RoomShape): Problem[] {
   return found;
 }
 
-/** Moves a wall or a ceiling. Both faces of the wall between the rooms, its door and the window move with their wall. */
-export function moveWall(layout: SiteLayout, part: RoomPart, side: RoomSide, to: number): Edit {
+/** Moves a wall or a ceiling. Both faces of the wall between the rooms, its door, the window and what hangs there move with their wall. */
+export function moveWall(layout: SiteLayout, catalog: PartsCatalog, part: RoomPart, side: RoomSide, to: number): Edit {
   const { shape } = layout;
   if (!shape) return refuse('bad-room', 'rooms', { why: 'This layout has no walls to change' });
   const by = to - shape[part][side];
@@ -66,7 +73,7 @@ export function moveWall(layout: SiteLayout, part: RoomPart, side: RoomSide, to:
     hangs: part === 'ops' && side === 'south' ? withHang(shape, 'window', [0, 0, by]) : shape.hangs,
   };
 
-  return checked(layout, next);
+  return checked(withWallParts(layout, catalog, next), next);
 }
 
 export type Openings = Partial<Omit<ShellShape['window'], 'glassZ'>> & { readonly doorZ?: number; readonly doorWidth?: number; readonly entryZ?: number };
@@ -87,17 +94,53 @@ export function setOpenings(layout: SiteLayout, { doorZ, doorWidth, entryZ, ...w
   });
 }
 
-/** Moves a ceiling light. Those of the equipment room hang in one row, so they have no `z`. */
+/** Moves a ceiling light with its fittings. Those of the equipment room hang in one row, so they have no `z`. */
 export function moveLamp(layout: SiteLayout, part: RoomPart, index: number, x: number, z?: number): Edit {
   const { shape } = layout;
   if (!shape) return refuse('bad-room', 'rooms', { why: 'This layout has no lights to change' });
 
-  return checked(
-    layout,
-    part === 'equipment'
-      ? { ...shape, ceilingX: shape.ceilingX.map((old, i) => (i === index ? x : old)) }
-      : { ...shape, opsLamps: shape.opsLamps.map((old, i) => (i === index ? [x, z ?? old[1]] : old)) }
-  );
+  if (part === 'equipment') {
+    return checked(moveFittings(layout, part, index, x - shape.ceilingX[index], 0), { ...shape, ceilingX: shape.ceilingX.map((old, i) => (i === index ? x : old)) });
+  }
+  const [oldX, oldZ] = shape.opsLamps[index];
+  const toZ = z ?? oldZ;
+
+  return checked(moveFittings(layout, part, index, x - oldX, toZ - oldZ), { ...shape, opsLamps: shape.opsLamps.map((old, i) => (i === index ? [x, toZ] : old)) });
+}
+
+/** Hangs a light and its fitting in the widest gap between the others */
+export function addLamp(layout: SiteLayout, catalog: PartsCatalog, part: RoomPart): Edit {
+  const { shape } = layout;
+  if (!shape) return refuse('bad-room', 'rooms', { why: 'This layout has no lights to change' });
+  if (lampCount(shape, part) >= lampLimit(shape, part)) {
+    return refuse('bad-room', 'rooms', { why: `The ${NAMES[part]} already has all ${lampLimit(shape, part)} ceiling lights that the graphics can draw` });
+  }
+  const box = shape[part];
+  const stops = [box.west, ...(part === 'equipment' ? shape.ceilingX : shape.opsLamps.map(([x]) => x)), box.east].sort((a, b) => a - b);
+  const gaps = stops.slice(1).map((x, i) => ({ size: x - stops[i], middle: tidy((x + stops[i]) / 2) }));
+  const x = gaps.reduce((a, b) => (b.size > a.size ? b : a)).middle;
+  const z = tidy((box.north + box.south) / 2);
+  const added = addItem(layout, catalog, FITTING_OF[part], roomIdOf(part), [x, box.height, z]);
+  if (added.ok === false) return added;
+  const items = added.layout.items.map((i) => (i.part === added.part ? { ...i, rot: [90, 0, 0] as Vec3, baked: true } : i));
+
+  return checked({ ...added.layout, items }, part === 'equipment' ? { ...shape, ceilingX: [...shape.ceilingX, x] } : { ...shape, opsLamps: [...shape.opsLamps, [x, z]] });
+}
+
+/** Takes out a light with its fittings */
+export function removeLamp(layout: SiteLayout, catalog: PartsCatalog, part: RoomPart, index: number): Edit {
+  const { shape } = layout;
+  if (!shape) return refuse('bad-room', 'rooms', { why: 'This layout has no lights to change' });
+  if (lampCount(shape, part) <= 1) return refuse('bad-room', 'rooms', { why: `The ${NAMES[part]} needs a ceiling light` });
+  let rest = layout;
+  for (const { part: fitting } of fittingsOf(layout, part, index)) {
+    const done = removeItem(rest, catalog, fitting);
+    if (done.ok === false) return done;
+    rest = done.layout;
+  }
+  const others = <T>(all: readonly T[]): T[] => all.filter((_, i) => i !== index);
+
+  return checked(rest, part === 'equipment' ? { ...shape, ceilingX: others(shape.ceilingX) } : { ...shape, opsLamps: others(shape.opsLamps) });
 }
 
 const tidy = (n: number): number => Math.round(n * 1e4) / 1e4;
@@ -118,7 +161,7 @@ const IN_WALL = 0.06;
 const IN_PASS = 0.35;
 const RACK_BACK = -1;
 
-/** Parts, cable routes and camera spots that the walls have left outside */
+/** Parts, cable routes and camera spots that the walls have left outside, and parts that hang free of their wall */
 export function outsideWalls(layout: SiteLayout, catalog: PartsCatalog): Problem[] {
   const { shape } = layout;
   if (!shape) return [];
@@ -159,8 +202,9 @@ export function outsideWalls(layout: SiteLayout, catalog: PartsCatalog): Problem
     if (placed.ok) check(route.id, route.room, placed.path, route.type === 'pass' ? IN_PASS : IN_WALL);
   }
   for (const spot of spotsOf(layout, catalog)) check(`spot ${spot.id}`, spot.room, [spot.eye], 0);
+  const isOutside = new Set(found.map((p) => p.subject));
 
-  return found;
+  return [...found, ...offWalls(layout).filter((p) => !isOutside.has(p.subject))];
 }
 
 /** Points on the surface of a model, as far as the catalog knows them */

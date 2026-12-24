@@ -457,7 +457,7 @@ export const scenario13Data: ScenarioData = {
             correctIndex: 0,
             preserveOptionOrder: true,
             explanation:
-              'De-rating cuts the dissipation at its source without taking the customer down. Swapping now is overspending, and muting and switching is an overreaction. Holding and monitoring bets the customer on a curve that has eased but not stopped, on a unit with a degraded fan.',
+              'De-rating cuts the dissipation at its source without taking the customer down. Swapping now is overspending, and muting and switching is an overreaction: chain B gives no status on the redundancy controller, so moving live traffic to it is a risk you do not need. Holding and monitoring bets the customer on a curve that has eased but not stopped, on a unit with a degraded fan.',
             pointPenalty: 10,
           },
           mustMaintain: false,

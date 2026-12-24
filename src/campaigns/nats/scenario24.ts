@@ -77,7 +77,7 @@ export const scenario24Data: ScenarioData = {
   duration: '40-50 min',
   difficulty: 'advanced',
   missionType: 'Incident Command',
-  description: `Everything at once. A storm front is minutes from Vermont. Maine's BUC is running hot again, the same unit with the same signature as the thermal trend you caught months ago, and its replacement never cleared procurement. AURORA-7 has a SeaLink sync pass booked at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning.<br><br>That makes five tracks. Three are clocks you don't control: the storm, the pass window and the board deadline. Two are trends you can bend: the BUC heat and the customer's confidence.<br><br>You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours, and Dana is your resource, not your safety net. This is the exam, so fly it like any other shift.`,
+  description: `Everything at once. A storm front is minutes from Vermont. Maine's BUC is running hot, with the same signature you caught on Vermont's BUC in February, and its replacement never cleared procurement. AURORA-7 has a SeaLink sync pass booked at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning.<br><br>That makes five tracks. Three are clocks you don't control: the storm, the pass window and the board deadline. Two are trends you can bend: the BUC heat and the customer's confidence.<br><br>You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours, and Dana is your resource, not your safety net. This is the exam, so fly it like any other shift.`,
   equipment: ['9-meter C-band Antennas (VT-01 + ME-02)', 'RF Front Ends (both)', 'Spectrum Analyzers', 'RX/TX Modems', 'Incident-command log (Working Document)'],
   timeLimitSeconds: 50 * 60,
   settings: {
@@ -416,7 +416,7 @@ export const scenario24Data: ScenarioData = {
       id: 'recognize-buc-signature',
       nice: ['T0531', 'S0807'],
       title: 'Recognize the Signature',
-      description: "Open ME-02's TX Chain tab and read the BUC panel: gain, temperature, trend and current. You've seen this BUC before, so name the problem and the fix.",
+      description: "Open ME-02's TX Chain tab and read the BUC panel: gain, temperature, trend and current. You've seen this signature before, so name the problem and the fix.",
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['select-maine'],
       timeLimitSeconds: 2 * 60,
@@ -438,16 +438,16 @@ export const scenario24Data: ScenarioData = {
               "The ME-02 BUC gain is 10 dB over its operating value, the temperature is climbing, the current is high, and it's not yet in alarm. What is this, and what is the fix?",
             options: [
               'The same over-gain trend as before, swap still pending. De-rate the gain back to the 23 dB operating value',
-              "A new BUC hardware failure, not the earlier trend. Swap it at once, accepting a TM-2 outage while it's done",
+              "A BUC hardware failure, not an over-gain trend. Swap it at once, accepting a TM-2 outage while it's done",
               'The HPA overdriving the BUC through a shared chassis. Back the HPA off by up to 10 dB and leave the BUC gain alone',
               'Ambient heat in the Maine equipment room. Call facilities and leave the BUC gain at 33 dB until the room cools',
             ],
             correctIndex: 0,
             explanation:
-              "Pattern recognition is the payoff of experience. You've diagnosed this exact signature before: 4.0 A at 33 dB against 3.1 A at 23 dB, on a unit with a degraded fan, and the swap never cleared procurement. The de-rate cuts the heat at the source without taking the customer down, whereas an immediate swap would cause the outage you're trying to avoid. Log that the swap is still pending.",
+              "Pattern recognition is the payoff of experience. You diagnosed this exact signature on Vermont's BUC in February: 4.0 A at 33 dB against 3.1 A at 23 dB, on a unit with a degraded fan, and the swap never cleared procurement. The de-rate cuts the heat at the source without taking the customer down, whereas an immediate swap would cause the outage you're trying to avoid. Log that the swap is still pending.",
             pointPenalty: 5,
             documentSection: 'ME-02 / TM-2',
-            documentLine: 'BUC over-gain thermal trend (recurrence - swap still pending procurement). Action: de-rate to 23 dB operating.',
+            documentLine: 'BUC over-gain thermal trend (same signature as VT-01 in February - swap still pending procurement). Action: de-rate to 23 dB operating.',
           },
           mustMaintain: false,
         },
@@ -923,7 +923,7 @@ export const scenario24Data: ScenarioData = {
         <em>[Call from Dana, 06:58]</em>
       </p>
       <p>
-        "Everything at once this morning. There's a storm front about to hit Vermont, and Maine's BUC is running hot again. It's the same unit with the same signature you caught before, because the replacement never got through procurement. AURORA-7 has a SeaLink pass at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning. You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours. I'm your resource, not your safety net."
+        "Everything at once this morning. There's a storm front about to hit Vermont, and Maine's BUC is running hot. It's the same signature you caught on Vermont's BUC in February, and Maine's replacement never got through procurement. AURORA-7 has a SeaLink pass at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning. You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours. I'm your resource, not your safety net."
       </p>
       `,
       character: Character.DANA_TORRES,

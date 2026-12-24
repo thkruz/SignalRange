@@ -986,7 +986,7 @@ export const scenario5Data: ScenarioData = {
           With the spike notched out, its power no longer reaches the demodulator, so C/N comes back up - and the AGC gain rises again, because there's less total power to level.
         </p>
         <p>
-          Head to the Notch Filter card on RX Analysis to configure it. Set the center frequency to 1,515 megahertz, bandwidth to 1 megahertz, and depth to at least 40 dB. That should be enough to suppress the interference below the noise floor.
+          Head to the Notch Filter card on RX Analysis to configure it. Set the center frequency to 1,525 megahertz, bandwidth to 1 megahertz, and depth to at least 40 dB. That should be enough to suppress the interference below the noise floor.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

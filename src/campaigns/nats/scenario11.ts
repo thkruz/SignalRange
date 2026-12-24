@@ -66,7 +66,7 @@ export const scenario11Data: ScenarioData = {
   duration: '25-30 min',
   difficulty: 'intermediate',
   missionType: 'Planned Operations',
-  description: `Scheduled maintenance window opens at 10:00 for HPA waveguide gasket inspection on VT-01, with the gasket replacement booked for next Tuesday's window. Maine holds TIDEMARK-1 until VT-01 is back in service.<br><br>Catherine has ME-02 standing by. It's already tracking TIDEMARK-1 in parallel with its receive chain hot, and it's waiting on your commit. Your job is to verify her receive side, stage ME-02's transmit chain cold (the transfer is what swaps RF authority), execute the handover, and then safe VT-01 for the maintenance crew.<br><br>There's no fire, no weather and no surprise. This is procedural work, and the grade is cleanliness. The maintenance crew arrives in thirty minutes.`,
+  description: `Scheduled maintenance window opens at 10:00 for an inspection of the transmit waveguide gasket at the feed on VT-01, with the gasket replacement booked for next Tuesday's window. Maine holds TIDEMARK-1 until VT-01 is back in service.<br><br>Catherine has ME-02 standing by. It's already tracking TIDEMARK-1 in parallel with its receive chain hot, and it's waiting on your commit. Your job is to verify her receive side, stage ME-02's transmit chain cold (the transfer is what swaps RF authority), execute the handover, and then safe VT-01 for the maintenance crew.<br><br>There's no fire, no weather and no surprise. This is procedural work, and the grade is cleanliness. The maintenance crew arrives in thirty minutes.`,
   equipment: ['9-meter C-band Antenna', 'RF Front End', 'Spectrum Analyzer', 'RX/TX Modems', 'ME-02: Operational - RX Standing By'],
   timeLimitSeconds: 30 * 60, // 30 minutes
   settings: {
@@ -797,7 +797,7 @@ export const scenario11Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'The crew needs the RF de-energized and the dish where they can reach it. Stow at 90° protects the dish from weather, but the maintenance position at 5° is the one that lets a person work on the feed.',
+              'The crew needs the RF de-energized and the dish where they can reach it. Stow at 90° protects the dish from weather, but the maintenance position at 5° is the one that lets a person work on the feed. The crew sets the HPA to Local at Rack 1 when they sign in.',
             pointPenalty: 5,
           },
           mustMaintain: false,

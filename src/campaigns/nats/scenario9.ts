@@ -406,7 +406,7 @@ export const scenario9Data: ScenarioData = {
             options: ['About 50 dBm (100 W)', 'About 60 dBm (1 kW)', 'About 40 dBm (10 W)', 'About 57 dBm (500 W)'],
             correctIndex: 0,
             explanation:
-              "The BUC supplies 16 dBm of drive and the HPA adds 34 dB of gain, which gives 50 dBm, or 100 W. That's 10 dB under the amplifier's 1 kW P1dB, its 1 dB compression point.",
+              "The BUC supplies 16 dBm, the pad takes 20 dB, and the HPA adds 54 dB, which gives 50 dBm, or 100 W. That's 10 dB under the amplifier's 1 kW P1dB, its 1 dB compression point.",
             pointPenalty: 5,
           },
           mustMaintain: false,

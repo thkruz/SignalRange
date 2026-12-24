@@ -1039,7 +1039,7 @@ export const scenario8Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "With loopback on, the signal is routed back to the receiver for testing instead of going to the HPA and antenna, so nothing radiates until the new modem configuration is verified. Loopback isn't about power consumption, a cleaner measurement or clock synchronization.",
+              "The HPA output is off, so nothing radiates. Loopback gives the receiver a sample of the BUC output, so you can verify the new modem configuration before anything goes to the antenna. Loopback isn't about power consumption, a cleaner measurement or clock synchronization.",
             pointPenalty: 10,
           },
           mustMaintain: false,
@@ -1191,8 +1191,7 @@ export const scenario8Data: ScenarioData = {
       id: 'disable-loopback-prepare-uplink',
       nice: ['S0421', 'T1567'],
       title: 'Prepare for Live Uplink',
-      description:
-        'Disable loopback mode and set the BUC gain back to the standard 23 dB (at 15 dB the HPA would be 8 dB short of drive). The BUC stays unmuted for the HPA enable.',
+      description: 'Disable loopback mode and set the BUC gain back to the standard 23 dB (15 dB was for the loop test). The BUC stays unmuted for the HPA enable.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['verify-loopback-signal'],
       timeLimitSeconds: 2 * 60,

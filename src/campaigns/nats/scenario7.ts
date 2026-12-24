@@ -965,7 +965,7 @@ export const scenario7Data: ScenarioData = {
       // T1567: Equipment configuration happens throughout
       nice: ['S0421', 'T1567'],
       title: 'Disable Loopback, Restore BUC Gain',
-      description: 'Disable loopback and set the BUC gain back to the station standard of 23 dB. The 20 dB loopback setting would leave the HPA 3 dB short of drive.',
+      description: 'Disable loopback and set the BUC gain back to the station standard of 23 dB. The 20 dB setting was for the loop test. 23 dB gives the HPA its standard drive.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['quiz-encryption-status'],
       timeLimitSeconds: 2 * 60,

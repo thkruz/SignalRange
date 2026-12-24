@@ -30,7 +30,7 @@ import { SIM_RADIO_LABEL } from '@app/sdr/engine/sim/simulated-rtlsdr';
 import { readingFromChannel, setEngineReadingSource } from '../../engine-reading';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
-import { buildEngineControls, EngineAudioPort } from '../../hardware/engine-controls';
+import { buildEngineControls, EngineAudioPort, receiverName } from '../../hardware/engine-controls';
 import { rxTunedHz } from '../../radio/radio-settings';
 import type { StationGeometry } from '../../rf/station-antenna-term';
 import { profileOf } from '../../station/station-devices';
@@ -176,7 +176,7 @@ export class SdrApp {
       this.simAudio_ = previous;
       previous.stop?.();
       this.audioStarting_ = false;
-      this.audioNote_ = `Sound comes from the ${engine.source === 'hackrf' ? 'wideband receiver' : 'USB receiver'}.`;
+      this.audioNote_ = `Sound comes from the ${receiverName(engine.source)}.`;
       // A Start audio press made just before the receiver took over still counts
       if (wasStarting) this.startAudio_();
 
@@ -1074,7 +1074,7 @@ export class SdrApp {
       numbers.textContent = `${aboveText} | squelch ${sqlOpen ? 'open' : 'closed'} | volume ${r.volume}/10 | audio ${audioOn ? 'on' : 'off'}`;
       // A mission's transmissions have a known text: its status line and captions come from the station, fed by this engine
       if (mission) return;
-      const status = `Wideband receiver. ${audioOn ? (sqlOpen ? 'Audio on.' : 'Audio on, squelch closed.') : 'Audio is off.'}`;
+      const status = `${engine.source === 'rtlsdr' ? 'USB receiver' : 'Wideband receiver'}. ${audioOn ? (sqlOpen ? 'Audio on.' : 'Audio on, squelch closed.') : 'Audio is off.'}`;
       if (audio.textContent !== status) audio.textContent = status;
       audio.className = 'ham-sdr-audio sdr-live-status is-neutral';
       const text = '(simulated receiver: this signal has no captions)';

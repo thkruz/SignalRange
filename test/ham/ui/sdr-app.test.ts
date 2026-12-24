@@ -292,7 +292,7 @@ describe('SignalBench receiver view: engine listeners', () => {
   it.each([
     { name: 'keeps a Start audio press that was still starting', source: 'hackrf', press: true, starts: 1, note: 'Audio on.' },
     { name: 'starts nothing without a press', source: 'hackrf', press: false, starts: 0, note: 'Sound comes from the wideband receiver.' },
-    { name: 'names the USB receiver when that one runs', source: 'sim', press: false, starts: 0, note: 'Sound comes from the USB receiver.' },
+    { name: 'names the USB receiver when that one runs', source: 'rtlsdr', press: false, starts: 0, note: 'Sound comes from the USB receiver.' },
   ] as const)('when a running receiver takes over the sound: $name', async ({ source, press, starts, note }) => {
     document.body.innerHTML = '<div id="canvas-content"></div>';
     const { m } = harness(baseConfig());

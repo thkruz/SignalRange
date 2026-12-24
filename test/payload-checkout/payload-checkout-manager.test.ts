@@ -99,6 +99,9 @@ describe('payload checkout manager', { timeout: 120_000 }, () => {
     expect(checkoutStep('secondCaptureCompleted')()).toBe(true);
     const second = manager.desk.state.captures.at(-1)?.imageId ?? 0;
     expect(second).not.toBe(black.imageId);
+    // Telemetry on both sides of the capture, without the wait for the next timed reading
+    const taken = manager.desk.state.captures.at(-1)?.completedAtMs ?? 0;
+    expect(manager.desk.state.coverReadings.some((r) => r.atMs > taken && r.atMs <= taken + 1100)).toBe(true);
     expect(manager.approve(second)).toEqual({ ok: false, reason: 'picture-not-verified' });
     manager.send(PAYLOAD_COMMANDS.list);
     await pass(manager, 3);

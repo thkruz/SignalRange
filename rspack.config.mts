@@ -43,6 +43,32 @@ const KEEPTRACK_EMBED_DIR = process.env.KEEPTRACK_EMBED_DIR ? path.resolve(proce
 
 const isProduction = process.env.NODE_ENV === 'production';
 
+/** Rspack has no `*` in an alias, so each pattern becomes one exact name per file that fits it. */
+function exactAliases(aliases: readonly (readonly [string, string])[]): Record<string, string> {
+  const exact: Record<string, string> = {};
+  for (const [from, to] of aliases) {
+    if (!from.includes('*')) {
+      exact[`${from}$`] = path.resolve(__dirname, to);
+      continue;
+    }
+    const [folder, ending] = to.split('*');
+    const root = path.resolve(__dirname, folder);
+    // A clone without the submodules has no folder; the build then names the missing import
+    const files = fs.existsSync(root) ? fs.readdirSync(root, { recursive: true, withFileTypes: true }) : [];
+    for (const file of files) {
+      const name = path.relative(root, path.join(file.parentPath, file.name)).replaceAll(path.sep, '/');
+      if (file.isFile() && name.endsWith(ending)) {
+        // An open pattern (`profiles/*`) is also imported without the .ts
+        const stems = ending ? [name.slice(0, -ending.length)] : [name, name.replace(/\.ts$/u, '')];
+        for (const stem of stems) {
+          exact[`${from.replace('*', stem)}$`] ??= path.join(root, name);
+        }
+      }
+    }
+  }
+  return exact;
+}
+
 const config: rspack.Configuration = {
   entry: {
     main: './src/index.ts',
@@ -72,7 +98,7 @@ const config: rspack.Configuration = {
       '@rftk/iq-hackrf': path.resolve(__dirname, 'lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       // klgs packages import rftk by its bare package name
       rftk$: path.resolve(__dirname, 'lib/rftk/src/index.ts'),
-      ...Object.fromEntries(SPACECRAFT_ALIASES.map(([from, to]) => [from.includes('*') ? from : `${from}$`, path.resolve(__dirname, to)])),
+      ...exactAliases(SPACECRAFT_ALIASES),
       '@rftk/dsp-wasm': path.resolve(__dirname, 'lib/rftk/packages/dsp-wasm/src/index.ts'),
       '@rftk/demod': path.resolve(__dirname, 'lib/rftk/packages/demod/src/index.ts'),
       '@rftk/signal-synth': path.resolve(__dirname, 'lib/rftk/packages/signal-synth/src/index.ts'),

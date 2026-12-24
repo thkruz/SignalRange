@@ -22,7 +22,7 @@ import type { PayloadView } from './payload-session-api';
 
 /** Points lost for each label or approval that the evidence does not support. */
 export const WRONG_FILING_PENALTY = 5;
-/** The log takes a reading this often, and at once when the cover changes. */
+/** The log takes a reading this often, and at once when the cover changes or a capture has finished. */
 const READING_INTERVAL_MS = 5000;
 
 export interface DeskState extends CheckoutEvidence {
@@ -52,7 +52,8 @@ export class CheckoutDesk {
     if (view.isInContact && !view.isStale && view.cover !== null) {
       const reading: CoverReading = { atMs: view.utcMs, cover: view.cover };
       const last = this.state_.coverReadings.at(-1);
-      if (!last || last.cover !== reading.cover || reading.atMs - last.atMs >= READING_INTERVAL_MS) {
+      const isFirstAfterCapture = this.state_.captures.some((c) => last !== undefined && c.completedAtMs >= last.atMs && c.completedAtMs < reading.atMs);
+      if (!last || last.cover !== reading.cover || reading.atMs - last.atMs >= READING_INTERVAL_MS || isFirstAfterCapture) {
         this.change_({ coverReadings: [...this.state_.coverReadings, reading] });
       }
     }

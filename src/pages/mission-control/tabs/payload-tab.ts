@@ -26,7 +26,7 @@ const REFUSAL_TEXT: Record<RefusalReason, string> = {
   'dark-reference-missing': 'File the dark reference first. The camera check compares two pictures.',
   'no-completed-capture': 'No completed capture on this console made that picture.',
   'taken-before-reference': 'That picture is older than the dark reference. It cannot show what changed after it.',
-  'cover-not-open': 'Telemetry does not show the cover OPEN on both sides of that capture.',
+  'cover-not-open': 'Telemetry does not show the cover OPEN on both sides of that capture. Wait for the next reading, or take the picture again.',
   'picture-is-dark': 'That picture is black. It shows that the cover closes, not that the camera sees.',
 };
 
@@ -64,7 +64,7 @@ function countdown(seconds: number): string {
  */
 export class PayloadTab extends BaseElement {
   private static readonly UPDATE_INTERVAL_MS = 250;
-  private static readonly MAX_COMMAND_ROWS = 8;
+  private static readonly MAX_COMMAND_ROWS = 6;
 
   private readonly boundUpdateHandler_: () => void;
   private readonly pictureUrls_ = new Map<number, string>();
@@ -112,6 +112,7 @@ export class PayloadTab extends BaseElement {
           </dl>
         </div>
         <div class="pl-grid">
+          <div class="pl-column">
           <section class="card pl-pictures">
             <div class="card-header"><h3 class="card-title">Pictures</h3></div>
             <div class="card-body">
@@ -121,10 +122,6 @@ export class PayloadTab extends BaseElement {
                 <tbody id="pl-images"></tbody>
               </table>
             </div>
-          </section>
-          <section class="card pl-telemetry">
-            <div class="card-header"><h3 class="card-title">Cover telemetry</h3></div>
-            <div class="card-body p-0"><ol id="pl-readings" class="pl-readings" aria-label="Cover readings, newest first"></ol></div>
           </section>
           <section class="card pl-commands">
             <div class="card-header"><h3 class="card-title">Commands</h3></div>
@@ -138,6 +135,12 @@ export class PayloadTab extends BaseElement {
                 <tbody id="pl-history"></tbody>
               </table>
             </div>
+          </section>
+          </div>
+          <div class="pl-column">
+          <section class="card pl-telemetry">
+            <div class="card-header"><h3 class="card-title">Cover telemetry</h3></div>
+            <div class="card-body p-0"><ol id="pl-readings" class="pl-readings" aria-label="Cover readings, newest first"></ol></div>
           </section>
           <section class="card pl-filing">
             <div class="card-header"><h3 class="card-title">Shift log</h3></div>
@@ -153,6 +156,7 @@ export class PayloadTab extends BaseElement {
               <ul id="pl-record" class="pl-record"></ul>
             </div>
           </section>
+          </div>
         </div>
       </div>`;
   }

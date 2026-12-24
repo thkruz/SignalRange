@@ -16,11 +16,13 @@
   ],
   "held": [
     { "name": "wall-display", "why": "Hangs on its wall mount" },
-    { "name": "clock", "why": "Hangs on the wall" }
+    { "name": "clock", "why": "Hangs on the wall" },
+    { "name": "wall-calendar", "why": "Hangs on the wall" },
+    { "name": "wall-heater", "why": "Fixed to the wall" },
+    { "name": "fishing-floats", "why": "Hang on two nails in the wall" }
   ],
   "cables": [
     { "cable": ".*", "through": "brush-panel.*", "why": "Passes between the bristles" },
-    { "cable": ".*", "through": "room:Wall_top/(Perforated|Aluminum)", "why": "Drops through an opening in the cable tray above the rack", "fix": "Galway room shell: cut drop openings in the tray floor above rack 1, x 0.93 to 1.46, z -0.29 to -0.03, and at x 2.33 and 2.44, z -0.286" },
     { "cable": ".*", "through": "rack-1", "why": "Leaves the rear cable duct across the rear rail", "fix": "cable router: treat the rear rails as solid, z -0.33" },
     { "cable": ".* > desk-phone\\.[12]:.*", "through": "desk-phone\\.[12]", "why": "Plug is under the phone", "fix": "phone model: cut the cable channel in the stand" },
     { "cable": ".* > wall-display:.*", "through": "(wall-display|ops-room:Wall_(left|back)/(BlackOxide|OpsRoomLeft|FeltBlue))", "why": "Plug is behind the display, between the display and the wall", "fix": "display and mount models: leave 12 mm free behind the two sockets" },

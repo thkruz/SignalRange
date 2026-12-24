@@ -289,6 +289,16 @@ describe('TrafficControlManager', () => {
       expect(frontEnd.hpaModule.handleHpaToggle).toHaveBeenCalledTimes(calls);
     });
 
+    it('does not key a tripped HPA of the new station, and the rest of the handover goes on', () => {
+      const frontEnd = mockGroundStations[1].rfFrontEnds[0];
+      frontEnd.hpaModule.tripBlockReason = 'high power trip is latched, reset it first';
+      manager.initiateHandover(12345, 'gs-2');
+      manager.setStationReady(12345, 'gs-2', true);
+
+      expect(manager.executeHandover(12345)).toBe(true);
+      expect(frontEnd.hpaModule.handleHpaToggle).not.toHaveBeenCalled();
+    });
+
     it('should return false for untracked satellite', () => {
       const result = manager.executeHandover(99999);
 

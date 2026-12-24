@@ -10,20 +10,24 @@ import type { dB, dBi, dBm, FECType, Hertz, IfFrequency, MHz, ModulationType } f
 import type { Degrees } from 'ootk';
 
 /**
- * The C-band TWTA at both stations, a CPI T22CI (data sheet MKT-326 Rev 15, page 2). Four output levels at its flange,
+ * The C-band TWTA at both stations, a CPI T22CI (data sheet MKT-326 Rev 15, page 2). Five output levels at its flange,
  * which are not the same thing:
  * - Rated continuous output: 63.0 dBm (2 kW), the data sheet minimum. A guarantee, not saturation.
  * - P1dB, 60 dBm: ASSUMPTION. The data sheet gives no compression point, only 59.5 dBm (890 W) of linear power, two
  *   carriers at -25 dBc.
  * - Saturation, 64.1 dBm: ASSUMPTION. It follows from P1dB on a Saleh curve (P1dB + 4.1 dB) and cannot be set apart
  *   from it. The data sheet states no saturated output. The tube is rated 2250 W continuous (63.5 dBm).
- * - Station limit: what the parts after the amplifier may carry (`hpaOutputLimitDbm`). None is set.
+ * - Station limit, 59.0 dBm (794 W): upper stop of level control. The OMT after the amplifier is rated 1 kW (60 dBm),
+ *   and that is about 810 W into a 1.25:1 feed.
+ * - Trip, 59.5 dBm (891 W): cuts the output, whatever level control does. Between the limit and the OMT rating.
  *
  * The Saleh curve, and with it the IM3 and the compression, are ASSUMPTIONS too. To replace them, a source has to give
  * output against drive to saturation at 5.9 to 6.4 GHz, two-carrier IM3 against output back-off, and AM/PM conversion.
  */
 const HPA_RATED_OUTPUT_DBM = 63;
 const HPA_P1DB_DBM = 60 as dBm;
+const HPA_OUTPUT_LIMIT_DBM = 59;
+const HPA_TRIP_DBM = 59.5;
 
 /**
  * Drive. The converter saturates at +30.2 dBm and the amplifier input (J1) takes +15 dBm (ASSUMPTION, the data sheet
@@ -71,6 +75,8 @@ export const vermontGroundStation = {
       cables: { bucToHpa: HPA_INPUT_PAD_DB },
       hpaInputLimitDbm: HPA_INPUT_LIMIT_DBM,
       hpaRatedOutputDbm: HPA_RATED_OUTPUT_DBM,
+      hpaOutputLimitDbm: HPA_OUTPUT_LIMIT_DBM,
+      hpaTripDbm: HPA_TRIP_DBM,
       omt: {
         isPowered: true,
         txPolarization: 'H',
@@ -290,6 +296,8 @@ export const maineGroundStation = {
       cables: { bucToHpa: HPA_INPUT_PAD_DB },
       hpaInputLimitDbm: HPA_INPUT_LIMIT_DBM,
       hpaRatedOutputDbm: HPA_RATED_OUTPUT_DBM,
+      hpaOutputLimitDbm: HPA_OUTPUT_LIMIT_DBM,
+      hpaTripDbm: HPA_TRIP_DBM,
       omt: {
         isPowered: true,
         txPolarization: 'H',

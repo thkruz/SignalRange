@@ -9,6 +9,7 @@ import { GPSDOModuleCore } from '@app/equipment/rf-front-end/gpsdo-module/gpsdo-
 import { defaultGpsdoState, GPSDOState } from '@app/equipment/rf-front-end/gpsdo-module/gpsdo-state';
 import { ReferenceDisturbances } from '@app/equipment/rf-front-end/gpsdo-module/reference-disturbance';
 import { HPAModuleCore, HPAState } from '@app/equipment/rf-front-end/hpa-module/hpa-module-core';
+import { type HpaProtectionState, ProtectedHpa } from '@app/equipment/rf-front-end/hpa-module/hpa-protection';
 import { LNBModuleCore, LNBState } from '@app/equipment/rf-front-end/lnb-module/lnb-module-core';
 import { NotchFilterModuleCore, NotchFilterState } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { OMTModule, OMTState } from '@app/equipment/rf-front-end/omt-module/omt-module';
@@ -65,8 +66,12 @@ export interface RFFrontEndState {
   hpaInputLimitDbm?: number;
   /** Continuous output the HPA maker guarantees at the flange, dBm. For reference: neither saturation nor a limit. */
   hpaRatedOutputDbm?: number;
-  /** Most HPA output the station's own parts after the amplifier may carry, dBm composite. Absent = no limit. */
+  /** Upper stop of HPA level control, dBm composite at the flange. Absent = no limit. */
   hpaOutputLimitDbm?: number;
+  /** Forward power that switches the HPA output off and latches, dBm composite at the flange. Absent = no trip. */
+  hpaTripDbm?: number;
+  /** Latched trip and running protection timers. Only a station with a limit or a trip has it. */
+  hpaProtection?: HpaProtectionState;
   /** Device memory, present in saves only (see `saveState`) */
   deviceMemory?: RfFrontEndMemory;
 }
@@ -207,6 +212,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       ...this.device.states,
       cables: this.state_.cables,
       isHpaLocal: this.isHpaLocal,
+      ...(this.protectedHpa && { hpaProtection: this.protectedHpa.protection }),
     };
   }
 
@@ -220,6 +226,15 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   get hpaOutputLimitDbm(): number | null {
     return this.state_.hpaOutputLimitDbm ?? null;
+  }
+
+  get hpaTripDbm(): number | null {
+    return this.state_.hpaTripDbm ?? null;
+  }
+
+  /** The HPA when the station protects it, else null */
+  get protectedHpa(): ProtectedHpa | null {
+    return this.device.hpa instanceof ProtectedHpa ? this.device.hpa : null;
   }
 
   /** True while the HPA is in Local: the rack has control and console commands are refused */
@@ -344,9 +359,21 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   private buildDevice_(states: Pick<RFFrontEndState, (typeof MODULE_KEYS)[number]>, memory?: Partial<RfFrontEndMemory>): RfFrontEnd {
     // Missing memory is what the devices' own constructors accept; the snapshot type only covers complete saves
     const device = new RfFrontEnd(this.context_, { ...this.deviceSave_(states, memory), links: null } as unknown as RfFrontEndSnapshot);
+    this.protectHpa_(device);
     this.afterDeviceLoad_(device);
 
     return device;
+  }
+
+  /** Puts the protected amplifier in the chain, on the same state, when the station has a limit or a trip */
+  private protectHpa_(device: RfFrontEnd): void {
+    const { hpaInputLimitDbm: inputLimitDbm, hpaOutputLimitDbm: limitDbm, hpaTripDbm: tripDbm } = this;
+    if (limitDbm === null && tripDbm === null) return;
+
+    const saved = { state: device.hpa.state, memory: device.hpa.snapshot().memory };
+    const hpa = new ProtectedHpa(this.context_, saved, { limitDbm, tripDbm, inputLimitDbm }, this.state_.hpaProtection);
+    hpa.onEvent = (event) => this.hpaModule?.handleProtectionEvent(event);
+    (device as { hpa: RfFrontEnd['hpa'] }).hpa = hpa;
   }
 
   /** Module states and memories in the form the klgs front end takes */
@@ -404,6 +431,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     if (given.length > 0) this.restoreDevice_(clonePlainData(data));
     // Only a whole save has a uuid. One from before this field was taken with the HPA in Remote.
     if (data.isHpaLocal !== undefined || data.uuid !== undefined) this.isHpaLocal = data.isHpaLocal === true;
+
+    if (data.hpaProtection !== undefined || data.uuid !== undefined) this.protectedHpa?.restoreProtection(data.hpaProtection);
 
     const modules = {
       omt: this.omtModule,
@@ -639,12 +668,12 @@ export abstract class RFFrontEndCore extends BaseEquipment {
  * Severity of an RF front-end module alarm string, the one rule the ticker,
  * the Dashboard and the BUC / HPA / LNB card LEDs share (Phase 32 D14,
  * nats-r7-s13-F1): a reference acquisition is info (a transient, phase 27),
- * over-temperature, high current and not-operational are errors, everything
+ * over-temperature, a high power trip, high current and not-operational are errors, everything
  * else ("BUC cooling fault", "HPA overdrive") is a warning.
  */
 export function classifyRfAlarmSeverity(message: string): AlarmStatus['severity'] {
   const lower = message.toLowerCase();
-  if (lower.includes('over-temperature') || lower.includes('high current') || lower.includes('not operational')) {
+  if (lower.includes('over-temperature') || lower.includes('high power trip') || lower.includes('high current') || lower.includes('not operational')) {
     return 'error';
   }
   if (lower.includes('acquiring')) {

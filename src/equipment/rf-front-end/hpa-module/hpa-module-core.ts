@@ -2,6 +2,7 @@ import type { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-co
 import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-module';
 import type { dBm, dBW, RfSignal } from '@app/types';
 import { type AmplifierModel, Hpa, type HpaCondition, type HpaState } from '@klgs/equipment';
+import { type HpaProtectionEvent, protectionLogText } from './hpa-protection';
 
 export type HPAState = HpaState;
 
@@ -68,6 +69,8 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
       .map(alarmText)
       .filter((text) => text !== null);
     const limitDbm = this.rfFrontEnd_.hpaInputLimitDbm;
+    const trip = this.rfFrontEnd_.protectedHpa?.protection.trip;
+    if (trip) alarms.push(`HPA high power trip (${trip.levelDbm.toFixed(1)} dBm) - output latched off`);
     if (this.isInputOverdriven) {
       alarms.push(`HPA input overdrive (${this.state.inputPower?.toFixed(1)} dBm, limit ${limitDbm?.toFixed(1)} dBm)`);
     }
@@ -86,7 +89,50 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
     return isPowered && limitDbm !== null && inputPower !== undefined && inputPower > limitDbm + INPUT_LIMIT_MARGIN_DB;
   }
 
-  /** More output than the station's parts after the amplifier may carry. It warns and changes nothing. */
+  /** False where the station sets neither an output limit nor a trip */
+  get isProtected(): boolean {
+    return this.rfFrontEnd_.protectedHpa !== null;
+  }
+
+  /** Level control holds the output at the station limit because the back-off asks for more */
+  get isLimiting(): boolean {
+    return this.rfFrontEnd_.protectedHpa?.isLimiting === true;
+  }
+
+  /** The high power trip has switched the output off and waits for a reset */
+  get isTripped(): boolean {
+    return this.rfFrontEnd_.protectedHpa?.isTripped === true;
+  }
+
+  /** Why a tripped amplifier does not enable, or null */
+  get tripBlockReason(): string | null {
+    return this.isTripped ? 'high power trip is latched, reset it first' : null;
+  }
+
+  /** Output level and cause of the latched trip, or null */
+  get tripText(): string | null {
+    const trip = this.rfFrontEnd_.protectedHpa?.protection.trip;
+
+    return trip ? `${trip.levelDbm.toFixed(1)} dBm. Cause: ${trip.cause}` : null;
+  }
+
+  handleProtectionEvent(event: HpaProtectionEvent): void {
+    this.logOperatorAction_(protectionLogText(event));
+  }
+
+  /** Clears a latched trip. The output stays off until it is enabled again. Returns why it was refused, or null. */
+  handleTripReset(): string | null {
+    const hpa = this.rfFrontEnd_.protectedHpa;
+    if (!hpa?.isTripped) return null;
+
+    const reason = this.getControlBlockReason() ?? hpa.getResetBlockReason();
+    if (!reason) hpa.resetTrip();
+    this.logOperatorAction_(reason ? `HPA high power trip reset refused: ${reason}` : 'HPA high power trip reset. Output stays off until enabled');
+
+    return reason;
+  }
+
+  /** More output than the station limit: level control is off, failed or out of range. The trip acts further up. */
   get isOverStationLimit(): boolean {
     const limitDbm = this.rfFrontEnd_.hpaOutputLimitDbm;
     const { isPowered, isHpaEnabled, outputPower } = this.state;
@@ -143,7 +189,7 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
 
   /** Why the output cannot be enabled, or null when it can */
   getEnableBlockReason(): string | null {
-    return this.getControlBlockReason() ?? (this.state.isPowered ? null : 'HPA power is off');
+    return this.getControlBlockReason() ?? this.tripBlockReason ?? (this.state.isPowered ? null : 'HPA power is off');
   }
 
   handleHpaToggle(): void {

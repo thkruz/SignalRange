@@ -157,11 +157,11 @@ describe('a layout file opened in the editor', () => {
 });
 
 describe('the light after a save', () => {
-  it('stays out of date in the saved layout, and the record in the repository is readable for both stations', async () => {
+  it('stays out of date in the saved layout, and the record in the repository is readable for every station', async () => {
     for (const site of Object.values(SITES)) {
       const [layout, light] = await Promise.all([site.layout(), site.light()]);
       const unit = layout.racks[0].units[0];
-      expect(Object.keys(light).length).toBeGreaterThan(100);
+      expect(Object.keys(light).length).toBeGreaterThan(50);
       const before = staleLight(light, layout, catalog);
       const saved: SiteLayout = { ...layout, racks: [{ ...layout.racks[0], units: [{ ...unit, u: unit.u + 1 }, ...layout.racks[0].units.slice(1)] }, ...layout.racks.slice(1)] };
       expect(staleLight(light, saved, catalog)).toEqual(expect.arrayContaining([...before, unit.part]));

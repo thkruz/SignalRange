@@ -1,5 +1,6 @@
 import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
 import { spotsWith } from '@app/site3d/layout/spots';
+import type { StationSite } from '@app/site3d/sites';
 import type { RoomsFile } from './furnish';
 import { type BakedLight, type BakedUniforms, printMaterial, type RoomUniforms } from './materials';
 import { loadPicture } from './prepare';
@@ -7,22 +8,16 @@ import { useRoomsOf, useSpots } from './room-plan';
 
 /** The plan of one station's rooms, its layout, and where each of its files is */
 export class RoomFiles {
-  private readonly own_: ReadonlySet<string> | null;
-  private readonly shared_: string;
-
   constructor(
     readonly base: string,
     readonly plan: RoomsFile,
     readonly layout: SiteLayout,
     readonly catalog: PartsCatalog
-  ) {
-    this.own_ = plan.shared ? new Set(plan.shared.own) : null;
-    this.shared_ = plan.shared ? base.replace(/[^/]+\/indoor\/$/u, plan.shared.from) : base;
-  }
+  ) {}
 
   /** Reads rooms.json and the layout, and makes the rooms of this station the ones shown */
-  static async open(base: string): Promise<RoomFiles> {
-    const site = useRoomsOf(base);
+  static async open(base: string, of: string | StationSite = base): Promise<RoomFiles> {
+    const site = useRoomsOf(of);
     const [response, layout, catalog] = await Promise.all([
       fetch(`${base}rooms.json`),
       site.layout(),
@@ -41,8 +36,17 @@ export class RoomFiles {
     return new RoomFiles(base, plan, layout, catalog);
   }
 
-  /** `path` is as in `models/rack.glb`. What the station does not have itself comes from the station it shares with. */
-  readonly url = (path: string): string => `${!this.own_ || this.own_.has(path.replace(/\.\w+$/u, '')) ? this.base : this.shared_}${path}`;
+  /** `path` is as in `models/rack.glb`. What the station does not have itself comes from the station it shares with, and so on. */
+  readonly url = (path: string): string => {
+    const name = path.replace(/\.\w+$/u, '');
+    let [folder, { shared }] = [this.base, this.plan];
+    while (shared && !shared.own.includes(name)) {
+      folder = this.base.replace(/[^/]+\/indoor\/$/u, shared.from);
+      shared = shared.shared;
+    }
+
+    return `${folder}${path}`;
+  };
 
   /** Tells the shaders which view was outside the window when the light was baked */
   useBake(uniforms: BakedUniforms): void {

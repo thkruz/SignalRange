@@ -11,9 +11,9 @@ import { homeStation, SITES, siteOfAssets } from '@app/site3d/sites';
 describe('the stations with rooms', () => {
   afterAll(() => useRoomsOf(SITES['vt-01'].assets));
 
-  it('are Vermont and Galway, each found by its folder of assets', () => {
-    expect(Object.keys(SITES)).toEqual(['vt-01', 'gw-01']);
-    for (const site of Object.values(SITES)) {
+  it('are Vermont, Galway and copies, the first two found by its folder of assets', () => {
+    expect(Object.keys(SITES)).toEqual(expect.arrayContaining(['vt-01', 'gw-01']));
+    for (const site of Object.values(SITES).filter((s) => s.from === undefined)) {
       expect(siteOfAssets(site.assets)).toBe(site);
     }
     expect(() => siteOfAssets('nowhere/')).toThrow('no station has its rooms in nowhere/');

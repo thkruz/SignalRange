@@ -1,6 +1,7 @@
 import { areCablesRouted } from '@app/site3d/cables/cable-switch';
 import type { StationCables } from '@app/site3d/cables/station-cables';
 import { bender } from '@app/site3d/layout/shell-bend';
+import type { StationSite } from '@app/site3d/sites';
 import {
   Box3,
   BoxGeometry,
@@ -57,7 +58,14 @@ export interface RoomsFile {
   /** The view outside the window in the light pictures, by day and by night. Without it, the light is one summer's day with a sun patch, as at Vermont. */
   baked?: { day: { view: Vector }; night: { view: Vector; white: Record<string, number> } };
   /** Files in `own` (`models/room`) are in this station's folder, all others in the folder `from` beside it */
-  shared?: { from: string; own: string[] };
+  shared?: SharedFiles;
+}
+
+export interface SharedFiles {
+  from: string;
+  own: string[];
+  /** The same for the folder `from`, when that shares too */
+  shared?: SharedFiles;
 }
 
 export interface Furnished {
@@ -94,8 +102,8 @@ const once = <T>(make: (id: string) => Promise<T>): ((id: string) => Promise<T>)
 };
 
 /** Loads both rooms and puts everything where the layout says */
-export async function furnish(renderer: WebGLRenderer, base: string, uniforms: BakedUniforms, pace: Pace): Promise<Furnished> {
-  const files = await RoomFiles.open(base);
+export async function furnish(renderer: WebGLRenderer, base: string, uniforms: BakedUniforms, pace: Pace, of: string | StationSite = base): Promise<Furnished> {
+  const files = await RoomFiles.open(base, of);
   const site = SITE;
   const { plan } = files;
   files.useBake(uniforms);

@@ -12,6 +12,8 @@ import { RoomFiles } from '@app/cctv/indoor/room-files';
 import { RoomUnit } from '@app/cctv/indoor/room-unit';
 import { WallClock } from '@app/cctv/indoor/wall-clock';
 import { isMesh, loadModel } from '@app/cctv/scene/load-model';
+import type { StationSite } from '@app/site3d/sites';
+import { getAssetUrl } from '@app/utils/asset-url';
 import {
   ACESFilmicToneMapping,
   Box3,
@@ -120,9 +122,10 @@ export class EditorRoom {
     this.view = new OrbitView(rooms_.camera);
   }
 
-  /** `base` is the folder of the room models of the station */
-  static async create(canvas: HTMLCanvasElement, base: string, catalog: PartsCatalog, choices: CableChoices): Promise<EditorRoom> {
-    let files = await RoomFiles.open(base);
+  static async create(canvas: HTMLCanvasElement, site: StationSite, catalog: PartsCatalog, choices: CableChoices): Promise<EditorRoom> {
+    // The first bake of a copied station gives it a folder of its own
+    const open = (): Promise<RoomFiles> => RoomFiles.open(getAssetUrl(`/${site.assets}`), site);
+    let files = await open();
     const { plan } = files;
     const renderer = new WebGLRenderer({ canvas, preserveDrawingBuffer: true });
     renderer.shadowMap.enabled = true;
@@ -160,7 +163,7 @@ export class EditorRoom {
     };
     let wardrobe = once(dress);
     const reloadLight = async (): Promise<void> => {
-      files = await RoomFiles.open(base);
+      files = await open();
       files.useBake(uniforms);
       wardrobe = once(dress);
     };

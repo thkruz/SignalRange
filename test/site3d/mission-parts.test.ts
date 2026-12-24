@@ -15,7 +15,9 @@ const partsOf = (layout: SiteLayout): string[] => [...layout.racks.flatMap((r) =
 
 describe.each(Object.values(SITES).map((s) => [s.station, s] as const))('the missions of %s', (station, site) => {
   const layout = JSON.parse(readFileSync(`src/site3d/layout/${station.toLowerCase()}.json`, 'utf8')) as SiteLayout;
-  const missions = missionsOf(station, campaigns);
+  // A copy without missions of its own is tried in those of the station it was made from
+  const own = missionsOf(station, campaigns);
+  const missions = own.length > 0 || site.from === undefined ? own : missionsOf(site.from.toUpperCase(), campaigns);
   const needs = missionParts(missions, site);
 
   it('need only parts that the station has', () => {

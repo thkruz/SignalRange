@@ -1,4 +1,5 @@
 import type { AntennaConfig } from '@app/equipment/antenna/antenna-configs';
+import { siteOfStation } from '@app/site3d/sites';
 
 type Triple = readonly [number, number, number];
 
@@ -106,6 +107,8 @@ export interface CctvSite {
   shelter?: { east: number; north: number; turn: number };
   /** Where the rooms are when the yard's own building holds them: the window looks out from here. No shelter is moved. */
   roomsAt?: { east: number; north: number; turn: number };
+  /** Station id, where there are rooms */
+  station?: string;
   /** Folder under public/cctv/ with the rooms inside the shelter; left out, the station has yard cameras only */
   rooms?: string;
   /** Yard lamps on their poles, which light the yard after dark */
@@ -177,6 +180,7 @@ const VERMONT: CctvSite = {
   climate: { snow: { startsDay: 332, fullDay: 344, thawsDay: 88, goneDay: 105 }, cloudiness: 0.45, damp: 0 },
   sea: null,
   shelter: VERMONT_SHELTER,
+  station: 'VT-01',
   rooms: 'vermont/indoor/',
   lamps: [poleLamp(14, 21.5, [14, 0]), poleLamp(-21.5, -21.5, [0, 0]), poleLamp(37.8, 21.5, [28, 2]), poleLamp(38, -11.5, [28, -6]), poleLamp(6, -21.8, [8, 0])],
   pieces: [
@@ -325,6 +329,7 @@ const MAINE: CctvSite = {
 /** Teleport among stone-walled fields that run down to Galway Bay */
 const GALWAY: CctvSite = {
   assets: 'galway/',
+  station: 'GW-01',
   rooms: 'galway/indoor/',
   // Half a meter in front of the building, so that its door frame, wall lamp and gutter stay behind the glass
   roomsAt: { east: -6.55, north: 10.5, turn: 0 },
@@ -488,9 +493,17 @@ const SHETLAND: CctvSite = {
 
 const SITES: Readonly<Record<string, CctvSite>> = { 'VT-01': VERMONT, 'ME-02': MAINE, 'GW-01': GALWAY, 'SH-02': SHETLAND };
 
+/** A station made in the level editor, without a yard of its own yet: its rooms, in the yard of the station it was made from */
+function copiedSite(stationId: string): CctvSite | undefined {
+  const rooms = siteOfStation(stationId);
+  const yard = rooms?.from && (SITES[rooms.from.toUpperCase()] ?? copiedSite(rooms.from));
+
+  return rooms && yard ? { ...yard, station: rooms.station, rooms: rooms.assets.replace(/^cctv\//u, '') } : undefined;
+}
+
 /** The camera site that shows this antenna, or null when nobody has put a camera there */
 export function cctvSiteFor(stationId: string, antennaIndex: number, antenna: Pick<AntennaConfig, 'band' | 'diameter'> | undefined): CctvSite | null {
-  const site = SITES[stationId];
+  const site = SITES[stationId] ?? copiedSite(stationId);
   if (!site || antennaIndex !== 0) return null;
 
   return antenna?.band === site.antenna.band && antenna.diameter === site.antenna.diameter ? site : null;

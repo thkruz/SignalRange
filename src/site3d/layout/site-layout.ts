@@ -20,6 +20,8 @@ export interface SiteLayout {
   readonly version: 1;
   /** Station id, such as VT-01 */
   readonly station: string;
+  /** The station this one was made from, whose worktops, ratings and outside connectors in the code are also its own */
+  readonly like?: string;
   readonly rooms: readonly RoomPlan[];
   readonly racks: readonly RackPlan[];
   readonly items: readonly PlacedItem[];

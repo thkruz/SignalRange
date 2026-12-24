@@ -36,6 +36,20 @@ const load = async () => {
   };
 };
 
+/** The validator, loaded once, when it is first asked for */
+export function layoutReader() {
+  let reading;
+
+  return () => {
+    reading ??= load().catch((error) => {
+      reading = undefined;
+      throw error;
+    });
+
+    return reading;
+  };
+}
+
 /** All or nothing: a write that fails half way leaves the old file */
 function replaceFile(file, text) {
   const part = `${file}.tmp`;

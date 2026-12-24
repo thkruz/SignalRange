@@ -31,7 +31,7 @@ import type { CctvCamera, CctvSite } from '../cctv-sites';
 import type { IndoorScene } from '../indoor/indoor-scene';
 import { Pace } from '../indoor/prepare';
 import { roomLight } from '../indoor/room-light';
-import { roomsToYard } from '../indoor/room-plan';
+import { roomsSiteOf, roomsToYard } from '../indoor/room-plan';
 import type { UnitState } from '../indoor/unit-behavior';
 import { standAtWindow, windowInPicture } from '../indoor/window-view';
 import { PART_CENTER, type PartLabel, type PartView } from '../training/part-views';
@@ -179,7 +179,9 @@ export class CctvScene {
   private buildRooms_(): Promise<IndoorScene> {
     const build = async (): Promise<IndoorScene> => {
       const { IndoorScene: Rooms } = await import('../indoor/indoor-scene');
-      const rooms = await Rooms.create(this.renderer_, `${ASSETS}${this.site_.rooms}`, this.pace_);
+      const station = roomsSiteOf(this.site_);
+      if (!station) throw new Error('this station has no rooms');
+      const rooms = await Rooms.create(this.renderer_, `${ASSETS}${station.assets.replace(/^cctv\//u, '')}`, this.pace_, station);
       if (this.isDisposed_) {
         rooms.dispose();
         throw new Error('the monitor was closed');

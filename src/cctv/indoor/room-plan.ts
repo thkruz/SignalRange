@@ -1,5 +1,5 @@
 import type { Spot } from '@app/site3d/layout/site-layout';
-import { SITES, type StationSite, siteOfAssets } from '@app/site3d/sites';
+import { SITES, type StationSite, siteOfAssets, siteOfStation } from '@app/site3d/sites';
 import { Matrix4 } from 'three';
 import type { CctvSite } from '../cctv-sites';
 
@@ -30,9 +30,9 @@ export const SPOTS: Spot[] = [];
 /** The places of a station whose layout has been read, which go with the parts they are for */
 const followed = new Map<StationSite, readonly Spot[]>();
 
-/** Takes the rooms of the station whose models are in this folder. Call it before anything of them is built. */
-export function useRoomsOf(folder: string): StationSite {
-  SITE = siteOfAssets(folder);
+/** Takes the rooms of a station, or of the one whose models are in this folder. Call it before anything of them is built. */
+export function useRoomsOf(of: string | StationSite): StationSite {
+  SITE = typeof of === 'string' ? siteOfAssets(of) : of;
   const { equipment, ops, window, door, spots } = SITE.rooms;
   Object.assign(EQUIPMENT_ROOM, equipment);
   Object.assign(OPS_ROOM, ops);
@@ -49,6 +49,10 @@ export function useSpots(site: StationSite, spots: readonly Spot[]): void {
   followed.set(site, spots);
   if (site === SITE) SPOTS.splice(0, SPOTS.length, ...spots);
 }
+
+/** The station whose rooms a yard shows. Two stations can have their models in one folder, so its id counts first. */
+export const roomsSiteOf = ({ station, rooms }: Pick<CctvSite, 'station' | 'rooms'>): StationSite | undefined =>
+  rooms ? (station && siteOfStation(station)) || siteOfAssets(rooms) : undefined;
 
 export type RoomName = 'equipment' | 'operations';
 

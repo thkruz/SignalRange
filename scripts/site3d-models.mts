@@ -5,7 +5,9 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { RoomsFile } from '../src/cctv/indoor/furnish';
 import { placesOf, stand } from '../src/cctv/indoor/places';
+import { reshapeShell } from '../src/cctv/indoor/reshape-shell';
 import type { Pose } from '../src/site3d/layout/pose';
+import { type Bend, bender } from '../src/site3d/layout/shell-bend';
 import type { PartsCatalog, SiteLayout } from '../src/site3d/layout/site-layout';
 import { Body } from './site3d-body.mjs';
 
@@ -99,11 +101,23 @@ function islands({ triangles, material, node }: Piece): { triangles: Float32Arra
   return [...groups.values()].map((list) => ({ triangles: join(list.map((t) => triangles.subarray(t * 9, t * 9 + 9))), label: `${node}/${material}` }));
 }
 
+/** With the walls where the layout has them */
+function bentPiece(piece: Piece, bend: Bend): Piece {
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(piece.triangles, 3)));
+  reshapeShell(mesh, bend);
+
+  return { ...piece, triangles: mesh.geometry.getAttribute('position').array as Float32Array };
+}
+
 /** Everything in the rooms of a station by its key in the layout, as src/cctv/indoor/furnish.ts puts it there. `folder` has rooms.json. */
 export async function roomBodies(folder: string, layout: SiteLayout): Promise<Body[]> {
   const plan: RoomsFile = JSON.parse(readFileSync(`${folder}/rooms.json`, 'utf8'));
-  const own = plan.shared && new Set(plan.shared.own);
-  const fileOf = (id: string): string => `${own && !own.has(id) ? folder.replace(/[^/]+\/indoor$/u, plan.shared?.from.replace(/\/$/u, '') ?? '') : folder}/${id}.glb`;
+  const fileOf = (id: string): string => {
+    let from = folder;
+    for (let { shared } = plan; shared && !shared.own.includes(id); { shared } = shared) from = folder.replace(/[^/]+\/indoor$/u, shared.from.replace(/\/$/u, ''));
+
+    return `${from}/${id}.glb`;
+  };
   const loaded = new Map<string, Promise<Piece[]>>();
   const load = (id: string): Promise<Piece[]> => {
     const pieces = loaded.get(id) ?? piecesOf(fileOf(id)).then((list) => list.filter((p) => !FLAT.test(p.material)));
@@ -120,8 +134,9 @@ export async function roomBodies(folder: string, layout: SiteLayout): Promise<Bo
   };
   const places = placesOf(layout, catalog, plan.library);
   for (const { model } of places.shells) {
+    const bend = bender(layout.shape, layout.rooms.find((r) => r.shell === model)?.id ?? '');
     for (const piece of await load(`models/${model}`)) {
-      for (const { triangles, label } of islands(piece)) bodies.push(new Body(`${model}:${label}`, 'shell', triangles));
+      for (const { triangles, label } of islands(bend ? bentPiece(piece, bend) : piece)) bodies.push(new Body(`${model}:${label}`, 'shell', triangles));
     }
   }
   for (const [i, frame] of places.frames.entries()) await put(`models/${frame.model}`, layout.racks[i].id, 'rack', frame);

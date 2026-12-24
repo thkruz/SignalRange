@@ -11,13 +11,15 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync, closeSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Object3D, Vector3 } from 'three';
 import { reshapeShell } from '../src/cctv/indoor/reshape-shell';
 import { type LightRecord, lightRecord, staleLight } from '../src/site3d/editor/light';
 import { bender } from '../src/site3d/layout/shell-bend';
 import type { PartsCatalog, SiteLayout, Vec3 } from '../src/site3d/layout/site-layout';
+import type { RoomsFile, SharedFiles } from '../src/cctv/indoor/furnish';
+import type { SiteFile } from '../src/site3d/station-file-types';
 import { placementOf } from '../src/site3d/cables/placement';
 import { roomsToBake, type ShellName } from './site3d-bake-rooms';
 
@@ -32,16 +34,14 @@ interface View {
   readonly sun?: boolean;
 }
 interface Station {
-  readonly folder: string;
   readonly art: string;
   readonly keepsLampColor: boolean;
   readonly times: readonly { readonly time: 'day' | 'night'; readonly end: string; readonly view: View }[];
 }
 /** The strengths are those of the art folder: bake_light.py for Vermont, galway/bake.py for Galway */
 const STATIONS: Readonly<Record<string, Station>> = {
-  'vt-01': { folder: 'vermont', art: ART, keepsLampColor: false, times: [{ time: 'day', end: '', view: { picture: 'ops-view.jpg', strength: 7, sun: true } }] },
+  'vt-01': { art: ART, keepsLampColor: false, times: [{ time: 'day', end: '', view: { picture: 'ops-view.jpg', strength: 7, sun: true } }] },
   'gw-01': {
-    folder: 'galway',
     art: join(ART, 'galway'),
     keepsLampColor: true,
     times: [
@@ -52,12 +52,20 @@ const STATIONS: Readonly<Record<string, Station>> = {
 };
 const ROOM_ID: Readonly<Record<ShellName, string>> = { room: 'equipment', 'ops-room': 'operations' };
 
-const [site] = process.argv.slice(2);
+/** A station made in the level editor is baked as the one it was made from: the same times, and the same view outside */
+const siteFile = (id: string): string => join(ROOT, `src/site3d/layout/${id}-site.json`);
+function ancestor(id: string): string {
+  if (Object.hasOwn(STATIONS, id) || !/^[a-z0-9-]+$/u.test(id) || !existsSync(siteFile(id))) return id;
+
+  return ancestor((JSON.parse(readFileSync(siteFile(id), 'utf8')) as SiteFile).from ?? '');
+}
+
+const [site = ''] = process.argv.slice(2);
 const has = (name: string): boolean => process.argv.includes(`--${name}`);
 const samplesAt = process.argv.indexOf('--samples');
 const samples = samplesAt > 0 ? Number(process.argv[samplesAt + 1]) : 400;
-const station = Object.hasOwn(STATIONS, site ?? '') ? STATIONS[site] : undefined;
-if (!station || !Number.isInteger(samples) || samples < 1) throw new Error(`Name a station: ${Object.keys(STATIONS).join(' or ')}`);
+const station = Object.hasOwn(STATIONS, ancestor(site)) ? STATIONS[ancestor(site)] : undefined;
+if (!station || !Number.isInteger(samples) || samples < 1) throw new Error('Name a station that has layout files: npx tsx scripts/site3d-bake.mts gw-01');
 
 const json = <T,>(file: string): T => JSON.parse(readFileSync(file, 'utf8')) as T;
 const say = (step: string): void => console.log(`BAKE ${step}`);
@@ -98,10 +106,21 @@ async function bake(at: Station): Promise<void> {
   const recordFile = join(ROOT, `src/site3d/layout/${site}-light.json`);
   const known = json<LightRecord>(recordFile);
   const stale = staleLight(known, layout, catalog);
-  const rooms = has('all') ? (['ops-room', 'room'] as ShellName[]) : roomsToBake(stale, known, layout, catalog);
+  const about = json<SiteFile>(siteFile(site));
+  const isCopy = about.from !== undefined;
+  // A copy gets a folder of its own with its first bake, and both rooms with it. What it does not have there it still shares.
+  const target = isCopy ? `cctv/${site}/indoor/` : about.assets;
+  const isFirst = target !== about.assets;
+  const rooms = has('all') || isFirst ? (['ops-room', 'room'] as ShellName[]) : roomsToBake(stale, known, layout, catalog);
   if (rooms.length === 0) return say('nothing changed since the last bake');
-  const packed = join(ROOT, 'public/cctv', at.folder, 'indoor');
-  const shared = join(ROOT, 'public/cctv/vermont/indoor');
+  const packed = join(ROOT, 'public', target);
+  const source = join(ROOT, 'public', isFirst ? about.assets : target);
+  const plan = json<RoomsFile>(need(join(source, 'rooms.json')));
+  /** The folders to look in, from the station's own to the one that all share with */
+  const folders: string[] = [packed];
+  for (let shared: SharedFiles | undefined = isFirst ? { from: about.assets.replace(/^cctv\//u, ''), own: [], shared: plan.shared } : plan.shared; shared; shared = shared.shared) {
+    folders.push(join(ROOT, 'public/cctv', shared.from));
+  }
   const { io } = await import(pathToFileURL(need(join(WEB, 'pack-lib.mjs'))).href);
   const sharp = createRequire(join(WEB, 'package.json'))('sharp');
 
@@ -117,10 +136,7 @@ async function bake(at: Station): Promise<void> {
     const folderOf = (model: string): string => {
       const known = files.get(model);
       if (known) return known;
-      const places = [`models/${model}.glb`, `props/${model}.glb`].flatMap((f) => [
-        [f, join(packed, f)],
-        [f, join(shared, f)],
-      ]);
+      const places = [`models/${model}.glb`, `props/${model}.glb`].flatMap((f) => folders.map((folder) => [f, join(folder, f)]));
       if (model === 'ops-view') places.push([`models/${model}.glb`, join(at.art, 'models/ops-view.glb')]);
       const found = places.find(([, file]) => existsSync(file));
       if (!found) throw new Error(`The game has no model ${model}`);
@@ -148,13 +164,32 @@ async function bake(at: Station): Promise<void> {
     for (const u of layout.racks.flatMap((r) => r.units)) stand(u.model, (v) => place(u.part, v));
     for (const i of layout.items) stand(i.model, (v) => place(i.part, v), Boolean(i.mirrored));
 
-    const find = (file: string): string => need([join(packed, file), join(shared, file)].find((f) => existsSync(f)) ?? join(packed, file));
+    const find = (file: string): string => need(folders.map((folder) => join(folder, file)).find((f) => existsSync(f)) ?? join(packed, file));
     for (const [path, file] of sources) {
       const shell = (['room', 'ops-room'] as const).find((name) => path === `models/${name}.glb`);
       await unpack(io, file, join(work, path), shell ? bender(layout.shape, ROOM_ID[shell]) : null);
     }
-    const { surfaces } = json<{ surfaces: string[] }>(join(packed, 'rooms.json'));
-    for (const name of surfaces.filter((s) => !s.includes('-light'))) await sharp(find(`surfaces/${name}.webp`)).jpeg({ quality: 95 }).toFile(join(work, `surfaces/${name}.jpg`));
+    const fresh = new Map<string, string>();
+    const own = new Set(isFirst ? [] : (plan.shared?.own ?? []));
+    const { surfaces } = plan;
+    const wall = /^(room|ops-room)-(?:back|front|left|right)$/u;
+    for (const name of surfaces.filter((s) => !s.includes('-light'))) {
+      const color = isCopy ? about.walls?.[wall.exec(name)?.[1] ?? ''] : undefined;
+      const jpg = join(work, `surfaces/${name}.jpg`);
+      if (color === undefined) {
+        await sharp(find(`surfaces/${name}.webp`)).jpeg({ quality: 95 }).toFile(jpg);
+        continue;
+      }
+      // Always from the picture of the station it was made from, so that a second bake does not color it twice
+      const plain = need(folders.slice(1).map((folder) => join(folder, `surfaces/${name}.webp`)).find((f) => existsSync(f)) ?? '');
+      const painted = join(work, `${name}.webp`);
+      await sharp(await sharp(plain).composite([{ input: { create: { width: 8, height: 8, channels: 3, background: color } }, tile: true, blend: 'multiply' }]).png().toBuffer())
+        .webp({ quality: 90, effort: 5 })
+        .toFile(painted);
+      await sharp(painted).jpeg({ quality: 95 }).toFile(jpg);
+      fresh.set(join(packed, `surfaces/${name}.webp`), painted);
+      own.add(`surfaces/${name}`);
+    }
     for (const { view } of at.times) copyFileSync(need(join(at.art, 'surfaces', view.picture)), join(work, 'surfaces', view.picture));
 
     const { width: size } = await sharp(find('surfaces/room-light.webp')).metadata();
@@ -171,7 +206,6 @@ async function bake(at: Station): Promise<void> {
     if (done.status !== 0) throw new Error(`Blender failed (${done.error?.message ?? `exit ${done.status}`}), see ${join(tmpdir(), 'sr-site3d-bake.log')}`);
 
     const white = json<Record<string, number>>(join(work, 'white.json'));
-    const fresh = new Map<string, string>();
     for (const { room, time } of jobs) {
       const end = at.times.find((t) => t.time === time)?.end ?? '';
       const made = need(join(work, `surfaces/${room}-${time}-light.jpg`));
@@ -179,6 +213,8 @@ async function bake(at: Station): Promise<void> {
       const webp = join(work, `${room}-light${end}.webp`);
       await sharp(made).webp({ quality: 92, effort: 5 }).toFile(webp);
       fresh.set(join(packed, `surfaces/${room}-light${end}.webp`), webp);
+      own.add(`surfaces/${room}-light${end}`);
+      if (isCopy) continue;
       // The art folder too: the next full pack takes the light from there
       fresh.set(join(at.art, `surfaces/${room}-light${end}.webp`), webp);
       fresh.set(join(at.art, `surfaces/${room}-light${end}.jpg`), made);
@@ -190,13 +226,23 @@ async function bake(at: Station): Promise<void> {
       fresh.set(file, next);
     };
     const now = (time: string): Record<string, number> => Object.fromEntries(jobs.filter((j) => j.time === time).map((j) => [j.room, white[`${j.room}-${time}`]]));
-    write('rooms.json', join(packed, 'rooms.json'), (r) => ({
+    write('rooms.json', join(source, 'rooms.json'), (r) => ({
       ...r,
+      ...(isCopy ? { shared: { ...(isFirst ? { from: about.assets.replace(/^cctv\//u, ''), shared: plan.shared } : plan.shared), own: [...own].sort() } } : {}),
       white: { ...r.white, ...now('day') },
       ...(r.baked ? { baked: { ...r.baked, night: { ...r.baked.night, white: { ...r.baked.night.white, ...now('night') } } } } : {}),
     }));
+    if (isFirst) {
+      fresh.set(join(packed, 'rooms.json'), join(work, 'rooms.json'));
+      fresh.delete(join(source, 'rooms.json'));
+      if (plan.hasBounce) fresh.set(join(packed, 'bounce.bin'), need(join(source, 'bounce.bin')));
+      const moved = join(work, 'site.json');
+      writeFileSync(moved, `${JSON.stringify({ ...about, assets: target }, null, 2)}\n`);
+      fresh.set(siteFile(site), moved);
+    }
     const inShell = (s: Whites): Whites => ({ ...s, white: { day: { ...s.white.day, ...now('day') }, night: { ...s.white.night, ...now('night') } } });
-    if (at.times.length > 1) {
+    if (isCopy) say(`its own files are in public/${target}`);
+    else if (at.times.length > 1) {
       write('packed-shell.json', join(packed, 'shell.json'), inShell);
       write('art-shell.json', join(at.art, 'shell.json'), inShell, 2);
     } else write('art-light.json', join(at.art, 'surfaces/light.json'), (w) => ({ ...w, ...now('day') }));
@@ -216,6 +262,7 @@ type Whites = Record<string, any>;
 /** All or nothing: if one file cannot be written, the old ones come back */
 function replaceAll(fresh: ReadonlyMap<string, string>, keep: string): void {
   mkdirSync(keep, { recursive: true });
+  for (const file of fresh.keys()) mkdirSync(dirname(file), { recursive: true });
   const old: [file: string, copy: string | undefined][] = [];
   try {
     for (const [n, [file, from]] of [...fresh].entries()) {

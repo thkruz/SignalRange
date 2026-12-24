@@ -1,17 +1,17 @@
 /**
  * The level editor's light bake, on the dev server and on a trial server with `--save-layouts` (as the Save of
  * site3d-layout-save.mjs); no build has it. POST starts one fixed command, `scripts/site3d-bake.mts <station>`, with a
- * station of the list below and nothing else of the request. GET answers how it goes, with the record of the light.
+ * station that has layout files and nothing else of the request. GET answers how it goes, with the record of the light.
  * It also answers the light pictures as they are in public/ now, because a built copy holds those it was built from.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stationsIn } from './site3d-station-new.mjs';
 import { isLocal } from './site3d-layout-save.mjs';
 
 export const BAKE_PATH = '/__site3d/bake/';
-const STATIONS = ['vt-01', 'gw-01'];
-const LIGHT_FILE = /^\/(cctv\/(?:vermont|galway)\/indoor\/(?:rooms\.json|shell\.json|surfaces\/(?:ops-)?room-light(?:-night)?\.webp))(?:\?.*)?$/u;
+const LIGHT_FILE = /^\/(cctv\/[a-z0-9-]+\/indoor\/(?:rooms\.json|shell\.json|surfaces\/(?:ops-)?room-light(?:-night)?\.webp))(?:\?.*)?$/u;
 
 /** Runs the bake and answers its exit code and its last words */
 const command = (root, station) =>
@@ -32,7 +32,8 @@ const command = (root, station) =>
  * @returns a `(request, response, next)` handler
  */
 export function lightBake({ root, run = command }) {
-  const states = new Map(STATIONS.map((station) => [station, { state: 'idle', message: '' }]));
+  const states = new Map();
+  const idle = { state: 'idle', message: '' };
 
   return (request, response, next) => {
     const url = request.url ?? '';
@@ -51,11 +52,11 @@ export function lightBake({ root, run = command }) {
     }
     if (!url.startsWith(BAKE_PATH)) return next();
     if (!isLocal(request)) return answer(403, { error: 'only from this machine' });
-    const station = STATIONS.find((name) => name === url.slice(BAKE_PATH.length));
+    const station = stationsIn(join(root, 'src/site3d/layout')).find((name) => name === url.slice(BAKE_PATH.length));
     if (!station) return answer(404, { error: 'no station of that name' });
     if (request.method === 'GET') {
       try {
-        return answer(200, { ...states.get(station), light: JSON.parse(readFileSync(join(root, `src/site3d/layout/${station}-light.json`), 'utf8')) });
+        return answer(200, { ...(states.get(station) ?? idle), light: JSON.parse(readFileSync(join(root, `src/site3d/layout/${station}-light.json`), 'utf8')) });
       } catch {
         return answer(404, { error: 'no light record to read' });
       }

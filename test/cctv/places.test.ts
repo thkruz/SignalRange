@@ -111,7 +111,12 @@ function apart(a: Matrix4, b: Matrix4): { mm: number; deg: number } {
 
 const text = ({ elements: e }: Matrix4): string => `${[e[12], e[13], e[14]].map((n) => n.toFixed(4)).join(' ')} m, x axis ${[e[0], e[1], e[2]].map((n) => n.toFixed(3)).join(' ')}`;
 
-describe.each(Object.values(SITES).map((s) => [s.station, s] as const))('%s', (station, site) => {
+// A station made in the level editor never had its places in rooms.json
+describe.each(
+  Object.values(SITES)
+    .filter((s) => s.from === undefined)
+    .map((s) => [s.station, s] as const)
+)('%s', (station, site) => {
   const file = `public/${site.assets}rooms.json`;
   const layout = read(`src/site3d/layout/${station.toLowerCase()}.json`) as SiteLayout;
 

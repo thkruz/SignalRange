@@ -10,7 +10,7 @@ export function layoutText(layout: SiteLayout): string {
 
   return `{
   "version": ${layout.version},
-  "station": ${JSON.stringify(layout.station)},
+  "station": ${JSON.stringify(layout.station)},${layout.like === undefined ? '' : `\n  "like": ${JSON.stringify(layout.like)},`}
   "rooms": ${lines(layout.rooms, '  ')},
   "racks": [${racks.length ? `\n${racks.join(',\n')}\n  ` : ''}],
   "items": ${lines(layout.items, '  ')},

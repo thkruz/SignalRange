@@ -43,7 +43,10 @@ describe('the light bake on the local server', () => {
     root = mkdtempSync(join(tmpdir(), 'light-bake-'));
     mkdirSync(join(root, 'src/site3d/layout'), { recursive: true });
     mkdirSync(join(root, 'public/cctv/galway/indoor'), { recursive: true });
-    for (const s of ['vt-01', 'gw-01']) writeFileSync(join(root, `src/site3d/layout/${s}-light.json`), '{"clock.1":"clock 1,2,3"}');
+    for (const s of ['vt-01', 'gw-01']) {
+      writeFileSync(join(root, `src/site3d/layout/${s}-light.json`), '{"clock.1":"clock 1,2,3"}');
+      writeFileSync(join(root, `src/site3d/layout/${s}-site.json`), '{}');
+    }
     writeFileSync(join(root, 'public/cctv/galway/indoor/rooms.json'), '{"now":true}');
     const handle = lightBake({ root, run });
     server = createServer((req, res) => handle(req, res, () => res.writeHead(404).end()));

@@ -76,7 +76,7 @@ const SHAPED = new Set([
   'cable-tray',
   'lacing-rod',
   'rack', 'rack-wide', 'pdu', 'hpa-slides', 'exhaust-duct-a', 'exhaust-duct-b', 'exhaust-section-a', 'exhaust-section-b', 'wg-section-a', 'wg-section-b', 'hpa-waveguide', 'wg-switch',
-  'coupler', 'dummy-load', 'splitter-2way', 'if-filter', 'notch-filter', 'analyzer-selector', 'sit-stand-desk', 'sit-stand-desk-up', 'workstation', 'monitor', 'laptop',
+  'coupler', 'dummy-load', 'splitter-2way', 'if-filter', 'notch-filter', 'analyzer-selector', 'sit-stand-desk', 'sit-stand-desk-up', 'workstation', 'monitor', 'laptop', 'usb-charger',
 ]);
 const catalog: Record<string, PartType> = {};
 const repeated: string[] = [];

@@ -607,6 +607,10 @@
     {"label":"Switched outlet 5","at":[-0.16164,-0.02125,-0.686],"out":[0,0,-1],"connector":"iec-c13","gender":"socket","signals":["mains-230"],"direction":"out"},
     {"label":"Switched outlet 6","at":[-0.19281,-0.02125,-0.686],"out":[0,0,-1],"connector":"iec-c13","gender":"socket","signals":["mains-230"],"direction":"out"}
   ]},
+  "usb-charger": {"model":"usb-charger","title":"Laptop charger","size":[0.06,0.028,0.095],"solids":[[[-30,0,-51],[30,10,48]],[[-30,5,-48],[-30,23,46]],[[30,5,-48],[30,23,46]],[[-30,10,-52],[30,28,-43]],[[-30,11,34],[-20,28,48]],[[20,11,34],[30,28,48]],[[-20,10,40],[19,28,48]],[[-30,23,-39],[30,28,30]],[[-18,27,34],[18,28,40]]],"ports":[
+    {"label":"USB-C output","at":[0,0.014,0.0505],"out":[0,0,1],"connector":"usb-c","gender":"socket","signals":["usb"],"direction":"out"},
+    {"label":"AC power inlet","at":[0,0.014,-0.0505],"out":[0,0,-1],"connector":"iec-c14","gender":"plug","signals":["mains-120","mains-230"],"direction":"in"}
+  ]},
   "vent-2u": {"model":"vent-2u","title":"Vent panel","size":[0.4826,0.0881,0.004],"rackUnits":2,"ports":[]},
   "vent-5u": {"model":"vent-5u","title":"Vent panel","size":[0.4826,0.22145,0.004],"rackUnits":5,"ports":[]},
   "wall-display": {"model":"wall-display","title":"Wall display","size":[1.2352,0.7079,0.0462],"ports":[

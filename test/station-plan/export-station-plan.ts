@@ -280,6 +280,8 @@ function topMhz(kind: CableLink['kind'], cls: SignalClass | null, from: string):
 export interface Plan {
   format: 'klgs-station-plan/1';
   station: string;
+  units: { id: string; model: string; settings: Record<string, unknown> }[];
+  models: Record<string, { ports: { powerRating?: { watts: number | null } }[] }>;
   [part: string]: unknown;
 }
 

@@ -4,11 +4,17 @@
 import { checkStation, type Finding, readStationPlan } from '@klgs/station-plan';
 import type { SiteLayout } from '../../src/site3d/layout/site-layout';
 import layoutFile from '../../src/site3d/layout/vt-01.json';
-import { exportStationPlan } from './export-station-plan';
+import { exportStationPlan, type Plan } from './export-station-plan';
 
 export const vt01 = layoutFile as unknown as SiteLayout;
 
-export const check = (layout: SiteLayout): Finding[] => checkStation(readStationPlan(exportStationPlan(layout)));
+/** @param alter A fault in the facts or the settings, which the layout does not hold */
+export function check(layout: SiteLayout, alter?: (plan: Plan) => void): Finding[] {
+  const plan = exportStationPlan(layout);
+  alter?.(plan);
+
+  return checkStation(readStationPlan(plan));
+}
 
 /** Unit, port and cable, so that a new finding says what to look at */
 export function inWords(f: Finding, layout: SiteLayout): string {

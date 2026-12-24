@@ -356,9 +356,13 @@ export function bindPartMenu<Command>(root: HTMLElement, selector: string, resol
   };
   let press: ReturnType<typeof setTimeout> | null = null;
   let from: [number, number] = [0, 0];
+  // While a press is pending the window is watched: a drag may stop the events or hold the pointer above `root`
+  let watched: AbortController | null = null;
   const cancel = (): void => {
     if (press) clearTimeout(press);
     press = null;
+    watched?.abort();
+    watched = null;
   };
 
   root.addEventListener('contextmenu', (ev) => {
@@ -383,16 +387,27 @@ export function bindPartMenu<Command>(root: HTMLElement, selector: string, resol
     const target = targetOf(ev);
     if (!target || ev.pointerType === 'mouse') return;
     from = [ev.clientX, ev.clientY];
+    const pointer = ev.pointerId;
+    watched = new AbortController();
+    const opts = { capture: true, signal: watched.signal };
+    const end = (e: PointerEvent): void => {
+      if (e.pointerId === pointer) cancel();
+    };
+    window.addEventListener('pointerup', end, opts);
+    window.addEventListener('pointercancel', end, opts);
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerId === pointer && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > MOVE_LIMIT_PX) cancel();
+      },
+      opts
+    );
     press = setTimeout(() => {
-      press = null;
-      if (openFor(target, from[0], from[1])) swallowNextClick();
+      cancel();
+      // The view may be gone by now
+      if (root.isConnected && openFor(target, from[0], from[1])) swallowNextClick();
     }, LONG_PRESS_MS);
   });
-  root.addEventListener('pointermove', (ev) => {
-    if (press && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > MOVE_LIMIT_PX) cancel();
-  });
-  root.addEventListener('pointerup', cancel);
-  root.addEventListener('pointercancel', cancel);
   root.addEventListener('pointerover', (ev) => {
     const target = targetOf(ev);
     if (target && ev.pointerType === 'mouse' && !PartMenu.isOpen()) showHint(target, ev.clientX, ev.clientY);

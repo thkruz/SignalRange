@@ -68,6 +68,8 @@ export interface PlacedPort extends Point {
 
 /** What the host knows about where things are drawn. Every hook is optional. */
 export interface BenchGeometry {
+  /** The coordinates the host keeps places in: each kind remembers its own */
+  space?: string;
   /** Every connector on view, in drawing order. Without it connectors are visited in list order. */
   spots?(): Iterable<PlacedPort>;
   /** Where the wire of a held plug starts */
@@ -369,19 +371,33 @@ function sizeRank(kind: string | undefined): number {
 
 /* ---------------- The model ---------------- */
 
+/** Where the player left things. It outlives the view, one set per coordinate space of a station. */
+interface Kept {
+  pins: Map<string, Map<string, Point>>;
+  loose: Map<string, Point>;
+}
+
+const keptBy = new WeakMap<HamStationManager, Map<string, Kept>>();
+
+function keptFor(m: HamStationManager, space: string): Kept {
+  let spaces = keptBy.get(m);
+  if (!spaces) keptBy.set(m, (spaces = new Map()));
+  let kept = spaces.get(space);
+  if (!kept) spaces.set(space, (kept = { pins: new Map(), loose: new Map() }));
+
+  return kept;
+}
+
 export class BenchModel {
   /** A dragged part's mating being pulled apart: the host leaves it out of the seating while the drag lasts */
   unseat: string | null = null;
-  /** Where loose cable ends were left, by `<coaxId>:<side>` */
-  readonly loose = new Map<string, Point>();
   private readonly ctx_: PanelContext;
   private readonly geo_: BenchGeometry;
   private readonly listeners_ = new Set<(e: BenchEvent) => void>();
   private manager_: HamStationManager | null = null;
   private selection_: BenchSelection = null;
   private held_: HeldPlug | null = null;
-  /** Where the player put each part, per location */
-  private readonly pinsAt_ = new Map<string, Map<string, Point>>();
+  private kept_: Kept = { pins: new Map(), loose: new Map() };
   private shelfOpen_ = false;
   private tagOpen_: string | null = null;
   /** The undo entry the open tag is writing into, so one tag visit undoes as one step */
@@ -449,12 +465,16 @@ export class BenchModel {
   }
 
   /** Where the player put each part at this location. The host fills in the places it chose itself. */
+  get loose(): Map<string, Point> {
+    return this.kept_.loose;
+  }
+
   get pins(): Map<string, Point> {
     const loc = this.ctx_.manager.location;
-    let pins = this.pinsAt_.get(loc);
+    let pins = this.kept_.pins.get(loc);
     if (!pins) {
       pins = new Map();
-      this.pinsAt_.set(loc, pins);
+      this.kept_.pins.set(loc, pins);
     }
 
     return pins;
@@ -508,15 +528,15 @@ export class BenchModel {
     this.emit_({ type: 'changed' });
   }
 
-  /** A new manager is a new station (launch or Reset): placements, loose ends and undo history go with the old one */
+  /** A new manager is a new station (launch or Reset): it has its own placements, and undo history starts again */
   private adopt_(): void {
     const m = this.ctx_.manager;
     if (this.manager_ === m) return;
     this.manager_ = m;
-    this.pinsAt_.clear();
     this.clues_.clear();
     this.shelfOpen_ = false;
     this.forgetHands_();
+    this.kept_ = keptFor(m, this.geo_.space ?? 'board');
     this.version_ = -1;
     this.emit_({ type: 'station' });
   }

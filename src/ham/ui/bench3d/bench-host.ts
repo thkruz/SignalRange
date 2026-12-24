@@ -79,7 +79,7 @@ export class BenchHost implements BenchView {
       this.settle_();
     } catch (error) {
       console.warn('The 3D bench is not available:', error);
-      this.draw2d_();
+      this.draw2d_(true);
     }
   }
 
@@ -88,21 +88,34 @@ export class BenchHost implements BenchView {
     const stage = Bench3dStage.getInstance();
     if (!this.view3d_ || this.isDisposed_) return;
     if (stage.hasFailed()) {
-      this.draw2d_();
+      this.draw2d_(stage.canRetry());
     } else if (stage.isUp() && !this.view3d_.el.isConnected) {
       this.el.replaceChildren(this.view3d_.el);
       this.view3d_.open();
     }
   }
 
-  private draw2d_(): void {
+  private draw2d_(canRetry = false): void {
     this.hasGivenUp_ = this.wanted_ !== null;
     this.view3d_?.dispose();
     this.view3d_ = null;
     if (this.isDisposed_) return;
     this.drawn_ ??= new BenchScene(this.ctx_, this.onSelect_, this.onInspect_);
-    this.el.replaceChildren(this.drawn_.el);
+    this.el.replaceChildren(...(canRetry ? [this.retry_()] : []), this.drawn_.el);
     this.drawn_.render(this.ctx_.manager, true);
+  }
+
+  /** The 3D bench did not load: the drawn one is here, and this asks again */
+  private retry_(): HTMLElement {
+    const button = h('button', { type: 'button', class: 'ham-bench3d-retry', 'data-testid': 'ham-bench3d-retry', text: 'The 3D bench did not load. Try again' });
+    button.addEventListener('click', () => {
+      this.wanted_ = null;
+      this.drawn_?.dispose();
+      this.drawn_ = null;
+      this.choose_();
+    });
+
+    return button;
   }
 
   /** For checks */

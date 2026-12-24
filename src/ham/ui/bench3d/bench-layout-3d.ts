@@ -98,6 +98,8 @@ const PULLED = 0.05;
 /** Height of a plug that lies on the bench */
 const LYING = 0.0095;
 const EDGE = 0.04;
+/** Nearer than this to the receiver's plug, no route takes the antenna's cable past the antenna itself */
+const ANTENNA_CLEAR = 0.15;
 /** Free places on the bench top, x and z from the middle of its top, for parts the room has no place for */
 const FREE_SPOTS: readonly (readonly [number, number])[] = [
   [0.7, -0.07],
@@ -181,6 +183,27 @@ export class BenchSpace {
     const p = this.placed_.get(id);
 
     return p ? { x: p.at[0], y: p.at[2] } : null;
+  }
+
+  /** Whether `id` can stand at `at` with the antenna still clear of the receiver's plug */
+  hasCableRoom(id: string, at: Point, kindOf: (id: string) => string | undefined): boolean {
+    const kind = kindOf(id);
+    if (kind !== 'antenna' && kind !== 'sdr') return true;
+    const own = this.placed_.get(id);
+
+    return [...this.placed_.values()].every((other) => {
+      if (kindOf(other.id) !== (kind === 'sdr' ? 'antenna' : 'sdr') || !own) return true;
+      const [sdr, antenna] = kind === 'sdr' ? [own, other] : [other, own];
+      const plug = [...sdr.model.ports].find(([, p]) => p.family === 'SMA' || p.family === 'MCX');
+      const jack = plug && this.jackOf({ deviceId: sdr.id, portId: plug[0] });
+      if (!jack) return true;
+      // Where the two would be with the moved one at `at`
+      const [dx, dy] = [at.x - own.at[0], at.y - own.at[2]];
+      const [px, py] = sdr === own ? [jack.at[0] + dx, jack.at[2] + dy] : [jack.at[0], jack.at[2]];
+      const [ax, ay] = antenna === own ? [at.x, at.y] : [antenna.at[0], antenna.at[2]];
+
+      return Math.hypot(ax - px, ay - py) >= ANTENNA_CLEAR;
+    });
   }
 
   /** A connector in the room; undefined when the part is not placed */

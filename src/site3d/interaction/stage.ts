@@ -82,6 +82,8 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   private lastFrame_ = 0;
   private slow_ = 0;
   private retire_: ReturnType<typeof setTimeout> | undefined;
+  private attempt_ = 0;
+  private hasError_ = false;
   private readonly observer_: ResizeObserver | null = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.resized_());
 
   constructor(private readonly sites_: StageSites<Site, State, Scene>) {}
@@ -99,6 +101,15 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     return this.status_ === 'loading' && this.site_ === site;
   }
 
+  failedOn(site: Site): boolean {
+    return this.status_ === 'failed' && this.site_ === site;
+  }
+
+  /** Loading went wrong and asking again may work; false when this machine has no 3D hardware */
+  canRetry(): boolean {
+    return this.status_ === 'failed' && this.hasError_;
+  }
+
   /** Hear about ready and failed; returns the unsubscribe function */
   onStatus(listener: () => void): () => void {
     this.listeners_.add(listener);
@@ -106,36 +117,43 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     return () => this.listeners_.delete(listener);
   }
 
-  /** Start loading a site; safe to call again */
+  /** Start loading a site, or try again after a failure; safe to call again */
   load(site: Site, state: State): void {
-    if (!SceneStage.supported() || (this.site_ === site && this.status_ !== 'idle')) {
+    if (!SceneStage.supported() || (this.site_ === site && (this.status_ === 'loading' || this.status_ === 'ready'))) {
       return;
     }
     this.drop_();
     this.site_ = site;
     this.status_ = 'loading';
+    this.hasError_ = false;
+    const attempt = ++this.attempt_;
     let over = false;
-    const finish = (scene: Scene | null): void => {
-      if (over || this.site_ !== site) {
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    const finish = (scene: Scene | null, isError = false): void => {
+      if (over || this.attempt_ !== attempt || this.site_ !== site) {
         scene?.dispose();
 
         return;
       }
       over = true;
+      clearTimeout(limit);
+      this.hasError_ = isError;
       this.scene_ = scene;
       this.blink_();
       this.status_ = scene ? 'ready' : 'failed';
       scene?.canvas.addEventListener('webglcontextlost', () => this.lost_(scene));
       this.tell_();
       this.seat_();
+      // Whoever asked has gone: free the scene as a last detach does
+      if (scene && this.clients_.length === 0) this.retireLater_();
     };
-    setTimeout(() => finish(null), LOAD_LIMIT_MS);
+    limit = setTimeout(() => finish(null, true), LOAD_LIMIT_MS);
     this.sites_
       .open(site, state)
-      .then(finish)
+      .then((scene) => finish(scene))
       .catch((error: unknown) => {
         console.warn('3D is not available:', error);
-        finish(null);
+        finish(null, true);
       });
   }
 
@@ -146,6 +164,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     scene.canvas.remove();
     this.scene_ = null;
     this.status_ = 'failed';
+    this.hasError_ = true;
     this.tell_();
   }
 
@@ -177,13 +196,16 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       this.seat_();
       this.front_()?.returned?.();
     }
-    if (this.clients_.length === 0) {
-      this.retire_ = setTimeout(() => {
-        this.drop_();
-        this.status_ = 'idle';
-        this.site_ = null;
-      }, IDLE_MS);
-    }
+    if (this.clients_.length === 0) this.retireLater_();
+  }
+
+  private retireLater_(): void {
+    clearTimeout(this.retire_);
+    this.retire_ = setTimeout(() => {
+      this.drop_();
+      this.status_ = 'idle';
+      this.site_ = null;
+    }, IDLE_MS);
   }
 
   isFront(client: StageClient): boolean {

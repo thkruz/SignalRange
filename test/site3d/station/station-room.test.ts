@@ -1,6 +1,8 @@
 import { cctvSiteFor } from '@app/cctv/cctv-sites';
 import { facing, Walk } from '@app/cctv/indoor/walk';
 import { ANTENNA_CONFIGS } from '@app/equipment/antenna/antenna-configs';
+import { EventBus } from '@app/events/event-bus';
+import { Events } from '@app/events/events';
 import { setFaults } from '@app/site3d/faults/fault-state';
 import { SITES } from '@app/site3d/sites';
 import { RoomDot } from '@app/site3d/station/room-dot';
@@ -296,6 +298,31 @@ describe('StationRoom', () => {
       setFaults(undefined);
       await room.sitDown();
       expect(room.seat).toBe('seated');
+    });
+
+    it('lets the player stand up when it goes dark, and says the same line', async () => {
+      const step = () => EventBus.getInstance().emit(Events.UPDATE, 16 as never);
+      step();
+      expect(room.seat).toBe('seated');
+      fault(['workstation.1']);
+      step();
+      step();
+      await vi.waitFor(() => expect(room.seat).toBe('standing'));
+      expect(room.el.dataset.spot).toBe('workstation');
+      expect(said()).toBe('This computer has no power. You cannot work here.');
+      expect(scene.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks the player up once when there is no picture of the room', async () => {
+      const step = () => EventBus.getInstance().emit(Events.UPDATE, 16 as never);
+      scene.create.mockRejectedValue(new Error('no graphics'));
+      fault([], false);
+      step();
+      await vi.waitFor(() => expect(document.querySelector('.station-room-notice')).not.toBeNull());
+      expect(room.seat).toBe('seated');
+      step();
+      expect(room.seat).toBe('seated');
+      expect(scene.create).toHaveBeenCalledTimes(1);
     });
 
     it('minds only the computer of the player', async () => {

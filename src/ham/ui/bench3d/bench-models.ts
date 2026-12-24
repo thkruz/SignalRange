@@ -169,6 +169,16 @@ function adapter(size: Vec3, ports: readonly PortDef[]): PartModel {
 const tidy = (v: number): number => Math.round(v * 1e9) / 1e9;
 
 /** The model of a piece of ham equipment; null when there is none with the connectors this one has */
+/** How the model of a mission's equipment stands: turned around its left-right axis, degrees, and above its origin, meters */
+export function drawnAs(model: string): { readonly tilt: number; readonly lift: number } {
+  const tilt = HAM_PARTS.find((k) => k.model === model)?.tilt ?? 0;
+  const data = KIT[model];
+  // Small adapters are drawn around their axis, not on their underside
+  const isRound = !tilt && data !== undefined && data.mates.length > 0 && data.mates.every((m) => m.at[1] === 0);
+
+  return { tilt, lift: isRound ? data.size[1] / 2 : 0 };
+}
+
 function hamModel(part: BenchPart, catalog: PartsCatalog): PartModel | null {
   const known = HAM_PARTS.find(
     (k) =>
@@ -188,8 +198,7 @@ function hamModel(part: BenchPart, catalog: PartsCatalog): PartModel | null {
     return [x, tidy(y), tidy(z)];
   };
   const [c, s] = [Math.abs(Math.cos((tilt * Math.PI) / 180)), Math.abs(Math.sin((tilt * Math.PI) / 180))];
-  // Small adapters are drawn around their axis, not on their underside
-  const lift = !tilt && data.mates.length > 0 && data.mates.every((m) => m.at[1] === 0) ? h / 2 : 0;
+  const { lift } = drawnAs(known.model);
   const ports = new Map<string, PartPort>();
   for (const p of part.ports) {
     const mate = data.mates.find((m) => m.label === known.ports[p.id]);

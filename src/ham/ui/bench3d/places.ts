@@ -75,11 +75,13 @@ const PLACES = {
   /** Riley's back yard: a folding table, and the antennas standing on the grass behind it */
   yard: async (): Promise<BenchPlace> => (await import('@app/campaigns/ham-sdr/site3d/yard-place')).yardPlace,
   shack: async (): Promise<BenchPlace> => {
-    const [{ shackLayout, shackCatalog }, { shackRoute }, { withEquipment }] = await Promise.all([
+    const [{ shackLayout, shackCatalog }, { shackRoute }, { withEquipment, antennaSeats }] = await Promise.all([
       import('@app/campaigns/ham-sdr/site3d/shack-layout'),
       import('@app/campaigns/ham-sdr/site3d/shack-place'),
       import('@app/campaigns/ham-sdr/site3d/shack-equipment'),
     ]);
+
+    const seats = antennaSeats();
 
     return {
       layout: shackLayout,
@@ -87,9 +89,9 @@ const PLACES = {
       room: 'shack',
       bench: 'bench',
       antenna: {
-        bench: [-0.5, -0.04],
-        sill: [0.5, 1.04, -1.215],
-        mast: { seat: [1.5, 2.685, -6.15], mark: [1.45, 0.95, -6.25], wall: { part: 'wall-plate', port: 'Antenna C' } },
+        bench: seats.bench,
+        sill: seats.sill,
+        mast: { ...seats.mast, wall: { part: 'wall-plate', port: 'Antenna C' } },
         walls: { back: -1.28, side: 1.33, top: 2.3 },
       },
       outside: { part: 'wall-plate', port: 'Antenna B' },

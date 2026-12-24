@@ -35,7 +35,24 @@
     {"part":"binder","model":"binder","room":"shack","at":[-0.79,1.78,-1.17],"rot":[0,8,0],"prop":true},
     {"part":"toolbox","model":"toolbox","room":"shack","at":[-0.35,0,-1],"rot":[0,6,0],"prop":true},
     {"part":"box","model":"box","room":"shack","at":[1.24,0,-1.02],"rot":[0,-12,0],"prop":true},
-    {"part":"mast","model":"shack-mast","room":"yard","at":[1.5,-0.15,-6.5],"rot":[0,0,0],"baked":true}
+    {"part":"mast","model":"shack-mast","room":"yard","at":[1.5,-0.15,-6.5],"rot":[0,0,0],"baked":true},
+    {"part":"equipment-ant-analyzer","model":"ant-analyzer","room":"shack","at":[0.76,0.76,-0.72],"rot":[0,0,0]},
+    {"part":"equipment-ham-dipole-050","model":"ham-dipole-050","room":"shack","at":[0.62,0.76,-1.06],"rot":[0,0,0]},
+    {"part":"equipment-practice-board","model":"practice-board","room":"shack","at":[0.48,0.76,-0.76],"rot":[0,0,0]},
+    {"part":"equipment-ht-fm","model":"ht-fm","room":"shack","at":[0.47,0.76,-0.8],"rot":[0,0,0]},
+    {"part":"equipment-ht-dmr","model":"ht-dmr","room":"shack","at":[0.64,0.76,-0.8],"rot":[0,0,0]},
+    {"part":"equipment-mob-radio","model":"mob-radio","room":"shack","at":[0.6,0.76,-0.83],"rot":[0,0,0]},
+    {"part":"equipment-swr-meter","model":"swr-meter","room":"shack","at":[0.79,0.76,-0.8],"rot":[0,0,0]},
+    {"part":"equipment-dummy-load-100w","model":"dummy-load-100w","room":"shack","at":[0.46,0.76,-0.84],"rot":[0,180,0]},
+    {"part":"equipment-ham-uhf-barrel","model":"ham-uhf-barrel","room":"shack","at":[0.33,0.76,-0.66],"rot":[0,0,0]},
+    {"part":"equipment-packet-interface","model":"packet-interface","room":"shack","at":[0.25,0.76,-0.98],"rot":[0,0,0]},
+    {"part":"equipment-psu-clean","model":"psu-clean","room":"shack","at":[0.3,0.36,-0.97],"rot":[0,0,0]},
+    {"part":"equipment-psu-noisy","model":"psu-noisy","room":"shack","at":[0.55,0.36,-0.93],"rot":[0,0,0]},
+    {"part":"equipment-psu-noisy-2","model":"psu-noisy","room":"shack","at":[0.75,0.36,-0.93],"rot":[0,0,0]},
+    {"part":"equipment-psu-charger","model":"psu-charger","room":"shack","at":[0.415,0.76,-1],"rot":[0,0,0]},
+    {"part":"equipment-yagi-df","model":"yagi-df","room":"shack","at":[-1.55,0.92,-0.1],"rot":[0,-90,0]},
+    {"part":"seat-bench","model":"sdr-tripod","room":"shack","at":[-0.5,0.76,-0.97],"rot":[0,0,0]},
+    {"part":"seat-mast","model":"ham-side-bracket","room":"yard","at":[1.5,2.685,-6.15],"rot":[0,0,0]}
   ],
   "cables": [
     {"id":"mast-coax","from":"@mast-antenna","to":"wall-plate:Antenna A, outside","kind":"rf","carries":"Signals from the antenna on the mast"}

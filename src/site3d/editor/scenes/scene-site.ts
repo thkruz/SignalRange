@@ -18,6 +18,15 @@ export interface SceneStage {
   dispose(): void;
 }
 
+/** One choice of what is seen: the bare scene, or the equipment of one mission in it */
+export interface SceneView {
+  /** Empty for the bare scene, the id of the mission for its equipment */
+  readonly id: string;
+  readonly name: string;
+  /** The pieces that are there in this view. All others that some view has are hidden. */
+  readonly parts: readonly PartKey[];
+}
+
 export interface SceneSite {
   readonly station: string;
   readonly name: string;
@@ -33,5 +42,7 @@ export interface SceneSite {
   readonly needed: readonly PartKey[];
   /** Models that can be added. None where every thing is a piece of one file. */
   readonly models: ReadonlySet<string>;
+  /** Where the scene is not the same in every mission. The first is the one shown at the start. */
+  views?(): Promise<readonly SceneView[]>;
   open(canvas: HTMLCanvasElement): Promise<SceneStage>;
 }

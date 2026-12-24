@@ -25,7 +25,8 @@ const near = (is: ArrayLike<number>, should: readonly number[]): void => {
 
 describe('the camp from its layout file', () => {
   it('has every place, camera spot and hit area as before', () => {
-    expect(campMoves.size).toBe(0);
+    // Only the things on the table were moved, 9 cm along it, out of the mug next to them. Nothing below hangs on them.
+    expect([...campMoves.keys()]).toEqual(['table-kit']);
     const { skylink, vsat, generator, truck, marks } = camp;
     expect({ skylink, vsat, generator, truck, points: marks.points, boxes: marks.boxes, cablesSha256: sha(marks.cables) }).toEqual({
       skylink: before.skylink,
@@ -45,7 +46,7 @@ describe('the camp from its layout file', () => {
   it('takes the marks, the cable end and the hanging plug of a moved dish along', () => {
     const by: Vec3 = [0.5, 0, 0.4];
     const moves = movesOf(edited('skylink-stand', { at: plus(itemAt('skylink-stand'), by) }));
-    expect([...moves.keys()].sort()).toEqual(['skylink-dish', 'skylink-stand']);
+    expect([...moves.keys()].sort()).toEqual(['skylink-dish', 'skylink-stand', 'table-kit']);
     const { marks, skylink } = placedCamp(moves);
     const point = built.marks.points['skylink-cable:dish'];
     near(marks.points['skylink-cable:dish'], [point[0] + 0.5, point[1] - 0.4, point[2]]);

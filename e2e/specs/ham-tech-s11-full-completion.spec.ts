@@ -72,8 +72,10 @@ async function keyCorrected(page: Page, intent: Parameters<typeof pttTransmit>[2
 
 /** Keep tracking the downlink every few seconds for the given time */
 async function followFor(page: Page, seconds: number): Promise<void> {
-  // Counts page time, not wall time: under the test clock a wall-time loop would follow far longer
-  for (let followedMs = 0; followedMs < seconds * 1000; followedMs += 3000) {
+  // Counts page time, not wall time: under the test clock a wall-time loop would follow far longer.
+  // The walk between the table and the Yagi takes page time as well, and the pass does not wait for it.
+  const now = (): Promise<number> => page.evaluate(() => Date.now());
+  for (const end = (await now()) + seconds * 1000; (await now()) < end; ) {
     await trackDownlink(page);
     await simAdvance(page, 3000);
   }

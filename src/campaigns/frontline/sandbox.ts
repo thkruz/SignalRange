@@ -23,7 +23,7 @@ sandboxPlant.workloads = { cards: [] };
 export const frontlineSandboxData: ScenarioData = {
   id: 'frontline-sandbox',
   url: 'frontline/sandbox',
-  imageUrl: 'frontline/physical/site-outside.webp',
+  imageUrl: 'frontline/cards/outside-day.webp',
   number: 0,
   isDisabled: false,
   difficulty: 'intermediate',

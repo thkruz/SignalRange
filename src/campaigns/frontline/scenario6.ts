@@ -222,7 +222,7 @@ export const frontlineScenario6Data: FrontlineScenarioData = withPlaces(
   withNextLines({
     id: 'frontline-scenario6',
     url: 'frontline/scenarios/frontline-scenario6',
-    imageUrl: 'frontline/physical/card-outside-evening.webp',
+    imageUrl: 'frontline/cards/outside-evening.webp',
     number: 6,
     isDisabled: false,
     prerequisiteScenarioIds: ['frontline-scenario5'],

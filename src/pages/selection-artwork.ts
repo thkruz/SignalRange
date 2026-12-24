@@ -10,8 +10,8 @@ export function selectionArtworkPosition(imageUrl: string): string {
   if (imageUrl.startsWith('home-sdr/')) {
     return '50% 55%';
   }
-  // Frontline forward site (S9-S16): show more of the equipment along the bottom of the painting
-  if (/^frontline\/physical\/(site|card)-forward/u.test(imageUrl)) {
+  // Frontline (S1-S16): the equipment is in the lower half of the picture
+  if (/^frontline\/(cards\/|physical\/(site|card)-forward)/u.test(imageUrl)) {
     return '50% 65%';
   }
   return '50% 30%';

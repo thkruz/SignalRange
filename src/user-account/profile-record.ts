@@ -6,7 +6,7 @@ import type { ScenariosProgressResponse } from './types';
 
 export type AchievementFilter = 'all' | 'earned' | 'locked';
 
-/** Painted icon per achievement (R2: assets/achievements/<id>.png); the category SVG shows through if it is missing */
+/** Patch per achievement, drawn by code (R2: assets/achievements/<id>.png); the category SVG shows through if it is missing */
 export function achievementBadge(achievement: Pick<AchievementProgress, 'id' | 'category'>): string {
   const shape =
     achievement.category === 'Campaigns'

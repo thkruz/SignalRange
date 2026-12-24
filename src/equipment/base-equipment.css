@@ -62,11 +62,6 @@
 
 
 /* Equipment.css - Common styles for all equipment */
-.equipment-section h2 {
-  color: var(--mc-equip-text);
-  margin-bottom: 1rem;
-  font-size: 1.5rem;
-}
 
 /* Rivet corner decorations */
 .equipment-case::before,
@@ -148,8 +143,7 @@
   letter-spacing: 1px;
 }
 
-.tx-grid,
-.rx-grid {
+.tx-grid {
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;

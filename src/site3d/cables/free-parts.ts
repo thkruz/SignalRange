@@ -28,6 +28,8 @@ const ROUNDS = 60;
 const LAST = 10;
 /** Most turns to open the bends of one part */
 const TURNS = 300;
+/** In the first of these turns the points only spread along their line; after that a bend that is still tight gets more length */
+const EVEN = 25;
 /** Rounds between two looks at what is near */
 const LOOK = 10;
 /** Away from what holds it, by so many points, a cable makes wide bends with this radius if it has the room, mm */
@@ -508,6 +510,33 @@ export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]
     }
   }
 
+  /** Spreads the free points of a stretch evenly along the line that they make. To push them apart would fold the line. */
+  const spread = (from: number, to: number): void => {
+    for (let a = from; a < to; a++) {
+      let b = a + 1;
+      while (b < to && free[b]) {
+        b++;
+      }
+      if (b - a > 2) {
+        const line = at.slice(a * 3, b * 3 + 3);
+        const step = longOf({ from: a, to: b }) / (b - a);
+        let [j, gone, long] = [0, 0, 0];
+        for (let i = a + 1; i < b; i++) {
+          const want = (i - a) * step;
+          while (j < b - a && gone + long <= want) {
+            gone += long;
+            long = Math.hypot(line[j * 3 + 3] - line[j * 3], line[j * 3 + 4] - line[j * 3 + 1], line[j * 3 + 5] - line[j * 3 + 2]);
+            j++;
+          }
+          const t = Math.min(1, (want - gone) / (long || 1));
+          for (let e = 0; e < 3; e++) {
+            at[i * 3 + e] = line[(j - 1) * 3 + e] + (line[j * 3 + e] - line[(j - 1) * 3 + e]) * t;
+          }
+        }
+      }
+      a = b - 1;
+    }
+  };
   /** Opens the bends of a stretch, turn by turn. Gives the point that is still bent the most, if any is too tight. */
   const ease = (from: number, to: number, bend: number): number => {
     let tight = -1;
@@ -523,7 +552,9 @@ export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]
       if (tight < 0) {
         break;
       }
-      if (turn % 8 === 7) {
+      if (turn < EVEN && turn % 8 === 0) {
+        spread(from, to);
+      } else if (turn % 8 === 7 && turn > EVEN) {
         const rest = longOf({ from, to }) / (to - from);
         for (let i = from; i < to; i++) {
           stretch(i, rest);

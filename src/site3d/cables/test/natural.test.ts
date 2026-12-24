@@ -124,3 +124,20 @@ describe('a cable that is routed around a corner in the air', () => {
     expect(long).toBeLessThan(1200);
   });
 });
+
+it('does not fold a cable that has to turn sharply at its end into waves', () => {
+  const layout = gw as unknown as SiteLayout;
+  const placement = placementOf(layout, catalog as unknown as Parameters<typeof placementOf>[1]);
+  const plan = new CableRouter().route({ layout, placement, fittings: layout.fittings, choices: gwCables as never });
+  const [cable] = naturalPlan(plan, { layout, placement }).cables.filter((c) => c.id === 'link-21');
+  // The drop behind the rack from the network bar to the power supply at the bottom
+  const drop = sampled(
+    cable.points.map(mm).filter((p) => p[1] < 540 && p[1] > 200),
+    12
+  );
+  let turned = 0;
+  for (let i = 2; i < drop.length; i++) {
+    turned += Math.acos(Math.min(1, dot(unit(sub(drop[i - 1], drop[i - 2])), unit(sub(drop[i], drop[i - 1])))));
+  }
+  expect(turned).toBeLessThan(2.5);
+});

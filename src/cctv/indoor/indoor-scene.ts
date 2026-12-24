@@ -1,3 +1,4 @@
+import { firstMet } from '@app/site3d/cables/blocker';
 import { type CableName, cableName } from '@app/site3d/cables/cable-names';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
 import type { PartsCatalog, RoomShape } from '@app/site3d/layout/site-layout';
@@ -396,12 +397,13 @@ export class IndoorScene {
     const ray = new Raycaster();
     ray.setFromCamera(new Vector2(x, y), this.camera);
     // Only what is seen there: nothing through a wall or another unit
-    const [seen] = ray.intersectObject(this.furnished_.object, true);
-    if (!seen) return undefined;
+    const seen = this.furnished_.live.some((u) => u.key !== 'room' && u.isLampsUnder(ray.ray)) ? firstMet(ray, this.furnished_.object) : undefined;
+    if (seen === undefined) return undefined;
+    const point = ray.ray.at(seen, new Vector3());
     let best: { key: string; size: number } | undefined;
     for (const u of this.furnished_.live) {
       // The room's own lamps are those of the neighbors' cabinets, spread all over it
-      const size = u.key === 'room' ? undefined : u.lampSizeAt(seen.point);
+      const size = u.key === 'room' ? undefined : u.lampSizeAt(point);
       if (size !== undefined && (!best || size < best.size)) best = { key: u.key, size };
     }
 
@@ -481,7 +483,11 @@ export class IndoorScene {
     this.isShadowOld_ = false;
     const steady = this.look_?.steady.enabled ? this.look_.steady : null;
     steady?.shift();
+    // The passes draw the same rooms several times, and nothing moves between them
+    this.scene_.updateMatrixWorld();
+    this.scene_.matrixWorldAutoUpdate = false;
     this.composer_.render(dt);
+    this.scene_.matrixWorldAutoUpdate = true;
     steady?.straighten();
     this.renderer_.shadowMap.needsUpdate = false;
     Object.assign(this.renderer_, { toneMapping, toneMappingExposure });

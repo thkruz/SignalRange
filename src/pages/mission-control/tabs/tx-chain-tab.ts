@@ -321,6 +321,21 @@ export class TxChainTab extends BaseElement {
                       <span class="metric-label">Temp:</span>
                       <span id="hpa-temperature-display" class="metric-value">45.0 °C</span>
                     </div>
+                    <div id="hpa-protection" class="d-none">
+                      <div class="metric-row">
+                        <span class="metric-label">Output Limit:</span>
+                        <span id="hpa-limit-status" class="status-badge status-badge-off" role="status">--</span>
+                      </div>
+                      <div class="metric-row">
+                        <span class="metric-label">High Power Trip:</span>
+                        <span id="hpa-trip-status" class="status-badge status-badge-good" role="status">Ready</span>
+                      </div>
+                      <div id="hpa-trip-note" class="small text-warning d-none" role="status"></div>
+                      <div class="hpa-trip-reset">
+                        <button id="hpa-trip-cover" type="button" class="hpa-trip-cover" aria-expanded="false" aria-controls="hpa-trip-reset" disabled>Lift cover</button>
+                        <button id="hpa-trip-reset" type="button" class="hpa-trip-button" disabled>Trip reset</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <!-- Signal Quality Column -->

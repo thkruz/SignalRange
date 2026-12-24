@@ -826,7 +826,10 @@ export class DashboardTab extends BaseElement {
     if (hpaStatusEl && rfFe.hpaModule) {
       const isOverdriven = rfFe.hpaModule.state.isOverdriven;
       const isPowered = rfFe.hpaModule.state.isPowered;
-      if (!isPowered) {
+      if (rfFe.hpaModule.isTripped) {
+        hpaStatusEl.textContent = 'TRIPPED';
+        hpaStatusEl.className = 'status-badge status-badge-red';
+      } else if (!isPowered) {
         hpaStatusEl.textContent = 'OFF';
         hpaStatusEl.className = 'status-badge status-badge-gray';
       } else if (!rfFe.hpaModule.state.isHpaEnabled) {

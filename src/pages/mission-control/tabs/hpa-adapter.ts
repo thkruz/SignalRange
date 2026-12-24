@@ -9,6 +9,7 @@ import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { stationTagForRfModule } from '@app/ops-log/station-tag';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
 import { dbmToWatts } from '@rftk';
+import { HpaProtectionPanel } from './hpa-protection-panel';
 
 /** True while the HPA is putting RF out: powered, enabled and driven */
 export function isHpaRadiating(hpa: HPAModuleCore, state: HPAState = hpa.state): boolean {
@@ -45,6 +46,7 @@ export class HPAAdapter {
   private readonly stateChangeHandler: (state: Partial<HPAState>) => void;
   private readonly boundUpdateHandler_: () => void;
   private readonly alarmBadge_: CardAlarmBadge;
+  private readonly protection_: HpaProtectionPanel;
 
   // Staged values - not applied until Apply button is clicked
   private stagedBackOff_: number = 6;
@@ -65,6 +67,13 @@ export class HPAAdapter {
     if (badgeContainer) {
       badgeContainer.innerHTML = this.alarmBadge_.html;
     }
+
+    this.protection_ = new HpaProtectionPanel(hpaModule, containerEl, () => {
+      // A refusal because of the trip no longer applies once it is reset
+      if (!this.hpaModule.isTripped) this.showNote_('hpaEnableStatus', null);
+      this.lastStateString = '';
+      this.syncDomWithState_(this.hpaModule.state);
+    });
 
     // Bind state change handler
     this.stateChangeHandler = (state: Partial<HPAState>) => {
@@ -130,6 +139,7 @@ export class HPAAdapter {
 
     this.syncAmplifierReadouts_();
     this.syncControlPlace_();
+    this.protection_.sync();
 
     // Update temperature display
     const temperatureDisplay = this.domCache_.get('temperatureDisplay');
@@ -504,6 +514,7 @@ export class HPAAdapter {
 
     this.syncAmplifierReadouts_(state);
     this.syncControlPlace_();
+    this.protection_.sync();
 
     // Update temperature display
     const temperatureDisplay = this.domCache_.get('temperatureDisplay');
@@ -578,6 +589,7 @@ export class HPAAdapter {
   dispose(): void {
     // Dispose alarm badge
     this.alarmBadge_.dispose();
+    this.protection_.dispose();
 
     // Remove EventBus listeners
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdateHandler_);

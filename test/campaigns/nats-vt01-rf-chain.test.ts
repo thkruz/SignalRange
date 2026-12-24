@@ -69,10 +69,15 @@ function run(frontEnd: RFFrontEndCore, seconds = 0.1): RFFrontEndCore {
   return frontEnd;
 }
 
+/** The bare amplifier: no station limit, no high power trip */
+function unprotected(config: RFFrontEndState): RFFrontEndState {
+  return { ...config, hpaOutputLimitDbm: undefined, hpaTripDbm: undefined };
+}
+
 /** The front end the exercises were written on: a 60 dB amplifier with a 40 dB attenuator straight on the converter */
 function withoutPad(config: RFFrontEndState): RFFrontEndState {
   const { smallSignalGain: _gain, ratedInputDbm: _rated, attenuatorRangeDb: _range, ...hpa } = config.hpa;
-  return { ...config, cables: {}, hpaInputLimitDbm: undefined, hpa } as RFFrontEndState;
+  return { ...unprotected(config), cables: {}, hpaInputLimitDbm: undefined, hpa } as RFFrontEndState;
 }
 
 /** What the operator and the exercise conditions see of the amplifier, apart from its input level, gain and attenuator */
@@ -292,7 +297,9 @@ describe('faults and mute on the one simulated chain', () => {
 });
 
 describe('HPA drive envelope', () => {
-  const base = vermontGroundStation.rfFrontEnds[0] as RFFrontEndState;
+  const station = vermontGroundStation.rfFrontEnds[0] as RFFrontEndState;
+  // What the amplifier itself does. The limit and the trip have their own tests.
+  const base = unprotected(station);
   const modem = modemsOf(vermontGroundStation)[0];
   const second = { ...modem, modem_number: 2, ifSignal: { ...modem.ifSignal, signalId: 'second', frequency: (modem.ifSignal.frequency + 50e6) as never } };
   const at = (config: RFFrontEndState, buc: object, hpa: object, modems = [modem]) =>
@@ -317,7 +324,7 @@ describe('HPA drive envelope', () => {
     expect(base.hpaRatedOutputDbm).toBe(HPA_DATA_SHEET.ratedDbm);
     expect(amplifier.p1db).toBe(60);
     expect(amplifier.psatDbm).toBeCloseTo(64.1, 1);
-    expect(base.hpaOutputLimitDbm).toBeUndefined();
+    expect([station.hpaOutputLimitDbm, station.hpaTripDbm]).toEqual([59, 59.5]);
   });
 
   it('J1 stays under its limit, and level control gives the outputs the exercises were written on until its gain runs out', () => {
@@ -357,14 +364,14 @@ describe('HPA drive envelope', () => {
     expect(fixed(0).state.outputPower).toBe(fixed(10).state.outputPower);
   });
 
-  it('a station limit is off unless set, and only warns', () => {
-    const limited = { ...base, hpaOutputLimitDbm: 59 } as RFFrontEndState;
-
+  it('the station limit holds back-off 0 dB at 59.0 dBm; without level control only the alarm and the trip are left', () => {
     expect(at(base, {}, { backOff: 0 }).isOverStationLimit).toBe(false);
-    expect(at(limited, {}, { backOff: 1 }).isOverStationLimit).toBe(false);
-    expect(at(limited, {}, { backOff: 0 }).getAlarms()).toContain('HPA output over station limit (60.0 dBm, limit 59.0 dBm)');
-    expect(at(limited, {}, { backOff: 0 }).state.outputPower).toBe(at(base, {}, { backOff: 0 }).state.outputPower);
-    expect(at(limited, {}, { backOff: 0, isHpaEnabled: false }).isOverStationLimit).toBe(false);
+    expect(at(station, {}, { backOff: 1 }).isLimiting).toBe(false);
+    expect(at(station, {}, { backOff: 0 }).isLimiting).toBe(true);
+    expect(at(station, {}, { backOff: 0 }).state.outputPower).toBeCloseTo(59, 6);
+    expect(at(station, {}, { backOff: 0 }).getAlarms()).toEqual(at(base, {}, { backOff: 1 }).getAlarms());
+    expect(at(station, {}, { isAlcEnabled: false }).getAlarms()).toContain('HPA output over station limit (63.2 dBm, limit 59.0 dBm)');
+    expect(at(station, {}, { isAlcEnabled: false, isHpaEnabled: false }).isOverStationLimit).toBe(false);
   });
 
   it('a hotter modem cannot push the converter past saturation', () => {
@@ -528,16 +535,17 @@ describe('standby load', () => {
   // The simulation has one amplifier. The two are the same model on the same drive, so whichever the waveguide switch
   // takes off the antenna sends the load what this one puts out.
   const base = vermontGroundStation.rfFrontEnds[0] as RFFrontEndState;
-  const outputW = (hpa: object, buc: object = {}) => {
-    const config = { ...base, hpa: { ...base.hpa, ...hpa }, buc: { ...base.buc, ...buc } };
+  const outputW = (hpa: object, buc: object = {}, station = base) => {
+    const config = { ...station, hpa: { ...base.hpa, ...hpa }, buc: { ...base.buc, ...buc } };
     return watts(run(frontEndOf(config, [modemsOf(vermontGroundStation)[0]])).hpaModule.state.outputPower);
   };
 
-  it('gets 100 W at the usual 10 dB back-off, 501 W at 3 dB and 1 kW at 0 dB', () => {
+  it('gets 100 W at the usual 10 dB back-off, 501 W at 3 dB and 794 W, the station limit, at 0 dB', () => {
     expect(outputW({ backOff: 10 })).toBeCloseTo(100, 0);
     expect(outputW({ backOff: 3 })).toBeCloseTo(501, 0);
     expect(outputW({ backOff: 3 })).toBeGreaterThan(OLD_LOAD_W);
-    expect(outputW({ backOff: 0 })).toBeCloseTo(1000, 0);
+    expect(outputW({ backOff: 0 })).toBeCloseTo(794, 0);
+    expect(outputW({ backOff: 0 }, {}, unprotected(base))).toBeCloseTo(1000, 0);
   });
 
   it('3 kW covers the amplifier at any setting, saturated included', () => {
@@ -546,7 +554,7 @@ describe('standby load', () => {
     expect(watts(psatDbm)).toBeLessThan(LOAD_W);
     for (const isAlcEnabled of [true, false]) {
       for (const gain of [23, 33, 50]) {
-        for (const backOff of [0, 2, 10, 30]) expect(outputW({ backOff, isAlcEnabled }, { gain })).toBeLessThanOrEqual(watts(psatDbm) + 1e-6);
+        for (const backOff of [0, 2, 10, 30]) expect(outputW({ backOff, isAlcEnabled }, { gain }, unprotected(base))).toBeLessThanOrEqual(watts(psatDbm) + 1e-6);
       }
     }
   });
@@ -574,7 +582,7 @@ describe('transmit leakage into the LNB', () => {
   });
 
   it('is not simulated: full transmit power leaves the LNB input as it was', () => {
-    const loud = run(frontEndOf({ ...base, hpa: { ...base.hpa, backOff: 0 } }, [modemsOf(vermontGroundStation)[0]]));
+    const loud = run(frontEndOf({ ...unprotected(base), hpa: { ...base.hpa, backOff: 0 } }, [modemsOf(vermontGroundStation)[0]]));
 
     expect(loud.hpaModule.state.outputPower).toBeCloseTo(60, 1);
     expect(loud.lnbModule.postLNASignals).toEqual([]);

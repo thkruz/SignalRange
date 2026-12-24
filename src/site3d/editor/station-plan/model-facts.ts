@@ -274,6 +274,7 @@ export const MODELS: Readonly<Record<string, ModelFacts>> = {
         port: 'IF output',
         basis: 'stated',
         signalClass: 'IF',
+        direction: 'out',
         acceptsAlso: ['10MHz'],
         frequencyMHz: L_RX,
         dc: { role: 'needs', minV: 12, maxV: 18 },

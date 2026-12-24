@@ -10,6 +10,8 @@ export interface EngineReading {
   radio?: 'rtlsdr' | 'hackrf';
   /** Wideband receiver only: LNA gain in use, dB (gainDb is then null) */
   lnaDb?: number;
+  /** Wideband receiver only: VGA gain in use, dB */
+  vgaDb?: number;
   sampleRateHz?: number;
   /** Tuned frequency, Hz */
   tunedHz: number;

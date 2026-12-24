@@ -7,6 +7,7 @@ import { antennaGainDbi, createAntenna } from '@app/ham/rf/antenna-model';
 import { sdrUsbConnected } from '@app/ham/station/station-devices';
 import { antennaLevels } from '@app/ham/station-antenna-levels';
 import { afterEach, describe, expect, it } from 'vitest';
+import { engineReceiver, loadEngineReceiver } from './helpers/engine-receiver';
 import { baseConfig, type Harness, harness } from './manager/harness';
 
 const config = (): HamStationConfig =>
@@ -94,6 +95,18 @@ describe('the wideband SDR on the bench', () => {
     const a = createAntenna('quarter-wave-vertical');
     expect(antennaGainDbi({ ...a, place: 'mast' }, 146, 0, 0)).toBe(antennaGainDbi(a, 146, 0, 0));
   });
+
+  it('is measured by the engine receiver at 4 MS/s', async () => {
+    await loadEngineReceiver();
+    const h = harness(config());
+    h.actOk(link('sdr-ant', 'in', 'sdr', 'ant'));
+    const scene = { stations: [{ id: 'ref', kind: 'carrier', frequencyHz: 146_550_000, levelDbm: -70, deviationHz: 0, programmeOffsetS: 0 }] as never, ambient: false };
+    const read = engineReceiver(h.m, { seed: 5, scene });
+    const low = read('sdr');
+    expect(low).toMatchObject({ radio: 'hackrf', lnaDb: 16, vgaDb: 16, sampleRateHz: 4_000_000 });
+    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { lnaDb: 24 } });
+    expect((read('sdr')?.levelDbfs ?? 0) - (low?.levelDbfs ?? 0)).toBeGreaterThan(5);
+  }, 60_000);
 
   it('takes a ppm correction', () => {
     const h = harness(config());

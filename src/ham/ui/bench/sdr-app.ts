@@ -996,7 +996,7 @@ export class SdrApp {
           }),
           radio: wideband ? ('hackrf' as const) : ('rtlsdr' as const),
           sampleRateHz: engine.config.sampleRateHz,
-          ...(wideband ? { lnaDb: d.gains.lnaDb } : {}),
+          ...(wideband ? { lnaDb: d.gains.lnaDb, vgaDb: d.gains.vgaDb } : {}),
         };
       });
     }

@@ -9,7 +9,7 @@ import { dismissDialogIfPresent } from '../utils/simulation-helpers';
  * (recapture: SR_CAPTURE=1 npx playwright test scenario12-full-completion).
  */
 const NAME = 'nats-scenario12@power-up-hpa';
-const REFUSED = 'Refused: HPA is in Local at the rack';
+const REFUSED = 'Refused: HPA is in Local. Amplifier control is on the redundancy controller in Rack 1';
 
 type Saved = ReturnType<typeof loadCheckpoint>;
 type Steps = Array<{ isCompleted: boolean; objective: { id: string }; conditionStates: Array<{ isSatisfied: boolean; condition: { type: string } }> }>;

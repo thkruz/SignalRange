@@ -572,7 +572,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Refused at the console: the amplifier was left in Local
       const power = page.locator(`#${objective.switchId}`);
       await power.click();
-      await expect(page.getByText('Refused: HPA is in Local at the rack').filter({ visible: true }).first()).toBeVisible();
+      await expect(page.getByText('Refused: HPA is in Local. Amplifier control is on the redundancy controller in Rack 1').filter({ visible: true }).first()).toBeVisible();
       await expect(power).not.toBeChecked();
       await standUp(page);
       await readUnit(page, 'Redundancy controller');

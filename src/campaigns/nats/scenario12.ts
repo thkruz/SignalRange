@@ -653,7 +653,7 @@ export const scenario12Data: ScenarioData = {
         {
           type: 'hpa-control-set',
           description: 'Console Has Control of the HPA',
-          hint: 'Local control is set at the equipment itself, not on the console. Look in Rack 1.',
+          hint: 'HPA is in Local. Amplifier control is on the redundancy controller in Rack 1.',
           params: { control: 'remote' },
           mustMaintain: true,
         },

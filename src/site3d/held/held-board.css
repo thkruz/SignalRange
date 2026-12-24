@@ -94,8 +94,10 @@
   background: color-mix(in srgb, var(--held-paper) 76%, #33383c);
   box-shadow: 2px 3px 7px #0000004d;
   color: var(--held-ink);
-  font: 500 0.84em / 1.22 inherit;
   font-family: inherit;
+  font-size: 1em;
+  font-weight: 500;
+  line-height: 1.25;
   text-align: left;
   cursor: pointer;
 }
@@ -127,6 +129,10 @@
   color: #fff;
   font-size: 0.8em;
   text-align: center;
+}
+/* The equipment style gives every button "transition: all": here they would fade and grow while the board rises */
+.held-board button {
+  transition: none;
 }
 .held-board :is(button, input, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--held-ink);

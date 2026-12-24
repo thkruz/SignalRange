@@ -39,7 +39,7 @@ describe('radio names', () => {
     );
     expect(modules.size).toBeGreaterThan(0);
     for (const module of modules) {
-      const id = /^\s*id: '([\w-]+)'/mu.exec(readFileSync(`lib/klgs/packages/equipment/src/receivers/${module}.ts`, 'utf8'))?.[1];
+      const { id } = JSON.parse(readFileSync(`lib/klgs/packages/equipment/src/receivers/${module}.json`, 'utf8')) as { id: string };
       expect(Object.keys(RADIO_NAMES), module).toContain(id);
     }
   });

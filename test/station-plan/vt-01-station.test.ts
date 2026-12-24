@@ -11,7 +11,7 @@ const UNDER_SATURATION = 'rated below what the amplifier could give at saturatio
 /** Warnings that are known and accepted, each by its code and the first port it names */
 const APPROVED: Readonly<Record<string, string>> = {
   'rating-below-amplifier coupler:Main line, input': UNDER_SATURATION,
-  'rating-below-amplifier hpa-waveguide:Joint with section A': UNDER_SATURATION,
+  'rating-below-amplifier hpa-waveguide:Coupler joint, below': UNDER_SATURATION,
   'rating-below-amplifier omt:Transmit port': UNDER_SATURATION,
   'rating-below-amplifier wg-section-a:Amplifier end': UNDER_SATURATION,
   'rating-below-amplifier wg-section-b:Amplifier end': UNDER_SATURATION,

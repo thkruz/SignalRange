@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { MAST_PIGTAIL, type PlacedCable, type PlacedPlug } from './bench-layout-3d';
 import type { PartModel } from './bench-models';
 import { join, KIT, mateOf } from './mates';
-import { ANTENNA_LEAD, ANTENNA_PLUG, MAST_BRACKET, plugModel } from './sdr-parts';
+import { ANTENNA_LEAD, ANTENNA_PLUG, type DipolePose, dipoleAxis, dipoleHead, MAST_BRACKET, plugModel } from './sdr-parts';
 
 /** Surfaces of the cables and of the parts that are made here */
 const LOOKS: Readonly<Record<string, readonly [string, number, number]>> = {
@@ -46,6 +46,11 @@ const MAST_LEAD: readonly Vec3[] = [
   [0.043, -0.03, -0.315],
   [0.041, -0.1, -0.333],
 ];
+
+/** From the pole to an upright dipole, clear of the foot, mm */
+const DIPOLE_ARM = 82;
+/** Radius of each section of an element, from the feed out, mm */
+const ELEMENT_STEPS: readonly number[] = [4.5, 3.6, 2.8];
 
 export class PartsLibrary {
   private readonly looks_ = new Map<string, THREE.Material>();
@@ -104,6 +109,7 @@ export class PartsLibrary {
   }
 
   part(id: string, label: string, model: PartModel): THREE.Group {
+    if (model.dipole) return this.dipole_(model.ports, model.dipole);
     const known = model.model === null ? null : this.model(model.model);
     if (known && model.lift) known.children[0].position.y += model.lift;
     const group = known ?? (model.round ? this.bar_(model) : this.box_(label, model));
@@ -255,6 +261,58 @@ export class PartsLibrary {
       const f = frame([at[0] * 1000, at[1] * 1000, at[2] * 1000], out);
       of('Nickel').round(f, r, r, -12, 0, 32);
       of('Nickel').round(f, r * 1.15, r * 1.15, -12, -9, 6);
+      of('PTFE').round(f, r * 0.62, r * 0.62, 0, 0.4, 20);
+      of('Gold').round(f, 1.6, 1.6, 0.4, 1, 12);
+    }
+
+    return this.group_(shapes);
+  }
+
+  /**
+   * The adjustable dipole: a weighted foot with the socket, a pole that slides, and two telescopic elements at their real
+   * lengths, level on top of the pole or upright on an arm beside it.
+   */
+  private dipole_(ports: PartModel['ports'], pose: DipolePose): THREE.Group {
+    const shapes = new Map<string, Shape>();
+    const of = (look: string): Shape => shapes.get(look) ?? shapes.set(look, new Shape()).get(look) ?? new Shape();
+    const upright = pose.orientation === 'vertical';
+    const head = dipoleHead(pose) * 1000;
+    const up = (y: number): ReturnType<typeof frame> => frame([0, y, 0], [0, 1, 0]);
+    for (const x of [-52, 52]) for (const z of [-47, 47]) of('Rubber').round(frame([x, 0, z], [0, 1, 0]), 7, 7, 0, 3, 24);
+    of('PanelBlack').block(up(0), 130, 120, 3, 33);
+    of('PanelBlack').block(up(0), 130, 120, 33, 38, [122, 112]);
+    of('Plastic').round(up(38), 25, 22, 0, 13, 48);
+    of('Nickel').round(up(51), 11, 11, 0, 4, 6);
+    // The pole is as long as the standard head is high; what is missing slides out of it
+    const sleeve = Math.min(head - 30, 340);
+    of('Aluminum').round(up(0), 9, 9, 40, sleeve, 28);
+    of('KeyDark').round(up(sleeve), 12, 12, -14, 5, 28);
+    of('Steel').round(up(0), 6, 6, sleeve, head, 24);
+    const hub: Vec3 = [upright ? DIPOLE_ARM : 0, head, 0];
+    if (upright) {
+      of('Plastic').round(up(head), 13, 13, -15, 15, 28);
+      of('Aluminum').round(frame([0, head, 0], [1, 0, 0]), 6, 6, 8, DIPOLE_ARM - 14, 24);
+    }
+    const axis: Vec3 = upright ? [0, 1, 0] : dipoleAxis(pose);
+    const across: Vec3 = upright ? [0, 0, 1] : [0, 1, 0];
+    of('Plastic').block(frame(hub, axis, across), 30, 34, -30, 30);
+    of('KeyRed').block(frame(hub, axis, across), 30.6, 34.6, -2, 2);
+    for (const [i, length] of pose.elementsM.entries()) {
+      const tip = length * 1000;
+      const f = frame(hub, i === 0 ? axis : [-axis[0], -axis[1], -axis[2]]);
+      const from = 30;
+      const step = (tip - 6 - from) / ELEMENT_STEPS.length;
+      for (const [n, r] of ELEMENT_STEPS.entries()) {
+        of(n === 0 ? 'Aluminum' : 'Steel').round(f, r, r, from + n * step, from + (n + 1) * step, 20);
+        if (n < ELEMENT_STEPS.length - 1) of('KeyDark').round(f, r + 1.6, r + 1.6, from + (n + 1) * step - 9, from + (n + 1) * step, 20);
+      }
+      of('Rubber').round(f, 4.2, 4.2, tip - 8, tip, 20);
+    }
+    for (const { at, out, radius } of ports.values()) {
+      const r = radius * 1000;
+      const f = frame([at[0] * 1000, at[1] * 1000, at[2] * 1000], out);
+      of('Nickel').round(f, r, r, -14, 0, 32);
+      of('Nickel').round(f, r * 1.15, r * 1.15, -14, -10, 6);
       of('PTFE').round(f, r * 0.62, r * 0.62, 0, 0.4, 20);
       of('Gold').round(f, 1.6, 1.6, 0.4, 1, 12);
     }

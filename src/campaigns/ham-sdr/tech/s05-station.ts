@@ -99,7 +99,7 @@ export const s05Station: HamStationConfig = {
       kind: 'antenna',
       label: 'Adjustable dipole',
       location: 'bench',
-      antenna: { kind: 'adjustable-dipole', overrides: { elementLengthsM: [0.5, 0.5], orientation: 'horizontal' } },
+      antenna: { kind: 'adjustable-dipole', overrides: { elementLengthsM: [0.5, 0.5], orientation: 'horizontal', azDeg: 90 } },
     },
     { id: 'analyzer', kind: 'analyzer', label: 'Antenna analyzer', location: 'bench' },
   ],

@@ -17,9 +17,9 @@ import type { SeatLink } from '../bench/bench-layout';
 import type { Point } from '../bench/bench-model';
 import { modelFor, type PartModel, ROUTED_AS } from './bench-models';
 import type { BenchPlace } from './places';
-import { ANTENNA_KIT } from './sdr-parts';
+import { ANTENNA_KIT, type AntennaSet, type DipolePose, dipoleAxis } from './sdr-parts';
 
-export interface BenchPartInput {
+export interface BenchPartInput extends AntennaSet {
   id: string;
   kind: HamDeviceKind;
   profileId?: string;
@@ -27,8 +27,6 @@ export interface BenchPartInput {
   ports: readonly PortDef[];
   isOn: boolean;
   antennaKind?: string;
-  /** Length of each element of a dipole, meters */
-  elementsM?: readonly number[];
   /** Where the simulation has the antenna */
   antennaPlace?: AntennaPlace;
   /** Names of the lamps of the model that are lit */
@@ -56,7 +54,7 @@ export interface BenchInput {
   cables: readonly { id: string; ends: readonly CableEndInput[] }[];
   links: readonly { id: string; a: PortRef; b: PortRef; seated: boolean }[];
   /** An antenna is in the player's hands: the places it can go are marked */
-  isPlacing?: boolean;
+  places?: readonly AntennaPlace[];
 }
 
 export interface PlacedPart {
@@ -144,6 +142,7 @@ const EDGE = 0.04;
 /** Nearer than this to the receiver's plug, no route takes the antenna's cable past the antenna itself */
 const ANTENNA_CLEAR = 0.15;
 /** Free places on the bench top, x and z from the middle of its top, for parts the room has no place for */
+const WALL_GAP = 0.03;
 const FREE_SPOTS: readonly (readonly [number, number])[] = [
   [0.7, -0.07],
   [0.62, 0.08],
@@ -282,7 +281,7 @@ export class BenchSpace {
 
       return { id, ...((old && bent(old, plugs, this.top_[1])) ?? straight(plugs)), plugs };
     });
-    const state = { parts: [...this.placed_.values()], jacks: this.jacks_(input), cables, marks: input.isPlacing ? this.marks_() : [] };
+    const state = { parts: [...this.placed_.values()], jacks: this.jacks_(input), cables, marks: this.marks_().filter((m) => input.places?.includes(m.place)) };
 
     return { state, lay: this.lay_(cables) };
   }
@@ -326,6 +325,18 @@ export class BenchSpace {
     const at: Vec3 = antennaPlace === 'sill' ? sill : pin ? [pin.x, by, pin.y] : [bx, by, bz];
 
     return { at, yaw: 0, model, antennaPlace };
+  }
+
+  /** A dipole stands where its elements clear the walls; on the sill it has no room to move */
+  private dipolePose_(part: BenchPartInput, pose: DipolePose, at: Vec3): Pick<PlacedPart, 'at' | 'yaw' | 'antennaPlace'> {
+    const { antennaPlace } = part;
+    if (antennaPlace === 'sill') return { at: this.place.antenna.sill, yaw: 0, antennaPlace };
+    const { back, side } = this.place.walls;
+    const reach = pose.orientation === 'vertical' ? 0 : Math.max(...pose.elementsM);
+    const [x, , z] = dipoleAxis(pose).map((v) => Math.abs(v) * reach + WALL_GAP);
+    const clear = this.clamp({ x: Math.max(x - side, Math.min(side - x, at[0])), y: Math.max(back + z, at[2]) });
+
+    return { at: [clear.x, at[1], clear.y], yaw: 0, antennaPlace };
   }
 
   private wallJack_({ part, port }: { part: string; port: string }): { at: Vec3; out: Vec3 } {
@@ -387,6 +398,7 @@ export class BenchSpace {
         model,
         ...pose,
         ...(model.model === ANTENNA_KIT ? this.antennaPose_(part, model, pin) : {}),
+        ...(model.dipole ? this.dipolePose_(part, model.dipole, pose.at) : {}),
         isOn: part.isOn,
         lit: part.lit,
       };

@@ -11,8 +11,8 @@ import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-sc
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { tellsFor, type VirtualTransmitter, wobbleDb } from '@app/sdr/engine/sim/sim-scene';
 import { type RtlSourceSurface, SIM_RADIO_LABEL, SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
+import { RTLSDR_V3_GAIN_STEPS_DB } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import { WasmBackend } from '@rftk/dsp-wasm';
-import { RTLSDR_V3_GAIN_STEPS_DB } from '@rftk/rx-frontend';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 /**

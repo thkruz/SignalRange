@@ -141,7 +141,8 @@ export class GroundStation {
     const events = chain.update({ ...frontEnd.deviceInput(), hasModemSupply: plantPowers('modem') });
     frontEnd.afterStep();
     for (const event of events) {
-      if (event.device === 'modulator') modulators[event.index].report(event.event);
+      if (event.device === 'frontEnd') frontEnd.onDeviceEvent(event.event);
+      else if (event.device === 'modulator') modulators[event.index].report(event.event);
       else receiveModems[event.index].report(event.event);
     }
     for (const equipment of [...transmitters, ...receivers]) equipment.afterStep();

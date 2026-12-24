@@ -119,18 +119,6 @@ function withHpaMemory(memory: Partial<RfFrontEndMemory> | undefined, protection
   return hpa ? { ...memory, hpa } : memory;
 }
 
-/** The klgs chain does not pass on what the front end reports, so it is taken here */
-class ReportingFrontEnd extends RfFrontEnd {
-  onEvent: ((event: RfFrontEndEvent) => void) | null = null;
-
-  override update(input: RfFrontEndInput): RfFrontEndEvent[] {
-    const events = super.update(input);
-    for (const event of events) this.onEvent?.(event);
-
-    return events;
-  }
-}
-
 /**
  * RFFrontEndCore - Abstract core business logic class
  * Owns one klgs RF front end, which does the physics, and connects it to the
@@ -298,7 +286,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   /** Steps the front end on its own. In a ground station the chain steps the device between `beforeStep` and `afterStep`. */
   update(): void {
     this.beforeStep();
-    this.device.update(this.deviceInput());
+    for (const event of this.device.update(this.deviceInput())) this.onDeviceEvent(event);
     this.afterStep();
   }
 
@@ -384,13 +372,17 @@ export abstract class RFFrontEndCore extends BaseEquipment {
    */
   private buildDevice_(states: Pick<RFFrontEndState, (typeof MODULE_KEYS)[number]>, memory?: Partial<RfFrontEndMemory>): RfFrontEnd {
     // Missing memory is what the devices' own constructors accept; the snapshot type only covers complete saves
-    const device = new ReportingFrontEnd(this.context_, { ...this.deviceSave_(states, memory), links: null } as unknown as RfFrontEndSnapshot, {
+    const device = new RfFrontEnd(this.context_, { ...this.deviceSave_(states, memory), links: null } as unknown as RfFrontEndSnapshot, {
       hpa: this.hpaOptions_(),
     });
-    device.onEvent = (event) => this.hpaModule?.handleDeviceEvent(event);
     this.afterDeviceLoad_(device);
 
     return device;
+  }
+
+  /** Something the front end reported in the last step */
+  onDeviceEvent(event: RfFrontEndEvent): void {
+    this.hpaModule?.handleDeviceEvent(event);
   }
 
   /** What the station fits to its amplifier. A setting it does not have leaves that part out. */

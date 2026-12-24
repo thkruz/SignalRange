@@ -12,7 +12,8 @@
  * generator, to about +/-2 dB absolute. Noise, the centre spike and the 8-bit quantiser are NOT added here:
  * the real radio already supplies them. The mixed stream is only saturated to the 8-bit range (dsp-core).
  */
-import { fullScaleDbm, RTLSDR_BLOG_V3 } from '@rftk/rx-frontend';
+import { RTLSDR_BLOG_V3 } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
+import { fullScaleDbm } from '@rftk/rx-frontend';
 import { SCENE_FULL_SCALE_DBM } from './sim-scene';
 
 /**

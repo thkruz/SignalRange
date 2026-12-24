@@ -9,8 +9,9 @@ import { BULLETIN_PERIOD_S } from '@app/sdr/engine/sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import type { VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
 import { SIM_AUTO_GAIN_DB } from '@app/sdr/engine/sim/simulated-rtlsdr';
+import { RTLSDR_BLOG_V3 } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import { WasmBackend } from '@rftk/dsp-wasm';
-import { gainStepIndex, RTLSDR_BLOG_V3, stepGainDb } from '@rftk/rx-frontend';
+import { gainStepIndex, stepGainDb } from '@rftk/rx-frontend';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const FS = 2_000_000;

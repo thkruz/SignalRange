@@ -11,9 +11,11 @@
  * Deterministic: the same seed, programme and sequence of tunings and gains at the same block boundaries give the same
  * bytes. Receive only: nothing here can transmit.
  */
+
+import { RTLSDR_BLOG_V3 } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import type { IqFrame, StreamEvent } from '@rftk/dsp-types';
 import type { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
-import { RTLSDR_BLOG_V3, RtlSdrFrontend } from '@rftk/rx-frontend';
+import { ReceiverFrontend } from '@rftk/rx-frontend';
 import type { ProgrammeTracks } from './sim-programme';
 import type { ProgrammeBuilderClient } from './sim-programme-builder';
 import { SCENE_FULL_SCALE_DBM, SceneRenderer, type VirtualTransmitter } from './sim-scene';
@@ -56,7 +58,7 @@ export interface SimulatedRtlsdrOptions {
   /** The player's frequency correction, ppm (the error read on a known carrier). Default 0. */
   ppmCorrection?: number;
   /** Another radio's front end over the same scene (simulated-hackrf.ts). Default: the RTL-SDR Blog V3. */
-  makeFrontend?: (sampleRateHz: number, centreHz: number, gainDb: number) => RtlSdrFrontend;
+  makeFrontend?: (sampleRateHz: number, centreHz: number, gainDb: number) => ReceiverFrontend;
   /**
    * Builds the programmes in a worker (sim-programme-builder.ts): the stream never waits for a build, and a station whose
    * programme is not there yet fades in when it arrives. Absent (tests): built in place, the clock moved by the build time.
@@ -91,7 +93,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
   readonly cost = { blocks: 0, sceneMs: 0, frontendMs: 0, lastSceneMs: 0, lastFrontendMs: 0, recentMs: 0 };
   /** Rail bytes (0 or 255) in the last block, from the front end. */
   lastRailBytes = 0;
-  protected frontend_: RtlSdrFrontend;
+  protected frontend_: ReceiverFrontend;
   private ppm_: number;
   protected readonly scene_: SceneRenderer;
   private readonly blockSamples_: number;
@@ -117,7 +119,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     this.ppm_ = opts_.ppmCorrection ?? 0;
     this.frontend_ =
       opts_.makeFrontend?.(this.rate_, this.centre_, this.gainDb_()) ??
-      new RtlSdrFrontend({
+      new ReceiverFrontend({
         profile: RTLSDR_BLOG_V3,
         sampleRateHz: this.rate_,
         centreHz: this.centre_,
@@ -173,7 +175,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
   }
 
   /** The front end, for level predictions (dbfsOf) in tests and diagnostics. */
-  get frontend(): RtlSdrFrontend {
+  get frontend(): ReceiverFrontend {
     return this.frontend_;
   }
 

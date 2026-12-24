@@ -2,7 +2,7 @@
  * Antenna-port background of the simulated radio: the external noise a real antenna delivers, and a sparse seeded set
  * of weak signals that are always somewhere in the band.
  *
- * Why it exists. The rftk RtlSdrFrontend has the receiver's own noise (a terminated-input table, tuner only, plus the
+ * Why it exists. The rftk ReceiverFrontend has the receiver's own noise (a terminated-input table, tuner only, plus the
  * ADC) but nothing that arrives through the antenna, so the simulated floor was flat, gain independent below about
  * 28 dB and 9 to 10 dB under the real dongle (blind trial 2, empty-band pictures). Real noise at the port is
  *   N(f) = k T0 * Fa(f) * G_antenna(f)             [W/Hz]

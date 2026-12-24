@@ -91,6 +91,12 @@ class FakeRadio implements UsbDeviceLike {
   productId = 0x6089;
   productName = 'HackRF One';
   serialNumber = '0000abcd';
+  // USB API 1.08, the first firmware interface with the antenna power option
+  deviceVersionMajor = 1;
+  deviceVersionMinor = 0;
+  deviceVersionSubminor = 8;
+  /** Mode the firmware runs: 0 idle, 2 receive, 3 and up transmit */
+  private activeMode = 0;
   configuration: unknown = null;
   opened = false;
   ctl: Ctl[] = [];
@@ -110,6 +116,9 @@ class FakeRadio implements UsbDeviceLike {
   }
   async controlTransferOut(s: UsbControlSetup, data?: BufferSource): Promise<{ status: string; bytesWritten?: number }> {
     this.ctl.push({ dir: 'out', request: s.request, value: s.value, index: s.index });
+    if (s.request === 1) {
+      this.activeMode = s.value === 0 ? 0 : s.value + 1;
+    }
 
     return { status: 'ok', bytesWritten: data ? (data as ArrayBuffer).byteLength : 0 };
   }
@@ -117,6 +126,12 @@ class FakeRadio implements UsbDeviceLike {
     this.ctl.push({ dir: 'in', request: s.request, value: s.value, index: s.index });
     if (s.request === 14) {
       return { status: 'ok', data: new DataView(Uint8Array.of(2).buffer) };
+    }
+    if (s.request === 41) {
+      const state = new DataView(new ArrayBuffer(40));
+      state.setUint32(4, this.activeMode, true);
+
+      return { status: 'ok', data: state };
     }
     if (s.request === 15) {
       return { status: 'ok', data: new DataView(new TextEncoder().encode('2024.02.1\0').buffer) };
@@ -141,11 +156,24 @@ const REQ_MODE = 1;
 const REQ_AMP = 17;
 const REQ_LNA = 19;
 const REQ_VGA = 20;
-/** Requests the driver may use while a radio is held; nothing here transmits and nothing sets antenna power. */
-const RECEIVE_REQUESTS = new Set([1, 6, 7, 14, 15, 16, 17, 19, 20, 41]);
-/** libhackrf: 23 antenna enable (bias tee), 21 TX VGA gain, 1 with value 2 is transmit mode. */
+/** Requests the driver may use while a radio is held; nothing here transmits and nothing switches antenna power on. */
+const RECEIVE_REQUESTS = new Set([1, 6, 7, 14, 15, 16, 17, 19, 20, 23, 41, 48]);
+/** libhackrf: 23 antenna enable (bias tee; value 0 = off), 48 antenna power option, 21 TX VGA gain, 1 with value 2 is transmit mode. */
 const REQ_ANTENNA_ENABLE = 23;
 const REQ_TX_VGA = 21;
+const REQ_ANTENNA_OPTION = 48;
+/** Writes "clear" for off, receive and transmit; no field of it can switch antenna power on. */
+const ANTENNA_OPTION_ALL_CLEAR = 0x1b6;
+
+/** Antenna power may only ever be commanded off. */
+function expectAntennaPowerOff(c: Ctl): void {
+  if (c.request === REQ_ANTENNA_ENABLE) {
+    expect(c).toMatchObject({ dir: 'out', value: 0 });
+  }
+  if (c.request === REQ_ANTENNA_OPTION) {
+    expect(c).toMatchObject({ dir: 'out', value: ANTENNA_OPTION_ALL_CLEAR });
+  }
+}
 
 async function runDriver(hostile: unknown[]): Promise<Ctl[]> {
   const radio = new FakeRadio();
@@ -189,11 +217,11 @@ describe('radio requests under any gain message', () => {
     await src.dispose();
   });
 
-  it('over a whole session the amplifier is only ever switched off, and no antenna power or transmit request exists', async () => {
+  it('over a whole session the amplifier is only ever switched off, antenna power is only commanded off, and no transmit request exists', async () => {
     const ctl = await runDriver([Number.NaN, -1, 1e9, 12, 40, 62, 'x']);
     for (const c of ctl) {
       expect(RECEIVE_REQUESTS.has(c.request)).toBe(true);
-      expect(c.request).not.toBe(REQ_ANTENNA_ENABLE);
+      expectAntennaPowerOff(c);
       expect(c.request).not.toBe(REQ_TX_VGA);
       if (c.request === REQ_AMP) {
         expect(c.value).toBe(0);
@@ -205,6 +233,7 @@ describe('radio requests under any gain message', () => {
       }
     }
     expect(ctl.some((c) => c.request === REQ_AMP)).toBe(true);
+    expect(ctl.some((c) => c.request === REQ_ANTENNA_ENABLE)).toBe(true);
   });
 
   it('the driver itself refuses an illegal gain before any request is sent', async () => {
@@ -428,7 +457,7 @@ describe('the I/O worker under hostile start, gain and retune messages', () => {
     expect(w.radio.ctl.length).toBeGreaterThan(0);
     for (const c of w.radio.ctl) {
       expect(RECEIVE_REQUESTS.has(c.request)).toBe(true);
-      expect(c.request).not.toBe(REQ_ANTENNA_ENABLE);
+      expectAntennaPowerOff(c);
       expect(c.request).not.toBe(REQ_TX_VGA);
       if (c.request === REQ_AMP) {
         expect(c.value).toBe(0);

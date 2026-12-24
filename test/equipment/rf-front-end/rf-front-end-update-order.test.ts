@@ -23,7 +23,7 @@ describe('RF front end module update order', () => {
     const update = RfFrontEnd.prototype.update;
     vi.spyOn(RfFrontEnd.prototype, 'update').mockImplementation(function (this: RfFrontEnd, input) {
       calls.push('klgs');
-      update.call(this, input);
+      return update.call(this, input);
     });
     const rfFrontEnd = createRFFrontEnd('test-root');
     const modules = ['omt', 'buc', 'hpa', 'lnb', 'filter', 'notchFilter', 'agc', 'coupler', 'gpsdo'] as const;

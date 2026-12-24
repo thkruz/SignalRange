@@ -8,8 +8,10 @@
  *
  * Bytes are signed (cs8), the profile's unsigned output with the top bit flipped.
  */
+
+import { HACKRF_ONE_ESTIMATES, HACKRF_ONE_LNA_STEPS_DB, HACKRF_ONE_VGA_STEPS_DB, hackrfOneProfile } from '@klgs/equipment/receivers/hackrf-one';
 import type { IqFrame } from '@rftk/dsp-types';
-import { HACKRF_ONE_ESTIMATES, HACKRF_ONE_LNA_STEPS_DB, HACKRF_ONE_VGA_STEPS_DB, hackrfOneProfile, RtlSdrFrontend } from '@rftk/rx-frontend';
+import { ReceiverFrontend } from '@rftk/rx-frontend';
 import { FastRxFrontend } from './fast-frontend';
 import { SCENE_FULL_SCALE_DBM } from './sim-scene';
 import { type SimulatedRtlsdrOptions, SimulatedRtlsdrSource } from './simulated-rtlsdr';
@@ -96,9 +98,9 @@ export class SimulatedHackrfSource extends SimulatedRtlsdrSource {
   }
 }
 
-function makeHackrfFrontend(sampleRateHz: number, centreHz: number, lnaDb: number, vgaDb: number, seed: number, exact = false): RtlSdrFrontend {
+function makeHackrfFrontend(sampleRateHz: number, centreHz: number, lnaDb: number, vgaDb: number, seed: number, exact = false): ReceiverFrontend {
   // The reference computation (rftk's own loop) is kept for the equivalence test
-  const Frontend = exact ? RtlSdrFrontend : FastRxFrontend;
+  const Frontend = exact ? ReceiverFrontend : FastRxFrontend;
 
   return new Frontend({
     profile: hackrfOneProfile({ centreHz, sampleRateHz, ampOn: false, lnaDb }),

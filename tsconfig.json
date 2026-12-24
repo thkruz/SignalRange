@@ -39,6 +39,12 @@
       "rftk": [
         "./lib/rftk/src/index.ts"
       ],
+      "rftk/rx-frontend": [
+        "./lib/rftk/packages/rx-frontend/src/index.ts"
+      ],
+      "@klgs/equipment/receivers/*": [
+        "./lib/klgs/packages/equipment/src/receivers/*.ts"
+      ],
       "@klgs/equipment/db": [
         "./lib/klgs/packages/equipment/src/db.ts"
       ],

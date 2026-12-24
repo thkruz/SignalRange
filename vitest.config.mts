@@ -102,6 +102,8 @@ export default defineConfig({
       '@rftk/iq-rtlsdr': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts'),
       '@rftk/iq-hackrf': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       // klgs packages import rftk by its bare package name
+      'rftk/rx-frontend': path.resolve(__dirname, './lib/rftk/packages/rx-frontend/src/index.ts'),
+      '@klgs/equipment/receivers': path.resolve(__dirname, './lib/klgs/packages/equipment/src/receivers'),
       rftk: path.resolve(__dirname, './lib/rftk/src/index.ts'),
       '@klgs/equipment/db': path.resolve(__dirname, './lib/klgs/packages/equipment/src/db.ts'),
       '@klgs/equipment': path.resolve(__dirname, './lib/klgs/packages/equipment/src/index.ts'),

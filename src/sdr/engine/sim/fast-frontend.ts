@@ -1,5 +1,5 @@
 /**
- * rftk's receiver front end (RtlSdrFrontend) with the same stages and the same numbers, computed fast enough for the
+ * rftk's receiver front end (ReceiverFrontend) with the same stages and the same numbers, computed fast enough for the
  * wideband receiver's 4 MS/s in a browser worker: the noise is read from a stored table of Gaussians instead of being
  * made sample by sample (a different draw of the same noise), the limiter squares instead of taking a square root for
  * every sample, the spurs turn by recurrence, and the symmetric passband filter is folded in half.
@@ -17,7 +17,7 @@ import {
   gaussianPair,
   type IqInput,
   noiseKey,
-  RtlSdrFrontend,
+  ReceiverFrontend,
   type StreamingFir,
 } from '@rftk/rx-frontend';
 
@@ -123,7 +123,7 @@ function rotate(rot: Rotator, b: Float64Array, n0: number, n: number): void {
   rot.next_ = n0 + n;
 }
 
-export class FastRxFrontend extends RtlSdrFrontend {
+export class FastRxFrontend extends ReceiverFrontend {
   private readonly segmentKey_: number;
   private work_: Float64Array = new Float64Array(0);
 

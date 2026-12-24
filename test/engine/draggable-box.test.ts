@@ -58,6 +58,20 @@ describe('DraggableBox placement', () => {
     expect(document.getElementById('test-box')).toBeNull();
   });
 
+  it('leaves a touch on a button or on the page to the browser, and drags by the bar', () => {
+    const box = new TestBox();
+    box.open();
+    const el = document.getElementById('test-box') as HTMLElement;
+    const taken = vi.fn();
+    el.addEventListener('touchstart', taken);
+    const touch = (selector: string): void => void el.querySelector(selector)?.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    touch('.draggable-box__content');
+    touch('.draggable-box__close-btn');
+    expect(taken).not.toHaveBeenCalled();
+    touch('.draggable-box__title');
+    expect(taken).toHaveBeenCalledOnce();
+  });
+
   it('reopens where the player dragged it', () => {
     const box = new TestBox();
     box.open();

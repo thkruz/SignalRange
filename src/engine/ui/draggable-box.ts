@@ -1,4 +1,4 @@
-import { scaleDragging } from '@app/game-menu/scaled-drag';
+import { letFingersUse, scaleDragging } from '@app/game-menu/scaled-drag';
 import { displayScale, displayViewport } from '@app/game-menu/display-viewport';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
@@ -340,6 +340,7 @@ export abstract class DraggableBox {
     const boxContent = getEl(`${this.boxId}`);
 
     if (boxContent && !this.draggie) {
+      letFingersUse(boxContent, () => this.sendToFront());
       this.draggie = new Draggabilly(boxContent, {
         containment: getEl('root')!,
       });

@@ -1,4 +1,4 @@
-import { scaleDragging } from '@app/game-menu/scaled-drag';
+import { letFingersUse, scaleDragging } from '@app/game-menu/scaled-drag';
 import { displayViewport } from '@app/game-menu/display-viewport';
 
 import { errorManagerInstance } from '@engine/utils/errorManager';
@@ -90,6 +90,7 @@ export abstract class DraggableModal extends DraggableBox {
     const boxContent = getEl(`${this.boxId}`);
 
     if (boxContent && !this.draggie) {
+      letFingersUse(boxContent, () => this.sendToFront());
       this.draggie = new Draggabilly(boxContent, {
         containment: getEl(`${this.boxId}-container`)!,
       });

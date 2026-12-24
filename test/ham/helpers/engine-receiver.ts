@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { type EngineReading, type EngineReadingSource, readingFromChannel } from '@app/ham/engine-reading';
 import type { HamStationManager } from '@app/ham/ham-station-manager';
 import { rxTunedHz } from '@app/ham/radio/radio-settings';
+import { profileOf } from '@app/ham/station/station-devices';
 import { antennaLevels } from '@app/ham/station-antenna-levels';
 import { DspCore } from '@app/sdr/engine/dsp-core';
 import { demodModeFor } from '@app/sdr/engine/engine-math';
@@ -14,6 +15,7 @@ import { nearestTunerGainDb } from '@app/sdr/engine/radio-kinds';
 import { BULLETIN_PERIOD_S } from '@app/sdr/engine/sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
+import { SimulatedHackrfSource } from '@app/sdr/engine/sim/simulated-hackrf';
 import { SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
 import { WasmBackend } from '@rftk/dsp-wasm';
 
@@ -50,30 +52,35 @@ export function engineReceiver(m: HamStationManager, sim: { seed: number; scene:
     const tunedHz = rxTunedHz(r);
     const terms = antennaLevels(m, id, sim.scene.stations, tunedHz, null).stationTermsDb;
     const gainDb = nearestTunerGainDb(r.rfGainDb);
-    const key = JSON.stringify([tunedHz, r.mode, r.filterHz, r.squelch, gainDb, terms]);
+    const wideband = profileOf(m.device(id))?.receiverModel === 'hackrf';
+    const fs = wideband ? 4_000_000 : FS;
+    const lnaDb = r.lnaDb ?? 16;
+    const vgaDb = r.vgaDb ?? 16;
+    const key = JSON.stringify([tunedHz, r.mode, r.filterHz, r.squelch, wideband ? [lnaDb, vgaDb, r.ppm] : [gainDb, r.ppm], terms]);
     const known = cache.get(key);
     if (known) return known;
 
-    const src = new SimulatedRtlsdrSource({
+    const options = {
       centerFrequencyHz: tunedHz + 250_000,
-      sampleRateHz: FS,
-      tunerGainDb: gainDb,
+      sampleRateHz: fs,
+      ppmCorrection: r.ppm,
       transferBytes: SAMPLES * 2,
       seed: sim.seed,
       scene: sim.scene.stations,
       ambient: sim.scene.ambient !== false,
       tracks,
-    });
+    };
+    const src = wideband ? new SimulatedHackrfSource({ ...options, lnaDb, vgaDb }) : new SimulatedRtlsdrSource({ ...options, tunerGainDb: gainDb });
     src.scene.setStationTerms(terms);
     let clock = 0;
     const core = new DspCore(backend, { spectrum: () => undefined, audio: unheard, ack: () => undefined, epochMs: () => clock, now: () => clock });
-    core.handle({ type: 'reset', sampleRateHz: FS, centerFrequencyHz: src.info.centerFrequencyHz as number, newSession: true, format: 'cu8' });
+    core.handle({ type: 'reset', sampleRateHz: fs, centerFrequencyHz: src.info.centerFrequencyHz as number, newSession: true, format: wideband ? 'cs8' : 'cu8' });
     core.setVfo({ frequencyHz: tunedHz, mode: demodModeFor(r.mode, tunedHz), bandwidthHz: r.filterHz, enabled: true, muted: true, ...(r.squelch ? { squelch: r.squelch } : {}) });
     let atRails = 0;
     for (let i = 0; i < BLOCKS; i++) {
       const f = src.renderBlock();
-      const bytes = f.data as Uint8Array;
-      clock += (SAMPLES / FS) * 1000;
+      const bytes = f.data;
+      clock += (SAMPLES / fs) * 1000;
       core.handle({
         type: 'block',
         seq: i,
@@ -86,7 +93,8 @@ export function engineReceiver(m: HamStationManager, sim: { seed: number; scene:
       });
       atRails = src.lastRailBytes / bytes.byteLength;
     }
-    const reading = readingFromChannel({ tunedHz, gainDb, channel: core.stats().receiver, fullScaleFraction: atRails });
+    const measured = readingFromChannel({ tunedHz, gainDb: wideband ? null : gainDb, channel: core.stats().receiver, fullScaleFraction: atRails });
+    const reading: EngineReading = { ...measured, radio: wideband ? 'hackrf' : 'rtlsdr', sampleRateHz: fs, ...(wideband ? { lnaDb, vgaDb } : {}) };
     core.dispose();
     cache.set(key, reading);
 

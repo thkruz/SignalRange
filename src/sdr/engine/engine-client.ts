@@ -508,7 +508,9 @@ export class SdrEngine implements MeasuredSource {
     over: Partial<EngineConfig> = {},
     view?: { centerHz: number; spanHz: number },
     openAudio = true,
-    scene?: SimRadioScene
+    scene?: SimRadioScene,
+    radio: 'rtlsdr' | 'hackrf' = 'rtlsdr',
+    ppm = 0
   ): Promise<void> {
     if (this.state_ === 'starting' || this.state_ === 'stopping') {
       return;
@@ -518,7 +520,15 @@ export class SdrEngine implements MeasuredSource {
       this.simProgrammeSentTo_ = null;
     }
     this.picked_ = null;
-    await this.start_('rtlsdr', { ...over, simulated: { seed, ...(scene ? { scene } : {}) } }, view, true, openAudio);
+    await this.start_(radio, { ...over, simulated: { seed, ...(scene ? { scene } : {}), ...(ppm ? { ppm } : {}) } }, view, true, openAudio);
+  }
+
+  /** The simulated radio's frequency correction, ppm. */
+  setSimPpm(ppm: number): void {
+    const sim = this.config_.simulated;
+    if (!sim || (sim.ppm ?? 0) === ppm) return;
+    this.config_.simulated = { ...sim, ppm };
+    this.send_({ type: 'sim-ppm', ppm });
   }
 
   /** True while the configured source is the simulated RTL-SDR rather than a radio on USB. */

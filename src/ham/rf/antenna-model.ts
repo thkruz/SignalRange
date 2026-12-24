@@ -16,6 +16,7 @@ import {
   SPEED_OF_LIGHT_M_PER_S,
   seriesRlcImpedance,
 } from '@rftk';
+import type { AntennaPlace } from '../ham-types';
 import { type Cx, cxAbs, gammaFromZ, swrFromGamma } from './complex';
 
 export type AntennaKind = 'rubber-duck' | 'quarter-wave-vertical' | 'adjustable-dipole' | 'ten-meter-dipole' | 'dual-band-yagi' | 'df-yagi';
@@ -33,6 +34,8 @@ export interface AntennaState {
   elDeg: number;
   /** Linear polarization angle of the yagis, deg (0 = V, 90 = H). Rotatable for satellite fading. */
   polAngleDeg: number;
+  /** Where the player put it; unset = no place loss */
+  place?: AntennaPlace;
 }
 
 export type Polarization = { kind: 'linear'; angleDeg: number } | { kind: 'rhcp' } | { kind: 'lhcp' };
@@ -61,6 +64,14 @@ const SPECS: Record<AntennaKind, AntennaSpec> = {
   'dual-band-yagi': { label: 'Dual-band satellite Yagi', peakDbi: 7, f0sMHz: [146, 436], r: 50, q: 3 },
   'df-yagi': { label: 'Direction-finding Yagi', peakDbi: 6, f0sMHz: [146, 446], r: 50, q: 4 },
 };
+
+/**
+ * Loss of where an antenna stands, dB. GAME VALUES, not measurements (the plan has no indoor model): a bench in the middle
+ * of a room, a window sill, a mast outside. An antenna with no place set loses nothing, as before places existed.
+ */
+export const PLACE_LOSS_DB: Readonly<Record<AntennaPlace, number>> = { bench: 12, sill: 5, mast: 0 };
+
+export const placeLossDb = (a: AntennaState): number => (a.place ? PLACE_LOSS_DB[a.place] : 0);
 
 export function createAntenna(kind: AntennaKind, overrides: Partial<AntennaState> = {}): AntennaState {
   const base: AntennaState = {
@@ -125,7 +136,12 @@ const dirVec = (azDeg: number, elDeg: number): Vec => [Math.sin(rad(azDeg)) * Ma
  * Gain toward (azDeg, elDeg), dBi. Includes antenna efficiency (the rubber duck's peak is already -3 dBi).
  * Omni/dipole: exact half-wave pattern cos(pi/2 cos theta) / sin theta to the element axis, floored at 0.03. Yagis: -12 (theta/BW)^2 down to the front-to-back floor.
  */
+/** Gain toward a direction, dBi, less the loss of the antenna's place */
 export function antennaGainDbi(a: AntennaState, fMHz: number, azDeg: number, elDeg: number): number {
+  return patternGainDbi(a, fMHz, azDeg, elDeg) - placeLossDb(a);
+}
+
+function patternGainDbi(a: AntennaState, fMHz: number, azDeg: number, elDeg: number): number {
   const spec = SPECS[a.kind];
   const d = dirVec(azDeg, elDeg);
   if (isDirectional(a)) {

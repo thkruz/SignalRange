@@ -303,10 +303,18 @@ export function sdrOnLaptop(m: HamStationManager, laptopId: string): string | nu
 /** Every SDR whose USB is in this laptop, in plug-in order */
 export function sdrsOnLaptop(m: HamStationManager, laptopId: string): string[] {
   const out: string[] = [];
-  for (const c of m.connections()) {
+  const conns = m.connections();
+  for (const c of conns) {
     const ends = [c.a, c.b];
     const lap = ends.find((e) => e.deviceId === laptopId);
-    const other = ends.find((e) => e.deviceId !== laptopId);
+    let other = ends.find((e) => e.deviceId !== laptopId);
+    if (lap && other && m.device(other.deviceId)?.kind === 'usb-cable') {
+      // Through a USB cable: the SDR is whatever its far end is in
+      const cable = other;
+      const farPort = cable.portId === 'a' ? 'b' : 'a';
+      const far = conns.find((x) => [x.a, x.b].some((e) => e.deviceId === cable.deviceId && e.portId === farPort));
+      other = far && [far.a, far.b].find((e) => e.deviceId !== cable.deviceId);
+    }
     if (lap && other && m.device(other.deviceId)?.kind === 'sdr' && !out.includes(other.deviceId)) out.push(other.deviceId);
   }
 

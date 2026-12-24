@@ -51,6 +51,10 @@ export interface SimulatedRtlsdrOptions {
   now?: () => number;
   /** Called when the source fell behind its clock and skipped samples (the computer could not render in time). */
   onStall?: (skippedSamples: number) => void;
+  /** The player's frequency correction, ppm (the error read on a known carrier). Default 0. */
+  ppmCorrection?: number;
+  /** Another radio's front end over the same scene (simulated-hackrf.ts). Default: the RTL-SDR Blog V3. */
+  makeFrontend?: (sampleRateHz: number, centreHz: number, gainDb: number) => RtlSdrFrontend;
   /**
    * Builds the programmes in a worker (sim-programme-builder.ts): the stream never waits for a build, and a station whose
    * programme is not there yet fades in when it arrives. Absent (tests): built in place, the clock moved by the build time.
@@ -78,18 +82,19 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
   readonly cost = { blocks: 0, sceneMs: 0, frontendMs: 0, lastSceneMs: 0, lastFrontendMs: 0 };
   /** Rail bytes (0 or 255) in the last block, from the front end. */
   lastRailBytes = 0;
-  private readonly frontend_: RtlSdrFrontend;
-  private readonly scene_: SceneRenderer;
+  protected frontend_: RtlSdrFrontend;
+  private ppm_: number;
+  protected readonly scene_: SceneRenderer;
   private readonly blockSamples_: number;
-  private readonly rate_: number;
+  protected readonly rate_: number;
   private readonly now_: () => number;
-  private centre_: number;
+  protected centre_: number;
   private gain_: number | 'auto';
   private next_ = 0;
-  private running_ = false;
+  protected running_ = false;
   private disposed_ = false;
   private timer_: ReturnType<typeof setTimeout> | null = null;
-  private pending_: StreamEvent[] = [];
+  protected pending_: StreamEvent[] = [];
   private resolveDone_: () => void = () => undefined;
   private readonly done_: Promise<void>;
   private sceneBuf_: Float32Array;
@@ -100,15 +105,18 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     this.centre_ = opts_.centerFrequencyHz;
     this.gain_ = opts_.tunerGainDb ?? 'auto';
     this.now_ = opts_.now ?? (() => performance.now());
-    this.frontend_ = new RtlSdrFrontend({
-      profile: RTLSDR_BLOG_V3,
-      sampleRateHz: this.rate_,
-      centreHz: this.centre_,
-      gainDb: this.gainDb_(),
-      seed: opts_.seed,
-      clip: opts_.clip ?? 'broadband',
-      reference: { kind: 'dbm', fullScaleDbm: SCENE_FULL_SCALE_DBM },
-    });
+    this.ppm_ = opts_.ppmCorrection ?? 0;
+    this.frontend_ =
+      opts_.makeFrontend?.(this.rate_, this.centre_, this.gainDb_()) ??
+      new RtlSdrFrontend({
+        profile: RTLSDR_BLOG_V3,
+        sampleRateHz: this.rate_,
+        centreHz: this.centre_,
+        gainDb: this.gainDb_(),
+        seed: opts_.seed,
+        clip: opts_.clip ?? 'broadband',
+        reference: { kind: 'dbm', fullScaleDbm: SCENE_FULL_SCALE_DBM },
+      });
     this.scene_ = new SceneRenderer(opts_.scene, opts_.tracks, opts_.seed, {
       ambient: opts_.ambient !== false,
       session: opts_.sessionStart ?? 0,
@@ -192,7 +200,8 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     const buf = this.sceneBuf_;
     buf.fill(0);
     const t0 = this.now_();
-    this.scene_.render(buf, n, this.next_, this.centre_, this.rate_);
+    // A correction of c ppm moves the local oscillator up by that much, so every signal reads c ppm lower
+    this.scene_.render(buf, n, this.next_, this.centre_ * (1 + this.ppm_ * 1e-6), this.rate_);
     const t1 = this.now_();
     const bytes = this.frontend_.process(buf);
     const t2 = this.now_();
@@ -314,6 +323,10 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       this.pending_.push({ kind: 'retune', centerFrequencyHz });
     }
     await Promise.resolve();
+  }
+
+  setPpmCorrection(ppm: number): void {
+    this.ppm_ = Number.isFinite(ppm) ? ppm : 0;
   }
 
   async setSampleRate(): Promise<void> {

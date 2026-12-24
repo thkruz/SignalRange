@@ -204,6 +204,8 @@ export function buildEngineControls(
     say: (msg: string, kind: 'info' | 'warning') => void;
     /** Starts the simulated RTL-SDR Blog V3 (scenarios that offer it); omitted = no such button. */
     simulated?: () => void;
+    /** What that button calls it (default the dongle) */
+    simulatedName?: string;
     /** Offer a real radio on USB. Omitted = never: no button is built and nothing asks for a USB device. */
     realRadio?: boolean;
     /** The receiver of a mission: no test signal, extra stations or second gain control. Omitted = shown. */
@@ -220,7 +222,7 @@ export function buildEngineControls(
     () => void engine.startRadio({ centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()),
     'ham-sdr-tool'
   );
-  const simButton = button('ham-engine-sim', 'Simulated RTL-SDR Blog V3', () => o.simulated?.(), 'ham-sdr-tool');
+  const simButton = button('ham-engine-sim', o.simulatedName ?? 'Simulated RTL-SDR Blog V3', () => o.simulated?.(), 'ham-sdr-tool');
   const test = button('ham-engine-test', 'Wideband test signal', () => void engine.start('test-signal', { centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()), 'ham-sdr-tool');
   const stop = button('ham-engine-stop', 'Stop wideband receiver', () => engine.stop(), 'ham-sdr-tool');
   // What is on the air: the radio's own signal and one simulated station, each switched alone while the receiver runs

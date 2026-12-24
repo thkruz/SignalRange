@@ -14,7 +14,9 @@ const DOOR: Vec3 = [-3.96, 1.75, 1];
 const HANGS_AT: Partial<Record<string, Vec3>> = {
   window: [-7.32, 1.75, 1.72],
   racks: [1.6, 1.75, 0.6],
-  'racks-2': [2.27, 1.75, 0.6],
+  // Rack 2 stands behind rack 1 from most places, so its tag hangs higher
+  'racks-2': [2.27, 1.8, 0.6],
+  amplifiers: [2.62, 0.72, 0.5],
   'racks-rear': [2.9, 0.6, 0.9],
   'racks-2-rear': [2.9, 0.9, 0.9],
   bench: [-1.7, 1.45, -1.25],
@@ -28,7 +30,17 @@ const isRear = (id: string): boolean => id.endsWith('-rear');
 
 /** What can be clicked from a spot: the other spots of the room, the computer, and the door */
 export function tagsFrom(here: Pick<Spot, 'id' | 'room'>): Tag[] {
-  const near = SPOTS.filter(({ id, room }) => room === here.room && id !== here.id && id !== SEAT && id !== HOME && id !== 'equipment');
+  // The bench is behind the racks from the room's own spot, so its tag would hang on rack 1's
+  const near = SPOTS.filter(
+    ({ id, room }) =>
+      room === here.room &&
+      id !== here.id &&
+      id !== SEAT &&
+      id !== HOME &&
+      id !== 'equipment' &&
+      (id !== 'amplifiers' || here.id === 'racks-2') &&
+      (id !== 'bench' || here.id !== 'equipment')
+  );
   const tags: Tag[] = near.map(({ id, name, look }) => ({ to: id, text: name, at: isRear(id) && isRear(here.id) ? look : (HANGS_AT[id] ?? look) }));
   if (here.room === 'operations') tags.push({ to: SEAT, text: 'Sit down', at: [-7.47, 1.3, -2.36], corners: SCREENS });
   tags.push(here.room === 'operations' ? { to: 'equipment', text: 'Equipment room', at: DOOR } : { to: HOME, text: 'Operations room', at: DOOR });

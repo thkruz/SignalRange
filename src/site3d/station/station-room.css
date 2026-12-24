@@ -108,7 +108,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  width: min(96%, 1200px);
+  width: min(96%, 1320px);
   transform: translateX(-50%);
   pointer-events: none;
 }

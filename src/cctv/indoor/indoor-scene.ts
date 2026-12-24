@@ -115,10 +115,19 @@ export class IndoorScene {
   }
 
   private addLamps_(): void {
-    const lamp = (color: string, power: number, distance: number, angle: number, from: readonly [number, number, number], toZ: number, radius: number, intensity: number): void => {
+    const lamp = (
+      color: string,
+      power: number,
+      distance: number,
+      angle: number,
+      from: readonly [number, number, number],
+      to: readonly [number, number],
+      radius: number,
+      intensity: number
+    ): void => {
       const light = new SpotLight(color, power, distance, angle, 1, 1.6);
       light.position.set(...from);
-      light.target.position.set(from[0], 0, toZ);
+      light.target.position.set(from[0], ...to);
       light.castShadow = intensity > 0;
       light.shadow.mapSize.setScalar(2048);
       Object.assign(light.shadow, { radius, bias: -0.0006, normalBias: 0.004, intensity, autoUpdate: false, needsUpdate: true });
@@ -126,11 +135,15 @@ export class IndoorScene {
       this.spots_.push({ light, full: power });
       this.scene_.add(light, light.target);
     };
-    for (const x of [-2.4, 0.2, 2.6]) lamp('#fff4e8', 11, 7, 1.25, [x, 2.68, 0.7], -0.35, 6, 0.75);
-    // The work lights behind the racks. The racks stop them, so they need no shadows
-    for (const x of [0.9, 2.15]) lamp('#fff4e8', 5, 3.4, 1.3, [x, 2.69, -1.18], -0.75, 0, 0);
-    lamp('#ffe2bd', 6, 6, 1.2, [-7.6, 2.68, -0.4], -1.2, 7, 0.7);
-    lamp('#ffe2bd', 6, 6, 1.2, [-5.6, 2.68, -0.2], -1, 7, 0.7);
+    for (const x of [-2.4, 0.2, 2.6]) lamp('#fff4e8', 11, 7, 1.25, [x, 2.68, 0.7], [0, -0.35], 6, 0.75);
+    // Work lamps before and behind the two racks in use, set back and low enough to reach between the posts. Without
+    // shadows, which would cost more than they show
+    for (const x of [1.6, 2.275]) {
+      lamp('#fff4e8', 5, 3.4, 0.9, [x, 1.75, 1.64], [0.65, 0.2], 0, 0);
+      lamp('#fff4e8', 7, 3.4, 1.0, [x, 2.25, -1.64], [0.75, -0.6], 0, 0);
+    }
+    lamp('#ffe2bd', 6, 6, 1.2, [-7.6, 2.68, -0.4], [0, -1.2], 7, 0.7);
+    lamp('#ffe2bd', 6, 6, 1.2, [-5.6, 2.68, -0.2], [0, -1], 7, 0.7);
 
     const { shadow, target } = this.sun_;
     this.sun_.castShadow = true;

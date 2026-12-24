@@ -208,7 +208,9 @@ describe('what the equipment shows', () => {
     const states = liveStates(station, (id) => `SAT ${id}`);
     expect(states.acu).toMatchObject({ isPowered: true, beaconCN: 9.4, lock: 'LOCKED', target: 'SAT 7' });
     expect(states.acu.azimuth).toBeCloseTo(153.2);
-    expect(states['hpa.A']).toEqual({ isHpaEnabled: true, isRadiating: false });
+    expect(states['hpa.A']).toMatchObject({ isHpaEnabled: true, isRadiating: false });
+    // The amplifier of this station has no power, so the air intake shuts
+    expect(states.room).toEqual({ isAirMoving: false });
     expect(states['tx-modem.2']).toMatchObject({ isPowered: true });
     expect(states['hpa.B']).toBeUndefined();
     expect(states['rx-modem.A']).toEqual({

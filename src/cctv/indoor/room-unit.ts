@@ -11,7 +11,10 @@ const MAX_SCREEN_PX = 1600;
 const OVERLAY = new Set(['Print', 'Glass', 'Screen', 'Led', 'Perforated', 'Lamp', 'Daylight', 'WarmLamp', 'SoftLamp', 'Window', 'Mesh']);
 const LAMP: Readonly<Record<string, string>> = { green: '#1dff5a', amber: '#ff9a14', red: '#ff2416', blue: '#3a8bff', white: '#f4f7ff' };
 const CONTROL = /^(Toggle|Rocker|Knob)_(.+)$/u;
-const MOVING = /^(?:Btn|Toggle|Rocker|Knob|Fan)_/u;
+const MOVING = /^(?:Btn|Toggle|Rocker|Knob|Fan|Louver)_/u;
+/** The blades of the air intake are built open. This turn closes them, in four seconds from end to end. */
+const SHUT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), MathUtils.degToRad(-55));
+const LOUVER_SECONDS = 4;
 /** Only the wall between the rooms stops the light of the lamps; the rest would shade what the lamps in the walls light */
 const OPEN_WALLS: Readonly<Record<string, RegExp>> = { room: /^Wall_(?!left)/u, 'ops-room': /^Wall_(?!right)/u };
 /** The pictures are laid out for 10 px per mm. The canvas has fewer pixels, and the pen is scaled. */
@@ -60,6 +63,9 @@ export class RoomUnit extends Group {
   private readonly screens_ = new Map<string, Screen>();
   private readonly controls_: Control[] = [];
   private readonly fans_: Object3D[] = [];
+  private readonly louvers_: { node: Object3D; open: Quaternion; shut: Quaternion }[] = [];
+  /** 0 open to 1 closed */
+  private shut_ = 0;
   private time_ = 0;
   private spin_ = 1;
   private redrawIn_ = 0;
@@ -72,6 +78,7 @@ export class RoomUnit extends Group {
     this.state_ = { ...this.behavior_.defaults };
     this.add(model);
     model.traverse((o) => {
+      if (/^Louver_\d+$/u.test(o.name)) this.louvers_.push({ node: o, open: o.quaternion.clone(), shut: o.quaternion.clone().multiply(SHUT) });
       if (isMesh(o)) this.dress_(o, materials);
       // The loader splits a part with several materials into children x_1, x_2
       if (MOVING.test(o.parent?.name ?? '')) return;
@@ -85,7 +92,7 @@ export class RoomUnit extends Group {
 
   /** Something about it moves or lights up */
   get isLive(): boolean {
-    return this.leds_.size + this.screens_.size + this.controls_.length + this.fans_.length > 0;
+    return this.leds_.size + this.screens_.size + this.controls_.length + this.fans_.length + this.louvers_.length > 0;
   }
 
   private dress_(mesh: Mesh, materials: Materials): void {
@@ -154,11 +161,20 @@ export class RoomUnit extends Group {
     }
     this.spin_ += (Number(isRunning) - this.spin_) * (1 - Math.exp(-dt * 1.5));
     for (const f of this.fans_) f.rotateZ(dt * 31 * this.spin_);
+    this.moveLouvers_(dt);
     this.redrawIn_ -= dt;
     if (!this.isDirty_ && !(this.behavior_.live && this.redrawIn_ <= 0)) return;
     this.isDirty_ = false;
     this.redrawIn_ = 0.2;
     this.drawScreens_(isRunning);
+  }
+
+  private moveLouvers_(dt: number): void {
+    const goal = Number(this.state_.isAirMoving === false);
+    if (this.shut_ === goal) return;
+    const step = dt / LOUVER_SECONDS;
+    this.shut_ += Math.max(-step, Math.min(step, goal - this.shut_));
+    for (const { node, open, shut } of this.louvers_) node.quaternion.copy(open).slerp(shut, this.shut_);
   }
 
   private light_(): void {

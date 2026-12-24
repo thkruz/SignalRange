@@ -65,8 +65,8 @@ export interface PlacedPart {
   isOn: boolean;
   lit?: readonly string[];
   antennaPlace?: AntennaPlace;
-  /** An antenna whose lead is away from it: where it stands */
-  body?: Vec3;
+  /** An antenna whose lead is away from it: the screw it stands on */
+  seat?: Vec3;
 }
 
 /** A connector or a joint that can be clicked */
@@ -288,7 +288,7 @@ export class BenchSpace {
   }
 
   /** The telescopic antenna stands where the simulation says it is */
-  private antennaPose_(part: BenchPartInput, model: PartModel, pin: Point | undefined): Pick<PlacedPart, 'at' | 'yaw' | 'model' | 'body' | 'antennaPlace'> {
+  private antennaPose_(part: BenchPartInput, model: PartModel, pin: Point | undefined): Pick<PlacedPart, 'at' | 'yaw' | 'model' | 'seat' | 'antennaPlace'> {
     const antennaPlace = part.antennaPlace ?? 'bench';
     const { sill, mast } = this.place.antenna;
     if (antennaPlace === 'mast') {
@@ -297,7 +297,7 @@ export class BenchSpace {
       const ports = new Map([...model.ports].map(([id, p]) => [id, { ...p, at: [0, 0, 0] as Vec3 }]));
       const at = add(jack.at, [jack.out[0] * MAST_PIGTAIL, jack.out[1] * MAST_PIGTAIL, jack.out[2] * MAST_PIGTAIL]);
 
-      return { at, yaw: bearing(jack.out), model: { ...model, size: [0.01, 0.01, 0.01], ports }, body: mast.body, antennaPlace };
+      return { at, yaw: bearing(jack.out), model: { ...model, size: [0.01, 0.01, 0.01], ports }, seat: mast.seat, antennaPlace };
     }
     const [bx, by, bz] = this.benchAntenna_();
     const at: Vec3 = antennaPlace === 'sill' ? sill : pin ? [pin.x, by, pin.y] : [bx, by, bz];

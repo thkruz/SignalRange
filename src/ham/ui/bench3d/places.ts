@@ -18,7 +18,7 @@ export interface BenchPlace {
   antenna: {
     bench: readonly [number, number];
     sill: Vec3;
-    mast: { body: Vec3; mark: Vec3; wall: { part: string; port: string } };
+    mast: { seat: Vec3; mark: Vec3; wall: { part: string; port: string } };
   };
   /** Equipment that is out only in missions that use it */
   spare: readonly string[];
@@ -46,8 +46,8 @@ export interface FurnishedRoom {
 /** Near enough to hit a connector with the pointer, far enough to see every part */
 const CLOSE_TO_BENCH: Spot = { id: 'work', name: 'Work at the bench', room: 'shack', eye: [0.27, 1.3, -0.28], look: [0.27, 0.8, -0.86] };
 
-/** From the yard, looking up at the top of the mast, where the carried antenna can be set */
-const MAST_TOP: Spot = { id: 'mast-top', name: 'Top of the mast', room: 'yard', eye: [0.9, 1.55, -4.6], look: [1.5, 4.55, -6.5] };
+/** From the yard, looking up at the mast: its own antenna on top, and the bracket for the carried one at its side */
+const MAST_TOP: Spot = { id: 'mast-top', name: 'Top of the mast', room: 'yard', eye: [0.9, 1.55, -4.6], look: [1.5, 3.35, -6.4] };
 
 const PLACES = {
   shack: async (): Promise<BenchPlace> => {
@@ -64,7 +64,7 @@ const PLACES = {
       antenna: {
         bench: [-0.5, -0.04],
         sill: [0.5, 1.04, -1.215],
-        mast: { body: [1.5, 4.5, -6.5], mark: [1.45, 0.95, -6.25], wall: { part: 'wall-plate', port: 'Antenna C' } },
+        mast: { seat: [1.5, 2.685, -6.15], mark: [1.45, 0.95, -6.25], wall: { part: 'wall-plate', port: 'Antenna C' } },
       },
       spare: ['sdr-transceiver', 'antenna-tripod'],
       spots: [CLOSE_TO_BENCH, MAST_TOP],

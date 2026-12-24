@@ -133,12 +133,12 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
         this.parts_.delete(id);
       }
     }
-    for (const { id, label, model, at, yaw, lit, body, antennaPlace } of parts) {
+    for (const { id, label, model, at, yaw, lit, seat, antennaPlace } of parts) {
       const key = `${model.model ?? 'box'}|${label}|${antennaPlace ?? ''}`;
       let known = this.parts_.get(id);
       if (known?.model !== key) {
         known?.group.removeFromParent();
-        const group = model.model === ANTENNA_KIT ? this.library_.antenna(body && local(body, at, yaw)) : this.library_.part(id, label, model);
+        const group = model.model === ANTENNA_KIT ? this.library_.antenna(seat && local(seat, at, yaw)) : this.library_.part(id, label, model);
         group.name = id;
         known = { group, model: key };
         this.parts_.set(id, known);

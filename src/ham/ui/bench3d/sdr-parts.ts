@@ -12,6 +12,8 @@ import { KIT, mateOf } from './mates';
 export const ANTENNA_KIT = 'antenna-kit';
 /** Footprint of the tripod; the rods reach out above everything on the bench */
 export const ANTENNA_SIZE: Vec3 = [0.17, 0.135, 0.14];
+/** Holds the telescopic antenna at the side of the mast, whose top has an antenna of its own */
+export const MAST_BRACKET = 'ham-side-bracket';
 /** Where the antenna's own lead ends, in its plug, and where that lead leaves the dipole base */
 export const ANTENNA_PLUG: Vec3 = [0.03, 0.0062, 0.1];
 export const ANTENNA_LEAD: Vec3 = [0.0095, 0.1197, 0];

@@ -52,6 +52,13 @@ export interface PluginDescriptor {
   /** When true the plugin loads regardless of user configuration. */
   alwaysEnabled?: boolean;
 
+  /**
+   * `'mission'`: fetched with the mission code, when the player opens a campaign or a mission. For a plugin that imports
+   * the simulation, the equipment or a mission page: at start it would bring all of that into the first download.
+   * Such a plugin cannot add routes or campaigns. Default `'start'`.
+   */
+  loadWith?: 'start' | 'mission';
+
   /** Ids of plugins that must be enabled for this one to work (dev harness strict list). */
   dependencies?: string[];
 

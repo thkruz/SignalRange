@@ -244,6 +244,46 @@ describe('PluginManager', () => {
     expect(rows.find((p) => p.id === 'BadImport')?.error).toBe('chunk 404');
   });
 
+  it('leaves a mission plugin alone at start and registers it once with the mission code', async () => {
+    const manager = PluginManager.getInstance();
+    const register = vi.fn();
+    const load = vi.fn(async () => ({ Mission: pluginClass('Mission', register) }));
+
+    manager.setManifest([descriptor('Mission', {}, { import: load, loadWith: 'mission' }), descriptor('Start', { Start: pluginClass('Start') })]);
+    await manager.loadAll();
+
+    expect(load).not.toHaveBeenCalled();
+    expect(manager.has('Start')).toBe(true);
+    expect(manager.isMissionReady).toBe(false);
+    expect(manager.list().find((p) => p.id === 'Mission')).toMatchObject({ enabled: true, loaded: false });
+
+    await Promise.all([manager.loadMissionPlugins(), manager.loadMissionPlugins()]);
+
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(manager.isMissionReady).toBe(true);
+  });
+
+  it('refuses the mission when its plugin could not be downloaded, and tries again on the next call', async () => {
+    const manager = PluginManager.getInstance();
+    const load = vi.fn(async () => ({ Mission: pluginClass('Mission') }));
+
+    load.mockRejectedValueOnce(new Error('offline'));
+    manager.setManifest([descriptor('Mission', {}, { import: load, loadWith: 'mission' })]);
+
+    await expect(manager.loadMissionPlugins()).rejects.toThrow('Could not download Mission');
+    expect(manager.isMissionReady).toBe(false);
+
+    await manager.loadMissionPlugins();
+    expect(manager.isMissionReady).toBe(true);
+    expect(manager.list()[0].error).toBeUndefined();
+  });
+
+  it('keeps the built-in plugins with mission code out of the first download', () => {
+    const atStart = PluginManager.getInstance().manifest.filter((d) => d.source === 'builtin' && d.loadWith !== 'mission');
+
+    expect(atStart).toEqual([]);
+  });
+
   it('warns when the class id disagrees with the manifest id but still loads it', async () => {
     const warn = vi.mocked(console.warn);
     const manager = PluginManager.getInstance();

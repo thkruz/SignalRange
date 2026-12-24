@@ -515,7 +515,7 @@ export enum Events {
   STORAGE_ERROR = 'STORAGE_ERROR',
 
   // Plugin events
-  /** Every enabled plugin has registered (or failed); fired once per boot */
+  /** Every plugin that loads at start has registered (or failed); fired once per boot */
   PLUGINS_READY = 'plugins:ready',
 
   // Game loop events

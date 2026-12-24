@@ -37,7 +37,7 @@ interface ResolvedModule {
 type PluginClass = new () => SignalRangePlugin;
 
 /**
- * Loads the manifest at boot.
+ * Loads the manifest: most plugins at boot, those marked `loadWith: 'mission'` with the mission code.
  *
  * Two phases, like keeptrack: every enabled module is fetched in parallel,
  * then plugins are instantiated and registered one at a time in manifest
@@ -51,8 +51,12 @@ export class PluginManager {
   private readonly plugins_ = new Map<string, SignalRangePlugin>();
   private readonly info_ = new Map<string, PluginInfo>();
   private readyPromise_: Promise<void> | null = null;
+  private missionPromise_: Promise<void> | null = null;
+  private isMissionReady_ = false;
   private isReady_ = false;
   private seeded_ = false;
+  /** Enabled plugins that wait for the mission code, in load order */
+  private missionPlugins_: PluginDescriptor[] = [];
 
   private constructor() {}
 
@@ -86,10 +90,15 @@ export class PluginManager {
    * its synchronous route handling in the plugin-free case.
    */
   get isReady(): boolean {
-    return this.isReady_ || (!this.readyPromise_ && !this.hasLoadable_());
+    return this.isReady_ || (!this.readyPromise_ && !this.hasLoadable_('start'));
   }
 
-  /** Resolves once every plugin has registered (starts loading if needed). */
+  /** True when a mission can be built now: the plugins that come with the mission code have registered, or there are none. */
+  get isMissionReady(): boolean {
+    return this.isMissionReady_ || !this.hasLoadable_('mission');
+  }
+
+  /** Resolves once every plugin that loads at start has registered (starts loading if needed). */
   get ready(): Promise<void> {
     return this.loadAll();
   }
@@ -99,6 +108,19 @@ export class PluginManager {
     this.readyPromise_ ??= this.loadAllOnce_();
 
     return this.readyPromise_;
+  }
+
+  /**
+   * Load the plugins that come with the mission code. A failed download rejects, and the next call tries again: a
+   * mission must not start without a part of the game. A plugin that throws in register() is recorded and skipped.
+   */
+  loadMissionPlugins(): Promise<void> {
+    this.missionPromise_ ??= this.loadMissionOnce_().catch((error: unknown) => {
+      this.missionPromise_ = null;
+      throw error;
+    });
+
+    return this.missionPromise_;
   }
 
   list(): PluginInfo[] {
@@ -128,8 +150,12 @@ export class PluginManager {
     return Boolean(descriptor.import) || (__IS_PRIVATE__ && Boolean(descriptor.privateImport));
   }
 
-  private hasLoadable_(): boolean {
-    return this.manifest_.some((d) => PluginManager.isLoadable_(d) && this.isEnabled_(d));
+  private hasLoadable_(loadWith: 'start' | 'mission'): boolean {
+    return this.manifest_.some((d) => PluginManager.loadsWith_(d, loadWith) && PluginManager.isLoadable_(d) && this.isEnabled_(d));
+  }
+
+  private static loadsWith_(descriptor: PluginDescriptor, loadWith: 'start' | 'mission'): boolean {
+    return (descriptor.loadWith ?? 'start') === loadWith;
   }
 
   private isEnabled_(descriptor: PluginDescriptor): boolean {
@@ -182,19 +208,44 @@ export class PluginManager {
       })
       .map(({ d }) => d);
 
-    if (enabled.length === 0) {
-      this.finish_([], []);
+    this.missionPlugins_ = enabled.filter((d) => PluginManager.loadsWith_(d, 'mission'));
 
-      return;
+    const atStart = enabled.filter((d) => PluginManager.loadsWith_(d, 'start'));
+    const { loaded, failed } = await this.registerAll_(atStart, await this.fetchAll_(atStart));
+
+    this.isReady_ = true;
+    EventBus.getInstance().emit(Events.PLUGINS_READY, { loaded, failed });
+  }
+
+  private async loadMissionOnce_(): Promise<void> {
+    // Reads the manifest at once. Not awaited: a start plugin that never settles must not hold a mission
+    void this.loadAll();
+
+    const modules = await this.fetchAll_(this.missionPlugins_);
+    const missing = this.missionPlugins_.filter((_, i) => !modules[i]).map((d) => d.id);
+
+    if (missing.length > 0) {
+      throw new Error(`Could not download ${missing.join(', ')}`);
     }
+    await this.registerAll_(this.missionPlugins_, modules);
+    this.isMissionReady_ = true;
+  }
 
-    // Phase 1: fetch every module in parallel.
-    const resolved = await Promise.all(enabled.map((d) => this.resolveModule_(d)));
+  /** Phase 1: fetch every module in parallel. Null: the download failed. */
+  private fetchAll_(descriptors: PluginDescriptor[]): Promise<(ResolvedModule | null)[]> {
+    return Promise.all(descriptors.map((d) => this.resolveModule_(d)));
+  }
 
-    // Phase 2: instantiate and register in order.
-    const api = this.buildApi_();
+  /** Phase 2: instantiate and register in order. */
+  private async registerAll_(enabled: PluginDescriptor[], resolved: (ResolvedModule | null)[]): Promise<{ loaded: string[]; failed: string[] }> {
     const loaded: string[] = [];
     const failed: string[] = [];
+
+    if (enabled.length === 0) {
+      return { loaded, failed };
+    }
+
+    const api = this.buildApi_();
 
     for (let i = 0; i < enabled.length; i++) {
       const descriptor = enabled[i];
@@ -219,16 +270,11 @@ export class PluginManager {
       }
     }
 
-    this.finish_(loaded, failed);
-  }
-
-  private finish_(loaded: string[], failed: string[]): void {
-    this.isReady_ = true;
-
     if (loaded.length > 0) {
       Logger.info(`[plugins] loaded ${loaded.length}: ${loaded.join(', ')}`);
     }
-    EventBus.getInstance().emit(Events.PLUGINS_READY, { loaded, failed });
+
+    return { loaded, failed };
   }
 
   private async resolveModule_(descriptor: PluginDescriptor): Promise<ResolvedModule | null> {

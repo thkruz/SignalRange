@@ -5,6 +5,7 @@
  * Adding a built-in plugin:
  * Builtin plugins live in src/plugins-builtin/<name>/ and are listed first below.
  * 1. Add a PluginDescriptor here (import, class name, default config).
+ *    `loadWith: 'mission'` if it imports equipment or mission pages (`pnpm run bundle:budget` measures the first download).
  * 2. Optionally add its id to SignalRangePluginsConfiguration for typed access.
  *
  * Private imports are guarded by `__IS_PRIVATE__` (compile-time constant from
@@ -25,9 +26,17 @@ export const builtinPluginManifest: PluginDescriptor[] = [
     import: () => import('@app/plugins-builtin/phased-array/index'),
     className: 'PhasedArrayPlugin',
     defaultConfig: { enabled: true },
+    loadWith: 'mission',
     source: 'builtin',
   },
-  { id: 'TerminalApp', import: () => import('@app/plugins-builtin/terminal-app/index'), className: 'TerminalAppPlugin', defaultConfig: { enabled: true }, source: 'builtin' },
+  {
+    id: 'TerminalApp',
+    import: () => import('@app/plugins-builtin/terminal-app/index'),
+    className: 'TerminalAppPlugin',
+    defaultConfig: { enabled: true },
+    loadWith: 'mission',
+    source: 'builtin',
+  },
   // ── Private edition ────────────────────────────────────────────────────────
   {
     id: 'Authoring',

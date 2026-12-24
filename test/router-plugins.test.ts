@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => {
   });
 
   return {
-    pluginManager: { isReady: false, ready },
+    pluginManager: { isReady: false, ready, isMissionReady: true, loadMissionPlugins: async () => undefined },
     resolveReady: () => resolveReady(),
   };
 });

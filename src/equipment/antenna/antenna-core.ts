@@ -267,7 +267,7 @@ export abstract class AntennaCore extends BaseEquipment {
   private environment_: PathEnvironment = createSiteEnvironment();
   /** Same location as an orbital observer; null until the station attaches */
   protected stationObserver_: OrbitalObserver | null = null;
-  /** Phase 29 D8: the feed has been set to its target's skew once (seedPolarizationFromSlot_) */
+  /** Phase 29 D8: the feed has been set to its target's skew once (seedPolarizationFromSlot_), or a save has set its angle */
   private isPolarizationSeeded_ = false;
 
   /**
@@ -598,6 +598,8 @@ export abstract class AntennaCore extends BaseEquipment {
     if ((data.azimuth !== undefined && data.azimuth !== this.state.azimuth) || (data.elevation !== undefined && data.elevation !== this.state.elevation)) {
       this.pedestal_.placeAt({ azDeg: data.azimuth, elDeg: data.elevation });
     }
+    // A saved feed angle is where the player left it: the start angle from the satellite is for a new game only
+    if (data.polarization !== undefined) this.isPolarizationSeeded_ = true;
     // The control unit is part of the station, not of the save: older saves carry a name the game no longer uses
     this.state = { ...this.state, ...data, acuModel: this.config.acuModel ?? DEFAULT_ACU_MODEL };
     // Saved while the control unit was starting up: start it again, the delay is not in the save

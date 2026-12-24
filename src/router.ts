@@ -454,7 +454,7 @@ export class Router {
         }
         ScenarioSelectionPage.getInstance().show();
         // The player will start a mission next. If this fetch fails, the start of the mission tries again.
-        void Promise.all([loadMissionRuntime(), params?.campaignId && loadCampaign(params.campaignId)]).catch(() => {});
+        void Router.loadMissionCode_(params?.campaignId).catch(() => {});
         break;
       case 'sandbox':
         // Sandbox mode
@@ -508,10 +508,16 @@ export class Router {
     this.navigationOptions_ = {};
   }
 
+  /** Everything a mission needs before it is built. The menu before a campaign is chosen must not ask for any of it. */
+  private static async loadMissionCode_(campaignId?: string): Promise<MissionRuntime> {
+    const [runtime] = await Promise.all([loadMissionRuntime(), PluginManager.getInstance().loadMissionPlugins(), campaignId && loadCampaign(campaignId)]);
+    return runtime;
+  }
+
   /** Run `open` when the mission code and the campaign are here: at once if they are, else behind a loading screen. */
   private whenLoaded_(card: Pick<ScenarioData, 'title' | 'imageUrl' | 'dialogClips'>, campaignId: string | undefined, open: (runtime: MissionRuntime) => void): void {
     const ready = missionRuntime();
-    if (ready && (!campaignId || isCampaignLoaded(campaignId))) {
+    if (ready && PluginManager.getInstance().isMissionReady && (!campaignId || isCampaignLoaded(campaignId))) {
       open(ready);
       return;
     }
@@ -521,8 +527,8 @@ export class Router {
     const screen = this.tleScreen_;
     const load = (): void => {
       screen.setStatus('Downloading the mission…');
-      Promise.all([loadMissionRuntime(), campaignId && loadCampaign(campaignId)]).then(
-        ([runtime]) => {
+      Router.loadMissionCode_(campaignId).then(
+        (runtime) => {
           // The player left this route while the code downloaded
           if (generation !== this.routeGeneration_) return;
           screen.dispose();

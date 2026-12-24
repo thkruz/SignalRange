@@ -7,7 +7,7 @@ import type { CctvSite } from '@app/cctv/cctv-sites';
 import type { IndoorScene } from '@app/cctv/indoor/indoor-scene';
 import { roomsSiteOf, useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
-import { Walk } from '@app/cctv/indoor/walk';
+import { type Aim, Walk } from '@app/cctv/indoor/walk';
 import { needHardware3d, PictureQuality } from '@app/cctv/picture-quality';
 import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
@@ -21,8 +21,10 @@ import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { isAtRack1, placesFrom } from './places';
 import { ROOM_CONTROLS, type RoomControlId, type RoomControls } from './room-controls';
+import { REACH, RoomDot } from './room-dot';
 import { OVER_THE_ROOM, RoomInput } from './room-input';
 import { RoomLog } from './room-log';
+import { type CursorNeed, RoomLook } from './room-look';
 import { nextSeat, type Seat, type SeatEvent } from './seat';
 import './room-windows.css';
 import './station-room.css';
@@ -34,17 +36,17 @@ const LOOK_ACROSS = 1.6;
 const HEAVY_ICE_DB = 3;
 /** A press that moves further than this looks around; a shorter one is a click */
 const CLICK_PX = 6;
-/** Where a click looks for a cable, in pixels: the point itself, then a ring around it */
-const CLICK_REACH = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [5 * Math.cos((i * Math.PI) / 4), 5 * Math.sin((i * Math.PI) / 4)])];
+/** A cable is put down when the player looks this far away from it, radians */
+const LOOK_AWAY = 0.2;
 const FADE_MS = 250;
 const LOAD_LIMIT_MS = 60_000;
 /** Everything the room hides. Hidden things must not take the keyboard. */
 const COMPUTER = '#mission-command-bar-mount, .app-shell-main, #timeline-deck-container, header.header, footer.footer, #kt-embed-host';
 
-const PAPERS: readonly { item: MissionItem; name: string; picture: string }[] = [
-  { item: 'brief', name: 'Mission brief', picture: documentsJpg },
-  { item: 'checklist', name: 'Checklist', picture: clipboardJpg },
-  { item: 'dialog-history', name: 'Messages', picture: radioJpg },
+const PAPERS: readonly { item: MissionItem; name: string; key: string; picture: string }[] = [
+  { item: 'brief', name: 'Mission brief', key: 'B', picture: documentsJpg },
+  { item: 'checklist', name: 'Checklist', key: 'C', picture: clipboardJpg },
+  { item: 'dialog-history', name: 'Messages', key: 'M', picture: radioJpg },
 ];
 
 export interface StationRoomOptions {
@@ -87,6 +89,12 @@ export class StationRoom {
   private flatWalk_: Walk | null = null;
   private readonly hud_: MinimalHud;
   private readonly input_: RoomInput;
+  private readonly look_: RoomLook;
+  private readonly dot_ = new RoomDot();
+  /** Where the player looked before going close to a unit */
+  private viewBefore_: (Aim & { readonly spot: string }) | null = null;
+  /** The cable whose name is up, and how far the player has turned since */
+  private cableRead_: { readonly id: string | undefined; turned: number } | null = null;
   private readonly quality_ = new PictureQuality();
   private readonly eye_ = new PerspectiveCamera();
   private readonly covered_ = new Set<HTMLElement>();
@@ -130,7 +138,7 @@ export class StationRoom {
       <div class="station-room-tags" aria-hidden="true"></div>
       <div class="station-room-dock">
         <div class="station-room-papers">
-          ${PAPERS.map(({ item, name, picture }) => `<button type="button" class="station-room-paper" data-item="${item}"><img src="${picture}" alt="" draggable="false" /><span>${name}</span></button>`).join('')}
+          ${PAPERS.map(({ item, name, key, picture }) => `<button type="button" class="station-room-paper" data-item="${item}" aria-keyshortcuts="${key}"><img src="${picture}" alt="" draggable="false" /><span>${name}</span></button>`).join('')}
         </div>
         <div class="station-room-rows">
           <div class="station-room-bar">
@@ -166,6 +174,7 @@ export class StationRoom {
     `;
     this.el.prepend(this.canvas_);
     this.tagLayer_ = qs('.station-room-tags', this.el);
+    this.tagLayer_.after(this.dot_.el);
     this.note_ = qs('.station-room-note', this.el);
     this.unitList_ = qs('.station-room-close', this.el);
     this.clock_ = qs('.station-room-clock time', this.el);
@@ -211,6 +220,17 @@ export class StationRoom {
       look: (yaw, pitch) => this.rooms_?.walk.look(yaw, pitch),
       sit: () => this.goTo(SEAT),
       pause: onPause,
+      mouseLook: () => this.look_.state,
+    });
+    this.look_ = new RoomLook({
+      el: this.el,
+      isReady: () => this.seat_ === 'standing' && !this.isHeld_ && !!this.rooms_,
+      need: () => this.cursorNeed_,
+      device: () => this.input_.device,
+      pitch: () => this.rooms_?.walk.pitch ?? 0,
+      turn: (yaw, pitch) => this.turnHead_(yaw, pitch),
+      act: () => this.useAimed_(),
+      changed: (isOn) => this.showLook_(isOn),
     });
     document.addEventListener('keydown', this.onKey_);
     host.append(this.el);
@@ -308,8 +328,60 @@ export class StationRoom {
       void this.sitDown();
       return;
     }
-    this.walk_?.go(spot, this.isStill_);
+    this.look_.want();
+    this.walkTo_(spot);
+  }
+
+  /** Close to a unit and back again, the player looks where they looked before */
+  private walkTo_(spot: string): void {
+    const walk = this.walk_;
+    if (!walk) return;
+    const isClose = CLOSE_SPOTS.includes(spot);
+    if (isClose && !CLOSE_SPOTS.includes(walk.spot.id)) this.viewBefore_ = walk.isWalking ? null : { spot: walk.spot.id, yaw: walk.yaw, pitch: walk.pitch };
+    const before = this.viewBefore_?.spot === spot && CLOSE_SPOTS.includes(walk.spot.id) ? this.viewBefore_ : undefined;
+    if (!isClose) this.viewBefore_ = null;
+    this.look_.settle();
+    walk.go(spot, this.isStill_, before);
     this.syncSpot_();
+  }
+
+  /** What the player needs a cursor for */
+  private get cursorNeed_(): CursorNeed | null {
+    const { question } = this.input_;
+    if (document.querySelector(OVER_THE_ROOM)) return { key: 'window', isHard: true };
+    if (CLOSE_SPOTS.includes(this.walk_?.spot.id ?? '')) return { key: 'unit', isHard: true };
+    if (question.isOpen) return { key: 'question', isHard: !question.canFold };
+    if (this.input_.hasPanel) return { key: 'paper', isHard: false };
+    if (this.isListing_) return { key: 'places', isHard: false };
+
+    return document.activeElement === this.cablePick_ ? { key: 'cables', isHard: false } : null;
+  }
+
+  private turnHead_(yaw: number, pitch: number): void {
+    this.rooms_?.walk.look(yaw, pitch);
+    if (!this.cableRead_) return;
+    this.cableRead_.turned += Math.abs(yaw) + Math.abs(pitch);
+    if (this.cableRead_.turned > LOOK_AWAY) this.leaveCable_();
+  }
+
+  private showLook_(isOn: boolean): void {
+    this.el.classList.toggle('is-looking', isOn);
+    if (isOn && this.el.contains(document.activeElement)) this.el.focus({ preventScroll: true });
+    if (this.seat_ === 'standing') this.input_.sync();
+  }
+
+  /** A click with the dot */
+  private useAimed_(): void {
+    const { aimed } = this.dot_;
+    if (this.seat_ !== 'standing' || this.walk_?.isWalking) return;
+    if (aimed && 'tag' in aimed) {
+      if (aimed.tag.control) this.press(aimed.tag.control);
+      else this.goTo(aimed.tag.to);
+      return;
+    }
+    const cable = this.cables_.find(({ id }) => id === aimed?.cable);
+    if (cable) this.tellCableAt_(cable, this.canvas_.clientWidth / 2, this.canvas_.clientHeight / 2);
+    else this.leaveCable_();
   }
 
   /** A button of a unit, pressed in the picture or beside it */
@@ -327,6 +399,7 @@ export class StationRoom {
     document.removeEventListener('keydown', this.onKey_);
     this.uncover_();
     this.hud_.dispose();
+    this.look_.dispose();
     this.input_.dispose();
     this.unload_();
     this.notice_?.remove();
@@ -379,6 +452,7 @@ export class StationRoom {
     this.el.dataset.seat = this.isHeld_ && this.seat_ === 'standing' ? 'arriving' : this.seat_;
     this.el.inert = !isUp || this.isHeld_;
     this.hud_.setActive(isUp && !this.isHeld_);
+    this.look_.sync();
     this.standButton.disabled = this.seat_ !== 'seated';
     this.standButton.textContent = this.seat_ === 'opening' ? 'Standing up' : 'Stand up';
     if (isUp) {
@@ -462,8 +536,10 @@ export class StationRoom {
     });
     canvas.addEventListener('click', ({ offsetX, offsetY }) => {
       if (dragged < CLICK_PX) this.nameCable_(offsetX, offsetY);
+      if (this.look_.canLook) this.look_.press();
     });
     canvas.addEventListener('pointermove', ({ buttons, pointerId, clientX, clientY }) => {
+      if (this.look_.canLook) return;
       if (!(buttons & 1) || pointerId !== hand.id || this.seat_ !== 'standing') return;
       const [across, down] = [clientX - hand.x, clientY - hand.y];
       hand = { id: pointerId, x: clientX, y: clientY };
@@ -488,7 +564,7 @@ export class StationRoom {
     const { clientWidth, clientHeight } = this.canvas_;
     // A thin cable is only a few pixels wide, so a click just beside it counts as well
     let cable: ReturnType<typeof rooms.chooseCable>;
-    for (const [dx, dy] of CLICK_REACH) {
+    for (const [dx, dy] of REACH) {
       cable = rooms.chooseCable(((x + dx) / Math.max(1, clientWidth)) * 2 - 1, 1 - ((y + dy) / Math.max(1, clientHeight)) * 2);
       if (cable) break;
     }
@@ -496,6 +572,11 @@ export class StationRoom {
       this.leaveCable_();
       return;
     }
+    this.tellCableAt_(cable, x, y);
+  }
+
+  private tellCableAt_(cable: { name: string; from: string; to: string }, x: number, y: number): void {
+    const { clientWidth, clientHeight } = this.canvas_;
     this.cablePick_.value = '';
     this.tellCable_(cable);
     this.cableName_.classList.remove('is-listed');
@@ -504,6 +585,8 @@ export class StationRoom {
   }
 
   private tellCable_({ name, from, to }: { name: string; from: string; to: string }): void {
+    this.cableRead_ = { id: this.cables_.find((c) => c.name === name && c.from === from && c.to === to)?.id, turned: 0 };
+    this.dot_.forget();
     const line = (tag: string, text: string): HTMLElement => Object.assign(document.createElement(tag), { textContent: text });
     this.cableName_.replaceChildren(line('strong', name), line('span', from), line('span', to));
     this.cableName_.hidden = false;
@@ -536,6 +619,8 @@ export class StationRoom {
     if (this.cableName_.hidden) return;
     this.cablePick_.value = '';
     this.cableName_.hidden = true;
+    this.cableRead_ = null;
+    this.dot_.forget();
     this.rooms_?.leaveCable();
   }
 
@@ -569,6 +654,9 @@ export class StationRoom {
   };
 
   private step_(by: 1 | -1): void {
+    this.look_.want();
+    this.look_.settle();
+    this.viewBefore_ = null;
     this.walk_?.step(by, this.isStill_);
     this.syncSpot_();
   }
@@ -581,10 +669,7 @@ export class StationRoom {
       this.allButton_.focus({ preventScroll: true });
     } else if (!this.cableName_.hidden) this.leaveCable_();
     else if (spot === HOME) return false;
-    else {
-      this.walk_?.go(CLOSE_SPOTS.includes(spot) ? 'racks' : HOME, this.isStill_);
-      this.syncSpot_();
-    }
+    else this.walkTo_(CLOSE_SPOTS.includes(spot) ? 'racks' : HOME);
 
     return true;
   }
@@ -614,6 +699,8 @@ export class StationRoom {
 
   private draw_(dt: number): void {
     if (!this.scene_) return;
+    this.look_.tick(dt * 1000);
+    this.el.classList.toggle('is-asking', this.look_.state === 'off');
     this.logPlace_();
     this.fit_();
     const { azimuth, elevation, polarization } = this.read_();
@@ -697,7 +784,10 @@ export class StationRoom {
     if (!walk) return;
     const isShown = this.seat_ === 'standing' && !walk.isWalking;
     this.tagLayer_.hidden = !isShown;
-    if (!isShown) return;
+    if (!isShown) {
+      this.dot_.clear({ tags: this.tags_, read: undefined, showCable: this.showCables_ });
+      return;
+    }
     if (this.tagsOf_ !== walk.spot.id) {
       this.tagsOf_ = walk.spot.id;
       this.tags_ = tagsFrom(walk.spot).map((tag) => {
@@ -720,6 +810,22 @@ export class StationRoom {
       this.place_(tag, button);
       button.classList.toggle('is-pointed', !!tag.isQuiet && (tag.control ? tag.control === inHand.control : tag.to === inHand.spot));
     }
+    this.pointDot_();
+  }
+
+  private readonly showCables_ = (...ids: string[]): void => this.rooms_?.showCable?.(...ids);
+
+  private pointDot_(): void {
+    const rooms = this.rooms_;
+    if (!rooms) return;
+    const shared = { tags: this.tags_, read: this.cableRead_?.id, showCable: this.showCables_ };
+    if (!this.look_.isOn) {
+      this.dot_.clear(shared);
+      return;
+    }
+    const { clientWidth: width, clientHeight: height } = this.canvas_;
+    const scene = { ...shared, cables: this.cables_, eye: this.eye_, width, height, isAll: this.look_.isAll };
+    this.dot_.point({ ...scene, cableAt: (x, y) => rooms.cableAt(x, y) }, performance.now());
   }
 
   private place_({ at, corners }: Tag, button: HTMLButtonElement): void {

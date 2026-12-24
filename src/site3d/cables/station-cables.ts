@@ -46,11 +46,17 @@ export class StationCables {
 
   /** Points at the cable the ray meets, unless something of `room` is in front of it. The cable lights up. */
   choose(ray: Raycaster, room: Object3D): CableName | undefined {
-    const met = this.meshes.pick(ray);
-    const id = met && !this.isHidden_(ray, room, met.hit.distance) ? met.cable : undefined;
+    const id = this.at(ray, room);
     this.meshes.highlight(id);
 
     return id === undefined ? undefined : cableName(this.layout, this.catalog_, id);
+  }
+
+  /** The cable the ray meets, unless something of `room` is in front of it */
+  at(ray: Raycaster, room: Object3D): string | undefined {
+    const met = this.meshes.pick(ray);
+
+    return met && !this.isHidden_(ray, room, met.hit.distance) ? met.cable : undefined;
   }
 
   private isHidden_(ray: Raycaster, room: Object3D, distance: number): boolean {

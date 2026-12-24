@@ -7,13 +7,12 @@ vi.mock('../../src/utils/asset-url', () => ({
 import { Character, Emotion } from '../../src/modal/character-enum';
 import { getCharacterInitials, renderCharacterPortrait } from '../../src/modal/character-portrait';
 
-const UNCAST = [Character.ALEKSANDRA_WYSOCKA, Character.MAREK_DOMANSKI, Character.IRENA_MAZUR, Character.TOMASZ_WRONA];
+const NOT_A_PERSON = [Character.NOTICE, Character.SYSTEM];
 
 describe('character portraits', () => {
-  it('never renders the developer placeholder image for uncast speakers', () => {
-    for (const character of UNCAST) {
+  it('draws no picture for a speaker who is not a person', () => {
+    for (const character of NOT_A_PERSON) {
       const markup = renderCharacterPortrait(character, Emotion.HAPPY);
-      expect(markup).not.toContain('placeholder-avatar');
       expect(markup).not.toContain('<img');
       expect(markup).toContain('character-portrait-plate');
     }
@@ -73,7 +72,7 @@ describe('dialog-manager call site', () => {
     expect(src).not.toMatch(/<img\b/u);
   });
 
-  it('uncast plates carry the requested id', () => {
-    expect(renderCharacterPortrait(Character.MAREK_DOMANSKI, Emotion.HAPPY, { id: 'quiz-avatar' })).toContain('id="quiz-avatar"');
+  it('plates without a picture carry the requested id', () => {
+    expect(renderCharacterPortrait(Character.NOTICE, Emotion.HAPPY, { id: 'quiz-avatar' })).toContain('id="quiz-avatar"');
   });
 });

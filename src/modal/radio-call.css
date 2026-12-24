@@ -196,30 +196,31 @@ body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
   overflow-y: auto;
 }
 
-.dialog-overlay--field .dialog-content { display: block; height: auto; }
-
-.dialog-overlay--field .dialog-avatar-container {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  width: auto;
-  max-width: none;
-  padding: 0;
+/* The face fills the left side, so that nobody overlooks who is talking */
+.dialog-overlay--field .dialog-content {
+  display: grid;
+  grid-template-columns: 144px 1fr;
+  grid-template-rows: auto 1fr;
+  column-gap: 20px;
+  align-items: start;
+  height: auto;
 }
 
+.dialog-overlay--field .dialog-avatar-container { display: contents; }
+
 .dialog-overlay--field .dialog-avatar {
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
+  grid-row: 1 / span 2;
+  width: 144px;
+  height: 144px;
   margin: 0;
   border: 1px solid var(--radio-line);
+  border-radius: 4px;
   box-shadow: none;
 }
 
-.dialog-overlay--field .dialog-avatar .character-portrait-plate { font-size: 17px; letter-spacing: 0.02em; }
+.dialog-overlay--field .dialog-avatar .character-portrait-plate { font-size: 44px; letter-spacing: 0.02em; }
 .dialog-overlay--field .dialog-character-info { gap: 0; text-align: left; }
-.dialog-overlay--field .dialog-character-name { color: var(--radio-text); font-size: 18px; letter-spacing: 0; line-height: 1.3; text-shadow: none; }
+.dialog-overlay--field .dialog-character-name { color: var(--radio-text); font-size: 20px; letter-spacing: 0; line-height: 1.3; text-shadow: none; }
 
 .dialog-overlay--field .dialog-character-title {
   color: var(--radio-soft);
@@ -235,10 +236,10 @@ body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
 .dialog-overlay--field .dialog-tts-indicator,
 .dialog-overlay--field .dialog-skip-indicator { display: none !important; }
 
-.dialog-overlay--field .dialog-text-container { width: auto; max-width: none; height: auto; padding: 0; overflow: visible; }
+.dialog-overlay--field .dialog-text-container { grid-column: 2; width: auto; max-width: none; height: auto; padding: 0; overflow: visible; }
 
 .dialog-overlay--field .dialog-text {
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--radio-text);
   font: 400 20px/1.45 Roboto, "Segoe UI", sans-serif;
 }

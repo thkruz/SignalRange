@@ -49,8 +49,6 @@ export enum Emotion {
   FRUSTRATED = 'frustrated',
 }
 
-export const UNCAST_CHARACTER_AVATAR = '/images/placeholder-avatar.png';
-
 export const CharacterAvatars: Record<Character, string> = {
   [Character.CHARLIE_BROOKS]: getAssetUrl('/assets/characters/charlie-brooks.png'),
   [Character.CATHERINE_VEGA]: getAssetUrl('/assets/characters/catherine-vega.png'),
@@ -63,11 +61,10 @@ export const CharacterAvatars: Record<Character, string> = {
   [Character.ANNEKE_VISSER]: getAssetUrl('/assets/characters/anneke-visser.png'),
   [Character.ERIK_HALVORSEN]: getAssetUrl('/assets/characters/erik-halvorsen.png'),
   [Character.PRIYA_SHARMA]: getAssetUrl('/assets/characters/priya-sharma.png'),
-  // TODO(C6-CAST-ASSETS): painted portraits and emotion variants for the C6 cast.
-  [Character.ALEKSANDRA_WYSOCKA]: UNCAST_CHARACTER_AVATAR,
-  [Character.MAREK_DOMANSKI]: UNCAST_CHARACTER_AVATAR,
-  [Character.IRENA_MAZUR]: UNCAST_CHARACTER_AVATAR,
-  [Character.TOMASZ_WRONA]: UNCAST_CHARACTER_AVATAR,
+  [Character.ALEKSANDRA_WYSOCKA]: getAssetUrl('/assets/characters/aleksandra-wysocka.png'),
+  [Character.MAREK_DOMANSKI]: getAssetUrl('/assets/characters/marek-domanski.png'),
+  [Character.IRENA_MAZUR]: getAssetUrl('/assets/characters/irena-mazur.png'),
+  [Character.TOMASZ_WRONA]: getAssetUrl('/assets/characters/tomasz-wrona.png'),
   [Character.SYSTEM]: '',
   [Character.NOTICE]: '',
 };
@@ -135,7 +132,7 @@ export const CharacterCompany: Record<Character, string> = {
 
 export function getCharacterAvatarUrl(character: Character, emotion?: Emotion): string {
   const basePath = CharacterAvatars[character];
-  if (!emotion || emotion === Emotion.NEUTRAL || basePath === UNCAST_CHARACTER_AVATAR) {
+  if (!emotion || emotion === Emotion.NEUTRAL) {
     return basePath;
   }
   // Insert emotion before .png: /assets/characters/charlie-brooks.png -> /assets/characters/charlie-brooks-happy.png

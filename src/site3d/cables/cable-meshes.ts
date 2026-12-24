@@ -25,7 +25,7 @@ export class CableMeshes {
   });
   private ties_: Mesh | undefined;
   private readonly shapes_: HungCables;
-  private lit_: { cable: string; meshes: Group } | undefined;
+  private lit_: { cables: readonly string[]; meshes: Group } | undefined;
 
   /** `materials` are the shared ones of the rooms, by name; `flagText` draws the writing on the paper flags */
   constructor(
@@ -89,8 +89,8 @@ export class CableMeshes {
     if (straps !== undefined) {
       this.drawStraps_(straps);
     }
-    if (this.lit_ && (built.has(this.lit_.cable) || gone.includes(this.lit_.cable))) {
-      this.highlight(this.lit_.cable);
+    if (this.lit_ && this.lit_.cables.some((id) => built.has(id) || gone.includes(id))) {
+      this.highlight(...this.lit_.cables);
     }
 
     return [...built.keys()];
@@ -104,7 +104,7 @@ export class CableMeshes {
     return first?.cable ? { cable: first.cable, hit: first.hit } : undefined;
   }
 
-  highlight(cable: string | undefined): void {
+  highlight(...cables: readonly (string | undefined)[]): void {
     if (this.lit_) {
       this.group.remove(this.lit_.meshes);
       for (const m of this.lit_.meshes.children) {
@@ -112,16 +112,16 @@ export class CableMeshes {
       }
       this.lit_ = undefined;
     }
-    const run = cable === undefined ? undefined : this.drawn_.get(cable);
-    if (!run) {
+    const runs = cables.flatMap((id) => (id === undefined ? [] : (this.drawn_.get(id) ?? [])));
+    if (runs.length === 0) {
       return;
     }
     const meshes = new Group();
-    for (const s of cableShapes(run).values()) {
+    for (const s of runs.flatMap((run) => [...cableShapes(run).values()])) {
       meshes.add(new Mesh(this.smooth_(s.geometry()), this.glow_));
     }
     this.group.add(meshes);
-    this.lit_ = { cable: run.id, meshes };
+    this.lit_ = { cables: runs.map(({ id }) => id), meshes };
   }
 
   dispose(): void {

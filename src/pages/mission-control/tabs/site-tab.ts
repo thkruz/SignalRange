@@ -814,7 +814,7 @@ export class SiteTab extends BaseElement {
 
   protected addEventListeners_(): void {
     const root = qs<HTMLElement>('.site-tab');
-    dragToLook(qs<HTMLElement>('#site-stage'), Site3dStage.getInstance(), () => this.client3d_ !== null && !this.field_?.isLooking);
+    dragToLook(qs<HTMLElement>('#site-stage'), Site3dStage.getInstance(), () => this.client3d_ !== null && !this.field_?.ownsMouse);
     bindParts(root, {
       selector: '.pp-hotspot',
       point: (spot, by) => {

@@ -1,10 +1,5 @@
 import './character-portrait.css';
-import { Character, CharacterAvatars, CharacterNames, Emotion, getCharacterAvatarUrl, UNCAST_CHARACTER_AVATAR } from './character-enum';
-
-/** Uncast characters have no painted portrait yet; their avatar is a developer placeholder image. */
-export function isUncastAvatar(character: Character): boolean {
-  return CharacterAvatars[character] === UNCAST_CHARACTER_AVATAR;
-}
+import { Character, CharacterAvatars, CharacterNames, Emotion, getCharacterAvatarUrl } from './character-enum';
 
 /** Two-letter initials from the display name, ignoring quoted nicknames: "Marek Domański" -> "MD". */
 export function getCharacterInitials(character: Character): string {
@@ -48,13 +43,12 @@ function getNonPersonGlyph(character: Character): string | null {
 /**
  * Portrait markup for a speaker. Cast characters get an <img> that swaps to the
  * in-world initials plate if it fails to load (and back if a later src loads);
- * uncast characters get the plate directly and never request the developer
- * placeholder image. An empty `alt` marks the portrait decorative.
+ * speakers who are not a person get the plate directly. An empty `alt` marks the portrait decorative.
  */
 export function renderCharacterPortrait(character: Character, emotion: Emotion | undefined, options: { id?: string; className?: string; alt?: string } = {}): string {
   const name = escapeAttr(CharacterNames[character]);
   const cls = options.className ? `${escapeAttr(options.className)} ` : '';
-  const uncast = isUncastAvatar(character) || !CharacterAvatars[character];
+  const uncast = !CharacterAvatars[character];
   const glyph = getNonPersonGlyph(character);
   const decorative = options.alt === '';
   const a11y = decorative ? 'aria-hidden="true"' : `role="img" aria-label="${name}"`;
@@ -69,7 +63,7 @@ export function renderCharacterPortrait(character: Character, emotion: Emotion |
   return img + plate;
 }
 
-/** Swap the emotion on a rendered portrait. A missing element or the uncast initials plate is left alone. */
+/** Swap the emotion on a rendered portrait. A missing element or a plate is left alone. */
 export function setPortraitEmotion(el: HTMLElement | null, character: Character, emotion: Emotion): void {
   if (el instanceof HTMLImageElement) el.src = getCharacterAvatarUrl(character, emotion);
 }

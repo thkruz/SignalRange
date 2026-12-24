@@ -7,7 +7,7 @@
 import type { Spot } from '@app/site3d/layout/site-layout';
 import { DOCK_PX, questionBand } from './band';
 import { controlsIn, type Direction, nextIndex } from './focus-move';
-import { type Device, type HintScene, showHints } from './hints';
+import { type Device, type HintScene, type MouseLook, showHints } from './hints';
 import { MovedWindows } from './moved-windows';
 import { currentPad, type PadAction, PadReader, type PadState } from './pad';
 import { RoomQuestion } from './question';
@@ -20,6 +20,9 @@ const PANEL_OF: Readonly<Record<string, string>> = {
   checklist: 'draggable-html-box-checklist',
   'dialog-history': 'draggable-html-box-dialog-history',
 };
+/** The keys of the papers, so that nobody has to free the mouse for them */
+export const PAPER_KEYS: Readonly<Record<string, string>> = { b: 'brief', c: 'checklist', m: 'dialog-history' };
+const TYPING = 'input, textarea, select, [contenteditable]';
 /** The way back to a question that was closed */
 const WAITING = '.pending-quiz-indicator.show button';
 /** A paper that opens later than this after its button was not opened by it */
@@ -45,6 +48,7 @@ export interface RoomPort {
   readonly look: (yaw: number, pitch: number) => void;
   readonly sit: () => void;
   readonly pause?: () => void;
+  readonly mouseLook: () => MouseLook;
 }
 
 const isShown = (el: HTMLElement): boolean => el.isConnected && el.style.display !== 'none';
@@ -110,7 +114,7 @@ export class RoomInput {
     // Its box takes the focus and not an answer, so an Enter that is still held answers nothing
     if (isNew && (this.isFree_() || this.room_.el.contains(document.activeElement))) this.question.box?.focus({ preventScroll: true });
     this.keepFocus_();
-    showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_);
+    showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_, this.room_.mouseLook());
   }
 
   /** Read the gamepad once */
@@ -145,7 +149,7 @@ export class RoomInput {
   private readonly onPointer_ = ({ pointerType }: PointerEvent): void => {
     this.isChoosing_ = false;
     this.use_(pointerType === 'touch' ? 'touch' : 'mouse');
-    if (this.room_.isStanding()) showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_);
+    if (this.room_.isStanding()) showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_, this.room_.mouseLook());
   };
 
   private readonly onFocus_ = ({ target }: FocusEvent): void => {
@@ -163,7 +167,11 @@ export class RoomInput {
     const { target, key } = event;
     const isInQuestion = target instanceof Node && !!this.question.box?.contains(target) && this.question.isShowing;
     const isInRoom = target === document || target === document.body || this.room_.el.contains(target as Node);
-    if (key.toLowerCase() === 'f' && this.canAsk_ && (isInQuestion || isInRoom) && target !== this.room_.cablePick) this.toggleQuestion_();
+    const paper = PAPER_KEYS[key.toLowerCase()];
+    const isTyping = target instanceof Element && !!target.closest(TYPING);
+    if (paper && !isTyping && (isInQuestion || isInRoom || this.panelInHand_())) {
+      if (!event.repeat) this.togglePaper_(paper);
+    } else if (key.toLowerCase() === 'f' && this.canAsk_ && (isInQuestion || isInRoom) && target !== this.room_.cablePick) this.toggleQuestion_();
     else if (!isInQuestion) return;
     else if (key === 'Escape' && this.question.canFold) this.foldAway_();
     else if (ARROWS[key]) this.move_(ARROWS[key], [this.question.box as HTMLElement]);
@@ -172,6 +180,16 @@ export class RoomInput {
     event.stopImmediatePropagation();
     this.sync();
   };
+
+  /** The paper that lies on top goes away; any other one comes out or to the front */
+  private togglePaper_(item: string): void {
+    const panel = this.panels_().find(({ id }) => id === PANEL_OF[item]);
+    if (panel?.contains(document.activeElement)) {
+      panel.querySelector<HTMLElement>('.draggable-box__close-btn')?.click();
+      this.toRoom_();
+    } else if (panel) this.expectPanel(item);
+    else this.room_.el.querySelector<HTMLElement>(`[data-item="${item}"]:not([hidden])`)?.click();
+  }
 
   /** Fold the question, and the player is back in the room */
   private foldAway_(): void {

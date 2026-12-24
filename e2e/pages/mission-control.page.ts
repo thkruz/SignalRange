@@ -74,6 +74,8 @@ export class MissionControlPage extends BasePage {
         (window as unknown as { SR_E2E_FAST_UI: boolean }).SR_E2E_FAST_UI = true;
       });
     }
+    // In the station rooms these specs press the buttons with a cursor; one about mouse look sets the preference itself
+    if (campaignId.startsWith('nats')) await this.page.addInitScript(() => (localStorage.__SR_DISPLAY__ ??= '{"lookAround":"drag"}'));
     await this.page.goto(`/campaigns/${campaignId}/scenarios/${scenarioId}`);
     await this.waitForPageLoad();
   }

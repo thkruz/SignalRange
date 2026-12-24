@@ -67,6 +67,31 @@ describe('StationRoom', () => {
     expect(room.el.dataset.spot).toBe('window');
   });
 
+  it('opens and closes the papers with their keys, but not while the player types', async () => {
+    await room.standUp(true);
+    const button = room.el.querySelector<HTMLButtonElement>('[data-item="brief"]')!;
+    button.hidden = false;
+    const clicked = vi.spyOn(button, 'click').mockImplementation(() => undefined);
+    press('b');
+    expect(clicked).toHaveBeenCalledOnce();
+
+    const paper = document.createElement('div');
+    paper.id = 'draggable-html-box-mission-brief';
+    paper.innerHTML = '<button class="draggable-box__close-btn"></button><input>';
+    document.body.append(paper);
+    const closed = vi.fn();
+    paper.querySelector('button')!.addEventListener('click', closed);
+    const pressIn = (el: HTMLElement): void => {
+      el.focus();
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }));
+    };
+    pressIn(paper.querySelector('input')!);
+    expect(closed).not.toHaveBeenCalled();
+    pressIn(paper.querySelector('button')!);
+    expect(closed).toHaveBeenCalledOnce();
+    paper.remove();
+  });
+
   it('covers the computer, and gives it back as it was', async () => {
     await expect(room.standUp(true)).resolves.toBe(true);
     expect(room.seat).toBe('standing');

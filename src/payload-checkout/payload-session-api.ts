@@ -25,8 +25,25 @@ export interface PayloadSessionOptions {
   station: PayloadStation;
   /** What the camera sees with its cover open: a JPEG. Left out: the test target that comes with the spacecraft. */
   scene?: Uint8Array;
+  /** An earlier shift left the spacecraft awake, with its camera cover closed. Otherwise it starts in SAFE with the cover open. */
+  isAwake?: boolean;
+  /** Takes the picture instead of `scene`, from where the camera is and where it looks. Not asked while the cover is closed. */
+  camera?: (view: PayloadCameraView) => Uint8Array;
   seed: number;
   saved?: SavedPayloadSession;
+}
+
+/** The camera at the moment of a capture. Earth-fixed axes: x to latitude 0, longitude 0 and z to the north pole. */
+export interface PayloadCameraView {
+  utcMs: number;
+  positionKm: readonly [number, number, number];
+  /** Unit vectors: the way the camera looks, and the top of its picture. */
+  look: readonly [number, number, number];
+  up: readonly [number, number, number];
+  /** Across the width of the picture. */
+  fovDeg: number;
+  widthPx: number;
+  heightPx: number;
 }
 
 /** Safe to write as JSON. Only the session module reads what is inside `state`. */
@@ -81,6 +98,8 @@ export interface PayloadView {
   isInContact: boolean;
   isStale: boolean;
   cover: 'OPEN' | 'CLOSED' | 'UNKNOWN' | null;
+  /** The last pointing telemetry, with the time it arrived. A completed command changes `target` at once; `angleDeg` follows as the spacecraft turns. */
+  pointing: { target: 'OFF' | 'SUN' | 'NADIR' | 'UNKNOWN'; angleDeg: number | null; atMs: number } | null;
   /** Seconds to the next rise over the station, or to the next set while it is up. */
   nextPass: { kind: 'rise' | 'set'; inS: number } | null;
   /** Why no command can go now. */

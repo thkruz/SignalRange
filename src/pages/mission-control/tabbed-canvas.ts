@@ -44,14 +44,17 @@ import { HamStationTab } from '@app/pages/mission-control/tabs/ham-station-tab';
 import { LinkBudgetTab } from '@app/pages/mission-control/tabs/link-budget-tab';
 import { MissionOverviewTab } from '@app/pages/mission-control/tabs/mission-overview-tab';
 import { PassScheduleTab } from '@app/pages/mission-control/tabs/pass-schedule-tab';
+import type { PayloadConsole } from '@app/pages/mission-control/tabs/payload-console';
 import { PayloadTab } from '@app/pages/mission-control/tabs/payload-tab';
 import { RxAnalysisTab } from '@app/pages/mission-control/tabs/rx-analysis-tab';
 import { SatelliteDashboardTab } from '@app/pages/mission-control/tabs/satellite-dashboard-tab';
 import { SecurityConsoleTab } from '@app/pages/mission-control/tabs/security-console-tab';
 import { SiteTab } from '@app/pages/mission-control/tabs/site-tab';
+import { SurveyTab } from '@app/pages/mission-control/tabs/survey-tab';
 import { TelemetryTab } from '@app/pages/mission-control/tabs/telemetry-tab';
 import { TxChainTab } from '@app/pages/mission-control/tabs/tx-chain-tab';
 import { TentControl } from '@app/pages/mission-control/tent-control';
+import { PayloadCheckoutManager } from '@app/payload-checkout/payload-checkout-manager';
 import { FieldTabPolicy } from '@app/physical/field-tab-policy';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
@@ -122,7 +125,7 @@ export class TabbedCanvas extends BaseElement {
     | LinkBudgetTab
     | CommandingTab
     | TelemetryTab
-    | PayloadTab
+    | PayloadConsole
     | ContactScheduleTab
     | SecurityConsoleTab
     | SiteTab
@@ -1383,11 +1386,11 @@ export class TabbedCanvas extends BaseElement {
   }
 
   /**
-   * Render Payload tab (River Watch camera checkout)
+   * Render Payload tab (River Watch): the camera checkout, or the river survey
    */
   private renderPayloadTab_(): void {
     const tabKey = 'payload';
-    let payloadTab = this.tabInstances_.get(tabKey) as PayloadTab | undefined;
+    let payloadTab = this.tabInstances_.get(tabKey) as PayloadConsole | undefined;
 
     if (payloadTab && !document.contains(payloadTab.dom)) {
       payloadTab.dispose();
@@ -1395,7 +1398,7 @@ export class TabbedCanvas extends BaseElement {
     }
 
     if (!payloadTab) {
-      payloadTab = new PayloadTab('canvas-content');
+      payloadTab = PayloadCheckoutManager.getInstance().survey ? new SurveyTab('canvas-content') : new PayloadTab('canvas-content');
       this.tabInstances_.set(tabKey, payloadTab);
     }
 

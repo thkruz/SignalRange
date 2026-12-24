@@ -10,6 +10,7 @@ import { QuizManager } from '@app/modal/quiz-manager';
 import { QuizModal } from '@app/modal/quiz-modal';
 import { ObjectivesManager } from '@app/objectives';
 import { checkoutPenalty } from '@app/payload-checkout/checkout-desk';
+import { surveyPenalty } from '@app/payload-checkout/survey-desk';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { campaignEpilogue } from '@app/presentation/campaign-epilogue';
 import { Router } from '@app/router';
@@ -160,7 +161,7 @@ export class ScenarioCompletionHandler {
     const hintPenalties = this.aggregateHintPenalties_(objectives);
 
     // Calculate score
-    const decisionPenalties = this.aggregateDecisionPenalties_(objectives) + checkoutPenalty();
+    const decisionPenalties = this.aggregateDecisionPenalties_(objectives) + checkoutPenalty() + surveyPenalty();
     let score = ScoreCalculator.calculate(objectives, timeRemaining, quizPenalties, timePenalties, hintPenalties, decisionPenalties);
 
     // Frontline only: a scenario with a plant evidence log gets a capped diagnosis effect on the score.

@@ -220,3 +220,87 @@
   background-color: transparent;
   border: 1px solid var(--mc-text-secondary);
 }
+
+/* River survey console */
+
+.payload-tab .pl-angle {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--mc-text-secondary);
+}
+
+.payload-tab .pl-angle output {
+  color: var(--mc-text-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.payload-tab .pl-chart {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.payload-tab .pl-chart svg {
+  display: block;
+  width: 100%;
+}
+
+.payload-tab .pl-chart text {
+  fill: var(--mc-text-secondary);
+  font-size: 11px;
+}
+
+.payload-tab .pl-chart-window {
+  fill: #22c55e;
+  opacity: 0.25;
+}
+
+.payload-tab .pl-chart-grid {
+  stroke: var(--mc-border);
+}
+
+.payload-tab .pl-chart-limit {
+  stroke: #eab308;
+  stroke-dasharray: 5 3;
+}
+
+.payload-tab .pl-chart-now {
+  stroke: var(--mc-text-secondary);
+}
+
+.payload-tab .pl-chart-line {
+  fill: none;
+  stroke: var(--mc-text-primary);
+  stroke-width: 2;
+}
+
+.payload-tab .pl-angles,
+.payload-tab .pl-windows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.payload-tab .pl-angles {
+  min-height: 5rem;
+}
+
+.payload-tab .pl-angles li {
+  display: flex;
+  justify-content: space-between;
+}
+
+.payload-tab .pl-windows .is-over {
+  color: var(--mc-text-secondary);
+}
+
+.payload-tab .pl-request {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0.25rem;
+}

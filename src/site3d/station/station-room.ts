@@ -24,6 +24,8 @@ const LOOK_ACROSS = 1.6;
 const HEAVY_ICE_DB = 3;
 /** A press that moves further than this looks around; a shorter one is a click */
 const CLICK_PX = 6;
+/** Where a click looks for a cable, in pixels: the point itself, then a ring around it */
+const CLICK_REACH = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [5 * Math.cos((i * Math.PI) / 4), 5 * Math.sin((i * Math.PI) / 4)])];
 const FADE_MS = 250;
 const LOAD_LIMIT_MS = 60_000;
 /** Everything the room hides. Hidden things must not take the keyboard. */
@@ -302,7 +304,12 @@ export class StationRoom {
     const rooms = this.rooms_;
     if (!rooms || this.seat_ !== 'standing' || rooms.walk.isWalking) return;
     const { clientWidth, clientHeight } = this.canvas_;
-    const cable = rooms.chooseCable((x / Math.max(1, clientWidth)) * 2 - 1, 1 - (y / Math.max(1, clientHeight)) * 2);
+    // A thin cable is only a few pixels wide, so a click just beside it counts as well
+    let cable: ReturnType<typeof rooms.chooseCable>;
+    for (const [dx, dy] of CLICK_REACH) {
+      cable = rooms.chooseCable(((x + dx) / Math.max(1, clientWidth)) * 2 - 1, 1 - ((y + dy) / Math.max(1, clientHeight)) * 2);
+      if (cable) break;
+    }
     if (!cable) {
       this.leaveCable_();
       return;

@@ -177,7 +177,7 @@ const routes: CableRoute[] = [
     route(`desk-${n}`, { room: 'operations', on, type: 'tray', path: [[-0.44, y, -0.305], [0.44, y, -0.305]], width: 0.09, depth: 0.03, kinds: ['power', 'lan', 'video', 'usb', 'audio'] }),
     // Down behind the desk and over the floor to the workstation beside its left leg
     // Over the front edge and down beside the computer, for the headset
-    route(`desk-${n}-front`, { room: 'operations', on, type: 'pass', path: [[-0.36, y + 0.077, 0.3], [-0.38, y + 0.077, 0.42], [-0.46, 0.3, 0.42], [-0.5, 0.255, 0.62]], width: 0.03, depth: 0.012, kinds: ['usb', 'audio'] }),
+    route(`desk-${n}-front`, { room: 'operations', on, type: 'pass', path: [[-0.36, y + 0.077, 0.3], [-0.38, y + 0.077, 0.42], [-0.46, 0.3, 0.42], [-0.5, 0.255, 0.62]], width: 0.03, depth: 0.012, kinds: ['usb', 'audio'], ports: [`workstation.${n}:USB port 1`] }),
     route(`desk-${n}-floor`, { room: 'operations', on, type: 'floor', path: [[-0.6, y - 0.12, -0.415], [-0.63, 0.04, -0.415], [-0.63, 0.04, 0.16]], width: 0.08, depth: 0.03, kinds: ['power', 'lan', 'video', 'usb', 'audio'], joins: [`desk-${n}-edge-1`] }),
     ...[-0.6, -0.44, -0.2, 0, 0.2, 0.38, 0.62].map((at, i) =>
       route(`desk-${n}-edge-${i + 1}`, { room: 'operations', on, type: 'pass', path: [[at, y - 0.1, -0.415], [at, y + 0.14, -0.415]], width: 0.06, depth: 0.06, kinds: ['power', 'lan', 'video', 'usb', 'audio'], joins: [`desk-${n}`] })),

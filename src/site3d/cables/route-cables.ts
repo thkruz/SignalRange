@@ -789,7 +789,9 @@ class Job {
     return this.graph_.ways.flatMap((way, i): Access[] => {
       // In and out of a rack only by its own routes: the sides are closed
       const home = way.route.on && this.rackOf_(way.route.on);
-      if (!way.route.kinds.includes(link.kind) || (e.rack ? home !== e.rack : home && way.route.type !== 'pass')) {
+      const { ports } = way.route;
+      const isOpen = way.route.kinds.includes(link.kind) && (!ports || ports.includes(link.from) || ports.includes(link.to));
+      if (!isOpen || (e.rack ? home !== e.rack : home && way.route.type !== 'pass')) {
         return [];
       }
       if (way.route.type === 'duct') {

@@ -133,6 +133,8 @@ export interface CableRoute {
   readonly kinds: readonly CableKind[];
   /** Routes a cable can cross to from here, also in another room. Naming it on one side is enough. */
   readonly joins?: readonly string[];
+  /** Only cables with an end on one of these connectors take it. Without this, every cable of its kinds may. */
+  readonly ports?: readonly PortRef[];
 }
 
 export interface OutsideEnd {

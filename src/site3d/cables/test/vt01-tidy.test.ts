@@ -300,4 +300,18 @@ describe.skipIf(!hasArt)('the cables of the two-rack station, measured', { timeo
     expect(tidied.warnings.length).toBeLessThanOrEqual(dragged.warnings.length);
     expect(tidied.warnings).toEqual([]);
   });
+
+  it('keeps a way made for one connector free of other cables', () => {
+    const { station, input } = loadVt01();
+    const users = (s: Station): string[] => {
+      const only = { ...s, cables: s.cables.filter((c) => /^(keyboard|headset|mouse)\.2:/u.test(c.from)) };
+
+      return new CableRouter().route({ ...input(only), choices: undefined }).cables.flatMap((c) => (c.on.includes('desk-2-front') ? [c.id] : []));
+    };
+    const headset = station.cables.filter((c) => c.from.startsWith('headset.2:')).map((c) => c.id);
+    expect(users(station)).toEqual(headset);
+    // Without the rule others take it as well
+    const open = { ...station, routes: station.routes.map(({ ports, ...r }) => r) };
+    expect(users(open).length).toBeGreaterThan(1);
+  });
 });

@@ -149,3 +149,15 @@
 .level-editor-status.is-bad {
   background: #5a1f1c;
 }
+
+.level-editor-box {
+  position: absolute;
+  border: 1px solid #ffc857;
+  background: rgb(255 200 87 / 15%);
+  pointer-events: none;
+}
+
+.level-editor-group button {
+  width: 100%;
+  text-align: left;
+}

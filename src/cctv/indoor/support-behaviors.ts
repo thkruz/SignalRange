@@ -215,9 +215,12 @@ const deskHeight = (inches: string): UnitBehavior =>
 
 const workstation = unit({ defaults: { isPowered: true }, lamps: (s) => (s.isPowered ? { power: 'white', disk: 'white blink' } : {}) });
 const monitor = unit({
-  defaults: { isPowered: true, page: '', board },
+  defaults: { isPowered: true, hasPicture: true, page: '', board },
   lamps: (s) => ({ power: s.isPowered ? 'white' : '' }),
-  draw: (c, w, h, s) => drawDesk(c, w, h, s.page, s.board),
+  draw(c, w, h, s) {
+    if (s.hasPicture) drawDesk(c, w, h, s.page, s.board);
+    else text(c, 'No signal', w / 2, h / 2, h / 12, INK, 'center', 500);
+  },
 });
 const keyboard = unit({ defaults: { isPowered: true }, lamps: () => ({ num: 'green' }) });
 

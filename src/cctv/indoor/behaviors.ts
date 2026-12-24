@@ -327,6 +327,7 @@ const spectrumAnalyzer = unit({
   // `trace` (dBm, left to right) and `marker` are the simulated analyzer's; without them the graticule stays empty
   defaults: {
     isPowered: true,
+    hasSupply: true,
     centerFrequency: 1532e6,
     span: 100e6,
     rbw: 300e3,
@@ -336,7 +337,7 @@ const spectrumAnalyzer = unit({
     marker: null as { at: number; level: number } | null,
   },
   running: (s) => s.isPowered,
-  lamps: (s) => (s.isPowered ? { on: 'green' } : { standby: 'amber' }),
+  lamps: (s) => (s.isPowered ? { on: 'green' } : { standby: s.hasSupply && 'amber' }),
   draw(c, w, h, s) {
     fill(c, 0, 0, w, h, '#050608');
     fill(c, 0, 0, w, 70, '#22272d');

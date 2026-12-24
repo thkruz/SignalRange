@@ -2,7 +2,8 @@
  * @file effects - What a variant takes away from the KLGS devices
  * @description KLGS has inputs for a connection that is open and for a unit without power. A fault becomes one of those
  * inputs here: the layout with the faults is followed back from each unit that is simulated, and what no longer arrives
- * there is lost. KLGS works out the rest. A fault that KLGS has no input for shows in the room alone, and has no entry here.
+ * there is lost. KLGS works out the rest. Lights and screens that go out show in the room alone. `effectOf` is the one
+ * rule for what the level editor offers: a fault without an effect here is not a fault that anyone can choose.
  */
 import type { Clock } from '@klgs/equipment';
 import type { PartKey, PortRef, SiteLayout } from '../layout/site-layout';
@@ -14,6 +15,9 @@ import { applyVariant, type Fault, type FaultVariant } from './variant';
  * Units whose power KLGS can take away. The simulation has one front end and one receive modem case, which are the A units.
  */
 const SIMULATED_POWER = /^(?:gpsdo\.A|hpa\.A|rack-buc\.A|rx-modem\.A|tx-modem\.[1-4]|acu|agc|lnb)$/u;
+
+/** Units whose lights and screens go out where a person sees it. No simulated signal depends on them. */
+const VISIBLE_POWER = /^(?:monitor\..+|wall-display|desk-phone\..+|workstation\..+|spectrum-analyzer|net-switch\..+|router|router-lte|link-encryptor\.A)$/u;
 
 /** Units outside that the simulation has by another name: what they feed, or what they are */
 const FEEDS: readonly (readonly [PartKey, PartKey])[] = [
@@ -66,13 +70,20 @@ const THROUGH: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** Units on a path that give nothing without power. The AGC is not here: KLGS has an input for its power. */
-const ACTIVE = /^(?:gpsdo\.[AB]|ref-switch|if-hybrid|@hub)$/u;
+const ACTIVE = /^(?:gpsdo\.[AB]|ref-switch|if-hybrid|@hub|workstation\..+)$/u;
+
+const PICTURE = /^workstation\.[^:]+:DisplayPort \d$/u;
+/** From a computer to each screen that has a video cable. `input` is the screen itself. */
+const picturePaths = ({ cables }: SiteLayout): SimulatedPath[] =>
+  cables.filter(({ kind }) => kind === 'video').map(({ to }) => ({ input: splitRef(to).part, to: [to], from: PICTURE }));
 
 export interface Effects {
   /** Inputs of the simulation that get nothing any more */
   readonly cut: ReadonlySet<PortRef>;
   /** Units without power */
   readonly dark: ReadonlySet<PartKey>;
+  /** Screens that no picture arrives at */
+  readonly noPicture: ReadonlySet<PartKey>;
 }
 
 /** Whether a signal gets from the start of a path to its end */
@@ -96,9 +107,10 @@ export function effectsIn(layout: SiteLayout, faults: readonly Fault[], withoutP
   const dark = new Set(withoutPower);
   for (const [part, fed] of FEEDS) if (dark.has(part)) dark.add(fed);
   const faulted = applyVariant(layout, { faults });
-  const lost = PATHS.filter((path) => arrives(layout, new Set(), path) && !arrives(faulted, dark, path));
+  const lost = (paths: readonly SimulatedPath[]): Set<string> =>
+    new Set(paths.filter((path) => arrives(layout, new Set(), path) && !arrives(faulted, dark, path)).map(({ input }) => input));
 
-  return { cut: new Set(lost.map(({ input }) => input)), dark };
+  return { cut: lost(PATHS), dark, noPicture: lost(picturePaths(layout)) };
 }
 
 const AT_START: Clock = { runMs: () => 0, nowMs: () => 0 };
@@ -111,30 +123,70 @@ const powerAtStart = (layout: SiteLayout, faults: readonly Fault[]): SitePower |
  */
 export const effectsOf = (layout: SiteLayout, { faults }: Pick<FaultVariant, 'faults'>): Effects => effectsIn(layout, faults, powerAtStart(layout, faults)?.dark ?? new Set());
 
-/** What the simulation shows of these faults, as text to compare */
-function shown(layout: SiteLayout, faults: readonly Fault[]): string {
+interface Shown {
+  /** What the simulation shows, as text to compare */
+  readonly simulated: string;
+  readonly dark: readonly PartKey[];
+  readonly noPicture: readonly PartKey[];
+}
+
+function shown(layout: SiteLayout, faults: readonly Fault[]): Shown {
   const power = powerAtStart(layout, faults);
-  const { cut, dark } = effectsIn(layout, faults, power?.dark ?? new Set());
+  const { cut, dark, noPicture } = effectsIn(layout, faults, power?.dark ?? new Set());
   const { ups, ats } = power?.reading() ?? {};
   const onBattery = [...(ups ?? [])].filter(([, reading]) => reading.isOnBattery).map(([part]) => part);
   const onSecondInput = [...(ats ?? [])].filter(([, input]) => input === 'B').map(([part]) => part);
 
-  return JSON.stringify([[...cut], [...dark].filter((part) => SIMULATED_POWER.test(part)), onBattery, onSecondInput].map((names) => names.sort()));
+  return {
+    simulated: JSON.stringify([[...cut], [...dark].filter((part) => SIMULATED_POWER.test(part)), onBattery, onSecondInput].map((names) => names.sort())),
+    dark: [...dark].filter((part) => VISIBLE_POWER.test(part)).sort(),
+    // A screen without power shows nothing at all, whatever arrives at it
+    noPicture: [...noPicture].filter((part) => !dark.has(part)).sort(),
+  };
+}
+
+export type FaultEffect =
+  | { readonly kind: 'simulated' }
+  /** Lights and screens only: units that go dark, and screens that lose their picture */
+  | { readonly kind: 'visible'; readonly dark: readonly PartKey[]; readonly noPicture: readonly PartKey[] }
+  | { readonly kind: 'other-cord' };
+
+function changeBy(layout: SiteLayout, fault: Fault, others: readonly Fault[]): FaultEffect | undefined {
+  const [before, after] = [shown(layout, others), shown(layout, [...others, fault])];
+  if (before.simulated !== after.simulated) return { kind: 'simulated' };
+  const dark = after.dark.filter((part) => !before.dark.includes(part));
+  const noPicture = after.noPicture.filter((part) => !before.noPicture.includes(part));
+
+  return dark.length + noPicture.length > 0 ? { kind: 'visible', dark, noPicture } : undefined;
 }
 
 /**
- * Whether the simulation shows this fault too, or only the room does
+ * What a fault does, or undefined where nothing in the simulation or in the rooms changes
  * @param others The other faults of the variant: a unit with two cords goes dark only when both are dead
  */
-export const isSimulated = (layout: SiteLayout, fault: Fault, others: readonly Fault[] = []): boolean =>
-  shown(layout, [fault]) !== shown(layout, []) || (others.length > 0 && shown(layout, [...others, fault]) !== shown(layout, others));
+export function effectOf(layout: SiteLayout, fault: Fault, others: readonly Fault[] = []): FaultEffect | undefined {
+  const alone = changeBy(layout, fault, []);
+  if (alone?.kind === 'simulated' || others.length === 0) return alone ?? otherCord(layout, fault, others);
 
-/** Whether a dead outlet or a missing power cord takes nothing away, because each unit on it still gets power by its other cord */
-export function isFedByOtherCord(layout: SiteLayout, fault: Fault, others: readonly Fault[] = []): boolean {
+  return changeBy(layout, fault, others) ?? alone ?? otherCord(layout, fault, others);
+}
+
+/**
+ * Where a dead outlet or a missing power cord takes nothing away, because each unit on it still gets power by its other
+ * cord. Only for units that are missed when both cords are dead.
+ */
+function otherCord(layout: SiteLayout, fault: Fault, others: readonly Fault[]): FaultEffect | undefined {
   const cords = layout.cables.filter(({ kind }) => kind === 'power' || kind === 'dc');
   const lost = cords.filter((cord) => (fault.kind === 'dead-outlet' ? cord.from === fault.port : fault.kind === 'missing-cable' && cord.id === fault.cable));
+  if (lost.length === 0) return undefined;
   const dark = powerAtStart(layout, [...others, fault])?.dark;
   const unitOf = (ref: PortRef): PartKey => splitRef(ref).part;
+  const isFed = lost.every(
+    ({ id, to }) =>
+      !dark?.has(unitOf(to)) &&
+      cords.some((other) => other.id !== id && unitOf(other.to) === unitOf(to)) &&
+      changeBy(layout, { kind: 'no-power', part: unitOf(to) }, []) !== undefined
+  );
 
-  return lost.length > 0 && lost.every(({ id, to }) => !dark?.has(unitOf(to)) && cords.some((other) => other.id !== id && unitOf(other.to) === unitOf(to)));
+  return isFed ? { kind: 'other-cord' } : undefined;
 }

@@ -23,11 +23,14 @@ export interface FaultState extends Effects {
 }
 
 let active_: FaultState | undefined;
+/** Units that were dark or without a picture at some time. The rooms keep the last state, so these also hear when it is over. */
+let touched_ = new Set<PartKey>();
 
 const at = (station: string | null | undefined): FaultState | undefined => (active_ && active_.station === station ? active_ : undefined);
 
 export const setFaults = (state: FaultState | undefined): void => {
   active_ = state;
+  touched_ = new Set();
 };
 
 /** The rooms of a station with its faults, or undefined where it has none */
@@ -52,13 +55,21 @@ function powerStates({ ups, ats }: PowerReading): Record<string, object> {
   return Object.fromEntries([...batteries, ...[...ats].map(([part, input]) => [part, { input }])]);
 }
 
-/** The states of the units in the rooms: those without power are dark, and a UPS shows its battery */
+/** The states of the units in the rooms: those without power are dark, a screen can have no picture, and a UPS shows its battery */
 export function withDarkUnits<T extends object>(station: string, states: Record<string, T>): Record<string, T> {
   const state = at(station);
   const reading = state?.power?.();
-  if (!state || (!reading && state.dark.size === 0)) return states;
+  if (!state) return states;
+  for (const part of [...state.dark, ...state.noPicture]) touched_.add(part);
+  if (!reading && touched_.size === 0) return states;
   const shown = Object.entries(reading ? powerStates(reading) : {}).map(([part, power]) => [part, { ...states[part], ...power }]);
   const lit: Record<string, T> = { ...states, ...Object.fromEntries(shown) };
 
-  return { ...lit, ...Object.fromEntries([...state.dark].map((part) => [part, { ...lit[part], isPowered: false }])) };
+  const looks = [...touched_].map((part) => {
+    const hasSupply = !state.dark.has(part);
+
+    return [part, { isPowered: true, ...lit[part], hasSupply, hasPicture: !state.noPicture.has(part), ...(!hasSupply && { isPowered: false }) }];
+  });
+
+  return { ...lit, ...Object.fromEntries(looks) };
 }

@@ -34,7 +34,7 @@ describe('the panel', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('makes a variant with the three kinds of fault, and says which only the room shows', () => {
+  it('makes a variant with the three kinds of fault, and says what each one does', () => {
     const before = JSON.stringify(layout);
     expect(panel.variantFor('VT-01')).toBeUndefined();
     press('New variant');
@@ -53,7 +53,11 @@ describe('the panel', () => {
       { kind: 'no-power', part: 'net-switch.A' },
     ]);
     expect(panel.trouble()).toBeUndefined();
-    expect([...root.querySelectorAll('li small')].map((s) => s.textContent)).toEqual(['Room and simulation', 'Room and simulation', 'Room only: no simulated effect yet']);
+    expect([...root.querySelectorAll('li small')].map((s) => s.textContent)).toEqual([
+      'Room and simulation',
+      'Room and simulation',
+      expect.stringMatching(/^.+ \(net-switch\.A\) is dark\.$/u),
+    ]);
     expect(root.querySelector('h2')?.textContent).toBe('Deliberate faults (3)');
     expect(JSON.stringify(layout)).toBe(before);
   });
@@ -94,6 +98,45 @@ describe('the panel', () => {
     expect(root.textContent).toContain('Wrong port');
     press('Save variant');
     await vi.waitFor(() => expect(said.at(-1)).toContain('not saved: this server cannot save (404)'));
+  });
+
+  it.each<[string, Partial<Record<'part' | 'cable', string>>]>([
+    ['a ground cable', { cable: layout.cables.find((c) => c.kind === 'ground')?.id }],
+    ['a network cable', { cable: layout.cables.find((c) => c.kind === 'lan')?.id }],
+    ['a chair', { part: 'office-chair.1' }],
+    ['the second clock', { part: 'gpsdo.B' }],
+    ['a power strip outlet of the redundancy controller', { cable: layout.cables.find((c) => c.to === 'redundancy-controller:AC in 1')?.id }],
+  ])('offers no fault for %s', (_, chosen) => {
+    press('New variant');
+    [part, cable] = [chosen.part, chosen.cable];
+    draw();
+    expect(root.textContent).toContain('There is no fault to add here.');
+    expect(root.querySelectorAll('select')).toHaveLength(0);
+  });
+
+  it('opens an old variant with a fault that is no longer offered, removes it, and saves either way', async () => {
+    const ground = layout.cables.find((c) => c.kind === 'ground')?.id ?? '';
+    const old = {
+      version: 1,
+      name: 'Old one',
+      station: 'VT-01',
+      faults: [
+        { kind: 'missing-cable', cable: ground },
+        { kind: 'missing-cable', cable: 'link-48' },
+      ],
+    };
+    vi.stubGlobal('fetch', (_: string, init?: RequestInit) =>
+      Promise.resolve(new Response(JSON.stringify(init?.method === 'POST' ? { file: 'old.json' } : { old }), { headers: { 'Content-Type': 'application/json' } }))
+    );
+    await panel.load();
+    draw();
+    pick('Fault variant to open', 'old');
+    expect([...root.querySelectorAll('li small')].map((s) => s.textContent)).toEqual(['Has no effect in this version', 'Room and simulation']);
+    expect(panel.trouble()).toBeUndefined();
+    press('Save variant');
+    await vi.waitFor(() => expect(said.at(-1)).toContain('Saved as'));
+    press('Remove fault');
+    expect(panel.variantFor('VT-01')?.faults).toEqual([{ kind: 'missing-cable', cable: 'link-48' }]);
   });
 
   it('makes a file name of a name', () => {

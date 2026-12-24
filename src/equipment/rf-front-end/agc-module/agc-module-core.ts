@@ -56,8 +56,10 @@ export abstract class AGCModuleCore extends RFFrontEndModule<AGCState> {
   }
 }
 
-function alarmText(condition: AgcCondition): string {
+export function alarmText(condition: AgcCondition): string {
   switch (condition.code) {
+    case 'agc.no-supply':
+      return 'AGC has no power';
     // Keep the "AGC on noise only" prefix: specs and quizzes match on it.
     case 'agc.noise-only':
       return 'AGC on noise only - passband power is noise, no traffic carrier';

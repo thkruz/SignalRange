@@ -243,7 +243,7 @@ export class ACUControlTab extends BaseElement {
               <!-- Program Track: Satellite Selection + Step-Track Optimization -->
               <div id="${p}program-track-section" class="tracking-section" style="display: none;">
                 <div class="mb-3">
-                  <label class="form-label">Current Target</label>
+                  <label class="form-label" for="${p}current-target-display">Current Target</label>
                   <input type="text" id="${p}current-target-display" class="form-control font-monospace" value="No Target" readonly style="cursor: default;">
                 </div>
                 <div class="mb-3">
@@ -277,7 +277,7 @@ export class ACUControlTab extends BaseElement {
                   <!-- Beacon Controls (shown when step-track enabled) -->
                   <div id="${p}beacon-controls" style="display: none;">
                     <div class="mb-2">
-                      <label class="form-label small mb-1">Beacon Frequency (RF)</label>
+                      <label class="form-label small mb-1" for="${p}beacon-freq">Beacon Frequency (RF)</label>
                       <div class="input-group input-group-sm">
                         <input type="number" class="form-control font-monospace" id="${p}beacon-freq"
                                value="3948" step="0.1" min="1000" max="50000">
@@ -286,7 +286,7 @@ export class ACUControlTab extends BaseElement {
                       <div class="form-text small font-monospace" id="${p}beacon-if" title="Where the beacon lands at the LNB output: |LNB LO - RF| (what the spectrum analyzer tunes to)">IF: -- MHz</div>
                     </div>
                     <div class="mb-2">
-                      <label class="form-label small mb-1">Search Bandwidth</label>
+                      <label class="form-label small mb-1" for="${p}beacon-search-bw">Search Bandwidth</label>
                       <div class="input-group input-group-sm">
                         <input type="number" class="form-control font-monospace" id="${p}beacon-search-bw"
                                value="500" step="50" min="100" max="2000">

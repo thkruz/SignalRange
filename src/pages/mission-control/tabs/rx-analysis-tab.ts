@@ -101,14 +101,14 @@ export class RxAnalysisTab extends BaseElement {
               <!-- Frequency Row -->
               <div class="row g-2 mb-2">
                 <div class="col-6">
-                  <label class="form-label text-muted small text-uppercase">Center Frequency</label>
+                  <label class="form-label text-muted small text-uppercase" for="sa-center-freq">Center Frequency</label>
                   <div class="input-group input-group-sm">
                     <input type="number" id="sa-center-freq" class="form-control" step="0.001">
                     <span class="input-group-text">MHz</span>
                   </div>
                 </div>
                 <div class="col-6">
-                  <label class="form-label text-muted small text-uppercase">Span</label>
+                  <label class="form-label text-muted small text-uppercase" for="sa-span">Span</label>
                   <div class="input-group input-group-sm">
                     <input type="number" id="sa-span" class="form-control" step="0.001">
                     <span class="input-group-text">MHz</span>
@@ -119,14 +119,14 @@ export class RxAnalysisTab extends BaseElement {
               <!-- Amplitude Row (always visible) -->
               <div class="row g-2 mb-2">
                 <div class="col-6">
-                  <label class="form-label text-muted small text-uppercase">Min Amp</label>
+                  <label class="form-label text-muted small text-uppercase" for="sa-min-amp">Min Amp</label>
                   <div class="input-group input-group-sm">
                     <input type="number" id="sa-min-amp" class="form-control" step="1">
                     <span class="input-group-text">dBm</span>
                   </div>
                 </div>
                 <div class="col-6">
-                  <label class="form-label text-muted small text-uppercase">Max Amp</label>
+                  <label class="form-label text-muted small text-uppercase" for="sa-max-amp">Max Amp</label>
                   <div class="input-group input-group-sm">
                     <input type="number" id="sa-max-amp" class="form-control" step="1">
                     <span class="input-group-text">dBm</span>
@@ -137,7 +137,7 @@ export class RxAnalysisTab extends BaseElement {
               <!-- RBW Row (always visible) -->
               <div class="row g-2 mb-2">
                 <div class="col-6">
-                  <label class="form-label text-muted small text-uppercase">RBW</label>
+                  <label class="form-label text-muted small text-uppercase" for="sa-rbw">RBW</label>
                   <select id="sa-rbw" class="form-select form-select-sm">
                     <option value="auto">Auto</option>
                     <option value="0.00001">10 Hz</option>
@@ -163,14 +163,14 @@ export class RxAnalysisTab extends BaseElement {
               <div id="sa-engineering-controls" class="sa-engineering-controls mb-2" style="display: none;">
                 <div class="row g-2">
                   <div class="col-4">
-                    <label class="form-label text-muted small text-uppercase">Ref Level</label>
+                    <label class="form-label text-muted small text-uppercase" for="sa-ref-level">Ref Level</label>
                     <div class="input-group input-group-sm">
                       <input type="number" id="sa-ref-level" class="form-control" step="1">
                       <span class="input-group-text">dBm</span>
                     </div>
                   </div>
                   <div class="col-4">
-                    <label class="form-label text-muted small text-uppercase">Scale</label>
+                    <label class="form-label text-muted small text-uppercase" for="sa-scale">Scale</label>
                     <select id="sa-scale" class="form-select form-select-sm">
                       <option value="1">1 dB/div</option>
                       <option value="2">2 dB/div</option>
@@ -180,7 +180,7 @@ export class RxAnalysisTab extends BaseElement {
                     </select>
                   </div>
                   <div class="col-4">
-                    <label class="form-label text-muted small text-uppercase">Refresh</label>
+                    <label class="form-label text-muted small text-uppercase" for="sa-refresh">Refresh</label>
                     <select id="sa-refresh" class="form-select form-select-sm">
                       <option value="1">1 Hz</option>
                       <option value="5">5 Hz</option>
@@ -198,7 +198,7 @@ export class RxAnalysisTab extends BaseElement {
                     </div>
                   </div>
                   <div class="col-4">
-                    <label class="form-label text-muted small text-uppercase">Index</label>
+                    <label class="form-label text-muted small text-uppercase" for="sa-marker-index">Index</label>
                     <input type="number" id="sa-marker-index" class="form-control form-control-sm" min="0">
                   </div>
                   <div class="col-4">
@@ -242,7 +242,7 @@ export class RxAnalysisTab extends BaseElement {
                       <input type="checkbox" id="sa-trace-updating" class="form-check-input" role="switch" checked>
                       <label for="sa-trace-updating" class="form-check-label">Updating</label>
                     </div>
-                    <select id="sa-trace-mode" class="form-select form-select-sm" style="width: auto;">
+                    <select id="sa-trace-mode" aria-label="Trace mode" class="form-select form-select-sm" style="width: auto;">
                       <option value="clearwrite">Clear Write</option>
                       <option value="maxhold">Max Hold</option>
                       <option value="minhold">Min Hold</option>
@@ -272,7 +272,7 @@ export class RxAnalysisTab extends BaseElement {
                     <button id="lnb-lo-dec-fine" class="btn-equip" title="-10 MHz">-10</button>
                   </div>
                   <div class="equip-adjust-display">
-                    <input type="number" id="lnb-lo-frequency" class="equip-adjust-input"
+                    <input type="number" id="lnb-lo-frequency" aria-label="LNB LO frequency in MHz" class="equip-adjust-input"
                            min="5000" max="7000" step="any" value="6080" />
                   </div>
                   <div class="equip-adjust-buttons equip-adjust-increase">
@@ -292,7 +292,7 @@ export class RxAnalysisTab extends BaseElement {
                     <button id="lnb-gain-dec-fine" class="btn-equip" title="-0.1 dB">-.1</button>
                   </div>
                   <div class="equip-adjust-display">
-                    <input type="number" id="lnb-gain" class="equip-adjust-input"
+                    <input type="number" id="lnb-gain" aria-label="LNB gain in dB" class="equip-adjust-input"
                            min="0" max="65" step="0.1" value="0" />
                   </div>
                   <div class="equip-adjust-buttons equip-adjust-increase">
@@ -459,10 +459,10 @@ export class RxAnalysisTab extends BaseElement {
                 <div class="d-flex align-items-center justify-content-between mb-2">
                   <label class="form-label text-muted small text-uppercase mb-0">Tap Point</label>
                   <div class="form-check form-switch">
-                    <input type="checkbox" id="tap-default-enable" class="form-check-input" role="switch" checked />
+                    <input type="checkbox" id="tap-default-enable" aria-label="Tap point on" class="form-check-input" role="switch" checked />
                   </div>
                 </div>
-                <select id="tap-default-select" class="form-select mb-2">
+                <select id="tap-default-select" aria-label="Tap point" class="form-select mb-2">
                   <option value="TX IF">TX IF</option>
                   <option value="RX IF" selected>RX IF</option>
                 </select>

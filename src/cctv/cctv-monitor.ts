@@ -102,12 +102,13 @@ export class CctvMonitor {
     this.el.setAttribute('aria-label', 'Yard camera monitor');
     this.el.innerHTML = html`
       <div class="cctv-glass">
-      <button type="button" class="cctv-screen" aria-label="Look closer at the yard camera">
+      <button type="button" class="cctv-screen">
+        <span class="visually-hidden">Look closer at the yard camera</span>
         <canvas class="cctv-picture"></canvas>
-        <span class="cctv-osd cctv-osd-camera"></span>
-        <span class="cctv-osd cctv-osd-clock"><span class="cctv-osd-date"></span><span class="cctv-osd-time"></span></span>
-        <span class="cctv-osd cctv-osd-pointing"></span>
-        <span class="cctv-message">CONNECTING</span>
+        <span class="cctv-osd cctv-osd-camera" aria-hidden="true"></span>
+        <span class="cctv-osd cctv-osd-clock" aria-hidden="true"><span class="cctv-osd-date"></span><span class="cctv-osd-time"></span></span>
+        <span class="cctv-osd cctv-osd-pointing" aria-hidden="true"></span>
+        <span class="cctv-message" aria-hidden="true">CONNECTING</span>
       </button>
       <p class="cctv-note" role="status"></p>
       <div class="cctv-spots" role="group" aria-label="Where to stand">

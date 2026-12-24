@@ -223,7 +223,7 @@ export class GPSTimingTab extends BaseElement {
                   <span id="gpsdo-holdover-error" class="fw-bold font-monospace">0.00 μs</span>
                 </div>
                 <div class="progress mt-1" style="height: 6px;">
-                  <div id="gpsdo-holdover-progress" class="progress-bar bg-success"
+                  <div id="gpsdo-holdover-progress" aria-label="Holdover error, share of the limit" class="progress-bar bg-success"
                        role="progressbar" style="width: 0%"></div>
                 </div>
                 <div class="d-flex justify-content-between mt-1">

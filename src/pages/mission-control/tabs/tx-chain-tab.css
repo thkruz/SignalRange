@@ -270,7 +270,7 @@
 
 .equip-adjust-unit {
   font-size: 0.75rem;
-  color: var(--mc-text-muted, #6b6b6b);
+  color: var(--mc-text-muted, #9a9a9a);
   margin-left: 0.5rem;
 }
 
@@ -286,31 +286,31 @@
 
 .status-badge-locked {
   background-color: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
+  color: #4ade80;
   border: 1px solid rgba(34, 197, 94, 0.3);
 }
 
 .status-badge-unlocked {
   background-color: rgba(220, 38, 38, 0.15);
-  color: #dc2626;
+  color: #f87171;
   border: 1px solid rgba(220, 38, 38, 0.3);
 }
 
 .status-badge-good {
   background-color: rgba(34, 197, 94, 0.15);
-  color: #22c55e;
+  color: #4ade80;
   border: 1px solid rgba(34, 197, 94, 0.3);
 }
 
 .status-badge-warning {
   background-color: rgba(220, 38, 38, 0.15);
-  color: #dc2626;
+  color: #f87171;
   border: 1px solid rgba(220, 38, 38, 0.3);
 }
 
 .status-badge-off {
   background-color: rgba(64, 64, 64, 0.15);
-  color: #4a4a4a;
+  color: #a3a3a3;
   border: 1px solid rgba(64, 64, 64, 0.3);
 }
 /* HPA station limit and high power trip */

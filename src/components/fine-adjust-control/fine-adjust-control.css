@@ -7,9 +7,13 @@
   margin-bottom: 0.75rem;
 }
 
+/* Only the buttons fade: the value is still a reading */
 .fine-adjust-control.disabled {
-  opacity: 0.5;
   pointer-events: none;
+}
+
+.fine-adjust-control.disabled .btn-fine {
+  opacity: 0.5;
 }
 
 .fine-adjust-label {
@@ -98,7 +102,7 @@
 }
 
 .fine-adjust-value-active {
-  color: var(--mc-accent-red-bright, #ff2827);
+  color: var(--mc-accent-red-text, #ff6b6a);
   text-shadow: 0 0 8px rgba(255, 40, 39, 0.4);
 }
 

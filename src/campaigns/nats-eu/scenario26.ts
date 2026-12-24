@@ -250,7 +250,8 @@ export const natsEuScenario26Data: ScenarioData = {
       id: 'restore-the-baseline',
       nice: ['T1567', 'T1579', 'T1228'],
       title: 'Restore the Baseline',
-      description: 'Set RX modem 1 back to 1414 MHz, using the value on the sheet rather than your memory.',
+      description:
+        'Set RX modem 1 back to 1414 MHz, using the value on the sheet rather than your memory. Someone changed this station through the console, so check the transmitter at the rack: read TX modem 1 on its own display.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['call-the-drift'],
       conditions: [
@@ -258,6 +259,31 @@ export const natsEuScenario26Data: ScenarioData = {
           type: 'rx-modem-frequency-set',
           description: 'RX modem 1 at 1414 MHz',
           params: { frequency: 1414e6, frequencyTolerance: 0.5e6, modemNumber: 1 },
+          mustMaintain: false,
+        },
+        {
+          type: 'unit-read',
+          description: 'TX Modem 1 Read at Rack 1',
+          next: 'Go to Rack 1 and read TX modem 1.',
+          params: { part: 'tx-modem.1' },
+          mustMaintain: false,
+        },
+        {
+          type: 'status-check',
+          description: 'Transmitter Compared',
+          params: {
+            character: Character.SYSTEM,
+            question: 'What does TX modem 1 show, and does it match the sheet?',
+            options: [
+              '1405 MHz, as on the sheet',
+              '1410 MHz, so it was changed together with the receiver',
+              '1414 MHz, the same as the receiver, as it should be',
+              '1465 MHz, left over from the last SAR-3 contact',
+            ],
+            correctIndex: 0,
+            explanation: 'The sheet says 1,405 MHz and the unit agrees. The console was the way in, so a reading that doesn’t pass through it is worth the walk.',
+            pointPenalty: 5,
+          },
           mustMaintain: false,
         },
       ],

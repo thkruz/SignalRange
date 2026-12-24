@@ -61,7 +61,7 @@ function exactAliases(aliases: readonly (readonly [string, string])[]): Record<s
         // An open pattern (`profiles/*`) is also imported without the .ts
         const stems = ending ? [name.slice(0, -ending.length)] : [name, name.replace(/\.ts$/u, '')];
         for (const stem of stems) {
-          exact[`${from.replace('*', stem)}$`] ??= path.join(root, name);
+          exact[`${from.replaceAll('*', () => stem)}$`] ??= path.join(root, name);
         }
       }
     }

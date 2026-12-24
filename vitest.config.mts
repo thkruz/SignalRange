@@ -98,8 +98,8 @@ export default defineConfig({
   resolve: {
     alias: [
       ...SPACECRAFT_ALIASES.map(([from, to]) => ({
-        find: new RegExp(`^${from.replace('*', '(.+)')}$`, 'u'),
-        replacement: path.resolve(__dirname, to).replaceAll('\\', '/').replace('*', '$1'),
+        find: new RegExp(`^${from.replaceAll('*', '(.+)')}$`, 'u'),
+        replacement: path.resolve(__dirname, to).replaceAll('\\', '/').replaceAll('*', '$1'),
       })),
       { find: '@app', replacement: path.resolve(__dirname, './src') },
       { find: '@rftk/dsp-types', replacement: path.resolve(__dirname, './lib/rftk/packages/dsp-types/src/index.ts') },

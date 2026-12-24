@@ -101,6 +101,20 @@ class Packing {
   }
 }
 
+/** How far a laced cable lies from the middle of its group, mm: hand-laced cables change places along the way, each always at the same one */
+const WANDER = 7;
+/** Sections from one place to the next */
+const SPAN = 5;
+
+function wander(name: string, k: number): number {
+  const at = k / SPAN + chance(name);
+  const n = Math.floor(at);
+  const f = at - n;
+  const [a, b] = [chance(`${name} ${n}`), chance(`${name} ${n + 1}`)];
+
+  return (a + (b - a) * f * f * (3 - 2 * f) - 0.5) * 2 * WANDER;
+}
+
 /** Lets the cables of one section fall to the bottom, or draws each group to its middle, until they only touch */
 function settle(discs: Disc[], way: Way, how: ReadonlyMap<number, { w: number; d: number }> | 'down' | undefined, k: number): void {
   if (!how) {
@@ -110,6 +124,7 @@ function settle(discs: Disc[], way: Way, how: ReadonlyMap<number, { w: number; d
   const isUpright = Math.abs(way.path[1][1] - way.path[0][1]) > 0.9 * dist(way.path[1], way.path[0]);
   const [halfWide, halfHigh] = (isUpright ? [route.depth, route.width] : [route.width, route.depth]).map((v) => v * 500);
   const drift = discs.map((c) => (chance(`${c.id} ${route.id} ${k >> 1}`) - 0.5) * 0.5);
+  const aside = discs.map((c) => ({ w: wander(`${c.id} ${route.id} w`, k), d: wander(`${c.id} ${route.id} d`, k) }));
   // After the first section the cables already lie almost right
   const rounds = k ? ROUNDS / 3 : ROUNDS;
   for (let round = 0; round < rounds; round++) {
@@ -120,8 +135,8 @@ function settle(discs: Disc[], way: Way, how: ReadonlyMap<number, { w: number; d
         c.w += drift[i];
       } else {
         const to = how.get(c.group);
-        c.w += ((to?.w ?? c.w) - c.w) * 0.4 * ease;
-        c.d += ((to?.d ?? c.d) - c.d) * 0.4 * ease;
+        c.w += ((to?.w ?? c.w) + aside[i].w - c.w) * 0.4 * ease;
+        c.d += ((to?.d ?? c.d) + aside[i].d - c.d) * 0.4 * ease;
       }
     }
     for (let pass = 0; pass < 3; pass++) {
@@ -151,6 +166,8 @@ function settle(discs: Disc[], way: Way, how: ReadonlyMap<number, { w: number; d
 
 /** Length that a cable needs to come away from what carries it, mm */
 const LEAVES: Readonly<Record<string, number>> = { lacing: 35, tray: 25, ladder: 25, floor: 20 };
+/** How much sooner some of many network cables come away from the lacing than others, mm */
+const SOONER = 90;
 /** The least length that a cable lies along what carries it, and half of what is held where it only touches, mm */
 const STEADY = 40;
 const TOUCH = 6;
@@ -192,7 +209,7 @@ export class Holders {
         continue;
       }
       const kind = way.route.type;
-      const leave = kind === 'pass' ? 0 : LEAVES[kind] + bend;
+      const leave = kind === 'pass' ? 0 : LEAVES[kind] + bend + (kind === 'lacing' && cable.kind === 'lan' ? SOONER * chance(`${cable.id} ${way.route.id}`) : 0);
       // Too short to lie along it: only its middle touches
       const middle = (use.from + use.to) / 2;
       const isShort = use.to - use.from < leave * 2 + STEADY;

@@ -65,7 +65,10 @@ function fade(far: number): number {
 function nature({ id, kind, radiusM }: RoutedRun): { stiff: number; slack: number } {
   const stiff = radiusM > 0.004 ? 0.5 : kind === 'power' || kind === 'data' ? 0.32 : radiusM < 0.002 ? 0.12 : 0.2;
 
-  return { stiff, slack: 0.008 + (0.012 + 0.035 * (1 - stiff * 1.6)) * chance(id) };
+  // Many network cables of one length lie side by side, where equal ones would look like a comb
+  const more = kind === 'lan' ? 0.09 : 0.012 + 0.035 * (1 - stiff * 1.6);
+
+  return { stiff, slack: 0.008 + more * chance(id) };
 }
 
 /** A smooth line through where the points are, with no more points than its bends need */

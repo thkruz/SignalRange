@@ -44,6 +44,8 @@ export interface CctvVehicle extends CctvPiece {
   nose: number;
   /** Hours of the day (by the sun) when it is here, past midnight if the first is the later; left out, somebody is always on watch */
   shift?: readonly [number, number];
+  /** Parked where it would fill the window of the rooms: the cameras show it, the window does not */
+  isBeforeWindow?: boolean;
 }
 
 /** Plants or stones strewn outside the fence, between `reach` meters from the middle of the yard */
@@ -324,8 +326,8 @@ const MAINE: CctvSite = {
 const GALWAY: CctvSite = {
   assets: 'galway/',
   rooms: 'galway/indoor/',
-  // In the building, turned so that the window looks at the 4-meter dish
-  roomsAt: { east: -10.5, north: 12.2, turn: 0.71 },
+  // Half a meter in front of the building, so that its door frame, wall lamp and gutter stay behind the glass
+  roomsAt: { east: -6.55, north: 10.5, turn: 0 },
   antenna: { band: 'Ku', diameter: 4 },
   latitude: 53.27,
   longitude: -9.05,
@@ -371,8 +373,8 @@ const GALWAY: CctvSite = {
     ],
   },
   vehicles: [
-    { name: 'van', east: -15.3, north: 5.9, turn: 0.03, nose: 1.8, paint: [0.66, 0.67, 0.66] },
-    { name: 'wagon_ie', east: -12.3, north: 6.1, turn: -0.05, nose: 1.4, paint: [0.05, 0.12, 0.26], shift: [7, 19] },
+    { name: 'van', east: -15.3, north: 5.9, turn: 0.03, nose: 1.8, paint: [0.66, 0.67, 0.66], isBeforeWindow: true },
+    { name: 'wagon_ie', east: -12.3, north: 6.1, turn: -0.05, nose: 1.4, paint: [0.05, 0.12, 0.26], shift: [7, 19], isBeforeWindow: true },
   ],
   clutter: [
     { name: 'wheelie_bin', east: -19.8, north: 7.2, turn: 1.5 },

@@ -4,10 +4,10 @@
  * few meshes; the editor cannot, so it draws every part for itself.
  */
 
-import type { Furnished, RoomsFile } from '@app/cctv/indoor/furnish';
+import { type Furnished, UNBAKED } from '@app/cctv/indoor/furnish';
 import { IndoorScene } from '@app/cctv/indoor/indoor-scene';
-import { bakedMaterial, createMaterials, type Materials, printMaterial, type RoomUniforms, roomMaterial, roomUniforms } from '@app/cctv/indoor/materials';
-import { loadPicture } from '@app/cctv/indoor/prepare';
+import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, roomMaterial, roomUniforms } from '@app/cctv/indoor/materials';
+import { RoomFiles } from '@app/cctv/indoor/room-files';
 import { RoomUnit } from '@app/cctv/indoor/room-unit';
 import { WallClock } from '@app/cctv/indoor/wall-clock';
 import { isMesh, loadModel } from '@app/cctv/scene/load-model';
@@ -93,7 +93,7 @@ export class EditorRoom {
     private readonly baked_: ReadonlySet<string>,
     private readonly catalog_: PartsCatalog,
     private readonly choices_: CableChoices,
-    uniforms: RoomUniforms
+    uniforms: BakedUniforms
   ) {
     const flags = createFlagText();
     roomMaterial(flags.material as MeshStandardMaterial, uniforms, true);
@@ -105,9 +105,8 @@ export class EditorRoom {
 
   /** `base` is the folder of the room models of the station */
   static async create(canvas: HTMLCanvasElement, base: string, catalog: PartsCatalog, choices: CableChoices): Promise<EditorRoom> {
-    const response = await fetch(`${base}rooms.json`);
-    if (!response.ok) throw new Error(`The room models are missing (${base}rooms.json: ${response.status}).`);
-    const plan = (await response.json()) as RoomsFile;
+    const files = await RoomFiles.open(base);
+    const { plan } = files;
     const renderer = new WebGLRenderer({ canvas, preserveDrawingBuffer: true });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
@@ -115,11 +114,12 @@ export class EditorRoom {
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.setPixelRatio(1);
     const uniforms = roomUniforms();
-    const materials = await createMaterials(base, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
+    files.useBake(uniforms);
+    const materials = await createMaterials(files.url, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
 
     const model = once(async (id) => {
       const isProp = !plan.models.includes(id);
-      const loaded = await loadModel(`${base}${isProp ? 'props' : 'models'}/${id}.glb`);
+      const loaded = await loadModel(files.url(`${isProp ? 'props' : 'models'}/${id}.glb`));
       if (isProp) {
         loaded.traverse((o) => {
           if (!isMesh(o)) return;
@@ -134,14 +134,10 @@ export class EditorRoom {
     });
     const wardrobe = once(async (id): Promise<Materials> => {
       const own = { ...materials };
-      if (plan.surfaces.includes(`${id}-light`)) {
-        const light = Object.assign(await loadPicture(`${base}surfaces/${id}-light.webp`), { channel: 1, anisotropy: 4 });
-        for (const [name, m] of Object.entries(materials)) {
-          if (!['Lamp', 'Daylight', 'Glass', 'WarmLamp', 'SoftLamp', 'Window'].includes(name))
-            own[name] = bakedMaterial(m, uniforms, light, plan.white[id], m.metalness > 0 || !m.map);
-        }
-      }
-      if (plan.prints.includes(id)) own.Print = printMaterial(await loadPicture(`${base}prints/${id}.webp`), uniforms);
+      const light = await files.light(id);
+      if (light) for (const [name, m] of Object.entries(materials)) if (!UNBAKED.has(name)) own[name] = bakedMaterial(m, uniforms, light, m.metalness > 0 || !m.map);
+      const print = await files.print(id, uniforms);
+      if (print) own.Print = print;
 
       return own;
     });

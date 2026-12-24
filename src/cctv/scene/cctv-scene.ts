@@ -201,6 +201,7 @@ export class CctvScene {
     this.pace_.isHurried = true;
     this.indoor_ = await this.buildRooms_();
     this.isInside_ = true;
+    if (this.yard_?.setWindowView(true)) this.isShadowOld_ = true;
     this.windowPicture_ ??= new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
     this.indoor_.resize(this.size_.x, this.size_.y);
     this.indoor_.setContactShading(this.contact_.enabled);
@@ -215,6 +216,7 @@ export class CctvScene {
   leave(): void {
     if (!this.isInside_) return;
     this.isInside_ = false;
+    if (this.yard_?.setWindowView(false)) this.isShadowOld_ = true;
     if (this.yard_?.annex) this.yard_.annex.pane.visible = true;
     this.light_();
   }

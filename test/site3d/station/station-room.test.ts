@@ -133,6 +133,17 @@ describe('StationRoom', () => {
     await expect(room.standUp()).resolves.toBe(true);
   });
 
+  it('says why there is no room, until the player puts the notice away', async () => {
+    scene.create.mockRejectedValueOnce(new Error('the rooms of GW-01 are missing'));
+    await room.standUp(true);
+    const notice = document.querySelector<HTMLElement>('.station-room-notice')!;
+    expect(notice.getAttribute('role')).toBe('alert');
+    expect(notice.textContent).toContain('the rooms of GW-01 are missing');
+    expect(notice.closest('.station-room, .app-shell-main')).toBeNull();
+    notice.querySelector('button')?.click();
+    expect(document.querySelector('.station-room-notice')).toBeNull();
+  });
+
   it('puts the player back at the computer when the graphics are lost', async () => {
     await room.standUp(true);
     room.el.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost'));

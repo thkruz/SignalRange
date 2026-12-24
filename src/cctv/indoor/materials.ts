@@ -84,10 +84,33 @@ export interface RoomUniforms {
   /** Office lights against their full brightness */
   lamps: IUniform<number>;
 }
-export const roomUniforms = (): RoomUniforms => ({ daylight: { value: new Vector3(1, 1, 1) }, lamps: { value: 1 } });
+/** What the walls and furniture with light pictures need on top */
+export interface BakedUniforms extends RoomUniforms {
+  /** 0 by day, 1 by night: which of the two light pictures counts, where a room has two */
+  night: IUniform<number>;
+  /** The view that hung outside the window for the light pictures: the mean of its picture times its strength */
+  bakedDay: IUniform<Vector3>;
+  bakedNight: IUniform<Vector3>;
+}
+/** Vermont's bake_light.py; rooms.json of another station brings its own */
+const VERMONT_VIEW = [3.43, 3.32, 3.29] as const;
+export const roomUniforms = (): BakedUniforms => ({
+  daylight: { value: new Vector3(1, 1, 1) },
+  lamps: { value: 1 },
+  night: { value: 0 },
+  bakedDay: { value: new Vector3(...VERMONT_VIEW) },
+  bakedNight: { value: new Vector3(...VERMONT_VIEW) },
+});
 
-/** The view that bake_light.py hung outside the window: the mean of its picture times its strength */
-const BAKED_VIEW = 'vec3(3.43,3.32,3.29)';
+/** The light of a room in pictures, square-root coded; `white` is the value of 1 */
+export interface BakedLight {
+  day: Texture;
+  white: number;
+  night?: { map: Texture; white: number };
+  /** The sun of the bake made two small patches, which the real sun replaces */
+  hasSunPatch: boolean;
+}
+
 const FILL = '.36,.345,.32';
 /** Toward the sun of the bake, which made two small patches that the real sun replaces */
 const BAKED_SUN = 'vec3(.656,.583,.479)';
@@ -106,7 +129,7 @@ float wearNoise(vec3 p) {
 
 /** Light from the window at a place in the operations room: the share of the half sphere above the surface that it fills */
 const windowGlsl = (): string => /* glsl */ `
-uniform vec3 daylight; uniform float lamps; varying vec3 vPlace; varying vec3 vFacing;
+uniform vec3 daylight; uniform float lamps; uniform float night; uniform vec3 bakedDay; uniform vec3 bakedNight; varying vec3 vPlace; varying vec3 vFacing;
 vec3 windowEdge(vec3 a, vec3 b) { vec3 n = cross(a, b); float s = length(n); return s < 1e-5 ? vec3(0.) : n / s * atan(s, dot(a, b)); }
 float windowShare(vec3 p, vec3 n) {
   if (p.x > ${num(OPS_ROOM.east)}) return 0.;
@@ -169,29 +192,35 @@ export function roomMaterial(material: MeshStandardMaterial, uniforms: RoomUnifo
  * The same material on the walls and fixtures of a room, whose light is in a picture. The picture holds lamps and one
  * summer's day together. The day's share is known from the window, so it is taken out and today's put in.
  */
-export function bakedMaterial(material: MeshStandardMaterial, uniforms: RoomUniforms, light: Texture, white: number, isWorn: boolean): MeshStandardMaterial {
+export function bakedMaterial(material: MeshStandardMaterial, uniforms: BakedUniforms, { day, white, night, hasSunPatch }: BakedLight, isWorn: boolean): MeshStandardMaterial {
   const m = material.clone();
-  m.lightMap = light;
+  m.lightMap = day;
+  // A property of the material, so that it is thrown away with the others
+  if (night) Object.assign(m, { nightLightMap: night.map });
   m.lightMapIntensity = white * Math.PI;
   patched(
     m,
     uniforms,
     isWorn,
     (s) => {
+      if (night) Object.assign(s.uniforms, { nightLightMap: { value: night.map }, nightWhite: { value: night.white } });
       // Of the lamps in the scene, the picture has all but the sun
       const sunOnly = ShaderChunk.lights_fragment_begin.replace(
         '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )',
         'reflectedLight.directDiffuse = vec3(0.);\n#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'
       );
+      if (night) s.fragmentShader = `uniform sampler2D nightLightMap; uniform float nightWhite;\n${s.fragmentShader}`;
       s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', sunOnly).replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
 vec3 baked = texture2D(lightMap, vLightMapUv).rgb;
 baked *= baked * lightMapIntensity * RECIPROCAL_PI;
+${night ? 'vec3 dark = texture2D(nightLightMap, vLightMapUv).rgb;\nbaked = mix(baked, dark * dark * nightWhite, night);' : ''}
+vec3 bakedView = mix(bakedDay, bakedNight, night);
 float share = windowShare(vPlace, normalize(vFacing));
-if (vPlace.x < ${num(OPS_ROOM.east)}) baked = min(baked, mix(vec3(9.), vec3(.42, .36, .3) + share * ${BAKED_VIEW}, bakedPatch(vPlace)));
+${hasSunPatch ? `if (vPlace.x < ${num(OPS_ROOM.east)}) baked = min(baked, mix(vec3(9.), vec3(.42, .36, .3) + share * bakedView, bakedPatch(vPlace)));` : ''}
 // The picture is not exact, so the lamps always keep a quarter, in their own color
-float day = share * dot(${BAKED_VIEW}, vec3(.333)) / max(dot(baked, vec3(.333)), 1e-4), part = min(day, .75);
+float day = share * dot(bakedView, vec3(.333)) / max(dot(baked, vec3(.333)), 1e-4), part = min(day, .75);
 baked = baked * (1. - part) * lamps + daylight * share * part / max(day, 1e-4);
 // Light that has been round the room too often for the picture to have it: the shade under a desk is dim, not black
 baked += vec3(${FILL}) * lamps / (1. + dot(baked, vec3(3.5)));
@@ -199,7 +228,7 @@ reflectedLight.indirectDiffuse = baked * material.diffuseContribution;
 reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));`
       );
     },
-    `baked ${isWorn}`
+    `baked ${isWorn} ${!!night} ${hasSunPatch}`
   );
 
   return m;
@@ -208,11 +237,18 @@ reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));`
 const picture = async (url: string, anisotropy: number, isFlipped = false): Promise<Texture> => Object.assign(await loadPicture(url, isFlipped), { anisotropy });
 
 /** Loads the textures and makes every material but the baked ones. `painted` names the pictures of walls, floors and table tops. */
-export async function createMaterials(base: string, textures: readonly string[], painted: readonly string[], uniforms: RoomUniforms, anisotropy: number): Promise<Materials> {
+export async function createMaterials(
+  files: string | ((path: string) => string),
+  textures: readonly string[],
+  painted: readonly string[],
+  uniforms: RoomUniforms,
+  anisotropy: number
+): Promise<Materials> {
+  const url = typeof files === 'string' ? (path: string): string => `${files}${path}` : files;
   const maps = Object.fromEntries(
     await Promise.all(
       textures.map(async (name) => {
-        const t = await picture(`${base}textures/${name}.webp`, anisotropy, true);
+        const t = await picture(url(`textures/${name}.webp`), anisotropy, true);
         t.wrapS = t.wrapT = RepeatWrapping;
 
         return [name, t] as const;
@@ -238,15 +274,19 @@ export async function createMaterials(base: string, textures: readonly string[],
   }
   await Promise.all(
     painted
-      .filter((n) => painted.includes(`${n}-rough`))
+      .filter((n) => !/-(?:rough|light|light-night)$/u.test(n))
       .map(async (n) => {
-        const [map, roughnessMap] = await Promise.all([n, `${n}-rough`].map((f) => picture(`${base}surfaces/${f}.webp`, anisotropy)));
+        const [map, roughnessMap] = await Promise.all([n, `${n}-rough`].map(async (f) => (painted.includes(f) ? picture(url(`surfaces/${f}.webp`), anisotropy) : null)));
+        if (!map) return;
         map.colorSpace = SRGBColorSpace;
         const name = n.replace(/(?:^|-)(\w)/gu, (_, c: string) => c.toUpperCase()); // room-floor -> RoomFloor
         const normalMap = maps[n.includes('floor') ? 'plastic_normal' : 'powder_normal'].clone();
         const { width, height } = map.image as ImageBitmap;
         normalMap.repeat.set((width * 2) / 100, (height * 2) / 100); // the pictures have 2 mm pixels
-        library[name] = roomMaterial(new MeshStandardMaterial({ name, map, roughnessMap, roughness: 1, normalMap, normalScale: new Vector2(0.3, 0.3) }), uniforms);
+        library[name] = roomMaterial(
+          new MeshStandardMaterial({ name, map, roughnessMap, roughness: roughnessMap ? 1 : 0.7, normalMap, normalScale: new Vector2(0.3, 0.3) }),
+          uniforms
+        );
       })
   );
   const glowing = (name: string, color: string, emissive: string, emissiveIntensity: number): void => {

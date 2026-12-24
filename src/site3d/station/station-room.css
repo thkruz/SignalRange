@@ -402,3 +402,49 @@ body:has(.station-room.is-close[data-seat='standing']) #quiz-modal .quiz-options
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+/* Why there is no room, printed and laid over whatever the player has in front of them */
+.station-room-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 6rem;
+  z-index: 950;
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 1.25rem 1.5rem;
+  transform: translateX(-50%);
+  border-top: 6px solid #ba160c;
+  background: #f1efe8;
+  color: #1b1c1d;
+  font-size: 1.125rem;
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 60%);
+}
+
+.station-room-notice h2 {
+  margin: 0 0 0.5rem;
+  color: inherit;
+  font-size: 1.375rem;
+}
+
+.station-room-notice p {
+  margin: 0 0 0.75rem;
+}
+
+.station-room-notice .station-room-reason {
+  color: #55575a;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.station-room-notice button {
+  padding: 0.4rem 1.75rem;
+  border: 0;
+  border-radius: 3px;
+  background: #1b1c1d;
+  color: #fff;
+  font-size: 1.125rem;
+}
+
+.station-room-notice button:focus-visible {
+  outline: 3px solid #ba160c;
+  outline-offset: 2px;
+}

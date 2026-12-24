@@ -1,0 +1,58 @@
+import type { RoomsFile } from './furnish';
+import { type BakedLight, type BakedUniforms, printMaterial, type RoomUniforms } from './materials';
+import { loadPicture } from './prepare';
+import { useRoomsOf } from './room-plan';
+
+/** The plan of one station's rooms, and where each of its files is */
+export class RoomFiles {
+  private readonly own_: ReadonlySet<string> | null;
+  private readonly shared_: string;
+
+  constructor(
+    readonly base: string,
+    readonly plan: RoomsFile
+  ) {
+    this.own_ = plan.shared ? new Set(plan.shared.own) : null;
+    this.shared_ = plan.shared ? base.replace(/[^/]+\/indoor\/$/u, plan.shared.from) : base;
+  }
+
+  /** Reads rooms.json, and makes the rooms of this station the ones shown */
+  static async open(base: string): Promise<RoomFiles> {
+    const site = useRoomsOf(base);
+    const response = await fetch(`${base}rooms.json`);
+    // A server that falls back to its front page answers a missing file with 200 and HTML
+    if (!response.ok || !/json/u.test(response.headers.get('content-type') ?? '')) {
+      throw new Error(`the rooms of ${site.station} (${site.name}) are missing: ${base}rooms.json (${response.status})`);
+    }
+    const plan = await (response.json() as Promise<RoomsFile>).catch(() => {
+      throw new Error(`the room plan of ${site.station} (${site.name}) cannot be read: ${base}rooms.json`);
+    });
+
+    return new RoomFiles(base, plan);
+  }
+
+  /** `path` is as in `models/rack.glb`. What the station does not have itself comes from the station it shares with. */
+  readonly url = (path: string): string => `${!this.own_ || this.own_.has(path.replace(/\.\w+$/u, '')) ? this.base : this.shared_}${path}`;
+
+  /** Tells the shaders which view was outside the window when the light was baked */
+  useBake(uniforms: BakedUniforms): void {
+    const { baked } = this.plan;
+    if (!baked) return;
+    uniforms.bakedDay.value.set(...baked.day.view);
+    uniforms.bakedNight.value.set(...baked.night.view);
+  }
+
+  /** The light pictures of a model; null when it has none */
+  async light(id: string): Promise<BakedLight | null> {
+    const { surfaces, white, baked } = this.plan;
+    if (!surfaces.includes(`${id}-light`)) return null;
+    const load = async (name: string): Promise<BakedLight['day']> => Object.assign(await loadPicture(this.url(`surfaces/${name}.webp`)), { channel: 1, anisotropy: 4 });
+    const night = baked && surfaces.includes(`${id}-light-night`) ? { map: await load(`${id}-light-night`), white: baked.night.white[id] } : undefined;
+
+    return { day: await load(`${id}-light`), white: white[id], night, hasSunPatch: !baked };
+  }
+
+  async print(id: string, uniforms: RoomUniforms): Promise<ReturnType<typeof printMaterial> | null> {
+    return this.plan.prints.includes(id) ? printMaterial(await loadPicture(this.url(`prints/${id}.webp`)), uniforms) : null;
+  }
+}

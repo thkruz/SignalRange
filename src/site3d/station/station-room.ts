@@ -80,6 +80,7 @@ export class StationRoom {
   private readonly said_: HTMLElement;
   private readonly controls_: RoomControls | undefined;
   private readonly isNeeded_: boolean;
+  private readonly stationId_: string;
   /** Where the player is when there is no picture */
   private flatWalk_: Walk | null = null;
   private readonly hud_: MinimalHud;
@@ -104,6 +105,8 @@ export class StationRoom {
   /** Which call of standUp is the newest: an older load that ends late changes nothing */
   private attempt_ = 0;
   private focusBefore_: HTMLElement | null = null;
+  /** Why there is no room to stand up in */
+  private notice_: HTMLElement | null = null;
 
   constructor(
     host: HTMLElement,
@@ -114,6 +117,7 @@ export class StationRoom {
     if (site_.rooms) useRoomsOf(site_.rooms);
     this.controls_ = controls;
     this.isNeeded_ = isNeeded;
+    this.stationId_ = stationId;
     this.el = document.createElement('section');
     this.el.className = 'station-room';
     this.el.tabIndex = -1;
@@ -213,6 +217,7 @@ export class StationRoom {
     if (this.seat_ !== 'seated' || this.isDisposed_) return false;
     this.focusBefore_ = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.standUpMs_ = performance.now();
+    this.notice_?.remove();
     const isFirst = !this.scene_;
     const attempt = ++this.attempt_;
     this.move_('stand-up');
@@ -220,8 +225,10 @@ export class StationRoom {
       await this.load_();
     } catch (error) {
       if (this.isDisposed_ || attempt !== this.attempt_) return false;
-      Logger.warn(`The operations room has no picture: ${error instanceof Error ? error.message : String(error)}`);
+      const reason = error instanceof Error ? error.message : String(error);
+      Logger.warn(`The operations room has no picture: ${reason}`);
       this.unload_();
+      this.tellWhy_(reason);
       if (!this.isNeeded_) {
         this.standButton.title = 'The room cannot be shown on this computer';
         this.move_('failed');
@@ -292,8 +299,26 @@ export class StationRoom {
     this.uncover_();
     this.hud_.dispose();
     this.unload_();
+    this.notice_?.remove();
     this.standButton.remove();
     this.el.remove();
+  }
+
+  /** A sheet over the computer, or over the room in words, until the player puts it away */
+  private tellWhy_(reason: string): void {
+    const notice = document.createElement('section');
+    notice.className = 'station-room-notice';
+    notice.setAttribute('role', 'alert');
+    notice.innerHTML = html`
+      <h2>The rooms of ${this.stationId_} cannot be shown</h2>
+      <p>${this.isNeeded_ ? 'You can still go from place to place with the buttons.' : 'The mission goes on at the computer. Stand up to try again.'}</p>
+      <p class="station-room-reason"></p>
+      <button type="button">OK</button>
+    `;
+    qs('.station-room-reason', notice).textContent = reason;
+    qs('button', notice).addEventListener('click', () => notice.remove());
+    this.notice_ = notice;
+    (this.isNeeded_ ? this.el : (this.el.parentElement ?? document.body)).append(notice);
   }
 
   private get walk_(): Walk | undefined {

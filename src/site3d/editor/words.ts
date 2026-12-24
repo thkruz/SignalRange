@@ -2,6 +2,8 @@ import type { Problem } from '../layout/problems';
 import type { PartKey, PartsCatalog, SiteLayout } from '../layout/site-layout';
 import { findPart } from '../layout/transform';
 
+export const roomName = (room: string): string => (room === 'equipment' ? 'equipment room' : 'operations room');
+
 /** `TX modem (tx-modem.2)` */
 export function partName(layout: SiteLayout, catalog: PartsCatalog, part: PartKey): string {
   const found = findPart(layout, part);
@@ -30,8 +32,7 @@ const SENTENCES: Record<Problem['code'], (subject: string, where: string, parts:
   'unknown-route': (s) => `There is no cable route ${s}.`,
   'does-not-connect': (s, w) => `Cable ${s}: ${w}`,
   'port-full': (s) => `${s} has no room for another cable.`,
-  'outside-walls': (s, w) =>
-    `${s.startsWith('spot ') ? `The camera spot ${s.slice(5)}` : s} is outside the walls of the ${w === 'equipment' ? 'equipment room' : 'operations room'}.`,
+  'outside-walls': (s, w) => `${s.startsWith('spot ') ? `The camera spot ${s.slice(5)}` : s} is outside the walls of the ${roomName(w)}.`,
   'bad-room': (_, w) => `${w}.`,
   'bad-spot': (_, w) => `${w}.`,
   'unknown-spot': (s) => `There is no camera spot ${s}.`,

@@ -135,6 +135,36 @@
   color: #9aa3ad;
 }
 
+.level-editor-side h3 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: #9aa3ad;
+}
+
+.level-editor-spot {
+  margin: 4px 0 10px;
+  padding-left: 8px;
+  border-left: 2px solid #1d6b3a;
+}
+
+.level-editor-spot button {
+  margin: 0 4px 4px 0;
+}
+
+.level-editor-spot small {
+  display: block;
+  margin-top: 2px;
+}
+
+.level-editor-locked {
+  color: #e0b060;
+}
+
+.level-editor-check {
+  display: block;
+  margin-bottom: 6px;
+}
+
 .level-editor-stale {
   color: #d9a0ff;
 }

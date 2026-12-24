@@ -84,6 +84,7 @@ describe('opening missions O2 and O3', { timeout: 120_000 }, () => {
     expect(practical(hamSdrO02Data, 'turn-it-up').map((c) => evaluateWith(c, h.m))).toEqual([true, false]);
     h.actOk({ type: 'worksheet.answer', id: 'o02-floor', values: { floor: 'The noise floor jumped, the overload warning showed, and the station was still not clear' } });
     expect(h.ok('turn-it-up')).toBe(true);
+    expect(h.met('move-to-dipole')).toEqual([false, false]);
 
     h.actOk({ type: 'disconnect', connectionId: 'sdr-feed' });
     const c = h.actOk({ type: 'connect', a: plug('sdr-coax', 'b'), b: plug('sdr-dipole', 'in') });

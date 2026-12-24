@@ -19,6 +19,8 @@ import { createReceiveBench, createReceiveStation } from './s01-station';
 
 export const O02_WEAK_MHZ = 89.1;
 export const O02_STRONG_MHZ = 89.7;
+/** Signal over noise that shows the station is coming in through the dipole, dB */
+export const O02_HEARD_SNR_DB = 8;
 /** Signal over noise the last objective asks for, dB */
 export const O02_GOOD_SNR_DB = 22;
 /** The player's own connection of the coax to the dipole */
@@ -189,7 +191,8 @@ export const hamSdrO02Data: ScenarioData = {
         points: 15,
         conditions: [
           eventHappened(`connect:${O02_DIPOLE_CONNECTION}`, {}, 'Coax moved to the dipole'),
-          receiverReads('sdr', onCollege, 'Listening on 89.1 MHz through the dipole'),
+          // The vertical never gets this far above the noise, so only the dipole can tick this
+          receiverReads('sdr', (r) => onCollege(r) && (r.snrDb ?? 0) >= O02_HEARD_SNR_DB, 'College station showing above the noise on the dipole'),
           openingQuiz('O02-Q6'),
           openingQuiz('O02-Q7'),
         ],

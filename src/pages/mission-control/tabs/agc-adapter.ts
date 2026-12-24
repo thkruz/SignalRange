@@ -5,6 +5,9 @@ import { AGCModuleCore, AGCState, AGCStatus } from '@app/equipment/rf-front-end/
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 
+/** An AGC without power has no level to show */
+const reading = (level: number): string => (Number.isFinite(level) ? level.toFixed(1) : '--');
+
 /**
  * AGCAdapter - Bridges AGCModuleCore state to web controls
  *
@@ -79,19 +82,19 @@ export class AGCAdapter {
     // Update gain display
     const gainDisplay = this.domCache_.get('gainDisplay');
     if (gainDisplay) {
-      gainDisplay.textContent = `${state.currentGain.toFixed(1)} dB`;
+      gainDisplay.textContent = `${reading(state.currentGain)} dB`;
     }
 
     // Update input power display
     const inputPowerDisplay = this.domCache_.get('inputPowerDisplay');
     if (inputPowerDisplay) {
-      inputPowerDisplay.textContent = `${state.inputPower.toFixed(1)} dBm`;
+      inputPowerDisplay.textContent = `${reading(state.inputPower)} dBm`;
     }
 
     // Update output power display
     const outputPowerDisplay = this.domCache_.get('outputPowerDisplay');
     if (outputPowerDisplay) {
-      outputPowerDisplay.textContent = `${state.outputPower.toFixed(1)} dBm`;
+      outputPowerDisplay.textContent = `${reading(state.outputPower)} dBm`;
     }
 
     // Update status indicator
@@ -110,6 +113,9 @@ export class AGCAdapter {
   /** The LED's grey title with no alarm to show: LNB off, or the pre-alarm noise-only rail */
   private getIdleStatus_(alarms: AlarmStatus[]): string | undefined {
     const agc = this.agcModule;
+    if (agc.getStatus() === 'no-supply') {
+      return 'No supply power';
+    }
     if (!agc.isInputPowered) {
       return 'LNB off';
     }
@@ -125,6 +131,10 @@ export class AGCAdapter {
       case 'bypassed':
         element.className = 'status-badge status-badge-off';
         element.textContent = 'Bypassed';
+        break;
+      case 'no-supply':
+        element.className = 'status-badge status-badge-off';
+        element.textContent = 'No Power';
         break;
       case 'no-input':
         element.className = 'status-badge status-badge-off';

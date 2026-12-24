@@ -44,13 +44,13 @@ describe('the panel', () => {
     cable = 'link-59';
     draw();
     pick('Wrong port for the plug', 'to gpsdo.A:10 MHz out 3');
-    [part, cable] = ['agc', undefined];
+    [part, cable] = ['net-switch.A', undefined];
     draw();
     press('Take the power from this part');
     expect(panel.variantFor('VT-01')?.faults).toEqual([
       { kind: 'missing-cable', cable: 'link-48' },
       { kind: 'wrong-port', cable: 'link-59', end: 'to', port: 'gpsdo.A:10 MHz out 3' },
-      { kind: 'no-power', part: 'agc' },
+      { kind: 'no-power', part: 'net-switch.A' },
     ]);
     expect(panel.trouble()).toBeUndefined();
     expect([...root.querySelectorAll('li small')].map((s) => s.textContent)).toEqual(['Room and simulation', 'Room and simulation', 'Room only: no simulated effect yet']);

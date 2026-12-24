@@ -34,6 +34,7 @@ import {
   type HpaOptions,
   type LnbMemory,
   type OmtMemory,
+  type ReceiveIfSegment,
   type ReceiveLine,
   type RfCableLosses,
   type RfCarrier,
@@ -103,6 +104,9 @@ export interface RfFrontEndMemory {
 /** The modules that keep a memory */
 const MEMORY_KEYS = ['omt', 'buc', 'hpa', 'lnb', 'agc', 'gpsdo'] as const;
 const MODULE_KEYS = [...MEMORY_KEYS, 'filter', 'notchFilter', 'coupler'] as const;
+
+/** The receive IF cables that a room fault can take away */
+const IF_SEGMENTS: readonly ReceiveIfSegment[] = ['lnbToFilter', 'filterToAgc', 'analyzerA', 'analyzerB'];
 
 /** Developer mode shortens the GPSDO warm-up. Outside it the unit's own duration applies, whatever a save holds. */
 const DEVELOPER_WARMUP_S = 20;
@@ -350,7 +354,24 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         isLnbSupplyPowered: plantPowers('lnb'),
         preLnaLossDb: plantPreLnaLossDb(groundStationId),
         postLnaLossDb: plantPostLnaLossDb(groundStationId),
+        ...(isWithoutPower(groundStationId, 'agc') && { isAgcSupplyPowered: false }),
       },
+      ...this.lostCables_(),
+    };
+  }
+
+  /** The cables of the front end that a fault took away. Nothing in a whole station. */
+  private lostCables_(): Pick<RfFrontEndInput, 'references' | 'openIfSegments'> {
+    const { groundStationId } = this;
+    const references = {
+      ...(isCableLost(groundStationId, 'buc:10 MHz') && { buc: false }),
+      ...(isCableLost(groundStationId, 'lnb:10 MHz') && { lnb: false }),
+    };
+    const openIfSegments = IF_SEGMENTS.filter((segment) => isCableLost(groundStationId, segment));
+
+    return {
+      ...(Object.keys(references).length > 0 && { references }),
+      ...(openIfSegments.length > 0 && { openIfSegments }),
     };
   }
 
@@ -371,6 +392,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     return this.transmitters.flatMap((tx) =>
       tx.state.modems
         .filter((modem) => modem.isTransmitting && !modem.isFaulted && !!modem.isLoopback === isLoopback && !tx.isModemInIntermittentDropout(modem))
+        // A modem that starts again after a power loss is keyed already, and sends nothing yet
+        .filter((modem) => !modem.isBooting && (isLoopback || !isCableLost(tx.roomStation, `tx-modem.${modem.modem_number}:Transmit IF out (J7)`)))
         .map((modem) => modem.ifSignal)
     );
   }

@@ -135,6 +135,17 @@ describe('AGCAdapter', () => {
       expect(status.className).toContain('status-badge-locked');
     });
 
+    it('should show a unit without power as such, with no levels', () => {
+      mockAgcModule.getStatus.mockReturnValue('no-supply');
+      Object.assign(mockAgcModule.state, { currentGain: Number.NEGATIVE_INFINITY });
+      (adapter as any).syncReadOnlyDisplays_();
+
+      const status = containerEl.querySelector('#agc-status') as HTMLElement;
+      expect(status.textContent).toBe('No Power');
+      expect(status.className).toContain('status-badge-off');
+      expect(containerEl.querySelector('#agc-gain-display')?.textContent).toBe('-- dB');
+    });
+
     it('should show Bypassed status', () => {
       mockAgcModule.getStatus.mockReturnValue('bypassed');
       (adapter as any).syncReadOnlyDisplays_();

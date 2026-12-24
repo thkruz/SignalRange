@@ -9,8 +9,9 @@ import { Events } from '@app/events/events';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { SignalOrigin } from '@app/signal-origin';
 import { SimClock } from '@app/simulation/sim-clock';
+import { isCableLost, isWithoutPower } from '@app/site3d/faults/fault-state';
 import { dBi, dBm, FECType, Hertz, IfFrequency, IfSignal, ModulationType } from '@app/types';
-import { type IfCarrier, MODEM_BOOT_MS, Modulator, type ModulatorCondition, type ModulatorEvent } from '@klgs/equipment';
+import { type IfCarrier, MODEM_BOOT_MS, Modulator, type ModulatorCondition, type ModulatorConnections, type ModulatorEvent } from '@klgs/equipment';
 import './transmitter.css';
 
 export interface TransmitterModem {
@@ -61,6 +62,10 @@ export class Transmitter extends BaseEquipment {
   static readonly BOOT_TIME_MS = MODEM_BOOT_MS;
   /** The klgs modulator behind each modem number, built when it is first used */
   private readonly modulators_: Map<number, Modulator> = new Map();
+  /** Id of the station whose rooms show these modems. Undefined for one that the rooms do not have. */
+  roomStation?: string;
+  /** What was switched on in each modem that has no supply now, by modem number */
+  private readonly switches_: Map<number, Pick<TransmitterModem, 'isPowered' | 'isTransmitting'>> = new Map();
 
   powerSwitch: PowerSwitch;
   txToggleSwitch: ToggleSwitch;
@@ -479,13 +484,41 @@ export class Transmitter extends BaseEquipment {
     this.powerSwitch.addEventListeners(this.togglePower.bind(this));
   }
 
-  /** Takes the power from the modems that have no supply of their own. Their switch does nothing. */
-  cutPower(isCut: (modemNumber: number) => boolean): void {
-    for (const { modem_number, isPowered, isBooting } of this.state.modems) {
-      if (!isCut(modem_number) || !(isPowered || isBooting)) continue;
-      const modulator = this.modulator_(modem_number);
-      modulator.setPower(false);
-      modulator.state.isPowered = false;
+  private isLost_({ modem_number }: TransmitterModem, port: string): boolean {
+    return isCableLost(this.roomStation, `tx-modem.${modem_number}:${port}`);
+  }
+
+  private hasOwnPower_({ modem_number }: TransmitterModem): boolean {
+    return !isWithoutPower(this.roomStation, `tx-modem.${modem_number}`);
+  }
+
+  /** What each modem lost, in the order of `modulators`. No entry for one that has everything. */
+  connections(): (ModulatorConnections | undefined)[] {
+    return this.state.modems.map((modem) => {
+      const lost: ModulatorConnections = {
+        ...(!this.hasOwnPower_(modem) && { hasSupply: false }),
+        ...(this.isLost_(modem, 'External reference in (J3)') && { hasReference: false }),
+        ...(this.isLost_(modem, 'Transmit IF out (J7)') && { isIfConnected: false }),
+      };
+
+      return Object.keys(lost).length > 0 ? lost : undefined;
+    });
+  }
+
+  /**
+   * Shows a modem without a supply as off, and keeps what was switched on for when the supply is back. The modulator then
+   * finds its switches as they were and starts its software again.
+   */
+  followSupply(): void {
+    for (const modem of this.state.modems) {
+      const kept = this.switches_.get(modem.modem_number);
+      if (this.hasOwnPower_(modem)) {
+        if (kept) Object.assign(modem, kept);
+        this.switches_.delete(modem.modem_number);
+      } else if (!kept || modem.isPowered || modem.isBooting) {
+        this.switches_.set(modem.modem_number, { isPowered: modem.isPowered || modem.isBooting === true, isTransmitting: modem.isTransmitting });
+        Object.assign(modem, { isPowered: false, isTransmitting: false, isBooting: false });
+      }
     }
   }
 
@@ -497,6 +530,7 @@ export class Transmitter extends BaseEquipment {
     'modulator.faulted': { text: 'Faulted', severity: 'error' },
     'modulator.intermittent-fault': { text: 'Intermittent Fault', severity: 'warning' },
     'modulator.loopback': { text: 'in Loopback Mode', severity: 'info' },
+    'modulator.internal-reference': { text: 'External 10 MHz Missing, on Internal Reference', severity: 'warning' },
     'modulator.over-budget': { text: 'Power Exceeds Max Transmit Power', severity: 'error' },
     'modulator.near-budget': { text: 'Power Approaching Max Transmit Power', severity: 'warning' },
   };

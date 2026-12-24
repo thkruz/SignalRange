@@ -70,7 +70,7 @@ beforeEach(() => {
       use: (id) => spotUse(session.layout, id, new Map(), 9),
       redraw: draw,
     },
-    catalog
+    () => catalog
   );
   draw();
 });

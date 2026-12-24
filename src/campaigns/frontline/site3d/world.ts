@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { follow, type Moves } from './camp-places';
 import { dress } from './dressing';
 import { forest } from './forest';
 import type { SiteMode3d } from './site3d-map';
@@ -246,7 +247,27 @@ export interface World {
 const at = (p: THREE.Vector3, turn = 0, size = 1, tilt = 0): THREE.Matrix4 =>
   new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, turn, 0, 'YXZ')), new THREE.Vector3(size, size, size));
 
-export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer: THREE.WebGLRenderer): Promise<World> {
+/** Puts a model that is already in world axes where the layout has it. `from` is the geometry as built, when this one was moved before. */
+export function moveGeometry(g: THREE.BufferGeometry, moves: Moves, name: string, from = g): void {
+  const way = follow(moves, name);
+  if (!way && from === g) return;
+  for (const [attribute, move] of [
+    ['position', way?.point],
+    ['normal', way?.direction],
+  ] as const) {
+    const [target, source] = [g.getAttribute(attribute), from.getAttribute(attribute)];
+    if (!target || !source) continue;
+    for (let i = 0; i < source.count; i++) {
+      const at: Vec3 = [source.getX(i), source.getY(i), source.getZ(i)];
+      target.setXYZ(i, ...(move ? move(at) : at));
+    }
+    target.needsUpdate = true;
+  }
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+}
+
+export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer: THREE.WebGLRenderer, moves: Moves = new Map()): Promise<World> {
   const post = mode === 'post';
   const scene = new THREE.Scene();
   const url = (file: string): string => getAssetUrl(`${DIR}/${file}`);
@@ -421,6 +442,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     group.name = o.name;
     for (const mesh of meshes) {
       bake(mesh);
+      moveGeometry(mesh.geometry, moves, o.name);
       const plain = new THREE.Mesh(mesh.geometry, mesh.material as THREE.MeshStandardMaterial);
       group.add(plain);
     }

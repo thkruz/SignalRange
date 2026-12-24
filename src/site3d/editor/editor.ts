@@ -22,19 +22,24 @@ import './editor.css';
 import { button, el, numberField, section } from './dom';
 import { type LightRecord, SHELL, staleLight } from './light';
 import { type BakeState, bakeState, bakeWords, startBake } from './light-bake';
-import { lostParts, missionParts, missionsOf, namesOf, type StationMission } from './mission-parts';
+import { lostParts, missionParts, missionsOf, missionsOfCampaign, namesOf, type StationMission } from './mission-parts';
 import { newStation, stationFromRepo } from './new-station';
 import { PlayWindow } from './play-window';
 import { orderFindings, touchedBy } from './problem-order';
 import { EditorRoom } from './room';
 import { RoomsPanel } from './rooms-panel';
 import { download, loadFromRepo, saveToRepo } from './save';
+import { SceneRoom } from './scenes/scene-room';
+import type { SceneSite } from './scenes/scene-site';
+import { neededParts, notHere, SCENE_NAMES, sceneSite } from './scenes/scene-sites';
 import { addCable, type Drop, dropUnit, EditSession, nudgeItem, readLayout, removeCable } from './session';
 import { spotUse } from './spot-use';
 import { checkLayout, type StationProblem } from './station-plan/check-layout';
 import { partName, problemText, roomName } from './words';
 
-const catalog = catalogFile as unknown as PartsCatalog;
+const stationCatalog = catalogFile as unknown as PartsCatalog;
+/** Of the place that is open: a scene has parts of its own */
+let catalog = stationCatalog;
 /** Shells, rack frames and drawn cables are not things to add */
 const NOT_ADDED = new Set(['room', 'ops-room', 'rack', 'rack-wide', 'rack-cables', 'ops-cables']);
 const CLICK_PX = 4;
@@ -158,6 +163,8 @@ export class LevelEditor {
   /** The mission in the list beside the button */
   private mission_ = '';
   private play_: PlayWindow | undefined;
+  /** Set where this is not a station */
+  private scene_: SceneSite | undefined;
   private readonly rooms_ = new RoomsPanel(
     {
       layout: () => this.session_.layout,
@@ -173,7 +180,7 @@ export class LevelEditor {
       use: (spot) => spotUse(this.session_.layout, spot, this.needs_, this.missions_.length),
       redraw: () => this.panel_(),
     },
-    catalog
+    () => catalog
   );
 
   constructor(private readonly site_: string) {
@@ -182,10 +189,13 @@ export class LevelEditor {
   }
 
   async open(): Promise<void> {
+    catalog = stationCatalog;
+    this.scene_ = await sceneSite(this.site_);
+    if (this.scene_) return this.openScene_(this.scene_);
     // The files count, not the page, which may be older than a new station or its first bake
     const site = (await stationFromRepo(this.site_)) ?? (Object.hasOwn(SITES, this.site_) ? SITES[this.site_] : undefined);
     if (!site) {
-      this.say_(`There is no layout for "${this.site_}". There is: ${Object.keys(SITES).join(', ')}.`);
+      this.say_(`There is no layout for "${this.site_}". There is: ${[...Object.keys(SITES), ...SCENE_NAMES].join(', ')}.`);
       return;
     }
     this.say_('Loading the rooms and laying the cables ...');
@@ -207,6 +217,25 @@ export class LevelEditor {
     this.needs_ = missionParts(this.missions_, site);
     this.session_ = new EditSession(this.site_, layout, catalog, window.localStorage);
     this.room_ = await EditorRoom.create(this.canvas_, site, catalog, choices);
+    await this.start_(repo?.ok === false ? repo.why : undefined);
+  }
+
+  /** The same for a scene that is not a station: no cables to lay and no light to bake */
+  private async openScene_(scene: SceneSite): Promise<void> {
+    this.say_('Loading the scene ...');
+    catalog = scene.catalog;
+    const text = await loadFromRepo(this.site_);
+    const repo = text === undefined ? undefined : readLayout(text, scene.station, catalog);
+    this.missions_ = missionsOfCampaign(scene.campaign, CampaignManager.getInstance().getAllCampaigns());
+    this.needs_ = neededParts(scene, this.missions_);
+    this.session_ = new EditSession(this.site_, repo?.ok ? repo.layout : scene.layout, catalog, window.localStorage);
+    this.room_ = await SceneRoom.of(this.canvas_, scene);
+    await this.start_(repo?.ok === false ? repo.why : undefined);
+  }
+
+  /** @param whyNot Why the file in the repo was not used, if it was not */
+  private async start_(whyNot: string | undefined): Promise<void> {
+    const { layout } = this.session_;
     if (this.isClosed_) {
       this.room_.dispose();
       return;
@@ -216,7 +245,7 @@ export class LevelEditor {
     this.resize_();
     await this.refresh_();
     this.listen_();
-    if (repo?.ok === false) this.say_(`The repo file was not used: ${repo.why}. This is the layout this copy was built with.`, true);
+    if (whyNot !== undefined) this.say_(`The repo file was not used: ${whyNot}. This is the layout this copy was built with.`, true);
     else
       this.say_(
         this.session_.isDraftStale ? 'The layout file changed since your last visit, so the kept work was not used.' : 'Drag a part to move it. Drag empty space to look around.'
@@ -328,7 +357,7 @@ export class LevelEditor {
   /** False if the room could not be drawn, after saying so */
   private show_(layout: SiteLayout): Promise<boolean> {
     return this.draw_(async () => {
-      await this.room_.show(layout, new Set(staleLight(this.light_, layout, catalog)));
+      await this.room_.show(layout, new Set(this.staleParts_(layout)));
 
       return true;
     });
@@ -430,15 +459,20 @@ export class LevelEditor {
     const { layout } = this.session_;
     if (this.checked_ && this.checked_ !== layout) this.before_ = { layout: this.checked_, station: this.station_ };
     this.checked_ = layout;
-    this.station_ = checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
+    // The check knows the wiring of the stations; the scenes have none in their file
+    this.station_ = this.scene_ ? [] : checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
     const took = performance.now() - started;
     this.swap_('problems', this.problems_());
 
     return took;
   }
 
+  private staleParts_(layout: SiteLayout): PartKey[] {
+    return this.scene_ ? [] : staleLight(this.light_, layout, catalog);
+  }
+
   private mark_(): void {
-    const stale = staleLight(this.light_, this.room_.layout, catalog);
+    const stale = this.staleParts_(this.room_.layout);
     const chosen = new Set(this.chosen_);
     this.room_.mark([
       ...stale.filter((p) => !chosen.has(p)).map((part) => ({ part, color: 'stale' as const })),
@@ -448,6 +482,12 @@ export class LevelEditor {
   }
 
   private apply_(next: SiteLayout, message: string): Promise<boolean> {
+    const why = this.scene_ && notHere(this.scene_, this.session_.layout, next);
+    if (why !== undefined) {
+      this.say_(why, true);
+      this.panel_();
+      return Promise.resolve(false);
+    }
     this.session_.apply(next);
     this.say_(message);
 
@@ -466,8 +506,12 @@ export class LevelEditor {
       spots,
       button('Undo', () => this.step_('undo'), { disabled: !this.session_.canUndo }),
       button('Redo', () => this.step_('redo'), { disabled: !this.session_.canRedo }),
-      button('Cables', () => this.setCabling_(!this.isCabling_), { ariaPressed: String(this.isCabling_) }),
-      button(this.areDoorsShown_ ? 'Hide doors' : 'Show doors', () => this.toggleDoors_()),
+      ...(this.scene_
+        ? []
+        : [
+            button('Cables', () => this.setCabling_(!this.isCabling_), { ariaPressed: String(this.isCabling_) }),
+            button(this.areDoorsShown_ ? 'Hide doors' : 'Show doors', () => this.toggleDoors_()),
+          ]),
       button(
         'Revert to file',
         () => {
@@ -479,10 +523,11 @@ export class LevelEditor {
       button('Paste', () => this.paste_(this.kept_()), { disabled: !this.kept_() }),
       button('Open file', () => this.pickFile_()),
       button('Save', () => void this.save_(), { disabled: this.isSaving_ }),
-      button('New station from this one', () => this.newStation_()),
-      ...this.playButtons_()
+      ...(this.scene_ ? [] : [button('New station from this one', () => this.newStation_()), ...this.playButtons_()])
     );
-    this.side_.replaceChildren(this.selection_(), this.adding_(), this.rooms_.spots(), this.rooms_.rooms(), this.stale_(), this.problems_(), this.fill_());
+    const forStation = this.scene_ ? [] : [this.rooms_.rooms(), this.stale_()];
+    const adding = this.scene_?.models.size === 0 ? [] : [this.adding_()];
+    this.side_.replaceChildren(this.selection_(), ...adding, this.rooms_.spots(), ...forStation, this.problems_(), ...(this.scene_ ? [] : [this.fill_()]));
   }
 
   /** Asks for the id and the name, and opens the copy at once */
@@ -689,6 +734,7 @@ export class LevelEditor {
       ['Rack units', true],
       ['Other things', false],
     ] as const) {
+      if (units && this.scene_) continue;
       model.append(
         el('optgroup', { label }, ...this.addable_(units).map((m) => el('option', { value: m, textContent: `${catalog[m].title} (${m})`, selected: m === this.addModel_ })))
       );
@@ -708,14 +754,14 @@ export class LevelEditor {
     return section(
       'Add',
       model,
-      rack,
+      ...(this.scene_ ? [] : [rack]),
       button('Add', () => this.add_(model.value, rack.value)),
-      el('small', { textContent: 'A rack unit goes to the lowest free slot of the rack; anything else where you look.' })
+      el('small', { textContent: this.scene_ ? 'It is put where you look.' : 'A rack unit goes to the lowest free slot of the rack; anything else where you look.' })
     );
   }
 
   private stale_(): HTMLElement {
-    const stale = staleLight(this.light_, this.session_.layout, catalog);
+    const stale = this.staleParts_(this.session_.layout);
     const { state, text } = bakeWords(this.bake_, stale.length, Date.now());
     const node = section(
       'Light',
@@ -764,7 +810,7 @@ export class LevelEditor {
       Object.assign(this.home_, { assets: (await stationFromRepo(this.site_))?.assets ?? this.home_.assets });
       await this.draw_(async () => {
         await this.room_.renewLight();
-        await this.room_.show(this.session_.layout, new Set(staleLight(this.light_, this.session_.layout, catalog)));
+        await this.room_.show(this.session_.layout, new Set(this.staleParts_(this.session_.layout)));
 
         return true;
       });
@@ -1416,7 +1462,7 @@ export class LevelEditor {
     void this.draw_(async () => {
       if (mine !== this.moves_ || this.drag_ !== drag) return false;
       const from = performance.now();
-      await this.room_.show(layout, new Set(staleLight(this.light_, layout, catalog)));
+      await this.room_.show(layout, new Set(this.staleParts_(layout)));
       this.measured_(from - edited);
 
       return true;

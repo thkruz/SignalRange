@@ -109,6 +109,9 @@ export class DevMenuBox extends DraggableBox {
           <h3 class="dev-menu__heading">Stations</h3>
           <button id="dev-level-editor" type="button" class="btn btn-secondary w-100">Level editor</button>
           <button id="dev-level-editor-gw" type="button" class="btn btn-secondary w-100 mt-1">Level editor: Galway</button>
+          <button id="dev-level-editor-shack" type="button" class="btn btn-secondary w-100 mt-1">Level editor: radio bench</button>
+          <button id="dev-level-editor-yard" type="button" class="btn btn-secondary w-100 mt-1">Level editor: radio yard</button>
+          <button id="dev-level-editor-camp" type="button" class="btn btn-secondary w-100 mt-1">Level editor: camp</button>
         </div>
         <div class="dev-menu__section">
           <h3 class="dev-menu__heading">Objectives</h3>
@@ -249,6 +252,16 @@ export class DevMenuBox extends DraggableBox {
       this.close();
       Router.getInstance().navigate('/level-editor/gw-01');
     });
+    for (const [button, scene] of [
+      ['shack', 'ham-shack'],
+      ['yard', 'ham-yard'],
+      ['camp', 'c6-camp'],
+    ]) {
+      getEl(`dev-level-editor-${button}`)?.addEventListener('click', () => {
+        this.close();
+        Router.getInstance().navigate(`/level-editor/${scene}`);
+      });
+    }
     const completeObjectiveBtn = getEl('dev-complete-objective');
     const uncompleteObjectiveBtn = getEl('dev-uncomplete-objective');
     const missionTimerInput = getEl('dev-mission-timer-value') as HTMLInputElement;

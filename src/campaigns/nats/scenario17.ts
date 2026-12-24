@@ -4,7 +4,7 @@ import type { ScenarioData } from '@app/ScenarioData';
 import type { dBm } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 17: "Solar Event"
@@ -109,7 +109,7 @@ export const scenario17Data: ScenarioData = {
         ...vermontGroundStation,
       },
     ],
-    satellites: [tidemark1Satellite, tidemark2Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, tidemark2Satellite, spindrift10Satellite],
     weatherEvents: [
       {
         id: 'tm1-sun-transit',

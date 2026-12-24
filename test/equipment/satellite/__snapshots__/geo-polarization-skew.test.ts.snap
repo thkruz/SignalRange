@@ -8,7 +8,7 @@ exports[`GEO polarization skew from geometry (Phase 29 D8) > pins the campaign s
     "VT-01": -7.1,
     "slotDegE": -79.63,
   },
-  "SES-10": {
+  "SPINDRIFT-10": {
     "ME-02 (45.22 N 68.79 W)": 1.8,
     "ME-02 (45.25 N 69.77 W)": 2.7,
     "VT-01": 5.6,

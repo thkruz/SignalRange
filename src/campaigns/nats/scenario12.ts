@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 12: "Planned Maintenance: Return to Service"
@@ -236,7 +236,7 @@ export const scenario12Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark1Satellite, tidemark2Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, tidemark2Satellite, spindrift10Satellite],
     trafficOwnership: [
       {
         satelliteNoradId: 61525, // TIDEMARK-1

@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 21: "Hostile RF"
@@ -181,7 +181,7 @@ export const scenario21Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark2Satellite, tidemark1Satellite, ses10Satellite],
+    satellites: [tidemark2Satellite, tidemark1Satellite, spindrift10Satellite],
     interferenceEvents: [
       {
         id: 'tm2-hostile',

@@ -127,12 +127,12 @@ const SCENARIO_15_OBJECTIVES: Scenario15Objective[] = [
     id: 'observe-current-hpa-backoff',
     title: 'Observe HPA Backoff',
     type: 'quiz',
-    correctAnswer: 'Operating near saturation - third-order IMD will be high and spill several MHz past the carrier edges',
+    correctAnswer: 'Operating near compression (P1dB) - third-order IMD will be high and spill several MHz past the carrier edges',
     answerFromScreen: async (page) => {
       await page.locator('#hpa-imd-display').scrollIntoViewIfNeeded();
       expect(Math.abs((await readNumber(page, '#hpa-obo-display')) - 5)).toBeLessThan(0.6);
       expect(Math.abs((await readNumber(page, '#hpa-imd-display')) + 33)).toBeLessThan(1.5);
-      return 'Operating near saturation - third-order IMD will be high and spill several MHz past the carrier edges';
+      return 'Operating near compression (P1dB) - third-order IMD will be high and spill several MHz past the carrier edges';
     },
   },
   {

@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { aurora7Satellite, ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { aurora7Satellite, spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 24: "Constellation Crisis"
@@ -196,7 +196,7 @@ export const scenario24Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark1Satellite, tidemark2Satellite, aurora7Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, tidemark2Satellite, aurora7Satellite, spindrift10Satellite],
     weatherEvents: [
       {
         id: 'vermont-front-inbound',

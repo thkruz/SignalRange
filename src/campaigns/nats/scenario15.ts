@@ -7,7 +7,7 @@ import type { dBm, FECType, Hertz, IfFrequency, MHz, ModulationType } from '@app
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
 
 /**
  * NATS Level 15: "Frequency Coordination"
@@ -162,7 +162,7 @@ export const scenario15Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark3Satellite, tidemark1Satellite, tidemark2Satellite, ses10Satellite],
+    satellites: [tidemark3Satellite, tidemark1Satellite, tidemark2Satellite, spindrift10Satellite],
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-15?content-only=true&dark=true',
     isExtraSatellitesVisible: true,
     // Brief: Tuesday, 0912 Local (notice received 0908, confirm by 0920, RedSky live 0922)
@@ -466,7 +466,7 @@ export const scenario15Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Read Back-off and IM3 (2-tone) on the HPA panel. What do they say about the transmit spectrum?',
             options: [
-              'Operating near saturation - third-order IMD will be high and spill several MHz past the carrier edges',
+              'Operating near compression (P1dB) - third-order IMD will be high and spill several MHz past the carrier edges',
               'Operating with comfortable margin - 5 dB keeps third-order IMD below the noise floor at the carrier edges',
               'Operating in the linear region - a modulated carrier at 5 dB backoff generates no third-order IMD',
               'Operating at the design point - backoff sets output power only and has no bearing on adjacent emissions',
@@ -498,7 +498,7 @@ export const scenario15Data: ScenarioData = {
           description: 'IMD Mechanism',
           params: {
             character: Character.SYSTEM,
-            question: 'Why does a wideband modulated carrier driven near HPA saturation produce energy outside the nominal channel?',
+            question: 'Why does a wideband modulated carrier driven near HPA compression (P1dB) produce energy outside the nominal channel?',
             options: [
               'Amplifier nonlinearity mixes spectral components into intermodulation products just outside the carrier edges',
               'Waveguide heating under heavy drive widens the carrier, spreading modulation energy just outside the carrier edges',

@@ -6,7 +6,7 @@ import type { dBm, Hertz, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { maineGroundStation, vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 4: "New Bird on the Block"
@@ -126,7 +126,7 @@ export const scenario4Data: ScenarioData = {
     ],
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-4?content-only=true&dark=true',
     isExtraSatellitesVisible: true,
-    satellites: [tidemark1Satellite, ses10Satellite, tidemark2Satellite],
+    satellites: [tidemark1Satellite, spindrift10Satellite, tidemark2Satellite],
     // Brief: Wednesday, 1030 Local
     scenarioStartDate: '2026-02-04',
     scenarioStartWallTime: '10:30:00',
@@ -245,7 +245,7 @@ export const scenario4Data: ScenarioData = {
           description: 'Current Satellite Identified',
           params: {
             question: 'What satellite is VT-01 currently tracking?',
-            options: ['TIDEMARK-1', 'TIDEMARK-2', 'SES-10', 'None - antenna is stowed'],
+            options: ['TIDEMARK-1', 'TIDEMARK-2', 'SPINDRIFT-10', 'None - antenna is stowed'],
             correctIndex: 0,
             explanation:
               "The antenna is pointed at Az 153.2°, El 35.2°, which is TIDEMARK-1's position, and the beacon lock is confirmed. TIDEMARK-2 is the next target, not the current one, because the antenna hasn't moved yet. We'll slew it to Az 143.4°, El 31.9°.",

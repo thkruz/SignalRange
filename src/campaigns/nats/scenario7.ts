@@ -6,7 +6,7 @@ import { SignalOrigin } from '@app/signal-origin';
 import type { dB, dBi, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import { maineGroundStation, vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite } from './satellites';
 
 /**
  * NATS Level 7: "Uplink Validation"
@@ -154,7 +154,7 @@ export const scenario7Data: ScenarioData = {
     scenarioStartWallTime: '08:45:00',
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-7?content-only=true&dark=true',
     isExtraSatellitesVisible: true,
-    satellites: [tidemark1Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, spindrift10Satellite],
   },
   objectives: [
     // ============================================================

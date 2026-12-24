@@ -6,7 +6,7 @@ import type { dB, dBm, Hertz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite } from './satellites';
 
 /**
  * NATS Level 23: "Emergency Bypass"
@@ -113,7 +113,7 @@ export const scenario23Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark1Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, spindrift10Satellite],
     scenarioStartDate: '2026-03-19', // Thursday, per the brief
     scenarioStartWallTime: '14:02:00',
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-23?content-only=true&dark=true',

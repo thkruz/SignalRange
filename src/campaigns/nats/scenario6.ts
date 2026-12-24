@@ -7,7 +7,7 @@ import type { dB, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { aurora7Satellite, ses10Satellite, tidemark1Satellite } from './satellites';
+import { aurora7Satellite, spindrift10Satellite, tidemark1Satellite } from './satellites';
 
 /**
  * NATS Level 6: "Old Faithful"
@@ -176,7 +176,7 @@ export const scenario6Data: ScenarioData = {
     ],
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-6?content-only=true&dark=true',
     isExtraSatellitesVisible: true,
-    satellites: [aurora7Satellite, tidemark1Satellite, ses10Satellite],
+    satellites: [aurora7Satellite, tidemark1Satellite, spindrift10Satellite],
     scenarioStartDate: '2026-02-05',
     scenarioStartWallTime: '14:00:00',
   },

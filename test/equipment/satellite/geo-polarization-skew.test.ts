@@ -24,7 +24,7 @@ vi.mock('@app/simulation/simulation-manager', () => ({
 }));
 
 import { maineGroundStation, vermontGroundStation } from '@app/campaigns/nats/ground-stations';
-import { aurora7Satellite, ses10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from '@app/campaigns/nats/satellites';
+import { aurora7Satellite, spindrift10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from '@app/campaigns/nats/satellites';
 import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys';
 import { AntennaUIHeadless } from '@app/equipment/antenna/antenna-ui-headless';
 import { Satellite } from '@app/equipment/satellite/satellite';
@@ -65,7 +65,7 @@ describe('GEO polarization skew from geometry (Phase 29 D8)', () => {
   });
 
   it('pins the campaign skew table: every station sees its own site', () => {
-    const sats = { 'TM-1': tidemark1Satellite, 'TM-2': tidemark2Satellite, 'TM-3': tidemark3Satellite, 'AURORA-7': aurora7Satellite, 'SES-10': ses10Satellite };
+    const sats = { 'TM-1': tidemark1Satellite, 'TM-2': tidemark2Satellite, 'TM-3': tidemark3Satellite, 'AURORA-7': aurora7Satellite, 'SPINDRIFT-10': spindrift10Satellite };
     const sites = { 'VT-01': VT01, 'ME-02 (45.25 N 69.77 W)': ME02_CENTRAL, 'ME-02 (45.22 N 68.79 W)': ME02_BANGOR };
     const table = Object.fromEntries(
       Object.entries(sats).map(([name, sat]) => [

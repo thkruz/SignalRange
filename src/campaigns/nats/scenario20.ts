@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 20: "Dual Outage"
@@ -211,7 +211,7 @@ export const scenario20Data: ScenarioData = {
     ],
     // VT-01's falling margin is the ice on the feed. The scintillation on a 9 m
     // C-band dish is under 0.1 dB and plays no part in it.
-    satellites: [tidemark1Satellite, tidemark2Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, tidemark2Satellite, spindrift10Satellite],
     weatherEvents: [
       {
         id: 'vermont-winter-storm',
@@ -411,7 +411,7 @@ export const scenario20Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'ME-02 shows an HPA overdrive alarm, and the HPA panel reads about 62°C where it normally sits near 44°C. How are the two related?',
             options: [
-              'One fault: 1 dB back-off pushes the HPA near saturation, raising IMD (overdrive) and heat dissipation (thermal)',
+              'One fault: 1 dB back-off pushes the HPA near compression (P1dB), raising IMD (overdrive) and heat dissipation (thermal)',
               'Two faults: a drive-level fault causes IMD (overdrive) and a separate cooling fault lets the amplifier run hot (thermal)',
               'One fault: the output stage overheated first, so gain drifted up (overdrive) and stayed hot (thermal)',
               "No fault: a failed sensor board reports both, because an HPA can't be near compression (P1dB) and hot at once",

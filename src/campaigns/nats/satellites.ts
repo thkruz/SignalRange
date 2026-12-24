@@ -17,7 +17,7 @@ export const VERMONT_LOOK_ANGLE_SITE = { latitude: 44.5588, longitude: -72.5778,
  * Campaign 1 C-band transponder physics (phase 19.3). SFD and G/T are the
  * same for every TIDEMARK-era bird at the New England contour; the saturated
  * EIRP toward the region is per satellite, set so each TDMA composite keeps
- * its pre-19.3 downlink (TIDEMARK 27, SES-10 30, AURORA-7 25 dBW). VT-01's
+ * its pre-19.3 downlink (TIDEMARK 27, SPINDRIFT-10 30, AURORA-7 25 dBW). VT-01's
  * own carrier at its authored operating point (HPA 50 dBm, 10 dB back-off
  * from P1dB) arrives about 3 dB under single-carrier saturation, the
  * operating point.
@@ -199,13 +199,13 @@ export const tidemark3Satellite = new Satellite(
   }
 );
 
-export const ses10Satellite = new Satellite(
-  'SES-10',
+export const spindrift10Satellite = new Satellite(
+  'SPINDRIFT-10',
   42432,
   [
     // Uplink signals - routed to transponders based on frequency and polarization
     {
-      signalId: 'SES-10-TDMA-Composite',
+      signalId: 'SPINDRIFT-10-TDMA-Composite',
       serverId: 1,
       noradId: 42432,
       frequency: 5869e6 as RfFrequency,
@@ -242,7 +242,7 @@ export const ses10Satellite = new Satellite(
         polarization: 'H',
         beacon: {
           frequency: 4178e6 as RfFrequency,
-          signalId: 'SES-10-Beacon',
+          signalId: 'SPINDRIFT-10-Beacon',
           serverId: 1,
           noradId: 42432,
           power: 31 as dBm,

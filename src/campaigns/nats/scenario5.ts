@@ -7,7 +7,7 @@ import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency } from '@app
 import { getAssetUrl } from '@app/utils/asset-url';
 import { Degrees } from 'ootk';
 import { maineGroundStation, vermontGroundStation } from './ground-stations';
-import { c1TransponderPhysics, ses10Satellite, tidemark2Satellite, VERMONT_LOOK_ANGLE_SITE } from './satellites';
+import { c1TransponderPhysics, spindrift10Satellite, tidemark2Satellite, VERMONT_LOOK_ANGLE_SITE } from './satellites';
 
 /**
  * NATS Level 5: "Interference Hunt"
@@ -196,7 +196,7 @@ export const scenario5Data: ScenarioData = {
           ],
         }
       ),
-      ses10Satellite,
+      spindrift10Satellite,
       tidemark2Satellite,
     ],
   },

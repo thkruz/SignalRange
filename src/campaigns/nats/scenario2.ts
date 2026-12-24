@@ -6,7 +6,7 @@ import type { dB, dBm, Hertz, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { maineGroundStation, vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite } from './satellites';
 
 /**
  * NATS Level 2: "Scheduled Maintenance" - Power Down and Recovery Procedures
@@ -93,7 +93,7 @@ export const scenario2Data: ScenarioData = {
     ],
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-2?content-only=true&dark=true',
     isExtraSatellitesVisible: true,
-    satellites: [tidemark1Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, spindrift10Satellite],
     // Brief: Tuesday, 0930 Local
     scenarioStartDate: '2026-02-03',
     scenarioStartWallTime: '09:30:00',

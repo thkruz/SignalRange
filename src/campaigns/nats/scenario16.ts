@@ -414,7 +414,7 @@ export const scenario16Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The HPA back-off has drifted to 2 dB. What does that mean for the output?',
             options: [
-              'The output is too close to saturation, so IMD products are rising and the amplifier is at risk',
+              'The output is too close to compression (P1dB), so IMD products are rising and the amplifier is at risk',
               'The output is too low, so the amplifier is starving for drive and will trip offline within minutes',
               'The output is correct, because 2 dB is the standard back-off for a full-power uplink on a 36 MHz carrier',
               'The output is muted, because the HPA controller trips the output automatically below 3 dB back-off',

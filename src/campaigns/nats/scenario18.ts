@@ -11,7 +11,7 @@ import type { dB, dBi, dBm, FECType, Hertz, IfFrequency, MHz, ModulationType, Rf
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { c1TransponderPhysics, ses10Satellite, tidemark1Satellite, VERMONT_LOOK_ANGLE_SITE } from './satellites';
+import { c1TransponderPhysics, spindrift10Satellite, tidemark1Satellite, VERMONT_LOOK_ANGLE_SITE } from './satellites';
 
 /**
  * NATS Level 18: "Satellite Anomaly"
@@ -287,7 +287,7 @@ export const scenario18Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark2DriftingSatellite, tidemark1Satellite, ses10Satellite],
+    satellites: [tidemark2DriftingSatellite, tidemark1Satellite, spindrift10Satellite],
     trafficOwnership: [
       {
         satelliteNoradId: 61526,

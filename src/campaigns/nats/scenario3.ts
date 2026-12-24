@@ -10,7 +10,7 @@ import type { dB, dBi, dBm, FECType, Hertz, IfFrequency, MHz, ModulationType, Rf
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite } from './satellites';
 
 /**
  * NATS Level 3: "Weather Emergency Handover"
@@ -186,7 +186,7 @@ export const scenario3Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark1Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, spindrift10Satellite],
     weatherEvents: [
       {
         id: 'vermont-blizzard',

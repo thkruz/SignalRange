@@ -81,7 +81,7 @@ const SCENARIO_20_OBJECTIVES: Scenario20Objective[] = [
     id: 'me-read-board',
     title: 'Read the Maine Board',
     type: 'quiz',
-    correctAnswer: 'One fault: 1 dB back-off pushes the HPA near saturation, raising IMD (overdrive) and heat dissipation (thermal)',
+    correctAnswer: 'One fault: 1 dB back-off pushes the HPA near compression (P1dB), raising IMD (overdrive) and heat dissipation (thermal)',
   },
   {
     id: 'coincidence-quiz',

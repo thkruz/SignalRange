@@ -34,6 +34,16 @@ vi.mock('@app/cctv/scene/load-model', async () => {
   };
 });
 vi.mock('@app/cctv/indoor/materials', () => ({ createMaterials: async () => ({}), roomMaterial: (m: unknown) => m, bakedMaterial: vi.fn(), printMaterial: vi.fn() }));
+// The cables have their own tests; here only the places of the parts count
+vi.mock('@app/site3d/cables/station-cables', async () => {
+  const { Group } = await import('three');
+
+  return {
+    StationCables: class {
+      meshes = { group: new Group() };
+    },
+  };
+});
 vi.mock('@app/cctv/indoor/prepare', () => ({ prepare: async () => undefined, loadPicture: vi.fn() }));
 vi.mock('@app/cctv/indoor/room-unit', async () => {
   const { Group } = await import('three');

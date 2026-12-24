@@ -113,7 +113,7 @@ export const s06Station: HamStationConfig = {
     {
       id: 's06-coax-dc',
       title: 'Coax DC test',
-      body: 'Power the radio off and disconnect both ends. A good coax reads open between centre and shield. A low reading means the cable is shorted inside.',
+      body: 'Power the radio off and disconnect both ends. A good coax reads open between center and shield. A low reading means the cable is shorted inside.',
     },
   ],
   hints: {

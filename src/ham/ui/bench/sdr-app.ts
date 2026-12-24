@@ -610,7 +610,7 @@ export class SdrApp {
       'div',
       { class: 'ham-sdr-toolbar sdr-pan', role: 'group', 'aria-label': 'Move the view' },
       button(tid('ham-sdr', id, 'pan-down'), '< Pan', () => spectrum.pan(-(this.ctx_.manager.radio(id)?.spanHz ?? 0) / 4), 'ham-sdr-tool', 'Pan the view down in frequency'),
-      button(tid('ham-sdr', id, 'centre'), 'Centre', () => spectrum.centre(), 'ham-sdr-tool', 'Centre the view on the tuned frequency'),
+      button(tid('ham-sdr', id, 'centre'), 'Center', () => spectrum.centre(), 'ham-sdr-tool', 'Center the view on the tuned frequency'),
       button(tid('ham-sdr', id, 'pan-up'), 'Pan >', () => spectrum.pan((this.ctx_.manager.radio(id)?.spanHz ?? 0) / 4), 'ham-sdr-tool', 'Pan the view up in frequency')
     );
     const ctBox = h('input', { type: 'checkbox', class: 'sdr-check', id: tid('ham-sdr', id, 'centre-tuning'), 'data-testid': tid('ham-sdr', id, 'centre-tuning') });
@@ -620,7 +620,7 @@ export class SdrApp {
       spectrum.centreTuning = ctBox.checked;
       if (ctBox.checked) spectrum.centre();
     });
-    const centreTuning = h('label', { class: 'sdr-check-row', for: ctBox.id }, ctBox, h('span', { text: 'Keep tuned frequency centred' }));
+    const centreTuning = h('label', { class: 'sdr-check-row', for: ctBox.id }, ctBox, h('span', { text: 'Keep tuned frequency centered' }));
     // Peak hold: the display keeps the highest level per bin (SpectrumPanel.peakHold); "Clear" drops the held peaks.
     const peakBox = h('input', { type: 'checkbox', class: 'sdr-check', id: tid('ham-sdr', id, 'peak-hold'), 'data-testid': tid('ham-sdr', id, 'peak-hold') });
     peakBox.checked = this.peakHold_;

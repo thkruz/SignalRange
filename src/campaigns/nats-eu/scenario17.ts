@@ -375,7 +375,7 @@ export const natsEuScenario17Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1414 MHz',
+          description: 'Analyzer Center 1414 MHz',
           params: { centerFrequency: 1414e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -572,7 +572,7 @@ export const natsEuScenario17Data: ScenarioData = {
       conditions: [
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1410 MHz',
+          description: 'Analyzer Center 1410 MHz',
           params: { centerFrequency: 1410e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -844,7 +844,7 @@ export const natsEuScenario17Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1370 MHz',
+          description: 'Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

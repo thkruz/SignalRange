@@ -396,7 +396,7 @@ export const natsEuScenario19Data: ScenarioData = {
       id: 'rx-chain-ready',
       nice: ['S0421', 'K0773'],
       title: 'Set Up the Receiver for SAR-2',
-      description: "Retune RX modem 1 to 1370 MHz and centre the analyzer on 1370 with a 60 MHz span. The uplink is the story today, but the downlink is how you'll see it.",
+      description: "Retune RX modem 1 to 1370 MHz and center the analyzer on 1370 with a 60 MHz span. The uplink is the story today, but the downlink is how you'll see it.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['key-check'],
       timeLimitSeconds: 3 * 60,
@@ -410,7 +410,7 @@ export const natsEuScenario19Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1370 MHz',
+          description: 'Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

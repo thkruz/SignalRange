@@ -373,7 +373,7 @@ export const natsEuScenario11Data: ScenarioData = {
       conditions: [
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1315 MHz',
+          description: 'Analyzer Center 1315 MHz',
           params: { centerFrequency: 1315e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -644,7 +644,7 @@ export const natsEuScenario11Data: ScenarioData = {
             character: Character.SYSTEM,
             question: "The ACU reports beacon LOCK under program-track. What does that add to the state of health that the tone on the analyzer didn't?",
             options: [
-              "The pedestal's own receiver sees the beacon at the centre of the beam: pointing, elements and transmitter all agree at once",
+              "The pedestal's own receiver sees the beacon at the center of the beam: pointing, elements and transmitter all agree at once",
               'Nothing new: lock is a display of the same signal the analyzer shows, so pointing and elements are no better proven than before',
               'That the beacon is modulated with telemetry: the ACU tracks the subcarrier, so the transmitter is proven to be doing more than CW',
               'That the injection set was good enough after all: the pedestal found her on program-track, so the refined set was not needed',

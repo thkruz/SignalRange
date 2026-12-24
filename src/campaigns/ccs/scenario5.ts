@@ -267,7 +267,7 @@ export const ccsScenario5Data: ScenarioData = {
       nice: ['S0648', 'K1032'],
       title: 'Watch the Burn',
       description:
-        'After 02:14Z take one more tone. The range steps by about a kilometre and a half with the bird still in the beam and the telemetry still LIVE. Say what that is.',
+        'After 02:14Z take one more tone. The range steps by about a kilometer and a half with the bird still in the beam and the telemetry still LIVE. Say what that is.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['pre-burn-arc'],
       conditions: [
@@ -290,7 +290,7 @@ export const ccsScenario5Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Range that steps while pointing and telemetry hold steady is the spacecraft moving, not the station. At GEO distance a tenth of a degree of longitude is a kilometre and a half of slant range from here - and the element set you had is now a description of where the bird used to be.',
+              'Range that steps while pointing and telemetry hold steady is the spacecraft moving, not the station. At GEO distance a tenth of a degree of longitude is a kilometer and a half of slant range from here - and the element set you had is now a description of where the bird used to be.',
             character: Character.SYSTEM,
             pointPenalty: 2,
           },

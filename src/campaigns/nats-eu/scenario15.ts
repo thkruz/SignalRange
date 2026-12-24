@@ -422,7 +422,7 @@ export const natsEuScenario15Data: ScenarioData = {
       nice: ['S0421', 'K0773'],
       title: 'Tune for SAR-1',
       description:
-        'The night shift left RX modem 1 on 1370 MHz, so retune it to the 1414 MHz SAR-1 carrier. Centre the analyzer on the 1389 MHz beacon with a 2 MHz span, and park the tracker where SAR-1 will rise at 07:16: azimuth 22, elevation 5.',
+        'The night shift left RX modem 1 on 1370 MHz, so retune it to the 1414 MHz SAR-1 carrier. Center the analyzer on the 1389 MHz beacon with a 2 MHz span, and park the tracker where SAR-1 will rise at 07:16: azimuth 22, elevation 5.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['galway-reference-and-keys'],
       timeLimitSeconds: 3 * 60,
@@ -436,7 +436,7 @@ export const natsEuScenario15Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1389 MHz',
+          description: 'GW-01 Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -706,7 +706,7 @@ export const natsEuScenario15Data: ScenarioData = {
       nice: ['S0421', 'K0773', 'K1032'],
       title: 'Tune for SAR-2 and the Uplink',
       description:
-        'Set RX modem 1 to the 1370 MHz SAR-2 carrier and centre the analyzer on the 1397 MHz SAR-2 beacon. Then move TX modem 1 from 1405 MHz to 1435 MHz, the SAR-2 telecommand IF (14035 MHz at the BUC). The tracker is still where SAR-1 left it, and program-track will slew it to the 07:34 rise at azimuth 190.',
+        'Set RX modem 1 to the 1370 MHz SAR-2 carrier and center the analyzer on the 1397 MHz SAR-2 beacon. Then move TX modem 1 from 1405 MHz to 1435 MHz, the SAR-2 telecommand IF (14035 MHz at the BUC). The tracker is still where SAR-1 left it, and program-track will slew it to the 07:34 rise at azimuth 190.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['re-key-the-payload-crypto'],
       timeLimitSeconds: 3 * 60,
@@ -722,7 +722,7 @@ export const natsEuScenario15Data: ScenarioData = {
           type: 'speca-center-frequency',
           // On the beacon, as for SAR-1: the acquisition row reads the CW
           // beacon on this frame (phase 27 B2)
-          description: 'GW-01 Analyzer Centre 1397 MHz',
+          description: 'GW-01 Analyzer Center 1397 MHz',
           params: { centerFrequency: 1397e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

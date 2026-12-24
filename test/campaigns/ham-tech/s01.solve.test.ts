@@ -127,7 +127,7 @@ describe('S1 The First Signal solve', { timeout: 60_000 }, () => {
 
   it('negative: a wrong message choice is not accepted', () => {
     const h = onEngine();
-    h.actOk({ type: 'worksheet.answer', id: 's01-message', values: { text: "Saturday's club picnic is cancelled" } });
+    h.actOk({ type: 'worksheet.answer', id: 's01-message', values: { text: "Saturday's club picnic is canceled" } });
     expect(h.m.events('worksheet:s01-message:wrong').length).toBe(1);
     expect(practical(hamTechS01Data, 'recover-message').every((c) => evaluateWith(c, h.m))).toBe(false);
   });

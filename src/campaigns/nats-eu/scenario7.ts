@@ -300,7 +300,7 @@ export const natsEuScenario7Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1389 MHz',
+          description: 'Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -481,7 +481,7 @@ export const natsEuScenario7Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1397 MHz',
+          description: 'Analyzer Center 1397 MHz',
           params: { centerFrequency: 1397e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -593,7 +593,7 @@ export const natsEuScenario7Data: ScenarioData = {
             question: 'Two element sets for SAR-2, both dated today. What tells you which one describes the orbit the bird is in now?',
             options: [
               "The epoch: the new set is timed after 14:12, and an older set can't know about a burn made after it was fitted",
-              'The NORAD number: the catalogue issues a new number for each orbit change, so the higher one is the current orbit',
+              'The NORAD number: the catalog issues a new number for each orbit change, so the higher one is the current orbit',
               'The load order: the set the panel loaded most recently is always the current one, whatever its epoch says',
               'Neither: they describe the same orbit, and the burn only shifted the pass timing by under ten seconds',
             ],
@@ -734,7 +734,7 @@ export const natsEuScenario7Data: ScenarioData = {
           <em>[Text message from Anneke Visser, MERIDIAN Ops, at {{stationTime}}]</em>
         </p>
         <p>
-          "Galway, conjunction MER-OPS-CAM-2027-014 on SAR-2 is go / no-go at 14:00, with the burn at 14:12 if it's go. The burn is a small along-track adjustment. That means the satellite moves a few kilometres along its orbit, so the payload schedule is unaffected. If we burn, treat your SAR-2 set as stale from that moment and load the post-burn elements before your 14:18 window. The pass timing shifts by under ten seconds, but your 4 m dish has a beam only 0.45 degrees wide, so the pointing error matters far more."
+          "Galway, conjunction MER-OPS-CAM-2027-014 on SAR-2 is go / no-go at 14:00, with the burn at 14:12 if it's go. The burn is a small along-track adjustment. That means the satellite moves a few kilometers along its orbit, so the payload schedule is unaffected. If we burn, treat your SAR-2 set as stale from that moment and load the post-burn elements before your 14:18 window. The pass timing shifts by under ten seconds, but your 4 m dish has a beam only 0.45 degrees wide, so the pointing error matters far more."
         </p>
         `,
         character: Character.ANNEKE_VISSER,

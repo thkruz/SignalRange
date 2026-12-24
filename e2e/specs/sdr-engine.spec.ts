@@ -80,8 +80,7 @@ test('the wideband engine draws its test signal and reports continuity', async (
   await expect(engine).toHaveAttribute('data-verdict', 'no-loss-detected');
   await expect(page.getByTestId('ham-engine-verdict')).toContainText('no device counters');
   const detail = page.getByTestId('ham-engine-detail');
-  await expect(detail).toContainText('Radio overruns');
-  await expect(detail).toContainText('cannot be read');
+  await expect(detail).toContainText('Samples received');
   await expect(detail).toContainText('cannot be observed');
   await expect(detail).toContainText('0 blocks (0 samples)');
   await page.waitForTimeout(5000);

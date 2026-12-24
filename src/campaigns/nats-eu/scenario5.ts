@@ -485,7 +485,7 @@ export const natsEuScenario5Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'SH-02 Analyzer Centre 1389 MHz',
+          description: 'SH-02 Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -652,7 +652,7 @@ export const natsEuScenario5Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1397 MHz',
+          description: 'GW-01 Analyzer Center 1397 MHz',
           params: { centerFrequency: 1397e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -896,7 +896,7 @@ export const natsEuScenario5Data: ScenarioData = {
       'read-shetland-peak': {
         text: `
         <p>
-          "That's the Shetland peak, about nine point eight at the top. Charlie'll get eleven and he'll mention it, but it's the same bird and we're a hundred kilometres further from it. Write both numbers down, because one day one of them will be wrong and you'll want to know which."
+          "That's the Shetland peak, about nine point eight at the top. Charlie'll get eleven and he'll mention it, but it's the same bird and we're a hundred kilometers further from it. Write both numbers down, because one day one of them will be wrong and you'll want to know which."
         </p>
         `,
         character: Character.FIONA_MACLEOD,

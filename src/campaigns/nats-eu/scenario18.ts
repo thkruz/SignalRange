@@ -322,7 +322,7 @@ export const natsEuScenario18Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1370 MHz',
+          description: 'Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -430,7 +430,7 @@ export const natsEuScenario18Data: ScenarioData = {
       conditions: [
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1374 MHz',
+          description: 'Analyzer Center 1374 MHz',
           params: { centerFrequency: 1374e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -468,7 +468,7 @@ export const natsEuScenario18Data: ScenarioData = {
               'Intent: accidents are continuous or erratic; a clean on/off cycle is a timer or a switch - an indicator, not proof',
               'Nothing new: duty cycle depends on the receiver AGC recovering, not on the source; the timing is yours, not theirs',
               'A radar: rotating antennas sweep past on a fixed period, so a minute-scale cadence is just a slow scan rate near the station',
-              'A failing supply: a dying regulator on a neighbouring uplink cycles as it heats, which reads as a regular on/off pattern',
+              'A failing supply: a dying regulator on a neighboring uplink cycles as it heats, which reads as a regular on/off pattern',
             ],
             correctIndex: 0,
             explanation:
@@ -683,7 +683,7 @@ export const natsEuScenario18Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1414 MHz',
+          description: 'Analyzer Center 1414 MHz',
           params: { centerFrequency: 1414e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

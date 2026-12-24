@@ -383,7 +383,7 @@ export const natsEuScenario23Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1370 MHz',
+          description: 'Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

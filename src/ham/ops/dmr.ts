@@ -52,7 +52,7 @@ export interface DmrState {
 
 const MESSAGES: Record<DmrAccessCode, string> = {
   ok: 'Delivered. The talkgroup answered.',
-  'no-talk-permit': 'No talk permit: the repeater ignored you (check colour code).',
+  'no-talk-permit': 'No talk permit: the repeater ignored you (check color code).',
   'tg-not-on-slot': 'Talkgroup not routed on this slot.',
   'empty-talkgroup': 'Delivered to the talkgroup, but nobody is listening there.',
   'wrong-frequency': 'Not on the repeater input frequency.',

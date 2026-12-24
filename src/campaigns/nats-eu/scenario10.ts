@@ -421,7 +421,7 @@ export const natsEuScenario10Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The IMD readout worsens by about 2 dB for every dB of back-off you give up, and the alarm trips below 3 dB. What is the cost of ignoring it for one pass?',
             options: [
-              'Intermodulation products spill into neighbouring channels, which Rotterdam says costs more than a missed collect',
+              'Intermodulation products spill into neighboring channels, which Rotterdam says costs more than a missed collect',
               'Nothing on a single pass, because the alarm is a maintenance reminder and one collect at 3 dB of back-off is inside the HPA rating',
               'The HPA shuts itself down on the alarm, so the command is lost mid-pass and the chain has to be brought back up from cold',
               'The bird rejects the command, because a distorted carrier fails the uplink error check and the ACK never comes back before LOS',
@@ -595,7 +595,7 @@ export const natsEuScenario10Data: ScenarioData = {
           description: 'Short Window Read',
           params: {
             character: Character.SYSTEM,
-            question: 'On the 28 degree passes, 8 dB held for four minutes. Today it lasts only about forty seconds, centred on 15:39:31. Why is the window so short?',
+            question: 'On the 28 degree passes, 8 dB held for four minutes. Today it lasts only about forty seconds, centered on 15:39:31. Why is the window so short?',
             options: [
               'On a low pass the bird never gets close: range falls from 2000 km to 1040 km and climbs straight back, so C/N is a spike',
               'The Doppler rate is highest on a low pass: the modem loses lock as the shift crosses zero, so the window is only the crossing',
@@ -673,7 +673,7 @@ export const natsEuScenario10Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Why put the back-off back to 10 dB now, when the next tasking might need 4 again?',
             options: [
-              '4 dB was the EIRP for one 18 degree geometry; on a normal pass it is 6 dB over the coordinated level, a risk to neighbours',
+              '4 dB was the EIRP for one 18 degree geometry; on a normal pass it is 6 dB over the coordinated level, a risk to neighbors',
               'The HPA cannot run at 4 dB for more than one pass; on a normal pass it overheats, a hardware risk for the transmit chain',
               'The back-off resets itself when the HPA is disabled; on a normal pass the chain comes up at 10 dB whatever the card says',
               'The IMD alarm only clears at 10 dB; on a normal pass the readout at 4 dB trips it, an alarm the next operator has to explain',
@@ -766,7 +766,7 @@ export const natsEuScenario10Data: ScenarioData = {
         <em>[Text message from Erik Halvorsen, Nordic Maritime Watch, {{stationTime}}]</em>
       </p>
       <p>
-        "A vessel of interest went dark off the Faroes overnight, so we've lost its position reports. I have a search box at 62.5 N 7.5 W, forty kilometres square. Your SAR-1 pass at 15:35 is the only one that covers it before the vessel moves. I need the tasking and the download on that one pass. Can you do it?"
+        "A vessel of interest went dark off the Faroes overnight, so we've lost its position reports. I have a search box at 62.5 N 7.5 W, forty kilometers square. Your SAR-1 pass at 15:35 is the only one that covers it before the vessel moves. I need the tasking and the download on that one pass. Can you do it?"
       </p>
       `,
       character: Character.ERIK_HALVORSEN,

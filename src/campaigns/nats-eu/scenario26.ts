@@ -296,7 +296,7 @@ export const natsEuScenario26Data: ScenarioData = {
             options: [
               'That the request (SAR-2027-0429-011) names GW-01, SAR-1, the 06:08-06:17 window and the planned frequencies, and that Rotterdam confirmed it for today',
               'That the pass is on the board, because the board is the authorisation and it shows everything the station is allowed to do, and nothing else is needed',
-              'That the customer wants the imagery, because the station’s licence covers the rest of what is needed to take the pass, so no request has to be checked',
+              'That the customer wants the imagery, because the station’s license covers the rest of what is needed to take the pass, so no request has to be checked',
               'Nothing on a receive pass, because access requests only matter once the BUC is keyed up and the station is transmitting, which a receive pass never does',
             ],
             correctIndex: 0,

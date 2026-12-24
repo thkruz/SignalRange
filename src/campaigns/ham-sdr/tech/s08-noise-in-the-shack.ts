@@ -25,7 +25,7 @@ export const hamTechS08Data: ScenarioData = {
   imageUrl: 'home-sdr/8/card.png',
   number: 8,
   title: 'Noise in the Shack',
-  subtitle: 'Measure your own equipment before you blame the neighbours',
+  subtitle: 'Measure your own equipment before you blame the neighbors',
   duration: '30-35 min',
   difficulty: 'intermediate',
   missionType: 'Station Session',

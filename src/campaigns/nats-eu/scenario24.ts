@@ -502,7 +502,7 @@ export const natsEuScenario24Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1414 MHz',
+          description: 'GW-01 Analyzer Center 1414 MHz',
           params: { centerFrequency: 1414e6, centerFrequencyTolerance: 100e3 },
           // Staged on 1414 already: a confirm row (phase 27 B1)
           requiresChange: false,
@@ -957,7 +957,7 @@ export const natsEuScenario24Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1315 MHz',
+          description: 'GW-01 Analyzer Center 1315 MHz',
           params: { centerFrequency: 1315e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

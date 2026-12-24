@@ -328,7 +328,7 @@ export const natsEuScenario9Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1389 MHz',
+          description: 'GW-01 Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -809,7 +809,7 @@ export const natsEuScenario9Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'SH-02 Analyzer Centre 1397 MHz',
+          description: 'SH-02 Analyzer Center 1397 MHz',
           params: { centerFrequency: 1397e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -826,7 +826,7 @@ export const natsEuScenario9Data: ScenarioData = {
       nice: ['S0421', 'K1032'],
       title: 'Acquire SAR-2 from Shetland',
       description:
-        'Turn on program-track for MERIDIAN-SAR-2 on the SH-02 pedestal, and confirm its 1397 MHz beacon on the analyzer you centred on it. The beacon shows once the satellite clears the elevation mask, the lowest angle the pedestal will track.',
+        'Turn on program-track for MERIDIAN-SAR-2 on the SH-02 pedestal, and confirm its 1397 MHz beacon on the analyzer you centered on it. The beacon shows once the satellite clears the elevation mask, the lowest angle the pedestal will track.',
       groundStation: 'SH-02',
       prerequisiteObjectiveIds: ['take-the-shetland-console'],
       conditions: [

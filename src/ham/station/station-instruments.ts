@@ -245,5 +245,5 @@ export function coaxTest(core: StationCore, deviceId: string): ActionResult {
   ];
   const fmt = (v: number | null): string => (v === null ? 'OL (open)' : `${v.toFixed(2)} Ω`);
 
-  return done(`Centre ${fmt(t.centreOhm)}, shield ${fmt(t.shieldOhm)}, centre-to-shield ${fmt(t.centreShieldOhm)}.`, { measurements: ms });
+  return done(`Center ${fmt(t.centreOhm)}, shield ${fmt(t.shieldOhm)}, centre-to-shield ${fmt(t.centreShieldOhm)}.`, { measurements: ms });
 }

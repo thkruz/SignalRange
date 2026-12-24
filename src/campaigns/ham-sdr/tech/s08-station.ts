@@ -163,7 +163,7 @@ export const s08Station: HamStationConfig = {
       id: S08_FAULT_ID,
       target: 'suspect-supply',
       kind: 'noisy-supply',
-      inspectClue: 'The label says it is a cheap switching supply. The case is warm and the cable has no ferrite bead. It is plugged in two metres from the antenna feed.',
+      inspectClue: 'The label says it is a cheap switching supply. The case is warm and the cable has no ferrite bead. It is plugged in two meters from the antenna feed.',
       clearedBy: { action: 'install', spareKind: 'noise-source' },
     },
     {

@@ -124,7 +124,7 @@ const scopeForm: HandoverFormConfig = {
       key: 'ruled-out',
       label: 'What the readings rule out',
       required: true,
-      rule: pick({ 'terminal-and-power': 'Terminal link and power', 'application-only': 'The application behaviour only', 'nothing-ruled-out': 'Nothing is ruled out yet' }, [
+      rule: pick({ 'terminal-and-power': 'Terminal link and power', 'application-only': 'The application behavior only', 'nothing-ruled-out': 'Nothing is ruled out yet' }, [
         'terminal-and-power',
       ]),
     },

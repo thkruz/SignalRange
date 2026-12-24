@@ -253,7 +253,7 @@ export const ccsScenario2Data: ScenarioData = {
     {
       id: 'detect-first-trip',
       nice: ['S0648', 'T0153'],
-      title: 'Recognise the Lapse',
+      title: 'Recognize the Lapse',
       description: 'Watch the EA Assessment status and the transmitter panel. The moment the primary string (JAM-A, modem 1) stops radiating, the blackout is lapsing.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['hold-primary'],

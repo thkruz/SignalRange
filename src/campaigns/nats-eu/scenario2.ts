@@ -199,7 +199,7 @@ export const natsEuScenario2Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "A carrier radiated on a pass nobody tasked you on breaks the flight rules, and an HPA that's enabled with nothing driving it amplifies its own noise into the feed. The downlink budget uses the satellite's EIRP, not the HPA's output, and the BUC doesn't feed the LNB's reference, so the lock and the link budget are unaffected either way. Today the station only listens, and the log has to show that it only listens. The transmit half of the licence belongs to a later card.",
+              "A carrier radiated on a pass nobody tasked you on breaks the flight rules, and an HPA that's enabled with nothing driving it amplifies its own noise into the feed. The downlink budget uses the satellite's EIRP, not the HPA's output, and the BUC doesn't feed the LNB's reference, so the lock and the link budget are unaffected either way. Today the station only listens, and the log has to show that it only listens. The transmit half of the license belongs to a later card.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -781,7 +781,7 @@ export const natsEuScenario2Data: ScenarioData = {
       'sign-the-test-card': {
         text: `
         <p>
-          That's the card signed, and I'll countersign it. Rotterdam will pretend they never doubted us. We're accepted for receive, and the other half of the licence, transmit, is tomorrow's problem.
+          That's the card signed, and I'll countersign it. Rotterdam will pretend they never doubted us. We're accepted for receive, and the other half of the license, transmit, is tomorrow's problem.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

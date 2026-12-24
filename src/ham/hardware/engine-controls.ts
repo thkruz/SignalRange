@@ -128,7 +128,7 @@ function statusText(d: EngineDiagnostics): string {
     default: {
       const rate = String(Number(((d.info?.sampleRateHz ?? 0) / 1e6).toFixed(3)));
 
-      return `${d.info?.label ?? 'Radio'}. Receiving only, uncalibrated. Centre ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. ${d.audioOn ? 'Audio from this receiver.' : 'Audio off.'}`;
+      return `${d.info?.label ?? 'Radio'}. Receiving only, uncalibrated. Center ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. ${d.audioOn ? 'Audio from this receiver.' : 'Audio off.'}`;
     }
   }
 }
@@ -474,10 +474,7 @@ export function buildEngineControls(
       verdict.dataset.verdict = c.verdict;
     }
     const r = c.report;
-    const unknown = 'cannot be read';
     const seconds = Number(r.elapsedNs) / 1e9;
-    const whenNull = d.state === 'running' ? 'known when stopped' : unknown;
-    const sentMinusReceived = r.deviceSentMinusHostBytes === null ? whenNull : `${r.deviceSentMinusHostBytes} bytes`;
     const rows = [
       ...(overloaded
         ? [
@@ -494,9 +491,6 @@ export function buildEngineControls(
           )
         : row('Receive gain (as sent)', `LNA ${d.gains.lnaDb} dB, VGA ${d.gains.vgaDb} dB; RF amplifier off`),
       row('Samples received', `${(Number(r.samplesDelivered) / 1e6).toFixed(1)} million in ${seconds.toFixed(0)} s`),
-      row('Radio overruns', r.deviceOverrunEvents === null ? unknown : `${r.deviceOverrunEvents}${r.deviceOverrunEvents ? ` (longest ${r.deviceLongestOverrunBytes} bytes)` : ''}`),
-      row('Radio sent minus received', sentMinusReceived),
-      row('USB transfers failed or short', `${r.transportFailures + r.transportShortTransfers}`),
       row('Refused, processing behind', `${r.ringDroppedFrames} blocks (${r.applicationLostSamples} samples)`),
       row('Before the radio (antenna to converter)', 'cannot be observed'),
       row(

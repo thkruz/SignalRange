@@ -730,7 +730,7 @@ export const natsEuScenario1Data: ScenarioData = {
       'review-pass-schedule': {
         text: `
         <p>
-          Good, you read the AOS time off the tab. The scheduler works to a five degree mask, which means it ignores anything lower than five degrees above the horizon, because below that you'd be looking through fifty kilometres of wet air at a satellite you can't use. Now slew the antenna to the rise azimuth, the compass direction where the satellite comes up over the horizon.
+          Good, you read the AOS time off the tab. The scheduler works to a five degree mask, which means it ignores anything lower than five degrees above the horizon, because below that you'd be looking through fifty kilometers of wet air at a satellite you can't use. Now slew the antenna to the rise azimuth, the compass direction where the satellite comes up over the horizon.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

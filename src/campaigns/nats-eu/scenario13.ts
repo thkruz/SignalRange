@@ -307,7 +307,7 @@ export const natsEuScenario13Data: ScenarioData = {
       nice: ['S0421', 'K1032', 'K0739'],
       title: 'Tune for the Zenith Pass',
       description:
-        "Retune modem 1 from 1414 MHz to the 1370 MHz SAR-2 imagery carrier, and centre the analyzer on 1370 MHz with a 2 MHz span. Then read the pass geometry and say what the pedestal, the antenna's mount, will do at 89 degrees.",
+        "Retune modem 1 from 1414 MHz to the 1370 MHz SAR-2 imagery carrier, and center the analyzer on 1370 MHz with a 2 MHz span. Then read the pass geometry and say what the pedestal, the antenna's mount, will do at 89 degrees.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['galway-pre-pass-sweep'],
       timeLimitSeconds: 3 * 60,
@@ -321,7 +321,7 @@ export const natsEuScenario13Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1370 MHz',
+          description: 'GW-01 Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -505,7 +505,7 @@ export const natsEuScenario13Data: ScenarioData = {
       nice: ['S0421', 'K0773'],
       title: 'Retune for the Survey Pass',
       description:
-        'SAR-2 sets at 13:22. Retune modem 1 back to the 1414 MHz SAR-1 carrier and centre the analyzer on the 1389 MHz SAR-1 beacon. Leave the tracker where the zenith pass left it, because program-track will slew to the 13:30 rise at azimuth 5.',
+        'SAR-2 sets at 13:22. Retune modem 1 back to the 1414 MHz SAR-1 carrier and center the analyzer on the 1389 MHz SAR-1 beacon. Leave the tracker where the zenith pass left it, because program-track will slew to the 13:30 rise at azimuth 5.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['record-anomaly-1'],
       timeLimitSeconds: 3 * 60,
@@ -519,7 +519,7 @@ export const natsEuScenario13Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1389 MHz',
+          description: 'GW-01 Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -827,7 +827,7 @@ export const natsEuScenario13Data: ScenarioData = {
       nice: ['S0421', 'K0773', 'K1032'],
       title: 'Arm Shetland for SAR-3',
       description:
-        'SAR-3 has its own frequency plan: video at 1340 MHz IF and the beacon at 1315 MHz. Set modem 1 to 1340 MHz, centre the analyzer on 1315 MHz with a 2 MHz span, and point the tracker at the 13:52 AOS azimuth, 139 degrees at 5 degrees elevation.',
+        'SAR-3 has its own frequency plan: video at 1340 MHz IF and the beacon at 1315 MHz. Set modem 1 to 1340 MHz, center the analyzer on 1315 MHz with a 2 MHz span, and point the tracker at the 13:52 AOS azimuth, 139 degrees at 5 degrees elevation.',
       groundStation: 'SH-02',
       prerequisiteObjectiveIds: ['reallocate-the-collect'],
       timeLimitSeconds: 3 * 60,
@@ -848,7 +848,7 @@ export const natsEuScenario13Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'SH-02 Analyzer Centre 1315 MHz',
+          description: 'SH-02 Analyzer Center 1315 MHz',
           params: { centerFrequency: 1315e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

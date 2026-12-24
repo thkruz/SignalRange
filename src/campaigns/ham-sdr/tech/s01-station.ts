@@ -181,7 +181,7 @@ const messageSheet: Worksheet = {
       id: 'text',
       label: 'Received message',
       kind: 'choice',
-      options: [S01_MESSAGE, "Saturday's club picnic is cancelled", 'The repeater is down for maintenance until Friday'],
+      options: [S01_MESSAGE, "Saturday's club picnic is canceled", 'The repeater is down for maintenance until Friday'],
       answer: S01_MESSAGE,
     },
   ],

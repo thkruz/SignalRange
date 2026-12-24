@@ -381,7 +381,7 @@ export const natsEuScenario14Data: ScenarioData = {
       nice: ['T0431', 'S0421', 'K0773'],
       title: 'SH-02 Weather Sweep',
       description:
-        'Select SH-02 and check that the reference is locked and the LNB is stable. Then retune modem 1 from 1414 MHz to the 1370 MHz SAR-2 carrier, and centre the analyzer on 1370 MHz with a 2 MHz span. SAR-2 rises over Shetland at 11:10, from azimuth 23 degrees.',
+        'Select SH-02 and check that the reference is locked and the LNB is stable. Then retune modem 1 from 1414 MHz to the 1370 MHz SAR-2 carrier, and center the analyzer on 1370 MHz with a 2 MHz span. SAR-2 rises over Shetland at 11:10, from azimuth 23 degrees.',
       groundStation: 'SH-02',
       prerequisiteObjectiveIds: ['arm-galway-to-watch-the-fade'],
       timeLimitSeconds: 3 * 60,
@@ -414,7 +414,7 @@ export const natsEuScenario14Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'SH-02 Analyzer Centre 1370 MHz',
+          description: 'SH-02 Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -732,7 +732,7 @@ export const natsEuScenario14Data: ScenarioData = {
       nice: ['S0421', 'K0773'],
       title: 'Retune Galway for SAR-1',
       description:
-        'Set modem 1 back to the 1414 MHz SAR-1 carrier and centre the analyzer on the 1389 MHz SAR-1 beacon. The tracker is wherever the SAR-2 pass left it, and program-track will slew it to the 11:45 rise at azimuth 142 degrees. Then use the time skip to jump to just before the rise.',
+        'Set modem 1 back to the 1414 MHz SAR-1 carrier and center the analyzer on the 1389 MHz SAR-1 beacon. The tracker is wherever the SAR-2 pass left it, and program-track will slew it to the 11:45 rise at azimuth 142 degrees. Then use the time skip to jump to just before the rise.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['decide-the-ride-out'],
       timeLimitSeconds: 3 * 60,
@@ -746,7 +746,7 @@ export const natsEuScenario14Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1389 MHz',
+          description: 'GW-01 Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

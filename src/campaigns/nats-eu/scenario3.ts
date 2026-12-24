@@ -68,7 +68,7 @@ export const natsEuScenario3Data: ScenarioData = {
   subtitle: 'First Commanding Window',
   duration: '30-35 min',
   missionType: 'Commanding',
-  description: `GW-01 is accepted for receive. Today it earns the other half of its licence, which is transmit.<br><br>Anneke Visser at MERIDIAN constellation operations needs a recorder playback command sent to the satellite on this pass. The constellation's flight rules say the command has to come from a station that has demonstrated a clean uplink, and that's you, in about eighteen minutes.<br><br>Two things GEO never made you think about. The satellite is closing at seven kilometres a second, so your 14 GHz carrier arrives at the spacecraft hundreds of kilohertz off frequency unless you compensate for it. And the transmit chain has an order: carrier first, then the BUC, then the amplifier, and the reverse on the way down. An HPA with nothing driving it amplifies its own noise into the feed, and that ends the shift.`,
+  description: `GW-01 is accepted for receive. Today it earns the other half of its license, which is transmit.<br><br>Anneke Visser at MERIDIAN constellation operations needs a recorder playback command sent to the satellite on this pass. The constellation's flight rules say the command has to come from a station that has demonstrated a clean uplink, and that's you, in about eighteen minutes.<br><br>Two things GEO never made you think about. The satellite is closing at seven kilometers a second, so your 14 GHz carrier arrives at the spacecraft hundreds of kilohertz off frequency unless you compensate for it. And the transmit chain has an order: carrier first, then the BUC, then the amplifier, and the reverse on the way down. An HPA with nothing driving it amplifies its own noise into the feed, and that ends the shift.`,
   equipment: ['4m Ku-Band LEO Tracking Antenna', 'Ku-Band BUC (12600 MHz LO) + HPA', 'TT&C Commanding Console', 'QPSK 3/4 Transmit Modem'],
   settings: {
     isSync: true,
@@ -659,7 +659,7 @@ export const natsEuScenario3Data: ScenarioData = {
         <em>[Text message from Charlie Brooks at 13:44]</em>
       </p>
       <p>
-        "GW-01 was accepted for receive on the card you signed. Today the station earns the other half of its licence, which is transmit. Rotterdam has a command for SAR-1 on the 14:03 pass, and Rotterdam's flight rules, the constellation's operating rules, say it has to come from a station with a demonstrated clean uplink. That's us, or it's nobody until the next window. One thing to remember: the HPA never goes live without drive behind it, and drive is just the input signal feeding it. I've watched a site cook an amplifier that way and I'd rather not watch it twice. I'm in the RF room if you need me."
+        "GW-01 was accepted for receive on the card you signed. Today the station earns the other half of its license, which is transmit. Rotterdam has a command for SAR-1 on the 14:03 pass, and Rotterdam's flight rules, the constellation's operating rules, say it has to come from a station with a demonstrated clean uplink. That's us, or it's nobody until the next window. One thing to remember: the HPA never goes live without drive behind it, and drive is just the input signal feeding it. I've watched a site cook an amplifier that way and I'd rather not watch it twice. I'm in the RF room if you need me."
       </p>
       `,
       character: Character.CHARLIE_BROOKS,

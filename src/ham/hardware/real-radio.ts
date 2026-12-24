@@ -73,7 +73,7 @@ export function parseSigmfMeta(text: string): RecordingMeta {
   }
   const centerHz = Number(doc.captures?.[0]?.['core:frequency']);
   if (!Number.isFinite(centerHz)) {
-    throw new Error('The metadata file has no centre frequency.');
+    throw new Error('The metadata file has no center frequency.');
   }
 
   return { datatype, sampleRateHz, centerHz, description: String(g['core:description'] ?? '') };

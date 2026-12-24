@@ -346,7 +346,7 @@ export const natsEuScenario27Data: ScenarioData = {
               '07:41 USB mounted, 07:44 image staged; {{at:obj:flag-the-firmware|08:05}} hold ordered, account suspended, Group Security told',
               'Vendor tried to install firmware and was told no, so there is nothing to record about the visit',
               'Firmware installed after the technician confirmed that it was the service release, and the fan replaced too, all within the ticket',
-              'Event closed, with the workstation reimaged and the media destroyed before anyone could analyse what was on either one',
+              'Event closed, with the workstation reimaged and the media destroyed before anyone could analyze what was on either one',
             ],
             correctIndex: 0,
             explanation:

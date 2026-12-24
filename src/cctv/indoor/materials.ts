@@ -371,8 +371,9 @@ function patched(material: MeshStandardMaterial, uniforms: RoomUniforms, isWorn:
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
 float wearBig = wearNoise(vPlace * 9.) * .65 + wearNoise(vPlace * 31.) * .35 - .5;
-float wearDust = smoothstep(.75, 1., normalize(vFacing).y) * smoothstep(-.35, .4, wearBig) * .16;
-roughnessFactor = clamp(roughnessFactor * (1. + wearBig * .5) + wearDust, .04, 1.);
+float wearDark = 1. - smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)));
+float wearDust = smoothstep(.75, 1., normalize(vFacing).y) * smoothstep(-.35, .4, wearBig) * .16 * (1. - .75 * wearDark);
+roughnessFactor = clamp(roughnessFactor * (1. + wearBig * (.5 - .35 * wearDark)) + wearDust, .04, 1.);
 diffuseColor.rgb = mix(diffuseColor.rgb * (1. + wearBig * .09), vec3(.42, .4, .37), wearDust);`
       );
     }
@@ -423,6 +424,34 @@ ${contact('1.')}`
   );
 
   return material;
+}
+
+/** Cabinets are a lighter black than the units in them, or their doors and side panels show no edges at the dark rear of the room. */
+const CABINET = { PanelBlack: '#3b3d3f', Perforated: '#3d3f42' };
+
+/** Models whose paint is not the shared one. The green faces of the two demodulators stand right under a lamp. */
+const OWN_PAINT: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  rack: CABINET,
+  'rack-wide': CABINET,
+  'rack-door': CABINET,
+  'rack-door-plain': CABINET,
+  'rack-door-wide': CABINET,
+  'rack-rear-door': CABINET,
+  'rack-rear-door-wide': CABINET,
+  'rx-modem': { PanelGreen: '#99a593' },
+};
+
+/** The materials that a model has in its own color. Rooms with measured light do not need them. */
+export function ownPaint(id: string, materials: Materials, uniforms: RoomUniforms): Materials {
+  const own: Materials = {};
+  if (hasBounce(uniforms) || !Object.hasOwn(OWN_PAINT, id)) return own;
+  for (const [name, color] of Object.entries(OWN_PAINT[id])) {
+    const m = materials[name].clone();
+    m.color.set(color);
+    own[name] = m.transparent ? m : roomMaterial(m, uniforms, true);
+  }
+
+  return own;
 }
 
 /**

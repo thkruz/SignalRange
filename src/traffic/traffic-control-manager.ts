@@ -433,7 +433,16 @@ export class TrafficControlManager {
     // Turn off HPA first
     if (rfFrontEnd.hpaModule.state.isHpaEnabled) {
       rfFrontEnd.hpaModule.handleHpaToggle();
-      this.logHandover_('HPA disabled (handover)', groundStationId, 'RF FE');
+      // An amplifier without power refuses the toggle; clear its enable, or the output returns with the power
+      if (!rfFrontEnd.hpaModule.state.isPowered) {
+        rfFrontEnd.hpaModule.state.isHpaEnabled = false;
+        rfFrontEnd.hpaModule.state.isHpaSwitchEnabled = false;
+      }
+      if (rfFrontEnd.hpaModule.state.isHpaEnabled) {
+        this.logHandover_('HPA disable refused (handover): the amplifier is in Local', groundStationId, 'RF FE');
+      } else {
+        this.logHandover_('HPA disabled (handover)', groundStationId, 'RF FE');
+      }
     }
 
     // Then mute BUC

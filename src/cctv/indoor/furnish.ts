@@ -26,7 +26,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isMesh, loadModel } from '../scene/load-model';
 import { useBounce } from './bounce-light';
 import { joinMeshes } from './join-meshes';
-import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, roomMaterial } from './materials';
+import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, ownPaint, roomMaterial } from './materials';
 import { type Place, placesOf, stand } from './places';
 import { type Pace, prepare } from './prepare';
 import { reshapeShell } from './reshape-shell';
@@ -131,7 +131,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   };
   const model = once((id) => load(`models/${id}.glb`));
   const wardrobe = once(async (id): Promise<Materials> => {
-    const own = { ...materials };
+    const own = { ...materials, ...ownPaint(id, materials, uniforms) };
     const light = await files.light(id);
     if (light) for (const [name, m] of Object.entries(materials)) if (!UNBAKED.has(name)) own[name] = bakedMaterial(m, uniforms, light, m.metalness > 0 || !m.map);
     const print = await files.print(id, uniforms);

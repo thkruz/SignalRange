@@ -8,6 +8,7 @@ import type { Spot } from '@app/site3d/layout/site-layout';
 import { DOCK_PX, questionBand } from './band';
 import { controlsIn, type Direction, nextIndex } from './focus-move';
 import { type Device, type HintScene, showHints } from './hints';
+import { MovedWindows } from './moved-windows';
 import { currentPad, type PadAction, PadReader, type PadState } from './pad';
 import { RoomQuestion } from './question';
 
@@ -50,6 +51,7 @@ const isShown = (el: HTMLElement): boolean => el.isConnected && el.style.display
 
 export class RoomInput {
   readonly question = new RoomQuestion(() => this.sync());
+  private readonly moved_: MovedWindows;
   private readonly reader_ = new PadReader();
   private device_: Device = 'mouse';
   private frame_ = 0;
@@ -63,6 +65,7 @@ export class RoomInput {
   private isChoosing_ = false;
 
   constructor(private readonly room_: RoomPort) {
+    this.moved_ = new MovedWindows(room_.el, `#quiz-modal, ${PANELS}`, room_.isStanding, () => this.lay_());
     document.addEventListener('keydown', this.onKey_, true);
     document.addEventListener('pointerdown', this.onPointer_, true);
     document.addEventListener('focusin', this.onFocus_);
@@ -77,6 +80,7 @@ export class RoomInput {
     document.removeEventListener('focusin', this.onFocus_);
     window.removeEventListener('gamepadconnected', this.watchPad_);
     this.question.dispose();
+    this.moved_.dispose();
     delete document.documentElement.dataset.input;
     for (const name of ['--room-band', '--room-band-bottom', '--room-panel-bottom']) document.documentElement.style.removeProperty(name);
   }
@@ -98,6 +102,7 @@ export class RoomInput {
   /** Bring the question, the papers, the focus and the hint line in agreement with what is on the screen */
   sync(): void {
     const isNew = this.question.sync();
+    if (isNew) this.moved_.putBack(this.question.box);
     if (!this.room_.isStanding()) return;
     this.lay_();
     if (document.querySelector(OVER_THE_ROOM)) return;
@@ -350,14 +355,15 @@ export class RoomInput {
     const { el, spot } = this.room_;
     const here = spot();
     if (!here) return;
+    this.moved_.at(`${here.id} ${el.clientWidth} ${el.clientHeight}`);
     const band = questionBand(here, el.clientHeight);
     const isClose = el.classList.contains('is-close');
     const { isShowing, isOpen } = this.question;
-    const hasPanel = this.panels_().length > 0;
+    const isOver = (isOpen && !this.moved_.isMoved(this.question.box)) || (isClose && this.panels_().some((panel) => !this.moved_.isMoved(panel)));
     let panelBottom = isClose ? band.bottom : DOCK_PX;
     if (isShowing && !isOpen) panelBottom += FOLDED_PX;
     else if (isOpen && !isClose) panelBottom = band.bottom + band.height;
-    el.classList.toggle('is-under', band.isShort && (isOpen || (isClose && hasPanel)));
+    el.classList.toggle('is-under', band.isUnder && isOver);
     const { style } = document.documentElement;
     const values = { '--room-band': band.height, '--room-band-bottom': band.bottom, '--room-panel-bottom': panelBottom + 8 };
     for (const [name, px] of Object.entries(values)) if (style.getPropertyValue(name) !== `${px}px`) style.setProperty(name, `${px}px`);

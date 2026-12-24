@@ -60,6 +60,23 @@ describe('a question lies clear of the unit', () => {
   });
 });
 
+describe('a question about the amplifiers', () => {
+  it.each([1080, 768, 720, 620])('lies under them in a window %i high, over the buttons', (height) => {
+    useRoomsOf('vermont/indoor/');
+    const spot = SPOTS.find(({ id }) => id === 'amplifiers')!;
+    const camera = new PerspectiveCamera(50, 1.78, 0.05, 100);
+    const walk = new Walk();
+    walk.go(spot.id, true);
+    walk.apply(camera);
+    // The lower edge of the front plate, where the breaker and its label are
+    const bottom = ((1 - new Vector3(spot.look[0], spot.look[1] - 0.2, spot.look[2]).project(camera).y) / 2) * (height - DOCK_PX);
+    const band = questionBand(spot, height);
+    expect(height - band.bottom - band.height).toBeGreaterThanOrEqual(Math.floor(bottom));
+    expect(band.height).toBeGreaterThanOrEqual(46 + 2 * 48 + 8);
+    expect(band).toMatchObject({ bottom: LINE_PX, isUnder: true });
+  });
+});
+
 describe('the focus moves to the nearest control', () => {
   const box = (left: number, top: number, width = 100, height = 44): { left: number; right: number; top: number; bottom: number } => ({
     left,
@@ -303,6 +320,40 @@ describe('one set of controls for every device', () => {
       poll(X);
       key('f', document);
       expect(opened).toHaveBeenCalledTimes(2);
+    });
+
+    it('is moved by its title, and goes back for the next question and at another unit', () => {
+      const box = askQuestion();
+      const title = box.querySelector('.draggable-box__title-bar')!;
+      const at = (): string[] => ['--moved-x', '--moved-y'].map((name) => box.style.getPropertyValue(name));
+      const rect = (el: Element, left: number, top: number, width: number, height: number): unknown =>
+        vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, top, width, height));
+      rect(room.el, 0, 0, 1280, 720);
+      rect(box, 20, 480, 1240, 200);
+      const point = (type: string, target: Element, clientX: number, clientY: number): boolean =>
+        target.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX, clientY, bubbles: true, cancelable: true }));
+      const drag = (from: Element): void => {
+        point('pointerdown', from, 100, 500);
+        point('pointermove', document.body, 110, 200);
+        point('pointerup', document.body, 110, 200);
+        point('pointermove', document.body, 400, 400);
+      };
+      drag(box.querySelector('#quiz-modal-close')!);
+      expect(at()).toEqual(['', '']);
+      drag(title);
+      expect(at()).toEqual(['10px', '-300px']);
+      box.querySelector('#quiz-question')!.textContent = 'And now?';
+      input.sync();
+      expect(at()).toEqual(['', '']);
+
+      drag(title);
+      point('pointerdown', title, 100, 500);
+      point('pointermove', document.body, 100, -900);
+      expect(at(), 'stays in the room').toEqual(['10px', '-780px']);
+      point('pointerup', document.body, 100, -900);
+      room.goTo('gpsdo');
+      input.sync();
+      expect(at()).toEqual(['', '']);
     });
 
     it('opens again for the next question, and cannot be folded once it is answered', () => {

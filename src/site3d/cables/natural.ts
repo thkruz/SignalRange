@@ -154,6 +154,9 @@ function blankPlaces(plan: CablePlan, ways: readonly Way[]): Map<string, { at: P
   return moves;
 }
 
+/** So far from straight a cable already is one step out of its plug, as a part of that step */
+const TURNED = 0.3;
+
 interface Piece {
   readonly cable: RoutedRun;
   readonly run: CableRun;
@@ -202,7 +205,9 @@ export function* hanging(plan: CablePlan, { layout, placement }: Around): Steps<
       run.ends.forEach((e, k) => {
         // Straight out of its plug, also where the router turned at once
         const isFirst = dist(mm(e.at), line[0]) < dist(mm(e.at), line[line.length - 1]);
-        for (let i = 0; i < (bend <= LIMP ? 2 : 1) && k < 2; i++) {
+        const second = line[isFirst ? 1 : line.length - 2];
+        const isAskew = dist(second, along(mm(e.at), e.out, STEP)) > STEP * TURNED;
+        for (let i = 0; i < (bend <= LIMP || isAskew ? 2 : 1) && k < 2; i++) {
           const n = isFirst ? i : line.length - 1 - i;
           line[n] = along(mm(e.at), e.out, i * STEP);
           grip[n] = 'fixed';

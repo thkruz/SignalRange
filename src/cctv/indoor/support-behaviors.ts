@@ -85,9 +85,11 @@ const redundancyController = unit({
     ).forEach(([k, on], i) => {
       const [x, y] = [2362 + (i % 2) * 126, 6 + Math.floor(i / 2) * ((h - 12) / 2 + 2)];
       fill(c, x, y, 120, (h - 12) / 2 - 2, on ? '#0d5d86' : '#38414a');
-      text(c, k, x + 60, y + 62, 24, INK, 'center', 500);
-      if (on) dot(c, x + 100, y + 22, 9, '#ffe24a');
+      text(c, k, x + 60, y + 66, 30, INK, 'center', 500);
+      if (on) dot(c, x + 100, y + 88, 9, '#ffe24a');
     });
+    // Over Local and Remote: what they switch
+    text(c, 'HPA control', 2485, 36, 32, '#fff', 'center', 700);
   },
 });
 

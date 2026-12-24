@@ -42,7 +42,7 @@ const onFace = (x: number, y: number, width: number, height: number): readonly [
 ];
 const unitAt = (to: string, text: string, y: number, height: number): Tag => ({ to, text, at: [1.6, y, FACE_Z], corners: onFace(1.6, y, 0.46, height), isQuiet: true });
 const UNITS: readonly Tag[] = [
-  unitAt('gpsdo', 'GPS reference A', 1.875, 0.044),
+  unitAt('gpsdo', 'GPSDO A', 1.875, 0.044),
   unitAt('tx-modem', 'Transmit modem 1', 1.519, 0.044),
   unitAt('acu', 'Antenna control unit', 1.231, 0.088),
   unitAt('redundancy', 'Redundancy controller', 1.075, 0.044),

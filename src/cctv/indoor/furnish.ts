@@ -28,6 +28,7 @@ import { loadPicture, type Pace, prepare } from './prepare';
 import { ROOM_DOOR } from './room-plan';
 import { RoomUnit } from './room-unit';
 import type { UnitState } from './unit-behavior';
+import { addUnitLetter } from './unit-letter';
 import { WallClock } from './wall-clock';
 
 type Vector = [number, number, number];
@@ -161,9 +162,14 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
   for (const [id, u, tag] of plan.units) {
     const e = await put(id, x, floor + (u + heightOf(id) / 2) * U, z);
     name(e, tag);
+    addUnitLetter(e);
     if (id === 'filter-shelf') for (const [f, dx] of plan.shelf) name(await put(f, x + dx, e.position.y - 0.00145, z - 0.01));
   }
-  for (const [id, u, tag] of rack2?.units ?? []) name(await put(id, rack2?.x ?? 0, floor + (u + heightOf(id) / 2) * U, z), tag);
+  for (const [id, u, tag] of rack2?.units ?? []) {
+    const e = await put(id, rack2?.x ?? 0, floor + (u + heightOf(id) / 2) * U, z);
+    name(e, tag);
+    addUnitLetter(e);
+  }
   for (const [list, rx] of [
     [plan.mounted, x],
     [rack2?.mounted ?? [], rack2?.x ?? 0],

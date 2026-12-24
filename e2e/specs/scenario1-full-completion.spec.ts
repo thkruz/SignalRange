@@ -166,7 +166,7 @@ async function completeObjective(page: Page, missionControlPage: MissionControlP
       await answerQuizByText(page, objective.correctAnswer!);
       if (objective.clockAnswer) {
         await standUp(page, 'keyboard');
-        const readout = await readUnit(page, 'GPS reference A', { by: 'keyboard', until: () => waitForQuizToAppear(page) });
+        const readout = await readUnit(page, 'GPSDO A', { by: 'keyboard', until: () => waitForQuizToAppear(page) });
         await expect(readout).toContainText(/Clock \d\d:\d\d:\d\d/u);
         await answerQuizByText(page, objective.clockAnswer);
         await sitDown(page, 'keyboard');

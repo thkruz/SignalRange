@@ -18,7 +18,7 @@ export const SPOTS: readonly Spot[] = [
   { id: 'amplifiers', room: 'equipment', name: 'Amplifiers', eye: [2.275, 0.892, 0.86], look: [2.275, 0.852, 0.31], part: 'hpa.A' },
   { id: 'bench', room: 'equipment', name: 'Bench', eye: [-1.7, 1.55, 0.2], look: [-1.7, 0.95, -1.15], part: 'spectrum-analyzer' },
   // Close enough to read one unit at the front of rack 1. The view is aimed right of the unit, which leaves the buttons the right of the screen.
-  { id: 'gpsdo', room: 'equipment', name: 'GPS reference A', eye: [1.66, 1.875, 0.645], look: [1.66, 1.875, 0.31], part: 'gpsdo.A' },
+  { id: 'gpsdo', room: 'equipment', name: 'GPSDO A', eye: [1.66, 1.875, 0.645], look: [1.66, 1.875, 0.31], part: 'gpsdo.A' },
   { id: 'tx-modem', room: 'equipment', name: 'Transmit modem 1', eye: [1.66, 1.52, 0.645], look: [1.66, 1.52, 0.31], part: 'tx-modem.1' },
   { id: 'acu', room: 'equipment', name: 'Antenna control unit', eye: [1.66, 1.231, 0.645], look: [1.66, 1.231, 0.31], part: 'acu' },
   { id: 'redundancy', room: 'equipment', name: 'Redundancy controller', eye: [1.66, 1.075, 0.645], look: [1.66, 1.075, 0.31], part: 'redundancy-controller' },

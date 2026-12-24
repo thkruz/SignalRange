@@ -16,6 +16,7 @@ import { Logger } from '@app/logging/logger';
 import { type MissionItem, missionItemBridge } from '@app/pages/mission-control/tabs/field-kit';
 import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { isAtRack1, placesFrom } from './places';
 import { ROOM_CONTROLS, type RoomControlId, type RoomControls } from './room-controls';
 import { RoomLog } from './room-log';
 import { nextSeat, type Seat, type SeatEvent } from './seat';
@@ -64,6 +65,9 @@ export class StationRoom {
   private canvas_ = document.createElement('canvas');
   private readonly tagLayer_: HTMLElement;
   private readonly spotButtons_: HTMLButtonElement[];
+  private readonly allButton_: HTMLButtonElement;
+  private readonly unitList_: HTMLElement;
+  private readonly clock_: HTMLElement;
   private readonly paperButtons_: HTMLButtonElement[];
   private readonly note_: HTMLElement;
   private readonly cableName_: HTMLElement;
@@ -114,27 +118,35 @@ export class StationRoom {
     this.el.setAttribute('aria-label', 'Operations rooms');
     this.el.innerHTML = html`
       <div class="station-room-tags" aria-hidden="true"></div>
-      <div class="station-room-papers">
-        ${PAPERS.map(({ item, name, picture }) => `<button type="button" class="station-room-paper" data-item="${item}"><img src="${picture}" alt="" draggable="false" /><span>${name}</span></button>`).join('')}
-      </div>
-      <nav class="station-room-spots" aria-label="Places to go">
-        ${SPOTS.filter(({ id }) => !CLOSE_SPOTS.includes(id))
-          .map(({ id, name }) => `<button type="button" class="station-room-spot" data-spot="${id}">${id === SEAT ? 'Sit down at the computer' : name}</button>`)
-          .join('')}
-      </nav>
-      <div class="station-room-acts" role="group" aria-label="Units of ${stationId}">
-        <nav class="station-room-close" aria-label="${stationId}: read a unit">
-          ${SPOTS.filter(({ id }) => CLOSE_SPOTS.includes(id))
-            .map(({ id, name }) => `<button type="button" class="station-room-spot" data-spot="${id}">${name}</button>`)
-            .join('')}
-        </nav>
-        <div class="station-room-controls">
-          ${ROOM_CONTROLS.map(({ id, label }) => `<button type="button" class="station-room-spot" data-control="${id}" hidden>${label}</button>`).join('')}
+      <div class="station-room-dock">
+        <div class="station-room-papers">
+          ${PAPERS.map(({ item, name, picture }) => `<button type="button" class="station-room-paper" data-item="${item}"><img src="${picture}" alt="" draggable="false" /><span>${name}</span></button>`).join('')}
         </div>
-        <button type="button" class="station-room-spot station-room-back" hidden>Step back</button>
-        <p class="station-room-said" role="status"></p>
-        <div class="station-room-readout"></div>
-        <label class="station-room-cables" hidden><span>Read a cable</span><select></select></label>
+        <div class="station-room-rows">
+          <div class="station-room-bar">
+            <p class="station-room-clock">Mission time <time></time></p>
+            <button type="button" class="station-room-spot station-room-all" aria-expanded="false">All places</button>
+            <nav class="station-room-spots" aria-label="Places to go">
+              ${SPOTS.filter(({ id }) => !CLOSE_SPOTS.includes(id))
+                .map(({ id, name }) => `<button type="button" class="station-room-spot" data-spot="${id}">${id === SEAT ? 'Sit down at the computer' : name}</button>`)
+                .join('')}
+            </nav>
+          </div>
+          <div class="station-room-acts" role="group" aria-label="Units of ${stationId}">
+            <nav class="station-room-close" aria-label="${stationId}: read a unit" hidden>
+              ${SPOTS.filter(({ id }) => CLOSE_SPOTS.includes(id))
+                .map(({ id, name }) => `<button type="button" class="station-room-spot" data-spot="${id}">${name}</button>`)
+                .join('')}
+            </nav>
+            <div class="station-room-controls">
+              ${ROOM_CONTROLS.map(({ id, label }) => `<button type="button" class="station-room-spot" data-control="${id}" hidden>${label}</button>`).join('')}
+            </div>
+            <button type="button" class="station-room-spot station-room-back" hidden>Step back</button>
+            <label class="station-room-cables" hidden><span>Read a cable</span><select></select></label>
+            <p class="station-room-said" role="status"></p>
+            <div class="station-room-readout"></div>
+          </div>
+        </div>
       </div>
       <p class="station-room-cable" hidden></p>
       <p class="station-room-note" role="status"></p>
@@ -142,6 +154,10 @@ export class StationRoom {
     this.el.prepend(this.canvas_);
     this.tagLayer_ = qs('.station-room-tags', this.el);
     this.note_ = qs('.station-room-note', this.el);
+    this.unitList_ = qs('.station-room-close', this.el);
+    this.clock_ = qs('.station-room-clock time', this.el);
+    this.allButton_ = qs('.station-room-all', this.el) as HTMLButtonElement;
+    this.allButton_.addEventListener('click', () => this.listPlaces_(!this.isListing_));
     this.cableName_ = qs('.station-room-cable', this.el);
     this.cablePick_ = qs('.station-room-cables select', this.el);
     this.cablePick_.addEventListener('change', () => this.readCable_(this.cablePick_.value));
@@ -459,11 +475,29 @@ export class StationRoom {
     this.rooms_?.leaveCable();
   }
 
+  private get isListing_(): boolean {
+    return this.allButton_.getAttribute('aria-expanded') === 'true';
+  }
+
+  /** The bar holds the next places; opened, it holds all of them */
+  private listPlaces_(isOpen: boolean): void {
+    this.allButton_.setAttribute('aria-expanded', String(isOpen));
+    this.el.classList.toggle('is-listing', isOpen);
+    const near = placesFrom(this.walk_?.spot.id ?? HOME);
+    for (const button of this.spotButtons_) if (!this.unitList_.contains(button)) button.hidden = !isOpen && !near.has(button.dataset.spot ?? '');
+  }
+
   private readonly onKey_ = (event: KeyboardEvent): void => {
     if (this.seat_ !== 'standing' || this.isHeld_ || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     const { target } = event;
     const isElsewhere = target instanceof Element && target !== document.body && !this.el.contains(target);
     if (isElsewhere || document.querySelector(OVER_THE_ROOM)) return;
+    if (event.key === 'Escape' && this.isListing_) {
+      this.listPlaces_(false);
+      this.allButton_.focus({ preventScroll: true });
+      event.preventDefault();
+      return;
+    }
     // The list of cables has its own arrow keys
     if (target === this.cablePick_) {
       if (event.key !== 'Escape' || this.cableName_.hidden) return;
@@ -496,7 +530,7 @@ export class StationRoom {
   private draw_(dt: number): void {
     if (!this.scene_) return;
     this.logPlace_();
-    const { width, height } = this.quality_.fit(this.el.clientWidth, this.el.clientHeight);
+    const { width, height } = this.quality_.fit(this.canvas_.clientWidth, this.canvas_.clientHeight);
     if (width !== this.size_.width || height !== this.size_.height) {
       this.size_ = { width, height };
       this.scene_.resize(width, height);
@@ -511,6 +545,7 @@ export class StationRoom {
     this.lastReadoutMs_ = performance.now();
     const reading = this.read_();
     this.scene_?.setRooms(reading.rooms?.() ?? {}, reading.clockMs);
+    this.syncClock_(reading.clockMs);
     this.scene_?.setConditions(cctvConditions(this.site_, reading.clockMs, reading.events, reading.windMps), Math.min(1, reading.iceDb / HEAVY_ICE_DB));
     for (const button of this.paperButtons_) button.hidden = !missionItemBridge.available(button.dataset.item as MissionItem);
     const [brief] = this.paperButtons_;
@@ -518,6 +553,13 @@ export class StationRoom {
     // The map of the computer may have appeared since
     if (this.seat_ === 'standing') this.cover_();
     this.syncUnit_(reading);
+  }
+
+  /** The command bar's own clock, which the room hides; its source when there is no command bar */
+  private syncClock_(clockMs: number): void {
+    const bar = document.querySelector('#utc-clock')?.textContent ?? '';
+    const time = /\d/u.test(bar) ? bar : `${new Date(clockMs).toISOString().slice(11, 19)} UTC`;
+    if (this.clock_.textContent !== time) this.clock_.textContent = time;
   }
 
   /** The buttons of the unit in front of the player, and what its front says */
@@ -528,7 +570,9 @@ export class StationRoom {
       button.hidden = !this.controls_ || ROOM_CONTROLS.find((c) => c.id === id)?.spot !== spot?.id;
       if (!button.hidden) button.setAttribute('aria-pressed', String(this.controls_?.isOn(id)));
     }
-    this.backButton_.hidden = !spot || !CLOSE_SPOTS.includes(spot.id);
+    const isClose = !!spot && CLOSE_SPOTS.includes(spot.id);
+    this.backButton_.hidden = !isClose;
+    this.el.classList.toggle('is-close', isClose);
     const part = spot?.part;
     const lines = part ? unitReadout(part, reading.rooms?.()[part], reading.clockMs) : [];
     const words = lines.join('\n');
@@ -542,6 +586,8 @@ export class StationRoom {
     if (!spot) return;
     if (this.el.dataset.spot !== spot.id) this.said_.textContent = '';
     this.el.dataset.spot = spot.id;
+    this.unitList_.hidden = !isAtRack1(spot.id);
+    this.listPlaces_(false);
     for (const button of this.spotButtons_) {
       if (button.dataset.spot === spot.id) button.setAttribute('aria-current', 'location');
       else button.removeAttribute('aria-current');
@@ -582,7 +628,7 @@ export class StationRoom {
       });
       this.tagLayer_.replaceChildren(...this.tags_.map(({ button }) => button));
     }
-    this.eye_.aspect = this.el.clientWidth / Math.max(1, this.el.clientHeight);
+    this.eye_.aspect = this.canvas_.clientWidth / Math.max(1, this.canvas_.clientHeight);
     walk.apply(this.eye_);
     for (const { tag, button } of this.tags_) this.place_(tag, button);
   }

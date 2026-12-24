@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
+import { goTo } from '../utils/room-helpers';
 import { answerQuizByText, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1600, height: 900 } });
@@ -41,6 +42,7 @@ test('a mission in Vermont begins on foot, and the computer keeps its state', as
   await page.mouse.down();
   await page.mouse.move(1000, 420, { steps: 5 });
   await page.mouse.up();
+  await room.getByRole('button', { name: 'All places' }).click();
   await spot('Rack 1').click();
   await expect(room).toHaveAttribute('data-spot', 'racks');
   await expect(spot('Rack 1')).toHaveAttribute('aria-current', 'location');
@@ -107,10 +109,12 @@ test('the units are read and worked at the rack of the home station', async ({ p
     await page.screenshot({ path: test.info().outputPath(`${file}.png`) });
   };
   await expect(room).toHaveAttribute('data-seat', 'standing', { timeout: 90000 });
-  await expect(units).toBeVisible();
+  // The units are offered at their rack only
+  await expect(button('GPSDO A')).toBeHidden();
+  await goTo(page, 'Rack 1');
 
   // By keyboard alone
-  await button('GPS reference A').focus();
+  await button('GPSDO A').focus();
   await page.keyboard.press('Enter');
   await expect(readout).toContainText(/Clock \d\d:\d\d:\d\d/u);
   await see('gpsdo', 'gpsdo');
@@ -121,10 +125,11 @@ test('the units are read and worked at the rack of the home station', async ({ p
   await expect(readout).toContainText('Azimuth');
   const azimuth = (await readout.textContent())?.match(/Azimuth [-\d.]+, elevation [-\d.]+/u)?.[0] ?? 'no azimuth';
   await see('acu', 'acu');
-  await button('Amplifiers').click();
+  await goTo(page, 'Amplifiers');
   await expect(readout).toContainText('Amplifier A');
   await see('amplifiers', 'amplifiers');
 
+  await goTo(page, 'Rack 1');
   await button('Redundancy controller').click();
   await expect(readout).toContainText('Control: Remote');
   await see('redundancy', 'redundancy-remote');
@@ -150,6 +155,7 @@ test('the units are read and worked at the rack of the home station', async ({ p
   await mission.selectGroundStation('ME-02');
   await page.getByRole('button', { name: 'Stand up' }).click();
   await expect(room).toHaveAttribute('data-seat', 'standing', { timeout: 15000 });
+  await goTo(page, 'Rack 1');
   await button('Antenna control unit').click();
   await expect(units).toBeVisible();
   await expect(readout).toContainText(azimuth);

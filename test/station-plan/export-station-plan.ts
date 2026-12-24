@@ -6,13 +6,14 @@
  */
 
 import { placementOf } from '../../src/site3d/cables/placement';
-import { routeCables } from '../../src/site3d/cables/route-cables';
+import { type CableChoices, routeCables } from '../../src/site3d/cables/route-cables';
 import catalogFile from '../../src/site3d/catalog/parts-catalog.json';
 import type { CableLink, ConnectorId, PartsCatalog, PortType, SignalId, SiteLayout } from '../../src/site3d/layout/site-layout';
-import choices from '../../src/site3d/layout/vt-01-cables.json';
+import vt01Choices from '../../src/site3d/layout/vt-01-cables.json';
 import {
   coaxDbPerM,
   MODELS,
+  type ModelFacts,
   MUST_WORK_WITH_AMPLIFIER_OFF,
   OPEN_ON_PURPOSE,
   type PortFacts,
@@ -26,6 +27,38 @@ import {
 } from './model-facts';
 
 const catalog = catalogFile as unknown as PartsCatalog;
+
+/** What the check needs to know about one station besides its layout */
+export interface StationFacts {
+  readonly choices: CableChoices;
+  readonly models: Readonly<Record<string, ModelFacts>>;
+  /** Connectors of units that have no model yet, so that one without its cable is still seen */
+  readonly planned?: Readonly<Record<string, Readonly<Record<string, CableLink['kind']>>>>;
+  readonly settings: typeof SETTINGS;
+  readonly redundancy: typeof REDUNDANCY;
+  readonly roles: typeof ROLES;
+  readonly requiredPorts: typeof REQUIRED_PORTS;
+  readonly requiredLinks: typeof REQUIRED_LINKS;
+  readonly openOnPurpose: typeof OPEN_ON_PURPOSE;
+  readonly worksWithAmplifierOff: ReadonlySet<string>;
+  /** Highest frequencies on the coax, MHz */
+  readonly topMhz: { readonly txRf: number; readonly rxRf: number; readonly txIf: number; readonly rxIf: number };
+  /** Length and loss of a cable that leaves the room; the layout does not hold them */
+  readonly outsideRun?: (cable: CableLink) => { readonly lengthM: number; readonly lossDb?: number } | undefined;
+}
+
+export const VT01: StationFacts = {
+  choices: vt01Choices as CableChoices,
+  models: MODELS,
+  settings: SETTINGS,
+  redundancy: REDUNDANCY,
+  roles: ROLES,
+  requiredPorts: REQUIRED_PORTS,
+  requiredLinks: REQUIRED_LINKS,
+  openOnPurpose: OPEN_ON_PURPOSE,
+  worksWithAmplifierOff: MUST_WORK_WITH_AMPLIFIER_OFF,
+  topMhz: { txRf: 6425, rxRf: 4200, txIf: 1750, rxIf: 1625 },
+};
 
 const CONNECTORS: Partial<Record<ConnectorId, string>> = {
   rj45: 'RJ-45',
@@ -180,7 +213,7 @@ function apply(port: Port, f: PortFacts): void {
 }
 
 /** The connectors of a model: those of the catalog, and those the layout plugs into a shell or an outside end */
-function portsOf(model: string, plugged: Map<string, CableLink['kind']>): Port[] {
+function portsOf(model: string, plugged: Map<string, CableLink['kind']>, facts: StationFacts): Port[] {
   const ports = (catalog[model]?.ports ?? []).map(fromCatalog);
   for (const [label, kind] of plugged) {
     if (ports.some((p) => p.id === label)) {
@@ -216,7 +249,7 @@ function portsOf(model: string, plugged: Map<string, CableLink['kind']>): Port[]
     });
   }
   for (const port of ports) {
-    for (const f of MODELS[model]?.ports ?? []) {
+    for (const f of facts.models[model]?.ports ?? []) {
       if (full(f.port, port.id)) {
         apply(port, f);
       }
@@ -260,7 +293,7 @@ function linkClass(kind: CableLink['kind'], ends: (Port | undefined)[]): SignalC
 }
 
 /** Highest frequency a cable carries, MHz; undefined for a cable whose loss is not a matter of the check */
-function topMhz(kind: CableLink['kind'], cls: SignalClass | null, from: string): number | undefined {
+function topMhz(kind: CableLink['kind'], cls: SignalClass | null, from: string, top: StationFacts['topMhz']): number | undefined {
   if (kind === 'ref') {
     return cls === 'RF' ? 1575 : 10;
   }
@@ -268,13 +301,13 @@ function topMhz(kind: CableLink['kind'], cls: SignalClass | null, from: string):
     return undefined;
   }
   if (from.startsWith('analyzer-selector:Common')) {
-    return 6425;
+    return top.txRf;
   }
   if (cls === 'RF') {
-    return kind === 'rx' ? 4200 : 6425;
+    return kind === 'rx' ? top.rxRf : top.txRf;
   }
 
-  return kind === 'rx' ? 1625 : 1750;
+  return kind === 'rx' ? top.rxIf : top.txIf;
 }
 
 export interface Plan {
@@ -285,13 +318,13 @@ export interface Plan {
   [part: string]: unknown;
 }
 
-export function exportStationPlan(layout: SiteLayout): Plan {
+export function exportStationPlan(layout: SiteLayout, station: StationFacts = VT01): Plan {
   const fittings = layout.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
-  const routed = routeCables({ layout, placement: placementOf(layout, catalog), fittings, choices });
+  const routed = routeCables({ layout, placement: placementOf(layout, catalog), fittings, choices: station.choices });
   const lengths = new Map(routed.cables.map((c) => [c.id, c.lengthM]));
   const units = modelsOfUnits(layout);
 
-  const plugged = new Map<string, Map<string, CableLink['kind']>>([...units.values()].map((m) => [m, new Map()]));
+  const plugged = new Map<string, Map<string, CableLink['kind']>>([...units.values()].map((m) => [m, new Map(Object.entries(station.planned?.[m] ?? {}))]));
   for (const cable of layout.cables) {
     for (const ref of [cable.from, cable.to]) {
       const { unit, port } = endOf(ref);
@@ -300,7 +333,7 @@ export function exportStationPlan(layout: SiteLayout): Plan {
   }
   const models = Object.fromEntries(
     [...new Set(units.values())].sort().map((model) => {
-      const facts = MODELS[model] ?? {};
+      const facts = station.models[model] ?? {};
       const paths = (facts.paths ?? []).map((p) => {
         const gain = typeof p.gainDb === 'number' ? [p.gainDb, p.gainDb] : p.gainDb;
         const stated = Object.fromEntries(
@@ -325,7 +358,7 @@ export function exportStationPlan(layout: SiteLayout): Plan {
         model,
         {
           kind: facts.kind ?? null,
-          ports: portsOf(model, plugged.get(model) ?? new Map()),
+          ports: portsOf(model, plugged.get(model) ?? new Map(), station),
           paths,
           loMHz: facts.loMHz ?? null,
           loOptionsMHz: facts.loOptionsMHz ?? null,
@@ -356,10 +389,13 @@ export function exportStationPlan(layout: SiteLayout): Plan {
     const genders = { from: ends[0]?.gender === 'male' ? 'female' : null, to: ends[1]?.gender === 'male' ? 'female' : null };
     // How far a cable goes on outside the room is not in the layout
     const drawn = lengths.get(cable.id);
-    const lengthM = outside || drawn === undefined ? null : Math.round(drawn * 100) / 100;
-    const mhz = topMhz(cable.kind, cls, cable.from);
+    const run = outside ? station.outsideRun?.(cable) : undefined;
+    const lengthM = run?.lengthM ?? (outside || drawn === undefined ? null : Math.round(drawn * 100) / 100);
+    const mhz = topMhz(cable.kind, cls, cable.from, station.topMhz);
     let lossDb: number | null = null;
-    if (cable.kind === 'waveguide') {
+    if (run) {
+      lossDb = run.lossDb ?? null;
+    } else if (cable.kind === 'waveguide') {
       lossDb = Math.round(WAVEGUIDE_DB_PER_M * (lengthM ?? 0) * 100) / 100;
     } else if (mhz !== undefined && lengthM !== null) {
       lossDb = Math.round(coaxDbPerM(mhz) * lengthM * 100) / 100;
@@ -382,15 +418,19 @@ export function exportStationPlan(layout: SiteLayout): Plan {
     .map(([id, model]) => ({
       id,
       model,
-      settings: { ...SETTINGS[model]?.values, ...(ROLES[id] ? { role: ROLES[id] } : {}) },
-      settingsBasis: SETTINGS[model]?.basis ?? {},
-      requiredPorts: REQUIRED_PORTS[id] ?? [],
-      mustWorkWithAmplifierOff: MUST_WORK_WITH_AMPLIFIER_OFF.has(id),
+      settings: { ...station.settings[model]?.values, ...(station.roles[id] ? { role: station.roles[id] } : {}) },
+      settingsBasis: station.settings[model]?.basis ?? {},
+      requiredPorts: station.requiredPorts[id] ?? [],
+      mustWorkWithAmplifierOff: station.worksWithAmplifierOff.has(id),
     }));
   const open = unitList.flatMap((u) =>
     models[u.model].ports
       .filter((p) => !linked.has(`${u.id}:${p.id}`))
-      .map((p) => ({ unit: u.id, port: p.id, declared: OPEN_ON_PURPOSE.some(([m, pattern, , only]) => m === u.model && (!only || only.includes(u.id)) && full(pattern, p.id)) }))
+      .map((p) => ({
+        unit: u.id,
+        port: p.id,
+        declared: station.openOnPurpose.some(([m, pattern, , only]) => m === u.model && (!only || only.includes(u.id)) && full(pattern, p.id)),
+      }))
   );
   const end = (ref: string): { unit: string; port: string } => endOf(ref);
 
@@ -402,7 +442,7 @@ export function exportStationPlan(layout: SiteLayout): Plan {
     links,
     open,
     feeds: [],
-    redundancy: REDUNDANCY.map(([role, primary, backup]) => ({ role, primary, backup })),
-    requiredLinks: REQUIRED_LINKS.map(([from, to, reason]) => ({ from: end(from), to: end(to), reason })),
+    redundancy: station.redundancy.map(([role, primary, backup]) => ({ role, primary, backup })),
+    requiredLinks: station.requiredLinks.map(([from, to, reason]) => ({ from: end(from), to: end(to), reason })),
   };
 }

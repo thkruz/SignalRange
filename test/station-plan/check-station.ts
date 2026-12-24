@@ -4,13 +4,13 @@
 import { checkStation, type Finding, readStationPlan } from '@klgs/station-plan';
 import type { SiteLayout } from '../../src/site3d/layout/site-layout';
 import layoutFile from '../../src/site3d/layout/vt-01.json';
-import { exportStationPlan, type Plan } from './export-station-plan';
+import { exportStationPlan, type Plan, type StationFacts } from './export-station-plan';
 
 export const vt01 = layoutFile as unknown as SiteLayout;
 
 /** @param alter A fault in the facts or the settings, which the layout does not hold */
-export function check(layout: SiteLayout, alter?: (plan: Plan) => void): Finding[] {
-  const plan = exportStationPlan(layout);
+export function check(layout: SiteLayout, alter?: (plan: Plan) => void, station?: StationFacts): Finding[] {
+  const plan = exportStationPlan(layout, station);
   alter?.(plan);
 
   return checkStation(readStationPlan(plan));

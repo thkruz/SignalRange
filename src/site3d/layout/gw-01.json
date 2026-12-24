@@ -1,0 +1,4359 @@
+{
+  "version": 1,
+  "station": "GW-01",
+  "rooms": [
+    {
+      "id": "equipment",
+      "shell": "room",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "turn": 0
+    },
+    {
+      "id": "operations",
+      "shell": "ops-room",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "turn": 0
+    }
+  ],
+  "racks": [
+    {
+      "id": "rack-1",
+      "room": "equipment",
+      "at": [
+        1.6,
+        0.075,
+        0.31
+      ],
+      "turn": 0,
+      "label": "GW-01   KU-BAND   RACK 1",
+      "height": 42,
+      "closed": false,
+      "units": [
+        {
+          "part": "brush-panel.1",
+          "model": "brush-panel",
+          "u": 41
+        },
+        {
+          "part": "gpsdo.A",
+          "model": "gpsdo",
+          "u": 40
+        },
+        {
+          "part": "blank-1u.1",
+          "model": "blank-1u",
+          "u": 39
+        },
+        {
+          "part": "blank-1u.2",
+          "model": "blank-1u",
+          "u": 38
+        },
+        {
+          "part": "if-hybrid",
+          "model": "if-hybrid",
+          "u": 37
+        },
+        {
+          "part": "agc",
+          "model": "agc",
+          "u": 35
+        },
+        {
+          "part": "rx-modem.A",
+          "model": "rx-modem",
+          "u": 34
+        },
+        {
+          "part": "blank-1u.3",
+          "model": "blank-1u",
+          "u": 33
+        },
+        {
+          "part": "tx-modem.1",
+          "model": "tx-modem",
+          "u": 32
+        },
+        {
+          "part": "tx-modem.2",
+          "model": "tx-modem",
+          "u": 31
+        },
+        {
+          "part": "tx-modem.3",
+          "model": "tx-modem",
+          "u": 30
+        },
+        {
+          "part": "tx-modem.4",
+          "model": "tx-modem",
+          "u": 29
+        },
+        {
+          "part": "link-encryptor.A",
+          "model": "link-encryptor",
+          "u": 28
+        },
+        {
+          "part": "blank-1u.4",
+          "model": "blank-1u",
+          "u": 27
+        },
+        {
+          "part": "acu",
+          "model": "acu",
+          "u": 25
+        },
+        {
+          "part": "filter-shelf",
+          "model": "filter-shelf",
+          "u": 23
+        },
+        {
+          "part": "blank-1u.5",
+          "model": "blank-1u",
+          "u": 22
+        },
+        {
+          "part": "blank-1u.6",
+          "model": "blank-1u",
+          "u": 21
+        },
+        {
+          "part": "blank-1u.7",
+          "model": "blank-1u",
+          "u": 20
+        },
+        {
+          "part": "blank-1u.8",
+          "model": "blank-1u",
+          "u": 19
+        },
+        {
+          "part": "blank-1u.9",
+          "model": "blank-1u",
+          "u": 18
+        },
+        {
+          "part": "blank-1u.10",
+          "model": "blank-1u",
+          "u": 17
+        },
+        {
+          "part": "blank-1u.11",
+          "model": "blank-1u",
+          "u": 16
+        },
+        {
+          "part": "blank-1u.12",
+          "model": "blank-1u",
+          "u": 15
+        },
+        {
+          "part": "blank-1u.13",
+          "model": "blank-1u",
+          "u": 14
+        },
+        {
+          "part": "net-switch.A",
+          "model": "net-switch",
+          "u": 13
+        },
+        {
+          "part": "brush-panel.2",
+          "model": "brush-panel",
+          "u": 12
+        },
+        {
+          "part": "net-switch.B",
+          "model": "net-switch",
+          "u": 11
+        },
+        {
+          "part": "brush-panel.3",
+          "model": "brush-panel",
+          "u": 10
+        },
+        {
+          "part": "router",
+          "model": "router",
+          "u": 9
+        },
+        {
+          "part": "router-lte",
+          "model": "router-lte",
+          "u": 8
+        },
+        {
+          "part": "brush-panel.4",
+          "model": "brush-panel",
+          "u": 7
+        },
+        {
+          "part": "blank-1u.14",
+          "model": "blank-1u",
+          "u": 6
+        },
+        {
+          "part": "blank-1u.15",
+          "model": "blank-1u",
+          "u": 5
+        },
+        {
+          "part": "brush-panel.5",
+          "model": "brush-panel",
+          "u": 4
+        },
+        {
+          "part": "blank-1u.16",
+          "model": "blank-1u",
+          "u": 3
+        },
+        {
+          "part": "blank-1u.17",
+          "model": "blank-1u",
+          "u": 2
+        },
+        {
+          "part": "ups.A",
+          "model": "ups",
+          "u": 0
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "part": "rack-door.1",
+      "model": "rack-door",
+      "room": "equipment",
+      "on": "rack-1",
+      "at": [
+        -0.298,
+        -0.03,
+        0.118
+      ],
+      "rot": [
+        0,
+        -112,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "rack-rear-door-right.1",
+      "model": "rack-rear-door",
+      "room": "equipment",
+      "on": "rack-1",
+      "at": [
+        0.298,
+        -0.03,
+        -1.008
+      ],
+      "rot": [
+        0,
+        72,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "rack-rear-door-left.1",
+      "model": "rack-rear-door",
+      "room": "equipment",
+      "on": "rack-1",
+      "at": [
+        -0.298,
+        -0.03,
+        -1.008
+      ],
+      "rot": [
+        0,
+        288,
+        0
+      ],
+      "baked": true,
+      "mirrored": true
+    },
+    {
+      "part": "pdu.A",
+      "model": "pdu",
+      "room": "equipment",
+      "on": "rack-1",
+      "at": [
+        0.252,
+        1,
+        -0.85
+      ],
+      "rot": [
+        0,
+        -90,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "pdu.B",
+      "model": "pdu",
+      "room": "equipment",
+      "on": "rack-1",
+      "at": [
+        -0.252,
+        1,
+        -0.85
+      ],
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "tag-spare.3",
+      "model": "tag-spare",
+      "room": "equipment",
+      "on": "rack-1",
+      "at": [
+        0.12,
+        1.3557,
+        0.042
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "tag-spare.4",
+      "model": "tag-spare",
+      "room": "equipment",
+      "on": "rack-1",
+      "at": [
+        0.12,
+        1.3113,
+        0.042
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "if-filter",
+      "model": "if-filter",
+      "room": "equipment",
+      "on": "filter-shelf",
+      "at": [
+        -0.1,
+        -0.00145,
+        -0.01
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "part": "notch-filter",
+      "model": "notch-filter",
+      "room": "equipment",
+      "on": "filter-shelf",
+      "at": [
+        0.1,
+        -0.00145,
+        -0.01
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "part": "laptop",
+      "model": "laptop",
+      "room": "equipment",
+      "at": [
+        -2.74,
+        0.755,
+        -1
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "phone",
+      "model": "phone",
+      "room": "equipment",
+      "at": [
+        -2.73,
+        0.7665,
+        -0.89
+      ],
+      "rot": [
+        -90,
+        -70,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "spectrum-analyzer",
+      "model": "spectrum-analyzer",
+      "room": "equipment",
+      "at": [
+        -2.32,
+        0.8555,
+        -1.02
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "analyzer-selector",
+      "model": "analyzer-selector",
+      "room": "equipment",
+      "at": [
+        -1.98,
+        0.7677,
+        -1
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "sit-stand-desk.1",
+      "model": "sit-stand-desk",
+      "room": "operations",
+      "at": [
+        -7.47,
+        0,
+        -2.269
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "monitor.1A",
+      "model": "monitor",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "at": [
+        -0.318,
+        1.031,
+        -0.1
+      ],
+      "baked": true,
+      "rot": [
+        0,
+        10,
+        0
+      ]
+    },
+    {
+      "part": "monitor.1B",
+      "model": "monitor",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "at": [
+        0.318,
+        1.031,
+        -0.1
+      ],
+      "baked": true,
+      "rot": [
+        0,
+        -10,
+        0
+      ]
+    },
+    {
+      "part": "keyboard.1",
+      "model": "keyboard",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "at": [
+        -0.02,
+        0.739,
+        0.2
+      ],
+      "baked": true,
+      "rot": [
+        -90,
+        2,
+        0
+      ]
+    },
+    {
+      "part": "mouse.1",
+      "model": "mouse",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "at": [
+        0.33,
+        0.739,
+        0.2
+      ],
+      "baked": true,
+      "rot": [
+        -90,
+        -8,
+        0
+      ]
+    },
+    {
+      "part": "desk-phone.1",
+      "model": "desk-phone",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "at": [
+        0.56,
+        0.858,
+        -0.06
+      ],
+      "baked": true,
+      "rot": [
+        -40,
+        -14,
+        0
+      ]
+    },
+    {
+      "part": "headset.1",
+      "model": "headset",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "at": [
+        -0.52,
+        0.77,
+        0.12
+      ],
+      "baked": true,
+      "rot": [
+        -90,
+        24,
+        0
+      ]
+    },
+    {
+      "part": "workstation.1",
+      "model": "workstation",
+      "room": "operations",
+      "at": [
+        -8.11,
+        0.1892,
+        -1.72
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "sit-stand-desk-up.2",
+      "model": "sit-stand-desk-up",
+      "room": "operations",
+      "at": [
+        -5.75,
+        0,
+        -2.269
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "monitor.2A",
+      "model": "monitor",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "at": [
+        -0.318,
+        1.324,
+        -0.1
+      ],
+      "baked": true,
+      "rot": [
+        0,
+        10,
+        0
+      ]
+    },
+    {
+      "part": "monitor.2B",
+      "model": "monitor",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "at": [
+        0.318,
+        1.324,
+        -0.1
+      ],
+      "baked": true,
+      "rot": [
+        0,
+        -10,
+        0
+      ]
+    },
+    {
+      "part": "keyboard.2",
+      "model": "keyboard",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "at": [
+        -0.02,
+        1.032,
+        0.2
+      ],
+      "baked": true,
+      "rot": [
+        -90,
+        0,
+        0
+      ]
+    },
+    {
+      "part": "mouse.2",
+      "model": "mouse",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "at": [
+        0.33,
+        1.032,
+        0.2
+      ],
+      "baked": true,
+      "rot": [
+        -90,
+        -8,
+        0
+      ]
+    },
+    {
+      "part": "desk-phone.2",
+      "model": "desk-phone",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "at": [
+        0.59,
+        1.151,
+        -0.08
+      ],
+      "baked": true,
+      "rot": [
+        -40,
+        -14,
+        0
+      ]
+    },
+    {
+      "part": "headset.2",
+      "model": "headset",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "at": [
+        -0.5,
+        1.063,
+        0.27
+      ],
+      "baked": true,
+      "rot": [
+        -90,
+        -20,
+        0
+      ]
+    },
+    {
+      "part": "workstation.2",
+      "model": "workstation",
+      "room": "operations",
+      "at": [
+        -6.39,
+        0.1892,
+        -1.72
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "office-chair.1",
+      "model": "office-chair",
+      "room": "operations",
+      "at": [
+        -7.42,
+        0,
+        -1.42
+      ],
+      "rot": [
+        0,
+        170,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "office-chair.2",
+      "model": "office-chair",
+      "room": "operations",
+      "at": [
+        -4.72,
+        0,
+        -1.05
+      ],
+      "rot": [
+        0,
+        -128,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "wall-display",
+      "model": "wall-display",
+      "room": "operations",
+      "at": [
+        -6.61,
+        1.93,
+        -2.725
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel.1",
+      "model": "ceiling-panel",
+      "room": "equipment",
+      "at": [
+        -2.7,
+        2.75,
+        -0.62
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel.2",
+      "model": "ceiling-panel",
+      "room": "equipment",
+      "at": [
+        -0.9,
+        2.75,
+        -0.62
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel.3",
+      "model": "ceiling-panel",
+      "room": "equipment",
+      "at": [
+        0.9,
+        2.75,
+        -0.62
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel.4",
+      "model": "ceiling-panel",
+      "room": "equipment",
+      "at": [
+        2.7,
+        2.75,
+        -0.62
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel-soft.1",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -8.22,
+        2.75,
+        -1.5
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel-soft.2",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -8.22,
+        2.75,
+        0.3
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel-soft.3",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -6.42,
+        2.75,
+        -1.5
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel-soft.4",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -6.42,
+        2.75,
+        0.3
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel-soft.5",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -4.92,
+        2.75,
+        -1.5
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "ceiling-panel-soft.6",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -4.92,
+        2.75,
+        0.3
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "floor-lamp",
+      "model": "floor-lamp",
+      "room": "operations",
+      "at": [
+        -6.18,
+        0,
+        1.3
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "baked": true
+    },
+    {
+      "part": "box.1",
+      "model": "box",
+      "room": "equipment",
+      "at": [
+        3.62,
+        0.33,
+        0.62
+      ],
+      "rot": [
+        0,
+        81,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "box.2",
+      "model": "box",
+      "room": "equipment",
+      "at": [
+        3.6,
+        0,
+        0.62
+      ],
+      "rot": [
+        0,
+        96,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "ladder",
+      "model": "ladder",
+      "room": "equipment",
+      "at": [
+        3.72,
+        0,
+        1.2
+      ],
+      "rot": [
+        -4,
+        270,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "toolbox",
+      "model": "toolbox",
+      "room": "equipment",
+      "at": [
+        -1.36,
+        0.915,
+        -1.3
+      ],
+      "rot": [
+        0,
+        12,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "cleaner",
+      "model": "cleaner",
+      "room": "equipment",
+      "at": [
+        -0.24,
+        0.915,
+        -1.4
+      ],
+      "rot": [
+        0,
+        30,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "couch",
+      "model": "couch",
+      "room": "operations",
+      "at": [
+        -7.3,
+        0.008,
+        1.13
+      ],
+      "rot": [
+        0,
+        180,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "pillow-a",
+      "model": "pillow-a",
+      "room": "operations",
+      "at": [
+        -7.92,
+        0.46,
+        1.2
+      ],
+      "rot": [
+        -20,
+        196,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "pillow-b",
+      "model": "pillow-b",
+      "room": "operations",
+      "at": [
+        -6.72,
+        0.46,
+        1.2
+      ],
+      "rot": [
+        -20,
+        160,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "coffee-table",
+      "model": "coffee-table",
+      "room": "operations",
+      "at": [
+        -7.35,
+        0.008,
+        0.08
+      ],
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "cabinet",
+      "model": "cabinet",
+      "room": "operations",
+      "at": [
+        -9.14,
+        0,
+        -1.2
+      ],
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "plant-large",
+      "model": "plant-large",
+      "room": "operations",
+      "at": [
+        -4.42,
+        0,
+        -2.4
+      ],
+      "rot": [
+        0,
+        40,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "plant-leafy",
+      "model": "plant-leafy",
+      "room": "operations",
+      "at": [
+        -5.805,
+        0.21,
+        1.18
+      ],
+      "rot": [
+        0,
+        20,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "plant-small",
+      "model": "plant-small",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "at": [
+        0.69,
+        0.737,
+        -0.251
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        70,
+        0
+      ]
+    },
+    {
+      "part": "desk-lamp.1",
+      "model": "desk-lamp",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "at": [
+        -0.64,
+        0.737,
+        -0.131
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        40,
+        0
+      ]
+    },
+    {
+      "part": "books",
+      "model": "books",
+      "room": "operations",
+      "on": "cabinet",
+      "at": [
+        -0.85,
+        0.68,
+        -0.06
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "part": "kettle",
+      "model": "kettle",
+      "room": "operations",
+      "on": "cabinet",
+      "at": [
+        0.92,
+        0.68,
+        -0.06
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        -30,
+        0
+      ]
+    },
+    {
+      "part": "bananas",
+      "model": "bananas",
+      "room": "operations",
+      "on": "cabinet",
+      "at": [
+        -0.45,
+        0.68,
+        0.04
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        -60,
+        0
+      ]
+    },
+    {
+      "part": "apple.1",
+      "model": "apple",
+      "room": "operations",
+      "on": "cabinet",
+      "at": [
+        -0.58,
+        0.68,
+        0.12
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        -90,
+        0
+      ]
+    },
+    {
+      "part": "apple.2",
+      "model": "apple",
+      "room": "operations",
+      "on": "cabinet",
+      "at": [
+        -0.65,
+        0.68,
+        0.04
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        30,
+        0
+      ]
+    },
+    {
+      "part": "croissant",
+      "model": "croissant",
+      "room": "operations",
+      "on": "coffee-table",
+      "at": [
+        0.06,
+        0.383,
+        -0.37
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        -50,
+        0
+      ]
+    },
+    {
+      "part": "pencil-cup.1",
+      "model": "pencil-cup",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "at": [
+        -0.67,
+        1.03,
+        -0.191
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "part": "sticky-notes",
+      "model": "sticky-notes",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "at": [
+        -0.53,
+        1.03,
+        0.289
+      ],
+      "prop": true,
+      "baked": true,
+      "rot": [
+        0,
+        18,
+        0
+      ]
+    },
+    {
+      "part": "clock",
+      "model": "clock",
+      "room": "operations",
+      "at": [
+        -4.86,
+        2.2,
+        1.585
+      ],
+      "rot": [
+        0,
+        180,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "desk-lamp.2",
+      "model": "desk-lamp",
+      "room": "equipment",
+      "at": [
+        -3.62,
+        0.755,
+        -1.36
+      ],
+      "rot": [
+        0,
+        30,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "binder.1",
+      "model": "binder",
+      "room": "equipment",
+      "at": [
+        -3.42,
+        0.755,
+        -1.18
+      ],
+      "rot": [
+        0,
+        12,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "binder.2",
+      "model": "binder",
+      "room": "equipment",
+      "at": [
+        -3.41,
+        0.786,
+        -1.17
+      ],
+      "rot": [
+        0,
+        -6,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    },
+    {
+      "part": "pencil-cup.2",
+      "model": "pencil-cup",
+      "room": "equipment",
+      "at": [
+        -3.2,
+        0.755,
+        -1.42
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "prop": true,
+      "baked": true
+    }
+  ],
+  "cables": [
+    {
+      "id": "link-0",
+      "from": "@data",
+      "to": "link-encryptor.A:Plain side (DTE)",
+      "kind": "data",
+      "carries": "Customer data, not yet encrypted; the clock goes back"
+    },
+    {
+      "id": "link-1",
+      "from": "link-encryptor.A:Network side (TO NET)",
+      "to": "tx-modem.1:HSSI data and clock (slot 2, J1)",
+      "kind": "data",
+      "carries": "Encrypted data; the modem sends the transmit clock back"
+    },
+    {
+      "id": "link-2",
+      "from": "tx-modem.1:Transmit IF out (J7)",
+      "to": "if-hybrid:Combiner input 1",
+      "kind": "tx",
+      "carries": "Transmit IF"
+    },
+    {
+      "id": "link-3",
+      "from": "tx-modem.2:Transmit IF out (J7)",
+      "to": "if-hybrid:Combiner input 2",
+      "kind": "tx",
+      "carries": "Transmit IF"
+    },
+    {
+      "id": "link-4",
+      "from": "tx-modem.3:Transmit IF out (J7)",
+      "to": "if-hybrid:Combiner input 3",
+      "kind": "tx",
+      "carries": "Transmit IF"
+    },
+    {
+      "id": "link-5",
+      "from": "tx-modem.4:Transmit IF out (J7)",
+      "to": "if-hybrid:Combiner input 4",
+      "kind": "tx",
+      "carries": "Transmit IF"
+    },
+    {
+      "id": "link-6",
+      "from": "if-filter:Port 2",
+      "to": "notch-filter:Port 1",
+      "kind": "rx",
+      "carries": "Receive IF, one slice of it"
+    },
+    {
+      "id": "link-7",
+      "from": "notch-filter:Port 2",
+      "to": "if-hybrid:Splitter input",
+      "kind": "rx",
+      "carries": "Receive IF without the interfering signal"
+    },
+    {
+      "id": "link-8",
+      "from": "if-hybrid:Splitter monitor",
+      "to": "analyzer-selector:Receive IF in",
+      "kind": "rx",
+      "carries": "A sample of the receive IF"
+    },
+    {
+      "id": "link-9",
+      "from": "analyzer-selector:Common output",
+      "to": "spectrum-analyzer:RF input",
+      "kind": "rx",
+      "carries": "Receive IF or transmit sample, whichever is chosen"
+    },
+    {
+      "id": "link-10",
+      "from": "@gps.A",
+      "to": "gpsdo.A:Antenna input",
+      "kind": "ref",
+      "carries": "GPS signal; 5 V go up the same cable"
+    },
+    {
+      "id": "link-11",
+      "from": "@antenna",
+      "to": "acu:Azimuth resolver (J16)",
+      "kind": "control",
+      "carries": "Azimuth angle"
+    },
+    {
+      "id": "link-12",
+      "from": "@antenna",
+      "to": "acu:Elevation resolver (J17)",
+      "kind": "control",
+      "carries": "Elevation angle"
+    },
+    {
+      "id": "link-13",
+      "from": "@antenna",
+      "to": "acu:Polarization resolver (J18)",
+      "kind": "control",
+      "carries": "Feed angle"
+    },
+    {
+      "id": "link-14",
+      "from": "acu:Motor drive (J7)",
+      "to": "@antenna",
+      "kind": "control",
+      "carries": "Motor commands"
+    },
+    {
+      "id": "link-15",
+      "from": "@antenna",
+      "to": "acu:Limit switches (J3)",
+      "kind": "control",
+      "carries": "End of travel on each axis"
+    },
+    {
+      "id": "link-16",
+      "from": "net-switch.A:Port 1",
+      "to": "tx-modem.1:Ethernet (J2)",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-17",
+      "from": "net-switch.A:Port 2",
+      "to": "tx-modem.3:Ethernet (J2)",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-18",
+      "from": "net-switch.A:Port 3",
+      "to": "rx-modem.A:10/100 Ethernet",
+      "kind": "lan",
+      "carries": "Received customer data, still encrypted, and control"
+    },
+    {
+      "id": "link-19",
+      "from": "net-switch.A:Port 5",
+      "to": "link-encryptor.A:Management Ethernet (10BASE-T)",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-20",
+      "from": "net-switch.A:Port 6",
+      "to": "agc:Ethernet",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-21",
+      "from": "net-switch.A:Port 8",
+      "to": "ups.A:Network card",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-22",
+      "from": "net-switch.A:Port 9",
+      "to": "workstation.1:Ethernet",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-23",
+      "from": "net-switch.B:Port 1",
+      "to": "tx-modem.2:Ethernet (J2)",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-24",
+      "from": "net-switch.B:Port 2",
+      "to": "tx-modem.4:Ethernet (J2)",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-25",
+      "from": "net-switch.B:Port 7",
+      "to": "if-hybrid:Ethernet",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-26",
+      "from": "net-switch.B:Port 8",
+      "to": "acu:Ethernet (J14)",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-27",
+      "from": "net-switch.B:Port 11",
+      "to": "laptop:Ethernet",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-28",
+      "from": "net-switch.B:Port 12",
+      "to": "spectrum-analyzer:LAN",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-29",
+      "from": "net-switch.A:Port 24",
+      "to": "router:GE 0/0/1",
+      "kind": "lan",
+      "carries": "Customer data and control"
+    },
+    {
+      "id": "link-30",
+      "from": "net-switch.B:Port 24",
+      "to": "router-lte:GE 0/0/1",
+      "kind": "lan",
+      "carries": "Management only"
+    },
+    {
+      "id": "link-31",
+      "from": "net-switch.A:Stack port 1",
+      "to": "net-switch.B:Stack port 2",
+      "kind": "stack",
+      "carries": "Makes the two switches work as one"
+    },
+    {
+      "id": "link-32",
+      "from": "net-switch.A:Stack port 2",
+      "to": "net-switch.B:Stack port 1",
+      "kind": "stack",
+      "carries": "Second path between the switches"
+    },
+    {
+      "id": "link-33",
+      "from": "router:GE 0/0/0 (SFP)",
+      "to": "@fiber",
+      "kind": "fiber",
+      "carries": "Customer data and control"
+    },
+    {
+      "id": "link-34",
+      "from": "router-lte:Main antenna",
+      "to": "@lte",
+      "kind": "rf",
+      "carries": "Cell signal, management only"
+    },
+    {
+      "id": "link-35",
+      "from": "router-lte:Diversity antenna",
+      "to": "@lte",
+      "kind": "rf",
+      "carries": "Cell signal, second antenna, management only"
+    },
+    {
+      "id": "link-36",
+      "from": "@utility",
+      "to": "room:Transfer switch",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-37",
+      "from": "@generator",
+      "to": "room:Transfer switch",
+      "kind": "power",
+      "carries": "Mains when the utility fails"
+    },
+    {
+      "id": "link-38",
+      "from": "room:Transfer switch",
+      "to": "room:Electrical panel",
+      "kind": "power",
+      "carries": "Mains from whichever source is good"
+    },
+    {
+      "id": "link-39",
+      "from": "room:Electrical panel",
+      "to": "room:Overhead outlets",
+      "kind": "power",
+      "carries": "One breaker for each cord"
+    },
+    {
+      "id": "link-40",
+      "from": "room:Electrical panel",
+      "to": "room:Desk power outlets",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-41",
+      "from": "room:Overhead outlets",
+      "to": "ups.A:Input cord",
+      "kind": "power",
+      "carries": "Mains, breaker of its own"
+    },
+    {
+      "id": "link-42",
+      "from": "ups.A:Outlet 1 (20 A)",
+      "to": "pdu.A:Input cord",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-43",
+      "from": "pdu.A:Outlet 1",
+      "to": "gpsdo.A:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-44",
+      "from": "pdu.A:Outlet 3",
+      "to": "if-hybrid:AC in 1",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-45",
+      "from": "pdu.A:Outlet 4",
+      "to": "agc:AC in 1",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-46",
+      "from": "pdu.A:Outlet 5",
+      "to": "rx-modem.A:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-47",
+      "from": "pdu.A:Outlet 6",
+      "to": "tx-modem.1:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-48",
+      "from": "pdu.A:Outlet 7",
+      "to": "tx-modem.3:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-49",
+      "from": "pdu.A:Outlet 8",
+      "to": "link-encryptor.A:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-50",
+      "from": "pdu.A:Outlet 10",
+      "to": "net-switch.A:AC in 1",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-51",
+      "from": "pdu.A:Outlet 11",
+      "to": "net-switch.B:AC in 1",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-52",
+      "from": "pdu.A:Outlet 12",
+      "to": "router:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-53",
+      "from": "pdu.B:Outlet 3",
+      "to": "if-hybrid:AC in 2",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-54",
+      "from": "pdu.B:Outlet 4",
+      "to": "agc:AC in 2",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-55",
+      "from": "pdu.B:Outlet 6",
+      "to": "tx-modem.2:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-56",
+      "from": "pdu.B:Outlet 7",
+      "to": "tx-modem.4:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-57",
+      "from": "pdu.B:Outlet 10",
+      "to": "net-switch.A:AC in 2",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-58",
+      "from": "pdu.B:Outlet 11",
+      "to": "net-switch.B:AC in 2",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-59",
+      "from": "pdu.B:Outlet 12",
+      "to": "router-lte:AC power inlet",
+      "kind": "power",
+      "carries": "Battery-backed mains"
+    },
+    {
+      "id": "link-60",
+      "from": "if-hybrid:Ground stud",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Safety ground"
+    },
+    {
+      "id": "link-61",
+      "from": "net-switch.B:Port 14",
+      "to": "workstation.2:Ethernet",
+      "kind": "lan",
+      "carries": "Control and status"
+    },
+    {
+      "id": "link-62",
+      "from": "net-switch.B:Port 15",
+      "to": "desk-phone.1:Network port (10/100/1000 SW)",
+      "kind": "lan",
+      "carries": "Calls"
+    },
+    {
+      "id": "link-63",
+      "from": "net-switch.A:Port 11",
+      "to": "desk-phone.2:Network port (10/100/1000 SW)",
+      "kind": "lan",
+      "carries": "Calls"
+    },
+    {
+      "id": "link-64",
+      "from": "net-switch.A:Port 12",
+      "to": "wall-display:Ethernet (RJ45)",
+      "kind": "lan",
+      "carries": "The status page"
+    },
+    {
+      "id": "link-65",
+      "from": "room:Electrical panel",
+      "to": "ops-room:Position 1 outlets",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-66",
+      "from": "ops-room:Position 1 outlets",
+      "to": "workstation.1:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-67",
+      "from": "ops-room:Position 1 outlets",
+      "to": "monitor.1A:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-68",
+      "from": "ops-room:Position 1 outlets",
+      "to": "monitor.1B:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-69",
+      "from": "ops-room:Position 1 outlets",
+      "to": "desk-phone.1:Power jack (DC48V)",
+      "kind": "power",
+      "carries": "48 V from the plug-in supply"
+    },
+    {
+      "id": "link-70",
+      "from": "ops-room:Position 1 outlets",
+      "to": "sit-stand-desk.1:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-71",
+      "from": "workstation.1:DisplayPort 1",
+      "to": "monitor.1A:DisplayPort in",
+      "kind": "video",
+      "carries": "Picture"
+    },
+    {
+      "id": "link-72",
+      "from": "workstation.1:DisplayPort 2",
+      "to": "monitor.1B:DisplayPort in",
+      "kind": "video",
+      "carries": "Picture"
+    },
+    {
+      "id": "link-73",
+      "from": "keyboard.1:Cable",
+      "to": "workstation.1:Rear USB port 3",
+      "kind": "usb",
+      "carries": "Keys"
+    },
+    {
+      "id": "link-74",
+      "from": "mouse.1:Cable",
+      "to": "workstation.1:Rear USB port 4",
+      "kind": "usb",
+      "carries": "Movement and buttons"
+    },
+    {
+      "id": "link-75",
+      "from": "headset.1:Cable",
+      "to": "workstation.1:USB port 1",
+      "kind": "usb",
+      "carries": "Voice, both ways"
+    },
+    {
+      "id": "link-76",
+      "from": "room:Electrical panel",
+      "to": "ops-room:Position 2 outlets",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-77",
+      "from": "ops-room:Position 2 outlets",
+      "to": "workstation.2:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-78",
+      "from": "ops-room:Position 2 outlets",
+      "to": "monitor.2A:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-79",
+      "from": "ops-room:Position 2 outlets",
+      "to": "monitor.2B:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-80",
+      "from": "ops-room:Position 2 outlets",
+      "to": "desk-phone.2:Power jack (DC48V)",
+      "kind": "power",
+      "carries": "48 V from the plug-in supply"
+    },
+    {
+      "id": "link-81",
+      "from": "ops-room:Position 2 outlets",
+      "to": "sit-stand-desk-up.2:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-82",
+      "from": "workstation.2:DisplayPort 1",
+      "to": "monitor.2A:DisplayPort in",
+      "kind": "video",
+      "carries": "Picture"
+    },
+    {
+      "id": "link-83",
+      "from": "workstation.2:DisplayPort 2",
+      "to": "monitor.2B:DisplayPort in",
+      "kind": "video",
+      "carries": "Picture"
+    },
+    {
+      "id": "link-84",
+      "from": "keyboard.2:Cable",
+      "to": "workstation.2:Rear USB port 3",
+      "kind": "usb",
+      "carries": "Keys"
+    },
+    {
+      "id": "link-85",
+      "from": "mouse.2:Cable",
+      "to": "workstation.2:Rear USB port 4",
+      "kind": "usb",
+      "carries": "Movement and buttons"
+    },
+    {
+      "id": "link-86",
+      "from": "headset.2:Cable",
+      "to": "workstation.2:USB port 1",
+      "kind": "usb",
+      "carries": "Voice, both ways"
+    },
+    {
+      "id": "link-87",
+      "from": "room:Electrical panel",
+      "to": "ops-room:Display outlets",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-88",
+      "from": "ops-room:Display outlets",
+      "to": "wall-display:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-89",
+      "from": "room:Desk power outlets",
+      "to": "laptop:USB-C port 1",
+      "kind": "power",
+      "carries": "Charging, through the charger"
+    },
+    {
+      "id": "link-90",
+      "from": "room:Desk power outlets",
+      "to": "spectrum-analyzer:AC power inlet",
+      "kind": "power",
+      "carries": "Mains"
+    },
+    {
+      "id": "link-91",
+      "from": "laptop:USB port, left",
+      "to": "phone:USB-C",
+      "kind": "usb",
+      "carries": "Charging"
+    },
+    {
+      "id": "link-92",
+      "from": "phone",
+      "to": "@cell",
+      "kind": "rf",
+      "carries": "Calls and alarms, by radio"
+    },
+    {
+      "id": "link-93",
+      "from": "if-hybrid:Splitter output 1",
+      "to": "agc:Module 1 input",
+      "kind": "rx",
+      "carries": "Receive IF"
+    },
+    {
+      "id": "link-94",
+      "from": "agc:Module 1 output",
+      "to": "rx-modem.A:Receiver A input",
+      "kind": "rx",
+      "carries": "Receive IF at a steady level"
+    },
+    {
+      "id": "link-95",
+      "from": "if-hybrid:Splitter output 2",
+      "to": "agc:Module 2 input",
+      "kind": "rx",
+      "carries": "Receive IF"
+    },
+    {
+      "id": "link-96",
+      "from": "agc:Module 2 output",
+      "to": "rx-modem.A:Receiver B input",
+      "kind": "rx",
+      "carries": "Receive IF at a steady level"
+    },
+    {
+      "id": "link-97",
+      "from": "if-hybrid:Splitter output 3",
+      "to": "agc:Module 3 input",
+      "kind": "rx",
+      "carries": "Receive IF"
+    },
+    {
+      "id": "link-98",
+      "from": "agc:Module 3 output",
+      "to": "rx-modem.A:Receiver C input",
+      "kind": "rx",
+      "carries": "Receive IF at a steady level"
+    },
+    {
+      "id": "link-99",
+      "from": "if-hybrid:Splitter output 4",
+      "to": "agc:Module 4 input",
+      "kind": "rx",
+      "carries": "Receive IF"
+    },
+    {
+      "id": "link-100",
+      "from": "agc:Module 4 output",
+      "to": "rx-modem.A:Receiver D input",
+      "kind": "rx",
+      "carries": "Receive IF at a steady level"
+    },
+    {
+      "id": "link-101",
+      "from": "if-hybrid:Combiner output",
+      "to": "@hub:Transmit IF in",
+      "kind": "tx",
+      "carries": "Transmit IF of all modems, to the antenna"
+    },
+    {
+      "id": "link-102",
+      "from": "@hub:Receive IF out",
+      "to": "if-filter:Port 1",
+      "kind": "rx",
+      "carries": "Receive IF from the antenna"
+    },
+    {
+      "id": "link-103",
+      "from": "@hub:Beacon IF out",
+      "to": "acu:RF input (J11)",
+      "kind": "rx",
+      "carries": "Satellite beacon, for tracking"
+    },
+    {
+      "id": "link-104",
+      "from": "if-hybrid:Combiner monitor",
+      "to": "analyzer-selector:Transmit sample in",
+      "kind": "tx",
+      "carries": "Transmit IF sample, 20 dB weaker"
+    },
+    {
+      "id": "link-105",
+      "from": "gpsdo.A:10 MHz out 1",
+      "to": "tx-modem.1:External reference in (J3)",
+      "kind": "ref",
+      "carries": "10 MHz"
+    },
+    {
+      "id": "link-106",
+      "from": "gpsdo.A:10 MHz out 2",
+      "to": "spectrum-analyzer:External reference in",
+      "kind": "ref",
+      "carries": "10 MHz"
+    },
+    {
+      "id": "link-107",
+      "from": "gpsdo.A:10 MHz out 3",
+      "to": "@hub:10 MHz input",
+      "kind": "ref",
+      "carries": "10 MHz for both converters at the antenna"
+    },
+    {
+      "id": "link-108",
+      "from": "gpsdo.A:10 MHz out 4",
+      "to": "tx-modem.2:External reference in (J3)",
+      "kind": "ref",
+      "carries": "10 MHz"
+    },
+    {
+      "id": "link-109",
+      "from": "gpsdo.A:Optional 10 MHz out 1",
+      "to": "tx-modem.3:External reference in (J3)",
+      "kind": "ref",
+      "carries": "10 MHz"
+    },
+    {
+      "id": "link-110",
+      "from": "gpsdo.A:Optional 10 MHz out 2",
+      "to": "tx-modem.4:External reference in (J3)",
+      "kind": "ref",
+      "carries": "10 MHz"
+    },
+    {
+      "id": "link-111",
+      "from": "net-switch.B:Port 13",
+      "to": "@hub:Ethernet",
+      "kind": "lan",
+      "carries": "Monitor and control of the units at the antenna"
+    },
+    {
+      "id": "link-112",
+      "from": "room:Electrical panel",
+      "to": "@hub:Mains input",
+      "kind": "power",
+      "carries": "Mains to the antenna"
+    },
+    {
+      "id": "link-113",
+      "from": "room:Overhead outlets",
+      "to": "pdu.B:Input cord",
+      "kind": "power",
+      "carries": "Mains, not backed up"
+    },
+    {
+      "id": "link-114",
+      "from": "pdu.A:Outlet 13",
+      "to": "acu:AC line (J6)",
+      "kind": "power",
+      "carries": "Mains, backed up"
+    },
+    {
+      "id": "link-115",
+      "from": "@hub:Transmit IF out",
+      "to": "@ku-buc:IF input",
+      "kind": "tx",
+      "carries": "Transmit IF with 10 MHz on the same cable"
+    },
+    {
+      "id": "link-116",
+      "from": "@ku-buc:RF output",
+      "to": "@ku-sspa:RF input",
+      "kind": "waveguide",
+      "carries": "Ku-band drive, +16 dBm"
+    },
+    {
+      "id": "link-117",
+      "from": "@ku-sspa:RF output",
+      "to": "@ku-omt:Transmit port",
+      "kind": "waveguide",
+      "carries": "Transmit power to the antenna"
+    },
+    {
+      "id": "link-118",
+      "from": "@ku-omt:Common port",
+      "to": "@ku-feed:Waveguide input",
+      "kind": "waveguide",
+      "carries": "Both directions, to the dish"
+    },
+    {
+      "id": "link-119",
+      "from": "@ku-omt:Receive port",
+      "to": "@ku-reject:Antenna side",
+      "kind": "waveguide",
+      "carries": "Signal from the satellite"
+    },
+    {
+      "id": "link-120",
+      "from": "@ku-reject:LNB side",
+      "to": "@ku-lnb:Waveguide input",
+      "kind": "waveguide",
+      "carries": "Signal from the satellite, without our own transmit power"
+    },
+    {
+      "id": "link-121",
+      "from": "@ku-lnb:IF output",
+      "to": "@hub:LNB IF in",
+      "kind": "rx",
+      "carries": "Receive IF; supply and 10 MHz go up the same cable"
+    },
+    {
+      "id": "link-122",
+      "from": "@hub:24 V out 1",
+      "to": "@ku-buc:Supply",
+      "kind": "dc",
+      "carries": "24 V"
+    },
+    {
+      "id": "link-123",
+      "from": "@hub:24 V out 2",
+      "to": "@ku-sspa:Supply",
+      "kind": "dc",
+      "carries": "24 V"
+    },
+    {
+      "id": "link-124",
+      "from": "@hub:Control 1",
+      "to": "@ku-buc:Monitor and control",
+      "kind": "control",
+      "carries": "Settings and alarms of the upconverter"
+    },
+    {
+      "id": "link-125",
+      "from": "@hub:Control 2",
+      "to": "@ku-sspa:Monitor and control",
+      "kind": "control",
+      "carries": "Settings, output off and alarms of the amplifier"
+    },
+    {
+      "id": "link-126",
+      "from": "@hub:Heater supply",
+      "to": "@ku-feed:Heater",
+      "kind": "power",
+      "carries": "Feed heater"
+    },
+    {
+      "id": "link-127",
+      "from": "@hub:Ground stud",
+      "to": "@earth:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-128",
+      "from": "@ku-buc:Ground stud",
+      "to": "@earth:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-129",
+      "from": "@ku-sspa:Ground stud",
+      "to": "@earth:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-130",
+      "from": "agc:Ground stud",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-131",
+      "from": "link-encryptor.A:Ground stud",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-132",
+      "from": "rx-modem.A:Ground stud",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-133",
+      "from": "tx-modem.1:Ground stud",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-134",
+      "from": "tx-modem.2:Ground stud",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-135",
+      "from": "tx-modem.3:Ground stud",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-136",
+      "from": "tx-modem.4:Ground stud",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    },
+    {
+      "id": "link-137",
+      "from": "ups.A:Ground screw",
+      "to": "room:Ground bar",
+      "kind": "ground",
+      "carries": "Ground"
+    }
+  ],
+  "routes": [
+    {
+      "id": "ladder",
+      "room": "equipment",
+      "type": "ladder",
+      "path": [
+        [
+          0,
+          2.23,
+          -0.135
+        ],
+        [
+          3.9,
+          2.23,
+          -0.135
+        ]
+      ],
+      "width": 0.3,
+      "depth": 0.1,
+      "kinds": [
+        "rx",
+        "ref",
+        "lan",
+        "data",
+        "fiber",
+        "rf",
+        "usb",
+        "video",
+        "tx",
+        "control",
+        "ground",
+        "power"
+      ],
+      "joins": [
+        "entry-plate",
+        "tray"
+      ]
+    },
+    {
+      "id": "entry-plate",
+      "room": "equipment",
+      "type": "pass",
+      "path": [
+        [
+          3.9,
+          2.295,
+          -0.135
+        ]
+      ],
+      "width": 0.3,
+      "depth": 0.14,
+      "kinds": [
+        "rx",
+        "ref",
+        "lan",
+        "data",
+        "fiber",
+        "rf",
+        "usb",
+        "video",
+        "tx",
+        "control",
+        "ground",
+        "power"
+      ]
+    },
+    {
+      "id": "rack-1-signal",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          0.255,
+          0.06,
+          -0.57
+        ],
+        [
+          0.255,
+          1.7,
+          -0.57
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.17,
+      "kinds": [
+        "rx",
+        "ref",
+        "lan",
+        "data",
+        "fiber",
+        "rf",
+        "usb",
+        "video"
+      ],
+      "joins": [
+        "rack-1-roof-signal",
+        "rack-1-roof-receive"
+      ]
+    },
+    {
+      "id": "rack-1-control",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.255,
+          0.06,
+          -0.57
+        ],
+        [
+          -0.255,
+          1.7,
+          -0.57
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.17,
+      "kinds": [
+        "tx",
+        "control",
+        "ground"
+      ],
+      "joins": [
+        "rack-1-roof-control",
+        "rack-1-roof-transmit"
+      ]
+    },
+    {
+      "id": "rack-1-cords-right",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          0.236,
+          0.06,
+          -0.79
+        ],
+        [
+          0.236,
+          1.8,
+          -0.79
+        ]
+      ],
+      "width": 0.03,
+      "depth": 0.06,
+      "kinds": [
+        "power"
+      ]
+    },
+    {
+      "id": "rack-1-cords-left",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.236,
+          0.06,
+          -0.79
+        ],
+        [
+          -0.236,
+          1.8,
+          -0.79
+        ]
+      ],
+      "width": 0.03,
+      "depth": 0.06,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-roof-feeds"
+      ]
+    },
+    {
+      "id": "rack-1-bar-1",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.2,
+          0.15,
+          -0.79
+        ],
+        [
+          0.2,
+          0.15,
+          -0.79
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-cords-right",
+        "rack-1-cords-left"
+      ]
+    },
+    {
+      "id": "rack-1-bar-2",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.2,
+          0.4,
+          -0.79
+        ],
+        [
+          0.2,
+          0.4,
+          -0.79
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-cords-right",
+        "rack-1-cords-left"
+      ]
+    },
+    {
+      "id": "rack-1-bar-3",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.2,
+          0.65,
+          -0.79
+        ],
+        [
+          0.2,
+          0.65,
+          -0.79
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-cords-right",
+        "rack-1-cords-left"
+      ]
+    },
+    {
+      "id": "rack-1-bar-4",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.2,
+          0.9,
+          -0.79
+        ],
+        [
+          0.2,
+          0.9,
+          -0.79
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-cords-right",
+        "rack-1-cords-left"
+      ]
+    },
+    {
+      "id": "rack-1-bar-5",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.2,
+          1.15,
+          -0.79
+        ],
+        [
+          0.2,
+          1.15,
+          -0.79
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-cords-right",
+        "rack-1-cords-left"
+      ]
+    },
+    {
+      "id": "rack-1-bar-6",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.2,
+          1.4,
+          -0.79
+        ],
+        [
+          0.2,
+          1.4,
+          -0.79
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-cords-right",
+        "rack-1-cords-left"
+      ]
+    },
+    {
+      "id": "rack-1-bar-7",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.2,
+          1.62,
+          -0.79
+        ],
+        [
+          0.2,
+          1.62,
+          -0.79
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-cords-right",
+        "rack-1-cords-left"
+      ]
+    },
+    {
+      "id": "rack-1-bar-8",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "lacing",
+      "path": [
+        [
+          -0.2,
+          1.78,
+          -0.79
+        ],
+        [
+          0.2,
+          1.78,
+          -0.79
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "power"
+      ],
+      "joins": [
+        "rack-1-cords-right",
+        "rack-1-cords-left",
+        "rack-1-roof-feeds"
+      ]
+    },
+    {
+      "id": "rack-1-roof-signal",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "pass",
+      "path": [
+        [
+          0.19,
+          1.88,
+          -0.68
+        ],
+        [
+          0.19,
+          1.97,
+          -0.68
+        ]
+      ],
+      "width": 0.032,
+      "depth": 0.14,
+      "kinds": [
+        "lan",
+        "data",
+        "fiber"
+      ],
+      "joins": [
+        "ladder"
+      ]
+    },
+    {
+      "id": "rack-1-roof-receive",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "pass",
+      "path": [
+        [
+          0.19,
+          1.88,
+          -0.415
+        ],
+        [
+          0.19,
+          1.97,
+          -0.415
+        ]
+      ],
+      "width": 0.032,
+      "depth": 0.14,
+      "kinds": [
+        "rx",
+        "ref",
+        "rf"
+      ],
+      "joins": [
+        "ladder"
+      ]
+    },
+    {
+      "id": "rack-1-roof-control",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "pass",
+      "path": [
+        [
+          -0.19,
+          1.88,
+          -0.68
+        ],
+        [
+          -0.19,
+          1.97,
+          -0.68
+        ]
+      ],
+      "width": 0.032,
+      "depth": 0.14,
+      "kinds": [
+        "control",
+        "ground"
+      ],
+      "joins": [
+        "ladder"
+      ]
+    },
+    {
+      "id": "rack-1-roof-transmit",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "pass",
+      "path": [
+        [
+          -0.19,
+          1.88,
+          -0.415
+        ],
+        [
+          -0.19,
+          1.97,
+          -0.415
+        ]
+      ],
+      "width": 0.032,
+      "depth": 0.14,
+      "kinds": [
+        "tx"
+      ],
+      "joins": [
+        "ladder"
+      ]
+    },
+    {
+      "id": "rack-1-roof-feeds",
+      "room": "equipment",
+      "on": "rack-1",
+      "type": "pass",
+      "path": [
+        [
+          -0.04,
+          1.88,
+          -0.845
+        ],
+        [
+          -0.04,
+          1.97,
+          -0.845
+        ]
+      ],
+      "width": 0.08,
+      "depth": 0.045,
+      "kinds": [
+        "power"
+      ]
+    },
+    {
+      "id": "brush-panel.1",
+      "room": "equipment",
+      "on": "brush-panel.1",
+      "type": "pass",
+      "path": [
+        [
+          0,
+          0,
+          -0.006
+        ]
+      ],
+      "width": 0.4,
+      "depth": 0.025,
+      "kinds": [
+        "rx",
+        "ref",
+        "lan",
+        "data",
+        "fiber",
+        "rf",
+        "usb",
+        "video",
+        "tx",
+        "control",
+        "ground"
+      ],
+      "joins": [
+        "rack-1-signal",
+        "rack-1-control"
+      ]
+    },
+    {
+      "id": "brush-panel.2",
+      "room": "equipment",
+      "on": "brush-panel.2",
+      "type": "pass",
+      "path": [
+        [
+          0,
+          0,
+          -0.006
+        ]
+      ],
+      "width": 0.4,
+      "depth": 0.025,
+      "kinds": [
+        "rx",
+        "ref",
+        "lan",
+        "data",
+        "fiber",
+        "rf",
+        "usb",
+        "video",
+        "tx",
+        "control",
+        "ground"
+      ],
+      "joins": [
+        "rack-1-signal",
+        "rack-1-control"
+      ]
+    },
+    {
+      "id": "brush-panel.3",
+      "room": "equipment",
+      "on": "brush-panel.3",
+      "type": "pass",
+      "path": [
+        [
+          0,
+          0,
+          -0.006
+        ]
+      ],
+      "width": 0.4,
+      "depth": 0.025,
+      "kinds": [
+        "rx",
+        "ref",
+        "lan",
+        "data",
+        "fiber",
+        "rf",
+        "usb",
+        "video",
+        "tx",
+        "control",
+        "ground"
+      ],
+      "joins": [
+        "rack-1-signal",
+        "rack-1-control"
+      ]
+    },
+    {
+      "id": "brush-panel.4",
+      "room": "equipment",
+      "on": "brush-panel.4",
+      "type": "pass",
+      "path": [
+        [
+          0,
+          0,
+          -0.006
+        ]
+      ],
+      "width": 0.4,
+      "depth": 0.025,
+      "kinds": [
+        "rx",
+        "ref",
+        "lan",
+        "data",
+        "fiber",
+        "rf",
+        "usb",
+        "video",
+        "tx",
+        "control",
+        "ground"
+      ],
+      "joins": [
+        "rack-1-signal",
+        "rack-1-control"
+      ]
+    },
+    {
+      "id": "brush-panel.5",
+      "room": "equipment",
+      "on": "brush-panel.5",
+      "type": "pass",
+      "path": [
+        [
+          0,
+          0,
+          -0.006
+        ]
+      ],
+      "width": 0.4,
+      "depth": 0.025,
+      "kinds": [
+        "rx",
+        "ref",
+        "lan",
+        "data",
+        "fiber",
+        "rf",
+        "usb",
+        "video",
+        "tx",
+        "control",
+        "ground"
+      ],
+      "joins": [
+        "rack-1-signal",
+        "rack-1-control"
+      ]
+    },
+    {
+      "id": "tray",
+      "room": "equipment",
+      "type": "tray",
+      "path": [
+        [
+          0.06,
+          2.2,
+          -0.29
+        ],
+        [
+          0.06,
+          2.2,
+          -1.575
+        ]
+      ],
+      "width": 0.09,
+      "depth": 0.06,
+      "kinds": [
+        "lan",
+        "rx",
+        "ref",
+        "tx"
+      ],
+      "joins": [
+        "raceway"
+      ]
+    },
+    {
+      "id": "raceway",
+      "room": "equipment",
+      "type": "duct",
+      "path": [
+        [
+          0.06,
+          2.2,
+          -1.575
+        ],
+        [
+          -3.9,
+          2.2,
+          -1.575
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.05,
+      "kinds": [
+        "lan",
+        "rx",
+        "ref",
+        "tx"
+      ],
+      "joins": [
+        "service-desk-drop",
+        "wall-pass"
+      ]
+    },
+    {
+      "id": "service-desk-drop",
+      "room": "equipment",
+      "type": "duct",
+      "path": [
+        [
+          -2.745,
+          2.2,
+          -1.575
+        ],
+        [
+          -2.745,
+          1.175,
+          -1.575
+        ]
+      ],
+      "width": 0.07,
+      "depth": 0.044,
+      "kinds": [
+        "lan",
+        "rx",
+        "ref",
+        "tx"
+      ]
+    },
+    {
+      "id": "service-desk",
+      "room": "equipment",
+      "type": "floor",
+      "path": [
+        [
+          -3,
+          0.757,
+          -1.48
+        ],
+        [
+          -2.1,
+          0.757,
+          -1.48
+        ]
+      ],
+      "width": 0.05,
+      "depth": 0.03,
+      "kinds": [
+        "lan",
+        "rx",
+        "ref",
+        "tx",
+        "power"
+      ],
+      "joins": [
+        "service-desk-drop"
+      ]
+    },
+    {
+      "id": "wall-pass",
+      "room": "equipment",
+      "type": "pass",
+      "path": [
+        [
+          -3.9,
+          2.2,
+          -1.575
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.05,
+      "kinds": [
+        "lan"
+      ],
+      "joins": [
+        "ops-riser"
+      ]
+    },
+    {
+      "id": "ops-riser",
+      "room": "operations",
+      "type": "duct",
+      "path": [
+        [
+          -4.06,
+          2.2,
+          -2.78
+        ],
+        [
+          -4.06,
+          0.3,
+          -2.78
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.04,
+      "kinds": [
+        "lan"
+      ],
+      "joins": [
+        "ops-raceway"
+      ]
+    },
+    {
+      "id": "ops-raceway",
+      "room": "operations",
+      "type": "duct",
+      "path": [
+        [
+          -4.06,
+          0.3,
+          -2.78
+        ],
+        [
+          -7.43,
+          0.3,
+          -2.78
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.04,
+      "kinds": [
+        "lan"
+      ],
+      "joins": [
+        "desk-1-floor",
+        "desk-1-edge-2",
+        "desk-1-edge-3",
+        "desk-1-edge-4",
+        "desk-1-edge-5",
+        "desk-2-floor",
+        "desk-2-edge-2",
+        "desk-2-edge-3",
+        "desk-2-edge-4",
+        "desk-2-edge-5"
+      ]
+    },
+    {
+      "id": "desk-1",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "tray",
+      "path": [
+        [
+          -0.44,
+          0.67,
+          -0.305
+        ],
+        [
+          0.44,
+          0.67,
+          -0.305
+        ]
+      ],
+      "width": 0.09,
+      "depth": 0.03,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ]
+    },
+    {
+      "id": "desk-1-front",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "pass",
+      "path": [
+        [
+          -0.36,
+          0.747,
+          0.3
+        ],
+        [
+          -0.38,
+          0.747,
+          0.42
+        ],
+        [
+          -0.46,
+          0.3,
+          0.42
+        ],
+        [
+          -0.5,
+          0.255,
+          0.62
+        ]
+      ],
+      "width": 0.03,
+      "depth": 0.012,
+      "kinds": [
+        "usb",
+        "audio"
+      ],
+      "ports": [
+        "workstation.1:USB port 1"
+      ]
+    },
+    {
+      "id": "desk-1-floor",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "floor",
+      "path": [
+        [
+          -0.6,
+          0.55,
+          -0.415
+        ],
+        [
+          -0.63,
+          0.04,
+          -0.415
+        ],
+        [
+          -0.63,
+          0.04,
+          0.16
+        ]
+      ],
+      "width": 0.08,
+      "depth": 0.03,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-1-edge-1"
+      ]
+    },
+    {
+      "id": "desk-1-edge-1",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "pass",
+      "path": [
+        [
+          -0.6,
+          0.5700000000000001,
+          -0.415
+        ],
+        [
+          -0.6,
+          0.81,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-1"
+      ]
+    },
+    {
+      "id": "desk-1-edge-2",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "pass",
+      "path": [
+        [
+          -0.44,
+          0.5700000000000001,
+          -0.415
+        ],
+        [
+          -0.44,
+          0.81,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-1"
+      ]
+    },
+    {
+      "id": "desk-1-edge-3",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "pass",
+      "path": [
+        [
+          -0.2,
+          0.5700000000000001,
+          -0.415
+        ],
+        [
+          -0.2,
+          0.81,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-1"
+      ]
+    },
+    {
+      "id": "desk-1-edge-4",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "pass",
+      "path": [
+        [
+          0,
+          0.5700000000000001,
+          -0.415
+        ],
+        [
+          0,
+          0.81,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-1"
+      ]
+    },
+    {
+      "id": "desk-1-edge-5",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "pass",
+      "path": [
+        [
+          0.2,
+          0.5700000000000001,
+          -0.415
+        ],
+        [
+          0.2,
+          0.81,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-1"
+      ]
+    },
+    {
+      "id": "desk-1-edge-6",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "pass",
+      "path": [
+        [
+          0.38,
+          0.5700000000000001,
+          -0.415
+        ],
+        [
+          0.38,
+          0.81,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-1"
+      ]
+    },
+    {
+      "id": "desk-1-edge-7",
+      "room": "operations",
+      "on": "sit-stand-desk.1",
+      "type": "pass",
+      "path": [
+        [
+          0.62,
+          0.5700000000000001,
+          -0.415
+        ],
+        [
+          0.62,
+          0.81,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-1"
+      ]
+    },
+    {
+      "id": "desk-2",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "tray",
+      "path": [
+        [
+          -0.44,
+          0.963,
+          -0.305
+        ],
+        [
+          0.44,
+          0.963,
+          -0.305
+        ]
+      ],
+      "width": 0.09,
+      "depth": 0.03,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ]
+    },
+    {
+      "id": "desk-2-front",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "pass",
+      "path": [
+        [
+          -0.36,
+          1.04,
+          0.3
+        ],
+        [
+          -0.38,
+          1.04,
+          0.42
+        ],
+        [
+          -0.46,
+          0.3,
+          0.42
+        ],
+        [
+          -0.5,
+          0.255,
+          0.62
+        ]
+      ],
+      "width": 0.03,
+      "depth": 0.012,
+      "kinds": [
+        "usb",
+        "audio"
+      ],
+      "ports": [
+        "workstation.2:USB port 1"
+      ]
+    },
+    {
+      "id": "desk-2-floor",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "floor",
+      "path": [
+        [
+          -0.6,
+          0.843,
+          -0.415
+        ],
+        [
+          -0.63,
+          0.04,
+          -0.415
+        ],
+        [
+          -0.63,
+          0.04,
+          0.16
+        ]
+      ],
+      "width": 0.08,
+      "depth": 0.03,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-2-edge-1"
+      ]
+    },
+    {
+      "id": "desk-2-edge-1",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "pass",
+      "path": [
+        [
+          -0.6,
+          0.863,
+          -0.415
+        ],
+        [
+          -0.6,
+          1.103,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-2"
+      ]
+    },
+    {
+      "id": "desk-2-edge-2",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "pass",
+      "path": [
+        [
+          -0.44,
+          0.863,
+          -0.415
+        ],
+        [
+          -0.44,
+          1.103,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-2"
+      ]
+    },
+    {
+      "id": "desk-2-edge-3",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "pass",
+      "path": [
+        [
+          -0.2,
+          0.863,
+          -0.415
+        ],
+        [
+          -0.2,
+          1.103,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-2"
+      ]
+    },
+    {
+      "id": "desk-2-edge-4",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "pass",
+      "path": [
+        [
+          0,
+          0.863,
+          -0.415
+        ],
+        [
+          0,
+          1.103,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-2"
+      ]
+    },
+    {
+      "id": "desk-2-edge-5",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "pass",
+      "path": [
+        [
+          0.2,
+          0.863,
+          -0.415
+        ],
+        [
+          0.2,
+          1.103,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-2"
+      ]
+    },
+    {
+      "id": "desk-2-edge-6",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "pass",
+      "path": [
+        [
+          0.38,
+          0.863,
+          -0.415
+        ],
+        [
+          0.38,
+          1.103,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-2"
+      ]
+    },
+    {
+      "id": "desk-2-edge-7",
+      "room": "operations",
+      "on": "sit-stand-desk-up.2",
+      "type": "pass",
+      "path": [
+        [
+          0.62,
+          0.863,
+          -0.415
+        ],
+        [
+          0.62,
+          1.103,
+          -0.415
+        ]
+      ],
+      "width": 0.06,
+      "depth": 0.06,
+      "kinds": [
+        "power",
+        "lan",
+        "video",
+        "usb",
+        "audio"
+      ],
+      "joins": [
+        "desk-2"
+      ]
+    }
+  ],
+  "outside": {
+    "data": {
+      "name": "Customer data line",
+      "where": "From the customer equipment in the next cabinet"
+    },
+    "antenna": {
+      "name": "Antenna drive",
+      "where": "Motors, angle sensors and limit switches of the 4-meter dish"
+    },
+    "gps.A": {
+      "name": "GPS antenna",
+      "where": "On the roof"
+    },
+    "fiber": {
+      "name": "Fiber line",
+      "where": "Buried cable to the operations center and to the customer"
+    },
+    "lte": {
+      "name": "Cellular antennas",
+      "where": "Two, on the roof"
+    },
+    "utility": {
+      "name": "Utility line",
+      "where": "The public power grid"
+    },
+    "generator": {
+      "name": "Diesel generator",
+      "where": "Outside. It takes over about ten seconds after a power cut"
+    },
+    "cell": {
+      "name": "Cell network",
+      "where": "Does not depend on the station network"
+    },
+    "hub": {
+      "name": "Antenna hub unit",
+      "where": "In the hub of the 4-meter dish: line amplifiers, 24 V supply and network for the units there"
+    },
+    "ku-buc": {
+      "name": "Upconverter (BUC)",
+      "where": "In the hub of the 4-meter dish"
+    },
+    "ku-sspa": {
+      "name": "Power amplifier",
+      "where": "In the hub of the 4-meter dish"
+    },
+    "ku-omt": {
+      "name": "OMT",
+      "where": "On the antenna feed"
+    },
+    "ku-reject": {
+      "name": "Transmit reject filter",
+      "where": "Between the OMT and the LNB"
+    },
+    "ku-lnb": {
+      "name": "LNB",
+      "where": "On the antenna feed"
+    },
+    "ku-feed": {
+      "name": "Feed horn",
+      "where": "In front of the dish, with a heater"
+    },
+    "earth": {
+      "name": "Antenna ground",
+      "where": "At the foot of the antenna"
+    }
+  },
+  "spots": [
+    {
+      "id": "operations",
+      "room": "operations",
+      "name": "Operations room",
+      "eye": [
+        -4.4,
+        1.62,
+        -0.25
+      ],
+      "look": [
+        -7.9,
+        1.15,
+        -0.85
+      ]
+    },
+    {
+      "id": "window",
+      "room": "operations",
+      "name": "Window",
+      "eye": [
+        -7.75,
+        1.62,
+        0.62
+      ],
+      "look": [
+        -7.05,
+        1.6,
+        1.74
+      ]
+    },
+    {
+      "id": "workstation",
+      "room": "operations",
+      "name": "Workstation",
+      "eye": [
+        -7.47,
+        1.18,
+        -1.62
+      ],
+      "look": [
+        -7.47,
+        1.04,
+        -2.36
+      ],
+      "part": "workstation.1"
+    },
+    {
+      "id": "equipment",
+      "room": "equipment",
+      "name": "Equipment room",
+      "eye": [
+        -2.3,
+        1.62,
+        1.15
+      ],
+      "look": [
+        1.3,
+        1.1,
+        -0.35
+      ]
+    },
+    {
+      "id": "racks",
+      "room": "equipment",
+      "name": "Rack 1",
+      "eye": [
+        1.35,
+        1.45,
+        1.35
+      ],
+      "look": [
+        1.6,
+        1.15,
+        0.35
+      ]
+    },
+    {
+      "id": "racks-rear",
+      "room": "equipment",
+      "name": "Behind rack 1",
+      "eye": [
+        1.72,
+        1.5,
+        -1.52
+      ],
+      "look": [
+        1.6,
+        1.1,
+        -0.55
+      ]
+    },
+    {
+      "id": "bench",
+      "room": "equipment",
+      "name": "Bench",
+      "eye": [
+        -1.7,
+        1.55,
+        0.2
+      ],
+      "look": [
+        -1.7,
+        0.95,
+        -1.15
+      ],
+      "part": "spectrum-analyzer"
+    },
+    {
+      "id": "gpsdo",
+      "room": "equipment",
+      "name": "GPS reference",
+      "eye": [
+        1.6,
+        1.875,
+        0.59
+      ],
+      "look": [
+        1.6,
+        1.875,
+        0.31
+      ],
+      "part": "gpsdo.A"
+    },
+    {
+      "id": "tx-modem",
+      "room": "equipment",
+      "name": "Transmit modem 1",
+      "eye": [
+        1.6,
+        1.52,
+        0.59
+      ],
+      "look": [
+        1.6,
+        1.52,
+        0.31
+      ],
+      "part": "tx-modem.1"
+    },
+    {
+      "id": "acu",
+      "room": "equipment",
+      "name": "Antenna control unit",
+      "eye": [
+        1.6,
+        1.231,
+        0.61
+      ],
+      "look": [
+        1.6,
+        1.231,
+        0.31
+      ],
+      "part": "acu"
+    }
+  ],
+  "fittings": {
+    "outlets": {
+      "room:Overhead outlets": {
+        "connector": "nema-5-20r",
+        "first": [
+          1.37,
+          2.48,
+          -0.37
+        ],
+        "step": [
+          0.11,
+          0,
+          0
+        ],
+        "out": [
+          0,
+          -1,
+          0
+        ],
+        "count": 2
+      },
+      "room:Overhead amplifier outlets": {
+        "connector": "nema-l21-30r",
+        "first": [
+          1.62,
+          2.48,
+          -0.37
+        ],
+        "step": [
+          0.13,
+          0,
+          0
+        ],
+        "out": [
+          0,
+          -1,
+          0
+        ],
+        "count": 2
+      },
+      "room:Ground bar": {
+        "connector": "bus-bar",
+        "first": [
+          3.856,
+          1.975,
+          -0.375
+        ],
+        "step": [
+          0,
+          0,
+          0.06
+        ],
+        "out": [
+          -1,
+          0,
+          0
+        ],
+        "count": 9
+      },
+      "room:Desk power outlets": {
+        "connector": "nema-5-15r",
+        "first": [
+          -2.895,
+          1.13,
+          -1.553
+        ],
+        "step": [
+          0.04,
+          0,
+          0
+        ],
+        "out": [
+          0,
+          0,
+          1
+        ],
+        "count": 4
+      },
+      "ops-room:Position 1 outlets": {
+        "connector": "nema-5-15r",
+        "first": [
+          -7.594,
+          0.3,
+          -2.755
+        ],
+        "step": [
+          0.06,
+          0,
+          0
+        ],
+        "out": [
+          0,
+          0,
+          1
+        ],
+        "count": 5
+      },
+      "ops-room:Position 2 outlets": {
+        "connector": "nema-5-15r",
+        "first": [
+          -5.874,
+          0.3,
+          -2.755
+        ],
+        "step": [
+          0.06,
+          0,
+          0
+        ],
+        "out": [
+          0,
+          0,
+          1
+        ],
+        "count": 5
+      },
+      "ops-room:Display outlets": {
+        "connector": "nema-5-15r",
+        "first": [
+          -6.637,
+          1.93,
+          -2.766
+        ],
+        "step": [
+          0.06,
+          0,
+          0
+        ],
+        "out": [
+          0,
+          0,
+          1
+        ],
+        "count": 1
+      }
+    },
+    "wallSockets": {
+      "service-desk-drop": [
+        {
+          "connector": "rj45",
+          "first": [
+            -2.7,
+            1.144,
+            -1.553
+          ],
+          "step": [
+            0.024,
+            0,
+            0
+          ],
+          "out": [
+            0,
+            0,
+            1
+          ],
+          "count": 4
+        },
+        {
+          "connector": "n",
+          "first": [
+            -2.7,
+            1.112,
+            -1.545
+          ],
+          "step": [
+            0.04,
+            0,
+            0
+          ],
+          "out": [
+            0,
+            0,
+            1
+          ],
+          "count": 1
+        },
+        {
+          "connector": "bnc",
+          "first": [
+            -2.62,
+            1.112,
+            -1.545
+          ],
+          "step": [
+            0.04,
+            0,
+            0
+          ],
+          "out": [
+            0,
+            0,
+            1
+          ],
+          "count": 2
+        }
+      ],
+      "ops-raceway": [
+        {
+          "connector": "rj45",
+          "first": [
+            -7.286,
+            0.3,
+            -2.755
+          ],
+          "step": [
+            0.034,
+            0,
+            0
+          ],
+          "out": [
+            0,
+            0,
+            1
+          ],
+          "count": 2
+        },
+        {
+          "connector": "rj45",
+          "first": [
+            -5.566,
+            0.3,
+            -2.755
+          ],
+          "step": [
+            0.034,
+            0,
+            0
+          ],
+          "out": [
+            0,
+            0,
+            1
+          ],
+          "count": 2
+        },
+        {
+          "connector": "rj45",
+          "first": [
+            -6.569,
+            1.93,
+            -2.766
+          ],
+          "step": [
+            0.034,
+            0,
+            0
+          ],
+          "out": [
+            0,
+            0,
+            1
+          ],
+          "count": 1
+        }
+      ]
+    },
+    "exits": [
+      "ladder"
+    ]
+  }
+}

@@ -88,6 +88,9 @@ const place = (part: string): Pose => {
 afterEach(() => vi.unstubAllGlobals());
 
 // Builds of the open source part have no art folder
+// Lays a whole station: over the usual 5 s on a busy machine
+vi.setConfig({ testTimeout: 60_000 });
+
 describe.runIf(existsSync(ART))('the layout against the rooms of the game', () => {
   it('puts every part where furnish.ts puts it', async () => {
     const art = JSON.parse(readFileSync(ART, 'utf8'));

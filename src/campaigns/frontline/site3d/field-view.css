@@ -211,7 +211,7 @@ button.fv-hint:focus-visible { color: #fff; outline: 2px solid #fff; outline-off
 .field-immersive .pp-closeup .pp-stage-col > .pp-svc-tag :is(.pp-section-title, .pp-hint, .pp-latest-meta) { color: #aeb5b8; font-family: 'Roboto', sans-serif; font-style: normal; }
 .field-immersive .pp-closeup :is(.pp-latest-text, .pp-log) { color: var(--fv-ink); }
 .field-immersive .pp-closeup :is(.pp-latest-text, .pp-target, .fp-engrave) { font-size: var(--fv-text); font-weight: 400; }
-.field-immersive .pp-closeup :is(.pp-section-title, .pp-hint, .pp-latest-meta, .pp-log, .fp-cost, .fp-readouts, .fp-hint, .fp-plate, .fp-light-log, .fp-light-log summary, .pp-tag, .fp-toggle-label) { font-size: calc(var(--fv-text) * 0.86); font-weight: 400; line-height: 1.35; }
+.field-immersive .pp-closeup :is(.pp-section-title, .pp-hint, .pp-latest-meta, .pp-log, .fp-cost, .fp-readouts, .fp-hint, .fp-plate, .fp-light-log, .fp-light-log summary, .pp-tag, .fp-toggle-label) { font-size: calc(var(--fv-text) * 0.97); font-weight: 400; line-height: 1.35; }
 .field-immersive .pp-closeup .pp-side > .fp-panel { --fp-label: #f4f5f5; --fp-stencil: #f4f5f5; padding: 18px 20px; color: var(--fv-ink); background: #14181b; border: 0; border-left: 1px solid var(--fv-line); border-radius: 0; box-shadow: none; }
 .field-immersive .pp-closeup .pp-item-title { margin: 0 0 12px; padding: 0 130px 0 0; font-size: 1.35rem; font-weight: 500; color: #fff; background: #14181b; }
 .field-immersive .pp-closeup .fp-window { margin-bottom: 14px; padding: 0; background: none; border: 0; box-shadow: none; }

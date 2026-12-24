@@ -13,6 +13,7 @@ import { verbOf } from './kit-things';
 import { partsOf, partsWithCords, targetKey } from './site3d-map';
 import type { Site3dStage } from './site3d-stage';
 import './field-view.css';
+import './field-windows.css';
 
 export const FIELD_CLASS = 'field-immersive';
 const HELD_CLASS = 'field-held';

@@ -1,0 +1,131 @@
+/* The documents, the field laptop and the mission results in the full field view: the same dark sheets, thin lines and
+   text size as field-view.css. Nothing here applies without html.field-immersive. */
+
+/* --- Documents: wiring diagram and power plan */
+.field-immersive .immersive-view:has(.docs) { background: #0b0d0f; }
+.field-immersive .docs {
+  --docs-ink: var(--fv-ink);
+  background: #0b0d0f;
+}
+.field-immersive .docs-holder { width: min(1560px, calc(100% - 240px)); height: calc(100% - 96px); margin-right: 150px; }
+.field-immersive .docs :is(.docs-sheet, .canvas-content, .site-tab) { color: var(--fv-ink); }
+.field-immersive .docs[data-docs-sheet] .docs-sheet {
+  background: #14181b;
+  border: 1px solid var(--fv-line);
+  border-radius: 6px;
+  box-shadow: none;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+.field-immersive .docs-tabs { top: 0; margin-left: 12px; gap: 4px; }
+.field-immersive .docs-tabs button {
+  width: 150px;
+  padding: 8px 12px;
+  color: var(--fv-quiet);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  box-shadow: none;
+  font: 400 var(--fv-text) / 1.3 'Roboto', sans-serif;
+  transform: none;
+  transition: background-color 0.25s ease-out;
+}
+.field-immersive .docs-tabs button:hover { background: rgba(255, 255, 255, 0.12); }
+.field-immersive .docs-tabs button[aria-pressed='true'] { color: #fff; background: rgba(255, 255, 255, 0.16); border-color: var(--fv-line); box-shadow: none; }
+.field-immersive .docs-tabs button:focus-visible { outline: 2px solid #fff; }
+.field-immersive .docs-holder .docs-leave {
+  padding: 5px 16px;
+  color: var(--fv-ink);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--fv-line);
+  border-radius: 4px;
+  font: 400 var(--fv-text) / 1.3 'Roboto', sans-serif;
+}
+
+.field-immersive .docs :is(.fpd, .fpp) { color: var(--fv-ink); font: 400 var(--fv-text) / 1.4 'Roboto', sans-serif; }
+.field-immersive .docs .fpd { --fpd-ink: #f4f5f5; --fpd-grease: #ff8a7d; --fpd-pencil: #cdd2d4; }
+.field-immersive .docs .fpp { --fpp-ink: #f4f5f5; --fpp-pencil: #f4f5f5; --fpp-rule: rgba(255, 255, 255, 0.2); --fpp-stamp: #ff8a7d; }
+.field-immersive .docs :is(.fpd, .fpp) :is(p, span, b, small, th, td, caption, button, label, div, h2) {
+  font-family: 'Roboto', sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.field-immersive .docs :is(.fpd-kicker, .fpp-kicker) { display: none; }
+.field-immersive .docs :is(.fpd-head, .fpp-head) { border-bottom: 1px solid var(--fv-line); }
+.field-immersive .docs :is(.fpd-title, .fpp-title) { margin: 0 0 4px; color: #fff; font: 500 1.35rem / 1.3 'Roboto', sans-serif; text-transform: none; }
+.field-immersive .docs .fpd-legend { color: var(--fv-quiet); font-style: normal; }
+.field-immersive .docs .fpd-svg { background: none; box-shadow: none; }
+.field-immersive .docs :is(.fpd-seg, .fpd-lane, .fpd-node text) { fill: var(--fv-ink); font-family: 'Roboto', sans-serif; letter-spacing: 0; text-transform: none; }
+.field-immersive .docs .fpd-seg { fill: var(--fv-quiet); font-size: 11px; font-weight: 400; }
+.field-immersive .docs .fpd-lane { font-size: 13px; font-weight: 500; }
+.field-immersive .docs .fpd-node text { font-size: 10px; }
+.field-immersive .docs .fpd-wire { stroke: #aeb5b8; }
+.field-immersive .docs .fpd-sep { stroke: rgba(255, 255, 255, 0.16); }
+.field-immersive .docs .fpd-node rect { fill: #22282c; stroke: #8d969a; }
+.field-immersive .docs .fpd-node:hover rect { fill: #2f373c; }
+.field-immersive .docs .fpd-node.fpd-selected rect { fill: #3a434a; stroke: #fff; }
+.field-immersive .docs .fpd-node.fpd-shared rect { stroke: #f0b429; }
+.field-immersive .docs .fpd-node:focus-visible rect { stroke: #fff; }
+.field-immersive .docs :is(.fpd-count, .fpd-last) { font: 400 var(--fv-text) / 1.4 'Roboto', sans-serif; transform: none; }
+.field-immersive .docs .fpd-last { color: var(--fv-ink); }
+
+.field-immersive .docs :is(.fpp-sum, .fpp-num, .fpp-mode, .fpp-fuel, .fpp-tick-label, .fpp-forecast-line, .fpp-forecast-note, .fpp-forecast-title, .fpp-caption, .fpp-stat, .fpp-table thead th) {
+  font: 400 var(--fv-text) / 1.35 'Roboto', sans-serif;
+  color: var(--fv-ink);
+}
+.field-immersive .docs :is(.fpp-stat, .fpp-caption, .fpp-forecast-note, .fpp-table thead th, .fpp-switch-position small) { color: var(--fv-quiet); }
+.field-immersive .docs .fpp-switch-position small { font-size: calc(var(--fv-text) * 0.9); }
+.field-immersive .docs :is(.fpp-stat, .fpp-table, .fpp-table thead th) { background: none; border-color: var(--fv-line); }
+.field-immersive .docs .fpp-stat { border-width: 1px; border-radius: 4px; }
+.field-immersive .docs .fpp-stat b { color: #fff; font: 500 1.25em / 1.3 'Roboto', sans-serif; }
+.field-immersive .docs .fpp-mode-on { color: #7ee08a; }
+.field-immersive .docs .fpp-mode-warn { color: #f0c75e; }
+.field-immersive .docs .fpp-mode-idle { color: var(--fv-quiet); }
+.field-immersive .docs .fpp-tick-box { background: none; }
+.field-immersive .docs .fpp-switch-position input:checked + .fpp-tick-box::after { top: -3px; left: 1px; font: 700 18px / 1 'Roboto', sans-serif; }
+.field-immersive .docs :is(.fpp-forecast.fpp-ok, .fpp-forecast.fpp-bad)::after { border-width: 1px; border-radius: 4px; font: 500 var(--fv-text) / 1.3 'Roboto', sans-serif; letter-spacing: 0; opacity: 1; transform: none; }
+.field-immersive .docs .fpp-forecast.fpp-ok::after { content: 'Meets reserve'; color: #7ee08a; border-color: #7ee08a; }
+.field-immersive .docs .fpp-forecast.fpp-bad::after { content: 'Below reserve'; }
+.field-immersive .docs [data-fpp='supply-alarm'].fpp-forecast::after { content: none; }
+.field-immersive .docs :is(.fpd-btn, .fpp-go, .fpp-btn) {
+  padding: 6px 16px;
+  color: var(--fv-ink);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--fv-line);
+  border-radius: 4px;
+  font: 400 var(--fv-text) / 1.35 'Roboto', sans-serif;
+}
+.field-immersive .docs :is(.fpd-btn, .fpp-go, .fpp-btn):hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.field-immersive .docs :is(.fpd-btn, .fpp-go, .fpp-btn):focus-visible, .field-immersive .docs .fpp-switch-position input:focus-visible + .fpp-tick-box { outline: 2px solid #fff; }
+
+/* --- The laptop: a plain dark frame, and a screen that reads from the chair */
+.field-immersive .immersive-view.immersive-laptop, .field-immersive .immersive-view.immersive-laptop::backdrop { background: #0b0d0f; }
+.field-immersive .lt-device { --lt-bezel: 14px; border-radius: 12px 12px 4px 4px; background: #1a1d1f; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.field-immersive .lt-device::before, .field-immersive .lt-device::after { display: none; }
+.field-immersive .lt-screen { box-shadow: 0 0 0 1px #000; }
+.field-immersive .lt-brand { color: #8d969a; font-size: 13px; letter-spacing: 0.12em; text-shadow: none; }
+.field-immersive .immersive-laptop .immersive-leave { color: var(--fv-ink); background: rgba(255, 255, 255, 0.08); border-color: var(--fv-line); box-shadow: none; font: 400 calc(var(--fv-text) * 0.95) / 1.3 'Roboto', sans-serif; }
+@media (min-height: 800px) and (min-width: 1500px) { .field-immersive .lt-screen { zoom: 1.2; } }
+@media (min-height: 940px) and (min-width: 1800px) { .field-immersive .lt-screen { zoom: 1.35; } }
+
+/* --- Mission results */
+.field-immersive #level-complete-modal {
+  --mc-results-muted: #cdd2d4;
+  width: min(720px, calc(100vw - 48px));
+  color: var(--fv-ink);
+  background: rgba(14, 17, 19, 0.96);
+  border: 1px solid var(--fv-line);
+  border-radius: 6px;
+  font-family: 'Roboto', sans-serif;
+}
+.field-immersive #level-complete-modal :is(.draggable-box__title-bar, .draggable-box__content, .complete-modal__actions, .complete-modal__total) { background: none; border-color: var(--fv-line); }
+.field-immersive #level-complete-modal .draggable-box__title h3 { color: var(--fv-quiet); font: 400 var(--fv-text) / 1.3 'Roboto', sans-serif; }
+.field-immersive #level-complete-modal :is(p, li, h2, .breakdown-row, .breakdown-detail, .total-label, .complete-modal__mission, .complete-modal__finale, .complete-modal__signup-text, .decision-summary-list, .decision-summary-note, .debrief-note, .debrief-comparison span, #debrief-save-status) {
+  font-size: var(--fv-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.field-immersive #level-complete-modal :is(.complete-modal__finale, .complete-modal__signup) { background: rgba(255, 255, 255, 0.06); border-color: var(--fv-line); }
+.field-immersive #level-complete-modal :is(.breakdown-detail, .complete-modal__decisions, .mission-debrief, .mission-nice-tasks, .mission-nice-tasks li) { border-color: var(--fv-line); }
+.field-immersive #level-complete-modal h2 { font-weight: 500; }
+.field-immersive #level-complete-modal button { border-radius: 4px; font: 500 var(--fv-text) / 1.2 'Roboto', sans-serif; }
+.field-immersive #level-complete-modal :is(#play-again-btn, #signup-save-btn), .field-immersive #level-complete-modal:has(#next-mission-btn) #continue-btn { background: rgba(255, 255, 255, 0.1); border-color: var(--fv-line); }

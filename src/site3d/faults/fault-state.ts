@@ -14,6 +14,8 @@ export interface FaultState extends Effects {
   readonly station: string;
   /** The rooms with the faults in them */
   readonly site: StationSite;
+  /** Whether a computer has a screen that shows its picture */
+  readonly hasScreen?: (computer: PartKey) => boolean;
   /** Brings the power of the rooms up to now. Once per step of the station. */
   readonly step?: (station: GroundStation) => void;
   /** Screens of the power units, where a fault touches the power */
@@ -39,6 +41,14 @@ export const faultedSite = (station: string): StationSite | undefined => at(stat
 export const isCableLost = (station: string | null | undefined, port: PortRef): boolean => at(station)?.cut.has(port) === true;
 
 export const isWithoutPower = (station: string | null | undefined, part: PartKey): boolean => at(station)?.dark.has(part) === true;
+
+/** Why nobody can work at a computer, or undefined when they can */
+export function computerTrouble(station: string, computer: PartKey | undefined): string | undefined {
+  if (computer === undefined) return undefined;
+  if (isWithoutPower(station, computer)) return 'This computer has no power. You cannot work here.';
+
+  return at(station)?.hasScreen?.(computer) === false ? 'This computer has no picture on its screens. You cannot work here.' : undefined;
+}
 
 export const stepFaults = (station: GroundStation): void => at(station.state.id)?.step?.(station);
 

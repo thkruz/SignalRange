@@ -77,6 +77,13 @@ const PICTURE = /^workstation\.[^:]+:DisplayPort \d$/u;
 const picturePaths = ({ cables }: SiteLayout): SimulatedPath[] =>
   cables.filter(({ kind }) => kind === 'video').map(({ to }) => ({ input: splitRef(to).part, to: [to], from: PICTURE }));
 
+/** Whether one screen of a computer still shows its picture. True for a unit that has no screens at all. */
+export function hasScreen({ cables }: SiteLayout, { dark, noPicture }: Pick<Effects, 'dark' | 'noPicture'>, computer: PartKey): boolean {
+  const screens = cables.filter(({ kind, from }) => kind === 'video' && splitRef(from).part === computer).map(({ to }) => splitRef(to).part);
+
+  return screens.length === 0 || screens.some((screen) => !dark.has(screen) && !noPicture.has(screen));
+}
+
 export interface Effects {
   /** Inputs of the simulation that get nothing any more */
   readonly cut: ReadonlySet<PortRef>;

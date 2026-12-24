@@ -4,6 +4,7 @@
  * something changed, and looks at what can be clicked once the camera is still.
  */
 
+import { loadLimitMs } from '@app/graphics/load-limit';
 import { tellPictureLost } from '@app/graphics/lost-picture';
 import { type Pose, turned, viewProjection, walk } from './camera';
 import type { Area } from './pick-areas';
@@ -172,7 +173,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       // Whoever asked has gone: free the scene as a last detach does
       if (scene && this.clients_.length === 0) this.retireLater_();
     };
-    limit = setTimeout(() => finish(null, true), LOAD_LIMIT_MS);
+    limit = setTimeout(() => finish(null, true), loadLimitMs(LOAD_LIMIT_MS));
     this.sites_
       .open(site, state)
       .then((scene) => finish(scene))

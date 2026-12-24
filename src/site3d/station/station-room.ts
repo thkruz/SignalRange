@@ -14,6 +14,7 @@ import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { prefersReducedMotion } from '@app/game-menu/display-preferences';
 import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
+import { loadLimitMs } from '@app/graphics/load-limit';
 import { tellPictureLost } from '@app/graphics/lost-picture';
 import { Logger } from '@app/logging/logger';
 import { type MissionItem, missionItemBridge } from '@app/pages/mission-control/tabs/field-kit';
@@ -578,7 +579,7 @@ export class StationRoom {
   private async inTime_(step: Promise<void> | undefined): Promise<void> {
     let timer = 0;
     const limit = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => reject(new Error('loading took too long')), LOAD_LIMIT_MS);
+      timer = window.setTimeout(() => reject(new Error('loading took too long')), loadLimitMs(LOAD_LIMIT_MS));
     });
     await Promise.race([step, limit]).finally(() => clearTimeout(timer));
   }

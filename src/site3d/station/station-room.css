@@ -511,6 +511,75 @@ html[data-input='touch'] .stand-up-button {
   bottom: calc(var(--dock) + 12px);
 }
 
+/* An alarm beside the watch: a plain plate as dark as the buttons, clear of the units and the papers. The color of its
+   edge and lamp says how bad it is, and only the lamp of a critical one keeps blinking. */
+.station-room .mc-hud-notice {
+  top: 12px;
+  right: 130px;
+  left: auto;
+  max-width: min(480px, 48%);
+  transform: none;
+}
+
+.station-room .mc-hud-plate {
+  --plate-stripe: #f0c33c;
+  --plate-ink: #fff;
+  gap: 10px;
+  padding: 4px 4px 4px 10px;
+  border: 0;
+  border-left: 4px solid var(--plate-stripe);
+  background: #101316f2;
+  box-shadow: 0 2px 8px #0009;
+}
+
+.station-room .mc-hud-notice[data-severity='error'] .mc-hud-plate {
+  --plate-stripe: #ff5a48;
+  background: #4a0f0bf7;
+}
+
+.station-room .mc-hud-plate-lamp {
+  width: 12px;
+  height: 12px;
+  background: var(--plate-stripe);
+  animation-iteration-count: 6;
+}
+
+.station-room .mc-hud-notice[data-severity='error'] .mc-hud-plate-lamp {
+  animation-iteration-count: infinite;
+}
+
+.station-room .mc-hud-plate-kicker {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.station-room .mc-hud-plate-body {
+  gap: 0;
+}
+
+.station-room .mc-hud-plate-text {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.station-room .mc-hud-plate-ack {
+  padding: 0 12px;
+  border: 0;
+  background: #ffffff24;
+  box-shadow: none;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.station-room .mc-hud-plate-ack:hover {
+  background: #ffffff3d;
+}
+
 /* A small window, or a large zoom of the browser */
 @media (width <= 1100px) {
   .station-room-clock {

@@ -1,0 +1,357 @@
+/**
+ * @file bench-layout-3d - Where everything on the 3D bench is
+ * @description Turns the bench model's lists into places: parts on the bench top, parts plugged into parts, cable ends in
+ * jacks or lying loose, and the cables between them along the routes of the room. Pure; meters, in the axes of the room.
+ */
+
+import type { HamDeviceKind, PortDef } from '@app/ham/ham-types';
+import type { PortRef } from '@app/ham/station/station-physical';
+import { type Placement, type ResolvedPort } from '@app/site3d/cables/ports';
+import { CableRouter, type CableRun } from '@app/site3d/cables/route-cables';
+import type { Body } from '@app/site3d/cables/space';
+import { add, type Pose, turned, turnOf, unit } from '@app/site3d/layout/pose';
+import type { SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
+import type { SeatLink } from '../bench/bench-layout';
+import type { Point } from '../bench/bench-model';
+import { modelFor, type PartModel, ROUTED_AS } from './bench-models';
+import type { BenchPlace } from './places';
+
+export interface BenchPartInput {
+  id: string;
+  kind: HamDeviceKind;
+  profileId?: string;
+  label: string;
+  ports: readonly PortDef[];
+  isOn: boolean;
+}
+
+export interface CableEndInput {
+  side: 'a' | 'b';
+  plug: PortRef;
+  /** The connector it is in, null when it is loose */
+  mate: PortRef | null;
+  connId: string | null;
+  family: PortDef['family'];
+}
+
+export interface BenchInput {
+  parts: readonly BenchPartInput[];
+  /** Which part is held up by which */
+  seats: ReadonlyMap<string, SeatLink>;
+  /** Where the player put parts: x and z of the room */
+  pins: ReadonlyMap<string, Point>;
+  /** Where loose cable ends were left, by `<cable>:<side>` */
+  loose: ReadonlyMap<string, Point>;
+  cables: readonly { id: string; ends: readonly CableEndInput[] }[];
+  links: readonly { id: string; a: PortRef; b: PortRef; seated: boolean }[];
+}
+
+export interface PlacedPart {
+  id: string;
+  label: string;
+  model: PartModel;
+  at: Vec3;
+  /** Degrees around the vertical */
+  yaw: number;
+  isOn: boolean;
+}
+
+/** A connector or a joint that can be clicked */
+export interface PlacedJack {
+  /** Id of the clickable thing: `port:<part>:<port>` or `conn:<connection>` */
+  pick: string;
+  at: Vec3;
+  out: Vec3;
+  radius: number;
+  /** Clickable things it lies on */
+  over: readonly string[];
+}
+
+export interface PlacedPlug {
+  pick: string;
+  at: Vec3;
+  out: Vec3;
+  family: PortDef['family'];
+}
+
+export interface PlacedCable {
+  id: string;
+  radius: number;
+  runs: readonly CableRun[];
+  plugs: readonly PlacedPlug[];
+}
+
+export interface BenchState {
+  parts: readonly PlacedPart[];
+  jacks: readonly PlacedJack[];
+  cables: readonly PlacedCable[];
+}
+
+export const devPick = (id: string): string => `dev:${id}`;
+export const connPick = (id: string): string => `conn:${id}`;
+export const portPick = ({ deviceId, portId }: PortRef): string => `port:${deviceId}:${portId}`;
+
+/** A plug that is not pushed or screwed home stands out this far, meters */
+const LOOSE_GAP = 0.0025;
+/** A loose cable end lies this far from the jack it came out of */
+const PULLED = 0.05;
+/** Height of a plug that lies on the bench */
+const LYING = 0.0095;
+const EDGE = 0.04;
+/** Free places on the bench top, x and z from the middle of its top, for parts the room has no place for */
+const FREE_SPOTS: readonly (readonly [number, number])[] = [
+  [0.7, -0.07],
+  [0.62, 0.08],
+  [0.42, 0.24],
+  [-0.42, 0.15],
+  [-0.65, 0.18],
+  [-0.42, -0.1],
+  [0.2, 0.25],
+  [-0.68, -0.05],
+];
+
+const yawTurn = (yaw: number): Pose['turn'] => turnOf([0, yaw, 0]);
+const bearing = (v: Vec3): number => (Math.atan2(v[0], v[2]) * 180) / Math.PI;
+
+export class BenchSpace {
+  private readonly router_ = new CableRouter();
+  private readonly top_: Vec3;
+  private readonly half_: readonly [number, number];
+  /** Solid things of the room that stand on the bench, mm */
+  private readonly bodies_: Body[];
+  /** Where each cable end was plugged in last: it falls next to that */
+  private readonly fell_ = new Map<string, Point>();
+  private placed_ = new Map<string, PlacedPart>();
+  /** The last routing, for checks */
+  routeMs = 0;
+
+  constructor(
+    readonly place: BenchPlace,
+    /** Items of the layout that stand for something on the bench are left out of the scenery */
+    private readonly taken_: ReadonlySet<string> = new Set()
+  ) {
+    const { layout, catalog, bench } = place;
+    const table = layout.items.find((i) => i.part === bench);
+    const size = table && catalog[table.model]?.size;
+    if (!table || !size) throw new Error(`The room has no "${bench}"`);
+    this.top_ = add(table.at, [0, size[1], 0]);
+    this.half_ = [size[0] / 2, size[2] / 2];
+    this.bodies_ = this.scenery().flatMap((item) => {
+      const s = catalog[item.model]?.size;
+      if (!s || item.on || Math.abs(item.at[1] - this.top_[1]) > 0.02) return [];
+
+      return [
+        {
+          key: item.part,
+          low: [(item.at[0] - s[0] / 2) * 1000, item.at[1] * 1000, (item.at[2] - s[2] / 2) * 1000],
+          high: [(item.at[0] + s[0] / 2) * 1000, (item.at[1] + s[1]) * 1000, (item.at[2] + s[2] / 2) * 1000],
+        } as Body,
+      ];
+    });
+  }
+
+  /** What stands in the room and is not a bench object of the mission */
+  scenery(): SiteLayout['items'] {
+    const { layout, room } = this.place;
+
+    return layout.items.filter((i) => i.room === room && !this.taken_.has(i.part));
+  }
+
+  /** Items of the layout that are not scenery: bench objects of this mission, and equipment it does not use */
+  static takenBy(place: BenchPlace, parts: readonly BenchPartInput[]): Set<string> {
+    const models = new Set(parts.map((p) => modelFor(p, place.catalog).model));
+
+    return new Set([...place.spare, ...place.layout.items.filter((i) => i.room === place.room && models.has(i.model)).map((i) => i.part)]);
+  }
+
+  get height(): number {
+    return this.top_[1];
+  }
+
+  /** Keep a wanted place on the bench top */
+  clamp({ x, y }: Point): Point {
+    const [w, d] = this.half_;
+    const [cx, , cz] = this.top_;
+
+    return { x: Math.max(cx - w + EDGE, Math.min(cx + w - EDGE, x)), y: Math.max(cz - d + EDGE, Math.min(cz + d - EDGE, y)) };
+  }
+
+  /** Where a part is now, x and z of the room */
+  where(id: string): Point | null {
+    const p = this.placed_.get(id);
+
+    return p ? { x: p.at[0], y: p.at[2] } : null;
+  }
+
+  /** A connector in the room; undefined when the part is not placed */
+  jackOf(ref: PortRef): { at: Vec3; out: Vec3; radius: number; family: PortDef['family'] } | undefined {
+    const part = this.placed_.get(ref.deviceId);
+    const port = part?.model.ports.get(ref.portId);
+    if (!part || !port) return undefined;
+    const turn = yawTurn(part.yaw);
+
+    return { at: add(part.at, turned(turn, port.at)), out: turned(turn, port.out), radius: port.radius, family: port.family };
+  }
+
+  layOut(input: BenchInput): BenchState {
+    this.placeParts_(input);
+    const cables = this.cables_(input);
+    const start = performance.now();
+    const runs = this.route_(cables);
+    this.routeMs = performance.now() - start;
+
+    return {
+      parts: [...this.placed_.values()],
+      jacks: this.jacks_(input),
+      cables: cables.map(({ id, ends }) => ({ id, ...(runs.get(id) ?? straight(ends)), plugs: ends.map(({ pick, at, out, family }) => ({ pick, at, out, family })) })),
+    };
+  }
+
+  private placeParts_({ parts, seats, pins, links }: BenchInput): void {
+    const { layout, catalog } = this.place;
+    const byId = new Map(parts.map((p) => [p.id, p]));
+    const used = new Set<string>();
+    this.placed_ = new Map();
+    let spare = 0;
+    const [cx, y, cz] = this.top_;
+    const home = (model: PartModel): { at: Vec3; yaw: number } => {
+      const item = model.model === null ? undefined : layout.items.find((i) => i.model === model.model && i.room === this.place.room && !used.has(i.part));
+      if (item) {
+        used.add(item.part);
+
+        return { at: item.at, yaw: item.rot[1] };
+      }
+      const [x, z] = FREE_SPOTS[spare++ % FREE_SPOTS.length];
+
+      return { at: [cx + x, y, cz + z], yaw: 0 };
+    };
+    const place = (part: BenchPartInput): PlacedPart => {
+      const done = this.placed_.get(part.id);
+      if (done) return done;
+      const model = modelFor(part, catalog);
+      const seat = seats.get(part.id);
+      const parent = seat && byId.get(seat.parentId);
+      // Its home is taken either way, so nothing jumps when it comes off
+      const own = home(model);
+      const pin = pins.get(part.id);
+      let pose = pin ? { at: [pin.x, y, pin.y] as Vec3, yaw: own.yaw } : own;
+      if (seat && parent) {
+        place(parent);
+        const jack = this.jackOf({ deviceId: seat.parentId, portId: seat.host });
+        const port = model.ports.get(seat.own);
+        if (jack && port) {
+          const yaw = bearing(jack.out) + 180 - bearing(port.out);
+          const gap = links.find((l) => l.id === seat.connId)?.seated === false ? LOOSE_GAP : 0;
+          const back = turned(yawTurn(yaw), port.at);
+          pose = { at: add(add(jack.at, [jack.out[0] * gap, 0, jack.out[2] * gap]), [-back[0], -back[1], -back[2]]), yaw };
+        }
+      }
+      const placed: PlacedPart = { id: part.id, label: part.label, model, ...pose, isOn: part.isOn };
+      this.placed_.set(part.id, placed);
+
+      return placed;
+    };
+    for (const part of parts) place(part);
+  }
+
+  private jacks_({ parts, links }: BenchInput): PlacedJack[] {
+    const busy = new Map(links.flatMap((l) => [[portPick(l.a), l] as const, [portPick(l.b), l] as const]));
+    const onPart = (id: string): boolean => this.placed_.has(id);
+    const free = parts.flatMap((p) =>
+      p.ports.flatMap((port): PlacedJack[] => {
+        const ref = { deviceId: p.id, portId: port.id };
+        const jack = busy.has(portPick(ref)) ? undefined : this.jackOf(ref);
+
+        return jack ? [{ pick: portPick(ref), at: jack.at, out: jack.out, radius: jack.radius, over: [devPick(p.id)] }] : [];
+      })
+    );
+    const joints = links.flatMap((l): PlacedJack[] => {
+      const jack = onPart(l.a.deviceId) && onPart(l.b.deviceId) ? this.jackOf(l.a) : undefined;
+
+      return jack ? [{ pick: connPick(l.id), at: jack.at, out: jack.out, radius: jack.radius + 0.004, over: [devPick(l.a.deviceId), devPick(l.b.deviceId)] }] : [];
+    });
+
+    return [...free, ...joints];
+  }
+
+  private cables_({ cables, loose }: BenchInput): { id: string; ends: End[] }[] {
+    const [cx, , cz] = this.top_;
+
+    return cables.map(({ id, ends }) => {
+      const places = ends.map((e) => {
+        const key = `${id}:${e.side}`;
+        const jack = e.mate ? this.jackOf(e.mate) : undefined;
+        if (jack) {
+          this.fell_.set(key, this.clamp({ x: jack.at[0] + jack.out[0] * PULLED, y: jack.at[2] + jack.out[2] * PULLED + 0.02 }));
+
+          return { at: jack.at, out: jack.out };
+        }
+        const { x, y } = loose.get(key) ?? this.fell_.get(key) ?? { x: cx + (e.side === 'a' ? 0.4 : 0.55), y: cz + 0.26 };
+
+        return { at: [x, this.top_[1] + LYING, y] as Vec3, out: null };
+      });
+
+      return {
+        id,
+        ends: ends.map((e, i): End => {
+          const { at, out } = places[i];
+          const far = places[1 - i]?.at ?? [at[0], at[1], at[2] - 1];
+          const toward: Vec3 = [far[0] - at[0], 0, far[2] - at[2]];
+
+          return {
+            pick: e.connId && out ? connPick(e.connId) : portPick(e.plug),
+            at,
+            out: out ?? (Math.hypot(...toward) > 0.001 ? unit(toward) : [1, 0, 0]),
+            family: e.family,
+          };
+        }),
+      };
+    });
+  }
+
+  private route_(cables: readonly { id: string; ends: readonly End[] }[]): Map<string, { runs: readonly CableRun[]; radius: number }> {
+    const { layout } = this.place;
+    const ports = new Map<string, ResolvedPort>(
+      cables.flatMap(({ id, ends }) => ends.map((e, i) => [`${id}:${i}`, { at: e.at, out: e.out, connector: ROUTED_AS[e.family] ?? 'sma', gender: 'socket' }] as const))
+    );
+    const placement: Placement = {
+      port: (ref) => ports.get(ref),
+      place: (part, at) => {
+        const item = layout.items.find((i) => i.part === part);
+
+        return item && add(item.at, turned(turnOf(item.rot), at));
+      },
+      bodies: this.bodies_,
+    };
+    const plan = this.router_.route({
+      layout: { ...layout, cables: cables.map(({ id }) => ({ id, from: `${id}:0`, to: `${id}:1`, kind: 'rx', carries: 'Receive signal' })) },
+      placement,
+      fittings: layout.fittings,
+    });
+
+    return new Map(plan.cables.map((c) => [c.id, { runs: c.runs, radius: c.radiusM }]));
+  }
+}
+
+interface End {
+  pick: string;
+  at: Vec3;
+  out: Vec3;
+  family: PortDef['family'];
+}
+
+/** When no route is found: an arc from plug to plug */
+function straight(ends: readonly End[]): { runs: CableRun[]; radius: number } {
+  const [a, b] = ends;
+  const [p, q] = [a, b].map(({ at, out }) => add(at, [out[0] * 0.09, out[1] * 0.09, out[2] * 0.09]));
+  const points = Array.from({ length: 13 }, (_, i): Vec3 => {
+    const t = i / 12;
+    const s = 1 - t;
+    const k = [s ** 3, 3 * s * s * t, 3 * s * t * t, t ** 3];
+    const on = (axis: 0 | 1 | 2): number => k[0] * a.at[axis] + k[1] * p[axis] + k[2] * q[axis] + k[3] * b.at[axis];
+
+    return [on(0), on(1), on(2)];
+  });
+
+  return { runs: [{ points, ends: [] }], radius: 0.0025 };
+}

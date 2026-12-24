@@ -1,0 +1,102 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it } from 'vitest';
+import { s01Station } from '../../../../src/campaigns/ham-sdr/tech/s01-station';
+import { HamStationManager } from '../../../../src/ham/ham-station-manager';
+import { BenchModel } from '../../../../src/ham/ui/bench/bench-model';
+import { readBench } from '../../../../src/ham/ui/bench3d/bench-input';
+import { BenchSpace, type BenchState } from '../../../../src/ham/ui/bench3d/bench-layout-3d';
+import { openPlace } from '../../../../src/ham/ui/bench3d/places';
+import { harness } from '../../manager/harness';
+
+async function bench() {
+  const { m } = harness(structuredClone(s01Station));
+  const model = new BenchModel({ manager: m, act: (a) => m.act(a), feedback: () => undefined, journal: [] });
+  model.sync();
+  const place = await openPlace('shack');
+  const space = new BenchSpace(place, BenchSpace.takenBy(place, readBench(model, m).parts));
+
+  return { m, model, space, look: (): BenchState => space.layOut(readBench(model, m)) };
+}
+
+const away = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const plugIn = { type: 'connect', a: { deviceId: 'sdr', portId: 'usb' }, b: { deviceId: 'laptop', portId: 'usb1' } } as const;
+
+afterEach(() => HamStationManager.destroy());
+
+describe('3D bench layout', () => {
+  it('has a model or a labeled box for every part of the first mission', async () => {
+    const { look } = await bench();
+    expect(Object.fromEntries(look().parts.map((p) => [p.id, p.model.model]))).toEqual({ laptop: 'laptop', sdr: 'sdr-dongle', 'sdr-adapter': null, 'sdr-ant': null });
+  });
+
+  it('starts with clear space between the receiver chain and the antenna', async () => {
+    const { space, look } = await bench();
+    const antenna = look().parts.find((p) => p.id === 'sdr-ant');
+    const end = space.jackOf({ deviceId: 'sdr-adapter', portId: 'b' })?.at ?? [0, 0, 0];
+    expect(Math.abs((antenna?.at[0] ?? 0) - end[0])).toBeGreaterThan(0.12);
+    expect(space.scenery().map((i) => i.part)).not.toContain('sdr-transceiver');
+  });
+
+  it('puts the adapter on the receiver with a gap while the plug is loose, and none once it is tight', async () => {
+    const { m, space, look } = await bench();
+    const gap = (): number => {
+      look();
+
+      return away(space.jackOf({ deviceId: 'sdr', portId: 'ant' })?.at ?? [], space.jackOf({ deviceId: 'sdr-adapter', portId: 'a' })?.at ?? []);
+    };
+    expect(gap()).toBeCloseTo(0.0025, 5);
+    expect(m.act({ type: 'seat', connectionId: 'sdr-sma' }).ok).toBe(true);
+    expect(gap()).toBeCloseTo(0, 6);
+  });
+
+  it('moves the receiver and its adapter into the laptop, face to face', async () => {
+    const { m, space, look } = await bench();
+    look();
+    expect(m.act(plugIn).ok).toBe(true);
+    look();
+    const [usb, port] = [space.jackOf({ deviceId: 'sdr', portId: 'usb' }), space.jackOf({ deviceId: 'laptop', portId: 'usb1' })];
+    expect(away(usb?.at ?? [], port?.at ?? [])).toBeLessThan(1e-6);
+    expect(usb?.out[0]).toBeCloseTo(-(port?.out[0] ?? 0), 6);
+  });
+
+  it('runs the cable from plug to plug and re-routes it when the antenna is moved', async () => {
+    const { model, space, look } = await bench();
+    const ends = (s: BenchState): (readonly number[])[] => {
+      const points = s.cables[0].runs[0].points;
+
+      return [points[0], points[points.length - 1]];
+    };
+    const check = (s: BenchState): void => {
+      expect(s.cables).toHaveLength(1);
+      s.cables[0].plugs.forEach((p, i) => expect(away(p.at, ends(s)[i])).toBeLessThan(0.06));
+    };
+    check(look());
+    const before = look().cables[0].plugs[1].at;
+    const times: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      model.move('sdr-ant', space.clamp({ x: 0.7 - i * 0.01, y: -1 + i * 0.01 }));
+      check(look());
+      times.push(space.routeMs);
+    }
+    expect(away(look().cables[0].plugs[1].at, before)).toBeGreaterThan(0.1);
+    expect(times.sort((a, b) => a - b)[10]).toBeLessThan(15);
+  });
+
+  it('lays a pulled plug on the bench next to its jack, as a thing of its own', async () => {
+    const { m, space, look } = await bench();
+    look();
+    const jack = space.jackOf({ deviceId: 'sdr-ant', portId: 'in' });
+    expect(m.act({ type: 'disconnect', connectionId: 'sdr-feed' }).ok).toBe(true);
+    const [, loose] = look().cables[0].plugs;
+    expect(loose.pick).toBe('port:sdr-coax:b');
+    expect(loose.at[1]).toBeCloseTo(space.height, 1);
+    expect(away(loose.at, jack?.at ?? [])).toBeLessThan(0.12);
+    expect(look().jacks.map((j) => j.pick)).toContain('port:sdr-ant:in');
+  });
+
+  it('keeps parts on the bench top', async () => {
+    const { space } = await bench();
+    expect(space.clamp({ x: 5, y: -9 }).x).toBeLessThan(0.9);
+    expect(space.clamp({ x: 5, y: -9 }).y).toBeGreaterThan(-1.28);
+  });
+});

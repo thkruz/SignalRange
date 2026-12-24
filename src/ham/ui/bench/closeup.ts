@@ -14,11 +14,12 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { HamStationManager } from '../../ham-station-manager';
+import type { BenchView } from '../bench3d/bench-host';
 import type { RadioPanel } from '../panels/radio-panel';
 import type { PanelContext, StationPanel } from '../station-panel';
 import { badge, button, h, PASSIVE_KINDS, PORTABLE_KINDS, RADIO_KINDS, Rebuilder, tid } from '../ui-kit';
 import { artKeyFor } from './bench-art';
-import type { BenchScene, BenchSelection } from './bench-scene';
+import type { BenchSelection } from './bench-scene';
 import { Faceplate } from './faceplate';
 import { INSTRUMENTS, InstrumentFace, PROGRAMS } from './instrument-face';
 import { buildJobTagSection } from './job-tag-section';
@@ -95,7 +96,7 @@ function panelsForKind(kind: string): string[] {
 export class Closeup {
   readonly el: HTMLElement;
   private readonly ctx_: PanelContext;
-  private readonly scene_: BenchScene;
+  private readonly scene_: BenchView;
   private readonly head_: HTMLElement;
   private readonly instruments_: HTMLElement;
   private readonly panels_: Map<string, StationPanel>;
@@ -111,7 +112,7 @@ export class Closeup {
   private selection_: BenchSelection = null;
   private shownPanels_: string[] = [];
 
-  constructor(ctx: PanelContext, scene: BenchScene, panels: StationPanel[]) {
+  constructor(ctx: PanelContext, scene: BenchView, panels: StationPanel[]) {
     this.ctx_ = ctx;
     this.scene_ = scene;
     this.panels_ = new Map(panels.map((p) => [p.id, p]));

@@ -45,8 +45,8 @@ import { Events } from '@app/events/events';
 import { displayScale, displayViewport } from '@app/game-menu/display-viewport';
 import type { HamAction, HamStationManager } from '@app/ham/ham-station-manager';
 import { HamStationService } from '@app/ham/ham-station-service';
-import { BenchScene } from '@app/ham/ui/bench/bench-scene';
 import { Closeup } from '@app/ham/ui/bench/closeup';
+import { BenchHost, type BenchView } from '@app/ham/ui/bench3d/bench-host';
 import { createStationPanels } from '@app/ham/ui/panels';
 import type { FeedbackKind, FeedbackOptions, JournalEntry, PanelContext, StationPanel } from '@app/ham/ui/station-panel';
 import { button, h, tid } from '@app/ham/ui/ui-kit';
@@ -87,7 +87,7 @@ export class HamStationTab {
   private readonly boundInspectKey_: (e: KeyboardEvent) => void;
   private readonly boundDeselectKey_: (e: KeyboardEvent) => void;
   private readonly ctx_: PanelContext;
-  private readonly scene_: BenchScene;
+  private readonly scene_: BenchView;
   private readonly closeup_: Closeup;
   private locSig_ = '';
   /** The kit object held fullscreen (logbook, cards) and its page row, so a page turn happens in place */
@@ -137,7 +137,7 @@ export class HamStationTab {
     this.notebook_ = h('div', { class: 'ham-notebook', id: 'ham-notebook', 'data-testid': 'ham-notebook' });
     // A click on the bench only selects (an outline); the close-up opens over the drawing on an explicit
     // inspect (double-click, Enter, the Inspect tab), so the bench never moves or rescales under the pointer
-    this.scene_ = new BenchScene(
+    this.scene_ = new BenchHost(
       this.ctx_,
       (sel) => {
         this.closeup_.select(sel);

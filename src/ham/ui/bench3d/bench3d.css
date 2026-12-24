@@ -1,0 +1,16 @@
+.ham-bench-host { display: contents; }
+.ham-bench3d { flex: 1 1 auto; position: relative; width: 100%; height: 100%; min-height: 0; padding: 0; overflow: hidden; background: #1b1f22; }
+.ham-station-tab .ham-bench3d canvas { max-height: none; }
+.ham-bench3d > .ham-bench3d-view { position: absolute; inset: 0; }
+.ham-bench3d-wait { margin: auto; color: #dfe3e5; font-size: 1.1rem; }
+.ham-bench3d.is-moving-part, .ham-bench3d.is-moving-part * { cursor: grabbing; }
+.ham-bench3d .pv-part { stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.ham-bench3d .pv-part[data-fit='yes'] { fill: rgb(63 185 80 / 22%); stroke: #4fd766; }
+.ham-bench3d .pv-part[data-held] { fill: rgb(255 216 102 / 24%); stroke: #ffd866; }
+.ham-bench3d .pv-part:focus-visible { stroke: #ffffff; stroke-width: 3px; }
+.ham-bench3d .pv-tag, .ham-bench3d .pv-panel { color: #f0f2f3; background: #20262a; border-color: #66727a; font-family: inherit; }
+.ham-bench3d .pv-tag-state { color: #c3cbd0; }
+.ham-bench3d .pv-panel { max-height: calc(100% - 32px); overflow-y: auto; }
+.ham-bench3d .pv-panel button { background: #303a40; border-color: #66727a; }
+.ham-bench3d .pv-panel button[aria-pressed='true'] { background: #8d1410; border-color: #e0a09e; }
+body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }

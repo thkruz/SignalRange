@@ -1,6 +1,7 @@
 import { ROOM_DOOR, SITE } from '@app/cctv/indoor/room-plan';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
+import type { Face } from './faces';
 import type { RoomControlId } from './room-controls';
 
 /** A clickable place in the picture. With two corners it covers the thing between them. */
@@ -8,7 +9,9 @@ export interface Tag {
   to: string;
   text: string;
   at: Vec3;
-  corners?: readonly [Vec3, Vec3];
+  corners?: Face;
+  /** The thing its name hangs on, for whoever points with the dot. It has no button over it. */
+  face?: Face;
   /** A button of the unit itself, instead of a way to a spot */
   control?: RoomControlId;
   /** Its name shows only under the pointer: units stand too close for all of them */
@@ -43,6 +46,30 @@ const BUTTONS: Partial<Record<string, readonly Tag[]>> = {
   acu: [{ to: 'acu', control: 'acu-power', text: 'Power switch', at: [1.4205, 1.234, FACE_Z], corners: onFace(1.4205, 1.234, 0.022, 0.03), isQuiet: true }],
 };
 
+/** The fronts of the places. A rack stands where its name hangs. Doors reach from the floor to the lintel. */
+function faceOf(id: string): Face | undefined {
+  const { hangs, window: pane } = SITE.rooms;
+  const at = hangs[id];
+  if (id === 'window')
+    return [
+      [pane.left, pane.sill, pane.glassZ],
+      [pane.right, pane.head, pane.glassZ],
+    ];
+  if (!at) return undefined;
+  const around = (width: number, bottom: number, top: number, z: number): Face => [
+    [at[0] - width / 2, bottom, z],
+    [at[0] + width / 2, top, z],
+  ];
+  if (id === 'racks') return around(0.58, 0.1, 1.94, FACE_Z);
+  if (id === 'racks-2') return around(0.73, 0.1, 1.94, FACE_Z);
+
+  return id === 'bench' ? around(1.5, 0.7, 1.35, at[2]) : undefined;
+}
+const doorFace = (): Face => [
+  [ROOM_DOOR.x, 0, ROOM_DOOR.z - ROOM_DOOR.width / 2],
+  [ROOM_DOOR.x, 2.05, ROOM_DOOR.z + ROOM_DOOR.width / 2],
+];
+
 const isRear = (id: string): boolean => id.endsWith('-rear');
 
 /** What can be clicked from a spot: the other spots of the room, the computer, and the door */
@@ -62,10 +89,17 @@ export function tagsFrom(here: Pick<Spot, 'id' | 'room'>): Tag[] {
       (id !== 'bench' || here.id !== 'equipment')
   );
   const { hangs, screens, door } = { ...SITE.rooms, door: [ROOM_DOOR.x, 1.75, ROOM_DOOR.z] as Vec3 };
-  const tags: Tag[] = near.map(({ id, name, look }) => ({ to: id, text: name, at: isRear(id) && isRear(here.id) ? look : (hangs[id] ?? look) }));
+  const tags: Tag[] = near.map(({ id, name, look }) => ({
+    to: id,
+    text: name,
+    at: isRear(id) && isRear(here.id) ? look : (hangs[id] ?? look),
+    face: isRear(here.id) ? undefined : faceOf(id),
+  }));
   if (here.id === 'racks') tags.push(...UNITS.filter(({ to }) => SPOTS.some(({ id }) => id === to)).map(moved));
   if (here.room === 'operations') tags.push({ to: SEAT, text: 'Sit down', at: [(screens[0][0] + screens[1][0]) / 2, 1.3, (screens[0][2] + screens[1][2]) / 2], corners: screens });
-  tags.push(here.room === 'operations' ? { to: 'equipment', text: 'Equipment room', at: door } : { to: HOME, text: 'Operations room', at: door });
+  tags.push(
+    here.room === 'operations' ? { to: 'equipment', text: 'Equipment room', at: door, face: doorFace() } : { to: HOME, text: 'Operations room', at: door, face: doorFace() }
+  );
 
   return tags;
 }

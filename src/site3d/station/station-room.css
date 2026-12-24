@@ -605,3 +605,104 @@ html[data-input='touch'] .stand-up-button {
     transition: none;
   }
 }
+
+/* The dot in the middle of the view and the light on what it points at */
+.station-room-aim {
+  position: absolute;
+  inset: 0 0 var(--dock);
+  z-index: 1;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.station-room.is-looking .station-room-aim {
+  visibility: visible;
+}
+
+.station-room-aim svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.station-room-aim polygon {
+  fill: none;
+  stroke: #fff4dc99;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.station-room-aim polygon.is-main {
+  fill: #fff4dc0f;
+  stroke: #fff4dc;
+  stroke-width: 2;
+}
+
+.station-room-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px #0000008c;
+  opacity: 0.85;
+}
+
+.station-room-aim.is-on .station-room-dot {
+  opacity: 1;
+  transform: scale(1.5);
+}
+
+.station-room-aim-name,
+.station-room-ask {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 2px;
+  background: #16181ae6;
+  color: #f4f6f4;
+  font: 500 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.station-room-aim-name {
+  top: calc(50% + 18px);
+}
+
+.station-room-aim-name:empty {
+  display: none;
+}
+
+.station-room-ask {
+  top: 60%;
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Not in the moment between a click and the browser giving the mouse */
+.station-room.is-asking:not(.is-looking) .station-room-ask {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.25s ease-out 0.4s;
+}
+
+.station-room-tag.is-quiet.is-lit span {
+  display: block;
+}
+
+.station-room-tag.is-lit span {
+  background: linear-gradient(#3b4043, #282c2f);
+  color: #fff4dc;
+}
+
+/* The name of a cable that is read is beside the dot already */
+.station-room:has(> .station-room-cable:not([hidden])) .station-room-aim-name {
+  display: none;
+}

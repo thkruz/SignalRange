@@ -83,8 +83,18 @@ const TOUCH: Readonly<Record<HintScene, readonly Hint[]>> = {
   cable: [['Tap', 'Choose a cable']],
 };
 
-export function hintsFor(device: Device, scene: HintScene): readonly Hint[] {
+/** What the mouse does: it turns the head (`on`), or a click makes it (`off`). Absent: it is a cursor and no more. */
+export type MouseLook = 'on' | 'off' | undefined;
+const LOOKING: readonly Hint[] = [
+  ['Click', 'Go there or use it'],
+  ['Hold Tab', 'Show everything'],
+  ['Esc', 'Free the mouse'],
+];
+
+export function hintsFor(device: Device, scene: HintScene, look?: MouseLook): readonly Hint[] {
   if (device === 'pad') return PAD[scene];
+  if (device !== 'touch' && look === 'on') return LOOKING;
+  if (device !== 'touch' && look === 'off') return [['Click', 'Look around'], ...KEYS[scene]];
 
   return device === 'touch' ? TOUCH[scene] : KEYS[scene];
 }
@@ -92,10 +102,10 @@ export function hintsFor(device: Device, scene: HintScene): readonly Hint[] {
 /** Beside the hints of a place, how to get to a question that waits */
 const FOLD_SIGN: Readonly<Record<Device, string>> = { pad: 'X', keys: 'F', mouse: 'F', touch: '' };
 
-export function showHints(line: HTMLElement, device: Device, scene: HintScene, hasQuestion = false): void {
-  const sign = hasQuestion && (scene === 'room' || scene === 'unit') ? FOLD_SIGN[device] : '';
-  const hints: readonly Hint[] = sign ? [...hintsFor(device, scene), [sign, 'Question']] : hintsFor(device, scene);
-  const key = `${device} ${scene} ${sign}`;
+export function showHints(line: HTMLElement, device: Device, scene: HintScene, hasQuestion = false, look?: MouseLook): void {
+  const sign = hasQuestion && (scene === 'room' || scene === 'unit' || look === 'on') ? FOLD_SIGN[device] : '';
+  const hints: readonly Hint[] = sign ? [...hintsFor(device, scene, look), [sign, 'Question']] : hintsFor(device, scene, look);
+  const key = `${device} ${scene} ${sign} ${look ?? ''}`;
   if (line.dataset.hints === key) return;
   line.dataset.hints = key;
   line.replaceChildren(

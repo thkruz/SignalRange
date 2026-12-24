@@ -34,7 +34,7 @@
     {"part":"chair-2","model":"chair-2","room":"camp","at":[-1.775,0.11,-1.03],"rot":[0,0,0]},
     {"part":"cot","model":"cot","room":"camp","at":[2.45,0.11,-4.35],"rot":[0,0,0]},
     {"part":"map-board","model":"map-board","room":"camp","at":[-1.05,0.11,-6.985],"rot":[0,0,0]},
-    {"part":"cases","model":"cases","room":"camp","at":[0.06,0.12,-1.37],"rot":[0,0,0]}
+    {"part":"cases","model":"cases","room":"camp","at":[0.06,0.11,-1.48],"rot":[0,0,0]}
   ],
   "cables": [],
   "routes": [],

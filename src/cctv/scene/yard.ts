@@ -82,6 +82,8 @@ export interface Yard {
   /** The operations room as it looks from the yard; null where the shelter has none */
   annex: OpsAnnex | null;
   setLamps(areOn: boolean): void;
+  /** Seen from the rooms: cars that would fill the window are left out. Returns true when one was, so shadows are new. */
+  setWindowView(isOn: boolean): boolean;
   /** Cars come and go with the shifts. Returns true when one did, so shadows are new. */
   setHour(hour: number): boolean;
   tick(dt: number): void;
@@ -271,6 +273,21 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
 
   let areLampsOn = false;
   let time = 0;
+  let hour = 0;
+  let isWindowView = false;
+  const showCars = (): boolean => {
+    let isChanged = false;
+    for (const { shift, isBeforeWindow, objects } of cars) {
+      const isOnShift = !shift || (shift[0] < shift[1] ? hour >= shift[0] && hour < shift[1] : hour >= shift[0] || hour < shift[1]);
+      const isHere = isOnShift && !(isWindowView && isBeforeWindow);
+      for (const o of objects) {
+        isChanged ||= o.visible !== isHere;
+        o.visible = isHere;
+      }
+    }
+
+    return isChanged;
+  };
 
   return {
     sun,
@@ -278,17 +295,15 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
     skipOcclusion,
     buriedBySnow,
     annex,
-    setHour: (hour) => {
-      let isChanged = false;
-      for (const { shift, objects } of cars) {
-        const isHere = !shift || (shift[0] < shift[1] ? hour >= shift[0] && hour < shift[1] : hour >= shift[0] || hour < shift[1]);
-        for (const o of objects) {
-          isChanged ||= o.visible !== isHere;
-          o.visible = isHere;
-        }
-      }
+    setHour: (now) => {
+      hour = now;
 
-      return isChanged;
+      return showCars();
+    },
+    setWindowView: (isOn) => {
+      isWindowView = isOn;
+
+      return showCars();
     },
     tick: (dt) => {
       time = (time + dt) % 3600;
@@ -349,10 +364,15 @@ function underCar(): MeshBasicMaterial {
   return new MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false });
 }
 
-function parkCars(scene: Scene, { vehicles }: CctvSite, place: Place, skipOcclusion: Object3D[]): { shift: CctvVehicle['shift']; objects: Object3D[] }[] {
+function parkCars(
+  scene: Scene,
+  { vehicles }: CctvSite,
+  place: Place,
+  skipOcclusion: Object3D[]
+): { shift: CctvVehicle['shift']; isBeforeWindow: CctvVehicle['isBeforeWindow']; objects: Object3D[] }[] {
   const dark = underCar();
 
-  return vehicles.map(({ name, east, north, turn = 0, paint, shift }) => {
+  return vehicles.map(({ name, east, north, turn = 0, paint, shift, isBeforeWindow }) => {
     const objects: Object3D[] = place(name, [spot(east, GROUND, -north, turn)], { paint });
     const patch = new Mesh(new PlaneGeometry(2.3, 5.2).rotateX(-Math.PI / 2), dark);
     patch.position.set(east, GROUND + 0.015, -north);
@@ -361,7 +381,7 @@ function parkCars(scene: Scene, { vehicles }: CctvSite, place: Place, skipOcclus
     scene.add(patch);
     skipOcclusion.push(patch);
 
-    return { shift, objects: [...objects, patch] };
+    return { shift, isBeforeWindow, objects: [...objects, patch] };
   });
 }
 

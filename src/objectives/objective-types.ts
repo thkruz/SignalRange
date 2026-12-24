@@ -670,7 +670,7 @@ export interface Condition {
   id?: string;
   /** Human-readable description */
   description: string;
-  /** Hint or tip to help achieve the condition (optional) */
+  /** Hint or tip to help achieve the condition (optional). Each line is one stage; the hint window shows them one at a time */
   hint?: string;
   /**
    * Free "what to do next" line shown under the row while it is open and its objective is active

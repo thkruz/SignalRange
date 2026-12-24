@@ -28,6 +28,8 @@ export class HintModal extends DraggableModal {
   private static instance_: HintModal | null = null;
 
   private currentState_: HintModalState | null = null;
+  /** How many stages of the open hint are on screen */
+  private stagesShown_ = 1;
   private readonly boundHintShownHandler_: (data: HintShownData) => void;
 
   private constructor() {
@@ -100,6 +102,7 @@ export class HintModal extends DraggableModal {
           <div class="hint-label">Hint:</div>
           <p id="hint-text" class="hint-text"></p>
           <div class="hint-buttons">
+            <button id="hint-more-btn" class="hint-btn hint-btn-cancel">Tell me more (no extra cost)</button>
             <button id="hint-close-btn" class="hint-btn hint-btn-confirm">Got it</button>
           </div>
         </div>
@@ -132,24 +135,38 @@ export class HintModal extends DraggableModal {
 
     const confirmationEl = getEl('hint-confirmation');
     const displayEl = getEl('hint-display');
-    const hintTextEl = getEl('hint-text');
 
     if (confirmationEl) confirmationEl.style.display = 'none';
     if (displayEl) displayEl.style.display = 'block';
 
-    if (hintTextEl) {
-      hintTextEl.textContent = this.currentState_.hint;
-    }
+    this.stagesShown_ = 1;
+    this.renderStages_();
+  }
+
+  private renderStages_(): void {
+    const stages = this.currentState_?.hint.split('\n') ?? [];
+    const textEl = getEl('hint-text');
+    const moreBtn = getEl('hint-more-btn');
+
+    if (textEl) textEl.textContent = stages.slice(0, this.stagesShown_).join('\n\n');
+    if (moreBtn) moreBtn.style.display = this.stagesShown_ < stages.length ? '' : 'none';
+  }
+
+  private handleMore_(): void {
+    this.stagesShown_++;
+    this.renderStages_();
   }
 
   private attachEventListeners_(): void {
     const cancelBtn = getEl('hint-cancel-btn');
     const confirmBtn = getEl('hint-confirm-btn');
     const closeBtn = getEl('hint-close-btn');
+    const moreBtn = getEl('hint-more-btn');
 
     cancelBtn?.addEventListener('click', () => this.handleCancel_());
     confirmBtn?.addEventListener('click', () => this.handleConfirm_());
     closeBtn?.addEventListener('click', () => this.handleClose_());
+    if (moreBtn) moreBtn.onclick = () => this.handleMore_();
   }
 
   private handleCancel_(): void {

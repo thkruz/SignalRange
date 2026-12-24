@@ -84,6 +84,9 @@ const handoverForm: HandoverFormConfig = {
 /** Add the free "what to do next" line to a checklist row */
 const withNext = (condition: Condition, next: string): Condition => ({ ...condition, next });
 
+/** Add the hint of an objective to its hardest row; each line is one stage */
+const withHint = (condition: Condition, hint: string): Condition => ({ ...condition, hint });
+
 const S1_WELCOME_NOTICE = 's1-welcome-notice';
 
 const settings = createFrontlineSettings(1);
@@ -187,6 +190,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = withNextLines({
           },
           mustMaintain: false,
           next: 'once the four items are inspected, answer Marek on the radio and pick the answer that matches what you saw.',
+          hint: 'Look closely at each item again and read its label and its cables. Ask what comes in and what goes out.\nFollow one cable at a time. One item gives the others power, one joins the devices in the tent, and one stands outside with a clear view of the sky.\nRead each answer in three parts, one for each device it names. One wrong part makes the whole answer wrong.',
         },
       ],
     },
@@ -203,9 +207,12 @@ export const frontlineScenario1Data: FrontlineScenarioData = withNextLines({
         withNext(siteChecked(['power-station'], 'Power station checked'), 'open the power station and press Inspect or Feel.'),
         withNext(siteChecked(['power-strip'], 'Power strip checked'), 'open the power strip inside the tent and press Inspect.'),
         withNext(siteChecked(['skylink-cable'], 'SkyLink cable checked'), 'go outside, click the SkyLink cable run and press Inspect.'),
-        withNext(
-          siteChecked(['skylink-cable:dish', 'skylink-cable:router'], 'SkyLink cable plugs checked'),
-          'in the cable run close-up, select the plug at each end and press Inspect or Wiggle.'
+        withHint(
+          withNext(
+            siteChecked(['skylink-cable:dish', 'skylink-cable:router'], 'SkyLink cable plugs checked'),
+            'in the cable run close-up, select the plug at each end and press Inspect or Wiggle.'
+          ),
+          'The generator, the dish and the cable run are outside. Check them in one trip, because each trip counts toward your three.\nThe cable and its two plugs are separate checks. Open the cable run up close and inspect the cable first, then the plug at each end.\nIf this row stays open, one plug is still unchecked. Select the plug at the dish end, press Inspect, then do the same at the router end.'
         ),
       ],
     },
@@ -223,9 +230,12 @@ export const frontlineScenario1Data: FrontlineScenarioData = withNextLines({
           layerObserved(SKYLINK_SERVICE, 'local', { status: 'up' }, 'Local network reachability observed'),
           'press Use laptop in the laptop close-up, open NetProbe, pick Local network and run Ping.'
         ),
-        withNext(
-          layerObserved(SKYLINK_SERVICE, 'registration', { status: 'up' }, 'Terminal link observed'),
-          'look at the Terminal link light on the router, or in NetProbe on the laptop pick Through the terminal and run Link status.'
+        withHint(
+          withNext(
+            layerObserved(SKYLINK_SERVICE, 'registration', { status: 'up' }, 'Terminal link observed'),
+            'look at the Terminal link light on the router, or in NetProbe on the laptop pick Through the terminal and run Link status.'
+          ),
+          'These are two separate readings. The first is about the devices in the tent, and the second is about the dish and its satellite service.\nBoth are in NetProbe on the laptop. Look closely at the laptop, press Use laptop and open NetProbe.\nUnder SkyLink, pick Local network and press Ping. Then pick Through the terminal and press Link status. Wait for each result before you leave.'
         ),
       ],
     },
@@ -243,9 +253,12 @@ export const frontlineScenario1Data: FrontlineScenarioData = withNextLines({
           workloadVerified({ card: OLA_CHECK_CARD.id, service: SKYLINK_SERVICE }, 'Application check completed on the SkyLink connection'),
           'open the laptop (Use laptop), open MissionRunner, choose the application card and press Start run.'
         ),
-        withNext(
-          layerObserved(SKYLINK_SERVICE, 'application', { status: 'up' }, 'Result confirmed at the remote end (endpoint-report reading taken after the run finishes)'),
-          'when the run has finished, pick up the Radio. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 REM OP, choose the SkyLink application question and press PTT.'
+        withHint(
+          withNext(
+            layerObserved(SKYLINK_SERVICE, 'application', { status: 'up' }, 'Result confirmed at the remote end (endpoint-report reading taken after the run finishes)'),
+            'when the run has finished, pick up the Radio. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 REM OP, choose the SkyLink application question and press PTT.'
+          ),
+          'You need two results: the run on the laptop, and what the person at the other end saw. A good result at your end does not prove the other one.\nStart the run in MissionRunner on the laptop, with Route set to SkyLink. Let it finish before you pick up the Radio.\nOn the Radio, turn to CH2 REM OP, choose the SkyLink application question and press PTT. If you asked before the run finished, ask again.'
         ),
       ],
     },
@@ -258,7 +271,12 @@ export const frontlineScenario1Data: FrontlineScenarioData = withNextLines({
       prerequisiteObjectiveIds: ['s1-test-application'],
       points: 20,
       nice: ['T0153', 'K0740'],
-      conditions: [handoverValid('baseline', 'Baseline readings filed')],
+      conditions: [
+        withHint(
+          handoverValid('baseline', 'Baseline readings filed'),
+          'A baseline is what the post looks like when it works. Everything you need is on the equipment, or already in your Notebook.\nRead the display of the power station just before you fill in the stored energy, because the number goes down over time. For the other lines, use your own SkyLink readings.\nChoose your finished application run, then tick one Notebook entry each for power, local network and registration. Press Check to see which line is wrong, correct it, then press Sign.'
+        ),
+      ],
     },
     {
       id: 's1-hand-over-post',
@@ -269,7 +287,12 @@ export const frontlineScenario1Data: FrontlineScenarioData = withNextLines({
       prerequisiteObjectiveIds: ['s1-record-baseline'],
       points: 25,
       nice: ['K0645'],
-      conditions: [handoverValid('handover', 'Handover filed against the baseline')],
+      conditions: [
+        withHint(
+          handoverValid('handover', 'Handover filed against the baseline'),
+          'Write down only what you tested yourself. Looking at a device is not a test of its service.\nThink back to MissionRunner and see which connection your run used. The camp has two connections.\nChoose that run in the form. The readiness statement has to agree with the two lines above it. Press Check, then Sign.'
+        ),
+      ],
     },
   ],
   dialogClips: {

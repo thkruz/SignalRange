@@ -108,6 +108,7 @@
 }
 
 .hint-text {
+  white-space: pre-line;
   font-size: 1rem;
   line-height: 1.6;
   color: var(--mc-text-primary, #f8f9fa);

@@ -4,31 +4,21 @@
     { "a": "rack-[34]", "b": "rack-.*door.*", "mm": 6, "why": "Hinges and latch of the closed door on its own rack" },
     { "a": "rack-2", "b": "hpa-slides.*", "mm": 4, "why": "Slide rails bolted to the uprights of the rack" },
     { "a": "hpa.*", "b": "(term-n|pad-hpa).*", "mm": 8, "why": "Connector screwed onto its socket" },
-    { "a": "plant-leafy", "b": "ops-room:Body/Void", "mm": 15, "why": "Stem rooted in the soil of its pot" },
-    { "a": "rack-2", "b": "exhaust-duct-[ab]", "mm": 85, "why": "Exhaust duct leaves through the top of the rack", "fix": "rack model: cut two duct openings in the top, centers x 1.931 and 2.616" },
-    { "a": "rack-2", "b": "hpa-waveguide", "mm": 16, "why": "Waveguide passes the rear upright", "fix": "waveguide model: move the run 16 mm toward -x at x 2.023, y 1.251, z -0.308" },
-    { "a": "rack-2", "b": "load-shelf.*", "mm": 9, "why": "Shelf reaches into the rear upright", "fix": "shelf model: 8 mm shorter at the back" },
-    { "a": "filter-shelf.*", "b": "redundancy-controller.*", "mm": 3.5, "why": "Front lip of the shelf touches the unit below", "fix": "shelf model: raise the front lip 3 mm" },
-    { "a": "room:Body/Steel", "b": "exhaust-duct-[ab]", "mm": 7.5, "why": "Duct touches the steel of the shell", "fix": "Vermont room shell: raise the steel at y 2.044 by 7 mm at x 1.954 and 2.544" },
-    { "a": "ceiling-panel\\.4", "b": "room:Wall_top/Steel", "mm": 28, "why": "Hanger rods pass through the light panel", "fix": "Vermont room shell: move the rods at x 2.604 and 3.284 from z -0.734 to z -0.80" },
-    { "a": "coffee-table", "b": "ops-room:Body/Paper", "mm": 31, "why": "Papers are sunk in the table top", "fix": "Vermont operations shell: raise the papers 6 mm, to y 0.398" },
-    { "a": "rack-rear-door-right\\.4", "b": "rack-rear-door-left\\.3", "mm": 2.5, "why": "Closed doors of two racks touch", "fix": "door model: 1 mm narrower on each side" }
+    { "a": "plant-leafy", "b": "ops-room:Body/Void", "mm": 15, "why": "Stem rooted in the soil of its pot" }
   ],
   "held": [
     { "name": "wall-display", "why": "Hangs on its wall mount" },
     { "name": "clock", "why": "Hangs on the wall" },
     { "name": "wall-calendar", "why": "Hangs on the wall" },
     { "name": "wall-heater", "why": "Fixed to the wall" },
-    { "name": "fishing-floats", "why": "Hang on two nails in the wall" }
+    { "name": "fishing-floats", "why": "Hang on two nails in the wall" },
+    { "name": "first-aid-box", "why": "Hangs on the wall" }
   ],
   "cables": [
     { "cable": ".*", "through": "brush-panel.*", "why": "Passes between the bristles" },
     { "cable": ".*", "through": "rack-1", "why": "Leaves the rear cable duct across the rear rail", "fix": "cable router: treat the rear rails as solid, z -0.33" },
-    { "cable": ".* > desk-phone\\.[12]:.*", "through": "desk-phone\\.[12]", "why": "Plug is under the phone", "fix": "phone model: cut the cable channel in the stand" },
-    { "cable": ".* > wall-display:.*", "through": "(wall-display|ops-room:Wall_(left|back)/(BlackOxide|OpsRoomLeft|FeltBlue))", "why": "Plug is behind the display, between the display and the wall", "fix": "display and mount models: leave 12 mm free behind the two sockets" },
+    { "cable": ".* > wall-display:.*", "through": "(wall-display|ops-room:Wall_(left|back)/(OpsRoomLeft|FeltBlue))", "why": "Plug is behind the display, between the display and the wall", "fix": "display and mount models: leave 12 mm free behind the two sockets" },
     { "cable": ".* > (analyzer-selector|spectrum-analyzer):.*", "through": "spectrum-analyzer", "why": "Rises close behind the analyzer", "fix": "cable router: keep 5 mm from the back of the analyzer" },
-    { "cable": ".*", "through": "room:Body/(Aluminum|Rubber|CableBlue|CableGrey)", "why": "Shares the ladder with the cables of the shell", "fix": "Vermont room shell: remove the modeled cables from the ladder and open the ladder edge at x 1.41, 1.61 and 2.13" },
-    { "cable": ".*", "through": "room:Body/PanelWhite", "why": "Goes through the closed end of the wall tray", "fix": "Vermont room shell: remove the end plate of the wall tray at x 0.02 to 0.11, y 2.17 to 2.21, z -0.29" },
     { "cable": ".* > (laptop|phone|analyzer-selector|pad-20db|spectrum-analyzer):.*", "through": "room:(Wall_back|Body)/(PanelGrey|FeltBlue)", "why": "Hangs through the service bench, which is part of the shell", "fix": "cable drawing (natural.ts): let cables rest on the service bench, y 0.903 in Galway and 0.755 in Vermont" },
     { "cable": ".*", "through": "(filter-shelf|load-shelf|pad-hpa|ref-switch|if-hybrid|ups|agc)(\\..*)?|rack-2|rack-bond-bar\\..*", "why": "Hangs through a unit or a part next to its plug", "fix": "cable drawing (natural.ts): keep hanging cables outside of the units near their plugs" },
     { "cable": ".*mouse\\.1.*", "through": "sit-stand-desk\\.1", "why": "Hangs through the frame below the desk top", "fix": "cable drawing (natural.ts): keep hanging cords outside of the desk frame" }

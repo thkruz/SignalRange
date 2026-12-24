@@ -58,3 +58,16 @@ describe('the simulated wideband receiver', { timeout: 60_000 }, () => {
     expect(Math.abs(lineHz(s.renderBlock().data as Int8Array) - 500_000)).toBeLessThan(600);
   });
 });
+
+describe('falling behind', () => {
+  it('is reported only once the recent blocks take longer than their own duration', () => {
+    let t = 0;
+    let step = 1;
+    const src = new SimulatedHackrfSource({ centerFrequencyHz: CARRIER, sampleRateHz: RATE, seed: 1, scene, tracks, ambient: false, now: () => (t += step) });
+    for (let i = 0; i < 95; i += 1) src.renderBlock();
+    expect(src.behind()).toBe(false);
+    step = 40;
+    for (let i = 0; i < 60; i += 1) src.renderBlock();
+    expect(src.behind()).toBe(true);
+  });
+});

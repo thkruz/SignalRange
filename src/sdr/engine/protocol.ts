@@ -168,7 +168,7 @@ export interface IoContinuity {
    */
   fullScaleFraction?: number | null;
   /** Simulated radio only: compute per block in the I/O worker, ms (scene rendering and the front-end model). */
-  simCost?: { sceneMs: number; frontendMs: number; blockMs: number } | null;
+  simCost?: { sceneMs: number; frontendMs: number; blockMs: number; slow?: boolean } | null;
   /** Stream breaks by cause since the session started (the `start` break itself is not counted). */
   breaks: Record<DiscontinuityCause, number>;
 }

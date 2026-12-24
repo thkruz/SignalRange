@@ -209,10 +209,10 @@ function continuity(): IoContinuity {
   };
 }
 
-function simCost(s: SimulatedRtlsdrSource): { sceneMs: number; frontendMs: number; blockMs: number } {
+function simCost(s: SimulatedRtlsdrSource): { sceneMs: number; frontendMs: number; blockMs: number; slow: boolean } {
   const n = s.cost.blocks;
 
-  return { sceneMs: s.cost.sceneMs / n, frontendMs: s.cost.frontendMs / n, blockMs: config ? (config.transferBytes / 2 / config.sampleRateHz) * 1000 : 0 };
+  return { sceneMs: s.cost.sceneMs / n, frontendMs: s.cost.frontendMs / n, blockMs: config ? (config.transferBytes / 2 / config.sampleRateHz) * 1000 : 0, slow: s.behind() };
 }
 
 function resetDsp(c: EngineConfig, newSession: boolean): void {

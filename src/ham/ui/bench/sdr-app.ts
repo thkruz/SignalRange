@@ -743,6 +743,19 @@ export class SdrApp {
     this.syncs_.push((r) => {
       if (!isFocused(ppm)) ppm.value = String(r.ppm);
     });
+    const rfGain = slider(
+      'gain',
+      'RF gain',
+      -20,
+      60,
+      (r) => r.rfGainDb,
+      (v) => ({ rfGainDb: v })
+    );
+    // The wideband receiver takes its gain from the LNA and VGA sliders; this one would move nothing
+    this.syncs_.push(() => {
+      const wide = (engine.active && engine.source === 'hackrf') || (this.opts_.simulatedRadio !== undefined && this.simModel_() === 'hackrf');
+      rfGain.style.display = wide ? 'none' : '';
+    });
     const sliders = h(
       'div',
       { class: 'ham-sdr-sliders' },
@@ -763,14 +776,7 @@ export class SdrApp {
         (r) => r.squelch,
         (v) => ({ squelch: v })
       ),
-      slider(
-        'gain',
-        'RF gain',
-        -20,
-        60,
-        (r) => r.rfGainDb,
-        (v) => ({ rfGainDb: v })
-      )
+      rfGain
     );
 
     // --- Signal meter (top bar)
@@ -1008,6 +1014,12 @@ export class SdrApp {
             say: (msg, kind) => this.ctx_.feedback(msg, kind),
             realRadio: this.opts_.realRadio === true,
             mission,
+            onGains: (g) => {
+              // A real radio's knobs are its own; the simulated receiver's belong to the station, and survive a restart
+              if (!engine.simulated) return;
+              this.stationGains_ = `${g.lnaDb}/${g.vgaDb}`;
+              set(g);
+            },
             ...(this.opts_.simulatedRadio ? { simulated: () => this.startSimulated_(Math.round(tunedHz()), engineView(), true) } : {}),
             ...(this.simModel_() === 'hackrf' ? { simulatedName: SIM_HACKRF_LABEL } : {}),
           })

@@ -59,6 +59,7 @@
     {"part":"notch-filter","model":"notch-filter","room":"equipment","on":"filter-shelf","at":[0.1,-0.00145,-0.01],"rot":[0,0,0]},
     {"part":"laptop","model":"laptop","room":"equipment","at":[-2.107,0.9,-1.18],"rot":[0,0,0],"baked":true},
     {"part":"phone","model":"phone","room":"equipment","at":[-2.04,0.9115,-1.04],"rot":[-90,-70,0],"baked":true},
+    {"part":"usb-charger","model":"usb-charger","room":"equipment","at":[-2.4,0.9,-1.1],"rot":[0,90,0]},
     {"part":"spectrum-analyzer","model":"spectrum-analyzer","room":"equipment","at":[-1.45,1.0035,-1.11],"rot":[0,0,0],"baked":true},
     {"part":"analyzer-selector","model":"analyzer-selector","room":"equipment","at":[-0.88,0.9157,-1.13],"rot":[0,0,0],"baked":true},
     {"part":"sit-stand-desk.1","model":"sit-stand-desk","room":"operations","at":[-7.59,0,0.12],"rot":[0,90,0],"baked":true},
@@ -216,7 +217,7 @@
     {"id":"link-86","from":"headset.2:Cable","to":"workstation.2:USB port 1","kind":"usb","carries":"Voice, both ways"},
     {"id":"link-87","from":"room:Electrical panel","to":"ops-room:Display outlets","kind":"power","carries":"Mains"},
     {"id":"link-88","from":"ops-room:Display outlets","to":"wall-display:AC power inlet","kind":"power","carries":"Mains"},
-    {"id":"link-89","from":"room:Desk power outlets","to":"laptop:USB-C port 1","kind":"power","carries":"Charging, through the charger"},
+    {"id":"link-89","from":"room:Desk power outlets","to":"usb-charger:AC power inlet","kind":"power","carries":"Mains, 230 V"},
     {"id":"link-90","from":"room:Desk power outlets","to":"spectrum-analyzer:AC power inlet","kind":"power","carries":"Mains"},
     {"id":"link-91","from":"laptop:USB port, left","to":"phone:USB-C","kind":"usb","carries":"Charging"},
     {"id":"link-92","from":"phone","to":"@cell","kind":"rf","carries":"Calls and alarms, by radio"},
@@ -264,7 +265,8 @@
     {"id":"link-134","from":"tx-modem.2:Ground stud","to":"room:Ground bar","kind":"ground","carries":"Ground"},
     {"id":"link-135","from":"tx-modem.3:Ground stud","to":"room:Ground bar","kind":"ground","carries":"Ground"},
     {"id":"link-136","from":"tx-modem.4:Ground stud","to":"room:Ground bar","kind":"ground","carries":"Ground"},
-    {"id":"link-137","from":"ups.A:Ground screw","to":"room:Ground bar","kind":"ground","carries":"Ground"}
+    {"id":"link-137","from":"ups.A:Ground screw","to":"room:Ground bar","kind":"ground","carries":"Ground"},
+    {"id":"link-138","from":"usb-charger:USB-C output","to":"laptop:USB-C port 1","kind":"usb","carries":"Charging"}
   ],
   "routes": [
     {"id":"ladder","room":"equipment","type":"ladder","path":[[0,2.38,-0.135],[2.5,2.38,-0.135]],"width":0.3,"depth":0.05,"kinds":["rx","ref","lan","data","fiber","rf","usb","video","tx","control","ground","power"],"joins":["entry-plate","tray","earth-drop"]},

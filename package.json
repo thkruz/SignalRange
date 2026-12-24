@@ -59,6 +59,7 @@
     "format": "biome format --write ./src ./test ./e2e ./build ./scripts/plugin",
     "asset-audit": "node scripts/audit-asset-refs.mjs",
     "card-manifest": "node scripts/card-manifest.mjs",
+    "third-party-notices": "node scripts/third-party-notices.mjs",
     "vo-manifest": "node scripts/vo-manifest.mjs",
     "vo-review": "node scripts/vo-review.mjs",
     "author": "node scripts/author.mjs",

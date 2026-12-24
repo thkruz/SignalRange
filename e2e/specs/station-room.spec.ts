@@ -83,3 +83,80 @@ test('a station without rooms begins at the computer', async ({ page }) => {
   await expect(page.locator('.station-room')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Stand up' })).toHaveCount(0);
 });
+
+test('the units are read and worked at the rack of the home station', async ({ page }) => {
+  test.setTimeout(240000);
+  await page.addInitScript(() => {
+    (window as unknown as { AUTO_CLOSE_DIALOGS: boolean }).AUTO_CLOSE_DIALOGS = true;
+  });
+  const mission = new MissionControlPage(page);
+  await mission.gotoScenario('nats', 'nats-sandbox');
+  const rooms = await page.request.head('/cctv/vermont/indoor/rooms.json');
+  const hasGpu = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }));
+  test.skip(!hasGpu || !(rooms.headers()['content-type'] ?? '').includes('json'), 'no hardware 3D or no indoor models here');
+
+  const room = page.locator('.station-room');
+  const units = room.getByRole('group', { name: 'Units of VT-01' });
+  const readout = room.locator('.station-room-readout');
+  const said = room.locator('.station-room-said');
+  const button = (name: string) => room.getByRole('button', { name, exact: true });
+  const see = async (spot: string, file: string): Promise<void> => {
+    await expect(room).toHaveAttribute('data-spot', spot);
+    // The walk and the tags need a moment before the picture is worth keeping
+    await page.waitForTimeout(6000);
+    await page.screenshot({ path: test.info().outputPath(`${file}.png`) });
+  };
+  await expect(room).toHaveAttribute('data-seat', 'standing', { timeout: 90000 });
+  // The loading screen holds the keyboard until it has faded
+  await expect(page.locator('.mission-loading-screen')).toHaveCount(0, { timeout: 90000 });
+  await expect(units).toBeVisible();
+
+  // By keyboard alone
+  await button('GPS reference A').focus();
+  await page.keyboard.press('Enter');
+  await expect(readout).toContainText(/Clock \d\d:\d\d:\d\d/u);
+  await see('gpsdo', 'gpsdo');
+  await button('Transmit modem 1').click();
+  await expect(readout).toContainText('TX frequency');
+  await see('tx-modem', 'tx-modem');
+  await button('Antenna control unit').click();
+  await expect(readout).toContainText('Azimuth');
+  const azimuth = (await readout.textContent())?.match(/Azimuth [-\d.]+, elevation [-\d.]+/u)?.[0] ?? 'no azimuth';
+  await see('acu', 'acu');
+  await button('Amplifiers').click();
+  await expect(readout).toContainText('Amplifier A');
+  await see('amplifiers', 'amplifiers');
+
+  await button('Redundancy controller').click();
+  await expect(readout).toContainText('Control: Remote');
+  await see('redundancy', 'redundancy-remote');
+  await button('Local').click();
+  await expect(said).toHaveText('Leave this as it is.');
+  await expect(readout).toContainText('Control: Remote');
+  await see('redundancy', 'redundancy-refused');
+
+  await page.evaluate(() => {
+    const { __srTest } = window as unknown as { __srTest: { declareRoomStep(step: unknown): void } };
+    __srTest.declareRoomStep({ conditions: [{ type: 'hpa-control-set', params: { control: 'local' } }] });
+  });
+  await button('Local').click();
+  await expect(readout).toContainText('Control: Local');
+  await expect(button('Local')).toHaveAttribute('aria-pressed', 'true');
+  await see('redundancy', 'redundancy-local');
+  await button('Remote').click();
+  await expect(readout).toContainText('Control: Remote');
+
+  // Another station on the console does not move the rooms
+  await button('Sit down at the computer').click();
+  await expect(room).toHaveAttribute('data-seat', 'seated', { timeout: 15000 });
+  await mission.selectGroundStation('ME-02');
+  await page.getByRole('button', { name: 'Stand up' }).click();
+  await expect(room).toHaveAttribute('data-seat', 'standing', { timeout: 15000 });
+  await button('Antenna control unit').click();
+  await expect(units).toBeVisible();
+  await expect(readout).toContainText(azimuth);
+
+  // A reload while standing at a unit starts over in the operations room
+  await page.reload();
+  await expect(room).toHaveAttribute('data-spot', 'operations', { timeout: 90000 });
+});

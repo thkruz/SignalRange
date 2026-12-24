@@ -16,8 +16,10 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * footprint: the GPSDO keeps LOCKED with a full satellite count, and the GNSS vs
  * REF delta-T on the GPS Timing tab starts walking at two microseconds a
  * second. Rotterdam sees it first as telemetry timestamps drifting ahead of
- * theirs. Shetland reads +0.0: same sky, no walk - the lie is local. The
- * operator calls it (a spoof, not an outage and not a fault), takes the GNSS
+ * theirs. Shetland reads +0.0: same sky, no walk - the lie is local. Then a
+ * walk to Rack 1: GPSDO A's front shows locked, no alarm and the right second,
+ * so the panel cannot warn anyone. The operator calls it (a spoof, not an
+ * outage and not a fault), takes the GNSS
  * switch down so the reference free-runs on the OCXO, flies SAR-1 on the
  * oscillator, reports it, probes the sky once after LOS (still walking - back
  * to holdover), and comes back to GNSS only when the offset stays still with
@@ -472,13 +474,54 @@ export const natsEuScenario20Data: ScenarioData = {
       points: 10,
     },
     {
+      id: 'look-at-the-unit',
+      // T0431: check system hardware availability and integrity; K0741: knowledge of alarm states and their meaning
+      nice: ['T0431', 'K0741'],
+      title: 'Look at the Unit',
+      description: "Before you call it, rule out the box. Go to Rack 1 and read the front of GW-01's GPSDO A: the lamps and the clock.",
+      groundStation: 'GW-01',
+      prerequisiteObjectiveIds: ['cross-check-sh02'],
+      timeLimitSeconds: 3 * 60,
+      timerStartTrigger: 'on-activate',
+      conditions: [
+        {
+          type: 'unit-read',
+          description: 'GPSDO A Read at Rack 1',
+          next: "Go to Rack 1 and read GW-01's GPSDO A.",
+          params: { part: 'gpsdo.A' },
+          mustMaintain: false,
+        },
+        {
+          type: 'status-check',
+          description: 'Front Panel Read',
+          params: {
+            character: Character.SYSTEM,
+            question: 'The offset is still growing. What does the front of the GPSDO show?',
+            options: [
+              'Locked and stable, no alarm, and the right time to the second',
+              'The holdover lamp, because the unit no longer trusts GNSS',
+              'The alarm lamp, and a clock that is visibly ahead',
+              'No antenna lamp, because the false signal blocks the real one',
+            ],
+            correctIndex: 0,
+            explanation:
+              'The offset is a few hundred microseconds at most and the clock shows whole seconds. The unit believes what it hears, so its front panel cannot warn you. The delta-T and the second station did.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+      ],
+      conditionLogic: 'AND',
+      points: 10,
+    },
+    {
       id: 'call-the-lie',
       nice: ['K0752', 'K0751', 'T1250'],
       title: 'Call the Lie',
       description:
         'Back on GW-01. Rotterdam is on the line because the timestamps on your frames are drifting. Read the offset and the constellation on the GPS Timing tab, then call what it is.',
       groundStation: 'GW-01',
-      prerequisiteObjectiveIds: ['cross-check-sh02'],
+      prerequisiteObjectiveIds: ['look-at-the-unit'],
       timeLimitSeconds: 2 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [

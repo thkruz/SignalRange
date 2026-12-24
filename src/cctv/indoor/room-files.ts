@@ -6,6 +6,23 @@ import { type BakedLight, type BakedUniforms, printMaterial, type RoomUniforms }
 import { loadPicture } from './prepare';
 import { useRoomsOf, useSpots } from './room-plan';
 
+const folderOf = (base: string, from: string): string => base.replace(/[^/]+\/indoor\/$/u, from);
+
+/** A station can also place what only the stations it shares with have a drawing of. Without their plan it keeps its own list. */
+export async function withSharedParts(base: string, plan: RoomsFile): Promise<RoomsFile> {
+  const [models, prints] = [new Set(plan.models), new Set(plan.prints)];
+  for (let { shared } = plan; shared; { shared } = shared) {
+    const file = `${folderOf(base, shared.from)}rooms.json`;
+    const other = await fetch(file)
+      .then((r) => (r.ok ? (r.json() as Promise<RoomsFile>) : undefined))
+      .catch(() => undefined);
+    for (const id of other?.models ?? []) models.add(id);
+    for (const id of other?.prints ?? []) prints.add(id);
+  }
+
+  return { ...plan, models: [...models], prints: [...prints] };
+}
+
 /** The plan of one station's rooms, its layout, and where each of its files is */
 export class RoomFiles {
   constructor(
@@ -27,9 +44,10 @@ export class RoomFiles {
     if (!response.ok || !/json/u.test(response.headers.get('content-type') ?? '')) {
       throw new Error(`the rooms of ${site.station} (${site.name}) are missing: ${base}rooms.json (${response.status})`);
     }
-    const plan = await (response.json() as Promise<RoomsFile>).catch(() => {
+    const own = await (response.json() as Promise<RoomsFile>).catch(() => {
       throw new Error(`the room plan of ${site.station} (${site.name}) cannot be read: ${base}rooms.json`);
     });
+    const plan = await withSharedParts(base, own);
 
     useSpots(site, spotsWith(layout, catalog, site.rooms.spots, site.rooms.written));
 
@@ -41,7 +59,7 @@ export class RoomFiles {
     const name = path.replace(/\.\w+$/u, '');
     let [folder, { shared }] = [this.base, this.plan];
     while (shared && !shared.own.includes(name)) {
-      folder = this.base.replace(/[^/]+\/indoor\/$/u, shared.from);
+      folder = folderOf(this.base, shared.from);
       shared = shared.shared;
     }
 

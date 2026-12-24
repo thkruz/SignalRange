@@ -35,6 +35,18 @@ describe('the files of a station with rooms', () => {
     expect(uniforms.bakedDay.value.toArray()).toEqual([3.43, 3.32, 3.29]);
   });
 
+  it('name the drawings and prints of the station it shares with too', async () => {
+    const plans: Record<string, object> = {
+      '/cctv/galway/indoor/rooms.json': { ...plan, models: ['room', 'rack'], prints: ['rack'] },
+      '/cctv/vermont/indoor/rooms.json': { models: ['rack', 'desk-mat'], prints: ['rack', 'shift-notebook'] },
+    };
+    vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(plans[url]), { headers: { 'content-type': 'application/json' } }));
+    const files = await RoomFiles.open(GALWAY);
+    expect(files.plan.models).toEqual(['room', 'rack', 'desk-mat']);
+    expect(files.plan.prints).toEqual(['rack', 'shift-notebook']);
+    expect(files.url('models/desk-mat.glb')).toBe('/cctv/vermont/indoor/models/desk-mat.glb');
+  });
+
   it('bring the view of the bake by day and by night', async () => {
     answer(JSON.stringify(plan));
     const uniforms = roomUniforms();

@@ -306,39 +306,40 @@ test('a developer adds, replaces, deletes and types places', async ({ page }) =>
 
   // A thing of the room: add, type its place and turn, lift it with Shift, replace, delete
   await goTo('bench');
-  const lamp = await addOne('desk-lamp');
+  // A solid thing: the middle of a lamp is empty, and a drag from there selects with a box
+  const box = await addOne('cardboard-box-closed');
   await page.keyboard.press('Escape');
-  await page.evaluate((p) => window.levelEditor?.lookAtPart(p), lamp);
-  await select(lamp);
+  await page.evaluate((p) => window.levelEditor?.lookAtPart(p), box);
+  await select(box);
   const type = async (name: string, value: number) => {
     await editor.locator(`input[name="${name}"]`).fill(String(value));
     await editor.locator(`input[name="${name}"]`).press('Tab');
   };
-  const was = (await item(lamp))?.at as number[];
+  const was = (await item(box))?.at as number[];
   const x = Math.round((was[0] + 0.1) * 1000) / 1000;
   await type('x', x);
-  await expect.poll(async () => (await item(lamp))?.at[0]).toBe(x);
+  await expect.poll(async () => (await item(box))?.at[0]).toBe(x);
   await type('y', 1);
-  await expect.poll(async () => (await item(lamp))?.at[1]).toBe(1);
+  await expect.poll(async () => (await item(box))?.at[1]).toBe(1);
   await type('z', Math.round((was[2] + 0.05) * 1000) / 1000);
   await type('turn', 90);
-  await expect.poll(async () => (await item(lamp))?.rot[1]).toBe(90);
-  await page.evaluate((p) => window.levelEditor?.lookAtPart(p), lamp);
-  const placed = (await item(lamp))?.at as number[];
-  const from = await at(page, 'screenOfPart', lamp);
+  await expect.poll(async () => (await item(box))?.rot[1]).toBe(90);
+  await page.evaluate((p) => window.levelEditor?.lookAtPart(p), box);
+  const placed = (await item(box))?.at as number[];
+  const from = await at(page, 'screenOfPart', box);
   await page.keyboard.down('Shift');
   await take(page, from, { x: from.x, y: from.y - 80 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await expect.poll(async () => (await item(lamp))?.at[1]).toBeGreaterThan(placed[1]);
-  expect((await item(lamp))?.at[0]).toBe(placed[0]);
-  expect((await item(lamp))?.at[2]).toBe(placed[2]);
+  await expect.poll(async () => (await item(box))?.at[1]).toBeGreaterThan(placed[1]);
+  expect((await item(box))?.at[0]).toBe(placed[0]);
+  expect((await item(box))?.at[2]).toBe(placed[2]);
   await shot('a3-lifted');
-  await select(lamp);
+  await select(box);
   const others = await parts();
   await editor.getByRole('combobox', { name: 'Replace with' }).selectOption('desk-phone');
-  await expect(status).toContainText(`Replaced ${lamp}`);
-  const phone = (await parts()).find((p) => !others.includes(p)) ?? lamp;
+  await expect(status).toContainText(`Replaced ${box}`);
+  const phone = (await parts()).find((p) => !others.includes(p)) ?? box;
   expect((await item(phone))?.model).toBe('desk-phone');
   await select(phone);
   await page.keyboard.press('Delete');

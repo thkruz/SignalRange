@@ -111,6 +111,22 @@ export class ACAmptBtn extends BaseControlButton {
     this.playSound();
   }
 
+  override get knobReadout(): string {
+    const { referenceLevel, minAmplitude, maxAmplitude, scaleDbPerDiv } = this.analyzerControl.specA.state;
+    switch (this.subMenuSelected) {
+      case 'ref':
+        return `Reference level ${referenceLevel.toFixed(1)} dBm`;
+      case 'min':
+        return `Lowest level ${minAmplitude.toFixed(1)} dBm`;
+      case 'max':
+        return `Highest level ${maxAmplitude.toFixed(1)} dBm`;
+      case 'dbperdiv':
+        return `Scale ${scaleDbPerDiv.toFixed(1)} dB per division`;
+      default:
+        return '';
+    }
+  }
+
   onMajorTickChange(value: number): void {
     this.applyTickAdjustment(1, value);
   }

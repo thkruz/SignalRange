@@ -73,6 +73,11 @@ export abstract class BaseControlButton {
     Logger.info(`Processing request with ${this.uniqueId} because major tick changed to ${value}.`);
   }
 
+  /** What the two knobs change while this button is selected, and its value; empty when they change nothing */
+  get knobReadout(): string {
+    return '';
+  }
+
   protected notifyStateChange_(): void {
     EventBus.getInstance().emit(Events.SPEC_A_CONFIG_CHANGED, this.analyzerControl.specA.state);
   }

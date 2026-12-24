@@ -106,3 +106,12 @@
 .rotary-knob--disabled .knob-body {
   cursor: not-allowed;
 }
+
+.rotary-knob:focus-visible {
+  outline: none;
+}
+
+.rotary-knob:focus-visible .knob-body {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}

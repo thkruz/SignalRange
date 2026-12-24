@@ -138,6 +138,49 @@ describe('AnalyzerControl', () => {
     });
   });
 
+  describe('Knobs by keyboard (#287)', () => {
+    const knob = (id = ''): HTMLElement => document.getElementById(`analyzer-control-selector-knob-test-uuid${id}`) as HTMLElement;
+    const press = (el: HTMLElement, key: string, shiftKey = false): boolean => el.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
+
+    beforeEach(() => {
+      EventBus.getInstance().emit(Events.DOM_READY);
+    });
+
+    it('says the setting it changes and its new value', () => {
+      expect(knob().getAttribute('aria-label')).toBe('Minor Tick');
+      expect(knob('-major').getAttribute('aria-label')).toBe('Major Tick');
+      expect(knob().getAttribute('aria-valuetext')).toBe('Center frequency 600 MHz');
+      press(knob(), 'ArrowUp');
+      expect(mockState.centerFrequency).toBe(601e6);
+      expect(knob().getAttribute('aria-valuetext')).toBe('Center frequency 601 MHz');
+      press(knob('-major'), 'ArrowDown');
+      expect(mockState.centerFrequency).toBe(591e6);
+    });
+
+    it.each([
+      ['span', '', 'No setting selected'],
+      ['span', 'set-span', 'Span 100 MHz'],
+      ['bw', 'setrbw', 'Resolution bandwidth 1000 kHz'],
+      ['ampt', 'ref', 'Reference level 0.0 dBm'],
+      ['mkr', '', 'No setting selected'],
+      ['trace', 'traceselect', 'Trace 1'],
+    ])('%s %s reads "%s"', (panel, menu, text) => {
+      analyzerControl.controlSelection = analyzerControl.panelElements[panel];
+      if (menu) (analyzerControl.controlSelection as unknown as { subMenuSelected: string }).subMenuSelected = menu;
+      knob().focus();
+      expect(knob().getAttribute('aria-valuetext')).toBe(text);
+    });
+
+    it('a fine step does not leave the player on a part of a trace', () => {
+      analyzerControl.controlSelection = analyzerControl.panelElements.trace;
+      (analyzerControl.controlSelection as unknown as { subMenuSelected: string }).subMenuSelected = 'traceselect';
+      press(knob(), 'ArrowUp', true);
+      expect(mockState.selectedTrace).toBe(1);
+      press(knob(), 'ArrowUp');
+      expect(mockState.selectedTrace).toBe(2);
+    });
+  });
+
   describe('DOM Structure', () => {
     it('should create number pad buttons', () => {
       const numButtons = parentElement.querySelectorAll('.num-button');

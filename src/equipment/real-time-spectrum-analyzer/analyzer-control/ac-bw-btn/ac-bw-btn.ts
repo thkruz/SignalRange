@@ -64,6 +64,12 @@ export class ACBWBtn extends BaseControlButton {
     this.playSound();
   }
 
+  override get knobReadout(): string {
+    const { rbw, span } = this.analyzerControl.specA.state;
+
+    return this.subMenuSelected === 'setrbw' ? `Resolution bandwidth ${(rbw ?? span) / 1e3} kHz` : '';
+  }
+
   onMajorTickChange(value: number): void {
     if (this.subMenuSelected !== 'setrbw') {
       return;

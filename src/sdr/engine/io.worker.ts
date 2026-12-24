@@ -25,6 +25,7 @@ import { clampSampleRate, clampTuning, nearestTunerGainDb, type RadioKind, radio
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from './sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeClip, type ProgrammeTracks } from './sim/sim-programme';
 import { type BuilderWorkerLike, ProgrammeBuilderClient } from './sim/sim-programme-builder';
+import { SIM_HACKRF_LABEL, SimulatedHackrfSource } from './sim/simulated-hackrf';
 import { SIM_RADIO_LABEL, SimulatedRtlsdrSource } from './sim/simulated-rtlsdr';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
@@ -298,6 +299,11 @@ function noteDriverEvents(source: HackrfWebusbSource | RtlsdrWebusbSource | Simu
 }
 
 async function startHackrf(c: EngineConfig): Promise<void> {
+  if (c.simulated) {
+    await startSimulatedRadio(c, c.simulated);
+
+    return;
+  }
   const device = await findRadio('hackrf');
   if (!device) {
     throw new Error(usb() ? 'No HackRF is available to this page. Connect it and allow it in the browser.' : 'This browser cannot reach USB radios from a worker.');
@@ -348,7 +354,7 @@ function biasTeeFields(hardware: unknown): Partial<SourceInfo> {
   return biasTeeStatusOf(hardware) ?? {};
 }
 
-async function startSimulatedRtlsdr(c: EngineConfig, { seed, scene }: NonNullable<EngineConfig['simulated']>): Promise<void> {
+async function startSimulatedRadio(c: EngineConfig, { seed, scene, ppm }: NonNullable<EngineConfig['simulated']>): Promise<void> {
   if (!simClip) {
     throw new Error('The simulated radio has no programme audio yet.');
   }
@@ -357,10 +363,10 @@ async function startSimulatedRtlsdr(c: EngineConfig, { seed, scene }: NonNullabl
     simBuilder?.dispose();
     simBuilder = makeSimBuilder(simTracks, simClip);
   }
-  const source = new SimulatedRtlsdrSource({
+  const options = {
     centerFrequencyHz: c.centerFrequencyHz,
     sampleRateHz: c.sampleRateHz,
-    tunerGainDb: c.tunerGainDb ?? 'auto',
+    ppmCorrection: ppm ?? 0,
     transferBytes: c.transferBytes,
     seed,
     scene: scene?.stations ?? SANDBOX_SCENE,
@@ -371,7 +377,11 @@ async function startSimulatedRtlsdr(c: EngineConfig, { seed, scene }: NonNullabl
     sessionStart: Math.floor(Date.now() / 1000),
     onStall: (skipped) =>
       ledger.atNextBlock('source-stall', { lostSamples: skipped, lostSamplesKind: 'exact', detail: `The simulated radio fell behind its clock and skipped ${skipped} samples.` }),
-  });
+  };
+  const source =
+    c.source === 'hackrf'
+      ? new SimulatedHackrfSource({ ...options, lnaDb: c.lnaGainDb, vgaDb: c.vgaGainDb })
+      : new SimulatedRtlsdrSource({ ...options, tunerGainDb: c.tunerGainDb ?? 'auto' });
   hackrf = source;
   if (simTerms) {
     source.scene.setStationTerms(simTerms);
@@ -383,7 +393,7 @@ async function startSimulatedRtlsdr(c: EngineConfig, { seed, scene }: NonNullabl
     whenReady: async () => {},
     fail: (e: DspError) => void fail(e.message),
     push: (f: IqFrame) => {
-      const view = f.data as Uint8Array;
+      const view = f.data as Uint8Array | Int8Array;
       noteDriverEvents(source, f);
       const ok = sendBlock(view.buffer as ArrayBuffer, view.byteOffset, f.count * 2, f.startSample);
 
@@ -392,13 +402,18 @@ async function startSimulatedRtlsdr(c: EngineConfig, { seed, scene }: NonNullabl
   });
   post({
     type: 'started',
-    info: { label: SIM_RADIO_LABEL, ...biasTeeFields(source.info.hardware), sampleRateHz: c.sampleRateHz, centerFrequencyHz: c.centerFrequencyHz },
+    info: {
+      label: c.source === 'hackrf' ? SIM_HACKRF_LABEL : SIM_RADIO_LABEL,
+      ...biasTeeFields(source.info.hardware),
+      sampleRateHz: c.sampleRateHz,
+      centerFrequencyHz: c.centerFrequencyHz,
+    },
   });
 }
 
 async function startRtlsdr(c: EngineConfig): Promise<void> {
   if (c.simulated) {
-    await startSimulatedRtlsdr(c, c.simulated);
+    await startSimulatedRadio(c, c.simulated);
 
     return;
   }
@@ -620,13 +635,18 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
         const g = snapGains({ lnaDb: m.lnaGainDb, vgaDb: m.vgaGainDb }, { lnaDb: config.lnaGainDb, vgaDb: config.vgaGainDb });
         config.lnaGainDb = g.lnaDb;
         config.vgaGainDb = g.vgaDb;
-        if (hackrf instanceof HackrfWebusbSource) {
+        if (hackrf instanceof HackrfWebusbSource || hackrf instanceof SimulatedHackrfSource) {
           await hackrf.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
         }
       } else if (m.type === 'station-terms') {
         simTerms = m.terms;
         if (hackrf instanceof SimulatedRtlsdrSource) {
           hackrf.scene.setStationTerms(m.terms);
+        }
+      } else if (m.type === 'sim-ppm') {
+        if (config?.simulated) config.simulated = { ...config.simulated, ppm: m.ppm };
+        if (hackrf instanceof SimulatedRtlsdrSource) {
+          hackrf.setPpmCorrection(m.ppm);
         }
       } else if (m.type === 'tuner-gain' && running && config) {
         config.tunerGainDb = m.tunerGainDb;

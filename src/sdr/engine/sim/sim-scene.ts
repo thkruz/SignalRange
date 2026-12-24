@@ -56,7 +56,11 @@ export const SCENE_FULL_SCALE_DBM = 0;
 const RENDER_MARGIN_HZ = 150_000;
 const PILOT_HZ = 19_000;
 
-export type VirtualKind = 'wfm-stereo' | 'wfm-mono' | 'nfm';
+/** `carrier` is an unmodulated reference at exactly its stated frequency (for reading a receiver's ppm error) */
+export type VirtualKind = 'wfm-stereo' | 'wfm-mono' | 'nfm' | 'carrier';
+
+/** Narrow signals: no multipath, no broadcast programme */
+const isNarrow = (kind: VirtualKind): boolean => kind === 'nfm' || kind === 'carrier';
 
 export interface StationBearing {
   azDeg: number;
@@ -489,10 +493,10 @@ export class SceneRenderer {
       tx,
       tells: tellsFor(seed_, i),
       sessionS: session === 0 ? 0 : unit(seed_, i + 1000, session) * SESSION_SPAN_S,
-      channel: this.multipath_ && tx.kind !== 'nfm' ? new MultipathChannel(raysFor(seed_, i), 2_048_000) : null,
+      channel: this.multipath_ && !isNarrow(tx.kind) ? new MultipathChannel(raysFor(seed_, i), 2_048_000) : null,
       rdsLoop: tx.rds ? buildRdsLoop(tx.rds.station, tx.rds.injection) : null,
-      hiss: tx.kind === 'nfm' ? null : cachedHiss(seed_, i),
-      multiplex: tx.kind === 'nfm' ? null : cachedMultiplex(seed_, i),
+      hiss: isNarrow(tx.kind) ? null : cachedHiss(seed_, i),
+      multiplex: isNarrow(tx.kind) ? null : cachedMultiplex(seed_, i),
       sidebands: new Map(),
       phase: 0,
       live: false,
@@ -711,7 +715,7 @@ export class SceneRenderer {
       { f: 0, p: 0, c: 0 },
     ];
     for (const st of this.stations_) {
-      const g = groups[st.tx.kind === 'nfm' ? 1 : 0] as { f: number; p: number; c: number };
+      const g = groups[isNarrow(st.tx.kind) ? 1 : 0] as { f: number; p: number; c: number };
       g.f += Math.log(st.tx.frequencyHz);
       g.p += 10 ** (st.targetDb / 10);
       g.c++;
@@ -1148,7 +1152,7 @@ export class SceneRenderer {
     for (let s = 0; s < this.stations_.length; s++) {
       const st = this.stations_[s] as StationState;
       const { tx, tells } = st;
-      const carrierHz = tx.frequencyHz + tells.carrierOffsetHz;
+      const carrierHz = tx.frequencyHz + (tx.kind === 'carrier' ? 0 : tells.carrierOffsetHz);
       const fo = carrierHz - centreHz;
       if (Math.abs(fo) > rateHz / 2 + RENDER_MARGIN_HZ) {
         st.live = false;
@@ -1261,6 +1265,19 @@ export class SceneRenderer {
     const foCycles = fo / rateHz;
     const devCycles = tx.deviationHz / rateHz;
     let phase = st.phase;
+    if (tx.kind === 'carrier') {
+      for (let j = 0; j < n; j++) {
+        phase += foCycles;
+        phase -= Math.floor(phase);
+        const k = (phase * LUT_SIZE) | 0;
+        const a = a0 + da * j;
+        out[2 * j] = (out[2 * j] as number) + a * (COS[k] as number);
+        out[2 * j + 1] = (out[2 * j + 1] as number) + a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
+      }
+      st.phase = phase;
+
+      return;
+    }
     if (tx.kind === 'nfm') {
       const track = this.tracks_.nfm;
       const step = (this.tracks_.nfmRateHz / rateHz) * clock;

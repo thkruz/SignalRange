@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
+import { captureCheckpoint, checkpointName } from '../utils/checkpoints';
 import { waitUntilHpaReady } from '../utils/hpa-warmup';
+import { pressControl, readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
@@ -38,6 +40,7 @@ type ObjectiveType =
   | 'configure-lnb'
   | 'configure-buc-gain'
   | 'toggle-switch'
+  | 'take-control-and-toggle'
   | 'select-satellite'
   | 'execute-handover'
   | 'ops-log';
@@ -202,7 +205,7 @@ const SCENARIO_12_OBJECTIVES: Scenario12Objective[] = [
   {
     id: 'power-up-hpa',
     title: 'Power Up HPA',
-    type: 'toggle-switch',
+    type: 'take-control-and-toggle',
     switchId: 'hpa-power',
     switchState: true,
   },
@@ -562,6 +565,22 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'configure-buc-gain':
       await configureBucGain(page, objective.bucGain!);
       break;
+
+    case 'take-control-and-toggle': {
+      // station-acts-s12.spec.ts starts from the game saved here
+      if (process.env.SR_CAPTURE) await captureCheckpoint(page, checkpointName('nats-scenario12', objective.id));
+      // Refused at the console: the amplifier was left in Local
+      const power = page.locator(`#${objective.switchId}`);
+      await power.click();
+      await expect(page.getByText('Refused: HPA is in Local. Amplifier control is on the redundancy controller in Rack 1').filter({ visible: true }).first()).toBeVisible();
+      await expect(power).not.toBeChecked();
+      await standUp(page);
+      await readUnit(page, 'Redundancy controller');
+      await pressControl(page, 'Remote');
+      await sitDown(page);
+      await toggleSwitch(page, objective.switchId!, objective.switchState!);
+      break;
+    }
 
     case 'toggle-switch':
       await toggleSwitch(page, objective.switchId!, objective.switchState!);

@@ -51,8 +51,18 @@ export function liveStates({ antennas, rfFrontEnds, transmitters, receivers }: E
   const [onAir] = rfFrontEnds;
   if (onAir) {
     const { isLocal, isTripped } = onAir.hpaModule;
-    // One front end is simulated, so nothing is known about unit 2
-    states['redundancy-controller'] = { isRemote: !isLocal, faults: isTripped ? ['Summary', 'Unit 1'] : [], isSecondUnitKnown: false };
+    // One front end is simulated and no LNB switch, so nothing is known about unit 2, the LNBs or automatic changeover
+    states['redundancy-controller'] = {
+      isRemote: !isLocal,
+      faults: isTripped ? ['Summary', 'Unit 1'] : [],
+      isSecondUnitKnown: false,
+      isLnbKnown: false,
+      isModeKnown: false,
+    };
+    if (rfFrontEnds.length === 1) {
+      states['hpa.B'] = { isKnown: false };
+      states['hpa-power.B'] = { isPowered: false };
+    }
   }
   // Each amplifier blows out of the building, so the air intake is open while one of those the game knows has power
   if (rfFrontEnds.length > 0) states.room = { isAirMoving: rfFrontEnds.slice(0, 2).some((f) => f.state.hpa.isPowered) };

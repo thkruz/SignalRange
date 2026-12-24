@@ -15,7 +15,7 @@ import { COAX_TYPES, type CoaxTypeId, ftFromM } from '../rf/feedline';
 import { canonicalConnectionId, orderedEnds } from './connection-id';
 import { type ActionResult, type BuiltDevice, done, refuse, type StationCore } from './station-core';
 import { connectionAt, createDeviceRuntime, portsFor } from './station-devices';
-import type { PortRef } from './station-physical';
+import { type PortRef, receiverRefusal } from './station-physical';
 
 export const NOT_ALLOWED_TEXT = 'This bench has fixed wiring. Nothing can be added or changed.';
 const KEYED_TEXT = 'Release the PTT before changing the RF wiring.';
@@ -333,6 +333,8 @@ export function buildCable(core: StationCore, a: PortRef, b: PortRef, coax?: Cab
   if (isRefusal(ea)) return ea;
   const eb = endPort(core, b);
   if (isRefusal(eb)) return eb;
+  const unsafe = receiverRefusal(core, a, b, ea.port, eb.port);
+  if (unsafe) return unsafe;
   const def = buildDefaults(build);
   const type = coax?.type ?? def.coaxType;
   const lengthM = coax?.lengthM ?? def.lengthM;

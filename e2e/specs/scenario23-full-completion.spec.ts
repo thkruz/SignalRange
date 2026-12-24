@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
+import { readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { answerQuizByText, dismissDialogIfPresent, finishReading, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /**
@@ -15,7 +16,7 @@ import { answerQuizByText, dismissDialogIfPresent, finishReading, waitForQuizToA
  * Spec also asserts the ACU-fault UI gating: program-track button disabled,
  * MANUAL button still usable.
  */
-type ObjectiveType = 'quiz' | 'select-station' | 'click-tab' | 'set-manual-mode' | 'configure-speca' | 'verify-acu-gating' | 'ops-log' | 'auto';
+type ObjectiveType = 'quiz' | 'select-station' | 'click-tab' | 'set-manual-mode' | 'configure-speca' | 'verify-acu-gating' | 'ops-log' | 'read-acu' | 'auto';
 
 interface Scenario23Objective {
   id: string;
@@ -138,6 +139,12 @@ const SCENARIO_23_OBJECTIVES: Scenario23Objective[] = [
     correctAnswer: "TIDEMARK-1 is a well-behaved GEO bird that barely moves, so a fixed point holds - NOT on AURORA-7's inclined figure-8",
   },
   {
+    id: 'read-the-acu-panel',
+    title: 'Read the ACU Front Panel',
+    type: 'read-acu',
+    correctAnswer: 'It is powered, it says AUTOMATION FAULT and MANUAL, and its position matches ACU Control',
+  },
+  {
     id: 'it-coordination-quiz',
     title: 'Coordinate the Repair',
     type: 'quiz',
@@ -245,6 +252,15 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'ops-log':
       await typeOpsLogEntry(page, objective.logText!);
       break;
+
+    case 'read-acu': {
+      await standUp(page);
+      const readout = await readUnit(page, 'Antenna control unit', { until: () => waitForQuizToAppear(page) });
+      await expect(readout).toContainText('AUTOMATION FAULT');
+      await answerQuizByText(page, objective.correctAnswer!);
+      await sitDown(page);
+      break;
+    }
 
     case 'auto':
       await page.waitForTimeout((objective.autoWaitSeconds ?? 5) * 1000);

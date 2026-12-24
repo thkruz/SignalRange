@@ -3,14 +3,15 @@ import catalogFile from '../catalog/parts-catalog.json';
 import type { PartsCatalog, SiteLayout } from '../layout/site-layout';
 import layoutFile from '../layout/vt-01.json';
 import choices from '../layout/vt-01-cables.json';
+import { isMet } from './blocker';
 import { createFlagText } from './cable-flags';
 import { CableMeshes } from './cable-meshes';
 import { type CableName, cableName } from './cable-names';
 import { placementOf } from './placement';
 import { type CableChoices, type CablePlan, CableRouter } from './route-cables';
 
-/** Every triangle of the room is looked at, so only the solid ones, and only after a click */
-const isInTheWay = (o: Object3D): boolean => o instanceof Mesh && o.visible && [o.material as Material | Material[]].flat().every((m) => !m.transparent);
+/** Only solid things hide a cable */
+const isInTheWay = (o: Object3D): o is Mesh => o instanceof Mesh && o.visible && [o.material as Material | Material[]].flat().every((m) => !m.transparent);
 
 /** The cables of the Vermont station, drawn from its layout */
 export class StationCables {
@@ -41,14 +42,14 @@ export class StationCables {
   private isHidden_(ray: Raycaster, room: Object3D, distance: number): boolean {
     const { far } = ray;
     ray.far = distance - 0.004;
-    const solid: Object3D[] = [];
+    const solid: Mesh[] = [];
     const look = (o: Object3D): void => {
       if (o === this.meshes.group || !o.visible) return;
       if (isInTheWay(o)) solid.push(o);
       for (const c of o.children) look(c);
     };
     look(room);
-    const isHidden = solid.some((o) => ray.intersectObject(o, false).length > 0);
+    const isHidden = solid.some((o) => isMet(ray, o));
     ray.far = far;
 
     return isHidden;

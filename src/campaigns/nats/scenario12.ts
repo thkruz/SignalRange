@@ -130,6 +130,8 @@ export const scenario12Data: ScenarioData = {
               outputPower: 0 as dBm,
               backOff: 10,
             },
+            // The crew left the amplifier under Local control at the rack
+            isHpaLocal: true,
           }),
         ],
         // Analyzer parked off the beacon (the crew used it during the window),
@@ -634,10 +636,11 @@ export const scenario12Data: ScenarioData = {
       id: 'power-up-hpa',
       nice: ['T1567', 'S0421'],
       title: 'Power Up HPA',
-      description: 'Power on the HPA. Its output stays disabled until you toggle enable. A cold amplifier warms up for 5 minutes; carry on with the next steps meanwhile.',
+      description:
+        'Power on the HPA. Its output stays disabled until you toggle enable. If the panel refuses, read the reason: it tells you where to go. A cold amplifier warms up for 5 minutes; carry on with the next steps meanwhile.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['correct-buc-gain'],
-      timeLimitSeconds: 2 * 60,
+      timeLimitSeconds: 4 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {
@@ -645,6 +648,13 @@ export const scenario12Data: ScenarioData = {
           hidden: true,
           description: 'TX Chain Open',
           params: { tab: 'tx-chain' },
+          mustMaintain: true,
+        },
+        {
+          type: 'hpa-control-set',
+          description: 'Console Has Control of the HPA',
+          hint: 'HPA is in Local. Amplifier control is on the redundancy controller in Rack 1.',
+          params: { control: 'remote' },
           mustMaintain: true,
         },
         {

@@ -212,8 +212,9 @@ describe('what the equipment shows', () => {
     // The amplifier of this station has no power, so the air intake shuts
     expect(states.room).toEqual({ isAirMoving: false });
     expect(states['tx-modem.2']).toMatchObject({ isPowered: true });
-    expect(states['hpa.B']).toBeUndefined();
-    expect(states['redundancy-controller']).toEqual({ isRemote: true, faults: [], isSecondUnitKnown: false });
+    expect(states['hpa.B']).toEqual({ isKnown: false });
+    expect(states['hpa-power.B']).toEqual({ isPowered: false });
+    expect(states['redundancy-controller']).toEqual({ isRemote: true, faults: [], isSecondUnitKnown: false, isLnbKnown: false, isModeKnown: false });
     expect(states['rx-modem.A']).toEqual({
       isPowered: true,
       receivers: [

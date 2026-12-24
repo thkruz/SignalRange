@@ -2,6 +2,7 @@ import { BrowserContext, test as base, expect, Page } from '@playwright/test';
 import { CampaignSelectionPage } from '../pages/campaign-selection.page';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { ScenarioSelectionPage } from '../pages/scenario-selection.page';
+import { readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { answerQuizByText, dismissDialogIfPresent, finishReading, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /**
@@ -20,6 +21,7 @@ interface Scenario1Objective {
   type: ObjectiveType;
   correctAnswer?: string; // For quiz type
   tabId?: string; // For click-tab type
+  clockAnswer?: string; // Second question, asked after GPSDO A was read on foot
 }
 
 const SCENARIO_1_OBJECTIVES: Scenario1Objective[] = [
@@ -48,6 +50,7 @@ const SCENARIO_1_OBJECTIVES: Scenario1Objective[] = [
     title: 'GPSDO Status Check',
     type: 'quiz',
     correctAnswer: 'Locked (green) - stable frequency reference',
+    clockAnswer: 'The same time as the command bar, running in step with it',
   },
   // Phase 4: Receive Chain
   {
@@ -161,6 +164,13 @@ async function completeObjective(page: Page, missionControlPage: MissionControlP
     case 'quiz':
       await waitForQuizToAppear(page);
       await answerQuizByText(page, objective.correctAnswer!);
+      if (objective.clockAnswer) {
+        await standUp(page, 'keyboard');
+        const readout = await readUnit(page, 'GPS reference A', { by: 'keyboard', until: () => waitForQuizToAppear(page) });
+        await expect(readout).toContainText(/Clock \d\d:\d\d:\d\d/u);
+        await answerQuizByText(page, objective.clockAnswer);
+        await sitDown(page, 'keyboard');
+      }
       break;
 
     case 'select-station':

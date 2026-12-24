@@ -9,7 +9,7 @@ import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { stationTagForRfModule } from '@app/ops-log/station-tag';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
 import { dbmToWatts } from '@rftk';
-import { HpaProtectionPanel } from './hpa-protection-panel';
+import { HPA_LOCAL_REFUSAL, HpaProtectionPanel } from './hpa-protection-panel';
 import { HpaWarmupPanel } from './hpa-warmup-panel';
 
 /** True while the HPA is putting RF out: powered, enabled and driven */
@@ -182,8 +182,9 @@ export class HPAAdapter {
 
   /** True when the rack has control: says so on the panel and in the log, and puts the switches back */
   private refuseInLocal_(command: string): boolean {
-    const reason = this.hpaModule.getControlBlockReason();
-    if (!reason) return false;
+    // The only thing that takes control away is Local
+    if (!this.hpaModule.getControlBlockReason()) return false;
+    const reason = HPA_LOCAL_REFUSAL;
 
     EventAutoLogger.getInstance().logAction(`HPA ${command} refused: ${reason}`, 'RF FE', stationTagForRfModule(this.hpaModule));
     this.showNote_('hpaEnableStatus', null);

@@ -42,6 +42,21 @@ describe('StationRoom', () => {
     expect(computer.inert).toBeFalsy();
   });
 
+  it('is not standing, and takes no keys, while the loading screen holds the keyboard', async () => {
+    room.hold();
+    await room.standUp(true);
+    expect(room.el.dataset.seat).toBe('arriving');
+    expect(room.el.inert).toBe(true);
+    press('ArrowRight');
+    expect(room.el.dataset.spot).toBe('operations');
+    room.release();
+    expect(room.el.dataset.seat).toBe('standing');
+    expect(room.el.inert).toBe(false);
+    expect(document.activeElement).toBe(room.el);
+    press('ArrowRight');
+    expect(room.el.dataset.spot).toBe('window');
+  });
+
   it('covers the computer, and gives it back as it was', async () => {
     await expect(room.standUp(true)).resolves.toBe(true);
     expect(room.seat).toBe('standing');
@@ -76,6 +91,40 @@ describe('StationRoom', () => {
     expect(name.hidden).toBe(true);
   });
 
+  it('reads a cable chosen with the keyboard, in the same words as a click', async () => {
+    const cable = { name: 'Power cord', from: 'Power strip B, Outlet 1', to: 'Spectrum analyzer, AC power inlet' };
+    const showCable = vi.fn();
+    const leaveCable = vi.fn();
+    picture.enter.mockResolvedValue({ walk: new Walk(), cableList: () => [{ id: 'c1', ...cable }], showCable, leaveCable });
+    await room.standUp(true);
+    const list = room.el.querySelector<HTMLSelectElement>('.station-room-cables select')!;
+    expect([...list.options].map((o) => o.text)).toEqual(['None', 'Power cord: Power strip B, Outlet 1 to Spectrum analyzer, AC power inlet']);
+    list.value = 'c1';
+    list.dispatchEvent(new Event('change'));
+    expect(showCable).toHaveBeenCalledWith('c1');
+    const name = room.el.querySelector<HTMLElement>('.station-room-cable')!;
+    expect([...name.children].map((e) => e.textContent)).toEqual([cable.name, cable.from, cable.to]);
+    expect(room.el.querySelector('.station-room-note')?.textContent).toBe('Power cord from Power strip B, Outlet 1 to Spectrum analyzer, AC power inlet');
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(room.el.dataset.spot).toBe('operations');
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(name.hidden).toBe(true);
+    expect(list.value).toBe('');
+    expect(leaveCable).toHaveBeenCalled();
+  });
+
+  it('gives a way on when the arrow keys stop at the workstation', async () => {
+    await room.standUp(true);
+    press('ArrowRight');
+    press('ArrowRight');
+    expect(room.el.dataset.spot).toBe('workstation');
+    expect(document.activeElement?.textContent).toBe('Sit down at the computer');
+    expect(room.el.querySelector('.station-room-said')?.textContent).toBe('At the workstation. Press Enter to sit down, or Escape to go back.');
+    press('Escape');
+    expect(room.el.dataset.spot).toBe('operations');
+    expect(document.activeElement).toBe(room.el);
+  });
+
   it('stays at the computer when the room cannot be drawn, and can try again', async () => {
     scene.create.mockRejectedValueOnce(new Error('no hardware 3D'));
     await expect(room.standUp(true)).resolves.toBe(false);
@@ -89,6 +138,45 @@ describe('StationRoom', () => {
     room.el.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost'));
     expect(room.seat).toBe('seated');
     expect(computer.inert).toBe(false);
+  });
+
+  describe('when the graphics are lost while the rooms load, and the player stands up again', () => {
+    const rooms = () => ({ walk: new Walk() });
+    let first: PromiseWithResolvers<ReturnType<typeof rooms>>;
+    let older: Promise<boolean>;
+    const loseFirst = async (): Promise<void> => {
+      first = Promise.withResolvers();
+      picture.enter.mockReturnValueOnce(first.promise);
+      older = room.standUp(true);
+      await vi.waitFor(() => expect(picture.enter).toHaveBeenCalledTimes(1));
+      room.el.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost'));
+      expect(room.seat).toBe('seated');
+      picture.dispose.mockClear();
+    };
+
+    it('keeps the newer room when the older load fails late', async () => {
+      await loseFirst();
+      await expect(room.standUp(true)).resolves.toBe(true);
+      const canvas = room.el.querySelector('canvas');
+      first.reject(new Error('disposed'));
+      await expect(older).resolves.toBe(false);
+      expect(room.seat).toBe('standing');
+      expect(picture.dispose).not.toHaveBeenCalled();
+      expect(room.el.querySelector('canvas')).toBe(canvas);
+    });
+
+    it('waits for the newer load when the older one succeeds late', async () => {
+      await loseFirst();
+      const second = Promise.withResolvers<ReturnType<typeof rooms>>();
+      picture.enter.mockReturnValueOnce(second.promise);
+      const newer = room.standUp(true);
+      await vi.waitFor(() => expect(picture.enter).toHaveBeenCalledTimes(2));
+      first.resolve(rooms());
+      await expect(older).resolves.toBe(false);
+      expect(room.seat).toBe('opening');
+      second.resolve(rooms());
+      await expect(newer).resolves.toBe(true);
+    });
   });
 
   it('tells at which unit the player stands, until they walk on, sit down or close the room', async () => {
@@ -129,6 +217,11 @@ describe('StationRoom', () => {
     button('[data-control="hpa-local"]').click();
     expect(controls.press).toHaveBeenCalledWith('hpa-local');
     expect(room.el.querySelector('.station-room-said')?.textContent).toBe('Leave this as it is.');
+    const back = button('.station-room-back');
+    expect(back.hidden).toBe(false);
+    back.click();
+    expect(room.el.dataset.spot).toBe('racks');
+    expect(back.hidden).toBe(true);
   });
 
   it('is still there in words when a mission needs it and there is no picture', async () => {

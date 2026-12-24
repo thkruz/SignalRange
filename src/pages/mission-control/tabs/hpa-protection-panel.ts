@@ -1,5 +1,8 @@
 import type { HPAModuleCore } from '@app/equipment/rf-front-end/hpa-module/hpa-module-core';
 
+/** What the panel says of a command in Local: where control is, and nothing about what to do with it */
+export const HPA_LOCAL_REFUSAL = 'HPA is in Local. Amplifier control is on the redundancy controller in Rack 1';
+
 /**
  * Station limit and high power trip on the HPA card. The reset sits under a cover that has to be lifted first, and that
  * drops again after a reset. Hidden at stations without the protection, and absent in older layouts.
@@ -61,7 +64,7 @@ export class HpaProtectionPanel {
     if (!this.isCoverLifted_) return;
 
     const reason = this.hpa_.handleTripReset();
-    this.refusal_ = reason ? `Reset refused: ${reason}` : null;
+    this.refusal_ = reason ? `Reset refused: ${this.hpa_.isLocal ? HPA_LOCAL_REFUSAL : reason}` : null;
     this.sync();
     this.onReset_();
   }

@@ -33,6 +33,30 @@ export const SDR_PROFILE: HamCapabilityProfile = {
   features: { waterfall: true, directSampling: true },
 };
 
+/** A HackRF One stand-in. Receive only here: no transmit range, no antenna power. */
+export const WIDEBAND_SDR_PROFILE: HamCapabilityProfile = {
+  id: 'wideband-sdr',
+  label: 'Kruczek Labs wideband SDR receiver',
+  referenceFamily: 'HackRF One class',
+  kind: 'sdr',
+  rxRangesMHz: [[1, 6000]],
+  rxModes: ['FM', 'AM', 'USB', 'LSB', 'CW', 'PKT', 'FT8'],
+  txRangesMHz: [],
+  txModes: [],
+  txPowerStepsW: [],
+  duplex: 'none',
+  ports: [
+    rf('ant', 'Antenna input', 'SMA', 'jack'),
+    { id: 'usb', label: 'USB socket', family: 'USB-MICRO-B', gender: 'jack', role: 'usb-device' },
+    { id: 'clk-in', label: 'Clock in (capped)', family: 'SMA', gender: 'jack', role: 'clock', covered: true },
+    { id: 'clk-out', label: 'Clock out (capped)', family: 'SMA', gender: 'jack', role: 'clock', covered: true },
+  ],
+  power: { source: 'usb-bus', nominalV: 5, rxW: 2.5 },
+  features: { waterfall: true },
+  receiverModel: 'hackrf',
+  maxInputDbm: -5,
+};
+
 export const HANDHELD_PROFILE: HamCapabilityProfile = {
   id: 'dual-band-ht',
   label: 'Dual-band FM handheld',
@@ -136,6 +160,7 @@ export const HF_RIG_PROFILE: HamCapabilityProfile = {
 
 export const HAM_PROFILES: Readonly<Record<string, HamCapabilityProfile>> = {
   [SDR_PROFILE.id]: SDR_PROFILE,
+  [WIDEBAND_SDR_PROFILE.id]: WIDEBAND_SDR_PROFILE,
   [HANDHELD_PROFILE.id]: HANDHELD_PROFILE,
   [MOBILE_PROFILE.id]: MOBILE_PROFILE,
   [DMR_HANDHELD_PROFILE.id]: DMR_HANDHELD_PROFILE,

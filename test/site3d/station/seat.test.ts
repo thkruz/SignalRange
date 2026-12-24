@@ -2,7 +2,7 @@ import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
 import { Walk } from '@app/cctv/indoor/walk';
 import { nextSeat } from '@app/site3d/station/seat';
 import { startsSeated } from '@app/site3d/station/start-seat';
-import { tagsFrom } from '@app/site3d/station/tags';
+import { CLOSE_SPOTS, tagsFrom } from '@app/site3d/station/tags';
 import { describe, expect, it } from 'vitest';
 
 describe('getting up and sitting down', () => {
@@ -41,7 +41,8 @@ describe('where a mission begins', () => {
 
 describe('the clickable places', () => {
   it('lead out of every spot, never to where the player stands', () => {
-    for (const spot of SPOTS) {
+    // In front of a unit the way back is a button beside the picture
+    for (const spot of SPOTS.filter(({ id }) => !CLOSE_SPOTS.includes(id))) {
       // A unit's own buttons lead nowhere
       const to = tagsFrom(spot)
         .filter((tag) => !tag.control)

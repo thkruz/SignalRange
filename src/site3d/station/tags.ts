@@ -60,9 +60,8 @@ const isRear = (id: string): boolean => id.endsWith('-rear');
 
 /** What can be clicked from a spot: the other spots of the room, the computer, and the door */
 export function tagsFrom(here: Pick<Spot, 'id' | 'room'>): Tag[] {
-  // In front of a unit there is only the unit
-  const close = SPOTS.find(({ id }) => id === here.id && CLOSE_SPOTS.includes(id));
-  if (close) return [...(BUTTONS[here.id] ?? []), { to: 'racks', text: 'Step back', at: [1.44, close.look[1] - 0.09, FACE_Z] }];
+  // In front of a unit there is only the unit: the way back is a button beside it
+  if (CLOSE_SPOTS.includes(here.id)) return [...(BUTTONS[here.id] ?? [])];
   // The bench is behind the racks from the room's own spot, so its tag would hang on rack 1's
   const near = SPOTS.filter(
     ({ id, room }) =>

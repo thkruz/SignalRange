@@ -6,6 +6,13 @@
  */
 
 export interface EngineReading {
+  /** Which receiver model is running */
+  radio?: 'rtlsdr' | 'hackrf';
+  /** Wideband receiver only: LNA gain in use, dB (gainDb is then null) */
+  lnaDb?: number;
+  /** Wideband receiver only: VGA gain in use, dB */
+  vgaDb?: number;
+  sampleRateHz?: number;
   /** Tuned frequency, Hz */
   tunedHz: number;
   /** Tuner gain in use, dB; null while the tuner sets its own */

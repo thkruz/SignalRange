@@ -1,9 +1,10 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { rangeWatchCampaignData } from '@app/campaigns/constellation-sandbox/campaign-data';
-import { watchFrontlineGate } from '@app/campaigns/frontline/frontline-gate';
+import { isLocalDevServer, watchFrontlineGate } from '@app/campaigns/frontline/frontline-gate';
 import { ccsCampaignData, geolocationCampaignData, hamSdrCampaignData, natsCampaignData } from '@app/campaigns/nats/campaign-data';
 import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
 import { registerPerfHarness } from '@app/campaigns/perf/perf-constellation';
+import { DevMenuService } from '@app/dev-menu/dev-menu-service';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { CampaignSelectionPage } from '@app/pages/campaign-selection';
@@ -121,6 +122,8 @@ export class Router {
       this.addGalleryRoute_();
     }
 
+    this.addLevelEditorRoute_();
+
     // Listen for popstate (back/forward buttons)
     globalThis.addEventListener('popstate', () => this.handleRoute());
 
@@ -181,6 +184,39 @@ export class Router {
         });
       },
       hide: () => page?.hideGallery(),
+    });
+  }
+
+  /**
+   * `/level-editor/<site>` (src/site3d/editor), for developers and admins. The editor is a chunk of
+   * its own that is asked for only after the check, so a player downloads none of it.
+   */
+  private addLevelEditorRoute_(): void {
+    let editor: typeof import('@app/site3d/editor/entry') | null = null;
+    let site: string | null = null;
+    const dev = DevMenuService.getInstance();
+    const open = (): void => {
+      if (site === null || !(dev.isDev() || isLocalDevServer())) return;
+      const wanted = site;
+      void import('@app/site3d/editor/entry').then((mod) => {
+        editor = mod;
+        if (site === wanted) mod.showEditor(wanted);
+      });
+    };
+    // Who is signed in is known only after the first route has run
+    dev.onChange(() => {
+      if (!window.levelEditor) open();
+    });
+    this.addRoute({
+      pattern: /^\/level-editor(?:\/(?<site>[a-z0-9-]+))?\/?$/u,
+      show: (params) => {
+        site = params.site ?? 'vt-01';
+        open();
+      },
+      hide: () => {
+        site = null;
+        editor?.hideEditor();
+      },
     });
   }
 

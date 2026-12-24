@@ -105,6 +105,10 @@ export class DevMenuBox extends DraggableBox {
           </div>
         </div>
         <div class="dev-menu__section">
+          <h3 class="dev-menu__heading">Stations</h3>
+          <button id="dev-level-editor" type="button" class="btn btn-secondary w-100">Level editor</button>
+        </div>
+        <div class="dev-menu__section">
           <h3 class="dev-menu__heading">Objectives</h3>
           <div class="dev-menu__actions">
           <button id="dev-complete-objective" class="btn btn-primary w-100">
@@ -234,6 +238,8 @@ export class DevMenuBox extends DraggableBox {
     const autoSkipToggle = getEl('dev-auto-skip') as HTMLInputElement;
     const unlockScenariosToggle = getEl('dev-unlock-scenarios') as HTMLInputElement;
     const forceEngButtonToggle = getEl('dev-force-eng-button') as HTMLInputElement;
+    // A full load: the route's own check runs again, and whatever scenario was open is put away
+    getEl('dev-level-editor')?.addEventListener('click', () => window.location.assign('/level-editor/vt-01'));
     const completeObjectiveBtn = getEl('dev-complete-objective');
     const uncompleteObjectiveBtn = getEl('dev-uncomplete-objective');
     const missionTimerInput = getEl('dev-mission-timer-value') as HTMLInputElement;

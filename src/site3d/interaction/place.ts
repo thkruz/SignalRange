@@ -61,6 +61,8 @@ export interface PickablePart {
   actions?: () => readonly PartAction[];
   /** What the part shows now, in a few words: "Override on", "14:02:31" */
   state?: () => string;
+  /** Extra attributes on its clickable shape, for styles and checks */
+  attrs?: () => Readonly<Record<string, string>>;
   closeup?: CloseLook;
 }
 

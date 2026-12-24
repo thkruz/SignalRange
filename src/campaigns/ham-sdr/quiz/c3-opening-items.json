@@ -57,6 +57,40 @@
       ],
       "correctIndex": 1,
       "explanation": "This kind of receiver draws a short spike at its own center. It moves when the receiver moves, unlike anything on the air."
+    },
+    { "localId": "O04-Q1", "officialId": "T7A02", "explanation": "A transceiver transmits and receives in one box. The two boxes on your bench only receive here." },
+    { "localId": "O04-Q2", "officialId": "T5C07", "explanation": "MHz is megahertz: capital M for mega, capital H for hertz." },
+    { "localId": "O04-Q3", "officialId": "T3B10", "explanation": "HF is 3 to 30 MHz. VHF starts where it ends." },
+    { "localId": "O04-Q4", "officialId": "T3B09", "explanation": "UHF is 300 to 3000 MHz. The 2-meter stations you listen to are one step lower, in VHF." },
+    { "localId": "O04-Q5", "officialId": "T9B02", "explanation": "Amateur radios, antennas and their coax are made for 50 ohms." },
+    { "localId": "O04-Q6", "officialId": "T9B06", "explanation": "Type N keeps its impedance at high frequencies. The larger UHF connector does not, in spite of its name." },
+    { "localId": "O04-Q7", "officialId": "T9B07", "explanation": "PL-259 is the plug of the UHF connector family. It is common on HF and VHF gear." },
+    { "localId": "O04-Q8", "officialId": "T9B08", "explanation": "Water in the connectors, a poor match and many connectors all cost signal." },
+    { "localId": "O04-Q9", "officialId": "T6D03", "explanation": "The shield keeps signals in the wire from leaking out, and signals outside from getting in." },
+    { "localId": "O04-Q10", "officialId": "T9B03", "explanation": "Coax can run beside metal and through walls without special care. That is why most stations use it." },
+    {
+      "localId": "O04-A1",
+      "question": "Two receivers show the same station equally clear. One shows 1 MHz of the band, the other shows 3.36 MHz. When does the second one help you?",
+      "options": [
+        "When one station is too weak to hear",
+        "When you want to watch several stations at once",
+        "When the speaker is too quiet",
+        "When the coax is too long for the bench"
+      ],
+      "correctIndex": 1,
+      "explanation": "A wider view shows more of the band at one time. It does not make a station any stronger."
+    },
+    {
+      "localId": "O04-A2",
+      "question": "A friend offers to plug a 5 watt handheld radio into your receiver with a short cable. The limit on the tag is -5 dBm. What do you say?",
+      "options": [
+        "Yes, if he only presses the button briefly",
+        "Yes, once the gain is at its lowest",
+        "No. 5 watts is thousands of times over the limit",
+        "Yes, if the receiver is not tuned to his channel"
+      ],
+      "correctIndex": 2,
+      "explanation": "5 watts is 37 dBm, and the limit is -5 dBm. The input takes the full power whatever the gain or the tuning."
     }
   ]
 }

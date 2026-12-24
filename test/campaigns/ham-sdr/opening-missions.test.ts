@@ -11,10 +11,20 @@ import {
   O03_SCENE,
   O03_TERMINATION_CONNECTION,
 } from '../../../src/campaigns/ham-sdr/tech/o03-real-or-radio';
+import {
+  hamSdrO04Data,
+  O04_ANTENNA_CONNECTION,
+  O04_HIGH_HZ,
+  O04_LOW_HZ,
+  O04_MIDDLE_HZ,
+  O04_SCENE,
+  O04_USB_CONNECTION,
+} from '../../../src/campaigns/ham-sdr/tech/o04-the-second-receiver';
 import { evaluateWith } from '../../../src/ham/ham-conditions';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
 import type { ScenarioData } from '../../../src/ScenarioData';
 import { isScenarioLocked } from '../../../src/scenario-manager';
+import { wideSpans } from '../../../src/sdr/engine/engine-math';
 import { engineReceiver, loadEngineReceiver } from '../../ham/helpers/engine-receiver';
 import { harness } from '../../ham/manager/harness';
 import { practical, quizIds } from '../ham-tech/solve-utils-a';
@@ -28,11 +38,11 @@ function bench(data: ScenarioData) {
   const sim = data.settings.hamSimulatedRadio as { seed: number; scene: typeof O02_SCENE };
   h.m.setReceiveEngine(engineReceiver(h.m, sim));
   const met = (id: string) => practical(data, id).map((c) => evaluateWith(c, h.m));
-  const tune = (hz: number) => {
-    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { vfoMHz: hz / 1e6 } });
+  const tune = (hz: number, deviceId = 'sdr') => {
+    h.actOk({ type: 'radio.set', deviceId, patch: { vfoMHz: hz / 1e6 } });
     h.advance(2);
   };
-  const read = () => h.m.receiveEngineReading('sdr') as NonNullable<ReturnType<typeof h.m.receiveEngineReading>>;
+  const read = (deviceId = 'sdr') => h.m.receiveEngineReading(deviceId) as NonNullable<ReturnType<typeof h.m.receiveEngineReading>>;
 
   // The game latches a row once it has read true, so the marks can be visited one at a time
   const seen = new Set<string>();
@@ -46,10 +56,11 @@ function bench(data: ScenarioData) {
 
 const plug = (deviceId: string, portId: string) => ({ deviceId, portId });
 
-describe('opening missions O2 and O3', { timeout: 120_000 }, () => {
+describe('the opening missions', { timeout: 120_000 }, () => {
   it.each([
     ['O02', hamSdrO02Data],
     ['O03', hamSdrO03Data],
+    ['O04', hamSdrO04Data],
   ] as const)('%s asks 10 pool questions and 2 applied, each once', (prefix, data) => {
     const ids = quizIds(data);
     expect([...ids].sort()).toEqual(
@@ -159,9 +170,68 @@ describe('opening missions O2 and O3', { timeout: 120_000 }, () => {
     expect(h.m.events('worksheet:o03-sort:wrong')).toHaveLength(1);
   });
 
+  it('O4 is solved by powering the second receiver, moving the antenna and setting its two gains', () => {
+    const h = bench(hamSdrO04Data);
+    h.advance(2);
+    expect(h.ok('one-station-at-a-time')).toBe(true);
+    expect(h.met('power-the-second-receiver')).toEqual([false, false]);
+    h.actOk({ type: 'connect', a: plug('usb', 'a'), b: plug('laptop', 'usb2') });
+    expect(h.actOk({ type: 'connect', a: plug('usb', 'b'), b: plug('wide', 'usb') }).data?.connectionId).toBe(O04_USB_CONNECTION);
+    expect(h.ok('power-the-second-receiver')).toBe(true);
+
+    h.actOk({ type: 'worksheet.answer', id: 'o04-tag', values: { limit: 5, handheld: 32, rule: 'An antenna, and never a transmitter' } });
+    expect(h.ok('read-the-tag')).toBe(false);
+    h.actOk({ type: 'worksheet.answer', id: 'o04-tag', values: { limit: -5, handheld: 42, rule: 'An antenna, and never a transmitter' } });
+    expect(h.ok('read-the-tag')).toBe(true);
+
+    expect(h.met('move-the-antenna')).toEqual([false, false]);
+    h.actOk({ type: 'disconnect', connectionId: 'sdr-sma' });
+    expect(h.actOk({ type: 'connect', a: plug('sdr-adapter', 'a'), b: plug('wide', 'ant') }).data?.connectionId).toBe(O04_ANTENNA_CONNECTION);
+    h.advance(2);
+    for (const [lnaDb, vgaDb, good] of [
+      [0, 0, false],
+      [0, 62, false],
+      [40, 0, false],
+      [16, 16, false],
+      [32, 30, true],
+      [40, 16, true],
+      [40, 30, true],
+      [40, 62, false],
+    ] as const) {
+      h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { lnaDb, vgaDb } });
+      expect(h.met('move-the-antenna')[1], `LNA ${lnaDb}, VGA ${vgaDb}`).toBe(good);
+    }
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { lnaDb: 32, vgaDb: 30 } });
+    expect(h.ok('move-the-antenna')).toBe(true);
+
+    expect(h.met('look-around')).toEqual([false, false]);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { spanHz: 3_360_000 } });
+    h.actOk({
+      type: 'worksheet.answer',
+      id: 'o04-compare',
+      values: {
+        usb: 1,
+        wide: 3,
+        'narrow-job': 'The USB SDR: it hears one station just as well, with one gain to set',
+        'wide-job': 'The wideband receiver, with its view set to show all three at once',
+      },
+    });
+    expect(h.ok('look-around')).toBe(true);
+    for (const hz of [O04_LOW_HZ, O04_HIGH_HZ]) {
+      h.tune(hz, 'wide');
+      expect(h.read('wide').snrDb ?? 0, String(hz)).toBeGreaterThan(18);
+    }
+  });
+
+  it('O4: the views hold as many stations as the worksheet says', () => {
+    const inView = (spanHz: number) => O04_SCENE.stations.filter((s) => Math.abs(s.frequencyHz - O04_MIDDLE_HZ) <= spanHz / 2).length;
+    expect(inView(1_000_000)).toBe(1);
+    expect(inView(Math.max(...wideSpans(4_000_000).map((w) => w.hz)))).toBe(3);
+  });
+
   it('keeps every mission a player already had open, from saved completed ids alone', () => {
     const locked = (id: string, done: string[]) => isScenarioLocked(hamTechScenarios.find((s) => s.id === id) as ScenarioData, done);
-    expect(hamTechScenarios.slice(0, 4).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-tech-s05']);
+    expect(hamTechScenarios.slice(0, 5).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-tech-s05']);
     expect(locked('ham-sdr-o02', [])).toBe(true);
     expect(locked('ham-sdr-o02', ['ham-tech-s01'])).toBe(false);
     expect(locked('ham-sdr-o03', ['ham-tech-s01'])).toBe(true);

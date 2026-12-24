@@ -135,15 +135,15 @@ const CROSSINGS = SHIFTS.flatMap((up) => [true, false].map((isStraight) => ({ up
 
 /**
  * Lays the cables of a station again and again while things are moved. Cables that are not touched by a move stay as
- * they are, also when a better lane has become free. So the lanes can depend on the moves before; `routeCables` gives
- * the same cables for the same layout every time.
+ * they are, also when a better lane has become free. So while a part is dragged the lanes depend on the moves before;
+ * `settle`, like `routeCables`, gives the same cables for the same layout every time.
  */
 export class CableRouter {
   private readonly known_ = new Map<string, Known>();
   private readonly seats_ = new Map<string, string[]>();
   private ways_ = new Map<string, string>();
   private bodies_ = new Map<string, string>();
-  private readonly solids_ = new SolidSpace();
+  private solids_ = new SolidSpace();
   /** Which cables touch or go into something, as they are now */
   private faults_: readonly CableWarning[] = [];
   /** Cables laid anew in the last call; the others are the same objects as before */
@@ -151,6 +151,36 @@ export class CableRouter {
 
   /** @param repairs_ Rounds in which cables that got no free way are laid again together with those in their way */
   constructor(private readonly repairs_ = REPAIRS) {}
+
+  /**
+   * Lays everything as a fresh load does, whatever was moved before. Cables that come out as they were stay the same
+   * objects. For an edit that is finished; `route` is for while a part is dragged.
+   */
+  settle(input: CableInput): CablePlan {
+    const before = new Map([...this.known_].map(([id, k]) => [id, { run: k.run, text: JSON.stringify(k.run) }]));
+    this.known_.clear();
+    this.seats_.clear();
+    this.ways_.clear();
+    this.bodies_.clear();
+    this.solids_ = new SolidSpace();
+    this.faults_ = [];
+    const plan = this.route(input);
+    const changed = new Set<string>();
+    const cables = plan.cables.map((run) => {
+      const old = before.get(run.id);
+      if (old?.text !== JSON.stringify(run)) {
+        changed.add(run.id);
+
+        return run;
+      }
+      this.known_.set(run.id, { ...(this.known_.get(run.id) as Known), run: old.run });
+
+      return old.run;
+    });
+    this.changed = changed;
+
+    return { ...plan, cables };
+  }
 
   /** @param rounds Rounds of laying again when parts were moved. None while a part is dragged; some when it is let go. */
   route(input: CableInput, rounds = 0): CablePlan {

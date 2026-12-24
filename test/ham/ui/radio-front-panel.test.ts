@@ -12,8 +12,9 @@ const q = <T extends HTMLElement>(id: string): T => {
 const key = (el: HTMLElement, k: string): void => {
   el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 };
+let current: HamStationTab;
 const pickOnBench = (id: string): void => {
-  q(`ham-bench-dev-${id}`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  current.pick({ kind: 'device', id });
 };
 const ch = (name: string, colorCode: number, timeSlot: 1 | 2) => ({ name, rxMHz: 442.1, txMHz: 447.1, colorCode, timeSlot, talkgroup: 31337 });
 
@@ -33,6 +34,7 @@ function setup() {
   ];
   const h = harness(baseConfig({ devices, connections: baseConnections() }));
   const tab = new HamStationTab(h.m, 'canvas-content');
+  current = tab;
 
   return { h, tab };
 }

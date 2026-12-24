@@ -13,8 +13,7 @@ import { type CableEnd, type CablePlan, CableRouter, type CableRun } from '@app/
 import type { Body } from '@app/site3d/cables/space';
 import { add, type Pose, turned, turnOf, unit } from '@app/site3d/layout/pose';
 import type { SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
-import type { SeatLink } from '../bench/bench-layout';
-import type { Point } from '../bench/bench-model';
+import type { Point, SeatLink } from '../bench/bench-model';
 import { modelFor, type PartModel, type PartPort, ROUTED_AS, stood } from './bench-models';
 import { mateOf } from './mates';
 import { type BenchPlace, EQUIPMENT } from './places';

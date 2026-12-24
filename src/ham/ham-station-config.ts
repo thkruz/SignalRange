@@ -229,7 +229,7 @@ export interface HamStationConfig {
   seatRequiresPowerOff?: boolean;
   /** Free bench wiring: enables the `build.*` and `coax.set` actions */
   build?: BenchBuildConfig;
-  /** Show the bench in 3D, in this room. Only for stations whose equipment the 3D bench can show. */
+  /** The room of the 3D bench; the shack when absent. */
   bench3d?: BenchPlaceId;
   /** Antennas that are in the yard: the 3D bench has the end of their lead at the wall plate. For the picture only. */
   outside3d?: readonly string[];

@@ -2,7 +2,6 @@ import { createReadyReceiveBench } from '@app/campaigns/ham-sdr/tech/s01-station
 import type { BenchBuildConfig } from '@app/ham/ham-station-config';
 import type { PortDef } from '@app/ham/ham-types';
 import { portsFor } from '@app/ham/station/station-devices';
-import { layoutBench, portKey } from '@app/ham/ui/bench/bench-layout';
 import {
   clampToArea,
   findFreeSpot,
@@ -162,25 +161,5 @@ describe('UndoStack', () => {
     ]);
     expect(remapRef({ deviceId: 'yagi-1', portId: 'in' }, remap)).toEqual({ deviceId: 'yagi-7', portId: 'in' });
     expect(remapId('sdr', remap)).toBe('sdr');
-  });
-});
-
-describe('layoutBench placement override', () => {
-  const bench = createReadyReceiveBench();
-  const devices = bench.devices ?? [];
-  const portsOf = (id: string) => portsFor(devices.find((d) => d.id === id) as (typeof devices)[number]);
-
-  it('a moved part sits where it was put, with its ports, and the others keep their column places', () => {
-    const base = layoutBench(devices, portsOf, bench.connections);
-    const ant = base.boxes.get('sdr-ant');
-    if (!ant) throw new Error('no antenna box');
-    const moved = layoutBench(devices, portsOf, bench.connections, new Map([['sdr-ant', { x: ant.x + 300, y: ant.y + 120 }]]));
-    const m = moved.boxes.get('sdr-ant');
-    expect(m?.x).toBe(ant.x + 300);
-    expect(m?.y).toBe(ant.y + 120);
-    expect(moved.boxes.get('laptop')).toEqual(base.boxes.get('laptop'));
-    const before = base.ports.get(portKey('sdr-ant', 'in'));
-    const after = moved.ports.get(portKey('sdr-ant', 'in'));
-    expect(after && before && after.x - before.x).toBeCloseTo(300);
   });
 });

@@ -2,7 +2,6 @@ import { createReadyReceiveBench } from '@app/campaigns/ham-sdr/tech/s01-station
 import type { BenchBuildConfig } from '@app/ham/ham-station-config';
 import type { PortDef } from '@app/ham/ham-types';
 import { portsFor } from '@app/ham/station/station-devices';
-import { layoutBench, portKey } from '@app/ham/ui/bench/bench-layout';
 import {
   builtCables,
   collapseLinks,
@@ -113,13 +112,7 @@ describe('snap and pull', () => {
 
 describe('the receive bench as matings and cables', () => {
   const bench = createReadyReceiveBench();
-  const portsOf = (id: string): readonly PortDef[] => {
-    const d = bench.devices.find((x) => x.id === id);
-
-    return d ? portsFor(d) : [];
-  };
   const hidden = new Set(['sdr-coax']);
-  const boxes = bench.devices.filter((d) => !hidden.has(d.id));
 
   it('a path through the jumper collapses to antenna to adapter', () => {
     const links = collapseLinks(
@@ -128,32 +121,6 @@ describe('the receive bench as matings and cables', () => {
     );
     expect(links.some((l) => [l.a.deviceId, l.b.deviceId].sort().join() === 'sdr-adapter,sdr-ant')).toBe(true);
     expect(links.some((l) => l.a.deviceId === 'sdr-coax' || l.b.deviceId === 'sdr-coax')).toBe(false);
-  });
-
-  it('the dongle sits on the laptop USB port and the adapter on the dongle SMA, wherever the laptop is put', () => {
-    for (const laptop of [undefined, { x: 900, y: 500 }]) {
-      const overrides = new Map(laptop ? [['laptop', laptop]] : []);
-      const live = bench.connections.map((c) => ({ id: c.id ?? `${c.a.deviceId}.${c.a.portId}~${c.b.deviceId}.${c.b.portId}`, a: c.a, b: c.b }));
-      const l = layoutBench(boxes, portsOf, collapseLinks(live, hidden), overrides, live);
-      expect(l.parent.get('sdr')?.parentId).toBe('laptop');
-      expect(l.parent.get('sdr-adapter')?.parentId).toBe('sdr');
-      expect(l.parent.has('laptop')).toBe(false);
-      const usb = l.ports.get(portKey('sdr', 'usb'));
-      const host = l.ports.get(portKey('laptop', 'usb1'));
-      expect(usb && host && Math.hypot(usb.x - host.x, usb.y - host.y)).toBeLessThan(0.01);
-      const sma = l.ports.get(portKey('sdr', 'ant'));
-      const adp = l.ports.get(portKey('sdr-adapter', 'a'));
-      expect(sma && adp && Math.hypot(sma.x - adp.x, sma.y - adp.y)).toBeLessThan(0.01);
-    }
-  });
-
-  it('an unplugged dongle stays where it was put, and the adapter still rides on it', () => {
-    const live = bench.connections.filter((c) => !(c.a.deviceId === 'sdr' && c.a.portId === 'usb') && !(c.b.deviceId === 'sdr' && c.b.portId === 'usb'));
-    const at = { x: 400, y: 700 };
-    const l = layoutBench(boxes, portsOf, [], new Map([['sdr', at]]), live);
-    expect(l.parent.has('sdr')).toBe(false);
-    expect(l.boxes.get('sdr')).toMatchObject(at);
-    expect(l.parent.get('sdr-adapter')?.parentId).toBe('sdr');
   });
 
   it('the authored jumper is drawn as a cable, marked authored', () => {

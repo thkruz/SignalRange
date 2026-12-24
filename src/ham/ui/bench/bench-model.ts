@@ -2,7 +2,7 @@
  * @file bench-model - What the campaign 3 bench knows and does, with no drawing in it
  * @description The parts, cables and connections at the current location, what the player has selected or holds,
  * which connectors a held plug may go to and why not, the parts shelf, the cable tags, undo, tools, job tags and
- * keyboard handling. A host (the 2D drawing, or a 3D bench) draws from it and passes input to it.
+ * keyboard handling. A host (the 3D bench) draws from it and passes input to it.
  *
  * A host needs four things:
  * 1. `new BenchModel(ctx, geometry)`. `ctx.act()` is the only route into the station. Every `geometry` hook is
@@ -25,7 +25,6 @@ import type { DeviceRuntime } from '../../station/station-devices';
 import type { PortRef } from '../../station/station-physical';
 import type { HamActionResult, PanelContext } from '../station-panel';
 import { PASSIVE_KINDS, PORTABLE_KINDS, RADIO_KINDS, tid } from '../ui-kit';
-import type { SeatLink } from './bench-layout';
 import {
   type BuiltCableView,
   builtCables,
@@ -67,6 +66,15 @@ export interface PlacedPort extends Point {
 }
 
 /** What the host knows about where things are drawn. Every hook is optional. */
+/** A part seated on another (plugged straight in) */
+export interface SeatLink {
+  parentId: string;
+  connId: string;
+  /** The child's connector and the parent's connector it sits on */
+  own: string;
+  host: string;
+}
+
 export interface BenchGeometry {
   /** The coordinates the host keeps places in: each kind remembers its own */
   space?: string;

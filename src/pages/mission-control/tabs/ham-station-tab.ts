@@ -1,15 +1,15 @@
 /**
  * @file ham-station-tab - Station tab for Campaign 3 (ham-sdr) backyard stations
- * @description Hosts the headless HamStationManager as a point-and-click bench: a drawn scene of the
- * equipment at the current location (src/ham/ui/bench) on the left, and on the right a Close-up
- * (the selected device or cable, with its own controls). Signs on the drawing walk to the other
+ * @description Hosts the headless HamStationManager as a point-and-click bench: a 3D bench with the
+ * equipment at the current location (src/ham/ui/bench3d) on the left, and on the right a Close-up
+ * (the selected device or cable, with its own controls). Signs at the bench walk to the other
  * locations. Beside the bench lie the logbook (worksheets, station log, mission papers) and the
  * reference cards, picked up from the kit tray. Riley's sticky note (Ask Riley, quiz nudge) sits
  * above. Every player action goes through
  * `manager.act()`; refusals show in the feedback strip. Re-renders on
  * `Events.HAM_STATION_UPDATED` and after each action (the service flush).
  *
- * Bench ids: ham-bench-scene, ham-bench-dev-<dev>, ham-port-<dev>-<port>, ham-bench-conn-<conn>,
+ * Bench ids: ham-bench-scene (3D), ham-bench3d-status, ham-bench3d-retry, ham-build (parts and cables),
  * ham-closeup, ham-notebook, ham-sdr-* (sdr-app.ts header).
  * Kit tray: [data-field-kit="logbook|cards"]; logbook pages [data-field-object="ham-worksheets|ham-log"],
  * mission pages [data-field-mission="<item>"] (field-kit.ts BENCH_KIT).
@@ -45,6 +45,7 @@ import { Events } from '@app/events/events';
 import { displayScale, displayViewport } from '@app/game-menu/display-viewport';
 import type { HamAction, HamStationManager } from '@app/ham/ham-station-manager';
 import { HamStationService } from '@app/ham/ham-station-service';
+import type { BenchSelection } from '@app/ham/ui/bench/bench-model';
 import { Closeup } from '@app/ham/ui/bench/closeup';
 import { BenchHost, type BenchView } from '@app/ham/ui/bench3d/bench-host';
 import { createStationPanels } from '@app/ham/ui/panels';
@@ -135,19 +136,11 @@ export class HamStationTab {
     this.announcer_ = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'data-testid': 'ham-station-announcer' });
     this.hintHost_ = h('aside', { class: 'ham-hint-strip', 'aria-label': "Riley's note" });
     this.notebook_ = h('div', { class: 'ham-notebook', id: 'ham-notebook', 'data-testid': 'ham-notebook' });
-    // A click on the bench only selects (an outline); the close-up opens over the drawing on an explicit
-    // inspect (double-click, Enter, the Inspect tab), so the bench never moves or rescales under the pointer
-    this.scene_ = new BenchHost(
-      this.ctx_,
-      (sel) => {
-        this.closeup_.select(sel);
-        if (!sel) this.setInspecting_(false);
-      },
-      (sel) => {
-        this.closeup_.select(sel);
-        this.setInspecting_(!!sel);
-      }
-    );
+    // The close-up opens over the bench when an instrument is opened on it
+    this.scene_ = new BenchHost(this.ctx_, (sel) => {
+      this.closeup_.select(sel);
+      this.setInspecting_(!!sel);
+    });
     this.closeup_ = new Closeup(this.ctx_, this.scene_, devicePanels);
     this.kitTray_ = h('nav', { class: 'fk-tray ham-kit-tray', 'aria-label': 'Beside the bench' });
     for (const item of BENCH_KIT) {
@@ -479,8 +472,13 @@ export class HamStationTab {
     this.watchMore_();
   }
 
-  /** Lean over the bench: the drawing and the close-up of what was picked fill the screen */
-  /** Show or hide the close-up, which lies over the bench drawing (never beside it) */
+  /** Show a device or cable in the close-up, as picking it on the bench does (dev gallery and tests) */
+  pick(sel: BenchSelection): void {
+    this.closeup_.select(sel);
+  }
+
+  /** Lean over the bench: the bench and the close-up of what was picked fill the screen */
+  /** Show or hide the close-up, which lies over the bench (never beside it) */
   private setInspecting_(on: boolean): void {
     if (this.root_.classList.contains('is-inspecting') === on) return;
     this.root_.classList.toggle('is-inspecting', on);
@@ -542,7 +540,7 @@ export class HamStationTab {
     const m = this.manager_;
     this.renderLocations_(m);
     this.syncKit_();
-    this.scene_.render(m);
+    this.scene_.render();
     this.closeup_.update(m);
     if (this.hint_) this.refreshPanel_(this.hint_, this.hintHost_, m);
     for (const p of this.notebookPanels_) this.refreshPanel_(p, this.notebook_, m);

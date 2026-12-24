@@ -84,6 +84,7 @@ export const fmVoiceReceiveBandwidth: ExperimentDefinition = {
   defaultParams: {},
   stationFactory: () => ({
     ...createReceiveStation({
+      bench3d: 'shack',
       pauseOnQuiz: false,
       seed: 4101,
       bench: createReadyReceiveBench({

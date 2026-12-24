@@ -43,7 +43,7 @@ import { bestLive, engineStatus, liveStatus } from '../sdr/sdr-status';
 import { voiceTimingOf } from '../sdr/voice-timing';
 import type { PanelContext } from '../station-panel';
 import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-kit';
-import { sdrsOnLaptop } from './bench-scene';
+import { sdrsOnLaptop } from './bench-model';
 import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from './sdr-app-tuning';
 import { SdrDisplayControls } from './sdr-display-controls';
 import { LIVE_TRACE_POINTS, LIVE_TRACE_SPAN_HZ, powerToDbfs, setLiveReadoutSource } from './sdr-live-readout';

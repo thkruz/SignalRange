@@ -1,9 +1,6 @@
-import { EventBus } from '../../../src/events/event-bus';
-import { Events } from '../../../src/events/events';
 import { missionItemBridge } from '../../../src/pages/mission-control/tabs/field-kit';
 import { HamStationTab } from '../../../src/pages/mission-control/tabs/ham-station-tab';
 import { baseConfig, baseConnections, baseDevices, harness } from '../manager/harness';
-import { bareBench } from '../station/build-fixture';
 
 const q = <T extends HTMLElement>(id: string): T => {
   const e = document.querySelector<T>(`[data-testid="${id}"]`);
@@ -12,9 +9,11 @@ const q = <T extends HTMLElement>(id: string): T => {
   return e;
 };
 
-/** Click a device or cable on the bench drawing so its Close-up shows */
+let current: HamStationTab;
+
+/** Pick a device or cable as the 3D bench does, so its Close-up shows (jsdom has no 3D) */
 const pickOnBench = (kind: 'dev' | 'conn', id: string): void => {
-  q(`ham-bench-${kind}-${id}`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  current.pick({ kind: kind === 'dev' ? 'device' : 'conn', id });
 };
 
 function setup(license: 'none' | 'technician' = 'technician') {
@@ -38,6 +37,7 @@ function setup(license: 'none' | 'technician' = 'technician') {
   });
   const h = harness(cfg);
   const tab = new HamStationTab(h.m, 'canvas-content');
+  current = tab;
 
   return { h, tab };
 }
@@ -87,66 +87,6 @@ describe('HamStationTab', () => {
     expect(h.m.radio('mobile')?.vfoMHz).toBe(145.505);
     expect(dial.getAttribute('aria-valuetext')).toContain('145.5050 MHz');
     tab.dispose();
-  });
-
-  describe('Escape with an item selected on the bench', () => {
-    const rects = (el: Element, shown: boolean): void => {
-      el.getClientRects = () => (shown ? [{}] : []) as unknown as DOMRectList;
-    };
-    const pressEscape = (target: Element = q('ham-bench-dev-mobile')): KeyboardEvent => {
-      const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-      target.dispatchEvent(e);
-
-      return e;
-    };
-    const pressed = (): string | null => q('ham-bench-dev-mobile').getAttribute('aria-pressed');
-    const addBox = (cls: string): HTMLElement => {
-      const box = document.createElement('div');
-      box.className = `draggable-box ${cls}`;
-      rects(box, true);
-      document.body.append(box);
-
-      return box;
-    };
-
-    it('puts the item down before a docked window sees the key, and leaves the next press alone', () => {
-      const seen: boolean[] = [];
-      const windowKey = (e: KeyboardEvent): void => void seen.push(e.defaultPrevented);
-      // Registered before the tab, as a window opened in an earlier mission is
-      document.addEventListener('keydown', windowKey);
-      const { tab } = setup();
-      addBox('is-docked-left');
-      pickOnBench('dev', 'mobile');
-      expect(pressed()).toBe('true');
-      pressEscape();
-      expect(pressed()).not.toBe('true');
-      pressEscape();
-      expect(seen).toEqual([true, false]);
-      document.removeEventListener('keydown', windowKey);
-      tab.dispose();
-    });
-
-    it('leaves the key to the pause menu when no window is docked', () => {
-      const { tab } = setup();
-      pickOnBench('dev', 'mobile');
-      expect(pressEscape().defaultPrevented).toBe(false);
-      expect(pressed()).toBe('true');
-      tab.dispose();
-    });
-
-    it('yields to a window floating over the bench and to a control outside the bench', () => {
-      const { tab } = setup();
-      pickOnBench('dev', 'mobile');
-      addBox('is-docked-left');
-      const box = addBox('');
-      expect(pressEscape().defaultPrevented).toBe(false);
-      box.remove();
-      const outside = document.createElement('button');
-      document.body.append(outside);
-      expect(pressEscape(outside).defaultPrevented).toBe(false);
-      expect(pressed()).toBe('true');
-      tab.dispose();
-    });
   });
 
   it('seats a loose connection and clears the fault', () => {
@@ -290,46 +230,5 @@ describe('HamStationTab', () => {
     } finally {
       Object.assign(missionItemBridge, saved);
     }
-  });
-
-  it('connects from the keyboard: Enter picks up a plug, Tab visits the connectors it fits, Enter plugs it in', () => {
-    const { h, tab } = setup();
-    pickOnBench('conn', 'sdr-feed');
-    q('ham-conn-sdr-feed-disconnect').click();
-    expect(h.m.connection('sdr-feed')).toBeUndefined();
-    const key = (k: string, shiftKey = false): void => {
-      (document.activeElement as Element).dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true, cancelable: true }));
-    };
-    (q('ham-port-sdr-coax-b') as unknown as SVGElement).focus();
-    key('Enter');
-    for (let i = 0; i < 12 && document.activeElement?.getAttribute('data-testid') !== 'ham-port-sdr-ant-in'; i++) key('Tab');
-    expect(document.activeElement?.getAttribute('data-testid')).toBe('ham-port-sdr-ant-in');
-    key('Enter');
-    const fed = h.m.connections().find((c) => [c.a, c.b].some((e) => e.deviceId === 'sdr-ant' && e.portId === 'in'));
-    expect(fed).toBeDefined();
-    expect(q('ham-bench-live').textContent).toMatch(/Connected/u);
-    tab.dispose();
-  });
-
-  it('the cable tag sets length and type on a build bench', () => {
-    document.body.innerHTML = '<div id="canvas-content"></div>';
-    const { h } = bareBench();
-    h.actOk({ type: 'build.add', partId: 'vertical' });
-    const ant = h.m.devices().find((d) => d.kind === 'antenna')?.id as string;
-    const tab = new HamStationTab(h.m, 'canvas-content');
-    const laid = h.actOk({ type: 'build.cable', a: { deviceId: ant, portId: 'in' }, b: { deviceId: 'sdr', portId: 'ant' }, coax: { type: 'rg58', lengthM: 3 } });
-    const coaxId = laid.data?.coaxId as string;
-    EventBus.getInstance().emit(Events.HAM_STATION_UPDATED);
-    const tag = q(`ham-bench-tag-${coaxId}`);
-    expect(tag.textContent).toContain('RG-58, 3 m');
-    tag.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    const len = q(`ham-bench-tag-len-${coaxId}`);
-    len.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
-    expect((h.m.device(coaxId)?.coax?.lengthFt ?? 0) * 0.3048).toBeCloseTo(3.5);
-    q(`ham-bench-tag-len-${coaxId}`).dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true, cancelable: true }));
-    expect((h.m.device(coaxId)?.coax?.lengthFt ?? 0) * 0.3048).toBeCloseTo(10);
-    q(`ham-bench-tag-type-${coaxId}-lmr400`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(h.m.device(coaxId)?.coax?.type).toBe('lmr400');
-    tab.dispose();
   });
 });

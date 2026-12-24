@@ -158,7 +158,12 @@ export class SpectralDensityPlot extends RTSAScreen {
    * Get the color for a trace based on its mode
    */
   private getTraceColor(mode: TraceMode): string {
-    return this.traceColors[mode] || this.traceColors.clearwrite;
+    // Color-vision-safe: the red maximum and the green hold are the pair that is lost
+    const safe: Partial<Record<string, string>> = document.documentElement.classList.contains('color-safe')
+      ? { maxhold: '#e8601c', minhold: '#4d9de0', average: '#ffffff', hold: '#1fc7b0' }
+      : {};
+
+    return safe[mode] ?? (this.traceColors[mode] || this.traceColors.clearwrite);
   }
 
   /**

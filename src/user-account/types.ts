@@ -5,6 +5,8 @@
  * Shares the same Supabase backend with KeepTrack
  */
 
+import type { DisplayPrefs } from '@app/game-menu/display-preferences';
+import type { AudioPrefs } from '@app/sound/audio-preferences';
 import type { AppState } from '@app/sync/sync-manager';
 
 /**
@@ -51,6 +53,11 @@ export interface UserPreferencesData {
   // Simulation settings
   defaultFrequencyUnits: 'Hz' | 'kHz' | 'MHz' | 'GHz';
   defaultPowerUnits: 'dBm' | 'W' | 'mW';
+
+  // First-run setup, and the settings it asks for
+  firstRunSeen?: boolean;
+  display?: Partial<DisplayPrefs>;
+  audio?: Partial<AudioPrefs>;
 }
 
 /**
@@ -277,6 +284,9 @@ export interface UpdateUserPreferencesRequest {
   autoSaveProgress?: boolean;
   defaultFrequencyUnits?: 'Hz' | 'kHz' | 'MHz' | 'GHz';
   defaultPowerUnits?: 'dBm' | 'W' | 'mW';
+  firstRunSeen?: boolean;
+  display?: Partial<DisplayPrefs>;
+  audio?: Partial<AudioPrefs>;
 }
 
 /**

@@ -1,0 +1,50 @@
+/* Color-vision-safe status colors (deuteranopia, protanopia) and one shape for each state: circle good, triangle warning, square alarm, diamond information, ring off */
+html.color-safe {
+  --cs-ok: #1fc7b0;
+  --cs-warn: #f5d33f;
+  --cs-bad: #e8601c;
+  --cs-info: #4d9de0;
+}
+
+html.color-safe,
+html.color-safe body {
+  --mc-status-normal: var(--cs-ok);
+  --mc-status-normal-rgb: 31, 199, 176;
+  --mc-status-caution: var(--cs-warn);
+  --mc-status-caution-rgb: 245, 211, 63;
+  --mc-status-critical: var(--cs-bad);
+  --tblr-success: var(--cs-ok);
+  --tblr-success-rgb: 31, 199, 176;
+  --tblr-warning: var(--cs-warn);
+  --tblr-warning-rgb: 245, 211, 63;
+  --tblr-danger: var(--cs-bad);
+  --tblr-danger-rgb: 232, 96, 28;
+}
+
+html.color-safe :is(.led-green, .card-alarm-led.success, .np-host-dot.np-up) { background: var(--cs-ok) !important; }
+html.color-safe :is(.led-amber, .led-orange, .led-yellow, .card-alarm-led.warning, .np-host-dot.np-degraded) { background: var(--cs-warn) !important; }
+html.color-safe :is(.led-red, .card-alarm-led.error, .np-host-dot.np-down) { background: var(--cs-bad) !important; }
+html.color-safe :is(.led-blue, .card-alarm-led.info) { background: var(--cs-info) !important; }
+
+/* Lamps only: the segments of a bar already tell by their place */
+html.color-safe :is(.led-amber, .led-orange, .card-alarm-led.warning, .np-host-dot.np-degraded):not(.led-segment, .power-segment) {
+  border-radius: 0 !important;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+html.color-safe :is(.led-red, .card-alarm-led.error, .np-host-dot.np-down):not(.led-segment, .power-segment) { border-radius: 0 !important; }
+html.color-safe :is(.led-blue, .card-alarm-led.info) {
+  border-radius: 0 !important;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+html.color-safe :is(.led-off, .led-gray, .card-alarm-led.off):not(.led-segment, .power-segment) {
+  background: transparent !important;
+  border: 2px solid #8b949e !important;
+}
+
+/* Lamps that are only lit or dark: a ring outside says lit */
+html.color-safe :is(.inst-lamp[data-on='true'], .ham-led.lit, .trx-lamp.is-lit) { outline: 2px solid #fff; outline-offset: 2px; }
+html.color-safe .ham-bench .bd-led-on { fill: var(--cs-ok); stroke: #fff; stroke-width: 2; }
+
+/* Alarm counts and lists */
+html.color-safe :is(.alarm-count.error, .alarm-icon.critical, .mission-alarm-entry[data-severity='error'] > i)::after { content: ' \25A0'; }
+html.color-safe :is(.alarm-count.warning, .alarm-icon.warning, .mission-alarm-entry[data-severity='warning'] > i)::after { content: ' \25B2'; }

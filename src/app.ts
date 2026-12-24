@@ -67,6 +67,8 @@ export class App extends BaseElement {
     Auth.onAuthStateChange((_event, user, _profile, accessToken) => {
       cachedAccessToken = accessToken;
       selectionProgressCache.setAccount(user?.id ?? null);
+      // Outside the auth callback: it must not wait on a call that needs the session
+      if (user) setTimeout(() => void import('@app/game-menu/game-menu').then(({ GameMenu }) => GameMenu.getInstance().offerOnSignIn()), 1000);
     });
 
     initUserDataService({

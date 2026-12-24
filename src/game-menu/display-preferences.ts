@@ -1,4 +1,5 @@
 import { type GameResolution, resolutionScale } from './display-viewport';
+import './color-safe.css';
 
 export type TextSize = 'standard' | 'large' | 'largest';
 /** How the mouse looks around in field missions: it turns the head by itself, or drags the picture */
@@ -12,11 +13,13 @@ export interface DisplayPrefs {
   /** 1 is the normal speed of free look */
   lookSpeed: number;
   invertLook: boolean;
+  /** `safe`: status colors that deuteranopes and protanopes tell apart, and a shape for each state */
+  colorVision: 'standard' | 'safe';
 }
 const KEY = '__SR_DISPLAY__';
 
 export class DisplayPreferences {
-  private prefs_: DisplayPrefs = { textSize: 'standard', reducedMotion: false, resolution: 'native', lookAround: 'free', lookSpeed: 1, invertLook: false };
+  private prefs_: DisplayPrefs = { textSize: 'standard', reducedMotion: false, resolution: 'native', lookAround: 'free', lookSpeed: 1, invertLook: false, colorVision: 'standard' };
   private initialized_ = false;
   private readonly resizeHandler_ = (): void => this.applyResolution_();
 
@@ -29,6 +32,7 @@ export class DisplayPreferences {
       this.prefs_.lookAround = saved.lookAround === 'drag' ? 'drag' : 'free';
       this.prefs_.lookSpeed = typeof saved.lookSpeed === 'number' && saved.lookSpeed >= LOOK_SPEED.min && saved.lookSpeed <= LOOK_SPEED.max ? saved.lookSpeed : 1;
       this.prefs_.invertLook = saved.invertLook === true;
+      this.prefs_.colorVision = saved.colorVision === 'safe' ? 'safe' : 'standard';
     } catch {
       /* Defaults when storage is unavailable. */
     }
@@ -56,6 +60,7 @@ export class DisplayPreferences {
     }
     document.documentElement.dataset.textSize = this.prefs_.textSize;
     document.documentElement.classList.toggle('reduce-motion', this.prefs_.reducedMotion);
+    document.documentElement.classList.toggle('color-safe', this.prefs_.colorVision === 'safe');
     this.applyResolution_();
   }
 

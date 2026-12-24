@@ -8,7 +8,7 @@ import { alarmText as gpsdoText } from '@app/equipment/rf-front-end/gpsdo-module
 import { alarmText as hpaText } from '@app/equipment/rf-front-end/hpa-module/hpa-module-core';
 import type { AgcCondition, BucCondition, GpsdoCondition, HpaCondition } from '@klgs/equipment';
 
-type Numbers<C extends { code: string }> = { [K in C['code']]: Omit<Extract<C, { code: K }>, 'code'> | Record<string, never> };
+type Numbers<C extends { code: string }> = Readonly<Record<C['code'], object>>;
 
 const AGC: Numbers<AgcCondition> = { 'agc.no-supply': {}, 'agc.noise-only': {}, 'agc.max-gain': { gainDb: 20 }, 'agc.min-gain': { gainDb: -20 } };
 const BUC: Numbers<BucCondition> = {

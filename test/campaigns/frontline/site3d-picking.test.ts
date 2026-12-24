@@ -333,6 +333,15 @@ describe('a small part under the click areas of its own connectors', () => {
     expect(count(3)).toBeGreaterThan(200);
   });
 
+  it('keeps the patch when the connectors and a plug then grow', () => {
+    // What is left of the part is smaller than the connectors, which are small enough to grow onto it
+    const all: Claim[] = [...claims, { key: 'plug', kind: 'plug', over: ['pad'] }];
+    const small = picture([2, 52, 46, 8, 8], [3, 60, 46, 8, 8], [4, 68, 46, 6, 6]);
+    const found = areasOf(small, W, H, all, 10, picture([1, 56, 47, 14, 6]));
+    expect(found.has('pad')).toBe(true);
+    expect(found.has('in') && found.has('out')).toBe(true);
+  });
+
   it('takes nothing when the part is already easy to hit', () => {
     const seen = picture([1, 10, 10, 60, 40], [2, 40, 40, 20, 20]);
     expect(keepCore(seen, picture([1, 10, 10, 60, 50]), W, H, claims, 10)).toEqual(seen);

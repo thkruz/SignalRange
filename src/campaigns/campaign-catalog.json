@@ -10483,7 +10483,7 @@
     "title": "Frontline Signals",
     "subtitle": "Field Communications Under Pressure",
     "description": "Learn to diagnose field communications at Kivilahti training camp, then join Ola and Irena at the Rautala post. Establish what the equipment can support, distinguish local faults from service limitations, and leave a reliable handover.<br><br>The curriculum spans sixteen scenarios, alongside the physical-layer sandbox.",
-    "imageUrl": "frontline/physical/card-forward-morning.webp",
+    "imageUrl": "frontline/cards/forward-morning.webp",
     "difficulty": "intermediate",
     "totalDuration": "415-575 min",
     "campaignType": "Field Communications",
@@ -10498,7 +10498,7 @@
       {
         "id": "frontline-sandbox",
         "url": "frontline/sandbox",
-        "imageUrl": "frontline/physical/site-outside.webp",
+        "imageUrl": "frontline/cards/outside-day.webp",
         "number": 0,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -10562,7 +10562,7 @@
       {
         "id": "frontline-scenario1",
         "url": "frontline/scenarios/frontline-scenario1",
-        "imageUrl": "frontline/physical/card-outside-morning.webp",
+        "imageUrl": "frontline/cards/outside-morning.webp",
         "number": 1,
         "isDisabled": false,
         "difficulty": "beginner",
@@ -10630,7 +10630,7 @@
       {
         "id": "frontline-scenario2",
         "url": "frontline/scenarios/frontline-scenario2",
-        "imageUrl": "frontline/physical/card-inside-morning.webp",
+        "imageUrl": "frontline/cards/inside-morning.webp",
         "number": 2,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -10703,7 +10703,7 @@
       {
         "id": "frontline-scenario3",
         "url": "frontline/scenarios/frontline-scenario3",
-        "imageUrl": "frontline/physical/site-outside.webp",
+        "imageUrl": "frontline/cards/outside-day.webp",
         "number": 3,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -10782,7 +10782,7 @@
       {
         "id": "frontline-scenario4",
         "url": "frontline/scenarios/frontline-scenario4",
-        "imageUrl": "frontline/physical/card-outside-rain.webp",
+        "imageUrl": "frontline/cards/outside-rain.webp",
         "number": 4,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -10852,7 +10852,7 @@
       {
         "id": "frontline-scenario5",
         "url": "frontline/scenarios/frontline-scenario5",
-        "imageUrl": "frontline/physical/card-inside-rain.webp",
+        "imageUrl": "frontline/cards/inside-rain.webp",
         "number": 5,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -10924,7 +10924,7 @@
       {
         "id": "frontline-scenario6",
         "url": "frontline/scenarios/frontline-scenario6",
-        "imageUrl": "frontline/physical/card-outside-evening.webp",
+        "imageUrl": "frontline/cards/outside-evening.webp",
         "number": 6,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -10996,7 +10996,7 @@
       {
         "id": "frontline-scenario7",
         "url": "frontline/scenarios/frontline-scenario7",
-        "imageUrl": "frontline/physical/card-inside-night.webp",
+        "imageUrl": "frontline/cards/inside-night.webp",
         "number": 7,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11068,7 +11068,7 @@
       {
         "id": "frontline-scenario8",
         "url": "frontline/scenarios/frontline-scenario8",
-        "imageUrl": "frontline/physical/site-outside-snow.webp",
+        "imageUrl": "frontline/cards/outside-snow.webp",
         "number": 8,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11139,7 +11139,7 @@
       {
         "id": "frontline-scenario9",
         "url": "frontline/scenarios/frontline-scenario9",
-        "imageUrl": "frontline/physical/card-forward-morning.webp",
+        "imageUrl": "frontline/cards/forward-morning.webp",
         "number": 9,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11212,7 +11212,7 @@
       {
         "id": "frontline-scenario10",
         "url": "frontline/scenarios/frontline-scenario10",
-        "imageUrl": "frontline/physical/card-forward-evening.webp",
+        "imageUrl": "frontline/cards/forward-evening.webp",
         "number": 10,
         "isDisabled": false,
         "prerequisiteScenarioIds": [

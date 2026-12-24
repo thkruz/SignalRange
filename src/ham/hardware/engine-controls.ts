@@ -70,11 +70,8 @@ export { OVERLOAD_THRESHOLD };
 const mhz = (hz: number): string => `${(hz / 1e6).toFixed(3)} MHz`;
 
 const BREAK_NAMES: Record<string, string> = {
-  'hardware-overrun': 'radio overrun',
   'application-loss': 'dropped here',
-  transport: 'USB fault',
   retune: 'retune',
-  'rate-change': 'rate change',
   disconnect: 'disconnect',
   'source-stall': 'test source stall',
 };
@@ -121,8 +118,6 @@ function statusText(d: EngineDiagnostics): string {
       return 'Starting the wideband receiver...';
     case 'stopping':
       return 'Stopping, and comparing what the radio sent with what arrived...';
-    case 'lost':
-      return `The receiver stopped answering (${d.message || 'no reason given'}). Stop it and start it again.`;
     case 'error':
       return d.message || 'The wideband receiver stopped.';
     default: {
@@ -135,8 +130,8 @@ function statusText(d: EngineDiagnostics): string {
 
 const SIM_STATION_ID = 'sim-fm-1';
 /**
- * The simulated station: a 1 kHz tone at 30 kHz deviation. With an RTL-SDR it is a signal at the antenna port
- * (SIM_STATION_LEVEL_DBM) whose stream level follows the tuner gain; elsewhere (HackRF) it sits 40 dB below full scale.
+ * The simulated station: a 1 kHz tone at 30 kHz deviation. With the USB SDR it is a signal at the antenna port
+ * (SIM_STATION_LEVEL_DBM) whose stream level follows the tuner gain; elsewhere (the wideband receiver) it sits 40 dB below full scale.
  */
 const SIM_STATION_LEVEL_DBFS = -40;
 /** About 30 dB below full scale at label 19.7 with rftk's measured mapping (hybrid-level.ts: P + 42.9 dBFS near 100 MHz). Was -90 dBm under the old assumed anchor, which gave the same 29 dB. */
@@ -187,9 +182,7 @@ function sceneText(d: EngineDiagnostics, fileS: number | null): string {
   );
   const level = model && st.transmitters.length > 0 ? [`simulated level follows the tuner gain (${model.note})`] : [];
 
-  const antenna = st.antennaNote ? [st.antennaNote] : [];
-
-  return [radio, ...sims, ...level, ...antenna].join('; ');
+  return [radio, ...sims, ...level].join('; ');
 }
 
 export const SLOW_TEXT = 'This computer cannot keep up with the simulated receiver: the picture and sound will break up. Close other programs or browser tabs.';
@@ -210,7 +203,7 @@ export function buildEngineControls(
     mission?: boolean;
   }
 ): EngineControls {
-  const status = h('div', { class: 'ham-real-status small', id: 'ham-engine-status', 'data-testid': 'ham-engine-status', role: 'status' });
+  const status = h('div', { class: 'ham-engine-panel-status small', id: 'ham-engine-status', 'data-testid': 'ham-engine-status', role: 'status' });
   const verdict = h('div', { class: 'ham-engine-verdict', id: 'ham-engine-verdict', 'data-testid': 'ham-engine-verdict' });
   const detail = h('dl', { class: 'ham-engine-detail', id: 'ham-engine-detail', 'data-testid': 'ham-engine-detail' });
   const simButton = button('ham-engine-sim', o.simulatedName ?? `Simulated ${RADIO_NAMES['rtlsdr-blog-v3'].short}`, () => o.simulated?.(), 'ham-sdr-tool');
@@ -310,7 +303,7 @@ export function buildEngineControls(
   });
   const scene = h(
     'div',
-    { class: 'ham-real-buttons ham-engine-scene', id: 'ham-engine-scene', 'data-testid': 'ham-engine-scene', role: 'group', 'aria-label': 'On the air' },
+    { class: 'ham-engine-panel-buttons ham-engine-scene', id: 'ham-engine-scene', 'data-testid': 'ham-engine-scene', role: 'group', 'aria-label': 'On the air' },
     radioSwitch,
     simSwitch,
     simFreq,
@@ -329,12 +322,12 @@ export function buildEngineControls(
   }
   gainSelect.value = String(engine.config.tunerGainDb ?? 'auto');
   gainSelect.addEventListener('change', () => engine.setTunerGain(gainSelect.value === 'auto' ? 'auto' : Number(gainSelect.value)));
-  const gainRow = h('label', { class: 'ham-real-gain', hidden: true }, h('span', { class: 'ham-sdr-tool-label', text: 'Tuner gain' }), gainSelect);
+  const gainRow = h('label', { class: 'ham-engine-panel-gain', hidden: true }, h('span', { class: 'ham-sdr-tool-label', text: 'Tuner gain' }), gainSelect);
   const el = h(
     'div',
-    { class: 'ham-real-radio ham-engine', id: 'ham-engine', 'data-testid': 'ham-engine' },
+    { class: 'ham-engine-panel-radio ham-engine', id: 'ham-engine', 'data-testid': 'ham-engine' },
     status,
-    h('div', { class: 'ham-real-buttons' }, simButton, test, stop),
+    h('div', { class: 'ham-engine-panel-buttons' }, simButton, test, stop),
     gainRow,
     scene,
     verdict,
@@ -451,12 +444,11 @@ export function buildEngineControls(
     el.dataset.fps = String(d.framesPerSecond);
     el.dataset.spectraPerS = String(d.spectraPerSecond);
     el.dataset.longTasks = String(d.longTasks);
-    el.dataset.recoveries = String(d.recoveries);
     if (d.state === 'error' && d.message && d.message !== lastSaid) {
       lastSaid = d.message;
       o.say(d.message, 'warning');
     }
-    // The driver's own words stay on the element for the diagnostics and the log
+    // The engine's own words stay on the element for the diagnostics and the log
     status.dataset.rawMessage = d.state === 'error' ? d.message : '';
     const text = statusText(d);
     if (status.textContent !== text) {
@@ -502,7 +494,7 @@ export function buildEngineControls(
         d.dsp ? `${(d.dsp.fractionOfRealTime * 100).toFixed(0)}% of real time, worst block ${d.dsp.msMax.toFixed(1)} ms, ${c.lateBlocks} late` : 'no figure yet'
       ),
       row('Display', `${d.framesPerSecond} frames/s, ${d.longTasks} long tasks${d.longTasks ? ` (longest ${d.longestTaskMs.toFixed(0)} ms)` : ''}`),
-      row('Stream breaks', `${breaksText(c.breaks)}${d.recoveries ? `; recovered ${d.recoveries} time${d.recoveries === 1 ? '' : 's'}` : ''}`),
+      row('Stream breaks', breaksText(c.breaks)),
       row('Loss by this software', c.applicationLoss ? 'YES: samples were dropped here' : 'none'),
       row('On the air', sceneText(d, clipFileS)),
       row('Receiver', receiverText(d)),
@@ -547,7 +539,6 @@ export function buildEngineControls(
     el.dataset.breaks = JSON.stringify(c.breaks);
     el.dataset.latencyMs = d.latency ? d.latency.antennaToSpeakerMs.toFixed(1) : '';
     el.dataset.applicationLoss = String(c.applicationLoss);
-    el.dataset.hardwareOverruns = String(c.breaks['hardware-overrun']);
     el.dataset.retunes = String(c.breaks.retune);
     el.dataset.channel = d.dsp?.receiver.active ? `${d.dsp.receiver.mode}` : '';
     el.dataset.recentres = String(d.dsp?.receiver.recentres ?? 0);

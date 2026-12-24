@@ -58,7 +58,6 @@ class FakeEngine {
       framesPerSecond: 30,
       longTasks: 0,
       longestTaskMs: 0,
-      recoveries: 0,
       audio: null,
       audioOn: false,
       latency: null,

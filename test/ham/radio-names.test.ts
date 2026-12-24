@@ -89,7 +89,6 @@ describe('radio names in the bench window', () => {
           framesPerSecond: 0,
           longTasks: 0,
           longestTaskMs: 0,
-          recoveries: 0,
           audio: null,
           audioOn: false,
           latency: null,

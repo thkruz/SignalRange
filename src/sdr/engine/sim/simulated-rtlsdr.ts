@@ -1,8 +1,7 @@
 /**
- * A simulated RTL-SDR Blog V3 that the receiver engine drives exactly as it drives the WebUSB dongle.
+ * A simulated RTL-SDR Blog V3, one of the receivers the engine runs.
  *
- * It implements the same source surface as rftk's RtlsdrWebusbSource (start with a sink, stop, dispose, retune,
- * setGain, info, stats, continuity) and pushes the same thing: cu8 blocks of `transferBytes` at the sample rate,
+ * It takes a sink and pushes cu8 blocks of `transferBytes` at the sample rate,
  * paced by this computer's clock. Inside, a scene of virtual transmitters at absolute frequencies is rendered at the
  * antenna port around the tuned centre (sim-scene.ts), then goes through rftk's RTL-SDR Blog V3 front-end model
  * (tuner gain steps, noise, clipping, clock error, passband, centre spike, 8-bit converter). Retuning and gain act on
@@ -15,16 +14,26 @@
 import { RADIO_NAMES } from '@app/ham/radio-names';
 import { RTLSDR_BLOG_V3 } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import type { IqFrame, StreamEvent } from '@rftk/dsp-types';
-import type { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
 import { ReceiverFrontend } from '@rftk/rx-frontend';
 import type { ProgrammeTracks } from './sim-programme';
 import type { ProgrammeBuilderClient } from './sim-programme-builder';
 import { SCENE_FULL_SCALE_DBM, SceneRenderer, type VirtualTransmitter } from './sim-scene';
 
-/** The members of the WebUSB RTL-SDR source the engine uses; the simulated radio provides every one of them. */
-export type RtlSourceSurface = Pick<RtlsdrWebusbSource, 'info' | 'stats' | 'completed' | 'continuity' | 'start' | 'stop' | 'dispose' | 'retune' | 'setGain' | 'setSampleRate'>;
-type Sink = Parameters<RtlsdrWebusbSource['start']>[0];
-type Info = RtlsdrWebusbSource['info'];
+/** Where a simulated receiver puts its blocks: the I/O worker. */
+export interface SimBlockSink {
+  readonly pressure: 'ok' | 'full';
+  push(frame: IqFrame): { accepted: number; droppedSamples: bigint };
+}
+
+/** What a simulated receiver says about itself. */
+export interface SimReceiverInfo {
+  format: 'cs8' | 'cu8';
+  sampleRateHz: number;
+  centerFrequencyHz: number;
+  label: string;
+  hardware: Record<string, string | number | boolean>;
+  provenance: { kind: 'synthetic'; meta: { model: string; profile: string } };
+}
 
 /** RTL tuner AGC ('auto') is not modelled; the simulated tuner holds this step instead. */
 export const SIM_AUTO_GAIN_DB = 29.7;
@@ -88,7 +97,7 @@ const SLOW_FRACTION = 0.9;
  */
 const BUILD_REST = 5;
 
-export class SimulatedRtlsdrSource implements RtlSourceSurface {
+export class SimulatedRtlsdrSource {
   readonly stats = { framesOut: 0n, samplesOut: 0n, samplesLost: 0n, deviceOverruns: 0n, truncatedBytes: 0n };
   /** Cost of the most recent blocks: scene and front end, ms. */
   readonly cost = { blocks: 0, sceneMs: 0, frontendMs: 0, lastSceneMs: 0, lastFrontendMs: 0, recentMs: 0 };
@@ -148,29 +157,19 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     return this.done_;
   }
 
-  get continuity(): { hostBytes: number; transfers: number; transportFailures: number; shortTransfers: number } {
-    return { hostBytes: Number(this.stats.samplesOut) * 2, transfers: Number(this.stats.framesOut), transportFailures: 0, shortTransfers: 0 };
-  }
-
-  get info(): Info {
+  get info(): SimReceiverInfo {
     return {
       format: 'cu8',
       sampleRateHz: this.rate_,
       centerFrequencyHz: this.centre_,
       label: SIM_RADIO_LABEL,
-      centerFrequencyKnown: true,
-      calibration: { state: 'uncalibrated' },
       hardware: {
         tuner: 'r820t',
         tunerGainDb: this.gain_,
         appliedGainDb: this.frontend_.gainDb,
         simulated: true,
         seed: this.opts_.seed,
-        // A modelled radio with its bias tee off: nothing to switch
-        biasTeeObserved: 'off',
-        biasTeeForcedOff: 'not-needed',
       },
-      capabilities: { live: true, seekable: false, retunable: true, finite: false, exactLossCounts: false },
       provenance: { kind: 'synthetic', meta: { model: 'rtlsdr-blog-v3', profile: RTLSDR_BLOG_V3.id } },
     };
   }
@@ -246,7 +245,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     return frame;
   }
 
-  async start(sink: Sink): Promise<void> {
+  async start(sink: SimBlockSink): Promise<void> {
     if (this.disposed_) {
       throw new Error('The simulated radio is disposed');
     }
@@ -352,17 +351,12 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     this.ppm_ = Number.isFinite(ppm) ? ppm : 0;
   }
 
-  async setSampleRate(): Promise<void> {
-    // The engine never changes the rate of a running RTL-SDR (it restarts the session); the simulated radio keeps its rate
-    await Promise.reject(new Error('The simulated radio keeps the sample rate it was started with.'));
-  }
-
   async setGain(g: { tunerGainDb: number | 'auto' }): Promise<void> {
     this.gain_ = g.tunerGainDb;
     this.frontend_.setGainDb(this.gainDb_());
     this.scene_.setReceiverGainDb(this.gainDb_());
     if (this.running_) {
-      this.pending_.push({ kind: 'gain-change', hardware: this.info.hardware ?? {} });
+      this.pending_.push({ kind: 'gain-change', hardware: this.info.hardware });
     }
     await Promise.resolve();
   }

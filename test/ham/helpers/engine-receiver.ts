@@ -50,7 +50,7 @@ export function engineReceiver(m: HamStationManager, sim: { seed: number; scene:
     const r = m.radio(id);
     if (!r || !tracks || !backend) return null;
     const tunedHz = rxTunedHz(r);
-    const terms = antennaLevels(m, id, sim.scene.stations, tunedHz, null).stationTermsDb;
+    const terms = antennaLevels(m, id, sim.scene.stations).stationTermsDb;
     const gainDb = nearestTunerGainDb(r.rfGainDb);
     const wideband = profileOf(m.device(id))?.receiverModel === 'hackrf';
     const fs = wideband ? 4_000_000 : FS;

@@ -103,8 +103,8 @@ export interface SimulationSettings {
   /**
    * The SDR program's simulated RTL-SDR Blog V3 (Campaign 3 sandbox): virtual stations through the rftk front-end model,
    * started by itself when no radio is running. `seed` fixes the stations' offsets and level wobble. Absent = none.
-   * `antennaModel`: the bench's antenna, feed line and connections set each station's level (rf/station-antenna-term.ts),
-   * and a real radio's samples are attenuated by the bench's non-directional loss against the default bench. Absent = off.
+   * `antennaModel`: the bench's antenna, feed line and connections set each station's level (rf/station-antenna-term.ts).
+   * Absent = off.
    * `scene`: a mission's own radio scene. The engine is then the station's receiver: reception, captions and objectives follow
    * what it measures (ham/engine-reading.ts). A station that carries an authored emitter uses the same frequency. Absent = the
    * sandbox's stations, and the station's own reception model.

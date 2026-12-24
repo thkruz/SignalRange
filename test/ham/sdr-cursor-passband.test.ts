@@ -2,7 +2,6 @@
  * @file sdr-cursor-passband - pure helpers behind the spectrum cursor read-out and the sideband passband drawing
  */
 
-import { RealReceiver } from '@app/ham/hardware/real-receiver';
 import {
   filterFromEdgeDrag,
   formatAge,
@@ -155,7 +154,7 @@ describe('cursor labels', () => {
 });
 
 describe('passband geometry per receiver', () => {
-  it('draws the sideband from the carrier for the prototype receiver, from 300 Hz for the engine', () => {
+  it('draws the sideband from the carrier with no gap, from 300 Hz for the engine', () => {
     expect(passbandEdges(V, 2700, 'upper', 0)).toEqual([V, V + 2700]);
     expect(passbandEdges(V, 2700, 'lower', 0)).toEqual([V - 2700, V]);
     expect(passbandEdges(V, 2700, 'upper')).toEqual([V + 300, V + 3000]);
@@ -165,15 +164,10 @@ describe('passband geometry per receiver', () => {
     expect(hitTest(hzToX(V, view, W), V, 2700, view, W, 6, 'upper', 0)).toBe('vfo');
   });
 
-  it('each source reports its own side and gap: CW is USB on the prototype and centred in the engine', () => {
+  it('the engine reports its own side and gap: USB from 300 Hz, CW centered', () => {
     const engine = new SdrEngine({} as never);
-    const proto = new RealReceiver({} as never);
     expect(engine.passbandSide('USB')).toEqual({ side: 'upper', offsetHz: 300 });
     expect(engine.passbandSide('CW').side).toBe('centred');
     expect(engine.passbandSide('LSB').side).toBe('lower');
-    expect(proto.passbandSide('USB')).toEqual({ side: 'upper', offsetHz: 0 });
-    expect(proto.passbandSide('CW')).toEqual({ side: 'upper', offsetHz: 0 });
-    expect(proto.passbandSide('LSB')).toEqual({ side: 'lower', offsetHz: 0 });
-    expect(proto.passbandSide('AM').side).toBe('centred');
   });
 });

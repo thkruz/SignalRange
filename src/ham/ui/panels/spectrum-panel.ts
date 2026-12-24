@@ -107,15 +107,12 @@ const WF_CAPACITY = 720;
 const PEAK_DECAY_DB = 0.15;
 const PAUSE_REASONS: readonly PauseReason[] = ['scenario', 'quiz', 'hidden', 'loading', 'menu'];
 
-/** Waterfall mark colour per cause of a stream break: red for loss the radio reported, amber for loss here, grey for a retune */
+/** Waterfall mark colour per cause of a stream break: red for a receiver error, amber for loss here, grey for a retune */
 const BREAK_COLOURS: Record<string, string> = {
-  'hardware-overrun': '#ff5a4d',
   disconnect: '#ff5a4d',
   'application-loss': '#ffb000',
-  transport: '#ffb000',
   'source-stall': '#ffb000',
   retune: '#9fb1c4',
-  'rate-change': '#9fb1c4',
 };
 
 /** Colour of a dBm value on the waterfall map between `lo` and `hi` */
@@ -632,7 +629,7 @@ export class SpectrumPanel implements StationPanel {
         break;
       case 'ArrowUp':
       case 'ArrowDown':
-        // No effect while the receiver uses its own width (broadcast FM on a real radio): leave the narrow setting alone
+        // No effect while the receiver uses its own width (broadcast FM on the wideband engine): leave the narrow setting alone
         if (this.shownFilterHz(r) === r.filterHz) {
           this.set_({ filterHz: Math.max(200, r.filterHz + (ev.key === 'ArrowUp' ? 1 : -1) * (r.filterHz > 3000 ? 500 : 100)) });
         }
@@ -756,7 +753,7 @@ export class SpectrumPanel implements StationPanel {
 
   /**
    * Which side of the carrier the receiver listens on. Each measured source says where its own passband sits (the
-   * engine starts 300 Hz off the carrier, the prototype receiver at the carrier and hears CW as USB); the simulated
+   * engine starts 300 Hz off the carrier and centers CW); the simulated
    * receiver centres its filter on the tuned frequency (reception-model.ts).
    */
   private sideOf_(r: { mode: string }): SidebandSide {
@@ -770,7 +767,7 @@ export class SpectrumPanel implements StationPanel {
     return this.measured?.radio ? this.measured.passbandSide?.(r.mode).offsetHz : undefined;
   }
 
-  /** The filter width to draw: a real radio's own, where it differs from the setting (broadcast FM is received wide). */
+  /** The filter width to draw: the engine's own, where it differs from the setting (broadcast FM is received wide). */
   shownFilterHz(r: { mode: string; filterHz: number } & Parameters<typeof rxTunedHz>[0]): number {
     const m = this.measured;
 

@@ -3,7 +3,7 @@
  *
  * Threads:
  *   page           draws, sends control messages, never touches samples
- *   I/O worker     owns the radio (WebUSB) and hands each block of samples to the DSP worker
+ *   I/O worker     runs the simulated receiver and hands each block of samples to the DSP worker
  *   DSP worker     runs the rftk WebAssembly pipeline: wideband spectrum for the page, one channel through a demodulator
  *   audio worklet  receives demodulated audio straight from the DSP worker and plays it at the sound card's own rate
  *
@@ -15,14 +15,13 @@
  * Receive only. Nothing here can make a radio transmit.
  */
 import type { DemodMode } from '@rftk/demod';
-import type { BiasTeeForcedOff, BiasTeeObserved } from './bias-tee';
 import type { ProgrammeTracks } from './sim/sim-programme';
 import type { SimRadioScene, VirtualTransmitter } from './sim/sim-scene';
 
 export type EngineSourceKind = 'hackrf' | 'rtlsdr' | 'test-signal';
 
 /**
- * Range of centre frequencies a real HackRF accepts, Hz (the driver refuses anything else: 1 MHz to 6 GHz). Defined once
+ * Range of centre frequencies the wideband receiver accepts, Hz (1 MHz to 6 GHz). Defined once
  * here: the page checks typed frequencies against it and the I/O worker clamps the centre to it, so a tuning outside
  * the range can never end a session.
  */
@@ -40,21 +39,15 @@ export interface EngineConfig {
   centerFrequencyHz: number;
   lnaGainDb: number;
   vgaGainDb: number;
-  /** Bytes per USB bulk read. */
+  /** Bytes in one sample block. */
   transferBytes: number;
-  /** USB bulk reads kept queued. */
-  transfersInFlight: number;
-  /** RTL-SDR tuner gain, dB (one of the table steps) or 'auto'. Unused by other sources. */
+  /** USB SDR tuner gain, dB (one of the table steps) or 'auto'. Unused by other sources. */
   tunerGainDb?: number | 'auto';
-  /** RTL-SDR clock correction, ppm. */
-  ppm?: number;
-  /** USB serial of the radio the user picked, to open the same one when several are present. */
-  deviceSerial?: string;
   /** Test signal only: the frequency its stations are placed from. Defaults to the centre frequency. */
   testReferenceHz?: number;
   /**
-   * RTL-SDR only: run the simulated RTL-SDR Blog V3 (virtual stations through the rftk front-end model, cu8 bytes on
-   * this computer's clock) instead of opening a radio. The programme audio comes first with `sim-programme`.
+   * The simulated receiver (virtual stations through the front-end model, 8-bit samples on this computer's clock); needed
+   * by every source except the test signal. The programme audio comes first with `sim-programme`.
    */
   simulated?: {
     seed: number;
@@ -72,7 +65,6 @@ export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
   lnaGainDb: 16,
   vgaGainDb: 16,
   transferBytes: 262_144,
-  transfersInFlight: 4,
 };
 
 /** Bins in the wideband spectrum the DSP worker posts. */
@@ -94,16 +86,12 @@ export const ZOOM_FFT = 4096;
  * Why the sample stream is not continuous at some point.
  *
  * - `start`             the first block of a session: nothing came before it
- * - `hardware-overrun`  the radio reported that its own buffer overflowed (firmware counter). Learned up to one counter
- *                       poll late, and the radio does not say where in the stream it happened
  * - `application-loss`  this software dropped samples (the DSP worker was too far behind and a block was refused)
- * - `transport`         a USB transfer failed or came back short
  * - `retune`            the hardware centre frequency changed: samples before and after are different signals
- * - `rate-change`       the hardware sample rate changed
- * - `disconnect`        the radio went away
+ * - `disconnect`        the receiver stopped with an error
  * - `source-stall`      the built-in test source or the simulated radio fell behind its own clock and skipped ahead
  */
-export type DiscontinuityCause = 'start' | 'hardware-overrun' | 'application-loss' | 'transport' | 'retune' | 'rate-change' | 'disconnect' | 'source-stall';
+export type DiscontinuityCause = 'start' | 'application-loss' | 'retune' | 'disconnect' | 'source-stall';
 
 /** How far `lostSamples` can be trusted. */
 export type LossSizeKind = 'exact' | 'upper-bound' | 'none' | 'unknown';
@@ -139,7 +127,7 @@ export interface Discontinuity {
 /** Breaks kept by the page for the display and for recordings. Older ones are dropped, and counted. */
 export const MAX_DISCONTINUITIES_KEPT = 512;
 
-/** What the I/O worker knows about lost samples. `null` always means "cannot be observed", never zero. */
+/** What the I/O worker knows about lost samples. */
 export interface IoContinuity {
   /** Samples handed to the DSP worker, decimal string (exceeds 2^53 in long sessions). */
   samplesDelivered: string;
@@ -153,15 +141,6 @@ export interface IoContinuity {
   elapsedMs: number;
   /** Samples between the first block and the latest (excludes the first block itself). */
   samplesSinceFirst: number;
-  transfers: number;
-  transportFailures: number;
-  shortTransfers: number;
-  countersSupported: boolean | null;
-  deviceOverrunEvents: number | null;
-  deviceLongestOverrunBytes: number | null;
-  deviceSentMinusHostBytes: number | null;
-  deviceError: number | null;
-  counterReadFailures: number;
   /**
    * Fraction (0 to 1) of the 8-bit sample values at full scale (-128 or 127) in the blocks seen since the previous
    * status report, or null before any block. Counted in the I/O worker on the raw block. Optional for old readings.
@@ -175,23 +154,14 @@ export interface IoContinuity {
 
 export const NO_BREAKS: Record<DiscontinuityCause, number> = {
   start: 0,
-  'hardware-overrun': 0,
   'application-loss': 0,
-  transport: 0,
   retune: 0,
-  'rate-change': 0,
   disconnect: 0,
   'source-stall': 0,
 };
 
 export interface SourceInfo {
   label: string;
-  board?: string;
-  firmware?: string;
-  /** RTL-SDR only: what the driver read from the antenna-power (bias tee) register at start */
-  biasTeeObserved?: BiasTeeObserved;
-  /** RTL-SDR only: the outcome of the driver's check that antenna power is off */
-  biasTeeForcedOff?: BiasTeeForcedOff;
   sampleRateHz: number;
   centerFrequencyHz: number;
 }
@@ -221,7 +191,7 @@ export type IoEvent =
   | { type: 'stopped'; continuity: IoContinuity }
   | { type: 'retuned'; centerFrequencyHz: number }
   | { type: 'discontinuity'; discontinuity: Discontinuity }
-  | { type: 'failed'; message: string; deviceGone: boolean; continuity: IoContinuity | null };
+  | { type: 'failed'; message: string; continuity: IoContinuity | null };
 
 /** I/O worker to DSP worker. */
 export type BlockMessage =
@@ -303,7 +273,7 @@ export interface SceneTransmitter {
   enabled: boolean;
   /** Carrier, Hz absolute. */
   frequencyHz: number;
-  /** Carrier level in the stream, dB relative to full scale. Used when `SceneSettings.frontEnd` is absent (HackRF, test signal). */
+  /** Carrier level in the stream, dB relative to full scale. Used when `SceneSettings.frontEnd` is absent (wideband receiver, test signal). */
   levelDbfs: number;
   /**
    * Carrier level at the antenna port, dBm. With `SceneSettings.frontEnd` set, this wins over `levelDbfs`: the stream
@@ -325,7 +295,7 @@ export interface SceneSettings {
    */
   hardwareEnabled: boolean;
   transmitters: SceneTransmitter[];
-  /** RTL-SDR front end behind the stream: set, simulated stations follow its tuner gain. Absent: levels are fixed dBFS. */
+  /** USB SDR front end behind the stream: set, simulated stations follow its tuner gain. Absent: levels are fixed dBFS. */
   frontEnd?: SceneFrontEnd;
   /** Stations from the simulated radio's own definitions and generator (sim-scene.ts), levels in dBm; need `frontEnd` and programme tracks. */
   virtualStations?: VirtualTransmitter[];
@@ -335,13 +305,10 @@ export interface SceneSettings {
 
 /**
  * The in-game antenna's modelled change, from the bench. `stationTermsDb` is added to each virtual station's level by id
- * (the per-station gain table; ramped in the renderer, never recomputed per sample). `realSamplesDb` is the opt-in
- * non-directional part for the real radio's own samples (feed line, adapters, connections and mismatch relative to the
- * default bench): attenuation only, at most 0 dB. Absent = the real samples are left alone.
+ * (the per-station gain table; ramped in the renderer, never recomputed per sample).
  */
 export interface SceneAntenna {
   stationTermsDb: Record<string, number>;
-  realSamplesDb?: number;
 }
 
 /** The tuner state a gain-tracking scene needs. */
@@ -360,8 +327,6 @@ export interface SceneStatus {
   hardwareEnabled: boolean;
   /** Present when simulated stations follow the tuner gain: what their level rests on, in words. */
   levelModel?: { gainDb: number; gainAssumed: boolean; calibrated: boolean; note: string };
-  /** Present while the antenna model attenuates the real radio's samples: what is applied, in words. */
-  antennaNote?: string;
   transmitters: {
     id: string;
     enabled: boolean;

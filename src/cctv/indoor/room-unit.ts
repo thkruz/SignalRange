@@ -10,6 +10,8 @@ const MAX_SCREEN_PX = 1600;
 /** Flat overlays and lights: keep them out of contact shading and shadows */
 const OVERLAY = new Set(['Print', 'Glass', 'Screen', 'Led', 'Perforated', 'Lamp', 'Daylight', 'WarmLamp', 'SoftLamp', 'Window', 'Mesh']);
 const LAMP: Readonly<Record<string, string>> = { green: '#1dff5a', amber: '#ff9a14', red: '#ff2416', blue: '#3a8bff', white: '#f4f7ff' };
+/** With color-vision-safe colors on: green leans to blue, amber to yellow, red to vermilion */
+const SAFE_LAMP: Readonly<Record<string, string>> = { ...LAMP, green: '#14e6d0', amber: '#ffe94a', red: '#ff5a00' };
 const CONTROL = /^(Toggle|Rocker|Knob)_(.+)$/u;
 const MOVING = /^(?:Btn|Toggle|Rocker|Knob|Fan|Louver)_/u;
 /** The blades of the air intake are built open. This turn closes them, in four seconds from end to end. */
@@ -185,12 +187,13 @@ export class RoomUnit extends Group {
     const lamps = this.behavior_.lamps?.(this.state_, names) ?? {};
     for (const [name, m] of this.leds_) {
       const [color, blink] = String(lamps[name] || '').split(' ');
+      const shades = document.documentElement.classList.contains('color-safe') ? SAFE_LAMP : LAMP;
       const isOn = color !== '' && (!blink || this.time_ % 1 < 0.5);
       if (m.userData.shown === (isOn ? color : '')) continue;
       m.userData.shown = isOn ? color : '';
-      m.emissive.set(isOn ? LAMP[color] : '#000000');
+      m.emissive.set(isOn ? shades[color] : '#000000');
       m.emissiveIntensity = 1.7;
-      m.color.set(isOn ? LAMP[color] : '#565957').multiplyScalar(isOn ? 0.4 : 0.6);
+      m.color.set(isOn ? shades[color] : '#565957').multiplyScalar(isOn ? 0.4 : 0.6);
     }
   }
 

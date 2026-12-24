@@ -14,3 +14,11 @@
 .ham-bench3d .pv-panel button { background: #303a40; border-color: #66727a; }
 .ham-bench3d .pv-panel button[aria-pressed='true'] { background: #8d1410; border-color: #e0a09e; }
 body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }
+.ham-bench3d-spots { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; z-index: 2; }
+.ham-bench3d-spots button { padding: 6px 12px; color: #f0f2f3; background: rgb(32 38 42 / 88%); border: 1px solid #66727a; border-radius: 3px; font-size: 0.9rem; cursor: pointer; }
+.ham-bench3d-spots button[aria-pressed='true'] { background: #8d1410; border-color: #e0a09e; }
+.ham-bench3d-spots button:focus-visible { outline: 3px solid #ffffff; }
+/* Riley's note lies over the room, so a longer note does not move the bench under the pointer */
+.ham-station-tab:has(.ham-bench3d) { position: relative; }
+.ham-station-tab:has(.ham-bench3d) > .ham-hint-strip { position: absolute; top: 0.5rem; z-index: 5; }
+.ham-station-tab:has(.ham-bench3d) > .ham-station-main { margin-top: 2.6rem; }

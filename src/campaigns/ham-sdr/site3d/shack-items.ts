@@ -53,6 +53,7 @@ class Wardrobe {
     model.traverse((o) => {
       if (!isMesh(o)) return;
       o.castShadow = o.receiveShadow = true;
+      o.userData.surface = (o.material as THREE.Material).name;
       const { name } = o.material as THREE.Material;
       if (name === 'Print') {
         o.castShadow = false;
@@ -89,8 +90,25 @@ async function radio(model: string, wardrobe: Wardrobe): Promise<THREE.Object3D>
   return wardrobe.dress(found, print);
 }
 
-/** Loads everything in the layout that is not baked. `skip`: part keys to leave to the caller. */
-export async function openShackItems(anisotropy = 8, skip: ReadonlySet<string> = new Set()): Promise<ShackItems> {
+/** A receiver whose plug points away from the player would be read upside down, so its print is turned on its face */
+function turnPrint(model: THREE.Object3D): void {
+  model.updateMatrixWorld(true);
+  model.traverse((o) => {
+    if (!isMesh(o) || o.userData.surface !== 'Print') return;
+    const middle = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+    const turn = new THREE.Matrix4()
+      .makeTranslation(middle)
+      .multiply(new THREE.Matrix4().makeRotationY(Math.PI))
+      .multiply(new THREE.Matrix4().makeTranslation(middle.clone().negate()));
+    const parent = o.parent?.matrixWorld ?? new THREE.Matrix4();
+    o.applyMatrix4(parent.clone().invert().multiply(turn).multiply(parent));
+  });
+}
+
+/** Opens one model of the layout's kit, dressed; each is fetched once */
+export type ShackModels = (model: string) => Promise<THREE.Object3D>;
+
+export async function shackModels(anisotropy = 8): Promise<ShackModels> {
   const wardrobe = new Wardrobe(await createMaterials(STATION_ASSETS, RELIEFS, [], NO_DAYLIGHT, anisotropy));
   const models = new Map<string, Promise<THREE.Object3D>>();
   const open = (model: string): Promise<THREE.Object3D> => {
@@ -98,11 +116,23 @@ export async function openShackItems(anisotropy = 8, skip: ReadonlySet<string> =
     if (!found) {
       if (model === 'shack-wall-plate') found = openWallPlate(SHACK_ASSETS, anisotropy);
       else found = model.startsWith('sdr-') ? radio(model, wardrobe) : station(model, wardrobe);
+      if (model === 'sdr-dongle')
+        found = found.then((made) => {
+          turnPrint(made);
+
+          return made;
+        });
       models.set(model, found);
     }
 
     return found;
   };
+
+  return open;
+}
+
+/** Loads everything in the layout that is not baked. `skip`: part keys to leave to the caller. */
+export async function openShackItems(open: ShackModels, skip: ReadonlySet<string> = new Set()): Promise<ShackItems> {
   const group = new THREE.Group();
   const parts = new Map<string, THREE.Object3D>();
   const missing: string[] = [];

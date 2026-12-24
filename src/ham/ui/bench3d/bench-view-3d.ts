@@ -18,6 +18,7 @@ import type { PanelContext } from '../station-panel';
 import { readBench } from './bench-input';
 import { BenchSpace, type BenchState, connPick, devPick, type PlacedJack, portPick } from './bench-layout-3d';
 import type { BenchView3dState } from './bench-scene-3d';
+import { BenchScreen, SCREEN_EVERY_MS } from './bench-screen';
 import { Bench3dStage } from './bench-stage-3d';
 import type { BenchPlace } from './places';
 
@@ -29,6 +30,16 @@ const PULL_FREE = 0.04;
 const SNAP = 0.035;
 const NUDGE = 0.01;
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
+
+/** A loose cable end being dragged */
+interface EndDrag {
+  coax: string;
+  side: 'a' | 'b';
+  down: readonly [number, number];
+  /** Where it lay */
+  from: Point | null;
+  isOn: boolean;
+}
 
 interface Drag {
   id: string;
@@ -68,6 +79,11 @@ export class BenchView3d {
   private look_: string | null = null;
   /** The click after a drag is not a click */
   private skipClick_ = false;
+  private end_: EndDrag | null = null;
+  /** The spot the player went to */
+  private spot_: string;
+  private readonly screen_ = new BenchScreen();
+  private screenTimer_: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private readonly ctx_: PanelContext,
@@ -78,6 +94,8 @@ export class BenchView3d {
     const input = readBench(this.model_, ctx_.manager);
     this.space_ = new BenchSpace(place_, BenchSpace.takenBy(place_, input.parts));
     this.state_ = this.space_.layOut(input);
+    this.spot_ = place_.spot;
+    this.screen_.paint(ctx_.manager, input.parts);
     this.live_ = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'data-testid': 'ham-bench-live' });
     this.el = h('div', { class: 'ham-bench ham-bench3d', id: 'ham-bench-scene', 'data-testid': 'ham-bench-scene', 'data-bench': '3d' });
     this.model_.on((e) => this.onModel_(e));
@@ -92,7 +110,11 @@ export class BenchView3d {
 
   /** What the scene is made from; the stage loads with it */
   sceneState(): BenchView3dState {
-    return { ...this.state_, place: this.place_, scenery: this.space_.scenery(), isMoving: this.drag_?.isOn === true };
+    return { ...this.state_, place: this.place_, scenery: this.space_.scenery(), screen: this.screen_, isMoving: this.isMoving_ };
+  }
+
+  private get isMoving_(): boolean {
+    return this.drag_?.isOn === true || this.end_?.isOn === true;
   }
 
   /** The scene is up and this is on the page */
@@ -111,17 +133,46 @@ export class BenchView3d {
       { spots: this.spots_(), parts: () => this.parts_() },
       {
         spot: this.place_.spot,
-        onMove: ({ look }) => {
+        onMove: ({ spot, look }) => {
+          this.spot_ = spot;
+          this.markSpot_();
           if (look === this.look_) return;
           this.look_ = look;
           if (look !== null) this.lookedAt_(look);
         },
       }
     );
+    this.el.append(this.visits_());
+    this.markSpot_();
+    this.paintScreen_();
+    this.screenTimer_ = setInterval(() => this.paintScreen_(), SCREEN_EVERY_MS);
+  }
+
+  /** Buttons to the other places of the room, and back */
+  private visits_(): HTMLElement {
+    const nav = h('nav', { class: 'ham-bench3d-spots', 'aria-label': 'Places in the room' });
+    for (const { spot, name } of this.place_.visits) {
+      const button = h('button', { type: 'button', 'data-spot': spot, 'data-testid': tid('ham-bench-spot', spot), text: name });
+      button.addEventListener('click', () => this.view_?.goTo(spot));
+      nav.append(button);
+    }
+
+    return nav;
+  }
+
+  private markSpot_(): void {
+    for (const b of this.el.querySelectorAll<HTMLElement>('.ham-bench3d-spots button')) b.setAttribute('aria-pressed', String(b.dataset.spot === this.spot_));
+  }
+
+  private paintScreen_(): void {
+    if (this.el.getClientRects().length === 0) return;
+    const isNew = this.screen_.paint(this.ctx_.manager, readBench(this.model_, this.ctx_.manager).parts);
+    this.el.dataset.screen = this.screen_.shows;
+    if (isNew) this.stage_.screenPainted();
   }
 
   private spots_(): readonly Spot[] {
-    const spots = [...this.place_.spots, ...this.place_.layout.spots].filter((s) => s.room === this.place_.room);
+    const spots = [...this.place_.spots, ...this.place_.layout.spots];
 
     // The model decides what a click does; a part never sends the player to another spot
     return spots.map((s) => ({ ...s, part: undefined }));
@@ -132,7 +183,7 @@ export class BenchView3d {
   }
 
   get busy(): boolean {
-    return this.model_.held !== null || this.drag_?.isOn === true || this.look_ !== null;
+    return this.model_.held !== null || this.isMoving_ || this.look_ !== null;
   }
 
   get undoDepth(): number {
@@ -167,6 +218,7 @@ export class BenchView3d {
 
   dispose(): void {
     document.removeEventListener('keydown', this.onEscape_, true);
+    if (this.screenTimer_) clearInterval(this.screenTimer_);
     this.view_?.dispose();
     this.view_ = null;
     this.el.remove();
@@ -189,7 +241,7 @@ export class BenchView3d {
     // The model tells about a change while it is still being made here
     if (!this.space_) return;
     const input = readBench(this.model_, this.ctx_.manager);
-    const isMoving = this.drag_?.isOn === true;
+    const { isMoving_: isMoving } = this;
     const sig = JSON.stringify([input.parts.map((p) => [p.id, p.label, p.isOn]), [...input.seats], [...input.pins], [...input.loose], input.cables, input.links, isMoving]);
     if (sig !== this.sig_) {
       this.sig_ = sig;
@@ -311,9 +363,8 @@ export class BenchView3d {
   }
 
   /** Why a plug does not go in, naming both connectors; null when it does */
-  private refusal_(plug: PortRef, into: PortRef): string | null {
+  private refusal_(plug: PortRef, into: PortRef, held = this.model_.held): string | null {
     const { model_: model } = this;
-    const held = model.held;
     const target = held ? model.targets(held).get(portKey(into.deviceId, into.portId)) : undefined;
     if (!held || target?.plan.ok) return null;
     const [a, b] = [model.portDef(plug), model.portDef(into)];
@@ -354,14 +405,82 @@ export class BenchView3d {
     const pick = (ev.target as Element).closest?.('.pv-part')?.getAttribute('data-sel') ?? '';
     const id = pick.startsWith('dev:') ? pick.slice(4) : '';
     const from = this.space_.where(id);
-    if (ev.button !== 0 || !from || this.look_ !== null || this.stage_.isWalking()) return;
+    this.end_ = null;
+    if (ev.button !== 0 || this.look_ !== null || this.stage_.isWalking()) return;
+    const end = this.model_.held ? null : this.looseEnd_(pick);
+    if (end) {
+      this.end_ = { ...end, down: [ev.clientX, ev.clientY], from: this.model_.loose.get(`${end.coax}:${end.side}`) ?? null, isOn: false };
+
+      return;
+    }
+    if (!from) return;
     const height = this.space_.height + 0.01;
     const grab = this.pointAt_(ev, height);
     if (grab)
       this.drag_ = { id, down: [ev.clientX, ev.clientY], height, grab, from, pin: this.model_.pins.get(id) ?? null, seat: this.model_.seats().get(id) ?? null, isOn: false };
   };
 
+  /** The loose cable end a pick stands for */
+  private looseEnd_(pick: string): { coax: string; side: 'a' | 'b' } | null {
+    for (const { coaxId, ends } of this.model_.cables()) {
+      const end = ends.find((e) => !e.mate && portPick(e.plug) === pick);
+      if (end) return { coax: coaxId, side: end.side };
+    }
+
+    return null;
+  }
+
+  private moveEnd_(ev: PointerEvent, end: EndDrag): void {
+    ev.stopPropagation();
+    if (!end.isOn) {
+      if (Math.hypot(ev.clientX - end.down[0], ev.clientY - end.down[1]) < DRAG_START) return;
+      end.isOn = true;
+      this.skipClick_ = true;
+      this.el.setPointerCapture(ev.pointerId);
+      this.el.classList.add('is-moving-part');
+    }
+    const at = this.pointAt_(ev, this.space_.height + 0.01);
+    if (!at) return;
+    this.model_.loose.set(`${end.coax}:${end.side}`, this.space_.clamp(at));
+    this.draw_();
+  }
+
+  /** Let go: into the connector under the pointer when it goes there, else it lies where it was left */
+  private dropEnd_(ev: PointerEvent, end: EndDrag): void {
+    this.el.classList.remove('is-moving-part');
+    const key = `${end.coax}:${end.side}`;
+    const left = this.model_.loose.get(key) ?? null;
+    if (end.from) this.model_.loose.set(key, end.from);
+    else this.model_.loose.delete(key);
+    const held = this.model_.holdEnd(end.coax, end.side);
+    if (!held) return;
+    const near = this.model_.connectors().flatMap(({ ref }) => {
+      const jack = portPick(ref) === portPick(held.plug) ? undefined : this.space_.jackOf(ref);
+      const at = jack && this.pointAt_(ev, jack.at[1]);
+
+      return jack && at ? [{ ref, away: Math.hypot(at.x - jack.at[0], at.y - jack.at[2]) }] : [];
+    });
+    const [best] = near.sort((a, b) => a.away - b.away);
+    const no = best && best.away < SNAP ? this.refusal_(held.plug, best.ref, held) : null;
+    if (best && best.away < SNAP && !no) {
+      this.model_.pickUpEnd(end.coax, end.side);
+      this.click_(best.ref);
+    } else {
+      this.model_.leaveLoose(held, left);
+      if (no) {
+        this.ctx_.feedback(no, 'warning');
+        this.model_.announce(no);
+      }
+    }
+    this.draw_();
+  }
+
   private readonly onMove_ = (ev: PointerEvent): void => {
+    if (this.end_) {
+      this.moveEnd_(ev, this.end_);
+
+      return;
+    }
     const d = this.drag_;
     if (!d) return;
     // The picture does not turn while a part is held
@@ -381,7 +500,10 @@ export class BenchView3d {
     this.draw_();
   };
 
-  private readonly onUp_ = (): void => {
+  private readonly onUp_ = (ev: PointerEvent): void => {
+    const end = this.end_;
+    this.end_ = null;
+    if (end?.isOn) this.dropEnd_(ev, end);
     const d = this.drag_;
     this.drag_ = null;
     if (!d?.isOn) return;
@@ -446,12 +568,14 @@ export class BenchView3d {
 
   /** Escape goes one step back: put the plug down, then leave the close look */
   private readonly onEscape_ = (ev: KeyboardEvent): void => {
-    if (ev.key !== 'Escape' || ev.defaultPrevented || !this.busy || document.querySelector('dialog[open], .pp-menu')) return;
+    const isAway = this.spot_ !== this.place_.spot;
+    if (ev.key !== 'Escape' || ev.defaultPrevented || !(this.busy || isAway) || document.querySelector('dialog[open], .pp-menu')) return;
     const at = ev.target instanceof Element ? ev.target : document.body;
     if ((at !== document.body && !this.el.contains(at)) || this.el.getClientRects().length === 0) return;
     ev.preventDefault();
     ev.stopPropagation();
     if (this.model_.held) this.model_.putDown();
-    else this.view_?.back();
+    else if (this.look_ !== null) this.view_?.back();
+    else this.view_?.goTo(this.place_.spot);
   };
 }

@@ -29,11 +29,14 @@ const CLICK_PX = 4;
 const PORT_PX = 12;
 /** The station check waits this long after an edit, so that a held key does not run it at every step */
 const CHECK_PAUSE_MS = 120;
+const PORT_VIEW_M = 0.6;
 const SEVERITY = { error: 'Error', warning: 'Warning', info: 'Note' } as const;
 
 interface Entry {
   readonly text: string;
   readonly at?: Vec3;
+  /** The way out of a connector, which is the side to see it from */
+  readonly out?: Vec3;
   readonly cable?: string;
   readonly part?: PartKey;
 }
@@ -100,8 +103,9 @@ export class LevelEditor {
   private areNotesOpen_ = false;
   private checkTimer_ = 0;
   private editedAt_ = 0;
-  /** From the last edits to the list that shows what the station check says of them, ms, and the check alone */
-  readonly checkMs: { readonly whole: number; readonly check: number }[] = [];
+  /** Of the last edits, ms: to the first list, to the list with all cables laid again, and the longer of the two checks alone */
+  readonly checkMs: { readonly first: number; readonly laid: number; readonly check: number }[] = [];
+  private firstCheck_ = { at: 0, took: 0 };
 
   constructor(private readonly site_: string) {
     this.root_.append(this.canvas_, this.bar_, this.side_, this.status_, this.fileInput_);
@@ -165,6 +169,8 @@ export class LevelEditor {
   private show_(layout: SiteLayout, isSettled: boolean): Promise<boolean> {
     const done = this.queue_
       .then(async () => {
+        // To lay all cables again holds the page, so the list with the first findings is painted before it
+        if (isSettled) await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
         const stale = new Set(staleLight(this.session_.file, layout, catalog));
         await this.room_.show(layout, isSettled, stale);
         this.isDirty_ = true;
@@ -186,6 +192,10 @@ export class LevelEditor {
     const { layout } = this.session_;
     if (this.selected_ !== undefined && !findPart(layout, this.selected_)) this.selected_ = undefined;
     if (this.cable_ !== undefined && !layout.cables.some((c) => c.id === this.cable_)) this.cable_ = undefined;
+    this.root_.dataset.checked = 'false';
+    this.firstCheck_ = { at: 0, took: 0 };
+    // The cables that changed are laid in a moment, as in a drag; to lay all of them again takes far longer
+    if (this.room_.plan && (await this.show_(layout, false))) this.firstCheck_ = { took: this.check_(), at: performance.now() - this.editedAt_ };
     const isDrawn = await this.show_(layout, true);
     this.mark_();
     this.room_.showSlots([]);
@@ -197,22 +207,29 @@ export class LevelEditor {
     return isDrawn;
   }
 
-  /** The station check takes about a frame or two, so it waits for the end of a drag and of a run of edits */
+  /** Again with the lengths of the cables as they now lie, at the end of a drag and of a run of edits */
   private checkSoon_(): void {
     window.clearTimeout(this.checkTimer_);
     this.root_.dataset.checked = 'false';
     this.checkTimer_ = window.setTimeout(() => {
       if (this.isClosed_) return;
       if (this.drag_?.kind === 'unit' || this.drag_?.kind === 'item') return this.checkSoon_();
-      const started = performance.now();
-      const { layout } = this.session_;
-      this.station_ = checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
-      const check = performance.now() - started;
-      this.side_.querySelector('[data-section="problems"]')?.replaceWith(this.problems_());
-      this.checkMs.push({ whole: performance.now() - this.editedAt_, check });
+      const check = Math.max(this.check_(), this.firstCheck_.took);
+      this.checkMs.push({ first: this.firstCheck_.at, laid: performance.now() - this.editedAt_, check });
       if (this.checkMs.length > 200) this.checkMs.shift();
       this.root_.dataset.checked = 'true';
     }, CHECK_PAUSE_MS);
+  }
+
+  /** @returns How long the check alone took, ms */
+  private check_(): number {
+    const started = performance.now();
+    const { layout } = this.session_;
+    this.station_ = checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
+    const took = performance.now() - started;
+    this.side_.querySelector('[data-section="problems"]')?.replaceWith(this.problems_());
+
+    return took;
   }
 
   private mark_(): void {
@@ -424,7 +441,9 @@ export class LevelEditor {
     const { part } = splitRef(first);
     const near = [...ends.filter((e) => e.end === first), ...ends.filter((e) => splitRef(e.end).part === part)].find((e) => placement.port(e.other));
 
-    return near ? { at: placement.port(near.other)?.at, cable: near.id } : (refs.map((r) => this.where_(r)).find((w) => w.at) ?? { cable });
+    const port = near && placement.port(near.other);
+
+    return near ? { at: port?.at, out: port?.out, cable: near.id } : (refs.map((r) => this.where_(r)).find((w) => w.at) ?? { cable });
   }
 
   private where_(subject: string): Omit<Entry, 'text'> {
@@ -432,10 +451,10 @@ export class LevelEditor {
     const { placement } = this.room_;
     const link = layout.cables.find((c) => c.id === subject);
     if (link) return { cable: link.id, at: placement.port(link.from)?.at ?? placement.port(link.to)?.at };
-    const port = subject.includes(':') ? placement.port(subject)?.at : undefined;
+    const port = subject.includes(':') ? placement.port(subject) : undefined;
     const part = splitRef(subject).part;
 
-    return findPart(layout, part) ? { part, at: port ?? placement.place(part, [0, 0, 0]) } : {};
+    return findPart(layout, part) ? { part, at: port?.at ?? placement.place(part, [0, 0, 0]), out: port?.out } : {};
   }
 
   private problemList_(): Entry[] {
@@ -476,7 +495,8 @@ export class LevelEditor {
   }
 
   private goToProblem_(p: Entry): void {
-    if (p.at) this.room_.view.focus(p.at);
+    if (p.at && p.out) this.room_.view.go(new Vector3(...p.at).addScaledVector(new Vector3(...p.out).normalize(), PORT_VIEW_M).toArray() as unknown as Vec3, p.at);
+    else if (p.at) this.room_.view.focus(p.at);
     this.selected_ = p.part;
     this.cable_ = p.cable;
     this.room_.lightCable(p.cable);

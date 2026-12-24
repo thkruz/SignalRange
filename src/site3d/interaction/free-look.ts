@@ -69,6 +69,11 @@ export class FreeLook {
     }
   }
 
+  /** The player just clicked or pressed a key: hide the cursor as soon as nothing needs it (see `isWaiting`) */
+  want(): void {
+    if (!this.isDisposed_) this.isWanted_ = true;
+  }
+
   /** Something needs the cursor (a menu, a close look, a paper): give it back, and remember to go on afterwards */
   pause(): void {
     if (this.isOn) {

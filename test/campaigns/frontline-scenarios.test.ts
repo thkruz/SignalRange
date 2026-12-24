@@ -137,10 +137,9 @@ describe('Frontline authoring safeguards', () => {
     expect(createFrontlineSettings(9).physicalPlant?.site?.mode).toBe('forward');
   });
 
-  it('keeps draft portraits usable across emotions without requesting nonexistent variants', () => {
-    for (const character of [Character.ALEKSANDRA_WYSOCKA, Character.MAREK_DOMANSKI, Character.IRENA_MAZUR, Character.TOMASZ_WRONA]) {
-      expect(getCharacterAvatarUrl(character, Emotion.HAPPY)).toBe('/images/placeholder-avatar.png');
-      expect(getCharacterAvatarUrl(character, Emotion.CONCERNED)).toBe('/images/placeholder-avatar.png');
-    }
+  it('gives everybody who talks a face of their own', () => {
+    const people = [Character.ALEKSANDRA_WYSOCKA, Character.MAREK_DOMANSKI, Character.IRENA_MAZUR, Character.TOMASZ_WRONA];
+    expect(new Set(people.map((p) => getCharacterAvatarUrl(p, Emotion.HAPPY))).size).toBe(people.length);
+    for (const person of people) expect(getCharacterAvatarUrl(person, Emotion.CONCERNED)).toMatch(/\/assets\/characters\/[a-z-]+-concerned\.png$/u);
   });
 });

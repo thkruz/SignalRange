@@ -18,8 +18,10 @@ const HELD_CLASS = 'field-held';
 /** The name of a new place stays this long */
 const PLACE_MS = 4500;
 const CLOSEUP = 'dialog[open] #part-closeup-modal';
+/** Somebody speaks: the player goes on looking around, and a click goes on to the next line */
+const TALK = '.dialog-overlay--field';
 /** Old windows and questions that need the cursor */
-const NEEDS_CURSOR = '.dialog-overlay, .draggable-box, #tent-confirm-box';
+const NEEDS_CURSOR = '.dialog-overlay:not(.dialog-overlay--field), .draggable-box, #tent-confirm-box';
 
 export interface FieldViewOptions {
   /** Fills the screen; the marks go in here */
@@ -48,6 +50,14 @@ const FOCUSABLE = 'button:not(:disabled), a[href], summary, input:not(:disabled)
 
 const isTyping = (target: EventTarget | null): boolean => target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'));
 
+const isTalking = (): boolean => document.querySelector(TALK) !== null;
+
+/** A press and release on the line that is spoken: it decides itself if it has been up long enough */
+function nextLine(): void {
+  const line = document.querySelector(TALK);
+  for (const type of ['mousedown', 'mouseup']) line?.dispatchEvent(new MouseEvent(type, { cancelable: true, view: window }));
+}
+
 export class FieldView {
   private readonly root_ = document.createElement('div');
   private readonly look_: FreeLook;
@@ -66,6 +76,9 @@ export class FieldView {
   private checked_ = 0;
   private isBusy_ = false;
   private isTouch_ = false;
+  private hasMouse_ = false;
+  /** This press took the cursor, so its click is not for the thing under the dot */
+  private isTaking_ = false;
   private hintsKey_ = '';
   private arePapersOpen_ = false;
   private namesKey_ = '';
@@ -96,12 +109,19 @@ export class FieldView {
       changed: () => this.update_(performance.now()),
     });
     this.listen_();
+    // The click on Start is still good for hiding the cursor
+    if (navigator.userActivation?.isActive) this.look_.want();
     this.frame_ = requestAnimationFrame((t) => this.tick_(t));
   }
 
   /** The cursor is hidden and the mouse turns the head */
   get isLooking(): boolean {
     return this.look_.isOn;
+  }
+
+  /** Free look is the way to look around here, so dragging must not turn the view */
+  get ownsMouse(): boolean {
+    return this.canLook_;
   }
 
   /** The cursor or the keyboard is on this hotspot now */
@@ -140,7 +160,9 @@ export class FieldView {
   private listen_(): void {
     const { stage } = this.options_;
     const signal = this.abort_.signal;
-    window.addEventListener('pointerdown', (ev) => (this.isTouch_ = ev.pointerType === 'touch'), { capture: true, signal });
+    window.addEventListener('pointerdown', (ev) => this.press_(ev), { capture: true, signal });
+    window.addEventListener('pointerup', (ev) => ev.isTrusted && !(ev.target as Element).closest?.('.fv') && this.gesture_(), { capture: true, signal });
+    window.addEventListener('pointermove', (ev) => (this.hasMouse_ ||= ev.pointerType === 'mouse'), { capture: true, passive: true, signal });
     stage.addEventListener('click', (ev) => this.click_(ev), { capture: true, signal });
     stage.addEventListener('mouseup', (ev) => this.rightButton_(ev), { capture: true, signal });
     stage.addEventListener(
@@ -193,6 +215,28 @@ export class FieldView {
     );
   }
 
+  private press_(ev: PointerEvent): void {
+    this.isTouch_ = ev.pointerType === 'touch';
+    this.isTaking_ = false;
+    const target = ev.target as Element;
+    if (!ev.isTrusted || ev.button !== 0 || this.look_.isOn || this.isBusy_ || this.held_ || !this.canLook_) {
+      return;
+    }
+    if (this.options_.stage.contains(target) && !target.closest('.pp-hotspot')) {
+      this.isTaking_ = true;
+      this.look_.enter();
+    }
+  }
+
+  /** Browsers hide the cursor only soon after a click or key: use each one, so that nobody has to click into the picture first */
+  private gesture_(): void {
+    if (this.canLook_) {
+      this.look_.want();
+      // What the click opened may need the cursor
+      this.checked_ = 0;
+    }
+  }
+
   private open_(item: string): void {
     this.clock_.progress(performance.now());
     document.dispatchEvent(new CustomEvent('field:open', { detail: { item } }));
@@ -225,6 +269,7 @@ export class FieldView {
       return;
     }
     const hasWindow = document.querySelector('dialog[open]') !== null;
+    if (ev.isTrusted && this.hasMouse_ && (ev.key === ' ' || ev.key === 'Enter') && isTalking()) this.gesture_();
     if (this.held_ && ev.key === 'Tab' && !hasWindow) {
       this.nextIn_([...document.querySelectorAll<HTMLElement>(HELD_THINGS)], ev);
 
@@ -252,7 +297,7 @@ export class FieldView {
       return;
     }
     const closeup = document.querySelector(CLOSEUP);
-    if (this.held_ || (this.isBusy_ && !closeup)) {
+    if (this.held_ || ((this.isBusy_ || isTalking()) && !closeup)) {
       return;
     }
     if (ev.key === 'Escape' && this.arePapersOpen_) {
@@ -294,14 +339,13 @@ export class FieldView {
       return;
     }
     this.clock_.progress(performance.now());
-    if (this.look_.isOn) {
+    if (this.look_.isOn || this.isTaking_) {
       ev.stopPropagation();
       ev.preventDefault();
-      this.pass_('click');
-
-      return;
+      if (isTalking()) nextLine();
+      else if (!this.isTaking_) this.pass_('click');
+      this.isTaking_ = false;
     }
-    if (!this.isBusy_ && this.canLook_ && !(ev.target as Element).closest('.pp-hotspot')) this.look_.enter();
   }
 
   private rightButton_(ev: MouseEvent): void {
@@ -392,7 +436,8 @@ export class FieldView {
     this.root_.classList.toggle('is-closeup', closeup !== null);
 
     const isLocked = this.look_.isOn;
-    this.aimed_ = isLocked && !needsCursor ? this.idOf_(scene.aim()) : null;
+    const isTalk = isTalking();
+    this.aimed_ = isLocked && !needsCursor && !isTalk ? this.idOf_(scene.aim()) : null;
     const main = closeup ? this.nameCloseup_(closeup) : this.nameSite_(isLocked, needsCursor);
     const hasClick = !closeup && main !== null;
     const act = hasClick
@@ -404,7 +449,7 @@ export class FieldView {
       canLook: this.canLook_,
       isLooking: isLocked,
       isHeld: this.held_ !== null,
-      isMenu: PartMenu.isOpen() || (this.isBusy_ && !closeup),
+      isMenu: PartMenu.isOpen() || ((this.isBusy_ || isTalk) && !closeup),
       isCloseup: closeup !== null,
       isShowingAll: this.isAll_,
       main: main === null ? null : act === 'go-outside' ? 'Go outside' : act === 'go-inside' ? 'Go inside' : 'Look closer',
@@ -415,9 +460,9 @@ export class FieldView {
     const isAsking = !isLocked && !needsCursor && this.canLook_ && !this.isAll_;
     const { classList } = this.root_;
     classList.toggle('has-hints', areHintsShown);
-    classList.toggle('has-kit', !closeup && !needsCursor && (this.isAll_ || this.arePapersOpen_ || (areHintsShown && !isLocked)));
+    classList.toggle('has-kit', !closeup && !needsCursor && !isTalk && (this.isAll_ || this.arePapersOpen_ || (areHintsShown && !isLocked)));
     if (closeup || needsCursor || isLocked) this.arePapersOpen_ = false;
-    classList.toggle('has-dot', isLocked && !needsCursor);
+    classList.toggle('has-dot', isLocked && !needsCursor && !isTalk);
     classList.toggle('is-on', this.aimed_ !== null);
     classList.toggle('is-asking', isAsking && areHintsShown && main === null);
     classList.toggle('has-place', !closeup && !needsCursor && this.place_ !== '' && (this.isAll_ || this.placeLeft_ > 0));
@@ -435,7 +480,7 @@ export class FieldView {
   private nameSite_(isLocked: boolean, needsCursor: boolean): string | null {
     const { scene, keys } = this.options_;
     // A menu keeps the thing it is about lit
-    const isQuiet = this.held_ !== null || (needsCursor && !PartMenu.isOpen());
+    const isQuiet = this.held_ !== null || isTalking() || (needsCursor && !PartMenu.isOpen());
     const lit = isQuiet
       ? { main: null, all: [] }
       : litThings({

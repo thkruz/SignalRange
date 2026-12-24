@@ -39,7 +39,7 @@ import { Character } from '../../src/modal/character-enum';
 import { DecisionModal } from '../../src/modal/decision-modal';
 import { QuizModal } from '../../src/modal/quiz-modal';
 
-describe('modals with an uncast speaker (no avatar <img>)', () => {
+describe('modals with a speaker who is not a person (no avatar <img>)', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     QuizModal.destroy();
@@ -65,7 +65,7 @@ describe('modals with an uncast speaker (no avatar <img>)', () => {
       correctIndex: 1,
       pointPenalty: 5,
       explanation: 'Because B.',
-      character: Character.MAREK_DOMANSKI,
+      character: Character.NOTICE,
       preserveOptionOrder: true,
     });
     const avatar = document.getElementById('quiz-avatar');
@@ -78,7 +78,7 @@ describe('modals with an uncast speaker (no avatar <img>)', () => {
     vi.useRealTimers();
   });
 
-  it('quiz: a wrong answer from an uncast speaker does not throw', () => {
+  it('quiz: a wrong answer from a notice does not throw', () => {
     vi.useFakeTimers();
     const modal = QuizModal.getInstance();
     EventBus.getInstance().emit(Events.QUIZ_SHOW, {
@@ -88,7 +88,7 @@ describe('modals with an uncast speaker (no avatar <img>)', () => {
       options: ['A', 'B'],
       correctIndex: 1,
       pointPenalty: 5,
-      character: Character.MAREK_DOMANSKI,
+      character: Character.NOTICE,
       preserveOptionOrder: true,
     });
     expect(() => (modal as unknown as { handleOptionClick_(i: number): void }).handleOptionClick_(0)).not.toThrow();
@@ -107,7 +107,7 @@ describe('modals with an uncast speaker (no avatar <img>)', () => {
       options: ['A', 'B'],
       explanation: 'Why.',
       pointPenalty: 5,
-      character: Character.MAREK_DOMANSKI,
+      character: Character.NOTICE,
       preserveOptionOrder: true,
       evidence: [],
     });

@@ -84,6 +84,7 @@ export const openBenchAntennas: ExperimentDefinition = {
     ...createReceiveStation({
       pauseOnQuiz: false,
       seed: 4102,
+      bench3d: 'shack',
       bench: createReadyReceiveBench({
         radio: {
           vfoMHz: receiver.frequencyHz / 1e6,

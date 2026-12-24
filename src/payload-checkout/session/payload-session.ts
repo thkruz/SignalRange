@@ -12,6 +12,7 @@ import type { CommandRecord, View } from '@klgs/mission/api';
 import { buildEnduranceSchedule, type ScheduleEvent } from '@klgs/passes';
 import { acceptFlight, GROUND_TICK_MS, tickGround } from '@klgs/server/flightLink';
 import { type FlightLink, Ground } from '@klgs/server/ground';
+import testTargetUrl from '@klsat/assets/test-pattern.jpg';
 import { FlightCore, MemoryImageStore, MemoryStore, scidOf, trainingKeys } from '@klsat/core';
 import { bundledProfile, Craft, restoreSession, type Session, saveSession } from '@klsat/craft';
 import type { OpenPayloadSession, PayloadCommand, PayloadSession, PayloadSessionOptions, PayloadView, SavedPayloadSession } from '../payload-session-api';
@@ -22,9 +23,14 @@ const TARGET = 'sim';
 /** The craft's own step. A ground tick is a whole number of these. */
 const CRAFT_STEP_MS = 50;
 const SCHEDULE_FILE = '/schedules/plan.json';
+/** Slower between passes, up to this long before a rise. */
+const GROUND_WAIT_TICK_MS = 1000;
+const RISE_MARGIN_MS = 30_000;
 /** Small, because every checkpoint holds copies of the plan. The ground track in it gets coarser, passes and eclipses do not. */
 const PLAN_BYTES = 12_000;
 const COMMAND_LIMIT_MS = 120_000;
+
+type SceneOptions = PayloadSessionOptions & { scene: Uint8Array };
 
 interface SavedState {
   random: number;
@@ -61,19 +67,22 @@ class PageSession implements PayloadSession {
   private readonly startUtcMs_: number;
   private readonly scene_: Uint8Array;
   private elapsedMs_: number;
+  /** The next rise or set, and when. Looked up again once it has passed. */
+  private nextPassAtMs_ = 0;
+  private isRiseNext_ = false;
   private readonly ground_: Ground;
   private readonly craft_: Craft;
   private readonly core_: FlightCore;
   private readonly store_: MemoryStore;
   private readonly pictures_ = new MemoryImageStore();
 
-  static async open(options: PayloadSessionOptions): Promise<PageSession> {
+  static async open(options: SceneOptions): Promise<PageSession> {
     const session = new PageSession(options);
     await session.connect_(!options.saved);
     return session;
   }
 
-  private constructor(options: PayloadSessionOptions) {
+  private constructor(options: SceneOptions) {
     const { startUtcMs } = options;
     this.startUtcMs_ = startUtcMs;
     this.scene_ = options.scene;
@@ -188,10 +197,20 @@ class PageSession implements PayloadSession {
     this.elapsedMs_ += CRAFT_STEP_MS;
     this.core_.tick(this.elapsedMs_);
     this.deliver_();
-    if (this.elapsedMs_ % GROUND_TICK_MS === 0) {
+    if (this.elapsedMs_ % (this.isWaiting_() ? GROUND_WAIT_TICK_MS : GROUND_TICK_MS) === 0) {
       tickGround(this.ground_);
       this.deliver_();
     }
+  }
+
+  /** Well before the next rise: nothing to receive, and working out the link costs the most time. */
+  private isWaiting_(): boolean {
+    if (this.elapsedMs_ >= this.nextPassAtMs_) {
+      const next = this.nextPass_((this.ground_.snapshot('operator', 0, 'FLIGHT').view as View).schedule?.events ?? []);
+      this.isRiseNext_ = next?.kind === 'rise';
+      this.nextPassAtMs_ = next ? this.elapsedMs_ + next.inS * 1000 : this.elapsedMs_ + RISE_MARGIN_MS;
+    }
+    return this.isRiseNext_ && this.nextPassAtMs_ - this.elapsedMs_ > RISE_MARGIN_MS;
   }
 
   private deliver_(): void {
@@ -200,14 +219,19 @@ class PageSession implements PayloadSession {
     }
   }
 
-  send(command: PayloadCommand): CommandRecord | null {
+  send(command: PayloadCommand): boolean {
+    const record = this.issue_(command);
+    return record !== null && record.stage !== 'refused';
+  }
+
+  private issue_(command: PayloadCommand): CommandRecord | null {
     const record = this.ground_.command('operator', { type: 'command', ...command, confirmed: true } as never, { position: 'FLIGHT' });
     this.deliver_();
     return record;
   }
 
   sendAndWait(command: PayloadCommand): boolean {
-    const record = this.send(command);
+    const record = this.issue_(command);
     if (!record) {
       return false;
     }
@@ -228,7 +252,7 @@ class PageSession implements PayloadSession {
       cover: view.equipment?.cameraCover ?? null,
       nextPass: this.nextPass_(view.schedule?.events ?? []),
       refuseReason: view.refuseReason,
-      commands: view.commands,
+      commands: view.commands.map((record) => ({ ...record, answer: record.payloadText ?? null })),
       images: view.images,
       listed: view.imageCatalog.filter((image) => image.onBoard).map((image) => ({ imageId: image.imageId, lengthBytes: image.length, capturedUtcMs: image.capturedUtcMs })),
     };
@@ -262,4 +286,12 @@ class PageSession implements PayloadSession {
   }
 }
 
-export const openPayloadSession: OpenPayloadSession = (options) => PageSession.open(options);
+export const openPayloadSession: OpenPayloadSession = async (options) => PageSession.open({ ...options, scene: options.scene ?? (await loadTestTarget()) });
+
+async function loadTestTarget(): Promise<Uint8Array> {
+  const response = await fetch(testTargetUrl);
+  if (!response.ok) {
+    throw new Error(`The test target did not load: ${response.status}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}

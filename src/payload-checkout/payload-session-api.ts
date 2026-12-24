@@ -23,8 +23,8 @@ export interface PayloadSessionOptions {
   /** Hours of passes to plan, from mission time zero. */
   hours: number;
   station: PayloadStation;
-  /** What the camera sees with its cover open: a JPEG. */
-  scene: Uint8Array;
+  /** What the camera sees with its cover open: a JPEG. Left out: the test target that comes with the spacecraft. */
+  scene?: Uint8Array;
   seed: number;
   saved?: SavedPayloadSession;
 }
@@ -47,6 +47,8 @@ export interface PayloadCommandRecord {
   name: string;
   stage: string;
   reason: string | null;
+  /** What the spacecraft sent back with its answer, such as `image 2`. */
+  answer: string | null;
   issuedAtMs: number;
   updatedAtMs: number;
 }
@@ -95,8 +97,8 @@ export interface PayloadSession {
   advanceTo(elapsedMs: number, budgetMs?: number): boolean;
   /** Runs until `done`, or until the limit. True when `done`. */
   runUntil(done: () => boolean, limitMs: number): boolean;
-  /** Null when the ground system did not take the command. */
-  send(command: PayloadCommand): PayloadCommandRecord | null;
+  /** False when the ground system did not take the command. */
+  send(command: PayloadCommand): boolean;
   /** Sends a command and runs to its end. True when the spacecraft completed it. */
   sendAndWait(command: PayloadCommand): boolean;
   view(): PayloadView;

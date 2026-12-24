@@ -1,0 +1,287 @@
+/**
+ * @file Payload checkout manager
+ * @description Runs the spacecraft and its ground system on the scenario clock
+ * and keeps the player's evidence. Started only when settings.payloadCheckout
+ * is present.
+ *
+ * The session begins `leadInS` before the scenario does. In that time the crew
+ * of the shift before takes the black picture for real: cover closed, one
+ * capture, one download. Everything the player finds comes from that run.
+ */
+
+import { EventBus } from '@app/events/event-bus';
+import { Events } from '@app/events/events';
+import { Logger } from '@app/logging/logger';
+import { ScenarioManager } from '@app/scenario-manager';
+import { SimClock } from '@app/simulation/sim-clock';
+import type { FrameEntry, Judgement } from './black-frame';
+import { CheckoutDesk, type DeskState, setCheckoutDesk } from './checkout-desk';
+import { loadPayloadSession, type OpenPayloadSession, type PayloadCommand, type PayloadSession, type PayloadView, type SavedPayloadSession } from './payload-session-api';
+import { brightestPixel } from './picture-brightness';
+
+/** settings.payloadCheckout */
+export interface PayloadCheckoutConfig {
+  /** Site that tracks the spacecraft. */
+  groundStationId: string;
+  /** Lowest elevation the site works the spacecraft at. */
+  maskDeg: number;
+  /** How long before the scenario the session begins. Must be inside a pass. */
+  leadInS: number;
+  /** Hours of passes to plan, from the start of the session. */
+  hours: number;
+  seed: number;
+}
+
+export interface PayloadCheckoutState {
+  session: SavedPayloadSession;
+  desk: DeskState;
+}
+
+export const PAYLOAD_COMMANDS = {
+  nominal: { name: 'SET_MODE', mode: 1 },
+  openCover: { name: 'SET_EQUIPMENT', item: 4, setting: 0 },
+  closeCover: { name: 'SET_EQUIPMENT', item: 4, setting: 1 },
+  capture: { name: 'CAPTURE' },
+  list: { name: 'LIST_IMAGES' },
+} as const satisfies Record<string, PayloadCommand>;
+
+export const downloadCommand = (imageId: number): PayloadCommand => ({ name: 'GET_IMAGE', imageId });
+
+/** Evidence is noted this often, in mission time; seldom while the spacecraft is far below the horizon. */
+const NOTE_INTERVAL_MS = 1000;
+const NOTE_WAIT_INTERVAL_MS = 10_000;
+/** Computer time for one frame. After a time skip the session may need seconds to follow. */
+const MAX_FRAME_BUDGET_MS = 60;
+/** The session is behind the clock by more than this: commands wait. */
+const CATCHING_UP_MS = 2000;
+
+/** Replaced in tests. */
+export interface CheckoutTools {
+  load(): Promise<OpenPayloadSession>;
+  /** What the camera sees. Undefined: the spacecraft's own test target. */
+  scene?: Uint8Array;
+  brightest(jpeg: Uint8Array): Promise<number>;
+}
+
+export class PayloadCheckoutManager {
+  private static instance_: PayloadCheckoutManager | null = null;
+
+  private readonly config_: PayloadCheckoutConfig;
+  private desk_ = new CheckoutDesk();
+  private session_: PayloadSession | null = null;
+  private view_: PayloadView | null = null;
+  private saved_: PayloadCheckoutState | undefined;
+  private readonly measuring_ = new Set<number>();
+  private lastWorkEndedMs_ = 0;
+  private isDestroyed_ = false;
+  private hasFailed_ = false;
+  private readonly boundUpdateHandler_ = this.update_.bind(this);
+
+  private constructor(private readonly tools_: CheckoutTools) {
+    const config = ScenarioManager.getInstance().settings.payloadCheckout;
+    if (!config) {
+      throw new Error('settings.payloadCheckout is missing');
+    }
+    this.config_ = config;
+    setCheckoutDesk(this.desk_);
+  }
+
+  static getInstance(tools: CheckoutTools = { load: loadPayloadSession, brightest: brightestPixel }): PayloadCheckoutManager {
+    this.instance_ ??= new PayloadCheckoutManager(tools);
+    return this.instance_;
+  }
+
+  static isInitialized(): boolean {
+    return this.instance_ !== null;
+  }
+
+  static destroy(): void {
+    if (this.instance_) {
+      this.instance_.isDestroyed_ = true;
+      EventBus.getInstance().off(Events.UPDATE, this.instance_.boundUpdateHandler_);
+      setCheckoutDesk(null);
+      this.instance_ = null;
+    }
+  }
+
+  /** Loads and starts the session, from the checkpoint when restoreState() gave one. Await it before the clock runs. */
+  async open(): Promise<void> {
+    try {
+      const openSession = await this.tools_.load();
+      const { groundStations } = ScenarioManager.getInstance().settings;
+      const site = groundStations.find((station) => station.id === this.config_.groundStationId);
+      if (!site) {
+        throw new Error(`No ground station ${this.config_.groundStationId}`);
+      }
+      const session = await openSession({
+        startUtcMs: SimClock.nowMs() - SimClock.scenarioElapsedMs() - this.config_.leadInS * 1000,
+        hours: this.config_.hours,
+        station: {
+          name: site.name,
+          latDeg: site.location.latitude,
+          lonDeg: site.location.longitude,
+          altM: site.location.elevation,
+          maskDeg: this.config_.maskDeg,
+        },
+        scene: this.tools_.scene,
+        seed: this.config_.seed,
+        saved: this.saved_?.session,
+      });
+      if (this.isDestroyed_) {
+        return;
+      }
+      if (!this.saved_) {
+        this.takeBlackPicture_(session);
+      }
+      this.session_ = session;
+      this.saved_ = undefined;
+      this.view_ = session.view();
+      this.measurePictures_(this.view_);
+      EventBus.getInstance().on(Events.UPDATE, this.boundUpdateHandler_);
+    } catch (error) {
+      this.hasFailed_ = true;
+      Logger.error('Payload checkout: the spacecraft session did not start:', error);
+    }
+  }
+
+  /** The shift before: one capture with the cover closed, then the wait until the scenario begins. */
+  private takeBlackPicture_(session: PayloadSession): void {
+    const must = (isDone: boolean, step: string): void => {
+      if (!isDone) {
+        throw new Error(`The shift before could not finish: ${step}`);
+      }
+    };
+    const isDown = (): boolean => session.view().images.some((image) => image.status === 'ok');
+    const wait = (ms: number): void => this.follow_(session, session.elapsedMs + ms);
+
+    must(
+      session.runUntil(() => session.view().isInContact, 60_000),
+      'contact'
+    );
+    must(session.sendAndWait(PAYLOAD_COMMANDS.nominal), 'mode');
+    wait(NOTE_INTERVAL_MS);
+    must(session.sendAndWait(PAYLOAD_COMMANDS.closeCover), 'cover');
+    must(
+      session.runUntil(() => session.view().cover === 'CLOSED', 10_000),
+      'cover telemetry'
+    );
+    wait(6 * NOTE_INTERVAL_MS);
+    must(session.sendAndWait(PAYLOAD_COMMANDS.capture), 'capture');
+    must(session.sendAndWait(PAYLOAD_COMMANDS.list), 'image list');
+    must(session.sendAndWait(downloadCommand(session.view().listed[0]?.imageId ?? 0)), 'download');
+    must(session.runUntil(isDown, 30_000), 'picture');
+    this.follow_(session, this.config_.leadInS * 1000);
+  }
+
+  /** Runs the session to a mission time and notes the evidence on the way. */
+  private follow_(session: PayloadSession, toMs: number, budgetMs = Number.POSITIVE_INFINITY): void {
+    const started = performance.now();
+    let left = budgetMs;
+    while (left > 0 && session.elapsedMs < toMs) {
+      const before = session.elapsedMs;
+      const view = this.view_;
+      const isFar = view?.nextPass?.kind === 'rise' && view.nextPass.inS * 1000 > 3 * NOTE_WAIT_INTERVAL_MS;
+      const interval = isFar ? NOTE_WAIT_INTERVAL_MS : NOTE_INTERVAL_MS;
+      session.advanceTo(Math.min(toMs, before + interval), left);
+      if (session.elapsedMs === before) {
+        break;
+      }
+      this.view_ = session.view();
+      this.desk_.note(this.view_);
+      left = budgetMs - (performance.now() - started);
+    }
+  }
+
+  private update_(): void {
+    const session = this.session_;
+    if (!session) {
+      return;
+    }
+    const targetMs = this.targetMs_;
+    // Whole craft steps are shorter than this; most frames have nothing to do yet
+    if (targetMs - session.elapsedMs < 100) {
+      return;
+    }
+    // At most two thirds of the time, so the page stays usable while the session follows a skip
+    const idleMs = performance.now() - this.lastWorkEndedMs_;
+    this.follow_(session, targetMs, Math.min(MAX_FRAME_BUDGET_MS, Math.max(1, 2 * idleMs)));
+    this.lastWorkEndedMs_ = performance.now();
+    if (this.view_) {
+      this.measurePictures_(this.view_);
+    }
+  }
+
+  private get targetMs_(): number {
+    return this.config_.leadInS * 1000 + SimClock.scenarioElapsedMs();
+  }
+
+  /** Decodes each new verified picture once, to know whether it is black. */
+  private measurePictures_(view: PayloadView): void {
+    for (const { imageId, status, capturedUtcMs } of view.images) {
+      const jpeg = status === 'ok' && capturedUtcMs !== null && !this.desk_.hasPicture(imageId) && !this.measuring_.has(imageId) && this.picture(imageId);
+      if (jpeg) {
+        this.measuring_.add(imageId);
+        const desk = this.desk_;
+        this.tools_.brightest(jpeg).then(
+          (brightest) => desk.addPicture({ imageId, capturedAtMs: capturedUtcMs, brightest }),
+          (error) => Logger.error(`Payload checkout: picture ${imageId} could not be decoded:`, error)
+        );
+      }
+    }
+  }
+
+  get desk(): CheckoutDesk {
+    return this.desk_;
+  }
+
+  /** Null until the session runs. */
+  get view(): PayloadView | null {
+    return this.view_;
+  }
+
+  get hasFailed(): boolean {
+    return this.hasFailed_;
+  }
+
+  /** True while the session works through a time skip. */
+  get isCatchingUp(): boolean {
+    return this.session_ !== null && this.targetMs_ - this.session_.elapsedMs > CATCHING_UP_MS;
+  }
+
+  /** False when the ground system did not take the command. The view says why. */
+  send(command: PayloadCommand): boolean {
+    if (!this.session_ || this.isCatchingUp) {
+      return false;
+    }
+    const isTaken = this.session_.send(command);
+    this.view_ = this.session_.view();
+    this.desk_.note(this.view_);
+    return isTaken;
+  }
+
+  picture(imageId: number): Uint8Array | null {
+    return this.session_?.picture(imageId) ?? null;
+  }
+
+  label(entry: FrameEntry): Judgement {
+    return this.desk_.label(entry);
+  }
+
+  approve(imageId: number): Judgement {
+    return this.desk_.approve(imageId);
+  }
+
+  getState(): PayloadCheckoutState | undefined {
+    // Before the session runs, a checkpoint keeps what the last one held
+    return this.session_ ? { session: this.session_.save(), desk: this.desk_.state } : this.saved_;
+  }
+
+  /** Call before open(). */
+  restoreState(state: PayloadCheckoutState | undefined): void {
+    if (state?.session?.version === 1 && state.desk && !this.session_) {
+      this.saved_ = state;
+      this.desk_ = new CheckoutDesk(state.desk);
+      setCheckoutDesk(this.desk_);
+    }
+  }
+}

@@ -66,6 +66,7 @@ import { Rng, resolveScenarioSeed } from '@app/simulation/rng';
 import type { ConstellationRef } from '@app/simulation/satellite-registry';
 import type { Degrees } from 'ootk';
 import type { LinkBudgetConfig } from './link-budget/link-budget-manager';
+import type { PayloadCheckoutConfig } from './payload-checkout/payload-checkout-manager';
 import { ScenarioData } from './ScenarioData';
 
 declare global {
@@ -461,6 +462,9 @@ export interface SimulationSettings {
     /** Whether a hop-set key must be loaded for sync to lock (default true) */
     requireKey?: boolean;
   };
+
+  /** Camera checkout of a payload spacecraft. Starts PayloadCheckoutManager and the Payload tab. */
+  payloadCheckout?: PayloadCheckoutConfig;
 
   /**
    * Phase 18 E: read-only spacecraft state-of-health telemetry from one

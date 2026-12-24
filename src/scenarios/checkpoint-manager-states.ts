@@ -23,6 +23,7 @@ import { InterferenceManager } from '@app/interference/interference-manager';
 import { LinkBudgetManager } from '@app/link-budget/link-budget-manager';
 import { Logger } from '@app/logging/logger';
 import { DecisionManager } from '@app/modal/decision-manager';
+import { PayloadCheckoutManager } from '@app/payload-checkout/payload-checkout-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SecurityConsoleCore } from '@app/security-console/security-console-core';
@@ -71,6 +72,7 @@ export function collectManagerStates(): ManagerStates {
   states.linkBudget = section_('linkBudget', () => (LinkBudgetManager.isInitialized() ? LinkBudgetManager.getInstance().getCheckpointState() : undefined));
   states.faultInjector = section_('faultInjector', () => (FaultInjector.isInitialized() ? FaultInjector.getInstance().getCheckpointState() : undefined));
   states.decisions = section_('decisions', () => (DecisionManager.hasInstance() ? DecisionManager.getInstance().getCheckpointState() : undefined));
+  states.payloadCheckout = section_('payloadCheckout', () => (PayloadCheckoutManager.isInitialized() ? PayloadCheckoutManager.getInstance().getState() : undefined));
 
   return states;
 }
@@ -95,6 +97,10 @@ export function restoreManagerStates(states: ManagerStates | undefined): void {
   }
   restore_('weather', () => {
     if (WeatherManager.hasInstance()) WeatherManager.getInstance().restoreCheckpointState(states.weather);
+  });
+  // Only kept here: the page opens the session once every restore is done
+  restore_('payloadCheckout', () => {
+    if (PayloadCheckoutManager.isInitialized()) PayloadCheckoutManager.getInstance().restoreState(states.payloadCheckout);
   });
   restore_('telemetry', () => {
     if (TelemetryManager.isInitialized()) TelemetryManager.getInstance().restoreCheckpointState(states.telemetry);

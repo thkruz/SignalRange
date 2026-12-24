@@ -263,7 +263,7 @@ export const frontlineScenario7Data: FrontlineScenarioData = {
       id: 's07-review-records',
       title: 'Review the Configuration History',
       description:
-        'Read the configuration and access history under Records and notices (Site tab) and compare it with the approved handover. Then fill in the Configuration review form: submitting it preserves the entry whose authorization cannot be established.',
+        'Read the configuration and access history in Records and notices (with your documents) and compare it with the approved handover. Then fill in the Configuration review form: submitting it preserves the entry whose authorization cannot be established.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s07-separate-readiness'],
       nice: ['K0645', 'K0792', 'T1578'],

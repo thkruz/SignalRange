@@ -271,6 +271,13 @@ export class FieldView {
     if (ev.ctrlKey || ev.altKey || ev.metaKey || !this.options_.isShown() || PartMenu.isOpen()) {
       return;
     }
+    if (ev.key === 'Escape' && this.look_.takesEscape) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      this.look_.leave();
+
+      return;
+    }
     const hasWindow = document.querySelector('dialog[open]') !== null;
     if (ev.isTrusted && this.hasMouse_ && (ev.key === ' ' || ev.key === 'Enter') && isTalking()) this.gesture_();
     if (this.held_ && ev.key === 'Tab' && !hasWindow) {

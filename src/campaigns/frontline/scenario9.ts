@@ -157,7 +157,7 @@ if (scenarioSettings.physicalPlant) {
           { at: 'Handover, assignment', text: `Terminal assigned to service account ${FORWARD_SKYLINK_ACCOUNT}.` },
           {
             at: 'Handover, stock list',
-            text: 'Spares delivered: 1 power and data cable, 0 coax cables, 1 power brick, 1 connector kit, 1 fuel can (4 in all). Compare the Spares count on the Site tab with this list.',
+            text: 'Spares delivered: 1 power and data cable, 0 coax cables, 1 power brick, 1 connector kit, 1 fuel can (4 in all). Compare the count on the spares crate with this list.',
           },
           { at: 'Handover, camp checks', text: 'All camp checks passed at Kivilahti before transport. The equipment travelled by truck afterwards.' },
         ],
@@ -197,7 +197,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = {
       id: 's09-reconcile-post',
       title: 'Reconcile the Post Handover',
       description:
-        'Read Tomek’s handover, stock list and assignment record under Records and notices (Site tab) and compare them with the delivered terminal, the Spares count and the service account. Fill in the Delivery reconciliation form, then accept the terminal record.',
+        'Read Tomek’s handover, stock list and assignment record in Records and notices (with your documents) and compare them with the delivered terminal, the Spares count and the service account. Fill in the Delivery reconciliation form, then accept the terminal record.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: [],
       nice: ['K0645', 'T1572'],

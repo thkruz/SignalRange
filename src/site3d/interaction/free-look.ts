@@ -19,6 +19,8 @@ export interface FreeLookOptions {
   changed: (isOn: boolean) => void;
 }
 
+const SAME_ESCAPE_MS = 250;
+
 export class FreeLook {
   /** The player was looking around before something needed the cursor */
   private isWanted_ = false;
@@ -27,6 +29,7 @@ export class FreeLook {
   private isPaused_ = false;
   private isDisposed_ = false;
   private readonly boundMove_ = (ev: MouseEvent): void => this.move_(ev);
+  private freedMs_ = Number.NEGATIVE_INFINITY;
   private readonly boundChange_ = (): void => this.change_();
   private readonly boundError_ = (): void => {
     this.isAsking_ = false;
@@ -46,6 +49,14 @@ export class FreeLook {
 
   get isOn(): boolean {
     return document.pointerLockElement === this.options_.el;
+  }
+
+  /**
+   * This Escape is the one that frees the cursor, and must do nothing more. The browser may free it before the key
+   * comes to the page, so a short time afterwards counts too.
+   */
+  get takesEscape(): boolean {
+    return this.isOn || performance.now() - this.freedMs_ < SAME_ESCAPE_MS;
   }
 
   /** Comes back by itself when what needed the cursor is closed */
@@ -102,7 +113,10 @@ export class FreeLook {
 
   private change_(): void {
     this.isAsking_ = false;
-    if (!this.isOn && !this.isPaused_) this.isWanted_ = false;
+    if (!this.isOn && !this.isPaused_) {
+      this.isWanted_ = false;
+      this.freedMs_ = performance.now();
+    }
     this.isPaused_ = false;
     if (this.isDisposed_ && this.isOn) {
       document.exitPointerLock();

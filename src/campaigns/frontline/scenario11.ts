@@ -279,7 +279,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = {
       id: 's11-receive-equipment',
       title: 'Accept the EuroSat Delivery',
       description:
-        'Compare the delivered terminal, accessories, and account assignment with the authorized delivery record and the accessories list (Records and notices on the Site tab). Record any discrepancy before commissioning the connection.',
+        'Compare the delivered terminal, accessories, and account assignment with the authorized delivery record and the accessories list (Records and notices, with your documents). Record any discrepancy before commissioning the connection.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: [],
       nice: ['T0431', 'K0645', 'T1572'],

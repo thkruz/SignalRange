@@ -51,6 +51,9 @@ const CLOSE_TO_BENCH: Spot = { id: 'work', name: 'Work at the bench', room: 'sha
 /** The shelf under the bench, where the supplies and the battery stand */
 const UNDER_BENCH: Spot = { id: 'under-bench', name: 'Under the bench', room: 'shack', eye: [0.5, 0.86, 0.12], look: [0.5, 0.46, -0.9] };
 
+/** Where the leads of the antennas in the yard come in, right of the bench */
+const WALL_PLATE: Spot = { id: 'wall-plate', name: 'Wall plate', room: 'shack', eye: [0.72, 1.42, -0.55], look: [1.08, 1.14, -1.28] };
+
 /** The direction finding antenna hangs on the left wall */
 const WALL_ANTENNA: Spot = { id: 'wall-antenna', name: 'Antenna on the wall', room: 'shack', eye: [0.1, 1.5, 0.1], look: [-1.55, 0.95, -0.1] };
 
@@ -79,12 +82,13 @@ const PLACES = {
       },
       outside: { part: 'wall-plate', port: 'Antenna B' },
       spare: ['sdr-transceiver', 'antenna-tripod'],
-      spots: [CLOSE_TO_BENCH, MAST_TOP, UNDER_BENCH, WALL_ANTENNA],
+      spots: [CLOSE_TO_BENCH, MAST_TOP, UNDER_BENCH, WALL_ANTENNA, WALL_PLATE],
       spot: CLOSE_TO_BENCH.id,
       visits: [
         { spot: CLOSE_TO_BENCH.id, name: 'Bench' },
         { spot: 'shelf', name: 'Parts shelf' },
         { spot: UNDER_BENCH.id, name: 'Under the bench', with: 'power-shelf' },
+        { spot: WALL_PLATE.id, name: 'Wall plate', with: 'outside-lead' },
         { spot: WALL_ANTENNA.id, name: 'Antenna on the wall', with: 'yagi-df' },
         { spot: 'window', name: 'Window' },
         { spot: 'mast', name: 'Mast' },

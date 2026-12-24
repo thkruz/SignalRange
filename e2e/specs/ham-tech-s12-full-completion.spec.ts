@@ -33,7 +33,7 @@ const FALLBACK_MHZ = 147.525;
 /** Unplug the dummy-load test cable from the mobile (the mast feed line is a separate cable) */
 const disconnectMobile = (page: Page): Promise<void> => disconnectConnection(page, 'mobile.ant~dummy.in');
 
-/** Key the mobile for `holdS` seconds and take a DC reading inside the hold */
+/** Key the mobile for `holdS` seconds and take a DC reading inside the hold (long enough for the 3D bench, which draws slowly here) */
 async function keyAndMeter(page: Page, holdS: number, red: string, black: string): Promise<void> {
   await pttTransmit(page, 'mobile', { kind: 'test' }, holdS);
   await page.waitForTimeout(500);
@@ -115,9 +115,9 @@ test('ham-tech-s12 completes all objectives', async ({ page, missionControlPage:
   await pttTransmit(page, 'mobile', { kind: 'test' }, 3);
   await simAdvance(page, 6000);
   await setTxPower(page, 'mobile', 5);
-  await keyAndMeter(page, 6, 'psu+', 'psu-');
+  await keyAndMeter(page, 16, 'psu+', 'psu-');
   await meterReadDcv(page, 'radio+', 'radio-');
-  await simAdvance(page, 8000);
+  await simAdvance(page, 18000);
   await step('Diagnose the Station Fault', 'diagnose-fault');
 
   // replace-lead: inspect, de-energize, replace, power back on
@@ -132,8 +132,8 @@ test('ham-tech-s12 completes all objectives', async ({ page, missionControlPage:
   // verify-repair: 50 W under load through the repeater
   await simAdvance(page, 5000);
   await setTxPower(page, 'mobile', 50);
-  await keyAndMeter(page, 4, 'radio+', 'radio-');
-  await simAdvance(page, 8000);
+  await keyAndMeter(page, 10, 'radio+', 'radio-');
+  await simAdvance(page, 12000);
   await step('Verify the Repair Under Load', 'verify-repair');
 
   // move-to-fallback: the outage starts 30 s after the first repeater relay following the repair

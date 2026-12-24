@@ -8,9 +8,12 @@ import './fonts.css';
 import '@tabler/core/dist/css/tabler.min.css';
 import './tabler-overrides.css';
 import './index.css';
+import { startErrorReports } from './logging/error-reporter';
 import { testRun } from './site3d/play/isolate';
 import { installMarkupListeners } from './utils/markup-listeners';
 
+// The editor's test run works on a draft of the author; its errors are not reported.
+if (!testRun) startErrorReports();
 installMarkupListeners();
 
 // Initialize the application

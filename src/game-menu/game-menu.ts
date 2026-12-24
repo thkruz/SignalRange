@@ -1,6 +1,7 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { contactUrl, feedbackEntry } from '@app/feedback/feedback-entry';
+import { ERROR_REPORTS_LIVE, errorReportsOn, setErrorReports } from '@app/logging/error-reporter';
 import { missionRuntime } from '@app/mission-runtime';
 import { endTour, isRoomStanding, startTour } from '@app/onboarding/controls-tour';
 import { adoptFromAccount, hasSeen, isFirstRunAllowed, saveToAccount, setSeen } from '@app/onboarding/first-run';
@@ -368,7 +369,15 @@ export class GameMenu {
       <label class="game-setting-select" for="setting-colors"><span>Status colors</span><select id="setting-colors" aria-describedby="setting-colors-note"><option value="standard">Standard</option><option value="safe">Color-vision safe</option></select></label><p id="setting-colors-note" class="game-menu-note">Safe colors for red-green color blindness. Each lamp state also gets its own shape.</p>
       <label class="game-setting-select" for="setting-look"><span>Look around</span><select id="setting-look" aria-describedby="setting-look-note"><option value="free">Free look</option><option value="drag">Drag</option></select></label><p id="setting-look-note" class="game-menu-note">Used in field missions. Free look turns your head with the mouse after a click on the scene; Escape gives the cursor back. A touch screen always drags.</p>
       <label class="game-setting" for="setting-look-speed"><span>Look speed</span><input type="range" id="setting-look-speed" min="${LOOK_SPEED.min}" max="${LOOK_SPEED.max}" step="${LOOK_SPEED.step}" value="${displayPreferences.prefs.lookSpeed}"/><output for="setting-look-speed">${Math.round(displayPreferences.prefs.lookSpeed * 100)}%</output></label><label class="game-setting-toggle"><input id="setting-look-invert" type="checkbox"/>Invert up and down</label>
-      <label class="game-setting-select" for="setting-achievements"><span>Achievement notifications</span><select id="setting-achievements"><option value="compact">Compact (Steam-style)</option><option value="card">Detailed card</option></select></label><button id="setting-fullscreen" type="button">Toggle fullscreen</button><span id="setting-fullscreen-status" role="status"></span></section>`;
+      <label class="game-setting-select" for="setting-achievements"><span>Achievement notifications</span><select id="setting-achievements"><option value="compact">Compact (Steam-style)</option><option value="card">Detailed card</option></select></label><button id="setting-fullscreen" type="button">Toggle fullscreen</button><span id="setting-fullscreen-status" role="status"></span></section>${this.errorReportsHtml_()}`;
+  }
+
+  private errorReportsHtml_(): string {
+    if (!ERROR_REPORTS_LIVE) return '';
+
+    return `<section class="game-settings-section"><h2>Privacy</h2>
+      <label class="game-setting-toggle"><input id="setting-error-reports" type="checkbox" aria-describedby="setting-error-reports-note" ${errorReportsOn() ? 'checked' : ''}/>Send crash reports</label>
+      <p id="setting-error-reports-note" class="game-menu-note">When the game has an error, it sends the error, the game version and the mission. It does not send your name, your email or anything you typed.</p></section>`;
   }
 
   private bindSettings_(): void {
@@ -381,6 +390,8 @@ export class GameMenu {
         input.nextElementSibling!.textContent = `${input.value}%`;
       };
     });
+    const errorReports = root.querySelector<HTMLInputElement>('#setting-error-reports');
+    if (errorReports) errorReports.onchange = () => setErrorReports(errorReports.checked);
     root.querySelector<HTMLInputElement>('#setting-sfx')!.onchange = (e) => audio.set({ sfx: (e.target as HTMLInputElement).checked });
     root.querySelector<HTMLInputElement>('#setting-ambience-enabled')!.onchange = (e) => audio.set({ ambience: (e.target as HTMLInputElement).checked });
     const size = root.querySelector<HTMLSelectElement>('#setting-text')!;

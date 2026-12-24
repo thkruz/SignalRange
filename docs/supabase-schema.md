@@ -187,6 +187,15 @@ Accounts with developer access to the feedback form.
 
 One row per accepted report, for the rate limit. Cleared after about two days.
 
+### `signalrange_private.client_errors`
+
+Crash reports of the game: error name, cleaned message, stack frames, version, commit, campaign and mission. No player id.
+Deleted after 90 days. Not applied yet: `supabase/pending/signalrange_client_errors.sql`.
+
+### `signalrange_private.client_error_rate`
+
+One row per crash report with the random id of the visit, for the rate limit. Cleared after two days.
+
 ---
 
 ## Player Data: Download and Delete

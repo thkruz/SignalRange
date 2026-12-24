@@ -1,4 +1,7 @@
+import type { CampaignData } from '@app/campaigns/campaign-types';
 import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
+import { findContinueMission } from '@app/game-menu/continue-mission';
+import type { Checkpoint, ScenarioProgress } from '@app/user-account/types';
 import { describe, expect, it } from 'vitest';
 
 const NEW_ORDER = ['s01', 'o02', 'o03', 'o04', 'o05', 'o06', 's05', 's02', 's03', 's04', 's06', 's07', 's08', 's09', 's11', 's10', 's12'];
@@ -51,5 +54,35 @@ describe('campaign 3 play order', () => {
   it.each(oldSaves.map((done) => [done.join(' ') || 'a new game', done] as const))('keeps open what was open with %s', (_, done) => {
     const open = openNow(done);
     for (const id of [...openBefore(done), ...done]) expect(open).toContain(id);
+  });
+
+  // Version 2 grew: first without O4 to O6, then with one more of them at a time
+  it.each([3, 4, 5])('keeps open what was open in version 2 with the opening missions up to O%i', (last) => {
+    const order = NEW_ORDER.filter((id) => !id.startsWith('o') || Number(id.slice(1)) <= last);
+    const asked: Readonly<Record<string, string>> = { s05: 's01', s02: 's01', s10: 's09' };
+    for (let n = 0; n <= order.length; n++) {
+      const done = order.slice(0, n);
+      const before = order.filter((id, i) => i === 0 || done.includes(asked[id] ?? order[i - 1]));
+      expect(openNow(done), done.join(' ')).toEqual(expect.arrayContaining(before));
+    }
+  });
+
+  it.each(Object.keys(OLD))('offers to go on with %s, saved in the middle under the old order', async (id) => {
+    const at = Object.keys(OLD).indexOf(id);
+    const asked = id.startsWith('s') ? Object.keys(OLD).filter((s, i) => s.startsWith('s') && i < at) : Object.keys(OLD).slice(0, at);
+    const mission = hamTechScenarios.find((s) => short(s.id) === id) as (typeof hamTechScenarios)[number];
+    const idOf = (name: string): string => (hamTechScenarios.find((s) => short(s.id) === name) as typeof mission).id;
+    const progress = asked.map((name) => ({ scenarioId: idOf(name), completedAt: '2026-11-01T00:00:00Z', score: 100 }) as unknown as ScenarioProgress);
+    const campaign = { id: 'ham-sdr', scenarios: hamTechScenarios } as unknown as CampaignData;
+    const checkpoint = { savedAt: '2026-11-02T00:00:00Z', state: { objectiveStates: [] } } as unknown as Checkpoint;
+    const found = await findContinueMission(
+      progress,
+      [campaign],
+      async (scenario) => scenario === mission.id,
+      async () => checkpoint
+    );
+
+    expect(found?.mission.id).toBe(mission.id);
+    expect(found?.checkpoint).toBe(checkpoint);
   });
 });

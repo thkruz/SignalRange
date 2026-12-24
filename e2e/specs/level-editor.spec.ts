@@ -390,6 +390,8 @@ test('a developer adds, replaces, deletes and types places', async ({ page }) =>
   expect(await text(page)).toBe(kept);
   expect(await rackOf('blank-1u.1')).toBe('rack-2');
   await expect(status).not.toContainText('changed since your last visit');
+  // Saving the layout does not bake the light
+  await expect(editor.getByRole('region', { name: 'Light' })).toContainText('Out of date');
   await goTo('racks');
   await zoom(page, 500);
   await shot('a7-after-reload');

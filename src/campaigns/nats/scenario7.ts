@@ -1053,7 +1053,7 @@ export const scenario7Data: ScenarioData = {
     {
       id: 'final-verification',
       nice: ['T1313'],
-      title: 'Final Configuration Verification',
+      title: 'Identify the Validated Uplink',
       description: "Pick the description that matches the uplink you've just validated.",
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['verify-hpa-power'],

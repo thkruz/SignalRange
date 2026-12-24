@@ -33,7 +33,7 @@ export const hamTechS02Data: ScenarioData = {
   difficulty: 'beginner',
   missionType: 'Station Session',
   description:
-    '<p>Before you open a radio, practise on a covered low-voltage training board. Match the drawing to the parts, measure the supply, predict a current and find out why one branch is dead.</p><p>The supply is isolated and current-limited. There is no mains wiring in this session.</p>',
+    '<p>Before you open a radio, practice on a covered low-voltage training board. Match the drawing to the parts, measure the supply, predict a current and find out why one branch is dead.</p><p>The supply is isolated and current-limited. There is no mains wiring in this session.</p>',
   equipment: ['Covered 12 V practice board', 'Digital multimeter', 'Official circuit figure cards'],
   settings: techSettings(2, s02Station, '14:00:00'),
   objectives: [

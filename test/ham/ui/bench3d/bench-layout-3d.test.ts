@@ -29,7 +29,7 @@ afterEach(() => HamStationManager.destroy());
 describe('3D bench layout', () => {
   it('has a model or a labeled box for every part of the first mission', async () => {
     const { look } = await bench();
-    expect(Object.fromEntries(look().parts.map((p) => [p.id, p.model.model]))).toEqual({ laptop: 'laptop', sdr: 'sdr-dongle', 'sdr-adapter': null, 'sdr-ant': null });
+    expect(Object.fromEntries(look().parts.map((p) => [p.id, p.model.model]))).toEqual({ laptop: 'laptop', sdr: 'sdr-dongle', 'sdr-adapter': 'ham-sma-uhf', 'sdr-ant': null });
   });
 
   it('starts with clear space between the receiver chain and the antenna', async () => {

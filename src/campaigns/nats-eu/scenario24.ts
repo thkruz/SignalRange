@@ -216,7 +216,7 @@ export const natsEuScenario24Data: ScenarioData = {
         id: 'SAR2-CAM2',
         satelliteNoradId: 61702,
         maneuverAtS: 900,
-        label: 'MERIDIAN-SAR-2 conjunction-avoidance manoeuvre executed 03:15Z; post-burn element set issued',
+        label: 'MERIDIAN-SAR-2 conjunction-avoidance maneuver executed 03:15Z; post-burn element set issued',
         newTle: { tle1: SAR2_S24_TLE.tle1 as string, tle2: SAR2_S24_TLE.tle2 as string },
         initialTle: { tle1: SAR2_S24_TLE.tle1 as string, tle2: SAR2_S24_PRE_BURN_TLE2 },
       },
@@ -472,7 +472,7 @@ export const natsEuScenario24Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "That's an empty sky, not a fault. Thirty millimetres an hour shows on the ACU weather panel, and the rain ends before SAR-1 rises. Rain is weather, not a fault on the chain. The heater is for the sleet at 03:40, and the board doesn't nag about it.",
+              "That's an empty sky, not a fault. Thirty millimeters an hour shows on the ACU weather panel, and the rain ends before SAR-1 rises. Rain is weather, not a fault on the chain. The heater is for the sleet at 03:40, and the board doesn't nag about it.",
             pointPenalty: 5,
           },
           mustMaintain: false,

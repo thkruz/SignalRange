@@ -199,7 +199,7 @@ export const natsEuScenario1Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "The one line on the board isn't a fault. The receive AGC (automatic gain control) is levelling noise because the tracker is stowed, so there's no carrier in the beam, and the line clears when the beacon arrives. The acceptance crew left the hardware healthy, but they didn't leave a station configured for this pass.",
+              "The one line on the board isn't a fault. The receive AGC (automatic gain control) is leveling noise because the tracker is stowed, so there's no carrier in the beam, and the line clears when the beacon arrives. The acceptance crew left the hardware healthy, but they didn't leave a station configured for this pass.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -213,7 +213,7 @@ export const natsEuScenario1Data: ScenarioData = {
       nice: ['T0431', 'K0740'],
       title: 'Reference Check',
       description:
-        "Confirm the GPSDO is locked and not in holdover, which would mean it has lost GPS and is free-running. Every LO in the rack keys off it, and at Ku-band a reference error is multiplied up into the frequencies you're trying to receive.",
+        "Confirm the GPSDO is locked and not in holdover, which would mean it has lost GPS and is free-running. Every LO at the station keys off it, and at Ku-band a reference error is multiplied up into the frequencies you're trying to receive.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['dashboard-sweep'],
       timeLimitSeconds: 2 * 60,

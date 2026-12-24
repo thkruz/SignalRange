@@ -18,12 +18,13 @@ import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout
 import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transform';
 import { validate } from '../layout/validate';
 import './editor.css';
+import { type LightRecord, staleLight } from './light';
 import { lostParts, missionParts, missionsOf, namesOf, type StationMission } from './mission-parts';
 import { PlayWindow } from './play-window';
 import { orderFindings, touchedBy } from './problem-order';
 import { EditorRoom } from './room';
 import { download, loadFromRepo, saveToRepo } from './save';
-import { addCable, type Drop, dropUnit, EditSession, nudgeItem, readLayout, removeCable, staleLight } from './session';
+import { addCable, type Drop, dropUnit, EditSession, nudgeItem, readLayout, removeCable } from './session';
 import { checkLayout, type StationProblem } from './station-plan/check-layout';
 import { partName, problemText } from './words';
 
@@ -128,6 +129,8 @@ export class LevelEditor {
   private queue_: Promise<unknown> = Promise.resolve();
   private isDirty_ = true;
   private isSaving_ = false;
+  /** The placement that the light was baked for, whatever was saved since */
+  private light_: LightRecord = {};
   private frame_ = 0;
   private isClosed_ = false;
   /** How long the last moves took, ms: the edit, the cables and their meshes */
@@ -164,7 +167,8 @@ export class LevelEditor {
       return;
     }
     this.say_('Loading the rooms and laying the cables ...');
-    const [built, choices, text] = await Promise.all([site.layout(), site.savedChoices(), loadFromRepo(this.site_)]);
+    const [built, choices, text, light] = await Promise.all([site.layout(), site.savedChoices(), loadFromRepo(this.site_), site.light()]);
+    this.light_ = light;
     const repo = text === undefined ? undefined : readLayout(text, built.station, catalog);
     const layout = repo?.ok ? repo.layout : built;
     useRoomsOf(site.assets);
@@ -291,7 +295,7 @@ export class LevelEditor {
   /** False if the room could not be drawn, after saying so */
   private show_(layout: SiteLayout): Promise<boolean> {
     return this.draw_(async () => {
-      await this.room_.show(layout, new Set(staleLight(this.session_.file, layout, catalog)));
+      await this.room_.show(layout, new Set(staleLight(this.light_, layout, catalog)));
 
       return true;
     });
@@ -401,7 +405,7 @@ export class LevelEditor {
   }
 
   private mark_(): void {
-    const stale = staleLight(this.session_.file, this.room_.layout, catalog);
+    const stale = staleLight(this.light_, this.room_.layout, catalog);
     const chosen = new Set(this.chosen_);
     this.room_.mark([
       ...stale.filter((p) => !chosen.has(p)).map((part) => ({ part, color: 'stale' as const })),
@@ -644,7 +648,7 @@ export class LevelEditor {
   }
 
   private stale_(): HTMLElement {
-    const stale = staleLight(this.session_.file, this.session_.layout, catalog);
+    const stale = staleLight(this.light_, this.session_.layout, catalog);
     if (stale.length === 0) return this.section_('Light', 'The baked light is up to date.');
 
     return this.section_(
@@ -1276,7 +1280,7 @@ export class LevelEditor {
     void this.draw_(async () => {
       if (mine !== this.moves_ || this.drag_ !== drag) return false;
       const from = performance.now();
-      await this.room_.show(layout, new Set(staleLight(this.session_.file, layout, catalog)));
+      await this.room_.show(layout, new Set(staleLight(this.light_, layout, catalog)));
       this.measured_(from - edited);
 
       return true;

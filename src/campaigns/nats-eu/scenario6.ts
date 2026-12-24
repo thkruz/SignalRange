@@ -120,7 +120,7 @@ export const natsEuScenario6Data: ScenarioData = {
     workingDocument: {
       title: 'GW-01 March Baseline Return',
       description:
-        'Monthly security baseline for Group Security (ref GS-BASELINE-GW01-03). Every warning-severity entry is dispositioned, and every account is reconciled against current authorisation.',
+        'Monthly security baseline for Group Security (ref GS-BASELINE-GW01-03). Every warning-severity entry is dispositioned, and every account is reconciled against current authorization.',
     },
 
     // M6 - routine traffic plus three warning-severity entries to disposition:
@@ -385,7 +385,7 @@ export const natsEuScenario6Data: ScenarioData = {
         },
         {
           type: 'status-check',
-          description: 'Routine Recognised',
+          description: 'Routine Recognized',
           params: {
             character: Character.SYSTEM,
             question: 'Three entries carry warning severity. How many of them are findings?',
@@ -575,7 +575,7 @@ export const natsEuScenario6Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The contractor account (op-guest) had six failed logins at 02:47 and none succeeded. Is it a finding?',
             options: [
-              'Finding: an account that should not exist, tried at an hour nobody authorised - report exposure and attempt',
+              'Finding: an account that should not exist, tried at an hour nobody authorized - report exposure and attempt',
               'Benign: unsuccessful attempts are noise, and the lockout did its job - note the count, nothing to report',
               'Benign: the contractor probably forgot their password on a late call-out - ring Kilbride, nothing to report',
               'Finding only if it repeats: one burst of failures is not a pattern - watch the account, report next month',
@@ -636,7 +636,7 @@ export const natsEuScenario6Data: ScenarioData = {
       nice: ['K0686', 'T1569', 'K0685'],
       title: 'Expire the Relief Account',
       description:
-        "T. Nakamura's Vermont secondment ended on 28 February, and the last entry under op-relief is a logout the day before. The account is still active. Set it to expired, so that any return visit has to be re-authorised through London.",
+        "T. Nakamura's Vermont secondment ended on 28 February, and the last entry under op-relief is a logout the day before. The account is still active. Set it to expired, so that any return visit has to be re-authorized through London.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['close-the-contractor-account'],
       timeLimitSeconds: 2 * 60,
@@ -655,14 +655,14 @@ export const natsEuScenario6Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Why expire the relief account rather than disable it like the contractor?',
             options: [
-              'Expired records that authorisation lapsed and forces re-authorisation; disabled is a deliberate shut-off',
+              'Expired records that authorization lapsed and forces re-authorization; disabled is a deliberate shut-off',
               'Expired keeps the login working in case they come back; disabled would lock T. Nakamura out of the site for good',
               'Disabled is only for contractors and outside firms; expired is the status for NATS staff who move on',
               'There is no difference in what the panel enforces; either is fine, and expired just reads better',
             ],
             correctIndex: 0,
             explanation:
-              "Either status blocks the account from logging in, so expired doesn't leave the door open. The difference is the story the return tells: expired says the authorisation ran out, disabled says someone shut the account on purpose. Somebody reading the roster in six months should be able to tell a lapsed secondment from a closed contractor without asking you.",
+              "Either status blocks the account from logging in, so expired doesn't leave the door open. The difference is the story the return tells: expired says the authorization ran out, disabled says someone shut the account on purpose. Somebody reading the roster in six months should be able to tell a lapsed secondment from a closed contractor without asking you.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -817,7 +817,7 @@ export const natsEuScenario6Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Findings',
             documentLine:
-              'Audit trail read end to end and signed off. evt-login-fiona 06:30: benign, first SH-02 remote login. evt-svc-interval 03:00: benign, CHG-0412. evt-authfail 02:47: FINDING, six failed logins against op-guest (Kilbride, install closed 3 weeks); account disabled. op-relief: authorisation lapsed 28 Feb; account expired. Passes 14:03 SAR-1 and 14:18 SAR-2 decoded, no impact.',
+              'Audit trail read end to end and signed off. evt-login-fiona 06:30: benign, first SH-02 remote login. evt-svc-interval 03:00: benign, CHG-0412. evt-authfail 02:47: FINDING, six failed logins against op-guest (Kilbride, install closed 3 weeks); account disabled. op-relief: authorization lapsed 28 Feb; account expired. Passes 14:03 SAR-1 and 14:18 SAR-2 decoded, no impact.',
           },
           mustMaintain: false,
         },

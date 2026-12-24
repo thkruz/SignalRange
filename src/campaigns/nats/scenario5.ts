@@ -17,6 +17,23 @@ import { c1TransponderPhysics, ses10Satellite, tidemark2Satellite, VERMONT_LOOK_
  * Calculation Required: None (guided analysis)
  * Focus: Spectrum analysis, interference identification, notch filter mitigation
  *
+ * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0081: Diagnose network connectivity problems
+ *   - T0153: Monitor network capacity and performance
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
+ * Primary Codes:
+ *   - K0737: Knowledge of bandwidth management tools and techniques
+ *   - S0421: Skill in operating network equipment
+ *
+ * Supporting Codes:
+ *   - K0645: Knowledge of standard operating procedures (SOPs)
+ *   - K0740: Knowledge of system performance indicators
+ *   - K0773: Knowledge of telecommunications principles and practices
+ *   - K1032: Knowledge of satellite-based communication systems
+ *   - S0582: Skill in troubleshooting system performance
+ *
  * Premise: Customer reports degraded service on TIDEMARK-1. C/N ratio has dropped
  * because of a 1 MHz interference spike WITHIN our 36 MHz signal bandwidth. This is
  * caused by a third-party operator's polarization mismatch - their cross-pol leakage

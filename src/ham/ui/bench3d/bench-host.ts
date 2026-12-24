@@ -4,12 +4,14 @@
 
 import type { HamStationManager } from '@app/ham/ham-station-manager';
 import { h } from '@app/ham/ui/ui-kit';
+import { type BenchModel, SDR_PROGRAM } from '../bench/bench-model';
 import { BenchScene, type BenchSelection } from '../bench/bench-scene';
 import type { PanelContext } from '../station-panel';
 import './bench3d.css';
+import { modelFor } from './bench-models';
 import { Bench3dStage } from './bench-stage-3d';
 import type { BenchView3d } from './bench-view-3d';
-import { type BenchPlaceId, openPlace } from './places';
+import { type BenchPlace, type BenchPlaceId, openPlace } from './places';
 
 /** What the station tab and the close-up need of a bench */
 export interface BenchView {
@@ -24,6 +26,24 @@ export interface BenchView {
   announce(text: string): void;
   render(m: HamStationManager, force?: boolean): void;
   dispose(): void;
+}
+
+const HANDHELDS: readonly string[] = ['handheld', 'dmr-handheld'];
+
+/**
+ * A handheld stands on the bench and holds its antenna up. The bench model goes by the size of the drawings, where the
+ * antenna is the larger one, and would hang the radio under it.
+ */
+export function standHandhelds(model: BenchModel, manager: HamStationManager): void {
+  const kindOf = (id: string): string | undefined => manager.device(id)?.kind;
+  model['geo_'].seats = () =>
+    new Map(
+      [...model['deriveSeats_']()].map(([id, seat]) =>
+        HANDHELDS.includes(kindOf(id) ?? '') && kindOf(seat.parentId) === 'antenna'
+          ? [seat.parentId, { parentId: id, connId: seat.connId, own: seat.host, host: seat.own }]
+          : [id, seat]
+      )
+    );
 }
 
 export class BenchHost implements BenchView {
@@ -70,17 +90,37 @@ export class BenchHost implements BenchView {
 
   private async open3d_(id: BenchPlaceId): Promise<void> {
     try {
-      const [place, { BenchView3d: View }] = await Promise.all([openPlace(id), import('./bench-view-3d')]);
+      const [room, { BenchView3d: View }, { withEquipment }] = await Promise.all([
+        openPlace(id),
+        import('./bench-view-3d'),
+        import('@app/campaigns/ham-sdr/site3d/shack-equipment'),
+      ]);
       if (this.isDisposed_ || this.wanted_ !== id) return;
+      const place = { ...room, layout: withEquipment(room.layout, this.models_(room)) };
       const view = new View(this.ctx_, place);
+      standHandhelds(view['model_'], this.ctx_.manager);
+      view.render();
+      // Radios, meters and the other instruments open in the close-up of the station tab, as they do from the drawn bench
+      view['model_'].on((e) => {
+        if (e.type === 'open' && e.id !== SDR_PROGRAM) this.onInspect_({ kind: 'device', id: e.deviceId });
+      });
       const state = view.sceneState();
       this.view3d_ = view;
-      Bench3dStage.getInstance().load(`${id}:${state.scenery.map((i) => i.part).join()}`, state);
+      Bench3dStage.getInstance().load(`${id}:${state.scenery.map((i) => i.part).join()}:${state.parts.map((p) => p.model.model).join()}`, state);
       this.settle_();
     } catch (error) {
       console.warn('The 3D bench is not available:', error);
       this.draw2d_(true);
     }
+  }
+
+  /** The models of the equipment this mission has */
+  private models_({ catalog }: BenchPlace): (string | null)[] {
+    const m = this.ctx_.manager;
+
+    return m
+      .devices()
+      .map(({ id, kind, profileId, antenna }) => modelFor({ kind, profileId, antennaKind: antenna?.kind, elementsM: antenna?.elementLengthsM, ports: m.ports(id) }, catalog).model);
   }
 
   /** The stage is up or has failed */

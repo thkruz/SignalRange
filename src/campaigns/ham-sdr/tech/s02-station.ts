@@ -101,6 +101,7 @@ const familiesSheet: Worksheet = {
 
 export const s02Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 102,
   operator: { license: 'none', callsign: 'KF0SRT', name: 'You' },

@@ -414,11 +414,11 @@ export const scenario20Data: ScenarioData = {
               'One fault: 1 dB back-off pushes the HPA near saturation, raising IMD (overdrive) and heat dissipation (thermal)',
               'Two faults: a drive-level fault causes IMD (overdrive) and a separate cooling fault lets the amplifier run hot (thermal)',
               'One fault: the output stage overheated first, so gain drifted up (overdrive) and stayed hot (thermal)',
-              "No fault: a failed sensor board reports both, because an HPA can't be saturated and hot at once",
+              "No fault: a failed sensor board reports both, because an HPA can't be near compression (P1dB) and hot at once",
             ],
             correctIndex: 0,
             explanation:
-              'This is the thermal-anomaly lesson again: trace the symptoms back to the single input that explains them all. Back-off is the input, and heat and IMD are the outputs. At 1 dB back-off the HPA puts out 59 dBm (794 W) instead of 50 dBm (100 W) at 10 dB, and the IM3 (2-tone) readout sits near -25 dBc instead of -43. Fix the back-off and both symptoms clear.',
+              'This is the thermal-anomaly lesson again: trace the symptoms back to the single input that explains them all. Back-off is the input, and heat and IMD are the outputs. At 1 dB back-off the HPA is near compression (P1dB, 60 dBm) and puts out 59 dBm (794 W) instead of 50 dBm (100 W) at 10 dB, and the IM3 (2-tone) readout sits near -25 dBc instead of -43. Fix the back-off and both symptoms clear.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -621,9 +621,9 @@ export const scenario20Data: ScenarioData = {
       // Rule-out evidence the brief promises: no unexplained RF (nats-s20-F8)
       id: 'me-spectrum-check',
       nice: ['K0751', 'T0153'],
-      title: 'Sweep the Maine Spectrum',
+      title: 'Bring Up the Maine Spectrum',
       description:
-        "On RX Analysis, center ME-02's analyzer on the TM-2 carrier (1458 MHz IF) with a span of about 50 MHz, and look for any signal that isn't ours. This is rule-out evidence for James.",
+        "On RX Analysis, center ME-02's analyzer on the TM-2 carrier (1458 MHz IF) with a span of about 50 MHz, so the carrier and both its edges are on screen. A signal that isn't ours would show here, which makes this view your rule-out evidence for James.",
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['me-verify-quiz'],
       timeLimitSeconds: 3 * 60,

@@ -161,7 +161,7 @@ describe('opening missions O2 and O3', { timeout: 120_000 }, () => {
 
   it('keeps every mission a player already had open, from saved completed ids alone', () => {
     const locked = (id: string, done: string[]) => isScenarioLocked(hamTechScenarios.find((s) => s.id === id) as ScenarioData, done);
-    expect(hamTechScenarios.slice(0, 4).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-tech-s02']);
+    expect(hamTechScenarios.slice(0, 4).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-tech-s05']);
     expect(locked('ham-sdr-o02', [])).toBe(true);
     expect(locked('ham-sdr-o02', ['ham-tech-s01'])).toBe(false);
     expect(locked('ham-sdr-o03', ['ham-tech-s01'])).toBe(true);

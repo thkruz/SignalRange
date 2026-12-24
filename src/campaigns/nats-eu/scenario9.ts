@@ -502,7 +502,7 @@ export const natsEuScenario9Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "Configuration is what the next three checks are for. An alarm is a threshold being crossed, and an AGC levelling out on noise with nothing in the beam is behaving normally. A modem on the wrong carrier, an analyzer on the wrong span or an antenna stowed the wrong way isn't an alarm, but any of them can lose a pass.",
+              "Configuration is what the next three checks are for. An alarm is a threshold being crossed, and an AGC leveling out on noise with nothing in the beam is behaving normally. A modem on the wrong carrier, an analyzer on the wrong span or an antenna stowed the wrong way isn't an alarm, but any of them can lose a pass.",
             pointPenalty: 5,
           },
           mustMaintain: false,

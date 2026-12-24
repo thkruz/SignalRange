@@ -1,5 +1,5 @@
 /**
- * @file index - Campaign 3 (ham-sdr) Technician scenarios in play order: S1, the opening missions O2 and O3, then S2-S12
+ * @file index - Campaign 3 (ham-sdr) Technician scenarios in play order
  */
 import type { ScenarioData } from '@app/ScenarioData';
 import { hamSdrO02Data } from './o02-too-much-of-a-good-thing';
@@ -17,28 +17,34 @@ import { hamTechS10Data } from './s10-beyond-the-local-horizon';
 import { hamTechS11Data } from './s11-a-contact-through-space';
 import { hamTechS12Data } from './s12-your-station-your-call';
 
+/** The one place that sets the play order. A new opening mission is its import and one line after hamSdrO03Data. */
 const ORDER: ScenarioData[] = [
   hamTechS01Data,
   hamSdrO02Data,
   hamSdrO03Data,
+  hamTechS05Data,
   hamTechS02Data,
   hamTechS03Data,
   hamTechS04Data,
-  hamTechS05Data,
   hamTechS06Data,
   hamTechS07Data,
   hamTechS08Data,
   hamTechS09Data,
-  hamTechS10Data,
   hamTechS11Data,
+  hamTechS10Data,
   hamTechS12Data,
 ];
 
 /**
- * S2 still asks only for S1: players who finished S1 before O2 and O3 existed already had S2 open, and a saved game holds
- * nothing but completed ids, so requiring O3 would close it again.
+ * A saved game holds nothing but completed ids, and until version 2 the order was S1 to S12 by number. These missions ask
+ * for less than the one before them, so that whatever a player had open then stays open: S2 needed S1, S5 needed S4 (and so
+ * S1), and S10 needed S9.
  */
-const PREREQUISITE_OVERRIDES: Readonly<Record<string, string>> = { [hamTechS02Data.id]: hamTechS01Data.id };
+const PREREQUISITE_OVERRIDES: Readonly<Record<string, string>> = {
+  [hamTechS05Data.id]: hamTechS01Data.id,
+  [hamTechS02Data.id]: hamTechS01Data.id,
+  [hamTechS10Data.id]: hamTechS09Data.id,
+};
 
 /** Play order with each scenario unlocked by the one before it, numbered by its place */
 export const hamTechScenarios: ScenarioData[] = ORDER.map((s, i) => ({

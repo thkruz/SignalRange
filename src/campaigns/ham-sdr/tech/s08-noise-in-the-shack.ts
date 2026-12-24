@@ -92,7 +92,7 @@ export const hamTechS08Data: ScenarioData = {
       },
       {
         id: 'substitute-supply',
-        nice: ['T1566', 'T1589'],
+        nice: ['T1589'],
         title: 'Substitute the Noisy Supply',
         description: 'Swap in the spare supply, leave every receiver setting alone and record again. The noise should drop without any change to the gain.',
         points: 15,

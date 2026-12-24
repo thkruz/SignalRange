@@ -421,7 +421,7 @@ export const scenario16Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "Below 3 dB of back-off, the HPA counts as overdriven. At 2 dB it puts out 58 dBm (631 W) with the IM3 (2-tone) readout near -27 dBc, against 50 dBm (100 W) and about -43 dBc at 10 dB. The IMD products spill into adjacent transponders, and the amplifier wears out early. IMD (intermodulation distortion) is the set of unwanted signals an amplifier makes when it's driven too hard. Restore the back-off to the standard 10 dB margin.",
+              "Below 3 dB of back-off, the HPA counts as overdriven. At 2 dB it's near compression (P1dB, 60 dBm) and puts out 58 dBm (631 W), with the IM3 (2-tone) readout near -27 dBc, against 50 dBm (100 W) and about -43 dBc at 10 dB. The IMD products spill into adjacent transponders, and the amplifier wears out early. IMD (intermodulation distortion) is the set of unwanted signals an amplifier makes when it's driven too hard. Restore the back-off to the standard 10 dB margin.",
             pointPenalty: 10,
           },
           mustMaintain: false,

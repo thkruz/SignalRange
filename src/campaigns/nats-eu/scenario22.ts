@@ -798,7 +798,7 @@ export const natsEuScenario22Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Board',
             documentLine:
-              "Board summary: five deliberate events 12-21 Apr against GW-01's downlink, uplink, timing reference and command link, enabled by an unauthorised configuration export on 12 Apr. No pass lost. Cost: one TRANSEC hop set, one out-of-cycle key rotation. Source unlocated, referred to specialist assets. Four procedural changes in force from 22 Apr; no capital ask.",
+              "Board summary: five deliberate events 12-21 Apr against GW-01's downlink, uplink, timing reference and command link, enabled by an unauthorized configuration export on 12 Apr. No pass lost. Cost: one TRANSEC hop set, one out-of-cycle key rotation. Source unlocated, referred to specialist assets. Four procedural changes in force from 22 Apr; no capital ask.",
           },
           mustMaintain: false,
         },
@@ -870,7 +870,7 @@ export const natsEuScenario22Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Report',
             documentLine:
-              'IAR-2027-0422-GW01. Period 12-21 Apr 2027. Scope: GW-01 Galway, SH-02 Shetland, MERIDIAN-SAR-1/2 links. Finding: five deliberate events against every input of the station, assessed as a single actor using a single method - parameters obtained by the unauthorised configuration export of 12 Apr 02:33Z. Attribution to a named party not made. Terrestrial source referred for geolocation.',
+              'IAR-2027-0422-GW01. Period 12-21 Apr 2027. Scope: GW-01 Galway, SH-02 Shetland, MERIDIAN-SAR-1/2 links. Finding: five deliberate events against every input of the station, assessed as a single actor using a single method - parameters obtained by the unauthorized configuration export of 12 Apr 02:33Z. Attribution to a named party not made. Terrestrial source referred for geolocation.',
           },
           mustMaintain: false,
         },

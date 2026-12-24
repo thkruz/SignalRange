@@ -428,7 +428,7 @@ export const natsEuScenario17Data: ScenarioData = {
         },
         {
           type: 'status-check',
-          description: 'Pattern Recognised',
+          description: 'Pattern Recognized',
           params: {
             character: Character.SYSTEM,
             question:
@@ -575,7 +575,7 @@ export const natsEuScenario17Data: ScenarioData = {
     {
       id: 'characterise-the-carrier',
       nice: ['S0648', 'K0926', 'K0773'],
-      title: 'Characterise the Carrier',
+      title: 'Characterize the Carrier',
       description:
         'About two minutes after this objective opens, a second carrier will key up at 1410 MHz, 4 MHz below the video and inside its band. It will dent the C/N by about 4 dB at onset, enough to take the decode under 8 dB. Set the analyzer to 1410 MHz with a 2 MHz span, then watch the new carrier against the video.',
       groundStation: 'GW-01',
@@ -674,7 +674,7 @@ export const natsEuScenario17Data: ScenarioData = {
                   "A fault doesn't put a clean 1 MHz carrier at a frequency of its own choosing. The receive chain is doing exactly what its AGC does with a strong in-band signal, so there's nothing to repair.",
               },
               {
-                label: 'External interference - characterise it and report it',
+                label: 'External interference - characterize it and report it',
                 correctWhen: {
                   all: [
                     { fact: 'interference-active', is: true },
@@ -707,7 +707,7 @@ export const natsEuScenario17Data: ScenarioData = {
               },
             ],
             explanation:
-              "A carrier that appears mid-pass, doesn't shift with Doppler, outlives the satellite and is heard at one site only is a ground emitter in your band. It isn't a fault, an intruder on the link or your own uplink. It gets characterised and reported, and people with direction-finding equipment can then look for whoever is behind it.",
+              "A carrier that appears mid-pass, doesn't shift with Doppler, outlives the satellite and is heard at one site only is a ground emitter in your band. It isn't a fault, an intruder on the link or your own uplink. It gets characterized and reported, and people with direction-finding equipment can then look for whoever is behind it.",
             pointPenalty: 10,
           },
           mustMaintain: false,

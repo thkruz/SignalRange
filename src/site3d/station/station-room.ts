@@ -864,7 +864,7 @@ export class StationRoom {
     this.el.classList.toggle('is-close', isClose);
     const part = spot?.part;
     const lines = part ? unitReadout(part, reading.rooms?.()[part], reading.clockMs) : [];
-    const words = [...lines, (part && this.rooms_?.lampsOf(part)) || ''].filter(Boolean).join('\n');
+    const words = [...lines, (part && this.rooms_?.lampsOf?.(part)) || ''].filter(Boolean).join('\n');
     if (this.readout_.textContent !== words) this.readout_.textContent = words;
   }
 

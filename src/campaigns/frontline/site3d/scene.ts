@@ -19,7 +19,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { campMoves, placedHangs } from './camp-places';
-import { CONNECTIONS, CORD_ITEMS, type CordPiece, connectionPieces, cordPieces, cordsByPlug, cordsLeft, trianglesOf } from './connectors';
+import { CONNECTIONS, CORD_ITEMS, type CordPiece, connectionPieces, cordPieces, cordsByPlug, cordsLeft, kitConnections, trianglesOf } from './connectors';
 import { FaultView } from './faults';
 import HANGING from './hanging.json';
 import { HangingPlugs } from './hanging-plugs';
@@ -132,7 +132,7 @@ export class SiteScene implements StageScene<SiteState> {
     }
     this.hanging_ = new HangingPlugs(world_.items, mode_ === 'camp' ? placedHangs(campMoves, HANGING.camp) : HANGING.post);
     this.faults_ = new FaultView(world_, mode_, (id, at) => this.hanging_.moved(id, at));
-    for (const [key, connection] of Object.entries(CONNECTIONS)) {
+    for (const [key, connection] of Object.entries({ ...CONNECTIONS, ...kitConnections(mode_) })) {
       const corners = markCorners(mode_, key);
       if (corners.length > 0) this.pieces_.set(key, connectionPieces(connection, corners, world_.items));
     }

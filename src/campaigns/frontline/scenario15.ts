@@ -35,6 +35,7 @@ import { withNextLines } from './next-lines';
 import { pick } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 import { S11_TRANSFER_CARD } from './scenario11';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 15: Report the EuroSat Incident.
@@ -314,171 +315,173 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario15Data: FrontlineScenarioData = withNextLines({
-  id: 'frontline-scenario15',
-  url: 'frontline/scenarios/frontline-scenario15',
-  imageUrl: 'frontline/physical/card-forward-eurosat-scene-night.webp',
-  number: 15,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario14'],
-  difficulty: 'intermediate',
-  title: 'Report the EuroSat Incident',
-  subtitle: 'Evidence Before Attribution',
-  duration: '25-35 min',
-  missionType: 'Field Communications',
-  description:
-    "EuroSat develops an unexplained service anomaly. Preserve the observations, judge what they support, and keep the service report accurate while compatible work continues on the alternative connection. A separate investigation will assess the incident's source.",
-  equipment: ['EuroSat and SkyLink terminals', 'Physical inspection kit', 'Provider and service histories', 'Synthetic workload monitor', 'Incident evidence package'],
-  settings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's15-record-anomaly',
-      title: 'Record the Service Anomaly',
-      description:
-        "Capture the affected EuroSat service, the observed onset, and Ola's workload symptoms. Keep the first report and sample times so later evidence can be compared with the same event. The EuroSat interruptions recur (about every 100 s, down for 35 to 40 s), so press Check on the registration layer until it reads Down.",
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['K0645'],
-      points: 15,
-      conditions: [eventFired(S15_EVENT_ONSET, 'EuroSat anomaly has begun'), handoverValid('anomaly', 'Affected service, onset and symptoms recorded')],
-    },
-    {
-      id: 's15-review-evidence',
-      title: 'Review the Available Evidence',
-      description:
-        'Compare the physical checks, provider status, and service observations around the anomaly. Record checks that rule out a local explanation as well as evidence that remains inconclusive. The interruptions recur about every 100 s and last 35 to 40 s, so press Check on the EuroSat registration layer again until it reads Down.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s15-record-anomaly'],
-      nice: ['T0081', 'K0740', 'T0431'],
-      points: 15,
-      conditions: [
-        interruptionPattern(EUS, 2, 'Repeated EuroSat interruptions read, with the local network up', { reasons: ['link-lost'] }),
-        siteChecked(['vsat-feed', 'vsat-ifl:lnb', 'vsat-ifl:modem', 'power-station'], 'Antenna feed, both IFL cable ends and the power station checked'),
-        negativeChecksKept(2, 'Checks that found nothing kept as evidence', { subjects: ['vsat-feed', 'vsat-ifl:lnb', 'vsat-ifl:modem', 'power-station'] }),
-        layerObserved(EUS, 'provider', { status: 'up' }, 'EuroSat provider status read with no notice'),
-        handoverValid('evidence', 'Evidence comparison recorded'),
-      ],
-    },
-    {
-      id: 's15-assess-confidence',
-      title: 'State the Incident Confidence',
-      description:
-        'Decide whether the collected evidence supports suspected interference or an unexplained outage. Name the observations supporting that assessment and keep source attribution unresolved.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s15-review-evidence'],
-      nice: ['T0081', 'K0741'],
-      points: 15,
-      conditions: [
-        hypothesisFiled(['suspected-interference', 'unexplained-outage'], HYPOTHESIS_OPTS, 'Assessment filed on EuroSat with the readings that support it'),
-        handoverValid('assessment', 'Classification, confidence and unresolved source recorded'),
-        {
-          type: 'status-check',
-          description: 'Attribution Limit Understood',
-          params: {
-            character: Character.SYSTEM,
-            question: 'A service record supports suspected interference but contains no source-location evidence. Which statement belongs in the incident report?',
-            options: [
-              'The interference source is confirmed because the service changed.',
-              'The nearest known transmitter caused the observed interruption.',
-              'The provider is responsible because its terminal was affected.',
-              'Interference is suspected; the source remains unestablished.',
-            ],
-            correctIndex: 3,
-            explanation:
-              'Evidence of a service anomaly can support a suspected mechanism without locating its source. The report should preserve that distinction so the later investigation starts from observations rather than an unsupported attribution.',
-            pointPenalty: 5,
+export const frontlineScenario15Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario15',
+    url: 'frontline/scenarios/frontline-scenario15',
+    imageUrl: 'frontline/physical/card-forward-eurosat-scene-night.webp',
+    number: 15,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario14'],
+    difficulty: 'intermediate',
+    title: 'Report the EuroSat Incident',
+    subtitle: 'Evidence Before Attribution',
+    duration: '25-35 min',
+    missionType: 'Field Communications',
+    description:
+      "EuroSat develops an unexplained service anomaly. Preserve the observations, judge what they support, and keep the service report accurate while compatible work continues on the alternative connection. A separate investigation will assess the incident's source.",
+    equipment: ['EuroSat and SkyLink terminals', 'Physical inspection kit', 'Provider and service histories', 'Synthetic workload monitor', 'Incident evidence package'],
+    settings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's15-record-anomaly',
+        title: 'Record the Service Anomaly',
+        description:
+          "Capture the affected EuroSat service, the observed onset, and Ola's workload symptoms. Keep the first report and sample times so later evidence can be compared with the same event. The EuroSat interruptions recur (about every 100 s, down for 35 to 40 s), so press Check on the registration layer until it reads Down.",
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0645'],
+        points: 15,
+        conditions: [eventFired(S15_EVENT_ONSET, 'EuroSat anomaly has begun'), handoverValid('anomaly', 'Affected service, onset and symptoms recorded')],
+      },
+      {
+        id: 's15-review-evidence',
+        title: 'Review the Available Evidence',
+        description:
+          'Compare the physical checks, provider status, and service observations around the anomaly. Record checks that rule out a local explanation as well as evidence that remains inconclusive. The interruptions recur about every 100 s and last 35 to 40 s, so press Check on the EuroSat registration layer again until it reads Down.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s15-record-anomaly'],
+        nice: ['T0081', 'K0740', 'T0431'],
+        points: 15,
+        conditions: [
+          interruptionPattern(EUS, 2, 'Repeated EuroSat interruptions read, with the local network up', { reasons: ['link-lost'] }),
+          siteChecked(['vsat-feed', 'vsat-ifl:lnb', 'vsat-ifl:modem', 'power-station'], 'Antenna feed, both IFL cable ends and the power station checked'),
+          negativeChecksKept(2, 'Checks that found nothing kept as evidence', { subjects: ['vsat-feed', 'vsat-ifl:lnb', 'vsat-ifl:modem', 'power-station'] }),
+          layerObserved(EUS, 'provider', { status: 'up' }, 'EuroSat provider status read with no notice'),
+          handoverValid('evidence', 'Evidence comparison recorded'),
+        ],
+      },
+      {
+        id: 's15-assess-confidence',
+        title: 'State the Incident Confidence',
+        description:
+          'Decide whether the collected evidence supports suspected interference or an unexplained outage. Name the observations supporting that assessment and keep source attribution unresolved.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s15-review-evidence'],
+        nice: ['T0081', 'K0741'],
+        points: 15,
+        conditions: [
+          hypothesisFiled(['suspected-interference', 'unexplained-outage'], HYPOTHESIS_OPTS, 'Assessment filed on EuroSat with the readings that support it'),
+          handoverValid('assessment', 'Classification, confidence and unresolved source recorded'),
+          {
+            type: 'status-check',
+            description: 'Attribution Limit Understood',
+            params: {
+              character: Character.SYSTEM,
+              question: 'A service record supports suspected interference but contains no source-location evidence. Which statement belongs in the incident report?',
+              options: [
+                'The interference source is confirmed because the service changed.',
+                'The nearest known transmitter caused the observed interruption.',
+                'The provider is responsible because its terminal was affected.',
+                'Interference is suspected; the source remains unestablished.',
+              ],
+              correctIndex: 3,
+              explanation:
+                'Evidence of a service anomaly can support a suspected mechanism without locating its source. The report should preserve that distinction so the later investigation starts from observations rather than an unsupported attribution.',
+              pointPenalty: 5,
+            },
+            mustMaintain: false,
           },
-          mustMaintain: false,
+        ],
+      },
+      {
+        id: 's15-preserve-package',
+        title: 'Preserve the Incident Record',
+        description:
+          'Save the relevant observations, configuration history, and confidence statement together. Retain original timestamps and identify any gaps in the record. Both terminals are still drawing on the battery, so check the forecast on the power planning sheet before the hour is out.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s15-assess-confidence'],
+        nice: ['K0645'],
+        points: 15,
+        conditions: [handoverValid('package', 'Incident package preserved with its gaps')],
+      },
+      {
+        id: 's15-maintain-supported-work',
+        title: 'Verify the Remaining Service',
+        description:
+          'Choose only a workload supported by the remaining connection and resource allowance. Apply the permitted configuration, then verify the task with a fresh end-to-end result.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s15-preserve-package'],
+        nice: ['T0153', 'K0741'],
+        points: 15,
+        failWhen: reserveUnreachable(),
+        failMessage: () => reserveUnreachableMessage('the end of the shift'),
+        conditions: [
+          held(modeIs('vsat-modem', 'standby', 'EuroSat modem in standby')),
+          held(forecastMeetsReserve({}, 'Forecast keeps the 150 Wh reserve with the modem in standby')),
+          workloadVerified({ card: FORWARD_FIRST_CARD.id, service: SKYLINK_SERVICE, afterEvent: S15_EVENT_ONSET }, 'First task verified on SkyLink after the onset'),
+          layerObserved(SKYLINK_SERVICE, 'application', { status: 'up' }, 'SkyLink application observed up'),
+          handoverValid('alternative', 'Alternative service and unavailable work recorded'),
+        ],
+      },
+      {
+        id: 's15-submit-referral',
+        title: 'Submit the Investigation Handover',
+        description:
+          'Refer the preserved incident package for the separate investigation. Include the service still available, the work still unavailable, and the questions that this post has not answered.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s15-maintain-supported-work'],
+        nice: ['K0645'],
+        points: 15,
+        conditions: [
+          handoverValid('incident', 'Investigation handover filed'),
+          correctionFiled(S15_REFERRAL, 'Referral sent for the separate investigation'),
+          correctionApproved(S15_REFERRAL, 'Investigation team accepted the referral'),
+        ],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.IRENA_MAZUR,
+        emotion: Emotion.NEUTRAL,
+        audioUrl: '',
+        text: "<p>This shift needs a clear incident record if the service changes. Preserve the observations before you decide what caused them. We can refer a suspected problem without pretending we've already identified its source. Both terminals are on the battery and the generator stays off this shift: the 150 Wh reserve holds only if the EuroSat modem goes to standby within about an hour, once you have the readings you need. Watch the forecast on the power planning sheet.</p>",
+      },
+      objectivesOnStart: {
+        's15-review-evidence': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The EuroSat test stopped updating, and I've kept the last result with its time. I can't tell you the cause from the application. The local checks and service records need comparing.</p>",
         },
-      ],
-    },
-    {
-      id: 's15-preserve-package',
-      title: 'Preserve the Incident Record',
-      description:
-        'Save the relevant observations, configuration history, and confidence statement together. Retain original timestamps and identify any gaps in the record. Both terminals are still drawing on the battery, so check the forecast on the power planning sheet before the hour is out.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s15-assess-confidence'],
-      nice: ['K0645'],
-      points: 15,
-      conditions: [handoverValid('package', 'Incident package preserved with its gaps')],
-    },
-    {
-      id: 's15-maintain-supported-work',
-      title: 'Verify the Remaining Service',
-      description:
-        'Choose only a workload supported by the remaining connection and resource allowance. Apply the permitted configuration, then verify the task with a fresh end-to-end result.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s15-preserve-package'],
-      nice: ['T0153', 'K0741'],
-      points: 15,
-      failWhen: reserveUnreachable(),
-      failMessage: () => reserveUnreachableMessage('the end of the shift'),
-      conditions: [
-        held(modeIs('vsat-modem', 'standby', 'EuroSat modem in standby')),
-        held(forecastMeetsReserve({}, 'Forecast keeps the 150 Wh reserve with the modem in standby')),
-        workloadVerified({ card: FORWARD_FIRST_CARD.id, service: SKYLINK_SERVICE, afterEvent: S15_EVENT_ONSET }, 'First task verified on SkyLink after the onset'),
-        layerObserved(SKYLINK_SERVICE, 'application', { status: 'up' }, 'SkyLink application observed up'),
-        handoverValid('alternative', 'Alternative service and unavailable work recorded'),
-      ],
-    },
-    {
-      id: 's15-submit-referral',
-      title: 'Submit the Investigation Handover',
-      description:
-        'Refer the preserved incident package for the separate investigation. Include the service still available, the work still unavailable, and the questions that this post has not answered.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s15-maintain-supported-work'],
-      nice: ['K0645'],
-      points: 15,
-      conditions: [
-        handoverValid('incident', 'Investigation handover filed'),
-        correctionFiled(S15_REFERRAL, 'Referral sent for the separate investigation'),
-        correctionApproved(S15_REFERRAL, 'Investigation team accepted the referral'),
-      ],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.IRENA_MAZUR,
-      emotion: Emotion.NEUTRAL,
-      audioUrl: '',
-      text: "<p>This shift needs a clear incident record if the service changes. Preserve the observations before you decide what caused them. We can refer a suspected problem without pretending we've already identified its source. Both terminals are on the battery and the generator stays off this shift: the 150 Wh reserve holds only if the EuroSat modem goes to standby within about an hour, once you have the readings you need. Watch the forecast on the power planning sheet.</p>",
-    },
-    objectivesOnStart: {
-      's15-review-evidence': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The EuroSat test stopped updating, and I've kept the last result with its time. I can't tell you the cause from the application. The local checks and service records need comparing.</p>",
+        's15-assess-confidence': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: '<p>State how far the evidence takes us. A suspected cause is useful if you explain why you suspect it; a source claim needs evidence we may not have.</p>',
+        },
+        's15-maintain-supported-work': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>I'll run the task you select on the remaining connection. Keep the unavailable work in the report as well, so one successful test doesn't hide what we've lost.</p>",
+        },
       },
-      's15-assess-confidence': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: '<p>State how far the evidence takes us. A suspected cause is useful if you explain why you suspect it; a source claim needs evidence we may not have.</p>',
-      },
-      's15-maintain-supported-work': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>I'll run the task you select on the remaining connection. Keep the unavailable work in the report as well, so one successful test doesn't hide what we've lost.</p>",
+      objectives: {
+        's15-preserve-package': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: '<p>The observations and your assessment are preserved separately. That gives the investigators something they can review without treating every conclusion as a measured fact.</p>',
+        },
+        's15-submit-referral': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The referral includes the evidence, the service we're still providing, and the questions we couldn't answer. The source investigation can begin from that record.</p>",
+        },
       },
     },
-    objectives: {
-      's15-preserve-package': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: '<p>The observations and your assessment are preserved separately. That gives the investigators something they can review without treating every conclusion as a measured fact.</p>',
-      },
-      's15-submit-referral': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The referral includes the evidence, the service we're still providing, and the questions we couldn't answer. The source investigation can begin from that record.</p>",
-      },
-    },
-  },
-});
+  })
+);

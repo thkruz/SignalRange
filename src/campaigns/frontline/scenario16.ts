@@ -34,6 +34,7 @@ import { withNextLines } from './next-lines';
 import { checked, pick, reading, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
 import { S11_TRANSFER_CARD } from './scenario11';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 16: Complete the Independent Shift.
@@ -314,172 +315,174 @@ if (settings.physicalPlant) {
 // The prior incident record: the S15 handover when it exists, otherwise the canonical fallback (no source established)
 export const S16_PRIOR_INCIDENT_LINK = S15_INCIDENT_LINK;
 
-export const frontlineScenario16Data: FrontlineScenarioData = withNextLines({
-  id: 'frontline-scenario16',
-  url: 'frontline/scenarios/frontline-scenario16',
-  imageUrl: 'frontline/physical/card-forward-eurosat-scene-snow.webp',
-  number: 16,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario15'],
-  difficulty: 'advanced',
-  title: 'Complete the Independent Shift',
-  subtitle: 'Evidence, Service, and Handover',
-  duration: '35-45 min',
-  missionType: 'Field Communications',
-  description:
-    'Take responsibility for an independent shift at Rautala. Use the handover and current evidence to manage the service, investigate changes, and account for the resources left behind. Irena needs a defensible final report, including any task that remains unavailable.',
-  equipment: [
-    'SkyLink and EuroSat terminals',
-    'Router and pilot workstation',
-    'Generator, battery, and shared power distribution',
-    'Inspection and measurement tools',
-    'Limited spares and shift handover',
-  ],
-  settings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's16-review-handover',
-      title: 'Review the Shift Commitments',
-      description:
-        'Read the handover, task requirements, available resources, and unresolved incident questions. Identify the outcomes you must demonstrate (the mission task is the first forward task over SkyLink) and the claims that still need current evidence.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['K0645'],
-      points: 15,
-      conditions: [handoverValid('brief', 'Commitments, reserve, equipment and the prior incident recorded')],
-    },
-    {
-      id: 's16-establish-configuration',
-      title: 'Establish the Current Service',
-      description:
-        'Collect current service and power evidence, then select an operating configuration that meets the task and reserve requirements. Record the baseline before starting the shift workload.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s16-review-handover'],
-      nice: ['T0431', 'K0792'],
-      points: 15,
-      conditions: [
-        held(forecastMeetsReserve({}, 'Forecast keeps the 200 Wh reserve in the chosen arrangement')),
-        held(anyServiceSupports(FIRST, [SKY], 'A configured service supports the first task')),
-        samplesCurrent(SKY, ['local', 'application'], 'Current local and application readings taken'),
-        workloadVerified({ card: FIRST, service: SKY }, 'First task verified on SkyLink'),
-        handoverValid('baseline', 'Baseline recorded'),
-      ],
-    },
-    {
-      id: 's16-investigate-local-change',
-      title: 'Resolve the First Service Change',
-      description:
-        'Investigate the reported change using observations you judge relevant. Supply drops may recur and restart the terminal; each inspection costs time and some battery energy. Record the evidence, apply a justified intervention, and verify its local result while accounting for disruption and resources.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s16-establish-configuration'],
-      nice: ['T0081', 'T0531', 'T1502', 'T1589'],
-      points: 15,
-      conditions: [
-        {
-          type: 'plant-fault-cleared',
-          description: 'Local Fault Cleared',
-          params: {
-            faultId: 'c6-s16-local-supply',
+export const frontlineScenario16Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario16',
+    url: 'frontline/scenarios/frontline-scenario16',
+    imageUrl: 'frontline/physical/card-forward-eurosat-scene-snow.webp',
+    number: 16,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario15'],
+    difficulty: 'advanced',
+    title: 'Complete the Independent Shift',
+    subtitle: 'Evidence, Service, and Handover',
+    duration: '35-45 min',
+    missionType: 'Field Communications',
+    description:
+      'Take responsibility for an independent shift at Rautala. Use the handover and current evidence to manage the service, investigate changes, and account for the resources left behind. Irena needs a defensible final report, including any task that remains unavailable.',
+    equipment: [
+      'SkyLink and EuroSat terminals',
+      'Router and pilot workstation',
+      'Generator, battery, and shared power distribution',
+      'Inspection and measurement tools',
+      'Limited spares and shift handover',
+    ],
+    settings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's16-review-handover',
+        title: 'Review the Shift Commitments',
+        description:
+          'Read the handover, task requirements, available resources, and unresolved incident questions. Identify the outcomes you must demonstrate (the mission task is the first forward task over SkyLink) and the claims that still need current evidence.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0645'],
+        points: 15,
+        conditions: [handoverValid('brief', 'Commitments, reserve, equipment and the prior incident recorded')],
+      },
+      {
+        id: 's16-establish-configuration',
+        title: 'Establish the Current Service',
+        description:
+          'Collect current service and power evidence, then select an operating configuration that meets the task and reserve requirements. Record the baseline before starting the shift workload.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s16-review-handover'],
+        nice: ['T0431', 'K0792'],
+        points: 15,
+        conditions: [
+          held(forecastMeetsReserve({}, 'Forecast keeps the 200 Wh reserve in the chosen arrangement')),
+          held(anyServiceSupports(FIRST, [SKY], 'A configured service supports the first task')),
+          samplesCurrent(SKY, ['local', 'application'], 'Current local and application readings taken'),
+          workloadVerified({ card: FIRST, service: SKY }, 'First task verified on SkyLink'),
+          handoverValid('baseline', 'Baseline recorded'),
+        ],
+      },
+      {
+        id: 's16-investigate-local-change',
+        title: 'Resolve the First Service Change',
+        description:
+          'Investigate the reported change using observations you judge relevant. Supply drops may recur and restart the terminal; each inspection costs time and some battery energy. Record the evidence, apply a justified intervention, and verify its local result while accounting for disruption and resources.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s16-establish-configuration'],
+        nice: ['T0081', 'T0531', 'T1502', 'T1589'],
+        points: 15,
+        conditions: [
+          {
+            type: 'plant-fault-cleared',
+            description: 'Local Fault Cleared',
+            params: {
+              faultId: 'c6-s16-local-supply',
+            },
+            mustMaintain: false,
           },
-          mustMaintain: false,
+          eventFired(S16_EVENT_LOCAL, 'Supply change has begun'),
+          faultClearedWithEvidence(S16_FAULT, 'Repair supported by recorded evidence'),
+          workloadVerified({ card: FIRST, service: SKY, afterFaultCleared: S16_FAULT }, 'First task verified on SkyLink after the repair'),
+          handoverValid('local', 'First service change recorded'),
+        ],
+      },
+      {
+        id: 's16-assess-external-change',
+        title: 'Assess the Next Service Change',
+        description:
+          'Collect new evidence for the later interruption instead of reusing the first diagnosis. Assess the available service and select a supported response without confusing an external limit with the repaired local problem.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s16-investigate-local-change'],
+        nice: ['T0081', 'K0773'],
+        points: 15,
+        conditions: [
+          eventFired(S16_EVENT_NOTICE, 'Provider notice delivered'),
+          eventFired(S16_EVENT_OUTAGE, 'SkyLink service has stopped'),
+          samplesCurrent(SKY, ['local', 'provider', 'application'], 'Current local, provider and application readings taken'),
+          layerObserved(SKY, 'provider', { status: 'down' }, 'Provider outage observed'),
+          layerObserved(SKY, 'local', { status: 'up' }, 'Local network observed up'),
+          handoverValid('external', 'Separate external limitation recorded'),
+        ],
+      },
+      {
+        id: 's16-verify-final-service',
+        title: 'Verify the Shift Outcome',
+        description:
+          'Run the supported workload through the final assessment window. Confirm the service and remaining reserve from current evidence, and record any required task that cannot be supported.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s16-assess-external-change'],
+        nice: ['T0153', 'K0740'],
+        points: 15,
+        conditions: [
+          held(modeIs('vsat-modem', 'run', 'EuroSat modem running')),
+          held(forecastMeetsReserve({}, 'Forecast keeps the 200 Wh reserve with the final arrangement')),
+          serviceReserveVerified(
+            { card: TRANSFER, service: EUS, afterEvent: S16_EVENT_OUTAGE, windowS: S16_FINAL_WINDOW_S },
+            'Transfer task verified on EuroSat after the outage began with the reserve held through the same window'
+          ),
+          layerObserved(EUS, 'application', { status: 'up' }, 'EuroSat application observed up'),
+          handoverCurrent('outcome', 'Final outcome recorded with the unavailable task'),
+        ],
+      },
+      {
+        id: 's16-submit-final-handover',
+        title: 'Submit the Independent Handover',
+        description:
+          'Complete the shift record with observations, diagnoses, decisions, corrective actions, and verified outcomes. Separate the two incidents and leave the next operator an accurate account of the configuration, resources, and unresolved limits.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s16-verify-final-service'],
+        nice: ['K0645', 'T1290'],
+        points: 15,
+        conditions: [handoverCurrent('final', 'Independent handover accepted')],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.IRENA_MAZUR,
+        emotion: Emotion.NEUTRAL,
+        audioUrl: '',
+        text: '<p>This shift is yours to assess. The handover includes the available equipment, the task requirements, and the unresolved incident. Give me verified service and a clear account of anything that remains limited.</p>',
+      },
+      objectivesOnStart: {
+        's16-investigate-local-change': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The application has stopped giving me a current result. I've recorded what changed at my end. Let me know when you need another check.</p>",
         },
-        eventFired(S16_EVENT_LOCAL, 'Supply change has begun'),
-        faultClearedWithEvidence(S16_FAULT, 'Repair supported by recorded evidence'),
-        workloadVerified({ card: FIRST, service: SKY, afterFaultCleared: S16_FAULT }, 'First task verified on SkyLink after the repair'),
-        handoverValid('local', 'First service change recorded'),
-      ],
-    },
-    {
-      id: 's16-assess-external-change',
-      title: 'Assess the Next Service Change',
-      description:
-        'Collect new evidence for the later interruption instead of reusing the first diagnosis. Assess the available service and select a supported response without confusing an external limit with the repaired local problem.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s16-investigate-local-change'],
-      nice: ['T0081', 'K0773'],
-      points: 15,
-      conditions: [
-        eventFired(S16_EVENT_NOTICE, 'Provider notice delivered'),
-        eventFired(S16_EVENT_OUTAGE, 'SkyLink service has stopped'),
-        samplesCurrent(SKY, ['local', 'provider', 'application'], 'Current local, provider and application readings taken'),
-        layerObserved(SKY, 'provider', { status: 'down' }, 'Provider outage observed'),
-        layerObserved(SKY, 'local', { status: 'up' }, 'Local network observed up'),
-        handoverValid('external', 'Separate external limitation recorded'),
-      ],
-    },
-    {
-      id: 's16-verify-final-service',
-      title: 'Verify the Shift Outcome',
-      description:
-        'Run the supported workload through the final assessment window. Confirm the service and remaining reserve from current evidence, and record any required task that cannot be supported.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s16-assess-external-change'],
-      nice: ['T0153', 'K0740'],
-      points: 15,
-      conditions: [
-        held(modeIs('vsat-modem', 'run', 'EuroSat modem running')),
-        held(forecastMeetsReserve({}, 'Forecast keeps the 200 Wh reserve with the final arrangement')),
-        serviceReserveVerified(
-          { card: TRANSFER, service: EUS, afterEvent: S16_EVENT_OUTAGE, windowS: S16_FINAL_WINDOW_S },
-          'Transfer task verified on EuroSat after the outage began with the reserve held through the same window'
-        ),
-        layerObserved(EUS, 'application', { status: 'up' }, 'EuroSat application observed up'),
-        handoverCurrent('outcome', 'Final outcome recorded with the unavailable task'),
-      ],
-    },
-    {
-      id: 's16-submit-final-handover',
-      title: 'Submit the Independent Handover',
-      description:
-        'Complete the shift record with observations, diagnoses, decisions, corrective actions, and verified outcomes. Separate the two incidents and leave the next operator an accurate account of the configuration, resources, and unresolved limits.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s16-verify-final-service'],
-      nice: ['K0645', 'T1290'],
-      points: 15,
-      conditions: [handoverCurrent('final', 'Independent handover accepted')],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.IRENA_MAZUR,
-      emotion: Emotion.NEUTRAL,
-      audioUrl: '',
-      text: '<p>This shift is yours to assess. The handover includes the available equipment, the task requirements, and the unresolved incident. Give me verified service and a clear account of anything that remains limited.</p>',
-    },
-    objectivesOnStart: {
-      's16-investigate-local-change': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The application has stopped giving me a current result. I've recorded what changed at my end. Let me know when you need another check.</p>",
+        's16-assess-external-change': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>There's a new interruption after the earlier check. I've kept the two reports separate because I don't know whether they have the same cause.</p>",
+        },
+        's16-submit-final-handover': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>Leave the next operator enough evidence to understand your decisions. Include the tasks we couldn't support and the resources still available.</p>",
+        },
       },
-      's16-assess-external-change': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>There's a new interruption after the earlier check. I've kept the two reports separate because I don't know whether they have the same cause.</p>",
-      },
-      's16-submit-final-handover': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>Leave the next operator enough evidence to understand your decisions. Include the tasks we couldn't support and the resources still available.</p>",
+      objectives: {
+        's16-verify-final-service': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The final check has a current result, and I've saved it with this shift. The record shows which task we tested and which requests remain unavailable.</p>",
+        },
+        's16-submit-final-handover': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.CONFIDENT,
+          audioUrl: '',
+          text: "<p>You've kept the incidents separate, verified the outcome, and left an accurate handover. I can assign the next shift from that record. You're ready to take responsibility for the post.</p>",
+        },
       },
     },
-    objectives: {
-      's16-verify-final-service': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The final check has a current result, and I've saved it with this shift. The record shows which task we tested and which requests remain unavailable.</p>",
-      },
-      's16-submit-final-handover': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.CONFIDENT,
-        audioUrl: '',
-        text: "<p>You've kept the incidents separate, verified the outcome, and left an accurate handover. I can assign the next shift from that record. You're ready to take responsibility for the post.</p>",
-      },
-    },
-  },
-});
+  })
+);

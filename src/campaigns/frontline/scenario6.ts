@@ -7,6 +7,7 @@ import { handoverValid, workloadRunFinished } from './frontline-conditions';
 import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S6: controlled service comparisons at Kivilahti, not live aircraft operation.
@@ -217,167 +218,170 @@ if (settings.physicalPlant) {
   );
 }
 
-export const frontlineScenario6Data: FrontlineScenarioData = withNextLines({
-  id: 'frontline-scenario6',
-  url: 'frontline/scenarios/frontline-scenario6',
-  imageUrl: 'frontline/physical/card-outside-evening.webp',
-  number: 6,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario5'],
-  title: 'Match the Connection to the Task',
-  subtitle: 'Requirements and Connection Architecture',
-  duration: '25-35 min',
-  difficulty: 'intermediate',
-  missionType: 'Service Assessment',
-  description: `Ola has two simulated tasks ready at Kivilahti. One needs prompt responses; the other tolerates longer delays. Marek will compare the same tasks over low-delay and GEO-like service profiles.<br/><br/>A fiber connection and a radio connection describe another segment of the path. Judge each task from its stated requirements and measured results. A task can be unsuitable even when every piece of equipment works.`,
-  equipment: ['Camp satellite terminals', 'Router and laptop', 'Simulated workload library', 'Fiber and radio comparison diagrams'],
-  settings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's06-read-requirements',
-      title: 'Separate the Two Questions',
-      description:
-        'The prompt-response task is sensitive to delay. The queued-report task tolerates delay. Explain why the fiber or radio connection must be assessed separately from those requirements.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['K0740', 'K0773'],
-      points: 10,
-      conditions: [
-        {
-          type: 'status-check',
-          description: 'Requirements and Architecture Distinguished',
-          mustMaintain: false,
-          params: {
-            character: Character.SYSTEM,
-            question: 'What determines whether either task is supported across the complete connection?',
-            options: [
-              'The task requirements compared with measured path performance',
-              'The presence of fiber, which makes every other connection segment irrelevant',
-              'The terminal brand, which guarantees all applications will behave the same way',
-            ],
-            correctIndex: 0,
-            explanation:
-              'Requirements describe what the task needs. Architecture describes the segments carrying it. Fiber changes one segment, so the other segments and the application still need checking.',
-            documentLine: 'Assessment method: compare task requirements with observed results for the complete path; record architecture separately.',
-            documentSection: 'Comparison Method',
+export const frontlineScenario6Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario6',
+    url: 'frontline/scenarios/frontline-scenario6',
+    imageUrl: 'frontline/physical/card-outside-evening.webp',
+    number: 6,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario5'],
+    title: 'Match the Connection to the Task',
+    subtitle: 'Requirements and Connection Architecture',
+    duration: '25-35 min',
+    difficulty: 'intermediate',
+    missionType: 'Service Assessment',
+    description: `Ola has two simulated tasks ready at Kivilahti. One needs prompt responses; the other tolerates longer delays. Marek will compare the same tasks over low-delay and GEO-like service profiles.<br/><br/>A fiber connection and a radio connection describe another segment of the path. Judge each task from its stated requirements and measured results. A task can be unsuitable even when every piece of equipment works.`,
+    equipment: ['Camp satellite terminals', 'Router and laptop', 'Simulated workload library', 'Fiber and radio comparison diagrams'],
+    settings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's06-read-requirements',
+        title: 'Separate the Two Questions',
+        description:
+          'The prompt-response task is sensitive to delay. The queued-report task tolerates delay. Explain why the fiber or radio connection must be assessed separately from those requirements.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0740', 'K0773'],
+        points: 10,
+        conditions: [
+          {
+            type: 'status-check',
+            description: 'Requirements and Architecture Distinguished',
+            mustMaintain: false,
+            params: {
+              character: Character.SYSTEM,
+              question: 'What determines whether either task is supported across the complete connection?',
+              options: [
+                'The task requirements compared with measured path performance',
+                'The presence of fiber, which makes every other connection segment irrelevant',
+                'The terminal brand, which guarantees all applications will behave the same way',
+              ],
+              correctIndex: 0,
+              explanation:
+                'Requirements describe what the task needs. Architecture describes the segments carrying it. Fiber changes one segment, so the other segments and the application still need checking.',
+              documentLine: 'Assessment method: compare task requirements with observed results for the complete path; record architecture separately.',
+              documentSection: 'Comparison Method',
+            },
           },
+        ],
+      },
+      {
+        id: 's06-compare-profiles',
+        title: 'Compare the Service Profiles',
+        description:
+          'Run the same comparison workload under the camp’s low-delay profile (SkyLink) and GEO-like profile (Camp reference VSAT). Record the readings and identify which requirements change from met to unmet.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s06-read-requirements'],
+        nice: ['K0740', 'K0773', 'T0153'],
+        points: 15,
+        conditions: [
+          workloadRunFinished({ card: PROMPT_CARD, services: [SKYLINK_SERVICE, CAMP_VSAT_SERVICE] }, 'The same task run on both service profiles'),
+          handoverValid('profile-comparison', 'Both profiles compared with the displayed requirement'),
+        ],
+      },
+      {
+        id: 's06-assess-fiber',
+        title: 'Assess the Prompt-Response Fiber Case',
+        description:
+          'In MissionRunner, set Route to the fiber connection and press Inspect to read its configuration, then assess the prompt-response task against its requirement card. Identify the segments that still depend on the satellite service.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s06-compare-profiles'],
+        nice: ['T0153', 'K0773'],
+        points: 15,
+        conditions: [
+          workloadRunFinished({ card: PROMPT_CARD, services: [FIBER_SERVICE] }, 'Prompt-response task run over the fiber connection'),
+          handoverValid('case-prompt-fiber', 'Fiber result assessed against the requirement'),
+        ],
+      },
+      {
+        id: 's06-assess-radio',
+        title: 'Assess the Prompt-Response Radio Case',
+        description:
+          'Repeat the equivalent prompt-response comparison with the radio connection (press Inspect with it chosen to read its configuration). Identify the additional connection segment and state what the observations establish about it.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s06-assess-fiber'],
+        nice: ['T0153', 'K0773'],
+        points: 15,
+        conditions: [
+          workloadRunFinished({ card: PROMPT_CARD, services: [RADIO_SERVICE] }, 'Prompt-response task run over the radio connection'),
+          handoverValid('case-prompt-radio', 'Radio result assessed against the requirement'),
+        ],
+      },
+      {
+        id: 's06-assess-tolerant',
+        title: 'Assess Both Queued-Report Cases',
+        description:
+          'Run the delay-tolerant task under both connection configurations. Record which requirements are met and explain any difference from the prompt-response task.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s06-assess-radio'],
+        nice: ['T0153', 'K0740'],
+        points: 20,
+        conditions: [
+          workloadRunFinished({ card: QUEUED_CARD, services: [FIBER_SERVICE, RADIO_SERVICE] }, 'Queued-report task run over both connections'),
+          handoverValid('case-queued-fiber', 'Fiber queued-report result assessed'),
+          handoverValid('case-queued-radio', 'Radio queued-report result assessed'),
+        ],
+      },
+      {
+        id: 's06-report-suitability',
+        title: 'Record Supported Tasks and Limits',
+        description: 'Submit the four-case comparison with supported tasks, unmet requirements, and unresolved limits. Keep an unsuitable result when the evidence supports it.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s06-assess-tolerant'],
+        nice: ['K0645', 'T0153'],
+        points: 25,
+        conditions: [handoverValid('suitability', 'Suitability report matches the four recorded results')],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.MAREK_DOMANSKI,
+        emotion: Emotion.NEUTRAL,
+        audioUrl: '',
+        text: "Today we're comparing requirements, not repairing a fault. Ola's two simulated tasks need different things from the connection. Keep the task and its path separate in your notes so you can explain each result. Your task sheet is on the clipboard.",
+      },
+      objectivesOnStart: {
+        's06-compare-profiles': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          text: 'Use the same workload for both profiles so the comparison means something. A geostationary service can be useful even when its delay makes a particular task unsuitable.',
         },
-      ],
-    },
-    {
-      id: 's06-compare-profiles',
-      title: 'Compare the Service Profiles',
-      description:
-        'Run the same comparison workload under the camp’s low-delay profile (SkyLink) and GEO-like profile (Camp reference VSAT). Record the readings and identify which requirements change from met to unmet.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s06-read-requirements'],
-      nice: ['K0740', 'K0773', 'T0153'],
-      points: 15,
-      conditions: [
-        workloadRunFinished({ card: PROMPT_CARD, services: [SKYLINK_SERVICE, CAMP_VSAT_SERVICE] }, 'The same task run on both service profiles'),
-        handoverValid('profile-comparison', 'Both profiles compared with the displayed requirement'),
-      ],
-    },
-    {
-      id: 's06-assess-fiber',
-      title: 'Assess the Prompt-Response Fiber Case',
-      description:
-        'In MissionRunner, set Route to the fiber connection and press Inspect to read its configuration, then assess the prompt-response task against its requirement card. Identify the segments that still depend on the satellite service.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s06-compare-profiles'],
-      nice: ['T0153', 'K0773'],
-      points: 15,
-      conditions: [
-        workloadRunFinished({ card: PROMPT_CARD, services: [FIBER_SERVICE] }, 'Prompt-response task run over the fiber connection'),
-        handoverValid('case-prompt-fiber', 'Fiber result assessed against the requirement'),
-      ],
-    },
-    {
-      id: 's06-assess-radio',
-      title: 'Assess the Prompt-Response Radio Case',
-      description:
-        'Repeat the equivalent prompt-response comparison with the radio connection (press Inspect with it chosen to read its configuration). Identify the additional connection segment and state what the observations establish about it.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s06-assess-fiber'],
-      nice: ['T0153', 'K0773'],
-      points: 15,
-      conditions: [
-        workloadRunFinished({ card: PROMPT_CARD, services: [RADIO_SERVICE] }, 'Prompt-response task run over the radio connection'),
-        handoverValid('case-prompt-radio', 'Radio result assessed against the requirement'),
-      ],
-    },
-    {
-      id: 's06-assess-tolerant',
-      title: 'Assess Both Queued-Report Cases',
-      description: 'Run the delay-tolerant task under both connection configurations. Record which requirements are met and explain any difference from the prompt-response task.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s06-assess-radio'],
-      nice: ['T0153', 'K0740'],
-      points: 20,
-      conditions: [
-        workloadRunFinished({ card: QUEUED_CARD, services: [FIBER_SERVICE, RADIO_SERVICE] }, 'Queued-report task run over both connections'),
-        handoverValid('case-queued-fiber', 'Fiber queued-report result assessed'),
-        handoverValid('case-queued-radio', 'Radio queued-report result assessed'),
-      ],
-    },
-    {
-      id: 's06-report-suitability',
-      title: 'Record Supported Tasks and Limits',
-      description: 'Submit the four-case comparison with supported tasks, unmet requirements, and unresolved limits. Keep an unsuitable result when the evidence supports it.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s06-assess-tolerant'],
-      nice: ['K0645', 'T0153'],
-      points: 25,
-      conditions: [handoverValid('suitability', 'Suitability report matches the four recorded results')],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.MAREK_DOMANSKI,
-      emotion: Emotion.NEUTRAL,
-      audioUrl: '',
-      text: "Today we're comparing requirements, not repairing a fault. Ola's two simulated tasks need different things from the connection. Keep the task and its path separate in your notes so you can explain each result. Your task sheet is on the clipboard.",
-    },
-    objectivesOnStart: {
-      's06-compare-profiles': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        text: 'Use the same workload for both profiles so the comparison means something. A geostationary service can be useful even when its delay makes a particular task unsuitable.',
+        's06-assess-fiber': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "I'll use the prompt-response task first. Tell me which parts of the connection you've checked before we call the result ready.",
+        },
+        's06-assess-radio': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          text: "The radio version adds another segment to assess. Its presence gives you another possible cause to investigate; it doesn't prove there's interference.",
+        },
+        's06-assess-tolerant': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "The queued report can wait longer for a response. I'll still need a complete result, so check the other requirements as well as delay.",
+        },
+        's06-report-suitability': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          text: "Keep the results that didn't meet the requirement. They're useful evidence for deciding which task to offer, and they don't necessarily mean the equipment is faulty.",
+        },
       },
-      's06-assess-fiber': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "I'll use the prompt-response task first. Tell me which parts of the connection you've checked before we call the result ready.",
-      },
-      's06-assess-radio': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        text: "The radio version adds another segment to assess. Its presence gives you another possible cause to investigate; it doesn't prove there's interference.",
-      },
-      's06-assess-tolerant': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "The queued report can wait longer for a response. I'll still need a complete result, so check the other requirements as well as delay.",
-      },
-      's06-report-suitability': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        text: "Keep the results that didn't meet the requirement. They're useful evidence for deciding which task to offer, and they don't necessarily mean the equipment is faulty.",
+      objectives: {
+        's06-read-requirements': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          text: "You've separated what the task needs from how it's connected. Now the measurements can tell you whether that particular combination is suitable.",
+        },
+        's06-report-suitability': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.HAPPY,
+          audioUrl: '',
+          text: "I can use that report to choose a supported task. You've also left the limits visible, so I won't mistake an available connection for a promise it can't meet.",
+        },
       },
     },
-    objectives: {
-      's06-read-requirements': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        text: "You've separated what the task needs from how it's connected. Now the measurements can tell you whether that particular combination is suitable.",
-      },
-      's06-report-suitability': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.HAPPY,
-        audioUrl: '',
-        text: "I can use that report to choose a supported task. You've also left the limits visible, so I won't mistake an available connection for a promise it can't meet.",
-      },
-    },
-  },
-});
+  })
+);

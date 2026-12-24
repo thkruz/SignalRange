@@ -6,7 +6,8 @@
 
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import * as THREE from 'three';
-import { cordKey } from './site3d-map';
+import { KIT_THINGS } from './kit-things';
+import { cordKey, type SiteMode3d } from './site3d-map';
 
 /** Where to look for the pieces of a connection */
 export interface Connection {
@@ -18,9 +19,15 @@ export interface Connection {
   panel?: boolean;
   /** Take the cord inside the mark as well (a cord without a plug) */
   cord?: boolean;
+  /** Every surface of the device that is inside the mark, whatever it is made of (a thing that is part of a larger model) */
+  whole?: boolean;
   /** How far around the mark plugs may lie, meters */
   around?: number;
 }
+
+/** The things of the field kit in a site; the camp and the forward post keep some of them in other models */
+export const kitConnections = (mode: SiteMode3d): Record<string, Connection> =>
+  Object.fromEntries(Object.entries(KIT_THINGS).flatMap(([key, { at }]) => (at[mode] ? [[key, { leads: [], device: at[mode].part, whole: true }]] : [])));
 
 const WIRING = ['table-wiring', 'modem-wiring'];
 
@@ -295,6 +302,11 @@ export function connectionPieces(connection: Connection, corners: readonly Vec3[
     const take: Triangle[] = [];
     items.get(name)?.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || o.userData.hanging) {
+        return;
+      }
+      if (connection.whole) {
+        take.push(...trianglesOf(o.geometry as THREE.BufferGeometry).filter((t) => t.every((p) => within(mark, p, 0))));
+
         return;
       }
       const material = (o.material as THREE.Material).name;

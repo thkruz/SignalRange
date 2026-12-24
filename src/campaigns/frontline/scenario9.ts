@@ -6,6 +6,7 @@ import { diagramSelection, eventFired, forecastMeetsReserve, handoverCurrent, ha
 import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S9: first forward-site commissioning, in the fictional Rautala district.
@@ -176,190 +177,192 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario9Data: FrontlineScenarioData = withNextLines({
-  id: 'frontline-scenario9',
-  url: 'frontline/scenarios/frontline-scenario9',
-  imageUrl: 'frontline/physical/card-forward-morning.webp',
-  number: 9,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario8'],
-  title: 'Commission the Forward Post',
-  subtitle: 'Current Evidence at a New Site',
-  duration: '25-35 min',
-  difficulty: 'intermediate',
-  missionType: 'Field Service Assessment',
-  description:
-    'The team has arrived at a new post in Rautala district. Irena Mazur needs a reliable service assessment before she confirms the first simulated task. SkyLink is the only available satellite service; EuroSat has not been delivered.<br/><br/>Reconcile Tomek’s handover, establish the local dependencies, and collect a new baseline. Treat cached remote readings as last-known information until a current check confirms them.',
-  equipment: ['SkyLink terminal and router', 'Battery power station and generator', 'Laptop', 'Delivered inventory and commissioning record'],
-  settings: scenarioSettings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's09-reconcile-post',
-      title: 'Reconcile the Post Handover',
-      description:
-        'Read Tomek’s handover, stock list and assignment record in Records and notices (with your documents) and compare them with the delivered terminal, the Spares count and the service account. Fill in the Delivery reconciliation form, then accept the terminal record.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['K0645', 'T1572'],
-      points: 15,
-      conditions: [
-        handoverValid('delivery', 'Delivery, stock and assignment compared with the handover'),
-        recordAccepted(FORWARD_SKYLINK_UNIT, 'Delivered terminal record accepted'),
-      ],
-    },
-    {
-      id: 's09-map-service',
-      title: 'Trace the Local Dependencies',
-      description:
-        'Identify the service path and the power and network components it depends on. On the Service paths diagram, ring every local device on the path, including the laptop, and the power chain behind it, but not the account, provider or remote endpoint. Then press Mark selection. The note below the button says if the set is short or includes a box that is not local.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s09-reconcile-post'],
-      nice: ['K0689', 'K0792'],
-      points: 15,
-      conditions: [diagramSelection({ include: S9_LOCAL_PATH, exclude: S9_NOT_LOCAL }, 'Local power and network dependencies marked on the diagram')],
-    },
-    {
-      id: 's09-establish-baseline',
-      title: 'Establish a Forward-Site Baseline',
-      description: 'Inspect the delivered router and power station, then complete the approved commissioning checks. Capture current power and service readings for this site.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s09-map-service'],
-      nice: ['T0153', 'K0740', 'T0431'],
-      points: 20,
-      conditions: [
-        {
-          type: 'part-inspected',
-          description: 'Delivered Router Inspected',
-          mustMaintain: false,
-          params: {
-            partId: 'skylink-router',
+export const frontlineScenario9Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario9',
+    url: 'frontline/scenarios/frontline-scenario9',
+    imageUrl: 'frontline/physical/card-forward-morning.webp',
+    number: 9,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario8'],
+    title: 'Commission the Forward Post',
+    subtitle: 'Current Evidence at a New Site',
+    duration: '25-35 min',
+    difficulty: 'intermediate',
+    missionType: 'Field Service Assessment',
+    description:
+      'The team has arrived at a new post in Rautala district. Irena Mazur needs a reliable service assessment before she confirms the first simulated task. SkyLink is the only available satellite service; EuroSat has not been delivered.<br/><br/>Reconcile Tomek’s handover, establish the local dependencies, and collect a new baseline. Treat cached remote readings as last-known information until a current check confirms them.',
+    equipment: ['SkyLink terminal and router', 'Battery power station and generator', 'Laptop', 'Delivered inventory and commissioning record'],
+    settings: scenarioSettings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's09-reconcile-post',
+        title: 'Reconcile the Post Handover',
+        description:
+          'Read Tomek’s handover, stock list and assignment record in Records and notices (with your documents) and compare them with the delivered terminal, the Spares count and the service account. Fill in the Delivery reconciliation form, then accept the terminal record.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0645', 'T1572'],
+        points: 15,
+        conditions: [
+          handoverValid('delivery', 'Delivery, stock and assignment compared with the handover'),
+          recordAccepted(FORWARD_SKYLINK_UNIT, 'Delivered terminal record accepted'),
+        ],
+      },
+      {
+        id: 's09-map-service',
+        title: 'Trace the Local Dependencies',
+        description:
+          'Identify the service path and the power and network components it depends on. On the Service paths diagram, ring every local device on the path, including the laptop, and the power chain behind it, but not the account, provider or remote endpoint. Then press Mark selection. The note below the button says if the set is short or includes a box that is not local.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s09-reconcile-post'],
+        nice: ['K0689', 'K0792'],
+        points: 15,
+        conditions: [diagramSelection({ include: S9_LOCAL_PATH, exclude: S9_NOT_LOCAL }, 'Local power and network dependencies marked on the diagram')],
+      },
+      {
+        id: 's09-establish-baseline',
+        title: 'Establish a Forward-Site Baseline',
+        description: 'Inspect the delivered router and power station, then complete the approved commissioning checks. Capture current power and service readings for this site.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s09-map-service'],
+        nice: ['T0153', 'K0740', 'T0431'],
+        points: 20,
+        conditions: [
+          {
+            type: 'part-inspected',
+            description: 'Delivered Router Inspected',
+            mustMaintain: false,
+            params: {
+              partId: 'skylink-router',
+            },
           },
-        },
-        {
-          type: 'part-inspected',
-          description: 'Delivered Power Station Inspected',
-          mustMaintain: false,
-          params: {
-            partId: 'power-station',
+          {
+            type: 'part-inspected',
+            description: 'Delivered Power Station Inspected',
+            mustMaintain: false,
+            params: {
+              partId: 'power-station',
+            },
           },
-        },
-        samplesCurrent(SKYLINK_SERVICE, ['power', 'local', 'registration', 'account', 'application'], 'Current readings taken for every layer'),
-        forecastMeetsReserve({}, 'Battery forecast keeps the reserve'),
-        handoverValid('baseline', 'Forward-site baseline recorded'),
-      ],
-    },
-    {
-      id: 's09-check-freshness',
-      title: 'Separate Current and Last-Known Readings',
-      description:
-        'The terminal reports a short link interruption as this step opens: earlier readings are marked Invalidated with the time. Check the timestamps and freshness of the pilot and remote-endpoint readings. Request a fresh result where possible and retain any unresolved state.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s09-establish-baseline'],
-      nice: ['K0741', 'K0740'],
-      points: 15,
-      conditions: [
-        eventFired(S9_EVENT_INTERRUPTION, 'Interruption has occurred'),
-        handoverValid('freshness', 'Each reading classified by its age'),
-        samplesCurrent(SKYLINK_SERVICE, ['application'], 'Fresh remote check taken after the interruption'),
-        {
-          type: 'status-check',
-          description: 'Cached-Reading Limitation Understood',
-          mustMaintain: false,
-          params: {
-            character: Character.SYSTEM,
-            question: 'A remote status was captured before the latest interruption and has not updated. How should you describe it?',
-            options: [
-              'Current, because the local terminal is connected again.',
-              'Failed, because every old reading proves the endpoint is offline.',
-              'Last-known, until a fresh observation establishes its state.',
-            ],
-            correctIndex: 2,
-            explanation:
-              "The timestamp limits what the observation proves. Local recovery doesn't refresh a remote result, and a stale result doesn't by itself prove remote failure.",
+          samplesCurrent(SKYLINK_SERVICE, ['power', 'local', 'registration', 'account', 'application'], 'Current readings taken for every layer'),
+          forecastMeetsReserve({}, 'Battery forecast keeps the reserve'),
+          handoverValid('baseline', 'Forward-site baseline recorded'),
+        ],
+      },
+      {
+        id: 's09-check-freshness',
+        title: 'Separate Current and Last-Known Readings',
+        description:
+          'The terminal reports a short link interruption as this step opens: earlier readings are marked Invalidated with the time. Check the timestamps and freshness of the pilot and remote-endpoint readings. Request a fresh result where possible and retain any unresolved state.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s09-establish-baseline'],
+        nice: ['K0741', 'K0740'],
+        points: 15,
+        conditions: [
+          eventFired(S9_EVENT_INTERRUPTION, 'Interruption has occurred'),
+          handoverValid('freshness', 'Each reading classified by its age'),
+          samplesCurrent(SKYLINK_SERVICE, ['application'], 'Fresh remote check taken after the interruption'),
+          {
+            type: 'status-check',
+            description: 'Cached-Reading Limitation Understood',
+            mustMaintain: false,
+            params: {
+              character: Character.SYSTEM,
+              question: 'A remote status was captured before the latest interruption and has not updated. How should you describe it?',
+              options: [
+                'Current, because the local terminal is connected again.',
+                'Failed, because every old reading proves the endpoint is offline.',
+                'Last-known, until a fresh observation establishes its state.',
+              ],
+              correctIndex: 2,
+              explanation:
+                "The timestamp limits what the observation proves. Local recovery doesn't refresh a remote result, and a stale result doesn't by itself prove remote failure.",
+            },
           },
+        ],
+      },
+      {
+        id: 's09-confirm-readiness',
+        title: 'Assess the First Task',
+        description:
+          'Compare the first simulated task’s requirements with the current commissioning results. State what is ready and what remains unverified before the task begins.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s09-check-freshness'],
+        nice: ['T0153', 'K0741'],
+        points: 15,
+        conditions: [handoverValid('readiness', 'Readiness recorded against current evidence')],
+      },
+      {
+        id: 's09-run-first-window',
+        title: 'Verify and Record the Initial Shift',
+        description: 'Complete the approved task’s service window. Record the operating configuration, measured outcome, remaining resources, and any limits for the next shift.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s09-confirm-readiness'],
+        nice: ['T0153', 'K0645'],
+        points: 20,
+        conditions: [
+          serviceReserveVerified(
+            { card: CARD, service: SKYLINK_SERVICE, afterHandover: 'readiness', windowS: 60 },
+            'Task window run after the readiness record with the battery reserve held through the same window'
+          ),
+          handoverCurrent('shift', 'Initial shift handover filed'),
+        ],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.IRENA_MAZUR,
+        audioUrl: '',
+        emotion: Emotion.NEUTRAL,
+        text: "I'm Lieutenant Irena Mazur, responsible for communications at this post. I need a current service assessment before I confirm our first task. Tomek's handover is the starting record; your checks will establish what we can use here. The camp instructor's rule about trips outside and being spotted no longer applies at this post.",
+      },
+      objectivesOnStart: {
+        's09-reconcile-post': {
+          character: Character.TOMASZ_WRONA,
+          audioUrl: '',
+          text: "SkyLink is the service in this delivery. I've included the stock list and assignment record, but the camp's successful checks don't certify the equipment after transport.",
         },
-      ],
-    },
-    {
-      id: 's09-confirm-readiness',
-      title: 'Assess the First Task',
-      description:
-        'Compare the first simulated task’s requirements with the current commissioning results. State what is ready and what remains unverified before the task begins.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s09-check-freshness'],
-      nice: ['T0153', 'K0741'],
-      points: 15,
-      conditions: [handoverValid('readiness', 'Readiness recorded against current evidence')],
-    },
-    {
-      id: 's09-run-first-window',
-      title: 'Verify and Record the Initial Shift',
-      description: 'Complete the approved task’s service window. Record the operating configuration, measured outcome, remaining resources, and any limits for the next shift.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s09-confirm-readiness'],
-      nice: ['T0153', 'K0645'],
-      points: 20,
-      conditions: [
-        serviceReserveVerified(
-          { card: CARD, service: SKYLINK_SERVICE, afterHandover: 'readiness', windowS: 60 },
-          'Task window run after the readiness record with the battery reserve held through the same window'
-        ),
-        handoverCurrent('shift', 'Initial shift handover filed'),
-      ],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.IRENA_MAZUR,
-      audioUrl: '',
-      emotion: Emotion.NEUTRAL,
-      text: "I'm Lieutenant Irena Mazur, responsible for communications at this post. I need a current service assessment before I confirm our first task. Tomek's handover is the starting record; your checks will establish what we can use here. The camp instructor's rule about trips outside and being spotted no longer applies at this post.",
-    },
-    objectivesOnStart: {
-      's09-reconcile-post': {
-        character: Character.TOMASZ_WRONA,
-        audioUrl: '',
-        text: "SkyLink is the service in this delivery. I've included the stock list and assignment record, but the camp's successful checks don't certify the equipment after transport.",
+        's09-map-service': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          text: 'Include the shared dependencies in your assessment. I need to know which parts of the service rely on the same supply or local connection.',
+        },
+        's09-establish-baseline': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "I'll provide fresh application results when you're ready. Let's keep them with this site's record so we don't confuse them with the camp checks.",
+        },
+        's09-check-freshness': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "The terminal has just reported a short interruption (it is in the Ops Log), so every earlier reading is now marked Invalidated. Some of the application's values can stay on screen after the connection stops updating. Check when each result was captured before you treat it as current.",
+        },
+        's09-confirm-readiness': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          text: "Tell me which task is supported by the evidence you've collected. Anything still unverified belongs in the assessment, even if the equipment appears ready.",
+        },
+        's09-run-first-window': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          text: "Use the approved task for the service window, then leave the configuration and remaining limits in the handover. That'll be our starting point for the next shift.",
+        },
       },
-      's09-map-service': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        text: 'Include the shared dependencies in your assessment. I need to know which parts of the service rely on the same supply or local connection.',
-      },
-      's09-establish-baseline': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "I'll provide fresh application results when you're ready. Let's keep them with this site's record so we don't confuse them with the camp checks.",
-      },
-      's09-check-freshness': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "The terminal has just reported a short interruption (it is in the Ops Log), so every earlier reading is now marked Invalidated. Some of the application's values can stay on screen after the connection stops updating. Check when each result was captured before you treat it as current.",
-      },
-      's09-confirm-readiness': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        text: "Tell me which task is supported by the evidence you've collected. Anything still unverified belongs in the assessment, even if the equipment appears ready.",
-      },
-      's09-run-first-window': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        text: "Use the approved task for the service window, then leave the configuration and remaining limits in the handover. That'll be our starting point for the next shift.",
+      objectives: {
+        's09-check-freshness': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "You've kept the current results separate from the old ones. That makes the report much clearer when a display hasn't updated.",
+        },
+        's09-run-first-window': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          emotion: Emotion.CONFIDENT,
+          text: "The first task has a verified result, and the post has its own baseline. I'll use this handover when I confirm the next shift's work.",
+        },
       },
     },
-    objectives: {
-      's09-check-freshness': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "You've kept the current results separate from the old ones. That makes the report much clearer when a display hasn't updated.",
-      },
-      's09-run-first-window': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        emotion: Emotion.CONFIDENT,
-        text: "The first task has a verified result, and the post has its own baseline. I'll use this handover when I confirm the next shift's work.",
-      },
-    },
-  },
-});
+  })
+);

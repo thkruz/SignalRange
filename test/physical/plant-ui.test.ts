@@ -119,6 +119,21 @@ describe('SiteTab', () => {
     tab.dispose();
   });
 
+  it('snow that starts between press and release keeps the thing that was pressed', () => {
+    plantService();
+    const plant = PhysicalPlantService.plantOrNull()!;
+    plant.goOutside();
+    const tab = new SiteTab('canvas-content');
+    const pressed = [...document.querySelectorAll('.pp-hotspot')];
+    const picture = document.querySelector('#site-stage img')!.getAttribute('src');
+    vi.spyOn(plant, 'getWeather').mockReturnValue('snow');
+    (tab as unknown as { renderStage_(): void }).renderStage_();
+    expect(document.querySelector('#site-stage img')!.getAttribute('src')).not.toBe(picture);
+    expect([...document.querySelectorAll('.pp-hotspot')]).toEqual(pressed);
+    expect(pressed.every((el) => el.isConnected)).toBe(true);
+    tab.dispose();
+  });
+
   it('a label tag hangs right of the dot and flips left when it would pass the right edge', () => {
     const x = (svg: string): number => Number(/<rect[^>]* x="(-?[\d.]+)"/u.exec(svg)![1]);
     const near = siteLabelTagSvg('a', 'LAPTOP', 200, 100);

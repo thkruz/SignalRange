@@ -7,6 +7,7 @@
 import type { Claim } from '@app/site3d/interaction/pick-areas';
 import type { PickRules, Piece } from '@app/site3d/interaction/picker';
 import { CONNECTIONS, CORD_ITEMS, type Cord } from './connectors';
+import { KIT_THINGS } from './kit-things';
 import { cordKey, TARGETS } from './site3d-map';
 
 const CORD = cordKey('');
@@ -22,6 +23,9 @@ export function claimOf(key: string): Claim {
     return { key, kind: 'cable' };
   }
   const anchor = TARGETS[key];
+  if (key in KIT_THINGS) {
+    return { key, kind: 'exact' };
+  }
   if ('cable' in anchor) {
     return { key, kind: 'cable' };
   }

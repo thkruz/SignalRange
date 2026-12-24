@@ -10,14 +10,18 @@ import { FreeLook } from '@app/site3d/interaction/free-look';
 import { litThings } from '@app/site3d/interaction/highlight';
 import { PartMenu } from '@app/site3d/interaction/menu';
 import { HintClock, type HintContext, hintsFor, MOST_HINTS, situationOf, spreadTags } from './hints';
+import { verbOf } from './kit-things';
 import { partsOf, partsWithCords, targetKey } from './site3d-map';
 import type { Site3dStage } from './site3d-stage';
 import './field-view.css';
+import './field-windows.css';
 
 export const FIELD_CLASS = 'field-immersive';
 const HELD_CLASS = 'field-held';
 /** The name of a new place stays this long */
 const PLACE_MS = 4500;
+/** The thing a step needs is outlined this long, once */
+const PULSE_MS = 1800;
 const CLOSEUP = 'dialog[open] #part-closeup-modal';
 /** Somebody speaks: the player goes on looking around, and a click goes on to the next line */
 const TALK = '.dialog-overlay--field';
@@ -34,9 +38,10 @@ export interface FieldViewOptions {
   isShown: () => boolean;
   /** The key in the scene of each hotspot, by id */
   keys: () => ReadonlyMap<string, string | null>;
-  /** Everything to read that is not on the clipboard or in the notebook: drawings, records, logs */
-  papers: () => ReadonlyArray<{ label: string; open: () => void }>;
-  spares: () => number;
+  /** Everything to read in this mission, and where it is */
+  papers: () => ReadonlyArray<{ label: string; where: string; open: () => void }>;
+  /** Key in the scene of the thing that the first open step works with; null when it names none */
+  needed: () => string | null;
   /** Take the radio with its channels, to ask somebody for a report */
   callOut: () => void;
 }
@@ -86,6 +91,8 @@ export class FieldView {
   private namesKey_ = '';
   /** The dot is on this hotspot */
   private aimed_: string | null = null;
+  private pulsing_: { key: string; until: number } | null = null;
+  private readonly pulsed_ = new Set<string>();
   private suppressMenuUntil_ = 0;
   /** What the open menu is about */
   private menuFor_: string | null = null;
@@ -245,15 +252,8 @@ export class FieldView {
     document.dispatchEvent(new CustomEvent('field:open', { detail: { item } }));
   }
 
-  /** One paper opens at once; of several the player picks one */
   private openPapers_(isOpen: boolean): void {
-    const papers = this.options_.papers();
-    if (isOpen && papers.length === 1) {
-      papers[0].open();
-
-      return;
-    }
-    this.arePapersOpen_ = isOpen && papers.length > 0;
+    this.arePapersOpen_ = isOpen && this.options_.papers().length > 0;
     this.update_(performance.now());
     this.root_.querySelector<HTMLElement>(this.arePapersOpen_ ? '[data-does="paper"]' : '[data-does="documents"]')?.focus({ preventScroll: true });
   }
@@ -463,7 +463,7 @@ export class FieldView {
       isMenu: PartMenu.isOpen() || ((this.isBusy_ || isTalk) && !closeup),
       isCloseup: closeup !== null,
       isShowingAll: this.isAll_,
-      main: main === null ? null : act === 'go-outside' ? 'Go outside' : act === 'go-inside' ? 'Go inside' : 'Look closer',
+      main: main === null ? null : act === 'go-outside' ? 'Go outside' : act === 'go-inside' ? 'Go inside' : (verbOf(act) ?? 'Look closer'),
     };
     this.clock_.see(situationOf(context), now);
     this.drawHints_(context);
@@ -504,7 +504,8 @@ export class FieldView {
         });
     const map = keys();
     // The cord of the thing pointed at counts as the thing, so it lights up too
-    this.light_([...new Set(lit.all.flatMap((id) => (id === lit.main ? partsWithCords : partsOf)(map.get(id) ?? null)))]);
+    const pointed = lit.all.flatMap((id) => (id === lit.main ? partsWithCords : partsOf)(map.get(id) ?? null));
+    this.light_([...new Set([...pointed, ...(isQuiet ? [] : this.pulse_())])]);
     if (!PartMenu.isOpen()) this.menuFor_ = lit.main;
     const things = this.things_();
     this.drawNames_(
@@ -533,6 +534,21 @@ export class FieldView {
     );
 
     return main && idOf(main);
+  }
+
+  /** The thing of the step, for one short time in the mission and only while the player can see it */
+  private pulse_(): string[] {
+    const now = performance.now();
+    if (this.pulsing_ && now < this.pulsing_.until) return partsOf(this.pulsing_.key);
+    this.pulsing_ = null;
+    const key = this.options_.needed();
+    if (!key || this.pulsed_.has(key) || this.options_.scene.isBusy()) return [];
+    const id = this.idOf_(key);
+    if (id === null || !this.inView_.includes(id)) return [];
+    this.pulsed_.add(key);
+    this.pulsing_ = { key, until: now + PULSE_MS };
+
+    return partsOf(key);
   }
 
   private light_(parts: string[]): void {
@@ -588,10 +604,9 @@ export class FieldView {
 
   private drawHints_(context: HintContext): void {
     const hints = hintsFor(context).slice(0, MOST_HINTS);
-    const papers = this.options_.papers().map((p) => p.label);
-    const spares = this.options_.spares();
+    const papers = this.options_.papers();
     if (papers.length === 0) this.arePapersOpen_ = false;
-    const key = JSON.stringify([hints, papers, spares, this.arePapersOpen_]);
+    const key = JSON.stringify([hints, papers, this.arePapersOpen_]);
     if (key === this.hintsKey_) {
       return;
     }
@@ -612,18 +627,21 @@ export class FieldView {
 
       return el;
     };
-    const toggle = row('', 'Documents', 'documents');
-    if (papers.length > 1) toggle.setAttribute('aria-expanded', String(this.arePapersOpen_));
+    const toggle = row('', 'Where is it?', 'documents');
+    toggle.setAttribute('aria-expanded', String(this.arePapersOpen_));
     const choices = this.arePapersOpen_
-      ? papers.map((label, i) => {
+      ? papers.map(({ label, where }, i) => {
           const el = row('', label, 'paper');
+          const place = document.createElement('small');
+          place.textContent = where;
+          el.append(place);
           el.dataset.paper = String(i);
 
           return el;
         })
       : [];
     this.root_.querySelector('.fv-hints')!.replaceChildren(...hints.map((h) => row(h.key, h.text, h.does)));
-    this.root_.querySelector('.fv-kit')!.replaceChildren(...(papers.length > 0 ? [toggle] : []), row('', `Spares crate: ${spares}`));
+    this.root_.querySelector('.fv-kit')!.replaceChildren(...(papers.length > 0 ? [toggle] : []));
     this.root_.querySelector('.fv-papers')!.replaceChildren(...choices);
   }
 }

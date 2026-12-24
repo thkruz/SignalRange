@@ -16,6 +16,7 @@ import {
 import { withNextLines } from './next-lines';
 import { checked, pick, reading, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S8: independent camp assessment using concepts introduced in S1–S7.
@@ -223,144 +224,146 @@ if (scenarioSettings.physicalPlant) {
   }
 }
 
-export const frontlineScenario8Data: FrontlineScenarioData = withNextLines({
-  id: 'frontline-scenario8',
-  url: 'frontline/scenarios/frontline-scenario8',
-  imageUrl: 'frontline/physical/site-outside-snow.webp',
-  number: 8,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario7'],
-  title: 'Qualify for Independent Operation',
-  subtitle: 'Camp Assessment',
-  duration: '35-45 min',
-  difficulty: 'advanced',
-  missionType: 'Field Service Assessment',
-  description:
-    'This is the final Kivilahti camp assessment. Ola has a simulated workload requirement, the post has limited resources, and the service has a familiar local fault.<br/><br/>Choose your own diagnostic route, justify the intervention, and verify the outcome. Useful checks that rule out a cause count as evidence. Marek will assess the record and result without prescribing the order of your work.',
-  equipment: ['Camp field kit', 'Physical inspection and measurement tools', 'Limited spare stock', 'Workload requirement and assessment record'],
-  settings: scenarioSettings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's08-interpret-assignment',
-      title: 'Interpret the Assignment',
-      description:
-        'Read the workload requirement and resource limits, then record them in the Assessment brief form. The brief for this shift: the workload needs the figures on its MissionRunner row; the post holds one connector kit and one power and data cable (the Site header counts them as 2 spares); keep at least 150 Wh in the battery; and you may make up to three trips outside.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['K0645'],
-      points: 10,
-      conditions: [handoverValid('assignment', 'Assessment requirements and limits recorded')],
-    },
-    {
-      id: 's08-establish-state',
-      title: 'Establish the Available Service',
-      description:
-        'Record the current service symptoms and choose evidence that will distinguish the plausible causes. Use the equipment and records you judge relevant. The outage repeats: the link is down for about 30 s of every 90 s cycle, so press Check on the Application layer again until it reads not up, and use the Symptom history to see when it drops.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s08-interpret-assignment'],
-      nice: ['T0153', 'K0741'],
-      points: 15,
-      conditions: [
-        samplesCurrent(SKYLINK_SERVICE, ['registration', 'application'], 'Current service readings taken'),
-        handoverValid('plan', 'Current state and diagnostic plan recorded'),
-      ],
-    },
-    {
-      id: 's08-diagnose-fault',
-      title: 'Support a Diagnosis',
-      description: 'Gather observations and record the conclusion they support. Include useful negative results and any uncertainty that remains.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s08-establish-state'],
-      nice: ['T0081', 'K0792', 'T1502'],
-      points: 20,
-      conditions: [
-        faultEvidenceRecorded(FAULT_ID, 'Observation that shows the local cause'),
-        negativeChecksKept(1, 'A check that ruled something out kept', { subjects: CHAIN }),
-        hypothesisFiled(['connector-moisture'], HYPOTHESIS_OPTS, 'Cause filed with its observations'),
-        handoverValid('diagnosis', 'Diagnosis supported by this run'),
-      ],
-    },
-    {
-      id: 's08-repair-service',
-      title: 'Complete the Justified Intervention',
-      description: 'Carry out the repair supported by your observations. Account for the parts used, time taken, and disruption introduced by the intervention.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s08-diagnose-fault'],
-      nice: ['T0531', 'T1589'],
-      points: 15,
-      conditions: [
-        {
-          type: 'plant-fault-cleared',
-          description: 'Local Fault Cleared',
-          mustMaintain: false,
-          params: {
-            faultId: FAULT_ID,
+export const frontlineScenario8Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario8',
+    url: 'frontline/scenarios/frontline-scenario8',
+    imageUrl: 'frontline/physical/site-outside-snow.webp',
+    number: 8,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario7'],
+    title: 'Qualify for Independent Operation',
+    subtitle: 'Camp Assessment',
+    duration: '35-45 min',
+    difficulty: 'advanced',
+    missionType: 'Field Service Assessment',
+    description:
+      'This is the final Kivilahti camp assessment. Ola has a simulated workload requirement, the post has limited resources, and the service has a familiar local fault.<br/><br/>Choose your own diagnostic route, justify the intervention, and verify the outcome. Useful checks that rule out a cause count as evidence. Marek will assess the record and result without prescribing the order of your work.',
+    equipment: ['Camp field kit', 'Physical inspection and measurement tools', 'Limited spare stock', 'Workload requirement and assessment record'],
+    settings: scenarioSettings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's08-interpret-assignment',
+        title: 'Interpret the Assignment',
+        description:
+          'Read the workload requirement and resource limits, then record them in the Assessment brief form. The brief for this shift: the workload needs the figures on its MissionRunner row; the post holds one connector kit and one power and data cable (the Site header counts them as 2 spares); keep at least 150 Wh in the battery; and you may make up to three trips outside.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0645'],
+        points: 10,
+        conditions: [handoverValid('assignment', 'Assessment requirements and limits recorded')],
+      },
+      {
+        id: 's08-establish-state',
+        title: 'Establish the Available Service',
+        description:
+          'Record the current service symptoms and choose evidence that will distinguish the plausible causes. Use the equipment and records you judge relevant. The outage repeats: the link is down for about 30 s of every 90 s cycle, so press Check on the Application layer again until it reads not up, and use the Symptom history to see when it drops.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s08-interpret-assignment'],
+        nice: ['T0153', 'K0741'],
+        points: 15,
+        conditions: [
+          samplesCurrent(SKYLINK_SERVICE, ['registration', 'application'], 'Current service readings taken'),
+          handoverValid('plan', 'Current state and diagnostic plan recorded'),
+        ],
+      },
+      {
+        id: 's08-diagnose-fault',
+        title: 'Support a Diagnosis',
+        description: 'Gather observations and record the conclusion they support. Include useful negative results and any uncertainty that remains.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s08-establish-state'],
+        nice: ['T0081', 'K0792', 'T1502'],
+        points: 20,
+        conditions: [
+          faultEvidenceRecorded(FAULT_ID, 'Observation that shows the local cause'),
+          negativeChecksKept(1, 'A check that ruled something out kept', { subjects: CHAIN }),
+          hypothesisFiled(['connector-moisture'], HYPOTHESIS_OPTS, 'Cause filed with its observations'),
+          handoverValid('diagnosis', 'Diagnosis supported by this run'),
+        ],
+      },
+      {
+        id: 's08-repair-service',
+        title: 'Complete the Justified Intervention',
+        description: 'Carry out the repair supported by your observations. Account for the parts used, time taken, and disruption introduced by the intervention.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s08-diagnose-fault'],
+        nice: ['T0531', 'T1589'],
+        points: 15,
+        conditions: [
+          {
+            type: 'plant-fault-cleared',
+            description: 'Local Fault Cleared',
+            mustMaintain: false,
+            params: {
+              faultId: FAULT_ID,
+            },
           },
+          faultClearedWithEvidence(FAULT_ID, 'Repair made on a supported cause'),
+          handoverValid('intervention', 'Intervention justified and resource use recorded'),
+        ],
+      },
+      {
+        id: 's08-verify-outcome',
+        title: 'Verify the Assessment Outcome',
+        description: 'Run the required service check after your intervention and observe it across the assessment window. Record the remaining reserve against the brief.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s08-repair-service'],
+        nice: ['T0153', 'K0740'],
+        points: 20,
+        conditions: [
+          serviceReserveVerified(
+            { card: ASSESS_CARD.id, service: SKYLINK_SERVICE, afterFaultCleared: FAULT_ID, windowS: RESERVE_WINDOW_S },
+            'Fresh workload check after the repair passed with the battery reserve held through the same window'
+          ),
+          handoverCurrent('outcome', 'Outcome recorded against the brief'),
+        ],
+      },
+      {
+        id: 's08-submit-handover',
+        title: 'Submit the Qualification Handover',
+        description:
+          'Separate observations, conclusions, corrective actions, and limitations in the final report. Reference the checks that establish the state left for the next operator.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s08-verify-outcome'],
+        nice: ['K0645', 'T1290'],
+        points: 20,
+        conditions: [handoverValid('qualification', 'Qualification handover accepted')],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.MAREK_DOMANSKI,
+        audioUrl: '',
+        emotion: Emotion.NEUTRAL,
+        text: "This is your assessment shift. The brief is the first objective on your list: it gives you the task and the resource limits, and the sequence of checks is yours. I'll review the evidence and the outcome when you've finished. Your task sheet is on the clipboard.",
+      },
+      objectivesOnStart: {
+        's08-establish-state': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "I'm ready to provide the workload's reports when you need them. Tell me which observation you're checking so I can keep the results clear.",
         },
-        faultClearedWithEvidence(FAULT_ID, 'Repair made on a supported cause'),
-        handoverValid('intervention', 'Intervention justified and resource use recorded'),
-      ],
-    },
-    {
-      id: 's08-verify-outcome',
-      title: 'Verify the Assessment Outcome',
-      description: 'Run the required service check after your intervention and observe it across the assessment window. Record the remaining reserve against the brief.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s08-repair-service'],
-      nice: ['T0153', 'K0740'],
-      points: 20,
-      conditions: [
-        serviceReserveVerified(
-          { card: ASSESS_CARD.id, service: SKYLINK_SERVICE, afterFaultCleared: FAULT_ID, windowS: RESERVE_WINDOW_S },
-          'Fresh workload check after the repair passed with the battery reserve held through the same window'
-        ),
-        handoverCurrent('outcome', 'Outcome recorded against the brief'),
-      ],
-    },
-    {
-      id: 's08-submit-handover',
-      title: 'Submit the Qualification Handover',
-      description:
-        'Separate observations, conclusions, corrective actions, and limitations in the final report. Reference the checks that establish the state left for the next operator.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s08-verify-outcome'],
-      nice: ['K0645', 'T1290'],
-      points: 20,
-      conditions: [handoverValid('qualification', 'Qualification handover accepted')],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.MAREK_DOMANSKI,
-      audioUrl: '',
-      emotion: Emotion.NEUTRAL,
-      text: "This is your assessment shift. The brief is the first objective on your list: it gives you the task and the resource limits, and the sequence of checks is yours. I'll review the evidence and the outcome when you've finished. Your task sheet is on the clipboard.",
-    },
-    objectivesOnStart: {
-      's08-establish-state': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "I'm ready to provide the workload's reports when you need them. Tell me which observation you're checking so I can keep the results clear.",
+        's08-verify-outcome': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "I'll run the assessment check with you. Please keep the earlier result separate so we can tell what changed after your work.",
+        },
+        's08-submit-handover': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          text: "Submit the record you'd want to receive at the start of a shift. It needs to show what you've established and what remains uncertain.",
+        },
       },
-      's08-verify-outcome': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "I'll run the assessment check with you. Please keep the earlier result separate so we can tell what changed after your work.",
-      },
-      's08-submit-handover': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        text: "Submit the record you'd want to receive at the start of a shift. It needs to show what you've established and what remains uncertain.",
+      objectives: {
+        's08-submit-handover': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          emotion: Emotion.HAPPY,
+          text: "You've chosen your checks, justified the intervention, and verified the result without my help. Your record explains the remaining limits. You're ready to take responsibility for the next shift.",
+        },
       },
     },
-    objectives: {
-      's08-submit-handover': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        emotion: Emotion.HAPPY,
-        text: "You've chosen your checks, justified the intervention, and verified the result without my help. Your record explains the remaining limits. You're ready to take responsibility for the next shift.",
-      },
-    },
-  },
-});
+  })
+);

@@ -28,7 +28,7 @@ describe('FieldView, keys that the page must not get', () => {
       isShown: () => true,
       keys: () => new Map(),
       papers: () => [],
-      spares: () => 0,
+      needed: () => null,
       callOut: () => undefined,
     });
 

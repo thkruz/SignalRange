@@ -8,6 +8,7 @@ import { correctionApproved, correctionFiled, diagramSelection, eventFired, hand
 import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S10: objective-anchored ground-service capacity restriction, with healthy local equipment.
@@ -262,193 +263,196 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario10Data: FrontlineScenarioData = withNextLines({
-  id: 'frontline-scenario10',
-  url: 'frontline/scenarios/frontline-scenario10',
-  imageUrl: 'frontline/physical/card-forward-evening.webp',
-  number: 10,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario9'],
-  title: 'Identify the Provider Restriction',
-  subtitle: 'An External Service Limit',
-  duration: '25-35 min',
-  difficulty: 'intermediate',
-  missionType: 'Field Service Assessment',
-  description:
-    'The post begins with its commissioned SkyLink service. During the exercise, the provider changes the service allowance while the local equipment remains healthy.<br/><br/>Investigate the changed symptoms, compare them with the baseline, and read the provider’s notice. Determine which simulated tasks remain supportable. A useful limited-service report is the goal; replacing local hardware cannot remove an account-level restriction.',
-  equipment: ['SkyLink terminal and router', 'Generator and battery power station', 'Provider notices and service history', 'Workload requirements and equipment request record'],
-  settings: scenarioSettings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's10-record-change',
-      title: 'Record the Changed Service',
-      description: 'Capture the changed workload symptoms and their onset. Compare the current service readings with the post’s baseline before intervening.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['K0645', 'T0153'],
-      points: 15,
-      conditions: [
-        eventFired(S10_EVENT_RESTRICTION, 'Change in the service has occurred'),
-        sampleAfterEvent(SKYLINK_SERVICE, 'application', 'degraded', S10_EVENT_RESTRICTION, 'Changed application result read after the onset (MissionRunner on the laptop)'),
-        handoverValid('symptoms', 'Changed symptoms and onset recorded'),
-      ],
-    },
-    {
-      id: 's10-compare-health',
-      title: 'Compare Equipment and Service Evidence',
-      description: 'Check physical health and registration alongside the changed service performance. Record which parts still match the baseline and which do not.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s10-record-change'],
-      nice: ['T0431', 'K0741'],
-      points: 15,
-      conditions: [
-        {
-          type: 'part-inspected',
-          description: 'Router Inspection Recorded',
-          mustMaintain: false,
-          params: {
-            partId: 'skylink-router',
-          },
-        },
-        samplesCurrent(SKYLINK_SERVICE, ['local', 'registration', 'account', 'application'], 'Current readings taken after the change'),
-        diagramSelection(
+export const frontlineScenario10Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario10',
+    url: 'frontline/scenarios/frontline-scenario10',
+    imageUrl: 'frontline/physical/card-forward-evening.webp',
+    number: 10,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario9'],
+    title: 'Identify the Provider Restriction',
+    subtitle: 'An External Service Limit',
+    duration: '25-35 min',
+    difficulty: 'intermediate',
+    missionType: 'Field Service Assessment',
+    description:
+      'The post begins with its commissioned SkyLink service. During the exercise, the provider changes the service allowance while the local equipment remains healthy.<br/><br/>Investigate the changed symptoms, compare them with the baseline, and read the provider’s notice. Determine which simulated tasks remain supportable. A useful limited-service report is the goal; replacing local hardware cannot remove an account-level restriction.',
+    equipment: ['SkyLink terminal and router', 'Generator and battery power station', 'Provider notices and service history', 'Workload requirements and equipment request record'],
+    settings: scenarioSettings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's10-record-change',
+        title: 'Record the Changed Service',
+        description: 'Capture the changed workload symptoms and their onset. Compare the current service readings with the post’s baseline before intervening.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0645', 'T0153'],
+        points: 15,
+        conditions: [
+          eventFired(S10_EVENT_RESTRICTION, 'Change in the service has occurred'),
+          sampleAfterEvent(SKYLINK_SERVICE, 'application', 'degraded', S10_EVENT_RESTRICTION, 'Changed application result read after the onset (MissionRunner on the laptop)'),
+          handoverValid('symptoms', 'Changed symptoms and onset recorded'),
+        ],
+      },
+      {
+        id: 's10-compare-health',
+        title: 'Compare Equipment and Service Evidence',
+        description: 'Check physical health and registration alongside the changed service performance. Record which parts still match the baseline and which do not.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s10-record-change'],
+        nice: ['T0431', 'K0741'],
+        points: 15,
+        conditions: [
           {
-            include: [`account:${FORWARD_SKYLINK_ACCOUNT}`],
-            exclude: ['skylink-router', 'skylink-dish', 'skylink-cable', 'power-station', 'power-strip', 'laptop'],
-            afterEvent: S10_EVENT_RESTRICTION,
+            type: 'part-inspected',
+            description: 'Router Inspection Recorded',
+            mustMaintain: false,
+            params: {
+              partId: 'skylink-router',
+            },
           },
-          'Changed segment marked without local equipment'
-        ),
-        handoverValid('health', 'Equipment health and service performance compared'),
-      ],
-    },
-    {
-      id: 's10-read-notice',
-      title: 'Establish the Notice’s Scope',
-      description:
-        'Read the provider notice and identify the affected account, capacity limitation, and effective event. Separate the stated restriction from problems the notice does not establish.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s10-compare-health'],
-      nice: ['K0645', 'K0741'],
-      points: 15,
-      conditions: [
-        eventFired(S10_EVENT_NOTICE, 'Provider notice delivered'),
-        handoverValid('notice-scope', 'Notice scope recorded without a local repair'),
-        {
-          type: 'status-check',
-          description: 'Provider Restriction Distinguished from Local Repair',
-          mustMaintain: false,
-          params: {
-            character: Character.SYSTEM,
-            question: 'The notice limits account capacity while registration and local checks still pass. What would replacing the router establish?',
-            options: [
-              'It would remove the restriction because account policy follows the old router.',
-              'It would not remove the provider limit.',
-              'It would prove the service is unrestricted as soon as the replacement powers on.',
-            ],
-            correctIndex: 1,
-            explanation:
-              "The notice describes a provider policy applied to the account. A local router replacement doesn't change that policy. Use the remaining capacity for compatible work and report the unmet requirements.",
+          samplesCurrent(SKYLINK_SERVICE, ['local', 'registration', 'account', 'application'], 'Current readings taken after the change'),
+          diagramSelection(
+            {
+              include: [`account:${FORWARD_SKYLINK_ACCOUNT}`],
+              exclude: ['skylink-router', 'skylink-dish', 'skylink-cable', 'power-station', 'power-strip', 'laptop'],
+              afterEvent: S10_EVENT_RESTRICTION,
+            },
+            'Changed segment marked without local equipment'
+          ),
+          handoverValid('health', 'Equipment health and service performance compared'),
+        ],
+      },
+      {
+        id: 's10-read-notice',
+        title: 'Establish the Notice’s Scope',
+        description:
+          'Read the provider notice and identify the affected account, capacity limitation, and effective event. Separate the stated restriction from problems the notice does not establish.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s10-compare-health'],
+        nice: ['K0645', 'K0741'],
+        points: 15,
+        conditions: [
+          eventFired(S10_EVENT_NOTICE, 'Provider notice delivered'),
+          handoverValid('notice-scope', 'Notice scope recorded without a local repair'),
+          {
+            type: 'status-check',
+            description: 'Provider Restriction Distinguished from Local Repair',
+            mustMaintain: false,
+            params: {
+              character: Character.SYSTEM,
+              question: 'The notice limits account capacity while registration and local checks still pass. What would replacing the router establish?',
+              options: [
+                'It would remove the restriction because account policy follows the old router.',
+                'It would not remove the provider limit.',
+                'It would prove the service is unrestricted as soon as the replacement powers on.',
+              ],
+              correctIndex: 1,
+              explanation:
+                "The notice describes a provider policy applied to the account. A local router replacement doesn't change that policy. Use the remaining capacity for compatible work and report the unmet requirements.",
+            },
           },
+        ],
+      },
+      {
+        id: 's10-assess-tasks',
+        title: 'Assess Work Under the Limit',
+        description:
+          'Compare each pending workload with the restricted service readings and its requirements. Record the work still supported and the work that must remain unavailable.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s10-read-notice'],
+        nice: ['K0737', 'T0153'],
+        points: 20,
+        conditions: [handoverValid('assessment', 'Each pending task assessed against the restricted service')],
+      },
+      {
+        id: 's10-run-reduced-service',
+        title: 'Deliver the Supported Service',
+        description:
+          'Communicate the limitation and complete the approved reduced-service workload. Verify its outcome while keeping the provider restriction visible in the report.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s10-assess-tasks'],
+        nice: ['T0153', 'K0737'],
+        points: 20,
+        conditions: [
+          handoverValid('limitation-report', 'Limitation reported before the task'),
+          workloadVerified(
+            { card: S10_REPORT_CARD.id, service: SKYLINK_SERVICE, afterEvent: S10_EVENT_RESTRICTION, afterHandover: 'limitation-report' },
+            'Supported task window run after the report'
+          ),
+          handoverValid('reduced-outcome', 'Outcome recorded with the restriction still in force'),
+        ],
+      },
+      {
+        id: 's10-file-request',
+        title: 'Request the Missing Capability',
+        description:
+          'File the symptom history, local checks, provider notice, and remaining capability gap. Submit the alternative-equipment request and retain its acknowledgment.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s10-run-reduced-service'],
+        nice: ['K0645', 'T1554'],
+        points: 20,
+        conditions: [
+          handoverValid('package', 'Evidence package filed'),
+          correctionFiled(S10_REQUEST, 'Alternative-equipment request filed'),
+          correctionApproved(S10_REQUEST, 'Request acknowledged'),
+        ],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.IRENA_MAZUR,
+        audioUrl: '',
+        emotion: Emotion.NEUTRAL,
+        text: 'Start from the commissioned baseline and record any change before you replace equipment. I need to know what service we still have and which requests it can support.',
+      },
+      objectivesOnStart: {
+        's10-record-change': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "I'll record the application's results as they change. Compare those with your service history so we can establish when the behavior changed.",
         },
-      ],
-    },
-    {
-      id: 's10-assess-tasks',
-      title: 'Assess Work Under the Limit',
-      description:
-        'Compare each pending workload with the restricted service readings and its requirements. Record the work still supported and the work that must remain unavailable.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s10-read-notice'],
-      nice: ['K0737', 'T0153'],
-      points: 20,
-      conditions: [handoverValid('assessment', 'Each pending task assessed against the restricted service')],
-    },
-    {
-      id: 's10-run-reduced-service',
-      title: 'Deliver the Supported Service',
-      description:
-        'Communicate the limitation and complete the approved reduced-service workload. Verify its outcome while keeping the provider restriction visible in the report.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s10-assess-tasks'],
-      nice: ['T0153', 'K0737'],
-      points: 20,
-      conditions: [
-        handoverValid('limitation-report', 'Limitation reported before the task'),
-        workloadVerified(
-          { card: S10_REPORT_CARD.id, service: SKYLINK_SERVICE, afterEvent: S10_EVENT_RESTRICTION, afterHandover: 'limitation-report' },
-          'Supported task window run after the report'
-        ),
-        handoverValid('reduced-outcome', 'Outcome recorded with the restriction still in force'),
-      ],
-    },
-    {
-      id: 's10-file-request',
-      title: 'Request the Missing Capability',
-      description: 'File the symptom history, local checks, provider notice, and remaining capability gap. Submit the alternative-equipment request and retain its acknowledgment.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s10-run-reduced-service'],
-      nice: ['K0645', 'T1554'],
-      points: 20,
-      conditions: [
-        handoverValid('package', 'Evidence package filed'),
-        correctionFiled(S10_REQUEST, 'Alternative-equipment request filed'),
-        correctionApproved(S10_REQUEST, 'Request acknowledged'),
-      ],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.IRENA_MAZUR,
-      audioUrl: '',
-      emotion: Emotion.NEUTRAL,
-      text: 'Start from the commissioned baseline and record any change before you replace equipment. I need to know what service we still have and which requests it can support.',
-    },
-    objectivesOnStart: {
-      's10-record-change': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "I'll record the application's results as they change. Compare those with your service history so we can establish when the behavior changed.",
+        's10-compare-health': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          text: 'Keep the equipment checks separate from the service result. I need both in the assessment before we decide what action is justified.',
+        },
+        's10-read-notice': {
+          character: Character.NOTICE,
+          audioUrl: '',
+          text: "SkyLink service notice: the ground account's capacity allowance has been reduced under provider policy. Registration remains active. The service record contains the effective time and current allowance.",
+        },
+        's10-assess-tasks': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          text: "Use the published requirements to identify the work we can still support. Leave a task unavailable if the measured service doesn't meet its requirement.",
+        },
+        's10-run-reduced-service': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "I'll use the approved reduced-service task. Tell me its limits before we start so I don't treat that result as proof every task is available.",
+        },
+        's10-file-request': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          text: "Include the capability we're missing and the evidence for it in the equipment request. We can make a useful request without pretending the local kit is broken.",
+        },
       },
-      's10-compare-health': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        text: 'Keep the equipment checks separate from the service result. I need both in the assessment before we decide what action is justified.',
-      },
-      's10-read-notice': {
-        character: Character.NOTICE,
-        audioUrl: '',
-        text: "SkyLink service notice: the ground account's capacity allowance has been reduced under provider policy. Registration remains active. The service record contains the effective time and current allowance.",
-      },
-      's10-assess-tasks': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        text: "Use the published requirements to identify the work we can still support. Leave a task unavailable if the measured service doesn't meet its requirement.",
-      },
-      's10-run-reduced-service': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "I'll use the approved reduced-service task. Tell me its limits before we start so I don't treat that result as proof every task is available.",
-      },
-      's10-file-request': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        text: "Include the capability we're missing and the evidence for it in the equipment request. We can make a useful request without pretending the local kit is broken.",
+      objectives: {
+        's10-read-notice': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          text: "The notice explains the account limit, and you've kept that separate from local equipment health. We can now assess the remaining service without promising a repair we can't perform.",
+        },
+        's10-file-request': {
+          character: Character.IRENA_MAZUR,
+          audioUrl: '',
+          emotion: Emotion.CONFIDENT,
+          text: 'The request is acknowledged, and your report shows what remains usable. Keep the restriction in the handover until a fresh service assessment establishes a change.',
+        },
       },
     },
-    objectives: {
-      's10-read-notice': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        text: "The notice explains the account limit, and you've kept that separate from local equipment health. We can now assess the remaining service without promising a repair we can't perform.",
-      },
-      's10-file-request': {
-        character: Character.IRENA_MAZUR,
-        audioUrl: '',
-        emotion: Emotion.CONFIDENT,
-        text: 'The request is acknowledged, and your report shows what remains usable. Keep the restriction in the handover until a fresh service assessment establishes a change.',
-      },
-    },
-  },
-});
+  })
+);

@@ -3,19 +3,22 @@ import { isFrontlineAllowed, isTrainerVisible } from '@app/campaigns/frontline/f
 import { closeupFor, FORWARD_SITE_ASPECT, FORWARD_SITE_IMAGE, forwardSceneLayers, SITE_ASPECT, SITE_IMAGES, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
 import { sceneLayerImageFor, siteImageFor } from '@app/campaigns/frontline/site-layers';
 import { FieldView } from '@app/campaigns/frontline/site3d/field-view';
+import { type KitAction, kitSpots, spareName, verbOf, whereIsKit } from '@app/campaigns/frontline/site3d/kit-things';
 import { modeOf, placeSpots, viewPose } from '@app/campaigns/frontline/site3d/overlay';
 import { partsOf, type SceneView, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
 import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
+import { neededThing } from '@app/campaigns/frontline/step-places';
 import { BaseElement } from '@app/components/base-element';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { FIELD_OPEN } from '@app/modal/field-talk';
 import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { ClipboardView, clipboardPages } from '@app/pages/mission-control/tabs/clipboard/clipboard-view';
 import { FieldHandoverPanel } from '@app/pages/mission-control/tabs/field-handover-panel';
-import { FIELD_KIT, type KitSheet, kitSheetsNav, type MissionItem, missionItemBridge, offeredSheets } from '@app/pages/mission-control/tabs/field-kit';
+import { FIELD_KIT, type FieldKitId, type KitSheet, kitSheetsNav, type MissionItem, missionItemBridge, offeredSheets } from '@app/pages/mission-control/tabs/field-kit';
 import { FieldNotebookPanel, type HypothesisScope, type NotebookTarget } from '@app/pages/mission-control/tabs/field-notebook-panel';
 import { FieldPathDiagramPanel } from '@app/pages/mission-control/tabs/field-path-diagram-panel';
 import { FieldPowerPanel, powerPanelRelevant } from '@app/pages/mission-control/tabs/field-power-panel';
@@ -287,6 +290,22 @@ export class SiteTab extends BaseElement {
     this.place3d_();
   }
 
+  private sheetsOf_(id: FieldKitId): KitSheet[] {
+    const offered = new Set(SiteTab.availableWorkspaces().map((item) => item.id));
+
+    return FIELD_KIT.filter((item) => item.id === id).flatMap((item) => offeredSheets(item, offered, SiteTab.missionAvailable));
+  }
+
+  /** The hotspots of the view; the field view adds the things of the kit, which other views have on a tray */
+  private offeredSpots_(): SiteHotspot[] {
+    const view = this.isForward_() ? 'forward' : this.view;
+    const spots = visibleHotspots(view, this.hasTarget_);
+
+    return this.client3d_ && this.field_
+      ? [...spots, ...kitSpots(modeOf(this.sceneView_()), this.isForward_() ? 'inside' : this.view, this.sheetsOf_('documents').length > 0)]
+      : spots;
+  }
+
   private openField_(stage: HTMLElement): FieldView {
     return new FieldView({
       panel: this.cache_('site-scene-panel')!,
@@ -295,14 +314,11 @@ export class SiteTab extends BaseElement {
       isShown: () => this.active_ && this.workspace_ === 'scene',
       keys: () => this.fieldKeys_,
       callOut: () => SiteTab.openSource('pilot-report'),
-      papers: () => {
-        const offered = new Set(SiteTab.availableWorkspaces().map((item) => item.id));
-        // The drawings, and the books that lie in the notebook's pocket elsewhere. The notebook itself has its own key.
-        const sheets = FIELD_KIT.filter((item) => item.id === 'documents' || item.id === 'notebook').flatMap((item) => offeredSheets(item, offered, SiteTab.missionAvailable));
-
-        return sheets.filter((sheet) => !('tabId' in sheet) || sheet.tabId !== 'field-notebook').map((sheet) => ({ label: sheet.label, open: () => SiteTab.openSheet(sheet) }));
-      },
-      spares: () => Number(this.cache_('site-spares-crate')?.textContent ?? 0),
+      papers: () =>
+        FIELD_KIT.filter((item) => item.id !== 'radio').flatMap((item) =>
+          this.sheetsOf_(item.id).map((sheet) => ({ label: sheet.label, where: whereIsKit(item.id, this.isForward_()), open: () => SiteTab.openSheet(sheet) }))
+        ),
+      needed: () => neededThing(ObjectivesManager.getInstance().getObjectiveStates()),
     });
   }
 
@@ -345,7 +361,7 @@ export class SiteTab extends BaseElement {
     svg.classList.toggle('is-walking', shared.isWalking());
     this.showTag_(this.pointedId_);
     if (this.field_) {
-      const spots = visibleHotspots(this.isForward_() ? 'forward' : this.view, this.hasTarget_);
+      const spots = this.offeredSpots_();
       this.fieldKeys_ = new Map(spots.map((spot) => [spot.id, targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0])]));
       this.field_.placed(shared.parts.sight?.() !== null);
     }
@@ -445,7 +461,7 @@ export class SiteTab extends BaseElement {
 
   /** Hotspots of the current scene; those for equipment missing from the site inventory are hidden */
   private spots_(): SiteHotspot[] {
-    const spots = visibleHotspots(this.isForward_() ? 'forward' : this.view, this.hasTarget_);
+    const spots = this.offeredSpots_();
     const shared = Site3dStage.getInstance();
     const pose = this.client3d_ ? shared.pose() : null;
     if (!pose) {
@@ -633,13 +649,57 @@ export class SiteTab extends BaseElement {
       this.useFlap_('outside', spot);
     } else if (spot.dataset.action === 'go-inside') {
       this.useFlap_('inside', spot);
+    } else if (spot.dataset.action) {
+      this.takeKit_(spot.dataset.action as KitAction, spot);
     } else {
       PartCloseupModal.getInstance().showCloseup(spot.dataset.closeup as never);
     }
   }
 
+  private takeKit_(action: KitAction, spot: SVGElement): void {
+    if (action === 'take-radio' || action === 'take-clipboard') {
+      document.dispatchEvent(new CustomEvent(FIELD_OPEN, { detail: { item: action === 'take-radio' ? 'radio' : 'clipboard' } }));
+
+      return;
+    }
+    const papers = this.sheetsOf_('documents');
+    if (action === 'take-documents' && papers.length === 1) {
+      SiteTab.openSheet(papers[0]);
+
+      return;
+    }
+    const { x, y, width, height } = (spot.querySelector('.pp-hit-path') ?? spot).getBoundingClientRect();
+    PartMenu.open(this.kitMenu_(action, spot), x + width / 2, y + height / 2);
+  }
+
+  /** What is in the folder or in the crate; for the other things, the same as a click */
+  private kitMenu_(action: KitAction, anchor: SVGElement): MenuRequest<() => void> {
+    const title = anchor.getAttribute('aria-label') ?? '';
+    const run = (command: () => void): void => command();
+    if (action === 'take-documents') {
+      return {
+        anchor,
+        model: { title, items: this.sheetsOf_('documents').map((sheet) => ({ id: sheet.label, label: sheet.label, command: () => SiteTab.openSheet(sheet) })) },
+        run,
+      };
+    }
+    if (action === 'open-crate') {
+      const spares = Object.entries(PhysicalPlantService.plantOrNull()?.getSpares() ?? {}).filter(([, count]) => count > 0);
+      const items = spares.map(([id, count]) => ({ id, label: `${spareName(id)}: ${count}`, command: () => undefined }));
+
+      return { anchor, model: { title, items: items.length > 0 ? items : [{ id: 'empty', label: 'The crate is empty', command: () => undefined }] }, run };
+    }
+
+    return { anchor, model: { title, items: [{ id: action, label: verbOf(action) ?? title, command: () => this.takeKit_(action, anchor) }] }, run };
+  }
+
   /** The right-click menu of a hotspot: the same things its close-up offers, done from where the player stands */
-  private menuFor_(spot: SVGElement): MenuRequest<MenuCommand> | null {
+  private menuFor_(spot: SVGElement): MenuRequest | null {
+    if (spot.dataset.action?.match(/^(?:take|open)-/u)) return this.kitMenu_(spot.dataset.action as KitAction, spot) as MenuRequest;
+    return this.partMenuFor_(spot) as MenuRequest | null;
+  }
+
+  private partMenuFor_(spot: SVGElement): MenuRequest<MenuCommand> | null {
     const plant = PhysicalPlantService.plantOrNull();
     const data = this.spots_().find((item) => item.id === spot.dataset.hotspot);
     if (!plant || !data) return null;

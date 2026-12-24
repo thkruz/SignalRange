@@ -32,6 +32,7 @@ import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 import { S11_INTERACTIVE_CARD, S11_TRANSFER_CARD } from './scenario11';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 14: Manage Two Available Terminals.
@@ -293,190 +294,192 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario14Data: FrontlineScenarioData = withNextLines({
-  id: 'frontline-scenario14',
-  url: 'frontline/scenarios/frontline-scenario14',
-  imageUrl: 'frontline/physical/card-forward-eurosat-scene-evening.webp',
-  number: 14,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario13'],
-  difficulty: 'intermediate',
-  title: 'Manage Two Available Terminals',
-  subtitle: 'Readiness, Reserve, and Shared Dependencies',
-  duration: '25-35 min',
-  missionType: 'Field Communications',
-  description:
-    "SkyLink's ground service is available again, and EuroSat remains at the post. Verify the restoration, compare the two connections, and choose a configuration that supports the task without ignoring power use or shared dependencies.",
-  equipment: [
-    'Restored ground SkyLink service',
-    'EuroSat GEO service',
-    'Shared router and local network',
-    'Generator and battery power station',
-    'Synthetic workload and readiness checklist',
-  ],
-  settings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's14-confirm-restoration',
-      title: 'Verify the Restored Ground Service',
-      description:
-        'Read the restoration notice and collect current SkyLink service measurements. Confirm the ground-service change without assuming it also removes the separate remote-terminal policy.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['T0431', 'K0741'],
-      points: 15,
-      conditions: [
-        eventFired(S14_EVENT_NOTICE, 'Provider notice delivered'),
-        eventFired(S14_EVENT_LIFT, 'Ground restriction lifted'),
-        workloadVerified({ card: INTERACTIVE, service: SKYLINK_SERVICE, afterEvent: S14_EVENT_LIFT }, 'Interactive task verified on SkyLink after the change'),
-        layerObserved(SKYLINK_SERVICE, 'account', { status: 'up' }, 'SkyLink account observed unrestricted'),
-        layerObserved(FORWARD_REMOTE_SERVICE, 'application', { status: 'down' }, 'Remote policy observed still in force'),
-        handoverValid('restoration', 'Restoration recorded apart from the remote policy'),
-      ],
-    },
-    {
-      id: 's14-compare-services',
-      title: 'Compare Both Service Profiles',
-      description:
-        'Measure each available connection and compare it with the current workload requirements. Record which tasks each connection supports before choosing an operating arrangement.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s14-confirm-restoration'],
-      nice: ['K0740', 'K0737', 'T0153'],
-      points: 15,
-      conditions: [
-        workloadVerified({ card: INTERACTIVE, service: SKYLINK_SERVICE }, 'Interactive task supported on SkyLink'),
-        workloadRunFinished({ card: INTERACTIVE, services: [EUS], statuses: ['unsupported'] }, 'Interactive task tried on EuroSat and missing its limit'),
-        workloadVerified({ card: TRANSFER, service: EUS }, 'Transfer task supported on EuroSat'),
-        handoverValid('comparison', 'Each service compared with the task requirements'),
-      ],
-    },
-    {
-      id: 's14-check-dependencies',
-      title: 'Identify Shared Failure Dependencies',
-      description:
-        'Trace the power and workstation resources used by both terminals. Record which dependencies would affect both services and which failures the alternate path could actually cover.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s14-compare-services'],
-      nice: ['K0689', 'K0741'],
-      points: 15,
-      conditions: [
-        diagramSelection(
-          { include: ['power-station', 'power-strip', 'laptop'], exclude: ['skylink-dish', 'vsat-modem'] },
-          'Shared power and workstation marked, terminals left out'
-        ),
-        handoverValid('dependencies', 'Shared and separate dependencies recorded'),
-        {
-          type: 'status-check',
-          description: 'Shared Supply Risk Understood (Knowledge Check after the Shared dependencies form)',
-          params: {
-            character: Character.SYSTEM,
-            question: 'Two working terminals depend on the same power station and workstation. What does the second terminal establish by itself?',
-            options: [
-              'Complete independence from every local power and network fault.',
-              'Protection from any fault because the satellite services differ.',
-              'Another service path, with common local dependencies remaining.',
-              'Guaranteed reserve because either terminal can power the other.',
-            ],
-            correctIndex: 2,
-            explanation:
-              'A second service path can add options, but both paths still depend on the shared supply and workstation. Their common dependencies must be considered before describing the arrangement as independent.',
-            pointPenalty: 5,
+export const frontlineScenario14Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario14',
+    url: 'frontline/scenarios/frontline-scenario14',
+    imageUrl: 'frontline/physical/card-forward-eurosat-scene-evening.webp',
+    number: 14,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario13'],
+    difficulty: 'intermediate',
+    title: 'Manage Two Available Terminals',
+    subtitle: 'Readiness, Reserve, and Shared Dependencies',
+    duration: '25-35 min',
+    missionType: 'Field Communications',
+    description:
+      "SkyLink's ground service is available again, and EuroSat remains at the post. Verify the restoration, compare the two connections, and choose a configuration that supports the task without ignoring power use or shared dependencies.",
+    equipment: [
+      'Restored ground SkyLink service',
+      'EuroSat GEO service',
+      'Shared router and local network',
+      'Generator and battery power station',
+      'Synthetic workload and readiness checklist',
+    ],
+    settings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's14-confirm-restoration',
+        title: 'Verify the Restored Ground Service',
+        description:
+          'Read the restoration notice and collect current SkyLink service measurements. Confirm the ground-service change without assuming it also removes the separate remote-terminal policy.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['T0431', 'K0741'],
+        points: 15,
+        conditions: [
+          eventFired(S14_EVENT_NOTICE, 'Provider notice delivered'),
+          eventFired(S14_EVENT_LIFT, 'Ground restriction lifted'),
+          workloadVerified({ card: INTERACTIVE, service: SKYLINK_SERVICE, afterEvent: S14_EVENT_LIFT }, 'Interactive task verified on SkyLink after the change'),
+          layerObserved(SKYLINK_SERVICE, 'account', { status: 'up' }, 'SkyLink account observed unrestricted'),
+          layerObserved(FORWARD_REMOTE_SERVICE, 'application', { status: 'down' }, 'Remote policy observed still in force'),
+          handoverValid('restoration', 'Restoration recorded apart from the remote policy'),
+        ],
+      },
+      {
+        id: 's14-compare-services',
+        title: 'Compare Both Service Profiles',
+        description:
+          'Measure each available connection and compare it with the current workload requirements. Record which tasks each connection supports before choosing an operating arrangement.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s14-confirm-restoration'],
+        nice: ['K0740', 'K0737', 'T0153'],
+        points: 15,
+        conditions: [
+          workloadVerified({ card: INTERACTIVE, service: SKYLINK_SERVICE }, 'Interactive task supported on SkyLink'),
+          workloadRunFinished({ card: INTERACTIVE, services: [EUS], statuses: ['unsupported'] }, 'Interactive task tried on EuroSat and missing its limit'),
+          workloadVerified({ card: TRANSFER, service: EUS }, 'Transfer task supported on EuroSat'),
+          handoverValid('comparison', 'Each service compared with the task requirements'),
+        ],
+      },
+      {
+        id: 's14-check-dependencies',
+        title: 'Identify Shared Failure Dependencies',
+        description:
+          'Trace the power and workstation resources used by both terminals. Record which dependencies would affect both services and which failures the alternate path could actually cover.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s14-compare-services'],
+        nice: ['K0689', 'K0741'],
+        points: 15,
+        conditions: [
+          diagramSelection(
+            { include: ['power-station', 'power-strip', 'laptop'], exclude: ['skylink-dish', 'vsat-modem'] },
+            'Shared power and workstation marked, terminals left out'
+          ),
+          handoverValid('dependencies', 'Shared and separate dependencies recorded'),
+          {
+            type: 'status-check',
+            description: 'Shared Supply Risk Understood (Knowledge Check after the Shared dependencies form)',
+            params: {
+              character: Character.SYSTEM,
+              question: 'Two working terminals depend on the same power station and workstation. What does the second terminal establish by itself?',
+              options: [
+                'Complete independence from every local power and network fault.',
+                'Protection from any fault because the satellite services differ.',
+                'Another service path, with common local dependencies remaining.',
+                'Guaranteed reserve because either terminal can power the other.',
+              ],
+              correctIndex: 2,
+              explanation:
+                'A second service path can add options, but both paths still depend on the shared supply and workstation. Their common dependencies must be considered before describing the arrangement as independent.',
+              pointPenalty: 5,
+            },
+            mustMaintain: false,
           },
-          mustMaintain: false,
+        ],
+      },
+      {
+        id: 's14-select-readiness',
+        title: 'Choose the Operating Configuration',
+        description:
+          "Select the active connection and a supported standby state for the other terminal. Compare the resulting load and reserve with the exercise's requirements before applying the arrangement. The standby terminal's registration time is measured during the exercise, so it is recorded afterward.",
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s14-check-dependencies'],
+        nice: ['K0792'],
+        points: 15,
+        conditions: [
+          held(modeIs('skylink-dish', 'run', 'SkyLink dish active')),
+          held(modeIs('vsat-modem', 'standby', 'EuroSat modem in standby')),
+          held(forecastMeetsReserve({}, 'Forecast keeps the 200 Wh reserve with this arrangement')),
+          handoverValid('readiness', 'Operating configuration recorded'),
+        ],
+      },
+      {
+        id: 's14-test-readiness',
+        title: 'Complete the Readiness Exercise',
+        description:
+          'The planned exercise starts by itself when this objective opens: SkyLink service stops. Take a Check of the SkyLink Provider or Terminal link while it reads Down, run the EuroSat modem, take a Check of EuroSat Registration once it is up, and run the transfer task. Then record the transition. The final arrangement is EuroSat running with SkyLink in standby.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s14-select-readiness'],
+        nice: ['T0153', 'T0431'],
+        points: 15,
+        conditions: [
+          eventFired(S14_EVENT_EXERCISE, 'Readiness exercise has begun'),
+          layerObserved(SKYLINK_SERVICE, 'provider', { status: 'down' }, 'SkyLink outage observed (a SkyLink Provider or Terminal link Check that reads Down)'),
+          layerObserved(EUS, 'registration', { status: 'up' }, 'EuroSat registration observed up after its startup'),
+          workloadVerified({ card: TRANSFER, service: EUS, afterEvent: S14_EVENT_EXERCISE }, 'Transfer task verified on EuroSat during the exercise'),
+          handoverValid('transition', 'Transition and recovery time recorded'),
+        ],
+      },
+      {
+        id: 's14-handover-dual-service',
+        title: 'Hand Over Both Connections',
+        description:
+          'Record the active path, standby state, measured recovery time, remaining reserve, and shared dependencies. State the supported tasks and any policy restrictions that remain in force.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s14-test-readiness'],
+        nice: ['K0645'],
+        points: 15,
+        conditions: [
+          held(modeIs('vsat-modem', 'run', 'EuroSat modem active')),
+          held(modeIs('skylink-dish', 'standby', 'SkyLink dish in standby')),
+          held(forecastMeetsReserve({}, 'Forecast keeps the reserve with the final arrangement')),
+          handoverCurrent('dual-handover', 'Dual-service handover submitted'),
+        ],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.IRENA_MAZUR,
+        emotion: Emotion.NEUTRAL,
+        audioUrl: '',
+        text: "<p>The provider says SkyLink's ground-service restriction has ended. Verify the change before we count on it. With both terminals available, I need a clear account of the service, the reserve, and what they still share.</p>",
+      },
+      objectivesOnStart: {
+        's14-compare-services': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>I can compare the same test on either connection. Tell me which result belongs to which service so we don't mistake one successful check for two.</p>",
         },
-      ],
-    },
-    {
-      id: 's14-select-readiness',
-      title: 'Choose the Operating Configuration',
-      description:
-        "Select the active connection and a supported standby state for the other terminal. Compare the resulting load and reserve with the exercise's requirements before applying the arrangement. The standby terminal's registration time is measured during the exercise, so it is recorded afterward.",
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s14-check-dependencies'],
-      nice: ['K0792'],
-      points: 15,
-      conditions: [
-        held(modeIs('skylink-dish', 'run', 'SkyLink dish active')),
-        held(modeIs('vsat-modem', 'standby', 'EuroSat modem in standby')),
-        held(forecastMeetsReserve({}, 'Forecast keeps the 200 Wh reserve with this arrangement')),
-        handoverValid('readiness', 'Operating configuration recorded'),
-      ],
-    },
-    {
-      id: 's14-test-readiness',
-      title: 'Complete the Readiness Exercise',
-      description:
-        'The planned exercise starts by itself when this objective opens: SkyLink service stops. Take a Check of the SkyLink Provider or Terminal link while it reads Down, run the EuroSat modem, take a Check of EuroSat Registration once it is up, and run the transfer task. Then record the transition. The final arrangement is EuroSat running with SkyLink in standby.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s14-select-readiness'],
-      nice: ['T0153', 'T0431'],
-      points: 15,
-      conditions: [
-        eventFired(S14_EVENT_EXERCISE, 'Readiness exercise has begun'),
-        layerObserved(SKYLINK_SERVICE, 'provider', { status: 'down' }, 'SkyLink outage observed (a SkyLink Provider or Terminal link Check that reads Down)'),
-        layerObserved(EUS, 'registration', { status: 'up' }, 'EuroSat registration observed up after its startup'),
-        workloadVerified({ card: TRANSFER, service: EUS, afterEvent: S14_EVENT_EXERCISE }, 'Transfer task verified on EuroSat during the exercise'),
-        handoverValid('transition', 'Transition and recovery time recorded'),
-      ],
-    },
-    {
-      id: 's14-handover-dual-service',
-      title: 'Hand Over Both Connections',
-      description:
-        'Record the active path, standby state, measured recovery time, remaining reserve, and shared dependencies. State the supported tasks and any policy restrictions that remain in force.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s14-test-readiness'],
-      nice: ['K0645'],
-      points: 15,
-      conditions: [
-        held(modeIs('vsat-modem', 'run', 'EuroSat modem active')),
-        held(modeIs('skylink-dish', 'standby', 'SkyLink dish in standby')),
-        held(forecastMeetsReserve({}, 'Forecast keeps the reserve with the final arrangement')),
-        handoverCurrent('dual-handover', 'Dual-service handover submitted'),
-      ],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.IRENA_MAZUR,
-      emotion: Emotion.NEUTRAL,
-      audioUrl: '',
-      text: "<p>The provider says SkyLink's ground-service restriction has ended. Verify the change before we count on it. With both terminals available, I need a clear account of the service, the reserve, and what they still share.</p>",
-    },
-    objectivesOnStart: {
-      's14-compare-services': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>I can compare the same test on either connection. Tell me which result belongs to which service so we don't mistake one successful check for two.</p>",
+        's14-select-readiness': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>Choose an arrangement we can sustain: which terminal is active, which waits in standby, and what the battery holds. I'll assess the plan against the reserve. We will time the standby terminal when the exercise runs.</p>",
+        },
+        's14-test-readiness': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>I'm ready for the planned check. I'll record when the application stops and when its result becomes current again.</p>",
+        },
       },
-      's14-select-readiness': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>Choose an arrangement we can sustain: which terminal is active, which waits in standby, and what the battery holds. I'll assess the plan against the reserve. We will time the standby terminal when the exercise runs.</p>",
-      },
-      's14-test-readiness': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>I'm ready for the planned check. I'll record when the application stops and when its result becomes current again.</p>",
+      objectives: {
+        's14-test-readiness': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: '<p>The new check is complete, and its result belongs to the connection we just tested. The interruption and recovery are in the record too.</p>',
+        },
+        's14-handover-dual-service': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The handover tells me what's active, what's waiting, and what both paths depend on. I've finally finished my sketch of the station; your record is rather more useful to the next shift.</p>",
+        },
       },
     },
-    objectives: {
-      's14-test-readiness': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: '<p>The new check is complete, and its result belongs to the connection we just tested. The interruption and recovery are in the record too.</p>',
-      },
-      's14-handover-dual-service': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The handover tells me what's active, what's waiting, and what both paths depend on. I've finally finished my sketch of the station; your record is rather more useful to the next shift.</p>",
-      },
-    },
-  },
-});
+  })
+);

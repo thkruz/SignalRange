@@ -29,6 +29,7 @@ import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 import { S11_TRANSFER_CARD } from './scenario11';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 12: Locate the Affected Connection Segment.
@@ -282,188 +283,190 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario12Data: FrontlineScenarioData = withNextLines({
-  id: 'frontline-scenario12',
-  url: 'frontline/scenarios/frontline-scenario12',
-  imageUrl: 'frontline/physical/card-forward-eurosat-scene-rain.webp',
-  number: 12,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario11'],
-  difficulty: 'intermediate',
-  title: 'Locate the Affected Connection Segment',
-  subtitle: 'A Symptom Is Not a Diagnosis',
-  duration: '25-35 min',
-  missionType: 'Field Communications',
-  description:
-    'Ola reports interruptions during a simulated task, but a local connection indicator cannot locate the problem. Compare current observations along the service path, refer the issue with appropriate confidence, and verify the result after the responsible specialist responds.',
-  equipment: [
-    'EuroSat service and restricted SkyLink terminal',
-    'Local router and workstation',
-    'Synthetic radio-connected workload',
-    'Local and remote status records',
-    'Incident handover record',
-  ],
-  settings: scenarioSettings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's12-review-path',
-      title: 'Identify the Complete Service Path',
-      description:
-        "Read the task's connection diagram and service requirement. Identify the local network, satellite service, and separate remote connection segment before interpreting a symptom.",
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['K0689', 'K0792'],
-      points: 15,
-      conditions: [
-        diagramSelection(
+export const frontlineScenario12Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario12',
+    url: 'frontline/scenarios/frontline-scenario12',
+    imageUrl: 'frontline/physical/card-forward-eurosat-scene-rain.webp',
+    number: 12,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario11'],
+    difficulty: 'intermediate',
+    title: 'Locate the Affected Connection Segment',
+    subtitle: 'A Symptom Is Not a Diagnosis',
+    duration: '25-35 min',
+    missionType: 'Field Communications',
+    description:
+      'Ola reports interruptions during a simulated task, but a local connection indicator cannot locate the problem. Compare current observations along the service path, refer the issue with appropriate confidence, and verify the result after the responsible specialist responds.',
+    equipment: [
+      'EuroSat service and restricted SkyLink terminal',
+      'Local router and workstation',
+      'Synthetic radio-connected workload',
+      'Local and remote status records',
+      'Incident handover record',
+    ],
+    settings: scenarioSettings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's12-review-path',
+        title: 'Identify the Complete Service Path',
+        description:
+          "Read the task's connection diagram and service requirement. Identify the local network, satellite service, and separate remote connection segment before interpreting a symptom.",
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0689', 'K0792'],
+        points: 15,
+        conditions: [
+          diagramSelection(
+            {
+              include: ['laptop', 'vsat-modem', `provider:${FORWARD_EUROSAT_PROVIDER}`, `endpoint:${FORWARD_EUROSAT_ENDPOINT}`],
+              exclude: [`account:${FORWARD_SKYLINK_ACCOUNT}`, `provider:${FORWARD_PROVIDER}`, `endpoint:${FORWARD_ENDPOINT}`],
+            },
+            'EuroSat path marked without the SkyLink-only parts'
+          ),
+          samplesCurrent(FORWARD_EUROSAT_SERVICE, ['local', 'registration', 'application'], 'Baseline readings taken before the report'),
+          handoverValid('architecture', 'Shared and independent parts of the path recorded'),
+        ],
+      },
+      {
+        id: 's12-record-symptoms',
+        title: 'Record the Reported Interruption',
+        description:
+          "Capture Ola's symptom report and the timestamps of the related readings. Mark stale remote values as last known rather than evidence that the task is currently healthy.",
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s12-review-path'],
+        nice: ['K0645'],
+        points: 15,
+        conditions: [eventFired(S12_EVENT_INTERRUPTION, 'Interruption has been reported'), handoverValid('symptoms', 'Symptoms recorded with the remote value marked last known')],
+      },
+      {
+        id: 's12-compare-observations',
+        title: 'Compare the Available Observations',
+        description:
+          "Collect current local service measurements and compare them with the remote endpoint's available evidence. Record what each check establishes and what it cannot establish.",
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s12-record-symptoms'],
+        nice: ['T0081', 'K0740'],
+        points: 15,
+        conditions: [
+          samplesCurrent(FORWARD_EUROSAT_SERVICE, ['local', 'registration', 'application'], 'Current readings taken along the path'),
+          layerObserved(FORWARD_EUROSAT_SERVICE, 'local', { status: 'up' }, 'Local network observed healthy'),
+          layerObserved(FORWARD_EUROSAT_SERVICE, 'application', { status: 'down' }, 'Application observed down'),
+          handoverValid('comparison', 'Local and remote evidence compared with its limits'),
+        ],
+      },
+      {
+        id: 's12-bound-conclusion',
+        title: "State the Evidence's Limits",
+        description:
+          'Identify the segment supported by the collected evidence and state what remains unconfirmed. Distinguish a likely scope from proof of the physical cause. Mark the remote segment on the Service paths diagram again after the interruption: select only the remote tile, with no laptop, modem or power station.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s12-compare-observations'],
+        nice: ['T0081', 'K0741'],
+        points: 15,
+        conditions: [
+          diagramSelection(
+            { include: [`endpoint:${FORWARD_EUROSAT_ENDPOINT}`], exclude: ['laptop', 'vsat-modem', 'power-station'], afterEvent: S12_EVENT_INTERRUPTION },
+            'Remote segment marked on the Service paths diagram again after the interruption'
+          ),
+          handoverValid('diagnosis', 'Scope and confidence recorded without a physical cause'),
           {
-            include: ['laptop', 'vsat-modem', `provider:${FORWARD_EUROSAT_PROVIDER}`, `endpoint:${FORWARD_EUROSAT_ENDPOINT}`],
-            exclude: [`account:${FORWARD_SKYLINK_ACCOUNT}`, `provider:${FORWARD_PROVIDER}`, `endpoint:${FORWARD_ENDPOINT}`],
+            type: 'status-check',
+            description: 'Local Evidence Interpreted',
+            params: {
+              character: Character.SYSTEM,
+              question: 'A current local service test passes while the remote status is stale. What can you conclude from those facts alone?',
+              options: [
+                'The local check passed, but the remote path remains unverified.',
+                'The full path is healthy because one current test passed.',
+                'The satellite service failed because the remote status stopped.',
+                'The remote equipment must be replaced before any more checks.',
+              ],
+              correctIndex: 0,
+              explanation:
+                "The local test supports a limited claim about the part it checked. Stale remote status can't confirm the remote path's present condition or identify a physical cause.",
+              pointPenalty: 5,
+            },
+            mustMaintain: false,
           },
-          'EuroSat path marked without the SkyLink-only parts'
-        ),
-        samplesCurrent(FORWARD_EUROSAT_SERVICE, ['local', 'registration', 'application'], 'Baseline readings taken before the report'),
-        handoverValid('architecture', 'Shared and independent parts of the path recorded'),
-      ],
-    },
-    {
-      id: 's12-record-symptoms',
-      title: 'Record the Reported Interruption',
-      description:
-        "Capture Ola's symptom report and the timestamps of the related readings. Mark stale remote values as last known rather than evidence that the task is currently healthy.",
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s12-review-path'],
-      nice: ['K0645'],
-      points: 15,
-      conditions: [eventFired(S12_EVENT_INTERRUPTION, 'Interruption has been reported'), handoverValid('symptoms', 'Symptoms recorded with the remote value marked last known')],
-    },
-    {
-      id: 's12-compare-observations',
-      title: 'Compare the Available Observations',
-      description:
-        "Collect current local service measurements and compare them with the remote endpoint's available evidence. Record what each check establishes and what it cannot establish.",
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s12-record-symptoms'],
-      nice: ['T0081', 'K0740'],
-      points: 15,
-      conditions: [
-        samplesCurrent(FORWARD_EUROSAT_SERVICE, ['local', 'registration', 'application'], 'Current readings taken along the path'),
-        layerObserved(FORWARD_EUROSAT_SERVICE, 'local', { status: 'up' }, 'Local network observed healthy'),
-        layerObserved(FORWARD_EUROSAT_SERVICE, 'application', { status: 'down' }, 'Application observed down'),
-        handoverValid('comparison', 'Local and remote evidence compared with its limits'),
-      ],
-    },
-    {
-      id: 's12-bound-conclusion',
-      title: "State the Evidence's Limits",
-      description:
-        'Identify the segment supported by the collected evidence and state what remains unconfirmed. Distinguish a likely scope from proof of the physical cause. Mark the remote segment on the Service paths diagram again after the interruption: select only the remote tile, with no laptop, modem or power station.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s12-compare-observations'],
-      nice: ['T0081', 'K0741'],
-      points: 15,
-      conditions: [
-        diagramSelection(
-          { include: [`endpoint:${FORWARD_EUROSAT_ENDPOINT}`], exclude: ['laptop', 'vsat-modem', 'power-station'], afterEvent: S12_EVENT_INTERRUPTION },
-          'Remote segment marked on the Service paths diagram again after the interruption'
-        ),
-        handoverValid('diagnosis', 'Scope and confidence recorded without a physical cause'),
-        {
-          type: 'status-check',
-          description: 'Local Evidence Interpreted',
-          params: {
-            character: Character.SYSTEM,
-            question: 'A current local service test passes while the remote status is stale. What can you conclude from those facts alone?',
-            options: [
-              'The local check passed, but the remote path remains unverified.',
-              'The full path is healthy because one current test passed.',
-              'The satellite service failed because the remote status stopped.',
-              'The remote equipment must be replaced before any more checks.',
-            ],
-            correctIndex: 0,
-            explanation:
-              "The local test supports a limited claim about the part it checked. Stale remote status can't confirm the remote path's present condition or identify a physical cause.",
-            pointPenalty: 5,
-          },
-          mustMaintain: false,
+        ],
+      },
+      {
+        id: 's12-refer-incident',
+        title: 'Refer the Bounded Incident',
+        description:
+          'Send the observations, affected segment, and confidence statement to the responsible specialist. Retain the local configuration while awaiting their response unless new evidence justifies a change.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s12-bound-conclusion'],
+        nice: ['K0645'],
+        points: 15,
+        conditions: [
+          handoverValid('referral-package', 'Evidence package assembled with its confidence'),
+          correctionFiled(S12_REFERRAL, 'Referral sent to the specialist'),
+          correctionApproved(S12_REFERRAL, 'Specialist response received'),
+        ],
+      },
+      {
+        id: 's12-verify-resolution',
+        title: 'Verify the Reported Resolution',
+        description:
+          "Run a new end-to-end check after the specialist responds. The interactive forward task fails EuroSat on latency, so verify with the Delay-tolerant transfer task. Update the incident record with the application's current result and distinguish confirmed recovery from the specialist's report.",
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s12-refer-incident'],
+        nice: ['T0153', 'K0741', 'T1538'],
+        points: 15,
+        conditions: [
+          workloadVerified(
+            { card: S11_TRANSFER_CARD.id, service: FORWARD_EUROSAT_SERVICE, afterEvent: S12_EVENT_RECOVERED, afterRequestApproved: S12_REFERRAL },
+            'New task window supported after the response'
+          ),
+          layerObserved(FORWARD_EUROSAT_SERVICE, 'application', { status: 'up' }, 'Application observed up in a fresh sample'),
+          handoverCurrent('incident-update', 'Incident updated with the fresh result'),
+        ],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.ALEKSANDRA_WYSOCKA,
+        emotion: Emotion.NEUTRAL,
+        audioUrl: '',
+        text: "<p>I've got the radio-connected test ready. When it starts, I'll describe what I see at my end. If my report doesn't tell you which part of the connection is affected, ask for the evidence you need.</p>",
+      },
+      objectivesOnStart: {
+        's12-record-symptoms': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The test is pausing at my end, and the last status update hasn't changed. I can describe the interruption, but I can't tell you which connection caused it.</p>",
         },
-      ],
-    },
-    {
-      id: 's12-refer-incident',
-      title: 'Refer the Bounded Incident',
-      description:
-        'Send the observations, affected segment, and confidence statement to the responsible specialist. Retain the local configuration while awaiting their response unless new evidence justifies a change.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s12-bound-conclusion'],
-      nice: ['K0645'],
-      points: 15,
-      conditions: [
-        handoverValid('referral-package', 'Evidence package assembled with its confidence'),
-        correctionFiled(S12_REFERRAL, 'Referral sent to the specialist'),
-        correctionApproved(S12_REFERRAL, 'Specialist response received'),
-      ],
-    },
-    {
-      id: 's12-verify-resolution',
-      title: 'Verify the Reported Resolution',
-      description:
-        "Run a new end-to-end check after the specialist responds. The interactive forward task fails EuroSat on latency, so verify with the Delay-tolerant transfer task. Update the incident record with the application's current result and distinguish confirmed recovery from the specialist's report.",
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s12-refer-incident'],
-      nice: ['T0153', 'K0741', 'T1538'],
-      points: 15,
-      conditions: [
-        workloadVerified(
-          { card: S11_TRANSFER_CARD.id, service: FORWARD_EUROSAT_SERVICE, afterEvent: S12_EVENT_RECOVERED, afterRequestApproved: S12_REFERRAL },
-          'New task window supported after the response'
-        ),
-        layerObserved(FORWARD_EUROSAT_SERVICE, 'application', { status: 'up' }, 'Application observed up in a fresh sample'),
-        handoverCurrent('incident-update', 'Incident updated with the fresh result'),
-      ],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.ALEKSANDRA_WYSOCKA,
-      emotion: Emotion.NEUTRAL,
-      audioUrl: '',
-      text: "<p>I've got the radio-connected test ready. When it starts, I'll describe what I see at my end. If my report doesn't tell you which part of the connection is affected, ask for the evidence you need.</p>",
-    },
-    objectivesOnStart: {
-      's12-record-symptoms': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The test is pausing at my end, and the last status update hasn't changed. I can describe the interruption, but I can't tell you which connection caused it.</p>",
+        's12-bound-conclusion': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>Give me the narrowest conclusion the observations support. If a cause remains uncertain, say so. The next person needs to know which checks you've completed.</p>",
+        },
+        's12-verify-resolution': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>I've received the specialist's update. I'll run the delay-tolerant transfer now, since the interactive task can't tolerate this link's delay, so we can compare the report with what the application actually does.</p>",
+        },
       },
-      's12-bound-conclusion': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>Give me the narrowest conclusion the observations support. If a cause remains uncertain, say so. The next person needs to know which checks you've completed.</p>",
-      },
-      's12-verify-resolution': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>I've received the specialist's update. I'll run the delay-tolerant transfer now, since the interactive task can't tolerate this link's delay, so we can compare the report with what the application actually does.</p>",
+      objectives: {
+        's12-refer-incident': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The specialist has your evidence and has responded. Keep that response with the incident record; the application's new result will tell us whether the task has recovered.</p>",
+        },
+        's12-verify-resolution': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>Your final update separates the specialist's report from the result you've verified. That's enough for me to close this incident without inventing a cause we never established.</p>",
+        },
       },
     },
-    objectives: {
-      's12-refer-incident': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The specialist has your evidence and has responded. Keep that response with the incident record; the application's new result will tell us whether the task has recovered.</p>",
-      },
-      's12-verify-resolution': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>Your final update separates the specialist's report from the result you've verified. That's enough for me to close this incident without inventing a cause we never established.</p>",
-      },
-    },
-  },
-});
+  })
+);

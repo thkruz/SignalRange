@@ -1,5 +1,5 @@
 import { cctvSiteFor } from '@app/cctv/cctv-sites';
-import { Walk } from '@app/cctv/indoor/walk';
+import { facing, Walk } from '@app/cctv/indoor/walk';
 import { ANTENNA_CONFIGS } from '@app/equipment/antenna/antenna-configs';
 import { RoomLog } from '@app/site3d/station/room-log';
 import { StationRoom } from '@app/site3d/station/station-room';
@@ -65,6 +65,35 @@ describe('StationRoom', () => {
     expect(document.activeElement).toBe(room.el);
     press('ArrowUp');
     expect(room.el.dataset.spot).toBe('workstation');
+  });
+
+  it('leaves the view alone on a walk once the player has turned it, but shows a place picked by name', async () => {
+    const walk = new Walk();
+    picture.enter.mockResolvedValue({ walk });
+    await room.standUp(true);
+    const arrive = (): void => {
+      for (let i = 0; i < 400 && walk.isWalking; i++) walk.tick(1 / 60);
+    };
+    press('ArrowUp');
+    arrive();
+    expect(room.el.dataset.spot).toBe('workstation');
+    expect(walk.yaw).toBeCloseTo(facing(walk.spot).yaw, 6);
+
+    const canvas = room.el.querySelector('canvas')!;
+    canvas.setPointerCapture = () => undefined;
+    const point = (type: string, clientX: number): boolean => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, buttons: 1, clientX }));
+    point('pointerdown', 0);
+    point('pointermove', 1);
+    const { yaw, pitch } = walk;
+    expect(yaw).not.toBeCloseTo(facing(walk.spot).yaw, 6);
+    press('Escape');
+    expect(room.el.dataset.spot).toBe('operations');
+    arrive();
+    expect([walk.yaw, walk.pitch]).toEqual([yaw, pitch]);
+
+    room.el.querySelector<HTMLButtonElement>('[data-spot="window"]')!.click();
+    arrive();
+    expect(Math.cos(walk.yaw - facing(walk.spot).yaw)).toBeCloseTo(1, 6);
   });
 
   it('opens and closes the papers with their keys, but not while the player types', async () => {

@@ -66,11 +66,21 @@ export class Walk {
     return this.progress_ < 1;
   }
 
-  /** False when there is no such spot. `isStill` skips the walk, for people whom moving pictures make ill. `aim` is for a way back. */
-  go(id: string, isStill = false, aim?: Aim): boolean {
+  /** How the player looks when they arrive, unless they turn on the way */
+  get aim(): Aim {
+    const turn = this.isWalking ? this.turn_ : null;
+
+    return turn ? { yaw: turn.yaw[1], pitch: turn.pitch[1] } : { yaw: this.yaw, pitch: this.pitch };
+  }
+
+  /**
+   * False when there is no such spot. `isStill` skips the walk, for people whom moving pictures make ill. `aim` is for a
+   * way back; with 'keep' only the feet move, and the head stays with the player.
+   */
+  go(id: string, isStill = false, aim?: Aim | 'keep'): boolean {
     const spot = SPOTS.find((s) => s.id === id);
     if (!spot) return false;
-    const { yaw, pitch } = aim ?? facing(spot);
+    const { yaw, pitch } = aim === 'keep' ? this : (aim ?? facing(spot));
     const target = new Vector3(...spot.eye);
     if (isStill) {
       this.position.copy(target);
@@ -78,7 +88,7 @@ export class Walk {
       this.progress_ = 1;
     } else {
       this.path_ = [this.position.clone(), ...corners(this.position, target).map((p) => new Vector3(...p)), target];
-      this.turn_ = { yaw: [this.yaw, nearestTurn(this.yaw, yaw)], pitch: [this.pitch, pitch] };
+      this.turn_ = aim === 'keep' ? null : { yaw: [this.yaw, nearestTurn(this.yaw, yaw)], pitch: [this.pitch, pitch] };
       this.progress_ = 0;
     }
     this.spot_ = spot;
@@ -92,22 +102,24 @@ export class Walk {
     this.go(SPOTS[(at + by + SPOTS.length) % SPOTS.length].id, isStill);
   }
 
-  /** Radians to the left and up */
+  /** Radians to the left and up. Not while the walk itself turns the head. */
   look(yaw: number, pitch: number): void {
-    if (this.isWalking) return;
+    if (this.isWalking && this.turn_) return;
     this.yaw += yaw;
     this.pitch = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, this.pitch + pitch));
   }
 
   tick(dt: number): void {
-    if (!this.isWalking || !this.turn_) return;
+    if (!this.isWalking) return;
     const legs = this.path_.slice(1).map((p, i) => p.distanceTo(this.path_[i]));
     const length = legs.reduce((a, b) => a + b, 0);
     this.progress_ = Math.min(1, this.progress_ + dt / (SECONDS + length * 0.12));
     const eased = this.progress_ * this.progress_ * (3 - 2 * this.progress_);
-    const { yaw, pitch } = this.turn_;
-    this.yaw = yaw[0] + (yaw[1] - yaw[0]) * eased;
-    this.pitch = pitch[0] + (pitch[1] - pitch[0]) * eased;
+    if (this.turn_) {
+      const { yaw, pitch } = this.turn_;
+      this.yaw = yaw[0] + (yaw[1] - yaw[0]) * eased;
+      this.pitch = pitch[0] + (pitch[1] - pitch[0]) * eased;
+    }
     let along = eased * length;
     let leg = 0;
     while (leg < legs.length - 1 && along > legs[leg]) along -= legs[leg++];

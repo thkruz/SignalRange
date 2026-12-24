@@ -7,7 +7,7 @@ import type { CctvSite } from '@app/cctv/cctv-sites';
 import type { IndoorScene } from '@app/cctv/indoor/indoor-scene';
 import { roomsSiteOf, useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
-import { type Aim, facing, Walk } from '@app/cctv/indoor/walk';
+import { type Aim, Walk } from '@app/cctv/indoor/walk';
 import { needHardware3d, PictureQuality } from '@app/cctv/picture-quality';
 import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
@@ -106,6 +106,8 @@ export class StationRoom {
   private readonly input_: RoomInput;
   private readonly look_: RoomLook;
   private readonly dot_ = new RoomDot();
+  /** The player has turned the view, so it is theirs: walking does not turn it. With keys alone the walk has to. */
+  private isOwnView_ = false;
   /** Where the player looked before going close to a unit */
   private viewBefore_: (Aim & { readonly spot: string }) | null = null;
   /** The cable whose name is up, and how far the player has turned since */
@@ -209,7 +211,7 @@ export class StationRoom {
       this.el.focus({ preventScroll: true });
     });
     for (const button of this.controlButtons_) button.addEventListener('click', () => this.press(button.dataset.control as RoomControlId));
-    for (const button of this.spotButtons_) button.addEventListener('click', () => this.goTo(button.dataset.spot ?? HOME));
+    for (const button of this.spotButtons_) button.addEventListener('click', () => this.goTo(button.dataset.spot ?? HOME, true));
     for (const button of this.paperButtons_) {
       button.addEventListener('click', () => {
         missionItemBridge.open(button.dataset.item as MissionItem);
@@ -232,7 +234,7 @@ export class StationRoom {
       isStanding: () => this.seat_ === 'standing' && !this.isHeld_,
       back: () => this.stepBack_(),
       step: (by) => this.step_(by),
-      look: (yaw, pitch) => this.rooms_?.walk.look(yaw, pitch),
+      look: (yaw, pitch) => this.turnHead_(yaw, pitch),
       sit: () => this.goTo(SEAT),
       pause: onPause,
       mouseLook: () => this.look_.state,
@@ -337,26 +339,28 @@ export class StationRoom {
     back.focus({ preventScroll: true });
   }
 
-  goTo(spot: string): void {
+  /** `isNamed`: picked from the list of places, so the player wants to see it, wherever they look now */
+  goTo(spot: string, isNamed = false): void {
     if (this.seat_ !== 'standing') return;
     if (spot === SEAT) {
       void this.sitDown();
       return;
     }
     this.look_.want();
-    this.walkTo_(spot);
+    this.walkTo_(spot, isNamed);
   }
 
-  /** Close to a unit and back again, the player looks where they looked before */
-  private walkTo_(spot: string): void {
+  /** Close to a unit and back again, the player looks where they looked before. Elsewhere they keep a view of their own. */
+  private walkTo_(spot: string, isNamed = false): void {
     const walk = this.walk_;
     if (!walk) return;
     const isClose = CLOSE_SPOTS.includes(spot);
     if (isClose && !CLOSE_SPOTS.includes(walk.spot.id)) this.viewBefore_ = walk.isWalking ? null : { spot: walk.spot.id, yaw: walk.yaw, pitch: walk.pitch };
     const before = this.viewBefore_?.spot === spot && CLOSE_SPOTS.includes(walk.spot.id) ? this.viewBefore_ : undefined;
+    const isKept = this.isOwnView_ && !isNamed && !isClose && !CLOSE_SPOTS.includes(walk.spot.id);
     if (!isClose) this.viewBefore_ = null;
-    this.look_.settle();
-    walk.go(spot, this.isStill_, before);
+    if (!isKept) this.look_.settle();
+    walk.go(spot, this.isStill_, isKept ? 'keep' : before);
     this.syncSpot_();
   }
 
@@ -373,6 +377,7 @@ export class StationRoom {
   }
 
   private turnHead_(yaw: number, pitch: number): void {
+    this.isOwnView_ = true;
     this.rooms_?.walk.look(yaw, pitch);
     if (!this.cableRead_) return;
     this.cableRead_.turned += Math.abs(yaw) + Math.abs(pitch);
@@ -561,7 +566,7 @@ export class StationRoom {
       dragged += Math.abs(across) + Math.abs(down);
       if (dragged >= CLICK_PX) this.leaveCable_();
       const turn = LOOK_ACROSS / Math.max(1, canvas.clientWidth);
-      this.rooms_?.walk.look(across * turn, down * turn);
+      this.turnHead_(across * turn, down * turn);
     });
     canvas.addEventListener('webglcontextlost', () => {
       if (this.isDisposed_ || canvas !== this.canvas_) return;
@@ -674,7 +679,7 @@ export class StationRoom {
   private towards_(direction: Direction): string | undefined {
     const walk = this.walk_;
 
-    return walk && placeTowards(SPOTS, walk.spot, walk.isWalking ? facing(walk.spot) : walk, direction)?.id;
+    return walk && placeTowards(SPOTS, walk.spot, walk.aim, direction)?.id;
   }
 
   private goTowards_(direction: Direction): void {

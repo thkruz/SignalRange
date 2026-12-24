@@ -146,6 +146,21 @@ describe('walking through the rooms', () => {
     expect(walk.position.distanceTo(new Vector3(...SPOTS.find((s) => s.id === 'racks')!.eye))).toBeLessThan(1e-9);
   });
 
+  it('moves only the feet when the player keeps their view, and lets them look round on the way', () => {
+    const walk = new Walk();
+    walk.look(1, 0.2);
+    const { yaw, pitch } = walk;
+    walk.go('racks', false, 'keep');
+    expect(walk.aim).toEqual({ yaw, pitch });
+    for (let i = 0; i < 20; i++) walk.tick(1 / 60);
+    expect([walk.yaw, walk.pitch]).toEqual([yaw, pitch]);
+    walk.look(0.5, 0);
+    for (let i = 0; i < 400 && walk.isWalking; i++) walk.tick(1 / 60);
+    expect(walk.isWalking).toBe(false);
+    expect(walk.yaw).toBeCloseTo(yaw + 0.5, 9);
+    expect(walk.position.distanceTo(new Vector3(...SPOTS.find((s) => s.id === 'racks')!.eye))).toBeLessThan(1e-9);
+  });
+
   it('steps round all the spots and back', () => {
     const walk = new Walk();
     walk.step(-1, true);

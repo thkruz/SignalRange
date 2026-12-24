@@ -101,6 +101,12 @@ export class PlaceView {
     }
   }
 
+  /** Give a part the keyboard as soon as it is in the picture */
+  focusOn(part: string): void {
+    this.focusNext_ = part;
+    this.moved_();
+  }
+
   /** Something changed in the simulation: read the parts again. Actions do this by themselves. */
   refresh(): void {
     this.read_();
@@ -183,9 +189,10 @@ export class PlaceView {
       if (part && (seen || inReach(this.place_, part, this.here_))) {
         const points = shape.kind === 'path' ? shape.points : [];
         const name = escapeHtml([part.name, part.state?.()].filter(Boolean).join(', '));
+        const extra = Object.entries(part.attrs?.() ?? {}).map(([key, value]) => ` ${key}="${escapeHtml(value)}"`);
         shapes += shapeSvg({ kind: 'poly', points }, aspect, `pv-part${seen ? '' : ' is-hidden'}`, '').replace(
           '<polygon',
-          `<polygon data-sel="${escapeHtml(id)}" tabindex="0" role="button" aria-label="${name}"`
+          `<polygon data-sel="${escapeHtml(id)}" tabindex="0" role="button" aria-label="${name}"${extra.join('')}`
         );
       }
     }

@@ -84,6 +84,7 @@ export interface ReceiveStationOptions {
   worksheets: Worksheet[];
   cards: HamStationConfig['cards'];
   hints?: HamStationConfig['hints'];
+  bench3d?: HamStationConfig['bench3d'];
 }
 
 /** A receive-only bench station: one bench location, unlicensed operator, seating needs the SDR off. */
@@ -105,6 +106,9 @@ export function createReceiveStation(opts: ReceiveStationOptions): HamStationCon
     cards: opts.cards,
   };
 
+  if (opts.bench3d) {
+    station.bench3d = opts.bench3d;
+  }
   if (opts.hints) {
     station.hints = opts.hints;
   }
@@ -188,6 +192,7 @@ const messageSheet: Worksheet = {
 export const s01Station: HamStationConfig = createReceiveStation({
   pauseOnQuiz: true,
   seed: 101,
+  bench3d: 'shack',
   // The S1 lesson starts with the SDR mistuned, the SMA plug finger-loose and the USB cable unplugged
   bench: createReceiveBench({ radio: { vfoMHz: 146.2, mode: 'FM', filterHz: 25000, squelch: 10, volume: 5 }, smaSeated: false, usbConnected: false }),
   faults: [

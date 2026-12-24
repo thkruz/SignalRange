@@ -143,7 +143,7 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
           wD=max(wD,max(worn*.8,max(fines*.55,spill)));
           float low=fbm(vG*.62+31.)+.10*(1.-wT)-.04*${mud}+clamp((vH+.022)*5.,-.06,.5); // water stands in the hollows
           pool=smoothstep(.375+.05*uWet,.345+.05*uWet,low)*(1.-wG)*max(${mud}*.9,uWet)*(1.-uSnow);
-          white=uSnow*smoothstep(.12,.42,fbm(vG*1.4+5.)+.30-.38*wT-.10*(1.-smoothstep(-2.5,0.,edge)));
+          white=uSnow*smoothstep(.12,.42,fbm(vG*1.4+5.)+.34-.06*wT-.06*(1.-smoothstep(-2.5,0.,edge)));
         }`
       )
       .replace(
@@ -159,7 +159,11 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
         ${stain}
         diffuseColor.rgb*=1.-.38*uWet;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.036,.026),pool);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.82,.88)*(.92+.10*vnoise(vG*90.)),white);
+        // Wheels press the snow into two gray lanes, darker where the mud comes through in the middle of each
+        float lane=smoothstep(.25,.85,wT)*(.6+.4*fbm(vG*2.3));
+        vec3 snowed=mix(vec3(.78,.82,.88),vec3(.50,.50,.50),lane*.75)*(.92+.10*vnoise(vG*90.));
+        snowed=mix(snowed,vec3(.24,.20,.16),smoothstep(.82,1.,wT)*smoothstep(.46,.66,fbm(vG*3.1+8.))*.7);
+        diffuseColor.rgb=mix(diffuseColor.rgb,snowed,white);
         diffuseColor.a=1.-smoothstep(52.,68.,length(vG)+(fbm(vG*.12)-.5)*10.);`
       )
       .replace(
@@ -171,7 +175,7 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
         '#include <normal_fragment_maps>',
         `vec3 ng=two(gravelNormal,vG,1.9,k)*2.-1.; vec3 nd=two(dirtNormal,vG,2.7,k)*2.-1.; vec3 ns=two(grassNormal,vG,2.3,k)*2.-1.;
         vec3 nn=mix(mix(ng,nd,clamp(wD*.8+wT*.7,0.,1.)),ns,wG); nn.xy*=normalScale*(1.-pool)*(1.-.65*white);
-        nn.xy+=white*.22*vec2(vnoise(vG*7.)-.5,vnoise(vG*7.+40.)-.5);
+        nn.xy+=white*(.22+.5*smoothstep(.25,.85,wT))*vec2(vnoise(vG*7.)-.5,vnoise(vG*7.+40.)-.5);
         normal=normalize(tbn*nn);`
       )
       .replace(

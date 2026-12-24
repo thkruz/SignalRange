@@ -28,7 +28,7 @@ export const CONNECTIONS: Record<string, Connection> = {
   'router:dc': { leads: WIRING, device: 'skylink-router' },
   'modem:dc': { leads: WIRING, device: 'vsat-modem' },
   'ps:ac-out': { leads: WIRING, device: 'power-station', panel: true },
-  'ps:dc-out': { leads: [], device: 'power-station', panel: true },
+  'ps:dc-out': { leads: WIRING, device: 'power-station', panel: true },
   'ps:in': { leads: ['generator-lead', 'generator-lead-inside', ...WIRING], device: 'power-station' },
   'strip:router': { leads: WIRING, device: 'power-strip' },
   'strip:modem': { leads: WIRING, device: 'power-strip' },
@@ -62,7 +62,15 @@ export interface CordPiece extends Cord {
 }
 
 /** How near the end of a cord comes to the mark of its connection, meters. Other cords pass a little farther away. */
-const ENDS: Record<string, number> = { 'router:dc': 0.005, 'modem:dc': 0.005, 'strip:in': 0.01, 'strip:router': 0.027, 'strip:modem': 0.027, 'ps:ac-out': 0.027 };
+const ENDS: Record<string, number> = {
+  'router:dc': 0.005,
+  'modem:dc': 0.005,
+  'strip:in': 0.01,
+  'strip:router': 0.027,
+  'strip:modem': 0.027,
+  'ps:ac-out': 0.027,
+  'ps:dc-out': 0.04,
+};
 /** Higher than any cord on the table: the one of the tent lights */
 const CLIMBS = 1.5;
 /** A loose piece (a plug, a clip, the laptop's supply) goes with the cord this near */

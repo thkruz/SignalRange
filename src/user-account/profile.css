@@ -89,8 +89,14 @@
 .profile-notification-setting select { max-width: 100%; padding: 9px 12px; border: 1px solid #666; background: #393939; color: #eee; font: inherit; }
 .profile-reset { margin-top: 32px; padding-top: 24px; border-top: 1px solid #555; }
 .profile-reset h2 { margin-bottom: 6px; }
-#clear-progress-btn { margin-top: 16px; color: #fff; border-color: #bc463e; background: transparent; }
-#clear-progress-btn:hover { background: var(--mc-accent-red, #ba160c); }
+#clear-progress-btn, #delete-data-btn { margin-top: 16px; color: #fff; border-color: #bc463e; background: transparent; }
+#delete-data-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.profile-data button + h2 { margin-top: 28px; }
+#download-data-btn { margin-top: 16px; }
+#delete-data-form { display: flex; flex-direction: column; align-items: flex-start; margin-top: 16px; font-size: 13px; }
+#delete-data-phrase { width: 240px; max-width: 100%; margin-top: 8px; padding: 9px 12px; border: 1px solid #8a8a8a; background: #393939; color: #eee; font: inherit; }
+.profile-data-status { min-height: 1.4em; margin-top: 14px; font-size: 14px; }
+#clear-progress-btn:hover, #delete-data-btn:hover:not(:disabled) { background: var(--mc-accent-red, #ba160c); }
 .profile-status { display: flex; flex: 1; align-items: center; justify-content: center; flex-direction: column; padding: 28px; gap: 20px; color: var(--mc-profile-muted); text-align: center; }
 .operator-profile .profile-empty { padding-block: 24px; }
 

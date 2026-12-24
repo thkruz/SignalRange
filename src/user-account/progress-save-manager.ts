@@ -26,6 +26,7 @@ export class ProgressSaveManager {
   private isSaving = false;
   private static pendingSave_: Promise<void> = Promise.resolve();
   private static lastCaptureMs_ = 0;
+  private static isHalted_ = false;
   private accountId_: string | null = null;
   private interval_: ReturnType<typeof setInterval> | null = null;
   private completed_ = false;
@@ -40,6 +41,16 @@ export class ProgressSaveManager {
   private readonly boundVisibility_ = (): void => {
     if (document.hidden) this.captureRecovery_();
   };
+
+  /** Stops every save of this page, and waits for one that is on its way: the player is deleting the data */
+  static async halt(): Promise<void> {
+    ProgressSaveManager.isHalted_ = true;
+    await ProgressSaveManager.pendingSave_;
+  }
+
+  static resume(): void {
+    ProgressSaveManager.isHalted_ = false;
+  }
 
   constructor() {
     this.eventBus = EventBus.getInstance();
@@ -140,7 +151,7 @@ export class ProgressSaveManager {
     ProgressSaveManager.lastCaptureMs_ = capturedAt;
     // Capture immediately, including while an earlier upload is in flight.
     const prepared = Auth.getSession().then((session) => {
-      if (!session || ReplaySession.isActive()) return null;
+      if (!session || ReplaySession.isActive() || ProgressSaveManager.isHalted_) return null;
       const owner = session.user?.id;
       if (!owner) throw new Error('Sign in again to save this mission.');
       if (initialAccount && initialAccount !== owner) throw new Error('Account changed while saving.');
@@ -167,6 +178,7 @@ export class ProgressSaveManager {
   }
 
   private captureRecovery_(): void {
+    if (ProgressSaveManager.isHalted_) return;
     if (!this.isInitialized || SimClock.isPaused('loading') || !this.accountId_ || this.accountId_ !== selectionProgressCache.accountId || ReplaySession.isActive()) return;
     try {
       const checkpoint = this.makeCheckpoint_(this.accountId_, ScenarioManager.getInstance().data.id, syncManager.getCurrentState());
@@ -180,7 +192,7 @@ export class ProgressSaveManager {
     const mission = ScenarioManager.getInstance().data.id;
     const save = Promise.all([ProgressSaveManager.pendingSave_, Auth.getSession()]).then(async ([, session]) => {
       const owner = session?.user?.id;
-      if (!owner || ReplaySession.isActive()) return;
+      if (!owner || ReplaySession.isActive() || ProgressSaveManager.isHalted_) return;
       const entry = checkpointRecovery.read(owner, mission);
       if (entry?.pending) await this.persistCheckpoint_(entry.checkpoint, true);
     });

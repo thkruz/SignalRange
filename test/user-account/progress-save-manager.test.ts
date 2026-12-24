@@ -327,6 +327,16 @@ describe('ProgressSaveManager', () => {
     expect(mockUserDataService.checkpointExists).not.toHaveBeenCalled();
   });
 
+  it('saves nothing while the player deletes the data, and saves again after a failed delete', async () => {
+    mockUserDataService.saveCheckpoint.mockResolvedValue(undefined);
+    await ProgressSaveManager.halt();
+    await manager.saveCheckpoint();
+    expect(mockUserDataService.saveCheckpoint).not.toHaveBeenCalled();
+    ProgressSaveManager.resume();
+    await manager.saveCheckpoint();
+    expect(mockUserDataService.saveCheckpoint).toHaveBeenCalledTimes(1);
+  });
+
   it('disposes listeners when initialized', () => {
     manager.initialize();
     manager.dispose();

@@ -15,7 +15,7 @@ export const SHORT_PX = 620;
 const GAP_PX = 10;
 /** Part of the picture a question may take where the player stands at no unit */
 const OPEN = 0.36;
-/** An amplifier fills the picture. Its display and buttons are in the upper part. */
+/** Less than this is too little for a question: it lies over the buttons too */
 const LEAST = 0.3;
 const MOST = 0.42;
 /** Half the height of the unit in a close-up, meters */
@@ -34,11 +34,15 @@ export function clearUnder(spot: Spot): number {
   return (new Vector3(x, y - half, z).project(camera).y + 1) / 2;
 }
 
-/** The band of a question, in layout pixels from the bottom of the window */
-export function questionBand(spot: Spot, windowHeight: number): { bottom: number; height: number; isShort: boolean } {
+/**
+ * The band of a question, in layout pixels from the bottom of the window. `isUnder` is a band that also takes the place of
+ * the buttons, because the unit fills the picture (an amplifier) or the window is short.
+ */
+export function questionBand(spot: Spot, windowHeight: number): { bottom: number; height: number; isUnder: boolean } {
   const picture = Math.max(0, windowHeight - DOCK_PX);
-  const height = Math.round(picture * Math.min(MOST, Math.max(LEAST, clearUnder(spot)))) - GAP_PX;
   const isShort = windowHeight < SHORT_PX;
+  const clear = clearUnder(spot);
+  const height = Math.round(picture * Math.min(MOST, isShort ? Math.max(LEAST, clear) : clear)) - GAP_PX;
 
-  return isShort ? { bottom: LINE_PX, height: height + DOCK_PX - LINE_PX, isShort } : { bottom: DOCK_PX, height, isShort };
+  return isShort || clear < LEAST ? { bottom: LINE_PX, height: height + DOCK_PX - LINE_PX, isUnder: true } : { bottom: DOCK_PX, height, isUnder: false };
 }

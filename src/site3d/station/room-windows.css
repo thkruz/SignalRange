@@ -17,7 +17,14 @@ body:has(.station-room[data-seat='standing']) #quiz-modal {
   max-height: var(--room-band, 40%) !important;
   overflow: clip;
   outline: none;
-  transform: translateX(-50%);
+  transform: translate(calc(-50% + var(--moved-x, 0px)), var(--moved-y, 0px));
+}
+
+/* moved-windows.ts: the player moves a window by its title, and --moved-x and --moved-y are how far */
+body:has(.station-room[data-seat='standing']) :is(#quiz-modal:not(.is-folded), #draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) > .draggable-box__title-bar {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
 }
 
 /* Answered: only Continue is left, and the room behind it is dark */
@@ -31,6 +38,7 @@ body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded {
   height: 46px !important;
   min-height: 0 !important;
   bottom: 126px !important;
+  transform: translateX(-50%);
 }
 
 body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded .draggable-box__content,
@@ -46,7 +54,6 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__title-
   height: 46px;
   min-height: 0;
   padding: 0 4px 0 12px;
-  cursor: default;
 }
 
 body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__title {
@@ -158,7 +165,7 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-continue-btn {
 
 /* A question that was closed waits here, clear of the papers, the watch and the unit */
 body:has(.station-room[data-seat='standing']) .pending-quiz-indicator {
-  top: 64px;
+  top: 76px;
   right: 130px;
   left: auto;
   transform: none;
@@ -183,7 +190,7 @@ body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-br
   min-height: 0 !important;
   max-height: calc(var(--mc-viewport-height, 100vh) - var(--room-panel-bottom, 132px) - 12px) !important;
   outline: none;
-  transform: none !important;
+  transform: translate(var(--moved-x, 0px), var(--moved-y, 0px)) !important;
 }
 
 body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history):not([style*='display: none']) {
@@ -203,7 +210,7 @@ body:has(.station-room.is-close[data-seat='standing']) :is(#draggable-html-box-m
   left: 50% !important;
   width: min(1240px, calc(100% - 24px)) !important;
   max-height: calc(var(--room-band, 40%) + var(--room-band-bottom, 124px) - var(--room-panel-bottom, 132px)) !important;
-  transform: translateX(-50%) !important;
+  transform: translate(calc(-50% + var(--moved-x, 0px)), var(--moved-y, 0px)) !important;
 }
 
 body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .draggable-box__title-bar {

@@ -9,9 +9,10 @@ import { roomsOf, SITES, type StationSite } from '../sites';
 import type { TestRun } from './isolate';
 
 /** Makes the draft the layout of its station. Only for the page of a test run, which ends with it. */
-export function useDraft({ site: name, layoutText }: TestRun): void {
+export function useDraft({ site: name, layoutText, assets }: TestRun): void {
   const site: { -readonly [K in keyof StationSite]: StationSite[K] } = SITES[name];
   const draft = JSON.parse(layoutText) as SiteLayout;
   site.layout = () => Promise.resolve(draft);
   site.rooms = roomsOf(draft) ?? site.rooms;
+  site.assets = assets ?? site.assets;
 }

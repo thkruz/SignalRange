@@ -7,8 +7,11 @@
 
 /** The draft that the editor hands to its frame. It lives on the frame element alone, so no other page can start with it. */
 export interface TestRun {
+  /** The station of the mission, by the name in the address of the level editor */
   readonly site: string;
   readonly layoutText: string;
+  /** The folder of the room models, where the layout is that of a copy of the station */
+  readonly assets?: string;
 }
 export type TestFrame = HTMLIFrameElement & { testRun?: TestRun };
 

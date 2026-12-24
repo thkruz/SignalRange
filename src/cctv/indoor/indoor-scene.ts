@@ -1,6 +1,7 @@
 import { type CableName, cableName } from '@app/site3d/cables/cable-names';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
 import type { PartsCatalog, RoomShape } from '@app/site3d/layout/site-layout';
+import type { StationSite } from '@app/site3d/sites';
 import {
   BoxGeometry,
   Color,
@@ -165,9 +166,9 @@ export class IndoorScene {
     this.walk.apply(this.camera);
   }
 
-  static async create(renderer: WebGLRenderer, base: string, pace: Pace): Promise<IndoorScene> {
+  static async create(renderer: WebGLRenderer, base: string, pace: Pace, of: string | StationSite = base): Promise<IndoorScene> {
     const uniforms = roomUniforms();
-    const rooms = new IndoorScene(renderer, await furnish(renderer, base, uniforms, pace), uniforms);
+    const rooms = new IndoorScene(renderer, await furnish(renderer, base, uniforms, pace, of), uniforms);
     // Shaders are built for the target and the reflections they will be used with, so something must be there to reflect
     const nothing = rooms.pmrem_.fromScene(new Scene());
     rooms.scene_.environment = nothing.texture;

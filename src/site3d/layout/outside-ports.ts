@@ -16,7 +16,7 @@ export function outsidePort(layout: SiteLayout, ref: PortRef): OutsidePort | und
   if (!ref.startsWith('@')) return undefined;
   const { part, label } = splitRef(ref.slice(1));
   if (label === undefined || !Object.hasOwn(layout.outside, part) || layout.outside[part].model !== undefined) return undefined;
-  const ports = STATIONS[layout.station]?.[part];
+  const ports = STATIONS[layout.like ?? layout.station]?.[part];
 
   return ports && Object.hasOwn(ports, label) ? ports[label] : undefined;
 }

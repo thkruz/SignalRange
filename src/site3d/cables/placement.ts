@@ -122,7 +122,7 @@ export function placementOf(layout: SiteLayout, catalog: PartsCatalog): Placemen
   }
 
   const bend = bender(layout.shape, 'equipment');
-  for (const [n, top] of (WORKTOPS[layout.station] ?? []).entries()) {
+  for (const [n, top] of (WORKTOPS[layout.like ?? layout.station] ?? []).entries()) {
     const [low, high] = [top.low, top.high];
     const by = bend?.([(low[0] + high[0]) / 2000, high[1] / 1000, (low[2] + high[2]) / 2000]).map((v) => v * 1000) as unknown as Vec3 | undefined;
     bodies.push({ ...top, ...(by ? { low: add(low, by), high: add(high, by) } : {}), key: `worktop.${n + 1}` });

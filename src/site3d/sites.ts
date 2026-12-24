@@ -1,13 +1,13 @@
 /**
- * @file sites - The stations that have rooms, one entry each
+ * @file sites - The stations that have rooms, one entry for each `layout/<id>-site.json`
  * @description What differs from one station's rooms to another's: the layout, the cables, the folder of the models, and
  * the places in the rooms that the code has to know. The game and the level editor read the same list.
  */
 import { layAhead } from './cables/laid-ahead';
 import type { CableChoices } from './cables/route-cables';
-import galwayFile from './layout/gw-01.json';
 import type { PartKey, RoomShape, SiteLayout, Spot } from './layout/site-layout';
-import vermontFile from './layout/vt-01.json';
+import type { StationFiles } from './station-file-types';
+import { STATION_FILES } from './station-files';
 
 /** The shape of the rooms, and the places to stand in them */
 export type StationRooms = RoomShape & { readonly spots: readonly Spot[] };
@@ -28,6 +28,8 @@ export interface StationSite {
   readonly rooms: StationRooms;
   /** The room models also hold fixed cables, for the room without the amplifier rack */
   readonly hasModeledCables: boolean;
+  /** The station it was made from, by the name in the address of the level editor */
+  readonly from?: string;
 }
 
 const fileOf = (file: unknown): SiteLayout & { readonly shape: RoomShape } => file as SiteLayout & { shape: RoomShape };
@@ -51,29 +53,28 @@ function plansOf(file: SiteLayout & { readonly shape: RoomShape }, savedChoices:
   };
 }
 
-/** By the name in the address of the level editor */
-export const SITES: Readonly<Record<string, StationSite>> = {
-  'vt-01': {
-    station: 'VT-01',
-    name: 'Vermont',
-    assets: 'cctv/vermont/indoor/',
-    ...plansOf(fileOf(vermontFile), async () => (await import('./layout/vt-01-cables.json')).default as CableChoices),
-    light: async () => (await import('./layout/vt-01-light.json')).default,
-    hasModeledCables: true,
-  },
-  'gw-01': {
-    station: 'GW-01',
-    name: 'Galway',
-    assets: 'cctv/galway/indoor/',
-    ...plansOf(fileOf(galwayFile), async () => (await import('./layout/gw-01-cables.json')).default as CableChoices),
-    light: async () => (await import('./layout/gw-01-light.json')).default,
-    hasModeledCables: false,
-  },
-};
+export function stationSite({ site, layout, cables, light }: StationFiles): StationSite {
+  return {
+    station: layout.station,
+    name: site.name,
+    assets: site.assets,
+    ...(site.from === undefined ? {} : { from: site.from }),
+    ...plansOf(fileOf(layout), cables),
+    light,
+    hasModeledCables: site.hasModeledCables,
+  };
+}
 
-/** The site whose models are in this folder, however the address before it looks */
+/** By the name in the address of the level editor. The level editor adds a station that was made after the page was built. */
+export const SITES: Record<string, StationSite> = Object.fromEntries(Object.entries(STATION_FILES).map(([id, files]) => [id, stationSite(files)]));
+
+/** The rooms of a station by its id, such as GW-01 */
+export const siteOfStation = (station: string): StationSite | undefined => (Object.hasOwn(SITES, station.toLowerCase()) ? SITES[station.toLowerCase()] : undefined);
+
+/** The site whose models are in this folder, however the address before it looks. Copies that share the folder are not meant. */
 export function siteOfAssets(folder: string): StationSite {
-  const site = Object.values(SITES).find(({ assets }) => folder.endsWith(assets.replace(/^cctv\//u, '')));
+  const sites = Object.values(SITES).filter(({ assets }) => folder.endsWith(assets.replace(/^cctv\//u, '')));
+  const site = sites.find(({ from }) => from === undefined) ?? sites[0];
   if (!site) throw new Error(`no station has its rooms in ${folder}`);
 
   return site;

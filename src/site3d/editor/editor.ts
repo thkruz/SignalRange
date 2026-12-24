@@ -5,8 +5,8 @@
 
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { useRoomsOf } from '@app/cctv/indoor/room-plan';
-import { SITES } from '@app/site3d/sites';
-import { getAssetUrl } from '@app/utils/asset-url';
+import { Router } from '@app/router';
+import { SITES, type StationSite } from '@app/site3d/sites';
 import { Matrix4, Plane, Vector3 } from 'three';
 import catalogFile from '../catalog/parts-catalog.json';
 import { addItem, addUnit, freeSlots, moveItem, removeItem, removeUnit, replaceItem, replaceUnit } from '../layout/edit';
@@ -23,6 +23,7 @@ import { button, el, numberField, section } from './dom';
 import { type LightRecord, SHELL, staleLight } from './light';
 import { type BakeState, bakeState, bakeWords, startBake } from './light-bake';
 import { lostParts, missionParts, missionsOf, namesOf, type StationMission } from './mission-parts';
+import { newStation, stationFromRepo } from './new-station';
 import { PlayWindow } from './play-window';
 import { orderFindings, touchedBy } from './problem-order';
 import { EditorRoom } from './room';
@@ -124,6 +125,9 @@ export class LevelEditor {
   private down_ = { x: 0, y: 0, lastX: 0, lastY: 0 };
   private queue_: Promise<unknown> = Promise.resolve();
   private isDirty_ = true;
+  private home_!: StationSite;
+  /** The station whose missions this layout is tried in */
+  private playedAs_ = '';
   private isSaving_ = false;
   /** The placement that the light was baked for, whatever was saved since */
   private light_: LightRecord = {};
@@ -178,7 +182,8 @@ export class LevelEditor {
   }
 
   async open(): Promise<void> {
-    const site = Object.hasOwn(SITES, this.site_) ? SITES[this.site_] : undefined;
+    // The files count, not the page, which may be older than a new station or its first bake
+    const site = (await stationFromRepo(this.site_)) ?? (Object.hasOwn(SITES, this.site_) ? SITES[this.site_] : undefined);
     if (!site) {
       this.say_(`There is no layout for "${this.site_}". There is: ${Object.keys(SITES).join(', ')}.`);
       return;
@@ -189,11 +194,19 @@ export class LevelEditor {
     this.light_ = bake?.light ?? light;
     const repo = text === undefined ? undefined : readLayout(text, built.station, catalog);
     const layout = repo?.ok ? repo.layout : built;
-    useRoomsOf(site.assets);
-    this.missions_ = missionsOf(site.station, CampaignManager.getInstance().getAllCampaigns());
+    this.home_ = site;
+    useRoomsOf(site);
+    // A copy that no mission is played in yet can be tried in the missions of the station it was made from
+    const campaigns = CampaignManager.getInstance().getAllCampaigns();
+    this.playedAs_ = this.site_;
+    for (let at: string | undefined = this.site_; at !== undefined && this.missions_.length === 0; at = SITES[at]?.from) {
+      this.playedAs_ = at;
+      this.missions_ = missionsOf(at.toUpperCase(), campaigns);
+      if (at === this.site_ && !SITES[at]) SITES[at] = site;
+    }
     this.needs_ = missionParts(this.missions_, site);
     this.session_ = new EditSession(this.site_, layout, catalog, window.localStorage);
-    this.room_ = await EditorRoom.create(this.canvas_, getAssetUrl(`/${site.assets}`), catalog, choices);
+    this.room_ = await EditorRoom.create(this.canvas_, site, catalog, choices);
     if (this.isClosed_) {
       this.room_.dispose();
       return;
@@ -466,9 +479,49 @@ export class LevelEditor {
       button('Paste', () => this.paste_(this.kept_()), { disabled: !this.kept_() }),
       button('Open file', () => this.pickFile_()),
       button('Save', () => void this.save_(), { disabled: this.isSaving_ }),
+      button('New station from this one', () => this.newStation_()),
       ...this.playButtons_()
     );
     this.side_.replaceChildren(this.selection_(), this.adding_(), this.rooms_.spots(), this.rooms_.rooms(), this.stale_(), this.problems_(), this.fill_());
+  }
+
+  /** Asks for the id and the name, and opens the copy at once */
+  private newStation_(): void {
+    const id = el('input', { ariaLabel: 'Station id', placeholder: 'SH-02', maxLength: 5, required: true });
+    const name = el('input', { ariaLabel: 'Station name', placeholder: 'Shetland', maxLength: 40, required: true });
+    const why = el('p', { className: 'is-bad' });
+    const make = button('Make the station', () => form.requestSubmit());
+    const dialog = el('dialog', { className: 'level-editor-new', ariaLabel: 'New station' });
+    const form = el(
+      'form',
+      {},
+      el('strong', { textContent: `New station from ${this.session_.layout.station}` }),
+      el('p', {
+        textContent: `It starts as a copy of the saved files${this.session_.isChanged ? ', without your unsaved changes' : ''}. Models and light are shared until it has a light bake of its own.`,
+      }),
+      el('label', { textContent: 'Id ' }, id),
+      el('label', { textContent: 'Name ' }, name),
+      why,
+      make,
+      button('Cancel', () => dialog.close())
+    );
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      make.disabled = true;
+      const made = await newStation(this.site_, id.value.trim().toUpperCase(), name.value.trim());
+      if (this.isClosed_) return;
+      make.disabled = false;
+      if ('error' in made) {
+        why.textContent = `No station was made: ${made.error}.`;
+        return;
+      }
+      dialog.close();
+      Router.getInstance().navigate(`/level-editor/${made.site}`);
+    };
+    dialog.onclose = () => dialog.remove();
+    dialog.append(form);
+    this.root_.append(dialog);
+    dialog.showModal();
   }
 
   /* Playing the draft */
@@ -493,7 +546,7 @@ export class LevelEditor {
     if (this.checked_ !== layout) this.check_();
     const wrong = validate(layout, catalog).filter(isMild).length + this.station_.filter((p) => p.severity === 'error' && p.approved === undefined).length;
     if (wrong > 0 && !window.confirm(`This draft has ${wrong} connection ${wrong === 1 ? 'problem' : 'problems'}. Play it anyway?`)) return;
-    this.play_ = new PlayWindow(this.root_, mission, { site: this.site_, layoutText: text }, () => {
+    this.play_ = new PlayWindow(this.root_, mission, { site: this.playedAs_, layoutText: text, assets: this.home_.assets }, () => {
       this.stopPlay_();
       this.say_(`Back from the test run of ${mission.name}. Nothing of it was saved.`);
     });
@@ -708,6 +761,7 @@ export class LevelEditor {
     if (now.state === 'done') {
       this.isPreview_ = false;
       this.room_.setPreview(false);
+      Object.assign(this.home_, { assets: (await stationFromRepo(this.site_))?.assets ?? this.home_.assets });
       await this.draw_(async () => {
         await this.room_.renewLight();
         await this.room_.show(this.session_.layout, new Set(staleLight(this.light_, this.session_.layout, catalog)));

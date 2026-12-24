@@ -86,7 +86,7 @@ export function problemOf(finding: Finding, layout: SiteLayout, catalog: PartsCa
   const place = [layout.outside[unit]?.name ?? partName(layout, catalog, unit), ...(label.length > 0 ? [label.join(':')] : [])].join(', ');
   const meaning: string = CODES[code as FindingCode] ?? code;
   const withValues = (words: string, values: string): string => (values ? `${words} (${values})` : words);
-  const approved = severity === 'warning' ? APPROVED[layout.station]?.[keyOf(finding)] : undefined;
+  const approved = severity === 'warning' ? APPROVED[layout.like ?? layout.station]?.[keyOf(finding)] : undefined;
 
   return {
     severity,
@@ -102,11 +102,12 @@ export function problemOf(finding: Finding, layout: SiteLayout, catalog: PartsCa
 /** @param lengths Those of the cables that are laid already */
 export function checkLayout(layout: SiteLayout, catalog: PartsCatalog, lengths?: CableLengths): StationProblem[] {
   const failed = (text: string): StationProblem[] => [{ severity: 'error', code: 'not-checked', text, more: text, refs: [], cables: [] }];
-  if (!Object.hasOwn(FACTS, layout.station)) {
-    return failed(`The station check has no facts about ${layout.station}.`);
+  const known = layout.like ?? layout.station;
+  if (!Object.hasOwn(FACTS, known)) {
+    return failed(`The station check has no facts about ${known}.`);
   }
   try {
-    return checkStation(readStationPlan(exportStationPlan(layout, FACTS[layout.station], lengths))).map((f) => problemOf(f, layout, catalog));
+    return checkStation(readStationPlan(exportStationPlan(layout, FACTS[known], lengths))).map((f) => problemOf(f, layout, catalog));
   } catch (error) {
     return failed(`The station could not be checked: ${error instanceof Error ? error.message : String(error)}`);
   }

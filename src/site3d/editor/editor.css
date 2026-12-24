@@ -218,3 +218,25 @@
   height: 100%;
   border: 0;
 }
+
+.level-editor-new {
+  max-width: 420px;
+  border: 1px solid #4a4f55;
+  border-radius: 6px;
+  background: #26292d;
+  color: inherit;
+}
+
+.level-editor-new::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.level-editor-new form {
+  display: grid;
+  gap: 10px;
+}
+
+.level-editor-new .is-bad {
+  margin: 0;
+  color: #ff9d8a;
+}

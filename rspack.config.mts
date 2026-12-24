@@ -63,6 +63,8 @@ const config: rspack.Configuration = {
     // The rftk DSP packages are ESM TypeScript that import their own files with a .js suffix
     extensionAlias: { '.js': ['.ts', '.js'] },
     alias: {
+      // The game finds the stations of its level editor when it is built, tests and scripts read the folder
+      [path.resolve(__dirname, 'src/site3d/station-files')]: path.resolve(__dirname, 'src/site3d/station-files.bundle.ts'),
       '@app': path.resolve(__dirname, 'src'),
       // rftk DSP for real receivers: only the modules that run in a browser (no Node file access)
       '@rftk/dsp-types': path.resolve(__dirname, 'lib/rftk/packages/dsp-types/src/index.ts'),
@@ -288,6 +290,8 @@ const config: rspack.Configuration = {
       middlewares.unshift({ name: 'site3d-layout-save', middleware: layoutSave({ root: __dirname }) });
       const { lightBake } = require('./scripts/site3d-bake-server.mjs');
       middlewares.unshift({ name: 'site3d-bake', middleware: lightBake({ root: __dirname }) });
+      const { stationNew } = require('./scripts/site3d-station-new.mjs');
+      middlewares.unshift({ name: 'site3d-station-new', middleware: stationNew({ root: __dirname }) });
       const privateMiddleware = path.join(PRIVATE_APP_DIR, 'dev-middleware.cjs');
 
       if (IS_AUTHORING && fs.existsSync(privateMiddleware)) {

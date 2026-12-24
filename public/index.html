@@ -10,12 +10,19 @@
     #startup-screen { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-content: center; gap: 16px; background: #272727; color: #eee; font: 14px system-ui, sans-serif; text-align: center; }
     #startup-screen strong { font-size: 24px; letter-spacing: 2px; }
     #startup-screen::after { content: ''; width: 120px; height: 2px; margin: auto; background: #ba160c; }
+    #browser-notice { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2147483647; overflow: auto; background: #272727; color: #eee; font: 18px/1.5 system-ui, sans-serif; }
+    #browser-notice > div { max-width: 640px; margin: 12vh auto; padding: 0 24px; }
+    #browser-notice h1 { margin: 0 0 16px; font-size: 28px; line-height: 1.2; color: #fff; }
+    #browser-notice button { min-height: 44px; padding: 0 20px; border: 0; background: #ba160c; color: #fff; font: inherit; cursor: pointer; }
+    #browser-notice button:focus { outline: 3px solid #fff; outline-offset: 2px; }
   </style>
   <!-- Fonts are self-hosted from /fonts/ - see src/fonts.css. No third-party
        font request at runtime. -->
 </head>
 <body>
   <div id="startup-screen" role="status"><strong>SignalRange</strong><span>Preparing your station…</span></div>
+  <noscript>SignalRange is a browser game and needs JavaScript. Switch it on for this site, then load the page again.</noscript>
   <div id="root"></div>
+  <script src="/browser-check.js"></script>
 </body>
 </html>

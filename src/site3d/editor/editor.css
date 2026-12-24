@@ -1,7 +1,7 @@
 .level-editor {
   position: fixed;
   inset: 0;
-  z-index: 100000;
+  z-index: 2147483000;
   display: grid;
   grid-template: "bar bar" auto "view side" 1fr "status side" auto / 1fr 340px;
   background: #1b1d20;

@@ -76,7 +76,7 @@ export class LevelEditor {
   private addModel_ = '';
   private drag_: Drag | undefined;
   private down_ = { x: 0, y: 0, lastX: 0, lastY: 0 };
-  private queue_: Promise<void> = Promise.resolve();
+  private queue_: Promise<unknown> = Promise.resolve();
   private isDirty_ = true;
   private frame_ = 0;
   private isClosed_ = false;
@@ -135,28 +135,38 @@ export class LevelEditor {
 
   /* Drawing what there is */
 
-  private show_(layout: SiteLayout, isSettled: boolean): Promise<void> {
-    this.queue_ = this.queue_
+  /** False if the room could not be drawn, after saying so */
+  private show_(layout: SiteLayout, isSettled: boolean): Promise<boolean> {
+    const done = this.queue_
       .then(async () => {
         const stale = new Set(staleLight(this.session_.file, layout, catalog));
         await this.room_.show(layout, isSettled, stale);
         this.isDirty_ = true;
-      })
-      .catch((error: unknown) => this.say_(`The room could not be drawn: ${String(error)}`, true));
 
-    return this.queue_;
+        return true;
+      })
+      .catch((error: unknown) => {
+        this.say_(`The room could not be drawn: ${String(error)}`, true);
+
+        return false;
+      });
+    this.queue_ = done;
+
+    return done;
   }
 
-  private async refresh_(): Promise<void> {
+  private async refresh_(): Promise<boolean> {
     const { layout } = this.session_;
     if (this.selected_ !== undefined && !findPart(layout, this.selected_)) this.selected_ = undefined;
     if (this.cable_ !== undefined && !layout.cables.some((c) => c.id === this.cable_)) this.cable_ = undefined;
-    await this.show_(layout, true);
+    const isDrawn = await this.show_(layout, true);
     this.mark_();
     this.room_.showSlots([]);
     this.room_.showPorts(this.isCabling_, this.firstPort_);
     this.room_.lightCable(this.cable_);
     this.panel_();
+
+    return isDrawn;
   }
 
   private mark_(): void {
@@ -168,10 +178,11 @@ export class LevelEditor {
     this.isDirty_ = true;
   }
 
-  private apply_(next: SiteLayout, message: string): void {
+  private apply_(next: SiteLayout, message: string): Promise<boolean> {
     this.session_.apply(next);
     this.say_(message);
-    void this.refresh_();
+
+    return this.refresh_();
   }
 
   /* The panel */
@@ -393,7 +404,10 @@ export class LevelEditor {
     if (!route || !path || path.ok === false) return;
     const middle = path.path[Math.floor(path.path.length / 2)];
     const at = roomToStation(layout, route.room, { at: middle, turn: NO_TURN })?.at;
-    if (at) this.room_.view.focus(at, 1.8);
+    const rack = route.on === undefined ? undefined : this.room_.matrixOf(route.on);
+    // A run inside a rack is seen from behind it, level: from above the roof would hide it
+    if (at && rack) this.room_.view.go(new Vector3(...at).addScaledVector(new Vector3(0, 0.1, -1).transformDirection(rack), 1.6).toArray() as unknown as Vec3, at);
+    else if (at) this.room_.view.focus(at, 1.8);
     this.isDirty_ = true;
   }
 
@@ -442,7 +456,10 @@ export class LevelEditor {
 
   private delete_(): void {
     const { layout } = this.session_;
-    if (this.cable_ !== undefined && this.selected_ === undefined) return this.apply_(removeCable(layout, this.cable_), `Removed ${this.cable_}.`);
+    if (this.cable_ !== undefined && this.selected_ === undefined) {
+      void this.apply_(removeCable(layout, this.cable_), `Removed ${this.cable_}.`);
+      return;
+    }
     const part = this.selected_;
     const found = part === undefined ? undefined : findPart(layout, part);
     if (part === undefined || !found) return;
@@ -516,7 +533,12 @@ export class LevelEditor {
       else {
         this.cable_ = done.id;
         this.selected_ = undefined;
-        this.apply_(done.layout, `Added ${done.id}.${done.note ? ` ${done.note}` : ''}`);
+        void this.apply_(done.layout, `Added ${done.id}.${done.note ? ` ${done.note}` : ''}`).then((isDrawn) => {
+          if (isDrawn) return;
+          // Some plugs have no drawing yet: such a cable would stop the room from being drawn
+          this.session_.undo();
+          void this.refresh_().then(() => this.say_('No cable: there is no drawing of that plug yet.', true));
+        });
       }
     }
     this.room_.showPorts(true, this.firstPort_);
@@ -781,18 +803,35 @@ export class LevelEditor {
 
   /* For the browser test: where things are on screen */
 
+  /** A pixel where a click takes this part: the nearest one to its middle that nothing covers */
   screenOfPart(part: PartKey): { x: number; y: number } | undefined {
     const box = this.room_.boxOf(part);
-    if (!box) return undefined;
-    const middle = box.getCenter(new Vector3());
+    const middle = box && this.room_.screenOf(box.getCenter(new Vector3()).toArray() as unknown as Vec3);
+    if (!box || !middle) return undefined;
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => this.room_.screenOf([i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z]));
+    const xs = corners.map((c) => c?.x ?? middle.x);
+    const ys = corners.map((c) => c?.y ?? middle.y);
+    const points: { x: number; y: number }[] = [];
+    for (let i = 0; i <= 20; i++) {
+      for (let k = 0; k <= 20; k++)
+        points.push({ x: Math.min(...xs) + ((Math.max(...xs) - Math.min(...xs)) * i) / 20, y: Math.min(...ys) + ((Math.max(...ys) - Math.min(...ys)) * k) / 20 });
+    }
+    points.sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y));
+    const { clientWidth, clientHeight } = this.canvas_;
 
-    return this.room_.screenOf([middle.x, middle.y, box.max.z]);
+    return points.find(
+      (p) => p.x > 0 && p.y > 0 && p.x < clientWidth && p.y < clientHeight && this.room_.pickPart((p.x / clientWidth) * 2 - 1, 1 - (p.y / clientHeight) * 2)?.part === part
+    );
   }
 
+  /** The middle of a slot on the face of the rack that the eye sees, as `slotAt_` reads it */
   screenOfSlot(rack: string, u: number, height = 1): { x: number; y: number } | undefined {
-    const made = this.room_.slotBox(rack, u, height);
+    const base = this.room_.matrixOf(rack);
+    if (!base) return undefined;
+    const eye = this.room_.view.camera.position.clone().applyMatrix4(base.clone().invert());
+    const at = new Vector3(0, (u + height / 2) * RACK_UNIT, eye.z > -0.45 ? 0 : -0.8).applyMatrix4(base);
 
-    return made && this.room_.screenOf([made.mesh.position.x, made.mesh.position.y, made.mesh.position.z]);
+    return this.room_.screenOf([at.x, at.y, at.z]);
   }
 
   screenOfPort(ref: PortRef): { x: number; y: number } | undefined {
@@ -804,6 +843,12 @@ export class LevelEditor {
   lookAt(at: PortRef, distance = 0.6): void {
     const port = this.room_.placement.port(at)?.at;
     if (port) this.room_.view.focus(port, distance);
+    this.isDirty_ = true;
+  }
+
+  lookAtPart(part: PartKey, distance = 1.2): void {
+    const box = this.room_.boxOf(part);
+    if (box) this.room_.view.focus(box.getCenter(new Vector3()).toArray() as unknown as Vec3, distance);
     this.isDirty_ = true;
   }
 

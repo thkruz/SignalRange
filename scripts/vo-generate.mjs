@@ -22,7 +22,8 @@
  * Output is always mp3_44100_128, the Campaign 1 format.
  *
  * The API key is ELEVENLABS_API_KEY from the environment or the gitignored .env;
- * it is never printed. Every take is recorded with its exact settings, seed,
+ * it is never printed. --dry-run calls nothing and needs no key, so the settings it
+ * prints lack the voice's stored defaults. Every take is recorded with its exact settings, seed,
  * request id and character cost in src/private/notes/vo-takes.json.
  */
 import { execFileSync } from 'node:child_process';
@@ -56,9 +57,11 @@ function apiKey() {
   process.exit(1);
 }
 
-const key = apiKey();
+// Read on the first call, so a dry run needs no key and never opens .env
+let key;
 
 async function api(path, init = {}) {
+  key ??= apiKey();
   const res = await fetch(`${API}${path}`, { ...init, headers: { 'xi-api-key': key, ...(init.headers ?? {}) } });
   if (!res.ok) {
     const body = await res.text();
@@ -89,7 +92,13 @@ async function voiceInfo(id) {
   return { name: voice.name, defaults };
 }
 
+const dryRun = args.includes('--dry-run');
+
 if (args.includes('--voice-info')) {
+  if (dryRun) {
+    console.log(`dry run: would ask the voice service about ${voiceId}`);
+    process.exit(0);
+  }
   const info = await voiceInfo(voiceId);
   console.log(JSON.stringify({ voiceId, ...info }, null, 2));
   process.exit(0);
@@ -131,7 +140,8 @@ const count = Math.max(1, Math.min(4, Number(opt('--count', '1'))));
 const baseSeed = num('--seed');
 const note = opt('--note', '');
 
-const info = await voiceInfo(voiceId);
+// A dry run stays offline: the voice's name and stored defaults are only on the service
+const info = dryRun ? { name: 'voice', defaults: {} } : await voiceInfo(voiceId);
 const base = { ...info.defaults, ...settingsFor(cast, clip.emotion, text, campaignOf(path)) };
 const settings = {
   stability: num('--stability') ?? base.stability,
@@ -142,9 +152,9 @@ const settings = {
 };
 
 console.log(`${info.name} (${voiceId}), ${model}, ${count} take(s) for ${path} (${clip.emotion})`);
-console.log(`settings ${JSON.stringify(settings)} (voice defaults ${JSON.stringify(info.defaults)})`);
+console.log(`settings ${JSON.stringify(settings)} (voice defaults ${dryRun ? 'not asked in a dry run' : JSON.stringify(info.defaults)})`);
 console.log(`text (${text.length} chars): ${text}`);
-if (args.includes('--dry-run')) process.exit(0);
+if (dryRun) process.exit(0);
 
 for (let i = 0; i < count; i++) {
   const seed = baseSeed !== undefined ? baseSeed + i : Math.floor(Math.random() * 4294967295);

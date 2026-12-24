@@ -100,3 +100,5 @@ shots/
 
 # Yard camera models and textures (26 MB): on the shared drive, or built with pack.mjs in src/private/art/antennas
 public/cctv/
+card-manifest.json
+asset-audit-report.md

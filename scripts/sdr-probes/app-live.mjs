@@ -1,13 +1,10 @@
-// Runs the real application's wideband receiver engine against the live HackRF and records what its own diagnostics say.
-// The app is reached through a small proxy on the probe origin (127.0.0.1:3311), because the browser profile used by
-// the probes remembers the radio for that origin: no device chooser, so the run needs nobody at the keyboard.
-// Needs the dev server on port 3000. Receive only.
+// Runs the application's wideband receiver engine with a simulated receiver (or the test signal) and records what its own
+// diagnostics say. The app is reached through a small proxy on the probe origin (127.0.0.1:3311). Needs the dev server on
+// port 3000.
 //
-//   node scripts/sdr-probes/app-live.mjs --seconds 600 [--cycles 3] [--name app-sustained] [--source hackrf|test] [--radio hackrf|rtlsdr] [--serial 001..004]
-//   --radio rtlsdr picks an RTL-SDR family radio; --serial chooses one tuner of a KerberosSDR by USB serial. A radio
-//   already allowed in the probe's browser profile is returned without the chooser; otherwise the chooser opens once.
+//   node scripts/sdr-probes/app-live.mjs --seconds 600 [--cycles 3] [--name app-sustained] [--source sim|test]
 // Optional phases, all off by default (run after the engine has started, before the sustained run, which then lasts --seconds; use --seconds 5 for a short one, 0 exits before the phases):
-//   --gains (HackRF: LNA and VGA sliders; RTL-SDR: tuner-gain select, picked from what the panel shows)  --squelch [--squelch-level N] [--empty-mhz MHZ]  --audio-file PATH (needs --hybrid MHZ)  --step-check
+//   --gains (wideband receiver: LNA and VGA sliders; USB SDR: tuner-gain select, picked from what the panel shows)  --squelch [--squelch-level N] [--empty-mhz MHZ]  --audio-file PATH (needs --hybrid MHZ)  --step-check
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
@@ -22,9 +19,7 @@ const seconds = Number(arg('seconds', '600'));
 const query = arg('query', '');
 const cycles = Number(arg('cycles', '0'));
 const name = arg('name', 'app-live');
-const source = arg('source', 'hackrf');
-const radio = arg('radio', 'hackrf');
-const serial = arg('serial', '');
+const source = arg('source', 'sim');
 const outDir = arg('out', 'C:/code/tmp/sdr-probes');
 const port = Number(arg('port', '3311'));
 const upstream = Number(arg('upstream', '3000'));
@@ -56,24 +51,6 @@ try {
   // The saved profile restores the last run's tabs: close them so they do not pile up
   for (const p of context.pages()) if (p !== page) await p.close();
   out.browser = context.browser()?.version();
-  out.radio = radio;
-  out.serial = serial;
-  if (serial || arg('index', '')) {
-    // Harness only: answer the USB chooser with the already-allowed device of this serial, so no click is needed
-    await page.addInitScript(
-      ({ wantSerial, wantRadio, wantIndex }) => {
-        const ids = { rtlsdr: [[0x0bda, 0x2838], [0x0bda, 0x2832]], hackrf: [[0x1d50, 0x6089]] }[wantRadio] ?? [];
-        const original = navigator.usb.requestDevice.bind(navigator.usb);
-        navigator.usb.requestDevice = async (o) => {
-          // Brave replaces USB serial numbers with random text, so a serial may never match: --index picks the Nth allowed radio instead
-          const allowed = (await navigator.usb.getDevices()).filter((d) => ids.some(([v, p]) => d.vendorId === v && d.productId === p));
-          const known = allowed.find((d) => d.serialNumber === wantSerial) ?? (wantIndex >= 0 ? allowed[wantIndex] : undefined);
-          return known ?? original(o);
-        };
-      },
-      { wantSerial: serial, wantRadio: radio, wantIndex: Number(arg('index', '-1')) }
-    );
-  }
   // --record-audio N: tap whatever the page sends to the speakers and keep N seconds of it (harness only)
   const recordSeconds = Number(arg('record-audio', '0'));
   if (recordSeconds > 0) {
@@ -129,7 +106,6 @@ try {
         verdict: e?.dataset.verdict,
         engineFps: Number(e?.dataset.fps),
         longTasks: Number(e?.dataset.longTasks),
-        recoveries: Number(e?.dataset.recoveries),
         audio: {
           state: e?.dataset.audioState,
           underruns: Number(e?.dataset.audioUnderruns),
@@ -159,7 +135,7 @@ try {
         detail,
       };
     });
-  const startButton = source === 'hackrf' ? 'ham-engine-start' : 'ham-engine-test';
+  const startButton = source === 'sim' ? 'ham-engine-sim' : 'ham-engine-test';
   const startAndWait = async () => {
     const t0 = Date.now();
     await page.getByTestId(startButton).click();
@@ -184,29 +160,6 @@ try {
     const stopped = await read();
     out.cycles.push({ startMs, stopMs, fps: running.engineFps, verdictRunning: running.verdict, verdictStopped: stopped.verdict, headline: stopped.headline, detail: stopped.detail });
     console.log(`cycle ${i + 1}: start ${startMs} ms, stop ${stopMs} ms, ${running.engineFps} fps, stopped verdict ${stopped.verdict}`);
-  }
-
-  // Physical unplug: somebody pulls the USB cable and puts it back. Receive restarts by itself.
-  const unplug = Number(arg('unplug', '0'));
-  if (unplug > 0) {
-    await startAndWait();
-    await page.waitForTimeout(5000);
-    console.log(`UNPLUG NOW: waiting up to ${unplug} s for the radio to go away`);
-    const u = { before: await read() };
-    let t = Date.now();
-    await page.waitForFunction(() => document.getElementById('ham-engine')?.dataset.state === 'lost', null, { timeout: unplug * 1000, polling: 50 });
-    u.noticedAt = new Date().toISOString();
-    u.lost = await read();
-    console.log(`radio gone: "${u.lost.status}". PLUG IT BACK IN: waiting up to ${unplug} s`);
-    t = Date.now();
-    await page.waitForFunction(() => document.getElementById('ham-engine')?.dataset.state === 'running', null, { timeout: unplug * 1000, polling: 50 });
-    u.lostForMs = Date.now() - t;
-    await page.waitForTimeout(10000);
-    u.recovered = await read();
-    u.stopMs = await stopAndWait();
-    u.final = await read();
-    out.unplug = u;
-    console.log(`recovered after ${u.lostForMs} ms, ${u.recovered.engineFps} fps, recoveries ${u.recovered.recoveries}, verdict ${u.recovered.verdict} -> ${u.final.verdict}: ${u.final.headline}`);
   }
 
   // Sustained run
@@ -256,7 +209,7 @@ try {
         const d = document.getElementById('ham-engine')?.dataset ?? {};
         return { radio: d.sceneRadio, sim: d.sceneSim, retunes: d.retunes, recentres: d.recentres };
       });
-      const row = { step, state: r.state, channel: r.channel, dbfs: r.channelDbfs, ...e, underruns: r.audio.underruns, overruns: r.audio.overruns, appLoss: r.applicationLoss, hw: r.breaks?.['hardware-overrun'], latencyMs: r.audio.latencyMs, fps: r.engineFps, cost: r.cost?.total, compose: r.cost?.compose };
+      const row = { step, state: r.state, channel: r.channel, dbfs: r.channelDbfs, ...e, underruns: r.audio.underruns, overruns: r.audio.overruns, appLoss: r.applicationLoss, latencyMs: r.audio.latencyMs, fps: r.engineFps, cost: r.cost?.total, compose: r.cost?.compose };
       steps.push(row);
       console.log(`hybrid ${step}: ${row.channel} ${row.dbfs} dBFS, radio ${row.radio}, sim ${row.sim}, retunes ${row.retunes}, underruns ${row.underruns}`);
     };
@@ -309,10 +262,8 @@ try {
         fullScalePct: Number(d.fullScalePct),
         retunes: Number(d.retunes),
         recentres: Number(d.recentres),
-        recoveries: Number(d.recoveries),
         underruns: Number(d.audioUnderruns),
         overruns: Number(d.audioOverruns),
-        hardwareOverruns: Number(d.hardwareOverruns),
         state: d.state,
         channelDbfs: Number(d.channelDbfs),
         level: text('[data-testid="ham-sdr-sdr-level"]'),
@@ -328,10 +279,10 @@ try {
     await page.getByTestId('ham-sdr-sdr-freq-input').fill(mhz);
     await page.getByTestId('ham-sdr-sdr-freq-enter').click();
   };
-  // --gains, RTL-SDR: the engine panel shows the tuner-gain select (ham-engine-tuner-gain) instead of the LNA and VGA
-  // sliders, and only when the running radio is an RTL-SDR. Steps the select through the first, middle and last numeric
+  // --gains, USB SDR: the engine panel shows the tuner-gain select (ham-engine-tuner-gain) instead of the LNA and VGA
+  // sliders, and only when the running radio is the USB SDR. Steps the select through the first, middle and last numeric
   // table value, and records the gain the panel shows (select value and the "Receive gain (as sent)" row) and the channel
-  // level after each. The starting choice comes back at the end. Needs a real RTL-SDR.
+  // level after each. The starting choice comes back at the end.
   const tunerGainSelect = page.getByTestId('ham-engine-tuner-gain');
   const gainsRtl = process.argv.includes('--gains') && (await tunerGainSelect.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false));
   if (gainsRtl) {
@@ -363,12 +314,10 @@ try {
           retunes: after.retunes - before.retunes,
           underruns: after.underruns - before.underruns,
           overruns: after.overruns - before.overruns,
-          hardwareOverruns: after.hardwareOverruns - before.hardwareOverruns,
-          restarts: after.recoveries - before.recoveries,
           state: after.state,
         };
         gains.steps.push(row);
-        console.log(`gains tuner ${v}: select ${row.selectValue}, panel "${row.shownGain}", ${row.channelDbfs} dBFS, ${row.aboveNoiseDb} dB above noise, overload ${row.overload} (${row.fullScalePct}%), underruns ${row.underruns}, overruns ${row.overruns}, restarts ${row.restarts}`);
+        console.log(`gains tuner ${v}: select ${row.selectValue}, panel "${row.shownGain}", ${row.channelDbfs} dBFS, ${row.aboveNoiseDb} dB above noise, overload ${row.overload} (${row.fullScalePct}%), underruns ${row.underruns}, overruns ${row.overruns}`);
       }
     } catch (e) {
       gains.error = String(e?.message ?? e).slice(0, 300);
@@ -382,8 +331,8 @@ try {
       console.log(`gains restored: ${gains.restored} (tuner gain ${gains.end.selectValue})`);
     }
   }
-  // --gains, HackRF: LNA through 0, 16, 32 and VGA through 10, 20, 30 with the two receive-gain sliders of the engine panel, and
-  // nothing else. Needs a real HackRF (the sliders are hidden for the test signal). The starting gains come back at the end.
+  // --gains, wideband receiver: LNA through 0, 16, 32 and VGA through 10, 20, 30 with the two receive-gain sliders of the engine panel, and
+  // nothing else. The sliders are hidden for the test signal. The starting gains come back at the end.
   if (process.argv.includes('--gains') && !gainsRtl) {
     const lna = page.getByTestId('ham-engine-gain-lna');
     const vga = page.getByTestId('ham-engine-gain-vga');
@@ -409,12 +358,10 @@ try {
         recentres: after.recentres - before.recentres,
         underruns: after.underruns - before.underruns,
         overruns: after.overruns - before.overruns,
-        hardwareOverruns: after.hardwareOverruns - before.hardwareOverruns,
-        restarts: after.recoveries - before.recoveries,
         state: after.state,
       };
       gains.steps.push(row);
-      console.log(`gains ${which} ${db}: reported LNA ${row.reportedLnaDb} VGA ${row.reportedVgaDb}, ${row.channelDbfs} dBFS, ${row.aboveNoiseDb} dB above noise, overload ${row.overload} (${row.fullScalePct}%), retunes ${row.retunes}, underruns ${row.underruns}, overruns ${row.overruns}, restarts ${row.restarts}`);
+      console.log(`gains ${which} ${db}: reported LNA ${row.reportedLnaDb} VGA ${row.reportedVgaDb}, ${row.channelDbfs} dBFS, ${row.aboveNoiseDb} dB above noise, overload ${row.overload} (${row.fullScalePct}%), retunes ${row.retunes}, underruns ${row.underruns}, overruns ${row.overruns}`);
     };
     try {
       await lna.waitFor({ state: 'visible', timeout: 10000 });
@@ -592,8 +539,8 @@ try {
     const t = Math.round((Date.now() - t0) / 1000);
     await phaseAt(t);
     const a = s.audio;
-    out.samples.push({ t, phase, state: s.state, verdict: s.verdict, engineFps: s.engineFps, canvasFps: s.canvasFps, longTasks: s.longTasks, recoveries: s.recoveries, hidden: s.hidden, au: [a.state, a.underruns, a.overruns, a.occMs, a.occMinMs, a.occMaxMs, a.ppm, a.frames, a.latencyMs, a.hostLatencyMs, a.silentFrames, a.sourceGapMs, a.arrivalGapMs], dbfs: s.channelDbfs, appLoss: s.applicationLoss, hw: s.breaks?.['hardware-overrun'] ?? null });
-    if (t % 60 === 0) console.log(`t=${t}s ${phase} audio ${a.state} occ ${a.occMs} ms ppm ${a.ppm} underruns ${a.underruns} gaps ${a.sourceGapMs}/${a.arrivalGapMs} ms overruns ${a.overruns} latency ${a.latencyMs} ms hw ${s.breaks?.['hardware-overrun']} appLoss ${s.applicationLoss} fps ${s.engineFps}`);
+    out.samples.push({ t, phase, state: s.state, verdict: s.verdict, engineFps: s.engineFps, canvasFps: s.canvasFps, longTasks: s.longTasks, hidden: s.hidden, au: [a.state, a.underruns, a.overruns, a.occMs, a.occMinMs, a.occMaxMs, a.ppm, a.frames, a.latencyMs, a.hostLatencyMs, a.silentFrames, a.sourceGapMs, a.arrivalGapMs], dbfs: s.channelDbfs, appLoss: s.applicationLoss, hw: s.breaks?.['hardware-overrun'] ?? null });
+    if (t % 60 === 0) console.log(`t=${t}s ${phase} audio ${a.state} occ ${a.occMs} ms ppm ${a.ppm} underruns ${a.underruns} gaps ${a.sourceGapMs}/${a.arrivalGapMs} ms overruns ${a.overruns} latency ${a.latencyMs} ms appLoss ${s.applicationLoss} fps ${s.engineFps}`);
     if (s.state !== 'running' && s.state !== 'lost') throw new Error(`engine left the running state: ${s.state} ${s.status}`);
   }
   out.lastRunning = await read();

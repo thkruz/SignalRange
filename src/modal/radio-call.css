@@ -60,6 +60,8 @@ body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
 .radio-notice-act { display: inline-flex; align-items: center; color: var(--radio-soft); font-weight: 400; }
 .radio-notice:hover .radio-notice-act { color: var(--radio-text); }
 
+.radio-panel button:hover { box-shadow: none; transform: none; }
+
 .radio-key {
   display: inline-block;
   box-sizing: border-box;

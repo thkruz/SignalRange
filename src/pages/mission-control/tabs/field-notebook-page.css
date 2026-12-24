@@ -32,6 +32,7 @@
 .fnp button,
 .fnp input { font: inherit; color: inherit; }
 .fnp button { cursor: pointer; }
+.fnp button:hover { box-shadow: none; transform: none; }
 .fnp :focus-visible { outline: 2px solid var(--fnp-ink); outline-offset: 1px; }
 .fnp ul { margin: 0; padding: 0; list-style: none; }
 
@@ -41,7 +42,7 @@
 .fnp-close:hover { color: var(--fnp-ink) !important; }
 .fnp-close kbd { margin-right: 8px; padding: 2px 7px; border: 1px solid #8d9292; border-radius: 4px; background: none; color: var(--fnp-ink); font: 500 16px/1.3 Roboto, "Segoe UI", sans-serif; }
 
-.fnp-entries { flex: 1 1 auto; min-height: 120px; overflow-y: auto; padding: 4px 24px 16px; scrollbar-color: #a9aba5 transparent; }
+.fnp-entries { flex: 1 1 0; min-height: 120px; overflow-y: auto; padding: 4px 24px 16px; scrollbar-color: #a9aba5 transparent; }
 .fnp-empty { margin: 16px 0; color: var(--fnp-soft); }
 .fnp h3 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; color: var(--fnp-ink); }
 .fnp-group { padding-top: 16px; }
@@ -69,12 +70,12 @@ button.fnp-row[aria-pressed="true"] { border-left-color: var(--fnp-accent); back
 .fnp-link { padding: 6px 0; border: 0; background: none; color: var(--fnp-soft) !important; text-decoration: underline; text-underline-offset: 3px; }
 .fnp-link:hover { color: var(--fnp-ink) !important; }
 
-.fnp-conclusion { flex: 0 1 auto; max-height: 62%; overflow-y: auto; padding: 14px 24px 16px; border-top: 2px solid var(--fnp-ink); }
+.fnp-conclusion { flex: 0 0 auto; box-sizing: border-box; max-height: 64%; overflow-y: auto; padding: 14px 24px 16px; border-top: 2px solid var(--fnp-ink); }
 .fnp-sentence { margin: 6px 0 10px; font-size: 20px; line-height: 1.75; color: var(--fnp-ink); }
 
 .fnp-word {
   display: inline;
-  padding: 1px 6px 2px;
+  padding: 1px 1px 2px;
   border: 0;
   border-bottom: 2px solid var(--fnp-ink);
   border-radius: 0;
@@ -95,7 +96,7 @@ button.fnp-row[aria-pressed="true"] { border-left-color: var(--fnp-accent); back
 .fnp-options button,
 .fnp-options input { padding: 8px 12px; border: 1px solid var(--fnp-rule); border-radius: 3px; background: #fff; text-align: left; }
 .fnp-options button:hover { border-color: var(--fnp-soft); }
-.fnp-options button[aria-pressed="true"] { border-color: var(--fnp-ink); box-shadow: inset 0 0 0 1px var(--fnp-ink); }
+.fnp .fnp-options button[aria-pressed="true"] { border-color: var(--fnp-ink); box-shadow: inset 0 0 0 1px var(--fnp-ink); }
 
 .fnp-basis { display: flex; align-items: center; gap: 12px; color: var(--fnp-soft); }
 .fnp-save { margin-left: auto; padding: 9px 20px; border: 0; border-radius: 4px; background: var(--fnp-accent); color: #fff !important; font-weight: 500 !important; }

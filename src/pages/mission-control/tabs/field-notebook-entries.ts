@@ -45,10 +45,8 @@ function sampleText(sample: SampleSnapshot): string {
 function sampleSource(sample: SampleSnapshot): string {
   const parts = [PROVENANCE_LABEL[sample.provenance as SampleProvenance] ?? sample.provenance];
   if (sample.endpointId !== undefined) parts.push(sample.endpointId);
-  const note = capacityNote({ metric: sample.metric as SampleMetric, layer: sample.layer as ServiceLayer })
-    .replace(/[()]/gu, '')
-    .trim();
-  if (note) parts.push(note);
+  // The log says 'terminal-side capacity, not shared use'
+  if (capacityNote({ metric: sample.metric as SampleMetric, layer: sample.layer as ServiceLayer })) parts.push('before other devices take their share');
 
   return parts.join(', ');
 }
@@ -76,8 +74,8 @@ export function rowOf(entry: EvidenceEntry, names: NotebookNames): NotebookRow {
 /** Observations, actions and events by equipment: the equipment with the newest entry first, newest entry first in each */
 export function groupEntries(entries: readonly EvidenceEntry[], names: NotebookNames): NotebookGroup[] {
   const groups = new Map<string, NotebookGroup>();
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const entry = entries[i];
+  // Readings of one moment keep the order they were taken in
+  for (const entry of [...entries].sort((x, y) => y.tS - x.tS)) {
     if (entry.kind === 'hypothesis') continue;
     const { id, label } = equipmentOf(entry, names);
     const group = groups.get(id) ?? { id, label, rows: [] };

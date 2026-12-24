@@ -154,6 +154,7 @@ function bentSteel(line: readonly (readonly [number, number])[], width: number, 
 export interface BoardModel {
   group: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
+  wood: THREE.MeshStandardMaterial;
   dispose(): void;
 }
 
@@ -254,6 +255,7 @@ export function buildBoard(): BoardModel {
   return {
     group,
     materials,
+    wood: board,
     dispose() {
       group.traverse((o) => {
         if (o instanceof THREE.Mesh) {

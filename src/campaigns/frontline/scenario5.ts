@@ -1,4 +1,5 @@
 import { Character, Emotion } from '@app/modal/character-enum';
+import type { Condition } from '@app/objectives/objective-types';
 import type { EvidenceGroup, HypothesisSpec } from '@app/physical/evidence-predicates';
 import type { HandoverFormConfig } from '@app/physical/field-records';
 import type { RequirementCard } from '@app/physical/workload-types';
@@ -68,6 +69,8 @@ const CAUSE_OPTIONS = [
 
 const HYPOTHESIS_OPTS: Omit<HypothesisSpec, 'causes'> = { minCited: 2, targets: [SKYLINK_SERVICE, 'skylink-router', 'local-shared-service'], routes: [[DOWN_SHORT, TERMINAL_OK]] };
 
+/** Free line under an open task: names where to act, never what to answer */
+const withNext = (condition: Condition, next: string): Condition => ({ ...condition, next });
 const comparisonForm: HandoverFormConfig = {
   id: 'service-comparison',
   title: 'Service readings against the requirement',
@@ -236,11 +239,18 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       points: 10,
       nice: ['K0740', 'T0153'],
       conditions: [
-        samplesCurrent(SKYLINK_SERVICE, ['registration'], 'Current terminal registration reading taken'),
-        workloadRunFinished({ card: APP_CARD, services: [SKYLINK_SERVICE], statuses: ['degraded', 'unsupported'] }, 'Application check run and finished'),
+        withNext(
+          samplesCurrent(SKYLINK_SERVICE, ['registration'], 'Current terminal registration reading taken'),
+          'look closely at the SkyLink router and read its terminal link light.'
+        ),
+        withNext(
+          workloadRunFinished({ card: APP_CARD, services: [SKYLINK_SERVICE], statuses: ['degraded', 'unsupported'] }, 'Application check run and finished'),
+          "run Ola's application in MissionRunner on the laptop and wait for the result."
+        ),
         {
           type: 'status-check',
           description: 'Meaning of terminal status understood',
+          next: 'answer the question about terminal status.',
           params: {
             character: Character.SYSTEM,
             question: 'A terminal is registered, but an application is missing its service requirement. What can registration alone establish?',
@@ -265,7 +275,12 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       prerequisiteObjectiveIds: ['s5-compare-endpoints'],
       points: 15,
       nice: ['K0740', 'K0773'],
-      conditions: [handoverValid('service-comparison', 'Readings compared with the requirement: record it in Handover > Service readings')],
+      conditions: [
+        withNext(
+          handoverValid('service-comparison', 'Readings compared with the requirement: record it in Handover > Service readings'),
+          'compare the readings, then fill in Service readings on the handover form.'
+        ),
+      ],
     },
     {
       id: 's5-assess-service-scope',
@@ -277,8 +292,11 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       points: 15,
       nice: ['T0081', 'K0737'],
       conditions: [
-        hypothesisFiled(['shared-capacity'], HYPOTHESIS_OPTS, 'Suspected cause chosen and tied to observations'),
-        handoverValid('scope', 'Affected part of the service recorded with its evidence'),
+        withNext(
+          hypothesisFiled(['shared-capacity'], HYPOTHESIS_OPTS, 'Suspected cause chosen and tied to observations'),
+          'write down the cause you suspect in the notebook, with the readings behind it.'
+        ),
+        withNext(handoverValid('scope', 'Affected part of the service recorded with its evidence'), 'fill in Affected part of the service on the handover form.'),
       ],
     },
     {
@@ -291,8 +309,8 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       points: 15,
       nice: ['K0737', 'K0792'],
       conditions: [
-        workloadsInspected([APP_CARD, TRANSFER_CARD], 'Both workloads inspected (Inspect in MissionRunner)'),
-        handoverValid('attribution', 'Shared demand attributed to an observed workload'),
+        withNext(workloadsInspected([APP_CARD, TRANSFER_CARD], 'Both workloads inspected (Inspect in MissionRunner)'), 'inspect each application in MissionRunner on the laptop.'),
+        withNext(handoverValid('attribution', 'Shared demand attributed to an observed workload'), 'fill in Shared demand on the handover form.'),
       ],
     },
     {
@@ -304,7 +322,12 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       prerequisiteObjectiveIds: ['s5-identify-shared-use'],
       points: 20,
       nice: ['T1567', 'K0737'],
-      conditions: [priorityDeferred({ defer: TRANSFER_CARD, keep: APP_CARD }, 'Approved allocation change applied')],
+      conditions: [
+        withNext(
+          priorityDeferred({ defer: TRANSFER_CARD, keep: APP_CARD }, 'Approved allocation change applied'),
+          'review the priority settings in MissionRunner on the laptop and apply the permitted one.'
+        ),
+      ],
     },
     {
       id: 's5-verify-service-change',
@@ -316,8 +339,11 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       points: 25,
       nice: ['T0153', 'K0740', 'T1538'],
       conditions: [
-        workloadVerified({ card: APP_CARD, service: SKYLINK_SERVICE }, 'Fresh application check meets the requirement'),
-        handoverValid('service-record', 'Before and after results recorded with the deferred work'),
+        withNext(
+          workloadVerified({ card: APP_CARD, service: SKYLINK_SERVICE }, 'Fresh application check meets the requirement'),
+          "run Ola's application again in MissionRunner on the laptop."
+        ),
+        withNext(handoverValid('service-record', 'Before and after results recorded with the deferred work'), 'fill in Service record on the handover form.'),
       ],
     },
   ],

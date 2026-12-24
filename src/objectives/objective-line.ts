@@ -31,7 +31,7 @@ export function objectiveLineText(states: readonly ObjectiveState[]): ObjectiveL
   for (const { condition, isMaintenanceComplete } of conditionStates) {
     const isGate = isTabGate(condition, objective);
     if (isMaintenanceComplete || (condition.hidden && !isGate)) continue;
-    if (condition.next) next = fillDialogTokens(condition.next);
+    if (condition.next) next = fillDialogTokens(condition.next).replace(/^\p{Ll}/u, (c) => c.toUpperCase());
     else next = condition.hidden && condition.params?.tab ? tabGateLabel(condition.params.tab) : fillDialogTokens(conditionLabel(condition));
     break;
   }

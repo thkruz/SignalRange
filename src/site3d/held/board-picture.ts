@@ -73,6 +73,8 @@ export class BoardPhotographer {
       }
       m.envMapIntensity = studio.surroundings ? 1.7 : 1;
     }
+    // The blue light of an open sky turns the brown of the board pink; the eye would even that out
+    this.model_.wood.color.set(studio.surroundings ? 0xffffff : 0xf4ffc0);
     const lit = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
     const shown = new THREE.WebGLRenderTarget(w, h);
     const lights: THREE.Object3D[] = [];

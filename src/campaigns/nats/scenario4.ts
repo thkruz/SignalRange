@@ -815,7 +815,7 @@ export const scenario4Data: ScenarioData = {
             question: 'You need to enable the transmit path. What is the correct sequence and why?',
             options: [
               'Unmute BUC first, then enable HPA - drive the chain from input to output',
-              'Enable HPA first, then unmute BUC - warm up the high-power stage before drive',
+              'Enable HPA first, then unmute BUC - an HPA with no input puts out nothing at all',
               'Enable both at once, order is irrelevant - the chain settles either way',
               'Press transmit on the modem, nothing else - the modem sequences them itself',
             ],

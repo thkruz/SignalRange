@@ -689,7 +689,7 @@ export const scenario2Data: ScenarioData = {
             question: 'The antenna is now at maintenance position. Why do we use 5° elevation instead of 0°?',
             options: [
               'Low enough for crew access, high enough to clear obstructions',
-              'Low enough for crew access, but the mount cannot reach 0° elevation',
+              'Low enough for crew access, and pointing low shields the crew from RF',
               'High enough to keep satellite lock, low enough for feed access',
               'Low enough for crew access, and the FCC requires 5° for maintenance',
             ],

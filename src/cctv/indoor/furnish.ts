@@ -44,6 +44,8 @@ interface Thing {
 
 /** rooms.json, which pack-indoor.mjs in the art folder writes beside the models */
 export interface RoomsFile {
+  /** bounce.bin is there: the light that these rooms throw back */
+  hasBounce?: boolean;
   rack: { x: number; z: number; floor: number };
   neighbors: { x: number; units: [id: string, u: number, color?: string][] }[];
   units: [id: string, u: number, tag?: string][];
@@ -70,6 +72,8 @@ export interface RoomsFile {
 
 export interface Furnished {
   object: Group;
+  /** The light that the rooms throw back, where it is measured */
+  bounce?: Uint16Array | null;
   /** Equipment with lamps, screens or switches */
   live: RoomUnit[];
   clock: WallClock;
@@ -248,7 +252,8 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     if (o.userData.isOverlay) overlays.push(o);
   });
 
-  if (!isRouted) return { object, live, clock, materials, overlays };
+  const bounce = await files.bounce();
+  if (!isRouted) return { object, bounce, live, clock, materials, overlays };
   const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
   const [layout, choices] = await Promise.all([site.layout(), site.choices()]);
   await pace.rest();
@@ -258,7 +263,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   object.add(cables.meshes.group);
   await pace.rest();
 
-  return { object, live, clock, materials, overlays, cables };
+  return { object, bounce, live, clock, materials, overlays, cables };
 }
 
 /** Units in the neighboring cabinets are seen only through a closed perforated door, so a box with pictures will do */

@@ -13,6 +13,7 @@ import {
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { type LookUniforms, lookGlsl, lookUniforms } from './bounce-light';
 import { loadPicture } from './prepare';
 import { OPS_ROOM } from './room-plan';
 import { GLASS } from './window-view';
@@ -85,7 +86,7 @@ export interface RoomUniforms {
   lamps: IUniform<number>;
 }
 /** What the walls and furniture with light pictures need on top */
-export interface BakedUniforms extends RoomUniforms {
+export interface BakedUniforms extends RoomUniforms, LookUniforms {
   /** 0 by day, 1 by night: which of the two light pictures counts, where a room has two */
   night: IUniform<number>;
   /** The view that hung outside the window for the light pictures: the mean of its picture times its strength */
@@ -100,6 +101,7 @@ export const roomUniforms = (): BakedUniforms => ({
   night: { value: 0 },
   bakedDay: { value: new Vector3(...VERMONT_VIEW) },
   bakedNight: { value: new Vector3(...VERMONT_VIEW) },
+  ...lookUniforms(),
 });
 
 /** The light of a room in pictures, square-root coded; `white` is the value of 1 */
@@ -145,6 +147,14 @@ float bakedPatch(vec3 p) {
 }
 `;
 
+/** three's reflections, seen from where the surface is and not from the middle of the room */
+const MIRRORED = ShaderChunk.envmap_physical_pars_fragment.replaceAll('envMapRotation * reflectVec', 'envMapRotation * mirrored(reflectVec)');
+
+/** Shade where things meet takes from the light of the room, not from that of a lamp. A light picture has part of it already. */
+const contact = (strength: string): string => `float shade = mix(1., contactShade(), ${strength});
+reflectedLight.indirectDiffuse *= shade;
+reflectedLight.indirectSpecular *= mix(shade, 1., .3 * (1. - material.roughness));`;
+
 type Patch = (shader: WebGLProgramParametersWithUniforms) => void;
 
 /** Adds the light from the window, and wear, to a material. Objects in the rooms are drawn where they stand in the world. */
@@ -154,7 +164,9 @@ function patched(material: MeshStandardMaterial, uniforms: RoomUniforms, isWorn:
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying vec3 vFacing;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.)).xyz; vFacing = mat3(modelMatrix) * normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${windowGlsl()}`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\n${NOISE}${windowGlsl()}${lookGlsl()}`)
+      .replace('#include <envmap_physical_pars_fragment>', MIRRORED);
     if (isWorn) {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
@@ -179,7 +191,15 @@ export function roomMaterial(material: MeshStandardMaterial, uniforms: RoomUnifo
     (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <lights_fragment_end>',
-        '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += daylight * windowShare(vPlace, normalize(vFacing) * (gl_FrontFacing ? 1. : -1.)) * material.diffuseContribution;'
+        `vec3 outward = normalize(vFacing) * (gl_FrontFacing ? 1. : -1.);
+if (bounce > 0.) {
+  irradiance = vec3(0.);
+  iblIrradiance = bounceLight(vPlace + outward * .22, transformNormalByInverseViewMatrix(geometryNormal, viewMatrix));
+  radiance *= bounceShare(vPlace + outward * .22);
+}
+#include <lights_fragment_end>
+reflectedLight.indirectDiffuse += daylight * windowShare(vPlace, outward) * material.diffuseContribution;
+${contact('1.')}`
       );
     },
     'live'
@@ -225,7 +245,8 @@ baked = baked * (1. - part) * lamps + daylight * share * part / max(day, 1e-4);
 // Light that has been round the room too often for the picture to have it: the shade under a desk is dim, not black
 baked += vec3(${FILL}) * lamps / (1. + dot(baked, vec3(3.5)));
 reflectedLight.indirectDiffuse = baked * material.diffuseContribution;
-reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));`
+reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));
+${contact('.5')}`
       );
     },
     `baked ${isWorn} ${!!night} ${hasSunPatch}`

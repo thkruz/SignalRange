@@ -52,6 +52,15 @@ export class RoomFiles {
     return { day: await load(`${id}-light`), white: white[id], night, hasSunPatch: !baked };
   }
 
+  /** The light that the rooms throw back, measured by IndoorScene.measureLight; null when nobody has yet */
+  async bounce(): Promise<Uint16Array | null> {
+    if (!this.plan.hasBounce) return null;
+    const response = await fetch(`${this.base}bounce.bin`);
+    if (!response.ok) throw new Error(`the measured light is missing: ${this.base}bounce.bin (${response.status})`);
+
+    return new Uint16Array(await response.arrayBuffer());
+  }
+
   async print(id: string, uniforms: RoomUniforms): Promise<ReturnType<typeof printMaterial> | null> {
     return this.plan.prints.includes(id) ? printMaterial(await loadPicture(this.url(`prints/${id}.webp`)), uniforms) : null;
   }

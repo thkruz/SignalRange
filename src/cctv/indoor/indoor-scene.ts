@@ -11,6 +11,7 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   NeutralToneMapping,
   PerspectiveCamera,
   PMREMGenerator,
@@ -30,6 +31,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { useBounce } from './bounce-light';
 import { stationClock } from './draw';
 import { type Furnished, furnish } from './furnish';
 import { type BakedUniforms, type RoomUniforms, roomUniforms } from './materials';
@@ -49,6 +51,12 @@ const REACH_OF_SUN = 9;
 /** Light from all around where no lamp shines, for the things that have no light in a picture */
 const SKY = 2.6;
 
+/** Strength of the lamps over an even fill, and where the light that the room throws back is measured. The latter agree with a path traced picture. */
+const LAMPS = {
+  filled: { ceiling: 11, rack: 6.6, ops: 6, rear: 3 },
+  measured: { ceiling: 7.7, rack: 3.2, ops: 11, rear: 2.2 },
+} as const;
+
 /** Daylight, as brightness of the view, at which the light picture of the night and that of the day count alone */
 const NIGHT_BELOW = 0.02;
 const DAY_ABOVE = 0.5;
@@ -56,8 +64,8 @@ const DAY_ABOVE = 0.5;
 const brightness = ([r, g, b]: readonly number[]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** Both rooms of the shelter, from inside. The yard behind the window is drawn by somebody else and handed in. */
-/** The soft work light behind each rack in use: meters, and nits */
-const REAR_PANEL = { width: 0.5, height: 1.8, y: 1.05, z: -1.3, intensity: 3 } as const;
+/** The soft work light behind each rack in use, meters */
+const REAR_PANEL = { width: 0.5, height: 1.8, y: 1.05, z: -1.3 } as const;
 
 export class IndoorScene {
   readonly walk = new Walk();
@@ -90,7 +98,14 @@ export class IndoorScene {
     this.addWalls_();
     this.pmrem_ = new PMREMGenerator(renderer_);
     this.composer_ = new EffectComposer(renderer_, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
-    this.composer_.addPass(new RenderPass(this.scene_, this.camera));
+    const hasBounce = !!furnished_.bounce;
+    if (furnished_.bounce) {
+      useBounce(uniforms_, furnished_.bounce);
+      this.sky_.visible = false;
+      this.scene_.environmentIntensity = 1;
+    }
+    const drawRooms = new RenderPass(this.scene_, this.camera);
+    if (!hasBounce) this.composer_.addPass(drawRooms);
     this.contact_ = new GTAOPass(this.scene_, this.camera, 1, 1);
     this.contact_.updateGtaoMaterial({ radius: 0.09, distanceExponent: 1.4, thickness: 0.5, scale: 1.1, samples: 16 });
     this.contact_.blendIntensity = 0.9;
@@ -102,6 +117,13 @@ export class IndoorScene {
       for (const o of shown) o.visible = true;
     };
     this.composer_.addPass(this.contact_);
+    if (hasBounce) {
+      // Measured before the picture, whose materials take it from the light of the room only
+      this.contact_.output = GTAOPass.OUTPUT.Off;
+      this.contact_.updateGtaoMaterial({ radius: 0.28, distanceExponent: 1.6, thickness: 0.6, scale: 1.15, samples: 16 });
+      uniforms_.contactMap.value = this.contact_.pdRenderTarget.texture;
+      this.composer_.addPass(drawRooms);
+    }
     this.composer_.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.05, 0.3, 1.6));
     this.composer_.addPass(new OutputPass());
     this.walk.apply(this.camera);
@@ -130,6 +152,10 @@ export class IndoorScene {
     return new IndoorScene(renderer, furnished, { ...roomUniforms(), ...uniforms });
   }
 
+  private get power_(): Record<keyof typeof LAMPS.filled, number> {
+    return this.furnished_.bounce ? LAMPS.measured : LAMPS.filled;
+  }
+
   get scene(): Scene {
     return this.scene_;
   }
@@ -140,9 +166,10 @@ export class IndoorScene {
   }
 
   private addLamps_(): void {
+    const power = this.power_;
     const lamp = (
       color: string,
-      power: number,
+      full: number,
       distance: number,
       angle: number,
       from: readonly [number, number, number],
@@ -150,30 +177,30 @@ export class IndoorScene {
       radius: number,
       intensity: number
     ): void => {
-      const light = new SpotLight(color, power, distance, angle, 1, 1.6);
+      const light = new SpotLight(color, full, distance, angle, 1, 1.6);
       light.position.set(...from);
       light.target.position.set(from[0], ...to);
       light.castShadow = intensity > 0;
       light.shadow.mapSize.setScalar(2048);
       Object.assign(light.shadow, { radius, bias: -0.0006, normalBias: 0.004, intensity, autoUpdate: false, needsUpdate: true });
       Object.assign(light.shadow.camera, { near: 0.1, far: 6 });
-      this.spots_.push({ light, full: power });
+      this.spots_.push({ light, full });
       this.scene_.add(light, light.target);
     };
-    for (const x of SITE.rooms.ceilingX) lamp('#fff4e8', 11, 7, 1.25, [x, 2.68, 0.7], [0, -0.35], 6, 0.75);
+    for (const x of SITE.rooms.ceilingX) lamp('#fff4e8', power.ceiling, 7, 1.25, [x, 2.68, 0.7], [0, -0.35], 6, 0.75);
     // Work lamps before the two racks in use, set back and low enough to reach between the posts. Without shadows,
     // which would cost more than they show. Their reach ends inside the rack, so that they do not light the units from behind the front panels
-    for (const x of SITE.rooms.rackLightX) lamp('#fff4e8', 6.6, 2.2, 0.9, [x, 1.75, 1.64], [0.65, 0.2], 0, 0);
+    for (const x of SITE.rooms.rackLightX) lamp('#fff4e8', power.rack, 2.2, 0.9, [x, 1.75, 1.64], [0.65, 0.2], 0, 0);
     // Behind them, a tall soft panel each: every rear connector gets the same light, and no unit gets a hot spot
     RectAreaLightUniformsLib.init();
     for (const x of SITE.rooms.rackLightX) {
-      const panel = new RectAreaLight('#fff4e8', REAR_PANEL.intensity, REAR_PANEL.width, REAR_PANEL.height);
+      const panel = new RectAreaLight('#fff4e8', power.rear, REAR_PANEL.width, REAR_PANEL.height);
       panel.position.set(x, REAR_PANEL.y, REAR_PANEL.z);
       panel.rotation.y = Math.PI; // a rect light shines down its own -z, here toward the backs of the units
       this.panels_.push(panel);
       this.scene_.add(panel);
     }
-    for (const [i, [x, z]] of SITE.rooms.opsLamps.entries()) lamp('#ffe2bd', 6, 6, 1.2, [x, 2.68, z], [0, i ? -1 : -1.2], 7, 0.7);
+    for (const [i, [x, z]] of SITE.rooms.opsLamps.entries()) lamp('#ffe2bd', power.ops, 6, 1.2, [x, 2.68, z], [0, i ? -1 : -1.2], 7, 0.7);
 
     const { shadow, target } = this.sun_;
     this.sun_.castShadow = true;
@@ -216,7 +243,7 @@ export class IndoorScene {
     this.uniforms_.lamps.value = light.lamps;
     this.uniforms_.night.value = 1 - MathUtils.smoothstep(brightness(light.daylight), NIGHT_BELOW, DAY_ABOVE);
     for (const { light: spot, full } of this.spots_) spot.intensity = full * light.lamps;
-    for (const panel of this.panels_) panel.intensity = REAR_PANEL.intensity * light.lamps;
+    for (const panel of this.panels_) panel.intensity = this.power_.rear * light.lamps;
     this.sky_.intensity = SKY * light.lamps;
     this.furnished_.materials.Daylight.emissive.setRGB(...light.daylight);
     this.pane.mesh.material.uniforms.rain.value = rain;
@@ -298,6 +325,7 @@ export class IndoorScene {
     const now = brightness(this.light_.daylight) + 0.1;
     if (this.sinceCapture_ >= REFLECTIONS_EVERY_S && !(Math.abs(now / this.capturedAt_ - 1) < NEW_LIGHT)) this.takeReflections_();
     this.scene_.environment = this.environments_?.[this.camera.position.x < ROOM_DOOR.x ? 'operations' : 'equipment'].texture ?? null;
+    this.aimLook_();
     this.renderer_.shadowMap.needsUpdate = this.isShadowOld_;
     this.isShadowOld_ = false;
     this.composer_.render(dt);
@@ -305,7 +333,46 @@ export class IndoorScene {
     Object.assign(this.renderer_, { toneMapping, toneMappingExposure });
   }
 
+  private aimLook_(): void {
+    if (!this.furnished_.bounce) return;
+    const isInOps = this.camera.position.x < ROOM_DOOR.x;
+    const room = isInOps ? OPS_ROOM : EQUIPMENT_ROOM;
+    const u = this.uniforms_;
+    u.contact.value = Number(this.contact_.enabled);
+    u.contactSize.value.set(this.composer_.readBuffer.width, this.composer_.readBuffer.height);
+    u.mirror.value = 1;
+    u.mirrorAt.value.set(...SITE.rooms.reflections[isInOps ? 'operations' : 'equipment']);
+    u.mirrorMin.value.set(room.west, 0, room.north);
+    u.mirrorMax.value.set(room.east, room.height, room.south);
+  }
+
+  /**
+   * Measures the light that the rooms throw back, for the file that the game reads (`bounce.bin`). One kind of light at a
+   * time, so that no cloud asks for another file. Only for making the file: the rooms are not fit to show afterwards.
+   */
+  async measureLight(pace: Pace): Promise<Uint16Array> {
+    const { bakeBounce } = await import('./bounce-bake');
+    const glowing = new Set<MeshStandardMaterial>();
+    this.scene_.traverse((o) => {
+      const m = (o as Mesh).material;
+      if (m instanceof MeshStandardMaterial && m.name !== 'Daylight') glowing.add(m);
+    });
+    this.scene_.background = null;
+    this.scene_.environmentIntensity = 0;
+    this.pane.mesh.visible = this.sky_.visible = false;
+    this.uniforms_.contact.value = this.uniforms_.mirror.value = 0;
+
+    return bakeBounce(this.renderer_, this.scene_, this.uniforms_, pace, (part) => {
+      const isLamps = part === 'lamps';
+      // The lamps in the ceiling light the things themselves, so only what they throw back counts
+      for (const m of glowing) if (!isLamps || m.name === 'Lamp') m.emissiveIntensity = 0;
+      this.setLight({ daylight: isLamps ? [0, 0, 0] : [1, 1, 1], beam: [0, 0, 0], lamps: Number(isLamps) }, this.sun_.position, 0);
+    });
+  }
+
   private takeReflections_(): void {
+    const { contact, mirror } = this.uniforms_;
+    contact.value = mirror.value = 0;
     const { isFlat } = this.pane.mesh.material.uniforms;
     isFlat.value = 1;
     this.renderer_.shadowMap.needsUpdate = true;
@@ -335,6 +402,8 @@ export class IndoorScene {
     this.environments_?.equipment.dispose();
     this.environments_?.operations.dispose();
     this.pmrem_.dispose();
+    this.uniforms_.bounceLamps.value?.dispose();
+    this.uniforms_.bounceDay.value?.dispose();
     for (const pass of this.composer_.passes) pass.dispose();
     this.composer_.dispose();
   }

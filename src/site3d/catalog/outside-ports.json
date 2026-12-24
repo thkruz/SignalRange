@@ -1,0 +1,54 @@
+{
+  "GW-01": {
+    "hub": {
+      "Transmit IF in": {"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"in","ohms":50},
+      "Transmit IF out": {"connector":"n","gender":"socket","signals":["if-l-band","ref-10mhz"],"direction":"out","ohms":50},
+      "LNB IF in": {"connector":"n","gender":"socket","signals":["if-l-band","ref-10mhz"],"direction":"in","ohms":50},
+      "Receive IF out": {"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"out","ohms":50},
+      "Beacon IF out": {"connector":"f","gender":"socket","signals":["if-l-band"],"direction":"out","ohms":75},
+      "10 MHz input": {"connector":"bnc","gender":"socket","signals":["ref-10mhz"],"direction":"in","ohms":50},
+      "Ethernet": {"connector":"rj45","gender":"socket","signals":["ethernet"]},
+      "Mains input": {"connector":"iec-c14","gender":"plug","signals":["mains-230"],"direction":"in"},
+      "24 V out 1": {"cable":"dc"},
+      "24 V out 2": {"cable":"dc"},
+      "Heater supply": {"cable":"power"},
+      "Control 1": {"cable":"control"},
+      "Control 2": {"cable":"control"},
+      "Ground stud": {"connector":"ground-stud","gender":"none","signals":["ground"]}
+    },
+    "ku-buc": {
+      "IF input": {"connector":"n","gender":"socket","signals":["if-l-band","ref-10mhz"],"direction":"in","ohms":50},
+      "RF output": {"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"out"},
+      "Supply": {"cable":"dc"},
+      "Monitor and control": {"cable":"control"},
+      "Ground stud": {"connector":"ground-stud","gender":"none","signals":["ground"]}
+    },
+    "ku-sspa": {
+      "RF input": {"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"in"},
+      "RF output": {"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"out"},
+      "Supply": {"cable":"dc"},
+      "Monitor and control": {"cable":"control"},
+      "Ground stud": {"connector":"ground-stud","gender":"none","signals":["ground"]}
+    },
+    "ku-omt": {
+      "Transmit port": {"connector":"wr75","gender":"none","signals":["rf-ku-band"]},
+      "Common port": {"connector":"wr75","gender":"none","signals":["rf-ku-band"]},
+      "Receive port": {"connector":"wr75","gender":"none","signals":["rf-ku-band"]}
+    },
+    "ku-reject": {
+      "Antenna side": {"connector":"wr75","gender":"none","signals":["rf-ku-band"]},
+      "LNB side": {"connector":"wr75","gender":"none","signals":["rf-ku-band"]}
+    },
+    "ku-feed": {
+      "Waveguide input": {"connector":"wr75","gender":"none","signals":["rf-ku-band"]},
+      "Heater": {"cable":"power"}
+    },
+    "ku-lnb": {
+      "Waveguide input": {"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"in"},
+      "IF output": {"connector":"n","gender":"socket","signals":["if-l-band","ref-10mhz"],"direction":"out","ohms":50}
+    },
+    "earth": {
+      "Ground bar": {"connector":"bus-bar","gender":"none","signals":["ground"],"capacity":99}
+    }
+  }
+}

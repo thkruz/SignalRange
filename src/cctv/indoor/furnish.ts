@@ -23,9 +23,10 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isMesh, loadModel } from '../scene/load-model';
 import { joinMeshes } from './join-meshes';
-import { bakedMaterial, createMaterials, type Materials, printMaterial, type RoomUniforms, roomMaterial } from './materials';
-import { loadPicture, type Pace, prepare } from './prepare';
-import { ROOM_DOOR, useRoomsOf } from './room-plan';
+import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, roomMaterial } from './materials';
+import { type Pace, prepare } from './prepare';
+import { RoomFiles } from './room-files';
+import { ROOM_DOOR, SITE } from './room-plan';
 import { RoomUnit } from './room-unit';
 import type { UnitState } from './unit-behavior';
 import { addUnitLetter } from './unit-letter';
@@ -59,6 +60,10 @@ export interface RoomsFile {
   surfaces: string[];
   textures: string[];
   white: Record<string, number>;
+  /** The view outside the window in the light pictures, by day and by night. Without it, the light is one summer's day with a sun patch, as at Vermont. */
+  baked?: { day: { view: Vector }; night: { view: Vector; white: Record<string, number> } };
+  /** Files in `own` (`models/room`) are in this station's folder, all others in the folder `from` beside it */
+  shared?: { from: string; own: string[] };
 }
 
 export interface Furnished {
@@ -79,7 +84,7 @@ const CABLE_MODELS = ['ops-cables', 'rack-cables'];
 const U = 0.04445;
 const RACK_WIDTH = 0.4826;
 /** These shine or are clear, so there is no light to look up for them */
-const UNBAKED = new Set(['Lamp', 'Daylight', 'Glass', 'WarmLamp', 'SoftLamp', 'Window']);
+export const UNBAKED = new Set(['Lamp', 'Daylight', 'Glass', 'WarmLamp', 'SoftLamp', 'Window']);
 
 const once = <T>(make: (id: string) => Promise<T>): ((id: string) => Promise<T>) => {
   const made = new Map<string, Promise<T>>();
@@ -97,28 +102,24 @@ const turn = (o: Object3D, [x, y, z]: Vector): void => {
 };
 
 /** Loads both rooms and puts everything where the plan says */
-export async function furnish(renderer: WebGLRenderer, base: string, uniforms: RoomUniforms, pace: Pace): Promise<Furnished> {
-  const site = useRoomsOf(base);
-  const response = await fetch(`${base}rooms.json`);
-  // A server that falls back to its front page answers a missing file with 200 and HTML
-  if (!response.ok || !/json/u.test(response.headers.get('content-type') ?? '')) {
-    throw new Error(`the rooms of ${site.station} (${site.name}) are missing: ${base}rooms.json (${response.status})`);
-  }
-  const plan = (await response.json()) as RoomsFile;
+export async function furnish(renderer: WebGLRenderer, base: string, uniforms: BakedUniforms, pace: Pace): Promise<Furnished> {
+  const files = await RoomFiles.open(base);
+  const site = SITE;
+  const { plan } = files;
+  files.useBake(uniforms);
   const { rack2 } = plan;
   // Vermont's layout with the routes is of the room with the amplifier rack; a station without fixed cables is always routed
   const isRouted = site.hasModeledCables ? !!rack2 && areCablesRouted(document.cookie) : true;
   const models = isRouted ? plan.models.filter((id) => !CABLE_MODELS.includes(id)) : plan.models;
-  const materials = await createMaterials(base, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
+  const materials = await createMaterials(files.url, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
 
-  const model = once((id) => loadModel(`${base}models/${id}.glb`));
+  const model = once((id) => loadModel(files.url(`models/${id}.glb`)));
   const wardrobe = once(async (id): Promise<Materials> => {
     const own = { ...materials };
-    if (plan.surfaces.includes(`${id}-light`)) {
-      const light = Object.assign(await loadPicture(`${base}surfaces/${id}-light.webp`), { channel: 1, anisotropy: 4 });
-      for (const [name, m] of Object.entries(materials)) if (!UNBAKED.has(name)) own[name] = bakedMaterial(m, uniforms, light, plan.white[id], m.metalness > 0 || !m.map);
-    }
-    if (plan.prints.includes(id)) own.Print = printMaterial(await loadPicture(`${base}prints/${id}.webp`), uniforms);
+    const light = await files.light(id);
+    if (light) for (const [name, m] of Object.entries(materials)) if (!UNBAKED.has(name)) own[name] = bakedMaterial(m, uniforms, light, m.metalness > 0 || !m.map);
+    const print = await files.print(id, uniforms);
+    if (print) own.Print = print;
 
     return own;
   });
@@ -128,7 +129,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     return new RoomUnit(id, m.clone(true), own);
   };
   const prop = once(async (id) => {
-    const p = await loadModel(`${base}props/${id}.glb`);
+    const p = await loadModel(files.url(`props/${id}.glb`));
     p.traverse((o) => {
       if (!isMesh(o)) return;
       o.castShadow = o.receiveShadow = true;

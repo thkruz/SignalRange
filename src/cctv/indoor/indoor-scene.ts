@@ -8,6 +8,7 @@ import {
   HalfFloatType,
   HemisphereLight,
   type Material,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   NeutralToneMapping,
@@ -31,7 +32,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { stationClock } from './draw';
 import { type Furnished, furnish } from './furnish';
-import { type RoomUniforms, roomUniforms } from './materials';
+import { type BakedUniforms, type RoomUniforms, roomUniforms } from './materials';
 import { type Pace, prepare } from './prepare';
 import type { RoomLight } from './room-light';
 import { EQUIPMENT_ROOM, OPS_ROOM, ROOM_DOOR, SITE } from './room-plan';
@@ -47,6 +48,10 @@ const REACH_OF_SUN = 9;
 
 /** Light from all around where no lamp shines, for the things that have no light in a picture */
 const SKY = 2.6;
+
+/** Daylight, as brightness of the view, at which the light picture of the night and that of the day count alone */
+const NIGHT_BELOW = 0.02;
+const DAY_ABOVE = 0.5;
 
 const brightness = ([r, g, b]: readonly number[]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
@@ -76,7 +81,7 @@ export class IndoorScene {
   private constructor(
     private readonly renderer_: WebGLRenderer,
     private readonly furnished_: Furnished,
-    private readonly uniforms_: RoomUniforms
+    private readonly uniforms_: BakedUniforms
   ) {
     this.scene_.background = new Color('#1b1d20');
     this.scene_.environmentIntensity = 1.6;
@@ -122,7 +127,7 @@ export class IndoorScene {
 
   /** For the level editor, which furnishes the rooms itself from a layout and moves what is in them */
   static around(renderer: WebGLRenderer, furnished: Furnished, uniforms: RoomUniforms): IndoorScene {
-    return new IndoorScene(renderer, furnished, uniforms);
+    return new IndoorScene(renderer, furnished, { ...roomUniforms(), ...uniforms });
   }
 
   get scene(): Scene {
@@ -209,6 +214,7 @@ export class IndoorScene {
     this.light_ = light;
     this.uniforms_.daylight.value.set(...light.daylight);
     this.uniforms_.lamps.value = light.lamps;
+    this.uniforms_.night.value = 1 - MathUtils.smoothstep(brightness(light.daylight), NIGHT_BELOW, DAY_ABOVE);
     for (const { light: spot, full } of this.spots_) spot.intensity = full * light.lamps;
     for (const panel of this.panels_) panel.intensity = REAR_PANEL.intensity * light.lamps;
     this.sky_.intensity = SKY * light.lamps;

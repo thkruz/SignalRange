@@ -72,7 +72,8 @@ const OVERRIDES: Record<string, string> = {
 
 /** TARGETS key for a hotspot, region, probe or cable of the overlay */
 export const targetKey = (id: string, plantId: string | undefined): string | null => {
-  const key = OVERRIDES[id] ?? plantId;
+  // The things of the field kit are no parts of the plant: they go by their own name
+  const key = OVERRIDES[id] ?? plantId ?? id;
 
   return key && key in TARGETS ? key : null;
 };

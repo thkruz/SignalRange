@@ -3,6 +3,7 @@ import { connectionPieces, kitConnections } from '@app/campaigns/frontline/site3
 import { KIT_THINGS, kitSpots } from '@app/campaigns/frontline/site3d/kit-things';
 import { markCorners } from '@app/campaigns/frontline/site3d/overlay';
 import { claimFor, claimOf } from '@app/campaigns/frontline/site3d/pick-rules';
+import { targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
 import { neededThing, placeOf, thingOf } from '@app/campaigns/frontline/step-places';
 import type { ObjectiveState } from '@app/objectives/objective-types';
 import * as THREE from 'three';
@@ -14,6 +15,12 @@ describe('things of the field kit in the scene', () => {
     expect(kitSpots('camp', 'inside', false).map((s) => s.label)).not.toContain('Documents');
     expect(kitSpots('post', 'inside', true).map((s) => s.label)).toEqual(['Radio', 'Documents', 'Spares crate']);
     expect(kitSpots('camp', 'outside', true)).toEqual([]);
+  });
+
+  it('every one of them has a place in the 3D view', () => {
+    for (const { id, partIds } of [...kitSpots('camp', 'inside', true), ...kitSpots('post', 'inside', true)]) {
+      expect(targetKey(id, partIds[0])).toBe(id);
+    }
   });
 
   it('takes only what lies in the box of the thing out of the larger model', () => {

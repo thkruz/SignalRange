@@ -1,3 +1,4 @@
+import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import type { CctvSite } from './cctv-sites';
 
 /** Steps a slow computer takes down: contact shading off, then a smaller and slower picture */
@@ -11,8 +12,10 @@ const MAX_PICTURE = { width: 1920, height: 1080 };
 
 /** Watches how fast a computer draws, and asks less of it when it is slow */
 export class PictureQuality {
-  private step_ = 0;
   private slowness_ = 0;
+
+  /** A processor that draws begins at the last step */
+  constructor(private step_ = acceptsSlowGraphics() ? STEPS.length - 1 : 0) {}
 
   get isBest(): boolean {
     return this.step_ === 0;

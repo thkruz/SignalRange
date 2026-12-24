@@ -4,6 +4,7 @@
  * something changed, and looks at what can be clicked once the camera is still.
  */
 
+import { tellPictureLost } from '@app/graphics/lost-picture';
 import { type Pose, turned, viewProjection, walk } from './camera';
 import type { Area } from './pick-areas';
 import type { OutlinePoints, Sight } from './placement';
@@ -105,6 +106,8 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   private retire_: ReturnType<typeof setTimeout> | undefined;
   private attempt_ = 0;
   private hasError_ = false;
+  /** Bring a lost picture back; for a view that cannot, the notice about it leaves this out */
+  restoreLost: (() => void) | null = null;
   private readonly observer_: ResizeObserver | null = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.resized_());
 
   constructor(private readonly sites_: StageSites<Site, State, Scene>) {}
@@ -188,6 +191,8 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     this.status_ = 'failed';
     this.hasError_ = true;
     this.tell_();
+    const restore = this.restoreLost;
+    tellPictureLost({ goOn: 'Go on without 3D', restore: restore ? { label: 'Show it again', run: restore } : undefined });
   }
 
   private tell_(): void {

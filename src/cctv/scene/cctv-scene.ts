@@ -151,9 +151,9 @@ export class CctvScene {
     this.composer_.addPass(this.look_);
   }
 
-  /** Rejects when the browser has no hardware 3D: a processor drawing this scene would stall the simulation */
-  static async create(canvas: HTMLCanvasElement, site: CctvSite): Promise<CctvScene> {
-    const view = new CctvScene(new WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: true }), site);
+  /** Rejects without hardware 3D, which stalls the simulation, unless the player has chosen to go on slowly */
+  static async create(canvas: HTMLCanvasElement, site: CctvSite, isSlowAccepted = false): Promise<CctvScene> {
+    const view = new CctvScene(new WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: !isSlowAccepted }), site);
     try {
       await view.load_(site);
     } catch (error) {

@@ -14,7 +14,17 @@ const site = cctvSiteFor('VT-01', 0, ANTENNA_CONFIGS.C_BAND_9M_VORTEK)!;
 const reading = { azimuth: 153, elevation: 35, polarization: 0, isPowered: true, clockMs: 0, runMs: 0, events: [], windMps: 0, iceDb: 0 };
 
 describe('StationRoom', () => {
-  const picture = { setContactShading: vi.fn(), enter: vi.fn(), setRooms: vi.fn(), setConditions: vi.fn(), setPose: vi.fn(), draw: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
+  const picture = {
+    setContactShading: vi.fn(),
+    getReady: async () => undefined,
+    enter: vi.fn(),
+    setRooms: vi.fn(),
+    setConditions: vi.fn(),
+    setPose: vi.fn(),
+    draw: vi.fn(),
+    resize: vi.fn(),
+    dispose: vi.fn(),
+  };
   let room: StationRoom;
   let computer: HTMLElement;
   const press = (key: string): boolean => document.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));

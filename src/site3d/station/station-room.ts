@@ -13,6 +13,8 @@ import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { prefersReducedMotion } from '@app/game-menu/display-preferences';
+import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
+import { tellPictureLost } from '@app/graphics/lost-picture';
 import { Logger } from '@app/logging/logger';
 import { type MissionItem, missionItemBridge } from '@app/pages/mission-control/tabs/field-kit';
 import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
@@ -414,9 +416,9 @@ export class StationRoom {
     const canvas = this.canvas_;
     let isLate = false;
     const loading = (async () => {
-      needHardware3d();
+      if (!acceptsSlowGraphics()) needHardware3d();
       const { CctvScene: Scene } = await import('@app/cctv/scene/cctv-scene');
-      const scene = await Scene.create(canvas, this.site_);
+      const scene = await Scene.create(canvas, this.site_, acceptsSlowGraphics());
       if (isLate || this.isDisposed_ || canvas !== this.canvas_) {
         scene.dispose();
         return;
@@ -475,6 +477,7 @@ export class StationRoom {
       Logger.warn('The operations room lost its picture; the player is back at the computer.');
       this.unload_();
       this.move_('lost');
+      tellPictureLost({ goOn: 'Go on at the computer', restore: { label: 'Show the room again', run: () => void this.standUp() } });
     });
   }
 

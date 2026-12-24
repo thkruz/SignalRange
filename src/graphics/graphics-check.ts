@@ -1,0 +1,34 @@
+/** What draws the 3D rooms in this browser: a graphics device, the processor (slow), or nothing */
+export type Graphics = 'hardware' | 'software' | 'none';
+
+/** `sr-graphics=software`: the player goes on without a graphics device. playwright.config.ts sets it for all specs. */
+export const GRAPHICS_COOKIE = 'sr-graphics';
+
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render|software/iu;
+
+/** Every probe takes one of the few 3D pictures a page may have, so give it back at once */
+function probe(attributes?: WebGLContextAttributes): { renderer: string } | null {
+  const gl = document.createElement('canvas').getContext('webgl2', attributes);
+  if (!gl) return null;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer = String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+
+  return { renderer };
+}
+
+export function checkGraphics(): Graphics {
+  const fast = probe({ failIfMajorPerformanceCaveat: true });
+  if (fast) return SOFTWARE.test(fast.renderer) ? 'software' : 'hardware';
+
+  return probe() ? 'software' : 'none';
+}
+
+export function acceptSlowGraphics(): void {
+  // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store is missing in Firefox
+  document.cookie = `${GRAPHICS_COOKIE}=software; path=/; max-age=31536000; SameSite=Lax`;
+}
+
+export function acceptsSlowGraphics(): boolean {
+  return document.cookie.split(/;\s*/u).includes(`${GRAPHICS_COOKIE}=software`);
+}

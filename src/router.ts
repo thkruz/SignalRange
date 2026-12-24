@@ -7,6 +7,9 @@ import { registerPerfHarness } from '@app/campaigns/perf/perf-constellation';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { acceptSlowGraphics, acceptsSlowGraphics, checkGraphics } from '@app/graphics/graphics-check';
+import { GraphicsPage, needs3d } from '@app/graphics/graphics-page';
+import { closePictureLost } from '@app/graphics/lost-picture';
 import { CampaignSelectionPage } from '@app/pages/campaign-selection';
 import { ExperimentPage } from '@app/pages/experiment-page';
 import { Footer } from '@app/pages/layout/footer/footer';
@@ -17,6 +20,7 @@ import { SandboxPage } from '@app/pages/sandbox-page';
 import { ScenarioSelectionPage } from '@app/pages/scenario-selection';
 import { cancelSelectionExit, leaveSelection } from '@app/pages/selection-browser';
 import { PluginManager } from '@app/plugins/plugin-manager';
+import { SandboxLoadoutService } from '@app/sandbox/sandbox-loadout';
 import { ensureTleSets } from '@app/simulation/satellite-registry';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { MenuMusic } from '@app/sound/menu-music';
@@ -89,6 +93,7 @@ export class Router {
   private heldPath_: string | null = null;
   /** Bumped on every route change so a stale async scenario launch can tell it was abandoned. */
   private routeGeneration_ = 0;
+  private graphicsPage_: GraphicsPage | null = null;
   private tleScreen_: MissionLoadingScreen | null = null;
 
   private constructor() {}
@@ -250,6 +255,9 @@ export class Router {
     this.routeGeneration_++;
     this.tleScreen_?.dispose();
     this.tleScreen_ = null;
+    this.graphicsPage_?.dispose();
+    this.graphicsPage_ = null;
+    closePictureLost();
     const path = globalThis.location.pathname;
     this.currentPath = path;
     const selection = path === '/' || /^\/campaigns\/[^/]+$/u.test(path);
@@ -364,6 +372,42 @@ export class Router {
     }
   }
 
+  /** A mission in 3D first needs a browser that can draw it */
+  private startScenario_(options: NavigationOptions): void {
+    const returnPath = /^\/campaigns\/[^/]+/u.exec(globalThis.location.pathname)?.[0] ?? '/';
+    const { data } = ScenarioManager.getInstance();
+    const graphics = needs3d(returnPath.split('/')[2], SandboxLoadoutService.isSandboxScenario(data)) ? checkGraphics() : 'hardware';
+    if (graphics !== 'hardware' && !(graphics === 'software' && acceptsSlowGraphics())) {
+      const again = (): void => {
+        this.graphicsPage_?.dispose();
+        this.graphicsPage_ = null;
+        this.startScenario_(options);
+      };
+      this.graphicsPage_ = new GraphicsPage({
+        graphics,
+        imageUrl: data.imageUrl,
+        onBack: () => this.navigate(returnPath),
+        onRetry: again,
+        onContinue: () => {
+          acceptSlowGraphics();
+          again();
+        },
+      });
+      return;
+    }
+    const constellations = ScenarioManager.getInstance().settings?.constellations;
+    if (constellations?.length) {
+      // TLE sets load asynchronously; the registry reads them synchronously, so
+      // they must be in place before the simulation starts
+      this.tleScreen_ = new MissionLoadingScreen(ScenarioManager.getInstance().data, () => this.navigate(returnPath));
+      this.tleScreen_.setStatus('Downloading satellite data…');
+      this.loadTleSets_(constellations, options, returnPath);
+    } else {
+      MissionControlPage.create(options);
+      MissionControlPage.getInstance().show();
+    }
+  }
+
   private hideAll(): void {
     // One page failing to tear down must not abort navigation: the URL has
     // already changed, and a throw here left players on a dead scenario
@@ -416,18 +460,7 @@ export class Router {
         Footer.getInstance().makeSmall(true);
         if (params?.scenarioId) {
           ScenarioManager.getInstance().scenario = params.scenarioId;
-          const constellations = ScenarioManager.getInstance().settings?.constellations;
-          if (constellations?.length) {
-            // TLE sets load asynchronously; the registry reads them synchronously, so
-            // they must be in place before the simulation starts
-            const returnPath = /^\/campaigns\/[^/]+/u.exec(globalThis.location.pathname)?.[0] ?? '/';
-            this.tleScreen_ = new MissionLoadingScreen(ScenarioManager.getInstance().data, () => this.navigate(returnPath));
-            this.tleScreen_.setStatus('Downloading satellite data…');
-            this.loadTleSets_(constellations, this.navigationOptions_, returnPath);
-          } else {
-            MissionControlPage.create(this.navigationOptions_);
-            MissionControlPage.getInstance().show();
-          }
+          this.startScenario_(this.navigationOptions_);
         }
         break;
       case 'experiment': {

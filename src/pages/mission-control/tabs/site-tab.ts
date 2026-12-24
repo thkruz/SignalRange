@@ -226,6 +226,10 @@ export class SiteTab extends BaseElement {
       this.renderStage_();
       this.syncDomWithState_();
     });
+    Site3dStage.getInstance().restoreLost = () => {
+      const plant = PhysicalPlantService.plantOrNull();
+      if (plant) Site3dStage.getInstance().load(modeOf(this.sceneView_()), siteStateOf(plant));
+    };
     this.syncDomWithState_();
   }
 
@@ -1005,6 +1009,7 @@ export class SiteTab extends BaseElement {
     PhysicalPlantService.setSiteTabShown(false);
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdateHandler_);
     this.stop3dStatus_?.();
+    Site3dStage.getInstance().restoreLost = null;
     this.leave3d_();
     this.powerPanel_ = null;
     this.servicePanel_ = null;

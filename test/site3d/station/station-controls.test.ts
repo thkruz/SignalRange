@@ -130,7 +130,17 @@ describe('one set of controls for every device', () => {
     { id: 'a', name: 'Power cord 1', from: 'Strip A', to: 'GPSDO A' },
     { id: 'b', name: 'Power cord 2', from: 'Strip B', to: 'GPSDO B' },
   ];
-  const picture = { setContactShading: vi.fn(), enter: vi.fn(), setRooms: vi.fn(), setConditions: vi.fn(), setPose: vi.fn(), draw: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
+  const picture = {
+    setContactShading: vi.fn(),
+    getReady: async () => undefined,
+    enter: vi.fn(),
+    setRooms: vi.fn(),
+    setConditions: vi.fn(),
+    setPose: vi.fn(),
+    draw: vi.fn(),
+    resize: vi.fn(),
+    dispose: vi.fn(),
+  };
   const showCable = vi.fn();
   let room: StationRoom;
   let input: RoomInput;

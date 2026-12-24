@@ -63,7 +63,8 @@ vi.mock('../src/pages/mission-control/mission-control-page', () => ({
 
 vi.mock('../src/pages/layout/header/header', () => ({ Header: { getInstance: vi.fn(() => ({ makeSmall: vi.fn() })) } }));
 vi.mock('../src/pages/layout/footer/footer', () => ({ Footer: { getInstance: vi.fn(() => ({ makeSmall: vi.fn() })) } }));
-vi.mock('../src/scenario-manager', () => ({ ScenarioManager: { getInstance: vi.fn(() => ({ scenario: null })) } }));
+vi.mock('../src/graphics/graphics-check', () => ({ checkGraphics: () => 'hardware', acceptsSlowGraphics: () => false }));
+vi.mock('../src/scenario-manager', () => ({ ScenarioManager: { getInstance: vi.fn(() => ({ scenario: null, data: {} })) } }));
 vi.mock('../src/simulation/simulation-manager', () => ({ SimulationManager: { destroy: vi.fn() } }));
 
 describe('Router while plugins load', () => {

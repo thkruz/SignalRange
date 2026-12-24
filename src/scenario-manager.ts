@@ -113,8 +113,12 @@ export interface SimulationSettings {
     startAfterObjectiveId?: string;
     /** Duration in seconds */
     duration: number;
-    /** dB degradation to link margin (sun-transit peak; informational for rain, whose loss is computed from rain rate) */
+    /** With startAfterObjectiveId: the event does not start before this many seconds of mission time (something the sky or a timetable sets) */
+    earliestStartTime?: number;
+    /** dB degradation to link margin (only told for rain and sun-transit, whose losses are computed) */
     linkMarginDegradation: number;
+    /** sun-transit: how near the middle of the Sun comes to the beam, degrees (default 0, straight through it) */
+    closestApproachDeg?: number;
     /** rain/storm: peak rain rate in mm/h. Default by severity: minor 4, moderate 12, severe 30 (storm one step heavier) */
     rainRateMmPerHour?: number;
     /** snow/ice/hail: what the feed heater melts against this storm, dB/min (default: it outmelts any buildup). See WeatherEventData */

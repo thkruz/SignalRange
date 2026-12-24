@@ -24,6 +24,8 @@ const vt01Antenna = {
   updateSkyNoiseDegradation: (dB: number) => {
     vt01Antenna.state.skyNoiseDegradation_dB = dB;
   },
+  // About VT-01's own rise: 20 dB at 0.35 deg, nothing outside the main beam
+  solarNoiseRiseDb: (separationDeg: number) => Math.max(0, 36 * (0.91 - separationDeg)),
   updateIceAccumulation: (dB: number) => {
     vt01Antenna.state.iceAccumulation_dB = dB;
   },
@@ -141,8 +143,8 @@ describe('nats S17: a checkpoint saved while stuck before the transit fix', () =
     expect(restored?.isCompleted).toBe(false);
     expect(restored?.conditionStates[0].isSatisfied).toBe(false);
 
-    // Stepping second by second: the transit starts 20 s after the restored
-    // anchor is seen and passes 2 dB about 60 s later
+    // Stepping second by second: the transit starts when the restored
+    // objective is seen and passes 2 dB in under two minutes
     let tickedAt = -1;
     for (let s = 1; s <= 300 && tickedAt < 0; s++) {
       advanceSimTime(1000, { emitUpdate: true });
@@ -167,7 +169,7 @@ describe('nats S17: a checkpoint saved while stuck before the transit fix', () =
     ObjectivesManager.getInstance().restoreState(stuckPreFixSave(), 1742);
 
     let peak = 0;
-    for (let s = 1; s <= 330; s++) {
+    for (let s = 1; s <= 420; s++) {
       advanceSimTime(1000, { emitUpdate: true });
       peak = Math.max(peak, vt01Antenna.state.skyNoiseDegradation_dB);
     }

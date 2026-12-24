@@ -15,6 +15,7 @@ import { SimulationManager } from '@app/simulation/simulation-manager';
 import type { WeatherSnapshot } from '@app/sync/manager-state-types';
 import { FeedIce } from '@klgs/rf-environment';
 import type { Milliseconds } from 'ootk';
+import { sunSeparationDeg } from './solar-noise';
 
 /** Configuration for ice accumulation based on weather severity */
 export interface IceAccumulationConfig {
@@ -174,7 +175,9 @@ export class WeatherManager {
       }
       const startS = this.anchors_.atS(event.startTime, event.startAfterObjectiveId);
       if (Number.isFinite(startS)) {
-        event.startTime = startS;
+        // A save from before the anchor existed has no clock either: its event must not wait
+        const earliestS = this.anchors_.wasPassed(event.startAfterObjectiveId ?? '') ? 0 : (event.earliestStartTime ?? 0);
+        event.startTime = Math.max(startS, earliestS);
         event.isAwaitingAnchor = false;
       }
     }
@@ -304,16 +307,14 @@ export class WeatherManager {
   /**
    * Apply sun-transit sky-noise degradation to affected ground stations.
    *
-   * The Sun crossing the antenna boresight raises the noise floor following a
-   * smooth rise-peak-fall profile: sin^2(pi * progress) scaled by the event's
-   * linkMarginDegradation (peak dB). Since Phase 19.2 the antenna turns that
-   * rise into solar antenna temperature (AntennaCore.systemNoise): the carrier
-   * keeps its power and the noise climbs, so C/N, the analyzer floor and the
-   * AGC all see it. Timing and peak stay authored (DEV-PROP-04): legacy GEO
-   * satellites have authored look angles, so the solar ephemeris cannot place
-   * the transit. Degradation is RX-only and clears automatically when the
-   * event ends - there is no operator mitigation, by design: the training
-   * point is to anticipate, ride through, and document.
+   * The Sun crosses the beam at its real speed and is nearest to boresight in
+   * the middle of the event. The rise comes from the measured solar flux and
+   * the antenna's own beam (solar-noise.ts, AntennaCore.solarNoiseRiseDb): the
+   * carrier keeps its power and the noise climbs, so C/N, the analyzer floor
+   * and the AGC all see it. The event gives the time and how near the Sun
+   * comes (DEV-PROP-04). RX-only, and it clears as the Sun leaves the beam -
+   * there is no operator mitigation, by design: the training point is to
+   * anticipate, ride through, and document.
    */
   private updateSunTransit_(elapsedSeconds: number): void {
     const sim = SimulationManager.getInstance();
@@ -321,14 +322,10 @@ export class WeatherManager {
     for (const gs of sim.groundStations) {
       const sunEvent = this.weatherEvents_.find((e) => e.groundStationId === gs.state.id && e.type === 'sun-transit' && e.isActive);
 
-      let degradation = 0;
-      if (sunEvent) {
-        const progress = (elapsedSeconds - sunEvent.startTime) / sunEvent.duration;
-        const profile = Math.sin(Math.PI * Math.min(1, Math.max(0, progress))) ** 2;
-        degradation = sunEvent.linkMarginDegradation * profile;
-      }
+      const separationDeg = sunEvent && sunSeparationDeg(elapsedSeconds - WeatherManager.peakSeconds(sunEvent), sunEvent.closestApproachDeg ?? 0);
 
       for (const antenna of gs.antennas) {
+        const degradation = separationDeg === undefined ? 0 : antenna.solarNoiseRiseDb(separationDeg);
         if (antenna.state.skyNoiseDegradation_dB !== degradation) {
           antenna.updateSkyNoiseDegradation(degradation);
         }

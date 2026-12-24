@@ -46,6 +46,8 @@ const createMockAntenna = (uuid: string, isHeaterEnabled = false, iceAccumulatio
     // Update the mock state when called
     mockAntennas.find((a) => a.state.uuid === uuid)!.state.iceAccumulation_dB = value;
   }),
+  // 12 dB with the Sun in the middle of the beam, 0 dB from 0.6 deg out
+  solarNoiseRiseDb: (separationDeg: number) => Math.max(0, 12 * (1 - separationDeg / 0.6)),
   updateSkyNoiseDegradation: vi.fn((value: number) => {
     // Update the mock state when called (sun-transit sky-noise path)
     mockAntennas.find((a) => a.state.uuid === uuid)!.state.skyNoiseDegradation_dB = value;
@@ -1458,7 +1460,7 @@ describe('WeatherManager objective-anchored events', () => {
     WeatherManager.destroy();
   });
 
-  // Scenario 17's transit: anchored to 'observe-onset', 20 s after it comes up
+  // A transit anchored to 'observe-onset', 20 s after it comes up
   const setupTransit = () => {
     mockScenarioSettings.weatherEvents = [
       {
@@ -1507,7 +1509,7 @@ describe('WeatherManager objective-anchored events', () => {
     tickAt(1_810_000);
     expect(antenna.state.skyNoiseDegradation_dB).toBe(0);
 
-    tickAt(1_820_000 + 150_000); // mid-window: sin^2 peak
+    tickAt(1_820_000 + 150_000); // mid-window: the Sun is nearest
     expect(antenna.state.skyNoiseDegradation_dB).toBeCloseTo(12, 6);
     expect(mockEventBusInstance.emit).toHaveBeenCalledWith(Events.WEATHER_EVENT_STARTED, expect.objectContaining({ id: 'tm1-sun-transit', startTime: 1820 }));
 
@@ -1532,6 +1534,33 @@ describe('WeatherManager objective-anchored events', () => {
     tickAt(500_000); // window 520..820
     tickAt(670_000);
     expect(antenna.state.skyNoiseDegradation_dB).toBeCloseTo(12, 6);
+  });
+
+  it.each([
+    ['waits for the earliest time', 100, 560],
+    ['starts at once after the earliest time', 900, 920],
+  ])('with an earliest start time, an anchored event %s', (_title, anchorS, startS) => {
+    const { antenna } = setupTransit();
+    mockScenarioSettings.weatherEvents[0].earliestStartTime = 560;
+    WeatherManager.destroy();
+    WeatherManager.getInstance();
+    mockObjectiveStates.set('observe-onset', { isActive: true, isCompleted: false });
+    tickAt(anchorS * 1000);
+    tickAt((startS + 10) * 1000);
+    expect(antenna.state.skyNoiseDegradation_dB).toBeCloseTo(12 * (1 - 140 / 240 / 0.6), 6);
+    tickAt((startS + 150) * 1000);
+    expect(antenna.state.skyNoiseDegradation_dB).toBeCloseTo(12, 6);
+  });
+
+  it('passes the Sun beside the beam at its closest approach', () => {
+    const { antenna } = setupTransit();
+    mockScenarioSettings.weatherEvents[0].closestApproachDeg = 0.3;
+    WeatherManager.destroy();
+    WeatherManager.getInstance();
+    mockObjectiveStates.set('observe-onset', { isActive: true, isCompleted: false });
+    tickAt(0);
+    tickAt(170_000);
+    expect(antenna.state.skyNoiseDegradation_dB).toBeCloseTo(6, 6);
   });
 
   it('leaves unanchored events on the mission-start schedule', () => {

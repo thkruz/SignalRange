@@ -20,6 +20,7 @@ import { SimulationManager } from '@app/simulation/simulation-manager';
 import { createSiteEnvironment } from '@app/simulation/site-environment';
 import { isWithoutPower } from '@app/site3d/faults/fault-state';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
+import { solarAntennaTemperatureK } from '@app/weather/solar-noise';
 import {
   Antenna,
   type AntennaNoiseInput,
@@ -35,6 +36,7 @@ import {
   mainLobeEdgeDeg,
   measureBeacon,
   noiseFigureToK,
+  noiseRiseDb,
   PEDESTAL_POWER_UP_MS,
   Pedestal,
   type PedestalInput,
@@ -48,7 +50,7 @@ import {
   wirePattern,
 } from '@klgs/equipment';
 import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb } from '@klgs/rf-environment';
-import { downconvertIfFrequencyHz, powerRatioToDb } from '@rftk';
+import { dbToPowerRatio, downconvertIfFrequencyHz, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
@@ -940,6 +942,23 @@ export abstract class AntennaCore extends BaseEquipment {
   updateIceAccumulation(degradation_dB: number): void {
     this.state.iceAccumulation_dB = degradation_dB;
     this.notifyStateChange_();
+  }
+
+  /**
+   * How much the Sun raises the receive noise, dB, with its middle `separationDeg` from the beam: the solar antenna
+   * temperature through the feed, against the noise the antenna has now without it.
+   */
+  solarNoiseRiseDb(separationDeg: number): number {
+    const f = this.noiseReferenceHz as Hertz;
+    const beam = { peakGainDbi: this.antennaGain_dBi(f), beamwidthDeg: this.beamwidth3dB_deg_(f) };
+    // A wire antenna has one broad beam and no envelope
+    const beamEdgeDeg = this.config.gainModel === 'fixed' ? 180 : mainLobeEdgeDeg(this.dishConfig_, f, beam);
+    const sunK = solarAntennaTemperatureK(f, separationDeg, (theta) => this.patternGain_dBi_(theta, f), beamEdgeDeg);
+    if (sunK === 0) return 0;
+    const baseK = this.systemNoise(f, this.state.elevation, true, false).systemK;
+    const feedLossDb = this.feedLossAt_(f) + this.state.iceAccumulation_dB;
+
+    return noiseRiseDb(baseK, baseK + sunK / dbToPowerRatio(feedLossDb));
   }
 
   /**

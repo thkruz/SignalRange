@@ -301,10 +301,6 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   beforeStep(): void {
     this.device.cables = this.state_.cables ?? {};
     applyWarmupDuration(this.device);
-    if (this.device.gpsdo.state.isPowered && isWithoutPower(this.groundStationId, `gpsdo.${this.roomTag}`)) this.device.gpsdo.setPower(false);
-    if (isWithoutPower(this.groundStationId, `hpa.${this.roomTag}`)) this.device.hpa.state.isPowered = false;
-    // The HPA has no supply of its own
-    if (!this.device.buc.state.isPowered) this.device.hpa.state.isPowered = false;
   }
 
   /** Lets the modules, the violation check and the alarms react to the step */
@@ -332,7 +328,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   /** What the rest of the station gives the front end this step */
   deviceInput(): RfFrontEndInput {
-    const { antenna, groundStationId } = this;
+    const { antenna, groundStationId, roomTag } = this;
     return {
       antenna: antenna && {
         isPowered: antenna.state.isPowered,
@@ -355,6 +351,9 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         preLnaLossDb: plantPreLnaLossDb(groundStationId),
         postLnaLossDb: plantPostLnaLossDb(groundStationId),
         ...(isWithoutPower(groundStationId, 'agc') && { isAgcSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `rack-buc.${roomTag}`) && { isBucSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `hpa.${roomTag}`) && { isHpaSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `gpsdo.${roomTag}`) && { isGpsdoSupplyPowered: false }),
       },
       ...this.lostCables_(),
     };

@@ -13,12 +13,13 @@ import { applyVariant, type Fault, type FaultVariant } from './variant';
 /**
  * Units whose power KLGS can take away. The simulation has one front end and one receive modem case, which are the A units.
  */
-const SIMULATED_POWER = /^(?:gpsdo\.A|hpa\.A|rx-modem\.A|tx-modem\.[1-4]|acu|agc|lnb)$/u;
+const SIMULATED_POWER = /^(?:gpsdo\.A|hpa\.A|rack-buc\.A|rx-modem\.A|tx-modem\.[1-4]|acu|agc|lnb)$/u;
 
 /** Units outside that the simulation has by another name: what they feed, or what they are */
 const FEEDS: readonly (readonly [PartKey, PartKey])[] = [
   ['@hub', 'lnb'],
   ['@ku-sspa', 'hpa.A'],
+  ['@ku-buc', 'rack-buc.A'],
 ];
 
 /** What the simulation has at the end of a signal path, and where that path starts */
@@ -127,3 +128,13 @@ function shown(layout: SiteLayout, faults: readonly Fault[]): string {
  */
 export const isSimulated = (layout: SiteLayout, fault: Fault, others: readonly Fault[] = []): boolean =>
   shown(layout, [fault]) !== shown(layout, []) || (others.length > 0 && shown(layout, [...others, fault]) !== shown(layout, others));
+
+/** Whether a dead outlet or a missing power cord takes nothing away, because each unit on it still gets power by its other cord */
+export function isFedByOtherCord(layout: SiteLayout, fault: Fault, others: readonly Fault[] = []): boolean {
+  const cords = layout.cables.filter(({ kind }) => kind === 'power' || kind === 'dc');
+  const lost = cords.filter((cord) => (fault.kind === 'dead-outlet' ? cord.from === fault.port : fault.kind === 'missing-cable' && cord.id === fault.cable));
+  const dark = powerAtStart(layout, [...others, fault])?.dark;
+  const unitOf = (ref: PortRef): PartKey => splitRef(ref).part;
+
+  return lost.length > 0 && lost.every(({ id, to }) => !dark?.has(unitOf(to)) && cords.some((other) => other.id !== id && unitOf(other.to) === unitOf(to)));
+}

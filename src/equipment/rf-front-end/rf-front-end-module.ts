@@ -199,6 +199,11 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
     });
   }
 
+  /** Sets the power switch of the unit */
+  protected switchPower_(isPowered: boolean): void {
+    this.state.isPowered = isPowered;
+  }
+
   /**
    * Add power switch event listener
    * @param cb Callback function when power state changes
@@ -210,7 +215,7 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
     }
 
     this.powerSwitch_.addEventListeners((isPowered: boolean) => {
-      this.state.isPowered = isPowered;
+      this.switchPower_(isPowered);
 
       if (!isPowered && this.state.isExtRefLocked !== undefined) {
         this.state.isExtRefLocked = false;

@@ -162,14 +162,14 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
     return this.isLocal ? 'HPA is in Local at the rack' : null;
   }
 
-  /** The HPA has no supply of its own: it stays off while the BUC is off */
+  /** The device refuses this while the BUC is off */
   handlePowerToggle(isEnabled: boolean, callback: (state: HPAState) => void): void {
     if (this.isLocal) {
       callback(this.state);
       return;
     }
 
-    const action = this.device_.setPower(isEnabled && this.rfFrontEnd_.device.buc.state.isPowered);
+    const action = this.device_.setPower(isEnabled);
     if (action) this.logOperatorAction_(action.code === 'hpa.power-on' ? 'HPA Power ON' : 'HPA Power OFF');
     callback(this.state);
   }

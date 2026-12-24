@@ -194,6 +194,8 @@ const config: rspack.Configuration = {
             ignore: ['**/wip/**'],
           },
         },
+        // Credits and licenses, linked from the game menu
+        { from: 'public/credits.txt', to: 'credits.txt' },
         // Response headers for the static host, with the content security policy
         { from: 'public/_headers', to: '[name]', toType: 'template' },
         // Menu soundtrack ships with the application, independent of campaign CDN assets.

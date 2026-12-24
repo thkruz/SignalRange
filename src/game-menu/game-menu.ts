@@ -27,6 +27,8 @@ const CHANNELS: [VolumeChannel, string][] = [
   ['ui', 'Interface'],
 ];
 
+const CREDITS_LINK = '<a class="game-menu-link" href="/credits.txt" target="_blank" rel="noopener">Credits and licenses<small>Opens in a new tab.</small></a>';
+
 /** Native modal dialog makes the underlying mission inert and contains keyboard focus. */
 export class GameMenu {
   private static instance_: GameMenu;
@@ -164,9 +166,9 @@ export class GameMenu {
         ? this.settingsHtml_()
         : screen === 'pause'
           ? selectionMenu
-            ? `<nav class="game-menu-actions" aria-label="Game menu"><button data-action="resume" class="game-menu-primary" autofocus>Continue browsing</button><button data-action="settings">Settings</button><a class="game-menu-quit" href="https://signalrange.space/" rel="noreferrer" referrerpolicy="no-referrer">Quit game</a></nav>`
+            ? `<nav class="game-menu-actions" aria-label="Game menu"><button data-action="resume" class="game-menu-primary" autofocus>Continue browsing</button><button data-action="settings">Settings</button>${CREDITS_LINK}<a class="game-menu-quit" href="https://signalrange.space/" rel="noreferrer" referrerpolicy="no-referrer">Quit game</a></nav>`
             : `<p class="game-menu-mission">${selectionText(mission?.title ?? 'Mission')}</p><p class="game-menu-note">Simulation and dialogue paused.</p>
-        <nav class="game-menu-actions" aria-label="Pause menu"><button data-action="resume" class="game-menu-primary" autofocus>Resume mission</button><button data-action="settings">Settings</button><button data-action="restart">Restart mission</button><button data-action="return">Return to missions</button>${this.reportHtml_(mission)}</nav>${this.quickHtml_(mission !== null)}`
+        <nav class="game-menu-actions" aria-label="Pause menu"><button data-action="resume" class="game-menu-primary" autofocus>Resume mission</button><button data-action="settings">Settings</button><button data-action="restart">Restart mission</button><button data-action="return">Return to missions</button>${this.reportHtml_(mission)}${CREDITS_LINK}</nav>${this.quickHtml_(mission !== null)}`
           : `<p class="game-menu-mission">${selectionText(mission?.title ?? 'Mission')}</p><p>${screen === 'restart' ? 'Start this mission from the beginning. This replaces its checkpoint and current run progress; completed mission status is preserved.' : 'Return to mission selection. Your last saved checkpoint will be available to continue.'}</p><p id="game-menu-save-note" class="game-menu-note"></p>
         <div class="game-menu-actions"><button data-action="confirm" class="game-menu-primary">${screen === 'restart' ? 'Restart mission' : 'Save and return'}</button><button data-action="back">Keep playing</button></div>`;
     this.dialog_!.innerHTML =

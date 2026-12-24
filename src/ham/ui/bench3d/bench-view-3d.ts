@@ -322,7 +322,9 @@ export class BenchView3d {
     const [from, to] = [connectorName(a), connectorName(b)];
     const why =
       a.family !== b.family
-        ? 'An adapter is needed.'
+        ? a.role === 'rf' && b.role === 'rf'
+          ? 'An adapter is needed.'
+          : 'They are different kinds of connector.'
         : a.gender === b.gender
           ? 'One end must be a plug and the other a jack.'
           : target?.plan.ok === false

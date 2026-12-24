@@ -82,6 +82,29 @@ describe('3D bench layout', () => {
     expect(times.sort((a, b) => a - b)[10]).toBeLessThan(15);
   });
 
+  it('runs no cable through the antenna while it is moved, down to 15 cm from the receiver', async () => {
+    const { m, model, space, look } = await bench();
+    look();
+    expect(m.act(plugIn).ok).toBe(true);
+    const through: string[] = [];
+    for (let i = 0; i < 26; i++) {
+      model.move('sdr-ant', space.clamp({ x: 0.7 - i * 0.012, y: -1.05 + i * 0.008 }));
+      const state = look();
+      const antenna = state.parts.find((p) => p.id === 'sdr-ant');
+      const [x, , z] = antenna?.at ?? [0, 0, 0];
+      const [w, h, d] = antenna?.model.size ?? [0, 0, 0];
+      for (const { points } of state.cables[0].runs) {
+        for (let k = 1; k < points.length; k++) {
+          for (let t = 0; t <= 1; t += 0.05) {
+            const [px, py, pz] = [0, 1, 2].map((n) => points[k - 1][n] + (points[k][n] - points[k - 1][n]) * t);
+            if (Math.abs(px - x) < w / 2 - 0.002 && Math.abs(pz - z) < d / 2 - 0.002 && py < space.height + h - 0.002) through.push(`step ${i}`);
+          }
+        }
+      }
+    }
+    expect([...new Set(through)]).toEqual([]);
+  });
+
   it('lays a pulled plug on the bench next to its jack, as a thing of its own', async () => {
     const { m, space, look } = await bench();
     look();

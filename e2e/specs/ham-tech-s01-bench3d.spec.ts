@@ -154,7 +154,7 @@ test('ham-tech-s01 is played to the end on the 3D bench', async ({ page, mission
   await expect(page.getByTestId('ham-port-laptop-usb1')).toHaveAttribute('data-fit', 'yes');
   await click(page, 'ham-port-sdr-ant-in');
   await expect(page.getByTestId('ham-station-feedback')).toContainText(
-    'The USB-A plug of the USB SDR receiver does not fit the UHF jack (SO-239) of the Simple vertical antenna. An adapter is needed.'
+    'The USB-A plug of the USB SDR receiver does not fit the UHF jack (SO-239) of the Simple vertical antenna. They are different kinds of connector.'
   );
   await picture('03-refused');
   await expect(page.getByTestId('ham-port-sdr-usb')).toHaveAttribute('data-held', '');

@@ -321,7 +321,7 @@ export class BenchSpace {
 
         return item && add(item.at, turned(turnOf(item.rot), at));
       },
-      bodies: this.bodies_,
+      bodies: [...this.bodies_, ...[...this.placed_.values()].map(bodyOf)],
     };
     const plan = this.router_.route({
       layout: { ...layout, cables: cables.map(({ id }) => ({ id, from: `${id}:0`, to: `${id}:1`, kind: 'rx', carries: 'Receive signal' })) },
@@ -331,6 +331,18 @@ export class BenchSpace {
 
     return new Map(plan.cables.map((c) => [c.id, { runs: c.runs, radius: c.radiusM }]));
   }
+}
+
+/** The room a part takes up, for the router: its box around the way it is turned */
+function bodyOf({ id, model: { size }, at, yaw }: PlacedPart): Body {
+  const [c, s] = [Math.abs(Math.cos((yaw * Math.PI) / 180)), Math.abs(Math.sin((yaw * Math.PI) / 180))];
+  const [w, d] = [(size[0] * c + size[2] * s) / 2, (size[0] * s + size[2] * c) / 2];
+
+  return {
+    key: devPick(id),
+    low: [(at[0] - w) * 1000, at[1] * 1000, (at[2] - d) * 1000],
+    high: [(at[0] + w) * 1000, (at[1] + size[1]) * 1000, (at[2] + d) * 1000],
+  };
 }
 
 interface End {

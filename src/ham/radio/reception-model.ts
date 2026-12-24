@@ -163,7 +163,7 @@ export function evaluateReception(rx: ReceiverView, emissions: readonly OnAirEmi
     if (override !== undefined) {
       pathLossDb = override;
     } else if (e.position) {
-      const ll = linkLoss({ freqHz: e.freqHz, tx: e.position, rx: rx.position, obstructionDb: env.obstructionDb?.[e.id] });
+      const ll = linkLoss({ freqHz: e.freqHz, tx: e.position, rx: rx.position, polarization: pol, obstructionDb: env.obstructionDb?.[e.id] });
       pathLossDb = ll.pathLossDb;
       bearing = ll.bearingDeg;
     } else {

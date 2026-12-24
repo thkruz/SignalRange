@@ -124,7 +124,7 @@ export const s05Station: HamStationConfig = {
       label: 'Club reference beacon (vertical)',
       freqMHz: S05_TARGET_MHZ,
       mode: 'FM',
-      erpDbm: -10,
+      erpDbm: 13.4, // 22 mW, over 8 km of real ground
       position: { xKm: 8, yKm: 0, heightM: 20 },
       polarization: 'V',
       payload: { kind: 'voice', text: 'Club reference beacon, vertical polarization, one four six five five zero', callsign: 'W0SRC' },

@@ -325,7 +325,7 @@ export class StationCore {
     if (!l) return { snrDb: -99, decoded: false };
     let pl: number;
     if (e.viaSatellite) pl = this.ops.pathLossOverride(e, this.state.nowS) ?? 300;
-    else if (e.position) pl = linkLoss({ freqHz: e.freqHz, tx: e.position, rx: l.position }).pathLossDb;
+    else if (e.position) pl = linkLoss({ freqHz: e.freqHz, tx: e.position, polarization: e.polarization, rx: l.position }).pathLossDb;
     else pl = 200;
     const snr = e.erpDbm - pl + l.gainDbi - noiseFloorDbm(bw, l.noiseFigureDb);
 
@@ -342,7 +342,7 @@ export class StationCore {
     if (Math.abs(rxMHz * 1e6 - e.freqHz) > 5000) return { snrDb: -99, decoded: false };
     const p = this.path(radioId, rxMHz);
     if (p.termination !== 'antenna') return { snrDb: -99, decoded: false };
-    const pl = e.position ? linkLoss({ freqHz: e.freqHz, tx: e.position, rx: this.positionOf(p.antennaDeviceId ?? radioId) }).pathLossDb : 200;
+    const pl = e.position ? linkLoss({ freqHz: e.freqHz, tx: e.position, polarization: e.polarization, rx: this.positionOf(p.antennaDeviceId ?? radioId) }).pathLossDb : 200;
     const snr = e.erpDbm - pl - p.totalLossDb - noiseFloorDbm(Math.max(e.bandwidthHz, 100), 8);
 
     return { snrDb: snr, decoded: snrToIntelligibility(snr, e.mode) >= 0.5 };

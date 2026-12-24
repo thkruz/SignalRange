@@ -11,7 +11,7 @@ import { Walk } from '@app/cctv/indoor/walk';
 import { handTurns, WallClock } from '@app/cctv/indoor/wall-clock';
 import { GLASS, standAtWindow, windowInPicture } from '@app/cctv/indoor/window-view';
 import { ANTENNA_CONFIGS } from '@app/equipment/antenna/antenna-configs';
-import { Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three';
+import { BufferAttribute, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 const vermont = cctvSiteFor('VT-01', 0, ANTENNA_CONFIGS.C_BAND_9M_VORTEK)!;
@@ -188,6 +188,16 @@ describe('joined models', () => {
       const front = b.sub(a).cross(c.sub(a)).normalize();
       expect(front.dot(new Vector3().fromBufferAttribute(normal, joined.index!.getX(i)))).toBeCloseTo(1);
     }
+  });
+
+  it('keeps the painted colors, and leaves a mesh without them white', () => {
+    const plain = new PlaneGeometry(1, 1);
+    const painted = new PlaneGeometry(1, 1);
+    painted.setAttribute('color', new BufferAttribute(new Float32Array(12).fill(0.25), 3));
+    const parts = [plain, painted].map((geometry) => ({ geometry, matrix: new Matrix4() }));
+    const { color } = joinGeometries(parts, false, true).attributes;
+    expect([color.getX(0), color.getX(4), color.getZ(7)]).toEqual([1, 0.25, 0.25]);
+    expect(joinGeometries(parts).attributes.color).toBeUndefined();
   });
 });
 

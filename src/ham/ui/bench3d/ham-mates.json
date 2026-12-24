@@ -1,0 +1,365 @@
+{
+ "cal-load": {
+  "size": [
+   0.0188,
+   0.0188,
+   0.0356
+  ],
+  "mates": [
+   {
+    "label": "LOAD",
+    "type": "uhf-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "cal-open": {
+  "size": [
+   0.0188,
+   0.0188,
+   0.0356
+  ],
+  "mates": [
+   {
+    "label": "OPEN",
+    "type": "uhf-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "cal-short": {
+  "size": [
+   0.0188,
+   0.0188,
+   0.0356
+  ],
+  "mates": [
+   {
+    "label": "SHORT",
+    "type": "uhf-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-dipole-050": {
+  "size": [
+   1,
+   0.419,
+   0.1334
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0.018,
+     0.0734
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-dipole-080": {
+  "size": [
+   1.6,
+   0.419,
+   0.1334
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0.018,
+     0.0734
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-mast-head": {
+  "size": [
+   0.06,
+   0.031,
+   0.106
+  ],
+  "mates": [
+   {
+    "label": "Pin",
+    "type": "mast-bracket",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-minidin-plug-end": {
+  "size": [
+   0.0132,
+   0.0132,
+   0.0508
+  ],
+  "mates": [
+   {
+    "label": "DATA",
+    "type": "minidin6-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-rope-end": {
+  "size": [
+   0.0248,
+   0.0099,
+   0.1806
+  ],
+  "mates": [
+   {
+    "label": "Clip",
+    "type": "rope-clip",
+    "at": [
+     0,
+     0,
+     0.009
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-side-bracket": {
+  "size": [
+   0.076,
+   0.0649,
+   0.3954
+  ],
+  "mates": [
+   {
+    "label": "Mount",
+    "type": "tripod-screw",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-usb-b-plug-end": {
+  "size": [
+   0.012,
+   0.0105,
+   0.0583
+  ],
+  "mates": [
+   {
+    "label": "USB",
+    "type": "usb-b-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "packet-interface": {
+  "size": [
+   0.082,
+   0.046,
+   0.1041
+  ],
+  "mates": [
+   {
+    "label": "USB",
+    "type": "usb-b-socket",
+    "at": [
+     0.019,
+     0.022,
+     -0.0461
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "RADIO",
+    "type": "minidin6-jack",
+    "at": [
+     -0.019,
+     0.022,
+     -0.0475
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_ptt",
+    "color": "#ff2a1c"
+   },
+   {
+    "node": "LED_pwr",
+    "color": "#2bd04a"
+   }
+  ]
+ },
+ "portable-mast": {
+  "size": [
+   1.1339,
+   1.77,
+   0.99
+  ],
+  "mates": [
+   {
+    "label": "Head",
+    "type": "mast-head",
+    "at": [
+     0,
+     1.77,
+     0
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "wire-dipole": {
+  "size": [
+   5.9003,
+   0.0684,
+   0.0221
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     -0.0284,
+     0
+    ],
+    "out": [
+     0,
+     -1,
+     0
+    ]
+   },
+   {
+    "label": "Rope left",
+    "type": "rope-end",
+    "at": [
+     -2.95,
+     0.025,
+     0
+    ],
+    "out": [
+     -1,
+     0,
+     0
+    ]
+   },
+   {
+    "label": "Rope right",
+    "type": "rope-end",
+    "at": [
+     2.95,
+     0.025,
+     0
+    ],
+    "out": [
+     1,
+     0,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ }
+}

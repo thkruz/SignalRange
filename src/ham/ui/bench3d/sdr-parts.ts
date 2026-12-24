@@ -1,27 +1,12 @@
 /**
  * @file sdr-parts - The real parts of the receive bench: which model stands for what, and where it seats
- * @description The connectors and lamps come from the models' own data (`sdr-mates.json`, written by the packing script).
+ * @description The connectors and lamps come from the models' own data (see `mates.ts`).
  * Pure; meters, in the axes of the part.
  */
 
 import type { HamDeviceKind, PortDef } from '@app/ham/ham-types';
 import type { Vec3 } from '@app/site3d/layout/site-layout';
-import mates from './sdr-mates.json';
-
-interface Mate {
-  label: string;
-  type: string;
-  at: number[];
-  out: number[];
-}
-
-export interface KitData {
-  size: number[];
-  mates: Mate[];
-  leds: { node: string; color: string }[];
-}
-
-export const KIT: Readonly<Record<string, KitData>> = mates;
+import { KIT, mateOf } from './mates';
 
 /** The telescopic antenna: tripod, dipole base and two rods, put together on the bench */
 export const ANTENNA_KIT = 'antenna-kit';
@@ -74,6 +59,7 @@ export interface KitModel {
 
 /** The real part for a bench object; null when there is none */
 export function kitModel(part: { kind: HamDeviceKind; profileId?: string; antennaKind?: string; ports: readonly PortDef[] }): KitModel | null {
+  'MINI-DIN-6 plug': 'ham-minidin-plug-end',
   const is = (p: PortDef, what: string): boolean => `${p.family} ${p.gender}` === what;
   if (part.kind === 'antenna') {
     const [feed] = part.ports;

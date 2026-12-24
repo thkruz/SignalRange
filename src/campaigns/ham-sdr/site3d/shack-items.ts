@@ -13,11 +13,31 @@ import { shackCatalog, shackLayout } from './shack-layout';
 import { isMesh, openModel, openWallPlate, SHACK_ASSETS } from './shack-room';
 
 const STATION_ASSETS = '/cctv/vermont/indoor/';
-const RADIO_ASSETS = '/cctv/ham/sdr/';
+/** Where the models of each kit are */
+const KITS: readonly (readonly [RegExp, string])[] = [
+  [/^sdr-/u, '/cctv/ham/sdr/'],
+  [/^(?:ham|cal)-|^(?:packet-interface|portable-mast|wire-dipole)$/u, '/cctv/ham/bench/'],
+];
+const kitOf = (model: string): string | null => KITS.find(([names]) => names.test(model))?.[1] ?? null;
 const RELIEFS = ['powder', 'brushed', 'cast', 'plastic', 'plated'].flatMap((n) => [`${n}_normal`, `${n}_rough`]);
 const FROM_STATION: ReadonlySet<string> = new Set(['laptop', 'office-chair']);
 /** Models whose lettering is a picture of its own */
-const PRINTED: ReadonlySet<string> = new Set(['laptop', 'sdr-attenuator', 'sdr-dongle', 'sdr-terminator', 'sdr-transceiver', 'sdr-usb-hub']);
+const PRINTED: ReadonlySet<string> = new Set([
+  'laptop',
+  'sdr-attenuator',
+  'sdr-dongle',
+  'sdr-terminator',
+  'sdr-transceiver',
+  'sdr-usb-hub',
+  'ham-dipole-050',
+  'ham-dipole-080',
+  'cal-open',
+  'cal-short',
+  'cal-load',
+  'packet-interface',
+  'portable-mast',
+  'wire-dipole',
+]);
 
 /** The station rooms add the daylight of their own window; here a lamp of the scene does that */
 const NO_DAYLIGHT = { daylight: { value: new THREE.Vector3() }, lamps: { value: 1 } } satisfies RoomUniforms;
@@ -85,8 +105,8 @@ async function station(model: string, wardrobe: Wardrobe): Promise<THREE.Object3
   return prop;
 }
 
-async function radio(model: string, wardrobe: Wardrobe): Promise<THREE.Object3D> {
-  const [found, print] = await Promise.all([openModel(`${RADIO_ASSETS}${model}.glb`), PRINTED.has(model) ? loadPicture(`${RADIO_ASSETS}${model}-print.webp`) : null]);
+async function radio(assets: string, model: string, wardrobe: Wardrobe): Promise<THREE.Object3D> {
+  const [found, print] = await Promise.all([openModel(`${assets}${model}.glb`), PRINTED.has(model) ? loadPicture(`${assets}${model}-print.webp`) : null]);
   return wardrobe.dress(found, print);
 }
 
@@ -114,8 +134,9 @@ export async function shackModels(anisotropy = 8): Promise<ShackModels> {
   const open = (model: string): Promise<THREE.Object3D> => {
     let found = models.get(model);
     if (!found) {
+      const kit = kitOf(model);
       if (model === 'shack-wall-plate') found = openWallPlate(SHACK_ASSETS, anisotropy);
-      else found = model.startsWith('sdr-') ? radio(model, wardrobe) : station(model, wardrobe);
+      else found = kit ? radio(kit, model, wardrobe) : station(model, wardrobe);
       if (model === 'sdr-dongle')
         found = found.then((made) => {
           turnPrint(made);

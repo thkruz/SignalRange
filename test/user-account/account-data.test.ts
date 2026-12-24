@@ -150,6 +150,7 @@ describe('what is saved in the browser', () => {
     expect(files.sort()).toEqual([
       'src/game-menu/display-preferences.ts',
       'src/ham/quiz/quiz-history.ts',
+      'src/logging/error-reporter.ts',
       'src/onboarding/first-run.ts',
       'src/scenarios/campaign-document-store.ts',
       'src/scoring/mission-records.ts',

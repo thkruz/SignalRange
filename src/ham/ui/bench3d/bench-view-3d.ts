@@ -48,6 +48,7 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft:
 const REFUSAL_MS = 9000;
 const WHERE: Readonly<Record<AntennaPlace, string>> = { bench: 'On the bench', sill: 'On the window sill', mast: 'Up the mast' };
 const PLACES: readonly AntennaPlace[] = ['bench', 'sill', 'mast'];
+const STAND_PLACES: readonly AntennaPlace[] = ['bench', 'sill'];
 
 /** A loose cable end being dragged */
 interface EndDrag {
@@ -311,10 +312,10 @@ export class BenchView3d {
   private draw_(): void {
     // The model tells about a change while it is still being made here
     if (!this.space_) return;
-    const input = readBench(this.model_, this.ctx_.manager, this.carry_ !== null);
+    const input = readBench(this.model_, this.ctx_.manager, this.carry_ ? this.placesOf_(this.carry_) : []);
     const { isMoving_: isMoving } = this;
     const sig = JSON.stringify([
-      input.parts.map((p) => [p.id, p.label, p.isOn, p.antennaPlace, p.lit]),
+      input.parts.map((p) => [p.id, p.label, p.isOn, p.antennaPlace, p.lit, p.elementsM, p.orientation, p.azDeg]),
       this.carry_,
       [...input.seats],
       [...input.pins],
@@ -412,11 +413,17 @@ export class BenchView3d {
 
   // ─── The antenna ───────────────────────────────────────────────────────
 
-  /** Where the simulation has a telescopic antenna; null for any other part */
+  /** Where the simulation has an antenna that can be carried; null for any other part */
   private antennaAt_(id: string): AntennaPlace | null {
-    if (this.state_.parts.find((p) => p.id === id)?.model.model !== ANTENNA_KIT) return null;
+    return this.placesOf_(id).length > 0 ? (this.ctx_.manager.device(id)?.antenna?.place ?? 'bench') : null;
+  }
 
-    return this.ctx_.manager.device(id)?.antenna?.place ?? 'bench';
+  /** The dipole on its stand is carried only in missions where its place counts, and has no bracket at the mast */
+  private placesOf_(id: string): readonly AntennaPlace[] {
+    const model = this.state_.parts.find((p) => p.id === id)?.model;
+    if (model?.model === ANTENNA_KIT) return PLACES;
+
+    return model?.dipole && this.ctx_.manager.device(id)?.antenna?.place ? STAND_PLACES : [];
   }
 
   /** The rods are high on the mast and out of the mast spot's picture, so a click there looks up at them first */
@@ -429,7 +436,7 @@ export class BenchView3d {
   private antennaActions_(id: string, now: AntennaPlace): PartAction[] {
     return [
       { id: 'pick-up', label: this.carry_ === id ? 'Put it back' : 'Pick up', primary: true, run: () => this.carryOn_(this.carry_ === id ? null : id) },
-      ...PLACES.map((place) => ({
+      ...this.placesOf_(id).map((place) => ({
         id: `put:${place}`,
         label: `Put on the ${PLACE_NAMES[place].toLowerCase()}`,
         checked: place === now,
@@ -455,7 +462,8 @@ export class BenchView3d {
     this.places_ = null;
     if (id) {
       this.places_ = h('div', { class: 'ham-bench3d-places', role: 'toolbar', 'aria-label': 'Put the antenna down' });
-      for (const place of PLACES) {
+      const places = this.placesOf_(id);
+      for (const place of places) {
         const button = h('button', { type: 'button', 'data-testid': tid('ham-bench-put', place), text: PLACE_NAMES[place] });
         button.addEventListener('click', () => {
           this.usedAt_ = devPick(id);
@@ -467,7 +475,7 @@ export class BenchView3d {
       cancel.addEventListener('click', () => this.carryOn_(null));
       this.places_.append(cancel);
       this.el.append(this.places_);
-      this.model_.announce('Antenna picked up. Choose the bench, the window sill or the mast. Escape puts it back.');
+      this.model_.announce(`Antenna picked up. Choose ${places.length > 2 ? 'the bench, the window sill or the mast' : 'the bench or the window sill'}. Escape puts it back.`);
     }
     this.draw_();
   }
@@ -548,6 +556,7 @@ export class BenchView3d {
     const isLaptop = model.thing(id)?.kind === 'laptop';
     const size = this.state_.parts.find((p) => p.id === id)?.model.size ?? [0.2, 0.1, 0.2];
     const antenna = this.antennaAt_(id);
+    const isDipole = this.state_.parts.find((p) => p.id === id)?.model.dipole != null;
 
     return {
       id: devPick(id),
@@ -573,14 +582,17 @@ export class BenchView3d {
           }))
         ),
       ],
-      // A click on the laptop starts its program, one on the antenna picks it up; the rest is in the menu
+      // A click on the laptop starts its program, one on the antenna kit picks it up; the rest is in the menu. The arms of a
+      // dipole are above the picture of the bench, so a click there steps back to see all of it, with its actions beside it
       closeup: isLaptop
         ? undefined
-        : antenna
-          ? antenna === 'mast'
-            ? this.mastLook_()
-            : undefined
-          : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
+        : isDipole
+          ? { size: Math.max(0.8, Math.max(...size) * 1.2), dir: [-0.25, 0.1, 1] }
+          : antenna
+            ? antenna === 'mast'
+              ? this.mastLook_()
+              : undefined
+            : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
       attrs: () => ({ 'data-testid': tid('ham-bench-dev', id), 'data-dev': id, 'data-kind': model.thing(id)?.kind ?? '' }),
     };
   }

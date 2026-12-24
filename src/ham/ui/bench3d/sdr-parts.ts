@@ -5,6 +5,7 @@
  */
 
 import type { HamDeviceKind, PortDef } from '@app/ham/ham-types';
+import type { AntennaOrientation } from '@app/ham/rf/antenna-model';
 import type { Vec3 } from '@app/site3d/layout/site-layout';
 import { KIT, mateOf } from './mates';
 
@@ -18,21 +19,53 @@ export const MAST_BRACKET = 'ham-side-bracket';
 export const ANTENNA_PLUG: Vec3 = [0.03, 0.0062, 0.1];
 export const ANTENNA_LEAD: Vec3 = [0.0095, 0.1197, 0];
 
-/** Dipoles with a UHF feed, by the length of one element, meters */
-const DIPOLES: readonly { element: number; model: string }[] = [
-  { element: 0.5, model: 'ham-dipole-050' },
-  { element: 0.8, model: 'ham-dipole-080' },
-];
-/** A dipole set to another length has no model: its elements would be drawn wrong */
-const SAME_LENGTH = 0.02;
+/** The adjustable dipole on its stand. It is drawn as the player set it, so the model only gives its place and its socket. */
+export const DIPOLE = 'ham-dipole-050';
 /** Foot and pole; the elements reach out above everything on the bench */
-const DIPOLE_SIZE: Vec3 = [0.13, 0.419, 0.12];
+const DIPOLE_FOOT = [0.13, 0.12] as const;
+const DIPOLE_HEAD = 0.4;
+/** The lower tip of an upright dipole stays this far above what the stand is on */
+const DIPOLE_CLEAR = 0.07;
 
-function dipole(elements: readonly number[] | undefined, feed: PortDef): KitModel | null {
-  const found = DIPOLES.find(({ element }) => elements?.length === 2 && elements.every((m) => Math.abs(m - element) < SAME_LENGTH));
-  const mate = found && mateOf(found.model, 'FEED');
+/** How the player has the dipole set */
+export interface DipolePose {
+  /** Length of each element, meters */
+  elementsM: readonly [number, number];
+  orientation: AntennaOrientation;
+  /** Compass direction the broad side of a level dipole faces */
+  azDeg: number;
+}
 
-  return found && mate ? { model: found.model, size: DIPOLE_SIZE, lift: 0, ports: [{ id: feed.id, at: vec(mate.at), out: vec(mate.out) }] } : null;
+/** Height of the feed point. The pole slides out until an upright dipole clears its foot. */
+export const dipoleHead = ({ elementsM, orientation }: DipolePose): number => (orientation === 'vertical' ? Math.max(DIPOLE_HEAD, elementsM[1] + DIPOLE_CLEAR) : DIPOLE_HEAD);
+
+/** Along the first element of a level dipole. The window wall of the shack (-Z) is east, so azimuth 90 faces it. */
+export function dipoleAxis({ azDeg }: DipolePose): Vec3 {
+  const az = (azDeg * Math.PI) / 180;
+
+  return [-Math.sin(az), 0, Math.cos(az)];
+}
+
+function dipole({ elementsM, orientation = 'vertical', azDeg = 0 }: AntennaSet, feed: PortDef): KitModel | null {
+  const mate = mateOf(DIPOLE, 'FEED');
+  if (!mate || elementsM?.length !== 2) return null;
+  const pose: DipolePose = { elementsM: [elementsM[0], elementsM[1]], orientation, azDeg };
+
+  return {
+    model: DIPOLE,
+    size: [DIPOLE_FOOT[0], dipoleHead(pose) + 0.019, DIPOLE_FOOT[1]],
+    lift: 0,
+    dipole: pose,
+    ports: [{ id: feed.id, at: vec(mate.at), out: vec(mate.out) }],
+  };
+}
+
+/** What the player can set on a dipole */
+export interface AntennaSet {
+  /** Length of each element of a dipole, meters */
+  elementsM?: readonly number[];
+  orientation?: AntennaOrientation;
+  azDeg?: number;
 }
 
 interface KitPart {
@@ -67,7 +100,6 @@ const PLUG_MODELS: Readonly<Record<string, string>> = {
 export const KIT_MODELS: readonly string[] = [
   ...PARTS.map((p) => p.model),
   ...Object.values(PLUG_MODELS),
-  ...DIPOLES.map((d) => d.model),
   'sdr-tripod',
   'sdr-dipole-base',
   'sdr-whip-long',
@@ -87,16 +119,18 @@ export interface KitModel {
   size: Vec3;
   /** The model is drawn this far above its origin, so a part that is all connector rests on the bench */
   lift: number;
+  /** Drawn in this pose, not from the model */
+  dipole?: DipolePose;
   ports: readonly { id: string; at: Vec3; out: Vec3 }[];
 }
 
 /** The real part for a bench object; null when there is none */
-export function kitModel(part: { kind: HamDeviceKind; profileId?: string; antennaKind?: string; elementsM?: readonly number[]; ports: readonly PortDef[] }): KitModel | null {
+export function kitModel(part: AntennaSet & { kind: HamDeviceKind; profileId?: string; antennaKind?: string; ports: readonly PortDef[] }): KitModel | null {
   const is = (p: PortDef, what: string): boolean => `${p.family} ${p.gender}` === what;
   if (part.kind === 'antenna') {
     const [feed] = part.ports;
     if (part.antennaKind !== 'adjustable-dipole' || !feed) return null;
-    if (is(feed, 'UHF jack')) return dipole(part.elementsM, feed);
+    if (is(feed, 'UHF jack')) return dipole(part, feed);
     if (!is(feed, 'SMA plug')) return null;
 
     return { model: ANTENNA_KIT, size: ANTENNA_SIZE, lift: 0, ports: [{ id: feed.id, at: ANTENNA_PLUG, out: [0, 0, 1] }] };

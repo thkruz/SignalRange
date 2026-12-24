@@ -91,7 +91,7 @@ describe('the real parts on the 3D bench', () => {
   it('marks the three places only while the antenna is carried', async () => {
     const { m, model, space } = await bench();
     expect(space.layOut(readBench(model, m)).marks).toEqual([]);
-    expect(space.layOut(readBench(model, m, true)).marks.map((x) => x.place)).toEqual(['bench', 'sill', 'mast']);
+    expect(space.layOut(readBench(model, m, ['bench', 'sill', 'mast'])).marks.map((x) => x.place)).toEqual(['bench', 'sill', 'mast']);
   });
 
   it('lights supply lamps with power and the receive lamp only while receiving', () => {

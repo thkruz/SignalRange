@@ -1,4 +1,5 @@
 // @vitest-environment node
+import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { s01Station } from '../../../../src/campaigns/ham-sdr/tech/s01-station';
 import { HamStationManager } from '../../../../src/ham/ham-station-manager';
@@ -6,10 +7,12 @@ import type { PortDef } from '../../../../src/ham/ham-types';
 import { BenchModel } from '../../../../src/ham/ui/bench/bench-model';
 import { readBench } from '../../../../src/ham/ui/bench3d/bench-input';
 import { BenchSpace, TAG_SIZE } from '../../../../src/ham/ui/bench3d/bench-layout-3d';
+import { modelFor } from '../../../../src/ham/ui/bench3d/bench-models';
+import { PartsLibrary } from '../../../../src/ham/ui/bench3d/bench-parts-3d';
 import { join, KIT, mateOf, partnerOf } from '../../../../src/ham/ui/bench3d/mates';
 import { dipoleTestStation, partsTestStation } from '../../../../src/ham/ui/bench3d/parts-test-station';
 import { openPlace } from '../../../../src/ham/ui/bench3d/places';
-import { KIT_MODELS, kitModel, plugModel } from '../../../../src/ham/ui/bench3d/sdr-parts';
+import { type AntennaSet, type DipolePose, dipoleHead, kitModel, plugModel } from '../../../../src/ham/ui/bench3d/sdr-parts';
 import { standPose, viewProjection } from '../../../../src/site3d/interaction/camera';
 import { projectPoint } from '../../../../src/site3d/interaction/projection';
 import { harness } from '../../manager/harness';
@@ -60,28 +63,61 @@ describe('connectors of the bench models', () => {
 
 describe('the adjustable dipole of the missions', () => {
   const feed: PortDef = { id: 'in', label: 'Feed', family: 'UHF', gender: 'jack', role: 'rf' };
-  const dipole = (elementsM: number[]) => kitModel({ kind: 'antenna', antennaKind: 'adjustable-dipole', elementsM, ports: [feed] });
+  const dipole = (set: AntennaSet) => kitModel({ kind: 'antenna', antennaKind: 'adjustable-dipole', ports: [feed], ...set });
 
-  it('has a model at 0.5 m and at 0.8 m, of that length', () => {
-    for (const m of [0.5, 0.8]) {
-      const found = dipole([m, m]);
-      expect(KIT[found?.model ?? '']?.size[0]).toBeCloseTo(2 * m, 3);
-      expect(KIT_MODELS).toContain(found?.model);
+  it('is drawn as it is set, at any length', () => {
+    for (const elementsM of [
+      [0.05, 0.05],
+      [0.49, 0.49],
+      [0.5, 0.8],
+      [2, 2],
+    ]) {
+      const found = dipole({ elementsM, orientation: 'horizontal', azDeg: 40 });
+      expect(found?.dipole).toEqual({ elementsM, orientation: 'horizontal', azDeg: 40 });
       expect(found?.ports.map((p) => p.id)).toEqual(['in']);
     }
   });
 
-  it('is what the station of the mission shows', () => {
+  it('is held high enough to clear its foot when upright', () => {
+    for (const lower of [0.1, 0.49, 0.73]) {
+      expect(dipoleHead({ elementsM: [0.49, lower], orientation: 'vertical', azDeg: 0 }) - lower).toBeGreaterThan(0.06);
+    }
+    expect(dipoleHead({ elementsM: [0.73, 0.73], orientation: 'horizontal', azDeg: 0 })).toBe(0.4);
+  });
+
+  const drawn = (pose: DipolePose): THREE.Vector3 => {
+    const model = dipole(pose);
+    if (!model) throw new Error('no dipole');
+    const group = new PartsLibrary().part('d', 'Dipole', modelFor({ kind: 'antenna', antennaKind: 'adjustable-dipole', ports: [feed], ...pose }, {}));
+
+    return new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
+  };
+
+  it('is as long as its elements, in the direction they point', () => {
+    const elementsM = [0.49, 0.49] as const;
+    expect(drawn({ elementsM, orientation: 'horizontal', azDeg: 90 }).x).toBeCloseTo(0.98, 2);
+    expect(drawn({ elementsM, orientation: 'horizontal', azDeg: 0 }).z).toBeCloseTo(0.98, 2);
+    const upright = drawn({ elementsM, orientation: 'vertical', azDeg: 0 });
+    expect(upright.y).toBeCloseTo(0.07 + 0.98, 2);
+    expect(upright.x).toBeLessThan(0.2);
+  });
+
+  it('stands clear of the walls whichever way it is turned, and goes to the sill only where its place counts', async () => {
     const { m } = harness(dipoleTestStation(structuredClone(s01Station)));
     const model = new BenchModel({ manager: m, act: (a) => m.act(a), feedback: () => undefined, journal: [] });
     model.sync();
-    const shown = readBench(model, m).parts.map((p) => kitModel(p)?.model);
-    expect(shown).toEqual(expect.arrayContaining(['ham-dipole-050', 'ham-dipole-080']));
-  });
-
-  it('has none at another length', () => {
-    expect(dipole([0.65, 0.65])).toBeNull();
-    expect(dipole([0.5, 0.8])).toBeNull();
+    const place = await openPlace('shack');
+    const space = new BenchSpace(place, BenchSpace.takenBy(place, readBench(model, m).parts));
+    const at = () => space.layOut(readBench(model, m)).parts.find((p) => p.id === 'dipole-050')?.at ?? [0, 0, 0];
+    for (const azDeg of [0, 45, 90, 135]) {
+      m.act({ type: 'antenna.adjust', deviceId: 'dipole-050', orientation: 'horizontal', azDeg });
+      const [x, , z] = at();
+      const az = (azDeg * Math.PI) / 180;
+      expect(z - 0.5 * Math.abs(Math.cos(az)), `${azDeg}`).toBeGreaterThan(place.walls.back);
+      expect(Math.abs(x) + 0.5 * Math.abs(Math.sin(az)), `${azDeg}`).toBeLessThan(place.walls.side);
+    }
+    m.act({ type: 'antenna.place', deviceId: 'dipole-050', place: 'sill' });
+    expect(at()).toEqual(place.antenna.sill);
   });
 });
 
@@ -113,7 +149,7 @@ describe('the bench of the Radio shack', () => {
   ])('shows the whole name of the sill and bench marks at %i x %i', async (w, h) => {
     const { m, model } = bench();
     const place = await openPlace('shack');
-    const { marks } = new BenchSpace(place, BenchSpace.takenBy(place, readBench(model, m).parts)).layOut(readBench(model, m, true));
+    const { marks } = new BenchSpace(place, BenchSpace.takenBy(place, readBench(model, m).parts)).layOut(readBench(model, m, ['bench', 'sill', 'mast']));
     const spot = place.spots.find((s) => s.id === place.spot);
     if (!spot) throw new Error('no start');
     const view = viewProjection(standPose(spot.eye, spot.look, 60, w / h), w / h);

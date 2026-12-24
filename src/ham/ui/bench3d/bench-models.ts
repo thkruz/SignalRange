@@ -8,7 +8,7 @@ import type { ConnectorFamily, HamDeviceKind, PortDef } from '@app/ham/ham-types
 import { add } from '@app/site3d/layout/pose';
 import type { ConnectorId, PartsCatalog, Vec3 } from '@app/site3d/layout/site-layout';
 import { KIT } from './mates';
-import { kitModel } from './sdr-parts';
+import { type AntennaSet, type DipolePose, kitModel } from './sdr-parts';
 
 export interface PartPort {
   id: string;
@@ -38,6 +38,8 @@ export interface PartModel {
   size: Vec3;
   /** Turned adapters are a round bar, not a box */
   round?: boolean;
+  /** An adjustable dipole on its stand, drawn as it is set */
+  dipole?: DipolePose;
   /** A vertical rod on top, meters */
   rod?: number;
   /** The model is drawn turned by this around its left-right axis, degrees */
@@ -135,12 +137,10 @@ const ANTENNA_ROD = 0.49;
 /** The free end of a fixed lead lies this far in front of the connector it comes from */
 const LEAD_REACH = 0.11;
 
-export interface BenchPart {
+export interface BenchPart extends AntennaSet {
   kind: HamDeviceKind;
   profileId?: string;
   antennaKind?: string;
-  /** Length of each element of a dipole, meters */
-  elementsM?: readonly number[];
   /** It is an antenna in the yard */
   isOutside?: boolean;
   ports: readonly PortDef[];
@@ -198,7 +198,7 @@ export function modelFor(part: BenchPart, catalog: PartsCatalog): PartModel {
       return port ? [[p.id, { ...port, family: p.family, radius: radiusOf(p.family) }]] : [];
     });
 
-    return { model: kit.model, size: kit.size, lift: kit.lift, ports: new Map(ports) };
+    return { model: kit.model, size: kit.size, lift: kit.lift, dipole: kit.dipole, ports: new Map(ports) };
   }
   if (part.isOutside && part.ports[0]?.family === 'UHF') {
     const [{ id, family }] = part.ports;

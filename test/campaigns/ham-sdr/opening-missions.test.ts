@@ -11,10 +11,23 @@ import {
   O03_SCENE,
   O03_TERMINATION_CONNECTION,
 } from '../../../src/campaigns/ham-sdr/tech/o03-real-or-radio';
+import {
+  hamSdrO04Data,
+  O04_ANTENNA_CONNECTION,
+  O04_HIGH_HZ,
+  O04_LOW_HZ,
+  O04_MIDDLE_HZ,
+  O04_SCENE,
+  O04_USB_CONNECTION,
+} from '../../../src/campaigns/ham-sdr/tech/o04-the-second-receiver';
+import { hamSdrO05Data, O05_HIGH_HZ, O05_LOW_HZ, O05_SCENE, O05_SEED, O05_TOLERANCE_PPM } from '../../../src/campaigns/ham-sdr/tech/o05-how-far-off';
+import { hamSdrO06Data, O06_ARM_CM, O06_BEACON_HZ, O06_LEVEL_SNR_DB, O06_SHORT_M } from '../../../src/campaigns/ham-sdr/tech/o06-length-direction-place';
 import { evaluateWith } from '../../../src/ham/ham-conditions';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
 import type { ScenarioData } from '../../../src/ScenarioData';
 import { isScenarioLocked } from '../../../src/scenario-manager';
+import { wideSpans } from '../../../src/sdr/engine/engine-math';
+import { SimulatedRtlsdrSource } from '../../../src/sdr/engine/sim/simulated-rtlsdr';
 import { engineReceiver, loadEngineReceiver } from '../../ham/helpers/engine-receiver';
 import { harness } from '../../ham/manager/harness';
 import { practical, quizIds } from '../ham-tech/solve-utils-a';
@@ -28,11 +41,11 @@ function bench(data: ScenarioData) {
   const sim = data.settings.hamSimulatedRadio as { seed: number; scene: typeof O02_SCENE };
   h.m.setReceiveEngine(engineReceiver(h.m, sim));
   const met = (id: string) => practical(data, id).map((c) => evaluateWith(c, h.m));
-  const tune = (hz: number) => {
-    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { vfoMHz: hz / 1e6 } });
+  const tune = (hz: number, deviceId = 'sdr') => {
+    h.actOk({ type: 'radio.set', deviceId, patch: { vfoMHz: hz / 1e6 } });
     h.advance(2);
   };
-  const read = () => h.m.receiveEngineReading('sdr') as NonNullable<ReturnType<typeof h.m.receiveEngineReading>>;
+  const read = (deviceId = 'sdr') => h.m.receiveEngineReading(deviceId) as NonNullable<ReturnType<typeof h.m.receiveEngineReading>>;
 
   // The game latches a row once it has read true, so the marks can be visited one at a time
   const seen = new Set<string>();
@@ -46,10 +59,13 @@ function bench(data: ScenarioData) {
 
 const plug = (deviceId: string, portId: string) => ({ deviceId, portId });
 
-describe('opening missions O2 and O3', { timeout: 120_000 }, () => {
+describe('the opening missions', { timeout: 120_000 }, () => {
   it.each([
     ['O02', hamSdrO02Data],
     ['O03', hamSdrO03Data],
+    ['O04', hamSdrO04Data],
+    ['O05', hamSdrO05Data],
+    ['O06', hamSdrO06Data],
   ] as const)('%s asks 10 pool questions and 2 applied, each once', (prefix, data) => {
     const ids = quizIds(data);
     expect([...ids].sort()).toEqual(
@@ -159,9 +175,216 @@ describe('opening missions O2 and O3', { timeout: 120_000 }, () => {
     expect(h.m.events('worksheet:o03-sort:wrong')).toHaveLength(1);
   });
 
+  it('O4 is solved by powering the second receiver, moving the antenna and setting its two gains', () => {
+    const h = bench(hamSdrO04Data);
+    h.advance(2);
+    expect(h.ok('one-station-at-a-time')).toBe(true);
+    expect(h.met('power-the-second-receiver')).toEqual([false, false]);
+    h.actOk({ type: 'connect', a: plug('usb', 'a'), b: plug('laptop', 'usb2') });
+    expect(h.actOk({ type: 'connect', a: plug('usb', 'b'), b: plug('wide', 'usb') }).data?.connectionId).toBe(O04_USB_CONNECTION);
+    expect(h.ok('power-the-second-receiver')).toBe(true);
+
+    h.actOk({ type: 'worksheet.answer', id: 'o04-tag', values: { limit: 5, handheld: 32, rule: 'An antenna, and never a transmitter' } });
+    expect(h.ok('read-the-tag')).toBe(false);
+    h.actOk({ type: 'worksheet.answer', id: 'o04-tag', values: { limit: -5, handheld: 42, rule: 'An antenna, and never a transmitter' } });
+    expect(h.ok('read-the-tag')).toBe(true);
+
+    expect(h.met('move-the-antenna')).toEqual([false, false]);
+    h.actOk({ type: 'disconnect', connectionId: 'sdr-sma' });
+    expect(h.actOk({ type: 'connect', a: plug('sdr-adapter', 'a'), b: plug('wide', 'ant') }).data?.connectionId).toBe(O04_ANTENNA_CONNECTION);
+    h.advance(2);
+    for (const [lnaDb, vgaDb, good] of [
+      [0, 0, false],
+      [0, 62, false],
+      [40, 0, false],
+      [16, 16, false],
+      [32, 30, true],
+      [40, 16, true],
+      [40, 30, true],
+      [40, 62, false],
+    ] as const) {
+      h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { lnaDb, vgaDb } });
+      expect(h.met('move-the-antenna')[1], `LNA ${lnaDb}, VGA ${vgaDb}`).toBe(good);
+    }
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { lnaDb: 32, vgaDb: 30 } });
+    expect(h.ok('move-the-antenna')).toBe(true);
+
+    expect(h.met('look-around')).toEqual([false, false]);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { spanHz: 3_360_000 } });
+    h.actOk({
+      type: 'worksheet.answer',
+      id: 'o04-compare',
+      values: {
+        usb: 1,
+        wide: 3,
+        'narrow-job': 'The USB SDR: it hears one station just as well, with one gain to set',
+        'wide-job': 'The wideband receiver, with its view set to show all three at once',
+      },
+    });
+    expect(h.ok('look-around')).toBe(true);
+    for (const hz of [O04_LOW_HZ, O04_HIGH_HZ]) {
+      h.tune(hz, 'wide');
+      expect(h.read('wide').snrDb ?? 0, String(hz)).toBeGreaterThan(18);
+    }
+  });
+
+  it('O4: the views hold as many stations as the worksheet says', () => {
+    const inView = (spanHz: number) => O04_SCENE.stations.filter((s) => Math.abs(s.frequencyHz - O04_MIDDLE_HZ) <= spanHz / 2).length;
+    expect(inView(1_000_000)).toBe(1);
+    expect(inView(Math.max(...wideSpans(4_000_000).map((w) => w.hz)))).toBe(3);
+  });
+
+  it('O5 is solved by measuring the error, correcting it and checking on a higher band', () => {
+    const h = bench(hamSdrO05Data);
+    h.advance(2);
+    expect(h.ok('find-the-reference')).toBe(false);
+    h.tune(O05_LOW_HZ);
+    expect(h.ok('find-the-reference')).toBe(true);
+
+    const high = 'Above it: the receiver reads high';
+    for (const wrong of [
+      { side: high, hz: 0, ppm: 0 },
+      { side: high, hz: 2000, ppm: 4.5 },
+      { side: 'Below 446.000 MHz: the receiver reads low', hz: 446, ppm: 1 },
+    ]) {
+      h.actOk({ type: 'worksheet.answer', id: 'o05-measure', values: wrong });
+      expect(h.ok('measure-the-error')).toBe(false);
+    }
+    h.actOk({ type: 'worksheet.answer', id: 'o05-measure', values: { side: high, hz: 400, ppm: 0.9 } });
+    expect(h.ok('measure-the-error')).toBe(true);
+
+    const correct = (ppm: number) => h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { ppm } });
+    for (const [ppm, good] of [
+      [0, false],
+      [-1, false],
+      [2, false],
+      [0.5, true],
+      [0.9, true],
+      [1.5, true],
+    ] as const) {
+      correct(ppm);
+      expect(h.met('correct-it')[0], `${ppm} ppm`).toBe(good);
+    }
+    correct(0.9);
+    expect(h.ok('correct-it')).toBe(true);
+
+    h.tune(O05_HIGH_HZ);
+    h.actOk({
+      type: 'worksheet.answer',
+      id: 'o05-higher',
+      values: { at1296: 1296, at146: 146, why: 'Because the error in ppm is the same at every frequency' },
+    });
+    expect(h.ok('check-it-higher-up')).toBe(true);
+    h.actOk({
+      type: 'worksheet.answer',
+      id: 'o05-reference',
+      values: { fm: 20, best: 'The club reference, locked to GPS, good to 0.01 ppm', rule: 'It is known better than the thing you are checking' },
+    });
+    expect(h.ok('pick-a-reference')).toBe(true);
+  });
+
+  it('O5: the receiver shows the reference high, by an amount the worksheet accepts', () => {
+    const fs = 2_000_000;
+    const n = 1 << 17;
+    const shownHz = (carrierHz: number, ppmCorrection: number): number => {
+      const src = new SimulatedRtlsdrSource({
+        centerFrequencyHz: carrierHz - 250_000,
+        sampleRateHz: fs,
+        tunerGainDb: 40.2,
+        ppmCorrection,
+        transferBytes: n * 2,
+        seed: O05_SEED,
+        scene: O05_SCENE.stations.map((x) => ({ ...x, levelDbm: -60 })),
+        ambient: false,
+        tracks: { mono: new Float32Array(1), left: new Float32Array(1), right: new Float32Array(1) } as never,
+      });
+      const iq = src.renderBlock().data;
+      let best = { hz: 0, power: -1 };
+      // The line is within 3 kHz of the carrier: a plain sum at each step is quick enough
+      for (let off = -3000; off <= 3000; off += 20) {
+        const w = (-2 * Math.PI * (250_000 + off)) / fs;
+        let re = 0;
+        let im = 0;
+        for (let i = 0; i < n; i++) {
+          const a = (iq[2 * i] as number) - 127.5;
+          const b = (iq[2 * i + 1] as number) - 127.5;
+          re += a * Math.cos(w * i) - b * Math.sin(w * i);
+          im += a * Math.sin(w * i) + b * Math.cos(w * i);
+        }
+        const power = re * re + im * im;
+        if (power > best.power) best = { hz: off, power };
+      }
+
+      return best.hz;
+    };
+    expect(shownHz(O05_LOW_HZ, 0) / 446).toBeGreaterThan(1 - O05_TOLERANCE_PPM);
+    expect(shownHz(O05_LOW_HZ, 0) / 446).toBeLessThan(1 + O05_TOLERANCE_PPM);
+    expect(shownHz(O05_HIGH_HZ, 0)).toBeGreaterThan(1000);
+    expect(Math.abs(shownHz(O05_HIGH_HZ, 1))).toBeLessThan(300);
+  });
+
+  it('O6 is solved by length, direction and place, and each one is needed', () => {
+    const h = bench(hamSdrO06Data);
+    h.advance(2);
+    expect(h.met('read-the-start')).toEqual([false, false]);
+    h.tune(O06_BEACON_HZ);
+    h.actOk({ type: 'worksheet.answer', id: 'o06-length', values: { arm: 2 * O06_ARM_CM } });
+    expect(h.met('read-the-start')).toEqual([true, false]);
+    h.actOk({ type: 'worksheet.answer', id: 'o06-length', values: { arm: O06_ARM_CM } });
+    expect(h.ok('read-the-start')).toBe(true);
+
+    const set = (armM: number, orientation: 'vertical' | 'horizontal', place: 'bench' | 'sill'): number => {
+      h.actOk({ type: 'antenna.adjust', deviceId: 'sdr-dipole', elementLengthsM: [armM, armM], orientation });
+      if (h.m.device('sdr-dipole')?.antenna?.place !== place) h.actOk({ type: 'antenna.place', deviceId: 'sdr-dipole', place });
+      h.advance(2);
+
+      return h.read().snrDb as number;
+    };
+    const right = O06_ARM_CM / 100;
+    const start = set(O06_SHORT_M, 'vertical', 'bench');
+    expect(h.ok('set-the-length')).toBe(false);
+    const long = set(0.5, 'vertical', 'bench');
+    expect(h.ok('set-the-length')).toBe(true);
+    expect(h.ok('turn-it-level')).toBe(false);
+    const level = set(right, 'horizontal', 'bench');
+    expect(h.ok('turn-it-level')).toBe(true);
+    expect(h.met('move-to-the-sill')).toEqual([false, false]);
+    const sill = set(right, 'horizontal', 'sill');
+    expect(h.ok('move-to-the-sill')).toBe(true);
+    // What the worksheet asks the player to find: turning helps most, the sill least
+    expect(level - long).toBeGreaterThan(long - start + 3);
+    expect(long - start).toBeGreaterThan(sill - level + 1);
+
+    // No two of the three are enough for the last step, and no other pair reaches the one before it
+    expect(set(right, 'vertical', 'sill')).toBeLessThan(O06_LEVEL_SNR_DB);
+    expect(h.ok('move-to-the-sill')).toBe(false);
+    set(O06_SHORT_M, 'horizontal', 'sill');
+    expect(h.ok('move-to-the-sill')).toBe(false);
+    expect([start, long, level, sill].map((x) => Math.round(x))).toMatchInlineSnapshot(`
+      [
+        -1,
+        10,
+        31,
+        38,
+      ]
+    `);
+
+    h.actOk({
+      type: 'worksheet.answer',
+      id: 'o06-result',
+      values: {
+        most: 'Turning it from upright to level',
+        least: 'Moving it from the bench to the sill',
+        why: 'The beacon sends with a level antenna, and the two must match',
+        home: 'Probably some gain, and you measure how much',
+      },
+    });
+    expect(h.ok('say-what-helped')).toBe(true);
+  });
+
   it('keeps every mission a player already had open, from saved completed ids alone', () => {
     const locked = (id: string, done: string[]) => isScenarioLocked(hamTechScenarios.find((s) => s.id === id) as ScenarioData, done);
-    expect(hamTechScenarios.slice(0, 4).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-tech-s05']);
+    expect(hamTechScenarios.slice(0, 7).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-sdr-o05', 'ham-sdr-o06', 'ham-tech-s05']);
     expect(locked('ham-sdr-o02', [])).toBe(true);
     expect(locked('ham-sdr-o02', ['ham-tech-s01'])).toBe(false);
     expect(locked('ham-sdr-o03', ['ham-tech-s01'])).toBe(true);

@@ -14,7 +14,9 @@ export interface BenchPlace {
   room: string;
   /** Item of the layout the equipment stands on */
   bench: string;
-  /** Where the telescopic antenna can stand: on the bench (x and z from the middle of its top), the sill, or the mast */
+  /** Faces of the walls around the bench: the one behind it (z), and those at its sides (x, either way) */
+  walls: { back: number; side: number };
+  /** Where an antenna can stand: on the bench (x and z from the middle of its top), the sill, or the mast */
   antenna: {
     bench: readonly [number, number];
     sill: Vec3;
@@ -75,6 +77,7 @@ const PLACES = {
       catalog: shackCatalog,
       room: 'shack',
       bench: 'bench',
+      walls: { back: -1.28, side: 1.33 },
       antenna: {
         bench: [-0.5, -0.04],
         sill: [0.5, 1.04, -1.215],

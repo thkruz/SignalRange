@@ -139,7 +139,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       }
     }
     for (const { id, label, model, at, yaw, lit, seat, antennaPlace } of parts) {
-      const key = `${model.model ?? 'box'}|${label}|${antennaPlace ?? ''}`;
+      const key = `${model.model ?? 'box'}|${label}|${antennaPlace ?? ''}|${JSON.stringify(model.dipole ?? null)}`;
       let known = this.parts_.get(id);
       if (known?.model !== key) {
         known?.group.removeFromParent();

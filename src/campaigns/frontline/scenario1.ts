@@ -3,6 +3,7 @@ import type { Condition } from '@app/objectives/objective-types';
 import type { HandoverFormConfig } from '@app/physical/field-records';
 import { applyCampField, CAMP_VSAT_SERVICE, OLA_CHECK_CARD, SKYLINK_SERVICE } from './camp-field-config';
 import { handoverValid, layerObserved, siteChecked, workloadVerified } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 
@@ -115,7 +116,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario1Data: FrontlineScenarioData = {
+export const frontlineScenario1Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario1',
   url: 'frontline/scenarios/frontline-scenario1',
   imageUrl: 'frontline/physical/card-outside-morning.webp',
@@ -329,4 +330,4 @@ export const frontlineScenario1Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

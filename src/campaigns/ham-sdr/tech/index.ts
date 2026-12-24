@@ -7,6 +7,7 @@ import { hamSdrO03Data } from './o03-real-or-radio';
 import { hamSdrO04Data } from './o04-the-second-receiver';
 import { hamSdrO05Data } from './o05-how-far-off';
 import { hamSdrO06Data } from './o06-length-direction-place';
+import { withRowPlaces } from './row-places';
 import { hamTechS01Data } from './s01-first-signal';
 import { hamTechS02Data } from './s02-power-on-the-bench';
 import { hamTechS03Data } from './s03-your-first-contact';
@@ -55,6 +56,7 @@ const PREREQUISITE_OVERRIDES: Readonly<Record<string, string>> = {
 /** Play order with each scenario unlocked by the one before it, numbered by its place */
 export const hamTechScenarios: ScenarioData[] = ORDER.map((s, i) => ({
   ...s,
+  objectives: withRowPlaces(s.objectives, s.settings.hamStation),
   number: i + 1,
   isDisabled: false,
   prerequisiteScenarioIds: i === 0 ? [] : [PREREQUISITE_OVERRIDES[s.id] ?? ORDER[i - 1].id],

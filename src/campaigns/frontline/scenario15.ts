@@ -31,6 +31,7 @@ import {
   siteChecked,
   workloadVerified,
 } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 import { S11_TRANSFER_CARD } from './scenario11';
@@ -313,7 +314,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario15Data: FrontlineScenarioData = {
+export const frontlineScenario15Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario15',
   url: 'frontline/scenarios/frontline-scenario15',
   imageUrl: 'frontline/physical/card-forward-eurosat-scene-night.webp',
@@ -480,4 +481,4 @@ export const frontlineScenario15Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

@@ -130,9 +130,35 @@ export const s07Station: HamStationConfig = {
     },
   ],
   hints: {
-    'reproduce-reset': 'Key the radio for a few seconds into the dummy load and watch the station log for the reset.',
-    'compare-probe-points': 'Take three readings: the supply terminals while transmitting, the radio terminals while receiving, and the radio terminals while transmitting.',
-    'repair-lead': 'Power the supply off before you touch the lead, repair it, then power the supply and the radio back on.',
-    'verify-transmit': 'Read the radio terminals while transmitting, then connect the antenna feed line and call Riley.',
+    'reproduce-reset': [
+      'Click the mobile radio and choose Operate. Set it to high power and leave the dummy load connected.',
+      'Set Talk for to a few seconds and press PTT. Watch the radio display while it transmits.',
+      'Open the Logbook at Station log, then Events & notes. The entry tells you what the supply voltage did at the moment of the reset.',
+    ],
+    'compare-probe-points': [
+      'The Measure under load card in the Reference cards explains the method. A voltage reading without load hides this kind of fault.',
+      'Click the power supply and choose Pick up the multimeter. Set the dial to DCV and press READ. Then do the same with the DC lead at the radio end.',
+      'You need three readings: the supply while you transmit, the radio end while you receive, and the radio end while you transmit. Compare the two that you took under load.',
+    ],
+    'explain-missing-voltage': [
+      'Open the voltage worksheet in the Logbook, under Worksheets. Your readings are at Station log, then Measurements.',
+      'Voltage lost in a lead is current times resistance.',
+      'Ask where the voltage is still good and where it is low. The part between those two points is the one to name.',
+    ],
+    'repair-lead': [
+      'Switch the power supply off before you touch the lead. The Repairing a power lead card gives the order of the work.',
+      'Click the DC lead and choose Check. Inspect lead and connectors first, then Replace lead (keep fuse).',
+      'The fuse protects the wire from fire, so it stays in the new lead. Afterward, switch the supply on, then the radio.',
+    ],
+    'verify-transmit-load': [
+      'A repair is proved by the test that failed before. Transmit at the same power as when the radio reset.',
+      'With PTT held, measure DCV at the radio end again. Compare it with your first reading there.',
+      'Then unplug the dummy load, connect the antenna feed line, and call Riley on 146.550 MHz.',
+    ],
+    'estimate-endurance': [
+      'Open the endurance worksheet in the Logbook, under Worksheets.',
+      'The radio does not draw the same current all the time. Multiply each current by its share of the time, then add the results.',
+      'Divide the battery capacity in amp-hours by that average current. The answer is in hours.',
+    ],
   },
 };

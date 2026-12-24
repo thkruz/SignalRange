@@ -5,6 +5,7 @@ import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { applyCampField, OLA_CHECK_CARD, SKYLINK_SERVICE } from './camp-field-config';
 import { S1_BASELINE_LINK } from './continuity-fallbacks';
 import { handoverValid, hypothesisFiled, interruptionPattern, negativeChecksKept, samplesCurrent, workloadVerified } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { checked, pick, reading, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 
@@ -151,7 +152,7 @@ if (settings.physicalPlant) {
   settings.physicalPlant.spares = { 'connector-kit': 1, 'cable:power-data': 1, 'cable:coax': 0, 'power-brick': 1, 'fuel-can': 1 };
 }
 
-export const frontlineScenario3Data: FrontlineScenarioData = {
+export const frontlineScenario3Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario3',
   url: 'frontline/scenarios/frontline-scenario3',
   imageUrl: 'frontline/physical/site-outside.webp',
@@ -370,4 +371,4 @@ export const frontlineScenario3Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

@@ -15,8 +15,6 @@ describe('Frontline S1 onboarding (N4)', () => {
       const rows = objective.conditions.filter((c) => !c.hidden);
       expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) {
-        // The record-baseline and handover rows are filed through the form button, not found in the scene
-        if (objective.id === 's1-record-baseline' || objective.id === 's1-hand-over-post') continue;
         expect(row.next, `${objective.id}: ${row.description}`).toBeTruthy();
       }
     }

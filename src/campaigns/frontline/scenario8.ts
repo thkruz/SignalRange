@@ -13,6 +13,7 @@ import {
   samplesCurrent,
   serviceReserveVerified,
 } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { checked, pick, reading, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
 
@@ -222,7 +223,7 @@ if (scenarioSettings.physicalPlant) {
   }
 }
 
-export const frontlineScenario8Data: FrontlineScenarioData = {
+export const frontlineScenario8Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario8',
   url: 'frontline/scenarios/frontline-scenario8',
   imageUrl: 'frontline/physical/site-outside-snow.webp',
@@ -362,4 +363,4 @@ export const frontlineScenario8Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

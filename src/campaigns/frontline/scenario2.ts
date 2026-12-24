@@ -13,6 +13,7 @@ import {
   powerRead,
   serviceReserveVerified,
 } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { checked, pick, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
 
@@ -84,7 +85,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario2Data: FrontlineScenarioData = {
+export const frontlineScenario2Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario2',
   url: 'frontline/scenarios/frontline-scenario2',
   imageUrl: 'frontline/physical/card-inside-morning.webp',
@@ -291,4 +292,4 @@ export const frontlineScenario2Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

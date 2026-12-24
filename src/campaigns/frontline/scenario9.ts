@@ -3,6 +3,7 @@ import type { HandoverFormConfig } from '@app/physical/field-records';
 import { SKYLINK_SERVICE } from './camp-field-config';
 import { applyForwardField, FORWARD_ENDPOINT, FORWARD_FIRST_CARD, FORWARD_PROVIDER, FORWARD_SKYLINK_ACCOUNT, FORWARD_SKYLINK_UNIT } from './forward-field-config';
 import { diagramSelection, eventFired, forecastMeetsReserve, handoverCurrent, handoverValid, recordAccepted, samplesCurrent, serviceReserveVerified } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
 
@@ -175,7 +176,7 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario9Data: FrontlineScenarioData = {
+export const frontlineScenario9Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario9',
   url: 'frontline/scenarios/frontline-scenario9',
   imageUrl: 'frontline/physical/card-forward-morning.webp',
@@ -361,4 +362,4 @@ export const frontlineScenario9Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

@@ -30,6 +30,7 @@ import {
   serviceReserveVerified,
   workloadVerified,
 } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { checked, pick, reading, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
 import { S11_TRANSFER_CARD } from './scenario11';
@@ -313,7 +314,7 @@ if (settings.physicalPlant) {
 // The prior incident record: the S15 handover when it exists, otherwise the canonical fallback (no source established)
 export const S16_PRIOR_INCIDENT_LINK = S15_INCIDENT_LINK;
 
-export const frontlineScenario16Data: FrontlineScenarioData = {
+export const frontlineScenario16Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario16',
   url: 'frontline/scenarios/frontline-scenario16',
   imageUrl: 'frontline/physical/card-forward-eurosat-scene-snow.webp',
@@ -481,4 +482,4 @@ export const frontlineScenario16Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

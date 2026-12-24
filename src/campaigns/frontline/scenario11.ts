@@ -25,6 +25,7 @@ import {
   workloadRunFinished,
   workloadVerified,
 } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 
@@ -251,7 +252,7 @@ if (scenarioSettings.physicalPlant) {
   };
 }
 
-export const frontlineScenario11Data: FrontlineScenarioData = {
+export const frontlineScenario11Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario11',
   url: 'frontline/scenarios/frontline-scenario11',
   imageUrl: 'frontline/physical/site-forward-eurosat-scene.webp',
@@ -434,4 +435,4 @@ export const frontlineScenario11Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

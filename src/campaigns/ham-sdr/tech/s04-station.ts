@@ -112,7 +112,7 @@ export const s04Station: HamStationConfig = {
   worksheets: [directorySheet, dmrSheet],
   hints: {
     'read-repeater-entry': [
-      'Open the club repeater directory card on the bench and the directory worksheet in Notebook.',
+      'Open the club repeater directory card on the bench and the directory worksheet in the Logbook.',
       'The worksheet wants the repeater output, the offset direction and size, and the access tone. All three are on the card.',
     ],
     'check-transmit-frequency': [
@@ -132,7 +132,7 @@ export const s04Station: HamStationConfig = {
       'A courtesy tone is not an answer. Wait for a real reply each time, trade a name or location, then end with your call sign.',
     ],
     'explore-digital-memory': [
-      'Copy the color code, time slot and talkgroup from the digital card into the worksheet in Notebook.',
+      'Copy the color code, time slot and talkgroup from the digital card into the worksheet in the Logbook.',
       'Click the loaner DMR handheld and try its channels one at a time. Each failure tells you which setting is wrong.',
       'Load the channel that matches all three values on the card, then key up and wait for the reply.',
     ],

@@ -4,6 +4,7 @@ import type { ServicePathConfig } from '@app/physical/service-types';
 import type { RequirementCard } from '@app/physical/workload-types';
 import { applyCampField, CAMP_VSAT_SERVICE, campServiceConfig, SKYLINK_SERVICE } from './camp-field-config';
 import { handoverValid, workloadRunFinished } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 
@@ -216,7 +217,7 @@ if (settings.physicalPlant) {
   );
 }
 
-export const frontlineScenario6Data: FrontlineScenarioData = {
+export const frontlineScenario6Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario6',
   url: 'frontline/scenarios/frontline-scenario6',
   imageUrl: 'frontline/physical/card-outside-evening.webp',
@@ -379,4 +380,4 @@ export const frontlineScenario6Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

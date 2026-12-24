@@ -5,6 +5,7 @@ import type { RequirementCard } from '@app/physical/workload-types';
 import { SKYLINK_SERVICE } from './camp-field-config';
 import { applyForwardField, FORWARD_PROVIDER, FORWARD_SKYLINK_ACCOUNT, FORWARD_SKYLINK_UNIT } from './forward-field-config';
 import { correctionApproved, correctionFiled, diagramSelection, eventFired, handoverValid, sampleAfterEvent, samplesCurrent, workloadVerified } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 
@@ -261,7 +262,7 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario10Data: FrontlineScenarioData = {
+export const frontlineScenario10Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario10',
   url: 'frontline/scenarios/frontline-scenario10',
   imageUrl: 'frontline/physical/card-forward-evening.webp',
@@ -450,4 +451,4 @@ export const frontlineScenario10Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

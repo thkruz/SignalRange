@@ -25,6 +25,7 @@ import {
   samplesCurrent,
   workloadVerified,
 } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 import { S11_TRANSFER_CARD } from './scenario11';
@@ -281,7 +282,7 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario12Data: FrontlineScenarioData = {
+export const frontlineScenario12Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario12',
   url: 'frontline/scenarios/frontline-scenario12',
   imageUrl: 'frontline/physical/card-forward-eurosat-scene-rain.webp',
@@ -465,4 +466,4 @@ export const frontlineScenario12Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

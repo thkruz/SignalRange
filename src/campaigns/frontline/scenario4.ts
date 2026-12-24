@@ -3,6 +3,7 @@ import type { HandoverFormConfig } from '@app/physical/field-records';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { applyCampField, OLA_CHECK_CARD, SKYLINK_SERVICE } from './camp-field-config';
 import { eventFired, handoverValid, recoveryObserved, sampleAfterEvent, workloadVerified } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 
@@ -85,7 +86,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario4Data: FrontlineScenarioData = {
+export const frontlineScenario4Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario4',
   url: 'frontline/scenarios/frontline-scenario4',
   imageUrl: 'frontline/physical/card-outside-rain.webp',
@@ -283,4 +284,4 @@ export const frontlineScenario4Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

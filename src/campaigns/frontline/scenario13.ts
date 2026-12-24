@@ -16,6 +16,7 @@ import {
   FORWARD_SKYLINK_UNIT,
 } from './forward-field-config';
 import { diagramSelection, eventFired, handoverValid, layerObserved, samplesCurrent, workloadRunFinished } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 
@@ -276,7 +277,7 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario13Data: FrontlineScenarioData = {
+export const frontlineScenario13Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario13',
   url: 'frontline/scenarios/frontline-scenario13',
   imageUrl: 'frontline/physical/card-forward-eurosat-scene-morning.webp',
@@ -454,4 +455,4 @@ export const frontlineScenario13Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

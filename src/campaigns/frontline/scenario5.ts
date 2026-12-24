@@ -5,6 +5,7 @@ import type { HandoverFormConfig } from '@app/physical/field-records';
 import type { RequirementCard } from '@app/physical/workload-types';
 import { applyCampField, SKYLINK_SERVICE } from './camp-field-config';
 import { handoverValid, hypothesisFiled, priorityDeferred, samplesCurrent, workloadRunFinished, workloadsInspected, workloadVerified } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 
@@ -211,7 +212,7 @@ if (settings.physicalPlant) {
   }
 }
 
-export const frontlineScenario5Data: FrontlineScenarioData = {
+export const frontlineScenario5Data: FrontlineScenarioData = withNextLines({
   id: 'frontline-scenario5',
   url: 'frontline/scenarios/frontline-scenario5',
   imageUrl: 'frontline/physical/card-inside-rain.webp',
@@ -404,4 +405,4 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

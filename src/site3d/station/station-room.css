@@ -345,7 +345,7 @@ html[data-input='pad'] .station-room-cables select:focus {
 }
 
 /* The view itself has the keyboard */
-html:is([data-input='pad'], [data-input='keys']) .station-room:focus::after {
+html:is([data-input='pad'], [data-input='keys']) .station-room:not(.is-looking):focus::after {
   position: absolute;
   inset: 0 0 var(--dock);
   z-index: 1;

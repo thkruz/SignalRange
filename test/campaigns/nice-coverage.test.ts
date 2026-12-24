@@ -105,4 +105,20 @@ describe('NICE coverage', () => {
     const bare = hamTechScenarios.filter((s) => !(s.objectives ?? []).some((o) => (o.nice ?? []).some((code) => code !== 'K0645'))).map((s) => s.id);
     expect(bare).toEqual([]);
   });
+
+  it('meets the release targets per work role and campaign (docs/nice-role-targets.md)', () => {
+    const targets = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'nice-targets.json'), 'utf8')) as Record<'campaigns' | 'roles', Record<string, number>>;
+    const tasksOf = (names: string[]) => new Set(claims.filter((c) => c.code.startsWith('T') && names.includes(c.campaign)).map((c) => c.code));
+    for (const [campaign, minimum] of Object.entries(targets.campaigns)) expect(tasksOf([campaign]).size, campaign).toBeGreaterThanOrEqual(minimum);
+    const claimed = tasksOf(Object.keys(targets.campaigns));
+    for (const [role, share] of Object.entries(targets.roles)) {
+      const tasks = catalog.codes.filter((code) => code.startsWith('T') && catalog.components[code].roles.includes(role));
+      expect(tasks.filter((code) => claimed.has(code)).length, role).toBeGreaterThanOrEqual(Math.ceil(tasks.length * share));
+    }
+  });
+
+  it('cites only catalog codes in the NICE guides', () => {
+    const text = ['nice-framework-guide.md', 'nice-role-targets.md'].map((name) => readFileSync(join(repoRoot, 'docs', name), 'utf8')).join('\n');
+    expect([...new Set(text.match(/\b[KST]\d{4}\b/gu))].filter((code) => !validCodes.has(code))).toEqual([]);
+  });
 });

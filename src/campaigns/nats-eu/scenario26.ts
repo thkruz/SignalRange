@@ -22,7 +22,9 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * NICE Framework Alignment:
  * Tasks, each shown by a scored step:
  *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1024: Implement organizational security policies and procedures
  *   - T1084: Identify anomalous network activity
+ *   - T1228: Maintain baseline system security
  *   - T1241: Document cybersecurity incidents
  *   - T1250: Perform cyber defense incident triage
  *   - T1567: Configure system hardware, software, and peripheral equipment
@@ -246,7 +248,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'restore-the-baseline',
-      nice: ['T1567', 'T1579'],
+      nice: ['T1567', 'T1579', 'T1228'],
       title: 'Restore the Baseline',
       description: 'Set RX modem 1 back to 1414 MHz, using the value on the sheet rather than your memory.',
       groundStation: 'GW-01',
@@ -278,7 +280,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'hold-the-account',
-      nice: ['K0645', 'T1569'],
+      nice: ['K0645', 'T1569', 'T1024'],
       title: 'Hold the Vendor Account',
       description: 'Disable the vendor maintenance account on the Security console until the change has a name and a ticket behind it.',
       groundStation: 'GW-01',

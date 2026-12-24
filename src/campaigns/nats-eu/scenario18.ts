@@ -55,6 +55,7 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
  *   - T1241: Document cybersecurity incidents
  *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1266: Recommend risk mitigation strategies
  *   - T1567: Configure system hardware, software, and peripheral equipment
  *
  * Primary Codes:
@@ -839,7 +840,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'close-and-debrief',
-      nice: ['K0645', 'S0593', 'T1241'],
+      nice: ['K0645', 'T1241', 'T1266'],
       title: 'Close the Report and Debrief',
       description: 'Two events, two notches, two decodes. Close the report and write the line that changes tomorrow’s pre-pass sweep.',
       groundStation: 'GW-01',

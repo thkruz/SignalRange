@@ -338,7 +338,7 @@ export const frontlineScenario15Data: FrontlineScenarioData = {
         "Capture the affected EuroSat service, the observed onset, and Ola's workload symptoms. Keep the first report and sample times so later evidence can be compared with the same event. The EuroSat interruptions recur (about every 100 s, down for 35 to 40 s), so press Check on the registration layer until it reads Down.",
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: [],
-      nice: ['K0645', 'T0081'],
+      nice: ['K0645'],
       points: 15,
       conditions: [eventFired(S15_EVENT_ONSET, 'EuroSat anomaly has begun'), handoverValid('anomaly', 'Affected service, onset and symptoms recorded')],
     },
@@ -349,7 +349,7 @@ export const frontlineScenario15Data: FrontlineScenarioData = {
         'Compare the physical checks, provider status, and service observations around the anomaly. Record checks that rule out a local explanation as well as evidence that remains inconclusive. The interruptions recur about every 100 s and last 35 to 40 s, so press Check on the EuroSat registration layer again until it reads Down.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s15-record-anomaly'],
-      nice: ['T0081', 'K0740'],
+      nice: ['T0081', 'K0740', 'T0431'],
       points: 15,
       conditions: [
         interruptionPattern(EUS, 2, 'Repeated EuroSat interruptions read, with the local network up', { reasons: ['link-lost'] }),

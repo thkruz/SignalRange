@@ -60,6 +60,7 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - T1092: Conduct functional and connectivity testing
  *   - T1241: Document cybersecurity incidents
  *   - T1250: Perform cyber defense incident triage
+ *   - T1254: Determine the effectiveness of an observed attack
  *   - T1567: Configure system hardware, software, and peripheral equipment
  *
  * Primary Codes:
@@ -573,7 +574,7 @@ export const natsEuScenario21Data: ScenarioData = {
     },
     {
       id: 'spot-the-knock',
-      nice: ['S0648', 'K0946', 'T1084'],
+      nice: ['S0648', 'T1084', 'T1254'],
       title: 'Spot the Knock',
       description:
         "Within the next minute, watch the Security console log for two new lines, one from Rotterdam's monitoring service and one from KG-01. Flag the monitoring entry first and read what the bird did.",

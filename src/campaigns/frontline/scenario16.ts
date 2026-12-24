@@ -372,7 +372,7 @@ export const frontlineScenario16Data: FrontlineScenarioData = {
         'Investigate the reported change using observations you judge relevant. Supply drops may recur and restart the terminal; each inspection costs time and some battery energy. Record the evidence, apply a justified intervention, and verify its local result while accounting for disruption and resources.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s16-establish-configuration'],
-      nice: ['T0081', 'T0531'],
+      nice: ['T0081', 'T0531', 'T1502', 'T1589'],
       points: 15,
       conditions: [
         {
@@ -434,7 +434,7 @@ export const frontlineScenario16Data: FrontlineScenarioData = {
         'Complete the shift record with observations, diagnoses, decisions, corrective actions, and verified outcomes. Separate the two incidents and leave the next operator an accurate account of the configuration, resources, and unresolved limits.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s16-verify-final-service'],
-      nice: ['K0645'],
+      nice: ['K0645', 'T1290'],
       points: 15,
       conditions: [handoverCurrent('final', 'Independent handover accepted')],
     },

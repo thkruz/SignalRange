@@ -216,7 +216,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = {
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s1-check-condition'],
       points: 15,
-      nice: ['T1567', 'K0773'],
+      nice: ['K0773', 'T0431'],
       conditions: [
         withNext(
           layerObserved(SKYLINK_SERVICE, 'local', { status: 'up' }, 'Local network reachability observed'),

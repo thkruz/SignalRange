@@ -1,0 +1,10 @@
+{
+  "campaigns": { "nats": 12, "nats-eu": 40, "ham-sdr": 9, "frontline": 12 },
+  "roles": {
+    "Network Operations": 0.3,
+    "System Administration": 0.4,
+    "Technical Support": 0.35,
+    "Incident Response": 0.35,
+    "Defensive Cybersecurity": 0.25
+  }
+}

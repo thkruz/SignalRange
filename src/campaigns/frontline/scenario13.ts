@@ -368,7 +368,7 @@ export const frontlineScenario13Data: FrontlineScenarioData = {
         'Explain what a local restart or ground-route change would affect. Record why those actions alone cannot remove the remote restriction established by the provider evidence.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s13-review-provider-evidence'],
-      nice: ['T0531', 'K0645'],
+      nice: ['K0645', 'T0081'],
       points: 15,
       conditions: [
         layerObserved(FORWARD_REMOTE_SERVICE, 'application', { status: 'down' }, 'Remote policy still in force after the local options'),

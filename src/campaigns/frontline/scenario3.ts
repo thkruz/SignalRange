@@ -232,7 +232,7 @@ export const frontlineScenario3Data: FrontlineScenarioData = {
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s3-select-check'],
       points: 15,
-      nice: ['T0081', 'T0431'],
+      nice: ['T0081', 'T0431', 'T1502'],
       conditions: [
         {
           id: 's3-observed-connector-evidence',
@@ -280,7 +280,7 @@ export const frontlineScenario3Data: FrontlineScenarioData = {
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s3-assess-local-cause'],
       points: 20,
-      nice: ['T0531', 'T1567'],
+      nice: ['T0531', 'T1589'],
       conditions: [
         { type: 'plant-fault-cleared', description: 'Observed local defect cleared', params: { faultId }, mustMaintain: true },
         {
@@ -300,7 +300,7 @@ export const frontlineScenario3Data: FrontlineScenarioData = {
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s3-repair-local-fault'],
       points: 20,
-      nice: ['T0153', 'K0645'],
+      nice: ['T0153', 'K0645', 'T1538'],
       conditions: [
         workloadVerified({ card: OLA_CHECK_CARD.id, service: SKYLINK_SERVICE, afterFaultCleared: faultId }, 'Fresh application check passed after the repair'),
         handoverValid('diagnosis', 'Diagnostic record submitted'),

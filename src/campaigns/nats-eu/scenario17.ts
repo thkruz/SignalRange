@@ -58,6 +58,11 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - T1084: Identify anomalous network activity
  *   - T1241: Document cybersecurity incidents
  *   - T1250: Perform cyber defense incident triage
+ *   - T1251: Recommend incident remediation strategies
+ *   - T1299: Determine causes of network alerts
+ *   - T1347: Detect cybersecurity attacks and intrusions
+ *   - T1351: Determine impact of malicious activity on systems and information
+ *   - T1371: Mitigate potential cyber defense incidents
  *   - T1567: Configure system hardware, software, and peripheral equipment
  *   - T1569: Administer system and network user accounts
  *
@@ -399,7 +404,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'read-the-overnight-log',
-      nice: ['S0844', 'K0682', 'T1084'],
+      nice: ['S0844', 'T1084', 'T1299'],
       title: 'Read the Overnight Log',
       description:
         'Open the Security console, read the trail from the evening handover to now, and sign off the review. There are three warning entries inside an hour, so read them as a set before you read them one at a time.',
@@ -447,7 +452,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'flag-the-spray',
-      nice: ['S0844', 'K0946', 'T1084'],
+      nice: ['S0844', 'T1084', 'T1347'],
       title: 'Flag the Spray',
       description: "Flag the 01:58 entry against svc-legacy, an account decommissioned in January that still answers, and note the time you saw it. Don't touch the account yet.",
       groundStation: 'GW-01',
@@ -750,7 +755,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'flag-the-config-export',
-      nice: ['K0682', 'K0683', 'T1084'],
+      nice: ['K0683', 'T1084', 'T1351'],
       title: 'Flag the Configuration Export',
       description:
         'Watch the Security console for a new entry from svc-legacy: a full station-configuration export covering the antenna, LNB LO, modem plan and contact schedule, with no change ticket. When it appears, flag it and note the time.',
@@ -793,7 +798,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'harden-the-service-account',
-      nice: ['T1569', 'K0686'],
+      nice: ['T1569', 'K0686', 'T1371'],
       title: 'Disable the Legacy Account',
       description:
         "You've flagged it, timed it and recorded it, so now act: set svc-legacy to disabled. It was decommissioned in January, and tonight it was sprayed and then used.",
@@ -897,7 +902,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'close-the-shift',
-      nice: ['K0946', 'K0645', 'T1241'],
+      nice: ['K0946', 'T1241', 'T1251'],
       title: 'Close the Record for the Night',
       description:
         "SAR-2 decoded clean and the carrier didn't return. Close the record with what is still open, what the day shift and Group Security get at 09:00, and the one thing you'd do differently.",

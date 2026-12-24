@@ -285,7 +285,7 @@ export const frontlineScenario10Data: FrontlineScenarioData = {
       description: 'Capture the changed workload symptoms and their onset. Compare the current service readings with the post’s baseline before intervening.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: [],
-      nice: ['K0645', 'T0431'],
+      nice: ['K0645', 'T0153'],
       points: 15,
       conditions: [
         eventFired(S10_EVENT_RESTRICTION, 'Change in the service has occurred'),
@@ -388,7 +388,7 @@ export const frontlineScenario10Data: FrontlineScenarioData = {
       description: 'File the symptom history, local checks, provider notice, and remaining capability gap. Submit the alternative-equipment request and retain its acknowledgment.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s10-run-reduced-service'],
-      nice: ['K0645'],
+      nice: ['K0645', 'T1554'],
       points: 20,
       conditions: [
         handoverValid('package', 'Evidence package filed'),

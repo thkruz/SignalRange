@@ -200,7 +200,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = {
         'Read Tomek’s handover, stock list and assignment record under Records and notices (Site tab) and compare them with the delivered terminal, the Spares count and the service account. Fill in the Delivery reconciliation form, then accept the terminal record.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: [],
-      nice: ['K0645', 'T0431'],
+      nice: ['K0645', 'T1572'],
       points: 15,
       conditions: [
         handoverValid('delivery', 'Delivery, stock and assignment compared with the handover'),
@@ -224,7 +224,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = {
       description: 'Inspect the delivered router and power station, then complete the approved commissioning checks. Capture current power and service readings for this site.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s09-map-service'],
-      nice: ['T0153', 'K0740'],
+      nice: ['T0153', 'K0740', 'T0431'],
       points: 20,
       conditions: [
         {

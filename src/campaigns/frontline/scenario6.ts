@@ -271,7 +271,7 @@ export const frontlineScenario6Data: FrontlineScenarioData = {
         'Run the same comparison workload under the camp’s low-delay profile (SkyLink) and GEO-like profile (Camp reference VSAT). Record the readings and identify which requirements change from met to unmet.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s06-read-requirements'],
-      nice: ['K0740', 'K0773'],
+      nice: ['K0740', 'K0773', 'T0153'],
       points: 15,
       conditions: [
         workloadRunFinished({ card: PROMPT_CARD, services: [SKYLINK_SERVICE, CAMP_VSAT_SERVICE] }, 'The same task run on both service profiles'),

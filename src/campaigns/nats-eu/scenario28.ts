@@ -21,7 +21,10 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * Tasks, each shown by a scored step:
  *   - T1084: Identify anomalous network activity
  *   - T1241: Document cybersecurity incidents
+ *   - T1242: Escalate incidents that may cause ongoing and immediate impact to the environment
+ *   - T1252: Determine the scope, urgency, and impact of cyber defense incidents
  *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1371: Mitigate potential cyber defense incidents
  *   - T1548: Determine adequacy of access controls
  *   - T1569: Administer system and network user accounts
  *
@@ -187,7 +190,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'call-the-session',
-      nice: ['K0689', 'S0838', 'T1260'],
+      nice: ['S0838', 'T1260', 'T1242'],
       title: 'Call the Session',
       description: 'Flag the session entry so the record shows you saw it, leave the flow entries alone until you’ve made the call, then decide what happens to the session.',
       groundStation: 'GW-01',
@@ -250,7 +253,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'cut-the-session',
-      nice: ['K0645', 'T1569'],
+      nice: ['K0645', 'T1569', 'T1371'],
       title: 'Disable the Vendor Account',
       description: 'On the Security console, set the vendor remote support account to disabled. The session drops with it.',
       groundStation: 'GW-01',
@@ -307,7 +310,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'what-it-could-reach',
-      nice: ['K0915', 'K0689'],
+      nice: ['K0915', 'K0689', 'T1252'],
       title: 'What It Could Reach',
       description: 'From where the session sat, work out what was within reach and what was not.',
       groundStation: 'GW-01',

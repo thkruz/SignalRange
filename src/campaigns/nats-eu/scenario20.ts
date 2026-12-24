@@ -61,6 +61,8 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - T1241: Document cybersecurity incidents
  *   - T1250: Perform cyber defense incident triage
  *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1349: Communicate cybersecurity attacks and intrusions alerts
+ *   - T1428: Notify designated managers, cyber incident responders, and cybersecurity service provider team members of suspected cybersecurity incidents
  *   - T1567: Configure system hardware, software, and peripheral equipment
  *
  * Primary Codes:
@@ -672,7 +674,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'report-the-attack',
-      nice: ['S0593', 'T1241'],
+      nice: ['T1241', 'T1349', 'T1428'],
       title: 'Report It',
       description:
         'On the Security Console, flag the new monitoring entry, because the timestamp skew is the first outside evidence of the attack. Then decide what goes to Priya and Rotterdam now, while the spoof is still happening.',

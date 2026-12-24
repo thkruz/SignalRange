@@ -49,8 +49,12 @@ import { createMeridianSar1, type MeridianTle } from './satellites';
  *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
  *   - T1119: Recommend vulnerability remediation strategies
  *   - T1241: Document cybersecurity incidents
+ *   - T1332: Produce incident findings reports
+ *   - T1333: Communicate incident findings to appropriate constituencies
+ *   - T1407: Correlate threat assessment data
  *   - T1489: Correlate incident data
  *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1603: Recommend threat and vulnerability risk mitigation strategies
  *   - T1606: Prepare impact reports
  *   - T1618: Advise stakeholders on disaster recovery, contingency, and continuity of operations plans
  *
@@ -625,7 +629,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'attribute-the-actor',
-      nice: ['S0852', 'S0648', 'T1489'],
+      nice: ['S0852', 'T1489', 'T1407'],
       title: 'Attribute the Pattern',
       description:
         'Back at the desk, with the record open and the log signed off, make the call the report turns on. Decide whether the five events are one thing, and how far the evidence lets you say so.',
@@ -732,7 +736,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'continuity-plan',
-      nice: ['S0593', 'T1618', 'T1119'],
+      nice: ['T1618', 'T1119', 'T1603'],
       title: 'Continuity of Operations',
       description: 'Ten days of events changed how the station should run. Write those changes down as recommendations, in the order they would have mattered.',
       groundStation: 'GW-01',
@@ -804,7 +808,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'notifications',
-      nice: ['S0593'],
+      nice: ['S0593', 'T1333'],
       title: 'Notify',
       description: 'Decide who is told what, and by whom: the regulator, the customer, Rotterdam and Group CSIRT, plus whoever gets told by someone other than this station.',
       groundStation: 'GW-01',
@@ -840,7 +844,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'close-the-record',
-      nice: ['K0946', 'T1241'],
+      nice: ['K0946', 'T1241', 'T1332'],
       title: 'Close the Record',
       description: 'Write the report header as one line that anyone opening the file reads first: the title, the period, the scope and the finding.',
       groundStation: 'GW-01',

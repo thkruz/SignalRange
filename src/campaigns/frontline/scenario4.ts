@@ -200,7 +200,7 @@ export const frontlineScenario4Data: FrontlineScenarioData = {
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s4-inspect-environment'],
       points: 20,
-      nice: ['T0531', 'T1567'],
+      nice: ['T1502'],
       conditions: [
         { type: 'plant-fault-cleared', description: 'Observed environmental defect cleared', params: { faultId }, mustMaintain: true },
         {

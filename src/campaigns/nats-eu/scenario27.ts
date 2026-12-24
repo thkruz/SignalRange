@@ -19,6 +19,7 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  *
  * NICE Framework Alignment:
  * Tasks, each shown by a scored step:
+ *   - T1024: Implement organizational security policies and procedures
  *   - T1241: Document cybersecurity incidents
  *   - T1260: Perform real-time cyber defense incident handling
  *   - T1531: Determine compliance with local network usage policies and procedures
@@ -260,7 +261,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'hold-the-technician',
-      nice: ['K0645', 'T1569'],
+      nice: ['K0645', 'T1569', 'T1024'],
       title: 'Suspend the Technician’s Account',
       description: 'Disable the escorted vendor account until the image is verified and the ticket is amended. The fan can wait.',
       groundStation: 'GW-01',

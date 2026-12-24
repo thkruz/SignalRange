@@ -282,7 +282,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = {
         'Compare the delivered terminal, accessories, and account assignment with the authorized delivery record and the accessories list (Records and notices on the Site tab). Record any discrepancy before commissioning the connection.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: [],
-      nice: ['T0431', 'K0645'],
+      nice: ['T0431', 'K0645', 'T1572'],
       points: 15,
       conditions: [
         {
@@ -303,7 +303,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = {
       description: 'Use the approved setup procedure for the accepted EuroSat unit. Confirm readiness through its own commissioning checks before asking Ola to run a workload.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s11-receive-equipment'],
-      nice: ['T1567', 'K0773'],
+      nice: ['K0773', 'T0431', 'T0129'],
       points: 15,
       conditions: [
         held(modeIs('vsat-modem', 'run', 'Terminal switched to run after acceptance')),

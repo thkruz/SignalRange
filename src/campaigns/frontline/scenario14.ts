@@ -341,7 +341,7 @@ export const frontlineScenario14Data: FrontlineScenarioData = {
         'Measure each available connection and compare it with the current workload requirements. Record which tasks each connection supports before choosing an operating arrangement.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s14-confirm-restoration'],
-      nice: ['K0740', 'K0737'],
+      nice: ['K0740', 'K0737', 'T0153'],
       points: 15,
       conditions: [
         workloadVerified({ card: INTERACTIVE, service: SKYLINK_SERVICE }, 'Interactive task supported on SkyLink'),
@@ -393,7 +393,7 @@ export const frontlineScenario14Data: FrontlineScenarioData = {
         "Select the active connection and a supported standby state for the other terminal. Compare the resulting load and reserve with the exercise's requirements before applying the arrangement. The standby terminal's registration time is measured during the exercise, so it is recorded afterward.",
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s14-check-dependencies'],
-      nice: ['T1567', 'K0792'],
+      nice: ['K0792'],
       points: 15,
       conditions: [
         held(modeIs('skylink-dish', 'run', 'SkyLink dish active')),

@@ -313,7 +313,7 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s5-apply-priority'],
       points: 25,
-      nice: ['T0153', 'K0740'],
+      nice: ['T0153', 'K0740', 'T1538'],
       conditions: [
         workloadVerified({ card: APP_CARD, service: SKYLINK_SERVICE }, 'Fresh application check meets the requirement'),
         handoverValid('service-record', 'Before and after results recorded with the deferred work'),

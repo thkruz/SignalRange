@@ -62,7 +62,9 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - T1092: Conduct functional and connectivity testing
  *   - T1241: Document cybersecurity incidents
  *   - T1250: Perform cyber defense incident triage
+ *   - T1252: Determine the scope, urgency, and impact of cyber defense incidents
  *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1405: Identify emerging incident trends
  *   - T1567: Configure system hardware, software, and peripheral equipment
  *
  * Primary Codes:
@@ -483,7 +485,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'triage',
-      nice: ['S0671', 'S0593', 'T1250'],
+      nice: ['S0671', 'T1250', 'T1252'],
       title: 'Triage',
       description: 'Read the delta-T on GPS Timing and the stale flag on the Pass Schedule tab, then tell Charlie the order: what first, what second, what waits.',
       groundStation: 'GW-01',
@@ -837,7 +839,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'go-to-hopping',
-      nice: ['K0925', 'T1567', 'T1260'],
+      nice: ['T1567', 'T1260', 'T1405'],
       title: 'Go to Hopping',
       description:
         'On the Security console, load the hop-set key HOP-SAR2-05, set the waveform mode to Frequency hopping, and wait for SYNC LOCKED. Anneke keys SAR-2 at her end on the call.',

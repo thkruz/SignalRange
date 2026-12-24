@@ -173,7 +173,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = {
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s2-trace-dependencies'],
       points: 15,
-      nice: ['T1567', 'K0792'],
+      nice: ['K0792'],
       conditions: [
         // Both must hold at the same moment: latched separately, the starting state (both terminals on) satisfies the card and a later VSAT-only pick satisfies the reserve
         { ...forecastMeetsReserve({}, 'Forecast keeps the 200 Wh reserve over the planning horizon'), mustMaintain: true },
@@ -192,7 +192,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = {
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s2-select-configuration'],
       points: 15,
-      nice: ['T0081', 'K0741'],
+      nice: ['T0081', 'K0741', 'T1589'],
       conditions: [
         eventFired(SUPPLY_EVENT, 'Supply interruption has begun'),
         faultEvidenceRecorded(SEAT_FAULT, 'Connector seating evidence recorded'),

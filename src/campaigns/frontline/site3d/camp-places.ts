@@ -103,9 +103,15 @@ function alongCable(moves: Moves, cable: string): ((at: Vec3) => Vec3) | undefin
   const loose = Math.max(0.01, run[run.length - 1] - 2 * STIFF);
 
   return (at) => {
-    let near = 0;
-    for (let i = 1; i < path.length; i++) if (distance(path[i], at) < distance(path[near], at)) near = i;
-    const share = Math.min(1, Math.max(0, (run[near] - STIFF) / loose));
+    let [near, runAt] = [Infinity, 0];
+    for (let i = 1; i < path.length; i++) {
+      const [p, q, leg] = [path[i - 1], path[i], run[i] - run[i - 1]];
+      const on = [0, 1, 2].reduce((sum, k) => sum + (at[k] - p[k]) * (q[k] - p[k]), 0) / Math.max(1e-9, leg * leg);
+      const t = Math.min(1, Math.max(0, on));
+      const gap = Math.hypot(...[0, 1, 2].map((k) => p[k] + (q[k] - p[k]) * t - at[k]));
+      if (gap < near) [near, runAt] = [gap, run[i - 1] + t * leg];
+    }
+    const share = Math.min(1, Math.max(0, (runAt - STIFF) / loose));
     const [a, b] = [moved(moves, first, at), moved(moves, last, at)];
 
     return a.map((n, i) => n + (b[i] - n) * share) as unknown as Vec3;

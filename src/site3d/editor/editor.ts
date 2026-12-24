@@ -446,7 +446,8 @@ export class LevelEditor {
     const { layout } = this.session_;
     if (this.checked_ && this.checked_ !== layout) this.before_ = { layout: this.checked_, station: this.station_ };
     this.checked_ = layout;
-    this.station_ = checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
+    // The check knows the wiring of the stations; the scenes have none in their file
+    this.station_ = this.scene_ ? [] : checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
     const took = performance.now() - started;
     this.swap_('problems', this.problems_());
 

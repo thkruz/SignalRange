@@ -1,10 +1,9 @@
 /**
  * @file session - What the level editor does to a layout, without a screen
  * @description Every change goes through the edits of `../layout`; this adds what an editor needs on top: where a dragged
- * unit would go, a save that is identical after moving there and back, what moved since the light was baked, and drafts.
+ * unit would go, a save that is identical after moving there and back, and drafts.
  */
 
-import { placementOf } from '../cables/placement';
 import { canConnect } from '../layout/connect';
 import { canPlace, type Edit, moveItem, moveUnit, type Slot, swapUnits } from '../layout/edit';
 import { type History, record, redo, startHistory, undo } from '../layout/history';
@@ -77,40 +76,6 @@ export function inFileOrder(file: SiteLayout, layout: SiteLayout): SiteLayout {
       return units.every((u, i) => u === rack.units[i]) ? rack : { ...rack, units };
     }),
   };
-}
-
-const POINTS: readonly Vec3[] = [
-  [0, 0, 0],
-  [0.1, 0, 0],
-  [0, 0.1, 0],
-];
-
-/** Layouts are never changed in place, and the file and the shown one are asked for again and again */
-const places = new WeakMap<SiteLayout, Map<PartKey, string>>();
-
-/** Where each rack unit and each baked thing stands, as text */
-function bakedPlaces(layout: SiteLayout, catalog: PartsCatalog): Map<PartKey, string> {
-  const known = places.get(layout);
-  if (known) return known;
-  const placement = placementOf(layout, catalog);
-  const parts = [...layout.racks.flatMap((r) => r.units), ...layout.items.filter((i) => i.baked)];
-
-  const found = new Map(parts.map((p) => [p.part, `${p.model} ${POINTS.map((at) => placement.place(p.part, at)?.map(round).join()).join(' ')}`]));
-  places.set(layout, found);
-
-  return found;
-}
-
-/**
- * The parts whose place no longer agrees with the light pictures of the rooms: baked things that moved or went, and
- * things that are new where the pictures know nothing of them.
- */
-export function staleLight(file: SiteLayout, layout: SiteLayout, catalog: PartsCatalog): PartKey[] {
-  const [then, now] = [bakedPlaces(file, catalog), bakedPlaces(layout, catalog)];
-  const known = new Set([...file.racks.flatMap((r) => r.units), ...file.items].map((p) => p.part));
-  const added = layout.items.filter((i) => !known.has(i.part)).map((i) => i.part);
-
-  return [...new Set([...[...then].filter(([part, place]) => now.get(part) !== place).map(([part]) => part), ...[...now.keys()].filter((p) => !then.has(p)), ...added])];
 }
 
 const KIND: Partial<Record<PortType['signals'][number], CableKind>> = {

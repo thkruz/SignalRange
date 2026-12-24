@@ -196,6 +196,8 @@ function sceneText(d: EngineDiagnostics, fileS: number | null): string {
   return [radio, ...sims, ...level, ...antenna].join('; ');
 }
 
+export const SLOW_TEXT = 'This computer cannot keep up with the simulated receiver: the picture and sound will break up. Close other programs or browser tabs.';
+
 export function buildEngineControls(
   engine: SdrEngine,
   o: {
@@ -206,6 +208,8 @@ export function buildEngineControls(
     simulated?: () => void;
     /** What that button calls it (default the dongle) */
     simulatedName?: string;
+    /** The player moved a receive gain slider: the values now in force, to be saved with the station. */
+    onGains?: (gains: { lnaDb: number; vgaDb: number }) => void;
     /** Offer a real radio on USB. Omitted = never: no button is built and nothing asks for a USB device. */
     realRadio?: boolean;
     /** The receiver of a mission: no test signal, extra stations or second gain control. Omitted = shown. */
@@ -365,6 +369,7 @@ export function buildEngineControls(
     const value = h('span', { class: 'ham-engine-gain-value', id: `${id}-value`, 'data-testid': `${id}-value` });
     input.addEventListener('input', () => {
       engine.setGains({ [key]: Number(input.value) });
+      o.onGains?.({ lnaDb: engine.gains.lnaDb, vgaDb: engine.gains.vgaDb });
       sync();
     });
     const label = h('label', { for: id, text: name });
@@ -381,7 +386,9 @@ export function buildEngineControls(
     h('div', { class: 'ham-engine-locked small', id: 'ham-engine-amp-locked', 'data-testid': 'ham-engine-amp-locked', text: 'RF amplifier: off (locked)' }),
     h('div', { class: 'ham-engine-locked small', id: 'ham-engine-antpower-locked', 'data-testid': 'ham-engine-antpower-locked', text: 'Antenna power: off (locked)' })
   );
-  if (o.realRadio) el.insertBefore(gainsBox, verdict);
+  if (o.realRadio || o.simulated) el.insertBefore(gainsBox, verdict);
+  const slow = h('div', { class: 'ham-engine-slow small', id: 'ham-engine-slow', 'data-testid': 'ham-engine-slow', role: 'alert', hidden: true, text: SLOW_TEXT });
+  el.insertBefore(slow, verdict);
   let lastDetail = '';
   let lastSaid = '';
   const row = (name: string, value: string): string => `${name}\u0001${value}`;
@@ -399,6 +406,7 @@ export function buildEngineControls(
     scene.hidden = idle || o.mission === true;
     const realRunning = d.state === 'running' && engine.source === 'hackrf';
     gainsBox.hidden = !realRunning;
+    slow.hidden = !(d.state === 'running' && engine.simulated && d.simCost?.slow === true);
     for (const [ctl, key, unit] of [
       [lnaCtl, 'lnaDb', 'LNA gain'],
       [vgaCtl, 'vgaDb', 'VGA gain'],
@@ -525,7 +533,7 @@ export function buildEngineControls(
         ? [
             row(
               'Simulated radio',
-              `Virtual stations through a model of the RTL-SDR Blog V3 front end. Compute per ${d.simCost.blockMs.toFixed(1)} ms block: stations ${d.simCost.sceneMs.toFixed(1)} ms, front end ${d.simCost.frontendMs.toFixed(1)} ms`
+              `Virtual stations through a model of the ${engine.source === 'hackrf' ? 'wideband receiver' : 'RTL-SDR Blog V3'} front end. Compute per ${d.simCost.blockMs.toFixed(1)} ms block: stations ${d.simCost.sceneMs.toFixed(1)} ms, front end ${d.simCost.frontendMs.toFixed(1)} ms`
             ),
           ]
         : []),

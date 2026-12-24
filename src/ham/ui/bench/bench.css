@@ -767,6 +767,7 @@
 .ham-real-gains { display: grid; gap: 4px; }
 .ham-engine { margin-top: 6px; padding-top: 6px; border-top: 1px solid #30363d; }
 .ham-engine-verdict { padding: 3px 6px; border-left: 3px solid #8b949e; background: #161b22; color: #c9d1d9; font: 11px Verdana, sans-serif; line-height: 1.35; }
+.ham-engine-slow { padding: 3px 6px; border-left: 3px solid #ba160c; background: #161b22; color: #f0f6fc; font: 11px Verdana, sans-serif; line-height: 1.35; }
 .ham-engine-verdict[data-verdict='no-loss-proven'] { border-left-color: #3fb950; }
 .ham-engine-verdict[data-verdict='no-loss-detected'] { border-left-color: #8b949e; }
 .ham-engine-verdict[data-verdict='loss'] { border-left-color: #f85149; }

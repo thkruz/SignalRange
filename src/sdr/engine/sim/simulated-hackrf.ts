@@ -10,6 +10,7 @@
  */
 import type { IqFrame } from '@rftk/dsp-types';
 import { HACKRF_ONE_ESTIMATES, HACKRF_ONE_LNA_STEPS_DB, HACKRF_ONE_VGA_STEPS_DB, hackrfOneProfile, RtlSdrFrontend } from '@rftk/rx-frontend';
+import { FastRxFrontend } from './fast-frontend';
 import { SCENE_FULL_SCALE_DBM } from './sim-scene';
 import { type SimulatedRtlsdrOptions, SimulatedRtlsdrSource } from './simulated-rtlsdr';
 
@@ -28,16 +29,18 @@ export class SimulatedHackrfSource extends SimulatedRtlsdrSource {
   private lna_: number;
   private builds_ = 0;
   private readonly seed_: number;
+  private readonly exact_: boolean;
 
   constructor(options: SimulatedHackrfOptions) {
     const lna = nearest(HACKRF_ONE_LNA_STEPS_DB, options.lnaDb ?? 16);
     super({
       ...options,
       tunerGainDb: nearest(HACKRF_ONE_VGA_STEPS_DB, options.vgaDb ?? 16),
-      makeFrontend: (rate, centre, vga) => makeHackrfFrontend(rate, centre, lna, vga, options.seed),
+      makeFrontend: (rate, centre, vga) => makeHackrfFrontend(rate, centre, lna, vga, options.seed, options.exact),
     });
     this.lna_ = lna;
     this.seed_ = options.seed;
+    this.exact_ = options.exact === true;
   }
 
   get lnaDb(): number {
@@ -89,12 +92,15 @@ export class SimulatedHackrfSource extends SimulatedRtlsdrSource {
   private rebuild_(centreHz: number, lna: number, vga: number): void {
     // A new noise seed each time, so a rebuilt front end does not replay the noise from the start
     this.builds_++;
-    this.frontend_ = makeHackrfFrontend(this.rate_, centreHz, lna, vga, this.seed_ + 104_729 * this.builds_);
+    this.frontend_ = makeHackrfFrontend(this.rate_, centreHz, lna, vga, this.seed_ + 104_729 * this.builds_, this.exact_);
   }
 }
 
-function makeHackrfFrontend(sampleRateHz: number, centreHz: number, lnaDb: number, vgaDb: number, seed: number): RtlSdrFrontend {
-  return new RtlSdrFrontend({
+function makeHackrfFrontend(sampleRateHz: number, centreHz: number, lnaDb: number, vgaDb: number, seed: number, exact = false): RtlSdrFrontend {
+  // The reference computation (rftk's own loop) is kept for the equivalence test
+  const Frontend = exact ? RtlSdrFrontend : FastRxFrontend;
+
+  return new Frontend({
     profile: hackrfOneProfile({ centreHz, sampleRateHz, ampOn: false, lnaDb }),
     sampleRateHz,
     centreHz,

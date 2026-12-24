@@ -28,37 +28,52 @@ function portOf(core: StationCore, ref: PortRef): ActionResult | null {
   return core.reachable(ref.deviceId);
 }
 
+type Device = NonNullable<ReturnType<StationCore['device']>>;
+
+/** A radio and an SDR that feed line joins, or null. Antennas end a path; a duplexer only keeps its two band ports apart. */
+function transmitterReachingSdr(core: StationCore, joined: ReadonlyArray<readonly PortRef[]>): [Device, Device] | null {
+  const rfPortIds = (deviceId: string): string[] => (core.ports[deviceId] ?? []).filter((p) => p.role === 'rf').map((p) => p.id);
+  for (const start of joined.flat()) {
+    const radio = core.device(start.deviceId);
+    if (!radio || !isRadioKind(radio.kind) || !rfPortIds(start.deviceId).includes(start.portId)) continue;
+    const seen = new Set<string>([`${start.deviceId} ${start.portId}`]);
+    const queue: PortRef[] = [start];
+    for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+      for (const [x, y] of joined) {
+        const far = x.deviceId === at.deviceId && x.portId === at.portId ? y : y.deviceId === at.deviceId && y.portId === at.portId ? x : null;
+        const device = far && core.device(far.deviceId);
+        if (!far || !device) continue;
+        if (device.kind === 'sdr') return [radio, device];
+        if (device.kind === 'antenna' || isRadioKind(device.kind)) continue;
+        // Through the device to its other RF ports
+        for (const portId of rfPortIds(far.deviceId)) {
+          if (portId === far.portId) continue;
+          if (device.kind === 'duplexer' && far.portId !== 'common' && portId !== 'common') continue;
+          const key = `${far.deviceId} ${portId}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            queue.push({ deviceId: far.deviceId, portId });
+          }
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
 /** Ports the player may never join: capped jacks, and anything that would put a transmitter on a receive-only SDR */
 export function receiverRefusal(core: StationCore, a: PortRef, b: PortRef, pa: PortDef, pb: PortDef): ActionResult | null {
   if (pa.covered || pb.covered) return refuse('That jack has a cap on it. This receiver runs on its own clock: leave the cap on.', 'covered');
   if (pa.role !== 'rf' || pb.role !== 'rf') return null;
-  // Everything joined by feed line to either end; a duplexer or an antenna ends the walk
-  const seen = new Set<string>();
-  const queue = [a.deviceId, b.deviceId];
-  const joined: PortRef[][] = [[a, b], ...core.state.connections.map((c) => [c.a, c.b])];
-  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const kind = core.device(id)?.kind;
-    if (kind === 'duplexer' || kind === 'antenna') continue;
-    for (const [x, y] of joined) {
-      for (const [from, to] of [
-        [x, y],
-        [y, x],
-      ]) {
-        const fromPort = core.ports[from.deviceId]?.find((p) => p.id === from.portId);
-        if (from.deviceId === id && fromPort?.role === 'rf') queue.push(to.deviceId);
-      }
-    }
-  }
-  const found = [...seen].map((id) => core.device(id));
-  const radio = found.find((d) => d && isRadioKind(d.kind));
-  const sdr = found.find((d) => d?.kind === 'sdr');
-  if (!radio || !sdr) return null;
+  const joined = [[a, b], ...core.state.connections.map((c) => [c.a, c.b])] as const;
+  const found = transmitterReachingSdr(core, joined);
+  if (!found) return null;
+  const [radio, sdr] = found;
   const limit = profileOf(sdr)?.maxInputDbm;
   const why = limit === undefined ? 'A transmitter destroys a receiver input' : `Its input takes ${limit} dBm at most, under a thousandth of a watt, and a transmitter destroys it`;
 
-  return refuse(`Not connected: that would put the ${radio.label} on the ${sdr.label}. ${why}. Only a duplexer or a coupler may sit between them.`, 'tx-to-sdr');
+  return refuse(`Not connected: that would put the ${radio.label} on the ${sdr.label}. ${why}. Only the two band ports of a duplexer keep them apart.`, 'tx-to-sdr');
 }
 
 export function connect(core: StationCore, a: PortRef, b: PortRef): ActionResult {

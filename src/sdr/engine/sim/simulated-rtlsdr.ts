@@ -41,6 +41,8 @@ export interface SimulatedRtlsdrOptions {
   clip?: 'single-tone' | 'broadband';
   /** Adds the antenna-port external noise and the seeded weak signals (sim-ambient.ts). Default on; the scene tests that need an empty band switch it off. */
   ambient?: boolean;
+  /** Compute every sample the long way (the reference the fast wideband path is tested against). */
+  exact?: boolean;
   /** Start of this listening session, any integer (the worker passes the wall clock in seconds; tests pass a fixed value). Moves every station's programme position. Absent or 0: none. */
   sessionStart?: number;
   /** Multipath on the broadcast stations (sim-multipath.ts). Default on; a level-prediction test switches it off because the channel fades the carrier. */
@@ -65,6 +67,13 @@ export interface SimulatedRtlsdrOptions {
 /** Blocks rendered before idle time builds the programmes nobody has needed yet (about 10 s of stream), so the first picture is not delayed. */
 const WARM_AFTER_BLOCKS = 150;
 
+/** Weight of the newest block in the recent cost: about the last 30 blocks count. */
+const RECENT_WEIGHT = 1 / 30;
+/** Blocks before the recent cost says anything: the first ones build programmes and warm the code up. */
+const SETTLE_BLOCKS = 90;
+/** Share of a block's duration above which the model cannot keep up: the worker has the samples to move as well. */
+const SLOW_FRACTION = 0.9;
+
 /**
  * The builder worker builds the first programme a view needs at once (the station nearest the centre, the one listened to),
  * then rests after each job for this many times the job's build time, so it adds at most a sixth of a core to the page. It
@@ -79,7 +88,7 @@ const BUILD_REST = 5;
 export class SimulatedRtlsdrSource implements RtlSourceSurface {
   readonly stats = { framesOut: 0n, samplesOut: 0n, samplesLost: 0n, deviceOverruns: 0n, truncatedBytes: 0n };
   /** Cost of the most recent blocks: scene and front end, ms. */
-  readonly cost = { blocks: 0, sceneMs: 0, frontendMs: 0, lastSceneMs: 0, lastFrontendMs: 0 };
+  readonly cost = { blocks: 0, sceneMs: 0, frontendMs: 0, lastSceneMs: 0, lastFrontendMs: 0, recentMs: 0 };
   /** Rail bytes (0 or 255) in the last block, from the front end. */
   lastRailBytes = 0;
   protected frontend_: RtlSdrFrontend;
@@ -122,6 +131,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       session: opts_.sessionStart ?? 0,
       multipath: opts_.multipath !== false,
       deferBuild: opts_.builder !== undefined,
+      exact: opts_.exact === true,
     });
     this.scene_.setReceiverGainDb(this.gainDb_());
     this.scene_.prepare(this.rate_);
@@ -194,6 +204,13 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     return this.gain_ === 'auto' ? SIM_AUTO_GAIN_DB : this.gain_;
   }
 
+  /** True when the recent blocks took too long to compute for the stream to stay whole. */
+  behind(): boolean {
+    const blockMs = (this.blockSamples_ / this.rate_) * 1000;
+
+    return this.cost.blocks > SETTLE_BLOCKS && this.cost.recentMs > blockMs * SLOW_FRACTION;
+  }
+
   /** Renders the next block: scene at the antenna port, then the V3 front end. Used by the clock and by tests. */
   renderBlock(): IqFrame {
     const n = this.blockSamples_;
@@ -215,6 +232,9 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
     this.cost.lastFrontendMs = t2 - t1;
     this.cost.sceneMs += t1 - t0 - built;
     this.cost.frontendMs += t2 - t1;
+    // Over the last second or so, so that the slow first blocks are forgotten
+    const spent = this.cost.lastSceneMs + this.cost.lastFrontendMs;
+    this.cost.recentMs = this.cost.blocks === 1 ? spent : this.cost.recentMs + (spent - this.cost.recentMs) * RECENT_WEIGHT;
     const events = this.pending_;
     this.pending_ = [];
     const frame: IqFrame = { data: bytes, count: n, startSample: BigInt(this.next_), ...(events.length ? { events } : {}) };

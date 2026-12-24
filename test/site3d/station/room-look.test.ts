@@ -80,6 +80,18 @@ describe('RoomLook', () => {
     document.removeEventListener('keydown', later);
   });
 
+  it('does not ask again while the browser is still freeing the mouse', () => {
+    look.tick(16);
+    look.want();
+    document.exitPointerLock = () => {
+      locked = null;
+    };
+    key('Escape');
+    look.tick(16);
+    expect(HTMLElement.prototype.requestPointerLock).toHaveBeenCalledTimes(1);
+    expect(look.isOn).toBe(false);
+  });
+
   it('swallows the Escape that comes just after the browser freed the mouse, and not a later one', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
     look.tick(16);

@@ -177,8 +177,11 @@ export class RoomLook {
   private readonly onKey_ = (event: KeyboardEvent): void => {
     const { key } = event;
     if (event.isTrusted && !NO_GESTURE.has(key)) this.gesture_++;
-    if (key === 'Escape' && (this.isOn || performance.now() - this.freedMs_ < SAME_ESCAPE_MS)) this.look_.leave();
-    else if (key === 'Tab' && this.isOn) this.showAll_(true);
+    if (key === 'Escape' && (this.isOn || performance.now() - this.freedMs_ < SAME_ESCAPE_MS)) {
+      // The browser tells it a little later, and no picture in between may ask for the mouse again
+      this.isWanted_ = false;
+      this.look_.leave();
+    } else if (key === 'Tab' && this.isOn) this.showAll_(true);
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();

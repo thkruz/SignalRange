@@ -619,6 +619,11 @@ html[data-input='touch'] .stand-up-button {
   visibility: visible;
 }
 
+/* The hidden cursor is still somewhere */
+.station-room.is-looking .station-room-tag {
+  pointer-events: none;
+}
+
 .station-room-aim svg {
   position: absolute;
   inset: 0;

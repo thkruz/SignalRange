@@ -99,7 +99,9 @@ export class GroundStation {
     this.createEquipment_();
     this.wireEquipment_();
     // The station steps its equipment itself, so the order does not depend on who was created first
-    for (const equipment of [...this.antennas, ...this.rfFrontEnds, ...this.transmitters, ...this.receivers, ...this.spectrumAnalyzers]) equipment.leaveClock();
+    for (const equipment of [...this.antennas, ...this.rfFrontEnds, ...this.transmitters, ...this.receivers, ...this.spectrumAnalyzers]) {
+      equipment.leaveClock();
+    }
     EventBus.getInstance().on(Events.UPDATE, this.boundStep_);
     Logger.info('Equipment initialized and wired');
   }
@@ -111,17 +113,23 @@ export class GroundStation {
 
   /** One simulation step in signal order: antennas, each antenna's RF chain, then the analyzers that look at it */
   private stepEquipment_(dtMs?: number): void {
-    for (const antenna of this.antennas) antenna.update(dtMs);
+    for (const antenna of this.antennas) {
+      antenna.update(dtMs);
+    }
     this.rfFrontEnds.forEach((frontEnd, index) => {
       this.stepChain_(frontEnd, index);
     });
     // A modem rack without a front end still runs
     for (const rack of [this.transmitters, this.receivers]) {
       rack.forEach((equipment, index) => {
-        if (!this.rfFrontEnds[GroundStation.frontEndIndex_(index)]) equipment.update();
+        if (!this.rfFrontEnds[GroundStation.frontEndIndex_(index)]) {
+          equipment.update();
+        }
       });
     }
-    for (const analyzer of this.spectrumAnalyzers) analyzer.update();
+    for (const analyzer of this.spectrumAnalyzers) {
+      analyzer.update();
+    }
   }
 
   private stepChain_(frontEnd: RFFrontEndCore, chainIndex: number): void {
@@ -141,10 +149,16 @@ export class GroundStation {
     const events = chain.update({ ...frontEnd.deviceInput(), hasModemSupply: plantPowers('modem') });
     frontEnd.afterStep();
     for (const event of events) {
-      if (event.device === 'modulator') modulators[event.index].report(event.event);
-      else receiveModems[event.index].report(event.event);
+      if (event.device === 'modulator') {
+        modulators[event.index].report(event.event);
+      } else if (event.device === 'receiveModem') {
+        receiveModems[event.index].report(event.event);
+      }
+      // Front end events come from amplifier protection, which no station here fits.
     }
-    for (const equipment of [...transmitters, ...receivers]) equipment.afterStep();
+    for (const equipment of [...transmitters, ...receivers]) {
+      equipment.afterStep();
+    }
   }
 
   /**

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import rspack from '@rspack/core';
 import dotenv from 'dotenv';
+import { SPACECRAFT_ALIASES } from './build/spacecraft-aliases.mts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -71,8 +72,7 @@ const config: rspack.Configuration = {
       '@rftk/iq-hackrf': path.resolve(__dirname, 'lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       // klgs packages import rftk by its bare package name
       rftk$: path.resolve(__dirname, 'lib/rftk/src/index.ts'),
-      '@klgs/equipment': path.resolve(__dirname, 'lib/klgs/packages/equipment/src/index.ts'),
-      '@klgs/rf-environment': path.resolve(__dirname, 'lib/klgs/packages/rf-environment/src/index.ts'),
+      ...Object.fromEntries(SPACECRAFT_ALIASES.map(([from, to]) => [from.includes('*') ? from : `${from}$`, path.resolve(__dirname, to)])),
       '@rftk/dsp-wasm': path.resolve(__dirname, 'lib/rftk/packages/dsp-wasm/src/index.ts'),
       '@rftk/demod': path.resolve(__dirname, 'lib/rftk/packages/demod/src/index.ts'),
       '@rftk/signal-synth': path.resolve(__dirname, 'lib/rftk/packages/signal-synth/src/index.ts'),

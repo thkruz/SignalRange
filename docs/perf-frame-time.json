@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-24",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13900K",
+    "threads": 32,
+    "memoryGb": 64
+  },
+  "slowdown": 4,
+  "seconds": 20,
+  "scenes": [
+    {
+      "name": "C1 mission 1, operations room (3D)",
+      "loadSeconds": 28.6,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "canvases": 1,
+      "seat": "standing",
+      "frames": 348,
+      "medianMs": 16.7,
+      "p95Ms": 300.1,
+      "worstMs": 433.3
+    },
+    {
+      "name": "C1 mission 1, at the computer",
+      "loadSeconds": 5,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "canvases": 1,
+      "seat": "seated",
+      "frames": 963,
+      "medianMs": 16.7,
+      "p95Ms": 50,
+      "worstMs": 133.4
+    },
+    {
+      "name": "C6 mission 1, training camp (3D)",
+      "loadSeconds": 7.4,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "canvases": 1,
+      "seat": null,
+      "frames": 1067,
+      "medianMs": 16.7,
+      "p95Ms": 33.4,
+      "worstMs": 183.3
+    }
+  ]
+}

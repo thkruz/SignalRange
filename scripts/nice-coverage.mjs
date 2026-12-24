@@ -18,6 +18,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'node:path';
+import { tasksByRole } from './lib/nice-roles.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptsDir, '..');
@@ -101,8 +102,7 @@ const tasksOf = (campaigns) => new Set(claims.filter((c) => c.code.startsWith('T
 const columns = [['Release', tasksOf(RELEASE)], ...RELEASE.map((name) => [name, tasksOf([name])])];
 console.log('\nTasks per work role');
 console.log(`${'Role'.padEnd(32)}${'Tasks'.padStart(6)}${columns.map(([name]) => name.padStart(11)).join('')}`);
-for (const role of Object.keys(catalog.roles)) {
-  const roleTasks = catalog.codes.filter((code) => code.startsWith('T') && catalog.components[code].roles.includes(role));
+for (const { role, tasks: roleTasks } of tasksByRole(catalog)) {
   console.log(`${role.padEnd(32)}${String(roleTasks.length).padStart(6)}${columns.map(([, set]) => String(roleTasks.filter((t) => set.has(t)).length).padStart(11)).join('')}`);
   if (process.argv.includes('--missing')) for (const t of roleTasks.filter((code) => !columns[0][1].has(code))) console.log(`    missing ${t} ${catalog.components[t].text}`);
 }

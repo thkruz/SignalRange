@@ -53,6 +53,8 @@ export class DraggableHtmlBox extends DraggableBox {
   }
 
   private readonly htmlId_: string;
+  /** What had the focus when the mission brief opened; it gets the focus back on close */
+  private opener_: HTMLElement | null = null;
 
   constructor(title: string, id: string, url?: string, parentId = 'sandbox-page') {
     super(`draggable-html-box-${id}`, {
@@ -115,6 +117,8 @@ export class DraggableHtmlBox extends DraggableBox {
   }
 
   open(cb?: () => void): void {
+    const active = document.activeElement as HTMLElement | null;
+    if (this.htmlId_ === 'mission-brief' && active !== document.body && !this.boxEl?.contains(active)) this.opener_ = active;
     super.open(cb);
     const dockBtn = this.boxEl?.querySelector<HTMLElement>('.draggable-box__site-dock-btn');
     if (dockBtn) {
@@ -153,7 +157,12 @@ export class DraggableHtmlBox extends DraggableBox {
   }
 
   close(cb?: () => void): void {
+    // Only when the focus would otherwise be lost: a player who moved on to something else keeps it
+    const active = document.activeElement;
+    const holdsFocus = active === document.body || !!this.boxEl?.contains(active);
     super.close(cb);
+    if (holdsFocus && this.opener_?.isConnected) this.opener_.focus();
+    this.opener_ = null;
     if (this.onClose) {
       this.onClose();
     }

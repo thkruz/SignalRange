@@ -36,6 +36,8 @@ export interface DotScene {
   readonly read: string | undefined;
   readonly cableAt?: (x: number, y: number) => string | undefined;
   readonly showCable?: (...ids: string[]) => void;
+  readonly unitAt?: (x: number, y: number) => string | undefined;
+  readonly lampsOf?: (unit: string) => string;
 }
 export type Aimed = { readonly tag: Tag; readonly cable?: undefined } | { readonly cable: string };
 
@@ -50,6 +52,7 @@ export class RoomDot {
   private askedMs_ = Number.NEGATIVE_INFINITY;
   private askedFor_ = '';
   private cable_: string | undefined;
+  private unit_: string | undefined;
   /** It is under the dot and not beside it */
   private isExact_ = false;
   private litCables_ = '';
@@ -74,6 +77,7 @@ export class RoomDot {
     this.litCables_ = '?';
     this.askedFor_ = '';
     this.cable_ = undefined;
+    this.unit_ = undefined;
   }
 
   /** The cursor is back: no light and no dot */
@@ -99,7 +103,8 @@ export class RoomDot {
     const lit = new Set(all);
     tags.forEach(({ button }, i) => button.classList.toggle('is-lit', lit.has(`${TAG}${i}`)));
     this.draw_(all.flatMap((id) => (id.startsWith(TAG) ? [this.outline_(scene, tags[Number(id.slice(TAG.length))].tag, id === main)] : [])).join(''));
-    const name = cable === undefined ? '' : (cables.find(({ id }) => id === cable)?.name ?? '');
+    // A unit's lamps are told in words under the dot, where a cable's name goes
+    const name = cable !== undefined ? (cables.find(({ id }) => id === cable)?.name ?? '') : this.unit_ === undefined ? '' : (scene.lampsOf?.(this.unit_) ?? '');
     if (this.name_.textContent !== name) this.name_.textContent = name;
     this.el.classList.toggle('is-on', main !== null);
   }
@@ -132,13 +137,14 @@ export class RoomDot {
   }
 
   /** The cable at the dot, or else beside it. Asked again only when the view has changed. */
-  private askCable_({ eye, width, height, cableAt }: DotScene, nowMs: number): boolean {
+  private askCable_({ eye, width, height, cableAt, unitAt }: DotScene, nowMs: number): boolean {
     if (!cableAt) return false;
     const view = [...eye.position.toArray(), ...eye.quaternion.toArray()].map((v) => v.toFixed(4)).join();
     if (view === this.askedFor_ || nowMs - this.askedMs_ < ASK_MS) return this.isExact_;
     this.askedFor_ = view;
     this.askedMs_ = nowMs;
     this.cable_ = undefined;
+    this.unit_ = unitAt?.(0, 0);
     for (const [i, [x, y]] of REACH.entries()) {
       this.cable_ = cableAt((x / Math.max(1, width)) * 2, (y / Math.max(1, height)) * 2);
       this.isExact_ = i === 0;

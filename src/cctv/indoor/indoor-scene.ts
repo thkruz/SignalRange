@@ -35,6 +35,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { stationClock } from './draw';
 import { FilmPass } from './film';
 import { type Furnished, furnish } from './furnish';
+import { unitName } from './lamp-words';
 import { type BakedUniforms, type RoomUniforms, roomUniforms } from './materials';
 import { deviceIsFree, type Pace, prepare, preparePasses } from './prepare';
 import type { RoomLight } from './room-light';
@@ -387,6 +388,31 @@ export class IndoorScene {
     ray.setFromCamera(new Vector2(x, y), this.camera);
 
     return cables.choose(ray, object);
+  }
+
+  /** The unit with lamps at this point of the picture, by its key */
+  unitAt(x: number, y: number): string | undefined {
+    this.camera.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(x, y), this.camera);
+    // Only what is seen there: nothing through a wall or another unit
+    const [seen] = ray.intersectObject(this.furnished_.object, true);
+    if (!seen) return undefined;
+    let best: { key: string; size: number } | undefined;
+    for (const u of this.furnished_.live) {
+      // The room's own lamps are those of the neighbors' cabinets, spread all over it
+      const size = u.key === 'room' ? undefined : u.lampSizeAt(seen.point);
+      if (size !== undefined && (!best || size < best.size)) best = { key: u.key, size };
+    }
+
+    return best?.key;
+  }
+
+  /** The status lamps of a unit in words, after its name */
+  lampsOf(key: string): string {
+    const words = this.furnished_.live.find((u) => u.key === key)?.lampWords;
+
+    return words ? `${unitName(key)}. ${words}` : '';
   }
 
   /** The cable at this point of the picture, by its id. Lights nothing. */

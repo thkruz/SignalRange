@@ -802,7 +802,7 @@ export class StationRoom {
     this.el.classList.toggle('is-close', isClose);
     const part = spot?.part;
     const lines = part ? unitReadout(part, reading.rooms?.()[part], reading.clockMs) : [];
-    const words = lines.join('\n');
+    const words = [...lines, (part && this.rooms_?.lampsOf(part)) || ''].filter(Boolean).join('\n');
     if (this.readout_.textContent !== words) this.readout_.textContent = words;
   }
 
@@ -883,7 +883,7 @@ export class StationRoom {
     }
     const { clientWidth: width, clientHeight: height } = this.canvas_;
     const scene = { ...shared, cables: this.cables_, eye: this.eye_, width, height, isAll: this.look_.isAll };
-    this.dot_.point({ ...scene, cableAt: (x, y) => rooms.cableAt(x, y) }, performance.now());
+    this.dot_.point({ ...scene, cableAt: (x, y) => rooms.cableAt(x, y), unitAt: (x, y) => rooms.unitAt(x, y), lampsOf: (unit) => rooms.lampsOf(unit) }, performance.now());
   }
 
   private place_({ at, corners }: Tag, button: HTMLButtonElement): void {

@@ -1,7 +1,8 @@
-import { CanvasTexture, Group, MathUtils, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { Box3, CanvasTexture, Group, MathUtils, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { isMesh } from '../scene/load-model';
 import { BEHAVIORS } from './behaviors';
 import type { Pen } from './draw';
+import { lampWords } from './lamp-words';
 import { ledMaterial, type Materials, screenMaterial } from './materials';
 import type { UnitBehavior, UnitState } from './unit-behavior';
 
@@ -61,6 +62,8 @@ export class RoomUnit extends Group {
   key = '';
   private readonly behavior_: UnitBehavior;
   private state_: UnitState;
+  /** In the unit's own axes, taken before the room joins its still parts with others */
+  private readonly bounds_ = new Box3();
   private readonly leds_ = new Map<string, MeshStandardMaterial>();
   private readonly screens_ = new Map<string, Screen>();
   private readonly controls_: Control[] = [];
@@ -79,6 +82,7 @@ export class RoomUnit extends Group {
     this.behavior_ = BEHAVIORS[id] ?? { defaults: {} };
     this.state_ = { ...this.behavior_.defaults };
     this.add(model);
+    this.bounds_.setFromObject(model);
     model.traverse((o) => {
       if (/^Louver_\d+$/u.test(o.name)) this.louvers_.push({ node: o, open: o.quaternion.clone(), shut: o.quaternion.clone().multiply(SHUT) });
       if (isMesh(o)) this.dress_(o, materials);
@@ -92,6 +96,21 @@ export class RoomUnit extends Group {
     if (id === 'room') this.key = id;
     this.setState({});
     for (const c of this.controls_) c.value = c.goal;
+  }
+
+  /** Its status lamps in words; empty when it has none */
+  get lampWords(): string {
+    const names = [...this.leds_.keys()];
+
+    return lampWords(names, this.behavior_.lamps?.(this.state_, names) ?? {});
+  }
+
+  /** The size of the space it fills around a point of the room, when it has lamps and the point is on it */
+  lampSizeAt(point: Vector3): number | undefined {
+    if (this.leds_.size === 0) return undefined;
+    const box = this.bounds_.clone().applyMatrix4(this.matrixWorld).expandByScalar(0.01);
+
+    return box.containsPoint(point) ? box.getSize(new Vector3()).length() : undefined;
   }
 
   /** Something about it moves or lights up */

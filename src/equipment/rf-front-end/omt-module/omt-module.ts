@@ -120,7 +120,7 @@ export class OMTModule extends RFFrontEndModule<OMTState> {
   }
 
   /** Fraction of a linear carrier's power that reaches the receive port */
-  rxLinearCoupling(sig: { polarization: RfSignal['polarization']; rotation?: number }): number {
+  rxLinearCoupling(sig: { polarization: RfSignal['polarization']; rotation?: number; rainXpdDb?: number }): number {
     return this.device_.rxLinearCoupling(sig);
   }
 

@@ -108,6 +108,7 @@ const DRAWINGS: Readonly<Partial<Record<ConnectorId, Draw>>> = {
   'iec-c14': molded(25, 17, 'Rubber'),
   'nema-5-15r': molded(25, 24, 'Rubber'),
   'nema-5-20r': molded(29, 27, 'Rubber'),
+  'bs-1363': molded(46, 30, 'Rubber'),
   'nema-l21-30r': molded(52, 58, 'Rubber'),
   'terminal-block': wires,
   'bus-bar': lug,

@@ -26,6 +26,8 @@ export interface SiteLayout {
   readonly cables: readonly CableLink[];
   readonly routes: readonly CableRoute[];
   readonly outside: Readonly<Record<string, OutsideEnd>>;
+  /** What this station calls a unit, by part id, where that is not the title of its model */
+  readonly titles?: Readonly<Record<string, string>>;
   readonly spots: readonly Spot[];
   /** Places for cable ends that are not on a part */
   readonly fittings?: Fittings;
@@ -213,6 +215,8 @@ export type ConnectorId =
   | 'nema-5-15r'
   | 'nema-l21-30r'
   | 'nema-5-20r'
+  /** The wall outlet of Ireland (IS 401, the same pins as BS 1363) */
+  | 'bs-1363'
   | 'nema-5-15p'
   | 'nema-5-20p'
   /** Outlets in a wall, or the box over the racks with outlets for 120 V and for 208 V: see `capacity` */

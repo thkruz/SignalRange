@@ -28,7 +28,7 @@
       "id": "rack-1",
       "room": "equipment",
       "at": [
-        1.6,
+        1.2,
         0.075,
         0.31
       ],
@@ -388,9 +388,9 @@
       "model": "laptop",
       "room": "equipment",
       "at": [
-        -2.74,
-        0.755,
-        -1
+        -2.05,
+        0.9,
+        -1.18
       ],
       "rot": [
         0,
@@ -404,9 +404,9 @@
       "model": "phone",
       "room": "equipment",
       "at": [
-        -2.73,
-        0.7665,
-        -0.89
+        -1.86,
+        0.9115,
+        -1.04
       ],
       "rot": [
         -90,
@@ -420,9 +420,9 @@
       "model": "spectrum-analyzer",
       "room": "equipment",
       "at": [
-        -2.32,
-        0.8555,
-        -1.02
+        -1.45,
+        1.0005,
+        -1.11
       ],
       "rot": [
         0,
@@ -436,9 +436,9 @@
       "model": "analyzer-selector",
       "room": "equipment",
       "at": [
-        -1.98,
-        0.7677,
-        -1
+        -0.88,
+        0.9127,
+        -1.13
       ],
       "rot": [
         0,
@@ -452,13 +452,13 @@
       "model": "sit-stand-desk",
       "room": "operations",
       "at": [
-        -7.47,
+        -7.59,
         0,
-        -2.269
+        0.12
       ],
       "rot": [
         0,
-        0,
+        90,
         0
       ],
       "baked": true
@@ -537,7 +537,7 @@
       "room": "operations",
       "on": "sit-stand-desk.1",
       "at": [
-        0.56,
+        -0.56,
         0.858,
         -0.06
       ],
@@ -570,13 +570,13 @@
       "model": "workstation",
       "room": "operations",
       "at": [
-        -8.11,
-        0.1892,
-        -1.72
+        -7.041,
+        0.189,
+        0.76
       ],
       "rot": [
         0,
-        0,
+        90,
         0
       ],
       "baked": true
@@ -586,13 +586,13 @@
       "model": "sit-stand-desk-up",
       "room": "operations",
       "at": [
-        -5.75,
+        -7.59,
         0,
-        -2.269
+        -1.58
       ],
       "rot": [
         0,
-        0,
+        90,
         0
       ],
       "baked": true
@@ -704,13 +704,13 @@
       "model": "workstation",
       "room": "operations",
       "at": [
-        -6.39,
-        0.1892,
-        -1.72
+        -7.041,
+        0.189,
+        -0.94
       ],
       "rot": [
         0,
-        0,
+        90,
         0
       ],
       "baked": true
@@ -720,13 +720,13 @@
       "model": "office-chair",
       "room": "operations",
       "at": [
-        -7.42,
+        -6.741,
         0,
-        -1.42
+        0.07
       ],
       "rot": [
         0,
-        170,
+        260,
         0
       ],
       "baked": true
@@ -736,13 +736,13 @@
       "model": "office-chair",
       "room": "operations",
       "at": [
-        -4.72,
+        -6.6,
         0,
-        -1.05
+        -1.85
       ],
       "rot": [
         0,
-        -128,
+        -40,
         0
       ],
       "baked": true
@@ -752,173 +752,13 @@
       "model": "wall-display",
       "room": "operations",
       "at": [
-        -6.61,
-        1.93,
-        -2.725
+        -8.045,
+        1.75,
+        -0.7
       ],
       "rot": [
         0,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel.1",
-      "model": "ceiling-panel",
-      "room": "equipment",
-      "at": [
-        -2.7,
-        2.75,
-        -0.62
-      ],
-      "rot": [
         90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel.2",
-      "model": "ceiling-panel",
-      "room": "equipment",
-      "at": [
-        -0.9,
-        2.75,
-        -0.62
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel.3",
-      "model": "ceiling-panel",
-      "room": "equipment",
-      "at": [
-        0.9,
-        2.75,
-        -0.62
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel.4",
-      "model": "ceiling-panel",
-      "room": "equipment",
-      "at": [
-        2.7,
-        2.75,
-        -0.62
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel-soft.1",
-      "model": "ceiling-panel-soft",
-      "room": "operations",
-      "at": [
-        -8.22,
-        2.75,
-        -1.5
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel-soft.2",
-      "model": "ceiling-panel-soft",
-      "room": "operations",
-      "at": [
-        -8.22,
-        2.75,
-        0.3
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel-soft.3",
-      "model": "ceiling-panel-soft",
-      "room": "operations",
-      "at": [
-        -6.42,
-        2.75,
-        -1.5
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel-soft.4",
-      "model": "ceiling-panel-soft",
-      "room": "operations",
-      "at": [
-        -6.42,
-        2.75,
-        0.3
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel-soft.5",
-      "model": "ceiling-panel-soft",
-      "room": "operations",
-      "at": [
-        -4.92,
-        2.75,
-        -1.5
-      ],
-      "rot": [
-        90,
-        0,
-        0
-      ],
-      "baked": true
-    },
-    {
-      "part": "ceiling-panel-soft.6",
-      "model": "ceiling-panel-soft",
-      "room": "operations",
-      "at": [
-        -4.92,
-        2.75,
-        0.3
-      ],
-      "rot": [
-        90,
-        0,
         0
       ],
       "baked": true
@@ -928,7 +768,7 @@
       "model": "floor-lamp",
       "room": "operations",
       "at": [
-        -6.18,
+        -4.55,
         0,
         1.3
       ],
@@ -944,9 +784,9 @@
       "model": "box",
       "room": "equipment",
       "at": [
-        3.62,
+        2.27,
         0.33,
-        0.62
+        1.3
       ],
       "rot": [
         0,
@@ -961,9 +801,9 @@
       "model": "box",
       "room": "equipment",
       "at": [
-        3.6,
+        2.25,
         0,
-        0.62
+        1.3
       ],
       "rot": [
         0,
@@ -974,28 +814,11 @@
       "baked": true
     },
     {
-      "part": "ladder",
-      "model": "ladder",
-      "room": "equipment",
-      "at": [
-        3.72,
-        0,
-        1.2
-      ],
-      "rot": [
-        -4,
-        270,
-        0
-      ],
-      "prop": true,
-      "baked": true
-    },
-    {
       "part": "toolbox",
       "model": "toolbox",
       "room": "equipment",
       "at": [
-        -1.36,
+        -0.45,
         0.915,
         -1.3
       ],
@@ -1012,7 +835,7 @@
       "model": "cleaner",
       "room": "equipment",
       "at": [
-        -0.24,
+        0.08,
         0.915,
         -1.4
       ],
@@ -1029,7 +852,7 @@
       "model": "couch",
       "room": "operations",
       "at": [
-        -7.3,
+        -5.9,
         0.008,
         1.13
       ],
@@ -1046,7 +869,7 @@
       "model": "pillow-a",
       "room": "operations",
       "at": [
-        -7.92,
+        -6.52,
         0.46,
         1.2
       ],
@@ -1063,7 +886,7 @@
       "model": "pillow-b",
       "room": "operations",
       "at": [
-        -6.72,
+        -5.32,
         0.46,
         1.2
       ],
@@ -1080,26 +903,9 @@
       "model": "coffee-table",
       "room": "operations",
       "at": [
-        -7.35,
+        -5.9,
         0.008,
-        0.08
-      ],
-      "rot": [
-        0,
-        90,
-        0
-      ],
-      "prop": true,
-      "baked": true
-    },
-    {
-      "part": "cabinet",
-      "model": "cabinet",
-      "room": "operations",
-      "at": [
-        -9.14,
-        0,
-        -1.2
+        0.32
       ],
       "rot": [
         0,
@@ -1114,9 +920,9 @@
       "model": "plant-large",
       "room": "operations",
       "at": [
-        -4.42,
+        -2.95,
         0,
-        -2.4
+        -1.6
       ],
       "rot": [
         0,
@@ -1131,9 +937,9 @@
       "model": "plant-leafy",
       "room": "operations",
       "at": [
-        -5.805,
+        -4.2,
         0.21,
-        1.18
+        1.2
       ],
       "rot": [
         0,
@@ -1183,11 +989,10 @@
       "part": "books",
       "model": "books",
       "room": "operations",
-      "on": "cabinet",
       "at": [
-        -0.85,
-        0.68,
-        -0.06
+        -4.55,
+        0.9,
+        -2.3
       ],
       "prop": true,
       "baked": true,
@@ -1201,11 +1006,10 @@
       "part": "kettle",
       "model": "kettle",
       "room": "operations",
-      "on": "cabinet",
       "at": [
-        0.92,
-        0.68,
-        -0.06
+        -3,
+        0.9,
+        -2.3
       ],
       "prop": true,
       "baked": true,
@@ -1219,11 +1023,10 @@
       "part": "bananas",
       "model": "bananas",
       "room": "operations",
-      "on": "cabinet",
       "at": [
-        -0.45,
-        0.68,
-        0.04
+        -4.15,
+        0.9,
+        -2.3
       ],
       "prop": true,
       "baked": true,
@@ -1237,11 +1040,10 @@
       "part": "apple.1",
       "model": "apple",
       "room": "operations",
-      "on": "cabinet",
       "at": [
-        -0.58,
-        0.68,
-        0.12
+        -4,
+        0.9,
+        -2.3
       ],
       "prop": true,
       "baked": true,
@@ -1255,11 +1057,10 @@
       "part": "apple.2",
       "model": "apple",
       "room": "operations",
-      "on": "cabinet",
       "at": [
-        -0.65,
-        0.68,
-        0.04
+        -3.9,
+        0.9,
+        -2.3
       ],
       "prop": true,
       "baked": true,
@@ -1328,7 +1129,7 @@
       "model": "clock",
       "room": "operations",
       "at": [
-        -4.86,
+        -4.2,
         2.2,
         1.585
       ],
@@ -1345,9 +1146,9 @@
       "model": "desk-lamp",
       "room": "equipment",
       "at": [
-        -3.62,
-        0.755,
-        -1.36
+        -2.28,
+        0.9,
+        -1.4
       ],
       "rot": [
         0,
@@ -1362,9 +1163,9 @@
       "model": "binder",
       "room": "equipment",
       "at": [
-        -3.42,
-        0.755,
-        -1.18
+        -1.7,
+        0.9,
+        -1.42
       ],
       "rot": [
         0,
@@ -1379,9 +1180,9 @@
       "model": "binder",
       "room": "equipment",
       "at": [
-        -3.41,
-        0.786,
-        -1.17
+        -1.69,
+        0.931,
+        -1.41
       ],
       "rot": [
         0,
@@ -1396,9 +1197,9 @@
       "model": "pencil-cup",
       "room": "equipment",
       "at": [
-        -3.2,
-        0.755,
-        -1.42
+        -1.6,
+        0.9,
+        -1.45
       ],
       "rot": [
         0,
@@ -1407,6 +1208,118 @@
       ],
       "prop": true,
       "baked": true
+    },
+    {
+      "part": "ceiling-panel.1",
+      "model": "ceiling-panel",
+      "room": "equipment",
+      "at": [
+        1.2,
+        2.75,
+        0.95
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "prop": false
+    },
+    {
+      "part": "ceiling-panel.2",
+      "model": "ceiling-panel",
+      "room": "equipment",
+      "at": [
+        1.2,
+        2.75,
+        -1.1
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "prop": false
+    },
+    {
+      "part": "ceiling-panel.3",
+      "model": "ceiling-panel",
+      "room": "equipment",
+      "at": [
+        -1.4,
+        2.75,
+        0.5
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "prop": false
+    },
+    {
+      "part": "ceiling-panel-soft.1",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -6.9,
+        2.75,
+        -1.4
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "prop": false
+    },
+    {
+      "part": "ceiling-panel-soft.2",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -6.9,
+        2.75,
+        0.5
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "prop": false
+    },
+    {
+      "part": "ceiling-panel-soft.3",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -4,
+        2.75,
+        -1.4
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "prop": false
+    },
+    {
+      "part": "ceiling-panel-soft.4",
+      "model": "ceiling-panel-soft",
+      "room": "operations",
+      "at": [
+        -4,
+        2.75,
+        0.5
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "prop": false
     }
   ],
   "cables": [
@@ -1860,7 +1773,7 @@
     },
     {
       "id": "link-64",
-      "from": "net-switch.A:Port 12",
+      "from": "net-switch.A:Port 13",
       "to": "wall-display:Ethernet (RJ45)",
       "kind": "lan",
       "carries": "The status page"
@@ -2196,10 +2109,10 @@
     },
     {
       "id": "link-112",
-      "from": "room:Electrical panel",
+      "from": "ups.A:Switched outlet 1",
       "to": "@hub:Mains input",
       "kind": "power",
-      "carries": "Mains to the antenna"
+      "carries": "Mains to the antenna, backed up"
     },
     {
       "id": "link-113",
@@ -2385,12 +2298,12 @@
       "path": [
         [
           0,
-          2.23,
+          2.35,
           -0.135
         ],
         [
-          3.9,
-          2.23,
+          2.5,
+          2.35,
           -0.135
         ]
       ],
@@ -2412,7 +2325,8 @@
       ],
       "joins": [
         "entry-plate",
-        "tray"
+        "tray",
+        "earth-drop"
       ]
     },
     {
@@ -2421,8 +2335,8 @@
       "type": "pass",
       "path": [
         [
-          3.9,
-          2.295,
+          2.5,
+          2.42,
           -0.135
         ]
       ],
@@ -2902,6 +2816,9 @@
       "depth": 0.045,
       "kinds": [
         "power"
+      ],
+      "joins": [
+        "ladder"
       ]
     },
     {
@@ -3071,16 +2988,16 @@
       "path": [
         [
           0.06,
-          2.2,
+          2.35,
           -0.29
         ],
         [
-          0.06,
-          2.2,
-          -1.575
+          -0.1,
+          2.35,
+          -0.135
         ]
       ],
-      "width": 0.09,
+      "width": 0.1,
       "depth": 0.06,
       "kinds": [
         "lan",
@@ -3098,18 +3015,18 @@
       "type": "duct",
       "path": [
         [
-          0.06,
-          2.2,
-          -1.575
+          -0.1,
+          2.35,
+          -0.135
         ],
         [
-          -3.9,
-          2.2,
-          -1.575
+          -2.5,
+          2.35,
+          -0.135
         ]
       ],
-      "width": 0.06,
-      "depth": 0.05,
+      "width": 0.1,
+      "depth": 0.06,
       "kinds": [
         "lan",
         "rx",
@@ -3127,18 +3044,28 @@
       "type": "duct",
       "path": [
         [
-          -2.745,
-          2.2,
+          -0.1,
+          2.35,
+          -0.135
+        ],
+        [
+          -0.1,
+          2.35,
           -1.575
         ],
         [
-          -2.745,
-          1.175,
+          -0.1,
+          1.12,
+          -1.575
+        ],
+        [
+          -1.75,
+          1.12,
           -1.575
         ]
       ],
-      "width": 0.07,
-      "depth": 0.044,
+      "width": 0.1,
+      "depth": 0.06,
       "kinds": [
         "lan",
         "rx",
@@ -3152,14 +3079,14 @@
       "type": "floor",
       "path": [
         [
-          -3,
-          0.757,
-          -1.48
+          -2.3,
+          0.902,
+          -1.5
         ],
         [
-          -2.1,
-          0.757,
-          -1.48
+          -0.3,
+          0.902,
+          -1.5
         ]
       ],
       "width": 0.05,
@@ -3181,9 +3108,9 @@
       "type": "pass",
       "path": [
         [
-          -3.9,
-          2.2,
-          -1.575
+          -2.5,
+          2.35,
+          -0.135
         ]
       ],
       "width": 0.06,
@@ -3201,18 +3128,33 @@
       "type": "duct",
       "path": [
         [
-          -4.06,
-          2.2,
-          -2.78
+          -2.62,
+          2.35,
+          -0.135
         ],
         [
-          -4.06,
+          -7.97,
+          2.35,
+          -0.135
+        ],
+        [
+          -7.97,
+          2.35,
+          0.75
+        ],
+        [
+          -8.09,
+          2.35,
+          0.75
+        ],
+        [
+          -8.09,
           0.3,
-          -2.78
+          0.75
         ]
       ],
-      "width": 0.06,
-      "depth": 0.04,
+      "width": 0.14,
+      "depth": 0.07,
       "kinds": [
         "lan"
       ],
@@ -3226,18 +3168,18 @@
       "type": "duct",
       "path": [
         [
-          -4.06,
+          -8.09,
           0.3,
-          -2.78
+          0.75
         ],
         [
-          -7.43,
+          -8.09,
           0.3,
-          -2.78
+          -2.3
         ]
       ],
-      "width": 0.06,
-      "depth": 0.04,
+      "width": 0.14,
+      "depth": 0.07,
       "kinds": [
         "lan"
       ],
@@ -3871,8 +3813,36 @@
       "joins": [
         "desk-2"
       ]
+    },
+    {
+      "id": "earth-drop",
+      "room": "equipment",
+      "type": "floor",
+      "path": [
+        [
+          2.38,
+          2.35,
+          -0.135
+        ],
+        [
+          2.38,
+          2.35,
+          -0.78
+        ],
+        [
+          2.45,
+          0.42,
+          -0.78
+        ]
+      ],
+      "width": 0.14,
+      "depth": 0.06,
+      "kinds": [
+        "ground"
+      ]
     }
   ],
+  "titles": { "link-encryptor.A": "KG-01" },
   "outside": {
     "data": {
       "name": "Customer data line",
@@ -3945,14 +3915,14 @@
       "room": "operations",
       "name": "Operations room",
       "eye": [
-        -4.4,
+        -3.2,
         1.62,
-        -0.25
+        -0.1
       ],
       "look": [
-        -7.9,
+        -6.9,
         1.15,
-        -0.85
+        -0.8
       ]
     },
     {
@@ -3960,14 +3930,14 @@
       "room": "operations",
       "name": "Window",
       "eye": [
-        -7.75,
+        -6.3,
         1.62,
-        0.62
+        0.65
       ],
       "look": [
-        -7.05,
+        -5.75,
         1.6,
-        1.74
+        1.8
       ]
     },
     {
@@ -3975,14 +3945,14 @@
       "room": "operations",
       "name": "Workstation",
       "eye": [
-        -7.47,
+        -6.94,
         1.18,
-        -1.62
+        0.12
       ],
       "look": [
-        -7.47,
+        -7.68,
         1.04,
-        -2.36
+        0.12
       ],
       "part": "workstation.1"
     },
@@ -3991,14 +3961,14 @@
       "room": "equipment",
       "name": "Equipment room",
       "eye": [
-        -2.3,
-        1.62,
-        1.15
+        2.2,
+        1.7,
+        1.4
       ],
       "look": [
-        1.3,
-        1.1,
-        -0.35
+        0.2,
+        0.8,
+        0
       ]
     },
     {
@@ -4006,12 +3976,12 @@
       "room": "equipment",
       "name": "Rack 1",
       "eye": [
-        1.35,
+        0.95,
         1.45,
         1.35
       ],
       "look": [
-        1.6,
+        1.2,
         1.15,
         0.35
       ]
@@ -4021,12 +3991,12 @@
       "room": "equipment",
       "name": "Behind rack 1",
       "eye": [
-        1.72,
+        1.32,
         1.5,
-        -1.52
+        -1.45
       ],
       "look": [
-        1.6,
+        1.2,
         1.1,
         -0.55
       ]
@@ -4036,14 +4006,14 @@
       "room": "equipment",
       "name": "Bench",
       "eye": [
-        -1.7,
+        -1.1,
         1.55,
         0.2
       ],
       "look": [
-        -1.7,
+        -1.1,
         0.95,
-        -1.15
+        -1.3
       ],
       "part": "spectrum-analyzer"
     },
@@ -4052,12 +4022,12 @@
       "room": "equipment",
       "name": "GPS reference",
       "eye": [
-        1.6,
+        1.26,
         1.875,
-        0.59
+        0.645
       ],
       "look": [
-        1.6,
+        1.26,
         1.875,
         0.31
       ],
@@ -4068,12 +4038,12 @@
       "room": "equipment",
       "name": "Transmit modem 1",
       "eye": [
-        1.6,
+        1.26,
         1.52,
-        0.59
+        0.645
       ],
       "look": [
-        1.6,
+        1.26,
         1.52,
         0.31
       ],
@@ -4084,12 +4054,12 @@
       "room": "equipment",
       "name": "Antenna control unit",
       "eye": [
-        1.6,
+        1.26,
         1.231,
-        0.61
+        0.645
       ],
       "look": [
-        1.6,
+        1.26,
         1.231,
         0.31
       ],
@@ -4099,14 +4069,19 @@
   "fittings": {
     "outlets": {
       "room:Overhead outlets": {
-        "connector": "nema-5-20r",
+        "connector": "bs-1363",
         "first": [
-          1.37,
-          2.48,
-          -0.37
+          1.014,
+          2.42,
+          -0.55
         ],
         "step": [
-          0.11,
+          0.3,
+          0,
+          0
+        ],
+        "pair": [
+          0.072,
           0,
           0
         ],
@@ -4115,38 +4090,19 @@
           -1,
           0
         ],
-        "count": 2
-      },
-      "room:Overhead amplifier outlets": {
-        "connector": "nema-l21-30r",
-        "first": [
-          1.62,
-          2.48,
-          -0.37
-        ],
-        "step": [
-          0.13,
-          0,
-          0
-        ],
-        "out": [
-          0,
-          -1,
-          0
-        ],
-        "count": 2
+        "count": 4
       },
       "room:Ground bar": {
         "connector": "bus-bar",
         "first": [
-          3.856,
-          1.975,
-          -0.375
+          2.456,
+          0.38,
+          -0.9
         ],
         "step": [
           0,
           0,
-          0.06
+          0.07
         ],
         "out": [
           -1,
@@ -4156,14 +4112,19 @@
         "count": 9
       },
       "room:Desk power outlets": {
-        "connector": "nema-5-15r",
+        "connector": "bs-1363",
         "first": [
-          -2.895,
-          1.13,
-          -1.553
+          -2.036,
+          1.12,
+          -1.55
         ],
         "step": [
-          0.04,
+          0.7,
+          0,
+          0
+        ],
+        "pair": [
+          0.072,
           0,
           0
         ],
@@ -4172,64 +4133,74 @@
           0,
           1
         ],
-        "count": 4
+        "count": 6
       },
       "ops-room:Position 1 outlets": {
-        "connector": "nema-5-15r",
+        "connector": "bs-1363",
         "first": [
-          -7.594,
+          -8.07,
           0.3,
-          -2.755
+          0.336
         ],
         "step": [
-          0.06,
+          0,
+          0,
+          -0.18
+        ],
+        "pair": [
+          0,
+          0,
+          -0.072
+        ],
+        "out": [
+          1,
           0,
           0
         ],
-        "out": [
-          0,
-          0,
-          1
-        ],
-        "count": 5
+        "count": 6
       },
       "ops-room:Position 2 outlets": {
-        "connector": "nema-5-15r",
+        "connector": "bs-1363",
         "first": [
-          -5.874,
+          -8.07,
           0.3,
-          -2.755
+          -1.364
         ],
         "step": [
-          0.06,
+          0,
+          0,
+          -0.18
+        ],
+        "pair": [
+          0,
+          0,
+          -0.072
+        ],
+        "out": [
+          1,
           0,
           0
         ],
-        "out": [
-          0,
-          0,
-          1
-        ],
-        "count": 5
+        "count": 6
       },
       "ops-room:Display outlets": {
-        "connector": "nema-5-15r",
+        "connector": "bs-1363",
         "first": [
-          -6.637,
-          1.93,
-          -2.766
+          -8.108,
+          1.75,
+          -0.664
         ],
         "step": [
-          0.06,
+          0,
+          0,
+          -0.072
+        ],
+        "out": [
+          1,
           0,
           0
         ],
-        "out": [
-          0,
-          0,
-          1
-        ],
-        "count": 1
+        "count": 2
       }
     },
     "wallSockets": {
@@ -4237,8 +4208,8 @@
         {
           "connector": "rj45",
           "first": [
-            -2.7,
-            1.144,
+            -1.701,
+            1.12,
             -1.553
           ],
           "step": [
@@ -4256,8 +4227,8 @@
         {
           "connector": "n",
           "first": [
-            -2.7,
-            1.112,
+            -1.55,
+            1.12,
             -1.545
           ],
           "step": [
@@ -4275,8 +4246,8 @@
         {
           "connector": "bnc",
           "first": [
-            -2.62,
-            1.112,
+            -1.47,
+            1.12,
             -1.545
           ],
           "step": [
@@ -4296,57 +4267,57 @@
         {
           "connector": "rj45",
           "first": [
-            -7.286,
+            -8.07,
             0.3,
-            -2.755
+            0.517
           ],
           "step": [
-            0.034,
             0,
-            0
+            0,
+            -0.034
           ],
           "out": [
+            1,
             0,
-            0,
-            1
+            0
           ],
           "count": 2
         },
         {
           "connector": "rj45",
           "first": [
-            -5.566,
+            -8.07,
             0.3,
-            -2.755
+            -1.943
           ],
           "step": [
-            0.034,
             0,
-            0
+            0,
+            -0.034
           ],
           "out": [
+            1,
             0,
-            0,
-            1
+            0
           ],
           "count": 2
         },
         {
           "connector": "rj45",
           "first": [
-            -6.569,
-            1.93,
-            -2.766
+            -8.108,
+            1.75,
+            -0.833
           ],
           "step": [
-            0.034,
             0,
-            0
+            0,
+            -0.034
           ],
           "out": [
+            1,
             0,
-            0,
-            1
+            0
           ],
           "count": 1
         }

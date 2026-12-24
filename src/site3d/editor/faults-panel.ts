@@ -4,12 +4,14 @@
  * The layout is only read here. The faults have a list of their own, apart from the problems of the station.
  */
 import { cableName } from '../cables/cable-names';
+import type { Signals } from '../faults/cable-signal';
 import { isSimulated } from '../faults/effects';
-import { applyVariant, type Fault, type FaultVariant, otherPorts, readVariant, whyNotFault } from '../faults/variant';
+import { applyVariant, type Fault, type FaultVariant, otherPorts, outletsOf, readVariant, whyNotFault } from '../faults/variant';
 import { VARIANT_FILES } from '../faults/variant-files';
 import type { PartKey, PartsCatalog, SiteLayout } from '../layout/site-layout';
 import { splitRef } from '../layout/transform';
 import { button, el, section } from './dom';
+import { portEffectWords } from './port-effect';
 import { partName } from './words';
 
 export interface FaultsHost {
@@ -43,6 +45,7 @@ export class FaultsPanel {
   private isOpen_ = false;
   private isChanged_ = false;
   private isSaving_ = false;
+  private signals_: Signals | undefined;
 
   constructor(
     private readonly host_: FaultsHost,
@@ -62,6 +65,11 @@ export class FaultsPanel {
   /** What a test run has to have, if a variant is open. `station` is the one whose mission is played. */
   variantFor(station: string): FaultVariant | undefined {
     return this.isOpen_ ? { version: 1, name: this.name_, station, faults: this.faults_ } : undefined;
+  }
+
+  /** What the test run has on the cables now. The panel shows it when it is drawn again. */
+  measured(signals: Signals): void {
+    this.signals_ = signals;
   }
 
   /** Why the open variant cannot be played or saved with the present layout, or undefined */
@@ -128,7 +136,8 @@ export class FaultsPanel {
         { className: why === undefined ? '' : 'is-error' },
         button(this.words_(fault), () => this.host_.show(fault, this.words_(fault))),
         button('Remove fault', () => this.change_(this.faults_.filter((_, at) => at !== i))),
-        el('small', { textContent: why ?? simulated })
+        el('small', { textContent: why ?? simulated }),
+        ...(why === undefined && fault.kind === 'wrong-port' ? [el('p', { textContent: portEffectWords(this.host_.layout(), fault, this.signals_) })] : [])
       );
     });
     const close = (): void => {
@@ -174,6 +183,15 @@ export class FaultsPanel {
     }
     if (part !== undefined && isUnit(layout, part) && !this.faults_.some((f) => f.kind === 'no-power' && f.part === part))
       made.push(button('Take the power from this part', () => this.add_({ kind: 'no-power', part })));
+    const outlets = part === undefined ? [] : outletsOf(now, part).filter((port) => !this.faults_.some((f) => f.kind === 'dead-outlet' && f.port === port));
+    if (outlets.length > 0) {
+      const list = el('select', { ariaLabel: 'Dead outlet' }, el('option', { textContent: 'Make an outlet dead ...', value: '' }));
+      for (const port of outlets) list.append(el('option', { value: port, textContent: splitRef(port).label ?? port }));
+      list.onchange = () => {
+        if (list.value) this.add_({ kind: 'dead-outlet', port: list.value });
+      };
+      made.push(list);
+    }
 
     return made.length > 0 ? made : [el('small', { textContent: 'Select a cable or a part to add a fault to it.' })];
   }
@@ -199,6 +217,7 @@ export class FaultsPanel {
   private words_(fault: Fault): string {
     const layout = this.host_.layout();
     if (fault.kind === 'no-power') return `No power: ${partName(layout, this.catalog_, fault.part)}`;
+    if (fault.kind === 'dead-outlet') return `Dead outlet: ${partName(layout, this.catalog_, splitRef(fault.port).part)}, ${splitRef(fault.port).label}`;
     const named = cableName(layout, this.catalog_, fault.cable);
     const cable = named ? `${named.name}, ${named.from} to ${named.to}` : fault.cable;
 

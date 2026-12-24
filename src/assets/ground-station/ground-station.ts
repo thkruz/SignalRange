@@ -12,6 +12,7 @@ import { Logger } from '@app/logging/logger';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { createSiteEnvironment } from '@app/simulation/site-environment';
+import { stepFaults } from '@app/site3d/faults/fault-state';
 import { type ModulatorEvent, type ReceiveModemEvent, RfChain } from '@klgs/equipment';
 import type { GroundStationConfig, GroundStationState } from './ground-station-state';
 
@@ -111,6 +112,7 @@ export class GroundStation {
 
   /** One simulation step in signal order: antennas, each antenna's RF chain, then the analyzers that look at it */
   private stepEquipment_(dtMs?: number): void {
+    stepFaults(this);
     for (const antenna of this.antennas) antenna.update(dtMs);
     this.rfFrontEnds.forEach((frontEnd, index) => {
       this.stepChain_(frontEnd, index);

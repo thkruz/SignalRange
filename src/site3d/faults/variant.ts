@@ -10,7 +10,9 @@ export type Fault =
   | { readonly kind: 'missing-cable'; readonly cable: string }
   /** `end` is the end that is in `port` instead of its own */
   | { readonly kind: 'wrong-port'; readonly cable: string; readonly end: 'from' | 'to'; readonly port: PortRef }
-  | { readonly kind: 'no-power'; readonly part: PartKey };
+  | { readonly kind: 'no-power'; readonly part: PartKey }
+  /** The power outlet of a UPS, a transfer switch or a power strip */
+  | { readonly kind: 'dead-outlet'; readonly port: PortRef };
 
 export interface FaultVariant {
   readonly version: 1;
@@ -27,6 +29,7 @@ function readFault(value: unknown): Fault | undefined {
   if (kind === 'missing-cable' && isText(cable)) return { kind, cable };
   if (kind === 'wrong-port' && isText(cable) && (end === 'from' || end === 'to') && isText(port)) return { kind, cable, end, port };
   if (kind === 'no-power' && isText(part)) return { kind, part };
+  if (kind === 'dead-outlet' && isText(port)) return { kind, port };
 
   return undefined;
 }
@@ -58,9 +61,17 @@ export function otherPorts(layout: SiteLayout, catalog: PartsCatalog, cable: Cab
     .filter((port) => port !== cable[end]);
 }
 
+/** The outlets of a unit that a power cable is in */
+export const outletsOf = (layout: SiteLayout, part: PartKey): PortRef[] =>
+  layout.cables.flatMap((c) => (c.kind === 'power' && splitRef(c.from).part === part && splitRef(c.from).label !== undefined ? [c.from] : []));
+
+/** The cable, part or outlet that a fault is on */
+export const subjectOf = (fault: Fault): string => (fault.kind === 'no-power' ? fault.part : fault.kind === 'dead-outlet' ? fault.port : fault.cable);
+
 /** Why a fault cannot be in this station, or undefined */
 export function whyNotFault(layout: SiteLayout, catalog: PartsCatalog, fault: Fault): string | undefined {
   if (fault.kind === 'no-power') return findPart(layout, fault.part) ? undefined : `There is no part ${fault.part} in ${layout.station}.`;
+  if (fault.kind === 'dead-outlet') return outletsOf(layout, splitRef(fault.port).part).includes(fault.port) ? undefined : `No power cable is in ${fault.port}.`;
   const cable = layout.cables.find((c) => c.id === fault.cable);
   if (!cable) return `There is no cable ${fault.cable} in ${layout.station}.`;
   if (fault.kind === 'missing-cable') return undefined;

@@ -10,9 +10,11 @@ import { liveStates } from '@app/cctv/indoor/live-states';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { SCENARIOS, ScenarioManager } from '@app/scenario-manager';
+import { collectManagerStates, restoreManagerStates } from '@app/scenarios/checkpoint-manager-states';
 import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import rawCatalog from '@app/site3d/catalog/parts-catalog.json';
+import { type Signals, signalFrom } from '@app/site3d/faults/cable-signal';
 import { effectsOf, isSimulated } from '@app/site3d/faults/effects';
 import { isCableLost, isWithoutPower, setFaults, withDarkUnits } from '@app/site3d/faults/fault-state';
 import { playVariant, useTestVariant, variantOf } from '@app/site3d/faults/play-variant';
@@ -301,6 +303,80 @@ describe('a station in a mission', () => {
     step(60 * 4);
     expect(modem).toMatchObject({ isPowered: true, isTransmitting: true, isBooting: false });
     expect(carriers()).toEqual([1, 1]);
+  });
+
+  it('stops one transmit modem with its outlet dead, and those behind a dead power strip', async () => {
+    const powered = (station: Station) => ({
+      sending: station.transmitters[0].state.modems.map((m) => m.isPowered),
+      receiving: loopBack(station).includes(true),
+      gpsdo: station.rfFrontEnds[0].state.gpsdo.isPowered,
+      hpa: station.rfFrontEnds[0].state.hpa.isPowered,
+    });
+    const [whole, oneOutlet] = await both({ kind: 'dead-outlet', port: 'pdu.A:Outlet 7' }, powered);
+    expect(whole).toMatchObject({ sending: [true, true, true, true], receiving: true, gpsdo: true });
+    expect(oneOutlet).toEqual({ ...whole, sending: [true, true, false, true] });
+    const strip = powered(await stationWith({ kind: 'no-power', part: 'pdu.A' }));
+    expect(strip).toEqual({ ...whole, sending: [false, true, false, true], receiving: false, gpsdo: false });
+  });
+
+  it('runs on batteries until the generator takes over, and shows it on the power units', async () => {
+    const station = await stationWith(cable('@utility', 'room:Transfer switch'));
+    expect(states(station)['ups.A']).toMatchObject({ isOnBattery: true, charge: 100 });
+    expect(states(station).ats).toMatchObject({ input: 'A' });
+    expect(isWithoutPower('VT-01', 'hpa.A')).toBe(true);
+    step(60 * 9);
+    expect(isWithoutPower('VT-01', 'hpa.A')).toBe(false);
+    expect(states(station)['ups.A']).toMatchObject({ isOnBattery: false });
+    expect(station.transmitters[0].state.modems.map((m) => m.isPowered)).toEqual([true, true, true, true]);
+  });
+
+  it('keeps the outage of a checkpoint', async () => {
+    await stationWith(cable('@utility', 'room:Transfer switch'));
+    step(60 * 6);
+    const saved = collectManagerStates();
+    expect(saved.sitePower?.utilityLostMs).toBeTypeOf('number');
+    await stationWith(cable('@utility', 'room:Transfer switch'));
+    restoreManagerStates(JSON.parse(JSON.stringify(saved)));
+    expect(isWithoutPower('VT-01', 'hpa.A')).toBe(true);
+    step(60 * 3);
+    expect(isWithoutPower('VT-01', 'hpa.A')).toBe(false);
+  });
+
+  it('turns the LNB off without the supply that a hub gives it', async () => {
+    const station = await stationWith();
+    const [frontEnd] = station.rfFrontEnds;
+    const before = frontEnd.state.agc.inputPower;
+    const site = siteOfStation('VT-01');
+    if (!site) throw new Error('no rooms');
+    setFaults({ station: 'VT-01', site, cut: new Set(), dark: new Set(['lnb']) });
+    step(5);
+    expect(frontEnd.state.agc.inputPower).toBeLessThan(before - 10);
+  });
+
+  it('gives no power data without a power fault', async () => {
+    const station = await stationWith(cable('tx-modem.1:Transmit IF out (J7)', 'if-hybrid:Combiner input 1'));
+    expect(collectManagerStates().sitePower).toBeUndefined();
+    expect(states(station)).not.toHaveProperty(['ups.A']);
+  });
+
+  it('tells the level editor what the modem sends into the wrong port, and the station hears nothing of it', async () => {
+    const id = vermont.cables.find((c) => c.from === 'tx-modem.1:Transmit IF out (J7)')?.id ?? '';
+    const fault: Fault = { kind: 'wrong-port', cable: id, end: 'to', port: 'if-hybrid:Combiner monitor' };
+    let heard: Signals = {};
+    useTestVariant({ version: 1, name: 'x', station: 'VT-01', faults: [fault] }, (signals) => {
+      heard = signals;
+    });
+    playVariant(undefined);
+    await settled();
+    const station = build([{}]);
+    step(120);
+    const [{ ifSignal }] = station.transmitters[0].state.modems;
+    expect(heard['tx-modem.1:Transmit IF out (J7)']).toMatchObject({ signalClass: 'IF', levelDbm: expect.closeTo(ifSignal.power, 6) });
+    expect(station.rfFrontEnds[0].bucModule.inputSignals).toEqual([]);
+    const levels = ['gpsdo.A:10 MHz out 2', 'agc:Module 1 output', 'if-hybrid:Splitter output 1'].map((port) => signalFrom(station, port)?.levelDbm);
+    const { gpsdo, agc } = station.rfFrontEnds[0].device;
+    expect(levels).toEqual([gpsdo.state.output10MHzLevel, agc.state.outputPower, agc.state.inputPower]);
+    expect(signalFrom(station, '@gps.A')).toBeUndefined();
   });
 
   it('gives the AGC less noise with the cable from the LNB off', async () => {

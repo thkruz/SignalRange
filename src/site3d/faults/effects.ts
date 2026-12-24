@@ -4,14 +4,22 @@
  * inputs here: the layout with the faults is followed back from each unit that is simulated, and what no longer arrives
  * there is lost. KLGS works out the rest. A fault that KLGS has no input for shows in the room alone, and has no entry here.
  */
-import type { CableLink, PartKey, PortRef, SiteLayout } from '../layout/site-layout';
+import type { Clock } from '@klgs/equipment';
+import type { PartKey, PortRef, SiteLayout } from '../layout/site-layout';
 import { splitRef } from '../layout/transform';
+import { isPowerFault, SitePower } from './power';
 import { applyVariant, type Fault, type FaultVariant } from './variant';
 
 /**
  * Units whose power KLGS can take away. The simulation has one front end and one receive modem case, which are the A units.
  */
-const SIMULATED_POWER = /^(?:gpsdo\.A|hpa\.A|rx-modem\.A|tx-modem\.[1-4]|acu|agc)$/u;
+const SIMULATED_POWER = /^(?:gpsdo\.A|hpa\.A|rx-modem\.A|tx-modem\.[1-4]|acu|agc|lnb)$/u;
+
+/** Units outside that the simulation has by another name: what they feed, or what they are */
+const FEEDS: readonly (readonly [PartKey, PartKey])[] = [
+  ['@hub', 'lnb'],
+  ['@ku-sspa', 'hpa.A'],
+];
 
 /** What the simulation has at the end of a signal path, and where that path starts */
 interface SimulatedPath {
@@ -57,7 +65,7 @@ const THROUGH: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** Units on a path that give nothing without power. The AGC is not here: KLGS has an input for its power. */
-const ACTIVE = /^(?:gpsdo\.[AB]|ref-switch|if-hybrid)$/u;
+const ACTIVE = /^(?:gpsdo\.[AB]|ref-switch|if-hybrid|@hub)$/u;
 
 export interface Effects {
   /** Inputs of the simulation that get nothing any more */
@@ -82,36 +90,31 @@ function arrives({ cables }: SiteLayout, dark: ReadonlySet<PartKey>, { to, from 
   return false;
 }
 
-/** The end of a power cord that the power comes out of cannot tell the simulation anything: the cord may still be live there */
-const losesCord = (cable: CableLink, fault: Fault): boolean => cable.kind === 'power' && (fault.kind === 'missing-cable' || (fault.kind === 'wrong-port' && fault.end === 'to'));
-
-/** @param layout The station as it normally is */
-export function effectsOf(layout: SiteLayout, { faults }: Pick<FaultVariant, 'faults'>): Effects {
-  const dark = new Set<PartKey>();
-  const lostCords = new Set<string>();
-  for (const fault of faults) {
-    if (fault.kind === 'no-power') {
-      dark.add(fault.part);
-      continue;
-    }
-    const cable = layout.cables.find((c) => c.id === fault.cable);
-    if (cable && losesCord(cable, fault)) lostCords.add(cable.id);
-  }
-  // A unit with two cords runs on the other one
-  for (const id of lostCords) {
-    const part = splitRef(layout.cables.find((c) => c.id === id)?.to ?? '').part;
-    const cords = layout.cables.filter((c) => c.kind === 'power' && splitRef(c.to).part === part);
-    if (cords.every((c) => lostCords.has(c.id))) dark.add(part);
-  }
+/** What the units without power take with them, and the open connections */
+export function effectsIn(layout: SiteLayout, faults: readonly Fault[], withoutPower: ReadonlySet<PartKey>): Effects {
+  const dark = new Set(withoutPower);
+  for (const [part, fed] of FEEDS) if (dark.has(part)) dark.add(fed);
   const faulted = applyVariant(layout, { faults });
   const lost = PATHS.filter((path) => arrives(layout, new Set(), path) && !arrives(faulted, dark, path));
 
   return { cut: new Set(lost.map(({ input }) => input)), dark };
 }
 
+const AT_START: Clock = { runMs: () => 0, nowMs: () => 0 };
+const powerAtStart = (layout: SiteLayout, faults: readonly Fault[]): SitePower | undefined =>
+  faults.some((fault) => isPowerFault(layout, fault)) ? new SitePower(layout, faults, AT_START) : undefined;
+
+/**
+ * The effects at the moment that the faults begin
+ * @param layout The station as it normally is
+ */
+export const effectsOf = (layout: SiteLayout, { faults }: Pick<FaultVariant, 'faults'>): Effects => effectsIn(layout, faults, powerAtStart(layout, faults)?.dark ?? new Set());
+
 /** Whether the simulation shows this fault too, or only the room does */
 export function isSimulated(layout: SiteLayout, fault: Fault): boolean {
-  const { cut, dark } = effectsOf(layout, { faults: [fault] });
+  const power = powerAtStart(layout, [fault]);
+  const { cut, dark } = effectsIn(layout, [fault], power?.dark ?? new Set());
+  const { ups, ats } = power?.reading() ?? {};
 
-  return cut.size > 0 || [...dark].some((part) => SIMULATED_POWER.test(part));
+  return cut.size > 0 || [...dark].some((part) => SIMULATED_POWER.test(part)) || [...(ups?.values() ?? [])].some((u) => u.isOnBattery) || [...(ats?.values() ?? [])].includes('B');
 }

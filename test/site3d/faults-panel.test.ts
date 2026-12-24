@@ -58,6 +58,28 @@ describe('the panel', () => {
     expect(JSON.stringify(layout)).toBe(before);
   });
 
+  it('makes one outlet of a power strip dead', () => {
+    press('New variant');
+    part = 'pdu.A';
+    draw();
+    pick('Dead outlet', 'pdu.A:Outlet 6');
+    expect(panel.variantFor('VT-01')?.faults).toEqual([{ kind: 'dead-outlet', port: 'pdu.A:Outlet 6' }]);
+    expect(panel.trouble()).toBeUndefined();
+    expect(root.querySelector('li')?.textContent).toMatch(/^Dead outlet: .+, Outlet 6.*Room and simulation$/u);
+  });
+
+  it('says what the signal does in the wrong port, after a test run', () => {
+    press('New variant');
+    const link = layout.cables.find((c) => c.from === 'tx-modem.1:Transmit IF out (J7)');
+    cable = link?.id;
+    draw();
+    pick('Wrong port for the plug', 'to if-hybrid:Combiner monitor');
+    expect(root.querySelector('li p')?.textContent).toBe('Play this layout to measure the signal in this cable.');
+    panel.measured({ 'tx-modem.1:Transmit IF out (J7)': { signalClass: 'IF', levelDbm: -15 } });
+    draw();
+    expect(root.querySelector('li p')?.textContent).toBe('Signal: -15.0 dBm. This port is an output. Damage unknown: no published limit.');
+  });
+
   it('opens a variant of this station, and says when the server cannot save it', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('no', { status: 404 })));
     pick('Fault variant to open', 'gps-antenna-wrong-port');

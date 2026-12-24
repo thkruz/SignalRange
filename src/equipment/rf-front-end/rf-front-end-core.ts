@@ -351,7 +351,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         disturbance: ReferenceDisturbances.forStation(groundStationId),
       },
       plant: {
-        isLnbSupplyPowered: plantPowers('lnb'),
+        isLnbSupplyPowered: plantPowers('lnb') && !isWithoutPower(groundStationId, 'lnb'),
         preLnaLossDb: plantPreLnaLossDb(groundStationId),
         postLnaLossDb: plantPostLnaLossDb(groundStationId),
         ...(isWithoutPower(groundStationId, 'agc') && { isAgcSupplyPowered: false }),

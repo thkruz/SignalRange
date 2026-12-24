@@ -2,20 +2,51 @@
  * @file play-variant - Puts the faults of a mission's variant into its station
  * @description Called for every mission that starts, so a mission without a variant takes away what the last one had.
  */
+import type { GroundStation } from '@app/assets/ground-station/ground-station';
+import { SimClock } from '@app/simulation/sim-clock';
 import { layAhead } from '../cables/laid-ahead';
 import type { SiteLayout } from '../layout/site-layout';
 import { SITES, type StationSite } from '../sites';
-import { effectsOf } from './effects';
+import { type Signals, signalFrom } from './cable-signal';
+import { type Effects, effectsIn } from './effects';
 import { setFaults } from './fault-state';
-import { applyVariant, type FaultVariant, readVariant } from './variant';
+import { isPowerFault, SitePower, type SitePowerSnapshot } from './power';
+import { applyVariant, type Fault, type FaultVariant, readVariant } from './variant';
 import { VARIANT_FILES } from './variant-files';
 
 /** The faults of the level editor's test run, for the whole life of its page: they win over what the mission names */
 let ofTestRun_: FaultVariant | undefined;
 
-export const useTestVariant = (variant: FaultVariant | undefined): void => {
+let report_: ((signals: Signals) => void) | undefined;
+
+export const useTestVariant = (variant: FaultVariant | undefined, report?: (signals: Signals) => void): void => {
   ofTestRun_ = variant;
+  report_ = report;
 };
+
+const REPORT_MS = 1000;
+
+/** Tells the level editor what is on the cables in a wrong port */
+function reporter(faults: readonly Fault[]): (station: GroundStation, layout: SiteLayout) => void {
+  const moved = faults.flatMap((f) => (f.kind === 'wrong-port' ? [f.cable] : []));
+  let lastMs = Number.NEGATIVE_INFINITY;
+
+  return (station, layout) => {
+    const now = SimClock.runMs();
+    if (!report_ || moved.length === 0 || now - lastMs < REPORT_MS) return;
+    lastMs = now;
+    const sources = applyVariant(layout, { faults }).cables.flatMap((c) => (moved.includes(c.id) ? [c.from] : []));
+    report_(
+      Object.fromEntries(
+        sources.flatMap((port) => {
+          const signal = signalFrom(station, port);
+
+          return signal ? [[port, signal] as const] : [];
+        })
+      )
+    );
+  };
+}
 
 export function variantOf(id: string): FaultVariant {
   const variant = Object.hasOwn(VARIANT_FILES, id) ? readVariant(VARIANT_FILES[id]) : undefined;
@@ -50,12 +81,42 @@ export function playVariant(id: string | undefined): void {
   if (!variant) return setFaults(undefined);
   const normal = SITES[variant.station.toLowerCase()];
   if (!normal) throw new Error(`the variant ${variant.name} is for ${variant.station}, which has no rooms`);
+  const { station, faults } = variant;
   const effects = { cut: new Set<string>(), dark: new Set<string>() };
-  setFaults({ station: variant.station, site: withFaults(normal, variant), ...effects });
+  const apply = (next: Effects): void => {
+    for (const kind of ['cut', 'dark'] as const) {
+      effects[kind].clear();
+      for (const name of next[kind]) effects[kind].add(name);
+    }
+  };
+  const report = reporter(faults);
+  let layout: SiteLayout | undefined;
+  let power: SitePower | undefined;
+  let saved: SitePowerSnapshot | undefined;
+  const follow = (): void => {
+    if (layout) apply(effectsIn(layout, faults, power?.dark ?? new Set()));
+  };
+  setFaults({
+    station,
+    site: withFaults(normal, variant),
+    ...effects,
+    step: (running) => {
+      if (power?.step()) follow();
+      if (layout) report(running, layout);
+    },
+    power: () => power?.reading(),
+    snapshot: () => power?.snapshot(),
+    restore: (from) => {
+      saved = from;
+      power?.restore(from);
+      follow();
+    },
+  });
   // The layout is part of the page, so this is there before the first step of the simulation
-  void normal.layout().then((layout) => {
-    const { cut, dark } = effectsOf(layout, variant);
-    for (const port of cut) effects.cut.add(port);
-    for (const part of dark) effects.dark.add(part);
+  void normal.layout().then((read) => {
+    layout = read;
+    if (faults.some((fault) => isPowerFault(read, fault))) power = new SitePower(read, faults, { runMs: () => SimClock.runMs(), nowMs: () => SimClock.nowMs() });
+    if (saved) power?.restore(saved);
+    follow();
   });
 }

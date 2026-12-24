@@ -127,6 +127,9 @@ interface Solved {
 const mm = (v: Vec3): P => [v[0] * 1000, v[1] * 1000, v[2] * 1000];
 const m = (v: P): Vec3 => [v[0] / 1000, v[1] / 1000, v[2] / 1000];
 
+/** More than a cable sags or wanders from its lane, mm */
+const SAG = 500;
+
 /** Small shifts up and down, so that cables of one row do not lie in each other's way; nearest first */
 const SHIFTS = [0, -7.5, 7.5, -15, 15, -22.5, 22.5, -30, 30];
 /** How a cable leaves a connector: straight out until it is level with its lane, or slanting toward it */
@@ -198,7 +201,9 @@ export class CableRouter {
   private draw_(plan: readonly Known[], bodies: readonly Body[], only?: ReadonlySet<string>): RoutedRun[] {
     const shown = new Map([...this.drawn_].map(([id, d]) => [id, d.run]));
     const anew = plan.map((k) => k.run).filter((c) => !only || only.has(c.id) || !shown.has(c.id));
-    const drawn = new Map(hang(anew, bodies, this.drawn_).map((c) => [c.id, c]));
+    // While a part is dragged, only what is near the cables in hand
+    const near = only ? [...new Set(anew.flatMap((c) => closeTo(c.points.map(mm), SAG, bodies)))] : bodies;
+    const drawn = new Map(hang(anew, near, this.drawn_).map((c) => [c.id, c]));
     const cables = plan.flatMap((k) => drawn.get(k.run.id) ?? shown.get(k.run.id) ?? []);
     this.changed = new Set(cables.filter((c) => shown.get(c.id) !== c).map((c) => c.id));
 
@@ -485,13 +490,25 @@ const openingsOf = (ways: readonly Way[]): Opening[] =>
 const freePiece = (points: readonly P[], i: number, ends: readonly P[]): [P, P] | null =>
   i > 1 && i < points.length - 1 ? [points[i - 1], points[i]] : beyond(points[i - 1], points[i], ends, PLUGGED);
 
-const isIn = ({ points, radius, shared, gaps }: Tube, bodies: readonly Body[]): boolean =>
-  bodies.length > 0 &&
-  points.some((_, i) => {
-    const piece = i > 0 && !gaps?.has(i) ? freePiece(points, i, shared) : null;
+/** The bodies that come so close to the box around these points. Those farther away cannot touch a line between them. */
+function closeTo(points: readonly P[], reach: number, bodies: readonly Body[]): readonly Body[] {
+  const [low, high] = [Math.min, Math.max].map((pick) => [0, 1, 2].map((k) => points.reduce((n, p) => pick(n, p[k]), points[0]?.[k] ?? 0)));
 
-    return piece !== null && bodies.some((k) => enters(k, piece[0], piece[1], radius - 1));
-  });
+  return bodies.filter((b) => [0, 1, 2].every((k) => b.low[k] <= high[k] + reach && b.high[k] >= low[k] - reach));
+}
+
+function isIn({ points, radius, shared, gaps }: Tube, bodies: readonly Body[]): boolean {
+  const close = bodies.length > 0 ? closeTo(points, radius, bodies) : [];
+
+  return (
+    close.length > 0 &&
+    points.some((_, i) => {
+      const piece = i > 0 && !gaps?.has(i) ? freePiece(points, i, shared) : null;
+
+      return piece !== null && close.some((k) => enters(k, piece[0], piece[1], radius - 1));
+    })
+  );
+}
 
 const isHidden = (visits: readonly Visit[], i: number): boolean => {
   const type = (at: number): string | undefined => visits[at]?.way.route.type;

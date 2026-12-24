@@ -20,6 +20,7 @@
  *   MIGRATE_EIRP=1 npx vitest run --config vitest.calibration.config.mts migrate-eirp
  */
 
+import '../../test/helpers/all-campaigns';
 import { vi } from 'vitest';
 
 vi.mock('@app/simulation/simulation-manager', () => ({

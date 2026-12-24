@@ -5,6 +5,7 @@ import { selectionText } from './selection-browser';
 
 /** Include speakers and quiz presenters once, excluding system-only messages. */
 export function scenarioCharacters(scenario: ScenarioData): Character[] {
+  if (scenario.crew) return scenario.crew;
   const characters = new Set<Character>();
   const add = (character?: Character) => {
     if (character && CharacterAvatars[character]) characters.add(character);

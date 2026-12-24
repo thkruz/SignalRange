@@ -3,7 +3,8 @@
  * wiring, the two-path frequency plan, the decision's grading, and a
  * headless solve proving the fix thresholds on the uplink carrier.
  */
-import { geolocationCampaignData } from '@app/campaigns/nats/campaign-data';
+import '../helpers/all-campaigns';
+import { geolocationCampaignData } from '@app/campaigns/signal-hunter/campaign-data';
 import { signalHunterScenario1Data } from '@app/campaigns/signal-hunter/scenario1';
 import { signalHunterScenario2Data } from '@app/campaigns/signal-hunter/scenario2';
 import { SCENARIOS } from '@app/scenario-manager';

@@ -5,6 +5,7 @@
  * headless solves proving the calibration fix, the hostile fix, and the
  * ellipse threshold.
  */
+import '../helpers/all-campaigns';
 import { signalHunterScenario4Data } from '@app/campaigns/signal-hunter/scenario4';
 import { SCENARIOS } from '@app/scenario-manager';
 import { greatCircleKm } from '@app/services/geolocation-service';

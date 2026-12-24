@@ -1,5 +1,4 @@
 import { CommandingManager } from '@app/commanding/commanding-manager';
-import { BaseElement } from '@app/components/base-element';
 import { ContactScheduleManager } from '@app/contact-schedule/contact-schedule-manager';
 import { ElectronicAttackManager } from '@app/electronic-attack/electronic-attack-manager';
 import { CryptoModule } from '@app/equipment/crypto/crypto-module-core';
@@ -45,25 +44,11 @@ import { ProgressSaveManager } from '@app/user-account/progress-save-manager';
 import { ScenarioProgressEntry } from '@app/user-account/types';
 import { getUserDataService } from '@app/user-account/user-data-service';
 import { WeatherManager } from '@app/weather/weather-manager';
+import { MenuPage } from './menu-page';
 
-export abstract class BasePage extends BaseElement {
-  abstract id: string;
+export abstract class BasePage extends MenuPage {
   protected progressSaveManager_: ProgressSaveManager | null = null;
   protected navigationOptions_: NavigationOptions = {};
-
-  show(): void {
-    if (!this.dom_) {
-      return;
-    }
-    this.dom_.style.display = 'flex';
-  }
-
-  hide(): void {
-    if (!this.dom_) {
-      return;
-    }
-    this.dom_.style.display = 'none';
-  }
 
   /**
    * Initialize the progress save manager and completion handler.

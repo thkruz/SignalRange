@@ -1,4 +1,5 @@
 /** @file radio-names - every radio in use has a made-up name, and no state of the bench window or campaign text shows a real one */
+import '../helpers/all-campaigns';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { S01_SCENE } from '@app/campaigns/ham-sdr/tech/s01-station';

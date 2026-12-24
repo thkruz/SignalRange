@@ -4,6 +4,7 @@
  * starts, from a site far enough away that a mixed solve is useless), and
  * headless solves proving both fixes.
  */
+import '../helpers/all-campaigns';
 import { signalHunterScenario3Data } from '@app/campaigns/signal-hunter/scenario3';
 import { SCENARIOS } from '@app/scenario-manager';
 import { greatCircleKm } from '@app/services/geolocation-service';

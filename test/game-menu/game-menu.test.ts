@@ -1,8 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), navigate: vi.fn(), remove: vi.fn(), reset: vi.fn(), update: vi.fn(), session: vi.fn(), soundPause: vi.fn() }));
 vi.mock('@app/events/event-bus', () => ({ EventBus: { getInstance: () => ({ on: vi.fn() }), onRecreate: vi.fn() } }));
 vi.mock('@app/router', () => ({ Router: { getInstance: () => ({ navigate: mocks.navigate }) } }));
+vi.mock('@app/mission-runtime/modules', async () => ({
+  ...(await import('@app/scenario-manager')),
+  ...(await import('@app/simulation/simulation-manager')),
+  ...(await import('@app/sync/storage')),
+  PhysicalPlantService: { destroy: vi.fn() },
+  HamStationService: { destroy: vi.fn() },
+}));
 vi.mock('@app/scenario-manager', () => ({ ScenarioManager: { getInstance: () => ({ data: { id: 'one', title: 'First Day', number: 1 } }) } }));
 vi.mock('@app/simulation/simulation-manager', () => ({
   SimulationManager: {
@@ -18,10 +25,15 @@ vi.mock('@app/user-account/user-data-service', () => ({
 vi.mock('@app/user-account/achievement-toast', () => ({ achievementToast: { style: 'compact', setStyle: vi.fn() } }));
 vi.mock('@app/sound/sound-manager', () => ({ default: { getInstance: () => ({ setMenuPaused: mocks.soundPause }) } }));
 
+import { loadMissionRuntime } from '@app/mission-runtime';
 import { setFeedbackEntry } from '../../src/feedback/feedback-entry';
 import { GameMenu } from '../../src/game-menu/game-menu';
 import { setMenuPause } from '../../src/game-menu/menu-pause';
 import { SimClock } from '../../src/simulation/sim-clock';
+
+beforeAll(async () => {
+  await loadMissionRuntime();
+});
 
 function click(action: string) {
   document.querySelector<HTMLButtonElement>(`#game-menu [data-action="${action}"]`)!.click();

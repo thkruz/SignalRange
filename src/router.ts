@@ -1,33 +1,26 @@
+import { isCampaignLoaded, loadCampaign, registerCampaignCard } from '@app/campaigns/campaign-loader';
 import { CampaignManager } from '@app/campaigns/campaign-manager';
-import { rangeWatchCampaignData } from '@app/campaigns/constellation-sandbox/campaign-data';
 import { isLocalDevServer, watchFrontlineGate } from '@app/campaigns/frontline/frontline-gate';
-import { ccsCampaignData, geolocationCampaignData, hamSdrCampaignData, natsCampaignData } from '@app/campaigns/nats/campaign-data';
-import { watchPilotsGate } from '@app/campaigns/nats/pilots/pilots-gate';
-import { natsPilotsData } from '@app/campaigns/nats/pilots/wrong-port';
-import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
-import { registerPerfHarness } from '@app/campaigns/perf/perf-constellation';
+import { PILOTS_ID, watchPilotsGate } from '@app/campaigns/nats/pilots/pilots-gate';
+import { SCENARIOS } from '@app/campaigns/scenario-list';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { acceptSlowGraphics, acceptsSlowGraphics, checkGraphics } from '@app/graphics/graphics-check';
 import { GraphicsPage, needs3d } from '@app/graphics/graphics-page';
 import { closePictureLost } from '@app/graphics/lost-picture';
+import { loadMissionRuntime, type MissionRuntime, missionRuntime } from '@app/mission-runtime';
 import { CampaignSelectionPage } from '@app/pages/campaign-selection';
-import { ExperimentPage } from '@app/pages/experiment-page';
 import { Footer } from '@app/pages/layout/footer/footer';
 import { Header } from '@app/pages/layout/header/header';
-import { MissionControlPage } from '@app/pages/mission-control/mission-control-page';
 import { MissionLoadingScreen } from '@app/pages/mission-loading-screen';
-import { SandboxPage } from '@app/pages/sandbox-page';
 import { ScenarioSelectionPage } from '@app/pages/scenario-selection';
 import { cancelSelectionExit, leaveSelection } from '@app/pages/selection-browser';
 import { PluginManager } from '@app/plugins/plugin-manager';
 import { SandboxLoadoutService } from '@app/sandbox/sandbox-loadout';
-import { ensureTleSets } from '@app/simulation/satellite-registry';
-import { SimulationManager } from '@app/simulation/simulation-manager';
 import { MenuMusic } from '@app/sound/menu-music';
-import { loadTleSet } from '@app/tle-sets/tle-set-loader';
-import { ScenarioManager, type SimulationSettings } from './scenario-manager';
+import type { ScenarioData } from './ScenarioData';
+import type { SimulationSettings } from './scenario-manager';
 
 /**
  * Navigation options for router
@@ -95,6 +88,7 @@ export class Router {
   private heldPath_: string | null = null;
   /** Bumped on every route change so a stale async scenario launch can tell it was abandoned. */
   private routeGeneration_ = 0;
+  private isPerfReady_ = false;
   private graphicsPage_: GraphicsPage | null = null;
   private tleScreen_: MissionLoadingScreen | null = null;
 
@@ -109,12 +103,7 @@ export class Router {
 
   init(): void {
     // Register campaigns
-    const campaignManager = CampaignManager.getInstance();
-    campaignManager.registerCampaign(natsCampaignData);
-    campaignManager.registerCampaign(natsEuCampaignData);
-    campaignManager.registerCampaign(hamSdrCampaignData);
-    campaignManager.registerCampaign(ccsCampaignData);
-    campaignManager.registerCampaign(geolocationCampaignData);
+    for (const id of ['nats', 'nats-eu', 'ham-sdr', 'ccs', 'signal-hunter']) registerCampaignCard(id);
     // Campaign 6 (Frontline Signals) is a public alpha; frontline-gate.ts can make it
     // developer-only again (the dev flag can flip after auth resolves, so re-run the route)
     watchFrontlineGate(() => {
@@ -122,13 +111,13 @@ export class Router {
         this.handleRoute();
       }
     });
-    campaignManager.registerCampaign(rangeWatchCampaignData);
+    registerCampaignCard('range-watch');
     watchPilotsGate(() => {
-      if (window.location.pathname.startsWith(`/campaigns/${natsPilotsData.id}`)) this.handleRoute();
+      if (window.location.pathname.startsWith(`/campaigns/${PILOTS_ID}`)) this.handleRoute();
     });
     // Dev-only perf harness (Phase 3 P3-WP0): dev server builds only, never listed in menus
     if (process.env.NODE_ENV === 'development') {
-      registerPerfHarness(campaignManager);
+      if (window.location.pathname.startsWith('/campaigns/perf')) this.addPerfHarness_();
       this.addGalleryRoute_();
     }
 
@@ -230,6 +219,16 @@ export class Router {
     });
   }
 
+  /** Dev server only: the harness brings its own campaign, so its route is run again when it is here */
+  private addPerfHarness_(): void {
+    void import('@app/campaigns/perf/perf-constellation').then(({ registerPerfHarness }) => {
+      registerPerfHarness(CampaignManager.getInstance());
+      this.heldPath_ = null;
+      this.isPerfReady_ = true;
+      this.handleRoute();
+    });
+  }
+
   /** Register a route outside the core page set. See ExtraRoute. */
   addRoute(route: ExtraRoute): void {
     this.extraRoutes_.push(route);
@@ -286,10 +285,12 @@ export class Router {
       return;
     }
 
+    if (process.env.NODE_ENV === 'development' && !this.isPerfReady_ && path.startsWith('/campaigns/perf')) return;
+
     // Extra (plugin) routes take precedence over the core page set
     const extra = this.matchExtraRoute_(path);
     if (extra) {
-      SimulationManager.destroy();
+      missionRuntime()?.SimulationManager.destroy();
       extra.route.show(extra.params, path);
       this.finishStartup_();
       EventBus.getInstance().emit(Events.ROUTE_CHANGED, { path });
@@ -378,15 +379,15 @@ export class Router {
   }
 
   /** A mission in 3D first needs a browser that can draw it */
-  private startScenario_(options: NavigationOptions): void {
+  private startScenario_(runtime: MissionRuntime, options: NavigationOptions): void {
     const returnPath = /^\/campaigns\/[^/]+/u.exec(globalThis.location.pathname)?.[0] ?? '/';
-    const { data } = ScenarioManager.getInstance();
+    const { data } = runtime.ScenarioManager.getInstance();
     const graphics = needs3d(returnPath.split('/')[2], SandboxLoadoutService.isSandboxScenario(data)) ? checkGraphics() : 'hardware';
     if (graphics !== 'hardware' && !(graphics === 'software' && acceptsSlowGraphics())) {
       const again = (): void => {
         this.graphicsPage_?.dispose();
         this.graphicsPage_ = null;
-        this.startScenario_(options);
+        this.startScenario_(runtime, options);
       };
       this.graphicsPage_ = new GraphicsPage({
         graphics,
@@ -400,16 +401,16 @@ export class Router {
       });
       return;
     }
-    const constellations = ScenarioManager.getInstance().settings?.constellations;
+    const constellations = runtime.ScenarioManager.getInstance().settings?.constellations;
     if (constellations?.length) {
       // TLE sets load asynchronously; the registry reads them synchronously, so
       // they must be in place before the simulation starts
-      this.tleScreen_ = new MissionLoadingScreen(ScenarioManager.getInstance().data, () => this.navigate(returnPath));
+      this.tleScreen_ = new MissionLoadingScreen(runtime.ScenarioManager.getInstance().data, () => this.navigate(returnPath));
       this.tleScreen_.setStatus('Downloading satellite data…');
-      this.loadTleSets_(constellations, options, returnPath);
+      this.loadTleSets_(runtime, constellations, options, returnPath);
     } else {
-      MissionControlPage.create(options);
-      MissionControlPage.getInstance().show();
+      runtime.MissionControlPage.create(options);
+      runtime.MissionControlPage.getInstance().show();
     }
   }
 
@@ -420,9 +421,9 @@ export class Router {
     const hides: Array<() => void> = [
       () => CampaignSelectionPage.getInstance().hide(),
       () => ScenarioSelectionPage.getInstance().hide(),
-      () => SandboxPage.getInstance()?.hide(),
-      () => MissionControlPage.getInstance()?.hide(),
-      () => ExperimentPage.getInstance().hide(),
+      () => missionRuntime()?.SandboxPage.getInstance()?.hide(),
+      () => missionRuntime()?.MissionControlPage.getInstance()?.hide(),
+      () => missionRuntime()?.ExperimentPage.getInstance().hide(),
       ...this.extraRoutes_.map((route) => () => route.hide?.()),
     ];
     for (const hide of hides) {
@@ -435,7 +436,8 @@ export class Router {
   }
 
   private showPage(pageName: string, params?: { campaignId?: string; scenarioId?: string; experimentCode?: string }): void {
-    SimulationManager.destroy();
+    missionRuntime()?.SimulationManager.destroy();
+    const options = this.navigationOptions_;
     switch (pageName) {
       case 'campaigns':
         // Campaign selection page
@@ -451,40 +453,53 @@ export class Router {
           ScenarioSelectionPage.getInstance().setCampaign(params.campaignId);
         }
         ScenarioSelectionPage.getInstance().show();
+        // The player will start a mission next. If this fetch fails, the start of the mission tries again.
+        void Promise.all([loadMissionRuntime(), params?.campaignId && loadCampaign(params.campaignId)]).catch(() => {});
         break;
       case 'sandbox':
         // Sandbox mode
         Header.getInstance().makeSmall(true);
-        ScenarioManager.getInstance().scenario = 'sandbox';
-        SandboxPage.create(this.navigationOptions_);
-        SandboxPage.getInstance().show();
+        this.whenLoaded_({ title: 'Free Play', imageUrl: 'sandbox.jpg' }, undefined, (runtime) => {
+          runtime.ScenarioManager.getInstance().scenario = 'sandbox';
+          runtime.SandboxPage.create(options);
+          runtime.SandboxPage.getInstance().show();
+        });
         break;
       case 'scenario':
         // Scenario simulation
         Header.getInstance().makeSmall(true);
         Footer.getInstance().makeSmall(true);
         if (params?.scenarioId) {
-          ScenarioManager.getInstance().scenario = params.scenarioId;
-          this.startScenario_(this.navigationOptions_);
+          const id = params.scenarioId;
+          const card = SCENARIOS.find((s) => s.id === id);
+          if (!card) throw new Error(`Scenario ${id} not found`);
+          this.whenLoaded_(card, CampaignManager.getInstance().getCampaignForScenario(id)?.id, (runtime) => {
+            runtime.ScenarioManager.getInstance().scenario = id;
+            this.startScenario_(runtime, options);
+          });
         }
         break;
       case 'experiment': {
         Header.getInstance().makeSmall(true);
         Footer.getInstance().makeSmall(true);
         const rev = Number.parseInt(new URLSearchParams(globalThis.location.search).get('rev') ?? '', 10);
-        ExperimentPage.getInstance().show({
-          code: decodeExperimentCode(params?.experimentCode),
-          revision: Number.isFinite(rev) ? rev : undefined,
-          confirmed: this.navigationOptions_.experimentConfirmed === true,
-        });
+        this.whenLoaded_({ title: 'Experiment', imageUrl: 'sandbox.jpg' }, undefined, (runtime) =>
+          runtime.ExperimentPage.getInstance().show({
+            code: decodeExperimentCode(params?.experimentCode),
+            revision: Number.isFinite(rev) ? rev : undefined,
+            confirmed: options.experimentConfirmed === true,
+          })
+        );
         break;
       }
       case 'mission-control':
         // Mission Control interface
         Header.getInstance().makeSmall(true);
         Footer.getInstance().makeSmall(true);
-        MissionControlPage.create();
-        MissionControlPage.getInstance().show();
+        this.whenLoaded_({ title: 'Mission Control', imageUrl: 'sandbox.jpg' }, undefined, (runtime) => {
+          runtime.MissionControlPage.create();
+          runtime.MissionControlPage.getInstance().show();
+        });
         break;
     }
 
@@ -493,19 +508,50 @@ export class Router {
     this.navigationOptions_ = {};
   }
 
+  /** Run `open` when the mission code and the campaign are here: at once if they are, else behind a loading screen. */
+  private whenLoaded_(card: Pick<ScenarioData, 'title' | 'imageUrl' | 'dialogClips'>, campaignId: string | undefined, open: (runtime: MissionRuntime) => void): void {
+    const ready = missionRuntime();
+    if (ready && (!campaignId || isCampaignLoaded(campaignId))) {
+      open(ready);
+      return;
+    }
+    const generation = this.routeGeneration_;
+    const back = /^\/campaigns\/[^/]+/u.exec(globalThis.location.pathname)?.[0] ?? '/';
+    this.tleScreen_ = new MissionLoadingScreen(card, () => this.navigate(back));
+    const screen = this.tleScreen_;
+    const load = (): void => {
+      screen.setStatus('Downloading the mission…');
+      Promise.all([loadMissionRuntime(), campaignId && loadCampaign(campaignId)]).then(
+        ([runtime]) => {
+          // The player left this route while the code downloaded
+          if (generation !== this.routeGeneration_) return;
+          screen.dispose();
+          this.tleScreen_ = null;
+          open(runtime);
+        },
+        (error: unknown) => {
+          if (generation !== this.routeGeneration_) return;
+          console.error('Mission code load failed:', error);
+          screen.fail('Could not download this mission. Check your connection and retry.', load);
+        }
+      );
+    };
+    load();
+  }
+
   /** Download the constellation TLE sets, then build the mission page; Retry repeats this with the same options. */
-  private loadTleSets_(constellations: NonNullable<SimulationSettings['constellations']>, options: NavigationOptions, returnPath: string): void {
+  private loadTleSets_(runtime: MissionRuntime, constellations: NonNullable<SimulationSettings['constellations']>, options: NavigationOptions, returnPath: string): void {
     const generation = this.routeGeneration_;
     const screen = this.tleScreen_;
-    ensureTleSets(constellations, loadTleSet).then(
+    runtime.ensureTleSets(constellations, runtime.loadTleSet).then(
       () => {
         // The player left this route while the sets downloaded: do not build a page for it
         if (generation !== this.routeGeneration_) return;
         // The mission page raises its own loading screen; drop this one first so only one shows
         screen?.dispose();
         this.tleScreen_ = null;
-        MissionControlPage.create(options);
-        MissionControlPage.getInstance().show();
+        runtime.MissionControlPage.create(options);
+        runtime.MissionControlPage.getInstance().show();
       },
       (error: unknown) => {
         if (generation !== this.routeGeneration_) return;
@@ -513,7 +559,7 @@ export class Router {
         screen?.fail('Could not download the satellite data for this mission. Check your connection and retry.', () => {
           this.routeGeneration_++;
           screen.setStatus('Downloading satellite data…');
-          this.loadTleSets_(constellations, options, returnPath);
+          this.loadTleSets_(runtime, constellations, options, returnPath);
         });
       }
     );

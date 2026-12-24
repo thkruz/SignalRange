@@ -3,11 +3,12 @@
  * the GEO burn it is built around, and the objective chain. The flown arc is
  * proven by the Playwright spec.
  */
+import '../helpers/all-campaigns';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ccsCampaignData } from '@app/campaigns/ccs/campaign-data';
 import { TALON2_TLE } from '@app/campaigns/ccs/satellites';
 import { ccsScenario5Data } from '@app/campaigns/ccs/scenario5';
-import { ccsCampaignData } from '@app/campaigns/nats/campaign-data';
 import { SCENARIOS } from '@app/scenario-manager';
 import { describe, expect, it } from 'vitest';
 

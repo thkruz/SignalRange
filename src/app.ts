@@ -5,13 +5,12 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { Feedback } from '@app/feedback/feedback';
 import { GameMenu } from '@app/game-menu/game-menu';
+import { missionRuntime } from '@app/mission-runtime';
 import { Body } from '@app/pages/layout/body/body';
 import { Footer } from '@app/pages/layout/footer/footer';
 import { Header } from '@app/pages/layout/header/header';
-import { SandboxPage } from '@app/pages/sandbox-page';
 import { ScenarioSelectionPage } from '@app/pages/scenario-selection';
 import { PluginManager } from '@app/plugins/plugin-manager';
-import { SimulationManager } from '@app/simulation/simulation-manager';
 import { initializeUiSounds } from '@app/sound/ui-sounds';
 import { installTestHook } from '@app/testing/sr-test-hook';
 import { initializeAchievementNotifications } from '@app/user-account/achievement-notifications';
@@ -96,8 +95,6 @@ export class App extends BaseElement {
     Body.create(rootDom.id);
     Footer.create(rootDom.id);
 
-    SimulationManager.getInstance();
-
     // Start loading plugins before the router resolves the first route: a
     // plugin may contribute routes or the antenna a sandbox loadout names.
     // The router holds those routes until PluginManager.ready settles.
@@ -134,8 +131,11 @@ export class App extends BaseElement {
     Body['instance_'] = null;
     Footer['instance_'] = null;
     ScenarioSelectionPage['instance_'] = null;
-    SandboxPage['instance_'] = null;
-    SimulationManager['instance_'] = null;
+    const runtime = missionRuntime();
+    if (runtime) {
+      runtime.SandboxPage['instance_'] = null;
+      runtime.SimulationManager['instance_'] = null;
+    }
     App.instance_ = null;
   }
 }

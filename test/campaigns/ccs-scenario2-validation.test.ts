@@ -17,6 +17,7 @@
  *    backup string's radiated output satisfies the failover assessment.
  */
 
+import '../helpers/all-campaigns';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -58,10 +59,10 @@ vi.mock('@app/scenario-manager', async (importOriginal) => {
   };
 });
 
+import { ccsCampaignData } from '@app/campaigns/ccs/campaign-data';
 import { sandstormGroundStation } from '@app/campaigns/ccs/ground-stations';
 import { ccsScenario1Data } from '@app/campaigns/ccs/scenario1';
 import { ccsScenario2Data } from '@app/campaigns/ccs/scenario2';
-import { ccsCampaignData } from '@app/campaigns/nats/campaign-data';
 import { type ElectronicAttackConfig, ElectronicAttackManager, type JamOutput } from '@app/electronic-attack/electronic-attack-manager';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';

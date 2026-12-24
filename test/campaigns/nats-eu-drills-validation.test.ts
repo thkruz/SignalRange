@@ -3,6 +3,7 @@
  * drill is built on, the decision grading, and the objective chains. The
  * density gate holds the drill floors; the Playwright specs prove the runs.
  */
+import '../helpers/all-campaigns';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';

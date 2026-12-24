@@ -7,10 +7,8 @@
  * at start-up and again when the developer flag flips.
  */
 
-import { CampaignManager } from '@app/campaigns/campaign-manager';
+import { registerCampaignCard } from '@app/campaigns/campaign-loader';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
-import { SCENARIOS } from '@app/scenario-manager';
-import { frontlineCampaignData } from './campaign-data';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -31,15 +29,7 @@ export function registerFrontlineIfAllowed(): boolean {
   if (!isFrontlineAllowed()) {
     return false;
   }
-  const campaigns = CampaignManager.getInstance();
-  if (!campaigns.getCampaign(frontlineCampaignData.id)) {
-    campaigns.registerCampaign(frontlineCampaignData);
-  }
-  for (const scenario of frontlineCampaignData.scenarios ?? []) {
-    if (!SCENARIOS.some((s) => s.id === scenario.id)) {
-      SCENARIOS.push(scenario);
-    }
-  }
+  registerCampaignCard('frontline');
 
   return true;
 }

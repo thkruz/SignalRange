@@ -4,10 +4,11 @@
  * command), and the decision's fact table. The flown contact is proven by
  * the Playwright spec.
  */
+import '../helpers/all-campaigns';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ccsCampaignData } from '@app/campaigns/ccs/campaign-data';
 import { ccsScenario4Data } from '@app/campaigns/ccs/scenario4';
-import { ccsCampaignData } from '@app/campaigns/nats/campaign-data';
 import type { Condition } from '@app/objectives/objective-types';
 import { SCENARIOS } from '@app/scenario-manager';
 import { type TelemetryChannelConfig, type TelemetryExcursionConfig, TelemetryManager } from '@app/telemetry/telemetry-manager';

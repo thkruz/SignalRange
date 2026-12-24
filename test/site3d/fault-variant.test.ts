@@ -1,6 +1,7 @@
 /**
  * @file fault-variant.test - A variant changes the rooms and the simulation in the same way, and nothing without one
  */
+import '../helpers/all-campaigns';
 import { readdirSync, readFileSync } from 'node:fs';
 import type { GroundStation as Station } from '@app/assets/ground-station/ground-station';
 import { GroundStation } from '@app/assets/ground-station/ground-station';

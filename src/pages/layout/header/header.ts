@@ -1,13 +1,12 @@
 import { BaseElement } from '@app/components/base-element';
-import { DevMenuBox } from '@app/dev-menu/dev-menu-box';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
 import { qs } from '@app/engine/utils/query-selector';
 import { EngineeringModeService } from '@app/engineering-mode/engineering-mode-service';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { GameMenu } from '@app/game-menu/game-menu';
+import { loadMissionRuntime, missionRuntime } from '@app/mission-runtime';
 import { Router } from '@app/router';
-import { ScenarioManager } from '@app/scenario-manager';
 import { AudioPreferences } from '@app/sound/audio-preferences';
 import { Auth } from '@app/user-account/auth';
 import { ModalLogin } from '@app/user-account/modal-login';
@@ -314,7 +313,7 @@ export class Header extends BaseElement {
     let isAdvancedScenario = false;
 
     try {
-      const scenarioData = ScenarioManager.getInstance().data;
+      const scenarioData = missionRuntime()?.ScenarioManager.getInstance().data;
       isAdvancedScenario = scenarioData?.difficulty === 'advanced';
     } catch {
       // ScenarioManager not initialized yet
@@ -335,7 +334,7 @@ export class Header extends BaseElement {
     if (this.devMenuBtn) {
       // Click handler to toggle dev menu
       this.devMenuBtn.addEventListener('click', () => {
-        DevMenuBox.toggle();
+        void loadMissionRuntime().then((runtime) => runtime.DevMenuBox.toggle());
       });
 
       // Listen for dev status changes

@@ -3,7 +3,7 @@ import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setMenuPause } from '@app/game-menu/menu-pause';
-import { syncManager } from '@app/sync/storage';
+import { loadMissionRuntime } from '@app/mission-runtime';
 import { type AchievementProgress, achievementCatalog, evaluateAchievements } from './achievement-catalog';
 import { achievementToast } from './achievement-toast';
 import { Auth } from './auth';
@@ -270,7 +270,7 @@ export class ModalProfile extends DraggableModal {
   private async performClearProgress_(): Promise<void> {
     try {
       await getUserDataService().deleteAllProgress();
-      await syncManager.clearStorage();
+      await (await loadMissionRuntime()).syncManager.clearStorage();
       window.location.reload();
     } catch (error) {
       errorManagerInstance.error(error as Error, 'Failed to clear progress');

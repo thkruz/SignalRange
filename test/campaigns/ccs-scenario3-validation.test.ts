@@ -3,11 +3,12 @@
  * declares, and the state-of-health decision's fact table. The flown contact
  * is proven by the Playwright spec.
  */
+import '../helpers/all-campaigns';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ccsCampaignData } from '@app/campaigns/ccs/campaign-data';
 import { talon2Satellite } from '@app/campaigns/ccs/satellites';
 import { ccsScenario3Data } from '@app/campaigns/ccs/scenario3';
-import { ccsCampaignData } from '@app/campaigns/nats/campaign-data';
 import type { Condition } from '@app/objectives/objective-types';
 import { SCENARIOS } from '@app/scenario-manager';
 import { type TelemetryChannelConfig, TelemetryManager } from '@app/telemetry/telemetry-manager';

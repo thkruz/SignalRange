@@ -74,8 +74,9 @@ vi.mock('../../src/campaigns/campaign-manager', () => ({
   },
 }));
 
-vi.mock('../../src/scenario-manager', () => ({
+vi.mock('../../src/campaigns/scenario-list', () => ({
   SCENARIOS: [],
+  putScenario: vi.fn(),
   isScenarioLocked: vi.fn(() => false),
   getPrerequisiteScenarioNames: vi.fn(() => []),
   getNextPrerequisiteScenario: vi.fn(() => null),
@@ -90,8 +91,9 @@ vi.mock('../../src/user-account/user-data-service', () => ({
   })),
 }));
 
-vi.mock('../../src/sync/storage', () => ({
-  clearPersistedStore: vi.fn(() => Promise.resolve()),
+vi.mock('../../src/mission-runtime', () => ({
+  loadMissionRuntime: () => Promise.resolve({ clearPersistedStore: () => Promise.resolve() }),
+  missionRuntime: () => null,
 }));
 
 vi.mock('../../src/utils/asset-url', () => ({

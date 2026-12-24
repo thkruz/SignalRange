@@ -8,7 +8,7 @@ import { Logger } from '@app/logging/logger';
 import { Router } from '@app/router';
 import { selectionProgressCache } from '@app/user-account/selection-progress-cache';
 import { getAssetUrl } from '@app/utils/asset-url';
-import { BasePage } from './base-page';
+import { MenuPage } from './menu-page';
 import { selectionArtworkPosition } from './selection-artwork';
 import { animateSelection, selectionKeyboard, selectionText, updateSelectionDetail, updateSelectionList } from './selection-browser';
 import { SelectionLoadingScreen } from './selection-loading-screen';
@@ -16,7 +16,7 @@ import { selectionStatusIcon } from './selection-status-icon';
 import './selection-browser.css';
 import './campaign-selection.css';
 
-export class CampaignSelectionPage extends BasePage {
+export class CampaignSelectionPage extends MenuPage {
   id = 'campaign-selection-page';
   private static instance_: CampaignSelectionPage;
   private completedScenarioIds_: string[] = [];

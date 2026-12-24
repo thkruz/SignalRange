@@ -3,8 +3,9 @@
  * @description For developers only. `EditSession` decides what an edit does, `EditorRoom` draws it.
  */
 
+import { loadAllCampaigns } from '@app/campaigns/campaign-loader';
 import { CampaignManager } from '@app/campaigns/campaign-manager';
-import { natsPilotsData } from '@app/campaigns/nats/pilots/wrong-port';
+import { PILOTS_ID } from '@app/campaigns/nats/pilots/pilots-gate';
 import { useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { Router } from '@app/router';
 import { SITES, type StationSite } from '@app/site3d/sites';
@@ -216,6 +217,8 @@ export class LevelEditor {
 
   async open(): Promise<void> {
     catalog = stationCatalog;
+    // The parts a mission needs are in its steps and settings, which a menu card does not have
+    await loadAllCampaigns();
     this.scene_ = await sceneSite(this.site_);
     if (this.scene_) return this.openScene_(this.scene_);
     // The files count, not the page, which may be older than a new station or its first bake
@@ -248,7 +251,7 @@ export class LevelEditor {
       if (at === this.site_ && !SITES[at]) SITES[at] = site;
     }
     this.needs_ = missionParts(this.missions_, site);
-    const pilots = CampaignManager.getInstance().getCampaign(natsPilotsData.id);
+    const pilots = CampaignManager.getInstance().getCampaign(PILOTS_ID);
     this.pilots_ = pilots ? missionsOf(this.playedAs_.toUpperCase(), [pilots]) : [];
     this.session_ = new EditSession(this.site_, layout, catalog, window.localStorage);
     this.room_ = await EditorRoom.create(this.canvas_, site, catalog, choices);

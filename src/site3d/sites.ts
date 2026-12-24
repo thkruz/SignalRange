@@ -3,6 +3,7 @@
  * @description What differs from one station's rooms to another's: the layout, the cables, the folder of the models, and
  * the places in the rooms that the code has to know. The game and the level editor read the same list.
  */
+import { layAhead } from './cables/laid-ahead';
 import type { CableChoices } from './cables/route-cables';
 import type { SiteLayout, Spot, Vec3 } from './layout/site-layout';
 
@@ -45,6 +46,9 @@ export interface StationSite {
   /** The folder of the room models under public/ */
   readonly assets: string;
   readonly layout: () => Promise<SiteLayout>;
+  /** The lanes that were found for the cables, for a page that lays them itself */
+  readonly savedChoices: () => Promise<CableChoices>;
+  /** The same for a room of the game. It waits until the cables are laid beside the page. */
   readonly choices: () => Promise<CableChoices>;
   readonly rooms: RoomShape;
   /** The room models also hold fixed cables, for the room without the amplifier rack */
@@ -146,24 +150,43 @@ const GALWAY: RoomShape = {
   ],
 };
 
+function cablesOf(layout: StationSite['layout'], savedChoices: StationSite['savedChoices'], rooms: RoomShape): Pick<StationSite, 'layout' | 'savedChoices' | 'choices' | 'rooms'> {
+  return {
+    layout,
+    savedChoices,
+    choices: async () => {
+      const [built, choices] = await Promise.all([layout(), savedChoices()]);
+      // Only rooms with the full look have a place for reflections behind the racks, and round cables
+      await layAhead(built, choices, rooms.reflections.behind !== undefined);
+
+      return choices;
+    },
+    rooms,
+  };
+}
+
 /** By the name in the address of the level editor */
 export const SITES: Readonly<Record<string, StationSite>> = {
   'vt-01': {
     station: 'VT-01',
     name: 'Vermont',
     assets: 'cctv/vermont/indoor/',
-    layout: async () => (await import('./layout/vt-01.json')).default as unknown as SiteLayout,
-    choices: async () => (await import('./layout/vt-01-cables.json')).default as CableChoices,
-    rooms: VERMONT,
+    ...cablesOf(
+      async () => (await import('./layout/vt-01.json')).default as unknown as SiteLayout,
+      async () => (await import('./layout/vt-01-cables.json')).default as CableChoices,
+      VERMONT
+    ),
     hasModeledCables: true,
   },
   'gw-01': {
     station: 'GW-01',
     name: 'Galway',
     assets: 'cctv/galway/indoor/',
-    layout: async () => (await import('./layout/gw-01.json')).default as unknown as SiteLayout,
-    choices: async () => (await import('./layout/gw-01-cables.json')).default as CableChoices,
-    rooms: GALWAY,
+    ...cablesOf(
+      async () => (await import('./layout/gw-01.json')).default as unknown as SiteLayout,
+      async () => (await import('./layout/gw-01-cables.json')).default as CableChoices,
+      GALWAY
+    ),
     hasModeledCables: false,
   },
 };

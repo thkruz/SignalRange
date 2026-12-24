@@ -154,7 +154,7 @@ export class LevelEditor {
       return;
     }
     this.say_('Loading the rooms and laying the cables ...');
-    const [built, choices, text] = await Promise.all([site.layout(), site.choices(), loadFromRepo(this.site_)]);
+    const [built, choices, text] = await Promise.all([site.layout(), site.savedChoices(), loadFromRepo(this.site_)]);
     const repo = text === undefined ? undefined : readLayout(text, built.station, catalog);
     const layout = repo?.ok ? repo.layout : built;
     useRoomsOf(site.assets);

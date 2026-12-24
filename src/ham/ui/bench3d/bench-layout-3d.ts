@@ -6,8 +6,10 @@
 
 import type { AntennaPlace, HamDeviceKind, PortDef } from '@app/ham/ham-types';
 import type { PortRef } from '@app/ham/station/station-physical';
-import { type Placement, type ResolvedPort } from '@app/site3d/cables/ports';
-import { CableRouter, type CableRun } from '@app/site3d/cables/route-cables';
+import { plugFor } from '@app/site3d/cables/connectors';
+import { type PlacedInput, placedInput } from '@app/site3d/cables/placed-input';
+import { bend } from '@app/site3d/cables/quick-form';
+import { type CableEnd, type CablePlan, CableRouter, type CableRun } from '@app/site3d/cables/route-cables';
 import type { Body } from '@app/site3d/cables/space';
 import { add, type Pose, turned, turnOf, unit } from '@app/site3d/layout/pose';
 import type { SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
@@ -255,22 +257,37 @@ export class BenchSpace {
   }
 
   layOut(input: BenchInput): BenchState {
-    this.placeParts_(input);
-    const cables = this.cables_(input);
+    const { state, lay } = this.quick(input, []);
     const start = performance.now();
-    const runs = this.route_(cables);
+    const plan = this.router_.route(placedInput(lay));
     this.routeMs = performance.now() - start;
 
-    return {
-      parts: [...this.placed_.values()],
-      jacks: this.jacks_(input),
-      cables: cables.map(({ id, ends }) => ({
-        id,
-        ...(runs.get(id) ?? straight(ends)),
-        plugs: ends.map(({ pick, at, out, family, gender }) => ({ pick, at, out, family, gender })),
-      })),
-      marks: input.isPlacing ? this.marks_() : [],
-    };
+    return this.routed(state, plan);
+  }
+
+  /**
+   * Everything in its place at once, with a simple form for the cables that moved: the form `before` bent to where the
+   * ends are now, or an arc. `lay` is what the full routes are made from, and `routed` puts them in.
+   */
+  quick(input: BenchInput, before: readonly PlacedCable[]): { state: BenchState; lay: PlacedInput } {
+    this.placeParts_(input);
+    const known = new Map(before.map((c) => [c.id, c]));
+    const cables = this.cables_(input).map(({ id, ends }): PlacedCable => {
+      const plugs = ends.map(({ pick, at, out, family, gender }): PlacedPlug => ({ pick, at, out, family, gender }));
+      const old = known.get(id);
+
+      return { id, ...((old && bent(old, plugs, this.top_[1])) ?? straight(plugs)), plugs };
+    });
+    const state = { parts: [...this.placed_.values()], jacks: this.jacks_(input), cables, marks: input.isPlacing ? this.marks_() : [] };
+
+    return { state, lay: this.lay_(cables) };
+  }
+
+  /** The state with the routes of the plan; a cable without a route keeps its arc */
+  routed(state: BenchState, plan: CablePlan): BenchState {
+    const runs = new Map(plan.cables.map((c) => [c.id, { runs: c.runs, radius: c.radiusM }]));
+
+    return { ...state, cables: state.cables.map(({ id, plugs }) => ({ id, ...(runs.get(id) ?? straight(plugs, [])), plugs })) };
   }
 
   private marks_(): PlacedMark[] {
@@ -432,27 +449,16 @@ export class BenchSpace {
     });
   }
 
-  private route_(cables: readonly { id: string; ends: readonly End[] }[]): Map<string, { runs: readonly CableRun[]; radius: number }> {
-    const { layout } = this.place;
-    const ports = new Map<string, ResolvedPort>(
-      cables.flatMap(({ id, ends }) => ends.map((e, i) => [`${id}:${i}`, { at: e.at, out: e.out, connector: ROUTED_AS[e.family] ?? 'sma', gender: 'socket' }] as const))
-    );
-    const placement: Placement = {
-      port: (ref) => ports.get(ref),
-      place: (part, at) => {
-        const item = layout.items.find((i) => i.part === part);
-
-        return item && add(item.at, turned(turnOf(item.rot), at));
-      },
+  private lay_(cables: readonly PlacedCable[]): PlacedInput {
+    return {
+      kind: 'placed',
+      room: this.place.layout,
+      cables: cables.map(({ id }) => ({ id, from: `${id}:0`, to: `${id}:1`, kind: 'rx', carries: 'Receive signal' })),
+      ports: cables.flatMap(({ id, plugs }) =>
+        plugs.map(({ at, out, family }, i) => [`${id}:${i}`, { at, out, connector: ROUTED_AS[family] ?? 'sma', gender: 'socket' }] as const)
+      ),
       bodies: [...this.bodies_, ...[...this.placed_.values()].map(bodyOf)],
     };
-    const plan = this.router_.route({
-      layout: { ...layout, cables: cables.map(({ id }) => ({ id, from: `${id}:0`, to: `${id}:1`, kind: 'rx', carries: 'Receive signal' })) },
-      placement,
-      fittings: layout.fittings,
-    });
-
-    return new Map(plan.cables.map((c) => [c.id, { runs: c.runs, radius: c.radiusM }]));
   }
 }
 
@@ -476,9 +482,13 @@ interface End {
   gender?: PortDef['gender'];
 }
 
-/** When no route is found: an arc from plug to plug */
-function straight(ends: readonly End[]): { runs: CableRun[]; radius: number } {
-  const [a, b] = ends;
+/** The plugs as the router would put them on */
+const cableEnds = (plugs: readonly PlacedPlug[]): CableEnd[] =>
+  plugs.map(({ at, out, family }, i) => ({ at, out, plug: plugFor(ROUTED_AS[family] ?? 'sma', 'socket', String(i)) }));
+
+/** An arc from plug to plug */
+function straight(plugs: readonly PlacedPlug[], ends = cableEnds(plugs)): { runs: CableRun[]; radius: number } {
+  const [a, b] = plugs;
   const [p, q] = [a, b].map(({ at, out }) => add(at, [out[0] * 0.09, out[1] * 0.09, out[2] * 0.09]));
   const points = Array.from({ length: 13 }, (_, i): Vec3 => {
     const t = i / 12;
@@ -489,5 +499,16 @@ function straight(ends: readonly End[]): { runs: CableRun[]; radius: number } {
     return [on(0), on(1), on(2)];
   });
 
-  return { runs: [{ points, ends: [] }], radius: 0.0025 };
+  return { runs: [{ points, ends }], radius: 0.0025 };
+}
+
+/** The cable as it was, with its ends taken to where the plugs are now; undefined when it has no form to bend */
+function bent(old: PlacedCable, plugs: readonly PlacedPlug[], floor: number): { runs: readonly CableRun[]; radius: number } | undefined {
+  if (JSON.stringify(old.plugs.map((p) => [p.at, p.out])) === JSON.stringify(plugs.map((p) => [p.at, p.out]))) {
+    return { runs: old.runs, radius: old.radius };
+  }
+  const [run] = old.runs;
+  if (old.runs.length !== 1 || run.ends.length !== 2) return undefined;
+
+  return { runs: [{ points: bend(run.points, old.plugs, plugs, floor + old.radius), ends: cableEnds(plugs) }], radius: old.radius };
 }

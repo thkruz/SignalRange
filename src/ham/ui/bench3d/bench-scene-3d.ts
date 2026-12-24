@@ -16,7 +16,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import type { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { type BenchState, devPick, placePick } from './bench-layout-3d';
+import { type BenchState, devPick, type PlacedMark, placePick, TAG_SIZE } from './bench-layout-3d';
 import { drawCable, PartsLibrary } from './bench-parts-3d';
 import type { BenchScreen } from './bench-screen';
 import type { BenchPlace, FurnishedRoom } from './places';
@@ -195,10 +195,10 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     }
   }
 
-  /** Rings on the places an antenna can be set down, with their names over them */
+  /** Rings on the places an antenna can be set down, with their names */
   private placeMarks_(marks: BenchState['marks'], pickables: PickablePart[]): void {
     this.marks_.clear();
-    for (const { place, at } of marks) {
+    for (const { place, at, tag } of marks) {
       const mark = new THREE.Group();
       // The mast is far off, so its mark is larger
       const size = place === 'mast' ? 4 : 1;
@@ -207,13 +207,13 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       const ring = new THREE.Mesh(this.ring_, this.red_);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.002;
-      mark.add(ring, this.tag_(place));
+      mark.add(ring, this.tag_(place, tag));
       this.marks_.add(mark);
       pickables.push({ id: placePick(place), name: PLACE_NAMES[place], object: mark });
     }
   }
 
-  private tag_(place: AntennaPlace): THREE.Sprite {
+  private tag_(place: AntennaPlace, at: PlacedMark['tag']): THREE.Sprite {
     let material = this.tags_.get(place);
     if (!material) {
       const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 96 });
@@ -234,8 +234,8 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       this.tags_.set(place, material);
     }
     const sprite = new THREE.Sprite(material);
-    sprite.scale.set(0.15, 0.045, 1);
-    sprite.position.y = 0.09;
+    sprite.scale.set(...TAG_SIZE, 1);
+    sprite.position.set(...at, 0);
 
     return sprite;
   }

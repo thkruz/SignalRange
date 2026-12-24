@@ -94,6 +94,8 @@ export interface PlacedMark {
   at: Vec3;
 }
 
+  /** Middle of its name, to the right of and over the mark, before the mark is scaled */
+  tag: readonly [number, number];
 export interface PlacedCable {
   id: string;
   radius: number;
@@ -113,6 +115,14 @@ export const MAST_PIGTAIL = 0.075;
 
 export const placePick = (place: AntennaPlace): string => `place:${place}`;
 export const devPick = (id: string): string => `dev:${id}`;
+/** Width and height of the name of a mark, meters */
+export const TAG_SIZE = [0.15, 0.045] as const;
+const TAG_OVER = [0, 0.09] as const;
+/** The place on the bench is at the left edge of the picture */
+const TAG_INWARD = [0.04, 0.09] as const;
+/** The sill is at the top of the picture from the bench and in shadow below, so its name is on it beside the ring */
+const TAG_BESIDE = [-0.165, -0.03] as const;
+
 export const connPick = (id: string): string => `conn:${id}`;
 export const portPick = ({ deviceId, portId }: PortRef): string => `port:${deviceId}:${portId}`;
 
@@ -265,9 +275,9 @@ export class BenchSpace {
     const { sill, mast } = this.place.antenna;
 
     return [
-      { place: 'bench', at: this.benchAntenna_() },
-      { place: 'sill', at: sill },
-      { place: 'mast', at: mast.mark },
+      { place: 'bench', at: this.benchAntenna_(), tag: TAG_INWARD },
+      { place: 'sill', at: sill, tag: TAG_BESIDE },
+      { place: 'mast', at: mast.mark, tag: TAG_OVER },
     ];
   }
 

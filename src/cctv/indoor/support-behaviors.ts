@@ -17,16 +17,17 @@ function path(c: Pen, pts: readonly [number, number][], color: string, width: nu
 
 const redundancyController = unit({
   // unit: the amplifier and the LNB that are on the air, 1 or 2
-  defaults: { isPowered: true, amplifier: 1, lnb: 1, isAuto: true, isRemote: true, faults: [] as string[], isSecondUnitKnown: true },
+  defaults: { isPowered: true, amplifier: 1, lnb: 1, isAuto: true, isRemote: true, faults: [] as string[], isSecondUnitKnown: true, isLnbKnown: true, isModeKnown: true },
   draw(c, w, h, s) {
     fill(c, 0, 0, w, h, '#1a1d21');
     fill(c, 6, 6, 330, h - 12, '#262b31');
     text(c, 'FAULTS', 20, 38, 28);
     ['Summary', 'Unit 1', 'Unit 2', 'LNB 1 and 2', 'Power supply'].forEach((k, i) => {
-      const isUnknown = !s.isSecondUnitKnown && (k === 'Unit 2' || k === 'LNB 1 and 2');
+      const isUnknown = k === 'LNB 1 and 2' ? !s.isLnbKnown : k === 'Unit 2' && !s.isSecondUnitKnown;
       dot(c, 32, 64 + i * 33, 9, s.faults.includes(k) ? BAD : isUnknown ? UNKNOWN : OK);
       text(c, k, 54, 73 + i * 33, 26, INK, 'left', 500);
     });
+    // `on` is 0 when nothing is known about which unit the switch has on the air
     const half = (x: number, title: string, on: number, names: string, ends: readonly [string, string]): void => {
       const [y1, y2, m] = [78, 168, 123];
       fill(c, x, 6, 640, h - 12, '#dfe3e6');
@@ -52,7 +53,7 @@ const redundancyController = unit({
       });
       [y1, y2].forEach((y, i) => {
         const live = on === i + 1;
-        const isUnknown = i === 1 && !s.isSecondUnitKnown;
+        const isUnknown = on === 0 || (i === 1 && !s.isSecondUnitKnown);
         c.beginPath();
         c.moveTo(x + 230, y - 28);
         c.lineTo(x + 230, y + 28);
@@ -68,7 +69,7 @@ const redundancyController = unit({
       });
     };
     half(346, 'Transmit: waveguide switch', s.amplifier, 'Unit', ['BUC', 'Antenna']);
-    half(996, 'Receive: LNB switch', s.lnb, 'LNB', ['Feed', 'Rack']);
+    half(996, 'Receive: LNB switch', s.isLnbKnown ? s.lnb : 0, 'LNB', ['Feed', 'Rack']);
     ['Status', 'Operation', 'Redundancy', 'Options', 'Communication', 'Fault setup', 'Unit control', 'Info'].forEach((k, i) => {
       const [x, y] = [1646 + (i % 4) * 178, 6 + Math.floor(i / 4) * ((h - 12) / 2 + 2)];
       fill(c, x, y, 172, (h - 12) / 2 - 2, '#38414a');
@@ -78,8 +79,8 @@ const redundancyController = unit({
       [
         ['Local', !s.isRemote],
         ['Remote', s.isRemote],
-        ['Auto', s.isAuto],
-        ['Manual', !s.isAuto],
+        ['Auto', s.isModeKnown && s.isAuto],
+        ['Manual', s.isModeKnown && !s.isAuto],
       ] as [string, boolean][]
     ).forEach(([k, on], i) => {
       const [x, y] = [2362 + (i % 2) * 126, 6 + Math.floor(i / 2) * ((h - 12) / 2 + 2)];

@@ -107,8 +107,6 @@ test('the units are read and worked at the rack of the home station', async ({ p
     await page.screenshot({ path: test.info().outputPath(`${file}.png`) });
   };
   await expect(room).toHaveAttribute('data-seat', 'standing', { timeout: 90000 });
-  // The loading screen holds the keyboard until it has faded
-  await expect(page.locator('.mission-loading-screen')).toHaveCount(0, { timeout: 90000 });
   await expect(units).toBeVisible();
 
   // By keyboard alone

@@ -67,8 +67,11 @@ export class StationRoom {
   private readonly paperButtons_: HTMLButtonElement[];
   private readonly note_: HTMLElement;
   private readonly cableName_: HTMLElement;
+  private readonly cablePick_: HTMLSelectElement;
+  private cables_: ReturnType<IndoorScene['cableList']> = [];
   private readonly controlButtons_: HTMLButtonElement[];
   private readonly readout_: HTMLElement;
+  private readonly backButton_: HTMLButtonElement;
   private readonly said_: HTMLElement;
   private readonly controls_: RoomControls | undefined;
   private readonly isNeeded_: boolean;
@@ -79,6 +82,8 @@ export class StationRoom {
   private readonly eye_ = new PerspectiveCamera();
   private readonly covered_ = new Set<HTMLElement>();
   private seat_: Seat = 'seated';
+  /** Something else holds the keyboard: the room is drawn, but the player has not got up yet as far as anybody can tell */
+  private isHeld_ = false;
   private scene_: CctvScene | null = null;
   private rooms_: IndoorScene | null = null;
   private tags_: { tag: Tag; button: HTMLButtonElement }[] = [];
@@ -91,6 +96,8 @@ export class StationRoom {
   private didJustDraw_ = false;
   private isDisposed_ = false;
   private standUpMs_ = 0;
+  /** Which call of standUp is the newest: an older load that ends late changes nothing */
+  private attempt_ = 0;
   private focusBefore_: HTMLElement | null = null;
 
   constructor(
@@ -124,8 +131,10 @@ export class StationRoom {
         <div class="station-room-controls">
           ${ROOM_CONTROLS.map(({ id, label }) => `<button type="button" class="station-room-spot" data-control="${id}" hidden>${label}</button>`).join('')}
         </div>
+        <button type="button" class="station-room-spot station-room-back" hidden>Step back</button>
         <p class="station-room-said" role="status"></p>
         <div class="station-room-readout"></div>
+        <label class="station-room-cables" hidden><span>Read a cable</span><select></select></label>
       </div>
       <p class="station-room-cable" hidden></p>
       <p class="station-room-note" role="status"></p>
@@ -134,11 +143,18 @@ export class StationRoom {
     this.tagLayer_ = qs('.station-room-tags', this.el);
     this.note_ = qs('.station-room-note', this.el);
     this.cableName_ = qs('.station-room-cable', this.el);
+    this.cablePick_ = qs('.station-room-cables select', this.el);
+    this.cablePick_.addEventListener('change', () => this.readCable_(this.cablePick_.value));
     this.spotButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-spot]')];
     this.paperButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-item]')];
     this.controlButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-control]')];
     this.readout_ = qs('.station-room-readout', this.el);
     this.said_ = qs('.station-room-said', this.el);
+    this.backButton_ = qs('.station-room-back', this.el) as HTMLButtonElement;
+    this.backButton_.addEventListener('click', () => {
+      this.goTo('racks');
+      this.el.focus({ preventScroll: true });
+    });
     for (const button of this.controlButtons_) button.addEventListener('click', () => this.press(button.dataset.control as RoomControlId));
     for (const button of this.spotButtons_) button.addEventListener('click', () => this.goTo(button.dataset.spot ?? HOME));
     for (const button of this.paperButtons_) button.addEventListener('click', () => missionItemBridge.open(button.dataset.item as MissionItem));
@@ -158,17 +174,34 @@ export class StationRoom {
     return this.seat_;
   }
 
+  /** Until `release`, the room shows as `arriving` and takes no input */
+  hold(): void {
+    this.isHeld_ = true;
+    this.show_();
+  }
+
+  release(): void {
+    if (!this.isHeld_) return;
+    this.isHeld_ = false;
+    if (this.isDisposed_) return;
+    this.show_();
+    if (this.seat_ !== 'standing') return;
+    this.el.focus({ preventScroll: true });
+    this.syncSpot_();
+  }
+
   /** Get up and look at the room. False, and the player stays at the computer, when the room has no picture. */
   async standUp(isArriving = false): Promise<boolean> {
     if (this.seat_ !== 'seated' || this.isDisposed_) return false;
     this.focusBefore_ = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.standUpMs_ = performance.now();
     const isFirst = !this.scene_;
+    const attempt = ++this.attempt_;
     this.move_('stand-up');
     try {
       await this.load_();
     } catch (error) {
-      if (this.isDisposed_) return false;
+      if (this.isDisposed_ || attempt !== this.attempt_) return false;
       Logger.warn(`The operations room has no picture: ${error instanceof Error ? error.message : String(error)}`);
       this.unload_();
       if (!this.isNeeded_) {
@@ -179,10 +212,11 @@ export class StationRoom {
       this.flatWalk_ = new Walk();
     }
     // Disposed, or the graphics were lost, while loading
-    if (this.isDisposed_ || this.seat !== 'opening') return false;
+    if (this.isDisposed_ || attempt !== this.attempt_ || this.seat !== 'opening') return false;
     this.el.classList.toggle('is-flat', !this.rooms_);
     this.walk_?.go(isArriving ? HOME : SEAT, true);
     this.lastDrawMs_ = performance.now();
+    this.listCables_();
     this.syncReadouts_();
     this.draw_(0);
     this.move_('ready');
@@ -269,9 +303,9 @@ export class StationRoom {
 
   private show_(): void {
     const isUp = this.seat_ === 'standing' || this.seat_ === 'sitting';
-    this.el.dataset.seat = this.seat_;
-    this.el.inert = !isUp;
-    this.hud_.setActive(isUp);
+    this.el.dataset.seat = this.isHeld_ && this.seat_ === 'standing' ? 'arriving' : this.seat_;
+    this.el.inert = !isUp || this.isHeld_;
+    this.hud_.setActive(isUp && !this.isHeld_);
     this.standButton.disabled = this.seat_ !== 'seated';
     this.standButton.textContent = this.seat_ === 'opening' ? 'Standing up' : 'Stand up';
     if (isUp) {
@@ -382,25 +416,61 @@ export class StationRoom {
       this.leaveCable_();
       return;
     }
-    const line = (tag: string, text: string): HTMLElement => Object.assign(document.createElement(tag), { textContent: text });
-    this.cableName_.replaceChildren(line('strong', cable.name), line('span', cable.from), line('span', cable.to));
+    this.cablePick_.value = '';
+    this.tellCable_(cable);
+    this.cableName_.classList.remove('is-listed');
     this.cableName_.classList.toggle('is-left', x > clientWidth * 0.7);
     Object.assign(this.cableName_.style, { left: `${x}px`, top: `${Math.min(Math.max(y, 60), clientHeight - 60)}px` });
+  }
+
+  private tellCable_({ name, from, to }: { name: string; from: string; to: string }): void {
+    const line = (tag: string, text: string): HTMLElement => Object.assign(document.createElement(tag), { textContent: text });
+    this.cableName_.replaceChildren(line('strong', name), line('span', from), line('span', to));
     this.cableName_.hidden = false;
-    this.note_.textContent = `${cable.name} from ${cable.from} to ${cable.to}`;
+    this.note_.textContent = `${name} from ${from} to ${to}`;
+  }
+
+  private listCables_(): void {
+    this.cables_ = this.rooms_?.cableList?.() ?? [];
+    const options = this.cables_.map(({ id, name, from, to }) => new Option(`${name}: ${from} to ${to}`, id));
+    options.sort((a, b) => a.text.localeCompare(b.text, 'en-US', { numeric: true }));
+    this.cablePick_.replaceChildren(new Option('None', ''), ...options);
+    (this.cablePick_.parentElement as HTMLElement).hidden = this.cables_.length === 0;
+  }
+
+  /** The same words as a click gives, beside the list instead of at the pointer */
+  private readCable_(id: string): void {
+    const cable = this.cables_.find((c) => c.id === id);
+    if (!cable) {
+      this.leaveCable_();
+      return;
+    }
+    this.rooms_?.showCable(id);
+    this.tellCable_(cable);
+    this.cableName_.classList.remove('is-left');
+    this.cableName_.classList.add('is-listed');
+    this.cableName_.removeAttribute('style');
   }
 
   private leaveCable_(): void {
     if (this.cableName_.hidden) return;
+    this.cablePick_.value = '';
     this.cableName_.hidden = true;
     this.rooms_?.leaveCable();
   }
 
   private readonly onKey_ = (event: KeyboardEvent): void => {
-    if (this.seat_ !== 'standing' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (this.seat_ !== 'standing' || this.isHeld_ || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     const { target } = event;
     const isElsewhere = target instanceof Element && target !== document.body && !this.el.contains(target);
     if (isElsewhere || document.querySelector(OVER_THE_ROOM)) return;
+    // The list of cables has its own arrow keys
+    if (target === this.cablePick_) {
+      if (event.key !== 'Escape' || this.cableName_.hidden) return;
+      this.leaveCable_();
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') this.walk_?.step(event.key === 'ArrowRight' ? 1 : -1, this.isStill_);
     else if (event.key === 'Escape' && this.walk_?.spot.id !== HOME) this.walk_?.go(HOME, this.isStill_);
     else return; // at the operations room Escape opens the game menu
@@ -458,6 +528,7 @@ export class StationRoom {
       button.hidden = !this.controls_ || ROOM_CONTROLS.find((c) => c.id === id)?.spot !== spot?.id;
       if (!button.hidden) button.setAttribute('aria-pressed', String(this.controls_?.isOn(id)));
     }
+    this.backButton_.hidden = !spot || !CLOSE_SPOTS.includes(spot.id);
     const part = spot?.part;
     const lines = part ? unitReadout(part, reading.rooms?.()[part], reading.clockMs) : [];
     const words = lines.join('\n');
@@ -476,7 +547,18 @@ export class StationRoom {
       else button.removeAttribute('aria-current');
     }
     this.note_.textContent = this.seat_ === 'standing' ? spot.name : '';
+    this.offerSeat_(spot.id);
     this.syncUnit_();
+  }
+
+  /** The computer stays dead until the player sits, so the way on is put under their hand and in words */
+  private offerSeat_(spot: string): void {
+    const sit = this.spotButtons_.find((b) => b.dataset.spot === SEAT);
+    if (this.seat_ !== 'standing') return;
+    if (spot === SEAT) {
+      this.said_.textContent = 'At the workstation. Press Enter to sit down, or Escape to go back.';
+      sit?.focus({ preventScroll: true });
+    } else if (sit && document.activeElement === sit) this.el.focus({ preventScroll: true });
   }
 
   /** The spots strip has the same places for the keyboard; the tags are for the pointer. */

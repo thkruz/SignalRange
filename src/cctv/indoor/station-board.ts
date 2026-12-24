@@ -28,8 +28,9 @@ export interface BoardSpectrum {
   referenceLevel: number;
   scaleDbPerDiv: number;
   isPaused: boolean;
-  marker: boolean;
-  /** dBm, from the left to the right of the screen */
+  /** The selected marker: `at` from 0 at the left edge to 1 at the right one, `level` in dBm */
+  marker: { at: number; level: number } | null;
+  /** dBm, from the left to the right of the screen. Empty before the first sweep. */
   trace: readonly number[];
 }
 /** What the screens of the shelter show. Every value is one that the pages of the same station print already. */
@@ -112,10 +113,15 @@ function receiveCard(station: GroundStation): BoardCard {
   };
 }
 
-function readSpectrum(station: GroundStation): BoardSpectrum | null {
+export function readSpectrum(station: GroundStation): BoardSpectrum | null {
   const analyzer = station.spectrumAnalyzers[0];
   if (!analyzer) return null;
-  const { centerFrequency, span, maxAmplitude, minAmplitude, isPaused, isMarkerOn } = analyzer.state;
+  const { centerFrequency, span, maxAmplitude, minAmplitude, isPaused, isMarkerOn, topMarkers, markerIndex } = analyzer.state;
+  // The trace on the analyzer's own screen, the one its markers count along
+  const plot = analyzer.visibleSpectralPlot;
+  const data = plot ? plot.selectedTraceData : analyzer.spectrumDataProcessor?.combinedData;
+  const isSwept = data?.some((v) => Number.isFinite(v)) ?? false;
+  const held = isMarkerOn && isSwept ? (topMarkers[markerIndex] ?? topMarkers[0]) : undefined;
 
   return {
     centerFrequency,
@@ -123,9 +129,10 @@ function readSpectrum(station: GroundStation): BoardSpectrum | null {
     referenceLevel: maxAmplitude,
     scaleDbPerDiv: (maxAmplitude - minAmplitude) / 10,
     isPaused,
-    marker: isMarkerOn,
+    // As the analyzer's screen: none at the very first point
+    marker: data && held && held.x > 0 ? { at: (held.x + 0.5) / data.length, level: held.signal } : null,
     rbw: analyzer.effectiveRbwHz,
-    trace: thinTrace(analyzer.spectrumDataProcessor?.combinedData),
+    trace: isSwept ? thinTrace(data) : [],
   };
 }
 

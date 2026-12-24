@@ -1,4 +1,7 @@
-import type { CableName } from '@app/site3d/cables/cable-names';
+import { type CableName, cableName } from '@app/site3d/cables/cable-names';
+import catalogFile from '@app/site3d/catalog/parts-catalog.json';
+import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
+import layoutFile from '@app/site3d/layout/vt-01.json';
 import {
   BoxGeometry,
   Color,
@@ -232,6 +235,19 @@ export class IndoorScene {
     ray.setFromCamera(new Vector2(x, y), this.camera);
 
     return cables.choose(ray, object);
+  }
+
+  /** Every cable there is to read, for those who cannot point at one */
+  cableList(): (CableName & { id: string })[] {
+    return (this.furnished_.cables?.plan.cables ?? []).flatMap(({ id }) => {
+      const name = cableName(layoutFile as unknown as SiteLayout, catalogFile as unknown as PartsCatalog, id);
+
+      return name ? [{ id, ...name }] : [];
+    });
+  }
+
+  showCable(id: string): void {
+    this.furnished_.cables?.meshes.highlight(id);
   }
 
   /** Lights no cable */

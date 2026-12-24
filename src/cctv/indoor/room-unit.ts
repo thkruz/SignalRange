@@ -86,6 +86,8 @@ export class RoomUnit extends Group {
       if (kind) this.controls_.push({ kind, name, node: o, rest: o.quaternion.clone(), value: 0, goal: 0 });
       if (o.name.startsWith('Fan_')) this.fans_.push(o);
     });
+    // The room is placed once and takes its state by this key; nothing else names it
+    if (id === 'room') this.key = id;
     this.setState({});
     for (const c of this.controls_) c.value = c.goal;
   }

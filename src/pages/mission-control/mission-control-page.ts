@@ -264,6 +264,7 @@ export class MissionControlPage extends BasePage {
     if (this.disposed_) return;
 
     await this.loadingScreen_?.reveal();
+    this.stationRoom_?.release();
     if (this.disposed_) return;
     await this.initializeObjectivesAndDialogs_();
     if (this.disposed_) return;
@@ -297,6 +298,8 @@ export class MissionControlPage extends BasePage {
     const isCheckpoint = !!continueFromCheckpoint || ReplaySession.checkpointFor(ScenarioManager.getInstance().data.id) !== null;
     if (startsSeated({ isExperiment: !!experiment, isCheckpoint, cookies: document.cookie })) return;
     this.loadingScreen_?.setStatus('Opening the operations room');
+    // The loading screen still has the keyboard; `release` follows it
+    room.hold();
     await room.standUp(true);
   }
 

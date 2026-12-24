@@ -310,7 +310,8 @@ function swallowNextClick(): void {
 
 let hint: HTMLDivElement | null = null;
 
-function hideHint(): void {
+/** Also for a view whose camera moves off from under it */
+export function hideHint(): void {
   hint?.remove();
   hint = null;
 }

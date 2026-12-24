@@ -3,40 +3,15 @@
  * @description Loads the packed models, gives them materials by name, and draws a labeled box where there is no model yet.
  */
 
-import { loadModel } from '@app/cctv/scene/load-model';
 import { cableShapes } from '@app/site3d/cables/cable-shapes';
 import type { RoutedRun } from '@app/site3d/cables/route-cables';
 import { frame, Shape } from '@app/site3d/cables/shapes';
 import type { Vec3 } from '@app/site3d/layout/site-layout';
-import { getAssetUrl } from '@app/utils/asset-url';
 import * as THREE from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { PlacedCable, PlacedPlug } from './bench-layout-3d';
 import type { PartModel } from './bench-models';
 
-const FOLDER = '/assets/campaigns/ham-sdr/bench3d';
-
-/** Models that have a file, and the picture of what is printed on them */
-const FILES: Readonly<Record<string, string | null>> = {
-  laptop: 'laptop-print.webp',
-  'office-chair': null,
-  'sdr-attenuator': 'sdr-attenuator-print.png',
-  'sdr-dipole-base': null,
-  'sdr-dongle': 'sdr-dongle-print.png',
-  'sdr-sma-bnc': null,
-  'sdr-terminator': 'sdr-terminator-print.png',
-  'sdr-transceiver': 'sdr-transceiver-print.png',
-  'sdr-tripod': null,
-  'sdr-usb-hub': 'sdr-usb-hub-print.png',
-  'sdr-whip-long': null,
-  'sdr-whip-short': null,
-};
-
-/** Files of the older packer, which keeps the scale of the positions beside them */
-const OLD_PACKING: ReadonlySet<string> = new Set(['laptop', 'office-chair']);
-
-/** Color, roughness and metalness */
+/** Surfaces of the cables and of the parts that are made here */
 const LOOKS: Readonly<Record<string, readonly [string, number, number]>> = {
   PanelBlack: ['#131416', 0.46, 0],
   PanelCharcoal: ['#343941', 0.5, 0],
@@ -56,36 +31,21 @@ const LOOKS: Readonly<Record<string, readonly [string, number, number]>> = {
   Blue: ['#1f4fa3', 0.45, 0],
   Mesh: ['#24272b', 0.7, 0],
   Glass: ['#0a0c0e', 0.1, 0],
-  Wood: ['#a47b52', 0.62, 0],
-  WoodDark: ['#5e4630', 0.6, 0],
-  Wall: ['#cfd0c9', 0.9, 0],
-  Floor: ['#7d8488', 0.75, 0],
   Box: ['#59656e', 0.55, 0],
 };
 
 export class PartsLibrary {
   private readonly looks_ = new Map<string, THREE.Material>();
-  private readonly models_ = new Map<string, THREE.Group>();
+  private readonly models_ = new Map<string, THREE.Object3D>();
   private readonly made_: { dispose(): void }[] = [];
 
   /** Load every model that is asked for; one that fails is a plain box */
-  async load(models: Iterable<string>, anisotropy: number): Promise<void> {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const pictures = new THREE.TextureLoader();
+  /** `open` gives a model of the room's kit, already dressed */
+  async load(models: Iterable<string>, open: (name: string) => Promise<THREE.Object3D | null>): Promise<void> {
     await Promise.all(
       [...new Set(models)].map(async (id) => {
-        const print = FILES[id];
-        if (print === undefined) return;
-        const file = getAssetUrl(`${FOLDER}/${id}.glb`);
-        const [scene, map] = await Promise.all([
-          OLD_PACKING.has(id) ? loadModel(file) : loader.loadAsync(file).then((made) => made.scene),
-          print ? pictures.loadAsync(getAssetUrl(`${FOLDER}/${print}`)) : null,
-        ]);
-        if (map) Object.assign(map, { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy });
-        scene.traverse((o) => {
-          if (o instanceof THREE.Mesh) this.dress_(o, map);
-        });
-        this.models_.set(id, scene);
+        const made = await open(id);
+        if (made) this.models_.set(id, made);
       })
     );
   }
@@ -99,28 +59,6 @@ export class PartsLibrary {
     }
 
     return made;
-  }
-
-  private dress_(mesh: THREE.Mesh, map: THREE.Texture | null): void {
-    const { name } = mesh.material as THREE.Material;
-    if (name === 'Print') {
-      const print = new THREE.MeshStandardMaterial({
-        name,
-        map,
-        roughness: 0.55,
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: 0,
-        polygonOffsetUnits: -4,
-      });
-      print.visible = map !== null;
-      mesh.material = this.keep_(print);
-    } else {
-      mesh.material = this.look(name);
-      mesh.castShadow = name !== 'Glass';
-      mesh.receiveShadow = true;
-    }
   }
 
   private keep_<T extends { dispose(): void }>(thing: T): T {
@@ -147,7 +85,9 @@ export class PartsLibrary {
 
   /** A copy of a model; null when there is none */
   model(id: string): THREE.Group | null {
-    return this.models_.get(id)?.clone(true) ?? null;
+    const found = this.models_.get(id)?.clone(true);
+
+    return found ? new THREE.Group().add(found) : null;
   }
 
   part(id: string, label: string, model: PartModel): THREE.Group {
@@ -159,17 +99,54 @@ export class PartsLibrary {
   }
 
   /** A screw-on adapter: nut or thread at each end of a round body */
+  /** A turned adapter: a hex to hold it by, a threaded barrel to each end */
   private bar_({ size, ports }: PartModel): THREE.Group {
     const shapes = new Map<string, Shape>();
     const of = (look: string): Shape => shapes.get(look) ?? shapes.set(look, new Shape()).get(look) ?? new Shape();
-    const half = (size[2] / 2) * 1000;
-    of('Nickel').round(frame([0, (size[1] / 2) * 1000, 0], [0, 0, 1]), 7, 7, -half + 9, half - 11, 6);
+    const [middle, half] = [(size[1] / 2) * 1000, (size[2] / 2) * 1000];
+    of('Nickel').round(frame([0, middle, 0], [0, 0, 1]), 7.4, 7.4, -4.5, 4.5, 6);
     for (const { at, out, family, radius } of ports.values()) {
       const r = radius * 1000;
+      const metal = of(family === 'SMA' ? 'Gold' : 'Nickel');
       const f = frame([at[0] * 1000, at[1] * 1000, at[2] * 1000], out);
-      of(family === 'SMA' ? 'Gold' : 'Nickel').round(f, r * 0.97, r * 0.97, -12, 0, family === 'SMA' ? 6 : 24);
-      of('PTFE').round(f, r * 0.62, r * 0.62, 0, 0.3, 20);
-      of('Gold').round(f, 0.9, 0.9, 0.2, 1, 10);
+      const inner = 4.5 - half;
+      metal.round(f, r * 0.82, r * 0.82, inner, 0, 32);
+      for (let z = -7; z < -0.8; z += 1.4) metal.round(f, r * 0.96, r * 0.96, z, z + 0.7, 32);
+      if (inner < -9) metal.round(f, r * 1.12, r * 1.12, inner, -8.5, 36);
+      of('PTFE').round(f, r * 0.6, r * 0.6, 0, 0.3, 24);
+      of('Gold').round(f, 0.9, 0.9, 0.2, 1, 12);
+    }
+
+    return this.group_(shapes);
+  }
+
+  /** A simple vertical: a weighted round foot with its socket, a loading coil and a telescopic whip */
+  private vertical_(ports: PartModel['ports'], rod: number): THREE.Group {
+    const shapes = new Map<string, Shape>();
+    const of = (look: string): Shape => shapes.get(look) ?? shapes.set(look, new Shape()).get(look) ?? new Shape();
+    const up = (y: number): ReturnType<typeof frame> => frame([0, y, 0], [0, 1, 0]);
+    of('Rubber').round(up(0), 33, 33, 0, 4, 48);
+    of('PanelBlack').round(up(4), 34, 30, 0, 17, 48);
+    of('PanelBlack').round(up(21), 30, 14, 0, 9, 48);
+    of('Nickel').round(up(30), 8, 8, 0, 8, 6);
+    of('Plastic').round(up(38), 6.5, 6.5, 0, 34, 32);
+    for (let y = 43; y < 68; y += 3.4) of('BlackOxide').round(up(y), 7.4, 7.4, 0, 1.7, 32);
+    of('Nickel').round(up(72), 4.5, 3.5, 0, 6, 24);
+    const top = 45 + rod * 1000;
+    const section = (top - 78) / 4;
+    for (let i = 0; i < 4; i++) {
+      const r = 2.4 - i * 0.45;
+      of('Steel').round(up(78 + i * section), r, r, 0, section, 16);
+      of('Nickel').round(up(78 + (i + 1) * section - 3), r + 0.35, r + 0.35, 0, 3, 16);
+    }
+    of('Nickel').round(up(top), 2, 1.2, 0, 4, 16);
+    for (const { at, out, radius } of ports.values()) {
+      const r = radius * 1000;
+      const f = frame([at[0] * 1000, at[1] * 1000, at[2] * 1000], out);
+      of('Nickel').round(f, r, r, -12, 0, 32);
+      of('Nickel').round(f, r * 1.15, r * 1.15, -12, -9, 6);
+      of('PTFE').round(f, r * 0.62, r * 0.62, 0, 0.4, 20);
+      of('Gold').round(f, 1.6, 1.6, 0.4, 1, 12);
     }
 
     return this.group_(shapes);
@@ -184,6 +161,7 @@ export class PartsLibrary {
 
   /** Stands for a part without a model: a box with its name, and a jack at each connector */
   private box_(label: string, { size, rod, ports }: PartModel): THREE.Group {
+    if (rod) return this.vertical_(ports, rod);
     const shapes = new Map([
       ['Nickel', new Shape()],
       ['PTFE', new Shape()],
@@ -198,13 +176,6 @@ export class PartsLibrary {
     }
     const group = this.group_(shapes);
     group.add(this.block(size, 'Box'));
-    if (rod) {
-      const mast = this.mesh_(new THREE.CylinderGeometry(0.0014, 0.0022, rod, 12), 'Steel');
-      mast.position.y = size[1] + rod / 2;
-      const foot = this.mesh_(new THREE.CylinderGeometry(0.007, 0.011, 0.03, 20), 'BlackOxide');
-      foot.position.y = size[1] + 0.015;
-      group.add(mast, foot);
-    }
     group.add(this.label_(label, size));
 
     return group;

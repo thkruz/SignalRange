@@ -5,7 +5,7 @@
  */
 
 import { boardTestPointNode } from '../dc/circuit-board';
-import type { HamConnection, HamLocationId } from '../ham-types';
+import type { HamConnection, HamLocationId, PortDef } from '../ham-types';
 import { validateConnection } from '../rf/rf-path';
 import { canonicalConnectionId, orderedEnds } from './connection-id';
 import { type ActionResult, done, type FaultRuntime, refuse, type StationCore } from './station-core';
@@ -50,7 +50,9 @@ export function connect(core: StationCore, a: PortRef, b: PortRef): ActionResult
   core.bump();
   core.event(`connect:${id}`);
 
-  return done(`Connected ${core.device(a.deviceId)?.label} ${a.portId} to ${core.device(b.deviceId)?.label} ${b.portId}.`, { connectionId: id });
+  const named = (ref: PortRef, port: PortDef): string => `${core.device(ref.deviceId)?.label} (${port.label})`;
+
+  return done(`Connected ${named(a, pa)} to ${named(b, pb)}.`, { connectionId: id });
 }
 
 export function disconnect(core: StationCore, connectionId: string): ActionResult {

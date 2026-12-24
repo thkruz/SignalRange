@@ -68,6 +68,8 @@ export interface RackPlan {
   readonly label: string;
   /** Rack units it holds, counted from 0 at the bottom */
   readonly height: number;
+  /** Outside width, meters. Absent means 0.6 */
+  readonly width?: number;
   /** A closed cabinet is seen through its door only and gets no cables */
   readonly closed: boolean;
   readonly units: readonly RackUnit[];
@@ -109,6 +111,8 @@ export interface CableLink {
   readonly kind: CableKind;
   /** What it carries, in the words shown to the player */
   readonly carries: string;
+  /** The two connectors screw together: there is no cable to draw */
+  readonly joined?: boolean;
   /** Hand-placed points the cable must pass, in the room. Rarely needed. */
   readonly via?: readonly Vec3[];
 }
@@ -149,6 +153,9 @@ export interface Spot {
 }
 
 /** What the parts catalog knows about a model. Made from the model files, never written by hand. */
+/** Two corners of a box, from the origin of the model, mm */
+export type Solid = readonly [low: Vec3, high: Vec3];
+
 export interface PartType {
   readonly model: string;
   readonly title: string;
@@ -156,6 +163,8 @@ export interface PartType {
   readonly size: Vec3;
   /** Rack units it fills; absent when it does not go in a rack */
   readonly rackUnits?: number;
+  /** What cables have to go around, from the surface of the model; absent where the whole box is solid or nothing gets near */
+  readonly solids?: readonly Solid[];
   readonly ports: readonly PortType[];
 }
 
@@ -187,6 +196,7 @@ export type ConnectorId =
   | 'dsub15'
   | 'dsub25'
   | 'dsub37'
+  | 'dsub50'
   | 'hssi'
   | 'header-40'
   | 'sma'
@@ -199,6 +209,7 @@ export type ConnectorId =
   | 'iec-c14'
   | 'iec-c13'
   | 'nema-5-15r'
+  | 'nema-l21-30r'
   | 'nema-5-20r'
   | 'nema-5-15p'
   | 'nema-5-20p'
@@ -300,6 +311,8 @@ export interface CableWarning {
   readonly reason: string;
   /** The other cable or body, where two things are in each other's way */
   readonly other?: string;
+  /** Where, in station coordinates */
+  readonly at?: Vec3;
 }
 
 /** Percent of width x depth that is taken at the fullest place of each route */

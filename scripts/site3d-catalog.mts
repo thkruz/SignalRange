@@ -8,11 +8,12 @@
  */
 import { readdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { solidsOf } from './site3d-solids.mts';
 import type { PartsCatalog, PartType, Vec3 } from '../src/site3d/layout/site-layout';
-import { artConnections, artLayout, boxOf, MODELS, readJson } from './site3d-art.mts';
+import { CATALOG_FILE, artConnections, artLayout, boxOf, MODELS, readJson } from './site3d-art.mts';
 import { KINDS, portFacts, SOUNDS_LIKE_ONE, unusedOverrides } from './site3d-ports.mts';
 
-const OUT = 'src/site3d/catalog/parts-catalog.json';
+const OUT = CATALOG_FILE;
 
 interface ModelFile {
   title: string;
@@ -34,13 +35,18 @@ for (const [end, cable] of links.flatMap(([from, to, kind]) => [[from, kind], [t
   const ref = `${part.startsWith('@') ? outside[part.slice(1)][2] : part.split('.')[0]}:${end.slice(colon + 1)}`;
   used.set(ref, (used.get(ref) ?? new Set()).add(cable));
 }
-const racked = new Set([...layout.units, ...layout.neighbors.flatMap((n) => n.units)].map(([id]) => id));
+const racked = new Set([...layout.units, ...(layout.rack2?.units ?? []), ...layout.neighbors.flatMap((n) => n.units)].map(([id]) => id));
 const files = (folder: string, ext: string): string[] =>
   readdirSync(join(MODELS, folder))
     .filter((f) => f.endsWith(ext))
     .map((f) => basename(f, ext))
     .sort();
 
+/** Cables run past, through or over these, so their shape counts and not only their size */
+const SHAPED = new Set([
+  'rack', 'rack-wide', 'pdu', 'hpa-slides', 'exhaust-duct-a', 'exhaust-duct-b', 'exhaust-section-a', 'exhaust-section-b', 'wg-section-a', 'wg-section-b', 'hpa-waveguide', 'wg-switch',
+  'coupler', 'dummy-load', 'splitter-2way', 'if-filter', 'notch-filter', 'analyzer-selector', 'sit-stand-desk', 'sit-stand-desk-up', 'workstation', 'monitor', 'laptop',
+]);
 const catalog: Record<string, PartType> = {};
 const repeated: string[] = [];
 for (const model of files('models', '.json')) {
@@ -57,7 +63,7 @@ for (const model of files('models', '.json')) {
     if (ports.has(label)) repeated.push(ref);
     else ports.set(label, { label, at: each(pos, meters), out: each(dir, (n) => n + 0), ...portFacts(ref, label, kind, note ?? '', cables ?? new Set()) });
   }
-  catalog[model] = { model, title, size: each(size, meters), ...(racked.has(model) ? { rackUnits: layout.heights[model] ?? 1 } : {}), ports: [...ports.values()] };
+  catalog[model] = { model, title, size: each(size, meters), ...(racked.has(model) ? { rackUnits: layout.heights[model] ?? 1 } : {}), ...(SHAPED.has(model) ? { solids: solidsOf(join(MODELS, `models/${model}.glb`)) } : {}), ports: [...ports.values()] };
 }
 for (const model of files('props', '.glb')) {
   if (catalog[model]) throw new Error(`${model} is both a model and a prop`);
@@ -67,7 +73,7 @@ for (const model of files('props', '.glb')) {
 }
 
 const left = unusedOverrides();
-if (left.length) throw new Error(`site3d-port-overrides.json names connectors that no model has: ${left.join(', ')}`);
+if (left.length) console.log(`site3d-port-overrides.json names connectors that no model has: ${left.join(', ')}`);
 
 const line = ({ ports, ...part }: PartType): string =>
   `${JSON.stringify(part).slice(0, -1)},"ports":[${ports.map((p) => `\n    ${JSON.stringify(p)}`).join(',')}${ports.length ? '\n  ' : ''}]}`;

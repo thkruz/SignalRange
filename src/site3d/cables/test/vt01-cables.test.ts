@@ -65,7 +65,8 @@ describe.skipIf(!hasArt)('the cables of the 9-meter station', { timeout: 120_000
         if (!port || NEVER_CABLED.has(port.connector) || ref in fittings.outlets) {
           continue;
         }
-        const end = ends.find((e) => far(e.at, port.at) < 0.0121);
+        // A bus bar has a screw for each cable, side by side
+        const end = ends.find((e) => far(e.at, port.at) < (port.connector === 'bus-bar' ? 0.03 : 0.0121));
         expect(end, `${c.id} at ${ref}`).toBeDefined();
         expect(end?.plug, `${c.id} at ${ref}`).toEqual(plugFor(port.connector, port.gender, ref));
       }
@@ -92,7 +93,12 @@ describe.skipIf(!hasArt)('the cables of the 9-meter station', { timeout: 120_000
 
       return port !== undefined && !NEVER_CABLED.has(port.connector);
     };
-    const left = indoor.filter((l) => byHand(l.from) || byHand(l.to)).filter((l) => !plan.cables.some((c) => c.id === l.id));
+    // So is what runs from a panel to the outlets that are part of the room
+    const isBuilding = (r: string): boolean => /^(?:ops-)?room:/u.test(r);
+    const left = indoor
+      .filter((l) => !l.joined && !(isBuilding(l.from) && isBuilding(l.to)))
+      .filter((l) => byHand(l.from) || byHand(l.to))
+      .filter((l) => !plan.cables.some((c) => c.id === l.id));
     expect(Object.keys(fittings.outlets).length).toBeGreaterThan(0);
     expect(left).toEqual([]);
     // Cables in each other's way are reported by name, not hidden
@@ -160,17 +166,26 @@ describe.skipIf(!hasArt)('the cables of the 9-meter station', { timeout: 120_000
     }
   });
 
-  it('follow the analyzer when it moves away', () => {
-    const theirs = plan.cables.filter((c) => (c.from + c.to).includes('spectrum-analyzer:'));
-    expect(theirs.length).toBeGreaterThan(1);
-    for (const shift of [0.3, 1.5]) {
+  it('get longer when the analyzer moves away', () => {
+    const theirs = plan.cables.filter((c) => c.on.length && (c.from + c.to).includes('spectrum-analyzer:'));
+    expect(theirs.map((c) => c.id)).toEqual(['link-68', 'link-106', 'link-192']);
+    const [near, away] = [0.3, 1.5].map((shift) => {
       const s = withItem(station, 'spectrum-analyzer', (i) => ({ at: [i.at[0] + shift, i.at[1], i.at[2]] }));
       const p = moved(s);
       attached(p, s);
-      for (const c of theirs) {
-        expect(run(p, c.id).lengthM, c.id).not.toBe(c.lengthM);
+
+      return p;
+    });
+    for (const c of theirs) {
+      expect(run(near, c.id).lengthM - c.lengthM, c.id).toBeGreaterThan(0.15);
+      expect(run(near, c.id).lengthM - c.lengthM, c.id).toBeLessThan(0.6);
+      // Off the end of the bench a cable that finds no way says so. It does not hang through the room unnoticed.
+      if (!away.warnings.some((w) => w.cable === c.id && w.reason.includes('goes straight'))) {
+        expect(run(away, c.id).lengthM - c.lengthM, c.id).toBeGreaterThan(1.2);
+        expect(run(away, c.id).lengthM - c.lengthM, c.id).toBeLessThan(2.2);
       }
     }
+    expect(away.warnings.filter((w) => w.reason.includes('goes straight')).map((w) => w.cable)).toEqual(['link-58', 'link-68']);
   });
 
   it('do not depend on what was routed before in the pure function', () => {

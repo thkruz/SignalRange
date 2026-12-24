@@ -124,8 +124,15 @@ export class PartCloseupModal extends DraggableModal {
   }
 
   selectTarget(partId: string): void {
-    const point = this.root_()?.querySelector<SVGElement>(`[data-target="${CSS.escape(partId)}"]`);
-    if (point) this.select_(point);
+    // From the definition: the 3D view draws no point for a part the camera has not reached yet
+    const def = this.def_;
+    if (!def) return;
+    const part = [...def.regions, ...def.cables.map((c) => ({ ...c, id: c.target })), ...def.probes].find((p) => p.target === partId);
+    if (!part) return;
+    this.selected_ = part.target;
+    this.selectedKey_ = part.id;
+    this.selectedLabel_ = part.label;
+    this.render_();
   }
 
   isOpen(): boolean {

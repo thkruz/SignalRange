@@ -50,6 +50,17 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+describe('selectTarget', () => {
+  // In 3D the camera may still be outside the tent, and then the part has no point on the picture
+  it('selects a part that has no point on the picture yet', () => {
+    const modal = PartCloseupModal.getInstance();
+    modal.showCloseup('skylink-dish');
+    document.querySelector('#pcu-overlay')!.innerHTML = '';
+    modal.selectTarget('skylink-dish');
+    expect(document.querySelector('#pcu-target')?.textContent).toBe('SkyLink panel');
+  });
+});
+
 const inspectVia = (closeup: 'power-station' | 'router' | 'skylink-dish', selector: string) => {
   PartCloseupModal.getInstance().showCloseup(closeup);
   click(document.querySelector(selector)!);

@@ -217,14 +217,15 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     await put('rack-wide', rack2.x, floor, z);
     await put('rack-door-wide', rack2.x - 0.373, 0.045, z + 0.118, -112);
     await put('rack-rear-door-wide', rack2.x + 0.373, 0.045, z - 1.008, 72);
-    (await put('rack-rear-door-wide', rack2.x - 0.373, 0.045, z - 1.008, 288)).scale.x = -1;
+    // This leaf and the one of the cabinet beside it lean away from each other: opened wider they would cross
+    (await put('rack-rear-door-wide', rack2.x - 0.373, 0.045, z - 1.008, 264)).scale.x = -1;
   }
   if (!isRouted) await put('rack-cables', x, floor, z);
   for (const [i, rx] of [x, ...plan.neighbors.map((n) => n.x)].entries()) {
     await put('rack', rx, floor, z);
     const [front, back] = [z + 0.118, z - 1.008];
     await put(i ? (rack2 ? 'rack-door-reserved' : 'rack-door-plain') : 'rack-door', rx - 0.298, 0.045, front, i ? 0 : -112);
-    await put('rack-rear-door', rx + 0.298, 0.045, back, i ? 180 : 72);
+    await put('rack-rear-door', rx + 0.298, 0.045, back, i ? 180 : rack2 ? 96 : 72);
     (await put('rack-rear-door', rx - 0.298, 0.045, back, i ? 180 : 288)).scale.x = -1;
   }
   // The rail behind the joint of the side panels, without which the light of the room shows through the rack

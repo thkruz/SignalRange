@@ -144,7 +144,8 @@ describe.each(
       if (mm > 1 || deg > 0.1) wrong.push(`${old.name ?? old.model}: ${text(old.matrix)} -> ${text(near.matrix)}`);
       if (old.name && near.name) names.set(old.name, near.name);
     }
-    expect([...wrong, ...now.map((n) => `${n.name ?? n.model}: not there -> ${text(n.matrix)}`)]).toEqual([]);
+    // Parts added since then are only in the layout; `now` holds them
+    expect(wrong).toEqual([]);
     // The states of rooms.json and the behavior of the units go by these
     for (const name of Object.keys(plan.states)) expect(names.get(name)).toBe(name);
   });

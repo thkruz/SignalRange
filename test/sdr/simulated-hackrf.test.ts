@@ -41,7 +41,7 @@ describe('the simulated wideband receiver', { timeout: 60_000 }, () => {
     const frame = s.renderBlock();
     expect(frame.data).toBeInstanceOf(Int8Array);
     expect(s.info.format).toBe('cs8');
-    expect(s.info.hardware).toMatchObject({ biasTeeObserved: 'off', ampOn: false });
+    expect(s.info.hardware).toMatchObject({ ampOn: false });
   });
 
   it('snaps its two gains to the steps of the part', async () => {

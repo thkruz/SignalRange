@@ -109,8 +109,8 @@ const doors = racks.flatMap((rack, i): PlacedItem[] => {
 
   return [
     door('rack-door', front, -half, 0.118, rack.closed ? 0 : -112),
-    door('rack-rear-door-right', rear, half, -1.008, rack.closed ? 180 : 72),
-    { ...door('rack-rear-door-left', rear, -half, -1.008, rack.closed ? 180 : 288), mirrored: true },
+    door('rack-rear-door-right', rear, half, -1.008, rack.closed ? 180 : i === 0 && art.rack2 ? 96 : 72),
+    { ...door('rack-rear-door-left', rear, -half, -1.008, rack.closed ? 180 : isWide ? 264 : 288), mirrored: true },
   ];
 });
 

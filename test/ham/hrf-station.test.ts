@@ -55,7 +55,7 @@ const config = (): HamStationConfig =>
 
 const link = (a: string, ap: string, b: string, bp: string) => ({ type: 'connect', a: { deviceId: a, portId: ap }, b: { deviceId: b, portId: bp } }) as const;
 const level = (h: Harness): number =>
-  antennaLevels(h.m, 'sdr', [{ id: 's', frequencyHz: 146_550_000, bearing: { azDeg: 90, elDeg: 0 }, polarization: 'vertical' }], 146_550_000, null).stationTermsDb.s as number;
+  antennaLevels(h.m, 'sdr', [{ id: 's', frequencyHz: 146_550_000, bearing: { azDeg: 90, elDeg: 0 }, polarization: 'vertical' }]).stationTermsDb.s as number;
 
 afterEach(() => HamStationManager.destroy());
 

@@ -1,5 +1,5 @@
 /**
- * The simulated wideband receiver (a HackRF One stand-in), driven by the receiver engine as the WebUSB driver is.
+ * The simulated wideband receiver (a HackRF One stand-in), one of the receivers the engine runs.
  *
  * The scene and the clocked streaming are simulated-rtlsdr.ts; the front end is rftk's HackRF One profile (provisional,
  * from published documents, no unit measured). Its documented behavior that the player meets: two gain controls (LNA in
@@ -61,9 +61,9 @@ export class SimulatedHackrfSource extends SimulatedRtlsdrSource {
       ...base,
       format: 'cs8',
       label: SIM_HACKRF_LABEL,
-      hardware: { lnaGainDb: this.lna_, vgaGainDb: this.vgaDb, ampOn: false, simulated: true, biasTeeObserved: 'off', biasTeeForcedOff: 'not-needed' },
+      hardware: { lnaGainDb: this.lna_, vgaGainDb: this.vgaDb, ampOn: false, simulated: true },
       provenance: { kind: 'synthetic', meta: { model: 'hackrf-one', profile: 'hackrf-one' } },
-    } as unknown as SimulatedRtlsdrSource['info'];
+    };
   }
 
   override renderBlock(): IqFrame {

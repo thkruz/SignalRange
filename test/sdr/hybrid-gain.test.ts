@@ -278,17 +278,11 @@ describe('hybrid gain tracking', () => {
       expect(Math.abs(d - 9)).toBeLessThan(0.5);
     });
 
-    it('(g) attenuates the real samples only when asked, never amplifies, and says so in the diagnostics', () => {
+    it('(g) leaves the received samples alone', () => {
       const at = (antenna?: SceneSettings['antenna']): Run =>
         run({ hardwareEnabled: true, transmitters: [], frontEnd: { radio: 'rtlsdr-v3', tunerGainDb: 19.7 }, ...(antenna ? { antenna } : {}) }, 19.7);
       const off = toneDb(at().spectrum, REAL_BIN);
       expect(Math.abs(toneDb(at({ stationTermsDb: {} }).spectrum, REAL_BIN) - off)).toBeLessThan(0.05);
-      const down = at({ stationTermsDb: {}, realSamplesDb: -6 });
-      expect(Math.abs(off - toneDb(down.spectrum, REAL_BIN) - 6)).toBeLessThan(0.7);
-      expect(down.status.antennaNote).toContain('attenuated');
-      expect(at().status.antennaNote).toBeUndefined();
-      // A gain asked for is not applied
-      expect(Math.abs(toneDb(at({ stationTermsDb: {}, realSamplesDb: 6 }).spectrum, REAL_BIN) - off)).toBeLessThan(0.05);
     });
   });
 });

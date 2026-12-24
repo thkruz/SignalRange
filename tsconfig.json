@@ -31,12 +31,6 @@
       "@rftk/dsp-kernels": [
         "./lib/rftk/packages/dsp/src/kernels.ts"
       ],
-      "@rftk/iq-hackrf": [
-        "./lib/rftk/packages/iq-sources/src/hackrf-webusb.ts"
-      ],
-      "@rftk/iq-rtlsdr": [
-        "./lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts"
-      ],
       "rftk": [
         "./lib/rftk/src/index.ts"
       ],

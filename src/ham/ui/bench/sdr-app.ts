@@ -44,7 +44,7 @@ import { voiceTimingOf } from '../sdr/voice-timing';
 import type { PanelContext } from '../station-panel';
 import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-kit';
 import { sdrsOnLaptop } from './bench-scene';
-import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from './sdr-app-real';
+import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from './sdr-app-tuning';
 import { SdrDisplayControls } from './sdr-display-controls';
 import { LIVE_TRACE_POINTS, LIVE_TRACE_SPAN_HZ, powerToDbfs, setLiveReadoutSource } from './sdr-live-readout';
 
@@ -109,8 +109,6 @@ function stoppedMessage(state: string, detail: string, simLabel: string): { titl
       return { title: 'Starting the radio...', hint: 'The first spectrum arrives in a moment.' };
     case 'stopping':
       return { title: 'Stopping the radio...', hint: 'The last picture is held until it has stopped.' };
-    case 'lost':
-      return { title: 'Radio lost', hint: detail || 'The radio stopped sending samples. Start it again under Radio source.' };
     case 'error':
       return { title: 'Radio stopped (error)', hint: detail || 'Start it again under Radio source.' };
     default:
@@ -641,11 +639,7 @@ export class SdrApp {
       const eng = sdrEngine();
       this.spectrum_.stopped =
         this.opts_.simulatedRadio && eng.radio === null
-          ? stoppedMessage(
-              eng.state,
-              eng.state === 'lost' || eng.state === 'error' ? eng.diagnostics().message : '',
-              this.simModel_() === 'hackrf' ? SIM_HACKRF_LABEL : SIM_RADIO_LABEL
-            )
+          ? stoppedMessage(eng.state, eng.state === 'error' ? eng.diagnostics().message : '', this.simModel_() === 'hackrf' ? SIM_HACKRF_LABEL : SIM_RADIO_LABEL)
           : null;
       const shown = spectrum.shownFilterHz(r);
       for (const x of modeBtns) {
@@ -998,8 +992,8 @@ export class SdrApp {
       // (it sends only a changed table, and ramps it), so the program follows the bench within one UI tick
       const antenna = this.opts_.simulatedRadio?.antenna;
       if (antenna) {
-        const lv = antennaLevels(this.ctx_.manager, id, antenna.stations, tunedHz(), null);
-        engine.setAntennaLevels({ stationTermsDb: lv.stationTermsDb, realSamplesDb: null });
+        const lv = antennaLevels(this.ctx_.manager, id, antenna.stations);
+        engine.setAntennaLevels({ stationTermsDb: lv.stationTermsDb });
       }
       // The radio follows the tuning, mode and filter whether or not the program is on screen: the spectrum panel makes this
       // call on every frame it paints, and it paints nothing while the learner is at the bench, so a tune made just before

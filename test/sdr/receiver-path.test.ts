@@ -274,7 +274,7 @@ describe('receive path: 8-bit samples to audio', () => {
     const fades = (): number => r.messages.filter((m) => m.type === 'audio' && m.afterBreak).length;
     expect(fades()).toBe(1);
     // The radio's counter says an overrun happened somewhere in the last second: nothing is reset
-    r.run(5, [knownBreak('hardware-overrun', false)]);
+    r.run(5, [knownBreak('source-stall', false)]);
     expect(fades()).toBe(1);
     expect(r.core.stats().indexGaps).toBe(0);
     // A block was refused: the stream jumps here, and the audio is spliced with a fade
@@ -682,36 +682,6 @@ describe('BreakLedger', () => {
     l.atNextBlock('retune', { lostSamples: 0, lostSamplesKind: 'none', fromHz: 100e6, toHz: 104e6, detail: 'x' });
     expect(l.takeForBlock(1000n)[0]).toMatchObject({ cause: 'retune', fromHz: 100e6, toHz: 104e6, positionKnown: true, firstSample: '1000' });
     expect(l.counts.retune).toBe(1);
-  });
-  it('gives a hardware overrun the interval it must lie in, an upper bound on its size, and no position', () => {
-    const { l, tick } = ledger();
-    l.takeForBlock(0n);
-    l.pollMark(8_000_000n);
-    tick(1000);
-    l.pollMark(16_000_000n);
-    tick(1000);
-    l.pollMark(24_000_000n);
-    tick(5);
-    const d = l.hardwareOverrun(2, 3072, 24_131_072n);
-    expect(d).toMatchObject({
-      cause: 'hardware-overrun',
-      positionKnown: false,
-      // From the poll before the last one: the last may be the very poll that found it
-      firstSample: '16000000',
-      lastSample: '24131072',
-      earliestMs: 2000,
-      latestMs: 3005,
-      lostSamples: 3072,
-      lostSamplesKind: 'upper-bound',
-    });
-    expect(l.counts['hardware-overrun']).toBe(2);
-    // It rides on the next block for the record, without a position
-    expect(l.takeForBlock(24_131_072n).map((x) => [x.cause, x.positionKnown])).toEqual([['hardware-overrun', false]]);
-  });
-  it('says the size is unknown when the radio gives no longest overrun', () => {
-    const { l } = ledger();
-    l.takeForBlock(0n);
-    expect(l.hardwareOverrun(1, null, 10n)).toMatchObject({ lostSamples: null, lostSamplesKind: 'unknown' });
   });
   it('records a disconnect at once and forgets everything on reset', () => {
     const { l } = ledger();

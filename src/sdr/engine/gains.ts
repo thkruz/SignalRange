@@ -1,8 +1,7 @@
 /**
- * The two receive gains of the HackRF this software lets the operator change, and the one place that turns any
+ * The two receive gains of the simulated wideband receiver this software lets the operator change, and the one place that turns any
  * requested value into a legal one. Receive only. The RF amplifier and antenna port power are not gains here: they
  * have no value, no parameter and no message, and stay off.
- * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 
 /** LNA (IF) gain: 0 to 40 dB in 8 dB steps. */

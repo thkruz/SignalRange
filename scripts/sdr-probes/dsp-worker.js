@@ -1,5 +1,5 @@
-// Stand-in DSP stage for the transfer hop: reads every sample once (int8 -> float, power sum) so the buffer is really
-// touched in this thread, then acknowledges. The buffer is dropped here (WebUSB allocates a new one per transfer).
+// Stand-in DSP stage for the block hop: reads every sample once (int8 -> float, power sum) so the buffer is really
+// touched in this thread, then acknowledges. The buffer is dropped here.
 let port = null;
 const scratch = new Float32Array(1 << 19);
 self.onmessage = (ev) => {

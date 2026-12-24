@@ -3,36 +3,13 @@ import {
   clampSampleRate,
   clampTuning,
   convertToFloat,
-  detectRadioKind,
   nearestTunerGainDb,
   RADIO_CAPABILITIES,
   RTL_GAIN_STEPS_DB,
-  radioIdentity,
-  SDR_USB_FILTERS,
   sampleRateValid,
-  usbIdsFor,
 } from '@app/sdr/engine/radio-kinds';
+import { RTLSDR_V3_GAIN_STEPS_DB } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import { describe, expect, it } from 'vitest';
-
-describe('detectRadioKind', () => {
-  it('knows the HackRF One', () => {
-    expect(detectRadioKind({ vendorId: 0x1d50, productId: 0x6089 })).toBe('hackrf');
-  });
-  it('knows both RTL2832U ids', () => {
-    expect(detectRadioKind({ vendorId: 0x0bda, productId: 0x2838 })).toBe('rtlsdr');
-    expect(detectRadioKind({ vendorId: 0x0bda, productId: 0x2832 })).toBe('rtlsdr');
-  });
-  it('refuses anything else', () => {
-    expect(detectRadioKind({ vendorId: 0x0bda, productId: 0x0001 })).toBeNull();
-    expect(detectRadioKind({ vendorId: 0x1d50, productId: 0x604b })).toBeNull();
-  });
-  it('offers every supported id in the chooser', () => {
-    expect(SDR_USB_FILTERS).toHaveLength(3);
-    expect(SDR_USB_FILTERS.every((f) => detectRadioKind(f) !== null)).toBe(true);
-    expect(usbIdsFor('hackrf')).toHaveLength(1);
-    expect(usbIdsFor('rtlsdr')).toHaveLength(2);
-  });
-});
 
 describe('cu8 conversion', () => {
   it('maps 0 to about -1 and 255 to about +1, 127.5 to zero (rftk convention)', () => {
@@ -81,7 +58,6 @@ describe('capability tables', () => {
     expect(c.tuning.minHz).toBeGreaterThanOrEqual(24e6);
     expect(c.tuning.maxHz).toBeLessThanOrEqual(1_766e6);
     expect(c.gain.model).toBe('tuner-steps');
-    expect(c.exactLossCounts).toBe(false);
   });
   it('lists only sample rates the radio can run', () => {
     for (const kind of ['hackrf', 'rtlsdr'] as const) {
@@ -106,30 +82,12 @@ describe('capability tables', () => {
     expect(clampTuning('rtlsdr', 2.4e9)).toBe(1_766e6);
     expect(clampTuning('rtlsdr', 100e6)).toBe(100e6);
   });
-  it('uses the driver gain table and USB ids', async () => {
-    const d = await import('../../lib/rftk/packages/iq-sources/src/rtlsdr-webusb');
-    expect(Array.from(RTL_GAIN_STEPS_DB)).toEqual(Array.from(d.RTLSDR_R820T_GAINS_DB));
-    expect(usbIdsFor('rtlsdr')).toEqual(d.RTLSDR_USB_FILTERS);
+  it('uses the gain table of the receiver model', () => {
+    expect(Array.from(RTL_GAIN_STEPS_DB)).toEqual(Array.from(RTLSDR_V3_GAIN_STEPS_DB));
   });
   it('snaps a wanted gain to a table step', () => {
     expect(nearestTunerGainDb(30)).toBe(29.7);
     expect(nearestTunerGainDb(-5)).toBe(0);
     expect(nearestTunerGainDb(99)).toBe(RTL_GAIN_STEPS_DB.at(-1));
-  });
-});
-
-describe('radioIdentity', () => {
-  it('names the four KerberosSDR tuners', () => {
-    for (const n of [1, 2, 3, 4]) {
-      expect(radioIdentity({ productName: 'KerberosSDR', serialNumber: `00${n}` })).toBe(`KerberosSDR tuner ${n}`);
-    }
-  });
-  it('shows product name and serial for anything else', () => {
-    expect(radioIdentity({ productName: 'KerberosSDR', serialNumber: '005' })).toBe('KerberosSDR 005');
-    expect(radioIdentity({ productName: 'Generic RTL2832U', serialNumber: '001' })).toBe('Generic RTL2832U 001');
-    expect(radioIdentity({ serialNumber: null })).toBe('RTL-SDR');
-  });
-  it('keeps the HackRF label of the old controls (last 8 of the serial)', () => {
-    expect(radioIdentity({ productName: 'HackRF One', serialNumber: '0000000000000000a06063c8215fa3c7' }, 'hackrf')).toBe('HackRF One 215fa3c7');
   });
 });

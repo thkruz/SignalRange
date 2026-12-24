@@ -1,4 +1,6 @@
-/** @file no-real-radio-in-game - SignalRange is a simulation only: no state builds a real-radio control, and navigator.usb is never called */
+/** @file no-real-radio-in-game - SignalRange is a simulation only: no state builds a real-radio control, and no source file reaches a radio on USB */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { S01_SCENE } from '@app/campaigns/ham-sdr/tech/s01-station';
 import { HamSdrConsoleTab } from '@app/pages/mission-control/tabs/ham-sdr-console-tab';
 import { ScenarioManager } from '@app/scenario-manager';
@@ -42,12 +44,26 @@ describe('no real radio in the game', () => {
     expect(usb.getDevices).not.toHaveBeenCalled();
   });
 
-  it('gives the engine no way to a USB radio', async () => {
-    const deps = browserDeps();
-    expect([deps.requestHackrf, deps.requestRadio, deps.usb]).toEqual([undefined, undefined, undefined]);
-    await sdrEngine().startRadio();
-    expect(sdrEngine().diagnostics().state).not.toBe('running');
-    expect(usb.requestDevice).not.toHaveBeenCalled();
-    expect(usb.getDevices).not.toHaveBeenCalled();
+  it('gives the engine nothing but its workers, its audio and a clock', () => {
+    expect(Object.keys(browserDeps()).sort()).toEqual(['createAudio', 'createDspWorker', 'createIoWorker', 'createSimBuilderWorker', 'now', 'wasmBaseUrl']);
+  });
+});
+
+describe('the source tree', () => {
+  const SRC = resolve(__dirname, '../../src');
+  const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+    .map((f) => f.replaceAll('\\', '/'))
+    .filter((f) => /\.(?:ts|tsx|mts|js|mjs)$/u.test(f) && !/(?:^|\/)node_modules\//u.test(f) && !f.startsWith('private/'));
+  const hits = (re: RegExp): string[] => files.filter((f) => re.test(readFileSync(join(SRC, f), 'utf8')));
+
+  it('imports no radio driver and never touches navigator.usb', () => {
+    expect(files.length).toBeGreaterThan(100);
+    expect(hits(/iq-hackrf|iq-rtlsdr|hackrf-webusb|rtlsdr-webusb/u)).toEqual([]);
+    expect(hits(/\bnavigator\b[^;\n]{0,40}\busb\b|\brequestDevice\b/u)).toEqual([]);
+  });
+
+  it('has nothing that can power an antenna port', () => {
+    expect(hits(/setGpio|rtl_biast/u)).toEqual([]);
+    expect(hits(/\b(?:enable|turn[_ -]?on|switch[_ -]?on)[_ -]?bias[_ -]?t|bias[_ -]?tee[_ -]?enable|\bbiasTee\s*[:=]\s*true/iu)).toEqual([]);
   });
 });

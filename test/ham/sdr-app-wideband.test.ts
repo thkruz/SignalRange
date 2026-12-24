@@ -74,7 +74,6 @@ describe('SignalBench with the simulated wideband receiver', () => {
           framesPerSecond: 0,
           longTasks: 0,
           longestTaskMs: 0,
-          recoveries: 0,
           simCost: source ? { sceneMs: 40, frontendMs: 5, blockMs: 32.8, slow } : null,
         }) as unknown as EngineDiagnostics
     );

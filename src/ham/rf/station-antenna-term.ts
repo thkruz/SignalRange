@@ -60,19 +60,3 @@ export function stationAntennaTermDb(g: StationGeometry, path: RfPath, ant: Ante
 
   return Number.isFinite(term) ? term : NO_ANTENNA_LEAKAGE_DB;
 }
-
-/**
- * The part of the term that does not depend on where a station is: feed line, adapters, connections and mismatch at
- * `frequencyHz`, dB (<= 0). With no antenna connected: the leakage figure.
- */
-export function nonDirectionalTermDb(path: RfPath, ant: AntennaState | undefined): number {
-  return pathHasAntenna(path, ant) ? -pathLossDb(path) : NO_ANTENNA_LEAKAGE_DB;
-}
-
-/**
- * Change of the real radio's samples relative to the default bench, dB, attenuation only (never above 0). A real
- * band cannot be re-aimed per station, so only the non-directional part applies.
- */
-export function realSampleTermDb(current: number, reference: number): number {
-  return Math.min(0, current - reference);
-}

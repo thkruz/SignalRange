@@ -1,5 +1,5 @@
 /**
- * @file sdr-app-real - helpers for the SDR application while a real radio is the source
+ * @file sdr-app-tuning - helpers for the SDR application while the wideband engine is the source
  * @description Pure functions (no DOM) for the tuning step, frequency entry with units, and the signal meter
  * read-out of the wideband engine. The simulated radio keeps its own rules in sdr-math.ts.
  */

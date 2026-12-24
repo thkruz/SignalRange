@@ -1281,10 +1281,12 @@ export class ObjectivesManager {
           currentCondState.isMaintenanceComplete = savedCondState.isMaintenanceComplete;
           currentCondState.observed = savedCondState.observed;
           currentCondState.lostTimestamps = savedCondState.lostTimestamps || [];
-          // A save from before requiresChange (or one taken mid-objective)
-          // carries no activation baseline; do not make a reloading player
-          // undo work to tick it
-          currentCondState.changeArmed = savedCondState.changeArmed ?? true;
+          // An active objective in a save from before requiresChange carries
+          // no activation baseline; do not make a reloading player undo work
+          // to tick it. An objective still to come takes its baseline when it
+          // activates.
+          const needsBaseline = (savedState.isActive || savedState.isCompleted) && this.requiresChange_.get(currentCondState.condition);
+          currentCondState.changeArmed = needsBaseline ? (savedCondState.changeArmed ?? true) : undefined;
           currentCondState.changeBaseline = savedCondState.changeBaseline;
           currentCondState.lockLostSeen = savedCondState.lockLostSeen;
           currentCondState.unitReadSeconds = savedCondState.unitReadSeconds;
@@ -1303,6 +1305,7 @@ export class ObjectivesManager {
     // Resume OpsLogManager if no freezing objective is incomplete
     // (scenario should be unlocked if freezing objective was already completed)
     const hasIncompleteFreezingObjective = this.objectiveStates_.some((state) => state.objective.freezesScenarioTimer && !state.isCompleted);
+    if (hasIncompleteFreezingObjective) this.scenarioTimerRunning_ = false;
     if (!hasIncompleteFreezingObjective && OpsLogManager.isInitialized()) {
       OpsLogManager.getInstance().resume();
     }

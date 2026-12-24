@@ -300,11 +300,13 @@ export class MissionControlPage extends BasePage {
     qs('.mission-heading-row', this.dom_).append(room.standButton);
     const { experiment, continueFromCheckpoint } = this.navigationOptions_;
     const isCheckpoint = !!continueFromCheckpoint || ReplaySession.checkpointFor(ScenarioManager.getInstance().data.id) !== null;
-    if (startsSeated({ isExperiment: !!experiment, isCheckpoint, cookies: document.cookie })) return;
+    const isSeated = startsSeated({ isExperiment: !!experiment, isCheckpoint, cookies: document.cookie });
+    // Nobody starts at a computer that a fault has taken out
+    if (isSeated && !room.trouble) return;
     this.loadingScreen_?.setStatus('Opening the operations room');
     // The loading screen still has the keyboard; `release` follows it
     room.hold();
-    await room.standUp(true);
+    await room.standUp(!isSeated);
   }
 
   protected override async prepareMissionOpening_(): Promise<boolean> {

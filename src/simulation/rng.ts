@@ -39,6 +39,12 @@ function splitMix32(state: { s: number }): number {
   return (z ^ (z >>> 16)) >>> 0;
 }
 
+/** The place of one stream in its sequence. */
+export interface RngStreamState {
+  words: [number, number, number, number];
+  spareGaussian: number | null;
+}
+
 /**
  * One independent random sequence (sfc32 generator).
  */
@@ -59,6 +65,17 @@ export class RngStream {
     for (let i = 0; i < 12; i++) {
       this.next();
     }
+  }
+
+  /** Where the sequence is, for a save. */
+  save(): RngStreamState {
+    return { words: [this.a_, this.b_, this.c_, this.d_], spareGaussian: this.spareGaussian_ };
+  }
+
+  /** Go on from a saved place in the sequence. */
+  restore({ words, spareGaussian }: RngStreamState): void {
+    [this.a_, this.b_, this.c_, this.d_] = words;
+    this.spareGaussian_ = spareGaussian;
   }
 
   /** Uniform in [0, 1). Drop-in for Math.random(). */
@@ -145,6 +162,15 @@ export const Rng = {
     }
 
     return stream;
+  },
+
+  /** Every stream's place, for a save. Display noise is left out: it changes nothing the game measures. */
+  save(): Record<string, RngStreamState> {
+    return Object.fromEntries([...streams_].filter(([name]) => !name.startsWith('display:')).map(([name, stream]) => [name, stream.save()]));
+  },
+
+  restore(saved: Record<string, RngStreamState>): void {
+    for (const [name, state] of Object.entries(saved)) Rng.stream(name).restore(state);
   },
 
   /**

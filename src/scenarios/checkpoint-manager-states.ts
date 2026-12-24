@@ -27,6 +27,8 @@ import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SecurityConsoleCore } from '@app/security-console/security-console-core';
 import { AlarmService } from '@app/services/alarm-service';
+import { Rng } from '@app/simulation/rng';
+import { SimulationManager } from '@app/simulation/simulation-manager';
 import { powerSnapshot, restorePower } from '@app/site3d/faults/fault-state';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
 import type { ManagerStates } from '@app/sync/manager-state-types';
@@ -51,6 +53,10 @@ function section_<T>(name: string, fn: () => T | undefined): T | undefined {
 /** Snapshot every live, initialized manager (never constructs one). */
 export function collectManagerStates(): ManagerStates {
   const states: ManagerStates = { v: 1 };
+  states.random = section_('random', () => Rng.save());
+  states.satellites = section_('satellites', () =>
+    SimulationManager.hasInstance() ? Object.fromEntries(SimulationManager.getInstance().satellites.map((sat) => [sat.noradId, sat.runState])) : undefined
+  );
   states.alarms = section_('alarms', () => AlarmService.getCheckpointState());
   states.spaceEvents = section_('spaceEvents', () => (SpaceEventManager.isInitialized() ? SpaceEventManager.getInstance().getState() : undefined));
   states.commanding = section_('commanding', () => (CommandingManager.isInitialized() ? CommandingManager.getInstance().getState() : undefined));
@@ -95,6 +101,13 @@ export function restoreManagerStates(states: ManagerStates | undefined): void {
   if (!states || typeof states !== 'object') {
     return;
   }
+  restore_('random', () => {
+    if (states.random) Rng.restore(states.random);
+  });
+  restore_('satellites', () => {
+    if (!states.satellites || !SimulationManager.hasInstance()) return;
+    for (const [noradId, saved] of Object.entries(states.satellites)) SimulationManager.getInstance().registry.get(Number(noradId))?.restoreRunState(saved);
+  });
   restore_('weather', () => {
     if (WeatherManager.hasInstance()) WeatherManager.getInstance().restoreCheckpointState(states.weather);
   });

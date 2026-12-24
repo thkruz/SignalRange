@@ -4,7 +4,7 @@ import { gasAttenuationDb } from '@app/simulation/gas-loss';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
-import { authoredRainCellFactor, PathEnvironment } from '@klgs/rf-environment';
+import { authoredRainCellFactor, PathEnvironment, type PathFadingSaved } from '@klgs/rf-environment';
 
 /** Mean rain height above the station for the mid/high-latitude sites in play, km */
 const RAIN_HEIGHT_KM = 2.5;
@@ -22,7 +22,7 @@ export interface SiteConditions {
 
 /**
  * The path environment of one station. Its rain rate is set by the antennas, which hold it in their saved state. The
- * fades are not saved: they last a second or so, and a restored session starts new ones.
+ * station saves the fades (`saveFades`), so a resumed mission reads the same signal levels.
  */
 export function createSiteEnvironment({ elevationM = 0, surfaceWaterVapourGm3, stationId }: SiteConditions = {}): PathEnvironment {
   return new PathEnvironment(
@@ -40,4 +40,16 @@ export function createSiteEnvironment({ elevationM = 0, surfaceWaterVapourGm3, s
       ...(stationId === undefined ? {} : { fading: { stationId } }),
     }
   );
+}
+
+/** Run time starts again at a restore, so in a save the times of the fades count from the save. */
+const shiftFades = (fades: PathFadingSaved, byMs: number): PathFadingSaved =>
+  Object.fromEntries(Object.entries(fades).map(([id, path]) => [id, { ...path, atMs: path.atMs + byMs }]));
+
+export function saveFades(environment: PathEnvironment): PathFadingSaved {
+  return shiftFades(environment.snapshot().fading ?? {}, -SimClock.runMs());
+}
+
+export function restoreFades(environment: PathEnvironment, saved: PathFadingSaved): void {
+  environment.restore({ ...environment.snapshot(), fading: shiftFades(saved, SimClock.runMs()) });
 }

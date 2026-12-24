@@ -11,10 +11,11 @@ import { EventMap, Events } from '@app/events/events';
 import { Logger } from '@app/logging/logger';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { SimulationManager } from '@app/simulation/simulation-manager';
-import { createSiteEnvironment } from '@app/simulation/site-environment';
+import { createSiteEnvironment, restoreFades, saveFades } from '@app/simulation/site-environment';
 import { stepFaults } from '@app/site3d/faults/fault-state';
 import { type ModulatorEvent, type ReceiveModemEvent, RfChain } from '@klgs/equipment';
-import type { GroundStationConfig, GroundStationState } from './ground-station-state';
+import type { PathEnvironment, PathFadingSaved } from '@klgs/rf-environment';
+import type { GroundStationConfig, GroundStationEquipmentState, GroundStationState } from './ground-station-state';
 
 /**
  * GroundStation - Manages a complete ground station with all equipment
@@ -37,6 +38,8 @@ export class GroundStation {
   lastStateString: string = '{}';
   /** Kept so destroy() removes the listener the constructor added */
   private readonly boundUpdate_ = this.update.bind(this);
+  /** The site's signal paths, shared by its antennas. Unset until the equipment exists. */
+  private environment_?: PathEnvironment;
   private readonly boundStep_ = this.stepEquipment_.bind(this);
 
   constructor(config: GroundStationConfig) {
@@ -168,7 +171,7 @@ export class GroundStation {
 
     const { latitude, longitude, elevation, surfaceWaterVapourGm3 } = config.location;
     // One path environment for the site, shared by its antennas
-    const environment = createSiteEnvironment({ elevationM: elevation, surfaceWaterVapourGm3, stationId: config.id });
+    const environment = (this.environment_ = createSiteEnvironment({ elevationM: elevation, surfaceWaterVapourGm3, stationId: config.id }));
 
     // Create antennas (headless mode for mission control)
     config.antennas.forEach((antennaConfigId, index) => {
@@ -270,12 +273,7 @@ export class GroundStation {
    * Aggregates equipment states and emits GROUND_STATION_STATE_CHANGED
    */
   update(): void {
-    // Aggregate equipment states
-    this.state.equipment.antennas = this.antennas.map((a) => a.state);
-    this.state.equipment.rfFrontEnds = this.rfFrontEnds.map((rf) => rf.state);
-    this.state.equipment.spectrumAnalyzers = this.spectrumAnalyzers.map((s) => s.state);
-    this.state.equipment.transmitters = this.transmitters.map((t) => t.state);
-    this.state.equipment.receivers = this.receivers.map((r) => r.state);
+    Object.assign(this.state.equipment, this.equipmentStates_());
 
     // Emit ground station state changed
     if (JSON.stringify(this.state) !== this.lastStateString) {
@@ -284,6 +282,32 @@ export class GroundStation {
       // this.emit(Events.GROUND_STATION_STATE_CHANGED, this.state);
       this.lastStateString = JSON.stringify(this.state);
     }
+  }
+
+  private equipmentStates_(): GroundStationEquipmentState {
+    return {
+      antennas: this.antennas.map((a) => a.state),
+      rfFrontEnds: this.rfFrontEnds.map((rf) => rf.state),
+      spectrumAnalyzers: this.spectrumAnalyzers.map((s) => s.state),
+      transmitters: this.transmitters.map((t) => t.state),
+      receivers: this.receivers.map((r) => r.state),
+    };
+  }
+
+  /**
+   * The state for a save. Read from the equipment now, since `state` is filled on the first tick. It has the
+   * device memory of the front ends and receivers, so a restored chain keeps its locks and timers.
+   */
+  get saveState(): GroundStationState {
+    return {
+      ...this.state,
+      equipment: { ...this.equipmentStates_(), rfFrontEnds: this.rfFrontEnds.map((rf) => rf.saveState), receivers: this.receivers.map((rx) => rx.saveState) },
+      ...(this.environment_ && { fades: saveFades(this.environment_) }),
+    };
+  }
+
+  restoreFades(saved: PathFadingSaved): void {
+    if (this.environment_) restoreFades(this.environment_, saved);
   }
 
   /**

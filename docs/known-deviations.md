@@ -153,11 +153,14 @@ it is now its antenna gain, a config field.
 
 ## Measurement models (19.8)
 
+Phase 19.8 closed DEV-MEAS-03: telemetry frames flow only while a receiver on the station has frame
+sync on the satellite's own carrier, and the packet error rate KLGS reports takes its share of the
+frames. TALON-2's telemetry carrier is modulated (1 MHz BPSK 1/2), so a receiver can decode it.
+
 | ID | Status | Deviation | Reality | Where |
 |---|---|---|---|---|
 | DEV-MEAS-01 | open | Ranging records the exact geometric range. | Noise, bias, station delay and light-time. | `commanding-manager.ts` |
 | DEV-MEAS-02 | open | TDOA/FDOA σ are authored (1.5 µs / 3 Hz) with no ephemeris-error term. | σ from SNR, bandwidth and integration time plus ephemeris error. | geolocation console |
-| DEV-MEAS-03 | open | Telemetry frames flow on pointing alone, not frame sync. | Frames need a locked, decoding carrier. | `telemetry-manager.ts` |
 | DEV-MEAS-04 | open | EA J/S = HPA output + authored path gain − authored victim power. | J/S from both link budgets. | `electronic-attack-manager.ts` |
 | DEV-MEAS-05 | open | GNSS spoofing is an authored time-offset walk (since 19.6 it drives the GPSDO's time and frequency error, and through it every disciplined LO, DEV-RF-10); the receiver's tracking loops are not modelled. | A spoofer captures the receiver's tracking loops. | `gnss-threat-manager.ts` |
 

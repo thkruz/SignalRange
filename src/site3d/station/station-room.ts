@@ -12,6 +12,8 @@ import { needHardware3d, PictureQuality } from '@app/cctv/picture-quality';
 import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
+import { EventBus } from '@app/events/event-bus';
+import { Events } from '@app/events/events';
 import { prefersReducedMotion } from '@app/game-menu/display-preferences';
 import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import { tellPictureLost } from '@app/graphics/lost-picture';
@@ -141,6 +143,8 @@ export class StationRoom {
   /** Which call of standUp is the newest: an older load that ends late changes nothing */
   private attempt_ = 0;
   private focusBefore_: HTMLElement | null = null;
+  /** The player has been asked up because the computer is out. Once: without a picture of the room they stay at the computer. */
+  private isAskedUp_ = false;
   /** Why there is no room to stand up in */
   private notice_: HTMLElement | null = null;
 
@@ -258,6 +262,7 @@ export class StationRoom {
       changed: (isOn) => this.showLook_(isOn),
     });
     document.addEventListener('keydown', this.onKey_);
+    EventBus.getInstance().on(Events.UPDATE, this.leaveDeadComputer_);
     host.append(this.el);
     this.show_();
   }
@@ -265,6 +270,17 @@ export class StationRoom {
   get seat(): Seat {
     return this.seat_;
   }
+
+  /** Why nobody can work at the computer, or undefined when they can */
+  get trouble(): string | undefined {
+    return computerTrouble(this.stationId_, WORKSTATION);
+  }
+
+  /** Nobody can work at a computer that goes dark, so the player gets up and reads why */
+  private readonly leaveDeadComputer_ = (): void => {
+    if (!this.trouble) this.isAskedUp_ = false;
+    else if (this.seat_ === 'seated' && !this.isAskedUp_) void this.standUp();
+  };
 
   /** Until `release`, the room shows as `arriving` and takes no input */
   hold(): void {
@@ -287,6 +303,7 @@ export class StationRoom {
     if (this.seat_ !== 'seated' || this.isDisposed_) return false;
     this.focusBefore_ = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.standUpMs_ = performance.now();
+    this.isAskedUp_ = !!this.trouble;
     this.notice_?.remove();
     const isFirst = !this.scene_;
     const attempt = ++this.attempt_;
@@ -324,7 +341,8 @@ export class StationRoom {
     this.lastDrawMs_ = performance.now();
     this.draw_(0);
     this.move_('ready');
-    if (!isArriving) this.walk_?.go(HOME, this.isStill_);
+    // In front of a dead computer they stay, and the line there says what is wrong
+    if (!isArriving && !this.trouble) this.walk_?.go(HOME, this.isStill_);
     this.syncSpot_();
     this.el.focus({ preventScroll: true });
     performance.measure(isFirst ? 'station-room:first' : 'station-room:return', { start: this.standUpMs_, end: performance.now() });
@@ -343,7 +361,7 @@ export class StationRoom {
 
   async sitDown(): Promise<void> {
     if (this.seat_ !== 'standing') return;
-    const trouble = computerTrouble(this.stationId_, WORKSTATION);
+    const { trouble } = this;
     if (trouble) {
       // They see the dark screens for themselves
       if (this.walk_?.spot.id !== SEAT) this.walkTo_(SEAT);
@@ -446,6 +464,7 @@ export class StationRoom {
     RoomLog.leave();
     cancelAnimationFrame(this.frame_);
     document.removeEventListener('keydown', this.onKey_);
+    EventBus.getInstance().off(Events.UPDATE, this.leaveDeadComputer_);
     this.uncover_();
     this.hud_.dispose();
     this.look_.dispose();
@@ -521,7 +540,7 @@ export class StationRoom {
     this.standButton.disabled = this.seat_ !== 'seated';
     this.standButton.textContent = isOpening ? 'Standing up' : 'Stand up';
     // No way back to a computer that a fault has taken out
-    if (!isOpening || computerTrouble(this.stationId_, WORKSTATION)) return;
+    if (!isOpening || this.trouble) return;
     this.cancelTimer_ = window.setTimeout(() => {
       this.standButton.disabled = false;
       this.standButton.textContent = 'Cancel standing up';
@@ -894,7 +913,7 @@ export class StationRoom {
     if (this.seat_ !== 'standing') return;
     if (spot === SEAT) {
       this.said_.textContent =
-        computerTrouble(this.stationId_, WORKSTATION) ??
+        this.trouble ??
         (this.input_.device === 'pad' ? 'At the workstation. Press A to sit down, or B to go back.' : 'At the workstation. Press Enter to sit down, or Escape to go back.');
       sit?.focus({ preventScroll: true });
     } else if (sit && document.activeElement === sit) this.el.focus({ preventScroll: true });

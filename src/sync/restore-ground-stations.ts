@@ -13,6 +13,9 @@ export function restoreGroundStations(groundStations: readonly GroundStation[], 
     const equipment = saved.equipment;
     if (!station || !equipment) return;
 
+    // First: the equipment reads its signals as it is restored
+    if (saved.fades) station.restoreFades(saved.fades);
+
     equipment.antennas?.forEach((state, i) => station.antennas[i]?.sync(state));
     // Includes the GPSDO, LNB, BUC, HPA and filter
     equipment.rfFrontEnds?.forEach((state, i) => station.rfFrontEnds[i]?.sync(state));

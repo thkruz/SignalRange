@@ -86,7 +86,7 @@ function runSteps(ms: number): void {
 }
 
 describe('AlarmService', () => {
-  it('restores severity order and original raise timestamps without logging a new transition', () => {
+  it('shows restored alarms by severity, keeps the saved order and the original raise timestamps without logging a new transition', () => {
     mockSimulationManager.groundStations = [gs()];
     AlarmService.getInstance();
     const saved = [
@@ -95,8 +95,11 @@ describe('AlarmService', () => {
     ];
     AlarmService.restoreCheckpointState(JSON.parse(JSON.stringify(saved)));
     const restored = AlarmService.getCheckpointState();
-    expect(restored?.map((entry) => entry.raisedAtMs)).toEqual([200, 100]);
-    expect(mockEventBus.emit).toHaveBeenLastCalledWith(Events.ALARM_STATE_CHANGED, expect.objectContaining({ highestSeverity: 'error', restored: true }));
+    expect(restored?.map((entry) => entry.raisedAtMs)).toEqual([100, 200]);
+    expect(mockEventBus.emit).toHaveBeenLastCalledWith(
+      Events.ALARM_STATE_CHANGED,
+      expect.objectContaining({ alarms: [expect.objectContaining({ raisedAtMs: 200 }), expect.objectContaining({ raisedAtMs: 100 })], highestSeverity: 'error', restored: true })
+    );
     AlarmService.restoreCheckpointState(restored);
     expect(AlarmService.getCheckpointState()).toEqual(restored);
   });

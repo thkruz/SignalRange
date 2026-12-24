@@ -18,18 +18,21 @@ vi.mock('../../src/simulation/mission-clock', () => ({
 
 const sim = {
   has: false,
-  antennas: [] as Array<{ state: { isLocked: boolean; targetSatelliteId?: number | null; azimuth: number; elevation: number } }>,
-  sat: { az: 166, el: 49.6 } as { az: number; el: number } | undefined,
+  antennas: [{}, {}],
+  receivers: [] as ReturnType<typeof receiver>[],
 };
+/** A BPSK 1/2 receiver behind one of the antennas: the satellite it decodes and its Es/N0 */
+const receiver = (antennaIndex: number, noradId: number | null, effectiveEsN0_dB = 10) => ({
+  rfFrontEnd_: { antenna: sim.antennas[antennaIndex] },
+  state: { modems: [{ isPowered: true, modulation: 'BPSK', fec: '1/2' }] },
+  getVisibleSignals: () => (noradId === null ? [] : [{ noradId }]),
+  getSignalsInBandwidth: () => ({ hasCarrier: true, hasLock: noradId !== null, cnRatio_dB: effectiveEsN0_dB, effectiveEsN0_dB, symbolRate_Hz: 1e6 }),
+});
 vi.mock('../../src/simulation/simulation-manager', () => ({
   SimulationManager: {
     hasInstance: () => sim.has,
-    getInstance: () => ({ groundStations: [{ state: { id: 'SS-01', location: {} }, antennas: sim.antennas }], getSatByNoradId: () => sim.sat }),
+    getInstance: () => ({ groundStations: [{ state: { id: 'SS-01' }, antennas: sim.antennas, receivers: sim.receivers }] }),
   },
-}));
-vi.mock('../../src/equipment/satellite/orbital-satellite', () => ({
-  OrbitalSatellite: class {},
-  observerFromLocation: () => ({}),
 }));
 
 const commanding = { initialized: false, acks: {} as Record<string, number> };
@@ -40,6 +43,7 @@ vi.mock('../../src/commanding/commanding-manager', () => ({
   },
 }));
 
+const { readFrames } = await import('@klgs/equipment');
 const { TelemetryManager } = await import('../../src/telemetry/telemetry-manager');
 
 const CONFIG = {
@@ -62,8 +66,7 @@ beforeEach(() => {
   scenario.settings = { telemetry: CONFIG };
   clock.nowMs = 0;
   sim.has = true;
-  sim.antennas = [{ state: { isLocked: false, azimuth: 90, elevation: 10 } }, { state: { isLocked: true, targetSatelliteId: 90071, azimuth: 90, elevation: 10 } }];
-  sim.sat = { az: 166, el: 49.6 };
+  sim.receivers = [receiver(0, null), receiver(1, 90071)];
   commanding.initialized = false;
   commanding.acks = {};
 });
@@ -114,31 +117,40 @@ describe('TelemetryManager', () => {
     expect(restored.getCheckpointState()).toEqual(original.getCheckpointState());
   });
 
-  it('reads the link from the configured antenna: locked on the bird, or on nothing in particular', () => {
+  it('is linked only while a receiver behind the configured antenna decodes this satellite', () => {
     const mgr = TelemetryManager.getInstance();
     expect(mgr.isLinked()).toBe(true);
-    sim.antennas[1].state.targetSatelliteId = 90042; // locked on the other bird
+    sim.receivers = [receiver(1, 90042)]; // decodes the other satellite
     expect(mgr.isLinked()).toBe(false);
-    sim.antennas[1].state.targetSatelliteId = null;
-    expect(mgr.isLinked()).toBe(true);
-    sim.antennas[1].state.isLocked = false;
+    sim.receivers = [receiver(1, null)]; // the dish is on the satellite, the receiver is not locked
     expect(mgr.isLinked()).toBe(false);
-    sim.antennas[0].state.isLocked = true; // antenna 0 is not the telemetry aperture
+    sim.receivers = [receiver(0, 90071)]; // antenna 0 is not the telemetry aperture
+    expect(mgr.isLinked()).toBe(false);
+    sim.receivers = [receiver(1, 90071)];
+    sim.receivers[0].state.modems[0].isPowered = false;
     expect(mgr.isLinked()).toBe(false);
   });
 
-  it('a manually pointed antenna counts as linked while the bird is inside the pointing tolerance', () => {
+  it('loses the share of frames the packet error rate says, and no frame sync means no frames', () => {
+    const input = { modulation: 'BPSK', fec: '1/2', symbolRateHz: 1e6, hasCarrier: true, hasLock: true } as const;
+    let esN0Db = 0;
+    while (readFrames({ ...input, esN0Db }).packetErrorRate < 0.03) esN0Db -= 0.01;
+    const { packetErrorRate, hasFrameSync } = readFrames({ ...input, esN0Db });
+    expect(hasFrameSync).toBe(true);
+    sim.receivers = [receiver(1, 90071, esN0Db)];
     const mgr = TelemetryManager.getInstance();
-    sim.antennas[1].state.isLocked = false;
-    sim.antennas[1].state.azimuth = 166.5;
-    sim.antennas[1].state.elevation = 50;
-    expect(mgr.isLinked()).toBe(true);
-    sim.antennas[1].state.azimuth = 170; // 4 deg off in azimuth
+    for (let i = 0; i < 1000; i++) mgr.advance(1);
+    expect(mgr.frameCount).toBe(1000 - Math.floor(1000 * packetErrorRate));
+
+    const half = JSON.parse(JSON.stringify(mgr.getCheckpointState()));
+    expect(half.lostFrames).toBeGreaterThan(0); // the part of a lost frame is kept in a save
+
+    sim.receivers = [receiver(1, 90071, esN0Db - 2)]; // still locked, frame sync gone
     expect(mgr.isLinked()).toBe(false);
-    sim.antennas[1].state.azimuth = -194; // 166 on the circle
-    expect(mgr.isLinked()).toBe(true);
-    sim.sat = undefined; // bird unknown to the simulation: only a lock counts
-    expect(mgr.isLinked()).toBe(false);
+    const frames = mgr.frameCount;
+    mgr.advance(20);
+    expect(mgr.frameCount).toBe(frames);
+    expect(mgr.isStale).toBe(true);
   });
 
   it('delivers frames while linked (telemetry-frames-received) and none before', () => {

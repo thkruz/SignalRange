@@ -604,6 +604,8 @@ export abstract class AntennaCore extends BaseEquipment {
     if (data.polarization !== undefined) this.isPolarizationSeeded_ = true;
     // The control unit is part of the station, not of the save: older saves carry a name the game no longer uses
     this.state = { ...this.state, ...data, acuModel: this.config.acuModel ?? DEFAULT_ACU_MODEL };
+    // The player may have turned the feed: do not set it to the satellite's skew again
+    if (data.polarization !== undefined) this.isPolarizationSeeded_ = true;
     // Saved while the control unit was starting up: start it again, the delay is not in the save
     if (this.state.isPowered && !this.state.isOperational) {
       this.pedestal_.setPower(true);

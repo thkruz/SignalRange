@@ -76,6 +76,14 @@ export interface Transponder {
 /**
  * Configuration for signal degradation effects.
  */
+export interface SatelliteRunState {
+  health: number;
+  /** Place on the figure-8, radians */
+  phase: number;
+  /** Scenario time of that place, ms */
+  positionAtMs: number;
+}
+
 export interface SignalDegradationConfig {
   /**
    * Atmospheric effects on relayed carriers. No effect since Phase 19.2: rain
@@ -364,6 +372,18 @@ export class Satellite {
     this.txSignal = [...txSignal];
     // Interference and jamming managers add here and do not take theirs back on destroy
     this.externalSignal = [...externalSignal];
+  }
+
+  /** What a run has changed on the satellite and the scenario clock does not give back, for a save */
+  get runState(): SatelliteRunState {
+    return { health: this.health, phase: this.phase_, positionAtMs: this.lastPositionUpdateTime_ };
+  }
+
+  restoreRunState({ health, phase, positionAtMs }: SatelliteRunState): void {
+    this.health = health;
+    this.phase_ = phase;
+    this.lastPositionUpdateTime_ = positionAtMs;
+    if (this.orbitType === 'geosynchronous') this.applyFigure8Position_();
   }
 
   /**

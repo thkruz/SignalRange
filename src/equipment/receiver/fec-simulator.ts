@@ -10,7 +10,7 @@ import { SimClock } from '@app/simulation/sim-clock';
  */
 
 import { FECType, ModulationType } from '@app/types';
-import { type ChannelQuality, FrameDecoder } from '@klgs/equipment';
+import { type ChannelQuality, FrameDecoder, type FrameDecoderReading, readFrames } from '@klgs/equipment';
 import { esN0DbFromCnDb, reedSolomonCorrectableSymbols, reedSolomonSymbolErrorForBlockFailure } from '@rftk';
 import { DVB_S2_ROLL_OFF, Modcod, modcodFor } from './modcod';
 import type { IQSignalInfo } from './receiver';
@@ -119,6 +119,31 @@ export function rsSymbolErrorRateForPer(per: number): number {
   return reedSolomonSymbolErrorForBlockFailure({ n: RS_N, k: RS_K, blockFailureProbability: Math.min(per, 0.999) });
 }
 
+/** Es/N0 the decoder sees: the receiver's effective value, else C/N in the carrier's bandwidth + 10 log(1 + roll-off). */
+function decoderEsN0Db(input: Pick<FECSimulatorInput, 'cnRatio_dB' | 'effectiveCnRatio_dB' | 'effectiveEsN0_dB'>): number {
+  if (input.effectiveEsN0_dB !== undefined && Number.isFinite(input.effectiveEsN0_dB)) {
+    return input.effectiveEsN0_dB;
+  }
+  const cn = input.effectiveCnRatio_dB ?? input.cnRatio_dB;
+  // A non-finite C/N passes through (rftk rejects it); the offset is finite
+  if (!Number.isFinite(cn)) return cn;
+  return esN0DbFromCnDb({ cnDb: cn, noiseBandwidthHz: 1 + DVB_S2_ROLL_OFF, symbolRateHz: 1 });
+}
+
+/** What a modem decodes at this moment, straight from the klgs frame decoder: no smoothing, no counters. */
+export function readModemFrames(info: Parameters<typeof fecInputFromSignal>[0], modem: { modulation: ModulationType; fec: FECType }): FrameDecoderReading {
+  const input = fecInputFromSignal(info, modem);
+  return readFrames({
+    modulation: input.modulation,
+    fec: input.fec,
+    esN0Db: decoderEsN0Db(input),
+    symbolRateHz: input.symbolRate_Hz ?? DEFAULT_SYMBOL_RATE_HZ,
+    hasCarrier: input.hasCarrier,
+    hasLock: input.hasLock,
+    isLowMargin: input.isLowMargin,
+  });
+}
+
 /**
  * FEC Simulator - payload decoder metrics from the modem's MODCOD curves.
  */
@@ -158,7 +183,7 @@ export class FECSimulator {
 
     const modcod = modcodFor(input.modulation, input.fec);
     const symbolRate = input.symbolRate_Hz ?? DEFAULT_SYMBOL_RATE_HZ;
-    const esN0 = FECSimulator.esN0Of_(input);
+    const esN0 = decoderEsN0Db(input);
     const reading = this.decoder_.update(
       {
         modulation: input.modulation,
@@ -248,17 +273,6 @@ export class FECSimulator {
     this.isFirstSample_ = true;
     this.lastHasLock_ = false;
     this.overrides_ = {};
-  }
-
-  /** Es/N0 the decoder sees: the receiver's effective value, else C/N in the carrier's bandwidth + 10 log(1 + roll-off). */
-  private static esN0Of_(input: FECSimulatorInput): number {
-    if (input.effectiveEsN0_dB !== undefined && Number.isFinite(input.effectiveEsN0_dB)) {
-      return input.effectiveEsN0_dB;
-    }
-    const cn = input.effectiveCnRatio_dB ?? input.cnRatio_dB;
-    // A non-finite C/N passes through (rftk rejects it); the offset is finite
-    if (!Number.isFinite(cn)) return cn;
-    return esN0DbFromCnDb({ cnDb: cn, noiseBandwidthHz: 1 + DVB_S2_ROLL_OFF, symbolRateHz: 1 });
   }
 
   /**

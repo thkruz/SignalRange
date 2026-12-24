@@ -39,7 +39,7 @@ import { SpectrumPanel } from '../panels/spectrum-panel';
 import { DEFAULT_DISPLAY, type DisplaySettings } from '../sdr/display-controls';
 import { NullSdrAudioPort, type SdrAudioParams, type SdrAudioPort } from '../sdr/sdr-audio-port';
 import { digitAt, formatFilter, formatSpan, stepDigit, sUnits } from '../sdr/sdr-math';
-import { bestLive, liveStatus } from '../sdr/sdr-status';
+import { bestLive, engineStatus, liveStatus } from '../sdr/sdr-status';
 import { voiceTimingOf } from '../sdr/voice-timing';
 import type { PanelContext } from '../station-panel';
 import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-kit';
@@ -176,7 +176,7 @@ export class SdrApp {
       this.simAudio_ = previous;
       previous.stop?.();
       this.audioStarting_ = false;
-      this.audioNote_ = 'Sound comes from the wideband receiver.';
+      this.audioNote_ = `Sound comes from the ${engine.source === 'hackrf' ? 'wideband receiver' : 'USB receiver'}.`;
       // A Start audio press made just before the receiver took over still counts
       if (wasStarting) this.startAudio_();
 
@@ -811,13 +811,18 @@ export class SdrApp {
       const describe = this.opts_.descriptions ? this.opts_.descriptions.get() : this.describe_;
       const canPlay = this.audio_.stop !== undefined;
       const audioOn = this.audio_.running || this.audioStarting_;
-      const st = liveStatus(r, live, (e) => emitterLabel(mm, e), {
-        sourceCaptions,
-        betweenRepeats: this.audio_.betweenRepeats?.() ?? false,
-        describe,
-        audio: canPlay ? (audioOn ? 'on' : 'off') : undefined,
-      });
       const best = bestLive(live);
+      const audioState = canPlay ? (audioOn ? 'on' : 'off') : undefined;
+      const scene = this.opts_.simulatedRadio?.scene;
+      const fromEngine = scene && !best && sdrEngine().active ? engineStatus(r, mm.receiveEngineReading(id), scene.stations, { describe, audio: audioState }) : null;
+      const st =
+        fromEngine ??
+        liveStatus(r, live, (e) => emitterLabel(mm, e), {
+          sourceCaptions,
+          betweenRepeats: this.audio_.betweenRepeats?.() ?? false,
+          describe,
+          audio: audioState,
+        });
       if (audio.textContent !== st.text) audio.textContent = st.text;
       audio.className = `ham-sdr-audio sdr-live-status is-${st.tone}`;
       // Antenna input open: the meter shows the receiver's own noise in the filter (what the trace shows), labelled, not a signal
@@ -833,7 +838,7 @@ export class SdrApp {
       const heard = st.best?.audible ? st.best : null;
       const cue = this.audio_.captionAt();
       const fallback = !sourceCaptions && heard ? heard.liveText || '(no words recovered)' : sqlOpen ? '(hiss)' : '(silence)';
-      const text = cue ?? fallback;
+      const text = cue ?? fromEngine?.caption ?? fallback;
       if (text !== lastCaption) {
         caption.textContent = text;
         lastCaption = text;

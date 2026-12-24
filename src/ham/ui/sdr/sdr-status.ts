@@ -4,7 +4,13 @@
  * how much of the speech comes through, and the reason when it does not.
  */
 
+import type { VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
+import { cn0FromSnr } from '../../audio/fm-intelligibility';
+import type { EngineReading } from '../../engine-reading';
 import type { RadioSettings, ReceptionImpairment, ReceptionResult } from '../../ham-types';
+import { fmVoiceIntelligibility } from '../../radio/fm-voice';
+import { rxTunedHz } from '../../radio/radio-settings';
+import { snrToIntelligibility } from '../../radio/reception-model';
 import { formatFilter } from './sdr-math';
 
 /** How a voice sounds through the speaker, in the words a listener would use */
@@ -136,4 +142,67 @@ function liveStatusCore(r: RadioSettings, live: readonly ReceptionResult[], labe
   }
 
   return { text: `Now: no signal in the passband, hiss only.${muted}`, tone: r.volume <= 0 ? 'silent' : 'hiss', best };
+}
+
+/** Under this the hiss covers a signal */
+const HEARD_SNR_DB = 3;
+/** A narrow voice signal; anything wider is a broadcast station */
+const NARROW_FM_HZ = 25_000;
+
+/** One transmission of a radio scene as a listener receives it, from what the running receiver measures */
+function sceneVoice(r: RadioSettings, reading: EngineReading, snrDb: number, station: VirtualTransmitter): ReceptionResult {
+  const offsetHz = reading.tunedHz - station.frequencyHz;
+  const impairments: ReceptionImpairment[] = [];
+  let intelligibility = snrToIntelligibility(snrDb, 'FM');
+  if (r.mode !== 'FM') {
+    impairments.push('mode-mismatch');
+    intelligibility = 0;
+  } else if (r.filterHz <= NARROW_FM_HZ && station.kind === 'nfm') {
+    const est = fmVoiceIntelligibility({ filterWidthHz: r.filterHz, tuningOffsetHz: offsetHz, cn0DbHz: cn0FromSnr(snrDb, r.filterHz) });
+    intelligibility = est.intelligibility;
+    if (est.mistuned) impairments.push('off-frequency');
+    if (est.filterTooNarrow) impairments.push('filter-too-narrow');
+  } else if (station.kind !== 'nfm' && r.filterHz < 2 * station.deviationHz) impairments.push('filter-too-narrow');
+  if (reading.overloaded) impairments.unshift('overload');
+  if (snrDb < 10) impairments.push('weak-signal');
+
+  return { emissionId: station.id, emitterId: station.id, rssiDbm: 0, snrDb, offsetHz, squelchOpen: true, intelligibility, audible: true, impairments };
+}
+
+/** What a transmission without a voice sounds like */
+function carrierWords(mode: string, snrDb: number): string {
+  if (mode === 'CW') return 'a steady tone';
+  if (mode === 'USB' || mode === 'LSB') return 'a steady tone, its pitch follows the tuning';
+
+  return snrDb >= 10 ? 'no voice, the hiss is gone' : 'no voice, some hiss';
+}
+
+/**
+ * Status line and caption where the transmissions are only in the radio scene: the station's model has none of them, so
+ * its reception is empty while the receiver plays them. A mark that is not a transmission is reported only as a signal.
+ */
+export function engineStatus(
+  r: RadioSettings,
+  reading: EngineReading | null,
+  stations: readonly VirtualTransmitter[],
+  opts: Pick<LiveStatusOptions, 'describe' | 'audio'> = {}
+): LiveStatus & { caption: string } {
+  const say = (text: string, tone: LiveTone, caption: string): LiveStatus & { caption: string } => ({
+    text: `${opts.audio === 'off' ? 'Audio is off. ' : ''}Now: ${text}.${r.volume <= 0 ? ' Volume is at zero, so the speaker is silent.' : ''}`,
+    tone: opts.describe === false ? 'neutral' : r.volume <= 0 ? 'silent' : tone,
+    best: null,
+    caption,
+  });
+  const snrDb = reading?.snrDb ?? null;
+  if (!reading || snrDb === null) return say('measuring the noise', 'neutral', '(hiss)');
+  if (!reading.squelchOpen) return say(`squelch closed (${r.squelch}/10), speaker silent`, 'silent', '(silence)');
+  if (snrDb < HEARD_SNR_DB) return say(opts.describe === false ? 'squelch open' : 'no signal in the passband, hiss only', 'hiss', '(hiss)');
+  const near = stations
+    .filter((s) => Math.abs(s.frequencyHz - rxTunedHz(r)) <= r.filterHz / 2)
+    .sort((a, b) => Math.abs(a.frequencyHz - rxTunedHz(r)) - Math.abs(b.frequencyHz - rxTunedHz(r)))[0];
+  const level = `${snrDb.toFixed(0)} dB above the noise`;
+  if (!near || opts.describe === false) return say(`a signal is in the passband, ${level}`, 'neutral', '(no transcript)');
+  if (near.kind === 'carrier') return say(`a carrier is in the passband, ${carrierWords(r.mode, snrDb)}`, 'neutral', r.mode === 'FM' || r.mode === 'AM' ? '(no voice)' : '(tone)');
+
+  return { ...liveStatus(r, [sceneVoice(r, reading, snrDb, near)], () => 'a station', { audio: opts.audio }), caption: '(voice, no transcript)' };
 }

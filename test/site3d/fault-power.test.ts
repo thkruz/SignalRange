@@ -3,9 +3,10 @@
  */
 import { readFileSync } from 'node:fs';
 import { PRODUCT_OF, portEffectWords } from '@app/site3d/editor/port-effect';
-import { effectsOf, isSimulated } from '@app/site3d/faults/effects';
-import { SitePower } from '@app/site3d/faults/power';
+import { effectsOf, isFedByOtherCord, isSimulated } from '@app/site3d/faults/effects';
+import { SitePower, unknownDraw } from '@app/site3d/faults/power';
 import { type Fault, readVariant } from '@app/site3d/faults/variant';
+import { ANTENNA_MOVING_W, WATTS } from '@app/site3d/faults/watts';
 import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
 import { findProduct } from '@klgs/equipment/hardware/products';
 
@@ -70,7 +71,6 @@ describe('the power of a station', () => {
   });
 
   it('runs the units behind a UPS from its battery until that is empty', () => {
-    // KLGS has no figures for the draw, so the test brings its own
     const { power, run } = running(vermont, [cable(vermont, 'room:Overhead outlets', 'ups.A:Input cord')], { 'tx-modem': 1920 });
     // Two modems at 1920 W each are twice the rated load, so less than half of the rated 6.6 minutes
     expect(power.reading().ups.get('ups.A')).toMatchObject({ isOnBattery: true, charge: 1, loadW: 3840 });
@@ -111,9 +111,73 @@ describe('the power of a station', () => {
   it.each(['gw-01', 'sh-02'])('%s loses its hub and amplifier outside with the hub without power', (id) => {
     const layout = layoutOf(id);
     const { cut, dark } = effectsOf(layout, { faults: [outlet('ups.A:Switched outlet 1')] });
-    expect([...dark].sort()).toEqual(['@hub', '@ku-buc', '@ku-feed', '@ku-sspa', 'hpa.A', 'lnb']);
+    expect([...dark].sort()).toEqual(['@hub', '@ku-buc', '@ku-feed', '@ku-sspa', 'hpa.A', 'lnb', 'rack-buc.A']);
     expect([...cut]).toEqual(expect.arrayContaining(['lnbToFilter', 'buc:10 MHz', 'tx-modem.1:Transmit IF out (J7)']));
     expect(darkWith(layout, cable(layout, '@hub:24 V out 2', '@ku-sspa:Supply'))).toEqual(['@ku-sspa', 'hpa.A']);
+  });
+
+  /** The products of the units that are on a power cable but have no signal to put in a wrong port */
+  const POWERED = {
+    'net-switch': 'cisco-c9200l-24t-4g',
+    router: 'cisco-isr-4331',
+    'router-lte': 'cisco-isr-4331-lte',
+    monitor: 'dell-p2723de',
+    workstation: 'dell-precision-3660-tower',
+    'wall-display': 'samsung-qm55b',
+    'link-encryptor': 'safenet-safeenterprise-hssi',
+    'redundancy-controller': 'teledyne-paradise-rcp2',
+    'sit-stand-desk': 'uplift-v2-t-frame',
+  };
+
+  interface RecordedPort {
+    readonly mains?: { readonly role: string; readonly watts: number | null };
+    readonly notes?: string;
+  }
+  const portsOf = (id: string) => (findProduct(id)?.model.ports ?? []) as RecordedPort[];
+
+  it('draws what the product records state, and has no number where they have none', () => {
+    const stated = Object.entries({ ...PRODUCT_OF, ...POWERED }).flatMap(([model, id]) => {
+      const mains = portsOf(id).flatMap((p) => (p.mains?.role === 'needs' ? [p.mains.watts] : []));
+
+      return mains.length > 0 ? [[model, mains[0]]] : [];
+    });
+    expect({ ...Object.fromEntries(stated), acu: null }).toEqual({ ...Object.fromEntries(stated.map(([model]) => [model, WATTS[model as string]])), acu: null });
+    expect(Object.fromEntries(stated).acu).toBe(ANTENNA_MOVING_W);
+    expect(portsOf(PRODUCT_OF.acu).some((p) => p.notes?.includes(`${WATTS.acu} W`))).toBe(true);
+  });
+
+  it.each(['vt-01', 'gw-01', 'sh-02'])('%s has an entry for every unit on a power cable, unknown or not', (id) => {
+    const layout = layoutOf(id);
+    const known = Object.keys(WATTS);
+    expect(unknownDraw(layout, WATTS).filter((part) => !known.some((name) => part === name || part.replace(/\.\w+$/u, '') === name))).toEqual([]);
+  });
+
+  it('leaves a unit with an unknown draw out of the load', () => {
+    const load = (watts = {}) =>
+      running(vermont, [cable(vermont, 'room:Overhead outlets', 'ups.A:Input cord')], watts)
+        .power.reading()
+        .ups.get('ups.A')?.loadW;
+    expect(load({ 'tx-modem': 40, 'link-encryptor': null })).toBe(80);
+  });
+
+  it('loads a saved file from before the units had a draw', () => {
+    const faults = [cable(vermont, '@utility', 'room:Transfer switch')];
+    const first = running(vermont, faults);
+    first.run(8);
+    const saved = JSON.parse(JSON.stringify(first.power.snapshot()));
+    delete saved.feed.input.watts;
+    const second = running(vermont, faults, WATTS);
+    second.power.restore(saved);
+    expect(second.power.dark.has('hpa.A')).toBe(true);
+    second.run(3);
+    expect(second.power.dark.size).toBe(0);
+  });
+
+  it('knows when the other cord of a unit still feeds it', () => {
+    const [first, second, single] = [outlet('pdu.A:Outlet 4'), outlet('pdu.B:Outlet 4'), outlet('pdu.A:Outlet 6')];
+    expect([isFedByOtherCord(vermont, first), isFedByOtherCord(vermont, first, [second]), isFedByOtherCord(vermont, single)]).toEqual([true, false, false]);
+    expect(isFedByOtherCord(vermont, cable(vermont, 'pdu.A:Outlet 4', 'agc:AC in 1'))).toBe(true);
+    expect(isFedByOtherCord(vermont, without('agc'))).toBe(false);
   });
 
   it('is part of a variant file', () => {

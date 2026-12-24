@@ -4,6 +4,7 @@
  */
 import type { GroundStation } from '@app/assets/ground-station/ground-station';
 import { SimClock } from '@app/simulation/sim-clock';
+import type { Clock } from '@klgs/equipment';
 import { layAhead } from '../cables/laid-ahead';
 import type { SiteLayout } from '../layout/site-layout';
 import { SITES, type StationSite } from '../sites';
@@ -13,6 +14,7 @@ import { setFaults } from './fault-state';
 import { isPowerFault, SitePower, type SitePowerSnapshot } from './power';
 import { applyVariant, type Fault, type FaultVariant, readVariant } from './variant';
 import { VARIANT_FILES } from './variant-files';
+import { ANTENNA_MOVING_W, WATTS } from './watts';
 
 /** The faults of the level editor's test run, for the whole life of its page: they win over what the mission names */
 let ofTestRun_: FaultVariant | undefined;
@@ -76,6 +78,22 @@ function withFaults(site: StationSite, variant: FaultVariant): StationSite {
   };
 }
 
+/** Run time that stands still while the mission waits, as it does during the brief: batteries and the generator wait with it. */
+function missionClock(): Clock & { step(): void } {
+  let elapsedMs = 0;
+  let lastMs = SimClock.runMs();
+
+  return {
+    step: () => {
+      const now = SimClock.runMs();
+      if (!SimClock.isPaused('scenario')) elapsedMs += Math.max(0, now - lastMs);
+      lastMs = now;
+    },
+    runMs: () => elapsedMs,
+    nowMs: () => SimClock.nowMs(),
+  };
+}
+
 export function playVariant(id: string | undefined): void {
   const variant = ofTestRun_ ?? (id === undefined ? undefined : variantOf(id));
   if (!variant) return setFaults(undefined);
@@ -93,6 +111,7 @@ export function playVariant(id: string | undefined): void {
   let layout: SiteLayout | undefined;
   let power: SitePower | undefined;
   let saved: SitePowerSnapshot | undefined;
+  const clock = missionClock();
   const follow = (): void => {
     if (layout) apply(effectsIn(layout, faults, power?.dark ?? new Set()));
   };
@@ -101,7 +120,8 @@ export function playVariant(id: string | undefined): void {
     site: withFaults(normal, variant),
     ...effects,
     step: (running) => {
-      if (power?.step()) follow();
+      clock.step();
+      if (power?.step({ acu: running.antennas.some(({ state }) => state.isSlewing) ? ANTENNA_MOVING_W : (WATTS.acu ?? 0) })) follow();
       if (layout) report(running, layout);
     },
     power: () => power?.reading(),
@@ -115,7 +135,7 @@ export function playVariant(id: string | undefined): void {
   // The layout is part of the page, so this is there before the first step of the simulation
   void normal.layout().then((read) => {
     layout = read;
-    if (faults.some((fault) => isPowerFault(read, fault))) power = new SitePower(read, faults, { runMs: () => SimClock.runMs(), nowMs: () => SimClock.nowMs() });
+    if (faults.some((fault) => isPowerFault(read, fault))) power = new SitePower(read, faults, clock, WATTS);
     if (saved) power?.restore(saved);
     follow();
   });

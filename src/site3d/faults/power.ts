@@ -16,11 +16,8 @@ const GENERATOR_START_MS = 10_000;
 const UPS = /^ups(?:-230)?$/u;
 const isSwitch = (part: PartKey, model: string | undefined): boolean => model === 'ats' || part === 'room:Transfer switch';
 
-/**
- * Draw of each unit by its catalog model, W. No KLGS product states one yet, so in the game every unit draws nothing and
- * a UPS battery has no end.
- */
-export type WattsByModel = Readonly<Record<string, number>>;
+/** Draw of each unit by its catalog model, W, or by its own name where it has no model. Null where nobody states one. */
+export type WattsByModel = Readonly<Record<string, number | null>>;
 
 export interface SitePowerSnapshot {
   readonly feed: PowerFeedSnapshot;
@@ -50,6 +47,12 @@ const pointOf = (cable: CableLink): string => (cable.from.startsWith('@') && par
 export const isPowerFault = (layout: SiteLayout, fault: Fault): boolean =>
   fault.kind === 'no-power' || fault.kind === 'dead-outlet' || layout.cables.some((c) => c.id === fault.cable && isPowerCable(c));
 
+function modelOf(layout: SiteLayout, part: PartKey): string | undefined {
+  const found = findPart(layout, part);
+
+  return found && ('unit' in found ? found.unit.model : found.item.model);
+}
+
 function unitsOf(layout: SiteLayout, faulted: SiteLayout, watts: WattsByModel): PowerUnit[] {
   const cables = layout.cables.filter(isPowerCable);
   const now = new Map(faulted.cables.map((c) => [c.id, c]));
@@ -58,8 +61,7 @@ function unitsOf(layout: SiteLayout, faulted: SiteLayout, watts: WattsByModel): 
     const inputs = Object.fromEntries(cables.filter((c) => partOf(c.to) === id).map((c) => [portOf(c.to, c), now.has(c.id) ? pointOf(now.get(c.id) as CableLink) : null] as const));
     const feeds = [...cables, ...faulted.cables.filter(isPowerCable)].filter((c) => partOf(c.from) === id);
     const outlets = [...new Set(feeds.map((c) => portOf(c.from, c)))];
-    const found = findPart(layout, id);
-    const model = found && ('unit' in found ? found.unit.model : found.item.model);
+    const model = modelOf(layout, id);
     if (isSwitch(id, model)) return { id, kind: 'ats', inputs, outlets, preferred: Object.keys(inputs)[0] };
     if (model !== undefined && UPS.test(model)) return { id, kind: 'ups', inputs, outlets, battery: APC_SMT2200RM2U_BATTERY };
     if (outlets.length > 0) return { id, kind: 'strip', inputs, outlets };
@@ -67,6 +69,12 @@ function unitsOf(layout: SiteLayout, faulted: SiteLayout, watts: WattsByModel): 
     return { id, kind: 'load', inputs, watts: watts[model ?? id] ?? 0 };
   });
 }
+
+/** The units on a power cable whose draw nobody states. They are in no load, so a UPS that feeds them shows too little. An outlet of the building is no unit. */
+export const unknownDraw = (layout: SiteLayout, watts: WattsByModel): PartKey[] =>
+  unitsOf(layout, layout, watts)
+    .filter(({ id, kind }) => kind === 'load' && !id.includes(':') && (watts[modelOf(layout, id) ?? id] ?? null) === null)
+    .map(({ id }) => id);
 
 export class SitePower {
   /** Units without power now */
@@ -80,6 +88,7 @@ export class SitePower {
   private readonly generatorSwitch_: string | undefined;
   private clockOffsetMs_ = 0;
   private utilityLostMs_: number | null = null;
+  private drawNow_: Readonly<Record<PartKey, number>> = {};
 
   /** @param layout The station as it normally is */
   constructor(
@@ -105,8 +114,12 @@ export class SitePower {
     this.step();
   }
 
-  /** Once per step of the simulation. Says whether another set of units has power now. */
-  step(): boolean {
+  /**
+   * Once per step of the simulation. Says whether another set of units has power now.
+   * @param drawNow Units that do not draw what the table says, W. A station without such a unit skips it.
+   */
+  step(drawNow = this.drawNow_): boolean {
+    this.drawNow_ = Object.fromEntries(Object.entries(drawNow).filter(([id]) => this.units_.some((unit) => unit.id === id)));
     const events = this.feed_.update(this.input_());
     if (this.generatorSwitch_ !== undefined) this.utilityLostMs_ = this.feed_.isLive(this.generatorSwitch_) ? null : (this.utilityLostMs_ ?? this.runMs_());
     if (events.length === 0 && this.dark_.size > 0) return false;
@@ -139,10 +152,10 @@ export class SitePower {
   }
 
   private input_(): PowerFeedInput {
-    if (this.generatorSwitch_ === undefined) return { live: this.live_ };
+    if (this.generatorSwitch_ === undefined) return { live: this.live_, watts: this.drawNow_ };
     const isRunning = this.utilityLostMs_ !== null && this.runMs_() - this.utilityLostMs_ >= GENERATOR_START_MS;
 
-    return { live: { ...this.live_, [GENERATOR]: isRunning } };
+    return { live: { ...this.live_, [GENERATOR]: isRunning }, watts: this.drawNow_ };
   }
 
   private runMs_(): number {

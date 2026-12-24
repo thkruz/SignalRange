@@ -88,7 +88,7 @@ describe('what the simulation gets', () => {
     ['agc', true],
     ['acu', true],
     ['ref-switch', true],
-    ['rack-buc.A', false],
+    ['rack-buc.A', true],
     // The simulation has no second front end and no second receive modem case
     ['hpa.B', false],
     ['rx-modem.B', false],
@@ -259,6 +259,12 @@ describe('a station in a mission', () => {
     expect(Object.keys(input?.plant ?? {})).not.toContain('isAgcSupplyPowered');
   });
 
+  it('hears the same with a receiver cable on another output of the AGC, because every output has the one front end behind it', async () => {
+    // The four outputs are all in use, so the second receiver loses its cable first
+    const station = await stationWith({ kind: 'missing-cable', cable: 'link-50' }, { kind: 'wrong-port', cable: 'link-48', end: 'from', port: 'agc:Module 2 output' });
+    expect(loopBack(station)).toEqual([true, false, true, true]);
+  });
+
   it('puts one transmit modem on its own oscillator without its 10 MHz cable', async () => {
     const [whole, faulted] = await both(cable('ref-switch:10 MHz out 1', 'tx-modem.1:External reference in (J3)'), (station) => ({
       alarms: station.transmitters[0].getStatusAlarms().map(({ message }) => message),
@@ -316,7 +322,7 @@ describe('a station in a mission', () => {
     expect(whole).toMatchObject({ sending: [true, true, true, true], receiving: true, gpsdo: true });
     expect(oneOutlet).toEqual({ ...whole, sending: [true, true, false, true] });
     const strip = powered(await stationWith({ kind: 'no-power', part: 'pdu.A' }));
-    expect(strip).toEqual({ ...whole, sending: [false, true, false, true], receiving: false, gpsdo: false });
+    expect(strip).toEqual({ ...whole, sending: [false, true, false, true], receiving: false, gpsdo: false, hpa: false });
   });
 
   it('runs on batteries until the generator takes over, and shows it on the power units', async () => {
@@ -328,6 +334,66 @@ describe('a station in a mission', () => {
     expect(isWithoutPower('VT-01', 'hpa.A')).toBe(false);
     expect(states(station)['ups.A']).toMatchObject({ isOnBattery: false });
     expect(station.transmitters[0].state.modems.map((m) => m.isPowered)).toEqual([true, true, true, true]);
+  });
+
+  it('has the amplifier on again with its output when the generator runs', async () => {
+    const station = await stationWith();
+    const { hpa, buc } = station.rfFrontEnds[0].device;
+    hpa.setPower(true);
+    if (!hpa.state.isHpaEnabled) hpa.toggleOutput();
+    step(30);
+    const before = { ...hpa.state };
+    expect(before).toMatchObject({ isPowered: true, isHpaEnabled: true });
+    useTestVariant({ version: 1, name: 'x', station: 'VT-01', faults: [cable('@utility', 'room:Transfer switch')] });
+    playVariant(undefined);
+    await settled();
+    step(60);
+    expect([hpa.state.isPowered, hpa.hasSupply, hpa.isSwitchedOn, buc.state.isPowered]).toEqual([false, false, true, true]);
+    step(60 * 11);
+    expect([hpa.state.isPowered, hpa.state.isHpaEnabled]).toEqual([true, false]);
+    // It warms up again first, and keeps the request for its output
+    step(60 * 20);
+    expect(hpa.state).toMatchObject({ isPowered: true, isHpaEnabled: true, isHpaSwitchEnabled: before.isHpaSwitchEnabled });
+  });
+
+  it('warms the clock up again when its power is back, and has the up-converter on as its switch says', async () => {
+    const station = await stationWith({ kind: 'no-power', part: 'pdu.A' });
+    const { gpsdo, buc } = station.rfFrontEnds[0].device;
+    expect([gpsdo.state.isPowered, gpsdo.isSwitchedOn, buc.state.isPowered, buc.isSwitchedOn]).toEqual([false, true, false, true]);
+    setFaults(undefined);
+    step(2);
+    expect([gpsdo.state.isPowered, buc.state.isPowered]).toEqual([true, true]);
+    expect(gpsdo.outputs.isWarmedUp).toBe(false);
+  });
+
+  it('runs the batteries and the generator only from the moment that mission time starts', async () => {
+    SimClock.pause('scenario');
+    try {
+      const station = await stationWith(cable('@utility', 'room:Transfer switch'));
+      step(60 * 30);
+      expect(isWithoutPower('VT-01', 'hpa.A')).toBe(true);
+      expect(states(station)['ups.A']).toMatchObject({ isOnBattery: true, charge: 100 });
+      SimClock.resume('scenario');
+      step(60 * 9);
+      expect(isWithoutPower('VT-01', 'hpa.A')).toBe(true);
+      step(60 * 2);
+      expect(isWithoutPower('VT-01', 'hpa.A')).toBe(false);
+    } finally {
+      SimClock.resume('scenario');
+    }
+  });
+
+  it('empties a UPS that lost its cable, sooner while the antenna moves', async () => {
+    const minutes = async (isSlewing: boolean): Promise<number> => {
+      const station = await stationWith(cable('room:Overhead outlets', 'ups.A:Input cord'));
+      Object.defineProperty(station.antennas[0].state, 'isSlewing', { get: () => isSlewing, set: () => undefined });
+      step(2);
+
+      return (states(station)['ups.A'] as { minutes: number }).minutes;
+    };
+    const [still, moving] = [await minutes(false), await minutes(true)];
+    expect(still).toBeGreaterThan(10);
+    expect(moving).toBeLessThan(still / 2);
   });
 
   it('keeps the outage of a checkpoint', async () => {

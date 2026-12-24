@@ -260,12 +260,16 @@ export class StationRoom {
       this.flatWalk_ = new Walk();
     }
     // Disposed, or the graphics were lost, while loading
-    if (this.isDisposed_ || attempt !== this.attempt_ || this.seat !== 'opening') return false;
+    const isOver = (): boolean => this.isDisposed_ || attempt !== this.attempt_ || this.seat !== 'opening';
+    if (isOver()) return false;
     this.el.classList.toggle('is-flat', !this.rooms_);
     this.walk_?.go(isArriving ? HOME : SEAT, true);
-    this.lastDrawMs_ = performance.now();
     this.listCables_();
     this.syncReadouts_();
+    this.fit_();
+    if (isFirst) await this.scene_?.getReady();
+    if (isOver()) return false;
+    this.lastDrawMs_ = performance.now();
     this.draw_(0);
     this.move_('ready');
     if (!isArriving) this.walk_?.go(HOME, this.isStill_);
@@ -597,14 +601,18 @@ export class StationRoom {
     this.draw_(dt);
   };
 
-  private draw_(dt: number): void {
-    if (!this.scene_) return;
-    this.logPlace_();
+  private fit_(): void {
     const { width, height } = this.quality_.fit(this.canvas_.clientWidth, this.canvas_.clientHeight);
     if (width !== this.size_.width || height !== this.size_.height) {
       this.size_ = { width, height };
-      this.scene_.resize(width, height);
+      this.scene_?.resize(width, height);
     }
+  }
+
+  private draw_(dt: number): void {
+    if (!this.scene_) return;
+    this.logPlace_();
+    this.fit_();
     const { azimuth, elevation, polarization } = this.read_();
     this.scene_.setPose(azimuth, elevation, polarization);
     this.scene_.draw(dt);

@@ -1,3 +1,4 @@
+import { sharedTextures } from '@app/graphics/shared-textures';
 import {
   ACESFilmicToneMapping,
   Euler,
@@ -29,7 +30,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type CctvConditions, cctvConditions } from '../cctv-conditions';
 import type { CctvCamera, CctvSite } from '../cctv-sites';
 import type { IndoorScene } from '../indoor/indoor-scene';
-import { Pace } from '../indoor/prepare';
+import { deviceIsFree, Pace, prepare } from '../indoor/prepare';
 import { roomLight } from '../indoor/room-light';
 import { roomsSiteOf, roomsToYard } from '../indoor/room-plan';
 import type { UnitState } from '../indoor/unit-behavior';
@@ -214,6 +215,16 @@ export class CctvScene {
     return this.indoor_;
   }
 
+  /** Before the first picture of a visit, when the readings are set and the page can still wait */
+  async getReady(): Promise<void> {
+    if (!this.indoor_ || !this.windowPicture_) return;
+    await prepare(this.renderer_, this.scene_, this.windowCamera_, this.scene_, this.windowPicture_, this.pace_);
+    await this.indoor_.getReady(this.pace_);
+    await deviceIsFree(this.renderer_);
+    if (this.size_.x > 2) this.drawWindow_(this.indoor_, 0);
+    await deviceIsFree(this.renderer_);
+  }
+
   /** Back to the camera on the pole. The rooms stay loaded for the next visit. */
   leave(): void {
     if (!this.isInside_) return;
@@ -330,6 +341,7 @@ export class CctvScene {
       rig.addToDish(this.cables_.object);
       this.hidden_.push(this.cables_.object);
     });
+    await yard.sky.getReady(this.pace_);
     // Shaders depend on the sky's reflections and on the target they draw to. Prepared without either, every one of them
     // would be built a second time in the first frame, which holds up the whole game for seconds.
     this.setConditions(cctvConditions(site, Date.UTC(2026, 5, 21, 12), [], 0), 0);
@@ -464,8 +476,13 @@ export class CctvScene {
   }
 
   private drawInside_(rooms: IndoorScene, dt: number): void {
+    if (this.drawWindow_(rooms, dt)) rooms.draw(dt);
+  }
+
+  /** The light in the rooms and what their window shows. False while there is nothing to show them by. */
+  private drawWindow_(rooms: IndoorScene, dt: number): boolean {
     const c = this.conditions_;
-    if (!this.yard_ || !this.toYard_ || !this.windowPicture_ || !c) return;
+    if (!this.yard_ || !this.toYard_ || !this.windowPicture_ || !c) return false;
     const { sky, annex } = this.yard_;
     const { air, source, atmosphere } = sky;
     const open = 1 - this.passing_.shade(this.toYard_.elements[12], this.toYard_.elements[14]);
@@ -488,7 +505,8 @@ export class CctvScene {
       this.renderer_.setRenderTarget(null);
       rooms.pane.set(picture.texture, this.renderer_.toneMappingExposure, width, height, seen);
     }
-    rooms.draw(dt);
+
+    return true;
   }
 
   /** The camera opens up when a cloud covers the sun, always a moment late */
@@ -511,6 +529,7 @@ export class CctvScene {
     if (this.isDisposed_) return;
     this.isDisposed_ = true;
     this.pace_.isStopped = true;
+    const shared = sharedTextures(this.renderer_, this.indoor_ ? [this.scene_, this.indoor_.scene] : [this.scene_]);
     this.indoor_?.dispose();
     this.windowPicture_?.dispose();
     this.scene_.traverse((o) => {
@@ -526,6 +545,7 @@ export class CctvScene {
     this.passing_.dispose();
     for (const pass of this.composer_.passes) pass.dispose();
     this.composer_.dispose();
+    for (const table of shared) table.dispose();
     this.renderer_.dispose();
     if (!isContextKept) this.renderer_.forceContextLoss();
   }

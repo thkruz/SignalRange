@@ -40,22 +40,35 @@ function along(points: readonly Vec3[]): number[] {
   return at.map((s) => s / (sum || 1));
 }
 
-/** Takes the line with its ends: each half follows its own end, and the middle goes between the two. Nothing goes under `floor`. */
+/** A thing at an end of a cable, taken with it from `from` to `to` */
+export function follow<T extends Tip>(thing: T, from: Tip, to: Tip): T {
+  const turn = turnTo(from.out, to.out);
+  const [x, y, z] = turn([thing.at[0] - from.at[0], thing.at[1] - from.at[1], thing.at[2] - from.at[2]]);
+
+  return { ...thing, at: [x + to.at[0], y + to.at[1], z + to.at[2]], out: turn(thing.out) };
+}
+
+/** Straight piece of a line behind each plug, meters */
+const TAIL_M = 0.05;
+/** Points of a bent line */
+const BENT_POINTS = 48;
+
+/**
+ * Takes the line with its ends: each half follows its own end, and the middle goes between the two. The straight pieces
+ * behind the plugs stay straight. Nothing goes under `floor`.
+ */
 export function bend(points: readonly Vec3[], from: readonly Tip[], to: readonly Tip[], floor: number): Vec3[] {
-  const turns = from.map((f, i) => turnTo(f.out, to[i].out));
-  const moved = (p: Vec3, i: number): Vec3 => {
-    const { at } = from[i];
-    const [x, y, z] = turns[i]([p[0] - at[0], p[1] - at[1], p[2] - at[2]]);
+  const moved = (at: Vec3, i: number): Vec3 => follow({ at, out: from[i].out }, from[i], to[i]).at;
+  const line = spread(points, BENT_POINTS);
+  const length = line.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1], p[2] - line[i - 1][2]) : 0), 0);
+  const tail = Math.min(0.3, TAIL_M / (length || 1));
 
-    return [x + to[i].at[0], y + to[i].at[1], z + to[i].at[2]];
-  };
-
-  return along(points).map((t, i) => {
-    const w = t * t * (3 - 2 * t);
-    const [[x, y, z]] = between([moved(points[i], 0)], [moved(points[i], 1)], w);
+  return line.map((p, i) => {
+    const t = Math.min(1, Math.max(0, (i / (BENT_POINTS - 1) - tail) / (1 - 2 * tail)));
+    const [[x, y, z]] = between([moved(p, 0)], [moved(p, 1)], t * t * (3 - 2 * t));
 
     // Points that were lower before, such as in a plug, may stay so
-    return [x, Math.max(y, Math.min(floor, points[i][1])), z];
+    return [x, Math.max(y, Math.min(floor, p[1])), z];
   });
 }
 

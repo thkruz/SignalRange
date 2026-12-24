@@ -8,7 +8,7 @@ import type { AntennaPlace, HamDeviceKind, PortDef } from '@app/ham/ham-types';
 import type { PortRef } from '@app/ham/station/station-physical';
 import { plugFor } from '@app/site3d/cables/connectors';
 import { type PlacedInput, placedInput } from '@app/site3d/cables/placed-input';
-import { bend } from '@app/site3d/cables/quick-form';
+import { bend, follow } from '@app/site3d/cables/quick-form';
 import { type CableEnd, type CablePlan, CableRouter, type CableRun } from '@app/site3d/cables/route-cables';
 import type { Body } from '@app/site3d/cables/space';
 import { add, type Pose, turned, turnOf, unit } from '@app/site3d/layout/pose';
@@ -510,5 +510,5 @@ function bent(old: PlacedCable, plugs: readonly PlacedPlug[], floor: number): { 
   const [run] = old.runs;
   if (old.runs.length !== 1 || run.ends.length !== 2) return undefined;
 
-  return { runs: [{ points: bend(run.points, old.plugs, plugs, floor + old.radius), ends: cableEnds(plugs) }], radius: old.radius };
+  return { runs: [{ points: bend(run.points, old.plugs, plugs, floor + old.radius), ends: run.ends.map((e, i) => follow(e, old.plugs[i], plugs[i])) }], radius: old.radius };
 }

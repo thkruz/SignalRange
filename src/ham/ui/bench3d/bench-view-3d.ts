@@ -12,9 +12,11 @@ import { h, tid } from '@app/ham/ui/ui-kit';
 import { cableClient, type Laid } from '@app/site3d/cables/cable-client';
 import type { PlacedInput } from '@app/site3d/cables/placed-input';
 import { between, spread } from '@app/site3d/cables/quick-form';
+import type { CableEnd } from '@app/site3d/cables/route-cables';
 import type { Pose } from '@app/site3d/interaction/camera';
 import type { CloseLook, PartAction, PickablePart } from '@app/site3d/interaction/place';
 import { PlaceView } from '@app/site3d/interaction/place-view';
+import { unit } from '@app/site3d/layout/pose';
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
 import type { SeatLink } from '../bench/bench-layout';
 import { type BenchAction, type BenchEvent, BenchModel, type BenchTarget, type Point, portKey, SDR_PROGRAM } from '../bench/bench-model';
@@ -78,7 +80,15 @@ function swapOf(from: PlacedCable, to: PlacedCable): (t: number) => PlacedCable 
   const count = Math.max(a[0].points.length, b[0].points.length);
   const [p, q] = [spread(a[0].points, count), spread(b[0].points, count)];
 
-  return (t) => ({ ...to, runs: [{ ...b[0], points: between(p, q, t) }] });
+  const ends = (t: number): CableEnd[] =>
+    b[0].ends.map((e, i) => {
+      const old = a[0].ends[i] ?? e;
+      const [at, out] = between([old.at, old.out], [e.at, e.out], t);
+
+      return { ...e, at, out: Math.hypot(...out) > 0.01 ? unit(out) : e.out };
+    });
+
+  return (t) => ({ ...to, runs: [{ points: between(p, q, t), ends: ends(t) }] });
 }
 
 /** Where a pointer at 0..1 of the picture meets a level plane; null when it does not */

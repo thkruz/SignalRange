@@ -143,8 +143,14 @@ describe('the quick form', () => {
     const to = [from[0], { at: [0.5, 1.2, 0.4], out: [0, 0, -1] }] as const;
     const now = bend(line, from, to, 0.9);
     expect(now[0]).toEqual([0, 1, 0]);
-    for (const [i, v] of now[10].entries()) expect(v).toBeCloseTo(to[1].at[i], 9);
-    expect(bend(line, from, from, 0).flat()).toEqual(line.flat().map((v) => expect.closeTo(v, 9)));
+    for (const [i, v] of (now.at(-1) ?? []).entries()) expect(v).toBeCloseTo(to[1].at[i], 9);
+    // The straight piece behind a plug goes with that plug alone
+    expect(now[2]).toEqual(spread(line, now.length)[2]);
+    expect(bend(line, from, from, 0).flat()).toEqual(
+      spread(line, now.length)
+        .flat()
+        .map((v) => expect.closeTo(v, 9))
+    );
     expect(Math.min(...bend(line, from, [from[0], { at: [1, 1, 0], out: [0, 1, 0] }], 0.95).map((p) => p[1]))).toBeGreaterThanOrEqual(0.95);
   });
 

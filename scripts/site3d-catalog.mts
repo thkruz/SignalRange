@@ -6,14 +6,17 @@
  * second rule finds the few whose kind is a word for something else, such as the electrical panel or a network card.
  * Two tags with one label cannot be told apart by a cable, so the first is the port, as in the art scripts.
  */
-import { readdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { solidsOf } from './site3d-solids.mts';
-import type { PartsCatalog, PartType, Vec3 } from '../src/site3d/layout/site-layout';
+import type { PartsCatalog, PartType, SiteLayout, Vec3 } from '../src/site3d/layout/site-layout';
+import { validate } from '../src/site3d/layout/validate';
 import { CATALOG_FILE, artConnections, artLayout, boxOf, MODELS, readJson } from './site3d-art.mts';
-import { KINDS, portFacts, SOUNDS_LIKE_ONE, unusedOverrides } from './site3d-ports.mts';
+import { KINDS, markUsed, portFacts, SOUNDS_LIKE_ONE, unusedOverrides } from './site3d-ports.mts';
 
 const OUT = CATALOG_FILE;
+const SOURCE = 'The models are build outputs, not in git: build them in the art folder (bash build.sh, see its README) or copy them from a checkout that has built them.';
 
 interface ModelFile {
   title: string;
@@ -36,11 +39,36 @@ for (const [end, cable] of links.flatMap(([from, to, kind]) => [[from, kind], [t
   used.set(ref, (used.get(ref) ?? new Set()).add(cable));
 }
 const racked = new Set([...layout.units, ...(layout.rack2?.units ?? []), ...layout.neighbors.flatMap((n) => n.units)].map(([id]) => id));
+const needed = (path: string): string => {
+  const file = join(MODELS, path);
+  if (!existsSync(file)) throw new Error(`Missing ${file}. ${SOURCE}`);
+
+  return file;
+};
 const files = (folder: string, ext: string): string[] =>
-  readdirSync(join(MODELS, folder))
+  readdirSync(needed(folder))
     .filter((f) => f.endsWith(ext))
     .map((f) => basename(f, ext))
     .sort();
+
+const before = existsSync(OUT) ? readJson<PartsCatalog>(OUT) : {};
+const models = files('models', '.json');
+const propModels = files('props', '.glb');
+// A model that is not there would drop out of the catalog without a word
+const lost = Object.keys(before).filter((m) => !models.includes(m) && !propModels.includes(m));
+if (lost.length) {
+  throw new Error(`Missing from ${MODELS}: ${lost.map((m) => `models/${m}.json and .glb, or props/${m}.glb`).join('; ')}. ${SOURCE} A model that was retired is taken out of ${OUT} by hand.`);
+}
+
+/** Builds that are behind the game's packed models: their entry stays as it is until the model is built again */
+const keep = readJson<Record<string, { builds: string[]; why: string }>>('scripts/site3d-catalog-keep.json');
+const kept: string[] = [];
+const buildOf = (model: string): string =>
+  createHash('sha256')
+    .update(readFileSync(needed(`models/${model}.json`)))
+    .update(readFileSync(needed(`models/${model}.glb`)))
+    .digest('hex')
+    .slice(0, 16);
 
 /** Cables run past, through or over these, so their shape counts and not only their size */
 const SHAPED = new Set([
@@ -49,7 +77,14 @@ const SHAPED = new Set([
 ]);
 const catalog: Record<string, PartType> = {};
 const repeated: string[] = [];
-for (const model of files('models', '.json')) {
+for (const model of models) {
+  if (keep[model]?.builds.includes(buildOf(model))) {
+    if (!before[model]) throw new Error(`${model} is kept in site3d-catalog-keep.json, and ${OUT} has no entry to keep`);
+    catalog[model] = before[model];
+    kept.push(model);
+    for (const { label } of before[model].ports) markUsed(`${model}:${label}`);
+    continue;
+  }
   const { title, size, tags } = readJson<ModelFile>(join(MODELS, `models/${model}.json`));
   const ports = new Map<string, PartType['ports'][number]>();
   // The 230 V variants (-230) stand where their model stands, and their cables are its cables
@@ -65,13 +100,20 @@ for (const model of files('models', '.json')) {
     if (ports.has(label)) repeated.push(ref);
     else ports.set(label, { label, at: each(pos, meters), out: each(dir, (n) => n + 0), ...portFacts(ref, label, kind, note ?? '', cables ?? new Set()) });
   }
-  catalog[model] = { model, title, size: each(size, meters), ...(racked.has(base) ? { rackUnits: layout.heights[base] ?? 1 } : {}), ...(SHAPED.has(base) ? { solids: solidsOf(join(MODELS, `models/${model}.glb`)) } : {}), ports: [...ports.values()] };
+  catalog[model] = { model, title, size: each(size, meters), ...(racked.has(base) ? { rackUnits: layout.heights[base] ?? 1 } : {}), ...(SHAPED.has(base) ? { solids: solidsOf(needed(`models/${model}.glb`)) } : {}), ports: [...ports.values()] };
 }
-for (const model of files('props', '.glb')) {
+for (const model of propModels) {
   if (catalog[model]) throw new Error(`${model} is both a model and a prop`);
   const { min, max } = boxOf(join(MODELS, `props/${model}.glb`));
   const words = model.replace(/-([ab])$/u, '').replaceAll('-', ' ');
   catalog[model] = { model, title: words[0].toUpperCase() + words.slice(1), size: each([max.x - min.x, max.y - min.y, max.z - min.z], (m) => Number(m.toFixed(5))), ports: [] };
+}
+
+// A connector that a station's cable ends at must not go away or change its name
+for (const station of ['vt-01', 'gw-01']) {
+  const layout = readJson<SiteLayout>(`src/site3d/layout/${station}.json`);
+  const gone = validate(layout, catalog).filter((p) => p.code === 'missing-port' && !p.subject.startsWith('@') && !validate(layout, before).some((b) => b.code === p.code && b.subject === p.subject));
+  if (gone.length) throw new Error(`${station} has cables at connectors that the models no longer have: ${gone.map((p) => p.subject).join(', ')}. ${SOURCE}`);
 }
 
 const left = unusedOverrides();
@@ -84,5 +126,6 @@ writeFileSync(OUT, `{\n${Object.entries(made).map(([id, part]) => `  ${JSON.stri
 
 const all = Object.values(made);
 console.log(`${OUT}: ${all.length} models, ${all.filter((p) => p.rackUnits).length} for racks, ${all.reduce((n, p) => n + p.ports.length, 0)} ports`);
+if (kept.length) console.log(`Kept as they were, the art build is behind the game (site3d-catalog-keep.json): ${kept.join(', ')}`);
 console.log(`Second tag of the same label, left out: ${repeated.join(', ')}`);
 for (const { model, size, rackUnits } of all) if (rackUnits && Math.abs(size[1] - rackUnits * 0.04445) > 0.002) console.log(`${model}: ${size[1]} m is not ${rackUnits} rack units`);

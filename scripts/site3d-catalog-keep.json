@@ -1,0 +1,10 @@
+{
+  "dummy-load": {"builds":["4c448843a44534d7"],"why":"The local build is the older small load (105 x 108 x 350 mm). The game packs the 3 kW load (152 x 150 x 509 mm)."},
+  "ref-switch": {"builds":["9b0e8cde8f435577"],"why":"The jacks of the local build stand elsewhere than those of the packed game model."},
+  "tx-modem": {"builds":["d497fbe5e5213643"],"why":"The geometry of the local build differs from the packed game model, and so does one label."},
+  "room": {"builds":["f6a3e68e1b46ce11"],"why":"The desk network sockets are 12 mm off in the tags of the local build."},
+  "rack": {"builds":["ec151ef4da20eead","c14c5ec04691465e"],"why":"The solid boxes of the local build differ by 5 mm from the ones the Vermont cables were laid with."},
+  "rack-wide": {"builds":["c2f766f812bb2b9d"],"why":"As rack."},
+  "rack-bond-bar": {"builds":["3dcdffcedbd5cede"],"why":"The lug and stud connectors were written into the catalog by hand; builds before the tags in chain_parts.py do not have them."},
+  "term-n": {"builds":["3e9d8aa2e31621ca"],"why":"The catalog has the plug at the mating face; builds before the fix in chain_parts.py have it at the far end."}
+}

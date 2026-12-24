@@ -12,6 +12,9 @@ const SPOTS = {
   'Redundancy controller': 'redundancy',
   Amplifiers: 'amplifiers',
   'Antenna control unit': 'acu',
+  // Galway
+  'GPS reference': 'gpsdo',
+  'Transmit modem 1': 'tx-modem',
 } as const;
 
 export const stationRoom = (page: Page): Locator => page.locator('.station-room');

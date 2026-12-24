@@ -12,7 +12,8 @@ import {
   setRxModemFrequency,
   setSwitch,
 } from '../utils/nats-eu-helpers';
-import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { readUnit, sitDown, standUp } from '../utils/room-helpers';
+import { answerDecision, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /**
  * nats-eu Scenario 20 "False Time" - full completion (Gray Zone 4/8).
@@ -28,13 +29,13 @@ import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '
  *   MERIDIAN-SAR-2  AOS 05:44:00Z  max el 27.0 deg at 05:48:44Z  LOS 05:53:29Z
  *   spoofer         05:08:00Z .. 05:36:00Z (GW-01 only)
  *
- * Objective flow (17):
+ * Objective flow (18):
  *  1. review-mission-brief  2. dashboard-sweep      3. timing-baseline
  *  4. rx-chain-ready        5. preposition-for-aos  6. spot-the-walk
- *  7. cross-check-sh02      8. call-the-lie         9. go-to-holdover
- * 10. acquire-sar1         11. decode-on-holdover  12. report-the-attack
- * 13. probe-the-sky        14. all-clear           15. acquire-sar2
- * 16. decode-sar2          17. close-and-debrief
+ *  7. cross-check-sh02      8. look-at-the-unit     9. call-the-lie
+ * 10. go-to-holdover       11. acquire-sar1        12. decode-on-holdover
+ * 13. report-the-attack    14. probe-the-sky       15. all-clear
+ * 16. acquire-sar2         17. decode-sar2         18. close-and-debrief
  */
 test.describe('nats-eu Scenario 20 Full Completion', () => {
   test.describe.configure({ mode: 'serial' });
@@ -136,6 +137,19 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
     await answerSystemQuiz(page, '+0.0 us - same sky, no walk');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Cross-Check Shetland');
+  });
+
+  test('[look-at-the-unit] reads GPSDO A at Rack 1: locked, no alarm', async () => {
+    // SH-02 is still selected on the console; the rooms are GW-01's all the same
+    await standUp(page);
+    const readout = await readUnit(page, 'GPS reference', { until: () => waitForQuizToAppear(page) });
+    await expect(readout).toContainText('Locked lamp lit');
+    await expect(readout).toContainText('alarm lamp off');
+    await expect(readout).toContainText('Holdover lamp off');
+    await answerSystemQuiz(page, 'Locked and stable, no alarm');
+    await sitDown(page);
+    await dismissDialogIfPresent(page);
+    await waitForObjectiveComplete(missionControl, 'Look at the Unit');
   });
 
   test('[call-the-lie] reads the offset and the constellation on GW-01 and calls the spoof', async () => {

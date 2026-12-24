@@ -1,11 +1,12 @@
 /**
  * @file River scene
  * @description Draws what the spacecraft camera sees over Alder Narrows, a made-up
- * river reach. The camera view comes from the simulated spacecraft, so a picture
+ * river reach on real ground (ground-map.ts). The camera view comes from the simulated spacecraft, so a picture
  * taken while it still turns shows whatever ground, or sky, is really in front of
  * the lens. Pure pixels, no canvas: tests can look at them too.
  */
 
+import { type GroundMap, groundAt } from './ground-map';
 import type { PayloadCameraView } from './payload-session-api';
 
 type Vec3 = readonly [number, number, number];
@@ -20,6 +21,8 @@ export interface RiverSceneOptions {
   narrows: GroundPoint;
   /** Water held back above the narrows: 0 for a normal spring, 1 for the flood before its crest. */
   flood: number;
+  /** Finest first. */
+  maps: readonly GroundMap[];
 }
 
 const EARTH_KM = 6378.137;
@@ -111,71 +114,24 @@ const course = (x: number): number => 26 * (Math.sin(x / 47 + 0.6) - Math.sin(0.
 /** Half the width of the normal river, km. */
 const halfWidthAt = (x: number): number => 0.4 + 1.3 * smooth(2, 16, Math.abs(x)) + 0.35 * Math.sin(x / 9) * smooth(8, 30, Math.abs(x));
 
-/** Smaller rivers that join it: where, from which bank, how steeply. */
-const BRANCHES = [
-  { joinX: -96, side: 1, lean: -0.55, bend: 13 },
-  { joinX: -41, side: -1, lean: -0.8, bend: 9 },
-  { joinX: 33, side: 1, lean: 0.7, bend: 11 },
-  { joinX: 104, side: -1, lean: 0.45, bend: 15 },
-].map((branch) => ({ ...branch, joinY: course(branch.joinX) }));
-
 type Rgb = [number, number, number];
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-const FOREST: Rgb = [38, 58, 38];
-const FOREST_LIGHT: Rgb = [74, 88, 52];
-const BOG: Rgb = [112, 100, 66];
-const LAKE: Rgb = [17, 32, 46];
 const RIVER: Rgb = [58, 66, 62];
 const FLOOD: Rgb = [134, 116, 88];
 const CLOUD: Rgb = [232, 236, 240];
 const HAZE: Rgb = [138, 168, 200];
 
-/** What changes slowly over the ground and in the sky. One set does for a block of 2 by 2 pixels. */
-interface Terrain {
-  height: number;
-  slope: number;
-  wet: number;
-  lake: number;
-  cloud: number;
-  shadow: number;
+/** The map is a dark, haze-free average. A camera in space takes a brighter and paler picture. */
+function asSeenFromSpace([red, green, blue]: Rgb): Rgb {
+  const gray = 0.3 * red + 0.59 * green + 0.11 * blue;
+  const tone = (value: number): number => 255 * (0.03 + 1.25 * ((0.82 * value + 0.18 * gray) / 255) ** 0.78);
+  return [tone(red), tone(green), tone(blue)];
 }
 
-const lakeAt = (x: number, y: number, height: number): number => fractal(x / 15 + 9, y / 11 - 33, 4) + 0.1 * (0.5 - height);
-
-function terrainAt(x: number, y: number): Terrain {
-  const height = fractal(x / 34 + 40, y / 34 + 40, 4);
-  return {
-    height,
-    slope: noise(x / 5 + 0.1, y / 5 - 0.1) - noise(x / 5, y / 5),
-    wet: fractal(x / 9 - 80, y / 9 + 20, 3),
-    lake: lakeAt(x, y, height),
-    cloud: cloudAt(x, y),
-    shadow: 1 - 0.45 * cloudAt(x + 3, y - 4),
-  };
-}
-
-/** Color of the ground at x km east and y km north of the narrows. */
-function groundColor(x: number, y: number, flood: number, { height, slope, wet, lake }: Terrain): Rgb {
-  let color = mix(FOREST, FOREST_LIGHT, clamp01((height - 0.35) * 2.2));
-  color = mix(color, BOG, 0.75 * smooth(0.56, 0.68, wet) * smooth(0.62, 0.4, height));
-  const grain = 0.86 + 0.28 * noise(x * 2.1, y * 2.1) + 0.35 * slope;
-  color = [color[0] * grain, color[1] * grain, color[2] * grain];
-
-  // Only a shore needs its own value for each pixel
-  const isShore = lake > 0.63 && lake < 0.71;
-  color = mix(color, LAKE, smooth(0.665, 0.675, isShore ? lakeAt(x, y, height) : lake));
-
-  for (const { joinX, joinY, side, lean, bend } of BRANCHES) {
-    const away = side * (y - joinY);
-    // The bends move it 4.2 km at most, and it is under 1 km wide
-    if (away > -1 && Math.abs(x - joinX - lean * away) < 6) {
-      const middle = joinX + lean * away + 3 * Math.sin(away / bend) + 1.2 * Math.sin(away / 3.7);
-      const half = 0.42 * smooth(150, 0, away) + 0.12;
-      color = mix(color, RIVER, smooth(half + 0.2, half - 0.1, Math.abs(x - middle)));
-    }
-  }
-
+/** Paints the river at x km east and y km north of the narrows over the ground. */
+function withRiver(ground: Rgb, x: number, y: number, flood: number): Rgb {
+  let color = ground;
   const middle = course(x);
   const slant = (course(x + 0.2) - course(x - 0.2)) / 0.4;
   const across = Math.abs(y - middle) / Math.sqrt(1 + slant * slant);
@@ -197,7 +153,7 @@ function cloudAt(x: number, y: number): number {
 }
 
 /** RGBA pixels, row by row from the top left. */
-export function drawRiverScene(view: PayloadCameraView, { narrows, flood }: RiverSceneOptions): Uint8ClampedArray<ArrayBuffer> {
+export function drawRiverScene(view: PayloadCameraView, { narrows, flood, maps }: RiverSceneOptions): Uint8ClampedArray<ArrayBuffer> {
   const { widthPx, heightPx } = view;
   const pixels = new Uint8ClampedArray(widthPx * heightPx * 4);
   const origin = groundPosition(narrows);
@@ -214,10 +170,13 @@ export function drawRiverScene(view: PayloadCameraView, { narrows, flood }: Rive
   const c = dot(eye, eye) - EARTH_KM * EARTH_KM;
   const eyeRadius = Math.hypot(...eye);
 
-  let blocks: (Terrain | undefined)[] = [];
+  // Clouds are soft, so one value does for a block of 2 by 2 pixels
+  const clouds = new Float32Array(Math.ceil(widthPx / 2)).fill(Number.NaN);
+  const shadows = new Float32Array(clouds.length);
+  const eccentricity2 = FLATTENING * (2 - FLATTENING);
   for (let row = 0, at = 0; row < heightPx; row++) {
     if (row % 2 === 0) {
-      blocks = [];
+      clouds.fill(Number.NaN);
     }
     const v = (heightPx / 2 - row - 0.5) * pixel;
     for (let column = 0; column < widthPx; column++, at += 4) {
@@ -237,17 +196,21 @@ export function drawRiverScene(view: PayloadCameraView, { narrows, flood }: Rive
         color = [2 + 120 * glow, 3 + 160 * glow, 6 + 210 * glow];
       } else {
         const t = (-b - Math.sqrt(under)) / a;
-        const px = view.positionKm[0] + dx * t - origin[0];
-        const py = view.positionKm[1] + dy * t - origin[1];
-        const pz = view.positionKm[2] + dz * t - origin[2];
-        const x = px * east[0] + py * east[1];
-        const y = px * north[0] + py * north[1] + pz * north[2];
+        const gx = view.positionKm[0] + dx * t;
+        const gy = view.positionKm[1] + dy * t;
+        const gz = view.positionKm[2] + dz * t;
+        const x = (gx - origin[0]) * east[0] + (gy - origin[1]) * east[1];
+        const y = (gx - origin[0]) * north[0] + (gy - origin[1]) * north[1] + (gz - origin[2]) * north[2];
         const distance = t * Math.sqrt(a);
-        blocks[column >> 1] ??= terrainAt(x, y);
-        const terrain = blocks[column >> 1] as Terrain;
-        const { cloud, shadow } = terrain;
-        const ground = groundColor(x, y, flood, terrain);
-        color = mix([ground[0] * shadow, ground[1] * shadow, ground[2] * shadow], CLOUD, 0.93 * cloud);
+        const block = column >> 1;
+        if (Number.isNaN(clouds[block])) {
+          clouds[block] = cloudAt(x, y);
+          shadows[block] = 1 - 0.45 * cloudAt(x + 3, y - 4);
+        }
+        const shadow = shadows[block];
+        const latDeg = Math.atan2(gz, Math.hypot(gx, gy) * (1 - eccentricity2)) / RAD;
+        const ground = withRiver(asSeenFromSpace(groundAt(maps, latDeg, Math.atan2(gy, gx) / RAD)), x, y, flood);
+        color = mix([ground[0] * shadow, ground[1] * shadow, ground[2] * shadow], CLOUD, 0.93 * clouds[block]);
         color = mix(color, HAZE, 0.09 + 0.8 * smooth(650, 2600, distance));
       }
       pixels[at] = color[0];

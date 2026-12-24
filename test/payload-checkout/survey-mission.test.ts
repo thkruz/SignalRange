@@ -17,7 +17,7 @@ import { nadirView } from './nadir-view';
  */
 const scene = new Uint8Array(readFileSync('lib/klsat/assets/test-pattern.jpg'));
 const river = new Uint8Array([...scene, 1, 2, 3]);
-const tools = { load: loadPayloadSession, scene, camera: () => river, brightest: async () => 240 };
+const tools = { load: loadPayloadSession, scene, loadGround: async () => [], camera: () => river, brightest: async () => 240 };
 const START_MS = Date.UTC(2027, 4, 28, 18, 0, 45);
 const OVERHEAD_MS = Date.UTC(2027, 4, 28, 18, 9, 0);
 const reason = (judgement?: SurveyJudgement) => (judgement && 'reason' in judgement ? judgement.reason : 'ok');

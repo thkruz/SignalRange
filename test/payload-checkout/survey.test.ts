@@ -5,6 +5,7 @@ import {
   judgeExposure,
   judgeSlot,
   pointingRefusal,
+  type SurveyChances,
   type SurveyEvidence,
   type SurveyJudgement,
   surveyProgress,
@@ -73,6 +74,8 @@ describe('judgeExposure and judgeSlot', () => {
   it('take the picture that met every rule', () => {
     expect(reason(judgeExposure(evidence(), capture))).toBe('ok');
     expect(reason(judgeSlot(evidence(), 1))).toBe('ok');
+    // Its answer may come late
+    expect(reason(judgeExposure(evidence(), { imageId: 1, completedAtMs: shotAt + 60 * S }))).toBe('ok');
   });
 
   it('say what was wrong at the time of the exposure', () => {
@@ -99,21 +102,27 @@ describe('surveyProgress', () => {
 
 describe('isSurveyLost', () => {
   const none = evidence({ captures: [], pictures: [], exposures: [] });
-  const at = (nowMs: number, isNadirSet = true) => ({ nowMs, isNadirSet });
+  const lost = (over: Partial<SurveyChances>, from = none) => isSurveyLost(from, { nowMs: T + 150 * S, isTurning: true, isShotSpent: false, isLastPassOver: false, ...over });
 
   it('is true once no window can give a picture', () => {
-    expect(isSurveyLost(none, at(T + 150 * S), false)).toBe(false);
-    expect(isSurveyLost(none, at(T + 260 * S), false)).toBe(true);
-    expect(isSurveyLost(evidence(), at(T + 260 * S), true)).toBe(false);
+    expect(lost({})).toBe(false);
+    expect(lost({ nowMs: T + 260 * S })).toBe(true);
+    expect(lost({ nowMs: T + 260 * S, isShotSpent: true }, evidence())).toBe(false);
   });
 
   it('is true when the only exposure of the last pass is gone, not that of the first', () => {
-    expect(isSurveyLost(none, at(T + 150 * S), true)).toBe(true);
-    expect(isSurveyLost(none, at(250 * S), true)).toBe(false);
+    expect(lost({ isShotSpent: true })).toBe(true);
+    expect(lost({ nowMs: 250 * S, isShotSpent: true })).toBe(false);
   });
 
   it('is true when the first pass ended without the turn', () => {
-    expect(isSurveyLost(none, at(230 * S, false), false)).toBe(false);
-    expect(isSurveyLost(none, at(T, false), false)).toBe(true);
+    expect(lost({ nowMs: 230 * S, isTurning: false })).toBe(false);
+    expect(lost({ nowMs: T, isTurning: false })).toBe(true);
+  });
+
+  it('is true when the last pass ended with the good picture still on the spacecraft', () => {
+    expect(lost({ isLastPassOver: true }, evidence({ pictures: [] }))).toBe(true);
+    expect(lost({ isLastPassOver: true }, evidence())).toBe(false);
+    expect(lost({}, evidence({ pictures: [] }))).toBe(false);
   });
 });

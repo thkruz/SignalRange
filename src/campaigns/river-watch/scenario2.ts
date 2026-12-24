@@ -42,7 +42,7 @@ const step = (name: Parameters<typeof surveyStep>[0], description: string): Cond
 const lost: { failWhen: Condition; failMessage: string } = {
   failWhen: { type: 'custom', description: 'No window left', params: { evaluator: surveyLost }, mustMaintain: false },
   failMessage:
-    'The last window before the crest is gone, and the river desk has no picture it can use. REED-1 needs about six minutes to turn from the Sun to the ground, so it must start in the first pass. In the second pass, open the cover and check two readings before the window, then use the one exposure inside it.',
+    'No window is left that can give the river desk its picture from before the crest. REED-1 needs about six minutes to turn from the Sun to the ground, so it must start in the first pass. In the second pass, open the cover and check two readings before the window, then use the one exposure inside it.',
 };
 
 export const riverWatchScenario2Data: ScenarioData = {
@@ -80,7 +80,7 @@ export const riverWatchScenario2Data: ScenarioData = {
       id: 'open-the-request',
       nice: ['T0431'],
       title: 'Open the River Desk Request',
-      description: 'Select Vermont Ground Station and open the Payload tab. The request shows the two windows.',
+      description: 'Select Vermont Ground Station and open the Payload tab. The request shows when REED-1 crosses the reach.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: [],
       conditions: [{ type: 'tab-active', description: 'Payload Tab Open', params: { tab: 'payload' }, mustMaintain: false }],
@@ -115,7 +115,7 @@ export const riverWatchScenario2Data: ScenarioData = {
       id: 'clear-the-camera',
       nice: ['T0431'],
       title: 'Clear the Camera',
-      description: 'Skip ahead to the next pass. Get the cover OPEN and two readings in a row inside the limit, then clear the camera to shoot.',
+      description: 'In a pass with a window, get the cover OPEN and two readings in a row inside the limit. Then clear the camera to shoot. Between passes you can skip ahead.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['judge-first-window'],
       conditions: step('cleared', 'Camera cleared on cover and angle'),
@@ -127,7 +127,7 @@ export const riverWatchScenario2Data: ScenarioData = {
       id: 'photograph-the-reach',
       nice: ['T0431'],
       title: 'Photograph Alder Narrows',
-      description: 'Capture one picture while the second window is open.',
+      description: 'Capture one picture while a window is open.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['clear-the-camera'],
       conditions: step('shotTaken', 'Exposure inside the window'),
@@ -145,6 +145,8 @@ export const riverWatchScenario2Data: ScenarioData = {
       conditions: step('retrieved', 'Picture verified on the ground'),
       conditionLogic: 'AND',
       points: 15,
+      failWhen: lost.failWhen,
+      failMessage: 'The last pass of the shift is over, and the picture is still on the spacecraft. List the images and download the new one before REED-1 sets.',
     },
     {
       id: 'file-before-crest',
@@ -185,11 +187,11 @@ export const riverWatchScenario2Data: ScenarioData = {
       'judge-first-window': clip(
         `
         <p>That window was gone before the camera got there. It happens, and it's why the desk asked for two.</p>
-        <p>REED-1 keeps turning after it sets. Skip ahead to the next pass, and have the cover open before the window.</p>
+        <p>REED-1 finishes the turn on its own. Skip ahead to the next pass, and have the cover open before the window.</p>
       `,
         Emotion.NEUTRAL
       ),
-      'clear-the-camera': clip('<p>Cover open, two good readings. You have your clearance. Wait for the green band, then take it.</p>', Emotion.CONFIDENT),
+      'clear-the-camera': clip('<p>Cover open, two good readings. A clearance rests on exactly that. One exposure, inside the green band.</p>', Emotion.CONFIDENT),
       'photograph-the-reach': clip('<p>Right over it. Now list the images and get it down before the pass ends.</p>', Emotion.HAPPY),
       'download-the-reach': clip('<p>Look at that. You can see the brown water backing up above the Narrows. Send it to the desk.</p>', Emotion.EXCITED),
       'file-before-crest': clip(

@@ -125,7 +125,12 @@ test.describe('Still Turning full completion', () => {
     await goTo('18:04:42');
     await expect(page.locator('#pl-window')).toContainText('WINDOW OPEN');
     await command('capture').click();
-    await expect(page.locator('#pl-history tr').filter({ hasText: 'Capture' }).first()).toContainText('image 1', { timeout: 20_000 });
+    await expect(
+      page
+        .locator('#pl-history tr')
+        .filter({ hasText: /Capture/u })
+        .first()
+    ).toContainText('image 1', { timeout: 20_000 });
     await expect(command('capture')).toBeDisabled();
     await next('Photograph Alder Narrows');
     await command('list').click();
@@ -143,6 +148,8 @@ test.describe('Still Turning full completion', () => {
   });
 
   test('a shot in the first window misses the river, and the second pass is still open', async () => {
+    // Two open tabs share their state: the finished mission would complete this one
+    await page.close();
     const resumed = await context.newPage();
     await resumed.addInitScript(
       (start) => {

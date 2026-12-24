@@ -17,6 +17,7 @@ import { ScenarioManager } from '@app/scenario-manager';
 import { SimClock } from '@app/simulation/sim-clock';
 import type { FrameEntry, Judgement } from './black-frame';
 import { CheckoutDesk, type DeskState, setCheckoutDesk } from './checkout-desk';
+import { type GroundMap, loadGroundMaps } from './ground-map';
 import {
   loadPayloadSession,
   type OpenPayloadSession,
@@ -90,7 +91,8 @@ export interface CheckoutTools {
   /** What the camera sees. Undefined: the spacecraft's own test target. */
   scene?: Uint8Array;
   brightest(jpeg: Uint8Array): Promise<number>;
-  /** Draws the survey pictures. */
+  /** The ground under a survey, and what draws its pictures. */
+  loadGround?: typeof loadGroundMaps;
   camera?: typeof riverPicture;
 }
 
@@ -158,7 +160,7 @@ export class PayloadCheckoutManager {
       return;
     }
     try {
-      const openSession = await this.tools_.load();
+      const [openSession, maps] = await Promise.all([this.tools_.load(), this.survey_ ? (this.tools_.loadGround ?? loadGroundMaps)() : []]);
       if (this.isDestroyed_) {
         return;
       }
@@ -178,7 +180,7 @@ export class PayloadCheckoutManager {
           maskDeg: this.config_.maskDeg,
         },
         scene: this.tools_.scene,
-        camera: this.camera_(),
+        camera: this.camera_(maps),
         isAwake: this.survey_ !== null,
         seed: this.config_.seed,
         saved: this.saved_?.session,
@@ -205,13 +207,13 @@ export class PayloadCheckoutManager {
   }
 
   /** Takes the survey pictures, and notes whether the reach was in front of the lens. Undefined: the test target. */
-  private camera_(): ((view: PayloadCameraView) => Uint8Array) | undefined {
+  private camera_(maps: readonly GroundMap[]): ((view: PayloadCameraView) => Uint8Array) | undefined {
     const plan = this.config_.survey;
     return (
       plan &&
       ((view) => {
         this.survey_?.expose({ atMs: view.utcMs, hasReach: isInPicture(view, plan.at) });
-        return (this.tools_.camera ?? riverPicture)(view, { narrows: plan.at, flood: plan.flood });
+        return (this.tools_.camera ?? riverPicture)(view, { narrows: plan.at, flood: plan.flood, maps });
       })
     );
   }

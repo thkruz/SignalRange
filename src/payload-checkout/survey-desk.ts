@@ -41,6 +41,8 @@ export interface SurveyDeskState {
   /** Each different wrong call, once. */
   wrongCalls: string[];
   isNadirSet: boolean;
+  /** Its answer can arrive in the last second of a pass, with no telemetry after it. */
+  isTurnAnswered: boolean;
   nowMs: number;
 }
 
@@ -49,13 +51,14 @@ export class SurveyDesk {
   private isInContact_ = false;
   private isShotSpent_ = false;
   private isAnswerPending_ = false;
+  private isLastPassOver_ = false;
 
   constructor(
     readonly windows: readonly SurveyWindow[],
     private readonly checkout_: CheckoutDesk,
     saved?: SurveyDeskState
   ) {
-    this.state_ = saved ?? { angles: [], exposures: [], record: { clearedWindow: null, beforeCrestId: null }, wrongCalls: [], isNadirSet: false, nowMs: 0 };
+    this.state_ = saved ?? { angles: [], exposures: [], record: { clearedWindow: null, beforeCrestId: null }, wrongCalls: [], isNadirSet: false, isTurnAnswered: false, nowMs: 0 };
   }
 
   get state(): SurveyDeskState {
@@ -71,9 +74,15 @@ export class SurveyDesk {
     return surveyProgress(this.evidence_, this.state_.record, this.state_.nowMs, this.state_.isNadirSet);
   }
 
-  /** No good shot, and no window left for one. */
+  /** No way left to get a good picture to the ground. */
   get isLost(): boolean {
-    return isSurveyLost(this.evidence_, this.state_, this.isShotSpent_ && !this.isAnswerPending_);
+    const { nowMs, isNadirSet, isTurnAnswered } = this.state_;
+    return isSurveyLost(this.evidence_, {
+      nowMs,
+      isTurning: isNadirSet || isTurnAnswered,
+      isShotSpent: this.isShotSpent_ && !this.isAnswerPending_,
+      isLastPassOver: this.isLastPassOver_,
+    });
   }
 
   /** True once this pass has had its exposure. */
@@ -81,8 +90,11 @@ export class SurveyDesk {
     return this.isShotSpent_;
   }
 
+  /** Shots that cannot be used, up to the first good one. More pictures after it do no harm. */
   get wastedShots(): number {
-    return this.checkout_.state.captures.filter((capture) => this.refusalOf(capture) !== null).length;
+    const { captures } = this.checkout_.state;
+    const good = captures.findIndex((capture) => this.refusalOf(capture) === null);
+    return good < 0 ? captures.length : good;
   }
 
   /** Why an exposure cannot be used. Null when it can. */
@@ -102,11 +114,13 @@ export class SurveyDesk {
     const shots = view.commands.filter((c) => c.name === 'CAPTURE' && ['sent', 'accepted', 'completed'].includes(c.stage) && view.utcMs - c.issuedAtMs < PASS_MS);
     this.isShotSpent_ = shots.length > 0;
     this.isAnswerPending_ = shots.some((c) => c.stage !== 'completed');
+    this.isLastPassOver_ = !view.isInContact && view.nextPass === null;
     const isNew = pointing !== null && pointing.atMs > (this.state_.angles.at(-1)?.atMs ?? 0);
     this.state_ = {
       ...this.state_,
       nowMs: view.utcMs,
       isNadirSet: pointing ? pointing.target === 'NADIR' : this.state_.isNadirSet,
+      isTurnAnswered: this.state_.isTurnAnswered || view.commands.some((c) => c.name === 'SET_POINTING' && c.stage === 'completed'),
       angles: isNew ? [...this.state_.angles, { atMs: pointing.atMs, angleDeg: pointing.angleDeg }] : this.state_.angles,
     };
   }

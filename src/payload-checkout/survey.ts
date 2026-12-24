@@ -111,8 +111,9 @@ export function judgeClearance(evidence: SurveyEvidence, nowMs: number, isInCont
   return pointing ? refuse(pointing) : OK;
 }
 
+/** A pass has one exposure, so a late answer still belongs to it. */
 function exposureOf(evidence: SurveyEvidence, capture: CompletedCapture): Exposure | undefined {
-  return evidence.exposures.filter((e) => e.atMs <= capture.completedAtMs && capture.completedAtMs - e.atMs <= ANSWER_MS).at(-1);
+  return evidence.exposures.filter((e) => e.atMs <= capture.completedAtMs && capture.completedAtMs - e.atMs <= PASS_MS).at(-1);
 }
 
 /** What the readings say about a finished exposure, before its picture is on the ground. */
@@ -168,18 +169,28 @@ export function surveyProgress(evidence: SurveyEvidence, record: SurveyRecord, n
   };
 }
 
+export interface SurveyChances {
+  nowMs: number;
+  /** The spacecraft took the command to turn to the ground, by telemetry or by its answer. */
+  isTurning: boolean;
+  isShotSpent: boolean;
+  isLastPassOver: boolean;
+}
+
 /**
- * True when no window is left in which a good shot can still be taken. The turn to
+ * True when the picture can no longer reach the ground: a good shot is stuck on the
+ * spacecraft, or no window is left in which one can still be taken. The turn to
  * the ground takes longer than a pass has before its window, so a first pass that
  * ended without the ground as target loses the second one too.
  */
-export function isSurveyLost(evidence: SurveyEvidence, { nowMs, isNadirSet }: { nowMs: number; isNadirSet: boolean }, isShotSpent: boolean): boolean {
-  if (evidence.captures.some((capture) => judgeExposure(evidence, capture).ok)) {
-    return false;
+export function isSurveyLost(evidence: SurveyEvidence, { nowMs, isTurning, isShotSpent, isLastPassOver }: SurveyChances): boolean {
+  const good = evidence.captures.filter((capture) => judgeExposure(evidence, capture).ok);
+  if (good.length > 0) {
+    return isLastPassOver && !good.some((capture) => evidence.pictures.some((p) => p.imageId === capture.imageId));
   }
   const [first] = evidence.windows;
   const last = evidence.windows[evidence.windows.length - 1];
-  if (!isNadirSet && nowMs > first.closesAtMs + PASS_MS) {
+  if (!isTurning && nowMs > first.closesAtMs + PASS_MS) {
     return true;
   }
   return nowMs > last.closesAtMs + 2 * ANSWER_MS || (isShotSpent && last.opensAtMs - nowMs <= PASS_MS);

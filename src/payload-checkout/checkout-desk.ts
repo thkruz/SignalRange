@@ -53,21 +53,21 @@ export class CheckoutDesk {
 
   /** Notes the cover and each finished capture. Readings count only while telemetry arrives. */
   note(view: PayloadView): void {
+    // The console lists the newest command first. Before the reading, which may be the first after a capture
+    for (const command of [...view.commands].reverse()) {
+      const imageId = command.name === 'CAPTURE' && command.stage === 'completed' && /^image (\d+)/u.exec(command.answer ?? '')?.[1];
+      if (imageId && !this.state_.captures.some((c) => c.imageId === Number(imageId))) {
+        const capture: CompletedCapture = { imageId: Number(imageId), completedAtMs: command.updatedAtMs };
+        this.change_({ captures: [...this.state_.captures, capture] });
+      }
+    }
+
     if (view.isInContact && !view.isStale && view.cover !== null) {
       const reading: CoverReading = { atMs: view.utcMs, cover: view.cover };
       const last = this.state_.coverReadings.at(-1);
       const isFirstAfterCapture = this.state_.captures.some((c) => last !== undefined && c.completedAtMs >= last.atMs && c.completedAtMs < reading.atMs);
       if (!last || last.cover !== reading.cover || reading.atMs - last.atMs >= READING_INTERVAL_MS || isFirstAfterCapture) {
         this.change_({ coverReadings: [...this.state_.coverReadings, reading] });
-      }
-    }
-
-    // The console lists the newest command first
-    for (const command of [...view.commands].reverse()) {
-      const imageId = command.name === 'CAPTURE' && command.stage === 'completed' && /^image (\d+)/u.exec(command.answer ?? '')?.[1];
-      if (imageId && !this.state_.captures.some((c) => c.imageId === Number(imageId))) {
-        const capture: CompletedCapture = { imageId: Number(imageId), completedAtMs: command.updatedAtMs };
-        this.change_({ captures: [...this.state_.captures, capture] });
       }
     }
   }

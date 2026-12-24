@@ -1,8 +1,20 @@
+import { type GroundMap, groundAt } from '@app/payload-checkout/ground-map';
 import type { PayloadCameraView } from '@app/payload-checkout/payload-session-api';
 import { drawRiverScene, groundPosition, inPicture, isInPicture } from '@app/payload-checkout/river-scene';
 import { describe, expect, it } from 'vitest';
 
 const narrows = { latDeg: 51.1, lonDeg: -76.6 };
+/** Two degrees around the narrows: red ground west of them, blue ground east. */
+const maps: GroundMap[] = [
+  {
+    west: narrows.lonDeg - 1,
+    north: narrows.latDeg + 1,
+    pxPerDeg: 10,
+    width: 20,
+    height: 20,
+    pixels: Uint8ClampedArray.from({ length: 1600 }, (_, i) => [i % 80 < 40 ? 90 : 0, 0, i % 80 < 40 ? 0 : 90, 255][i % 4]),
+  },
+];
 
 /** 500 km above the narrows, looking down with north up, then turned eastward. */
 function view(turnDeg = 0): PayloadCameraView {
@@ -54,16 +66,28 @@ describe('river scene', () => {
   });
 
   it('draws the same picture again', () => {
-    const options = { narrows, flood: 1 };
+    const options = { narrows, flood: 1, maps };
     expect(drawRiverScene(view(), options)).toEqual(drawRiverScene(view(), options));
   });
 
   it('shows the water held back in a flood', () => {
-    expect(muddy(drawRiverScene(view(), { narrows, flood: 1 }))).toBeGreaterThan(1.5 * muddy(drawRiverScene(view(), { narrows, flood: 0 })));
+    expect(muddy(drawRiverScene(view(), { narrows, flood: 1, maps }))).toBeGreaterThan(1.5 * muddy(drawRiverScene(view(), { narrows, flood: 0, maps })));
+  });
+
+  it('shows the ground of the map where it belongs', () => {
+    expect(groundAt(maps, 51.1, -77)).toEqual([90, 0, 0]);
+    expect(groundAt(maps, 51.1, -76.2)).toEqual([0, 0, 90]);
+    // Off the map it is forest
+    expect(groundAt(maps, 20, 20)[1]).toBeGreaterThan(groundAt(maps, 20, 20)[0]);
+    const pixels = drawRiverScene(view(), { narrows, flood: 0, maps });
+    const [westRed, , westBlue] = colorAt(pixels, 110, 60);
+    const [eastRed, , eastBlue] = colorAt(pixels, 210, 60);
+    expect(westRed).toBeGreaterThan(westBlue + 20);
+    expect(eastBlue).toBeGreaterThan(eastRed + 20);
   });
 
   it('shows black sky past the edge of the Earth', () => {
-    const [r, g, b] = colorAt(drawRiverScene(view(110), { narrows, flood: 1 }), 300, 90);
+    const [r, g, b] = colorAt(drawRiverScene(view(110), { narrows, flood: 1, maps }), 300, 90);
     expect(Math.max(r, g, b)).toBeLessThan(12);
   });
 });

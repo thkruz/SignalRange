@@ -37,17 +37,18 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * on the acceptance crew's 1400 MHz carrier instead of the 1405 MHz command IF.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
- *   - T1567: Conduct satellite command and control operations
  *   - K1032: Knowledge of satellite-based communication systems
  *   - K0773: Knowledge of telemetry, tracking and commanding principles
  *
  * Supporting Codes:
  *   - S0421: Skill in operating network equipment
  *   - K0645: Knowledge of standard operating procedures
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - K0740: Knowledge of system performance indicators
- *   - T1580: Report service status to stakeholders
  */
 
 /** GW-01 before its first uplink: BUC muted, TX modem on the wrong IF. Deep clone, never spread. */
@@ -186,7 +187,7 @@ export const natsEuScenario3Data: ScenarioData = {
     },
     {
       id: 'tune-tx-modem',
-      nice: ['K0773', 'S0421'],
+      nice: ['K0773', 'S0421', 'T1567'],
       title: 'Tune the Transmit Modem to the Command IF',
       description:
         "The BUC's LO is 12600 MHz and low-side, meaning the LO sits below the RF, so RF = IF + LO. The SAR-1 telecommand receiver, which is the part that listens for commands, is on 14005 MHz. Work out the IF and set transmit modem 1 to it; the crew left it on 1400 MHz.",
@@ -226,7 +227,7 @@ export const natsEuScenario3Data: ScenarioData = {
     },
     {
       id: 'review-pass-schedule',
-      nice: ['K1032', 'T1567'],
+      nice: ['K1032'],
       title: 'Confirm the Command Window',
       description:
         'Read AOS and LOS off the Pass Schedule tab, then confirm when the command window is open. The window itself is on the TT&C (telemetry, tracking and command) console, shown as T+18:40 to T+25:00 in mission elapsed time.',
@@ -435,7 +436,7 @@ export const natsEuScenario3Data: ScenarioData = {
     // ============================================================
     {
       id: 'confirm-window-open',
-      nice: ['T1567', 'K1032'],
+      nice: ['K1032'],
       title: 'Wait for the Window',
       description:
         'The satellite is up and the chain is radiating. On the TT&C console, check that the window reads OPEN before you send anything, and be ready to explain what a NAK means.',
@@ -473,7 +474,7 @@ export const natsEuScenario3Data: ScenarioData = {
     },
     {
       id: 'send-the-command',
-      nice: ['T1567', 'K0773', 'K1032'],
+      nice: ['K0773', 'K1032'],
       title: 'Send the Playback Command',
       description:
         'In the TT&C console, send REC-PLAYBACK and wait for the acknowledgement. The window closes at 14:10:00; after that the spacecraft is over the horizon and the command is rejected.',
@@ -492,7 +493,7 @@ export const natsEuScenario3Data: ScenarioData = {
     },
     {
       id: 'confirm-execution',
-      nice: ['T1567', 'K1032'],
+      nice: ['K1032'],
       title: 'Confirm Execution',
       description:
         "The log shows an ACK, which is the spacecraft's acknowledgement. Read it carefully and work out what it does and doesn't tell you while you're still tracking the satellite.",
@@ -617,7 +618,7 @@ export const natsEuScenario3Data: ScenarioData = {
     },
     {
       id: 'log-the-window',
-      nice: ['T1580', 'K0645'],
+      nice: ['K0645'],
       title: 'Log the Window',
       description: 'Close the command log for the pass: what you sent, what came back, and how you left the chain.',
       groundStation: 'GW-01',

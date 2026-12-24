@@ -19,13 +19,16 @@ import { ses10Satellite, tidemark1Satellite } from './satellites';
  *   First scenario where the automation itself is the broken thing.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T1588: Diagnose faulty system and server hardware
+ *
  * Primary Codes:
  *   - S0424: Skill in executing command line tools (manual operation)
- *   - T1588: Diagnose faulty system and server hardware
  *   - S0671: Skill in implementing contingency and recovery plans
  *
  * Supporting Codes:
- *   - T0531: Troubleshoot hardware/software interoperability problems
  *   - S0421: Skill in operating network equipment
  *   - K1032: Knowledge of satellite-based communication systems
  *
@@ -185,7 +188,7 @@ export const scenario23Data: ScenarioData = {
     // ============================================================
     {
       id: 'confirm-fault-dashboard',
-      nice: ['T1588', 'T0531'],
+      nice: ['T1588'],
       title: 'Confirm the Automation Fault',
       description: 'On the Dashboard, confirm the RF chain is healthy. The ACU fault itself shows on the alarm ticker and in red on the Antenna card.',
       groundStation: 'VT-01',
@@ -258,7 +261,7 @@ export const scenario23Data: ScenarioData = {
     },
     {
       id: 'no-reboot-quiz',
-      nice: ['T1588', 'T0531'],
+      nice: ['T0237'],
       title: 'Why Not Reboot It',
       description: 'IT has asked you not to power-cycle the controller (ticket NOC-2026-2231). Confirm why going manual beats rebooting right now.',
       groundStation: 'VT-01',
@@ -590,7 +593,6 @@ export const scenario23Data: ScenarioData = {
     },
     {
       id: 'read-the-acu-panel',
-      // T1588: Diagnose faulty system and server hardware - reading the unit itself before IT touches it
       // S0671: Skill in troubleshooting - reporting what is observed without disturbing the fault
       nice: ['T1588', 'S0671'],
       title: 'Read the ACU Front Panel',
@@ -633,7 +635,7 @@ export const scenario23Data: ScenarioData = {
     },
     {
       id: 'it-coordination-quiz',
-      nice: ['T0531', 'S0671'],
+      nice: ['S0671'],
       title: 'Coordinate the Repair',
       description: "IT is ready to attempt the recovery. Choose how you'll coordinate with them.",
       groundStation: 'VT-01',

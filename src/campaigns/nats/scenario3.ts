@@ -21,8 +21,13 @@ import { ses10Satellite, tidemark1Satellite } from './satellites';
  * New UI Elements: Ground station switcher, multi-site monitoring, AGC observation
  *
  * NICE Framework Alignment:
- * Primary Codes:
+ * Tasks, each shown by a scored step:
  *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1144: Implement network backup and recovery procedures
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
+ * Primary Codes:
  *   - K0689: Knowledge of network infrastructure principles and practices
  *   - S0421: Skill in operating network equipment
  *
@@ -34,7 +39,6 @@ import { ses10Satellite, tidemark1Satellite } from './satellites';
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - K0792: Knowledge of network configurations
  *   - K1032: Knowledge of satellite-based communication systems and software
- *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
  *
  * Premise: Heavy snow is already falling on Vermont. The link margin is degrading
  * and will drop below operational threshold within 15 minutes. You need to bring
@@ -440,11 +444,9 @@ export const scenario3Data: ScenarioData = {
     },
     {
       id: 'verify-agc-status',
-      // T0153: Monitor network capacity and performance - observing AGC behavior
-      // during weather-induced signal degradation
       // K0740: Knowledge of system performance indicators - understanding AGC
       // as an indicator of signal level changes
-      nice: ['T0153', 'K0740'],
+      nice: ['K0740'],
       title: 'Understand AGC Function',
       description: "Work out what the AGC (Automatic Gain Control) does, and what it can't do, while the weather degrades the link.",
       groundStation: 'VT-01',
@@ -484,8 +486,7 @@ export const scenario3Data: ScenarioData = {
       id: 'estimate-time-remaining',
       // K0740: Knowledge of system performance indicators - understanding why
       // weather handovers are time-critical
-      // T0153: Monitor network capacity and performance - understanding urgency
-      nice: ['K0740', 'T0153'],
+      nice: ['K0740'],
       title: 'Understand Time Pressure',
       description: 'Work out why a weather handover has to start before the link fails.',
       groundStation: 'VT-01',
@@ -646,8 +647,6 @@ export const scenario3Data: ScenarioData = {
     },
     {
       id: 'verify-maine-gpsdo',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying GPSDO is locked before configuring dependent equipment
       // K0741: Knowledge of system availability measures - understanding GPSDO
       // as prerequisite for all RF equipment operation
       nice: ['T0431', 'K0741'],
@@ -877,12 +876,10 @@ export const scenario3Data: ScenarioData = {
     },
     {
       id: 'configure-maine-lnb',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // powering on and configuring LNB
       // S0421: Skill in operating network equipment - executing LNB configuration
       // K0792: Knowledge of network configurations - matching LNB settings to
       // primary site for consistent downconversion
-      nice: ['S0421', 'K0792'],
+      nice: ['S0421', 'K0792', 'T1567'],
       title: 'Power Up LNB',
       description:
         'Power on the LNB and set it to match Vermont: LO frequency 5,250 MHz and gain 65 dB (the gain Vermont runs at, which is where the LNB powers up). Then wait about 90 s for it to warm up; the LNB panel reads "Thermal: Warming m:ss" until it shows Stable.',
@@ -1033,8 +1030,6 @@ export const scenario3Data: ScenarioData = {
     },
     {
       id: 'verify-beacon-maine',
-      // T0153: Monitor network capacity and performance - confirming beacon
-      // reception as proof of antenna pointing and receive chain function
       // K1032: Knowledge of satellite-based communication systems and software -
       // understanding beacon as satellite health and pointing indicator
       nice: ['T0153', 'K1032'],
@@ -1070,9 +1065,7 @@ export const scenario3Data: ScenarioData = {
       id: 'verify-beacon-reason-quiz',
       // K1032: Knowledge of satellite-based communication systems and software -
       // understanding why beacon verification is important even with program-track
-      // T0153: Monitor network capacity and performance - using visual
-      // confirmation to validate equipment chain
-      nice: ['K1032', 'T0153'],
+      nice: ['K1032'],
       title: 'Understand Beacon Verification',
       description: 'Work out why we check the beacon even though program-track already points the antenna.',
       groundStation: 'ME-02',
@@ -1112,7 +1105,7 @@ export const scenario3Data: ScenarioData = {
       // K0792: Knowledge of network configurations - configuring modem parameters
       // to match primary site for seamless handover
       // S0421: Skill in operating network equipment - executing modem configuration
-      nice: ['K0792', 'S0421'],
+      nice: ['K0792', 'S0421', 'T1567'],
       title: 'Configure Receiver Modem',
       description: 'Set the receiver modem to match Vermont: frequency 1,532 MHz, bandwidth 36 MHz, QPSK modulation and FEC 3/4.',
       groundStation: 'ME-02',
@@ -1204,8 +1197,6 @@ export const scenario3Data: ScenarioData = {
     // ============================================================
     {
       id: 'verify-maine-lock',
-      // T0153: Monitor network capacity and performance - confirming carrier
-      // lock and C/N ratio before handover
       // K0740: Knowledge of system performance indicators - understanding
       // C/N threshold for reliable demodulation
       nice: ['T0153', 'K0740'],
@@ -1313,7 +1304,7 @@ export const scenario3Data: ScenarioData = {
       // K0792: Knowledge of network configurations - configuring transmitter
       // parameters to match primary site
       // S0421: Skill in operating network equipment - executing TX modem configuration
-      nice: ['K0792', 'S0421'],
+      nice: ['K0792', 'S0421', 'T1567'],
       title: 'Configure Transmitter Modem',
       description:
         "Power on the transmitter modem (it's parked from its last job) and set it to match Vermont: frequency 1,057 MHz, power -7 dBm, bandwidth 36 MHz, QPSK modulation and FEC 3/4. Then enable transmission. The BUC stays muted and the HPA stays off until the handover brings them up.",
@@ -1460,7 +1451,7 @@ export const scenario3Data: ScenarioData = {
       // K0741: Knowledge of system availability measures - ensuring service
       // continuity during site transition
       // K0770: Knowledge of system administration concepts (handover procedures)
-      nice: ['S0421', 'K0741', 'K0770'],
+      nice: ['S0421', 'K0741', 'K0770', 'T1144'],
       title: 'Execute Traffic Handover',
       description: 'Transfer active customer traffic from VT-01 to ME-02. The handover process will automatically coordinate the transmitter switching.',
       groundStation: 'ME-02',
@@ -1484,8 +1475,6 @@ export const scenario3Data: ScenarioData = {
     },
     {
       id: 'verify-handover-success-quiz',
-      // T0153: Monitor network capacity and performance - confirming successful
-      // handover by observing traffic flow
       nice: ['T0153'],
       title: 'Confirm Handover Success',
       description: "Check the indicators that show Maine is carrying the traffic and Vermont's uplink is off.",
@@ -1646,9 +1635,7 @@ export const scenario3Data: ScenarioData = {
     },
     {
       id: 'document-handover-event',
-      // T1606: Knowledge of documentation requirements - understanding event
-      // logging requirements for operational events
-      nice: ['T1606'],
+      nice: ['K0645'],
       title: 'Document Handover Event',
       description:
         'Type an entry in the Ops Log (in the station sidebar) covering when the snow began to hurt the link, when the handover finished, TIDEMARK-1, and VT-01 to ME-02. Then answer the documentation questions.',

@@ -50,6 +50,11 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * unmuted, heaters off).
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0721: Knowledge of environmental factors affecting communications
  *   - S0807: Skill in making operational decisions under uncertainty
@@ -57,9 +62,6 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *
  * Supporting Codes:
  *   - S0421: Skill in operating network equipment
- *   - T0431: Check system hardware availability, functionality, integrity
- *   - T0129: Coordinate and manage system operations schedules
- *   - T0153: Monitor network capacity and performance
  *   - K0740: Knowledge of system performance indicators
  *   - S0478: Skill in communicating with customers
  *   - K0689: Knowledge of network systems management
@@ -294,7 +296,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'reallocate-the-collect',
-      nice: ['K0721', 'K0689', 'T0129'],
+      nice: ['K0721', 'K0689'],
       title: 'Reallocate the Collect',
       description:
         "The priority-1 SAR-2 collect can't be worked from Galway in this rain. Assign the Shetland window to SH-02, assign the remaining windows, and keep the contact plan DECONFLICTED.",
@@ -347,7 +349,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'arm-galway-to-watch-the-fade',
-      nice: ['S0421', 'K0721', 'K0740'],
+      nice: ['K0721', 'K0740', 'T1567'],
       title: 'Arm Galway to Watch the Fade',
       description:
         'Galway will still fly its own SAR-2 pass, unattended, so you can measure what the rain does to it. Set modem 1 to 1370 MHz and turn on program-track with MERIDIAN-SAR-2 as the target before you leave for Shetland.',
@@ -378,7 +380,7 @@ export const natsEuScenario14Data: ScenarioData = {
     // ============================================================
     {
       id: 'shetland-weather-sweep',
-      nice: ['T0431', 'S0421', 'K0773'],
+      nice: ['T0431', 'K0773', 'T1567'],
       title: 'SH-02 Weather Sweep',
       description:
         'Select SH-02 and check that the reference is locked and the LNB is stable. Then retune modem 1 from 1414 MHz to the 1370 MHz SAR-2 carrier, and center the analyzer on 1370 MHz with a 2 MHz span. SAR-2 rises over Shetland at 11:10, from azimuth 23 degrees.',
@@ -605,7 +607,7 @@ export const natsEuScenario14Data: ScenarioData = {
     // ============================================================
     {
       id: 'log-the-collect',
-      nice: ['S0575', 'K0645', 'T1580'],
+      nice: ['S0575', 'K0645'],
       title: 'Log the Collect',
       description: 'Write the collect into the weather log with the decision behind it: which site flew it, why, and what Galway measured in the rain.',
       groundStation: 'GW-01',
@@ -641,7 +643,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'protect-the-feed',
-      nice: ['S0421', 'T0431', 'K0721'],
+      nice: ['S0421', 'K0721'],
       title: 'Protect the Feed',
       description:
         'The rain turns to sleet at 11:26. Turn the GW-01 feed heater on now, before the first flake, instead of waiting for the first fade. Every minute it stays off costs about a decibel later.',
@@ -682,7 +684,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'decide-the-ride-out',
-      nice: ['S0807', 'K0721', 'T0129'],
+      nice: ['S0807', 'K0721'],
       title: 'Decide the Ride-Out',
       description:
         "The priority-2 SAR-1 window at 11:45 can stay at Galway or go to Shetland too. Decide on the margin you've measured, then confirm the contact plan carries your decision.",
@@ -729,7 +731,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'retune-galway-for-sar1',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune Galway for SAR-1',
       description:
         'Set modem 1 back to the 1414 MHz SAR-1 carrier and center the analyzer on the 1389 MHz SAR-1 beacon. The tracker is wherever the SAR-2 pass left it, and program-track will slew it to the 11:45 rise at azimuth 142 degrees. Then use the time skip to jump to just before the rise.',

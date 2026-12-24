@@ -36,9 +36,14 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * carrier. The operator has fifteen minutes to make the station ready.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1611: Record test data
+ *
  * Primary Codes:
  *   - S0421: Skill in operating network equipment
- *   - T0153: Monitor network capacity and performance
  *   - K1032: Knowledge of satellite-based communication systems and software
  *
  * Supporting Codes:
@@ -46,8 +51,6 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T0431: Check system hardware availability, functionality, integrity
- *   - T1580: Report service status to stakeholders
  */
 
 /**
@@ -167,7 +170,7 @@ export const natsEuScenario1Data: ScenarioData = {
     // ============================================================
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Before you change anything, look over the GW-01 dashboard and confirm the active alarm state.',
       groundStation: 'GW-01',
@@ -268,7 +271,7 @@ export const natsEuScenario1Data: ScenarioData = {
     },
     {
       id: 'tune-receiver',
-      nice: ['S0421', 'K1032'],
+      nice: ['S0421', 'K1032', 'T1567'],
       title: 'Tune the Receiver for SAR-1',
       description: 'The acceptance crew left modem 1 on their 1400 MHz test carrier. Retune it for the imagery downlink: 1414 MHz, 36 MHz bandwidth, QPSK, rate 3/4.',
       groundStation: 'GW-01',
@@ -472,7 +475,7 @@ export const natsEuScenario1Data: ScenarioData = {
     },
     {
       id: 'read-the-culmination',
-      nice: ['K0740', 'K0773'],
+      nice: ['K0740', 'K0773', 'T0153'],
       title: 'Read the Pass at Culmination',
       description:
         'At about 14:06:45 the satellite reaches culmination, its highest point, at 28 degrees and 761 km. Confirm C/N of 9 dB or better at the top of the pass, and watch which way the beacon moves on the analyzer.',
@@ -515,7 +518,7 @@ export const natsEuScenario1Data: ScenarioData = {
     // ============================================================
     {
       id: 'retune-for-sar2',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune for SAR-2',
       description:
         "SAR-1 sets at 14:10, and retuning while it's still in view would drop its lock, so wait for LOS (loss of signal). MERIDIAN-SAR-2 rises at 14:18 from azimuth 130. Then retune modem 1 to its 1370 MHz imagery carrier and put the analyzer on its 1397 MHz beacon.",
@@ -571,7 +574,7 @@ export const natsEuScenario1Data: ScenarioData = {
     // ============================================================
     {
       id: 'acquire-sar2',
-      nice: ['S0421', 'K1032', 'T0153'],
+      nice: ['S0421', 'K1032'],
       title: 'Acquire MERIDIAN-SAR-2',
       description: 'Retarget the tracker to MERIDIAN-SAR-2 before 14:18, then confirm its 1397 MHz beacon on the RX Analysis tab once it clears the mask.',
       groundStation: 'GW-01',
@@ -630,7 +633,7 @@ export const natsEuScenario1Data: ScenarioData = {
     // ============================================================
     {
       id: 'log-first-light',
-      nice: ['T1580', 'K0645'],
+      nice: ['K0645', 'T1611'],
       title: 'Log First Light',
       description:
         'Once SAR-2 sets, both contacts are done. Write the acceptance result into the shift log the way Rotterdam wants it: a number the next shift can compare against.',

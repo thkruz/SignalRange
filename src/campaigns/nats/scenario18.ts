@@ -25,14 +25,17 @@ import { c1TransponderPhysics, ses10Satellite, tidemark1Satellite, VERMONT_LOOK_
  *   the satellite itself, not the ground segment, is the unknown.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0081: Diagnose network connectivity problems
+ *   - T0153: Monitor network capacity and performance
+ *   - T1606: Prepare impact reports
+ *
  * Primary Codes:
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T1314: Maintain network infrastructure
  *   - K0751: Knowledge of system threats
  *
  * Supporting Codes:
  *   - K0721: Knowledge of risk management principles and practices
- *   - T0153: Monitor network capacity and performance
  *   - S0593: Skill in handling incidents
  *
  * Premise (one story, nats-r3-s18-F1 / decision D9): this morning's
@@ -435,7 +438,7 @@ export const scenario18Data: ScenarioData = {
     },
     {
       id: 'read-program-track-decay',
-      nice: ['T0153', 'K1032'],
+      nice: ['T0153', 'K1032', 'T0081'],
       title: 'Read the Program-Track Decay',
       description: 'Open ACU Control and check what program-track is doing now that the ephemeris is stale.',
       groundStation: 'ME-02',
@@ -566,7 +569,7 @@ export const scenario18Data: ScenarioData = {
     },
     {
       id: 'verify-carrier-recovery',
-      nice: ['T0153', 'T1314'],
+      nice: ['T0153'],
       title: 'Carrier Recovery',
       // Ledger (nats-scenario18.json): ME-02's own TM-2 carrier reads about 7.8 dB
       // on the stale ephemeris; step-track wins back ~6 dB (beacon 28 -> 34)
@@ -640,7 +643,7 @@ export const scenario18Data: ScenarioData = {
     // ============================================================
     {
       id: 'sustained-hold',
-      nice: ['T0153', 'T1314'],
+      nice: ['T0153'],
       title: 'Watch the Link Through the Drift',
       description:
         "Stay on ACU Control and watch step-track keep the beacon for 30 s while the figure-8 wanders. This is the new normal until Halifax fixes the vehicle. The hold counts only while you're on ACU Control.",
@@ -683,7 +686,7 @@ export const scenario18Data: ScenarioData = {
     },
     {
       id: 'ground-observations-quiz',
-      nice: ['T1314', 'K1032'],
+      nice: ['K1032'],
       title: 'Feed the Vehicle Team',
       description: "Pick the ground data that actually helps Halifax's investigation.",
       groundStation: 'ME-02',
@@ -716,7 +719,7 @@ export const scenario18Data: ScenarioData = {
     },
     {
       id: 'impact-assessment-quiz',
-      nice: ['K0721', 'T1020'],
+      nice: ['K0721', 'T1606'],
       title: 'Customer Impact Posture',
       description: "Choose the customer impact statement for an anomaly that isn't affecting service right now.",
       groundStation: 'ME-02',
@@ -782,7 +785,7 @@ export const scenario18Data: ScenarioData = {
     },
     {
       id: 'log-shift-summary',
-      nice: ['K0645', 'T0153'],
+      nice: ['K0645'],
       title: 'Log the Anomaly Response',
       description: 'Record the shift for the next operator, because the anomaly outlives your shift.',
       groundStation: 'ME-02',

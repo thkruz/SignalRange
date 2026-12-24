@@ -21,9 +21,13 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satell
  * New UI Elements: None
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1144: Implement network backup and recovery procedures
+ *
  * Primary Codes:
  *   - K0718: Knowledge of network communications principles and practices
- *   - T0129: Integrate new systems into existing network architecture
  *   - S0593: Skill in handling incidents
  *
  * Supporting Codes:
@@ -267,7 +271,7 @@ export const scenario11Data: ScenarioData = {
     },
     {
       id: 'vt-pre-handover-dashboard',
-      nice: ['T0129', 'K0741'],
+      nice: ['K0741', 'T0153'],
       title: 'VT-01 Pre-Handover Sweep',
       description: 'Open the Dashboard and confirm the VT-01 link is clean before you start the handover.',
       groundStation: 'VT-01',
@@ -307,7 +311,7 @@ export const scenario11Data: ScenarioData = {
     },
     {
       id: 'vt-confirm-tm1-locked',
-      nice: ['T0129', 'S0421'],
+      nice: ['S0421', 'T0431'],
       title: 'Confirm VT-01 Owns TIDEMARK-1',
       description: 'Confirm the VT-01 antenna is still tracking TIDEMARK-1 and VT-01 is the current traffic owner. Read the target and beacon status on the ACU Control tab.',
       groundStation: 'VT-01',
@@ -386,7 +390,7 @@ export const scenario11Data: ScenarioData = {
     },
     {
       id: 'me-verify-antenna-on-tm1',
-      nice: ['T0129', 'K0718'],
+      nice: ['K0718', 'T0431'],
       title: 'ME-02 Antenna on TIDEMARK-1',
       description: 'Confirm ME-02 is locked on TIDEMARK-1 in program-track, the way Catherine set it up.',
       groundStation: 'ME-02',
@@ -413,7 +417,7 @@ export const scenario11Data: ScenarioData = {
     },
     {
       id: 'me-verify-beacon-and-rx',
-      nice: ['T0129', 'K0741'],
+      nice: ['K0741', 'T0153'],
       title: 'Verify ME-02 Receive Chain Hot',
       description: "On RX Analysis, confirm ME-02 sees the TIDEMARK-1 beacon and its receiver is locked on VT-01's carrier. Then read the C/N, which should be at least 10 dB.",
       groundStation: 'ME-02',
@@ -488,7 +492,7 @@ export const scenario11Data: ScenarioData = {
     // ============================================================
     {
       id: 'me-stage-tx-for-handover',
-      nice: ['T0129', 'S0421', 'K0770'],
+      nice: ['S0421', 'K0770'],
       title: 'Stage ME-02 Transmit',
       description:
         'Enable transmit on Modem 1 so the TX chain is staged, but leave the BUC muted and the HPA disabled. The handover itself swaps RF authority between the stations, not you.',
@@ -582,7 +586,7 @@ export const scenario11Data: ScenarioData = {
     },
     {
       id: 'execute-handover',
-      nice: ['T0129', 'S0593', 'K0741'],
+      nice: ['S0593', 'K0741', 'T1144'],
       title: 'Execute Handover',
       description: 'Transfer TIDEMARK-1 traffic from VT-01 to ME-02.',
       groundStation: 'ME-02',
@@ -610,7 +614,7 @@ export const scenario11Data: ScenarioData = {
       // now hears ME-02's carrier relayed by TIDEMARK-1, and the player has
       // to go and look at it
       id: 'verify-me-traffic-owner',
-      nice: ['T0129', 'K0741'],
+      nice: ['K0741', 'T0153'],
       title: 'Verify Service Continuity on ME-02',
       description:
         "On ME-02's RX Analysis, confirm the receiver is still locked on the TIDEMARK-1 TP-1 carrier. That carrier is now ME-02's own, relayed back down by the satellite. Then confirm ME-02 owns the TIDEMARK-1 traffic.",
@@ -703,7 +707,7 @@ export const scenario11Data: ScenarioData = {
     },
     {
       id: 'vt-safe-tx-chain',
-      nice: ['S0421', 'K0770', 'S0593'],
+      nice: ['S0421', 'K0770', 'S0593', 'T0431'],
       title: 'Verify VT-01 TX Chain Safed',
       description:
         "The handover stood VT-01's transmit down automatically, with the HPA disabled and the BUC muted. Check both on the TX Chain panel, because you shouldn't trust an automatic safing you haven't looked at.",
@@ -812,7 +816,7 @@ export const scenario11Data: ScenarioData = {
     // ============================================================
     {
       id: 'log-handover-entry',
-      nice: ['K0645', 'T0129'],
+      nice: ['K0645'],
       title: 'Log the Handover',
       description: 'In one or more Operations Log entries (log icon in the station sidebar), record that ME-02 now has TM-1 and what state VT-01 is left in.',
       groundStation: 'VT-01',
@@ -833,7 +837,7 @@ export const scenario11Data: ScenarioData = {
     {
       // The log-line quiz follows the typed entry (it used to open before it)
       id: 'log-handover-quiz',
-      nice: ['K0645', 'T0129'],
+      nice: ['K0645'],
       title: 'Check the Log Line',
       description: 'Pick the log line that records the handover the way you typed it in.',
       groundStation: 'VT-01',

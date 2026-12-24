@@ -17,6 +17,11 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  * New UI Elements: Multi-character dialog, satellite switchover workflow
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - S0421: Skill in operating network equipment
  *   - K1032: Knowledge of satellite-based communication systems
@@ -27,9 +32,6 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
  *   - K0770: Knowledge of system administration principles
- *   - T0153: Monitor network capacity and performance
- *   - T0431: Check system hardware availability, functionality, integrity
- *   - T1567: Equipment configuration happens throughout
  *
  * Premise: ME-02 is maintaining primary operations on TIDEMARK-1. TIDEMARK-2 has
  * just completed station-keeping at 45°W and the Halifax spacecraft team has handed
@@ -257,8 +259,6 @@ export const scenario4Data: ScenarioData = {
     },
     {
       id: 'verify-antenna-initial-state',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying antenna mode and position before commanding a slew
       // K0740: Knowledge of system performance indicators - understanding tracking mode
       // indicators and their implications for satellite acquisition
       nice: ['T0431', 'K0740'],
@@ -444,8 +444,7 @@ export const scenario4Data: ScenarioData = {
       // span and RBW for CW beacon observation
       // S0421: Skill in operating network equipment - configuring spectrum analyzer parameters
       // including center frequency, span and the amplitude window
-      // T1567: Equipment configuration happens throughout
-      nice: ['K0773', 'S0421', 'T1567'],
+      nice: ['K0773', 'S0421'],
       title: 'Configure Spectrum Analyzer for TIDEMARK-2 Beacon',
       description:
         'Set the spectrum analyzer for the TIDEMARK-2 beacon: Center 1070 MHz, Span 0.01 MHz (10 kHz), Min Amp -115 dBm, Max Amp -35 dBm. Leave RBW on Auto. At a 10 kHz span it settles near 30 Hz, and that narrow filter pulls the noise floor down under the CW beacon.',
@@ -500,8 +499,6 @@ export const scenario4Data: ScenarioData = {
     },
     {
       id: 'acquire-beacon',
-      // T0153: Analyze network traffic to identify anomalous activity - recognizing the
-      // beacon signal on the spectrum analyzer as confirmation of successful acquisition
       // K1032: Knowledge of satellite-based communication systems - understanding the role
       // of beacon signals in satellite link establishment and health monitoring
       nice: ['T0153', 'K1032'],
@@ -601,8 +598,7 @@ export const scenario4Data: ScenarioData = {
       id: 'verify-beacon-chain-quiz',
       // K0773: Knowledge of telecommunications principles and practices - understanding
       // the entire receive chain from antenna to spectrum analyzer
-      // T0431: Check system hardware availability - using beacon to validate receive chain
-      nice: ['K0773', 'T0431'],
+      nice: ['K0773'],
       title: 'Understand Receive Chain Validation',
       description: 'Understand what the beacon proves about the receive chain before configuring the modem.',
       groundStation: 'VT-01',
@@ -642,7 +638,6 @@ export const scenario4Data: ScenarioData = {
       // downlink IF frequency from transponder RF output and LNB local oscillator
       // S0421: Skill in operating network equipment - configuring receiver modem
       // frequency and bandwidth parameters to match satellite transponder output
-      // T1567: Equipment configuration happens throughout
       nice: ['K0773', 'S0421', 'T1567'],
       title: 'Configure RX Modem Frequency',
       description:
@@ -670,7 +665,6 @@ export const scenario4Data: ScenarioData = {
       // K0773: Knowledge of telecommunications principles and practices - understanding
       // digital modulation schemes (QPSK) and forward error correction (FEC) rates
       // and their relationship to link performance
-      // T1567: Equipment configuration happens throughout
       nice: ['K0773', 'T1567'],
       title: 'Configure RX Modem Modulation',
       description:
@@ -726,8 +720,6 @@ export const scenario4Data: ScenarioData = {
     },
     {
       id: 'verify-tx-initial-state',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying transmit chain state before enabling RF output
       // K0740: Knowledge of system performance indicators - understanding HPA and BUC
       // status indicators
       nice: ['T0431', 'K0740'],
@@ -772,7 +764,6 @@ export const scenario4Data: ScenarioData = {
       // uplink parameters including IF frequency, bandwidth, power level, and modulation
       // S0421: Skill in operating network equipment - setting transmitter modem parameters
       // to establish uplink through the satellite transponder
-      // T1567: Equipment configuration happens throughout
       nice: ['K0773', 'S0421', 'T1567'],
       title: 'Configure TX Modem',
       description:
@@ -841,12 +832,9 @@ export const scenario4Data: ScenarioData = {
     },
     {
       id: 'enable-transmit-path',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying BUC and HPA readiness before enabling RF transmission
       // K0741: Knowledge of system availability measures - understanding the significance
       // of unmuting BUC and enabling HPA for full duplex satellite communications
-      // T1567: Equipment configuration happens throughout
-      nice: ['T0431', 'K0741', 'T1567'],
+      nice: ['K0741'],
       title: 'Enable Transmit Path',
       description: 'Unmute BUC and enable HPA for transmission, in the correct sequence.',
       groundStation: 'VT-01',
@@ -875,8 +863,6 @@ export const scenario4Data: ScenarioData = {
     },
     {
       id: 'verify-rx-lock',
-      // T0153: Analyze network traffic to identify anomalous activity - verifying receiver
-      // lock status and monitoring signal-to-noise ratio for link quality assessment
       // K0740: Knowledge of system performance indicators - understanding C/N thresholds
       // required for reliable QPSK demodulation and what constitutes healthy link margin
       nice: ['T0153', 'K0740'],
@@ -952,8 +938,6 @@ export const scenario4Data: ScenarioData = {
       id: 'verify-full-duplex-quiz',
       // K1032: Knowledge of satellite-based communication systems - understanding
       // full duplex operation through bent-pipe transponder
-      // T0153: Monitor network capacity and performance - confirming bidirectional
-      // communication is established
       nice: ['K1032', 'T0153'],
       title: 'Verify Full Duplex Operation',
       description: 'Confirm you understand what full duplex operation means for this link.',

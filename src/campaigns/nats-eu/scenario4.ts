@@ -43,6 +43,12 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * Staged state (scenario-local clone of GW-01): BUC muted, as scenario 3 left it.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0874: Knowledge of cryptographic key management concepts
  *   - K0875: Knowledge of cryptology
@@ -50,11 +56,8 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  *
  * Supporting Codes:
  *   - S0077: Skill in securing network communications
- *   - T1567: Conduct satellite command and control operations
  *   - K0645: Knowledge of standard operating procedures
  *   - S0421: Skill in operating network equipment
- *   - T0431: Check system hardware availability, functionality, integrity
- *   - T1580: Report service status to stakeholders
  */
 
 /** GW-01 as scenario 3 left it: chain cold, BUC muted. Deep clone, never spread. */
@@ -180,7 +183,7 @@ export const natsEuScenario4Data: ScenarioData = {
     // ============================================================
     {
       id: 'crypto-status-check',
-      nice: ['K0728', 'K0874'],
+      nice: ['K0728', 'K0874', 'T0431'],
       title: 'Read Both Keys',
       description:
         'Check both keys. On the TX Chain and RX Analysis tabs, confirm the payload crypto is ACTIVE in both directions and the traffic key reads Valid. Then read the command key on the TT&C console, which should now be KEY-2027-Q1b.',
@@ -239,7 +242,7 @@ export const natsEuScenario4Data: ScenarioData = {
     },
     {
       id: 'complete-key-rotation',
-      nice: ['K0874', 'K0728', 'S0077'],
+      nice: ['K0728', 'S0077', 'T1567'],
       title: 'Complete the Scheduled Key Rotation',
       description:
         'On the TT&C console, click Initiate Key Rotation, then Confirm Key Rotation. The key reads Pending Rotation with 4 days left, and the spacecraft will refuse PLD-SAFE (a NAK) until it reads Valid. Do this before the pass starts, and leave the zeroize control alone.',
@@ -316,7 +319,7 @@ export const natsEuScenario4Data: ScenarioData = {
     },
     {
       id: 'review-pass-schedule',
-      nice: ['K1032', 'T1567'],
+      nice: ['K1032'],
       title: 'Confirm the Command Window',
       description: 'Read the pass times on the Pass Schedule tab, then confirm when the command window opens and closes.',
       groundStation: 'GW-01',
@@ -492,7 +495,7 @@ export const natsEuScenario4Data: ScenarioData = {
     },
     {
       id: 'send-authenticated-command',
-      nice: ['T1567', 'K0875', 'S0077'],
+      nice: ['K0875', 'S0077'],
       title: 'Send the Authenticated Command',
       description:
         "Once the window is open, send PLD-SAFE and confirm the acknowledgement. The spacecraft checks the command's authentication tag against the new key before it answers.",
@@ -566,7 +569,7 @@ export const natsEuScenario4Data: ScenarioData = {
     },
     {
       id: 'traffic-key-mismatch',
-      nice: ['K0728', 'K0875'],
+      nice: ['K0875', 'T0431', 'T0237'],
       title: 'Read the Traffic Key Alarm',
       description:
         'Shortly after LOS, the RX payload panel starts reporting decrypt failures and an unverified authentication tag, and the traffic key reads Mismatch. Read the alarm before you touch anything.',
@@ -605,7 +608,7 @@ export const natsEuScenario4Data: ScenarioData = {
     },
     {
       id: 're-key-traffic',
-      nice: ['K0728', 'S0077', 'K0874'],
+      nice: ['K0728', 'S0077', 'T1567'],
       title: 'Re-key the Payload Crypto',
       description: 'Load the new traffic key on the payload panel of the TX Chain tab, then confirm both directions read Valid again.',
       groundStation: 'GW-01',
@@ -653,7 +656,7 @@ export const natsEuScenario4Data: ScenarioData = {
     },
     {
       id: 'prove-the-traffic-key',
-      nice: ['K0875', 'S0421'],
+      nice: ['K0875', 'T0153', 'T1567'],
       title: 'Prove the Traffic Key on SAR-2',
       description:
         'MERIDIAN-SAR-2 rises at 14:18:42 from azimuth 130 degrees. Retune receive modem 1 to 1370 MHz, track the satellite, and show the downlink decrypts under the new key. This one is optional, because the COMSEC log is complete without it.',
@@ -691,7 +694,7 @@ export const natsEuScenario4Data: ScenarioData = {
     },
     {
       id: 'log-the-rotation',
-      nice: ['K0874', 'T1580'],
+      nice: ['K0874'],
       title: 'Log the Rotation',
       description: 'Close out the COMSEC record for the shift, covering both keys and both events: the rotation and the re-key.',
       groundStation: 'GW-01',

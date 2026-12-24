@@ -59,21 +59,22 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * C/N peaks ~11.5-12 dB at 25-30 deg max elevation under real program-track. No faults.
  *
  * NICE Framework Alignment:
- * Primary Codes:
- *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
- *   - K0689: Knowledge of network systems management principles and tools
+ * Tasks, each shown by a scored step:
  *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
+ * Primary Codes:
+ *   - K0689: Knowledge of network systems management principles and tools
  *
  * Supporting Codes:
  *   - K0741: Knowledge of system administration concepts
- *   - T0129: Coordinate and manage system operations schedules
  *   - S0421: Skill in operating network equipment
  *   - K0740: Knowledge of system performance indicators
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - K1032: Knowledge of satellite-based communication systems
  *   - K0645: Knowledge of standard operating procedures
  *   - S0478: Skill in communicating with customers
- *   - T1580: Report service status to stakeholders
  */
 
 /** MERIDIAN-SAR-1 (61701) element set at the S9 epoch. */
@@ -232,7 +233,7 @@ export const natsEuScenario9Data: ScenarioData = {
     // ============================================================
     {
       id: 'galway-dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Start with the Galway board. Open the dashboard and confirm which alarms are active on GW-01.',
       groundStation: 'GW-01',
@@ -299,7 +300,7 @@ export const natsEuScenario9Data: ScenarioData = {
     },
     {
       id: 'galway-receive-chain',
-      nice: ['T0431', 'S0421', 'K0773'],
+      nice: ['T0431', 'K0773', 'T1567'],
       title: 'GW-01 Receive Chain',
       description:
         "Confirm the LNB's local oscillator is on 13100 MHz and the LNB is thermally stable. The evening shift left modem 1 on the 1370 MHz SAR-2 carrier, so retune it to 1414 MHz for the 06:18 SAR-1 collect. Then put the analyzer on the SAR-1 beacon at 1389 MHz with a 2 MHz span.",
@@ -400,7 +401,7 @@ export const natsEuScenario9Data: ScenarioData = {
     // ============================================================
     {
       id: 'build-the-day-plan',
-      nice: ['K0689', 'T0129'],
+      nice: ['K0689'],
       title: 'Build the Day Plan',
       description:
         "Assign the morning's contacts to GW-01 and SH-02 without double-booking either site. The two P3 second-orbit contacts are your call. The plan badge has to read DECONFLICTED.",
@@ -464,7 +465,7 @@ export const natsEuScenario9Data: ScenarioData = {
     // ============================================================
     {
       id: 'shetland-dashboard-sweep',
-      nice: ['T0153', 'K0741', 'S0421'],
+      nice: ['K0741', 'S0421', 'T0431'],
       title: 'SH-02 Dashboard Sweep',
       description: 'Select SH-02 in the asset tree and open its dashboard from here. Confirm which alarms are active on Shetland.',
       groundStation: 'SH-02',
@@ -733,7 +734,7 @@ export const natsEuScenario9Data: ScenarioData = {
     // ============================================================
     {
       id: 'arm-galway-for-sar2',
-      nice: ['S0421', 'K0645', 'T0129'],
+      nice: ['S0421', 'K0645', 'T1567'],
       title: 'Arm Galway for SAR-2',
       description:
         'Galway will fly its 06:32 SAR-2 window without you. Before you leave the console, retune modem 1 to the 1370 MHz SAR-2 carrier and set program-track with MERIDIAN-SAR-2 as the target. The pedestal then acquires the satellite on its own when it rises.',
@@ -779,7 +780,7 @@ export const natsEuScenario9Data: ScenarioData = {
     },
     {
       id: 'take-the-shetland-console',
-      nice: ['S0421', 'K0773', 'T0129'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Take the Shetland Console',
       description:
         'Fiona hands over when SAR-1 drops below the 5 degree mask at Shetland, around 06:28, and then goes outside. Select SH-02, retune modem 1 from her 1414 MHz SAR-1 carrier to 1370 MHz for SAR-2, and put the analyzer on the SAR-2 beacon at 1397 MHz. SAR-2 rises at 06:30 from azimuth 011. Your three minutes start when SAR-1 drops below the mask, not before.',
@@ -939,7 +940,7 @@ export const natsEuScenario9Data: ScenarioData = {
     },
     {
       id: 'customer-status',
-      nice: ['S0478', 'T1580', 'K0645'],
+      nice: ['S0478', 'K0645'],
       title: 'Customer Status',
       description: 'Answer Erik and write it into the report: what was captured, what is committed, and what is best-effort.',
       groundStation: 'GW-01',

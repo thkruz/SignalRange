@@ -22,15 +22,18 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  *   attack?" answered with evidence, not vibes.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T1538: Resolve customer-reported system incidents and events
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
- *   - T1144: Implement network backup and recovery procedures
  *   - S0671: Skill in implementing contingency and recovery plans
  *   - S0807: Skill in solving problems
  *
  * Supporting Codes:
- *   - T1538: Resolve customer-reported system incidents
  *   - S0593: Skill in handling incidents
- *   - T0531: Troubleshoot hardware/software interoperability problems
  *   - K0751: Knowledge of system threats
  *
  * Premise: A winter storm is icing VT-01's feed (the inherited failure: the
@@ -291,7 +294,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'vt-read-board',
-      nice: ['T0153', 'K0741'],
+      nice: ['T0153', 'K0741', 'T0237'],
       title: 'Read the Vermont Board',
       // The weather readouts (precipitation, ice, feed heater) live on ACU
       // Control, not the Dashboard (nats-s20-F3)
@@ -386,7 +389,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'me-read-board',
-      nice: ['T0153', 'T0531'],
+      nice: ['T0153', 'T0237'],
       title: 'Read the Maine Board',
       description: 'On the Dashboard, confirm the HPA fault signature: the overdrive alarm and the HPA temperature.',
       groundStation: 'ME-02',
@@ -551,7 +554,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'me-reenable-hpa',
-      nice: ['S0677', 'T1567'],
+      nice: ['S0677'],
       title: 'Bring Maine Back Clean',
       description: 'Re-enable the HPA output. The BUC stayed unmuted the whole time, because the drive level was never the problem.',
       groundStation: 'ME-02',
@@ -582,7 +585,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'me-verify-quiz',
-      nice: ['T0531', 'K0740'],
+      nice: ['K0740'],
       title: 'Confirm Both Symptoms Cleared',
       description: 'Check that the single-input diagnosis held: back-off restored, overdrive alarm gone and HPA temperature falling.',
       groundStation: 'ME-02',
@@ -886,7 +889,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'log-dual-outage',
-      nice: ['K0645', 'T1144'],
+      nice: ['K0645'],
       title: 'Log the Dual Recovery',
       description: 'Write one log entry that covers both sites and the full timeline.',
       groundStation: 'VT-01',

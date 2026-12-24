@@ -18,9 +18,13 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satell
  * New Mechanic Introduced: External-operator coordination (not present in S1-S14)
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0737: Knowledge of bandwidth management tools and techniques
- *   - T1143: Develop network backup and recovery procedures
  *   - S0648: Skill in detecting anomalies
  *
  * Supporting Codes:
@@ -556,7 +560,7 @@ export const scenario15Data: ScenarioData = {
     // ============================================================
     {
       id: 'increase-hpa-backoff',
-      nice: ['S0593', 'K0792'],
+      nice: ['S0593', 'K0792', 'T1567'],
       title: 'Increase HPA Backoff to 10 dB',
       description: 'Raise the HPA backoff to 10 dB to clean up the spectrum on either side of the carrier.',
       groundStation: 'VT-01',
@@ -734,7 +738,7 @@ export const scenario15Data: ScenarioData = {
     },
     {
       id: 'confirm-carrier-still-nominal',
-      nice: ['T0153', 'K0740'],
+      nice: ['K0740'],
       title: 'Confirm Carrier Still Nominal',
       description: 'Check that the SeaLink TIDEMARK-3 downlink is still healthy after the backoff change.',
       groundStation: 'VT-01',
@@ -831,7 +835,7 @@ export const scenario15Data: ScenarioData = {
     // ============================================================
     {
       id: 'log-coordination-event',
-      nice: ['K0645', 'T1143'],
+      nice: ['K0645'],
       title: 'Log Coordination Event',
       description: 'Choose the shift log entry that correctly records this coordination.',
       groundStation: 'VT-01',

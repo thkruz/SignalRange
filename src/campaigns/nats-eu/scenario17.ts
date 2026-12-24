@@ -52,6 +52,15 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * commanding, no HPA work.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1084: Identify anomalous network activity
+ *   - T1241: Document cybersecurity incidents
+ *   - T1250: Perform cyber defense incident triage
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1569: Administer system and network user accounts
+ *
  * Primary Codes:
  *   - K0682: Knowledge of cyber attack stages and their indicators
  *   - K0935: Knowledge of incident categories and response procedures
@@ -62,12 +71,9 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - K0926: Knowledge of signal jamming tools and techniques
  *   - K0686: Knowledge of account management
  *   - S0844: Skill in reviewing logs to identify evidence
- *   - T1569: Perform account management
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - S0421: Skill in operating network equipment
- *   - T0153: Monitor network capacity and performance
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  */
 
 /** MERIDIAN-SAR-1 (61701) at the S17 epoch: the 30 deg pass, northbound from az 187. */
@@ -292,7 +298,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: "Check the dashboard for active alarms on GW-01 before you read anything into the night's events.",
       groundStation: 'GW-01',
@@ -358,7 +364,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-1',
       description:
         'Modem 1 is still on the 1370 MHz SAR-2 carrier from the 23:52 contact. Retune it to 1414 MHz, then center the analyzer on 1414 MHz with a 60 MHz span, wide enough to hold the video, the 1389 MHz beacon and the Doppler shift.',
@@ -393,7 +399,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'read-the-overnight-log',
-      nice: ['S0844', 'K0682'],
+      nice: ['S0844', 'K0682', 'T1084'],
       title: 'Read the Overnight Log',
       description:
         'Open the Security console, read the trail from the evening handover to now, and sign off the review. There are three warning entries inside an hour, so read them as a set before you read them one at a time.',
@@ -441,7 +447,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'flag-the-spray',
-      nice: ['S0844', 'K0946'],
+      nice: ['S0844', 'K0946', 'T1084'],
       title: 'Flag the Spray',
       description: "Flag the 01:58 entry against svc-legacy, an account decommissioned in January that still answers, and note the time you saw it. Don't touch the account yet.",
       groundStation: 'GW-01',
@@ -619,7 +625,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'call-the-carrier',
-      nice: ['S0648', 'K0682', 'K0926'],
+      nice: ['K0682', 'K0926', 'T1250'],
       title: 'Call the Carrier',
       description:
         "Fiona has SAR-1 clean from Shetland, so the problem is on your side. Your C/N is down about 4 dB, below the 8 dB delivery line, and a carrier that doesn't move is sitting in the band. Read the carrier and the key status on RX Analysis, then make the call.",
@@ -707,7 +713,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'open-the-incident',
-      nice: ['K0946', 'K0935', 'T1580'],
+      nice: ['K0946', 'K0935', 'T1241'],
       title: 'Open the Incident',
       description:
         "The carrier is still on the air and SAR-1 will be gone in minutes, so open the incident record now. Include the spray and the carrier, with times, what each one looks like on the console, and what hasn't been done about either yet.",
@@ -744,7 +750,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'flag-the-config-export',
-      nice: ['S0844', 'K0682', 'K0683'],
+      nice: ['K0682', 'K0683', 'T1084'],
       title: 'Flag the Configuration Export',
       description:
         'Watch the Security console for a new entry from svc-legacy: a full station-configuration export covering the antenna, LNB LO, modem plan and contact schedule, with no change ticket. When it appears, flag it and note the time.',
@@ -827,7 +833,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'retune-for-sar2',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune for SAR-2',
       description:
         'MERIDIAN-SAR-2 rises at 02:40:01 from azimuth 137. Retune modem 1 to its 1370 MHz carrier, set the analyzer to 1370 MHz with the 60 MHz span, and let the tracker follow the satellite up.',
@@ -891,7 +897,7 @@ export const natsEuScenario17Data: ScenarioData = {
     },
     {
       id: 'close-the-shift',
-      nice: ['T1580', 'K0946', 'K0645'],
+      nice: ['K0946', 'K0645', 'T1241'],
       title: 'Close the Record for the Night',
       description:
         "SAR-2 decoded clean and the carrier didn't return. Close the record with what is still open, what the day shift and Group Security get at 09:00, and the one thing you'd do differently.",

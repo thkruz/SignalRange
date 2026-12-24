@@ -56,31 +56,31 @@ import { createMeridianSar1, createMeridianSar2, createMeridianSar3, type Meridi
  * SH-02 RX modem 1 on 1414 (retune to 1370 for SAR-2). HOP-SAR3-01 staged.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1092: Conduct functional and connectivity testing
+ *   - T1241: Document cybersecurity incidents
+ *   - T1250: Perform cyber defense incident triage
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - S0807: Skill in managing multiple simultaneous operations
- *   - T1606: Report incidents to stakeholders
- *   - T0531: Coordinate contingency operations across sites
  *
  * Supporting Codes:
  *   - S0671: Skill in prioritizing tasks under contingency conditions
- *   - T1277: Perform contingency operations
  *   - S0593: Skill in handling incidents
  *   - K0926: Knowledge of signal jamming tools and techniques
  *   - K0752: Knowledge of system vulnerabilities
  *   - K0925: Knowledge of wireless technologies and their security
- *   - T1138: Update ephemeris / orbital data
  *   - K0689: Knowledge of contact scheduling
- *   - T0129: Coordinate contact plans across stations
  *   - S0421: Skill in operating communications equipment
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T1567: Configure system hardware, software, peripheral equipment
  *   - S0675: Skill in configuring RF transmit equipment within safe limits
  *   - K0645: Knowledge of standard operating procedures
  *   - K0741: Knowledge of alarm states and their meaning
- *   - T0153: Monitor network capacity and performance
- *   - T0431: Monitor timing reference systems
  *   - K0737: Knowledge of filtering and interference mitigation
- *   - T1580: Report service status to stakeholders
  */
 
 /** MERIDIAN-SAR-1 (61701) at the S24 epoch: the 30 deg Galway collect, southbound from az 005. */
@@ -378,7 +378,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'plan-the-network',
-      nice: ['K0689', 'T0129', 'S0807'],
+      nice: ['K0689', 'S0807'],
       title: 'Plan the Network',
       description:
         "Open the Contact Plan and assign SAR-1 and SAR-3 to Galway and SAR-2 to Shetland. That's three P1 contacts with no overlaps, and the plan should read DECONFLICTED.",
@@ -443,7 +443,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'galway-dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Storm Sweep',
       description: 'Read the board at Galway with the rain band arriving, and confirm the active alarm state before the first pass.',
       groundStation: 'GW-01',
@@ -483,7 +483,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'galway-rx-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Galway Ready for SAR-1',
       description:
         'Set RX modem 1 to 1414 MHz, and center the analyzer on 1414 MHz with a 60 MHz span. The carrier that showed up on the 14th will be in this band if it comes back.',
@@ -522,7 +522,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'shetland-baseline',
-      nice: ['T0431', 'S0421'],
+      nice: ['T0431', 'S0421', 'T1567'],
       title: 'Shetland Baseline',
       description:
         'Select SH-02 and check GPS Timing: locked, GNSS tracking, delta-T at zero. Then retune its RX modem 1 to 1370 MHz for SAR-2. Note the reference now, because it matters at 03:25.',
@@ -604,7 +604,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'notch-the-carrier',
-      nice: ['K0737', 'S0593', 'T0153'],
+      nice: ['K0737', 'T0153', 'T1260'],
       title: 'Notch the Carrier',
       description:
         "From 03:21:30 the carrier is back at 1410 MHz IF, inside SAR-1's band, on the same on-off cadence as the 14th. Set notch 1 to 1410 MHz, 2 MHz wide and 30 dB deep, and hold C/N above 7 dB through the high part of the pass.",
@@ -669,7 +669,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'load-the-ephemeris',
-      nice: ['T1138', 'K1032'],
+      nice: ['K1032', 'T1567'],
       title: 'Load the Post-Burn Elements',
       description: 'SAR-2 burned at 03:15, so the Pass Schedule tab has read EPHEMERIS STALE since. Load the update before SAR-2 rises at Shetland at 03:31.',
       groundStation: 'GW-01',
@@ -734,7 +734,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'shetland-holdover',
-      nice: ['S0593', 'K0752'],
+      nice: ['K0752', 'T1567', 'T1260'],
       title: 'Shetland: Stop Trusting GNSS',
       description: "On SH-02's GPS Timing, switch GNSS off so the Shetland reference runs on its own oscillator (holdover) through the SAR-2 collect. Galway stays on GNSS.",
       groundStation: 'SH-02',
@@ -804,7 +804,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'decode-the-collect',
-      nice: ['T0153', 'K0740'],
+      nice: ['T0153', 'K0740', 'T1241'],
       title: 'Decode the Collect',
       description: "Lock SH-02's RX modem on SAR-2, hold C/N above 8 dB through the high part of the pass, and keep the reference in holdover. Hold the collect to LOS.",
       groundStation: 'SH-02',
@@ -857,7 +857,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'protect-the-feed',
-      nice: ['S0421', 'T0431'],
+      nice: ['S0421'],
       title: 'Protect the Feed',
       description: 'Back to GW-01. Sleet is due from 03:40, and SAR-3 rises at 03:52. Switch the feed heater on now, because ice that forms on the feed takes minutes to melt.',
       groundStation: 'GW-01',
@@ -984,7 +984,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'chain-up-and-command',
-      nice: ['S0675', 'T1567', 'K1032'],
+      nice: ['S0675', 'K1032', 'T1092'],
       title: 'Chain Up and Command',
       description:
         'The window opens at 03:52:21. Bring the carrier up into the muted BUC, unmute it, enable the HPA, and send HK-DUMP on the fixed carrier. You want one clean ACK before the one that matters.',
@@ -1021,7 +1021,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'call-the-denial',
-      nice: ['S0648', 'K0926', 'K0751'],
+      nice: ['K0926', 'K0751', 'T1250'],
       title: 'Call the Denial',
       description:
         "Send PLD-SAFE. Shortly after the HK-DUMP ACK the uplink is denied, and PLD-SAFE comes back NAK. Read the console and the key, then call it. You've done this twice before, and tonight you do it in sleet with two other things on the board.",
@@ -1092,7 +1092,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'hop-and-deliver',
-      nice: ['K0925', 'T1277', 'S0424'],
+      nice: ['S0424', 'T1567', 'T1260'],
       title: 'Hop and Deliver',
       description:
         'On the Security console, load the hop-set key HOP-SAR3-01, set the waveform to frequency hopping, and wait for SYNC LOCKED. Then send PLD-SAFE under TRANSEC through the sleet, on a heated feed, with one reference in holdover.',
@@ -1158,7 +1158,7 @@ export const natsEuScenario24Data: ScenarioData = {
     },
     {
       id: 'incident-log-and-handover',
-      nice: ['T1606', 'T1580', 'S0807'],
+      nice: ['S0807', 'T1241'],
       title: 'Incident Log and Handover',
       description: "The second half of the hour goes in the log. Then write the handover: what's still open, what's staged, and what the day shift walks into.",
       groundStation: 'GW-01',

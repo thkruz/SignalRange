@@ -20,9 +20,11 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satell
  *   mechanics learned in S1-S8 without introducing anything new.
  *
  * NICE Framework Alignment:
- * Primary Codes:
+ * Tasks, each shown by a scored step:
  *   - T0153: Monitor network capacity and performance
- *   - T0431: Check system hardware availability, functionality, integrity
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *
+ * Primary Codes:
  *   - S0421: Skill in operating network equipment
  *
  * Supporting Codes:
@@ -718,7 +720,7 @@ export const scenario9Data: ScenarioData = {
     },
     {
       id: 'repoint-to-tidemark3',
-      nice: ['S0421', 'K1032', 'T1567'],
+      nice: ['S0421', 'K1032'],
       title: 'Repoint VT-01 to TIDEMARK-3',
       description:
         'With TX inhibited, command program-track to TIDEMARK-3 (NORAD 61527), which sits at Az 145.7°, El 32.7°. Pick it in Target Satellite (the pick only stages it), then press Move to Target.',
@@ -926,7 +928,7 @@ export const scenario9Data: ScenarioData = {
     },
     {
       id: 'log-shift-summary',
-      nice: ['K0645', 'T0153'],
+      nice: ['K0645'],
       title: 'Log Shift Summary',
       description:
         'Type a one-line summary of the round in the Operations Log (log icon in the station sidebar): mention the morning rounds and the TM-3 beacon check. Then pick the line that matches it.',

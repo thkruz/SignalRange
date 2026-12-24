@@ -21,17 +21,21 @@ import { aurora7Satellite, ses10Satellite, tidemark1Satellite, tidemark2Satellit
  *   Working Document is the incident-command log / after-action report.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1314: Maintain network infrastructure, including software and hardware devices
+ *   - T1538: Resolve customer-reported system incidents and events
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1606: Prepare impact reports
+ *
  * Primary Codes:
  *   - S0807: Skill in solving problems
- *   - T1606: Prepare impact reports
- *   - T0531: Troubleshoot hardware/software interoperability problems
  *
  * Supporting Codes:
- *   - T1538: Resolve customer-reported system incidents
  *   - S0593: Skill in handling incidents
  *   - S0677: Skill in recovering failed systems
- *   - T1429: Prepare trend analysis reports
- *   - T1144: Implement network backup and recovery procedures
  *
  * Premise: A compound emergency. A storm front is inbound on VT-01 (S14
  * playbook: heater before the front). ME-02's BUC is running hot, same
@@ -414,7 +418,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'recognize-buc-signature',
-      nice: ['T0531', 'S0807'],
+      nice: ['S0807', 'T0237'],
       title: 'Recognize the Signature',
       description: "Open ME-02's TX Chain tab and read the BUC panel: gain, temperature, trend and current. You've seen this signature before, so name the problem and the fix.",
       groundStation: 'ME-02',
@@ -457,7 +461,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'derate-buc',
-      nice: ['T0531', 'S0421'],
+      nice: ['S0421', 'T1314', 'T1567'],
       title: 'De-Rate the BUC',
       description: 'On TX Chain, set the BUC gain back to its 23 dB operating value.',
       groundStation: 'ME-02',
@@ -484,7 +488,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'verify-buc-trending-down',
-      nice: ['T0153', 'T0531'],
+      nice: ['T0153', 'T0431'],
       title: 'Confirm the Trend Bends',
       description:
         'On TX Chain, read the BUC and HPA panels after the de-rate. Check the current draw, the temperature and its Trend, the P1dB Margin, that the HPA is still linear, and that the TM-2 carrier is still locked.',
@@ -585,7 +589,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'inhibit-tm1-tx',
-      nice: ['S0593', 'T1567'],
+      nice: ['S0593'],
       title: 'Take TM-1 Off the Air',
       description:
         "Before the dish leaves TIDEMARK-1, take VT-01's TM-1 carrier off the air on TX Chain. Disable the HPA output first, then mute the BUC. A carrier left on while the dish slews sweeps across every satellite on the arc. SeaLink's backup hub carries the TM-1 trunk for the AURORA-7 window, which was booked with the pass. Once the carrier is off, VT-01's Dashboard will show two alarms, 'AGC on noise only' and 'Carrier lock lost' (Modem 1 has no carrier to lock to). Both are expected, and they stay up while SeaLink's backup hub carries TM-1.",
@@ -684,7 +688,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'pass-go-nogo-quiz',
-      nice: ['K0721', 'T1538'],
+      nice: ['K0721'],
       title: 'Pass Go/No-Go',
       description: 'Decide whether the booked pass goes ahead, and tell Marcus at the right time.',
       groundStation: 'VT-01',
@@ -804,7 +808,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'board-note-quiz',
-      nice: ['T1606', 'T1429'],
+      nice: ['T1606'],
       title: 'The Board Note',
       description: 'Francis wants one paragraph for the board. Choose the summary that belongs in the command log.',
       groundStation: 'VT-01',
@@ -844,7 +848,7 @@ export const scenario24Data: ScenarioData = {
     // ============================================================
     {
       id: 'review-command-log',
-      nice: ['T1606', 'S0807'],
+      nice: ['S0807'],
       title: 'Review the Command Log',
       description: 'Review the incident-command log in the Working Document and decide what makes it the after-action record, the review of what happened.',
       groundStation: 'VT-01',
@@ -877,7 +881,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'log-crisis-closed',
-      nice: ['K0645', 'T1606'],
+      nice: ['K0645'],
       title: 'Close the Incident',
       description:
         'Pick the entry that closes the incident, then type it into the Ops Log in the sidebar. The entry should say the incident is closed and name the residual ME-02 BUC swap.',

@@ -15,17 +15,19 @@ import { tidemark1Satellite } from './satellites';
  * New UI Elements: All panels introduced - asset tree, tabs, equipment displays
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *
  * Primary Codes:
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
- *   - T0153: Monitor network capacity and performance
  *
  * Supporting Codes:
  *   - K0645: Knowledge of standard operating procedures (SOPs)
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - K1032: Knowledge of satellite-based communication systems and software
  *   - S0421: Skill in operating network equipment
- *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
  *
  * Premise: First day at North Atlantic Teleport Services. Charlie Brooks, senior
  * operator transferring to Europe next month, walks you through a routine health
@@ -165,8 +167,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-gpsdo-status',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying the GPSDO is locked and providing stable timing reference
       // K0741: Knowledge of system availability measures - understanding what "Locked" status
       // indicates about the timing reference availability to downstream equipment
       nice: ['T0431', 'K0741'],
@@ -264,8 +264,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-lnb',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // confirming the LNB is powered on and thermally stabilized before operations
       // K0740: Knowledge of system performance indicators - interpreting noise temperature
       // as a key metric for receive sensitivity and system health
       // K0773: Knowledge of telecommunications principles and practices - understanding
@@ -365,8 +363,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'identify-beacon',
-      // T0153: Monitor network capacity and performance - locating and confirming
-      // the satellite beacon signal on the spectrum analyzer
       // K1032: Knowledge of satellite-based communication systems and software -
       // understanding that the beacon is a satellite telemetry signal used for link verification
       // K0773: Knowledge of telecommunications principles and practices -
@@ -459,8 +455,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-receiver',
-      // T0153: Monitor network capacity and performance - evaluating C/N ratio
-      // to assess link quality and available margin
       // K0740: Knowledge of system performance indicators - understanding C/N
       // thresholds and what constitutes healthy link margin for QPSK
       nice: ['T0153', 'K0740'],
@@ -505,7 +499,7 @@ export const scenario1Data: ScenarioData = {
       // I&Q constellation diagrams to assess QPSK demodulation quality
       // K0740: Knowledge of system performance indicators - recognizing tight clusters
       // as visual confirmation of healthy signal-to-noise conditions
-      nice: ['K0773', 'K0740'],
+      nice: ['K0773', 'K0740', 'T0153'],
       title: 'I&Q Constellation Check',
       description: 'Look at the I&Q constellation diagram to judge the signal quality.',
       groundStation: 'VT-01',
@@ -551,7 +545,7 @@ export const scenario1Data: ScenarioData = {
       // BER, and CRC as indicators of data integrity in the receive chain
       // K0773: Knowledge of telecommunications principles and practices -
       // understanding forward error correction and data validation
-      nice: ['K0740', 'K0773'],
+      nice: ['K0740', 'K0773', 'T0153'],
       title: 'RX Payload Data Check',
       description: 'Read the Payload Data Integrity card to check that the receive data path is healthy.',
       groundStation: 'VT-01',
@@ -621,8 +615,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-hpa-status',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying the HPA operational state and transmit status
       // K0740: Knowledge of system performance indicators - understanding backoff levels
       // as indicators of amplifier operating margin and stress
       nice: ['T0431', 'K0740'],
@@ -738,9 +730,7 @@ export const scenario1Data: ScenarioData = {
       id: 'verify-tracking-mode',
       // K1032: Knowledge of satellite-based communication systems and software -
       // understanding antenna tracking modes and their application to GEO satellites
-      // T0153: Monitor network capacity and performance - verifying antenna is
-      // correctly tracking the target satellite
-      nice: ['K1032', 'T0153'],
+      nice: ['K1032', 'T0431'],
       title: 'Antenna Tracking Status',
       description: 'Check which tracking mode the antenna is using to follow TIDEMARK-1.',
       groundStation: 'VT-01',
@@ -782,7 +772,7 @@ export const scenario1Data: ScenarioData = {
       // understanding polarization alignment requirements for satellite links
       // K0773: Knowledge of telecommunications principles and practices -
       // understanding how polarization mismatch affects signal strength and cross-pol interference
-      nice: ['K1032', 'K0773'],
+      nice: ['K1032', 'K0773', 'T0431'],
       title: 'Polarization Check',
       description: 'Check the antenna polarization angle against what TIDEMARK-1 requires.',
       groundStation: 'VT-01',
@@ -852,8 +842,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-alarm-status',
-      // T0153: Monitor network capacity and performance - reviewing aggregated
-      // alarm status to confirm overall system health
       // K0741: Knowledge of system availability measures - understanding alarm
       // dashboard as indicator of system operational status
       nice: ['T0153', 'K0741'],

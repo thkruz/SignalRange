@@ -48,8 +48,15 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * acceptance should find it.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T0513: Perform operational testing
+ *   - T1506: Analyze software and hardware testing results
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1611: Record test data
+ *
  * Primary Codes:
- *   - T0080: Test and evaluate system performance against requirements
  *   - S0015: Skill in conducting test events
  *   - K0740: Knowledge of system performance indicators
  *
@@ -57,9 +64,7 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  *   - K1032: Knowledge of satellite-based communication systems
  *   - K0645: Knowledge of standard operating procedures
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - S0421: Skill in operating network equipment
- *   - T1580: Report service status to stakeholders
  */
 
 /** GW-01 for a receive-only acceptance: BUC muted. Deep clone, never spread. */
@@ -236,7 +241,7 @@ export const natsEuScenario2Data: ScenarioData = {
     },
     {
       id: 'read-the-rack',
-      nice: ['S0015', 'K0740'],
+      nice: ['S0015', 'K0740', 'T0431'],
       title: 'Read the Survey Inputs Off the Rack',
       description:
         'Before the survey numbers go into the worksheet, verify the one you can read off the rack: LNB gain of 65 dB on RX analysis. Then work out where the system noise temperature on the card comes from.',
@@ -276,7 +281,7 @@ export const natsEuScenario2Data: ScenarioData = {
     },
     {
       id: 'open-link-analysis',
-      nice: ['T0080', 'S0015'],
+      nice: ['S0015'],
       title: 'Open the Link Analysis Console',
       description: 'Open the Link Analysis tab, which holds the acceptance worksheet, and read the survey numbers before you start entering values.',
       groundStation: 'GW-01',
@@ -296,7 +301,7 @@ export const natsEuScenario2Data: ScenarioData = {
     },
     {
       id: 'compute-link-budget',
-      nice: ['T0080', 'S0015', 'K0740'],
+      nice: ['S0015', 'K0740'],
       title: 'Predict the Downlink C/N',
       description:
         'Fill in the worksheet for MERIDIAN-SAR-1 at maximum elevation and press Compute. The survey numbers are: satellite EIRP 31.3 dBm; slant range at maximum elevation 761 km, which gives a free-space path loss of 171.4 dB at 11686 MHz; GW-01 receive gain 50.4 dBi; system noise temperature 125 K; occupied bandwidth 36 MHz; and miscellaneous losses 1 dB.',
@@ -430,7 +435,7 @@ export const natsEuScenario2Data: ScenarioData = {
     },
     {
       id: 'rising-leg',
-      nice: ['T0080', 'K0740'],
+      nice: ['K0740', 'T0153', 'T0513'],
       title: 'Measure on the Rising Leg',
       description:
         'Lock the 1414 MHz carrier and read C/N at about 15 degrees elevation on the way up, around 14:04:45. Expect roughly 7 dB, which is locked and above the 4.2 dB demodulator threshold but below the acceptance line.',
@@ -455,7 +460,7 @@ export const natsEuScenario2Data: ScenarioData = {
     },
     {
       id: 'commit-the-link',
-      nice: ['T0080', 'K0740', 'S0015'],
+      nice: ['S0015', 'T0153', 'T0513'],
       title: 'Measure and Commit the Link',
       description:
         'With the receiver locked on the 1414 MHz downlink, go back to Link Analysis and press Commit Link near culmination, between 14:05:10 and 14:08:20. Acceptance needs at least 4 dB of margin over the 4.2 dB demodulator threshold.',
@@ -480,7 +485,7 @@ export const natsEuScenario2Data: ScenarioData = {
     },
     {
       id: 'setting-leg',
-      nice: ['T0080', 'K0773'],
+      nice: ['K0773', 'T0513', 'T1506'],
       title: 'Measure on the Setting Leg',
       description: 'Stay on RX analysis past culmination and read C/N at about 15 degrees elevation on the way down, around 14:08:40. Then compare it with the rising leg.',
       groundStation: 'GW-01',
@@ -527,7 +532,7 @@ export const natsEuScenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'record-measurements',
-      nice: ['T0080', 'T1580'],
+      nice: ['T1611'],
       title: 'Record the Measurements',
       description: 'SAR-1 sets at 14:10 (LOS). Complete the measurement section of the test card with the prediction, the measured values and the margin.',
       groundStation: 'GW-01',
@@ -567,7 +572,7 @@ export const natsEuScenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'set-up-regression',
-      nice: ['S0421', 'S0015'],
+      nice: ['S0421', 'S0015', 'T1567'],
       title: 'Set Up the Regression Run',
       description: "MERIDIAN-SAR-2 rises at 14:18:42 from azimuth 130. It isn't on the card, but run it anyway. Retune modem 1 to its 1370 MHz imagery carrier.",
       groundStation: 'GW-01',
@@ -606,7 +611,7 @@ export const natsEuScenario2Data: ScenarioData = {
     },
     {
       id: 'regression-sar2',
-      nice: ['S0421', 'T0080'],
+      nice: ['S0421', 'T0153', 'T0513'],
       title: 'Regression: MERIDIAN-SAR-2',
       description:
         'Program-track MERIDIAN-SAR-2 and confirm C/N above 8 dB near its 25 degree culmination at 14:22:10. This one is optional, because the card is complete without it.',
@@ -636,7 +641,7 @@ export const natsEuScenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'sign-the-test-card',
-      nice: ['T0080', 'K0740'],
+      nice: ['K0740', 'T1506'],
       title: 'Sign the Test Card',
       description: 'Record the acceptance verdict by saying whether the measured link supports the service, and why the prediction matters when you measured it anyway.',
       groundStation: 'GW-01',

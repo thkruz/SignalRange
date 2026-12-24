@@ -44,22 +44,27 @@ import { createMeridianSar1, type MeridianTle } from './satellites';
  * yesterday's SAR-2 window - to be retuned to 1414. BUC muted; no uplink.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1119: Recommend vulnerability remediation strategies
+ *   - T1241: Document cybersecurity incidents
+ *   - T1489: Correlate incident data
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1606: Prepare impact reports
+ *   - T1618: Advise stakeholders on disaster recovery, contingency, and continuity of operations plans
+ *
  * Primary Codes:
  *   - S0852: Skill in analyzing incident data / reporting (attribution)
- *   - T1405: Correlate incident data
- *   - T1606: Report incidents to stakeholders
  *
  * Supporting Codes:
- *   - T1427: Coordinate incident response with external parties
  *   - S0648: Skill in detecting anomalies
  *   - K0946: Knowledge of logging and audit practices
  *   - K0721: Knowledge of the ground segment as a target
  *   - S0593: Skill in handling incidents
  *   - S0421: Skill in operating communications equipment
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T0153: Monitor network capacity and performance
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  *   - K0741: Knowledge of alarm states and their meaning
  */
 
@@ -230,7 +235,7 @@ export const natsEuScenario22Data: ScenarioData = {
   objectives: [
     {
       id: 'review-mission-brief',
-      nice: ['K0645', 'T1606'],
+      nice: ['K0645'],
       title: 'Read the Brief',
       description: "Open the mission brief. It covers what an attribution report is for, what it may and may not say, and the one pass you'll fly in the middle of writing it.",
       groundStation: 'GW-01',
@@ -268,7 +273,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Check the dashboard before the desk work starts, and confirm the alarm state on GW-01 at 14:00.',
       groundStation: 'GW-01',
@@ -348,7 +353,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'read-the-chain',
-      nice: ['K0946', 'S0648'],
+      nice: ['K0946', 'S0648', 'T1489'],
       title: 'Read the Chain',
       description:
         "Open the Security console, where the arc's entries are carried forward in the log in date order, and sign the log off as read. Then say what every entry after the 12th has in common with the export.",
@@ -395,7 +400,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'flag-the-origin',
-      nice: ['S0648', 'T1405'],
+      nice: ['S0648', 'T1489'],
       title: 'Flag the Origin',
       description: 'Flag the 12 April export entry in the log. It goes at the top of the timeline, because everything after it was done with what it contained.',
       groundStation: 'GW-01',
@@ -437,7 +442,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'build-the-timeline',
-      nice: ['T1405', 'K0946'],
+      nice: ['K0946', 'T1489'],
       title: 'Build the Timeline',
       description:
         'Flag the uplink denial and timing skew entries in the log, then write the rest of the timeline in one line. Give each of the four events its date and its parameter.',
@@ -486,7 +491,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-1',
       description: 'Retune RX modem 1 from 1370 to 1414 MHz, and set the analyzer to center on 1414 MHz with a 60 MHz span, ready for the 14:30 pass.',
       groundStation: 'GW-01',
@@ -620,7 +625,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'attribute-the-actor',
-      nice: ['S0852', 'T1405', 'S0648'],
+      nice: ['S0852', 'S0648', 'T1489'],
       title: 'Attribute the Pattern',
       description:
         'Back at the desk, with the record open and the log signed off, make the call the report turns on. Decide whether the five events are one thing, and how far the evidence lets you say so.',
@@ -690,7 +695,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'the-referral',
-      nice: ['T1427', 'K0721'],
+      nice: ['K0721', 'T1241'],
       title: 'Refer the Location',
       description:
         "The report can say where the interferer wasn't, which is not a spacecraft and not this station, but it can't say where it was. Write the referral that hands the location problem to someone who can solve it.",
@@ -727,7 +732,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'continuity-plan',
-      nice: ['S0593', 'K0645'],
+      nice: ['S0593', 'T1618', 'T1119'],
       title: 'Continuity of Operations',
       description: 'Ten days of events changed how the station should run. Write those changes down as recommendations, in the order they would have mattered.',
       groundStation: 'GW-01',
@@ -763,7 +768,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'board-summary',
-      nice: ['T1606', 'T1580'],
+      nice: ['T1606'],
       title: 'Brief the Board',
       description: "Write one paragraph for the people who won't read the timeline. Cover the impact, the exposure, the cost and the ask.",
       groundStation: 'GW-01',
@@ -799,7 +804,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'notifications',
-      nice: ['T1427', 'S0593'],
+      nice: ['S0593'],
       title: 'Notify',
       description: 'Decide who is told what, and by whom: the regulator, the customer, Rotterdam and Group CSIRT, plus whoever gets told by someone other than this station.',
       groundStation: 'GW-01',
@@ -835,7 +840,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'close-the-record',
-      nice: ['T1606', 'K0946'],
+      nice: ['K0946', 'T1241'],
       title: 'Close the Record',
       description: 'Write the report header as one line that anyone opening the file reads first: the title, the period, the scope and the finding.',
       groundStation: 'GW-01',
@@ -871,7 +876,7 @@ export const natsEuScenario22Data: ScenarioData = {
     },
     {
       id: 'close-and-debrief',
-      nice: ['T1580', 'K0645', 'K0946'],
+      nice: ['K0645', 'K0946', 'T1241'],
       title: 'Debrief',
       description: 'The report is out. Write the line that goes in the record about the record, covering what this station learned about reading its own history.',
       groundStation: 'GW-01',

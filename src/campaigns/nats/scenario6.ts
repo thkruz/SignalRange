@@ -18,16 +18,18 @@ import { aurora7Satellite, ses10Satellite, tidemark1Satellite } from './satellit
  * New UI Elements: Step-track mode, encryption/payload cards awareness
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K1032: Knowledge of satellite-based communication systems
  *   - S0421: Skill in operating network equipment
- *   - T0153: Monitor network capacity and performance
  *
  * Supporting Codes:
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - S0077: Skill in securing network communications
  *   - K0740: Knowledge of system performance indicators
- *   - T1567: Equipment configuration happens throughout
  *
  * Premise: This is a training exercise to practice step-track mode on AURORA-7,
  * a legacy satellite with an inclined orbit. Charlie Brooks has pre-configured
@@ -375,8 +377,7 @@ export const scenario6Data: ScenarioData = {
     {
       id: 'enable-step-track',
       // S0421: Skill in operating network equipment
-      // T1567: Equipment configuration happens throughout
-      nice: ['S0421', 'T1567'],
+      nice: ['S0421'],
       title: 'Enable Step-Track Mode',
       description: 'Switch the antenna to step-track mode. The beacon is already configured - just enable tracking.',
       groundStation: 'VT-01',
@@ -398,7 +399,6 @@ export const scenario6Data: ScenarioData = {
     },
     {
       id: 'acquire-beacon-lock',
-      // T0153: Analyze network traffic to identify anomalous activity
       nice: ['T0153'],
       title: 'Acquire Beacon Lock',
       description: 'Wait for the step-track algorithm to acquire beacon lock. Watch the C/N ratio rise as the antenna optimizes pointing.',
@@ -426,8 +426,7 @@ export const scenario6Data: ScenarioData = {
       id: 'configure-speca-downlink',
       // K0773: Knowledge of telecommunications principles and practices
       // S0421: Skill in operating network equipment
-      // T1567: Equipment configuration happens throughout
-      nice: ['K0773', 'S0421', 'T1567'],
+      nice: ['K0773', 'S0421'],
       title: 'Configure Spectrum Analyzer for Downlink',
       description:
         "Reconfigure the spectrum analyzer for AURORA-7's carrier slot at IF 1422 MHz: Span 50 MHz, Min Amp -90 dBm, Max Amp -30 dBm, RBW Auto. Expect an empty band: VT-01 is off-air and nobody else uplinks on that slot, so the carrier appears only once you transmit.",
@@ -491,7 +490,6 @@ export const scenario6Data: ScenarioData = {
       id: 'configure-rx-modem',
       // K0773: Knowledge of telecommunications principles and practices
       // S0421: Skill in operating network equipment
-      // T1567: Equipment configuration happens throughout
       nice: ['K0773', 'S0421', 'T1567'],
       title: 'Configure RX Modem',
       description: "Set the receiver modem to the AURORA-7 downlink: 1422 MHz IF, 24 MHz bandwidth, QPSK, FEC 3/4 (it's parked from a test carrier).",
@@ -628,7 +626,6 @@ export const scenario6Data: ScenarioData = {
     {
       id: 'configure-tx-modem',
       // S0421: Skill in operating network equipment
-      // T1567: Equipment configuration happens throughout
       nice: ['S0421', 'T1567'],
       title: 'Configure TX Modem',
       description: "Set the TX modem frequency to 1447 MHz to transmit on AURORA-7's uplink.",
@@ -652,10 +649,8 @@ export const scenario6Data: ScenarioData = {
     },
     {
       id: 'enable-transmit-path',
-      // T0431: Check system hardware availability, functionality, integrity
       // K0741: Knowledge of system availability measures
-      // T1567: Equipment configuration happens throughout
-      nice: ['T0431', 'K0741', 'T1567'],
+      nice: ['K0741'],
       title: 'Enable Transmit Path',
       description: 'Unmute the BUC and enable the HPA to begin transmission.',
       groundStation: 'VT-01',
@@ -684,7 +679,6 @@ export const scenario6Data: ScenarioData = {
     },
     {
       id: 'verify-rx-lock',
-      // T0153: Monitor network capacity and performance
       // K0740: Knowledge of system performance indicators
       nice: ['T0153', 'K0740'],
       title: 'Verify RX Signal Lock',

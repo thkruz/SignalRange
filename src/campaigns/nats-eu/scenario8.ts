@@ -48,10 +48,14 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * carrier from Fiona's evening, BUC muted. GW-01 is the shared default.
  *
  * NICE Framework Alignment:
- * Primary Codes:
- *   - T0081: Perform operational testing and evaluation
- *   - S0421: Skill in operating network equipment
+ * Tasks, each shown by a scored step:
  *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
+ * Primary Codes:
+ *   - S0421: Skill in operating network equipment
  *
  * Supporting Codes:
  *   - K0874: Knowledge of cryptographic key management
@@ -60,11 +64,7 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T0129: Coordinate and manage system operations schedules
- *   - T0431: Check system hardware availability, functionality, integrity
- *   - T1567: Conduct satellite command and control operations
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  */
 
 /** SH-02 as Fiona left it: modem on SAR-1, BUC muted. Deep clone, never spread. */
@@ -200,7 +200,7 @@ export const natsEuScenario8Data: ScenarioData = {
     // ============================================================
     {
       id: 'review-mission-brief',
-      nice: ['K0645', 'T0081'],
+      nice: ['K0645'],
       title: 'Take the Shift',
       description: 'Open the shift brief and take the console. Everything you need is in the brief, and nobody will walk you through the rest.',
       groundStation: 'GW-01',
@@ -243,7 +243,7 @@ export const natsEuScenario8Data: ScenarioData = {
     // ============================================================
     {
       id: 'build-the-night-plan',
-      nice: ['K0689', 'T0129'],
+      nice: ['K0689'],
       title: 'Build the Night Contact Plan',
       description: 'Allocate the required contacts across GW-01 and SH-02 without double-booking either site. The plan has to read DECONFLICTED before you move on.',
       groundStation: 'GW-01',
@@ -310,7 +310,7 @@ export const natsEuScenario8Data: ScenarioData = {
     },
     {
       id: 'night-budget',
-      nice: ['T0081', 'K0740'],
+      nice: ['K0740'],
       title: 'Predict the Night Link',
       description:
         'Compute the expected C/N for this pass in Link Analysis. The geometry is better than on the afternoon passes: the satellite is 581 km away at maximum elevation, which gives a free-space path loss of 169.1 dB at 11686 MHz. Use an EIRP of 31.3 dBm, a receive gain of 50.4 dBi, a system noise temperature of 121 K, a bandwidth of 36 MHz and 1 dB of miscellaneous losses.',
@@ -455,7 +455,7 @@ export const natsEuScenario8Data: ScenarioData = {
     },
     {
       id: 'prove-the-night-link',
-      nice: ['T0153', 'T0081', 'K0740'],
+      nice: ['T0153', 'K0740'],
       title: 'Prove the Night Link',
       description:
         'Lock modem 1 on the 1414 MHz imagery downlink, then commit the link in Link Analysis with at least 5 dB of margin over the 4.2 dB threshold. The strong part of this pass runs from 00:33 to 00:37.',
@@ -480,7 +480,7 @@ export const natsEuScenario8Data: ScenarioData = {
     },
     {
       id: 'command-the-bird',
-      nice: ['T1567', 'S0421', 'K0874'],
+      nice: ['S0421', 'K0874'],
       title: 'Command the Bird',
       description: 'Send REC-PLAYBACK under the rotated key, and confirm that the spacecraft acknowledges it before the window closes at 00:38:30.',
       groundStation: 'GW-01',
@@ -537,7 +537,7 @@ export const natsEuScenario8Data: ScenarioData = {
     },
     {
       id: 'log-contact-1',
-      nice: ['T1580', 'K0645'],
+      nice: ['K0645'],
       title: 'Log the First Contact',
       description: "Log contact 1 in the handover before you skip ahead. The next window is more than two hours away, and it's at the other site.",
       groundStation: 'GW-01',
@@ -577,7 +577,7 @@ export const natsEuScenario8Data: ScenarioData = {
     // ============================================================
     {
       id: 'shetland-remote-sweep',
-      nice: ['T0431', 'S0421', 'K0741'],
+      nice: ['T0431', 'K0741', 'T1567'],
       title: 'Shetland Remote Sweep',
       description:
         'Skip ahead to the 02:53 Shetland window and select SH-02. Check that the BUC temperature is normal and the LNB is thermally stable, then retune modem 1 from the 1414 MHz SAR-1 carrier Fiona left it on to 1370 MHz for SAR-2.',
@@ -624,7 +624,7 @@ export const natsEuScenario8Data: ScenarioData = {
     },
     {
       id: 'holdover-diagnosis',
-      nice: ['T0431', 'K0740', 'K0741'],
+      nice: ['T0431', 'K0741', 'T0237'],
       title: 'Read the Shetland Reference',
       description:
         'The SH-02 GPS Timing panel has changed since your sweep. Read the lock state, the GNSS input, the satellite count and the holdover indicator, then decide what the reference is doing and whether you can fly the pass on it.',
@@ -745,7 +745,7 @@ export const natsEuScenario8Data: ScenarioData = {
     },
     {
       id: 'confirm-reference-recovered',
-      nice: ['T0431', 'K0740', 'T1580'],
+      nice: ['T0431', 'K0740'],
       title: 'Confirm the Shetland Reference Recovered',
       description:
         'The GNSS signal returns within a minute of this objective opening. Confirm on the SH-02 GPS Timing panel that the receiver has re-locked and left holdover, then log contact 2 in the handover.',
@@ -798,7 +798,7 @@ export const natsEuScenario8Data: ScenarioData = {
     // ============================================================
     {
       id: 'traffic-key-alarm',
-      nice: ['K0728', 'K0874', 'T0431'],
+      nice: ['K0728', 'T0431', 'T0237'],
       title: 'Read the Traffic Key',
       description:
         'Skip ahead to the 04:26 Galway window and select GW-01. Before the pass, read the payload crypto status on the RX Analysis tab, because like the Shetland panel it has changed since you last looked.',
@@ -844,7 +844,7 @@ export const natsEuScenario8Data: ScenarioData = {
     },
     {
       id: 're-key-before-aos',
-      nice: ['K0728', 'K0874', 'S0421'],
+      nice: ['K0728', 'K0874', 'T1567'],
       title: 'Re-key the Payload Crypto',
       description: 'Load the new traffic key on the payload panel of the TX Chain tab, then confirm that both the transmit and receive traffic keys read Valid before AOS.',
       groundStation: 'GW-01',
@@ -870,7 +870,7 @@ export const natsEuScenario8Data: ScenarioData = {
     },
     {
       id: 'acquire-sar2-galway',
-      nice: ['S0421', 'K1032'],
+      nice: ['S0421', 'K1032', 'T1567'],
       title: 'Acquire SAR-2 over Galway',
       description:
         "AOS is at 04:26:23 from azimuth 017, and this pass goes up to 73 degrees. Retune modem 1 to 1370 MHz if you haven't already, turn on program-track for MERIDIAN-SAR-2, and confirm its downlink on the RX Analysis tab.",
@@ -973,7 +973,7 @@ export const natsEuScenario8Data: ScenarioData = {
     // ============================================================
     {
       id: 'hand-over-the-shift',
-      nice: ['T0081', 'T1580', 'K0645'],
+      nice: ['K0645'],
       title: 'Hand Over the Shift',
       description: "Close the handover for the qualification by recording tonight's three contacts, both sites, and the two faults you found and cleared.",
       groundStation: 'GW-01',

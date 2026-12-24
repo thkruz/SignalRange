@@ -58,8 +58,16 @@ import { createMeridianSar1, createMeridianSar2, createMeridianSar3, type Meridi
  * Shetland, the degraded shortfall and the keyhole crater asserted there.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0349: Collect metrics and trending data
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1429: Prepare trend analysis reports
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1606: Prepare impact reports
+ *
  * Primary Codes:
- *   - T0349: Collect and analyze performance data to identify trends
  *   - S0646: Skill in analyzing system performance data
  *   - S0892: Skill in troubleshooting and diagnosing technical issues
  *   - K0064: Knowledge of performance tuning tools and techniques
@@ -68,11 +76,8 @@ import { createMeridianSar1, createMeridianSar2, createMeridianSar3, type Meridi
  *   - K0740: Knowledge of system performance indicators
  *   - K1032: Knowledge of satellite-based communication systems
  *   - K0739: Knowledge of antenna and pointing systems
- *   - T0531: Troubleshoot system hardware and software
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - K0689: Knowledge of network systems management
  *   - S0675: Skill in maintaining equipment
- *   - T1606: Report findings and recommendations
  */
 
 /** MERIDIAN-SAR-1 (61701) at the S13 epoch: the S2 survey geometry over Galway. */
@@ -227,7 +232,7 @@ export const natsEuScenario13Data: ScenarioData = {
     // ============================================================
     {
       id: 'review-mission-brief',
-      nice: ['K0645', 'T0349'],
+      nice: ['K0645'],
       title: "Read the Week's Log",
       description: "Open the brief and read the week's pass log, the survey budget and the two numbers that don't agree with it.",
       groundStation: 'GW-01',
@@ -304,7 +309,7 @@ export const natsEuScenario13Data: ScenarioData = {
     },
     {
       id: 'tune-for-the-zenith-pass',
-      nice: ['S0421', 'K1032', 'K0739'],
+      nice: ['K1032', 'K0739', 'T1567'],
       title: 'Tune for the Zenith Pass',
       description:
         "Retune modem 1 from 1414 MHz to the 1370 MHz SAR-2 imagery carrier, and center the analyzer on 1370 MHz with a 2 MHz span. Then read the pass geometry and say what the pedestal, the antenna's mount, will do at 89 degrees.",
@@ -411,7 +416,7 @@ export const natsEuScenario13Data: ScenarioData = {
     },
     {
       id: 'ride-through-the-keyhole',
-      nice: ['S0892', 'K0739', 'K0740'],
+      nice: ['S0892', 'K0739', 'T0153'],
       title: 'Ride Through the Keyhole',
       description:
         "Stay on RX Analysis through culmination, the top of the pass, at 13:17. The pedestal loses the satellite for about twenty seconds there and the receiver drops lock with it. The Carrier lock lost alarm stays up until the next lock, so don't chase it. Once the lock comes back on the descending leg, hold it for 100 s, and name what caused the dropout.",
@@ -462,7 +467,7 @@ export const natsEuScenario13Data: ScenarioData = {
     },
     {
       id: 'record-anomaly-1',
-      nice: ['S0892', 'K1032', 'T0349'],
+      nice: ['S0892', 'K1032'],
       title: 'Record the First Anomaly',
       description: 'Write the zenith pass into the report as what it is, an operations note and not a fault.',
       groundStation: 'GW-01',
@@ -502,7 +507,7 @@ export const natsEuScenario13Data: ScenarioData = {
     // ============================================================
     {
       id: 'retune-for-the-survey-pass',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune for the Survey Pass',
       description:
         'SAR-2 sets at 13:22. Retune modem 1 back to the 1414 MHz SAR-1 carrier and center the analyzer on the 1389 MHz SAR-1 beacon. Leave the tracker where the zenith pass left it, because program-track will slew to the 13:30 rise at azimuth 5.',
@@ -529,7 +534,7 @@ export const natsEuScenario13Data: ScenarioData = {
     },
     {
       id: 'compute-the-survey-budget',
-      nice: ['T0349', 'S0646', 'K0740'],
+      nice: ['S0646', 'K0740'],
       title: 'Compute the Survey Budget',
       description:
         "The 13:30 pass matches the survey's acceptance geometry exactly: 762 km at 28 degrees. In Link Analysis, enter the survey worksheet values: EIRP 31.3 dBm, free-space path loss 171.4 dB at 11686 MHz, receive gain 50.4 dBi, system noise temperature 125 K, occupied bandwidth 36 MHz and miscellaneous losses 1 dB.",
@@ -574,7 +579,7 @@ export const natsEuScenario13Data: ScenarioData = {
     // ============================================================
     {
       id: 'measure-sar1-at-galway',
-      nice: ['T0349', 'S0646', 'K0740'],
+      nice: ['T0349', 'S0646', 'T0153'],
       title: 'Measure SAR-1 at Galway',
       description:
         'SAR-1 rises at 13:30 from azimuth 5. Turn on program-track for MERIDIAN-SAR-1, confirm the beacon, lock the 1414 MHz carrier and read the C/N at maximum elevation (13:34:46, 28 degrees). The survey predicts 11.4 dB. Then say what the Link Analysis Commit Link button will do with your reading.',
@@ -648,7 +653,7 @@ export const natsEuScenario13Data: ScenarioData = {
     },
     {
       id: 'rule-out-the-ephemeris',
-      nice: ['S0892', 'T0531', 'K0739'],
+      nice: ['S0892', 'K0739', 'T0237'],
       title: 'Rule Out the Ephemeris',
       description:
         'Open the Pass Schedule and read the ephemeris panel for the age of the element set and any pending updates. The beacon sat on boresight and program-track never dropped, so say which cause is left.',
@@ -689,7 +694,7 @@ export const natsEuScenario13Data: ScenarioData = {
     },
     {
       id: 'read-the-galway-lnb',
-      nice: ['S0892', 'T0531', 'K0064'],
+      nice: ['K0064', 'T0237', 'T0431'],
       title: 'Read the Galway LNB',
       description:
         'On RX Analysis, open the LNB panel and read the noise temperature against the 60 K survey value. Do the arithmetic, then write the second anomaly into the report with its cause.',
@@ -772,7 +777,7 @@ export const natsEuScenario13Data: ScenarioData = {
     },
     {
       id: 'reallocate-the-collect',
-      nice: ['K0689', 'T0129', 'S0646'],
+      nice: ['K0689', 'S0646'],
       title: 'Reallocate the Collect',
       description: "Erik's 13:52 SAR-3 collect is on the board for both sites. Assign it to SH-02 and validate the plan.",
       groundStation: 'SH-02',
@@ -824,7 +829,7 @@ export const natsEuScenario13Data: ScenarioData = {
     },
     {
       id: 'arm-shetland-for-sar3',
-      nice: ['S0421', 'K0773', 'K1032'],
+      nice: ['K0773', 'K1032', 'T1567'],
       title: 'Arm Shetland for SAR-3',
       description:
         'SAR-3 has its own frequency plan: video at 1340 MHz IF and the beacon at 1315 MHz. Set modem 1 to 1340 MHz, center the analyzer on 1315 MHz with a 2 MHz span, and point the tracker at the 13:52 AOS azimuth, 139 degrees at 5 degrees elevation.',
@@ -936,7 +941,7 @@ export const natsEuScenario13Data: ScenarioData = {
     // ============================================================
     {
       id: 'file-the-trend-report',
-      nice: ['S0892', 'T1606', 'S0646'],
+      nice: ['T1606', 'S0646', 'T1429'],
       title: 'File the Trend Report',
       description: 'Close the report with one recommendation to Rotterdam, one maintenance action and the standing rule for the planners.',
       groundStation: 'SH-02',

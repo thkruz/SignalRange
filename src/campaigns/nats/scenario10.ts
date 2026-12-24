@@ -19,10 +19,13 @@ import { aurora7Satellite, tidemark1Satellite } from './satellites';
  * New UI Elements: None - reuses S6 step-track and S2/S4 HPA backoff mechanics
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - S0478: Skill in providing customer support
- *   - T1580: Monitor client-level computer system performance
- *   - T0153: Monitor network capacity and performance
  *
  * Supporting Codes:
  *   - K1032: Knowledge of satellite-based communication systems
@@ -371,7 +374,7 @@ export const scenario10Data: ScenarioData = {
     // ============================================================
     {
       id: 'verify-rx-lock',
-      nice: ['T0153', 'T1580', 'K0740'],
+      nice: ['T0153', 'K0740'],
       title: 'Verify Customer Downlink',
       description: 'Open RX Analysis and confirm receive modem 1 is locked on the AURORA-7 downlink with C/N above 8 dB.',
       groundStation: 'VT-01',
@@ -404,7 +407,7 @@ export const scenario10Data: ScenarioData = {
     },
     {
       id: 'payload-integrity-check',
-      nice: ['T1580', 'K0740'],
+      nice: ['K0740', 'T0153'],
       title: 'Payload Data Integrity',
       description: 'Confirm the indicators that prove the customer payload path is clean.',
       groundStation: 'VT-01',
@@ -516,7 +519,7 @@ export const scenario10Data: ScenarioData = {
     },
     {
       id: 'optimize-hpa-backoff',
-      nice: ['S0675', 'S0421'],
+      nice: ['S0675', 'S0421', 'T1567'],
       title: 'Tighten HPA Backoff for the Pass',
       description: 'On the TX Chain tab, set the HPA backoff to 6 dB to give the customer more EIRP during the pass window.',
       groundStation: 'VT-01',
@@ -543,7 +546,7 @@ export const scenario10Data: ScenarioData = {
     },
     {
       id: 'verify-no-overdrive',
-      nice: ['T0153', 'S0675'],
+      nice: ['S0675', 'T0431'],
       title: 'Confirm HPA Stays Linear',
       description: 'Watch the HPA for 10 seconds and confirm it is not overdriven at 6 dB backoff.',
       groundStation: 'VT-01',
@@ -629,7 +632,7 @@ export const scenario10Data: ScenarioData = {
     },
     {
       id: 'sustain-rx-margin',
-      nice: ['T1580', 'T0153'],
+      nice: ['T0153'],
       title: 'Window Open: Customer Downlink Margin',
       description: 'It is 10:00 and the window is open. Hold the receive C/N above the 9 dB customer threshold while Marcus confirms the payload on his side.',
       groundStation: 'VT-01',
@@ -693,7 +696,7 @@ export const scenario10Data: ScenarioData = {
     // ============================================================
     {
       id: 'restore-conservative-backoff',
-      nice: ['S0421', 'S0675'],
+      nice: ['S0421', 'S0675', 'T1567'],
       title: 'Restore Conservative Backoff',
       description: 'The pass window has closed. Set the HPA backoff back to its 10 dB resting value, which reduces stress on the amp between passes.',
       groundStation: 'VT-01',
@@ -718,7 +721,7 @@ export const scenario10Data: ScenarioData = {
     },
     {
       id: 'final-pass-snapshot',
-      nice: ['T1580', 'S0478'],
+      nice: ['S0478'],
       title: 'Final Pass Disposition',
       description: 'Pick the summary line that tells Marcus what the customer received during the window.',
       groundStation: 'VT-01',

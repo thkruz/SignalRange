@@ -17,15 +17,17 @@ import { aurora7Satellite, tidemark1Satellite } from './satellites';
  *   executive impact assessment rather than a how-to card.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0349: Collect metrics and trending data
+ *   - T1429: Prepare trend analysis reports
+ *
  * Primary Codes:
  *   - K0721: Knowledge of risk management principles and practices
- *   - T1429: Prepare trend analysis reports
- *   - T1606: Prepare impact reports
  *
  * Supporting Codes:
  *   - K0751: Knowledge of system threats
  *   - S0807: Skill in solving problems
- *   - T1020: Determine operational and safety impacts
  *
  * Premise: AURORA-7's beacon power has declined for months (power subsystem
  * aging) and the decline is steepening. Francis Martin (board) wants an
@@ -286,7 +288,7 @@ export const scenario22Data: ScenarioData = {
     },
     {
       id: 'measure-beacon',
-      nice: ['T1429', 'K0773'],
+      nice: ['K0773', 'T0349', 'T0153'],
       title: "Measure Today's Beacon",
       description:
         "On RX Analysis, center the spectrum analyzer on the AURORA-7 beacon at 1085 MHz IF, with Span 0.002 MHz and RBW Auto (3 Hz), the setting the reference was logged at. There's no preset button, so if the span has changed, type 0.002 into Span and set RBW back to Auto. Then read the beacon's level off the Peak readout (Peak Search) and compare it with the reference in the brief. Measure it now, with nothing of ours on the bird, because that's how the log is kept.",
@@ -364,7 +366,7 @@ export const scenario22Data: ScenarioData = {
     },
     {
       id: 'key-aurora-uplink',
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Bring the Test Carrier Up',
       description:
         'On TX Chain, the chain is staged for AURORA-7 (BUC LO 7500 MHz, TX modem 1447 MHz / 24 MHz) and off the air. Bring it up drive first: start the TX modem transmitting, then unmute the BUC, then enable the HPA, so the HPA never runs without a signal to amplify.',
@@ -401,7 +403,7 @@ export const scenario22Data: ScenarioData = {
     },
     {
       id: 'verify-carrier',
-      nice: ['T1429', 'K0740'],
+      nice: ['K0740', 'T0349', 'T0153'],
       title: 'Prove the Carrier',
       description:
         'Back on RX Analysis, confirm receiver modem 1 is locked on the carrier at 1422 MHz IF, which is your test carrier coming back down through AURORA-7. Then read its C/N for the report.',
@@ -529,7 +531,7 @@ export const scenario22Data: ScenarioData = {
     },
     {
       id: 'binding-constraint-quiz',
-      nice: ['K0751', 'T1020'],
+      nice: ['K0751', 'T1429'],
       title: 'Report: What Fails First',
       description: 'Identify the cliff that actually ends usable service.',
       groundStation: 'VT-01',
@@ -565,7 +567,7 @@ export const scenario22Data: ScenarioData = {
     },
     {
       id: 'marcus-corroboration-quiz',
-      nice: ['T1020', 'K1032'],
+      nice: ['K1032', 'T1429'],
       title: 'Report: Vehicle Corroboration',
       description: "Add Halifax's spacecraft-side view of the power trend to the report.",
       groundStation: 'VT-01',
@@ -604,7 +606,7 @@ export const scenario22Data: ScenarioData = {
     // ============================================================
     {
       id: 'sunset-window-quiz',
-      nice: ['K0721', 'T1606'],
+      nice: ['K0721', 'T1429'],
       title: 'Report: the Recommendation',
       description: 'Make the call: a window with decision points, not a single date.',
       groundStation: 'VT-01',
@@ -641,7 +643,7 @@ export const scenario22Data: ScenarioData = {
     },
     {
       id: 'assumptions-quiz',
-      nice: ['K0721', 'T1606'],
+      nice: ['K0721', 'T1429'],
       title: 'Report: Label the Assumptions',
       description: 'State what the recommendation depends on, because labeled assumptions are what make it defensible.',
       groundStation: 'VT-01',
@@ -676,7 +678,7 @@ export const scenario22Data: ScenarioData = {
     },
     {
       id: 'false-precision-quiz',
-      nice: ['T1606', 'S0807'],
+      nice: ['S0807', 'T1429'],
       title: 'Confidence Discipline',
       description: 'Decide how the report separates what you measured from what you projected.',
       groundStation: 'VT-01',
@@ -715,7 +717,7 @@ export const scenario22Data: ScenarioData = {
     // ============================================================
     {
       id: 'review-report',
-      nice: ['T1606', 'T1429'],
+      nice: ['T1429'],
       title: 'Review the Assessment',
       description: 'Review the Working Document and decide what makes it board-ready.',
       groundStation: 'VT-01',
@@ -748,7 +750,7 @@ export const scenario22Data: ScenarioData = {
     },
     {
       id: 'log-delivery',
-      nice: ['K0645', 'T1606'],
+      nice: ['K0645'],
       title: 'Deliver and Log',
       description:
         'Choose the entry that closes the tasking, then type your own version in the Ops Log in the sidebar. Name AURORA-7 and the recommendation (migrate, sunset or retire).',

@@ -20,12 +20,20 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * morning pass is confirmed before anything is armed.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1084: Identify anomalous network activity
+ *   - T1241: Document cybersecurity incidents
+ *   - T1250: Perform cyber defense incident triage
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1569: Administer system and network user accounts
+ *   - T1578: Monitor system and server configurations
+ *   - T1579: Maintain system and server configurations
+ *
  * Primary Codes:
- *   - T1567: Implement system security configurations
  *   - S0838: Skill in identifying anomalous activities
  *   - K0645: Knowledge of standard operating procedures
  * Supporting Codes:
- *   - T0431: Verify configuration against the baseline
  *   - S0648: Skill in detecting anomalies
  *   - S0842: Skill in recording operational events
  */
@@ -111,7 +119,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'the-baseline',
-      nice: ['T1567', 'K0645'],
+      nice: ['K0645'],
       title: 'What the Baseline Is For',
       description: 'Before you touch anything, say what the recorded baseline is and why it’s a security control rather than a convenience.',
       groundStation: 'GW-01',
@@ -143,7 +151,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'check-against-baseline',
-      nice: ['T0431', 'S0838'],
+      nice: ['T0431', 'S0838', 'T1578'],
       title: 'Check the Receiver',
       description: 'Read RX modem 1 on RX Analysis and compare it with the baseline on the sheet. Then open the audit log, find out who last touched it, and sign the review off.',
       groundStation: 'GW-01',
@@ -182,7 +190,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'call-the-drift',
-      nice: ['S0838', 'S0648', 'K0645'],
+      nice: ['S0838', 'S0648', 'T1250'],
       title: 'Call the Drift',
       description:
         'With the modem read on the console and the log entry in front of you, make the call. Don’t flag anything yet, because the call is graded on the state of the log as it stands.',
@@ -238,7 +246,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'restore-the-baseline',
-      nice: ['T1567', 'T0431'],
+      nice: ['T1567', 'T1579'],
       title: 'Restore the Baseline',
       description: 'Set RX modem 1 back to 1414 MHz, using the value on the sheet rather than your memory.',
       groundStation: 'GW-01',
@@ -256,7 +264,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'flag-the-change',
-      nice: ['S0838', 'S0842'],
+      nice: ['S0838', 'S0842', 'T1084'],
       title: 'Flag the Entries',
       description: 'Flag the vendor login and the frequency change in the audit log so the sweep record carries both.',
       groundStation: 'GW-01',
@@ -270,7 +278,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'hold-the-account',
-      nice: ['T1567', 'K0645'],
+      nice: ['K0645', 'T1569'],
       title: 'Hold the Vendor Account',
       description: 'Disable the vendor maintenance account on the Security console until the change has a name and a ticket behind it.',
       groundStation: 'GW-01',
@@ -313,7 +321,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'log-the-sweep',
-      nice: ['S0842', 'K0645'],
+      nice: ['S0842', 'K0645', 'T1241'],
       title: 'Log the Sweep',
       description: 'Write one line for the daybook and one for Group Security. The sweep isn’t done until it’s written.',
       groundStation: 'GW-01',

@@ -18,16 +18,20 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * change the session would have made.
  *
  * NICE Framework Alignment:
- * Primary Codes:
+ * Tasks, each shown by a scored step:
  *   - T1084: Identify anomalous network activity
- *   - T1228: Maintain baseline system security
+ *   - T1241: Document cybersecurity incidents
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1548: Determine adequacy of access controls
+ *   - T1569: Administer system and network user accounts
+ *
+ * Primary Codes:
  *   - K0689: Knowledge of network architecture
  *   - K0721: Knowledge of threats to information systems
  * Supporting Codes:
  *   - S0648: Skill in detecting anomalies
  *   - S0838: Skill in identifying anomalous activities
  *   - K0915: Knowledge of network architecture principles and practices
- *   - T1567: Implement system security configurations
  *   - S0842: Skill in recording operational events
  */
 export const natsEuScenario28Data: ScenarioData = {
@@ -140,7 +144,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'read-the-baseline',
-      nice: ['T1228', 'S0648'],
+      nice: ['S0648'],
       title: 'What Normal Looks Like',
       description: 'The flow baseline is a short list. Say what’s on it and why that makes tonight’s new flow stand out.',
       groundStation: 'GW-01',
@@ -183,7 +187,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'call-the-session',
-      nice: ['K0721', 'K0689', 'S0838'],
+      nice: ['K0689', 'S0838', 'T1260'],
       title: 'Call the Session',
       description: 'Flag the session entry so the record shows you saw it, leave the flow entries alone until you’ve made the call, then decide what happens to the session.',
       groundStation: 'GW-01',
@@ -246,7 +250,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'cut-the-session',
-      nice: ['T1567', 'K0645'],
+      nice: ['K0645', 'T1569'],
       title: 'Disable the Vendor Account',
       description: 'On the Security console, set the vendor remote support account to disabled. The session drops with it.',
       groundStation: 'GW-01',
@@ -257,7 +261,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'flag-the-flows',
-      nice: ['S0838', 'S0842'],
+      nice: ['S0838', 'S0842', 'T1084'],
       title: 'Flag the Flow and the Burst',
       description: 'Flag the outbound flow and the ACU read burst so the record carries all three entries.',
       groundStation: 'GW-01',
@@ -271,7 +275,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'the-boundary',
-      nice: ['K0689', 'K0721'],
+      nice: ['K0689', 'K0721', 'T1548'],
       title: 'The Boundary It Crossed',
       description: 'A session from the internet reached the M&C segment. Say where it should have been stopped and what a real vendor session looks like.',
       groundStation: 'GW-01',
@@ -335,7 +339,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'log-the-event',
-      nice: ['S0842', 'K0645'],
+      nice: ['S0842', 'K0645', 'T1241'],
       title: 'Log and Notify',
       description: 'Write one entry for Group Security tonight, with the times, the cut and what is preserved.',
       groundStation: 'GW-01',

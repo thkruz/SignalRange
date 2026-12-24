@@ -16,6 +16,8 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * what about a shift is sensitive outside the fence (12.5).
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *
  * Primary Codes:
  *   - K1032: Knowledge of satellite-based communication systems
  *   - K0721: Knowledge of threats to information systems

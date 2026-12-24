@@ -331,7 +331,7 @@ export const scenario5Data: ScenarioData = {
     // =========================================================================
     {
       id: 'verify-speca-initial-state',
-      nice: ['K0737', 'K1032', 'T0153', 'S0421'], // K0737: Knowledge of RF spectrum characteristics, K1032: Knowledge of RF propagation, T0153: Monitor network capacity and performance
+      nice: ['K0737', 'K1032', 'S0421'], // K0737: Knowledge of RF spectrum characteristics, K1032: Knowledge of RF propagation, T0153: Monitor network capacity and performance
       title: 'Assess Current Configuration',
       description: "Before you change anything, work out why the spectrum analyzer's current setup can't show the customer's signal.",
       groundStation: 'VT-01',
@@ -658,7 +658,7 @@ export const scenario5Data: ScenarioData = {
     // =========================================================================
     {
       id: 'phase-8-apply-notch-filter',
-      nice: ['K0737', 'S0582', 'S0421'], // K0737: Knowledge of RF spectrum characteristics, S0582: Skill in troubleshooting RF systems, S0421: Skill in using test equipment
+      nice: ['K0737', 'S0582', 'S0421', 'T1567'], // K0737: Knowledge of RF spectrum characteristics, S0582: Skill in troubleshooting RF systems, S0421: Skill in using test equipment
       title: 'Configure Notch Filter',
       description:
         'Open the Notch Filter card on RX Analysis and set a notch that covers the spike you measured: center frequency 1525 MHz, bandwidth 1 MHz and a depth of at least 40 dB.',
@@ -774,7 +774,7 @@ export const scenario5Data: ScenarioData = {
     // =========================================================================
     {
       id: 'document-interference-quiz',
-      nice: ['K0645', 'T0081'], // K0645: Knowledge of media interface concepts, T0081: Analyze anomalies in network traffic
+      nice: ['K0645'], // K0645: Knowledge of media interface concepts, T0081: Analyze anomalies in network traffic
       title: 'Understand Documentation Requirements',
       description: 'Consider what should be documented and reported about this interference event.',
       groundStation: 'VT-01',

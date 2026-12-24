@@ -17,8 +17,12 @@ import { ses10Satellite, tidemark1Satellite } from './satellites';
  * New UI Elements: Equipment power controls, modem transmit controls, antenna positioning
  *
  * NICE Framework Alignment:
- * Primary Codes:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
  *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
+ * Primary Codes:
  *   - K0770: Knowledge of system administration principles and practices
  *   - S0421: Skill in operating network equipment
  *
@@ -28,8 +32,6 @@ import { ses10Satellite, tidemark1Satellite } from './satellites';
  *   - K1032: Knowledge of satellite-based communication systems and software
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
- *   - T0153: Monitor network capacity and performance
- *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
  *   - S0077: Skill in securing network communications (RF safety)
  *
  * Premise: The maintenance crew needs to perform work on the TIDEMARK-1 antenna
@@ -225,8 +227,6 @@ export const scenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'verify-hpa-initial-state',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying current HPA state before making changes
       // K0740: Knowledge of system performance indicators - understanding HPA
       // operating state indicators (enabled, backoff level, output power)
       nice: ['T0431', 'K0740'],
@@ -267,12 +267,10 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'disable-hpa-output',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // disabling HPA output is the first step in safe shutdown sequence
       // S0421: Skill in operating network equipment - executing the HPA disable control
       // K0770: Knowledge of system administration principles and practices -
       // understanding proper shutdown sequencing (high-power first)
-      nice: ['T1567', 'S0421', 'K0770'],
+      nice: ['S0421', 'K0770'],
       title: 'Disable HPA Output',
       description: 'Disable the High Power Amplifier output by toggling the HPA enable switch to OFF.',
       groundStation: 'VT-01',
@@ -301,7 +299,7 @@ export const scenario2Data: ScenarioData = {
       // disabled state as a safety prerequisite for maintenance
       // S0077: Skill in securing network communications - confirming RF output
       // is stopped before proceeding with shutdown
-      nice: ['K0741', 'S0077'],
+      nice: ['K0741', 'S0077', 'T0431'],
       title: 'Confirm HPA Output Disabled',
       description: 'Check the HPA panel and confirm the output indicator shows disabled.',
       groundStation: 'VT-01',
@@ -339,10 +337,8 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'power-off-hpa',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // completely powering off the HPA for maintenance safety
       // S0421: Skill in operating network equipment - executing the HPA power control
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Power Off HPA',
       description: 'Power off the High Power Amplifier completely. The amplifier needs to cool before anyone works near it.',
       groundStation: 'VT-01',
@@ -372,12 +368,10 @@ export const scenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'power-off-buc',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // powering off BUC as part of safe shutdown sequence
       // S0421: Skill in operating network equipment - executing the BUC power control
       // K0770: Knowledge of system administration principles and practices -
       // understanding complete power-down for maintenance safety
-      nice: ['T1567', 'S0421', 'K0770'],
+      nice: ['S0421', 'K0770'],
       title: 'Power Off BUC',
       description: 'Power off the Block Upconverter completely. Even without the HPA, the BUC still puts out tens of milliwatts, so we want it fully off.',
       groundStation: 'VT-01',
@@ -405,7 +399,7 @@ export const scenario2Data: ScenarioData = {
       id: 'verify-buc-powered-off-quiz',
       // K0741: Knowledge of system availability measures - understanding BUC power
       // state as confirmation of complete transmit chain shutdown
-      nice: ['K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'Confirm BUC Powered Off',
       description: "Check the BUC panel and confirm it's completely powered down.",
       groundStation: 'VT-01',
@@ -443,10 +437,8 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'stop-modem-transmitting',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // stopping modem transmission as part of shutdown sequence
       // S0421: Skill in operating network equipment - executing modem transmit control
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Stop Modem Transmission',
       description: 'Stop the transmitter modem from transmitting, but leave the modem powered on.',
       groundStation: 'VT-01',
@@ -503,10 +495,8 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'power-down-lnb',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // powering down the LNB to complete RF chain shutdown
       // S0421: Skill in operating network equipment - executing the LNB power control
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Power Down LNB',
       description: "Power off the Low Noise Block to complete the RF chain shutdown. There's no point leaving it energized while the antenna isn't pointed at anything useful.",
       groundStation: 'VT-01',
@@ -536,7 +526,7 @@ export const scenario2Data: ScenarioData = {
       // RF chain shutdown status before antenna movement
       // K0770: Knowledge of system administration principles and practices -
       // confirming all RF equipment is de-energized
-      nice: ['K0741', 'K0770'],
+      nice: ['K0741', 'K0770', 'T0431'],
       title: 'Confirm RF Chain Shutdown',
       description:
         'Verify the complete RF chain is now powered down and safe for maintenance. Then see that HPA A is dark at the amplifiers in Rack 2, and put the amplifier in Local on the redundancy controller in Rack 1 so nobody can start it from a console.',
@@ -631,12 +621,10 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'antenna-to-maintenance',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // commanding antenna to maintenance position
       // S0421: Skill in operating network equipment - executing antenna position commands
       // K1032: Knowledge of satellite-based communication systems and software -
       // understanding antenna positioning for maintenance access
-      nice: ['T1567', 'S0421', 'K1032'],
+      nice: ['S0421', 'K1032'],
       title: 'Move Antenna to Maintenance Position',
       description: 'Click MAINT to stage the maintenance position (elevation 5°), then press APPLY on the Antenna Positioning card to start the move.',
       groundStation: 'VT-01',
@@ -781,12 +769,10 @@ export const scenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'repoint-antenna',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // commanding antenna back to operational pointing
       // S0421: Skill in operating network equipment - executing antenna position commands
       // K1032: Knowledge of satellite-based communication systems and software -
       // understanding program-track mode for GEO satellites
-      nice: ['T1567', 'S0421', 'K1032'],
+      nice: ['S0421', 'K1032'],
       title: 'Repoint Antenna at TIDEMARK-1',
       description: 'Click PROGRAM, select TIDEMARK-1 as the target satellite and press Move to Target. The antenna settles near Az 153.2°, El 35.2°.',
       groundStation: 'VT-01',
@@ -854,8 +840,6 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'power-up-lnb',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // restoring LNB with proper configuration settings
       // S0421: Skill in operating network equipment - executing LNB power and config controls
       // K0792: Knowledge of network configurations - setting correct LO frequency and gain
       nice: ['T1567', 'S0421', 'K0792'],
@@ -956,8 +940,6 @@ export const scenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'verify-beacon',
-      // T0153: Monitor network capacity and performance - confirming beacon
-      // reception as proof of successful antenna pointing and receive chain
       // K0773: Knowledge of telecommunications principles and practices -
       // understanding IF frequency after downconversion
       nice: ['T0153', 'K0773'],
@@ -1074,10 +1056,8 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'start-modem-transmitting',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // restarting modem transmission as first step in transmit restoration
       // S0421: Skill in operating network equipment - executing modem transmit control
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Start Modem Transmission',
       description: 'Enable transmission on the transmitter modem. We start the modem before bringing up the RF chain.',
       groundStation: 'VT-01',
@@ -1102,12 +1082,10 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'power-on-buc',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // restoring BUC power as part of transmit chain restoration
       // S0421: Skill in operating network equipment - executing BUC power control
       // K0770: Knowledge of system administration principles and practices -
       // understanding proper startup sequencing (low-power before high-power)
-      nice: ['T1567', 'S0421', 'K0770'],
+      nice: ['S0421', 'K0770'],
       title: 'Power On BUC',
       description: 'Power on the Block Upconverter. We bring up low-power stages before high-power ones.',
       groundStation: 'VT-01',
@@ -1137,10 +1115,8 @@ export const scenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'power-on-hpa',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // restoring HPA power before enabling output
       // S0421: Skill in operating network equipment - executing HPA power control
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Power On HPA',
       description: 'Give control back to the console: press Remote on the redundancy controller in Rack 1. Then power on the High Power Amplifier.',
       groundStation: 'VT-01',
@@ -1173,10 +1149,8 @@ export const scenario2Data: ScenarioData = {
     },
     {
       id: 'enable-hpa-output',
-      // T1567: Configure system hardware, software, and peripheral equipment -
-      // enabling HPA output to restore full transmission capability
       // S0421: Skill in operating network equipment - executing HPA enable control
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Enable HPA Output',
       description:
         'Enable the High Power Amplifier output to restore full service. It was off for the whole window, so it warms up first; enable it now and it goes on air by itself, or use Wait Until Ready on the TX Chain tab.',
@@ -1206,11 +1180,9 @@ export const scenario2Data: ScenarioData = {
     // ============================================================
     {
       id: 'final-verification',
-      // T0153: Monitor network capacity and performance - final verification
-      // that all systems are restored and operating correctly
       // K0741: Knowledge of system availability measures - confirming full
       // service restoration
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741'],
       title: 'Confirm Service Restored',
       description: 'Confirm the TIDEMARK-1 link is back in service, then recall the shutdown and restore order.',
       groundStation: 'VT-01',

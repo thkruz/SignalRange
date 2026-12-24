@@ -16,13 +16,16 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  *   RX path, rise-peak-fall profile, RX-only)
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1606: Prepare impact reports
+ *
  * Primary Codes:
  *   - K0751: Knowledge of system threats
- *   - T1020: Determine operational and safety impacts
  *   - K0689: Knowledge of network infrastructure principles and practices
  *
  * Supporting Codes:
- *   - T0153: Monitor network capacity and performance
  *   - K1032: Knowledge of satellite-based communication systems
  *   - S0593: Skill in handling incidents
  *
@@ -363,7 +366,7 @@ export const scenario17Data: ScenarioData = {
     },
     {
       id: 'why-not-handover-quiz',
-      nice: ['T1020', 'K0721'],
+      nice: ['K0721'],
       title: 'The Handover Question',
       description: 'Decide, and be ready to defend, why the traffic stays on VT-01 through the window.',
       groundStation: 'VT-01',
@@ -397,7 +400,7 @@ export const scenario17Data: ScenarioData = {
     },
     {
       id: 'notify-customer-quiz',
-      nice: ['T1020', 'S0593'],
+      nice: ['S0593'],
       title: 'Pre-Event Notification',
       description: 'Send the customer notice BEFORE the window opens. The notice is the SLA action, and a notice sent after the window opens voids the SLA exclusion.',
       groundStation: 'VT-01',
@@ -439,7 +442,7 @@ export const scenario17Data: ScenarioData = {
       // onset lands on the prediction (nats-r3-s17-F1). Skippable; the mission
       // countdown is held while it waits (Phase 28 D1)
       id: 'stand-by-for-window',
-      nice: ['T0153', 'T1020'],
+      nice: ['T0153'],
       title: 'Stand By for the Window',
       description:
         'The notice is out. Hold the configuration until the window opens at 10:32:30 on the station clock, or use the skip control in the command bar. The mission clock is held while you wait, so both score the same.',
@@ -510,7 +513,7 @@ export const scenario17Data: ScenarioData = {
     },
     {
       id: 'ride-through-peak',
-      nice: ['S0593', 'T1020', 'K0689'],
+      nice: ['S0593', 'K0689'],
       title: 'Hold Through the Peak',
       description:
         'Sky noise is approaching its peak, and the demodulator will lose the carrier. Hold the configuration: leave the uplink exactly as it is, make no receive changes, and wait it out.',
@@ -679,7 +682,7 @@ export const scenario17Data: ScenarioData = {
     },
     {
       id: 'marcus-confirm',
-      nice: ['T1020', 'K1032'],
+      nice: ['K1032'],
       title: 'Spacecraft-Side Confirmation',
       description:
         "Answer the check on what Halifax's spacecraft telemetry (the satellite's own health data) should have shown, to confirm the spacecraft view matches the ground view.",
@@ -713,7 +716,7 @@ export const scenario17Data: ScenarioData = {
     },
     {
       id: 'document-impact',
-      nice: ['T1020', 'S0593'],
+      nice: ['S0593', 'T1606'],
       title: 'Impact Documentation',
       description: 'Record what actually happened versus what was predicted.',
       groundStation: 'VT-01',
@@ -746,7 +749,7 @@ export const scenario17Data: ScenarioData = {
     },
     {
       id: 'log-shift-summary',
-      nice: ['K0645', 'T0153'],
+      nice: ['K0645'],
       title: 'Log the Event',
       description: 'Close out the transit in the operations log.',
       groundStation: 'VT-01',

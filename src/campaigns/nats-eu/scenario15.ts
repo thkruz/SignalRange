@@ -46,6 +46,12 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * to be retuned to 1435 MHz for SAR-2. SH-02 is the shared default.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1092: Conduct functional and connectivity testing
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0876: Knowledge of cryptographic key management concepts
  *   - S0844: Skill in reviewing logs to identify evidence
@@ -55,9 +61,6 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - K0874: Knowledge of cryptographic key management
  *   - S0077: Skill in securing network communications
  *   - K0689: Knowledge of network systems management
- *   - T0129: Coordinate and manage system operations schedules
- *   - T0153: Monitor network capacity and performance
- *   - T1567: Conduct satellite command and control operations
  *   - K0645: Knowledge of standard operating procedures
  *   - K0728: Knowledge of cryptographic key storage and handling
  */
@@ -309,7 +312,7 @@ export const natsEuScenario15Data: ScenarioData = {
     },
     {
       id: 'build-the-day-plan',
-      nice: ['K0689', 'T0129'],
+      nice: ['K0689'],
       title: 'Build the Day Plan',
       description: 'Assign the four contacts across the two sites with no double-booking. Both Galway passes are yours, and the command contact can only be at Galway.',
       groundStation: 'GW-01',
@@ -419,7 +422,7 @@ export const natsEuScenario15Data: ScenarioData = {
     },
     {
       id: 'tune-for-sar1',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Tune for SAR-1',
       description:
         'The night shift left RX modem 1 on 1370 MHz, so retune it to the 1414 MHz SAR-1 carrier. Center the analyzer on the 1389 MHz beacon with a 2 MHz span, and park the tracker where SAR-1 will rise at 07:16: azimuth 22, elevation 5.',
@@ -587,7 +590,7 @@ export const natsEuScenario15Data: ScenarioData = {
     // ============================================================
     {
       id: 'rotate-the-command-key',
-      nice: ['K0876', 'K0874', 'S0077'],
+      nice: ['K0876', 'S0077', 'T1567'],
       title: 'Rotate the Command Key',
       description:
         'On the TT&C console, begin the rotation and then complete it. KEY-2027-Q2 must read Valid before the SAR-2 window opens at 07:34:20. Rotate in the gap, because your three minutes start when SAR-1 drops below the 5 degree mask at Galway (07:24:20).',
@@ -677,7 +680,7 @@ export const natsEuScenario15Data: ScenarioData = {
     },
     {
       id: 're-key-the-payload-crypto',
-      nice: ['K0728', 'K0874', 'S0421'],
+      nice: ['K0728', 'K0874', 'T1567'],
       title: 'Re-key the Payload Crypto',
       description: 'Load the new traffic key on the TX chain payload panel, then confirm both directions read Valid before the SAR-2 window.',
       groundStation: 'GW-01',
@@ -703,7 +706,7 @@ export const natsEuScenario15Data: ScenarioData = {
     },
     {
       id: 'tune-for-sar2-and-the-uplink',
-      nice: ['S0421', 'K0773', 'K1032'],
+      nice: ['K0773', 'K1032', 'T1567'],
       title: 'Tune for SAR-2 and the Uplink',
       description:
         'Set RX modem 1 to the 1370 MHz SAR-2 carrier and center the analyzer on the 1397 MHz SAR-2 beacon. Then move TX modem 1 from 1405 MHz to 1435 MHz, the SAR-2 telecommand IF (14035 MHz at the BUC). The tracker is still where SAR-1 left it, and program-track will slew it to the 07:34 rise at azimuth 190.',
@@ -848,7 +851,7 @@ export const natsEuScenario15Data: ScenarioData = {
     },
     {
       id: 'prove-the-new-key-on-orbit',
-      nice: ['K0876', 'T1567', 'S0593'],
+      nice: ['K0876', 'S0593', 'T1092'],
       title: 'Prove the New Key on Orbit',
       description: 'Send KEY-VERIFY under KEY-2027-Q2 and confirm the acknowledgement before the window closes at 07:43:05.',
       groundStation: 'GW-01',

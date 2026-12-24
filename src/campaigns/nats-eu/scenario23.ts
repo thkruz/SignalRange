@@ -57,25 +57,28 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * KEY-2027-Q2b live; hop set HOP-SAR2-05 in the COMSEC store, inactive.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1092: Conduct functional and connectivity testing
+ *   - T1241: Document cybersecurity incidents
+ *   - T1250: Perform cyber defense incident triage
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - S0671: Skill in prioritizing tasks under contingency conditions
- *   - T1277: Perform contingency operations
  *   - S0424: Skill in operating under degraded conditions
  *
  * Supporting Codes:
  *   - S0593: Skill in handling incidents
  *   - K0926: Knowledge of signal jamming tools and techniques
  *   - K0752: Knowledge of system vulnerabilities
- *   - T1138: Update ephemeris / orbital data
  *   - K0925: Knowledge of wireless technologies and their security
- *   - T1567: Configure system hardware, software, peripheral equipment
  *   - S0675: Skill in configuring RF transmit equipment within safe limits
  *   - K1032: Knowledge of satellite-based communication systems
  *   - S0421: Skill in operating communications equipment
  *   - K0645: Knowledge of standard operating procedures
  *   - K0741: Knowledge of alarm states and their meaning
- *   - T0153: Monitor network capacity and performance
- *   - T1580: Report service status to stakeholders
  */
 
 /** MERIDIAN-SAR-2 (61702) at the S23 epoch, post-burn: the 33 deg commanding pass, southbound from az 022. */
@@ -300,7 +303,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Read the Dashboard and confirm the active alarm state on GW-01 before the uplink goes anywhere near the air.',
       groundStation: 'GW-01',
@@ -367,7 +370,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-2',
       description: 'Retune RX modem 1 to 1370 MHz, then set the analyzer to a center of 1370 MHz with a 60 MHz span.',
       groundStation: 'GW-01',
@@ -442,7 +445,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'read-the-surge',
-      nice: ['S0648', 'K0741'],
+      nice: ['S0648', 'K0741', 'T0431'],
       title: 'Read the Surge',
       description:
         "It's 21:14. The GNSS vs REF delta-T (the time difference between GNSS and the station reference) is walking, the Pass Schedule tab says EPHEMERIS STALE against SAR-2, and Anneke is on the line. Read the delta-T on the GPS Timing tab, then say what's on the board.",
@@ -480,7 +483,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'triage',
-      nice: ['S0671', 'T1277', 'S0593'],
+      nice: ['S0671', 'S0593', 'T1250'],
       title: 'Triage',
       description: 'Read the delta-T on GPS Timing and the stale flag on the Pass Schedule tab, then tell Charlie the order: what first, what second, what waits.',
       groundStation: 'GW-01',
@@ -552,7 +555,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'load-the-ephemeris',
-      nice: ['T1138', 'K1032'],
+      nice: ['K1032', 'T1567'],
       title: 'Load the Post-Burn Elements',
       description:
         "On the Pass Schedule tab, the SAR-2 entry reads EPHEMERIS STALE, which means the station's orbit data for it is out of date. Load the update, and the station recomputes the pass so program-track slews to where the bird actually is.",
@@ -595,7 +598,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'go-to-holdover',
-      nice: ['S0593', 'K0752'],
+      nice: ['K0752', 'T1567', 'T1260'],
       title: 'Stop Trusting GNSS',
       description:
         'On the GPS Timing tab, switch GNSS off to put the reference in holdover. It takes ten seconds, and from then on the reference free-runs on its own oscillator (the OCXO) for the rest of the night. The frozen offset goes in the log.',
@@ -723,7 +726,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'first-command',
-      nice: ['T1567', 'K1032'],
+      nice: ['K1032', 'T1092'],
       title: 'Housekeeping Dump',
       description:
         'Send HK-DUMP, the housekeeping dump, on the fixed carrier and confirm the ACK. The bird is up, the element set is right and the reference is free-running, so prove the link before the command that matters.',
@@ -761,7 +764,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'call-the-denial',
-      nice: ['S0648', 'K0926', 'K0751'],
+      nice: ['K0926', 'K0751', 'T1250'],
       title: 'Call the Denial',
       description:
         "About ten seconds after this opens, the jammer comes up and PLD-SAFE on the fixed carrier comes back NAK: uplink denied. The reference is in holdover, the key is Valid and Doppler is on. Read the console and the reference, then call it, and don't blame the holdover.",
@@ -834,7 +837,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'go-to-hopping',
-      nice: ['K0925', 'T1567', 'S0421'],
+      nice: ['K0925', 'T1567', 'T1260'],
       title: 'Go to Hopping',
       description:
         'On the Security console, load the hop-set key HOP-SAR2-05, set the waveform mode to Frequency hopping, and wait for SYNC LOCKED. Anneke keys SAR-2 at her end on the call.',
@@ -880,7 +883,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'ride-through',
-      nice: ['T1277', 'S0424', 'K1032'],
+      nice: ['S0424', 'K1032'],
       title: 'Keep the Tasking Alive',
       description: "Resend PLD-SAFE over the hopping link, with the reference in holdover and the tracker on the post-burn set. That's the whole shift in one ACK.",
       groundStation: 'GW-01',
@@ -920,7 +923,7 @@ export const natsEuScenario23Data: ScenarioData = {
     },
     {
       id: 'safe-and-debrief',
-      nice: ['S0421', 'T1580', 'K0645'],
+      nice: ['S0421', 'K0645', 'T1241'],
       title: 'Safe the Uplink and Debrief',
       description:
         "Bring the chain down now; there's no need to wait for LOS at 21:31:35. Switch the HPA off, mute the BUC and turn the carrier off, then log the line about a night when everything they had arrived at once.",

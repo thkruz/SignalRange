@@ -20,13 +20,16 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  * New UI Elements: None - reuses S3 (feed heater + AGC) and S1 (C/N margin)
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *
  * Primary Codes:
  *   - K0689: Knowledge of network infrastructure principles and practices
  *   - S0675: Skill in optimizing system performance
  *   - K0721: Knowledge of risk management principles and practices
  *
  * Supporting Codes:
- *   - T0153: Monitor network capacity and performance
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - S0593: Skill in handling incidents
  *
@@ -884,7 +887,7 @@ export const scenario14Data: ScenarioData = {
     // ============================================================
     {
       id: 'post-storm-baseline-quiz',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741'],
       title: 'Post-Storm Recovery',
       description: 'Confirm what you expect as the front clears.',
       groundStation: 'VT-01',
@@ -917,7 +920,7 @@ export const scenario14Data: ScenarioData = {
     },
     {
       id: 'document-handover-avoided',
-      nice: ['K0645', 'T0153', 'S0593'],
+      nice: ['K0645', 'S0593'],
       title: 'Log the Hold',
       description: 'Select the shift log entry that records the hold, the trigger thresholds you watched, and the note to SeaLink that service held.',
       groundStation: 'VT-01',

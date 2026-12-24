@@ -44,22 +44,26 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * 1370 MHz SAR-2 carrier from the morning's test, as the audit log records.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1348: Distinguish between benign and potentially malicious cybersecurity attacks and intrusions
+ *   - T1350: Perform continuous monitoring of system activity
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1569: Administer system and network user accounts
+ *
  * Primary Codes:
  *   - K0685: Knowledge of system administration concepts
  *   - K0686: Knowledge of account management
- *   - T1569: Perform account management
  *
  * Supporting Codes:
  *   - S0844: Skill in auditing system activity
  *   - K0645: Knowledge of standard operating procedures
  *   - S0421: Skill in operating network equipment
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T0153: Monitor network capacity and performance
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T1580: Report service status to stakeholders
  */
 
 /** GW-01 as the morning left it: modem 1 on the SAR-2 test carrier. Deep clone, never spread. */
@@ -246,7 +250,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Check the GW-01 dashboard and confirm which alarms are active before you start the baseline.',
       groundStation: 'GW-01',
@@ -312,7 +316,7 @@ export const natsEuScenario6Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-1',
       description:
         'Charlie left modem 1 on the 1370 MHz SAR-2 carrier this morning, and the log says so. Retune modem 1 to 1414 MHz, then put the analyzer on the 1389 MHz beacon with a 2 MHz span.',
@@ -349,7 +353,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'read-the-audit-log',
-      nice: ['S0844', 'K0685'],
+      nice: ['S0844', 'K0685', 'T1350'],
       title: 'Read the Station Audit Log',
       description:
         "Open the Security console, read the audit log end to end, and sign off the review once you've finished. Most of it is routine traffic, which is what makes the exceptions easy to spot.",
@@ -396,7 +400,7 @@ export const natsEuScenario6Data: ScenarioData = {
     },
     {
       id: 'disposition-new-address',
-      nice: ['S0844', 'K0686'],
+      nice: ['S0844', 'K0686', 'T1348'],
       title: 'Disposition the New-Address Login',
       description: "Fiona's 06:30 login from SH-02 tripped the new-source-address rule. Flag the entry for the return, then decide whether it's benign or a finding.",
       groundStation: 'GW-01',
@@ -435,7 +439,7 @@ export const natsEuScenario6Data: ScenarioData = {
     },
     {
       id: 'disposition-poll-change',
-      nice: ['S0844', 'K0685'],
+      nice: ['S0844', 'K0685', 'T1348'],
       title: 'Disposition the Poll-Interval Change',
       description: "The monitoring service changed its own telemetry poll interval at 03:00. Flag the entry for the return, then decide whether it's benign or a finding.",
       groundStation: 'GW-01',
@@ -541,7 +545,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'flag-the-off-hours-failures',
-      nice: ['S0844', 'K0686'],
+      nice: ['S0844', 'K0686', 'T1348'],
       title: 'Flag the Off-Hours Failures',
       description:
         "With SAR-1 decoded, it's back to the audit log. At 02:47 there were six failed logins against the antenna contractor's account, hours outside any maintenance window and three weeks after the install closed. Flag the entry so Group Security sees it in this month's return.",
@@ -665,7 +669,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'retune-for-sar2',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune for SAR-2',
       description: 'MERIDIAN-SAR-2 rises at 14:18 at azimuth 130 degrees. Retune modem 1 to its 1370 MHz carrier and move the analyzer to its 1397 MHz beacon.',
       groundStation: 'GW-01',
@@ -726,7 +730,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'close-the-baseline',
-      nice: ['S0844', 'T1580', 'K0685'],
+      nice: ['S0844', 'K0685'],
       title: 'Close the Baseline',
       description: "Record the month's findings and what you did about each one for the return. Both passes were decoded while you worked.",
       groundStation: 'GW-01',

@@ -50,6 +50,13 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * only.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1241: Document cybersecurity incidents
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0684: Knowledge of cyber defense and information security policies, procedures, and regulations
  *   - K0926: Knowledge of signal jamming tools and techniques
@@ -62,9 +69,7 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - K0737: Knowledge of signal filtering techniques
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - S0421: Skill in operating network equipment
- *   - T0153: Monitor network capacity and performance
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  */
 
 /** MERIDIAN-SAR-2 (61702) at the S18 epoch: the 32 deg pass, southbound from az 023. */
@@ -238,7 +243,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Read the board and confirm the active alarm state on GW-01 before the first pass.',
       groundStation: 'GW-01',
@@ -305,7 +310,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready-sar2',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-2',
       description:
         'Modem 1 is still on the 1414 MHz SAR-1 carrier from the morning. Retune it to SAR-2’s 1370 MHz, then set the analyzer to 1370 MHz with a 60 MHz span. That shows the video, the 1397 MHz beacon and the Doppler, with room to see anything that isn’t yours.',
@@ -483,7 +488,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'call-the-cycle',
-      nice: ['S0648', 'K0926', 'K0682'],
+      nice: ['K0926', 'K0682', 'T1260'],
       title: 'Call It',
       description:
         'Fiona has SAR-2 clean from Shetland. Your C/N falls by more than ten dB and the lock goes with it every time the carrier is on. Read the key status and the carrier, then decide what the station does about it. The pass isn’t over.',
@@ -569,7 +574,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'notch-the-carrier',
-      nice: ['S0593', 'K0737'],
+      nice: ['K0737', 'T1567', 'T1260'],
       title: 'Notch the Carrier',
       description:
         'Set Notch 1 on the RX Analysis tab as a receive-side filter on the carrier: 1374 MHz IF, 2 MHz wide, 30 dB deep. The video loses a sliver of its band and keeps its lock.',
@@ -624,7 +629,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'log-the-first-event',
-      nice: ['K0946', 'T1580'],
+      nice: ['K0946', 'T1241'],
       title: 'Log Event 1',
       description:
         'The SAR-2 pass ends at LOS, loss of signal, when it drops below the 5 degree mask at 10:26:24. Once it is below the mask, check whether the carrier is still cycling, then put the first event in the report as evidence: frequency, cadence, first seen, effect, mitigation, and Shetland’s confirmation.',
@@ -667,7 +672,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready-sar1',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-1',
       description: 'SAR-1 rises at 10:40:00 from azimuth 136. Retune modem 1 to 1414 MHz and set the analyzer to 1414 MHz with the 60 MHz span. Leave Notch 1 where it is.',
       groundStation: 'GW-01',
@@ -722,7 +727,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'decode-sar1-under-it',
-      nice: ['S0593', 'K0737', 'T0153'],
+      nice: ['K0737', 'T0153', 'T1260'],
       title: 'Decode SAR-1 Under It',
       description:
         'From 10:41:30 the carrier is back at 1410 MHz, inside SAR-1’s band this time. It’s Monday night’s frequency, with the same cadence. Set Notch 2 on 1410 MHz, 2 MHz wide and 30 dB deep, and hold C/N above 7 dB through the high-elevation segment.',
@@ -797,7 +802,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'file-the-regulator-report',
-      nice: ['K0684', 'K0946', 'T1580'],
+      nice: ['K0684', 'K0946', 'T1241'],
       title: 'File the Regulator Package',
       description:
         'SAR-1 sets at 10:49:29. Assemble the package for ComReg, copied to Rotterdam, with the fields the regulator needs to act and nothing the regulator has to take on trust.',
@@ -834,7 +839,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'close-and-debrief',
-      nice: ['T1580', 'K0645', 'S0593'],
+      nice: ['K0645', 'S0593', 'T1241'],
       title: 'Close the Report and Debrief',
       description: 'Two events, two notches, two decodes. Close the report and write the line that changes tomorrow’s pre-pass sweep.',
       groundStation: 'GW-01',

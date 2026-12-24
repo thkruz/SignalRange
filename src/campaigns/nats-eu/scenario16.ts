@@ -54,21 +54,22 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * modem 1 on 1414 (retune to 1370 for SAR-2).
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1588: Diagnose faulty system and server hardware
+ *   - T1606: Prepare impact reports
+ *
  * Primary Codes:
- *   - T0531: Troubleshoot system hardware and software
  *   - S0677: Skill in prioritizing and responding to multiple concurrent failures
  *   - S0807: Skill in making operational decisions under uncertainty
  *
  * Supporting Codes:
  *   - K0741: Knowledge of system administration concepts
  *   - K0689: Knowledge of network systems management
- *   - T0129: Coordinate and manage system operations schedules
- *   - T1567: Conduct satellite command and control operations
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T0153: Monitor network capacity and performance
  *   - K0740: Knowledge of system performance indicators
- *   - T1606: Report findings and recommendations
- *   - T1277: Document incidents and their impact
  *   - S0575: Skill in documenting operational procedures
  */
 
@@ -288,7 +289,7 @@ export const natsEuScenario16Data: ScenarioData = {
     // ============================================================
     {
       id: 'resolve-the-slipped-pass',
-      nice: ['S0807', 'K0689', 'T0129'],
+      nice: ['S0807', 'K0689'],
       title: 'Resolve the Slipped Pass',
       description:
         "SAR-2's Galway window now overlaps the SAR-1 command contact. Keep the command contact on GW-01, assign the SAR-2 collect to SH-02, and leave the slipped Galway SAR-2 window unassigned, so the plan reads DECONFLICTED.",
@@ -474,7 +475,7 @@ export const natsEuScenario16Data: ScenarioData = {
     // ============================================================
     {
       id: 'shetland-alarm-sweep',
-      nice: ['T0153', 'K0741', 'T0531'],
+      nice: ['K0741', 'T0431', 'T1588'],
       title: 'SH-02 Alarm Sweep',
       description: 'Select SH-02 and read its board. The BUC fan alarm is real, so work out why the temperature is still climbing.',
       groundStation: 'SH-02',
@@ -522,7 +523,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'remove-the-drive',
-      nice: ['S0677', 'T0531', 'S0421'],
+      nice: ['S0677', 'S0421'],
       title: 'Remove the Drive from the Shetland BUC',
       description:
         'On the SH-02 TX Chain tab, take the TX modem off air and mute the BUC, but leave the BUC powered. Shetland is receive-only today, so it needs none of the transmit chain.',
@@ -556,7 +557,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'confirm-shetland-buc-cooling',
-      nice: ['S0677', 'T0531', 'K0740'],
+      nice: ['S0677', 'K0740', 'T0431'],
       title: 'Confirm the Shetland BUC Cooling',
       description:
         "Watch the SH-02 TX Chain tab. With the drive gone, the BUC current should drop to its 2.6 A idle draw at once, and the temperature should come down under 70 degrees within two or three minutes. Don't power the BUC off.",
@@ -603,7 +604,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'arm-shetland-for-sar2',
-      nice: ['S0421', 'K0645', 'T0129'],
+      nice: ['S0421', 'K0645', 'T1567'],
       title: 'Arm Shetland for SAR-2',
       description:
         'Shetland will acquire SAR-2 on its own at 12:21. Retune RX modem 1 from 1414 MHz to the 1370 MHz SAR-2 downlink, and set the antenna to program-track on MERIDIAN-SAR-2. Then go back to Galway.',
@@ -702,7 +703,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'chain-up-for-the-command',
-      nice: ['S0421', 'T1567', 'K0645'],
+      nice: ['S0421', 'K0645'],
       title: 'Chain Up for the Command',
       description: 'The command window opens at 12:18:20. Start the carrier into the muted BUC, then unmute the BUC, then enable the HPA, in that order.',
       groundStation: 'GW-01',
@@ -732,7 +733,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'command-the-playback',
-      nice: ['T1567', 'S0421', 'K0773'],
+      nice: ['S0421', 'K0773'],
       title: 'Command the Playback',
       description: 'Send REC-PLAYBACK, the command that starts the recorder playback, and confirm that the spacecraft acknowledges it.',
       groundStation: 'GW-01',
@@ -750,7 +751,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'command-on-holdover',
-      nice: ['S0677', 'T0531', 'K0741'],
+      nice: ['S0677', 'K0741', 'T0431'],
       title: 'Command on Holdover',
       description:
         "Open the GPS Timing panel and read what the reference is doing now. Decide whether the second command can go up with it, and send OBC-WDT-RESET, the onboard computer's watchdog reset, before the window closes at 12:27:20.",
@@ -876,7 +877,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'confirm-galway-reference-recovered',
-      nice: ['T0431', 'K0740', 'T1580'],
+      nice: ['T0431', 'K0740'],
       title: 'Confirm the Galway Reference Recovered',
       description:
         'The GNSS signal returns within a minute of this objective opening. Confirm on the GW-01 GPS Timing panel that the receiver has re-locked and left holdover, then log the contacts.',
@@ -925,7 +926,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'close-the-shetland-alarm',
-      nice: ['T0531', 'S0807', 'K0740'],
+      nice: ['S0807', 'K0740', 'T0431'],
       title: 'Close the Shetland Alarm',
       description: 'Select SH-02 once more. The fan is running again and the BUC temperature should read normal, so close the alarm with its cause.',
       groundStation: 'SH-02',
@@ -975,7 +976,7 @@ export const natsEuScenario16Data: ScenarioData = {
     // ============================================================
     {
       id: 'customer-impact',
-      nice: ['T1606', 'T1277', 'S0478'],
+      nice: ['T1606', 'S0478'],
       title: 'Customer Impact',
       description: 'Write the customer impact for Erik: what he received, and what the shift cost him.',
       groundStation: 'SH-02',
@@ -1011,7 +1012,7 @@ export const natsEuScenario16Data: ScenarioData = {
     },
     {
       id: 'actions-and-open-items',
-      nice: ['T1606', 'T1277', 'S0575'],
+      nice: ['S0575'],
       title: 'Actions and Open Items',
       description: 'Write the actions: the tickets for maintenance, the question about the slip for Rotterdam, and what the station itself needs to fix.',
       groundStation: 'SH-02',

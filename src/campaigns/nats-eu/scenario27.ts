@@ -18,6 +18,12 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * have caused.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T1241: Document cybersecurity incidents
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1531: Determine compliance with local network usage policies and procedures
+ *   - T1569: Administer system and network user accounts
+ *
  * Primary Codes:
  *   - K0803: Knowledge of supply chain risk management principles and practices
  *   - K0721: Knowledge of threats to information systems
@@ -25,7 +31,6 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * Supporting Codes:
  *   - S0838: Skill in identifying anomalous activities
  *   - K0741: Knowledge of system availability measures
- *   - T1567: Implement system security configurations
  *   - S0842: Skill in recording operational events
  */
 export const natsEuScenario27Data: ScenarioData = {
@@ -111,7 +116,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'review-the-log',
-      nice: ['S0838', 'K0803'],
+      nice: ['S0838', 'K0803', 'T1531'],
       title: 'Find What Is Off the Plan',
       description: 'Open the Security console and compare the morning’s entries with ticket MNT-0430. Two entries aren’t on it, so find them and name the rule each one breaks.',
       groundStation: 'GW-01',
@@ -144,7 +149,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'call-the-media',
-      nice: ['K0803', 'K0721', 'S0838'],
+      nice: ['K0803', 'S0838', 'T1260'],
       title: 'Call It',
       description:
         'Flag the USB entry so the record shows you saw it, but leave the firmware entry alone until you’ve made the call, because the call is graded on the log as it stands. Then decide what happens to the image.',
@@ -255,7 +260,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'hold-the-technician',
-      nice: ['T1567', 'K0645'],
+      nice: ['K0645', 'T1569'],
       title: 'Suspend the Technician’s Account',
       description: 'Disable the escorted vendor account until the image is verified and the ticket is amended. The fan can wait.',
       groundStation: 'GW-01',
@@ -330,7 +335,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'log-the-event',
-      nice: ['S0842', 'K0645'],
+      nice: ['S0842', 'K0645', 'T1241'],
       title: 'Log the Event',
       description: 'Write one entry for Group Security with the times, the hold and what verification is waiting on.',
       groundStation: 'GW-01',

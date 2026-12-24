@@ -19,13 +19,14 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  * New UI Elements: None - reuses S2 power-up, S7 leftover-detection, S3 handover.
  *
  * NICE Framework Alignment:
- * Primary Codes:
- *   - T1314: Maintain network infrastructure
- *   - T1567: Configure system hardware, software, peripheral equipment
- *   - T0431: Check system hardware availability, functionality, integrity
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1144: Implement network backup and recovery procedures
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  *
  * Supporting Codes:
- *   - T0153: Monitor network capacity and performance
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - K0645: Knowledge of standard operating procedures (SOPs)
  *   - K0741: Knowledge of system availability measures
@@ -351,7 +352,7 @@ export const scenario12Data: ScenarioData = {
     // ============================================================
     {
       id: 'repoint-antenna-tm1',
-      nice: ['T1567', 'S0421', 'K1032'],
+      nice: ['S0421', 'K1032'],
       title: 'Repoint VT-01 to TIDEMARK-1',
       // nats-r3-s12-F3: a Target Satellite pick only stages; Move to Target commits the slew
       description:
@@ -390,7 +391,7 @@ export const scenario12Data: ScenarioData = {
     // ============================================================
     {
       id: 'power-up-lnb',
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Power Up LNB',
       description:
         'Power on the LNB and wait while it warms up. The LNB panel reads "Thermal: Warming m:ss" for about 90 s, then Stable once the noise temperature is under 100 K with LOCK locked. Stable has to hold for 30 s. The LO is still set to 5,250 MHz.',
@@ -520,7 +521,7 @@ export const scenario12Data: ScenarioData = {
     // ============================================================
     {
       id: 'power-up-buc',
-      nice: ['T1567', 'S0421', 'K0770'],
+      nice: ['S0421', 'K0770'],
       title: 'Power Up BUC (Muted)',
       description: 'Power on the BUC. It stays muted from the safed state, so no RF flows, and its reference lock should come up against the locked GPSDO.',
       groundStation: 'VT-01',
@@ -634,7 +635,7 @@ export const scenario12Data: ScenarioData = {
     },
     {
       id: 'power-up-hpa',
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Power Up HPA',
       description:
         'Power on the HPA. Its output stays disabled until you toggle enable. If the panel refuses, read the reason: it tells you where to go. A cold amplifier warms up for 5 minutes; carry on with the next steps meanwhile.',
@@ -669,7 +670,7 @@ export const scenario12Data: ScenarioData = {
     },
     {
       id: 'start-modem-transmitting',
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Enable TX Modem',
       description: 'Enable the transmit modem. Its operating configuration is already set: 1,057 MHz IF, QPSK 3/4, 36 MHz.',
       groundStation: 'VT-01',
@@ -695,7 +696,7 @@ export const scenario12Data: ScenarioData = {
     },
     {
       id: 'verify-tx-staged',
-      nice: ['T1567', 'K0645', 'S0421'],
+      nice: ['K0645', 'S0421', 'T0431'],
       title: 'Confirm TX Staged Cold',
       description:
         "Confirm the transmit chain is staged for the handover return, with the modem transmitting into a muted BUC and the HPA output disabled. The transfer brings VT-01's RF up as Maine stands down.",
@@ -775,7 +776,7 @@ export const scenario12Data: ScenarioData = {
     },
     {
       id: 'pre-handover-criteria',
-      nice: ['T0153', 'K0741', 'S0593'],
+      nice: ['K0741', 'S0593'],
       title: 'Confirm Handover-Ready State',
       description: 'Work out what has to be true on VT-01 before you pull traffic back from Maine.',
       groundStation: 'ME-02',
@@ -808,7 +809,7 @@ export const scenario12Data: ScenarioData = {
     },
     {
       id: 'execute-handover-return',
-      nice: ['T0129', 'S0421', 'S0593'],
+      nice: ['S0421', 'S0593', 'T1144'],
       title: 'Pull Traffic Back to VT-01',
       description:
         'Select TIDEMARK-1 and execute the planned handover return, moving its traffic from ME-02 back to VT-01. The handover stays blocked until the VT-01 HPA has warmed up; the time left and Wait Until Ready are on its TX Chain tab.',
@@ -965,7 +966,7 @@ export const scenario12Data: ScenarioData = {
     },
     {
       id: 'log-maintenance-complete',
-      nice: ['K0645', 'T1314'],
+      nice: ['K0645'],
       title: 'Log Maintenance Cycle Complete',
       description:
         'Type the close-out into the Operations Log (the log icon in the station sidebar), covering VT-01 back in service and the BUC gain leftover you corrected. Then pick the matching entry.',

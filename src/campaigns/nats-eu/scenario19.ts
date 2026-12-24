@@ -48,6 +48,15 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * 1414. BUC muted. Hop-set key loaded but the waveform fixed.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1092: Conduct functional and connectivity testing
+ *   - T1241: Document cybersecurity incidents
+ *   - T1250: Perform cyber defense incident triage
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0925: Knowledge of wireless technologies and their security
  *   - S0593: Skill in handling incidents
@@ -58,12 +67,9 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - S0648: Skill in detecting anomalies
  *   - S0675: Skill in configuring RF transmit equipment within safe limits
  *   - K0874: Knowledge of cryptographic key management
- *   - T1567: Configure system hardware, software, peripheral equipment
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - S0421: Skill in operating network equipment
- *   - T0153: Monitor network capacity and performance
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  */
 
 /** MERIDIAN-SAR-2 (61702) at the S19 epoch: the 28 deg commanding pass, northbound from az 138. */
@@ -261,7 +267,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Read the board and confirm the active alarm state on GW-01 before the uplink goes anywhere near the air.',
       groundStation: 'GW-01',
@@ -394,7 +400,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-2',
       description: "Retune RX modem 1 to 1370 MHz and center the analyzer on 1370 with a 60 MHz span. The uplink is the story today, but the downlink is how you'll see it.",
       groundStation: 'GW-01',
@@ -515,7 +521,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'first-command',
-      nice: ['T1567', 'K1032'],
+      nice: ['K1032', 'T1092'],
       title: 'Housekeeping Dump',
       description: 'Send HK-DUMP and confirm the acknowledgement. A clean ACK on the fixed carrier is the baseline for everything after it.',
       groundStation: 'GW-01',
@@ -552,7 +558,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'call-the-nak',
-      nice: ['S0648', 'K0926', 'K0751'],
+      nice: ['K0926', 'K0751', 'T1250'],
       title: 'Call the NAK',
       description:
         'Send PLD-STATUS. From {{at:event:sar2-uplink-jam:start:s|13:22:30}} it comes back NAK, which means the uplink is denied, even though the key reads Valid, Doppler is on and the window is open. The jam returns through the command transponder at 1320 MHz IF, so look for it on the analyzer (center 1320 MHz, span 10 MHz), not in the 1370 MHz video window. Read the key and the console, then call it.',
@@ -623,7 +629,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'go-to-hopping',
-      nice: ['K0925', 'S0593', 'T1567'],
+      nice: ['K0925', 'T1567', 'T1260'],
       title: 'Go to Hopping',
       description:
         'Anneke is keying SAR-2. On the Security console, load the hop-set key from the store, set the waveform to frequency hopping, and confirm SYNC LOCKED. It has to be keyed at both ends, or it does nothing.',
@@ -669,7 +675,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'ride-through',
-      nice: ['K0925', 'T1567', 'S0593'],
+      nice: ['K0925', 'S0593', 'T1092'],
       title: 'Ride It Through',
       description: "Sync is locked. Resend PLD-STATUS and take the ACK through the jamming. The jammer is still there, it's just no longer where you are.",
       groundStation: 'GW-01',
@@ -738,7 +744,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'log-the-denial',
-      nice: ['K0946', 'T1580'],
+      nice: ['K0946', 'T1241'],
       title: 'Log the Denial',
       description:
         'Put the window in the record: the clean ACK, the NAK and its reason, what the console showed, your call, the hop set and when sync locked, and the ACK that followed.',
@@ -775,7 +781,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'decode-sar1',
-      nice: ['T0153', 'K0740', 'K0926'],
+      nice: ['T0153', 'K0926', 'T1567'],
       title: 'Decode SAR-1 Untouched',
       description:
         'SAR-1 rises at 13:42:01 from azimuth 005. Retune RX modem 1 to 1414 MHz, retarget program-track to SAR-1, lock the carrier, and hold C/N above 8 dB through the high part of the pass. Nothing should touch it.',
@@ -831,7 +837,7 @@ export const natsEuScenario19Data: ScenarioData = {
     },
     {
       id: 'close-and-debrief',
-      nice: ['T1580', 'K0645', 'K0874'],
+      nice: ['K0645', 'K0874', 'T1241'],
       title: 'Close the Record and Debrief',
       description:
         "SAR-2 is done and SAR-1 is locked. Close the record: what's still open, what Rotterdam does about the hop set, and the line that changes the next commanding pass.",

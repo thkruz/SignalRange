@@ -228,7 +228,7 @@ export const scenario13Data: ScenarioData = {
     },
     {
       id: 'open-tx-chain',
-      nice: ['T0153', 'K0740'],
+      nice: ['K0740'],
       title: 'Open the TX Chain',
       description: 'Switch to the TX Chain view so you can read live BUC telemetry.',
       groundStation: 'VT-01',
@@ -400,7 +400,7 @@ export const scenario13Data: ScenarioData = {
     // ============================================================
     {
       id: 'identify-root-cause',
-      nice: ['S0672', 'K0064'],
+      nice: ['S0672', 'K0064', 'T0237'],
       title: 'Name the Root Cause',
       description: 'Everything else on the station is nominal except the BUC. Pick the most likely root cause.',
       groundStation: 'VT-01',
@@ -506,7 +506,7 @@ export const scenario13Data: ScenarioData = {
     // ============================================================
     {
       id: 'reduce-buc-gain',
-      nice: ['T1314', 'S0421'],
+      nice: ['T1314', 'S0421', 'T1567'],
       title: 'De-Rate the BUC',
       description: 'Lower the BUC gain from 33 dB back to the 23 dB operating value.',
       groundStation: 'VT-01',
@@ -719,7 +719,7 @@ export const scenario13Data: ScenarioData = {
     },
     {
       id: 'log-shift-summary',
-      nice: ['K0645', 'T0153'],
+      nice: ['K0645'],
       title: 'Log the Shift Entry',
       description: 'Pick the entry that correctly records this action in the operations log.',
       groundStation: 'VT-01',

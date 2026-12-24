@@ -67,22 +67,22 @@ import { createMeridianSar1, createMeridianSar2 } from './satellites';
  * 1435 MHz SAR-2 telecommand IF from Tuesday's rotation.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
- *   - T0080: Test and evaluate system performance against requirements
- *   - T1567: Conduct satellite command and control operations
  *   - K0740: Knowledge of system performance indicators
  *
  * Supporting Codes:
  *   - S0675: Skill in configuring RF transmit equipment within safe limits
  *   - K0064: Knowledge of performance tuning tools and techniques
- *   - T0153: Monitor network capacity and performance
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - S0421: Skill in operating network equipment
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - K1032: Knowledge of satellite-based communication systems
  *   - K0645: Knowledge of standard operating procedures
  *   - S0478: Skill in communicating technical results to customers
- *   - T1580: Report mission outcome to the requesting organization
  */
 
 /** SAR-1 element set for this epoch: the 18 deg southbound pass at 15:35. */
@@ -226,7 +226,7 @@ export const natsEuScenario10Data: ScenarioData = {
     // ============================================================
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Open the dashboard and read the active alarm state on GW-01 before you change anything.',
       groundStation: 'GW-01',
@@ -299,7 +299,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'budget-the-low-pass',
-      nice: ['T0080', 'S0015', 'K0740'],
+      nice: ['S0015', 'K0740'],
       title: 'Budget the Low Pass',
       description:
         'Open Link Analysis, fill the worksheet for MERIDIAN-SAR-1 at maximum elevation, and press Compute. Worksheet numbers: satellite EIRP 31.3 dBm; slant range at max elevation 1040 km (free-space path loss 174.1 dB at 11686 MHz); GW-01 receive gain 50.4 dBi; system noise temperature 131 K; occupied bandwidth 36 MHz; miscellaneous losses 1.2 dB.',
@@ -346,7 +346,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'restore-the-buc-gain',
-      nice: ['S0675', 'K0064', 'T0431'],
+      nice: ['K0064', 'T0431', 'T1567'],
       title: 'Restore the BUC Gain',
       description:
         'Set the BUC gain to 23 dB, the station standard. The morning maintenance run left it at 18 dB, and the back-off numbers on the card assume 23. Then check that the BUC stays out of compression.',
@@ -393,7 +393,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'raise-the-eirp',
-      nice: ['S0675', 'K0064', 'K0740'],
+      nice: ['S0675', 'K0064', 'T1567'],
       title: 'Raise Uplink EIRP Without Overdriving',
       description:
         "Lower the HPA back-off from 10 dB to 4 dB, which gives 6 dB more EIRP so the command reaches the bird at long range. Don't go below 3 dB: the amplifier is overdriven there and the intermodulation (IMD) alarm trips.",
@@ -564,7 +564,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'pull-the-imagery',
-      nice: ['T0153', 'K0740', 'T0080'],
+      nice: ['T0153', 'K0740'],
       title: 'Pull the Imagery With the Margin You Have',
       description:
         'Lock the receive modem on the 1414 MHz imagery downlink and hold C/N above 6 dB for 30 seconds. Then commit the link in Link Analysis at max elevation (15:39:31), with at least 3 dB of margin over the 4.2 dB threshold. Commit earlier and the margin will not be there.',
@@ -652,7 +652,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'restore-the-back-off',
-      nice: ['S0675', 'K0645', 'K0064'],
+      nice: ['S0675', 'K0064', 'T1567'],
       title: 'Restore the Back-Off',
       description: 'Set the HPA back-off back to the station standard of 10 dB before anyone else uses this chain.',
       groundStation: 'GW-01',
@@ -691,7 +691,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'log-the-tasking',
-      nice: ['T1580', 'K0645', 'S0842'],
+      nice: ['K0645', 'S0842'],
       title: 'Log the Tasking',
       description: 'Write the tasking into the log: what was commanded, what the chain was set to and for how long, and what came down.',
       groundStation: 'GW-01',
@@ -727,7 +727,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'report-to-customer',
-      nice: ['S0478', 'T1580'],
+      nice: ['S0478'],
       title: 'Report to Erik',
       description: 'Tell Erik what he got and what this geometry means for his next request.',
       groundStation: 'GW-01',

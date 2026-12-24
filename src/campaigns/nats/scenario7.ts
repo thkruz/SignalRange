@@ -17,9 +17,14 @@ import { ses10Satellite, tidemark1Satellite } from './satellites';
  * New UI Elements: BUC loopback mode, TX modem configuration, uplink power verification
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1313: Test network infrastructure, including software and hardware devices
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - S0077: Skill in securing network communications
- *   - T1313: Test network infrastructure, including software and hardware devices
  *
  * Supporting Codes:
  *   - K0740: Knowledge of network performance management
@@ -28,9 +33,6 @@ import { ses10Satellite, tidemark1Satellite } from './satellites';
  *   - K1032: Knowledge of satellite communication systems
  *   - S0421: Skill in operating network equipment
  *   - S0582: Skill in troubleshooting system performance
- *   - T0153: Monitor network capacity and performance
- *   - T0081: Diagnose network connectivity problems
- *   - T1567: Equipment configuration happens throughout
  *
  * Premise: Routine post-maintenance uplink validation. The Vermont station completed
  * overnight maintenance on the transmit chain. Charlie is off-site but calls to check
@@ -218,7 +220,6 @@ export const scenario7Data: ScenarioData = {
     },
     {
       id: 'check-dashboard-status',
-      // T0153: Monitor network capacity and performance - checking system status
       // K0741: Knowledge of system availability measures - alarm awareness
       nice: ['T0153', 'K0741'],
       title: 'Check Dashboard for Alarms',
@@ -254,9 +255,8 @@ export const scenario7Data: ScenarioData = {
     },
     {
       id: 'diagnose-buc-high-current',
-      // T0081: Diagnose network connectivity problems - fault diagnosis
       // S0582: Skill in troubleshooting system performance
-      nice: ['T0081', 'S0582'],
+      nice: ['S0582', 'T0431'],
       title: 'Diagnose BUC Test Configuration',
       description: 'Navigate to the TX Chain and identify what else maintenance left in the BUC test setup.',
       groundStation: 'VT-01',
@@ -292,7 +292,7 @@ export const scenario7Data: ScenarioData = {
       id: 'resolve-buc-high-current',
       // S0582: Skill in troubleshooting system performance - fault resolution
       // K0740: Knowledge of network performance management
-      nice: ['S0582', 'K0740'],
+      nice: ['S0582', 'K0740', 'T1567'],
       title: 'Secure BUC State',
       description: "Mute the BUC and disable loopback, so nothing can drive it until you're ready.",
       groundStation: 'VT-01',
@@ -323,7 +323,6 @@ export const scenario7Data: ScenarioData = {
     {
       id: 'verify-fault-cleared',
       // K0741: Knowledge of system availability measures - alarm verification
-      // T0153: Monitor network capacity and performance - confirming resolution
       nice: ['K0741', 'T0153'],
       title: 'Verify Fault Cleared',
       description: 'Confirm the Dashboard no longer shows the BUC loopback alarm.',
@@ -366,7 +365,7 @@ export const scenario7Data: ScenarioData = {
     {
       id: 'verify-antenna-status',
       // S0421: Skill in operating network equipment
-      nice: ['S0421'],
+      nice: ['S0421', 'T0431'],
       title: 'Verify Antenna Status',
       description: 'Check the ACU Control tab and confirm antenna configuration.',
       groundStation: 'VT-01',
@@ -411,8 +410,7 @@ export const scenario7Data: ScenarioData = {
     },
     {
       id: 'verify-lnb-operational',
-      // T0153: Monitor network capacity and performance
-      nice: ['T0153'],
+      nice: ['T0431'],
       title: 'Verify LNB Operational',
       description: 'Navigate to the RX Analysis tab, verify LNB operational status, and confirm your understanding of the displayed parameters.',
       groundStation: 'VT-01',
@@ -474,7 +472,7 @@ export const scenario7Data: ScenarioData = {
       id: 'acquire-beacon',
       // K0773: Knowledge of telecommunications principles and practices
       // K1032: Knowledge of satellite communication systems
-      nice: ['K0773', 'K1032'],
+      nice: ['K0773', 'K1032', 'T0153'],
       title: 'Acquire TIDEMARK-1 Beacon',
       description:
         'Set the spectrum analyzer to Center 1074.5 MHz, Span 0.002 MHz (2 kHz), Min Amp -100 dBm and Max Amp -30 dBm to look at the TIDEMARK-1 beacon. It should read about -49 dBm.',
@@ -639,7 +637,6 @@ export const scenario7Data: ScenarioData = {
     {
       id: 'configure-tx-modem',
       // K0792: Knowledge of network configurations
-      // T1567: Equipment configuration happens throughout
       nice: ['K0792', 'T1567'],
       title: 'Configure TX Modem',
       description: 'Set transmitter modem 1 to 1057 MHz, 36 MHz bandwidth, QPSK with 3/4 FEC and -7 dBm power, then start it transmitting.',
@@ -712,7 +709,7 @@ export const scenario7Data: ScenarioData = {
     {
       id: 'reduce-buc-gain',
       // S0582: Skill in troubleshooting system performance
-      nice: ['S0582'],
+      nice: ['S0582', 'T1567'],
       title: 'Reduce BUC Gain for Loopback',
       description:
         'Set the BUC gain to 20 dB before loopback. The test loop couples the BUC output into the LNB about 66 dB down. At the standard 23 dB, the -7 dBm modem drive puts +16 dBm out of the BUC and -50 dBm into the LNB. That is its input compression point at 60 dB gain (0.7 dB compressed, "LNB input overload"). At 20 dB the LNB sees -53 dBm, 3 dB under it, so the loop carrier you measure is linear.',
@@ -742,8 +739,6 @@ export const scenario7Data: ScenarioData = {
     },
     {
       id: 'enable-loopback',
-      // T1313: Test network infrastructure, including software and hardware devices
-      // T1567: Equipment configuration happens throughout
       nice: ['T1313', 'T1567'],
       title: 'Enable BUC Loopback',
       description:
@@ -796,7 +791,6 @@ export const scenario7Data: ScenarioData = {
     },
     {
       id: 'verify-loopback-signal',
-      // T1313: Test network infrastructure, including software and hardware devices
       nice: ['T1313'],
       title: 'Verify Loopback Signal',
       description:
@@ -876,7 +870,6 @@ export const scenario7Data: ScenarioData = {
     },
     {
       id: 'quiz-loopback-purpose',
-      // T1313: Test network infrastructure, including software and hardware devices
       nice: ['T1313'],
       title: 'Confirm Loopback Understanding',
       description: 'Say what a successful loopback test tells you.',
@@ -962,7 +955,6 @@ export const scenario7Data: ScenarioData = {
     {
       id: 'disable-loopback',
       // S0421: Skill in operating network equipment
-      // T1567: Equipment configuration happens throughout
       nice: ['S0421', 'T1567'],
       title: 'Disable Loopback, Restore BUC Gain',
       description: 'Disable loopback and set the BUC gain back to the station standard of 23 dB. The 20 dB setting was for the loop test. 23 dB gives the HPA its standard drive.',
@@ -998,8 +990,7 @@ export const scenario7Data: ScenarioData = {
     {
       id: 'enable-hpa-output',
       // S0421: Skill in operating network equipment
-      // T1567: Equipment configuration happens throughout
-      nice: ['S0421', 'T1567'],
+      nice: ['S0421'],
       title: 'Enable HPA Output',
       description: 'Enable the HPA output stage without overdriving it.',
       groundStation: 'VT-01',
@@ -1033,9 +1024,8 @@ export const scenario7Data: ScenarioData = {
     // ============================================================
     {
       id: 'verify-hpa-power',
-      // T0153: Monitor network capacity and performance
       // K0740: Knowledge of network performance management
-      nice: ['T0153', 'K0740'],
+      nice: ['K0740', 'T1567'],
       title: 'Increase HPA Output Power',
       description:
         'Lower the HPA back-off (how far the output sits below its maximum) until output is above 400 W, the minimum for the TIDEMARK-1 link budget. The HPA is 60 dBm (1 kW) at P1dB, its 1 dB compression point. 3 dB of back-off gives 57 dBm (501 W), and 4 dB gives only 398 W. Below 3 dB it trips the overdrive alarm.',
@@ -1062,7 +1052,6 @@ export const scenario7Data: ScenarioData = {
     },
     {
       id: 'final-verification',
-      // T1313: Test network infrastructure, including software and hardware devices
       nice: ['T1313'],
       title: 'Final Configuration Verification',
       description: "Pick the description that matches the uplink you've just validated.",

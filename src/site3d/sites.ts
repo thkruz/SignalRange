@@ -3,8 +3,9 @@
  * @description What differs from one station's rooms to another's: the layout, the cables, the folder of the models, and
  * the places in the rooms that the code has to know. The game and the level editor read the same list.
  */
+import { layAhead } from './cables/laid-ahead';
 import type { CableChoices } from './cables/route-cables';
-import type { SiteLayout, Spot, Vec3 } from './layout/site-layout';
+import type { PartKey, SiteLayout, Spot, Vec3 } from './layout/site-layout';
 
 /** Inside faces of the walls, meters */
 export interface RoomBox {
@@ -36,6 +37,8 @@ export interface RoomShape {
   /** Where a tag hangs when that is not where one looks from the spot */
   hangs: Readonly<Partial<Record<string, Vec3>>>;
   spots: readonly Spot[];
+  /** Where the parts of `spots` stood when these were written. A spot moves by what its part has moved since. */
+  written: Readonly<Partial<Record<PartKey, Vec3>>>;
 }
 
 export interface StationSite {
@@ -45,7 +48,12 @@ export interface StationSite {
   /** The folder of the room models under public/ */
   readonly assets: string;
   readonly layout: () => Promise<SiteLayout>;
+  /** The lanes that were found for the cables, for a page that lays them itself */
+  readonly savedChoices: () => Promise<CableChoices>;
+  /** The same for a room of the game. It waits until the cables are laid beside the page. */
   readonly choices: () => Promise<CableChoices>;
+  /** For which placement the light was baked: see editor/light.ts */
+  readonly light: () => Promise<Readonly<Record<PartKey, string>>>;
   readonly rooms: RoomShape;
   /** The room models also hold fixed cables, for the room without the amplifier rack */
   readonly hasModeledCables: boolean;
@@ -53,6 +61,9 @@ export interface StationSite {
 
 /** A spot close enough to read one unit at the front of rack 1. The view is aimed right of the unit, which leaves the buttons the right of the screen. */
 const close = (id: string, name: string, x: number, y: number, part: string): Spot => ({ id, room: 'equipment', name, eye: [x, y, 0.645], look: [x, y, 0.31], part });
+
+/** A slot of a rack on the common line and floor; `middle` in rack units from the bottom */
+const slot = (x: number, middle: number): Vec3 => [x, 0.075 + middle * 0.04445, 0.31];
 
 const VERMONT: RoomShape = {
   equipment: { west: -3.9, east: 3.9, north: -1.6, south: 1.6, height: 2.75 },
@@ -101,6 +112,15 @@ const VERMONT: RoomShape = {
     close('acu', 'Antenna control unit', 1.66, 1.231, 'acu'),
     close('redundancy', 'Redundancy controller', 1.66, 1.075, 'redundancy-controller'),
   ],
+  written: {
+    'workstation.1': [-8.11, 0.1892, -1.72],
+    'hpa.A': slot(2.275, 17.5),
+    'spectrum-analyzer': [-2.32, 0.8555, -1.02],
+    'gpsdo.A': slot(1.6, 40.5),
+    'tx-modem.1': slot(1.6, 32.5),
+    acu: slot(1.6, 26),
+    'redundancy-controller': slot(1.6, 22.5),
+  },
 };
 
 /** The sizes of GRM's shells; one rack, no amplifiers */
@@ -144,7 +164,29 @@ const GALWAY: RoomShape = {
     close('tx-modem', 'Transmit modem 1', 1.26, 1.52, 'tx-modem.1'),
     close('acu', 'Antenna control unit', 1.26, 1.231, 'acu'),
   ],
+  written: {
+    'workstation.1': [-7.041, 0.189, 0.76],
+    'spectrum-analyzer': [-1.45, 1.0035, -1.11],
+    'gpsdo.A': slot(1.2, 40.5),
+    'tx-modem.1': slot(1.2, 32.5),
+    acu: slot(1.2, 26),
+  },
 };
+
+function cablesOf(layout: StationSite['layout'], savedChoices: StationSite['savedChoices'], rooms: RoomShape): Pick<StationSite, 'layout' | 'savedChoices' | 'choices' | 'rooms'> {
+  return {
+    layout,
+    savedChoices,
+    choices: async () => {
+      const [built, choices] = await Promise.all([layout(), savedChoices()]);
+      // Only rooms with the full look have a place for reflections behind the racks, and round cables
+      await layAhead(built, choices, rooms.reflections.behind !== undefined);
+
+      return choices;
+    },
+    rooms,
+  };
+}
 
 /** By the name in the address of the level editor */
 export const SITES: Readonly<Record<string, StationSite>> = {
@@ -152,18 +194,24 @@ export const SITES: Readonly<Record<string, StationSite>> = {
     station: 'VT-01',
     name: 'Vermont',
     assets: 'cctv/vermont/indoor/',
-    layout: async () => (await import('./layout/vt-01.json')).default as unknown as SiteLayout,
-    choices: async () => (await import('./layout/vt-01-cables.json')).default as CableChoices,
-    rooms: VERMONT,
+    ...cablesOf(
+      async () => (await import('./layout/vt-01.json')).default as unknown as SiteLayout,
+      async () => (await import('./layout/vt-01-cables.json')).default as CableChoices,
+      VERMONT
+    ),
+    light: async () => (await import('./layout/vt-01-light.json')).default,
     hasModeledCables: true,
   },
   'gw-01': {
     station: 'GW-01',
     name: 'Galway',
     assets: 'cctv/galway/indoor/',
-    layout: async () => (await import('./layout/gw-01.json')).default as unknown as SiteLayout,
-    choices: async () => (await import('./layout/gw-01-cables.json')).default as CableChoices,
-    rooms: GALWAY,
+    ...cablesOf(
+      async () => (await import('./layout/gw-01.json')).default as unknown as SiteLayout,
+      async () => (await import('./layout/gw-01-cables.json')).default as CableChoices,
+      GALWAY
+    ),
+    light: async () => (await import('./layout/gw-01-light.json')).default,
     hasModeledCables: false,
   },
 };

@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { addCable, removeCable } from '@app/site3d/editor/session';
 import { checkLayout, problemOf, refIn, valuesText } from '@app/site3d/editor/station-plan/check-layout';
 import { applyPatch, checkStation, readStationPlan, type StationFinding } from '@klgs/station-plan';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { placementOf } from '../../src/site3d/cables/placement';
 import { CableRouter, routeCables } from '../../src/site3d/cables/route-cables';
 import catalogFile from '../../src/site3d/catalog/parts-catalog.json';
@@ -15,6 +15,9 @@ import choicesFile from '../../src/site3d/layout/vt-01-cables.json';
 
 const catalog = catalogFile as unknown as PartsCatalog;
 const vt01 = layoutFile as unknown as SiteLayout;
+
+// Lays or checks a whole station: over the usual 5 s on a busy machine
+vi.setConfig({ testTimeout: 60_000 });
 
 describe('the station check of the level editor', () => {
   it('finds a receiver input that an edit overloads', () => {

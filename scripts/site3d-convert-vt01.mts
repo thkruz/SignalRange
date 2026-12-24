@@ -1,7 +1,8 @@
 /**
  * Makes src/site3d/layout/vt-01.json from the plan of the 2D-era rooms, placing things as src/cctv/indoor/furnish.ts does.
  *   npx tsx scripts/site3d-convert-vt01.mts [--art <folder with layout.json>] [--models <folder with models/>] [--layout <out>] [--catalog <in>]
- * It is meant to run once: after the level editor has saved the layout, running this again throws those edits away.
+ * It ran once. The layout file is the source now and the level editor saves into it, so this refuses to write over it:
+ * another run throws away every edit since. --again does it anyway; --layout writes to another file.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,7 +15,10 @@ import { parseLayout } from '../src/site3d/layout/validate';
 import { AGAIN, LAYOUT_FILE, CATALOG_FILE, type ArtThing, artConnections, artLayout, artRoutes, boxOf, MODELS, readJson } from './site3d-art.mts';
 
 const OUT = LAYOUT_FILE;
-if (existsSync(OUT) && !AGAIN) throw new Error(`${OUT} exists. Add --again to throw away what was changed in it.`);
+if (existsSync(OUT) && !AGAIN) {
+  console.error(`${OUT} is the source of where things stand, and the level editor saves into it. Making it again from the art folder would undo every change since. To compare, write another file: --layout <file>. To throw the changes away: --again.`);
+  process.exit(2);
+}
 const RACK_HEIGHT = 42;
 /** What stands on what, so that it moves along: the thing under it, then the things on it */
 const ON: Record<string, string[]> = {

@@ -1,17 +1,16 @@
 /**
  * Finds things in the rooms of a station that go through each other, that float, and cables that go through something solid.
- *   npx tsx scripts/site3d-overlaps.mts <gw-01|vt-01> [--all] [--shell] [--plan <rooms.json>]
+ *   npx tsx scripts/site3d-overlaps.mts <gw-01|vt-01> [--all] [--shell] [--layout <layout.json>]
  * Contacts that are meant are in site3d-contacts.json, each with a reason. --all prints them too, --shell also compares
  * the things that are modeled inside the shells with each other.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import type { RoomsFile } from '../src/cctv/indoor/furnish';
 import { naturalPlan } from '../src/site3d/cables/natural';
 import { placementOf } from '../src/site3d/cables/placement';
 import { type CablePlan, CableRouter } from '../src/site3d/cables/route-cables';
-import type { PartsCatalog } from '../src/site3d/layout/site-layout';
+import type { PartsCatalog, SiteLayout } from '../src/site3d/layout/site-layout';
 import { SITES } from '../src/site3d/sites';
 import { type Body, type Hit, overlap, type Point, pierced } from './site3d-body.mjs';
 import { roomBodies } from './site3d-models.mjs';
@@ -136,13 +135,14 @@ export async function cablePlan(id: string): Promise<CablePlan> {
 export const folderOf = (id: string): string => `public/${SITES[id].assets.replace(/\/$/u, '')}`;
 
 async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { all: { type: 'boolean' }, shell: { type: 'boolean' }, plan: { type: 'string' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { all: { type: 'boolean' }, shell: { type: 'boolean' }, layout: { type: 'string' } } });
   const [id] = positionals;
   if (!SITES[id]) throw new Error(`Give a station: ${Object.keys(SITES).join(' or ')}`);
   const start = performance.now();
-  const plan = JSON.parse(readFileSync(values.plan ?? `${folderOf(id)}/rooms.json`, 'utf8')) as RoomsFile;
+  const { layout: file } = values;
+  if (file) Object.assign(SITES[id], { layout: async () => JSON.parse(readFileSync(file, 'utf8')) as SiteLayout });
   const contacts = readContacts();
-  const bodies = await roomBodies(folderOf(id), plan);
+  const bodies = await roomBodies(folderOf(id), await SITES[id].layout());
   const found = [...findOverlaps(bodies, contacts, values.shell), ...findFloating(bodies, contacts), ...findCables(bodies, await cablePlan(id), contacts)];
   const list = (p: Point): string => p.map((v) => v.toFixed(3)).join(' ');
   for (const f of found.filter((x) => values.all || !x.why)) {

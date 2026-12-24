@@ -9,7 +9,6 @@ import {
   HalfFloatType,
   HemisphereLight,
   LinearMipmapLinearFilter,
-  MathUtils,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
@@ -26,6 +25,7 @@ import { isMesh, loadModel } from '../scene/load-model';
 import { useBounce } from './bounce-light';
 import { joinMeshes } from './join-meshes';
 import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, roomMaterial } from './materials';
+import { type Place, placesOf, stand } from './places';
 import { type Pace, prepare } from './prepare';
 import { RoomFiles } from './room-files';
 import { ROOM_DOOR, SITE } from './room-plan';
@@ -36,31 +36,16 @@ import { addUnitLetter } from './unit-letter';
 import { WallClock } from './wall-clock';
 
 type Vector = [number, number, number];
-interface Thing {
-  id: string;
-  at: Vector;
-  rot?: Vector;
-  tag?: string;
-  spare?: string;
-  stand?: boolean;
-}
 
-/** rooms.json, which pack-indoor.mjs in the art folder writes beside the models */
+/**
+ * rooms.json, which pack-indoor.mjs in the art folder writes beside the models: what the station's files are and how they
+ * look. Where things stand is in the layout; the file may still have fields for that, which nothing reads.
+ */
 export interface RoomsFile {
   /** bounce.bin is there: the light that these rooms throw back */
   hasBounce?: boolean;
-  rack: { x: number; z: number; floor: number };
-  neighbors: { x: number; units: [id: string, u: number, color?: string][] }[];
-  units: [id: string, u: number, tag?: string][];
-  /** The wider rack with the amplifiers, on the same line and floor. Rooms packed before it was built have none. */
-  rack2?: { x: number; units: [id: string, u: number, tag?: string][]; mounted: Thing[] };
-  heights: Record<string, number>;
-  shelf: [id: string, x: number][];
-  things: Thing[];
-  props: Thing[];
   /** Every packed prop, also those that stand nowhere yet: what the level editor can add */
   library?: string[];
-  mounted: Thing[];
   states: Record<string, UnitState>;
   models: string[];
   prints: string[];
@@ -87,8 +72,6 @@ export interface Furnished {
   cables?: StationCables;
 }
 
-/** The models that the routed cables replace */
-const CABLE_MODELS = ['ops-cables', 'rack-cables'];
 /** Rack unit, meters */
 const U = 0.04445;
 const RACK_WIDTH = 0.4826;
@@ -108,11 +91,7 @@ const once = <T>(make: (id: string) => Promise<T>): ((id: string) => Promise<T>)
   };
 };
 
-const turn = (o: Object3D, [x, y, z]: Vector): void => {
-  o.rotation.set(MathUtils.degToRad(x), MathUtils.degToRad(y), MathUtils.degToRad(z), 'YXZ');
-};
-
-/** Loads both rooms and puts everything where the plan says */
+/** Loads both rooms and puts everything where the layout says */
 export async function furnish(renderer: WebGLRenderer, base: string, uniforms: BakedUniforms, pace: Pace): Promise<Furnished> {
   const files = await RoomFiles.open(base);
   const site = SITE;
@@ -120,10 +99,9 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   files.useBake(uniforms);
   const bounce = await files.bounce();
   if (bounce) useBounce(uniforms, bounce);
-  const { rack2 } = plan;
-  // Vermont's layout with the routes is of the room with the amplifier rack; a station without fixed cables is always routed
-  const isRouted = site.hasModeledCables ? !!rack2 && areCablesRouted(document.cookie) : true;
-  const models = isRouted ? plan.models.filter((id) => !CABLE_MODELS.includes(id)) : plan.models;
+  const { layout, catalog } = files;
+  const places = placesOf(layout, catalog, plan.library);
+  const isRouted = !site.hasModeledCables || areCablesRouted(document.cookie);
   const materials = await createMaterials(files.url, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
 
   // Rooms with the full look also have rounder models; the rooms themselves are flat, and their light pictures large
@@ -171,97 +149,70 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
 
   const pictures = standIns(renderer, create, pace);
   // Load side by side, then place in order
-  await Promise.all([...models.map((id) => Promise.all([model(id), wardrobe(id)])), ...[...new Set(plan.props.map((t) => t.id))].map(prop)]);
+  const things = places.items.filter((i) => !i.isProp);
+  const models = new Set([...places.shells, ...places.frames, ...places.units, ...places.closed, ...things].map((p) => p.model));
+  if (!isRouted) for (const id of ['ops-cables', 'rack-cables']) models.add(id);
+  await Promise.all([...[...models].map((id) => Promise.all([model(id), wardrobe(id)])), ...[...new Set(places.items.filter((i) => i.isProp).map((i) => i.model))].map(prop)]);
 
   const stage = new Group();
   const units: RoomUnit[] = [];
-  const put = async (id: string, x: number, y: number, z: number, turnDeg = 0): Promise<RoomUnit> => {
-    const e = await create(id);
-    e.position.set(x, y, z);
-    e.rotation.y = MathUtils.degToRad(turnDeg);
+  const put = async (place: Place): Promise<RoomUnit> => {
+    const e = await create(place.model);
+    stand(e, place);
     stage.add(e);
     units.push(e);
     await pace.rest();
 
     return e;
   };
-  const name = (e: RoomUnit, tag?: string): void => {
-    e.key = tag ? `${e.name}.${tag}` : e.name;
-    if (plan.states[e.key]) e.setState(plan.states[e.key]);
+  const name = (e: RoomUnit, key: string): void => {
+    e.key = key;
+    if (plan.states[key]) e.setState(plan.states[key]);
   };
-  for (const id of ['room', 'ops-room', ...(isRouted ? [] : ['ops-cables'])]) await put(id, 0, 0, 0);
-  const { x, z, floor } = plan.rack;
-  const heightOf = (id: string): number => plan.heights[id] ?? 1;
-  for (const [id, u, tag] of plan.units) {
-    const e = await put(id, x, floor + (u + heightOf(id) / 2) * U, z);
-    name(e, tag);
-    addUnitLetter(e);
-    if (id === 'filter-shelf') for (const [f, dx] of plan.shelf) name(await put(f, x + dx, e.position.y - 0.00145, z - 0.01));
-  }
-  for (const [id, u, tag] of rack2?.units ?? []) {
-    const e = await put(id, rack2?.x ?? 0, floor + (u + heightOf(id) / 2) * U, z);
-    name(e, tag);
+  for (const shell of places.shells) await put(shell);
+  for (const unit of places.units) {
+    const e = await put(unit);
+    name(e, unit.name);
     addUnitLetter(e);
   }
-  for (const [list, rx] of [
-    [plan.mounted, x],
-    [rack2?.mounted ?? [], rack2?.x ?? 0],
-  ] as const) {
-    for (const t of list) {
-      const e = await put(t.id, rx + t.at[0], floor + t.at[1], z + t.at[2]);
-      turn(e, t.rot ?? [0, 0, 0]);
-      name(e, t.tag);
-    }
-  }
-  if (rack2) {
-    await put('rack-wide', rack2.x, floor, z);
-    await put('rack-door-wide', rack2.x - 0.373, 0.045, z + 0.118, -112);
-    await put('rack-rear-door-wide', rack2.x + 0.373, 0.045, z - 1.008, 72);
-    // This leaf and the one of the cabinet beside it lean away from each other: opened wider they would cross
-    (await put('rack-rear-door-wide', rack2.x - 0.373, 0.045, z - 1.008, 264)).scale.x = -1;
-  }
-  if (!isRouted) await put('rack-cables', x, floor, z);
-  for (const [i, rx] of [x, ...plan.neighbors.map((n) => n.x)].entries()) {
-    await put('rack', rx, floor, z);
-    const [front, back] = [z + 0.118, z - 1.008];
-    await put(i ? (rack2 ? 'rack-door-reserved' : 'rack-door-plain') : 'rack-door', rx - 0.298, 0.045, front, i ? 0 : -112);
-    await put('rack-rear-door', rx + 0.298, 0.045, back, i ? 180 : rack2 ? 96 : 72);
-    (await put('rack-rear-door', rx - 0.298, 0.045, back, i ? 180 : 288)).scale.x = -1;
+  for (const frame of places.frames) await put(frame);
+  if (!isRouted) {
+    const ops = places.shells.find((s) => s.model === 'ops-room');
+    if (ops) await put({ ...ops, model: 'ops-cables' });
+    await put({ ...places.frames[0], model: 'rack-cables' });
   }
   // The rail behind the joint of the side panels, without which the light of the room shows through the rack
   if (bounce) {
-    for (const side of [-1, 1]) {
-      const rail = new Mesh(new BoxGeometry(0.002, 0.05, 1.01), materials.PanelBlack);
-      rail.position.set(x + side * 0.2965, floor + PANEL_JOINT, z - 0.445);
-      rail.castShadow = rail.receiveShadow = true;
-      stage.add(rail);
+    for (const frame of places.frames.filter((f) => f.model === 'rack')) {
+      const rack = new Group();
+      for (const side of [-1, 1]) {
+        const rail = new Mesh(new BoxGeometry(0.002, 0.05, 1.01), materials.PanelBlack);
+        rail.position.set(side * 0.2965, PANEL_JOINT, -0.445);
+        rail.castShadow = rail.receiveShadow = true;
+        rack.add(rail);
+      }
+      stand(rack, frame);
+      stage.add(rack);
     }
   }
-  for (const n of plan.neighbors) {
-    for (const [id, u, color] of n.units) {
-      const e = await pictures.create(id, heightOf(id), color);
-      e.position.set(n.x, floor + (u + heightOf(id) / 2) * U, z);
-      stage.add(e);
-    }
+  for (const unit of places.closed) {
+    const e = await pictures.create(unit.model, unit.height, unit.color);
+    stand(e, unit);
+    stage.add(e);
   }
   pictures.finish();
   const hands: Object3D[] = [];
-  for (const t of plan.props) {
-    const e = (await prop(t.id)).clone(true);
-    e.position.set(...t.at);
-    turn(e, t.rot ?? [0, 0, 0]);
+  for (const item of places.items) {
+    if (!item.isProp) {
+      name(await put(item), item.name);
+      continue;
+    }
+    const e = (await prop(item.model)).clone(true);
+    stand(e, item);
     stage.add(e);
     e.traverse((o) => {
-      if (t.id === 'clock' && o.name.endsWith('_hand')) hands.push(o);
+      if (item.model === 'clock' && o.name.endsWith('_hand')) hands.push(o);
     });
-  }
-  for (const t of plan.things) {
-    const e = await put(t.id, ...t.at);
-    turn(e, t.rot ?? [0, 0, 0]);
-    name(e, t.tag);
-    if (t.spare) e.key = `spare:${t.spare}`;
-    e.updateMatrixWorld(true);
-    if (t.stand) e.position.y += t.at[1] - new Box3().setFromObject(e).min.y; // stands on its table
   }
 
   stage.updateMatrixWorld(true);
@@ -286,7 +237,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
 
   if (!isRouted) return { object, hasBounce: !!bounce, live, clock, materials, overlays };
   const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
-  const [layout, choices] = await Promise.all([site.layout(), site.choices()]);
+  const choices = await site.choices();
   await pace.rest();
   const start = performance.now();
   const cables = new Cables(layout, choices, materials, (m) => roomMaterial(m as MeshStandardMaterial, uniforms, true), bounce ? roundEdges : undefined);

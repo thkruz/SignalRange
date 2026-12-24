@@ -58,6 +58,22 @@ function replaceFile(file, text) {
  */
 export function layoutSave({ root, folder = join(root, 'src/site3d/layout'), reader }) {
   let read = reader;
+  let loading;
+  let failure;
+  /** Loads the validator once. After a failure the next request tries again. */
+  const ready = () => {
+    loading ??= load().then(
+      (made) => {
+        read = made;
+      },
+      (error) => {
+        loading = undefined;
+        failure = error;
+      }
+    );
+
+    return loading;
+  };
 
   return (request, response, next) => {
     const url = request.url ?? '';
@@ -75,6 +91,8 @@ export function layoutSave({ root, folder = join(root, 'src/site3d/layout'), rea
     const file = join(folder, `${site}.json`);
     if (!existsSync(file)) return answer(404, { error: 'no layout of that name' });
     if (request.method === 'GET') {
+      // The validator takes seconds to load: begin when the editor opens, not when somebody waits for the first save
+      if (!read) ready();
       response.setHeader('Content-Type', 'application/json');
       response.setHeader('Cache-Control', 'no-store');
 
@@ -90,7 +108,8 @@ export function layoutSave({ root, folder = join(root, 'src/site3d/layout'), rea
       if (size > LIMIT) return answer(413, { error: 'too large' });
       let layout;
       try {
-        read ??= await load();
+        if (!read) await ready();
+        if (!read) throw failure;
         layout = read(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       } catch (error) {
         return answer(422, { error: String(error.message ?? error) });

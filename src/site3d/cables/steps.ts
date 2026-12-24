@@ -12,7 +12,7 @@ export function finish<T>(steps: Steps<T>): T {
 }
 
 /** Lets the page paint and take input. A timer would wait 4 ms every time. */
-const pause = (): Promise<void> =>
+export const pause = (): Promise<void> =>
   new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {
@@ -22,16 +22,23 @@ const pause = (): Promise<void> =>
     port2.postMessage(null);
   });
 
-/** Steps for at most `sliceMs` at a time. Undefined when `isOver` said before the end that nobody waits for it any more. */
-export async function inSlices<T>(steps: Steps<T>, isOver: () => boolean, sliceMs = 8): Promise<T | undefined> {
+/**
+ * Steps for at most `sliceMs` at a time. Undefined when `isOver` said before the end that nobody waits for it any more.
+ * `onSlice` hears of every slice when it is over.
+ */
+export async function inSlices<T>(steps: Steps<T>, isOver: () => boolean, sliceMs = 8, onSlice?: (start: number) => void): Promise<T | undefined> {
   for (;;) {
-    const until = performance.now() + sliceMs;
+    const start = performance.now();
+    const until = start + sliceMs;
     do {
       const { done, value } = steps.next();
       if (done) {
+        onSlice?.(start);
+
         return value;
       }
     } while (performance.now() < until);
+    onSlice?.(start);
     await pause();
     if (isOver()) {
       return undefined;

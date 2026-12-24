@@ -11,6 +11,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { dress } from './dressing';
+import { forest } from './forest';
 import type { SiteMode3d } from './site3d-map';
 import { campPlan, FULL, groundMaterial, NOISE, postPlan, random, relief, type Sky, wander } from './terrain';
 
@@ -95,10 +96,12 @@ function glowing(sun: THREE.Vector3): Patch {
   };
 }
 
-/** Rain darkens and glosses what is outside; snow settles on whatever faces up */
-function weathered(sky: Sky, most: number): Patch {
+/** Rain darkens and glosses what is outside; snow settles on whatever faces up. A stretched sheet catches it evenly. */
+function weathered(sky: Sky, most: number, sheet = false): Patch {
+  const settled = sheet ? 'smoothstep(.12,.50,wn.y)' : 'smoothstep(.52,.80,wn.y+wave*.10)';
+
   return {
-    key: `weathered${most}`,
+    key: `weathered${most}${sheet}`,
     apply: (s) => {
       Object.assign(s.uniforms, { uWet: sky.wet, uSnow: sky.snow });
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet,uSnow;').replace(
@@ -107,7 +110,7 @@ function weathered(sky: Sky, most: number): Patch {
           float grain=fract(sin(dot(floor(wp.xz*260.),vec2(12.9898,78.233)))*43758.5);
           float wave=sin(wp.x*21.+sin(wp.z*13.)*2.)*sin(wp.z*17.+sin(wp.x*9.)*2.);
           diffuseColor.rgb*=1.-.30*uWet; roughnessFactor=mix(roughnessFactor,max(.10,roughnessFactor*.45),uWet*(.45+.55*max(wn.y,0.)));
-          float cover=uSnow*${most.toFixed(2)}*smoothstep(.52,.80,wn.y+wave*.10);
+          float cover=uSnow*${most.toFixed(2)}*${settled};
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90)*(.94+.06*grain),cover); roughnessFactor=mix(roughnessFactor,.92,cover); metalnessFactor*=1.-cover; }
         #include <lights_physical_fragment>`
       );
@@ -270,7 +273,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     picture('grass_normal.webp', false),
     loader.loadAsync(url(post ? 'post.glb' : 'camp.glb')),
     loader.loadAsync(url('debris.glb')),
-    ...['fir_0.webp', 'fir_1.webp', 'fir_2.webp'].map((f) => picture(f, true, false)),
+    ...['fir_0', 'fir_1', 'fir_2', 'pine_0', 'pine_1', 'pine_2'].map((f) => picture(`${f}.webp`, true, false)),
   ]);
 
   // --- Light
@@ -325,6 +328,17 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
       [-8.75, 5.15],
     ])
       keep.push([x, z, 0.4]);
+    // The other tents and the things in the yard (camp_gear.py)
+    for (const [x, z, r] of [
+      [-8.3, -4.9, 1.75],
+      [-5.3, -8.9, 1.5],
+      [9.2, -4.2, 1.7],
+      [-6, -2.9, 0.8],
+      [-4.55, -5.3, 0.6],
+      [-4.4, -2.45, 0.7],
+      [-6.6, -7.2, 0.9],
+    ])
+      keep.push([x, z, r]);
     const [tx, ty] = layout.truck?.at ?? [0, 0];
     const turn = rad(layout.truck?.turn ?? 0);
     if (layout.truck) for (const d of [0.2, 1.2, 2.2, 3.2, 4.2, 5.2]) keep.push([tx - Math.sin(turn) * d, -ty - Math.cos(turn) * d, 1.15]);
@@ -383,7 +397,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     else if (/^(?:namaqualand|rock_moss)/u.test(n)) patches.push(grayed);
     else if (/TruckPaint|TireMud/u.test(n)) patches.push(dirt({ runs: 0.3, tone: 0.3, mud: 1.3, height: 0.95 }));
     if (baked) patches.push(lit(sky, within));
-    if (!within && !/CanvasIn|Vinyl|Labels|Led|Screen|LightTube/u.test(n)) patches.push(weathered(sky, 0.94));
+    if (!within && !/CanvasIn|Vinyl|Labels|Led|Screen|LightTube/u.test(n)) patches.push(weathered(sky, 0.94, n === 'CanvasLoose' || n === 'Canvas'));
     if (patches.length > 0) patch(m, patches);
     if (n === 'CanvasLoose') m.envMapIntensity = 0.65;
     if (n === 'Vinyl') Object.assign(m, { side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
@@ -523,37 +537,12 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
 
   dress({ post, layout, plan, parts, keep, height: land.height, canvas, wall: post ? () => 9 : wall, place });
 
-  const color = new THREE.Color();
-  // --- Forest: flat pictures of scanned firs, each turned toward the site
-  const card = new THREE.PlaneGeometry(0.625, 1).translate(0, 0.5, 0);
-  const sets: Array<Array<{ m: THREE.Matrix4; lit: number; r: number }>> = [[], [], []];
-  for (let i = 0; i < 520; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = (post ? 19 : 27) + 34 * rnd() ** 0.8;
-    const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
-    if (Math.abs(plan.side(x, z)) < 4 && z > 0) continue;
-    const size = 6.5 + rnd() * 5.5 + r * 0.05;
-    sets[i % 3].push({ m: at(new THREE.Vector3(x, -0.15, z), Math.atan2(-x, -z), size), lit: 0.5 - 0.5 * Math.cos(a - Math.atan2(sunDir.z, sunDir.x)), r });
-  }
-  const trees: THREE.MeshBasicMaterial[] = [];
-  const haze = new THREE.Color(0.8, 0.9, 1.0);
-  sets.forEach((set, k) => {
-    set.sort((q, w) => w.r - q.r);
-    const mat = new THREE.MeshBasicMaterial({ map: firs[k], alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide });
-    trees.push(mat);
-    const mesh = new THREE.InstancedMesh(card, mat, set.length);
-    set.forEach(({ m, lit, r }, i) => {
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(
-        i,
-        color
-          .setRGB(0.95, 0.92, 0.72)
-          .multiplyScalar(0.42 + 0.55 * lit + (rnd() - 0.5) * 0.18)
-          .lerp(haze, ((r - 19) / 48) * 0.25)
-      );
-    });
+  // --- Forest
+  const trees = forest(firs, post, sunDir, plan).map((mesh) => {
     skipOcclusion.push(mesh);
     scene.add(mesh);
+
+    return mesh.material as THREE.MeshBasicMaterial;
   });
 
   // --- Falling rain and snow, around the eye

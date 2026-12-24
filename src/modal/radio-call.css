@@ -1,0 +1,258 @@
+/* Radio call and spoken lines in the field view: one quiet panel, bottom center, above the key hints */
+.radio-call,
+.dialog-overlay--field {
+  --radio-bg: rgba(17, 19, 20, 0.93);
+  --radio-line: rgba(255, 255, 255, 0.16);
+  --radio-text: #f1f1ef;
+  --radio-soft: #b9bdbd;
+  --radio-accent: #ba160c;
+  --radio-width: min(820px, calc(var(--mc-viewport-width, 100vw) - 48px));
+  font-family: Roboto, "Segoe UI", sans-serif;
+}
+
+.radio-call {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 72px;
+  z-index: 2400;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.radio-notice[hidden],
+.radio-panel[hidden] { display: none; }
+
+/* A spoken line takes the same place; the call waits behind it */
+body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
+
+.radio-notice,
+.radio-panel,
+.dialog-overlay--field .dialog-box {
+  box-sizing: border-box;
+  border: 1px solid var(--radio-line);
+  border-left: 3px solid var(--radio-accent);
+  border-radius: 4px;
+  background: var(--radio-bg);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  color: var(--radio-text);
+  pointer-events: auto;
+}
+
+.radio-notice,
+.radio-panel { animation: radio-in 250ms ease-out; }
+
+@keyframes radio-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+.radio-notice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 16px 8px 10px;
+  font: 500 19px/1.3 Roboto, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.radio-notice .radio-portrait { flex: 0 0 40px; width: 40px; height: 40px; }
+.radio-notice-act { display: inline-flex; align-items: center; color: var(--radio-soft); font-weight: 400; }
+.radio-notice:hover .radio-notice-act { color: var(--radio-text); }
+
+.radio-panel button:hover { box-shadow: none; transform: none; }
+
+.radio-key {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 28px;
+  margin-right: 8px;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 4px;
+  background: none;
+  color: var(--radio-text);
+  font: 500 16px/1.35 Roboto, "Segoe UI", sans-serif;
+  text-align: center;
+}
+
+.radio-panel {
+  width: var(--radio-width);
+  max-height: calc(var(--mc-viewport-height, 100vh) * 0.62);
+  overflow-y: auto;
+  padding: 16px 20px 12px;
+  outline: none;
+}
+
+.radio-speaker { display: flex; align-items: center; gap: 12px; }
+
+/* `.radio-portrait` is the painted head or the plate with initials */
+.radio-call .radio-portrait {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--radio-line);
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}
+
+.radio-who { display: flex; flex-direction: column; min-width: 0; }
+.radio-name { color: var(--radio-text); font-size: 18px; font-weight: 600; line-height: 1.3; }
+.radio-role { color: var(--radio-soft); font-size: 16px; line-height: 1.3; }
+
+.radio-line { margin: 12px 0 14px; font-size: 20px; line-height: 1.45; }
+.radio-title { margin: 0; font-size: 18px; font-weight: 600; }
+
+.radio-replies { display: flex; flex-direction: column; border-top: 1px solid var(--radio-line); }
+
+.radio-reply {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 11px 12px 11px 34px;
+  border: 0;
+  border-bottom: 1px solid var(--radio-line);
+  background: none;
+  color: var(--radio-text);
+  font: 400 19px/1.4 Roboto, "Segoe UI", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.radio-reply::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 19px;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid var(--radio-soft);
+  border-right: 2px solid var(--radio-soft);
+  transform: rotate(45deg);
+}
+
+.radio-reply:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+.radio-reply:disabled { color: #9a9e9e; text-decoration: line-through; cursor: default; }
+
+.radio-notice:focus-visible,
+.radio-reply:focus-visible,
+.radio-lower:focus-visible,
+.radio-continue:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+.radio-said:empty { display: none; }
+.radio-said { margin: 0 0 12px; padding-left: 12px; border-left: 2px solid var(--radio-accent); font-size: 19px; line-height: 1.4; }
+.radio-said p { margin: 0; }
+.radio-points { color: #ff9d94; font-weight: 500; }
+.radio-points span { color: var(--radio-soft); font-weight: 400; }
+
+.radio-you { margin: 12px 0 0; color: var(--radio-soft); font-size: 18px; line-height: 1.4; }
+.radio-you span { margin-right: 10px; color: var(--radio-text); font-weight: 600; }
+
+.radio-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+.radio-lower,
+.radio-continue {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--radio-soft);
+  font: 400 18px/1.3 Roboto, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.radio-lower:hover { color: var(--radio-text); }
+.radio-continue { padding: 9px 22px; background: var(--radio-accent); color: #fff; font-weight: 500; }
+.radio-continue:hover { background: #d01c10; }
+
+.radio-log { margin: 10px 0 0; padding: 0; list-style: none; }
+.radio-log li { padding: 10px 0; border-top: 1px solid var(--radio-line); }
+.radio-log p { margin: 2px 0 0; font-size: 18px; line-height: 1.45; }
+
+/* Spoken lines: the dialog of every mission, laid out as a radio panel */
+.dialog-overlay.dialog-overlay--field {
+  background: none;
+  padding-bottom: 72px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.dialog-overlay--field .dialog-box {
+  width: var(--radio-width);
+  height: auto;
+  max-height: calc(var(--mc-viewport-height, 100vh) * 0.5);
+  padding: 16px 20px 12px;
+  overflow-y: auto;
+}
+
+.dialog-overlay--field .dialog-content { display: block; height: auto; }
+
+.dialog-overlay--field .dialog-avatar-container {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  max-width: none;
+  padding: 0;
+}
+
+.dialog-overlay--field .dialog-avatar {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  border: 1px solid var(--radio-line);
+  box-shadow: none;
+}
+
+.dialog-overlay--field .dialog-avatar .character-portrait-plate { font-size: 17px; letter-spacing: 0.02em; }
+.dialog-overlay--field .dialog-character-info { gap: 0; text-align: left; }
+.dialog-overlay--field .dialog-character-name { color: var(--radio-text); font-size: 18px; letter-spacing: 0; line-height: 1.3; text-shadow: none; }
+
+.dialog-overlay--field .dialog-character-title {
+  color: var(--radio-soft);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+  opacity: 1;
+}
+
+.dialog-overlay--field .dialog-character-company,
+.dialog-overlay--field .dialog-tts-indicator,
+.dialog-overlay--field .dialog-skip-indicator { display: none !important; }
+
+.dialog-overlay--field .dialog-text-container { width: auto; max-width: none; height: auto; padding: 0; overflow: visible; }
+
+.dialog-overlay--field .dialog-text {
+  margin-top: 12px;
+  color: var(--radio-text);
+  font: 400 20px/1.45 Roboto, "Segoe UI", sans-serif;
+}
+
+.dialog-overlay--field .dialog-text p { margin: 0 0 10px; }
+
+.dialog-overlay--field .dialog-continue-hint {
+  margin: 4px 0 0;
+  color: var(--radio-soft);
+  font-size: 18px;
+  letter-spacing: 0;
+  text-align: right;
+  text-transform: none;
+}
+
+.reduce-motion .radio-notice,
+.reduce-motion .radio-panel { animation: none; }
+.reduce-motion .dialog-overlay--field,
+.reduce-motion .dialog-overlay--field .dialog-continue-hint { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .radio-notice,
+  .radio-panel { animation: none; }
+}

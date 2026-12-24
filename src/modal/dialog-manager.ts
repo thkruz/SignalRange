@@ -11,6 +11,7 @@ import { DialogHistoryManager } from './dialog-history-manager';
 import { type DismissCause, DismissInputGuard } from './dismiss-input-guard';
 import './dialog-manager.css';
 import { fillDialogTokens } from './dialog-tokens';
+import { isFieldTalk } from './field-talk';
 
 /**
  * Strip HTML tags from text for TTS fallback
@@ -121,6 +122,12 @@ export class DialogManager {
     overlay.className = 'dialog-overlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
+    // The field view: a panel over the scene in the style of a radio call, and the player can go on looking around
+    if (isFieldTalk()) {
+      overlay.classList.add('dialog-overlay--field');
+      overlay.setAttribute('aria-modal', 'false');
+      overlay.setAttribute('aria-label', characterName);
+    }
 
     overlay.innerHTML = html`
       <div class="dialog-box">

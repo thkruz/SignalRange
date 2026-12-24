@@ -1,7 +1,9 @@
 import notebookDesk from '@app/assets/images/ui/field-notebook.png';
 import { displayViewport } from '@app/game-menu/display-viewport';
+import { isFieldTalk } from '@app/modal/field-talk';
 import type { EvidenceEntry, EvidenceKind, EvidenceLog, HypothesisEntry } from '@app/physical/evidence-log';
 import { escapeHtml } from '@app/physical/ui/plant-ui-helpers';
+import { FieldNotebookPage } from './field-notebook-page';
 import './field-notebook-panel.css';
 
 /**
@@ -100,6 +102,8 @@ export class FieldNotebookPanel {
   private lastMsg_ = '';
   private immersive_: HTMLDialogElement | null = null;
   private returnPoint_: Comment | null = null;
+  /** The notebook of the field view; it writes through this panel */
+  private readonly page3d_: FieldNotebookPage | null;
 
   constructor(
     private readonly host_: HTMLElement,
@@ -120,9 +124,20 @@ export class FieldNotebookPanel {
     this.host_.addEventListener('change', this.onChange_);
     this.host_.addEventListener('input', this.onInput_);
     this.host_.addEventListener('keydown', this.onKeydown_);
+    this.page3d_ = isFieldTalk()
+      ? new FieldNotebookPage({
+          getLog: () => this.getLog_(),
+          getTargets: (scope) => this.getTargets_(scope),
+          getCauseOptions: () => this.getCauseOptions_(),
+          getRequirements: () => this.getRequirements_(),
+          addHypothesis: (input) => this.addHypothesis(input),
+          onClosed: () => this.onPutDown_?.(),
+        })
+      : null;
   }
 
   destroy(): void {
+    this.page3d_?.destroy();
     this.setImmersive(false);
     this.host_.removeEventListener('click', this.onClick_);
     this.host_.removeEventListener('change', this.onChange_);
@@ -132,6 +147,11 @@ export class FieldNotebookPanel {
 
   /** Pick up the existing notebook, retaining drafts, page position and evidence marks. */
   setImmersive(open: boolean): void {
+    if (this.page3d_) {
+      this.page3d_.want(open);
+
+      return;
+    }
     if (!open) {
       if (!this.immersive_) return;
       window.removeEventListener('resize', this.resizeImmersive_);

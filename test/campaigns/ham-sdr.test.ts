@@ -484,8 +484,10 @@ describe('Campaign 3: scenario registration', () => {
     const { SCENARIOS } = await import('../../src/scenario-manager');
 
     const ids = Array.from({ length: 12 }, (_, i) => `ham-tech-s${String(i + 1).padStart(2, '0')}`);
-    // O2 and O3 sit after S1; S2 still asks only for S1, so saved games keep it open
-    const playOrder = [ids[0], 'ham-sdr-o02', 'ham-sdr-o03', ...ids.slice(1)];
+    const [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12] = ids;
+    const playOrder = [s01, 'ham-sdr-o02', 'ham-sdr-o03', s05, s02, s03, s04, s06, s07, s08, s09, s11, s10, s12];
+    // Less than the mission before, so that saves of the older order keep what they had open (see play-order.test.ts)
+    const asks: Record<string, string> = { [s05]: s01, [s02]: s01, [s10]: s09 };
     const campaignIds = hamSdrCampaignData.scenarios.map((s) => s.id);
     const flatIds = SCENARIOS.map((s) => s.id);
 
@@ -502,7 +504,7 @@ describe('Campaign 3: scenario registration', () => {
     playOrder.forEach((id, i) => {
       const s = byId.get(id)!;
       expect(s.number).toBe(i + 1);
-      const before = id === ids[1] ? ids[0] : playOrder[i - 1];
+      const before = asks[id] ?? playOrder[i - 1];
       expect(s.prerequisiteScenarioIds ?? []).toEqual(i === 0 ? [] : [before]);
       // Without missionBriefUrl the objectives checklist never renders. The S missions keep their docs page; O2 and O3 carry their own.
       expect(s.settings.missionBriefUrl).toContain(ids.includes(id) ? `campaign-3/scenario-${ids.indexOf(id) + 1}?` : 'data:text/html');

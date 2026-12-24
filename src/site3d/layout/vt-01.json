@@ -227,7 +227,7 @@
     {"part":"waste-bin.1","model":"waste-bin","room":"operations","at":[-7.2,0,-2.42],"rot":[0,0,0],"prop":true,"baked":true},
     {"part":"cardboard-box-closed","model":"cardboard-box-closed","room":"operations","at":[-8.62,0,1.36],"rot":[0,9,0],"prop":true,"baked":true},
     {"part":"waste-bin.2","model":"waste-bin","room":"equipment","at":[-3.45,0,-1.36],"rot":[0,0,0],"prop":true,"baked":true},
-    {"part":"paper-tray.2","model":"paper-tray","room":"equipment","at":[-3.15,0.755,-1.0],"rot":[0,6,0],"prop":true,"baked":true},
+    {"part":"paper-tray.2","model":"paper-tray","room":"equipment","at":[-3.15,0.755,-1],"rot":[0,6,0],"prop":true,"baked":true},
     {"part":"first-aid-box","model":"first-aid-box","room":"equipment","at":[0.45,1.35,1.585],"rot":[0,180,0],"prop":true,"baked":true},
     {"part":"hand-truck","model":"hand-truck","room":"equipment","at":[3.66,0,0.12],"rot":[0,-90,0],"prop":true,"baked":true},
     {"part":"bucket","model":"bucket","room":"equipment","at":[3.52,0,-1.4],"rot":[0,25,0],"prop":true,"baked":true},

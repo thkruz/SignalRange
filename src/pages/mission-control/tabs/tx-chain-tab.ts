@@ -270,7 +270,7 @@ export class TxChainTab extends BaseElement {
                   <div class="metric-group h-100">
                     <div class="metric-group-title">Power</div>
                     <div class="metric-row">
-                      <span class="metric-label">Input:</span>
+                      <span class="metric-label">${this.hpaInputLabel_()}:</span>
                       <span id="hpa-input-power-display" class="metric-value">-- dBm</span>
                     </div>
                     <div class="metric-row">
@@ -649,6 +649,13 @@ export class TxChainTab extends BaseElement {
       </div>
     </div>
   `;
+  }
+
+  /** Where a fixed pad sits at the amplifier's input connector, the level shown is the one behind it */
+  private hpaInputLabel_(): string {
+    const padDb = this.groundStation.rfFrontEnds[0]?.state?.cables?.bucToHpa;
+
+    return this.groundStation.rfFrontEnds[0]?.hpaInputLimitDbm && padDb ? `Input (J1, after ${padDb} dB pad)` : 'Input';
   }
 
   private generateAntennaOptions_(): string {

@@ -156,82 +156,114 @@ const gpsdo = unit({
   },
 });
 
+/** Which picture the amplifier shows. A state without the simulation's own `operatingState` stands for itself. */
+export function hpaPicture(s: {
+  isPowered: boolean;
+  operatingState?: string;
+  isHpaEnabled: boolean;
+  isTripped?: boolean;
+  isLimiting?: boolean;
+  isFaulted?: boolean;
+  temperature: number;
+}): 'off' | 'warming' | 'standby' | 'transmit' | 'limiting' | 'tripped' | 'fault' {
+  if (!s.isPowered) return 'off';
+  if (s.isTripped) return 'tripped';
+  if (s.operatingState === 'warming') return 'warming';
+  if (s.isFaulted || s.temperature > 70) return 'fault';
+  if (!s.isHpaEnabled) return 'standby';
+
+  return s.isLimiting ? 'limiting' : 'transmit';
+}
+const STANDBY_BLUE = '#4aa3ff';
+const HEADLINES = {
+  warming: ['WARM-UP', WARN, 'The heater of the tube is warming up. No transmission yet.'],
+  standby: ['STANDBY', STANDBY_BLUE, 'Ready. The beam is off.'],
+  transmit: ['TRANSMIT', OK, 'The beam is on.'],
+  limiting: ['LIMITING', WARN, 'The beam is on. Output is held at the station limit.'],
+  tripped: ['TRIPPED', BAD, 'High power trip. The output is latched off until it is reset.'],
+  fault: ['FAULT', BAD, 'The beam is off. Clear the fault, then press Reset.'],
+} as const;
+
 const hpa = unit({
   defaults: {
     isPowered: true,
-    p1db: 60,
-    isAlcEnabled: true,
     backOff: 10,
     outputPower: 50,
+    isAlcEnabled: true,
     isOverdriven: false,
-    imdLevel: -30,
     temperature: 45,
     isHpaEnabled: true,
     /** Power goes out only with drive behind it */
     isRadiating: true,
+    operatingState: undefined as string | undefined,
+    warmupRemaining: 0,
+    /** Heater time of a cold start, seconds: the full length of the bar */
+    warmupTotal: 300,
+    isEnableRequested: false,
+    isTripped: false,
+    isLimiting: false,
   },
   running: (s) => s.isPowered,
   draw(c, w, h, s) {
-    fill(c, 0, 0, w, h, '#1a1d21');
-    // faults
-    fill(c, 8, 8, 430, h - 16, '#262b31');
-    text(c, 'FAULTS', 24, 44, 32);
-    (
-      [
-        ['Summary', s.isOverdriven],
-        ['DC voltage', false],
-        ['Temperature', s.temperature > 70],
-        ['DC current', false],
-        ['Power supply', false],
-      ] as [string, boolean][]
-    ).forEach(([k, bad], i) => {
-      dot(c, 38, 72 + i * 37, 10, bad ? BAD : OK);
-      text(c, k, 64, 82 + i * 37, 30, INK, 'left', 500);
-    });
-    // signal path
-    fill(c, 450, 8, 1130, h - 16, '#dfe3e6');
-    const D = '#1c2024';
-    text(c, 'RF Signal Path', 474, 44, 32, D);
-    text(c, 'Model KP-1000C   S/N 26-0012', 1556, 44, 28, '#4b5258', 'right', 500);
-    c.strokeStyle = D;
-    c.lineWidth = 4;
-    c.beginPath();
-    c.moveTo(610, 112);
-    c.lineTo(1400, 112);
-    c.stroke();
-    text(c, 'Input', 474, 122, 30, D, 'left', 500);
-    text(c, 'Output', 1418, 122, 30, D, 'left', 500);
-    c.beginPath();
-    c.moveTo(940, 66);
-    c.lineTo(940, 158);
-    c.lineTo(1040, 112);
-    c.closePath();
-    c.fillStyle = s.isHpaEnabled ? '#23a455' : '#8b9298';
-    c.fill();
-    c.stroke();
-    text(c, 'Unit 1', 1056, 84, 28, D, 'left', 500);
-    text(c, 'Attenuation', 474, 202, 28, '#4b5258', 'left', 500);
-    text(c, `${s.backOff.toFixed(1)} dB`, 660, 204, 40, D);
-    text(c, 'RF power', 1000, 202, 28, '#4b5258', 'left', 500);
-    text(c, !s.isHpaEnabled ? 'Muted' : s.isRadiating ? `${minus(s.outputPower)} dBm` : '-- dBm', 1140, 206, 52, s.isOverdriven ? '#b3170d' : D);
-    text(c, `Base plate ${s.temperature.toFixed(0)} °C`, 474, 236, 24, '#4b5258', 'left', 500);
-    // menu
-    ['Status', 'Settings', 'Redundancy', 'Options', 'Communication', 'Fault setup', 'N+1', 'Info'].forEach((label, i) => {
-      const [x, y] = [1594 + (i % 4) * 202, 10 + Math.floor(i / 4) * 118];
-      fill(c, x, y, 194, 110, '#38414a');
-      text(c, label, x + 97, y + 64, 27, INK, 'center', 500);
-    });
-    (
-      [
-        ['Attn.', `${s.backOff.toFixed(1)} dB`, null],
-        ['TX', s.isHpaEnabled ? 'On' : 'Muted', s.isHpaEnabled ? OK : WARN],
-      ] as [string, string, string | null][]
-    ).forEach(([k, v, lamp], i) => {
-      const y = 10 + i * 118;
-      fill(c, 2404, y, 206, 110, '#38414a');
-      text(c, k, 2420, y + 46, 30, DIM);
-      text(c, v, 2420, y + 90, 38);
-      if (lamp) dot(c, 2580, y + 34, 13, lamp);
+    const picture = hpaPicture(s);
+    if (picture === 'off') return;
+    const [title, color, line] = HEADLINES[picture];
+    const isBad = picture === 'tripped' || picture === 'fault';
+    const onTitle = isBad ? '#ffffff' : '#0b0e11';
+    const isOn = picture === 'transmit' || picture === 'limiting';
+    fill(c, 0, 0, w, h, '#14181c');
+    fill(c, 0, 0, w, 190, color);
+    text(c, title, 60, 138, 120, onTitle);
+    text(c, 'KT-2200C', w - 60, 122, 66, onTitle, 'right');
+    text(c, line, 60, 288, 62, INK, 'left', 500);
+    const box = (x: number, y: number, bw: number, bh: number, label: string): void => {
+      fill(c, x, y, bw, bh, '#232a31');
+      text(c, label, x + 36, y + 74, 52, DIM, 'left', 500);
+    };
+    if (picture === 'warming') {
+      const left = Math.max(0, Math.ceil(s.warmupRemaining));
+      box(60, 350, w - 120, 620, 'Time to standby');
+      text(c, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, w / 2, 760, 330, INK, 'center');
+      fill(c, 110, 860, w - 220, 60, '#38414a');
+      fill(c, 110, 860, (w - 220) * clamp(1 - left / s.warmupTotal, 0, 1), 60, WARN);
+      text(c, s.isEnableRequested ? 'Then it transmits by itself.' : 'Then it waits in standby.', 60, 1060, 62, INK, 'left', 500);
+    } else {
+      const isOut = isOn && s.isRadiating;
+      const watts = 10 ** ((s.outputPower - 30) / 10);
+      box(60, 350, 1240, 620, 'Output power');
+      text(c, isOut ? minus(s.outputPower) : '--', 1000, 700, 280, s.isOverdriven && isOut ? BAD : INK, 'right');
+      text(c, 'dBm', 1040, 700, 90, DIM);
+      text(c, isOut ? `${watts < 10 ? watts.toFixed(1) : Math.round(watts)} W` : 'No output', 1000, 860, 110, isOut ? INK : DIM, 'right');
+      box(1340, 350, w - 1400, 290, 'Output back-off');
+      text(c, `${s.backOff.toFixed(1)} dB`, w - 100, 570, 120, INK, 'right');
+      box(1340, 680, w - 1400, 290, 'Level control');
+      text(c, s.isAlcEnabled ? 'On' : 'Off', w - 100, 900, 120, s.isAlcEnabled ? INK : WARN, 'right');
+      const note =
+        picture === 'tripped'
+          ? 'High power trip'
+          : picture === 'fault'
+            ? s.temperature > 70
+              ? 'Temperature too high'
+              : 'Summary fault'
+            : s.isOverdriven && isOn
+              ? 'Too much drive'
+              : 'No faults';
+      dot(c, 90, 1042, 26, isBad ? BAD : note === 'No faults' ? OK : WARN);
+      text(c, `${note}     Tube ${s.temperature.toFixed(0)} °C`, 140, 1062, 62, INK, 'left', 500);
+    }
+    const keys: [string, string | false][] = [
+      ['Transmit', isOn && OK],
+      ['Standby', picture === 'standby' && STANDBY_BLUE],
+      ['Attenuator', false],
+      ['Faults', isBad && BAD],
+      ['Reset', false],
+    ];
+    keys.forEach(([label, lit], i) => {
+      const bw = (w - 120 - 4 * 30) / 5;
+      const x = 60 + i * (bw + 30);
+      fill(c, x, 1150, bw, h - 1210, '#38414a');
+      if (lit) fill(c, x, 1150, bw, 26, lit);
+      text(c, label, x + bw / 2, 1150 + (h - 1210) / 2 + 28, 74, INK, 'center', 500);
     });
   },
 });

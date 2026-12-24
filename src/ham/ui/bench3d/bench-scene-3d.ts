@@ -49,6 +49,8 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   private drawn_: THREE.BufferGeometry[] = [];
   private hits_: THREE.BufferGeometry[] = [];
   private readonly marks_ = new THREE.Group();
+  /** The marks' names, drawn after the contact shading so that it does not darken them */
+  private readonly names_ = new THREE.Scene();
   private readonly ring_ = new THREE.TorusGeometry(0.07, 0.006, 10, 48);
   private readonly red_ = new THREE.MeshBasicMaterial({ color: '#ba160c', toneMapped: false });
   private readonly tags_ = new Map<AntennaPlace, THREE.SpriteMaterial>();
@@ -71,7 +73,9 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     this.composer_ = new EffectComposer(renderer_, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
     this.shading_ = room_.contactShading(this.camera_);
     this.picking_ = new RoomPicking(this.scene_, this.camera_, [], [...room_.overlays]);
-    for (const pass of [new RenderPass(this.scene_, this.camera_), this.shading_, this.picking_.pass, new OutputPass()]) this.composer_.addPass(pass);
+    const names = new RenderPass(this.names_, this.camera_);
+    names.clear = false;
+    for (const pass of [new RenderPass(this.scene_, this.camera_), this.shading_, names, this.picking_.pass, new OutputPass()]) this.composer_.addPass(pass);
   }
 
   /** Null when this machine has no real 3D hardware (the drawn bench is used instead) */
@@ -198,6 +202,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   /** Rings on the places an antenna can be set down, with their names */
   private placeMarks_(marks: BenchState['marks'], pickables: PickablePart[]): void {
     this.marks_.clear();
+    this.names_.clear();
     for (const { place, at, tag } of marks) {
       const mark = new THREE.Group();
       // The mast is far off, so its mark is larger
@@ -207,8 +212,13 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       const ring = new THREE.Mesh(this.ring_, this.red_);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.002;
-      mark.add(ring, this.tag_(place, tag));
+      mark.add(ring);
       this.marks_.add(mark);
+      const name = new THREE.Group();
+      name.position.copy(mark.position);
+      name.scale.copy(mark.scale);
+      name.add(this.tag_(place, tag));
+      this.names_.add(name);
       pickables.push({ id: placePick(place), name: PLACE_NAMES[place], object: mark });
     }
   }

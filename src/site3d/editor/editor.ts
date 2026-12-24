@@ -16,6 +16,7 @@ import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout
 import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transform';
 import { validate } from '../layout/validate';
 import './editor.css';
+import { orderFindings, touchedBy } from './problem-order';
 import { EditorRoom } from './room';
 import { download, loadFromRepo, saveToRepo } from './save';
 import { addCable, type Drop, dropUnit, EditSession, nudgeItem, readLayout, removeCable, staleLight } from './session';
@@ -104,6 +105,10 @@ export class LevelEditor {
   readonly moveMs: number[] = [];
   private station_: readonly StationProblem[] = [];
   private areNotesOpen_ = false;
+  private areFollowersOpen_ = false;
+  /** The layout of `station_`, and both as they were before the last edit */
+  private checked_: SiteLayout | undefined;
+  private before_: { readonly layout: SiteLayout; readonly station: readonly StationProblem[] } | undefined;
   private checkTimer_ = 0;
   private editedAt_ = 0;
   private edits_ = 0;
@@ -270,6 +275,8 @@ export class LevelEditor {
   private check_(): number {
     const started = performance.now();
     const { layout } = this.session_;
+    if (this.checked_ && this.checked_ !== layout) this.before_ = { layout: this.checked_, station: this.station_ };
+    this.checked_ = layout;
     this.station_ = checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
     const took = performance.now() - started;
     this.swap_('problems', this.problems_());
@@ -445,16 +452,33 @@ export class LevelEditor {
       return el('li', {}, go);
     };
     const own = this.problemList_().map((p) => line(p.text, () => p));
-    const found = this.station_.map((p) => {
+    const show = (p: StationProblem): HTMLElement => {
       const tag = el('span', { className: 'level-editor-severity', textContent: `${SEVERITY[p.severity]}${p.approved === undefined ? '' : ', approved'}` });
       const item = line(p.text, () => ({ text: p.text, ...this.placeOf_(p) }), tag, document.createTextNode(' '));
       item.className = `is-${p.approved === undefined ? p.severity : 'approved'}`;
       item.title = p.approved === undefined ? p.more : `Approved: ${p.approved} ${p.more}`;
 
-      return { item, isNote: p.severity === 'info' };
-    });
-    const open = [...own, ...found.filter((f) => !f.isNote).map((f) => f.item)];
-    const notes = found.filter((f) => f.isNote).map((f) => f.item);
+      return item;
+    };
+    const { before_: before, checked_: checked } = this;
+    const { causes, followers, others } =
+      before && checked ? orderFindings(this.station_, before.station, touchedBy(before.layout, checked)) : { causes: [], followers: [], others: this.station_ };
+    const isNote = (p: StationProblem): boolean => p.severity === 'info';
+    const follow = followers.filter((p) => !isNote(p)).map(show);
+    const isFolded = causes.length > 0 && follow.length > 0;
+    const fold = el(
+      'details',
+      { open: this.areFollowersOpen_ },
+      el('summary', { textContent: `Also from this edit (${follow.length})` }),
+      el('ul', { className: 'level-editor-problems' })
+    );
+    if (isFolded) fold.querySelector('ul')?.append(...follow);
+    fold.ontoggle = () => {
+      this.areFollowersOpen_ = fold.open;
+    };
+    const open = [...causes.map(show), ...(isFolded ? [el('li', {}, fold)] : follow), ...own, ...others.filter((p) => !isNote(p)).map(show)];
+    const count = causes.length + follow.length + own.length + others.filter((p) => !isNote(p)).length;
+    const notes = this.station_.filter(isNote).map(show);
     const more = el(
       'details',
       { open: this.areNotesOpen_ },
@@ -464,7 +488,7 @@ export class LevelEditor {
     more.ontoggle = () => {
       this.areNotesOpen_ = more.open;
     };
-    const section = this.section_(`Problems (${open.length})`, el('ul', { className: 'level-editor-problems' }, ...open), ...(notes.length > 0 ? [more] : []));
+    const section = this.section_(`Problems (${count})`, el('ul', { className: 'level-editor-problems' }, ...open), ...(notes.length > 0 ? [more] : []));
     section.dataset.section = 'problems';
 
     return section;

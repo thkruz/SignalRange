@@ -679,6 +679,13 @@ html[data-input='touch'] .stand-up-button {
   visibility: visible;
 }
 
+/* The lamps of the unit whose button has the focus of the keyboard or the gamepad: under the unit, not over it */
+.station-room-aim.is-told .station-room-aim-name {
+  top: auto;
+  bottom: 16px;
+  visibility: visible;
+}
+
 /* The hidden cursor is still somewhere */
 .station-room.is-looking .station-room-tag {
   pointer-events: none;

@@ -942,12 +942,26 @@ export class StationRoom {
     if (!rooms) return;
     const shared = { tags: this.tags_, read: this.cableRead_?.id, showCable: this.showCables_ };
     if (!this.look_.isOn) {
-      this.dot_.clear(shared);
+      this.dot_.clear(shared, this.focusedLamps_());
       return;
     }
     const { clientWidth: width, clientHeight: height } = this.canvas_;
     const scene = { ...shared, cables: this.cables_, eye: this.eye_, width, height, isAll: this.look_.isAll };
     this.dot_.point({ ...scene, cableAt: (x, y) => rooms.cableAt(x, y), unitAt: (x, y) => rooms.unitAt(x, y), lampsOf: (unit) => rooms.lampsOf(unit) }, performance.now());
+  }
+
+  /** The lamps of the unit whose button has the focus, in words: a keyboard and a gamepad point at nothing in the picture */
+  private focusedLamps_(): string {
+    const button = document.activeElement;
+    if (!(button instanceof HTMLElement) || !this.el.contains(button)) return '';
+    const { spot, control } = button.dataset;
+    const id = spot ?? ROOM_CONTROLS.find((c) => c.id === control)?.spot;
+    const part = SPOTS.find((s) => s.id === id)?.part;
+    const words = (part && this.rooms_?.lampsOf?.(part)) || '';
+    // The layer in the picture is hidden from screen readers
+    if (button.ariaDescription !== (words || null)) button.ariaDescription = words || null;
+
+    return ['keys', 'pad'].includes(this.input_.device) ? words : '';
   }
 
   private place_({ at, corners }: Tag, button: HTMLButtonElement): void {

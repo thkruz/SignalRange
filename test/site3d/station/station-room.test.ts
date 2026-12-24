@@ -1,6 +1,7 @@
 import { cctvSiteFor } from '@app/cctv/cctv-sites';
 import { facing, Walk } from '@app/cctv/indoor/walk';
 import { ANTENNA_CONFIGS } from '@app/equipment/antenna/antenna-configs';
+import { RoomDot } from '@app/site3d/station/room-dot';
 import { RoomLog } from '@app/site3d/station/room-log';
 import { StationRoom } from '@app/site3d/station/station-room';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -94,6 +95,14 @@ describe('StationRoom', () => {
     room.el.querySelector<HTMLButtonElement>('[data-spot="window"]')!.click();
     arrive();
     expect(Math.cos(walk.yaw - facing(walk.spot).yaw)).toBeCloseTo(1, 6);
+  });
+
+  it('goes to the place the dot is on with the up arrow, whatever is nearest by angle', async () => {
+    await room.standUp(true);
+    const aimed = vi.spyOn(RoomDot.prototype, 'aimed', 'get').mockReturnValue({ tag: { to: 'window', text: 'Window', at: [0, 0, 0] } });
+    press('ArrowUp');
+    aimed.mockRestore();
+    expect(room.el.dataset.spot).toBe('window');
   });
 
   it('opens and closes the papers with their keys, but not while the player types', async () => {

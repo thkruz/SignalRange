@@ -1,21 +1,33 @@
 import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import type { CctvSite } from './cctv-sites';
 
-/** Steps a slow computer takes down: contact shading off, then a smaller and slower picture */
+/** Steps a slow computer takes down: contact shading off, then a smaller picture. Only a processor that draws also draws seldom. */
 const STEPS = [
-  { hasContactShading: true, scale: 1.5, fps: 30 },
-  { hasContactShading: false, scale: 1, fps: 20 },
+  { hasContactShading: true, scale: 1.5, fps: 60 },
+  { hasContactShading: false, scale: 1, fps: 60 },
+  { hasContactShading: false, scale: 0.6, fps: 30 },
   { hasContactShading: false, scale: 0.6, fps: 8 },
 ] as const;
+const DRAWN_BY_PROCESSOR = STEPS.length - 1;
+const SLOWEST = DRAWN_BY_PROCESSOR - 1;
 const SLOW_MS = 45;
+/** A screen of 30 Hz counts as quick too */
+const QUICK_MS = 36;
+/** One long wait is a file that loads or another program, not the drawing */
+const LONGEST_MS = 120;
+/** Quick for this long: try the better picture again */
+const RECOVERS_MS = 10_000;
+const LONGEST_RECOVERY_MS = 160_000;
 const MAX_PICTURE = { width: 1920, height: 1080 };
 
 /** Watches how fast a computer draws, and asks less of it when it is slow */
 export class PictureQuality {
   private slowness_ = 0;
+  private quickMs_ = 0;
+  private recoversMs_ = RECOVERS_MS;
 
   /** A processor that draws begins at the last step */
-  constructor(private step_ = acceptsSlowGraphics() ? STEPS.length - 1 : 0) {}
+  constructor(private step_: number = acceptsSlowGraphics() ? DRAWN_BY_PROCESSOR : 0) {}
 
   get isBest(): boolean {
     return this.step_ === 0;
@@ -29,12 +41,23 @@ export class PictureQuality {
     return STEPS[this.step_].hasContactShading;
   }
 
-  /** `holdMs` is how long a drawn frame kept the browser. True when the quality has just gone down. */
+  /** `holdMs` is how long a drawn frame kept the browser. True when the quality has just changed. */
   watch(holdMs: number): boolean {
-    this.slowness_ += (Math.min(holdMs, 250) - this.slowness_) * 0.05;
-    if (this.slowness_ < SLOW_MS || this.step_ === STEPS.length - 1) return false;
-    this.step_++;
+    if (this.step_ === DRAWN_BY_PROCESSOR) return false;
+    this.slowness_ += (Math.min(holdMs, LONGEST_MS) - this.slowness_) * 0.05;
+    if (this.slowness_ >= SLOW_MS) return this.step_ < SLOWEST && this.take_(this.step_ + 1);
+    this.quickMs_ = this.slowness_ < QUICK_MS ? this.quickMs_ + Math.min(holdMs, LONGEST_MS) : 0;
+    if (this.step_ === 0 || this.quickMs_ < this.recoversMs_) return false;
+    // Too much for this computer after all? Then the next try waits longer
+    this.recoversMs_ = Math.min(this.recoversMs_ * 2, LONGEST_RECOVERY_MS);
+
+    return this.take_(this.step_ - 1);
+  }
+
+  private take_(step: number): boolean {
+    this.step_ = step;
     this.slowness_ = 0;
+    this.quickMs_ = 0;
 
     return true;
   }

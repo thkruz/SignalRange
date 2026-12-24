@@ -1,4 +1,4 @@
-import { BufferAttribute, type BufferGeometry, type Group, type Mesh, type Object3D } from 'three';
+import { BufferAttribute, type BufferGeometry, type Group, type Mesh, type MeshPhysicalMaterial, type Object3D } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -27,9 +27,24 @@ function unpackPositions(model: Object3D): void {
   });
 }
 
+/** A pane is simply seen through. Glass that bends light makes the renderer draw everything behind it a second time, every frame. */
+export function thinGlass(model: Object3D): void {
+  model.traverse((o) => {
+    if (!isMesh(o)) return;
+    for (const material of [o.material].flat() as MeshPhysicalMaterial[]) {
+      if (!material.transmission) continue;
+      material.transmission = 0;
+      material.transparent = true;
+      material.opacity = Math.min(material.opacity, 0.15);
+      material.depthWrite = false;
+    }
+  });
+}
+
 export async function loadModel(url: string): Promise<Group> {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   unpackPositions(scene);
+  thinGlass(scene);
 
   return scene;
 }

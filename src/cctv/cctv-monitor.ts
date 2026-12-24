@@ -36,8 +36,8 @@ export interface CctvReading {
 
 /** The small picture on the console needs no more than this */
 const SMALL_FPS = 12;
-/** Looking around by hand needs a smoother picture than a camera gives */
-const INSIDE_FPS = 60;
+/** What a camera in the yard gives; looking around by hand inside needs a smoother picture */
+const YARD_FPS = 30;
 /** Radians the head turns when the pointer crosses the whole screen */
 const LOOK_ACROSS = 1.47;
 /** A picture that holds the browser up longer than this is too costly, ms */
@@ -325,7 +325,7 @@ export class CctvMonitor {
       this.syncReadouts_();
     }
     const { fps, isBest } = this.quality_;
-    const most = this.rooms_ && isBest ? INSIDE_FPS : fps;
+    const most = this.rooms_ ? fps : Math.min(fps, YARD_FPS);
     const wait = 1000 / (this.immersive_.isOpen() ? most : Math.min(fps, SMALL_FPS));
     // On a computer that can hardly draw the yard, the rooms wait until somebody wants them
     if (now - this.liveSinceMs_ >= ROOMS_AFTER_MS && isBest) {

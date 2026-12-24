@@ -678,6 +678,9 @@ export class StationRoom {
   /** The place that lies that way from where the player looks; on the way to a place, from there */
   private towards_(direction: Direction): string | undefined {
     const walk = this.walk_;
+    // Ahead is what the dot is on: it says so itself, and the nearest place by angle may be another one
+    const { aimed } = this.dot_;
+    if (direction === 'up' && aimed && 'tag' in aimed && !aimed.tag.control) return aimed.tag.to;
 
     return walk && placeTowards(SPOTS, walk.spot, walk.aim, direction)?.id;
   }
@@ -735,7 +738,7 @@ export class StationRoom {
     if (this.didJustDraw_ && this.quality_.watch(hold)) this.scene_?.setContactShading(this.quality_.hasContactShading);
     this.didJustDraw_ = false;
     if (now - this.lastReadoutMs_ >= READOUT_MS) this.syncReadouts_();
-    const wait = 1000 / (this.quality_.isBest ? 60 : this.quality_.fps);
+    const wait = 1000 / this.quality_.fps;
     if (now - this.lastDrawMs_ < wait - 4) return;
     const dt = Math.min(Math.max(0, now - this.lastDrawMs_) / 1000, 0.2);
     this.lastDrawMs_ = now;
@@ -885,8 +888,9 @@ export class StationRoom {
 
   private place_({ at, corners }: Tag, button: HTMLButtonElement): void {
     const points = (corners ?? [at]).map((p) => new Vector3(...p).project(this.eye_));
-    button.hidden = points.some(({ x, y, z }) => z > 1 || Math.abs(x) > 0.97 || Math.abs(y) > 0.9);
-    if (button.hidden) return;
+    const isOut = points.some(({ x, y, z }) => z > 1 || Math.abs(x) > 0.97 || Math.abs(y) > 0.9);
+    if (button.hidden !== isOut) button.hidden = isOut;
+    if (isOut) return;
     const xs = points.map(({ x }) => (x + 1) * 50);
     const ys = points.map(({ y }) => (1 - y) * 50);
     button.style.left = `${Math.min(...xs)}%`;

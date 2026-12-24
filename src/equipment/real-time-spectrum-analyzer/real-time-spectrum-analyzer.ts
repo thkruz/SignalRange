@@ -141,6 +141,7 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
   // For "both" mode, we need separate instances
   spectralDensityBoth: SpectralDensityPlot | null = null;
   waterfallBoth: WaterfallDisplay | null = null;
+  private shownInfo_ = '';
 
   // RFFrontEndCore reference
   readonly rfFrontEnd_: RFFrontEndCore;
@@ -687,19 +688,22 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
 
     // Update info display
     if (this.domCache['info']) {
-      this.domCache['info'].innerHTML = html`
+      const info = html`
         <div>CF: ${(this.state.centerFrequency / 1e6).toFixed(3)} MHz</div>
         <div>Input: ${this.state.inputValue} ${this.state.inputUnit}</div>
         <div>RF Front End: ${this.state.rfFeUuid.split('-')[0]}</div>
       `;
+      // The state changes with every trace, these words seldom, and each write makes the browser style the page again
+      if (info !== this.shownInfo_) this.domCache['info'].innerHTML = info;
+      this.shownInfo_ = info;
       this.updateScreenVisibility();
     }
     // Update Taps buttons
     if (this.domCache['tapAButton']) {
-      this.domCache['tapAButton'].className = `spec-a-btn btn-tap-a ${this.state.isUseTapA ? 'btn-active' : ''}`;
+      this.domCache['tapAButton'].classList.toggle('btn-active', !!this.state.isUseTapA);
     }
     if (this.domCache['tapBButton']) {
-      this.domCache['tapBButton'].className = `spec-a-btn btn-tap-b ${this.state.isUseTapB ? 'btn-active' : ''}`;
+      this.domCache['tapBButton'].classList.toggle('btn-active', !!this.state.isUseTapB);
     }
 
     this.prevState = structuredClone(this.state);

@@ -26,6 +26,20 @@ export abstract class RTSAScreen {
     this.ctx = context;
   }
 
+  private seenAtMs_ = Number.NEGATIVE_INFINITY;
+  private isSeen_ = true;
+
+  /** False while the page does not show this screen, as when the player stands in the 3D room. Asked a few times a second. */
+  protected get isSeen(): boolean {
+    const now = performance.now();
+    if (now - this.seenAtMs_ < 200) return this.isSeen_;
+    this.seenAtMs_ = now;
+    // Off the page it may still be read, by a test or a saved picture
+    this.isSeen_ = !this.canvas.isConnected || (this.canvas.checkVisibility?.({ visibilityProperty: true }) ?? true);
+
+    return this.isSeen_;
+  }
+
   get width(): number {
     return this.width_;
   }

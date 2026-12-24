@@ -158,6 +158,11 @@ export class WaterfallDisplay extends RTSAScreen {
     if (!this.specA.state.isPaused && this.running) {
       const now = Date.now();
       if (now - this.lastDrawTime > this.specA.traceIntervalMs) {
+        // Unseen, the rows still come at their own pace; only the picture waits
+        if (!this.isSeen) {
+          this.lastDrawTime = now;
+          return;
+        }
         // The single-mode canvas is shared with the spectral plot, which
         // sizes the bitmap to its element; the waterfall paints its own grid
         if (this.canvas.width !== this.width || this.canvas.height !== this.height) {

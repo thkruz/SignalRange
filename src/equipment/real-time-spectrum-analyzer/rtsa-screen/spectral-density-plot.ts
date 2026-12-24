@@ -343,7 +343,7 @@ export class SpectralDensityPlot extends RTSAScreen {
   }
 
   draw(): void {
-    if (this.specA.state.isPaused || !this.running) {
+    if (this.specA.state.isPaused || !this.running || !this.isSeen) {
       return;
     }
     // The bitmap may have been taken over by the waterfall (single-canvas

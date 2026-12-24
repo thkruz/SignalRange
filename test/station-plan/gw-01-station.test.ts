@@ -6,17 +6,17 @@ import { describe, expect, it } from 'vitest';
 import { placementOf } from '../../src/site3d/cables/placement';
 import { routeCables } from '../../src/site3d/cables/route-cables';
 import catalogFile from '../../src/site3d/catalog/parts-catalog.json';
+import { APPROVED as STATIONS_APPROVED } from '../../src/site3d/editor/station-plan/check-layout';
+import { GW01 } from '../../src/site3d/editor/station-plan/gw-01-facts';
 import layoutFile from '../../src/site3d/layout/gw-01.json';
 import type { PartsCatalog, SiteLayout } from '../../src/site3d/layout/site-layout';
 import { validate } from '../../src/site3d/layout/validate';
 import { check, inWords } from './check-station';
-import { GW01 } from './gw-01-facts';
 
 const gw01 = layoutFile as unknown as SiteLayout;
 const catalog = catalogFile as unknown as PartsCatalog;
 
-/** Warnings that are known and accepted, each by its code and the first port it names */
-const APPROVED: Readonly<Record<string, string>> = {};
+const APPROVED = STATIONS_APPROVED['GW-01'];
 
 const key = (f: Finding): string => `${f.code} ${f.ports[0]}`;
 

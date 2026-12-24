@@ -3,9 +3,9 @@
  */
 import type { Finding } from '@klgs/station-plan';
 import { describe, expect, it } from 'vitest';
+import type { Plan } from '../../src/site3d/editor/station-plan/export-station-plan';
 import type { CableLink, SiteLayout } from '../../src/site3d/layout/site-layout';
-import { check, inWords, vt01 } from './check-station';
-import type { Plan } from './export-station-plan';
+import { check, inEditor, inWords, vt01 } from './check-station';
 
 const cable = (id: string): CableLink => {
   const found = vt01.cables.find((c) => c.id === id);
@@ -105,5 +105,8 @@ describe('the Vermont station, wired wrong', () => {
     const fresh = check(station, alter).filter((f) => f.severity !== 'info' && !healthy.has(key(f)));
 
     expect(fresh.map(key), fresh.map((f) => inWords(f, station)).join('\n')).toEqual(expect.arrayContaining(finds));
+    if (!alter) {
+      expect(inEditor(station)).toEqual(check(station).map((f) => `${f.severity} ${f.code} ${[...f.ports, ...f.units].join(' ')}`));
+    }
   });
 });

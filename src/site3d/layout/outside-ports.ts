@@ -1,6 +1,6 @@
 /**
  * Connectors of the units outside the rooms that have no model, by station, unit and label: `catalog/outside-ports.json`.
- * The facts are those of the station data (test/station-plan/gw-01-facts.ts), where the units are what a product still has
+ * The facts are those of the station data (editor/station-plan/gw-01-facts.ts), where the units are what a product still has
  * to meet. Where that names no connector, the entry says only which kind of cable goes there.
  */
 import table from '../catalog/outside-ports.json';

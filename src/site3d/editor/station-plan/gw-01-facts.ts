@@ -2,16 +2,16 @@
  * @file gw-01-facts - What the station check needs to know about Galway beside its layout
  * @description The units at the antenna have no model yet: their facts are what a unit
  * has to meet to be chosen, not read from a data sheet, so each is `assumed`. Levels, frequencies and gains of the chain
- * are the ones the simulation uses (`src/campaigns/nats-eu/ground-stations.ts`). Test data: it is not part of the game.
+ * are the ones the simulation uses (`src/campaigns/nats-eu/ground-stations.ts`). For the station check only: the game does not read it.
  *
  * The hub unit runs from the UPS. On-UPS load with every two-supply unit drawing all of it from UPS A: GPS reference 40,
  * splitter 30, level control 60, receive modem 60, transmit modems 1 and 3 80, encryptor 40, switches 72, router 45,
  * antenna controller 60, hub without the feed heater 300 (assumed): 787 W. A 2200 VA, 230 V class rack UPS is
  * stated at 1980 W (maker's data sheet, SMT2200RMI2U class), so it carries 40 percent.
  */
-import type { CableChoices } from '../../src/site3d/cables/route-cables';
-import choices from '../../src/site3d/layout/gw-01-cables.json';
-import type { CableLink } from '../../src/site3d/layout/site-layout';
+import type { CableChoices } from '../../cables/route-cables';
+import choices from '../../layout/gw-01-cables.json';
+import type { CableLink } from '../../layout/site-layout';
 import type { StationFacts } from './export-station-plan';
 import { MODELS, type ModelFacts, OPEN_ON_PURPOSE, type PortFacts, REQUIRED_LINKS, type SETTINGS } from './model-facts';
 

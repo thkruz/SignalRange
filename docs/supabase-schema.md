@@ -171,6 +171,38 @@ Junction table for user-achievement relationships.
 
 ---
 
+## Feedback Tables (closed schema)
+
+The schema `signalrange_private` is not open to the browser. See `supabase/migrations/` for the columns.
+
+### `signalrange_private.qa_feedback`
+
+Feedback a player sent, with a game snapshot and the path of its screenshot.
+
+### `signalrange_private.feedback_developers`
+
+Accounts with developer access to the feedback form.
+
+### `signalrange_private.feedback_rate`
+
+One row per accepted report, for the rate limit. Cleared after about two days.
+
+---
+
+## Player Data: Download and Delete
+
+The profile window has "Download my data" and "Delete my SignalRange data" (`src/user-account/account-data.ts`).
+
+- `ACCOUNT_TABLES` in that file drives both. **A new table in this document must be added there** or, with a reason, to
+  `OTHER_TABLES`. `test/user-account/account-data.test.ts` fails until it is.
+- Only rows with `app_id = 'signalrange'` are read or deleted. `users` is shared with KeepTrack and is never touched.
+- `feedback_developers` and `feedback_rate` are in the download, but the delete keeps them.
+- The deprecated tables below are in neither: their rows do not say which app they belong to.
+- Achievements and feedback need `supabase/pending/signalrange_account_data.sql`, which is not applied yet.
+- Deletion of the whole shared account is an open decision for the owner.
+
+---
+
 ## Deprecated Tables
 
 > **Note:** These tables are deprecated but may still contain data. New code should use the app-scoped tables above.

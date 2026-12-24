@@ -507,8 +507,8 @@ describe('Campaign 3: scenario registration', () => {
       expect(s.number).toBe(i + 1);
       const before = asks[id] ?? playOrder[i - 1];
       expect(s.prerequisiteScenarioIds ?? []).toEqual(i === 0 ? [] : [before]);
-      // Without missionBriefUrl the objectives checklist never renders. The S missions keep their docs page; O2 and O3 carry their own.
-      expect(s.settings.missionBriefUrl).toContain(ids.includes(id) ? `campaign-3/scenario-${ids.indexOf(id) + 1}?` : 'data:text/html');
+      // Without missionBriefUrl the objectives checklist never renders. Each S page keeps its S number; O2 to O6 have pages named by play order.
+      expect(s.settings.missionBriefUrl).toContain(ids.includes(id) ? `campaign-3/scenario-${ids.indexOf(id) + 1}?` : `campaign-3/opening-${i + 1}?`);
       expect(s.settings.hamStation?.schema).toBe('c3-tech-v1');
       expect(s.objectives[0].id).toBe('review-mission-brief');
       for (const obj of s.objectives) {

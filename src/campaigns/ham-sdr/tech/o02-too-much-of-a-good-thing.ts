@@ -11,9 +11,9 @@ import { eventHappened, receiverReads, worksheetCorrect } from '@app/ham/ham-con
 import type { HamStationConfig, Worksheet } from '@app/ham/ham-station-config';
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
-import { SIGNALBENCH_NAME, SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
+import { SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
-import { inlineBrief, openingQuiz } from './o02-03-helpers';
+import { openingBrief, openingQuiz } from './o02-03-helpers';
 import { briefObjective, chain, locatedAt, riley, techSettings } from './s01-04-helpers';
 import { createReceiveBench, createReceiveStation } from './s01-station';
 
@@ -148,12 +148,7 @@ export const hamSdrO02Data: ScenarioData = {
   equipment: ['USB SDR receiver', 'Laptop', 'Short coax jumper and SMA adapter', 'Simple vertical antenna', 'Dipole antenna'],
   settings: {
     ...techSettings(2, o02Station),
-    missionBriefUrl: inlineBrief('Too Much of a Good Thing', [
-      'Riley wants the college station on 89.1 MHz. A strong broadcaster sits on 89.7 MHz, only 600 kHz away.',
-      'On the bench: the receiver, the laptop, the short vertical antenna now connected, and a dipole lying flat.',
-      `The RF gain slider and the overload warning are in ${SIGNALBENCH_NAME} on the laptop.`,
-      'This session is receive-only.',
-    ]),
+    missionBriefUrl: openingBrief(2),
     hamSimulatedRadio: { seed: 102, scene: O02_SCENE },
   },
   objectives: [

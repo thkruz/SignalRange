@@ -93,6 +93,8 @@ export interface SimulationSettings {
   /** Optional HTML override for complex layouts */
   layout?: string;
   missionBriefUrl?: string;
+  /** Page about this mission on the docs site, linked from the pause menu. For missions without `missionBriefUrl`. */
+  docsUrl?: string;
   isExtraSatellitesVisible?: boolean;
   satellites: Satellite[];
   /** TLE-set constellations (Phase 3); members hydrate on demand, see SatelliteRegistry */

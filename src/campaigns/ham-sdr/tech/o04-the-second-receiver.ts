@@ -13,7 +13,7 @@ import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SIGNALBENCH_NAME, SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
-import { inlineBrief, openingQuiz } from './o02-03-helpers';
+import { openingBrief, openingQuiz } from './o02-03-helpers';
 import { briefObjective, chain, locatedAt, riley, techSettings } from './s01-04-helpers';
 import { createReceiveBench, createReceiveStation } from './s01-station';
 
@@ -185,12 +185,7 @@ export const hamSdrO04Data: ScenarioData = {
   equipment: ['USB SDR receiver', 'Wideband SDR receiver', 'Laptop', 'USB cable', 'Short coax jumper and SMA adapter', 'Simple vertical antenna'],
   settings: {
     ...techSettings(4, o04Station),
-    missionBriefUrl: inlineBrief('The Second Receiver', [
-      'Three club stations share the 2-meter band tonight: 145.210, 146.550 and 147.950 MHz. Riley wants to see all three on one screen.',
-      'Your USB SDR shows 1 MHz of the band at a time. The club has lent you a wideband receiver that shows more than 3 MHz.',
-      'Riley has tied a tag to it. Read the tag before you connect the antenna.',
-      'This session is receive-only.',
-    ]),
+    missionBriefUrl: openingBrief(4),
     hamSimulatedRadio: { seed: 104, scene: O04_SCENE },
   },
   objectives: [

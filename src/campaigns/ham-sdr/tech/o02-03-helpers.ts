@@ -45,9 +45,7 @@ export function openingQuiz(localId: string): Condition {
   };
 }
 
-/** A brief page the brief box can show without a server */
-export function inlineBrief(title: string, paragraphs: readonly string[]): string {
-  const html = `<!doctype html><meta charset="utf-8"><body style="margin:0;padding:24px;background:#14171a;color:#e8eaed;font:16px/1.55 sans-serif"><h1 style="font-size:22px">${title}</h1>${paragraphs.map((p) => `<p>${p}</p>`).join('')}</body>`;
-
-  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+/** The docs page of an opening mission. It is named by its place in the campaign: `scenario-2` to `scenario-6` are the later S missions. */
+export function openingBrief(n: 2 | 3 | 4 | 5 | 6): string {
+  return `https://docs.signalrange.space/campaign-3/opening-${n}?content-only=true&dark=true`;
 }

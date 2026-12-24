@@ -71,6 +71,7 @@ export function createFrontlineSettings(scenarioNumber: number): SimulationSetti
     isExtraSatellitesVisible: false,
     scenarioStartDate: `2027-06-${String(14 + scenarioNumber).padStart(2, '0')}`,
     scenarioStartWallTime: '10:00:00',
+    docsUrl: `https://docs.signalrange.space/campaign-6/scenario-${scenarioNumber}`,
     physicalPlant: sitePlant,
     workingDocument: {
       title: `${forward ? 'Rautala' : 'Kivilahti'} Service Record — Exercise ${scenarioNumber}`,

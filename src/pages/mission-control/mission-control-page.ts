@@ -3,7 +3,6 @@ import { GroundStation } from '@app/assets/ground-station/ground-station';
 import { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
 import { stationReading } from '@app/cctv/cctv-reading';
 import { cctvSiteFor } from '@app/cctv/cctv-sites';
-import { hasRooms } from '@app/cctv/picture-quality';
 import { CommandingManager } from '@app/commanding/commanding-manager';
 import { ContactScheduleManager } from '@app/contact-schedule/contact-schedule-manager';
 import { ElectronicAttackManager } from '@app/electronic-attack/electronic-attack-manager';
@@ -283,7 +282,7 @@ export class MissionControlPage extends BasePage {
     const station = homeStation(this.groundStations_);
     const [antenna] = station?.antennas ?? [];
     const site = antenna && cctvSiteFor(station.state.id, 0, antenna.config);
-    if (!site || !(await hasRooms(site)) || this.disposed_) return;
+    if (!site?.rooms) return;
     const [{ StationRoom: Room }, { needsRoom, roomControls }] = await Promise.all([import('@app/site3d/station/station-room'), import('@app/site3d/station/room-controls')]);
     if (this.disposed_) return;
     // The rooms are those of the first station, the player's own, whichever one the console has selected

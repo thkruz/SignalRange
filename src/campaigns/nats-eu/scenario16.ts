@@ -69,8 +69,14 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - K0740: Knowledge of system performance indicators
  *   - T1606: Report findings and recommendations
  *   - T1277: Document incidents and their impact
+ *   - T1275: Evaluate redundancy and recovery procedures
  *   - S0575: Skill in documenting operational procedures
  */
+
+/** The backup restore drill. Both checks carry it: the quiz manager may ask either one first. */
+const RECOVERY_DRILL =
+  'Recovery drill on the backup shift log, separate from the live contacts. Original, two closed contact records: 12:18Z MERIDIAN-SAR-1 on GW-01 and 12:21Z MERIDIAN-SAR-2 on SH-02. ' +
+  'Recovery deadline: 15 minutes. Result: restored copy ready in 9 minutes.';
 
 /** MERIDIAN-SAR-1 (61701) at the S16 epoch: the 30 deg command contact over Galway. */
 const SAR1_S16_TLE: MeridianTle = {
@@ -1010,12 +1016,64 @@ export const natsEuScenario16Data: ScenarioData = {
       points: 15,
     },
     {
+      id: 'check-the-recovery-drill',
+      nice: ['T1275', 'S0677'],
+      title: 'Check the Recovery Drill',
+      description: 'The backup shift log has had a restore drill. Compare the restored copy with the original and the deadline before you write the actions.',
+      groundStation: 'SH-02',
+      prerequisiteObjectiveIds: ['customer-impact'],
+      timeLimitSeconds: 3 * 60,
+      timerStartTrigger: 'on-activate',
+      conditions: [
+        {
+          type: 'status-check',
+          description: 'Missing Record Found',
+          params: {
+            character: Character.SYSTEM,
+            question: `${RECOVERY_DRILL} The restored copy holds one record: 12:18Z MERIDIAN-SAR-1 on GW-01. Which record is missing?`,
+            options: [
+              'The SH-02 record of the 12:21Z MERIDIAN-SAR-2 collect',
+              'The GW-01 record of the 12:18Z MERIDIAN-SAR-1 contact',
+              'The GW-01 record of the slipped MERIDIAN-SAR-2 window',
+              'None: a copy ready before the deadline holds them all',
+            ],
+            correctIndex: 0,
+            explanation:
+              "The original has two closed records and the copy holds only Galway's, so Shetland's is the one missing. The slipped Galway window was never worked, so it has no record to restore.",
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+        {
+          type: 'status-check',
+          description: 'Restore Verdict',
+          params: {
+            character: Character.SYSTEM,
+            question: `${RECOVERY_DRILL} The restored copy holds only one of the two original records. What is the verdict?`,
+            options: [
+              'Fail: it met the time limit, but a restore with a record missing is incomplete',
+              'Pass: the copy was ready inside the deadline, which is what the drill measures',
+              'Fail: a collect was lost with its record, so the customer is one collect short',
+              'Pass: the live log still holds both records, so the gap costs nothing today',
+            ],
+            correctIndex: 0,
+            explanation:
+              "A restore has to be on time and complete, and this one was only on time. The collect itself happened, so what is missing is the evidence of it and not the customer's service.",
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+      ],
+      conditionLogic: 'AND',
+      points: 10,
+    },
+    {
       id: 'actions-and-open-items',
       nice: ['T1606', 'T1277', 'S0575'],
       title: 'Actions and Open Items',
       description: 'Write the actions: the tickets for maintenance, the question about the slip for Rotterdam, and what the station itself needs to fix.',
       groundStation: 'SH-02',
-      prerequisiteObjectiveIds: ['customer-impact'],
+      prerequisiteObjectiveIds: ['check-the-recovery-drill'],
       timeLimitSeconds: 3 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [

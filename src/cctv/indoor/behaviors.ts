@@ -202,9 +202,16 @@ const hpa = unit({
     isEnableRequested: false,
     isTripped: false,
     isLimiting: false,
+    /** False for an amplifier that the game does not simulate */
+    isKnown: true,
   },
-  running: (s) => s.isPowered,
+  running: (s) => s.isKnown && s.isPowered,
   draw(c, w, h, s) {
+    if (!s.isKnown) {
+      fill(c, 0, 0, w, h, '#14181c');
+      text(c, 'No data', w / 2, h / 2, 120, DIM, 'center');
+      return;
+    }
     const picture = hpaPicture(s);
     if (picture === 'off') return;
     const [title, color, line] = HEADLINES[picture];

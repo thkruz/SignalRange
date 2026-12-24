@@ -63,3 +63,22 @@ describe('the analyzer in the room', () => {
     }
   });
 });
+
+describe('what the game does not simulate', () => {
+  const screen = (unit: string, state: object): string => {
+    const { c, words } = pen();
+    BEHAVIORS[unit].draw?.(c, 2600, 200, { ...BEHAVIORS[unit].defaults, ...state }, '', 0);
+
+    return words.join(' | ');
+  };
+
+  it('is "No data" on amplifier B, never a transmit picture', () => {
+    expect(screen('hpa', { isKnown: false })).toBe('No data');
+  });
+
+  it('shows no LNB as on the air when the LNB switch is unknown', () => {
+    const words = screen('redundancy-controller', { isSecondUnitKnown: false, isLnbKnown: false, isModeKnown: false });
+    expect(words).toContain('LNB 1 | No data');
+    expect(words.match(/Online/gu)).toHaveLength(1);
+  });
+});

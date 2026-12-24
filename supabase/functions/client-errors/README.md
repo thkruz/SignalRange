@@ -12,14 +12,17 @@ Limits: 10 reports in an hour and 30 in a day for one visit, 300 in an hour for 
 number that lives as long as the page. It is only in the rate table, which is cleared after two days. Reports are deleted
 after 90 days.
 
-The player can switch reports off under Settings, Privacy. "Decline" on the consent banner also means no reports.
+Reports are off until the player presses "Allow" on the consent banner of the game or turns them on under Settings, Privacy.
+A player who answered the banner before it named crash reports stays off.
 
 ## Before it goes live
 
 1. Apply `supabase/pending/signalrange_client_errors.sql` (see `supabase/pending/README.md`).
 2. Deploy the function with JWT verification on. The game sends the public anon key as the bearer, so that key must be a
    JWT. With a key of the form `sb_publishable_...` the gateway refuses every report.
-3. Put the line about crash reports on the privacy page.
+3. Put this on the privacy page: "**Crash reports, only if you allow it.** When the game has an error, it can send us the
+   error, the place in our code, the game version and the mission. It does not send your name, your email or anything you
+   typed. We delete crash reports after 90 days. You can turn them on or off in the game: Settings, Privacy."
 4. Build the game with `PUBLIC_ERROR_REPORTS_LIVE=true`. Without it the game has no listener and shows no setting.
 5. Cause an error in a mission and read the row back.
 

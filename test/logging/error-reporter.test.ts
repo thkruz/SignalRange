@@ -80,6 +80,7 @@ describe('error reporter', () => {
     vi.stubGlobal('__APP_VERSION__', '2.0.0');
     vi.stubGlobal('__GIT_COMMIT_SHA__', 'abc1234');
     localStorage.clear();
+    setErrorReports(true);
     send.mockClear();
     reporter = new ErrorReporter('https://db.example', 'public-key', send);
     reporter.start();
@@ -140,13 +141,18 @@ describe('error reporter', () => {
     expect(browserKeys('me')).not.toContain(ERROR_REPORTS_KEY);
   });
 
-  it('a declined consent banner means off, and the switch wins over it', () => {
-    expect(errorReportsOn()).toBe(true);
+  it('sends nothing before the player allows it, also with an analytics consent from another site', () => {
+    localStorage.clear();
     // biome-ignore lint/suspicious/noDocumentCookie: jsdom has no Cookie Store
-    document.cookie = 'sr_analytics_consent=denied; Path=/';
+    document.cookie = 'sr_analytics_consent=granted; Path=/';
     expect(errorReportsOn()).toBe(false);
+    crash('a');
+    vi.runAllTimers();
+    expect(send).not.toHaveBeenCalled();
     setErrorReports(true);
-    expect(errorReportsOn()).toBe(true);
+    crash('b');
+    vi.runAllTimers();
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('a failed request does not become a new report', async () => {

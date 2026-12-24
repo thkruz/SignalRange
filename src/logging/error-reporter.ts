@@ -1,5 +1,4 @@
 /** @file error-reporter - sends uncaught errors and rejected promises to the client-errors function, without personal data */
-import { CONSENT_COOKIE } from '@app/analytics';
 import { missionRuntime } from '@app/mission-runtime';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '@app/user-account/supabase-client';
 import { describeThrown, ERROR_LIMITS, type ErrorBatch, type ErrorReport, EXTERNAL_FILE, fingerprint } from './error-report-rules';
@@ -13,16 +12,17 @@ export const ERROR_REPORTS_KEY = 'sr-error-reports';
 const MAX_PER_VISIT = 10;
 const FLUSH_MS = 3_000;
 
-/** The player's switch wins. Without one, a "Decline" on the consent banner also means no reports. */
+/**
+ * Off until the player allows it: "Allow" on this game's consent banner, or the switch in Settings. The consent cookie alone
+ * does not count, because the banner of the other two sites does not name crash reports.
+ */
 export function errorReportsOn(): boolean {
   try {
-    const choice = localStorage.getItem(ERROR_REPORTS_KEY);
-    if (choice !== null) return choice === 'on';
+    return localStorage.getItem(ERROR_REPORTS_KEY) === 'on';
   } catch {
     // Without storage the choice cannot be read, so nothing is sent.
     return false;
   }
-  return !document.cookie.split(/;\s*/u).includes(`${CONSENT_COOKIE}=denied`);
 }
 
 export function setErrorReports(on: boolean): void {

@@ -1,5 +1,6 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { ERROR_REPORTS_LIVE, setErrorReports } from '@app/logging/error-reporter';
 
 /**
  * GA4 measurement ID for app.signalrange.space.
@@ -156,7 +157,7 @@ export class Analytics {
     const banner = document.createElement('div');
     banner.className = 'sr-consent-banner';
     banner.setAttribute('role', 'region');
-    banner.setAttribute('aria-label', 'Analytics choice');
+    banner.setAttribute('aria-label', 'Privacy choice');
     banner.style.cssText =
       BANNER_POSITION_CSS +
       'padding:12px;border-radius:8px;background:#111827;color:#f3f4f6;border:1px solid #374151;' +
@@ -164,7 +165,9 @@ export class Analytics {
 
     const text = document.createElement('p');
     text.style.cssText = 'margin:0 0 12px';
-    text.textContent = 'May we use Google Analytics to count visits and see which pages are used? It stays off unless you allow it. ';
+    text.textContent = ERROR_REPORTS_LIVE
+      ? 'May we use Google Analytics to count visits, and send a crash report when the game has an error? Both stay off unless you allow them. '
+      : 'May we use Google Analytics to count visits and see which pages are used? It stays off unless you allow it. ';
     const link = document.createElement('a');
     link.href = PRIVACY_URL;
     link.target = '_blank';
@@ -188,6 +191,8 @@ export class Analytics {
         Analytics.writeChoice_(choice);
         if (choice === 'granted') {
           Analytics.loadGtag_();
+          // The text above names crash reports only in a build that sends them
+          if (ERROR_REPORTS_LIVE) setErrorReports(true);
         }
         Analytics.bannerWanted_ = false;
         Analytics.banner_?.remove();

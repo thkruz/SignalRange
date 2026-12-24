@@ -129,6 +129,8 @@ export class LevelEditor {
   private isClosed_ = false;
   /** How long the last moves took, ms: the edit, the cables and their meshes */
   readonly moveMs: number[] = [];
+  /** Moves of the pointer in all drags, to know the last one */
+  private moves_ = 0;
   private station_: readonly StationProblem[] = [];
   private areNotesOpen_ = false;
   private areFollowersOpen_ = false;
@@ -177,7 +179,7 @@ export class LevelEditor {
     this.root_.dataset.ready = 'true';
     const loop = (): void => {
       this.frame_ = requestAnimationFrame(loop);
-      if (!this.isDirty_) return;
+      if (!this.isDirty_ || this.room_.isCatchingUp) return;
       this.isDirty_ = false;
       this.room_.draw(0.016);
     };
@@ -1126,9 +1128,7 @@ export class LevelEditor {
     const { drop } = drag;
     const found = findPart(drag.from, drag.part);
     const height = found && 'unit' in found ? this.session_.heightOf(found.unit.model) : 1;
-    void this.show_(drop.fit === 'refused' ? drag.from : drop.layout).then(() => {
-      this.measured_(started);
-      this.mark_();
+    this.follow_(drop.fit === 'refused' ? drag.from : drop.layout, started, () => {
       this.room_.showSlots([...this.slots_, { ...to, height, color: drop.fit === 'refused' ? 'refused' : drop.fit, isStrong: true }]);
       const rack = drag.from.racks.find((r) => r.id === to.rack)?.label;
       if (drop.fit === 'refused') this.say_(drop.why, true);
@@ -1170,10 +1170,7 @@ export class LevelEditor {
       drag.next = undefined;
       this.say_(done.why, true);
     } else drag.next = done.layout;
-    void this.show_(drag.next ?? from).then(() => {
-      this.measured_(started);
-      this.mark_();
-    });
+    this.follow_(drag.next ?? from, started);
   }
 
   /** How far the pointer took a thing: over its surface, or up and down on a plane that faces the eye */
@@ -1195,9 +1192,26 @@ export class LevelEditor {
     const done = nudgeItem(drag.from, drag.part, [Math.round(by.x * 1000) / 1000, Math.round(by.y * 1000) / 1000, Math.round(by.z * 1000) / 1000]);
     if (done.ok === false) return;
     drag.next = done.layout;
-    void this.show_(done.layout).then(() => {
-      this.measured_(started);
+    this.follow_(done.layout, started);
+  }
+
+  /** Shows a layout of a drag. When the pointer went on before its turn came, only the last one is drawn. */
+  private follow_(layout: SiteLayout, started: number, onShown?: () => void): void {
+    const edited = performance.now() - started;
+    const { drag_: drag } = this;
+    this.moves_++;
+    const mine = this.moves_;
+    void this.draw_(async () => {
+      if (mine !== this.moves_ || this.drag_ !== drag) return false;
+      const from = performance.now();
+      await this.room_.show(layout, new Set(staleLight(this.session_.file, layout, catalog)));
+      this.measured_(from - edited);
+
+      return true;
+    }).then((isShown) => {
+      if (!isShown) return;
       this.mark_();
+      onShown?.();
     });
   }
 

@@ -355,8 +355,8 @@ export class BenchView3d {
 
   private showFull_(): void {
     this.el.dataset.cables = 'full';
+    // The same things can be clicked as before, so the view only looks at the picture again
     this.stage_.setState(this.sceneState());
-    if (!this.isMoving_) this.view_?.refresh();
   }
 
   // ─── What can be clicked ───────────────────────────────────────────────

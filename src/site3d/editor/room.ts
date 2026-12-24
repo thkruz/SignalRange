@@ -68,6 +68,9 @@ interface Port {
   readonly at: Vec3;
 }
 
+/** Longest wait of the picture for the cables of a move, ms */
+const CATCH_UP_MS = 50;
+
 export class EditorRoom {
   readonly view: OrbitView;
   plan: CablePlan | undefined;
@@ -78,6 +81,8 @@ export class EditorRoom {
   private readonly slotMarks_ = new Group();
   private readonly portMarks_ = new Group();
   private readonly laid_ = cableClient.room();
+  /** When a part was moved whose cables are not laid yet, or 0 */
+  private movedAt_ = 0;
   private readonly cables_: CableMeshes;
   private readonly box_ = new BoxGeometry(1, 1, 1);
   private readonly ball_ = new SphereGeometry(0.007, 8, 6);
@@ -166,6 +171,11 @@ export class EditorRoom {
     return new EditorRoom(renderer, rooms, furnished, make, models, baked, catalog, choices, uniforms);
   }
 
+  /** The cables of a moved part are on their way. A picture without them would only hold them up, so it waits a moment. */
+  get isCatchingUp(): boolean {
+    return this.movedAt_ > 0 && performance.now() - this.movedAt_ < CATCH_UP_MS;
+  }
+
   get layout(): SiteLayout {
     return this.layout_;
   }
@@ -216,7 +226,11 @@ export class EditorRoom {
     this.showDoors(this.areDoorsShown_);
     root.updateMatrixWorld(true);
     this.rooms_.redrawShadows();
-    if (this.plan) await this.lay_('drag');
+    if (!this.plan) return;
+    this.movedAt_ = performance.now();
+    await this.lay_('drag').finally(() => {
+      this.movedAt_ = 0;
+    });
   }
 
   private stand_(object: Object3D, part: PartKey, isMirrored: boolean): void {

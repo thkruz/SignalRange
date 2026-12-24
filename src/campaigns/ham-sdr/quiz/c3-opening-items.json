@@ -1,0 +1,62 @@
+{
+  "items": [
+    { "localId": "O02-Q1", "officialId": "T7A11", "explanation": "The VFO is the part you turn to choose the frequency. On your laptop it is the frequency box." },
+    { "localId": "O02-Q2", "officialId": "T7A05", "explanation": "An oscillator makes a signal at a chosen frequency. A receiver uses one to pick which part of the band it looks at." },
+    { "localId": "O02-Q3", "officialId": "T5B04", "explanation": "Micro means one millionth. Signals at an antenna port are often only a few microvolts." },
+    { "localId": "O02-Q4", "officialId": "T7A03", "explanation": "A mixer moves a signal from one frequency to another, so the receiver can work on it at a lower one." },
+    { "localId": "O02-Q5", "officialId": "T5B11", "explanation": "Ten times the power is 10 dB. Your gain control is marked in the same unit." },
+    { "localId": "O02-Q6", "officialId": "T3A03", "explanation": "Long distance VHF and UHF CW and SSB work usually uses horizontal antennas. Matching the polarization of the other station matters." },
+    { "localId": "O02-Q7", "officialId": "T3A01", "explanation": "Reflected copies of the signal add or cancel, so moving an antenna a short way can change the strength a lot." },
+    { "localId": "O02-Q8", "officialId": "T5B10", "explanation": "One quarter of the power is -6 dB." },
+    { "localId": "O02-Q9", "officialId": "T7B02", "explanation": "A receiver that cannot reject a strong signal outside the part it wants can be upset by it. Overload is the same problem at your bench." },
+    { "localId": "O02-Q10", "officialId": "T7B05", "explanation": "A filter at the antenna input of the affected receiver keeps the strong signal out before it can overload it." },
+    {
+      "localId": "O02-A1",
+      "question": "You raise the gain, and the station and the noise floor both rise by about the same amount. What did you gain?",
+      "options": [
+        "A stronger station that is easier to copy",
+        "Nothing useful: the station is no further above the noise",
+        "A lower noise floor",
+        "More range"
+      ],
+      "correctIndex": 1,
+      "explanation": "What counts is how far the station stands above the noise. If both rise together, that distance does not change."
+    },
+    {
+      "localId": "O02-A2",
+      "question": "You turn the gain up near a strong station. The noise floor jumps and the program warns of overload. What should you do first?",
+      "options": ["Turn the volume down", "Turn the gain down", "Choose a narrower filter", "Raise the squelch"],
+      "correctIndex": 1,
+      "explanation": "The converter is at its limits. Only less signal into it, by less gain or a filter in front, stops that."
+    },
+    { "localId": "O03-Q1", "officialId": "T5B02", "explanation": "1,500,000 hertz divided by 1,000 is 1500 kilohertz." },
+    { "localId": "O03-Q2", "officialId": "T5B07", "explanation": "Multiply megahertz by 1,000 to get kilohertz." },
+    { "localId": "O03-Q3", "officialId": "T5B12", "explanation": "Divide kilohertz by 1,000 to get megahertz." },
+    { "localId": "O03-Q4", "officialId": "T5B13", "explanation": "Divide megahertz by 1,000 to get gigahertz." },
+    { "localId": "O03-Q5", "officialId": "T7C03", "explanation": "A dummy load is a resistor that takes the power without radiating. The small 50 ohm termination on your bench is the receive version of the same idea." },
+    { "localId": "O03-Q6", "officialId": "T4B05", "explanation": "Scanning steps through frequencies and stops where it finds activity. It cannot tell you whether the activity is really on the air." },
+    { "localId": "O03-Q7", "officialId": "T2B10", "explanation": "QRM means interference from other stations. A line your own receiver makes is not another station." },
+    { "localId": "O03-Q8", "officialId": "T2A02", "explanation": "146.520 MHz is the 2 meter FM simplex calling frequency. On 70 centimeters it is 446.000 MHz." },
+    { "localId": "O03-Q9", "officialId": "T2A10", "explanation": "A band plan is a voluntary agreement about where each kind of operating goes." },
+    { "localId": "O03-Q10", "officialId": "T2B09", "explanation": "Simplex channels let nearby stations talk directly and leave the repeater free." },
+    {
+      "localId": "O03-A1",
+      "question": "The antenna is off and a 50 ohm termination is on the receiver. One line is still there at the same frequency. What is it?",
+      "options": ["A very strong station", "Something the receiver makes itself", "A station bouncing off a building", "The squelch opening"],
+      "correctIndex": 1,
+      "explanation": "With nothing but a resistor on the input, a line that stays was made inside the receiver."
+    },
+    {
+      "localId": "O03-A2",
+      "question": "You retune far away and one mark comes along to the middle of the screen. What is that mark?",
+      "options": [
+        "A station that follows you",
+        "A spike at the receiver's own center frequency",
+        "A second harmonic of your antenna",
+        "Interference from the speaker"
+      ],
+      "correctIndex": 1,
+      "explanation": "This kind of receiver draws a short spike at its own center. It moves when the receiver moves, unlike anything on the air."
+    }
+  ]
+}

@@ -479,15 +479,17 @@ describe('Campaign 3: scenario registration', () => {
     expect(station?.connections.some((c) => c.id === 'sdr.usb~laptop.usb1')).toBe(true);
   });
 
-  it('registers the twelve Technician scenarios in the campaign, the flat list, and a prerequisite chain', async () => {
+  it('registers the Technician scenarios in the campaign, the flat list, and a prerequisite chain', async () => {
     const { hamSdrCampaignData } = await import('../../src/campaigns/nats/campaign-data');
     const { SCENARIOS } = await import('../../src/scenario-manager');
 
     const ids = Array.from({ length: 12 }, (_, i) => `ham-tech-s${String(i + 1).padStart(2, '0')}`);
+    // O2 and O3 sit after S1; S2 still asks only for S1, so saved games keep it open
+    const playOrder = [ids[0], 'ham-sdr-o02', 'ham-sdr-o03', ...ids.slice(1)];
     const campaignIds = hamSdrCampaignData.scenarios.map((s) => s.id);
     const flatIds = SCENARIOS.map((s) => s.id);
 
-    expect(campaignIds).toEqual(['ham-sdr-sandbox', ...ids]);
+    expect(campaignIds).toEqual(['ham-sdr-sandbox', ...playOrder]);
     for (const id of ids) {
       expect(flatIds).toContain(id);
     }
@@ -497,12 +499,13 @@ describe('Campaign 3: scenario registration', () => {
     expect(new Set(flatIds).size).toBe(flatIds.length);
 
     const byId = new Map(hamSdrCampaignData.scenarios.map((s) => [s.id, s]));
-    ids.forEach((id, i) => {
+    playOrder.forEach((id, i) => {
       const s = byId.get(id)!;
       expect(s.number).toBe(i + 1);
-      expect(s.prerequisiteScenarioIds ?? []).toEqual(i === 0 ? [] : [ids[i - 1]]);
-      // Without missionBriefUrl the objectives checklist never renders
-      expect(s.settings.missionBriefUrl).toContain(`campaign-3/scenario-${i + 1}`);
+      const before = id === ids[1] ? ids[0] : playOrder[i - 1];
+      expect(s.prerequisiteScenarioIds ?? []).toEqual(i === 0 ? [] : [before]);
+      // Without missionBriefUrl the objectives checklist never renders. The S missions keep their docs page; O2 and O3 carry their own.
+      expect(s.settings.missionBriefUrl).toContain(ids.includes(id) ? `campaign-3/scenario-${ids.indexOf(id) + 1}?` : 'data:text/html');
       expect(s.settings.hamStation?.schema).toBe('c3-tech-v1');
       expect(s.objectives[0].id).toBe('review-mission-brief');
       for (const obj of s.objectives) {

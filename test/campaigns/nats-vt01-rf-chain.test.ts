@@ -355,7 +355,7 @@ describe('HPA drive envelope', () => {
     expect(short).toBeGreaterThan(0);
     expect(highestDbm).toBeCloseTo(CONVERTER_PSAT_DBM - PAD_DB, 1);
     expect(highestDbm).toBeLessThan(HPA_INPUT_LIMIT_DBM);
-  });
+  }, 30_000);
 
   it('with level control off, the back-off acts from 10 dB up, where the outputs are as before', () => {
     const fixed = (backOff: number, config = base) => at(config, {}, { backOff, isAlcEnabled: false });

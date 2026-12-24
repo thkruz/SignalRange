@@ -10,6 +10,8 @@ export type By = 'click' | 'keyboard';
 const SPOTS = {
   'GPS reference A': 'gpsdo',
   'Redundancy controller': 'redundancy',
+  Amplifiers: 'amplifiers',
+  'Antenna control unit': 'acu',
 } as const;
 
 export const stationRoom = (page: Page): Locator => page.locator('.station-room');
@@ -50,4 +52,24 @@ export async function pressControl(page: Page, label: string, by: By = 'click'):
 export async function sitDown(page: Page, by: By = 'click'): Promise<void> {
   await activate(page, roomButton(page, 'Sit down at the computer'), by);
   await expect(stationRoom(page)).toHaveAttribute('data-seat', 'seated', { timeout: 30000 });
+}
+
+/** Waits until the rows of this type in a step have ticked */
+export async function expectRow(page: Page, objectiveId: string, type: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ([id, wanted]) => {
+            const { state } = (window as unknown as { __srTest: { captureCheckpoint(): { state: unknown } } }).__srTest.captureCheckpoint();
+            const steps = (state as { objectiveStates: Array<{ objective: { id: string }; conditionStates: Array<{ isSatisfied: boolean; condition: { type: string } }> }> })
+              .objectiveStates;
+
+            return steps.find((o) => o.objective.id === id)?.conditionStates.some((c) => c.condition.type === wanted && c.isSatisfied);
+          },
+          [objectiveId, type]
+        ),
+      { timeout: 30000 }
+    )
+    .toBe(true);
 }

@@ -619,7 +619,7 @@ describe('HPAAdapter', () => {
 
       expect(mockHpaModule.handlePowerToggle).not.toHaveBeenCalled();
       expect(power.checked).toBe(false);
-      expect(el('hpa-control-note').textContent).toBe('Refused: HPA is in Local at the rack');
+      expect(el('hpa-control-note').textContent).toBe('Refused: HPA is in Local. Amplifier control is on the redundancy controller in Rack 1');
       expect(el('hpa-control-note').classList.contains('d-none')).toBe(false);
 
       setLocal(false);

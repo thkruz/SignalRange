@@ -220,6 +220,7 @@
     {"part":"lacing-rod.1","model":"lacing-rod","room":"equipment","on":"rack-1","at":[0,0.8223,0],"rot":[0,0,0],"baked":true},
     {"part":"lacing-rod.2","model":"lacing-rod","room":"equipment","on":"rack-1","at":[0,1.1999,0],"rot":[0,0,0],"baked":true},
     {"part":"lacing-rod.3","model":"lacing-rod","room":"equipment","on":"rack-1","at":[0,1.6224,0],"rot":[0,0,0],"baked":true},
+    {"part":"lacing-rod.4","model":"lacing-rod","room":"equipment","on":"rack-1","at":[0,1.7680,0],"rot":[0,0,0]},
     {"part":"wall-calendar","model":"wall-calendar","room":"operations","at":[-9.404,1.42,-2.28],"rot":[0,90,0],"prop":true,"baked":true},
     {"part":"umbrella-stand","model":"umbrella-stand","room":"operations","at":[-9.22,0,1.38],"rot":[0,0,0],"prop":true,"baked":true},
     {"part":"door-mat","model":"door-mat","room":"operations","at":[-9.12,0,0.7],"rot":[0,90,0],"prop":true,"baked":true},
@@ -469,7 +470,7 @@
     {"id":"rack-2-roof-signal","room":"equipment","on":"rack-2","type":"pass","path":[[0.26,1.87,-0.51],[0.26,1.97,-0.51]],"width":0.032,"depth":0.14,"kinds":["rx","ref","lan","data","fiber","rf","usb","video"],"joins":["ladder"]},
     {"id":"rack-2-roof-control","room":"equipment","on":"rack-2","type":"pass","path":[[-0.26,1.87,-0.51],[-0.26,1.97,-0.51]],"width":0.032,"depth":0.14,"kinds":["tx","control","ground"],"joins":["ladder"]},
     {"id":"rack-2-roof-feeds","room":"equipment","on":"rack-2","type":"pass","path":[[0.14,1.87,-0.875],[0.14,1.97,-0.875]],"width":0.07,"depth":0.03,"kinds":["power"]},
-    {"id":"brush-panel.1","room":"equipment","on":"brush-panel.1","type":"pass","path":[[0,0,-0.006]],"width":0.4,"depth":0.025,"kinds":["rx","ref","lan","data","fiber","rf","usb","video","tx","control","ground"],"joins":["rack-1-signal","rack-1-control"]},
+    {"id":"brush-panel.1","room":"equipment","on":"brush-panel.1","type":"pass","path":[[0,0,-0.006]],"width":0.4,"depth":0.025,"kinds":["rx","ref","lan","data","fiber","rf","usb","video","tx","control","ground"],"joins":["rack-1-bar-u41","rack-1-control"]},
     {"id":"brush-panel.2","room":"equipment","on":"brush-panel.2","type":"pass","path":[[0,0,-0.006]],"width":0.4,"depth":0.025,"kinds":["rx","ref","lan","data","fiber","rf","usb","video","tx","control","ground"],"joins":["rack-1-tray-u12","rack-1-control"]},
     {"id":"brush-panel.3","room":"equipment","on":"brush-panel.3","type":"pass","path":[[0,0,-0.006]],"width":0.4,"depth":0.025,"kinds":["rx","ref","lan","data","fiber","rf","usb","video","tx","control","ground"],"joins":["rack-1-tray-u10","rack-1-control"]},
     {"id":"brush-panel.4","room":"equipment","on":"brush-panel.4","type":"pass","path":[[0,0,-0.006]],"width":0.4,"depth":0.025,"kinds":["rx","ref","lan","data","fiber","rf","usb","video","tx","control","ground"],"joins":["rack-1-signal","rack-1-control"]},
@@ -507,7 +508,8 @@
     {"id":"rack-1-tray-u10","room":"equipment","on":"rack-1","type":"tray","path":[[-0.13,0.4672,-0.05],[-0.13,0.4672,-0.48],[0.15,0.4672,-0.48]],"width":0.15,"depth":0.03,"kinds":["lan","data","fiber","rf"],"joins":["rack-1-signal"]},
     {"id":"rack-1-bar-u18","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,0.8423,-0.66],[0.2,0.8423,-0.66]],"width":0.03,"depth":0.03,"kinds":["rx","tx","rf","ground"],"ports":["loop-translator:RF input A","loop-translator:RF input B"]},
     {"id":"rack-1-bar-u26","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,1.2199,-0.66],[0.2,1.2199,-0.66]],"width":0.03,"depth":0.03,"kinds":["ground"],"ports":["link-encryptor.A:Ground stud","link-encryptor.B:Ground stud"]},
-    {"id":"rack-1-bar-u36","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,1.6424,-0.66],[0.2,1.6424,-0.66]],"width":0.03,"depth":0.03,"kinds":["ground"],"ports":["if-hybrid:Ground stud"]}
+    {"id":"rack-1-bar-u36","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,1.6424,-0.66],[0.2,1.6424,-0.66]],"width":0.03,"depth":0.03,"kinds":["ground"],"ports":["if-hybrid:Ground stud"]},
+    {"id":"rack-1-bar-u41","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,1.7880,-0.66],[0.2,1.7880,-0.66]],"width":0.03,"depth":0.03,"kinds":["rx"],"joins":["rack-1-signal"],"ports":["if-hybrid:Splitter monitor"]}
   ],
   "outside": {
     "data": {"name":"Customer data line","where":"From the customer equipment in the next cabinet"},

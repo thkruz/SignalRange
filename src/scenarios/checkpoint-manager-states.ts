@@ -27,6 +27,7 @@ import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SecurityConsoleCore } from '@app/security-console/security-console-core';
 import { AlarmService } from '@app/services/alarm-service';
+import { powerSnapshot, restorePower } from '@app/site3d/faults/fault-state';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
 import type { ManagerStates } from '@app/sync/manager-state-types';
 import { TelemetryManager } from '@app/telemetry/telemetry-manager';
@@ -64,6 +65,7 @@ export function collectManagerStates(): ManagerStates {
 
   states.hamStation = section_('hamStation', () => (HamStationManager.isInitialized() ? HamStationManager.getInstance().getState() : undefined));
   states.physicalPlant = section_('physicalPlant', () => (PhysicalPlantService.isInitialized() ? PhysicalPlantService.getInstance().getState() : undefined));
+  states.sitePower = section_('sitePower', powerSnapshot);
   states.hardwareFaults = section_('hardwareFaults', () => (HardwareFaultManager.isInitialized() ? HardwareFaultManager.getInstance().getState() : undefined));
   states.weather = section_('weather', () => (WeatherManager.hasInstance() ? WeatherManager.getInstance().getCheckpointState() : undefined));
   states.telemetry = section_('telemetry', () => (TelemetryManager.isInitialized() ? TelemetryManager.getInstance().getCheckpointState() : undefined));
@@ -146,6 +148,9 @@ export function restoreManagerStates(states: ManagerStates | undefined): void {
     if (states.physicalPlant && PhysicalPlantService.isInitialized()) {
       PhysicalPlantService.getInstance().restoreState(states.physicalPlant);
     }
+  });
+  restore_('sitePower', () => {
+    if (states.sitePower) restorePower(states.sitePower);
   });
   restore_('hardwareFaults', () => {
     if (states.hardwareFaults && HardwareFaultManager.isInitialized()) {

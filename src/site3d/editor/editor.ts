@@ -20,6 +20,7 @@ import { spotsOf } from '../layout/spots';
 import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transform';
 import { validate } from '../layout/validate';
 import './editor.css';
+import { subjectOf } from '../faults/variant';
 import { button, el, numberField, section } from './dom';
 import { FaultsPanel } from './faults-panel';
 import { type LightRecord, SHELL, staleLight } from './light';
@@ -199,7 +200,7 @@ export class LevelEditor {
       chosenPart: () => this.selected_,
       chosenCable: () => this.cable_,
       show: (fault, words) => {
-        this.goToProblem_({ text: words, ...this.where_(fault.kind === 'no-power' ? fault.part : fault.cable) });
+        this.goToProblem_({ text: words, ...this.where_(subjectOf(fault)) });
         this.say_(words);
       },
       say: (message, isBad) => this.say_(message, isBad),
@@ -646,9 +647,16 @@ export class LevelEditor {
     this.play_ = new PlayWindow(
       this.root_,
       mission,
-      { site: this.playedAs_, layoutText: text, assets: this.home_.assets, variant: this.faults_.variantFor(this.playedAs_.toUpperCase()) },
+      {
+        site: this.playedAs_,
+        layoutText: text,
+        assets: this.home_.assets,
+        variant: this.faults_.variantFor(this.playedAs_.toUpperCase()),
+        report: (signals) => this.faults_.measured(signals),
+      },
       () => {
         this.stopPlay_();
+        this.panel_();
         this.say_(`Back from the test run of ${mission.name}. Nothing of it was saved.`);
       }
     );

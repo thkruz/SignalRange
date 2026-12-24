@@ -12,7 +12,7 @@ import { Logger } from '@app/logging/logger';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { createSiteEnvironment } from '@app/simulation/site-environment';
-import { isWithoutPower } from '@app/site3d/faults/fault-state';
+import { stepFaults } from '@app/site3d/faults/fault-state';
 import { type ModulatorEvent, type ReceiveModemEvent, RfChain } from '@klgs/equipment';
 import type { GroundStationConfig, GroundStationState } from './ground-station-state';
 
@@ -112,6 +112,7 @@ export class GroundStation {
 
   /** One simulation step in signal order: antennas, each antenna's RF chain, then the analyzers that look at it */
   private stepEquipment_(dtMs?: number): void {
+    stepFaults(this);
     for (const antenna of this.antennas) antenna.update(dtMs);
     this.rfFrontEnds.forEach((frontEnd, index) => {
       this.stepChain_(frontEnd, index);
@@ -130,10 +131,9 @@ export class GroundStation {
     const transmitters = this.transmitters.filter(isOnChain);
     const receivers = this.receivers.filter(isOnChain);
     const modulators = transmitters.flatMap((tx) => tx.modulators.map((device, index) => ({ device, report: (e: ModulatorEvent) => tx.onModulatorEvent(index, e) })));
-    // A modem that lost its cable or its power is not on this chain: it is stepped by its receiver below
-    const receiveModems = receivers.flatMap((rx) =>
-      rx.receiveModems.flatMap((device, index) => (rx.isOnLine(index) ? [{ device, report: (e: ReceiveModemEvent) => rx.onReceiveModemEvent(index, e) }] : []))
-    );
+    const receiveModems = receivers.flatMap((rx) => rx.receiveModems.map((device, index) => ({ device, report: (e: ReceiveModemEvent) => rx.onReceiveModemEvent(index, e) })));
+    const modulatorConnections = transmitters.flatMap((tx) => tx.connections());
+    const receiveModemConnections = receivers.flatMap((rx) => rx.connections());
 
     // Made for each step: a sync can change the modem lists. The devices hold everything that lasts.
     const chain = new RfChain(
@@ -142,16 +142,20 @@ export class GroundStation {
       receiveModems.map((m) => m.device)
     );
     frontEnd.beforeStep();
-    // The rooms have the four modems of the first transmitter
-    if (chainIndex === 0) this.transmitters[0]?.cutPower((modem) => isWithoutPower(this.state.id, `tx-modem.${modem}`));
-    const events = chain.update({ ...frontEnd.deviceInput(), hasModemSupply: plantPowers('modem') });
+    for (const tx of transmitters) tx.followSupply();
+    const events = chain.update({
+      ...frontEnd.deviceInput(),
+      hasModemSupply: plantPowers('modem'),
+      // Left out in a whole station
+      ...(modulatorConnections.some(Boolean) && { modulatorConnections }),
+      ...(receiveModemConnections.some(Boolean) && { receiveModemConnections }),
+    });
     frontEnd.afterStep();
     for (const event of events) {
       if (event.device === 'frontEnd') frontEnd.onDeviceEvent(event.event);
       else if (event.device === 'modulator') modulators[event.index].report(event.event);
       else receiveModems[event.index].report(event.event);
     }
-    for (const rx of receivers) rx.stepOffLine();
     for (const equipment of [...transmitters, ...receivers]) equipment.afterStep();
   }
 
@@ -177,6 +181,9 @@ export class GroundStation {
       // Terrestrial-emitter reception (E1) needs the station's geodetic
       // position; without it the antenna hears ground emitters never
       antenna.attachStationLocation(latitude, longitude, elevation, surfaceWaterVapourGm3, environment);
+
+      // The rooms have one control unit, for the first antenna
+      if (index === 0) antenna.roomTag = 'acu';
 
       this.antennas.push(antenna);
     });
@@ -205,6 +212,8 @@ export class GroundStation {
     const transmitterCount = config.transmitters?.length ?? 4;
     for (let i = 1; i <= transmitterCount; i++) {
       const tx = new Transmitter(`gs-${this.uuid}-tx${i}-container`, config.transmitters?.[i - 1], config.teamId || 1);
+      // The rooms have the four modems of the first transmitter
+      if (i === 1) tx.roomStation = config.id;
       this.transmitters.push(tx);
     }
 

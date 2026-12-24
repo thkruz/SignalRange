@@ -16,6 +16,7 @@ import type { PlantEnvironment, PlantState } from '@app/physical/physical-plant-
 import type { PlantEventState } from '@app/physical/plant-event-controller';
 import type { ServiceModelState } from '@app/physical/service-types';
 import type { WorkloadRunnerState } from '@app/physical/workload-types';
+import type { SitePowerSnapshot } from '@app/site3d/faults/power';
 
 export type SpaceEventsSnapshot = { phases: Array<[string, string]> };
 
@@ -143,6 +144,8 @@ export interface ManagerStates {
     records?: FieldRecordsState;
     terminalApps?: Record<string, unknown>;
   };
+  /** Batteries and transfer switches of a station with a power fault */
+  sitePower?: SitePowerSnapshot;
   weather?: WeatherSnapshot;
   telemetry?: TelemetrySnapshot;
   alarms?: Array<AggregatedAlarm & { detail?: string }>;

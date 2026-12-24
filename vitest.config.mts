@@ -103,6 +103,7 @@ export default defineConfig({
       'rftk/rx-frontend': path.resolve(__dirname, './lib/rftk/packages/rx-frontend/src/index.ts'),
       '@klgs/equipment/receivers': path.resolve(__dirname, './lib/klgs/packages/equipment/src/receivers'),
       rftk: path.resolve(__dirname, './lib/rftk/src/index.ts'),
+      '@klgs/equipment/hardware/products': path.resolve(__dirname, './lib/klgs/packages/equipment/src/hardware/products.ts'),
       '@klgs/equipment/db': path.resolve(__dirname, './lib/klgs/packages/equipment/src/db.ts'),
       '@klgs/equipment': path.resolve(__dirname, './lib/klgs/packages/equipment/src/index.ts'),
       '@klgs/rf-environment': path.resolve(__dirname, './lib/klgs/packages/rf-environment/src/index.ts'),

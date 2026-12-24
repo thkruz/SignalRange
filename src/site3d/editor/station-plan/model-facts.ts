@@ -412,7 +412,7 @@ export const MODELS: Readonly<Record<string, ModelFacts>> = {
   'router-lte': { ports: [{ port: 'GE 0/0/1', basis: 'assumed', required: true }] },
   'net-switch': { ports: [{ port: 'Stack port \\d', basis: 'assumed', required: true }] },
   monitor: { ports: [{ port: 'DisplayPort in', basis: 'assumed', required: true }] },
-  // The port that charges it, through a charger that the room data does not have
+  // The port that its charger feeds
   laptop: { ports: [{ port: 'USB-C port 1', basis: 'assumed', acceptsAlso: ['power'] }] },
   keyboard: { ports: [{ port: 'Cable', basis: 'assumed', required: true }] },
   ats: { ports: [ethernet] },

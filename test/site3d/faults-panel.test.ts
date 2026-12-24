@@ -44,18 +44,48 @@ describe('the panel', () => {
     cable = 'link-59';
     draw();
     pick('Wrong port for the plug', 'to gpsdo.A:10 MHz out 3');
-    [part, cable] = ['agc', undefined];
+    [part, cable] = ['net-switch.A', undefined];
     draw();
     press('Take the power from this part');
     expect(panel.variantFor('VT-01')?.faults).toEqual([
       { kind: 'missing-cable', cable: 'link-48' },
       { kind: 'wrong-port', cable: 'link-59', end: 'to', port: 'gpsdo.A:10 MHz out 3' },
-      { kind: 'no-power', part: 'agc' },
+      { kind: 'no-power', part: 'net-switch.A' },
     ]);
     expect(panel.trouble()).toBeUndefined();
     expect([...root.querySelectorAll('li small')].map((s) => s.textContent)).toEqual(['Room and simulation', 'Room and simulation', 'Room only: no simulated effect yet']);
     expect(root.querySelector('h2')?.textContent).toBe('Deliberate faults (3)');
     expect(JSON.stringify(layout)).toBe(before);
+  });
+
+  it('makes one outlet of a power strip dead', () => {
+    press('New variant');
+    part = 'pdu.A';
+    draw();
+    pick('Dead outlet', 'pdu.A:Outlet 6');
+    expect(panel.variantFor('VT-01')?.faults).toEqual([{ kind: 'dead-outlet', port: 'pdu.A:Outlet 6' }]);
+    expect(panel.trouble()).toBeUndefined();
+    expect(root.querySelector('li')?.textContent).toMatch(/^Dead outlet: .+, Outlet 6.*Room and simulation$/u);
+  });
+
+  it('says that the other cord feeds the unit on a dead outlet', () => {
+    press('New variant');
+    part = 'pdu.A';
+    draw();
+    pick('Dead outlet', 'pdu.A:Outlet 4');
+    expect(root.querySelector('li small')?.textContent).toBe('The other power cord still feeds this unit');
+  });
+
+  it('says what the signal does in the wrong port, after a test run', () => {
+    press('New variant');
+    const link = layout.cables.find((c) => c.from === 'tx-modem.1:Transmit IF out (J7)');
+    cable = link?.id;
+    draw();
+    pick('Wrong port for the plug', 'to if-hybrid:Combiner monitor');
+    expect(root.querySelector('li p')?.textContent).toBe('Play this layout to measure the signal in this cable.');
+    panel.measured({ 'tx-modem.1:Transmit IF out (J7)': { signalClass: 'IF', levelDbm: -15 } });
+    draw();
+    expect(root.querySelector('li p')?.textContent).toBe('Signal: -15.0 dBm. This port is an output. Damage unknown: no published limit.');
   });
 
   it('opens a variant of this station, and says when the server cannot save it', async () => {

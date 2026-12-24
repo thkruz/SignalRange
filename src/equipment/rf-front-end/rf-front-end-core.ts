@@ -34,6 +34,7 @@ import {
   type HpaOptions,
   type LnbMemory,
   type OmtMemory,
+  type ReceiveIfSegment,
   type ReceiveLine,
   type RfCableLosses,
   type RfCarrier,
@@ -103,6 +104,9 @@ export interface RfFrontEndMemory {
 /** The modules that keep a memory */
 const MEMORY_KEYS = ['omt', 'buc', 'hpa', 'lnb', 'agc', 'gpsdo'] as const;
 const MODULE_KEYS = [...MEMORY_KEYS, 'filter', 'notchFilter', 'coupler'] as const;
+
+/** The receive IF cables that a room fault can take away */
+const IF_SEGMENTS: readonly ReceiveIfSegment[] = ['lnbToFilter', 'filterToAgc', 'analyzerA', 'analyzerB'];
 
 /** Developer mode shortens the GPSDO warm-up. Outside it the unit's own duration applies, whatever a save holds. */
 const DEVELOPER_WARMUP_S = 20;
@@ -297,10 +301,6 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   beforeStep(): void {
     this.device.cables = this.state_.cables ?? {};
     applyWarmupDuration(this.device);
-    if (this.device.gpsdo.state.isPowered && isWithoutPower(this.groundStationId, `gpsdo.${this.roomTag}`)) this.device.gpsdo.setPower(false);
-    if (isWithoutPower(this.groundStationId, `hpa.${this.roomTag}`)) this.device.hpa.state.isPowered = false;
-    // The HPA has no supply of its own
-    if (!this.device.buc.state.isPowered) this.device.hpa.state.isPowered = false;
   }
 
   /** Lets the modules, the violation check and the alarms react to the step */
@@ -328,7 +328,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   /** What the rest of the station gives the front end this step */
   deviceInput(): RfFrontEndInput {
-    const { antenna, groundStationId } = this;
+    const { antenna, groundStationId, roomTag } = this;
     return {
       antenna: antenna && {
         isPowered: antenna.state.isPowered,
@@ -347,10 +347,30 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         disturbance: ReferenceDisturbances.forStation(groundStationId),
       },
       plant: {
-        isLnbSupplyPowered: plantPowers('lnb'),
+        isLnbSupplyPowered: plantPowers('lnb') && !isWithoutPower(groundStationId, 'lnb'),
         preLnaLossDb: plantPreLnaLossDb(groundStationId),
         postLnaLossDb: plantPostLnaLossDb(groundStationId),
+        ...(isWithoutPower(groundStationId, 'agc') && { isAgcSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `rack-buc.${roomTag}`) && { isBucSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `hpa.${roomTag}`) && { isHpaSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `gpsdo.${roomTag}`) && { isGpsdoSupplyPowered: false }),
       },
+      ...this.lostCables_(),
+    };
+  }
+
+  /** The cables of the front end that a fault took away. Nothing in a whole station. */
+  private lostCables_(): Pick<RfFrontEndInput, 'references' | 'openIfSegments'> {
+    const { groundStationId } = this;
+    const references = {
+      ...(isCableLost(groundStationId, 'buc:10 MHz') && { buc: false }),
+      ...(isCableLost(groundStationId, 'lnb:10 MHz') && { lnb: false }),
+    };
+    const openIfSegments = IF_SEGMENTS.filter((segment) => isCableLost(groundStationId, segment));
+
+    return {
+      ...(Object.keys(references).length > 0 && { references }),
+      ...(openIfSegments.length > 0 && { openIfSegments }),
     };
   }
 
@@ -371,6 +391,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     return this.transmitters.flatMap((tx) =>
       tx.state.modems
         .filter((modem) => modem.isTransmitting && !modem.isFaulted && !!modem.isLoopback === isLoopback && !tx.isModemInIntermittentDropout(modem))
+        // A modem that starts again after a power loss is keyed already, and sends nothing yet
+        .filter((modem) => !modem.isBooting && (isLoopback || !isCableLost(tx.roomStation, `tx-modem.${modem.modem_number}:Transmit IF out (J7)`)))
         .map((modem) => modem.ifSignal)
     );
   }

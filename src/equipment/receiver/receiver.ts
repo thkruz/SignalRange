@@ -15,7 +15,9 @@ import {
   CARRIER_DETECT_CN_DB,
   type DemodulatorReading,
   type EquipmentContext,
+  openLine,
   ReceiveModem,
+  type ReceiveModemConnections,
   type ReceiveModemEvent,
   type ReceiveModemInput,
   TUNER_AGC_RANGE_DB,
@@ -324,16 +326,11 @@ export class Receiver extends BaseEquipment {
     return !isCableLost(this.rfFrontEnd_?.groundStationId, `rx-modem.${this.roomTag}:Receiver ${'ABCD'[index]} input`);
   }
 
-  /** False for a modem that lost its cable or its power. The rest of the station has both. */
-  isOnLine(index: number): boolean {
-    return this.hasCable_(index) && this.hasOwnPower_();
-  }
+  /** What each modem lost, in the order of `receiveModems`. No entry for one that has everything. */
+  connections(): (ReceiveModemConnections | undefined)[] {
+    if (!this.hasOwnPower_()) return this.state.modems.map(() => ({ hasSupply: false }));
 
-  /** Steps the modems that the station's chain leaves out */
-  stepOffLine(): void {
-    this.receiveModems.forEach((modem, index) => {
-      if (!this.isOnLine(index)) this.stepModem_(modem, index);
-    });
+    return this.state.modems.map((_, index) => (this.hasCable_(index) ? undefined : { isIfConnected: false }));
   }
 
   /** The klgs receive modems, in the order of `state.modems` */
@@ -792,9 +789,11 @@ export class Receiver extends BaseEquipment {
     };
   }
 
-  /** What reaches a modem now. No line without a front end, or without the cable to it. */
+  /** What reaches a modem now. No line without a front end. */
   private modemInput_(index: number): ReceiveModemInput {
-    return { hasSupply: this.hasSupply_(), line: (this.hasCable_(index) && this.rfFrontEnd_?.receiveLine()) || null };
+    const line = this.hasCable_(index) ? this.rfFrontEnd_?.receiveLine() : openLine();
+
+    return { hasSupply: this.hasSupply_(), line: line ?? null };
   }
 
   /** The klgs modem's reading, or null without a front end */

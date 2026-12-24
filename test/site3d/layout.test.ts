@@ -117,7 +117,7 @@ describe('the cable routes of Vermont', () => {
   });
 
   it('go with a removed unit, and out of the joins of the others', () => {
-    const { layout, routes } = good(removeUnit(vt01, 'brush-panel.1'));
+    const { layout, routes } = good(removeUnit(vt01, catalog, 'brush-panel.1'));
     expect(routes.map((r) => r.id)).toEqual(['brush-panel.1']);
     expect(errors(layout)).toEqual([]);
     expect(errors(good(removeRoute(vt01, 'ladder')).layout)).toEqual([]);
@@ -260,12 +260,12 @@ describe('editing', () => {
   });
 
   it('lists the cables and things that go with a removed unit', () => {
-    const { layout, cables, items } = good(removeUnit(vt01, 'filter-shelf'));
+    const { layout, cables, items } = good(removeUnit(vt01, catalog, 'filter-shelf'));
     expect(items.map((i) => i.part)).toEqual(['if-filter', 'notch-filter']);
     expect(cables).toHaveLength(3);
     expect(layout.cables).toHaveLength(172);
     expect(errors(layout)).toEqual([]);
-    expect(good(removeUnit(vt01, 'hpa.A')).cables).toEqual(cablesOf(vt01, 'hpa.A'));
+    expect(good(removeUnit(vt01, catalog, 'hpa.A')).cables).toEqual(cablesOf(vt01, 'hpa.A'));
   });
 
   it('moves a thing, carries what is on it, and refuses a loop', () => {
@@ -283,7 +283,7 @@ describe('editing', () => {
     ['moveUnit to another rack', () => moveUnit(vt01, catalog, 'gpsdo.A', { rack: 'rack-2', u: 14 })],
     ['swapUnits', () => swapUnits(vt01, catalog, 'tx-modem.1', 'rx-modem.B')],
     ['addUnit', () => addUnit(vt01, catalog, 'blank-2u', { rack: 'rack-2', u: 14 }, '#ffffff')],
-    ['removeUnit', () => removeUnit(vt01, 'net-switch.A')],
+    ['removeUnit', () => removeUnit(vt01, catalog, 'net-switch.A')],
     ['replaceUnit', () => replaceUnit(vt01, catalog, 'gpsdo.A', 'blank-1u')],
     ['addRoute', () => addRoute(vt01, catalog, { ...vt01.routes[0], id: 'second' })],
     ['moveRoute', () => moveRoute(vt01, catalog, 'ladder', { by: [0, -0.1, 0] })],

@@ -1,4 +1,5 @@
 import { add, NO_TURN, turned } from '../layout/pose';
+import { bender } from '../layout/shell-bend';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
 import { partTransform, portInRoom, portType, rackPose, roomToStation } from '../layout/transform';
 import { bodyIn, type Placement, partOf, rackBodies } from './ports';
@@ -120,8 +121,11 @@ export function placementOf(layout: SiteLayout, catalog: PartsCatalog): Placemen
     }
   }
 
+  const bend = bender(layout.shape, 'equipment');
   for (const [n, top] of (WORKTOPS[layout.station] ?? []).entries()) {
-    bodies.push({ ...top, key: `worktop.${n + 1}` });
+    const [low, high] = [top.low, top.high];
+    const by = bend?.([(low[0] + high[0]) / 2000, high[1] / 1000, (low[2] + high[2]) / 2000]).map((v) => v * 1000) as unknown as Vec3 | undefined;
+    bodies.push({ ...top, ...(by ? { low: add(low, by), high: add(high, by) } : {}), key: `worktop.${n + 1}` });
   }
 
   const last = shapes.get(catalog) ?? new Map<PartKey, { pose: string; boxes: readonly Body[] }>();

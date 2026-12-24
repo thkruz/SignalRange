@@ -7,6 +7,7 @@
 import { type Furnished, UNBAKED } from '@app/cctv/indoor/furnish';
 import { IndoorScene } from '@app/cctv/indoor/indoor-scene';
 import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, roomMaterial, roomUniforms } from '@app/cctv/indoor/materials';
+import { reshapeShell } from '@app/cctv/indoor/reshape-shell';
 import { RoomFiles } from '@app/cctv/indoor/room-files';
 import { RoomUnit } from '@app/cctv/indoor/room-unit';
 import { WallClock } from '@app/cctv/indoor/wall-clock';
@@ -38,6 +39,7 @@ import { CableMeshes } from '../cables/cable-meshes';
 import type { LayKind } from '../cables/cable-work';
 import { placementOf } from '../cables/placement';
 import type { CableChoices, CablePlan } from '../cables/route-cables';
+import { bender, shellOf } from '../layout/shell-bend';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
 import { RACK_UNIT } from '../layout/transform';
 import { OrbitView } from './orbit';
@@ -70,6 +72,9 @@ interface Port {
 
 /** Longest wait of the picture for the cables of a move, ms */
 const CATCH_UP_MS = 50;
+
+/** The model of a shell, and the shape it is bent to where it does not fit as it was made */
+const shellKind = ({ shape }: SiteLayout, room: string, shell: string): string => (shape && bender(shape, room) ? `${shell} ${JSON.stringify(shellOf(shape, room))}` : shell);
 
 export class EditorRoom {
   readonly view: OrbitView;
@@ -184,7 +189,7 @@ export class EditorRoom {
   async show(layout: SiteLayout, moved: ReadonlySet<PartKey> = new Set()): Promise<void> {
     const placement = placementOf(layout, this.catalog_);
     const wanted = new Map<PartKey, string>();
-    for (const room of layout.rooms) wanted.set(`shell ${room.id}`, room.shell);
+    for (const room of layout.rooms) wanted.set(`shell ${room.id}`, shellKind(layout, room.id, room.shell));
     for (const rack of layout.racks) {
       wanted.set(rack.id, (rack.width ?? 0) > 0.65 ? 'rack-wide' : 'rack');
       for (const u of rack.units) wanted.set(u.part, u.model);
@@ -197,12 +202,16 @@ export class EditorRoom {
         .filter(([part, model]) => this.drawn_.get(part)?.kind !== model)
         .map(async ([part, kind]) => {
           const [model, finish] = kind.split(' ');
+          const object = await this.make_(model, finish === 'unbaked');
+          const bend = part.startsWith('shell ') ? bender(layout.shape, part.slice('shell '.length)) : null;
+          if (bend) reshapeShell(object, bend);
 
-          return { part, model: kind, object: await this.make_(model, finish === 'unbaked') };
+          return { part, model: kind, object };
         })
     );
     this.layout_ = layout;
     this.placement = placement;
+    if (layout.shape) this.rooms_.hangLamps(layout.shape);
     const root = this.furnished_.object;
     for (const [part, { object }] of this.drawn_) {
       if (wanted.has(part) && !fresh.some((f) => f.part === part)) continue;

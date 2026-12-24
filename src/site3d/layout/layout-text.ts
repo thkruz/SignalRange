@@ -6,6 +6,7 @@ const lines = (values: readonly unknown[], pad: string): string => (values.lengt
 export function layoutText(layout: SiteLayout): string {
   const racks = layout.racks.map(({ units, ...rack }) => `    ${JSON.stringify(rack).slice(0, -1)},"units":${lines(units, '    ')}}`);
   const outside = Object.entries(layout.outside).map(([id, end]) => `    ${JSON.stringify(id)}: ${JSON.stringify(end)}`);
+  const shape = Object.entries(layout.shape ?? {}).map(([name, value]) => `    ${JSON.stringify(name)}: ${JSON.stringify(value)}`);
 
   return `{
   "version": ${layout.version},
@@ -14,9 +15,9 @@ export function layoutText(layout: SiteLayout): string {
   "racks": [${racks.length ? `\n${racks.join(',\n')}\n  ` : ''}],
   "items": ${lines(layout.items, '  ')},
   "cables": ${lines(layout.cables, '  ')},
-  "routes": ${lines(layout.routes, '  ')},
+  "routes": ${lines(layout.routes, '  ')},${layout.titles ? `\n  "titles": ${JSON.stringify(layout.titles)},` : ''}
   "outside": {${outside.length ? `\n${outside.join(',\n')}\n  ` : ''}},
-  "spots": ${lines(layout.spots, '  ')}${layout.fittings ? `,\n  "fittings": ${JSON.stringify(layout.fittings)}` : ''}
+  "spots": ${lines(layout.spots, '  ')}${shape.length ? `,\n  "shape": {\n${shape.join(',\n')}\n  }` : ''}${layout.fittings ? `,\n  "fittings": ${JSON.stringify(layout.fittings)}` : ''}
 }
 `;
 }

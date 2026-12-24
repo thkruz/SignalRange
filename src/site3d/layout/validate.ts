@@ -1,6 +1,7 @@
 import { canConnect } from './connect';
 import { outsidePort } from './outside-ports';
-import { isCableTrouble, type Problem, type ProblemCode } from './problems';
+import { isMild, type Problem, type ProblemCode } from './problems';
+import { outsideWalls, shapeTrouble } from './room-shape';
 import { routeTrouble } from './routes';
 import type { CableKind, CableRoute, PartsCatalog, SiteLayout } from './site-layout';
 import { checkEnd, heightOf, partTransform, portType } from './transform';
@@ -70,44 +71,69 @@ const KINDS: Record<CableKind, true> = {
 const ROUTES: Record<CableRoute['type'], true> = { tray: true, ladder: true, lacing: true, pass: true, duct: true, floor: true };
 const cableKind = must('a kind of cable', (v) => typeof v === 'string' && Object.hasOwn(KINDS, v));
 
-const layoutRule = record({
-  version: must('1', (v) => v === 1),
-  station: text,
-  rooms: list(record({ id: text, shell: key, at: vector, turn: number })),
-  racks: list(
-    record(
-      {
-        id: key,
-        room: text,
-        at: vector,
-        turn: number,
-        label: text,
-        height: whole,
-        closed: flag,
-        units: list(record({ part: key, model: text, u: whole }, { color: text })),
-      },
-      { width: number }
-    )
-  ),
-  items: list(record({ part: key, model: text, room: text, at: vector, rot: vector }, { on: text, prop: flag, baked: flag, mirrored: flag, spare: text })),
-  cables: list(record({ id: text, from: text, to: text, kind: cableKind, carries: text }, { via: list(vector), joined: flag })),
-  routes: list(
-    record(
-      {
-        id: text,
-        room: text,
-        type: must('a type of route', (v) => typeof v === 'string' && Object.hasOwn(ROUTES, v)),
-        path: list(vector),
-        width: number,
-        depth: number,
-        kinds: list(cableKind),
-      },
-      { on: text, joins: list(text) }
-    )
-  ),
-  outside: table(record({ name: text, where: text }, { model: text })),
-  spots: list(record({ id: text, room: text, name: text, eye: vector, look: vector }, { part: text })),
+const pair = must('two numbers', (v) => Array.isArray(v) && v.length === 2 && v.every(isNumber));
+const box: Rules = { west: number, east: number, north: number, south: number, height: number };
+const shell: Rules = {
+  equipment: record(box),
+  ops: record({ ...box, entryZ: number }),
+  window: record({ left: number, right: number, sill: number, head: number, glassZ: number }),
+  door: record({ x: number, z: number, width: number }),
+  ceilingX: list(number),
+  opsLamps: list(pair),
+};
+const shapeRule = record({
+  ...shell,
+  modeled: record(shell),
+  rackLightX: list(number),
+  roundRacks: list(vector),
+  reflections: record({ equipment: vector, operations: vector }, { behind: vector }),
+  rackX: number,
+  screens: must('two corners', (v) => Array.isArray(v) && v.length === 2 && v.every((at) => Array.isArray(at) && at.length === 3 && at.every(isNumber))),
+  hangs: table(vector),
+  written: table(vector),
 });
+
+const layoutRule = record(
+  {
+    version: must('1', (v) => v === 1),
+    station: text,
+    rooms: list(record({ id: text, shell: key, at: vector, turn: number })),
+    racks: list(
+      record(
+        {
+          id: key,
+          room: text,
+          at: vector,
+          turn: number,
+          label: text,
+          height: whole,
+          closed: flag,
+          units: list(record({ part: key, model: text, u: whole }, { color: text })),
+        },
+        { width: number }
+      )
+    ),
+    items: list(record({ part: key, model: text, room: text, at: vector, rot: vector }, { on: text, prop: flag, baked: flag, mirrored: flag, spare: text })),
+    cables: list(record({ id: text, from: text, to: text, kind: cableKind, carries: text }, { via: list(vector), joined: flag })),
+    routes: list(
+      record(
+        {
+          id: text,
+          room: text,
+          type: must('a type of route', (v) => typeof v === 'string' && Object.hasOwn(ROUTES, v)),
+          path: list(vector),
+          width: number,
+          depth: number,
+          kinds: list(cableKind),
+        },
+        { on: text, joins: list(text) }
+      )
+    ),
+    outside: table(record({ name: text, where: text }, { model: text })),
+    spots: list(record({ id: text, room: text, name: text, eye: vector, look: vector }, { part: text })),
+  },
+  { shape: shapeRule }
+);
 
 const repeated = (names: readonly string[]): string[] => [...new Set(names.filter((n, i) => names.indexOf(n) !== i))];
 
@@ -204,6 +230,8 @@ export function validate(layout: SiteLayout, catalog: PartsCatalog): Problem[] {
     if (part !== undefined && !names.includes(part)) say('unknown-part', part, { where: id });
   }
 
+  if (layout.shape) found.push(...shapeTrouble(layout.shape), ...outsideWalls(layout, catalog));
+
   return [...found, ...cableTrouble(layout, catalog)];
 }
 
@@ -217,7 +245,7 @@ export function parseLayout(value: unknown, catalog: PartsCatalog): Parsed {
   layoutRule(value, '', problems);
   if (problems.length === 0) problems.push(...validate(value as SiteLayout, catalog));
 
-  const warnings = problems.filter(isCableTrouble);
+  const warnings = problems.filter(isMild);
 
   return warnings.length === problems.length ? { ok: true, layout: value as SiteLayout, warnings } : { ok: false, problems };
 }

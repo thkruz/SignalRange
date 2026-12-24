@@ -4337,6 +4337,186 @@
       "part": "acu"
     }
   ],
+  "shape": {
+    "equipment": {
+      "west": -2.5,
+      "east": 2.5,
+      "north": -1.6,
+      "south": 1.6,
+      "height": 2.75
+    },
+    "ops": {
+      "west": -8.12,
+      "east": -2.62,
+      "north": -2.6,
+      "south": 1.6,
+      "height": 2.75,
+      "entryZ": 0.75
+    },
+    "window": {
+      "left": -5,
+      "right": -3.2,
+      "sill": 0.9,
+      "head": 2.15,
+      "glassZ": 1.8
+    },
+    "door": {
+      "x": -2.56,
+      "z": 0.75,
+      "width": 0.92
+    },
+    "ceilingX": [
+      -1.4,
+      2.2
+    ],
+    "opsLamps": [
+      [
+        -6.9,
+        -0.4
+      ],
+      [
+        -4,
+        -0.2
+      ]
+    ],
+    "modeled": {
+      "equipment": {
+        "west": -2.5,
+        "east": 2.5,
+        "north": -1.6,
+        "south": 1.6,
+        "height": 2.75
+      },
+      "ops": {
+        "west": -8.12,
+        "east": -2.62,
+        "north": -2.6,
+        "south": 1.6,
+        "height": 2.75,
+        "entryZ": 0.75
+      },
+      "window": {
+        "left": -5,
+        "right": -3.2,
+        "sill": 0.9,
+        "head": 2.15,
+        "glassZ": 1.8
+      },
+      "door": {
+        "x": -2.56,
+        "z": 0.75,
+        "width": 0.92
+      },
+      "ceilingX": [
+        -1.4,
+        2.2
+      ],
+      "opsLamps": [
+        [
+          -6.9,
+          -0.4
+        ],
+        [
+          -4,
+          -0.2
+        ]
+      ]
+    },
+    "rackLightX": [
+      1.2
+    ],
+    "roundRacks": [
+      [
+        2,
+        1.62,
+        0.95
+      ],
+      [
+        2,
+        1.6,
+        -1.3
+      ]
+    ],
+    "reflections": {
+      "equipment": [
+        0.6,
+        1.4,
+        0.75
+      ],
+      "operations": [
+        -5.4,
+        1.35,
+        0.1
+      ],
+      "behind": [
+        1.2,
+        1.25,
+        -1.4
+      ]
+    },
+    "rackX": 1.2,
+    "screens": [
+      [
+        -7.68,
+        0.82,
+        -0.51
+      ],
+      [
+        -7.68,
+        1.24,
+        0.75
+      ]
+    ],
+    "hangs": {
+      "window": [
+        -4.1,
+        1.75,
+        1.78
+      ],
+      "racks": [
+        1.2,
+        1.75,
+        0.6
+      ],
+      "racks-rear": [
+        2,
+        0.6,
+        0.9
+      ],
+      "bench": [
+        -1.1,
+        1.45,
+        -1.25
+      ]
+    },
+    "written": {
+      "workstation.1": [
+        -7.041,
+        0.189,
+        0.76
+      ],
+      "spectrum-analyzer": [
+        -1.45,
+        1.0035,
+        -1.11
+      ],
+      "gpsdo.A": [
+        1.2,
+        1.8752250000000001,
+        0.31
+      ],
+      "tx-modem.1": [
+        1.2,
+        1.519625,
+        0.31
+      ],
+      "acu": [
+        1.2,
+        1.2307000000000001,
+        0.31
+      ]
+    }
+  },
   "fittings": {
     "outlets": {
       "room:Overhead outlets": {

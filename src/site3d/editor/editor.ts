@@ -12,21 +12,25 @@ import catalogFile from '../catalog/parts-catalog.json';
 import { addItem, addUnit, freeSlots, moveItem, removeItem, removeUnit, replaceItem, replaceUnit } from '../layout/edit';
 import { type Clip, copyGroup, kindOfGroup, moveItems, moveUnits, pasteGroup, removeGroup, type Said, withStanding } from '../layout/group';
 import { NO_TURN } from '../layout/pose';
-import { isCableTrouble, type Problem } from '../layout/problems';
+import { isMild, type Problem } from '../layout/problems';
 import { routePath } from '../layout/routes';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
+import { spotsOf } from '../layout/spots';
 import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transform';
 import { validate } from '../layout/validate';
 import './editor.css';
-import { type LightRecord, staleLight } from './light';
+import { button, el, numberField, section } from './dom';
+import { type LightRecord, SHELL, staleLight } from './light';
 import { lostParts, missionParts, missionsOf, namesOf, type StationMission } from './mission-parts';
 import { PlayWindow } from './play-window';
 import { orderFindings, touchedBy } from './problem-order';
 import { EditorRoom } from './room';
+import { RoomsPanel } from './rooms-panel';
 import { download, loadFromRepo, saveToRepo } from './save';
 import { addCable, type Drop, dropUnit, EditSession, nudgeItem, readLayout, removeCable } from './session';
+import { spotUse } from './spot-use';
 import { checkLayout, type StationProblem } from './station-plan/check-layout';
-import { partName, problemText } from './words';
+import { partName, problemText, roomName } from './words';
 
 const catalog = catalogFile as unknown as PartsCatalog;
 /** Shells, rack frames and drawn cables are not things to add */
@@ -92,15 +96,6 @@ const CLIP_KEY = 'signal-range:level-editor:copied';
 const GROUP_KEYS = 'Arrows: move. [ and ]: turn. Delete: remove. Ctrl+C: copy. Ctrl+X: cut. Ctrl+V: paste. Ctrl+D: duplicate.';
 const MORE_KEYS = 'Shift+click: select more. Shift+drag from an empty place, or Alt+drag anywhere: select with a box.';
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-
-  return node;
-};
-const button = (text: string, onclick: () => void, more: Partial<HTMLButtonElement> = {}): HTMLButtonElement =>
-  el('button', { type: 'button', textContent: text, onclick, ...more });
-
 /** After the next picture is painted */
 const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
 
@@ -154,6 +149,23 @@ export class LevelEditor {
   /** The mission in the list beside the button */
   private mission_ = '';
   private play_: PlayWindow | undefined;
+  private readonly rooms_ = new RoomsPanel(
+    {
+      layout: () => this.session_.layout,
+      edit: (done, message) => this.edit_(done, message),
+      view: () => {
+        const { view } = this.room_;
+        view.apply();
+
+        return { eye: view.camera.position.toArray(), look: view.target.toArray() };
+      },
+      goTo: (spot) => this.goTo_(spot),
+      chosenPart: () => this.selected_,
+      use: (spot) => spotUse(this.session_.layout, spot, this.needs_, this.missions_.length),
+      redraw: () => this.panel_(),
+    },
+    catalog
+  );
 
   constructor(private readonly site_: string) {
     this.root_.append(this.canvas_, this.bar_, this.side_, this.status_, this.boxMark_, this.fileInput_);
@@ -448,7 +460,7 @@ export class LevelEditor {
       button('Save', () => void this.save_(), { disabled: this.isSaving_ }),
       ...this.playButtons_()
     );
-    this.side_.replaceChildren(this.selection_(), this.adding_(), this.stale_(), this.problems_(), this.fill_());
+    this.side_.replaceChildren(this.selection_(), this.adding_(), this.rooms_.spots(), this.rooms_.rooms(), this.stale_(), this.problems_(), this.fill_());
   }
 
   /* Playing the draft */
@@ -471,7 +483,7 @@ export class LevelEditor {
     if (!mission || this.play_) return;
     const { layout, text } = this.session_;
     if (this.checked_ !== layout) this.check_();
-    const wrong = validate(layout, catalog).filter(isCableTrouble).length + this.station_.filter((p) => p.severity === 'error' && p.approved === undefined).length;
+    const wrong = validate(layout, catalog).filter(isMild).length + this.station_.filter((p) => p.severity === 'error' && p.approved === undefined).length;
     if (wrong > 0 && !window.confirm(`This draft has ${wrong} connection ${wrong === 1 ? 'problem' : 'problems'}. Play it anyway?`)) return;
     this.play_ = new PlayWindow(this.root_, mission, { site: this.site_, layoutText: text }, () => {
       this.stopPlay_();
@@ -498,10 +510,6 @@ export class LevelEditor {
     return namesOf(this.needs_.get(part) ?? [], this.missions_.length);
   }
 
-  private section_(title: string, ...children: (Node | string)[]): HTMLElement {
-    return el('section', { ariaLabel: title }, el('h2', { textContent: title }), ...children);
-  }
-
   private groupPanel_(): HTMLElement {
     const { layout } = this.session_;
     const kind = kindOfGroup(layout, this.group_);
@@ -513,7 +521,7 @@ export class LevelEditor {
       )
     );
 
-    return this.section_(
+    return section(
       `Selected (${this.group_.size})`,
       ...(typeof kind === 'string' ? [] : [el('p', { className: 'level-editor-stale', textContent: kind.why })]),
       ...this.groupButtons_(),
@@ -555,13 +563,11 @@ export class LevelEditor {
         )
       )
     );
-    if (!found || this.selected_ === undefined) return this.section_('Selected', cables.length > 0 ? list : `Nothing. Click a part or a cable. ${MORE_KEYS}`);
+    if (!found || this.selected_ === undefined) return section('Selected', cables.length > 0 ? list : `Nothing. Click a part or a cable. ${MORE_KEYS}`);
     const part = this.selected_;
     const fields = el('div', { className: 'level-editor-fields' });
     const field = (label: string, value: number, step: number, commit: (n: number) => void): void => {
-      const input = el('input', { type: 'number', value: String(value), step: String(step), name: label });
-      input.onchange = () => commit(input.valueAsNumber);
-      fields.append(el('label', {}, label, input));
+      fields.append(numberField(label, value, step, commit));
     };
     let model: string;
     if ('unit' in found) {
@@ -597,7 +603,7 @@ export class LevelEditor {
       this.apply_(done.layout, `Replaced ${part}.${done.cables.length > 0 ? ` ${done.cables.length} cables came off.` : ''}`);
     };
 
-    return this.section_(
+    return section(
       'Selected',
       el('p', { textContent: partName(layout, catalog, part) }),
       ...(this.needs_.has(part) ? [el('small', { textContent: `Needed by ${this.missionsWith_(part)}.` })] : []),
@@ -638,7 +644,7 @@ export class LevelEditor {
       this.addRack_ = rack.value;
     };
 
-    return this.section_(
+    return section(
       'Add',
       model,
       rack,
@@ -649,13 +655,19 @@ export class LevelEditor {
 
   private stale_(): HTMLElement {
     const stale = staleLight(this.light_, this.session_.layout, catalog);
-    if (stale.length === 0) return this.section_('Light', 'The baked light is up to date.');
+    if (stale.length === 0) return section('Light', 'The baked light is up to date.');
 
-    return this.section_(
+    return section(
       'Light',
-      el('p', { className: 'level-editor-stale', textContent: 'Out of date: these moved since the light was baked.' }),
-      el('ul', {}, ...stale.map((part) => el('li', { textContent: findPart(this.session_.layout, part) ? partName(this.session_.layout, catalog, part) : `${part} (removed)` })))
+      el('p', { className: 'level-editor-stale', textContent: 'Out of date: these changed since the light was baked.' }),
+      el('ul', {}, ...stale.map((part) => el('li', { textContent: this.staleName_(part) })))
     );
+  }
+
+  private staleName_(part: PartKey): string {
+    if (part.startsWith(SHELL)) return `Walls and lights of the ${roomName(part.slice(SHELL.length))}`;
+
+    return findPart(this.session_.layout, part) ? partName(this.session_.layout, catalog, part) : `${part} (removed)`;
   }
 
   private problems_(): HTMLElement {
@@ -702,10 +714,10 @@ export class LevelEditor {
     more.ontoggle = () => {
       this.areNotesOpen_ = more.open;
     };
-    const section = this.section_(`Problems (${count})`, el('ul', { className: 'level-editor-problems' }, ...open), ...(notes.length > 0 ? [more] : []));
-    section.dataset.section = 'problems';
+    const listed = section(`Problems (${count})`, el('ul', { className: 'level-editor-problems' }, ...open), ...(notes.length > 0 ? [more] : []));
+    listed.dataset.section = 'problems';
 
-    return section;
+    return listed;
   }
 
   /** The place of a finding: its first connector, or the near end of a cable that goes to it when it is outside the rooms */
@@ -734,6 +746,11 @@ export class LevelEditor {
     const { placement } = this.room_;
     const link = layout.cables.find((c) => c.id === subject);
     if (link) return { cable: link.id, at: placement.port(link.from)?.at ?? placement.port(link.to)?.at };
+    const spot = subject.startsWith('spot ') ? spotsOf(layout, catalog).find((s) => `spot ${s.id}` === subject) : undefined;
+    if (spot) return { at: spot.eye };
+    const route = layout.routes.find((q) => q.id === subject);
+    const path = route && routePath(layout, catalog, route);
+    if (route && path?.ok) return { at: roomToStation(layout, route.room, { at: path.path[0], turn: NO_TURN })?.at };
     const port = subject.includes(':') ? placement.port(subject) : undefined;
     const part = splitRef(subject).part;
 
@@ -763,17 +780,17 @@ export class LevelEditor {
         );
       });
 
-    const section = this.section_('Tray and lacing fill', el('ul', { className: 'level-editor-fill' }, ...rows));
-    section.dataset.section = 'fill';
+    const filled = section('Tray and lacing fill', el('ul', { className: 'level-editor-fill' }, ...rows));
+    filled.dataset.section = 'fill';
 
-    return section;
+    return filled;
   }
 
   /* Going places */
 
   private goTo_(spotId: string): void {
     const { layout } = this.session_;
-    const spot = layout.spots.find((s) => s.id === spotId);
+    const spot = spotsOf(layout, catalog).find((s) => s.id === spotId);
     if (!spot) return;
     const station = (at: Vec3): Vec3 => roomToStation(layout, spot.room, { at, turn: NO_TURN })?.at ?? at;
     this.room_.view.go(station(spot.eye), station(spot.look));
@@ -935,7 +952,7 @@ export class LevelEditor {
   private delete_(): void {
     const { layout } = this.session_;
     if (this.group_.size > 0) {
-      const done = removeGroup(layout, this.group_);
+      const done = removeGroup(layout, catalog, this.group_);
       if (done.ok === false) return this.say_(problemText(done.reason), true);
       if (!this.isAgreed_(done.layout)) return;
       this.selected_ = undefined;
@@ -949,7 +966,7 @@ export class LevelEditor {
     const part = this.selected_;
     const found = part === undefined ? undefined : findPart(layout, part);
     if (part === undefined || !found) return;
-    const done = 'unit' in found ? removeUnit(layout, part) : removeItem(layout, part);
+    const done = 'unit' in found ? removeUnit(layout, catalog, part) : removeItem(layout, catalog, part);
     if (done.ok === false) return this.say_(problemText(done.reason), true);
     if (!this.isAgreed_(done.layout)) return;
     this.selected_ = undefined;

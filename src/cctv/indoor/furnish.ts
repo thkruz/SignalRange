@@ -1,5 +1,6 @@
 import { areCablesRouted } from '@app/site3d/cables/cable-switch';
 import type { StationCables } from '@app/site3d/cables/station-cables';
+import { bender } from '@app/site3d/layout/shell-bend';
 import {
   Box3,
   BoxGeometry,
@@ -27,6 +28,7 @@ import { joinMeshes } from './join-meshes';
 import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, roomMaterial } from './materials';
 import { type Place, placesOf, stand } from './places';
 import { type Pace, prepare } from './prepare';
+import { reshapeShell } from './reshape-shell';
 import { RoomFiles } from './room-files';
 import { ROOM_DOOR, SITE } from './room-plan';
 import { RoomUnit } from './room-unit';
@@ -131,8 +133,11 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   });
   const create = async (id: string): Promise<RoomUnit> => {
     const [m, own] = await Promise.all([model(id), wardrobe(id)]);
+    const copy = m.clone(true);
+    const bend = bender(site.rooms, id === 'room' ? 'equipment' : id === 'ops-room' ? 'operations' : '');
+    if (bend) reshapeShell(copy, bend);
 
-    return new RoomUnit(id, m.clone(true), own);
+    return new RoomUnit(id, copy, own);
   };
   const prop = once(async (id) => {
     const p = await load(`props/${id}.glb`);

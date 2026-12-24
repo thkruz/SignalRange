@@ -1,6 +1,7 @@
 import { outsidePort } from './outside-ports';
 import { add, NO_TURN, type Pose, turned, turnOf, unit, within } from './pose';
 import { type Refusal, refuse } from './problems';
+import { bender } from './shell-bend';
 import type { PartKey, PartsCatalog, PlacedItem, PortRef, PortType, RackPlan, RackUnit, SiteLayout, Vec3 } from './site-layout';
 
 /** Rack unit, meters */
@@ -110,7 +111,10 @@ export function portInRoom(layout: SiteLayout, catalog: PartsCatalog, ref: PortR
   const port = portOf(catalog, place.model, label);
   if (!port) return refuse('missing-port', ref);
 
-  return { ok: true, room: place.room, at: add(place.at, turned(place.turn, port.at)), out: unit(turned(place.turn, port.out)), isWireless: false };
+  // A socket in a wall goes with the wall
+  const by = shell && bender(layout.shape, shell.id)?.(port.at);
+
+  return { ok: true, room: place.room, at: add(by ? add(place.at, by) : place.at, turned(place.turn, port.at)), out: unit(turned(place.turn, port.out)), isWireless: false };
 }
 
 /** Why an end of a cable leads nowhere, or null. Ends outside are checked too. */

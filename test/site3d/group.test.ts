@@ -59,7 +59,7 @@ describe('a group of parts', () => {
 
   it('moves rack units together, and refuses when one has no room', () => {
     const [low, high] = [...rackOne.units].sort((a, b) => a.u - b.u);
-    const cleared = taken(removeGroup(vt, [low.part])).layout;
+    const cleared = taken(removeGroup(vt, catalog, [low.part])).layout;
     const height = high.u - low.u;
     const next = taken(moveUnits(cleared, catalog, [high.part], -height)).layout;
     expect(next.racks[0].units.find((u) => u.part === high.part)?.u).toBe(low.u);
@@ -75,7 +75,7 @@ describe('a group of parts', () => {
   });
 
   it('deletes everything with its cables, and leaves a layout that can be read', () => {
-    const done = taken(removeGroup(vt, [DESK, blanks[0].part, 'monitor.1A']));
+    const done = taken(removeGroup(vt, catalog, [DESK, blanks[0].part, 'monitor.1A']));
     expect(done.parts).toBe(withStanding(vt, [DESK]).size + 1);
     expect(done.layout.cables.some((c) => [c.from, c.to].some((e) => splitRef(e).part === 'monitor.1A'))).toBe(false);
     expect(taken(parseLayout(JSON.parse(JSON.stringify(done.layout)), catalog)).layout).toBeTruthy();
@@ -104,7 +104,8 @@ describe('copy and paste', () => {
     const added = parts.slice(-clip.items.length);
     const fresh = layout.cables.slice(into.cables.length);
     expect(fresh.flatMap((c) => [c.from, c.to]).every((e) => added.includes(splitRef(e).part))).toBe(true);
-    expect(text(layout).filter((p) => !text(into).includes(p))).toEqual([]);
+    // The place to paste to is beyond a wall of the smaller room, which the editor only lists
+    expect(text(layout).filter((p) => !text(into).includes(p) && !p.includes('outside-walls'))).toEqual([]);
     expect(taken(parseLayout(JSON.parse(JSON.stringify(layout)), catalog)).layout).toBeTruthy();
     const desk = done.parts.find((p) => p.startsWith('sit-stand-desk')) as string;
     expect(withStanding(layout, [desk]).size).toBe(withStanding(from, [DESK]).size);

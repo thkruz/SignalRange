@@ -16,7 +16,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { OPS_ROOM, OPS_WINDOW, SHELTER_FLOOR } from '../indoor/room-plan';
+import { OPS_ROOM, OPS_WINDOW, ROOM_DOOR, SHELTER_FLOOR } from '../indoor/room-plan';
 import { isMesh } from './load-model';
 
 /** The operations room from outside: walls, roof, door and window, in the coordinates of the shelter it is built on to */
@@ -32,8 +32,9 @@ export interface OpsAnnex {
 type Triple = readonly [number, number, number];
 
 /** Outside of the walls. The front stands clear of the shelter's own by the depth of the window reveal. */
-const WALL = { west: OPS_ROOM.west - 0.18, east: -4, north: OPS_ROOM.north - 0.18, south: OPS_ROOM.south + 0.17 };
-const TOP = SHELTER_FLOOR + 2.75;
+const outside = () => ({ west: OPS_ROOM.west - 0.18, east: ROOM_DOOR.x - 0.04, north: OPS_ROOM.north - 0.18, south: OPS_ROOM.south + 0.17 });
+let WALL = outside();
+let TOP = SHELTER_FLOOR + OPS_ROOM.height;
 const RISE = 0.36;
 const EAVE = 0.28;
 /** Shade baked into the corners of the shelter averages this; the new walls match it */
@@ -142,7 +143,7 @@ function walls(b: Builder): void {
     [east - 0.03, south],
     [east - 0.03, north],
   ])
-    b.box('RoofPaint', [cx, base + 1.375, cz], [0.11, 2.75, 0.11]);
+    b.box('RoofPaint', [cx, (base + TOP) / 2, cz], [0.11, TOP - base, 0.11]);
   for (const s of [north - 0.015, south + 0.015]) b.box('RoofPaint', [x, base + 0.05, s], [w + 0.06, 0.1, 0.05]);
   b.box('RoofPaint', [west - 0.015, base + 0.05, z], [0.05, 0.1, d + 0.06]);
 }
@@ -205,6 +206,8 @@ function door(b: Builder): void {
 }
 
 export function buildOpsAnnex(shelter: Object3D): OpsAnnex {
+  WALL = outside();
+  TOP = SHELTER_FLOOR + OPS_ROOM.height;
   const materials = new Map<string, MeshStandardMaterial>();
   shelter.traverse((o) => {
     if (isMesh(o)) for (const m of [o.material].flat() as MeshStandardMaterial[]) materials.set(m.name, m);

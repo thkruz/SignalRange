@@ -2,9 +2,10 @@
  * @file places.test - The layout places everything, and today's rooms look as they did when rooms.json placed it
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { placesOf, spotsWith, stand } from '@app/cctv/indoor/places';
+import { placesOf, stand } from '@app/cctv/indoor/places';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
 import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
+import { spotsWith } from '@app/site3d/layout/spots';
 import { SITES } from '@app/site3d/sites';
 import { MathUtils, Matrix4, Object3D } from 'three';
 import { describe, expect, it } from 'vitest';

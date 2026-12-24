@@ -8,7 +8,7 @@ import { canConnect } from '../layout/connect';
 import { canPlace, type Edit, moveItem, moveUnit, type Slot, swapUnits } from '../layout/edit';
 import { type History, record, redo, startHistory, undo } from '../layout/history';
 import { layoutText } from '../layout/layout-text';
-import { isCableTrouble, type Problem } from '../layout/problems';
+import { isMild, type Problem } from '../layout/problems';
 import type { CableKind, PartKey, PartsCatalog, PortRef, PortType, SiteLayout, Vec3 } from '../layout/site-layout';
 import { findPart, heightOf, portType } from '../layout/transform';
 import { cableTrouble, parseLayout } from '../layout/validate';
@@ -45,7 +45,7 @@ export function readLayout(text: string, station: string, catalog: PartsCatalog)
   if (head.version > 1) return no(`it has format ${head.version}, newer than this editor reads`);
   if (head.station !== station) return no(`it is the layout of ${head.station}, not of ${station}`);
   const parsed = parseLayout(value, catalog);
-  if (parsed.ok === false) return no(problemText(parsed.problems.find((p) => !isCableTrouble(p)) ?? parsed.problems[0]).replace(/\.$/u, ''));
+  if (parsed.ok === false) return no(problemText(parsed.problems.find((p) => !isMild(p)) ?? parsed.problems[0]).replace(/\.$/u, ''));
 
   return { ok: true, layout: parsed.layout };
 }

@@ -19,6 +19,8 @@ const NEXT: Readonly<Record<string, readonly string[]>> = {
   amplifiers: ['equipment', 'racks-2'],
   bench: ['equipment', HOME],
 };
+/** The spots that the game goes to by their id */
+export const NAMED_SPOTS: ReadonlySet<string> = new Set([...Object.keys(NEXT), ...CLOSE_SPOTS]);
 
 /** The places with a button on the bar: here, the next ones, and the computer from anywhere */
 export function placesFrom(here: string): ReadonlySet<string> {

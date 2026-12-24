@@ -195,6 +195,9 @@ export class SolidSpace {
         if (!b.isFine && openings.some((o) => o.key === b.key && [0, 1, 2].every((i) => Math.min(s[i], t[i]) >= o.low[i] && Math.max(s[i], t[i]) <= o.high[i]))) {
           continue;
         }
+        if (!b.isFine && ends.some((e) => holds(b, e))) {
+          continue;
+        }
         use(b, [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2, (s[2] + t[2]) / 2]);
       }
     });
@@ -253,6 +256,9 @@ function cellsOf(p: P, q: P, r: number, use: (key: number) => void): void {
     }
   }
 }
+
+/** True for a jack in the edge of a worktop, which happens when its unit was pushed there. No cable to it keeps clear of that top. */
+export const holds = ({ key: name, low, high }: Body, at: P): boolean => name.startsWith('worktop') && [0, 1, 2].every((i) => at[i] > low[i] && at[i] < high[i]);
 
 /** True when the straight piece goes into the box */
 export const enters = (body: Body, p: P, q: P, r: number): boolean => partIn(body, p, q, r) !== null;

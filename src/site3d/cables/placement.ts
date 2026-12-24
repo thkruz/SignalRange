@@ -11,7 +11,7 @@ const Z: Vec3 = [0, 0, 1];
 /** Bodies of the things that are not rack units, mm, from the drawings of the models */
 const SOLID: Readonly<Record<string, readonly [low: Vec3, high: Vec3]>> = {
   'spectrum-analyzer': [
-    [-213, -86, -364],
+    [-213, -86, -380],
     [213, 89, 0],
   ],
   workstation: [
@@ -35,6 +35,47 @@ const SOLID: Readonly<Record<string, readonly [low: Vec3, high: Vec3]>> = {
     [22, 320, 0],
   ],
 };
+
+/** What the drawings of a model leave out, mm: brackets of the rear rails of a rack, one above the other, sides of a shelf, a pad */
+const EXTRA: Readonly<Record<string, readonly (readonly [low: Vec3, high: Vec3])[]>> = {
+  rack: mirrored([255, -30, -656], [261, 1900, -640]),
+  'rack-wide': mirrored([331, -30, -558], [337, 1900, -542]),
+  'filter-shelf': mirrored([219, -44, -300], [222, 14, 0]),
+  'pad-hpa': [
+    [
+      [-10, -10, 0],
+      [10, 10, 54],
+    ],
+  ],
+};
+
+/**
+ * Worktops that are part of the walls and floor of a room, by station, mm. A layout has no entry for them yet; the
+ * heights are those of the shells.
+ */
+const WORKTOPS: Readonly<Record<string, readonly Omit<Body, 'key'>[]>> = {
+  'GW-01': [
+    { low: [-2400, 860, -1600], high: [250, 900, -950] },
+    { low: [-1950, 862, -1520], high: [-650, 903, -990] },
+  ],
+  'VT-01': [
+    { low: [-3880, 730, -1590], high: [-1960, 755, -800] },
+    { low: [-1850, 875, -1600], high: [-150, 915, -930] },
+  ],
+};
+
+function mirrored([x0, y0, z0]: Vec3, [x1, y1, z1]: Vec3): [Vec3, Vec3][] {
+  return [
+    [
+      [x0, y0, z0],
+      [x1, y1, z1],
+    ],
+    [
+      [-x1, y0, z0],
+      [-x0, y1, z1],
+    ],
+  ];
+}
 
 /** The small boxes of the parts of a catalog where they last stood: hundreds each, and only a few parts move at a time */
 const shapes = new WeakMap<PartsCatalog, Map<PartKey, { pose: string; boxes: readonly Body[] }>>();
@@ -79,11 +120,15 @@ export function placementOf(layout: SiteLayout, catalog: PartsCatalog): Placemen
     }
   }
 
+  for (const [n, top] of (WORKTOPS[layout.station] ?? []).entries()) {
+    bodies.push({ ...top, key: `worktop.${n + 1}` });
+  }
+
   const last = shapes.get(catalog) ?? new Map<PartKey, { pose: string; boxes: readonly Body[] }>();
   shapes.set(catalog, last);
   const shaped = (part: PartKey, model: string): void => {
-    const solids = catalog[model]?.solids;
-    if (!solids?.length) {
+    const solids = [...(catalog[model]?.solids ?? []), ...(EXTRA[model] ?? [])];
+    if (!solids.length) {
       return;
     }
     const pose = `${model} ${[ORIGIN, X, Z].map((p) => place(part, p)?.join()).join()}`;

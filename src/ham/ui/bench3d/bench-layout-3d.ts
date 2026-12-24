@@ -7,8 +7,8 @@
 import type { AntennaPlace, HamDeviceKind, PortDef } from '@app/ham/ham-types';
 import type { PortRef } from '@app/ham/station/station-physical';
 import { plugFor } from '@app/site3d/cables/connectors';
-import { type PlacedInput, placedInput } from '@app/site3d/cables/placed-input';
-import { bend, follow } from '@app/site3d/cables/quick-form';
+import { layPlaced, type PlacedInput, placedInput } from '@app/site3d/cables/placed-input';
+import { arc, bend, follow } from '@app/site3d/cables/quick-form';
 import { type CableEnd, type CablePlan, CableRouter, type CableRun } from '@app/site3d/cables/route-cables';
 import type { Body } from '@app/site3d/cables/space';
 import { add, type Pose, turned, turnOf, unit } from '@app/site3d/layout/pose';
@@ -134,6 +134,10 @@ export const portPick = ({ deviceId, portId }: PortRef): string => `port:${devic
 const LOOSE_GAP = 0.0025;
 /** A loose cable end lies this far from the jack it came out of */
 const PULLED = 0.05;
+/** Up to this height over the top of the bench a plug belongs to something that stands on it, meters */
+const ON_BENCH = 0.25;
+/** Thickness of the top of the bench, mm */
+const WOOD = 40;
 /** Height of a plug that lies on the bench */
 const LYING = 0.0095;
 const EDGE = 0.04;
@@ -259,7 +263,7 @@ export class BenchSpace {
   layOut(input: BenchInput): BenchState {
     const { state, lay } = this.quick(input, []);
     const start = performance.now();
-    const plan = this.router_.route(placedInput(lay));
+    const plan = layPlaced(this.router_, placedInput(lay));
     this.routeMs = performance.now() - start;
 
     return this.routed(state, plan);
@@ -449,15 +453,24 @@ export class BenchSpace {
     });
   }
 
+  private wood_(): Body {
+    const [[x, y, z], [w, d]] = [this.top_, this.half_];
+
+    return { key: 'worktop', low: [(x - w) * 1000, y * 1000 - WOOD, (z - d) * 1000], high: [(x + w) * 1000, y * 1000, (z + d) * 1000] };
+  }
+
   private lay_(cables: readonly PlacedCable[]): PlacedInput {
+    const isOnBench = cables.every(({ plugs }) => plugs.every(({ at }) => at[1] < this.top_[1] + ON_BENCH && Math.abs(at[2] - this.top_[2]) < this.half_[1]));
+
     return {
       kind: 'placed',
-      room: this.place.layout,
+      // Between two things on the bench a cable lies on the wood, not in the holders at the wall
+      room: isOnBench ? { ...this.place.layout, routes: [] } : this.place.layout,
       cables: cables.map(({ id }) => ({ id, from: `${id}:0`, to: `${id}:1`, kind: 'rx', carries: 'Receive signal' })),
       ports: cables.flatMap(({ id, plugs }) =>
         plugs.map(({ at, out, family }, i) => [`${id}:${i}`, { at, out, connector: ROUTED_AS[family] ?? 'sma', gender: 'socket' }] as const)
       ),
-      bodies: [...this.bodies_, ...[...this.placed_.values()].map(bodyOf)],
+      bodies: [this.wood_(), ...this.bodies_, ...[...this.placed_.values()].map(bodyOf)],
     };
   }
 }
@@ -489,17 +502,8 @@ const cableEnds = (plugs: readonly PlacedPlug[]): CableEnd[] =>
 /** An arc from plug to plug */
 function straight(plugs: readonly PlacedPlug[], ends = cableEnds(plugs)): { runs: CableRun[]; radius: number } {
   const [a, b] = plugs;
-  const [p, q] = [a, b].map(({ at, out }) => add(at, [out[0] * 0.09, out[1] * 0.09, out[2] * 0.09]));
-  const points = Array.from({ length: 13 }, (_, i): Vec3 => {
-    const t = i / 12;
-    const s = 1 - t;
-    const k = [s ** 3, 3 * s * s * t, 3 * s * t * t, t ** 3];
-    const on = (axis: 0 | 1 | 2): number => k[0] * a.at[axis] + k[1] * p[axis] + k[2] * q[axis] + k[3] * b.at[axis];
 
-    return [on(0), on(1), on(2)];
-  });
-
-  return { runs: [{ points, ends }], radius: 0.0025 };
+  return { runs: [{ points: arc(a, b, 13), ends }], radius: 0.0025 };
 }
 
 /** The cable as it was, with its ends taken to where the plugs are now; undefined when it has no form to bend */

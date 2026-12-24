@@ -255,7 +255,9 @@ export class EditorRoom {
     const mine = this.laying_;
     const plan = await inSlices(this.router_.settling(this.cableInput_()), () => mine !== this.laying_);
     if (!plan) return false;
-    this.useCables_(plan);
+    this.plan = plan;
+    const hung = await inSlices(this.cables_.settling(plan, { layout: this.layout_, placement: this.placement }), () => mine !== this.laying_);
+    if (!hung) return false;
     this.rooms_.redrawShadows();
 
     return true;

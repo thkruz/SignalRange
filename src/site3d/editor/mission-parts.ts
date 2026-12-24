@@ -28,6 +28,12 @@ export function missionsOf(station: string, campaigns: readonly CampaignData[]):
   );
 }
 
+/** The missions of a campaign whose scene is not a station */
+export const missionsOfCampaign = (id: string, campaigns: readonly CampaignData[]): StationMission[] =>
+  campaigns
+    .filter((c) => c.id === id)
+    .flatMap((c) => c.scenarios.filter((s) => s.number !== 0).map((s) => ({ campaign: id, id: s.id, name: `${s.number} ${s.title}`, objectives: s.objectives })));
+
 /** The conditions of a step wherever they stand in it */
 function* conditionsIn(value: unknown): Generator<{ readonly type: string; readonly params?: { readonly part?: PartKey } }> {
   if (typeof value !== 'object' || value === null) return;

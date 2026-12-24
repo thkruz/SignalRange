@@ -16,6 +16,15 @@ export const yardCatalog = { ...parts, ...own } as unknown as PartsCatalog;
 const ROOM = 'yard';
 /** Height of the table */
 const TOP = 0.74;
+/** Where the table stood when the places below were chosen: they go along when it is moved */
+const TABLE: Vec3 = [0, 0, -0.93];
+const moveOf = (layout: SiteLayout): Vec3 => {
+  const [x, y, z] = layout.items.find((i) => i.part === 'bench')?.at ?? TABLE;
+
+  return [x - TABLE[0], y - TABLE[1], z - TABLE[2]];
+};
+const isMoved = (by: Vec3): boolean => by.some((n) => n !== 0);
+const shifted = (at: Vec3, by: Vec3, share = 1): Vec3 => (isMoved(by) ? [at[0] + by[0] * share, at[1] + by[1] * share, at[2] + by[2] * share] : at);
 /** Middle of the wire, and the posts it hangs between, 0.6 m past each of its ends */
 const WIRE: Vec3 = [0.4, 3.5, -5.6];
 const POSTS = [WIRE[0] - 3.55, WIRE[0] + 3.55] as const;
@@ -105,16 +114,34 @@ const FEEDS: Readonly<Record<string, readonly Vec3[]>> = {
   ],
 };
 
+/** How many points of a cable are at the table, and how many before them take up a move of it */
+const AT_TABLE = 3;
+const TAKES_UP = 4;
+
+/** The ways again for the table where it stands: the end goes along, and the part on the lawn takes up the difference */
+export function feedsTo(layout: SiteLayout): Readonly<Record<string, readonly Vec3[]>> {
+  const by = moveOf(layout);
+  if (!isMoved(by)) return FEEDS;
+  const bent = (points: readonly Vec3[]): Vec3[] => points.map((at, i) => shifted(at, by, Math.min(1, Math.max(0, 1 - (points.length - AT_TABLE - i) / (TAKES_UP + 1)))));
+
+  return Object.fromEntries(Object.entries(FEEDS).map(([model, points]) => [model, bent(points)]));
+}
+
 /** The yard with the equipment of a mission in it */
 export function withYardEquipment(room: SiteLayout, models: Iterable<string | null>): SiteLayout {
   const count = new Map<string, number>();
+  const by = moveOf(room);
+  const withTable = (at: Vec3): Vec3 => (at[1] === TOP ? shifted(at, by) : at);
   const extra = [...models].flatMap((model): PlacedItem[] => {
     const copy = count.get(model ?? '') ?? 0;
     const home = HOMES[model ?? '']?.[copy];
     if (!model || !home) return [];
     count.set(model, copy + 1);
 
-    return [standing(`${EQUIPMENT}${model}${copy ? `-${copy + 1}` : ''}`, model, home.at, home.yaw), ...(copy ? [] : (WITH[model] ?? []))];
+    return [
+      standing(`${EQUIPMENT}${model}${copy ? `-${copy + 1}` : ''}`, model, withTable(home.at), home.yaw),
+      ...(copy ? [] : (WITH[model] ?? []).map((i) => ({ ...i, at: withTable(i.at) }))),
+    ];
   });
 
   return { ...room, items: [...room.items, ...extra] };
@@ -130,7 +157,7 @@ export const yardPlace: BenchPlace = {
   antenna: null,
   outside: null,
   equip: withYardEquipment,
-  feeds: FEEDS,
+  feeds: feedsTo(yardLayout),
   supplies: { 'hf-radio': { port: 'dc', from: 'battery', out: 'DC OUT' } },
   spare: [],
   spots: [

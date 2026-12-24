@@ -77,6 +77,9 @@ const CATCH_UP_MS = 50;
 /** The model of a shell, and the shape it is bent to where it does not fit as it was made */
 const shellKind = ({ shape }: SiteLayout, room: string, shell: string): string => (shape && bender(shape, room) ? `${shell} ${JSON.stringify(shellOf(shape, room))}` : shell);
 
+/** What draws the rooms and what stands in them */
+export type RoomStage = Pick<IndoorScene, 'scene' | 'camera' | 'hangLamps' | 'redrawShadows' | 'setContactShading' | 'resize' | 'draw' | 'dispose'>;
+
 export class EditorRoom {
   readonly view: OrbitView;
   plan: CablePlan | undefined;
@@ -98,11 +101,11 @@ export class EditorRoom {
   private isPreview_ = false;
   private readonly glows_ = new Group();
 
-  private constructor(
+  protected constructor(
     private readonly renderer_: WebGLRenderer,
-    private readonly rooms_: IndoorScene,
+    private readonly rooms_: RoomStage,
     private readonly furnished_: Furnished,
-    private readonly make_: (model: string, isUnbaked: boolean) => Promise<Object3D>,
+    private readonly make_: (model: string, isUnbaked: boolean, part: PartKey) => Promise<Object3D>,
     /** Models that have a file here */
     readonly models: ReadonlySet<string>,
     /** Models that have a light picture of their own */
@@ -213,7 +216,7 @@ export class EditorRoom {
         .filter(([part, model]) => this.drawn_.get(part)?.kind !== model)
         .map(async ([part, kind]) => {
           const [model, finish] = kind.split(' ');
-          const object = await this.make_(model, finish === 'unbaked');
+          const object = await this.make_(model, finish === 'unbaked', part);
           const bend = part.startsWith('shell ') ? bender(layout.shape, part.slice('shell '.length)) : null;
           if (bend) reshapeShell(object, bend);
 
@@ -297,7 +300,7 @@ export class EditorRoom {
   }
 
   /** Lays the cables beside the page and draws them. False if another layout was shown before the end. */
-  private async lay_(kind: LayKind): Promise<boolean> {
+  protected async lay_(kind: LayKind): Promise<boolean> {
     const laid = await this.laid_.request(kind, { kind: 'station', layout: this.layout_, choices: this.choices_ });
     if (!laid?.drawing) return false;
     this.plan = laid.plan;

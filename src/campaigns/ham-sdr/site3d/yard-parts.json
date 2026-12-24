@@ -1,4 +1,5 @@
 {
+  "ham-yard": { "model": "ham-yard", "title": "Backyard", "size": [24, 6, 16], "ports": [] },
   "yard-table": { "model": "yard-table", "title": "Folding table", "size": [1.83, 0.74, 0.76], "ports": [] },
   "yard-post": { "model": "yard-post", "title": "Wooden post", "size": [0.11, 4.6, 0.11], "ports": [] },
   "yard-chair": { "model": "yard-chair", "title": "Lawn chair", "size": [0.591, 0.81, 0.578], "ports": [] },

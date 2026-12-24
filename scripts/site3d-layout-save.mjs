@@ -2,12 +2,13 @@
  * The level editor's Save, on the dev server (rspack.config.mts `devServer`) and on a trial server started with
  * `serve-dist.mjs --save-layouts`; no build has it. POST takes a layout from this machine and writes it as
  * src/site3d/layout/<site>.json, and nothing else: the name must be the station's own, the file must already exist and
- * the layout must parse. GET answers that file, because a built copy still holds the layout it was built from.
+ * the layout must parse. A scene that is no station has its file elsewhere: site3d-scene-files.mjs. GET answers that file, because a built copy still holds the layout it was built from.
  */
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
+import { sceneFile } from './site3d-scene-files.mjs';
 
 export const SAVE_PATH = '/__site3d/layout/';
 const LIMIT = 2_000_000;
@@ -27,10 +28,11 @@ export function isLocal(request) {
 const load = async () => {
   const at = (path) => tsImport(join(CODE, path).replaceAll('\\', '/').replace(/^(?=[A-Z]:)/iu, 'file:///'), import.meta.url);
   const [{ parseLayout }, { layoutText }] = await Promise.all([at('src/site3d/layout/validate.ts'), at('src/site3d/layout/layout-text.ts')]);
-  const catalog = JSON.parse(readFileSync(join(CODE, 'src/site3d/catalog/parts-catalog.json'), 'utf8'));
+  const parts = (path) => JSON.parse(readFileSync(join(CODE, path), 'utf8'));
+  const catalog = parts('src/site3d/catalog/parts-catalog.json');
 
-  return (value) => {
-    const read = parseLayout(value, catalog);
+  return (value, site) => {
+    const read = parseLayout(value, Object.assign({}, catalog, ...(sceneFile(site)?.parts ?? []).map(parts)));
 
     return read.ok ? { station: read.layout.station, text: layoutText(read.layout) } : null;
   };
@@ -88,7 +90,9 @@ export function layoutSave({ root, folder = join(root, 'src/site3d/layout'), rea
     if (request.method === 'POST' && !String(request.headers['content-type']).startsWith('application/json')) return answer(415, { error: 'JSON only' });
     const site = url.slice(SAVE_PATH.length);
     if (!/^[a-z0-9-]+$/u.test(site)) return answer(400, { error: 'not a site name' });
-    const file = join(folder, `${site}.json`);
+    const scene = sceneFile(site);
+    const path = scene?.layout ?? `src/site3d/layout/${site}.json`;
+    const file = scene ? join(root, path) : join(folder, `${site}.json`);
     if (!existsSync(file)) return answer(404, { error: 'no layout of that name' });
     if (request.method === 'GET') {
       // The validator takes seconds to load: begin when the editor opens, not when somebody waits for the first save
@@ -110,7 +114,7 @@ export function layoutSave({ root, folder = join(root, 'src/site3d/layout'), rea
       try {
         if (!read) await ready();
         if (!read) throw failure;
-        layout = read(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        layout = read(JSON.parse(Buffer.concat(chunks).toString('utf8')), site);
       } catch (error) {
         return answer(422, { error: String(error.message ?? error) });
       }
@@ -121,7 +125,7 @@ export function layoutSave({ root, folder = join(root, 'src/site3d/layout'), rea
         return answer(500, { error: `the file could not be written (${error.code ?? error.message})` });
       }
 
-      return answer(200, { file: `src/site3d/layout/${site}.json` });
+      return answer(200, { file: path });
     });
   };
 }

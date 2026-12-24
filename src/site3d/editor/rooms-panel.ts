@@ -41,7 +41,7 @@ export class RoomsPanel {
 
   constructor(
     private readonly host_: PanelHost,
-    private readonly catalog_: PartsCatalog
+    private readonly catalog_: () => PartsCatalog
   ) {}
 
   spots(): HTMLElement {
@@ -59,7 +59,7 @@ export class RoomsPanel {
     const part = this.host_.chosenPart();
     const goesWith = el('input', { type: 'checkbox', name: 'goes-with', checked: part !== undefined });
     const add = (): void => {
-      const done = addSpot(this.host_.layout(), this.catalog_, { name: name.value, ...this.host_.view(), ...(part !== undefined && goesWith.checked ? { part } : {}) });
+      const done = addSpot(this.host_.layout(), this.catalog_(), { name: name.value, ...this.host_.view(), ...(part !== undefined && goesWith.checked ? { part } : {}) });
       if (done.ok) {
         this.spot_ = done.id;
       }
@@ -100,7 +100,7 @@ export class RoomsPanel {
         this.areRoomsOpen_ = isOpen;
       },
       ...ROOMS.flatMap(([part, title]) =>
-        group(title, ...SIDES.map(([side, label]) => field(label, shape[part][side], (n) => moveWall(this.host_.layout(), this.catalog_, part, side, n))))
+        group(title, ...SIDES.map(([side, label]) => field(label, shape[part][side], (n) => moveWall(this.host_.layout(), this.catalog_(), part, side, n))))
       ),
       ...group(
         'Window of the operations room',
@@ -133,13 +133,17 @@ export class RoomsPanel {
     return el(
       'div',
       { className: 'level-editor-lamps' },
-      button(`Add a light: ${room}`, () => this.host_.edit(addLamp(this.host_.layout(), this.catalog_, part), `Added a ceiling light to the ${room}.`), {
+      button(`Add a light: ${room}`, () => this.host_.edit(addLamp(this.host_.layout(), this.catalog_(), part), `Added a ceiling light to the ${room}.`), {
         disabled: !shape || count >= lampLimit(shape, part),
       }),
       ...[...Array(count).keys()].map((i) =>
-        button(`Remove light ${i + 1}: ${room}`, () => this.host_.edit(removeLamp(this.host_.layout(), this.catalog_, part, i), `Removed ceiling light ${i + 1} of the ${room}.`), {
-          disabled: count <= 1,
-        })
+        button(
+          `Remove light ${i + 1}: ${room}`,
+          () => this.host_.edit(removeLamp(this.host_.layout(), this.catalog_(), part, i), `Removed ceiling light ${i + 1} of the ${room}.`),
+          {
+            disabled: count <= 1,
+          }
+        )
       )
     );
   }
@@ -155,7 +159,7 @@ export class RoomsPanel {
   private spotFields_(id: string): HTMLDivElement {
     const spot = this.host_.layout().spots.find((s) => s.id === id);
     const why = this.host_.use(id);
-    const change = (what: Parameters<typeof changeSpot>[3], message: string): void => this.host_.edit(changeSpot(this.host_.layout(), this.catalog_, id, what), message);
+    const change = (what: Parameters<typeof changeSpot>[3], message: string): void => this.host_.edit(changeSpot(this.host_.layout(), this.catalog_(), id, what), message);
     const name = el('input', { type: 'text', name: 'spot-name', value: spot?.name ?? '' });
     name.onchange = () => change({ name: name.value }, `Renamed ${id}.`);
     const key = el('input', { type: 'text', name: 'spot-id', value: id, disabled: why !== undefined });

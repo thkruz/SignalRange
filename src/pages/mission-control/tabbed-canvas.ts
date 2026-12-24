@@ -25,6 +25,7 @@ import type { GroundStation } from '@app/assets/ground-station/ground-station';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { HamStationService } from '@app/ham/ham-station-service';
+import { ObjectiveLine } from '@app/objectives/objective-line';
 import { type AntennaPage, AntennaPageRegistry, STATION_TAB_PREFIX, type StationTabFactory } from '@app/pages/mission-control/antenna-page-registry';
 import { fieldDefaultTabId } from '@app/pages/mission-control/field-default-tab';
 import { ACUControlTab } from '@app/pages/mission-control/tabs/acu-control-tab';
@@ -194,6 +195,7 @@ export class TabbedCanvas extends BaseElement {
     });
     EventBus.getInstance().on(Events.UPDATE, this.boundTentSync_);
     HeldClipboard.install(() => SiteTab.openClipboard());
+    ObjectiveLine.install();
     this.showMissionOverview_();
     this.preloadMapEmbed_();
   }
@@ -1531,6 +1533,7 @@ export class TabbedCanvas extends BaseElement {
   public destroy(): void {
     this.immersive_.close();
     HeldClipboard.dispose();
+    ObjectiveLine.dispose();
     // Remove event listeners first, so a late event cannot resurrect a tab
     // while we are tearing them down.
     const eventBus = EventBus.getInstance();

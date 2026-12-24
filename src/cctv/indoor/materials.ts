@@ -29,7 +29,7 @@ const SURFACES: Readonly<Record<string, Surface>> = {
   PanelDark: ['#23272c', 0, 0.52, 'powder', 0.4, 2.8],
   PanelLight: ['#b4b8b9', 0, 0.5, 'powder', 0.4, 2.8],
   CasePaint: ['#c2c6c8', 0, 0.5, 'powder', 0.25, 2.8],
-  PanelBlack: ['#131416', 0, 0.46, 'powder', 0.4, 2.8],
+  PanelBlack: ['#232425', 0, 0.46, 'powder', 0.4, 2.8],
   Chassis: ['#b4b8bb', 1, 0.42, 'brushed', 0.35, 1],
   Aluminum: ['#c6c9cb', 1, 0.4, 'brushed', 0.22, 1.2],
   Machined: ['#cfd2d4', 1, 0.28, 'brushed', 0.3, 1.4],
@@ -554,7 +554,7 @@ export async function createMaterials(
   const holes = (name: string, color: string, roughness: number, tiles: number, opacity: number): void => {
     library[name] = new MeshStandardMaterial({ name, color, roughness, alphaMap: perforation(anisotropy, tiles), transparent: true, opacity, depthWrite: false, side: DoubleSide });
   };
-  holes('Perforated', '#17181a', 0.5, 7.5, 1);
+  holes('Perforated', '#262728', 0.5, 7.5, 1);
   holes('Mesh', '#24272b', 0.7, 6, 0.96);
   // Only the reflection of the glass is drawn, on top of what is behind it
   const reflection = (name: string, color: string, roughness: number, specularIntensity: number): void => {

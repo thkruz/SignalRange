@@ -12,7 +12,9 @@ const SYNC = { unit: 'spectrum-analyzer', port: 'Sync' };
 describe('open ports of the station plan', () => {
   it('lists a port where nothing goes in, with and without a cable, and the check reports the cable', () => {
     const wrong = link('spectrum-analyzer:Sync', 'spectrum-analyzer:Auxiliary IF out');
-    for (const layout of [vt01, wrong]) expect(exportStationPlan(layout).open).toContainEqual({ ...SYNC, declared: true });
+    for (const layout of [vt01, wrong]) {
+      expect(exportStationPlan(layout).open).toContainEqual({ ...SYNC, declared: true });
+    }
 
     const found = (layout: SiteLayout) => check(layout).filter((f) => f.code === 'open-port-linked');
     expect(found(vt01)).toEqual([]);

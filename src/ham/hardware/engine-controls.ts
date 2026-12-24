@@ -110,16 +110,21 @@ function audioText(d: EngineDiagnostics): string {
   return `${a.occupancyMeanMs.toFixed(0)} ms buffered (target ${a.targetMs.toFixed(0)}), rate trim ${ppm}, ${a.underruns} underruns, ${a.overruns} overruns`;
 }
 
-function statusText(d: EngineDiagnostics): string {
+/** What the player calls the receiver that the engine runs. The test signal goes through the wideband receiver. */
+export const receiverName = (source: SdrEngine['source']): string => (source === 'rtlsdr' ? 'USB receiver' : 'wideband receiver');
+
+function statusText(d: EngineDiagnostics, name: string, mission: boolean): string {
   switch (d.state) {
     case 'idle':
+      if (mission) return 'The receiver is off. It shows a wide span of spectrum at once and plays what you tune.';
+
       return 'Wideband receiver is off. It shows a wide span of spectrum at once and plays what you tune.';
     case 'starting':
-      return 'Starting the wideband receiver...';
+      return `Starting the ${name}...`;
     case 'stopping':
       return 'Stopping, and comparing what the radio sent with what arrived...';
     case 'error':
-      return d.message || 'The wideband receiver stopped.';
+      return d.message || `The ${name} stopped.`;
     default: {
       const rate = String(Number(((d.info?.sampleRateHz ?? 0) / 1e6).toFixed(3)));
 
@@ -380,6 +385,8 @@ export function buildEngineControls(
     el.dataset.simulated = String(engine.simulated && !idle);
     test.hidden = !idle || o.mission === true;
     stop.hidden = idle;
+    const stopText = `Stop ${receiverName(engine.source)}`;
+    if (stop.textContent !== stopText) stop.textContent = stopText;
     scene.hidden = idle || o.mission === true;
     const wideRunning = d.state === 'running' && engine.source === 'hackrf';
     gainsBox.hidden = !wideRunning;
@@ -450,7 +457,7 @@ export function buildEngineControls(
     }
     // The engine's own words stay on the element for the diagnostics and the log
     status.dataset.rawMessage = d.state === 'error' ? d.message : '';
-    const text = statusText(d);
+    const text = statusText(d, receiverName(engine.source), o.mission === true);
     if (status.textContent !== text) {
       status.textContent = text;
     }

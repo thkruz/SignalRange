@@ -44,6 +44,8 @@ export class PlaceView {
   /** Gets the keyboard back once the camera is still */
   private focusNext_: string | null = null;
   private aspect_ = 0;
+  /** The close look the camera went to last */
+  private stoodFor_ = '';
   private readonly svg_: SVGSVGElement;
   private readonly tag_ = document.createElement('div');
   private readonly panel_ = document.createElement('div');
@@ -110,6 +112,8 @@ export class PlaceView {
   /** Something changed in the simulation: read the parts again. Actions do this by themselves. */
   refresh(): void {
     this.read_();
+    // What is looked at has another size or place now
+    if (this.here_.look !== null && this.closeupKey_() !== this.stoodFor_) this.stand_(false);
     this.placeOverlay_();
     this.fillPanel_();
     this.pointAgain_();
@@ -140,7 +144,7 @@ export class PlaceView {
     hideHint();
     this.showTag_();
     this.fillPanel_();
-    this.panel_.querySelector('button')?.focus({ preventScroll: true });
+    this.panel_.querySelector<HTMLElement>('[data-do], [data-back]')?.focus({ preventScroll: true });
     this.options_.onMove?.(this.here());
   }
 
@@ -150,8 +154,13 @@ export class PlaceView {
     return w > 0 && h > 0 ? w / h : 1.6;
   }
 
+  private closeupKey_(): string {
+    return JSON.stringify(this.parts_.get(this.here_.look ?? '')?.closeup ?? null);
+  }
+
   private stand_(instant: boolean): void {
     this.aspect_ = this.size_();
+    this.stoodFor_ = this.closeupKey_();
     const look = this.here_.look === null ? undefined : this.parts_.get(this.here_.look);
     const spot = this.place_.spots.find((s) => s.id === this.here_.spot);
     if (look?.closeup) {
@@ -277,12 +286,15 @@ export class PlaceView {
         `<button type="button" data-do="${escapeHtml(id)}"${disabled ? ' disabled' : ''}${checked === undefined ? '' : ` aria-pressed="${checked}"`}>${escapeHtml(detail ? `${label} (${detail})` : label)}</button>`
     );
     const markup = part
-      ? `<div><h2 class="pv-panel-name">${escapeHtml(part.name)}</h2><p class="pv-panel-state" aria-live="polite">${escapeHtml(part.state?.() ?? '')}</p>${buttons.join('')}<button type="button" data-back>Step back</button></div>`
+      ? `<div><h2 class="pv-panel-name">${escapeHtml(part.name)}</h2><p class="pv-panel-state" aria-live="polite">${escapeHtml(part.state?.() ?? '')}</p></div>`
       : '<div></div>';
     if (!this.panel_.firstElementChild) {
-      this.panel_.innerHTML = '<div></div>';
+      this.panel_.innerHTML = '<div></div><div></div><div></div>';
     }
-    morphInto(this.panel_.firstElementChild as Element, markup);
+    const [head, controls, actions] = this.panel_.children;
+    morphInto(head, markup);
+    if (controls.firstElementChild !== (part?.controls ?? null)) controls.replaceChildren(...(part?.controls ? [part.controls] : []));
+    morphInto(actions, part ? `<div>${buttons.join('')}<button type="button" data-back>Step back</button></div>` : '<div></div>');
   }
 
   private press_(ev: MouseEvent): void {

@@ -1,7 +1,8 @@
 import { type BufferGeometry, Group, type Intersection, type Material, Mesh, MeshBasicMaterial, type Raycaster } from 'three';
 import { Batch } from './cable-batch';
 import { type FlagText, flagShape } from './cable-flags';
-import { cableShapes, tieGeometry } from './cable-shapes';
+import { cableShapes, strapGeometry, tieGeometry } from './cable-shapes';
+import { type DrawnPlan, naturalPlan } from './natural';
 import type { CablePlan, RoutedRun } from './route-cables';
 
 /** The cables of a station as meshes: one per material, whatever the number of cables */
@@ -20,6 +21,9 @@ export class CableMeshes {
     polygonOffsetUnits: -2,
   });
   private ties_: Mesh | undefined;
+  /** How each cable of the router hangs, for as long as the router keeps it as it is */
+  private readonly hung_ = new WeakMap<RoutedRun, RoutedRun>();
+  private hasStraps_ = false;
   private lit_: { cable: string; meshes: Group } | undefined;
 
   /** `materials` are the shared ones of the rooms, by name; `flagText` draws the writing on the paper flags */
@@ -32,8 +36,13 @@ export class CableMeshes {
     this.group.name = 'cables';
   }
 
-  /** Draws a plan. Cables that are the same object as last time are left alone. Returns the ids that were built. */
-  update(plan: CablePlan): readonly string[] {
+  /**
+   * Draws a plan. Cables that are the same object as last time are left alone. Returns the ids that were built.
+   * With the station `around` them the cables hang as real ones do. While a part is dragged that takes too long: without it
+   * those that moved are drawn as the router laid them, and the others stay.
+   */
+  update(routed: CablePlan, around?: Parameters<typeof naturalPlan>[1]): readonly string[] {
+    const plan: CablePlan & Partial<DrawnPlan> = around ? this.hang_(routed, around) : { ...routed, cables: routed.cables.map((c) => this.hung_.get(c) ?? c) };
     const wanted = new Map(plan.cables.map((c) => [c.id, c]));
     const gone = [...this.drawn_.keys()].filter((id) => !wanted.has(id));
     const anew = plan.cables.filter((c) => this.drawn_.get(c.id) !== c);
@@ -81,6 +90,19 @@ export class CableMeshes {
     }
 
     return [...built.keys()];
+  }
+
+  private hang_(routed: CablePlan, around: Parameters<typeof naturalPlan>[1]): DrawnPlan {
+    const plan = naturalPlan(routed, around);
+    const cables = plan.cables.map((c, i) => {
+      const old = this.drawn_.get(c.id);
+      const shown = old && JSON.stringify(old) === JSON.stringify(c) ? old : c;
+      this.hung_.set(routed.cables[i], shown);
+
+      return shown;
+    });
+
+    return { ...plan, cables };
   }
 
   /** The cable a ray meets first */
@@ -151,8 +173,14 @@ export class CableMeshes {
     this.group.add(mesh);
   }
 
-  private drawTies_(plan: CablePlan): void {
-    const geometry = tieGeometry(plan.ties);
+  private drawTies_(plan: CablePlan | DrawnPlan): void {
+    const straps = 'straps' in plan ? plan.straps : undefined;
+    // The bundles stay strapped while a part is dragged
+    if (!straps && this.hasStraps_) {
+      return;
+    }
+    this.hasStraps_ = straps !== undefined;
+    const geometry = straps ? strapGeometry(straps) : tieGeometry(plan.ties);
     this.ties_?.geometry.dispose();
     if (this.ties_) {
       this.group.remove(this.ties_);

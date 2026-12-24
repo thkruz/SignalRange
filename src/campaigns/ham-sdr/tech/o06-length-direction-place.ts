@@ -4,7 +4,7 @@
  * on the bench. The player sets the arm length, turns it level and carries it to the window sill, and reads the signal after
  * each change. Levels are checked in test/campaigns/ham-sdr/opening-missions.test.ts.
  *
- * Chosen game values: the beacon's level, the pass limits, and what the bench and the sill cost (ANTENNA_PLACE_LOSS). No
+ * Chosen game values: the beacon's level, the pass limits, and what the bench and the sill cost (PLACE_LOSS_DB). No
  * text states a place loss as a measured or general figure. What length and polarization cost comes from the antenna model.
  */
 import { antennaAt, receiverReads, worksheetCorrect } from '@app/ham/ham-conditions';
@@ -133,11 +133,11 @@ export const o06Station: HamStationConfig = {
         'The worksheet is in the Logbook. Divide 7150 by 144.29.',
       ],
       'set-the-length': [
-        'Click the dipole and open its controls. Set Element A and Element B to the length you worked out.',
+        'Click the dipole to see all of it, choose Adjust, and open its controls at the right. Set Element A and Element B to the length you worked out.',
         'Both arms must be the same. Go back to the laptop and read 144.290 MHz again.',
       ],
-      'turn-it-level': ['Open the controls of the dipole and set Orientation to horizontal.', 'Leave the arms as they are, so you know which change did it.'],
-      'move-to-the-sill': ['Click the dipole, choose Pick up, and put it on the window sill.', 'Read 144.290 MHz once more. The arms should still be close to 49.6 cm and level.'],
+      'turn-it-level': ['Click the dipole, choose Adjust, and set Orientation to Horizontal.', 'Leave the arms as they are, so you know which change did it.'],
+      'move-to-the-sill': ['Click the dipole and choose Put on the window sill.', 'Read 144.290 MHz once more. The arms should still be close to 49.6 cm and level.'],
       'say-what-helped': [
         'You have four readings: at the start, and after each of the three changes. Compare each one with the reading before it.',
         'The worksheet is in the Logbook.',
@@ -200,7 +200,7 @@ export const hamSdrO06Data: ScenarioData = {
         title: 'Set the Length',
         description: 'Slide both arms of the dipole to the length you worked out. Leave it upright and on the bench. Read the beacon again.',
         points: 20,
-        conditions: [locatedAt(reads(O06_LENGTH_SNR_DB, 'Beacon above the noise'), 'sdr-dipole'), openingQuiz('O06-Q4'), openingQuiz('O06-A1')],
+        conditions: [locatedAt(reads(O06_LENGTH_SNR_DB, 'Beacon above the noise'), 'Dipole on a stand > Adjust'), openingQuiz('O06-Q4'), openingQuiz('O06-A1')],
       },
       {
         id: 'turn-it-level',

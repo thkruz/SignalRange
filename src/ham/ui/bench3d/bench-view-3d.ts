@@ -552,6 +552,7 @@ export class BenchView3d {
     const isLaptop = model.thing(id)?.kind === 'laptop';
     const size = this.state_.parts.find((p) => p.id === id)?.model.size ?? [0.2, 0.1, 0.2];
     const antenna = this.antennaAt_(id);
+    const isDipole = this.state_.parts.find((p) => p.id === id)?.model.dipole != null;
 
     return {
       id: devPick(id),
@@ -576,14 +577,17 @@ export class BenchView3d {
           }))
         ),
       ],
-      // A click on the laptop starts its program, one on the antenna picks it up; the rest is in the menu
+      // A click on the laptop starts its program, one on the antenna kit picks it up; the rest is in the menu. The arms of a
+      // dipole are above the picture of the bench, so a click there steps back to see all of it, with its actions beside it
       closeup: isLaptop
         ? undefined
-        : antenna
-          ? antenna === 'mast'
-            ? this.mastLook_()
-            : undefined
-          : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
+        : isDipole
+          ? { size: Math.max(0.8, Math.max(...size) * 1.2), dir: [-0.25, 0.1, 1] }
+          : antenna
+            ? antenna === 'mast'
+              ? this.mastLook_()
+              : undefined
+            : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
       attrs: () => ({ 'data-testid': tid('ham-bench-dev', id), 'data-dev': id, 'data-kind': model.thing(id)?.kind ?? '' }),
     };
   }

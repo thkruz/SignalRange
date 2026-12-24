@@ -20,11 +20,15 @@ export interface DrawnPlan extends CablePlan {
 
 /** Distance between two points of a cable while its shape is worked out, mm */
 const STEP = 12;
+/** A cable that can bend so tightly, mm, would turn right at its plug: its next point goes straight out too */
+const LIMP = 12;
 /** How far a drawn line may be from the curve, mm */
 const FINE = 0.5;
 
 /** How many bend radii a cable needs from its plug to where it can be held */
 const COMES_ROUND = 3;
+/** The same from a hole in the wall, where it still has to come down to what carries it */
+const COMES_DOWN = 7;
 
 const mm = (v: readonly [number, number, number]): P => [v[0] * 1000, v[1] * 1000, v[2] * 1000];
 const metres = (v: P): [number, number, number] => [v[0] / 1000, v[1] / 1000, v[2] / 1000];
@@ -61,7 +65,10 @@ function fade(far: number): number {
 function nature({ id, kind, radiusM }: RoutedRun): { stiff: number; slack: number } {
   const stiff = radiusM > 0.004 ? 0.5 : kind === 'power' || kind === 'data' ? 0.32 : radiusM < 0.002 ? 0.12 : 0.2;
 
-  return { stiff, slack: 0.008 + (0.012 + 0.035 * (1 - stiff * 1.6)) * chance(id) };
+  // Many network cables of one length lie side by side, where equal ones would look like a comb
+  const more = kind === 'lan' ? 0.09 : 0.012 + 0.035 * (1 - stiff * 1.6);
+
+  return { stiff, slack: 0.008 + more * chance(id) };
 }
 
 /** A smooth line through where the points are, with no more points than its bends need */
@@ -116,6 +123,23 @@ function solidOf(bodies: readonly Body[]): Body[] {
   return bodies.filter((b) => !b.key.endsWith(' front') && (b.isFine || !shaped.has(b.key)));
 }
 
+/** Thickness of the bar under a level lacing route, and its top over the lowest lane, mm */
+const BAR = 16;
+const OVER_LOW = 6;
+
+/** The lacing bars that a layout names as routes. A cable that only crosses one lies on it. */
+function barsOf(ways: readonly Way[]): Body[] {
+  return ways.flatMap(({ route, path: [a, b, more] }): Body[] => {
+    if (route.type !== 'lacing' || more || Math.abs(b[1] - a[1]) > 1) {
+      return [];
+    }
+    const top = a[1] - route.depth * 500 + OVER_LOW;
+    const edge = (k: number, by: -1 | 1): number => (by < 0 ? Math.min(a[k], b[k]) : Math.max(a[k], b[k])) + (by * BAR) / 2;
+
+    return [{ key: `bar ${route.id}`, isFine: true, low: [edge(0, -1), top - BAR, edge(2, -1)], high: [edge(0, 1), top, edge(2, 1)] }];
+  });
+}
+
 /**
  * Cords that come out of a brush panel and hang down over other units go out where front panels carry no writing: left of
  * the middle, after the name and before the lamps. The router only looks for the shortest way.
@@ -124,6 +148,9 @@ const BLANK = { from: -52, apart: 16 };
 /** From how far below the brush panel a cord hangs in front of something else, and over what length it moves aside, mm */
 const OVER = 88;
 const ASIDE = 260;
+
+/** Whether a plug is on the same rack as a brush panel and well below it. Its other end may be at a wall far away. */
+const isBelow = (plug: P, panel: P): boolean => panel[1] - plug[1] > OVER && Math.hypot(plug[0] - panel[0], plug[2] - panel[2]) < 500;
 
 /** How far each cord moves sideways in its brush panel, with the place where it goes through */
 function blankPlaces(plan: CablePlan, ways: readonly Way[]): Map<string, { at: P; by: P }> {
@@ -134,7 +161,7 @@ function blankPlaces(plan: CablePlan, ways: readonly Way[]): Map<string, { at: P
     }
     plan.cables
       .flatMap((c) => c.lanes.filter((l) => l.route === way.route.id).map((lane) => ({ c, at: lanePoint(way, way.length / 2, lane), w: lane.w })))
-      .filter(({ c, at }) => c.runs.some((r) => r.ends.some((e) => dot(e.out, way.across[0]) ** 2 < 0.1 && e.out[2] > 0.5 && at[1] - e.at[1] * 1000 > OVER)))
+      .filter(({ c, at }) => c.runs.some((r) => r.ends.some((e) => dot(e.out, way.across[0]) ** 2 < 0.1 && e.out[2] > 0.5 && isBelow(mm(e.at), at))))
       .toSorted((a, b) => a.w - b.w)
       .forEach(({ c, at, w }, k) => {
         moves.set(c.id, { at, by: mul(way.across[0], BLANK.from + BLANK.apart * k - w) });
@@ -143,6 +170,9 @@ function blankPlaces(plan: CablePlan, ways: readonly Way[]): Map<string, { at: P
 
   return moves;
 }
+
+/** So far from straight a cable already is one step out of its plug, as a part of that step */
+const TURNED = 0.3;
 
 interface Piece {
   readonly cable: RoutedRun;
@@ -178,7 +208,8 @@ export function* hanging(plan: CablePlan, { layout, placement }: Around): Steps<
       const line = evenly(run.points.map(mm), STEP);
       const boots = run.ends.map((e) => ({ at: mm(e.at), reach: e.plug.reach + 2 }));
       // A plug needs a bend of its own before a strap or a tray may hold the cable
-      const isNearPlug = line.map((p) => boots.some((b) => dist(b.at, p) < b.reach + bend * COMES_ROUND));
+      const mouths = [line[0], line[line.length - 1]].filter((end) => boots.every((b) => dist(b.at, end) > 1));
+      const isNearPlug = line.map((p) => boots.some((b) => dist(b.at, p) < b.reach + bend * COMES_ROUND) || mouths.some((q) => dist(q, p) < bend * COMES_DOWN));
       const held = holders.hold(cable, line, { bend, isNearPlug });
       const grip = line.map((p, i): Grip => {
         if (i < 2 || i > line.length - 3 || boots.some((b) => dist(b.at, p) < b.reach)) {
@@ -187,6 +218,17 @@ export function* hanging(plan: CablePlan, { layout, placement }: Around): Steps<
 
         // One point alone is a cable passing by, not something that carries it
         return held[i] && (held[i - 1] || held[i + 1]) ? 'lies' : 'free';
+      });
+      run.ends.forEach((e, k) => {
+        // Straight out of its plug, also where the router turned at once
+        const isFirst = dist(mm(e.at), line[0]) < dist(mm(e.at), line[line.length - 1]);
+        const second = line[isFirst ? 1 : line.length - 2];
+        const isAskew = dist(second, along(mm(e.at), e.out, STEP)) > STEP * TURNED;
+        for (let i = 0; i < (bend <= LIMP || isAskew ? 2 : 1) && k < 2; i++) {
+          const n = isFirst ? i : line.length - 1 - i;
+          line[n] = along(mm(e.at), e.out, i * STEP);
+          grip[n] = 'fixed';
+        }
       });
       const move = moves.get(cable.id);
       const points = line.map((p, i) => {
@@ -199,7 +241,7 @@ export function* hanging(plan: CablePlan, { layout, placement }: Around): Steps<
     }
   }
   const hung: P[][] = [];
-  for (const line of yield* hangingFree(strands, solidOf(placement.bodies))) {
+  for (const line of yield* hangingFree(strands, [...solidOf(placement.bodies), ...barsOf(ways)])) {
     yield;
     hung.push(smooth(line));
   }

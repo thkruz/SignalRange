@@ -1,8 +1,12 @@
 import { add, turned, turnOf } from '../layout/pose';
-import type { CableLink, SiteLayout } from '../layout/site-layout';
+import type { CableLink, SiteLayout, Vec3 } from '../layout/site-layout';
+import { CABLE_SPECS } from './cable-kinds';
+import { naturalPlan } from './natural';
+import { along, bendThrough, dist, type P, tightestBend } from './path';
 import type { ResolvedPort } from './ports';
-import type { CableInput } from './route-cables';
-import type { Body } from './space';
+import { arc, LEAVES_M } from './quick-form';
+import type { CableEnd, CableInput, CablePlan, CableRouter, RoutedRun } from './route-cables';
+import { type Body, enters } from './space';
 
 /** Cables between connectors that the caller has placed, in a room that stays as it is. Plain data. */
 export interface PlacedInput {
@@ -32,4 +36,83 @@ export function placedInput({ room, cables, bodies, ports: list }: PlacedInput):
     },
     fittings: room.fittings ?? NOTHING_FITTED,
   };
+}
+
+/** Longest way, meters, over which a cable is a jumper that lies in one curve */
+const JUMPER = 1.5;
+/** Curves to try, meters: how far it goes straight out of its plugs, and how far it is pulled aside */
+const CURVES: readonly (readonly [leaves: number, aside: number])[] = [0.02, -0.02, 0, 0.07, -0.07, 0.11, -0.11, 0.16, -0.16].flatMap((aside) =>
+  [LEAVES_M, 0.14, 0.05].map((leaves) => [leaves, aside] as const)
+);
+/** Turns to try when no curve fits, by plug: the side it goes to when it has to come back past what it is plugged into, or on without a turn */
+const TURNS = [1, -1, 0].flatMap((a) => [1, -1, 0].map((b) => [a, b] as const)).filter(([a, b]) => a || b);
+/** How far it goes out of the plug before such a turn, and how far to the side, in bend radii */
+const [OUT, OVER] = [1.7, 3.4];
+/** With such turns it may also have to go round a thing in the middle: how far aside, mm */
+const AROUND = [0, 80, -80, 160, -160, 240, -240];
+/** So near to its plug a cable touches the thing it is plugged into, mm */
+const AT_PLUG = 25;
+
+const mm = ([x, y, z]: Vec3): P => [x * 1000, y * 1000, z * 1000];
+
+/** One curve from plug to plug, if there is room for it */
+function curveOf(cable: RoutedRun, bodies: readonly Body[]): readonly Vec3[] | undefined {
+  const [run] = cable.runs;
+  const [a, b] = run?.ends ?? [];
+  if (cable.runs.length !== 1 || !b) {
+    return undefined;
+  }
+  const [dx, dz] = [b.at[0] - a.at[0], b.at[2] - a.at[2]];
+  const far = Math.hypot(dx, dz);
+  if (far > JUMPER || far < 0.01) {
+    return undefined;
+  }
+  const { bend } = CABLE_SPECS[cable.kind];
+  const fits = (line: readonly P[]): boolean => {
+    const last = line.length - 1;
+    const isAway = line.map((p) => dist(p, line[0]) > AT_PLUG && dist(p, line[last]) > AT_PLUG);
+
+    return tightestBend(line) > bend && bodies.every((body) => line.every((p, i) => !i || !isAway[i] || !enters(body, line[i - 1], p, cable.radiusM * 1000)));
+  };
+  for (const [leaves, aside] of CURVES) {
+    const points = arc(a, b, 41, leaves, [(-dz / far) * aside, 0, (dx / far) * aside]);
+    if (fits(points.map(mm))) {
+      return points;
+    }
+  }
+  const round = ({ at, out }: CableEnd, side: number): P[] => {
+    const start = mm(at);
+    const turn = along(start, out, OUT * bend);
+
+    return side ? [start, turn, along(turn, [-out[2], 0, out[0]], side * OVER * bend)] : [start, turn];
+  };
+  const middle: P = [(a.at[0] + b.at[0]) * 500, Math.min(a.at[1], b.at[1]) * 1000, (a.at[2] + b.at[2]) * 500];
+  for (const way of AROUND) {
+    const via = way ? [along(middle, [-dz / far, 0, dx / far], way)] : [];
+    const [line] = TURNS.map(([p, q]) =>
+      bendThrough(
+        [...round(a, p), ...via, ...round(b, q).reverse()].map((at) => ({ at, stage: 0 })),
+        bend * 1.3
+      )
+    )
+      .filter(({ tight, points }) => !tight.length && fits(points))
+      .sort((p, q) => p.length - q.length);
+    if (line) {
+      return line.points.map((p): Vec3 => [p[0] / 1000, p[1] / 1000, p[2] / 1000]);
+    }
+  }
+
+  return undefined;
+}
+
+/** The cables between placed connectors as they lie: a jumper in one curve, others on the router's way, all resting on the bodies */
+export function layPlaced(router: CableRouter, input: CableInput): CablePlan {
+  const plan = router.route(input);
+  const cables = plan.cables.map((c) => {
+    const points = c.lanes.length ? undefined : curveOf(c, input.placement.bodies);
+
+    return points ? { ...c, points, runs: [{ ...c.runs[0], points }] } : c;
+  });
+
+  return naturalPlan({ ...plan, cables }, input);
 }

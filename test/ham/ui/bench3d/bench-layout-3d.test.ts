@@ -8,6 +8,7 @@ import { BenchSpace, type BenchState } from '../../../../src/ham/ui/bench3d/benc
 import { openPlace } from '../../../../src/ham/ui/bench3d/places';
 import { CableClient, type Open } from '../../../../src/site3d/cables/cable-client';
 import { buffersIn, CableWork } from '../../../../src/site3d/cables/cable-work';
+import { type P, tightestBend } from '../../../../src/site3d/cables/path';
 import { harness } from '../../manager/harness';
 
 async function bench() {
@@ -105,6 +106,27 @@ describe('3D bench layout', () => {
       }
     }
     expect([...new Set(through)]).toEqual([]);
+  });
+
+  it('lets the cable lie on the wood in wide bends, wherever the antenna stands', async () => {
+    const { model, space, look } = await bench();
+    look();
+    for (const [x, y] of [
+      [0.7, -1.05],
+      [0.4, -0.75],
+      [0.3, -0.6],
+      [-0.4, -1.07],
+      [-0.6, -0.94],
+    ]) {
+      model.move('sdr-ant', space.clamp({ x, y }));
+      const [{ runs, radius }] = look().cables;
+      const line = runs[0].points.map((p): P => [p[0] * 1000, p[1] * 1000, p[2] * 1000]);
+      const where = `antenna at ${x}, ${y}`;
+      const lowest = Math.min(...line.map((p) => p[1])) - space.height * 1000;
+      expect(lowest, where).toBeGreaterThan(radius * 1000 - 0.5);
+      expect(lowest, where).toBeLessThan(radius * 1000 + 3);
+      expect(tightestBend(line), where).toBeGreaterThan(16);
+    }
   });
 
   it('lays a pulled plug on the bench next to its jack, as a thing of its own', async () => {

@@ -9,7 +9,7 @@ import { along, bendThrough, type Corner, type Curve, cross, dist, dot, type P, 
 import { type Placement, partOf, type ResolvedPort, rackLookup } from './ports';
 import { type Access, LANE, type Lane, laneCorners, lanePoint, middleOf, nearest, RouteGraph, type Visit, type Way } from './routes';
 import { hang } from './slack';
-import { type Body, beyond, enters, type Opening, SolidSpace, Space, type Tube } from './space';
+import { type Body, beyond, enters, holds, type Opening, SolidSpace, Space, type Tube } from './space';
 import { finish, type Steps } from './steps';
 
 /** Two connectors in the same rack or on the same desk that are closer than this may be joined directly, meters */
@@ -631,7 +631,9 @@ class Job {
     }
     // Only what is near the connectors can be in the way of the pieces that are off the routes
     const reach = REACH_LIMIT * 1000;
-    const bodies = this.coarse_.filter((k) => [from, to].some((e) => e && [0, 1, 2].every((i) => e.at[i] > k.low[i] - reach && e.at[i] < k.high[i] + reach)));
+    const bodies = this.coarse_.filter(
+      (k) => [from, to].some((e) => e && [0, 1, 2].every((i) => e.at[i] > k.low[i] - reach && e.at[i] < k.high[i] + reach)) && ![from, to].some((e) => e && holds(k, e.at))
+    );
 
     return { a: from, b: to, bodies };
   }
@@ -1365,17 +1367,27 @@ function clearWay(from: P, to: P, e: End, bodies: readonly Body[], radius: numbe
   let least = Number.POSITIVE_INFINITY;
   for (const k of inWay) {
     for (const x of [k.low[0] - radius - 14, k.high[0] + radius + 14]) {
-      const beside: P[] = [
-        [x, to[1], from[2]],
-        [x, to[1], to[2] + Math.sign(from[2] - to[2]) * 45],
+      const over = Math.max(from[1], k.high[1] + radius + 4);
+      const ways: P[][] = [
+        [
+          [x, to[1], from[2]],
+          [x, to[1], to[2] + Math.sign(from[2] - to[2]) * 45],
+        ],
+        // Over a worktop to its end, and down there
+        [
+          [from[0] + Math.sign(x - from[0]) * 40, over, from[2]],
+          [x, over, from[2]],
+        ],
       ];
-      const way = [from, ...beside, to];
-      if (!way.every((p, i) => i === 0 || free(way[i - 1], p))) {
-        continue;
-      }
-      const length = way.reduce((s, p, i) => (i ? s + dist(p, way[i - 1]) : 0), 0);
-      if (length < least) {
-        [best, least] = [beside, length];
+      for (const beside of ways) {
+        const way = [from, ...beside, to];
+        if (!way.every((p, i) => i === 0 || free(way[i - 1], p))) {
+          continue;
+        }
+        const length = way.reduce((s, p, i) => (i ? s + dist(p, way[i - 1]) : 0), 0);
+        if (length < least) {
+          [best, least] = [beside, length];
+        }
       }
     }
   }

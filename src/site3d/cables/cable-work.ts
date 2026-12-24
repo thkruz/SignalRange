@@ -6,7 +6,7 @@
 import { roundEdges } from '@app/cctv/indoor/round-edges';
 import type { Buffers } from '@app/site3d/cables/shapes';
 import { type Built, type Drawing, HungCables } from './hung-cables';
-import { type PlacedInput, placedInput } from './placed-input';
+import { layPlaced, type PlacedInput, placedInput } from './placed-input';
 import { type CableInput, type CablePlan, CableRouter, type RoutedRun } from './route-cables';
 import { type StationInput, stationInput } from './station-input';
 import { inSlices, pause } from './steps';
@@ -15,7 +15,7 @@ export type LayInput = StationInput | PlacedInput;
 
 /**
  * `settle` lays everything as a fresh load does and lets it hang. `drag` is for a part under the pointer. `route` lays
- * what changed, in the order of the changes, and makes no shapes.
+ * what changed, in the order of the changes, and makes no shapes; cables between placed connectors then lie as real ones do.
  */
 export type LayKind = 'settle' | 'drag' | 'route';
 
@@ -127,7 +127,7 @@ export class CableWork {
       plan = await slices(router.settling(from));
     } else {
       const now = performance.now();
-      plan = kind === 'drag' ? router.drag(from) : router.route(from);
+      plan = kind === 'drag' ? router.drag(from) : input.kind === 'placed' ? layPlaced(router, from) : router.route(from);
       this.onPiece_?.(now);
     }
     if (!plan) {

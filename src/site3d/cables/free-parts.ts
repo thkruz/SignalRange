@@ -29,22 +29,26 @@ const LAST = 10;
 /** Most turns to open the bends of one part */
 const TURNS = 300;
 /** Rounds between two looks at what is near */
-const LOOK = 20;
+const LOOK = 10;
 /** Away from what holds it, by so many points, a cable makes wide bends with this radius if it has the room, mm */
 const AWAY = 5;
+/** How many points at each side of a bend that is still too tight move to open it */
+const AROUND = 20;
 const WIDE = 160;
 /** Solid things thinner than this can be between two points of a cable, mm */
 const PLATE = 16;
 const CELL = 24;
 const SOLID_CELL = 60;
 /** How far around a point solid things count, mm */
-const REACH = 14;
+const REACH = 26;
 const GRAVITY = 0.36;
-/** So close to its end a cable may be inside what it is plugged into, mm */
-const OWN_END = 60;
 const FASTEST = 3.5;
 /** Room left to solid things, for the parts between two points, mm */
 const CLEAR = 1.5;
+/** So close to its plug the shape of the thing it is plugged into does not count: the plug sits in it, mm */
+const OWN_END = 60;
+/** The same along the cable, in points: one that comes back past its own plug stays out of that thing */
+const OWN_POINTS = 10;
 
 /** Length of a smooth curve between two places that leaves and arrives in the given directions */
 function curveLength(a: P, da: P, b: P, db: P, bend: number): number {
@@ -179,26 +183,31 @@ export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]
       place[i] = mover.push(i) - 1;
     }
   }
-  /** Points that may not be pushed out of what the router let them touch */
-  const isNearEnd = (i: number): boolean => {
-    const s = strands[owner[i]];
-    const [a, b] = [first[owner[i]], first[owner[i]] + s.points.length - 1];
+  const ownAt = strands.map(({ points }, k) =>
+    [0, points.length - 1].map((nth) => {
+      const end = points[nth];
+      const keys = new Set((solids.near(...end) ?? []).filter((b) => solids.depth(b, ...end, 3) > 0).map((b) => bodies[b].key));
 
-    return [a, b].some((e) => Math.hypot(start[e * 3] - at[i * 3], start[e * 3 + 1] - at[i * 3 + 1], start[e * 3 + 2] - at[i * 3 + 2]) < OWN_END);
-  };
+      return { point: first[k] + nth, end, keys };
+    })
+  );
+  const isOwn = (b: number, i: number, x: number, y: number, z: number): boolean =>
+    ownAt[owner[i]].some(
+      ({ point, end, keys }) => keys.has(bodies[b].key) && Math.abs(i - point) <= OWN_POINTS && (x - end[0]) ** 2 + (y - end[1]) ** 2 + (z - end[2]) ** 2 < OWN_END ** 2
+    );
   const look = (): void => {
     [solidList.length, neighbors.length] = [0, 0];
     for (const [m, i] of mover.entries()) {
       solidAt[m] = solidList.length;
       const [x, y, z] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]];
       const near = solids.near(x, y, z);
-      if (!near || isNearEnd(i)) {
+      if (!near) {
         continue;
       }
       const radius = thickness[i];
       for (const b of near) {
         // What the router let the cable go through, such as the foam of a floor or a bracket, does not stop it here
-        if (solids.depth(b, x, y, z, radius + REACH) > 0 && solids.depth(b, start[i * 3], start[i * 3 + 1], start[i * 3 + 2], radius * 0.3) <= 0) {
+        if (solids.depth(b, x, y, z, radius + REACH) > 0 && solids.depth(b, start[i * 3], start[i * 3 + 1], start[i * 3 + 2], radius * 0.3) <= 0 && !isOwn(b, i, x, y, z)) {
           solidList.push(b);
         }
       }
@@ -278,8 +287,8 @@ export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]
       at[c + 2] -= z * 0.5;
     }
   };
-  /** Opens a bend that is tighter than the cable can take */
-  const open = (i: number, bend: number): number => {
+  /** How much tighter a bend is than the cable can take; up to 1 it is wide enough */
+  const bent = (i: number, bend: number): number => {
     const a = (i - 1) * 3;
     const b = i * 3;
     const c = b + 3;
@@ -289,11 +298,17 @@ export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]
     const sag = Math.sqrt(x * x + y * y + z * z);
     const half2 = ((at[c] - at[a]) ** 2 + (at[c + 1] - at[a + 1]) ** 2 + (at[c + 2] - at[a + 2]) ** 2) / 4;
     const most = half2 / (2 * bend * 1.15);
-    if (sag > most) {
-      straighten(i, 1, 1 - most / sag);
-    }
 
     return sag / most;
+  };
+  /** Opens a bend that is tighter than the cable can take */
+  const open = (i: number, bend: number): number => {
+    const by = bent(i, bend);
+    if (by > 1) {
+      straighten(i, 1, 1 - 1 / by);
+    }
+
+    return by;
   };
   const stretch = (i: number, rest: number): void => {
     const [wi, wj] = [free[i], free[i + 1]];
@@ -364,7 +379,35 @@ export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]
 
     return (a < box[b + e] && c > box[b + 3 + e]) || (c < box[b + e] && a > box[b + 3 + e]);
   };
-  /** Moves the points of a stretch out of what is solid */
+  /** Which way and how far something is moved out of a box; `least` is infinite where it stays */
+  const exit = { axis: 0, by: 0, least: 0 };
+  /** Sees whether a place with radius `r` on the cable at point `n` is in a box */
+  const isIn = (b: number, n: number, r: number, x: number, y: number, z: number): boolean => {
+    const i = n * 3;
+    exit.least = Number.POSITIVE_INFINITY;
+    for (let e = 0; e < 3; e++) {
+      const v = e === 0 ? x : e === 1 ? y : z;
+      const low = v - box[b + e] + r;
+      const high = box[b + 3 + e] + r - v;
+      if (low <= 0 || high <= 0) {
+        return false;
+      }
+      if (Math.min(low, high) < exit.least && !isAcross(n, b, e)) {
+        // Out of a plate on the side where the router laid the cable
+        const isThin = box[b + 3 + e] - box[b + e] < PLATE;
+        const isLow = isThin && start[i + e] < box[b + e] ? true : isThin && start[i + e] > box[b + 3 + e] ? false : low < high;
+        const out = isLow ? low : high;
+        if (out < exit.least) {
+          exit.least = out;
+          exit.axis = e;
+          exit.by = isLow ? -out : out;
+        }
+      }
+    }
+
+    return exit.least < Number.POSITIVE_INFINITY;
+  };
+  /** Moves the points of a stretch out of what is solid, and what is between two points out of thin things */
   const leave = (from: number, to: number): void => {
     for (let n = from; n <= to; n++) {
       const m = place[n];
@@ -372,39 +415,25 @@ export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]
         continue;
       }
       const i = n * 3;
-      const thick = thickness[n];
-      const r = thick + CLEAR;
+      const r = thickness[n] + CLEAR;
       for (let q = solidAt[m]; q < solidAt[m + 1]; q++) {
         const b = solidList[q] * 6;
-        let least = Number.POSITIVE_INFINITY;
-        let inside = Number.POSITIVE_INFINITY;
-        let axis = 0;
-        let side = 1;
-        for (let e = 0; e < 3; e++) {
-          const low = at[i + e] - box[b + e] + r;
-          const high = box[b + 3 + e] + r - at[i + e];
-          inside = Math.min(inside, low, high);
-          if (inside <= 0) {
-            break;
-          }
-          if (Math.min(low, high) < least && !isAcross(n, b, e)) {
-            // Out of a plate on the side where the router laid the cable
-            const isThin = box[b + 3 + e] - box[b + e] < PLATE;
-            const isLow = isThin && start[i + e] < box[b + e] ? true : isThin && start[i + e] > box[b + 3 + e] ? false : low < high;
-            const out = isLow ? low : high;
-            if (out < least) {
-              least = out;
-              axis = e;
-              side = isLow ? -1 : 1;
-            }
-          }
+        if (isIn(b, n, r, at[i], at[i + 1], at[i + 2])) {
+          at[i + exit.axis] += exit.by;
         }
-        if (inside > 0 && least < Number.POSITIVE_INFINITY) {
-          at[i + axis] += side * least;
+        if (owner[n + 1] !== owner[n]) {
+          continue;
+        }
+        const j = i + 3;
+        if (isIn(b, n, r - CLEAR, (at[i] + at[j]) / 2, (at[i + 1] + at[j + 1]) / 2, (at[i + 2] + at[j + 2]) / 2)) {
+          at[i + exit.axis] += exit.by;
+          if (free[n + 1]) {
+            at[j + exit.axis] += exit.by;
+          }
         }
       }
-      if (at[i + 1] < thick) {
-        at[i + 1] = thick;
+      if (at[i + 1] < thickness[n]) {
+        at[i + 1] = thickness[n];
       }
     }
   };
@@ -526,6 +555,24 @@ export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]
       }
     }
     leave(from, to);
+  }
+  // Where one part opened its end, the next one may have become too tight
+  for (const [k, { points, bend }] of strands.entries()) {
+    yield;
+    const [low, high] = [first[k], first[k] + points.length - 1];
+    for (let tries = 0; tries < 4; tries++) {
+      let [tight, worst] = [-1, 1.08];
+      for (let i = low + 1; i < high; i++) {
+        const by = bent(i, bend);
+        if (by > worst) {
+          [worst, tight] = [by, i];
+        }
+      }
+      if (tight < 0) {
+        break;
+      }
+      ease(Math.max(low, tight - AROUND), Math.min(high, tight + AROUND), bend);
+    }
   }
 
   return strands.map((s, k) => s.points.map((_, i): P => [at[(first[k] + i) * 3], at[(first[k] + i) * 3 + 1], at[(first[k] + i) * 3 + 2]]));

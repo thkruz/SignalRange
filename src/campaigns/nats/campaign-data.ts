@@ -101,7 +101,7 @@ export const hamSdrCampaignData: CampaignData = {
   // 'ham-sdr' campaign id.
   imageUrl: 'home-sdr/home-sdr.png',
   difficulty: 'beginner',
-  totalDuration: '370-460 min',
+  totalDuration: '400-500 min',
   campaignType: 'Amateur Radio Operations',
   headerIdentity: {
     name: 'BACKYARD',

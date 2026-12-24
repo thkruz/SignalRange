@@ -1,7 +1,15 @@
 import { expect, Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, domClick, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
-import { answerSystemQuiz, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
+import {
+  answerPendingQuizFrom,
+  answerSystemQuiz,
+  closeWorkingDocumentIfOpen,
+  expectDashboardAlarm,
+  fillAndChange,
+  programTrack,
+  setRxModemFrequency,
+} from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /**
@@ -16,12 +24,13 @@ import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulat
  *   MERIDIAN-SAR-1  AOS 14:03:10Z  max el 28.0 at 14:06:45Z  LOS 14:10:18Z
  *   MERIDIAN-SAR-2  AOS 14:18:42Z  max el 25.0 at 14:22:10Z  LOS 14:25:40Z
  *
- * Objective flow (15):
+ * Objective flow (16):
  *  1. review-mission-brief        2. dashboard-sweep              3. reference-check
  *  4. rx-chain-ready              5. read-the-audit-log           6. disposition-new-address
  *  7. disposition-poll-change     8. acquire-sar1                 9. decode-sar1
  * 10. flag-the-off-hours-failures 11. close-the-contractor-account 12. expire-the-relief-account
- * 13. retune-for-sar2            14. decode-sar2                 15. close-the-baseline
+ * 13. retune-for-sar2            14. decode-sar2                 15. sample-the-access-rights
+ * 16. close-the-baseline
  */
 
 /** Set an account's status on the Security console access-control panel. */
@@ -169,6 +178,22 @@ test.describe('nats-eu Scenario 6 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-03-15T14:21:40Z');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Decode the Second Downlink', 60000);
+  });
+
+  test('[sample-the-access-rights] checks the access sample', async () => {
+    await closeWorkingDocumentIfOpen(page);
+    await dismissDialogIfPresent(page);
+    const answers = [
+      { questionHint: 'what extra command', answerText: 'an-doyle: it holds PAYLOAD' },
+      { questionHint: 'match the roster', answerText: 'move the mismatched analyst to ANALYSIS' },
+    ];
+    const first = await answerPendingQuizFrom(page, answers);
+    await answerPendingQuizFrom(
+      page,
+      answers.filter((a) => a.questionHint !== first)
+    );
+    await dismissDialogIfPresent(page);
+    await waitForObjectiveComplete(missionControl, 'Sample the Access Rights');
   });
 
   test('[close-the-baseline] files the return and completes', async () => {

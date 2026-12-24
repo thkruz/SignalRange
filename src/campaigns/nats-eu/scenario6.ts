@@ -47,8 +47,10 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * Tasks, each shown by a scored step:
  *   - T0153: Monitor network capacity and performance
  *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1118: Identify vulnerabilities
  *   - T1348: Distinguish between benign and potentially malicious cybersecurity attacks and intrusions
  *   - T1350: Perform continuous monitoring of system activity
+ *   - T1548: Determine adequacy of access controls
  *   - T1567: Configure system hardware, software, and peripheral equipment
  *   - T1569: Administer system and network user accounts
  *
@@ -65,6 +67,12 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  *   - K0741: Knowledge of system availability measures
  *   - K0773: Knowledge of telecommunications principles and practices
  */
+
+/** The monthly access sample. Both checks carry it: the quiz manager may ask either one first. */
+const ACCESS_SAMPLE =
+  'Monthly access sample. Duty roster: an-doyle and an-lind are active analysts, cleared to observe only; op-mensah is the payload operator, cleared to take pictures. ' +
+  'Rights table: an-doyle PAYLOAD, an-lind ANALYSIS, op-mensah PAYLOAD. ' +
+  'PAYLOAD can capture, list and download pictures and work the camera cover; ANALYSIS sends no commands; COMMS can ping and set the downlink rate.';
 
 /** GW-01 as the morning left it: modem 1 on the SAR-2 test carrier. Deep clone, never spread. */
 const galwayBaseline: GroundStationConfig = structuredClone(galwayGroundStation);
@@ -729,12 +737,65 @@ export const natsEuScenario6Data: ScenarioData = {
     // BEAT 4: FILE THE RETURN
     // ============================================================
     {
+      id: 'sample-the-access-rights',
+      nice: ['T1118', 'T1548', 'K0686'],
+      title: 'Sample the Access Rights',
+      description:
+        "Before you write the return, check this month's access sample: the duty roster against the spacecraft rights table. A login that works says nothing about whether its rights fit the job.",
+      groundStation: 'GW-01',
+      prerequisiteObjectiveIds: ['decode-sar2'],
+      timeLimitSeconds: 3 * 60,
+      timerStartTrigger: 'on-activate',
+      conditions: [
+        {
+          type: 'status-check',
+          description: 'Excess Rights Found',
+          params: {
+            character: Character.SYSTEM,
+            question: `${ACCESS_SAMPLE} Which account has more rights than its job needs, and what extra command could it send?`,
+            options: [
+              'an-doyle: it holds PAYLOAD, so it could command the camera to capture a picture',
+              'op-mensah: it holds PAYLOAD, so it could command the camera to capture a picture',
+              'an-lind: it holds ANALYSIS, so it could command a change to the downlink rate',
+              'op-guest: the contractor account from the audit log could still capture a picture',
+            ],
+            correctIndex: 0,
+            explanation:
+              'The roster clears an-doyle to observe only, yet PAYLOAD lets that account command a capture. op-mensah holds the same rights for a job that needs them, and the contractor account is already dealt with and is not part of this sample. Excess rights show up only when you compare the table with the roster, because every login still succeeds.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+        {
+          type: 'status-check',
+          description: 'Least Privilege Position',
+          params: {
+            character: Character.SYSTEM,
+            question: `${ACCESS_SAMPLE} Do the analyst assignments match the roster, and if not, which position with the fewest rights is right?`,
+            options: [
+              'No: move the mismatched analyst to ANALYSIS, which can send no commands at all',
+              'No: keep PAYLOAD and remove only capture, leaving list and download enabled',
+              'No: move the mismatched analyst to COMMS, which has no picture commands at all',
+              'Yes: every login succeeded and no picture was taken, so leave the table as it is',
+            ],
+            correctIndex: 0,
+            explanation:
+              'An analyst cleared to observe needs a position that sends nothing, and that is ANALYSIS. Leaving the picture list and download on, or moving to COMMS with its ping and downlink rate commands, still grants more than the job needs.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+      ],
+      conditionLogic: 'AND',
+      points: 10,
+    },
+    {
       id: 'close-the-baseline',
       nice: ['S0844', 'K0685'],
       title: 'Close the Baseline',
       description: "Record the month's findings and what you did about each one for the return. Both passes were decoded while you worked.",
       groundStation: 'GW-01',
-      prerequisiteObjectiveIds: ['decode-sar2'],
+      prerequisiteObjectiveIds: ['sample-the-access-rights'],
       timeLimitSeconds: 3 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [

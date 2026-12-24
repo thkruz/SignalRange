@@ -39,10 +39,12 @@ export function discoverCampaigns(root) {
     : [];
   const campaigns = dirs.map((dir) => {
     const prefixes = [dir];
-    if (!specs.some((s) => s.startsWith(`${dir}-`))) {
-      // e.g. src/campaigns/ham-sdr/tech is exercised by ham-tech-* specs
-      const head = dir.split('-')[0];
-      for (const sub of listDirs(path.join(root, 'src/campaigns', dir))) prefixes.push(`${head}-${sub}`);
+    // e.g. src/campaigns/ham-sdr/tech is exercised by ham-tech-* specs, next to the ham-sdr-* ones
+    const named = specs.some((s) => s.startsWith(`${dir}-`));
+    const head = dir.split('-')[0];
+    for (const sub of listDirs(path.join(root, 'src/campaigns', dir))) {
+      const prefix = `${head}-${sub}`;
+      if (!named || specs.some((s) => s.startsWith(`${prefix}-`))) prefixes.push(prefix);
     }
     return { dir, prefixes };
   });

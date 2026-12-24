@@ -166,15 +166,45 @@ export const s11Station: HamStationConfig = {
     },
   ],
   hints: {
-    'read-pass-card': 'Multiply the downlink frequency by the speed ratio, then decide whether an approaching satellite sounds higher or lower.',
-    'prepare-paths': 'Inspect the duplexer and read its isolation, then set the handheld to the uplink with the access tone and low power, and the SDR to the downlink in FM.',
-    'acquire-downlink': 'Point the Yagi where the satellite rises and tune the SDR above 145.900 MHz while it approaches. Listen for the beacon before you transmit.',
-    'first-uplink':
-      'Correct the uplink for Doppler (a bit lower while it approaches), key briefly with a CQ, and listen for your own signal on the downlink while you key. If the downlink drops out as you transmit, the two paths are not isolated enough.',
-    'follow-doppler':
-      'The shift changes during the pass. Retune the uplink and key again later, so the satellite receiver always sees 435.900 MHz. A call made low on the horizon may be relayed without you hearing it come back; higher elevation is better, so key up when the satellite is well above the trees.',
-    'grid-exchange': 'Call CQ, wait for W0GRD to answer with its grid, then reply and give your call sign.',
-    'explain-fading': 'A regular rise and fall points to something turning, not to a power problem.',
-    'log-the-pass': 'A log entry names the date, the satellite, the other station, the grid and the frequencies.',
+    'read-pass-card': [
+      'Open the Pass card in the Reference cards, then the pass worksheet in the Logbook, under Worksheets.',
+      'The uplink is what you send and the downlink is what you hear. The access tone is on the uplink row.',
+      'Multiply 145.9 MHz by 0.000023 and convert to kilohertz. For the direction, think of a siren that comes toward you and then goes away.',
+    ],
+    'prepare-paths': [
+      'Click the duplexer and choose Look closely. It keeps your own transmitter out of the receiver.',
+      'Click the handheld and choose Operate. Set the uplink frequency and T TONE from the Pass card, and use a low power, 2.5 W or less.',
+      'Click the laptop to open SignalBench and set the downlink in FM: 145.900 MHz. Your handheld sends on one band while the SDR listens on the other.',
+    ],
+    'acquire-downlink': [
+      'Click the laptop and choose Run Satellite tracker. Azimuth and Elevation tell you where the satellite is now.',
+      'Click the Yagi, choose Adjust, and set the same azimuth and elevation. Move it again as the satellite moves.',
+      'In SignalBench, tune a little above 145.900 MHz while the satellite comes toward you. Listen for the beacon before you transmit.',
+    ],
+    'first-uplink': [
+      'The satellite has to receive 435.900 MHz. While it comes toward you, your signal arrives high, so send a little lower.',
+      'Turn on Show computed Doppler in the Satellite tracker to see the shift. Set the handheld, pick CQ on the mic card and press PTT.',
+      'Listen for your own voice in SignalBench while you transmit. If the downlink disappears when you press PTT, check the duplexer: the two paths are not isolated.',
+    ],
+    'follow-doppler': [
+      'The shift gets smaller toward the middle of the pass and then changes sides. A frequency that was right before is wrong now.',
+      'Wait at least a minute and a half after your first call. Then read the new shift in the Satellite tracker and set the handheld again.',
+      'Pick a time when the satellite is well above the trees, point the Yagi at it, and send a second short CQ. Low on the horizon the satellite may hear you, but you may not hear it.',
+    ],
+    'grid-exchange': [
+      'The Exchange card in the Reference cards has the order of the contact. Start with CQ on the mic card.',
+      'Wait for W0GRD. Your own signal coming back is not an answer: a contact needs another station.',
+      'When W0GRD gives a grid square, pick Reply with and send yours. End with Identify.',
+    ],
+    'explain-fading': [
+      'Open the fading worksheet in the Logbook, under Worksheets.',
+      'The signal rises and falls in a steady rhythm while the satellite is still high. Ask what repeats like that.',
+      'Your Yagi elements lie in one plane. Think back to the dipole and what happened when you turned it.',
+    ],
+    'log-the-pass': [
+      'Open the log worksheet in the Logbook, under Worksheets.',
+      'Check your facts against the Logbook at Station log, then Contacts.',
+      'Somebody who reads the entry next year has to know when it was, who it was, how it was done and how well you heard it. Look for the entry that has it all.',
+    ],
   },
 };

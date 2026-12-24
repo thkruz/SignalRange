@@ -11,7 +11,7 @@
  *   - quiz     status-check params (`question`, `options`, `explanation`)
  *   - decision decision params (`prompt`, `decisionOptions[].label/feedback`)
  *   - checklist objective `title` / `description`, condition `description`
- *              and `hint`
+ *              and `hint`, the `next` line, and a ham station's `hints` by objective
  *
  * Usage:
  *   node scripts/dialog-lint.mjs                      summary table per character
@@ -184,7 +184,14 @@ function extractFile(file) {
           const hidden = m.get('hidden')?.kind === ts.SyntaxKind.TrueKeyword;
           if (!hidden) push('checklist', 'CHECKLIST', objective, 'condition', textOf(m.get('description')));
           push('checklist', 'CHECKLIST', objective, 'hint', textOf(m.get('hint')));
+          push('checklist', 'CHECKLIST', objective, 'next', textOf(m.get('next')));
         }
+      }
+    }
+    if (ts.isPropertyAssignment(node) && keyFor(node.initializer) === 'hints' && ts.isObjectLiteralExpression(node.initializer)) {
+      for (const [objective, stages] of propMap(node.initializer)) {
+        const list = ts.isArrayLiteralExpression(stages) ? stages.elements : [stages];
+        for (const stage of list) push('checklist', 'CHECKLIST', objective, 'hint', textOf(stage));
       }
     }
     ts.forEachChild(node, visit);

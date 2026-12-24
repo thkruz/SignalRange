@@ -211,12 +211,45 @@ export const s08Station: HamStationConfig = {
     },
   ],
   hints: {
-    'record-pattern': 'Record the noise with the antenna and the receiver settings left alone. You will compare every later reading with this one.',
-    'battery-baseline': 'Power off the suspect supply and the laptop charger, then record again without changing any receiver setting.',
-    'isolate-source': 'Turn on one thing at a time and record after each: the charger alone, then the suspect supply alone.',
-    'locate-direction': 'Power the suspect supply back on, turn the antenna in steps of about 45 degrees and record the noise at each heading.',
-    'substitute-supply': 'Swap in the spare supply, leave every receiver setting alone and record again.',
-    'compare-audio': 'Key a Test tone intent twice. First at 15 W with the mic gain at 5, then at 5 W with the mic gain at 9. Read what Riley says each time.',
-    'check-audio': 'Call Riley at 15 W. If she hears hum and squeal, install the feed line with the choke, then answer at the same power. Lowering the mic gain will not cure it.',
+    'record-pattern': [
+      'Click the laptop to open SignalBench. The noise is already there on the band view.',
+      'Leave the antenna and every receiver setting alone and press Record reading.',
+      'You will compare each later reading with this one. Note the frequency, mode, bandwidth and gain, so that you can tell if one of them has changed.',
+    ],
+    'battery-baseline': [
+      'Find out what the band sounds like with the suspects off. The laptop runs from its battery for this.',
+      'Click the supply on the shelf and choose Switch off. Do the same with the laptop charger. Then press Record reading in SignalBench.',
+      'If the noise went away, it came from something you switched off. You do not know yet which one.',
+    ],
+    'isolate-source': [
+      'Change one thing at a time and record a reading after each change.',
+      'Switch on only the laptop charger and press Record reading. Switch it off again, switch on only the supply on the shelf, and record another one.',
+      'Compare both readings with the quiet one. Only the source brings the noise back.',
+    ],
+    'locate-direction': [
+      'The supply on the shelf has to be on, or there is nothing to find. The direction-finding Yagi does the work here.',
+      'Click the Yagi, choose Adjust, and turn it about 45 degrees at a time. Press Record reading in SignalBench at each heading.',
+      'You need at least four headings. Then fill in the worksheet: compare the strongest direction with the weaker second one.',
+    ],
+    'substitute-supply': [
+      'The last proof is a swap: the same setup with a supply that is known to be clean.',
+      'Click the supply on the shelf and choose Swap in: Spare supply (known clean). Switch it on.',
+      'Leave every receiver setting alone and press Record reading. A lower noise level with the new supply running settles the question.',
+    ],
+    'compare-audio': [
+      'Click the mobile radio and choose Operate. You will send two test tones and change the settings between them.',
+      'On the mic card pick Test tone. Send the first one at 15 W with MIC gain at 5, and the second one at 5 W with MIC gain at 9.',
+      'Read what Riley says after each one. One fault follows the power and the other follows the gain.',
+    ],
+    'check-audio': [
+      'Call Riley at 15 W with MIC gain at 5 and read her report on your audio.',
+      'If she hears hum and squeal, radio energy is getting back into the audio. Switch the radio off, click the antenna feed line, and swap in the one with the ferrite choke.',
+      'Switch the radio on and answer Riley at the same power. If you lower the power, you hide the fault and do not test the cure.',
+    ],
+    'name-the-symptom': [
+      'Open the symptoms worksheet in the Logbook, under Worksheets.',
+      'You have seen each of these symptoms today. Your readings and Riley’s reports are in the Logbook at Station log.',
+      'Ask of each symptom what made it come and go: another device, the transmit power, or the microphone gain.',
+    ],
   },
 };

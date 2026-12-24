@@ -119,9 +119,35 @@ export const s06Station: HamStationConfig = {
     },
   ],
   hints: {
-    'fault-baseline': 'Key the radio briefly into the antenna, read the SWR meter while keyed, then release.',
-    'test-radio-locally': 'Power the radio off, move the meter output to the dummy load, power on, and take a short reading.',
-    'test-feed-line': 'Reconnect the meter to the long coax. At its far end, use the barrel adapter to put the dummy load in place of the antenna.',
-    'inspect-route': 'Inspect the long coax. For the DC test, power off and disconnect both ends of that cable first.',
+    'fault-baseline': [
+      'Leave every cable where it is. You want a reading of the fault before you move anything.',
+      'Click the mobile radio, choose Operate, and hold PTT for a few seconds. Then click the SWR meter and choose Read.',
+      'Compare forward and reflected power. A lot of power coming back means trouble after the meter. It does not say yet which part is at fault.',
+    ],
+    'test-radio-locally': [
+      'The Split the path card in the Reference cards shows the idea: put the dummy load right after the meter, so that the long cable is out of the test.',
+      'Switch the radio off. Unplug the long feed line from the meter output, plug the dummy load in there, and switch the radio on again.',
+      'Hold PTT, then Read the SWR meter. If the reading is low now, the radio, the short lead and the meter are good.',
+    ],
+    'test-feed-line': [
+      'Now put the long cable back in the test, with the dummy load at its far end in place of the antenna.',
+      'Both ends have plugs that do not fit each other. The barrel adapter joins the feed line to the dummy load.',
+      'Read the SWR meter with PTT held. The dummy load was good a moment ago, so a bad reading now has only one new part behind it.',
+    ],
+    'inspect-route': [
+      'Click the long feed line and choose Look closely. Follow it along the run to the window.',
+      'Then prove it with the DC test. The Coax DC test card says how: switch the radio off and unplug both ends of that cable first.',
+      'Click the feed line and choose Continuity test. Center and shield must not be joined inside a good coax.',
+    ],
+    'replace-cable': [
+      'A crushed cable is replaced, not repaired. Keep the radio switched off while you work on it.',
+      'Click the long feed line and choose Swap in: Spare 15 m coax. Then open the cable worksheet in the Logbook, under Worksheets.',
+      'For the worksheet, think about rain. Water must not get into the connector, and it must not run along the cable into the room.',
+    ],
+    'repeat-tests': [
+      'Repeat the tests in the same order as before: the dummy load first, then the antenna. That way you can compare each reading with the old one.',
+      'Plug the dummy load in at the meter output, switch the radio on, hold PTT and Read the SWR meter. Then connect the new cable and the antenna and do it again.',
+      'With a good reading on the antenna, call Riley on 146.550 MHz: pick Call a station on the mic card, press PTT, and give your call sign.',
+    ],
   },
 };

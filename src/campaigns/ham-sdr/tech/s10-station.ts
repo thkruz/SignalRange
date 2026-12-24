@@ -166,12 +166,40 @@ export const s10Station: HamStationConfig = {
     },
   ],
   hints: {
-    'check-segment': 'Read the phone row of the privilege card, then work out where a 2.8 kHz wide signal has to stop.',
-    'set-mode-and-filter': 'Voice on ten meters uses the upper sideband, and the filter should match the width of a voice signal.',
-    'tune-with-rit': 'RIT moves the receive frequency only. Use it on the station that sounds off pitch, then key up and check where you are transmitting.',
-    'read-propagation': 'Compare the examples by what carries the signal beyond the horizon: nothing, the ionosphere, or the lower air.',
-    'make-hf-contact': 'Listen on 28.400 MHz first. Call CQ at low power, answer the report, and identify.',
-    'compare-modes': 'CW and digital signals sit below 28.300 MHz. Tune each one in and compare the bandwidth.',
-    'reject-band-edge': 'Try 28.498 MHz on USB and read why the radio refuses. Then pick a dial frequency that fits.',
+    'check-segment': [
+      'Open the Band and privilege card in the Reference cards, then the segment worksheet in the Logbook, under Worksheets.',
+      'Find the phone row on the card. It gives the lowest and the highest frequency for voice.',
+      'An upper sideband signal takes up 2.8 kHz above the dial. The top of the signal has to stay below the edge, so the dial has to stop earlier.',
+    ],
+    'set-mode-and-filter': [
+      'Click the transceiver and choose Operate. Voice on ten meters uses the upper sideband, which the radio calls USB.',
+      'Set the mode to USB and tune DIAL to the local net on 28.380 MHz.',
+      'Set WIDTH between 2.4 and 3 kHz. A narrower filter cuts the voice, and a wider one lets in more noise.',
+    ],
+    'tune-with-rit': [
+      'Tune DIAL to 28.420 MHz. The station there sounds off pitch because it is a few hundred hertz away from your dial.',
+      'Leave DIAL alone and turn CLAR. That is the RIT control, and it moves only your receiver.',
+      'When the voice sounds natural, press PTT briefly. The display shows that your transmitter is still on 28.420 MHz.',
+    ],
+    'read-propagation': [
+      'Open the propagation worksheet in the Logbook, under Worksheets.',
+      'Ask of each example what brings the signal to the other station: a clear path, a layer high above the ground, or a layer of air near it.',
+      'Start with the direct path and the place where it ends. Then sort the ones that go beyond the horizon by how high the layer is.',
+    ],
+    'make-hf-contact': [
+      'The Contact card in the Reference cards has the frequency and the order of the call. Listen on 28.400 MHz before you transmit.',
+      'Set a low power. On the mic card pick CQ and press PTT, then listen for an answer.',
+      'When Sam answers, pick Reply with and choose the signal report. End with Identify, so that your call sign closes the contact.',
+    ],
+    'compare-modes': [
+      'CW and digital signals sit below the voice segment. The CW signal is on 28.060 MHz and the FT8 signal on 28.074 MHz.',
+      'Tune DIAL to each one, listen, and look at how wide it is. Voice needs much more room.',
+      'Then open the band chart worksheet in the Logbook. The Band and privilege card shows which row covers each frequency.',
+    ],
+    'reject-band-edge': [
+      'Set USB on 28.498 MHz and press PTT for a moment. The radio refuses, so nothing goes out.',
+      'Read the reason on the mic card. The dial is inside the segment, but add the 2.8 kHz of your signal to it.',
+      'Use the highest dial frequency from your segment worksheet, or go lower, and press PTT again.',
+    ],
   },
 };

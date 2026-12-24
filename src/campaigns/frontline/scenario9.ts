@@ -181,7 +181,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = withPlaces(
   withNextLines({
     id: 'frontline-scenario9',
     url: 'frontline/scenarios/frontline-scenario9',
-    imageUrl: 'frontline/physical/card-forward-morning.webp',
+    imageUrl: 'frontline/cards/forward-morning.webp',
     number: 9,
     isDisabled: false,
     prerequisiteScenarioIds: ['frontline-scenario8'],

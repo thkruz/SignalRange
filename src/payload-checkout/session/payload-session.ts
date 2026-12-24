@@ -7,7 +7,7 @@
  * files in one store for the whole page, so only one session can be open at a time.
  */
 
-import { loadFiles, mkdirSync, readFileSync, saveFiles, writeFileSync } from '@klgs/host/fs';
+import { loadFiles, mkdirSync, readFileSync, rmSync, saveFiles, writeFileSync } from '@klgs/host/fs';
 import type { CommandRecord, View } from '@klgs/mission/api';
 import { buildEnduranceSchedule, type ScheduleEvent } from '@klgs/passes';
 import { acceptFlight, GROUND_TICK_MS, tickGround } from '@klgs/server/flightLink';
@@ -16,7 +16,7 @@ import testTargetUrl from '@klsat/assets/test-pattern.jpg';
 import { FlightCore, MemoryImageStore, MemoryStore, scidOf, trainingKeys } from '@klsat/core';
 import { bundledProfile, Craft, restoreSession, type Session, saveSession } from '@klsat/craft';
 import type { OpenPayloadSession, PayloadCommand, PayloadSession, PayloadSessionOptions, PayloadView, SavedPayloadSession } from '../payload-session-api';
-import { fromBase64, type PackedFiles, packFiles, toBase64, unpackFiles } from './pack-files';
+import { fromBase64, isLeftOut, type PackedFiles, packFiles, toBase64, unpackFiles } from './pack-files';
 
 const CRAFT = 'klsat-2';
 const TARGET = 'sim';
@@ -272,6 +272,11 @@ class PageSession implements PayloadSession {
 
   save(): SavedPayloadSession {
     this.ground_.close();
+    const files = saveFiles();
+    // Nothing reads these logs again, and a long mission would make each save slower
+    for (const { path } of files.files.filter((file) => isLeftOut(file.path))) {
+      rmSync(path);
+    }
     const state: SavedState = {
       random: this.draws_.state,
       craft: saveSession(this.core_, this.craft_),
@@ -280,7 +285,7 @@ class PageSession implements PayloadSession {
         jpeg: isSame(image.jpeg, this.scene_) ? null : toBase64(image.jpeg),
         capturedUtcMs: image.info.capturedUtcMs,
       })),
-      ground: packFiles(saveFiles(), this.scene_),
+      ground: packFiles(files, this.scene_),
     };
     return { version: 1, elapsedMs: this.elapsedMs_, state };
   }

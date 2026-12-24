@@ -215,3 +215,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.payload-tab .form-check-input[type="radio"]:not(:checked) {
+  background-color: transparent;
+  border: 1px solid var(--mc-text-secondary);
+}

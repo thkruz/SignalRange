@@ -9,6 +9,7 @@ import type { SavedFiles } from '@klgs/host/fs';
 
 /** Recorded telemetry and dish angles. A restored session starts these logs again. */
 const LEFT_OUT = /\/(?:packets|tracking)\.jsonl$/u;
+export const isLeftOut = (path: string): boolean => LEFT_OUT.test(path);
 const IS_TEXT = /\.(?:json|jsonl|bak)$/u;
 
 type Content = { text: string } | { base64: string } | 'scene';
@@ -35,7 +36,7 @@ export function packFiles(saved: SavedFiles, scene: Uint8Array): PackedFiles {
   const places = new Map<string, number>();
   const contents: Content[] = [];
   const files = saved.files
-    .filter(({ path }) => !LEFT_OUT.test(path))
+    .filter(({ path }) => !isLeftOut(path))
     .map(({ path, data, mtimeMs }): PackedFiles['files'][number] => {
       let place = places.get(data);
       if (place === undefined) {

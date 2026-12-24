@@ -56,6 +56,7 @@ export type RefusalReason =
   | 'reading-not-found'
   | 'reading-not-at-capture'
   | 'reading-does-not-explain'
+  | 'reading-pending'
   | 'cover-explains-frame'
   | 'dark-reference-missing'
   | 'no-completed-capture'
@@ -118,6 +119,9 @@ export function judgeEntry(evidence: CheckoutEvidence, entry: FrameEntry): Judge
   if (cited !== before && cited !== after) {
     return refuse('reading-not-at-capture');
   }
+  if (!after) {
+    return refuse('reading-pending');
+  }
   if (coverAt(evidence.coverReadings, picture.capturedAtMs) !== 'CLOSED') {
     return refuse('reading-does-not-explain');
   }
@@ -155,6 +159,9 @@ export function judgeApproval(evidence: CheckoutEvidence, record: CheckoutRecord
   if (picture.capturedAtMs <= reference.capturedAtMs) {
     return refuse('taken-before-reference');
   }
+  if (!readingsAround(evidence.coverReadings, picture.capturedAtMs).after) {
+    return refuse('reading-pending');
+  }
   if (coverAt(evidence.coverReadings, picture.capturedAtMs) !== 'OPEN') {
     return refuse('cover-not-open');
   }
@@ -168,7 +175,7 @@ export interface CheckoutProgress {
   darkReferenceFiled: boolean;
   /** Telemetry, not the command, says OPEN after the reference picture. */
   coverOpenConfirmed: boolean;
-  /** A capture after the reference picture completed with telemetry OPEN before it. */
+  /** A capture after the reference picture completed, and the last reading before it says OPEN. */
   secondCaptureCompleted: boolean;
   /** That picture is on the ground, verified and not black. */
   patternRetrieved: boolean;
@@ -178,7 +185,12 @@ export interface CheckoutProgress {
 export function checkoutProgress(evidence: CheckoutEvidence, record: CheckoutRecord): CheckoutProgress {
   const reference = record.darkReferenceId === null ? undefined : pictureOf(evidence, record.darkReferenceId);
   const opened = reference && evidence.coverReadings.find((r) => r.atMs > reference.capturedAtMs && r.cover === 'OPEN');
-  const second = opened ? evidence.captures.filter((c) => c.imageId !== reference.imageId && c.completedAtMs >= opened.atMs) : [];
+  const isTakenOpen = ({ imageId, completedAtMs }: CompletedCapture): boolean => {
+    const { before } = readingsAround(evidence.coverReadings, completedAtMs);
+
+    return imageId !== reference?.imageId && opened !== undefined && before?.cover === 'OPEN' && before.atMs >= opened.atMs;
+  };
+  const second = evidence.captures.filter(isTakenOpen);
 
   return {
     blackFrameVerified: evidence.pictures.some(isDark),

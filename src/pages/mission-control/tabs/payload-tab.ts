@@ -22,11 +22,12 @@ const REFUSAL_TEXT: Record<RefusalReason, string> = {
   'reading-not-found': 'Pick a cover reading from the telemetry log.',
   'reading-not-at-capture': 'That reading was not taken next to the capture. Compare its time with the capture time.',
   'reading-does-not-explain': 'The readings around the capture do not agree on CLOSED, so they do not explain a black picture.',
+  'reading-pending': 'Telemetry has no cover reading after that capture yet. Wait for the next one.',
   'cover-explains-frame': 'Telemetry gives another reason for the black picture. Read the cover state at the capture time.',
   'dark-reference-missing': 'File the dark reference first. The camera check compares two pictures.',
   'no-completed-capture': 'No completed capture on this console made that picture.',
   'taken-before-reference': 'That picture is older than the dark reference. It cannot show what changed after it.',
-  'cover-not-open': 'Telemetry does not show the cover OPEN on both sides of that capture. Wait for the next reading, or take the picture again.',
+  'cover-not-open': 'Telemetry does not show the cover OPEN on both sides of that capture. Take the picture again with the cover open.',
   'picture-is-dark': 'That picture is black. It shows that the cover closes, not that the camera sees.',
 };
 
@@ -194,7 +195,10 @@ export class PayloadTab extends BaseElement {
       this.say_('Pick a cover reading and a label first.', 'bad');
       return;
     }
-    this.tell_(manager.label({ imageId: this.chosenPicture_, label, citedReadingAtMs: this.citedAtMs_ }), 'Filed as a dark reference.');
+    const imageId = this.chosenPicture_;
+    const judgement = manager.label({ imageId, label, citedReadingAtMs: this.citedAtMs_ });
+    const reference = manager.desk.state.record.darkReferenceId;
+    this.tell_(judgement, reference === imageId ? 'Filed as a dark reference.' : `Right. Picture ${reference} is older and stays the dark reference.`);
   }
 
   private get chosenPicture_(): number {
@@ -240,7 +244,10 @@ export class PayloadTab extends BaseElement {
   private sync_(): void {
     const manager = PayloadCheckoutManager.getInstance();
     const { view } = manager;
-    if (!view) {
+    const hasPicture = manager.desk.state.pictures.length > 0;
+    this.el_<HTMLButtonElement>('pl-file').disabled = !hasPicture;
+    this.el_<HTMLButtonElement>('pl-approve').disabled = !hasPicture;
+    if (manager.hasFailed || !view) {
       this.write_('pl-command-note', manager.hasFailed ? 'The REED-1 ground system did not start. Reload the mission to try again.' : 'Starting the REED-1 ground system.');
       this.enableCommands_(false);
       return;
@@ -264,6 +271,8 @@ export class PayloadTab extends BaseElement {
     let note = '';
     if (isCatchingUp) {
       note = 'Following the clock.';
+    } else if (!view.isInContact && !view.nextPass) {
+      note = 'No more passes are planned for this shift. Restart the mission to try again.';
     } else if (!view.isInContact) {
       note = 'Commands need a live pass. REED-1 is below the horizon.';
     } else if (view.refuseReason) {
@@ -299,6 +308,9 @@ export class PayloadTab extends BaseElement {
       let state = 'Not downloaded';
       if (file) {
         state = file.status === 'ok' ? `Verified, ${file.chunksHave}/${file.chunksTotal} parts` : `${file.status}, ${file.chunksHave}/${file.chunksTotal} parts`;
+      }
+      if (manager.isUnreadable(id)) {
+        state = 'Arrived, but this browser cannot show it. Reload the mission.';
       }
       const action = isHere
         ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-view="${id}">Show</button>`

@@ -52,6 +52,8 @@ const NOTE_INTERVAL_MS = 1000;
 const NOTE_WAIT_INTERVAL_MS = 10_000;
 /** Computer time for one frame. After a time skip the session may need seconds to follow. */
 const MAX_FRAME_BUDGET_MS = 60;
+/** Tries to decode a picture before the console says that it cannot be shown. */
+const MAX_DECODES = 3;
 /** The session is behind the clock by more than this: commands wait. */
 const CATCHING_UP_MS = 2000;
 
@@ -65,6 +67,8 @@ export interface CheckoutTools {
 
 export class PayloadCheckoutManager {
   private static instance_: PayloadCheckoutManager | null = null;
+  /** The ground system's files belong to the page, so only one session may start at a time. */
+  private static opening_: Promise<void> = Promise.resolve();
 
   private readonly config_: PayloadCheckoutConfig;
   private desk_ = new CheckoutDesk();
@@ -72,6 +76,7 @@ export class PayloadCheckoutManager {
   private view_: PayloadView | null = null;
   private saved_: PayloadCheckoutState | undefined;
   private readonly measuring_ = new Set<number>();
+  private readonly failedDecodes_ = new Map<number, number>();
   private lastWorkEndedMs_ = 0;
   private isDestroyed_ = false;
   private hasFailed_ = false;
@@ -105,9 +110,20 @@ export class PayloadCheckoutManager {
   }
 
   /** Loads and starts the session, from the checkpoint when restoreState() gave one. Await it before the clock runs. */
-  async open(): Promise<void> {
+  open(): Promise<void> {
+    PayloadCheckoutManager.opening_ = PayloadCheckoutManager.opening_.then(() => this.start_());
+    return PayloadCheckoutManager.opening_;
+  }
+
+  private async start_(): Promise<void> {
+    if (this.isDestroyed_) {
+      return;
+    }
     try {
       const openSession = await this.tools_.load();
+      if (this.isDestroyed_) {
+        return;
+      }
       const { groundStations } = ScenarioManager.getInstance().settings;
       const site = groundStations.find((station) => station.id === this.config_.groundStationId);
       if (!site) {
@@ -140,6 +156,7 @@ export class PayloadCheckoutManager {
       EventBus.getInstance().on(Events.UPDATE, this.boundUpdateHandler_);
     } catch (error) {
       this.hasFailed_ = true;
+      this.view_ = null;
       Logger.error('Payload checkout: the spacecraft session did not start:', error);
     }
   }
@@ -224,7 +241,14 @@ export class PayloadCheckoutManager {
         const desk = this.desk_;
         this.tools_.brightest(jpeg).then(
           (brightest) => desk.addPicture({ imageId, capturedAtMs: capturedUtcMs, brightest }),
-          (error) => Logger.error(`Payload checkout: picture ${imageId} could not be decoded:`, error)
+          (error) => {
+            const failures = (this.failedDecodes_.get(imageId) ?? 0) + 1;
+            this.failedDecodes_.set(imageId, failures);
+            if (failures < MAX_DECODES) {
+              this.measuring_.delete(imageId);
+            }
+            Logger.error(`Payload checkout: picture ${imageId} could not be decoded:`, error);
+          }
         );
       }
     }
@@ -237,6 +261,15 @@ export class PayloadCheckoutManager {
   /** Null until the session runs. */
   get view(): PayloadView | null {
     return this.view_;
+  }
+
+  get isDestroyed(): boolean {
+    return this.isDestroyed_;
+  }
+
+  /** True when the browser could not show a picture that arrived whole, also after another try. */
+  isUnreadable(imageId: number): boolean {
+    return (this.failedDecodes_.get(imageId) ?? 0) >= MAX_DECODES;
   }
 
   get hasFailed(): boolean {

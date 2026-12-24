@@ -16,18 +16,22 @@ import {
   type Judgement,
   judgeApproval,
   judgeEntry,
+  type RefusalReason,
   type VerifiedPicture,
 } from './black-frame';
 import type { PayloadView } from './payload-session-api';
 
 /** Points lost for each label or approval that the evidence does not support. */
 export const WRONG_FILING_PENALTY = 5;
+/** The evidence is still on its way, so the player is not wrong yet. */
+const NOT_READY: ReadonlySet<RefusalReason> = new Set<RefusalReason>(['picture-not-verified', 'reading-pending']);
 /** The log takes a reading this often, and at once when the cover changes or a capture has finished. */
 const READING_INTERVAL_MS = 5000;
 
 export interface DeskState extends CheckoutEvidence {
   record: CheckoutRecord;
-  wrongFilings: number;
+  /** Each different wrong filing, once. */
+  wrongFilings: string[];
 }
 
 export class CheckoutDesk {
@@ -35,7 +39,7 @@ export class CheckoutDesk {
   private progress_: CheckoutProgress | null = null;
 
   constructor(saved?: DeskState) {
-    this.state_ = saved ?? { coverReadings: [], captures: [], pictures: [], record: { darkReferenceId: null, approvedId: null }, wrongFilings: 0 };
+    this.state_ = saved ?? { coverReadings: [], captures: [], pictures: [], record: { darkReferenceId: null, approvedId: null }, wrongFilings: [] };
   }
 
   get state(): DeskState {
@@ -78,21 +82,27 @@ export class CheckoutDesk {
     }
   }
 
-  /** Files a label for a black picture. Only a right one is kept. */
+  /** Files a label for a black picture. Only a right one is kept. The earliest black picture stays the reference. */
   label(entry: FrameEntry): Judgement {
-    return this.file_(judgeEntry(this.state_, entry), { darkReferenceId: entry.imageId });
+    const capturedAt = (imageId: number): number => this.state_.pictures.find((p) => p.imageId === imageId)?.capturedAtMs ?? Number.POSITIVE_INFINITY;
+    const filed = this.state_.record.darkReferenceId;
+    const darkReferenceId = filed !== null && capturedAt(filed) <= capturedAt(entry.imageId) ? filed : entry.imageId;
+    return this.file_(judgeEntry(this.state_, entry), { darkReferenceId }, `label ${entry.imageId} ${entry.label} ${entry.citedReadingAtMs}`);
   }
 
   /** Files the picture that proves the camera works. Only a right one is kept. */
   approve(imageId: number): Judgement {
-    return this.file_(judgeApproval(this.state_, this.state_.record, imageId), { approvedId: imageId });
+    return this.file_(judgeApproval(this.state_, this.state_.record, imageId), { approvedId: imageId }, `approve ${imageId}`);
   }
 
-  private file_(judgement: Judgement, entry: Partial<CheckoutRecord>): Judgement {
-    if (judgement.ok) {
-      this.change_({ record: { ...this.state_.record, ...entry } });
+  private file_(judgement: Judgement, entry: Partial<CheckoutRecord>, what: string): Judgement {
+    if ('reason' in judgement) {
+      const wrong = `${what}: ${judgement.reason}`;
+      if (!NOT_READY.has(judgement.reason) && !this.state_.wrongFilings.includes(wrong)) {
+        this.change_({ wrongFilings: [...this.state_.wrongFilings, wrong] });
+      }
     } else {
-      this.change_({ wrongFilings: this.state_.wrongFilings + 1 });
+      this.change_({ record: { ...this.state_.record, ...entry } });
     }
     return judgement;
   }
@@ -110,7 +120,7 @@ export function setCheckoutDesk(desk: CheckoutDesk | null): void {
 }
 
 /** Points to take off the mission score. */
-export const checkoutPenalty = (): number => (current_?.state.wrongFilings ?? 0) * WRONG_FILING_PENALTY;
+export const checkoutPenalty = (): number => (current_?.state.wrongFilings.length ?? 0) * WRONG_FILING_PENALTY;
 
 /** For a `custom` objective condition. */
 export const checkoutStep = (step: keyof CheckoutProgress) => (): boolean => current_?.progress[step] ?? false;

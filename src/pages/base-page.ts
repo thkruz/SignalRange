@@ -150,9 +150,10 @@ export abstract class BasePage extends BaseElement {
 
       // The spacecraft session starts here: it needs the restored clock and state
       if (PayloadCheckoutManager.isInitialized()) {
-        await PayloadCheckoutManager.getInstance().open();
-        // The player left while it loaded
-        if (!PayloadCheckoutManager.isInitialized()) return;
+        const checkout = PayloadCheckoutManager.getInstance();
+        await checkout.open();
+        // The player left while it loaded, and may have opened the mission again
+        if (checkout.isDestroyed) return;
       }
 
       // Check if all objectives are already complete (e.g., from restored checkpoint)

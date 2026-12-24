@@ -1,5 +1,4 @@
 import { Character, Emotion } from '@app/modal/character-enum';
-import type { Objective } from '@app/objectives/objective-types';
 import { checkoutStep } from '@app/payload-checkout/checkout-desk';
 import type { ScenarioData } from '@app/ScenarioData';
 import { vermontGroundStation } from '../nats/ground-stations';
@@ -23,20 +22,6 @@ import { REED1_MASK_DEG, reed1Satellite } from './satellites';
  * efficiency): match CLOSED and OPEN readings to the two verified pictures and
  * approve only the working camera's picture.
  */
-
-type Step = Parameters<typeof checkoutStep>[0];
-
-const step = (id: string, title: string, description: string, after: string, evidence: Step, condition: string, points: number): Objective => ({
-  id,
-  nice: ['T0431'],
-  title,
-  description,
-  groundStation: 'VT-01',
-  prerequisiteObjectiveIds: [after],
-  conditions: [{ type: 'custom', description: condition, params: { evaluator: checkoutStep(evidence) }, mustMaintain: false }],
-  conditionLogic: 'AND',
-  points,
-});
 
 const clip = (text: string, emotion: Emotion) => ({ text, character: Character.CATHERINE_VEGA, emotion, audioUrl: '' });
 
@@ -75,51 +60,61 @@ export const riverWatchScenario1Data: ScenarioData = {
       conditionLogic: 'AND',
       points: 5,
     },
-    step(
-      'explain-black-picture',
-      'Explain the Black Picture',
-      'Compare the capture time with the cover telemetry. In the shift log, cite the reading that explains the picture and file the label it supports.',
-      'take-the-console',
-      'darkReferenceFiled',
-      'Black picture filed with the right label',
-      30
-    ),
-    step(
-      'open-the-cover',
-      'Open the Camera Cover',
-      'Commands need a live pass. Skip ahead to the next one, open the cover, and wait until telemetry reads OPEN.',
-      'explain-black-picture',
-      'coverOpenConfirmed',
-      'Telemetry reads OPEN',
-      15
-    ),
-    step(
-      'take-second-picture',
-      'Take a Second Picture',
-      'Capture one picture with the cover open. The command is finished when its state is completed and its answer names an image.',
-      'open-the-cover',
-      'secondCaptureCompleted',
-      'Capture completed with the cover open',
-      15
-    ),
-    step(
-      'bring-picture-down',
-      'Bring the Picture Down',
-      'List the images on the spacecraft, then download the new one before the pass ends.',
-      'take-second-picture',
-      'patternRetrieved',
-      'New picture verified on the ground',
-      15
-    ),
-    step(
-      'approve-the-camera',
-      'Approve the Camera',
-      'Compare the two pictures. Approve the camera with the one that proves it can see.',
-      'bring-picture-down',
-      'approved',
-      'Camera approved with the right picture',
-      20
-    ),
+    {
+      id: 'explain-black-picture',
+      nice: ['T0431'],
+      title: 'Explain the Black Picture',
+      description: 'Compare the capture time with the cover telemetry. In the shift log, cite the reading that explains the picture and file the label it supports.',
+      groundStation: 'VT-01',
+      prerequisiteObjectiveIds: ['take-the-console'],
+      conditions: [{ type: 'custom', description: 'Black picture filed with the right label', params: { evaluator: checkoutStep('darkReferenceFiled') }, mustMaintain: false }],
+      conditionLogic: 'AND',
+      points: 30,
+    },
+    {
+      id: 'open-the-cover',
+      nice: ['T0431'],
+      title: 'Open the Camera Cover',
+      description: 'Commands need a live pass. Skip ahead to the next one, open the cover, and wait until telemetry reads OPEN.',
+      groundStation: 'VT-01',
+      prerequisiteObjectiveIds: ['explain-black-picture'],
+      conditions: [{ type: 'custom', description: 'Telemetry reads OPEN', params: { evaluator: checkoutStep('coverOpenConfirmed') }, mustMaintain: false }],
+      conditionLogic: 'AND',
+      points: 15,
+    },
+    {
+      id: 'take-second-picture',
+      nice: ['T0431'],
+      title: 'Take a Second Picture',
+      description: 'Capture one picture with the cover open. The command is finished when its state is completed and its answer names an image.',
+      groundStation: 'VT-01',
+      prerequisiteObjectiveIds: ['open-the-cover'],
+      conditions: [{ type: 'custom', description: 'Capture completed with the cover open', params: { evaluator: checkoutStep('secondCaptureCompleted') }, mustMaintain: false }],
+      conditionLogic: 'AND',
+      points: 15,
+    },
+    {
+      id: 'bring-picture-down',
+      nice: ['T0431'],
+      title: 'Bring the Picture Down',
+      description: 'List the images on the spacecraft, then download the new one before the pass ends.',
+      groundStation: 'VT-01',
+      prerequisiteObjectiveIds: ['take-second-picture'],
+      conditions: [{ type: 'custom', description: 'New picture verified on the ground', params: { evaluator: checkoutStep('patternRetrieved') }, mustMaintain: false }],
+      conditionLogic: 'AND',
+      points: 15,
+    },
+    {
+      id: 'approve-the-camera',
+      nice: ['T0431'],
+      title: 'Approve the Camera',
+      description: 'Compare the two pictures. Approve the camera with the one that proves it can see.',
+      groundStation: 'VT-01',
+      prerequisiteObjectiveIds: ['bring-picture-down'],
+      conditions: [{ type: 'custom', description: 'Camera approved with the right picture', params: { evaluator: checkoutStep('approved') }, mustMaintain: false }],
+      conditionLogic: 'AND',
+      points: 20,
+    },
   ],
   dialogClips: {
     intro: clip(

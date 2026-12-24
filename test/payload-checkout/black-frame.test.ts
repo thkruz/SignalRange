@@ -91,6 +91,12 @@ describe('judgeApproval', () => {
     expect(reason(judgeApproval(evidence({ pictures: [black, { ...pattern, capturedAtMs: 15_000 }] }), REFERENCE_FILED, 2))).toBe('taken-before-reference');
     expect(reason(judgeApproval(evidence({ pictures: [black, { ...pattern, capturedAtMs: 45_000 }] }), REFERENCE_FILED, 2))).toBe('cover-not-open');
   });
+
+  it('waits for the reading after the capture', () => {
+    const coverReadings = evidence().coverReadings.slice(0, 6);
+
+    expect(reason(judgeApproval(evidence({ coverReadings }), REFERENCE_FILED, 2))).toBe('reading-pending');
+  });
 });
 
 describe('checkoutProgress', () => {
@@ -120,6 +126,12 @@ describe('checkoutProgress', () => {
     step({ secondCaptureCompleted: true }, { pictures: [black] }, REFERENCE_FILED);
     step({ patternRetrieved: true }, {}, REFERENCE_FILED);
     step({ approved: true }, {}, { darkReferenceId: 1, approvedId: 2 });
+  });
+
+  it('a capture after the cover was closed again does not count', () => {
+    const coverReadings = [...evidence().coverReadings.slice(0, 6), { atMs: 64_000, cover: 'CLOSED' as const }];
+
+    expect(checkoutProgress(evidence({ coverReadings, pictures: [black] }), REFERENCE_FILED)).toMatchObject({ coverOpenConfirmed: true, secondCaptureCompleted: false });
   });
 
   it('a second capture with the cover still closed does not count', () => {

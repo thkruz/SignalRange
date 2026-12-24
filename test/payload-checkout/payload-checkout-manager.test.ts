@@ -126,4 +126,52 @@ describe('payload checkout manager', { timeout: 120_000 }, () => {
     expect(manager.hasFailed).toBe(true);
     expect(manager.view).toBeNull();
   });
+
+  it('shows no console when the shift before could not finish', async () => {
+    const load = async () => {
+      const openSession = await loadPayloadSession();
+      return async (options: Parameters<typeof openSession>[0]) => {
+        const session = await openSession(options);
+        session.runUntil = () => false;
+        return session;
+      };
+    };
+    const manager = PayloadCheckoutManager.getInstance({ ...tools, load });
+    await manager.open();
+    expect(manager.hasFailed).toBe(true);
+    expect(manager.view).toBeNull();
+  });
+
+  it('keeps the new session when the player leaves and comes back while it loads', async () => {
+    let release = (): void => undefined;
+    const isReleased = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = vi.fn(async () => {
+      await isReleased;
+      return loadPayloadSession();
+    });
+    const old = PayloadCheckoutManager.getInstance({ ...tools, load });
+    const oldOpening = old.open();
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    PayloadCheckoutManager.destroy();
+    const opening = open();
+    release();
+    const manager = await opening;
+    await oldOpening;
+    expect(old.isDestroyed).toBe(true);
+    expect(old.view).toBeNull();
+    expect(manager.isDestroyed).toBe(false);
+    expect(manager.picture(1)).not.toBeNull();
+  });
+
+  it('tries again when a picture cannot be decoded', async () => {
+    let calls = 0;
+    const brightest = () => (++calls === 1 ? Promise.reject(new Error('busy')) : Promise.resolve(1));
+    const manager = PayloadCheckoutManager.getInstance({ ...tools, brightest });
+    await manager.open();
+    await pass(manager, 2);
+    await vi.waitFor(() => expect(manager.desk.state.pictures).toHaveLength(1));
+    expect(manager.isUnreadable(1)).toBe(false);
+  });
 });

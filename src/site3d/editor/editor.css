@@ -253,6 +253,11 @@
   border-left: 3px solid #d9a21b;
 }
 
+.level-editor-faults button:first-child {
+  width: 100%;
+  text-align: left;
+}
+
 .level-editor-faults small {
   display: block;
 }

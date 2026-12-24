@@ -510,7 +510,7 @@ export class LevelEditor {
       button('New station from this one', () => this.newStation_()),
       ...this.playButtons_()
     );
-    this.side_.replaceChildren(this.selection_(), this.adding_(), this.rooms_.spots(), this.rooms_.rooms(), this.stale_(), this.problems_(), this.faults_.panel(), this.fill_());
+    this.side_.replaceChildren(this.selection_(), this.adding_(), this.rooms_.spots(), this.rooms_.rooms(), this.faults_.panel(), this.stale_(), this.problems_(), this.fill_());
   }
 
   /** Asks for the id and the name, and opens the copy at once */

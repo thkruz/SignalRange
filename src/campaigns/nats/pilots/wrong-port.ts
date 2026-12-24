@@ -109,7 +109,7 @@ export const wrongPortPilotData: ScenarioData = {
       nice: ['T0237', 'S0671'],
       title: 'Find the GPS Antenna Cable',
       description:
-        'Go behind Rack 1. GPSDO A is near the top. Find the cable from the GPS antenna and see which connector it goes to. You can also pick a cable by its name in the room.',
+        'Go behind Rack 1. GPSDO A is near the top. Find the cable from the GPS antenna and see which connector it goes to. You can also pick the cable from the Read a cable list. The list calls GPSDO A the GPS frequency reference A.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['read-gpsdo-front'],
       conditions: [

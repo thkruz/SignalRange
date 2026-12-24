@@ -55,7 +55,7 @@ export interface HandoverReadiness {
  */
 function getTransmitNotReadyReasons(gs: GroundStation): string[] {
   const frontEnd = gs.rfFrontEnds[0];
-  if (!frontEnd?.hpaWarmup) return [];
+  if (!frontEnd?.hpaWarmupS) return [];
 
   const reasons: string[] = [];
   const { buc } = frontEnd.state;
@@ -332,7 +332,7 @@ export class TrafficControlManager {
     const linkMargin = (cnRatio ?? -Infinity) - TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB;
 
     const hasMargin = (cnRatio ?? 0) >= TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB;
-    const hasWarmup = Boolean(gs.rfFrontEnds[0]?.hpaWarmup);
+    const hasWarmup = Boolean(gs.rfFrontEnds[0]?.hpaWarmupS);
     const reasons = getTransmitNotReadyReasons(gs);
     if (!hasCarrierLock) reasons.push('no receive carrier lock');
     else if (!hasMargin) reasons.push(`receive C/N is under ${TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB} dB`);
@@ -429,7 +429,7 @@ export class TrafficControlManager {
     const rfFrontEnd = gs.rfFrontEnds[0];
     if (!rfFrontEnd) return;
 
-    rfFrontEnd.hpaModule.setEnableRequested?.(false);
+    rfFrontEnd.hpaModule.withdrawEnableRequest?.();
     // Turn off HPA first
     if (rfFrontEnd.hpaModule.state.isHpaEnabled) {
       rfFrontEnd.hpaModule.handleHpaToggle();

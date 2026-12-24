@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GroundStationConfig } from '../../../../src/assets/ground-station/ground-station-state';
 import { vermontGroundStation } from '../../../../src/campaigns/nats/ground-stations';
-import type { ProtectedHpa } from '../../../../src/equipment/rf-front-end/hpa-module/hpa-protection';
 import type { RFFrontEndCore, RFFrontEndState } from '../../../../src/equipment/rf-front-end/rf-front-end-core';
 import { classifyRfAlarmSeverity } from '../../../../src/equipment/rf-front-end/rf-front-end-core';
 import { createRFFrontEnd } from '../../../../src/equipment/rf-front-end/rf-front-end-factory';
@@ -19,7 +18,6 @@ const second = { ...modem, modem_number: 2, ifSignal: { ...modem.ifSignal, signa
 let frontEnd: RFFrontEndCore;
 let logged: string[];
 const hpa = () => frontEnd.hpaModule;
-const protectedHpa = () => frontEnd.protectedHpa as ProtectedHpa;
 
 function build(hpaState: object = {}, buc: object = {}, station: object = {}, modems = [modem]): void {
   document.body.innerHTML = '<div id="fe"></div>';
@@ -112,8 +110,9 @@ describe('station output limit', () => {
     build({ backOff: 0, isAlcEnabled: false }, {}, { hpaOutputLimitDbm: undefined, hpaTripDbm: undefined });
     run(5);
 
-    expect(frontEnd.protectedHpa).toBeNull();
-    expect(frontEnd.state).not.toHaveProperty('hpaProtection');
+    expect(hpa().isProtected).toBe(false);
+    expect(frontEnd.saveState.deviceMemory?.hpa).not.toHaveProperty('trip');
+    expect(frontEnd.saveState.deviceMemory?.hpa).not.toHaveProperty('limiter');
     expect(hpa().state.outputPower).toBeGreaterThan(62);
     expect(hpa().state.isHpaEnabled).toBe(true);
   });
@@ -182,7 +181,7 @@ describe('high power trip', () => {
 
   it('acts when the limiter fails', () => {
     build({ backOff: 0 });
-    protectedHpa().protection.isLimiterFailed = true;
+    frontEnd.device.hpa.setLimiterFailed(true);
     run(1);
 
     expectTripped();
@@ -194,8 +193,10 @@ describe('high power trip', () => {
     build({ isAlcEnabled: false });
     const update = frontEnd.device.hpa.update.bind(frontEnd.device.hpa);
     frontEnd.device.hpa.update = (input) => {
-      update(input);
+      const events = update(input);
       hpa().state.outputPower = 10 as never;
+
+      return events;
     };
     run(1);
 
@@ -297,7 +298,9 @@ describe('high power trip', () => {
     expect(hpa().isTripped).toBe(false);
     expect(hpa().state.outputPower).toBeCloseTo(50, 1);
 
-    const { hpaProtection: _none, ...old } = before;
+    const old = structuredClone(before);
+    delete old.deviceMemory.hpa.trip;
+    delete old.deviceMemory.hpa.limiter;
     build({ isAlcEnabled: false });
     run(1);
     frontEnd.sync(old);

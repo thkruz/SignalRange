@@ -72,9 +72,6 @@ function createMockRfFrontEnd(signals: RfSignal[] = [carrier(16)]): RFFrontEndCo
     gpsdoModule: { get10MhzOutput: () => ({ isPresent: true, isWarmedUp: true }) },
     bucModule,
     cableLossDb: () => 0,
-    hpaWarmup: null,
-    hpaWarmupRemainingMs: 0,
-    followHpaPower: () => undefined,
     state: { teamId: 1, serverId: 1, buc: bucModule.state },
   } as unknown as RFFrontEndCore;
 }

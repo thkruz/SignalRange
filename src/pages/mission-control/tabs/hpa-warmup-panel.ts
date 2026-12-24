@@ -1,6 +1,7 @@
 import type { HPAModuleCore } from '@app/equipment/rf-front-end/hpa-module/hpa-module-core';
-import { formatWarmupTime, type HpaOperatingState } from '@app/equipment/rf-front-end/hpa-module/hpa-warmup';
+import { formatWarmupTime } from '@app/equipment/rf-front-end/hpa-module/hpa-texts';
 import { TimeSkipController } from '@app/simulation/time-skip-controller';
+import type { HpaOperatingState } from '@klgs/equipment';
 
 const STATE_BADGES: Record<HpaOperatingState, { text: string; style: string }> = {
   off: { text: 'Off', style: 'off' },

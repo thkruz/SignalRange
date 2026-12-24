@@ -1,0 +1,177 @@
+work_role,task,claimed,text,missions
+Data Analysis,T0068,no,"Develop data standards, policies, and procedures",
+Data Analysis,T0349,yes,Collect metrics and trending data,C1 M22; C2 M13
+Data Analysis,T0383,no,Program custom algorithms,
+Data Analysis,T0460,no,Develop and implement data mining and data warehousing programs,
+Data Analysis,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
+Data Analysis,T1063,no,Determine data requirements,
+Data Analysis,T1064,no,Determine data specifications,
+Data Analysis,T1065,no,Determine data capacity requirements,
+Data Analysis,T1066,no,Plan for anticipated changes in data capacity requirements,
+Data Analysis,T1297,no,Recommend new database technologies and architectures,
+Data Analysis,T1400,no,Design and develop secure applications,
+Data Analysis,T1440,yes,Assess the validity of source data,C2 M7; C2 M11
+Data Analysis,T1445,no,Conduct hypothesis testing,
+Data Analysis,T1458,no,Develop data gathering processes,
+Data Analysis,T1491,no,Design data management systems,
+Defensive Cybersecurity,T0020,no,Develop content for cyber defense tools,
+Defensive Cybersecurity,T0164,no,Perform cyber defense trend analysis and reporting,
+Defensive Cybersecurity,T0292,no,Recommend computing environment vulnerability corrections,
+Defensive Cybersecurity,T0299,no,Identify network mapping and operating system (OS) fingerprinting activities,
+Defensive Cybersecurity,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
+Defensive Cybersecurity,T1021,no,Review cyber defense service provider reporting structure,
+Defensive Cybersecurity,T1084,yes,Identify anomalous network activity,C2 M17; C2 M21; C2 M26; C2 M28
+Defensive Cybersecurity,T1085,no,Identify potential threats to network resources,
+Defensive Cybersecurity,T1112,no,Validate network alerts,
+Defensive Cybersecurity,T1119,yes,Recommend vulnerability remediation strategies,C2 M22
+Defensive Cybersecurity,T1176,no,Determine if cybersecurity-enabled products reduce identified risk to acceptable levels,
+Defensive Cybersecurity,T1177,no,Determine if security control technologies reduce identified risk to acceptable levels,
+Defensive Cybersecurity,T1241,yes,Document cybersecurity incidents,C2 M17; C2 M18; C2 M19; C2 M20; C2 M21; C2 M22; C2 M23; C2 M24; C2 M26; C2 M27; C2 M28
+Defensive Cybersecurity,T1242,yes,Escalate incidents that may cause ongoing and immediate impact to the environment,C2 M28
+Defensive Cybersecurity,T1254,yes,Determine the effectiveness of an observed attack,C2 M21
+Defensive Cybersecurity,T1266,yes,Recommend risk mitigation strategies,C2 M18
+Defensive Cybersecurity,T1278,no,Recommend system modifications,
+Defensive Cybersecurity,T1290,yes,Communicate daily network event and activity reports,C6 M8; C6 M16
+Defensive Cybersecurity,T1299,yes,Determine causes of network alerts,C2 M17
+Defensive Cybersecurity,T1347,yes,Detect cybersecurity attacks and intrusions,C2 M17
+Defensive Cybersecurity,T1348,yes,Distinguish between benign and potentially malicious cybersecurity attacks and intrusions,C2 M6; C2 M12
+Defensive Cybersecurity,T1349,yes,Communicate cybersecurity attacks and intrusions alerts,C2 M20
+Defensive Cybersecurity,T1350,yes,Perform continuous monitoring of system activity,C2 M6
+Defensive Cybersecurity,T1351,yes,Determine impact of malicious activity on systems and information,C2 M17
+Defensive Cybersecurity,T1384,no,Establish intrusion set procedures,
+Defensive Cybersecurity,T1386,no,Analyze network traffic anomalies,
+Defensive Cybersecurity,T1387,no,Validate intrusion detection system alerts,
+Defensive Cybersecurity,T1388,no,Isolate malware,
+Defensive Cybersecurity,T1389,no,Remove malware,
+Defensive Cybersecurity,T1390,no,Identify network device applications and operating systems,
+Defensive Cybersecurity,T1391,no,Reconstruct malicious attacks,
+Defensive Cybersecurity,T1406,no,Construct cyber defense network tool signatures,
+Defensive Cybersecurity,T1428,yes,"Notify designated managers, cyber incident responders, and cybersecurity service provider team members of suspected cybersecurity incidents",C2 M20
+Defensive Cybersecurity,T1539,no,Analyze organizational cybersecurity posture trends,
+Defensive Cybersecurity,T1540,no,Develop organizational cybersecurity posture trend reports,
+Defensive Cybersecurity,T1541,no,Develop system security posture trend reports,
+Defensive Cybersecurity,T1548,yes,Determine adequacy of access controls,C2 M6; C2 M28
+Defensive Cybersecurity,T1582,no,Maintain currency of cyber defense threat conditions,
+Defensive Cybersecurity,T1583,no,Determine effectiveness of system implementation and testing processes,
+Defensive Cybersecurity,T1603,yes,Recommend threat and vulnerability risk mitigation strategies,C2 M22
+Defensive Cybersecurity,T1615,no,Advise stakeholders on vulnerability compliance,
+Defensive Cybersecurity,T1616,no,Resolve computer security incidents,
+Defensive Cybersecurity,T1618,yes,"Advise stakeholders on disaster recovery, contingency, and continuity of operations plans",C2 M22
+Incident Response,T0164,no,Perform cyber defense trend analysis and reporting,
+Incident Response,T0262,no,"Employ approved defense-in-depth principles and practices (e.g., defense-in-multiple places, layered defenses, security robustness)",
+Incident Response,T0510,no,Coordinate incident response functions,
+Incident Response,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
+Incident Response,T1084,yes,Identify anomalous network activity,C2 M17; C2 M21; C2 M26; C2 M28
+Incident Response,T1085,no,Identify potential threats to network resources,
+Incident Response,T1109,no,Resolve cyber defense incidents,
+Incident Response,T1110,no,Coordinate technical support to enterprise-wide cybersecurity defense technicians,
+Incident Response,T1118,yes,Identify vulnerabilities,C2 M6
+Incident Response,T1119,yes,Recommend vulnerability remediation strategies,C2 M22
+Incident Response,T1250,yes,Perform cyber defense incident triage,C2 M17; C2 M19; C2 M20; C2 M21; C2 M23; C2 M24; C2 M26
+Incident Response,T1251,yes,Recommend incident remediation strategies,C2 M17
+Incident Response,T1252,yes,"Determine the scope, urgency, and impact of cyber defense incidents",C2 M23; C2 M28
+Incident Response,T1256,no,Perform forensically sound image collection,
+Incident Response,T1257,no,Recommend mitigation and remediation strategies for enterprise systems,
+Incident Response,T1260,yes,Perform real-time cyber defense incident handling,C2 M18; C2 M19; C2 M20; C2 M23; C2 M24; C2 M27; C2 M28
+Incident Response,T1299,yes,Determine causes of network alerts,C2 M17
+Incident Response,T1315,no,Track cyber defense incidents from initial detection through final resolution,
+Incident Response,T1316,no,Document cyber defense incidents from initial detection through final resolution,
+Incident Response,T1332,yes,Produce incident findings reports,C2 M22
+Incident Response,T1333,yes,Communicate incident findings to appropriate constituencies,C2 M22
+Incident Response,T1370,no,Collect intrusion artifacts,
+Incident Response,T1371,yes,Mitigate potential cyber defense incidents,C2 M17; C2 M28
+Incident Response,T1372,no,Advise law enforcement personnel as technical expert,
+Incident Response,T1407,yes,Correlate threat assessment data,C2 M22
+Incident Response,T1485,no,Prepare after action reviews (AARs),
+Incident Response,T1489,yes,Correlate incident data,C2 M22
+Incident Response,T1582,no,Maintain currency of cyber defense threat conditions,
+Incident Response,T1617,no,Prepare cyber defense reports,
+Network Operations,T0081,yes,Diagnose network connectivity problems,C1 M5; C1 M8; C1 M18; C1 M21; C6 M2; C6 M3; C6 M4; C6 M5; C6 M8; C6 M12; C6 M13; C6 M15; C6 M16
+Network Operations,T0126,no,"Install or replace network hubs, routers, and switches",
+Network Operations,T0129,yes,Integrate new systems into existing network architecture,C6 M11
+Network Operations,T0153,yes,Monitor network capacity and performance,C1 M1; C1 M2; C1 M3; C1 M4; C1 M5; C1 M6; C1 M7; C1 M8; C1 M9; C1 M10; C1 M11; C1 M12; C1 M13; C1 M14; C1 M15; C1 M16; C1 M17; C1 M18; C1 M19; C1 M20; C1 M21; C1 M22; C1 M23; C1 M24; C2 M1; C2 M2; C2 M4; C2 M5; C2 M6; C2 M7; C2 M8; C2 M9; C2 M10; C2 M12; C2 M13; C2 M14; C2 M15; C2 M16; C2 M17; C2 M18; C2 M19; C2 M20; C2 M22; C2 M24; C6 M1; C6 M2; C6 M3; C6 M4; C6 M5; C6 M6; C6 M8; C6 M9; C6 M10; C6 M11; C6 M12; C6 M13; C6 M14; C6 M15; C6 M16
+Network Operations,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
+Network Operations,T1050,no,Improve network security practices,
+Network Operations,T1100,no,"Configure network hubs, routers, and switches",
+Network Operations,T1101,no,"Optimize network hubs, routers, and switches",
+Network Operations,T1143,no,Develop network backup and recovery procedures,
+Network Operations,T1144,yes,Implement network backup and recovery procedures,C1 M3; C1 M11; C1 M12
+Network Operations,T1208,no,Implement new system design procedures,
+Network Operations,T1209,no,Implement new system test procedures,
+Network Operations,T1210,no,Implement new system quality standards,
+Network Operations,T1214,no,Install network infrastructure device operating system software,
+Network Operations,T1215,no,Maintain network infrastructure device operating system software,
+Network Operations,T1248,no,Patch network vulnerabilities,
+Network Operations,T1313,yes,"Test network infrastructure, including software and hardware devices",C1 M7; C1 M8
+Network Operations,T1314,yes,"Maintain network infrastructure, including software and hardware devices",C1 M13; C1 M16; C1 M24
+System Administration,T0431,yes,"Check system hardware availability, functionality, integrity, and efficiency",C1 M1; C1 M2; C1 M3; C1 M4; C1 M7; C1 M8; C1 M9; C1 M10; C1 M11; C1 M12; C1 M13; C1 M14; C1 M15; C1 M16; C1 M17; C1 M24; C2 M1; C2 M2; C2 M3; C2 M4; C2 M5; C2 M6; C2 M7; C2 M8; C2 M9; C2 M10; C2 M11; C2 M12; C2 M13; C2 M14; C2 M15; C2 M16; C2 M17; C2 M18; C2 M19; C2 M20; C2 M21; C2 M22; C2 M23; C2 M24; C2 M26; C3 M1; C3 M5; C3 M7; C3 M8; C3 M9; C3 M11; C3 M14; C3 M15; C3 M17; C6 M1; C6 M2; C6 M3; C6 M4; C6 M7; C6 M9; C6 M10; C6 M11; C6 M14; C6 M15; C6 M16
+System Administration,T0531,yes,Troubleshoot hardware/software interface and interoperability problems,C3 M14; C6 M3; C6 M8; C6 M16
+System Administration,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
+System Administration,T1092,yes,Conduct functional and connectivity testing,C2 M12; C2 M15; C2 M19; C2 M21; C2 M23; C2 M24; C3 M10; C3 M11; C3 M12; C3 M13; C3 M14; C3 M15; C3 M17
+System Administration,T1130,no,Develop group policies and access control lists,
+System Administration,T1140,no,Develop systems administration standard operating procedures,
+System Administration,T1141,no,Document systems administration standard operating procedures,
+System Administration,T1228,yes,Maintain baseline system security,C2 M26
+System Administration,T1275,yes,Determine the effectiveness of data redundancy and system recovery procedures,C2 M16
+System Administration,T1276,no,Develop data redundancy and system recovery procedures,
+System Administration,T1277,no,Execute data redundancy and system recovery procedures,
+System Administration,T1334,no,Produce cybersecurity instructional materials,
+System Administration,T1500,no,Install systems and servers,
+System Administration,T1501,no,Update systems and servers,
+System Administration,T1502,yes,Troubleshoot systems and servers,C6 M3; C6 M4; C6 M8; C6 M16
+System Administration,T1512,no,Perform periodic system maintenance,
+System Administration,T1527,no,Define baseline system security requirements,
+System Administration,T1530,no,Develop local network usage policies and procedures,
+System Administration,T1531,yes,Determine compliance with local network usage policies and procedures,C2 M27
+System Administration,T1569,yes,Administer system and network user accounts,C2 M6; C2 M17; C2 M26; C2 M27; C2 M28
+System Administration,T1570,no,Establish system and network rights processes and procedures,
+System Administration,T1571,no,Establish systems and equipment access protocols,
+System Administration,T1578,yes,Monitor system and server configurations,C2 M26; C6 M7
+System Administration,T1579,yes,Maintain system and server configurations,C2 M26; C6 M7
+System Administration,T1588,yes,Diagnose faulty system and server hardware,C1 M23; C2 M16; C3 M8; C3 M11; C3 M12; C3 M17
+System Administration,T1589,yes,Repair faulty system and server hardware,C3 M1; C3 M8; C3 M9; C3 M11; C3 M12; C3 M13; C3 M17; C6 M2; C6 M3; C6 M8; C6 M16
+System Testing and Evaluation,T0080,no,Develop test plans to address specifications and requirements,
+System Testing and Evaluation,T0274,no,Create auditable evidence of security measures,
+System Testing and Evaluation,T0512,no,Perform interoperability testing on systems exchanging electronic information with other systems,
+System Testing and Evaluation,T0513,yes,Perform operational testing,C2 M2; C2 M11; C2 M12; C3 M12; C3 M14; C3 M17
+System Testing and Evaluation,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
+System Testing and Evaluation,T1049,no,Determine appropriate level of test rigor for a given system,
+System Testing and Evaluation,T1136,no,Determine level of assurance of developed capabilities,
+System Testing and Evaluation,T1138,no,Create system testing and validation procedures and documentation,
+System Testing and Evaluation,T1208,no,Implement new system design procedures,
+System Testing and Evaluation,T1209,no,Implement new system test procedures,
+System Testing and Evaluation,T1210,no,Implement new system quality standards,
+System Testing and Evaluation,T1214,no,Install network infrastructure device operating system software,
+System Testing and Evaluation,T1215,no,Maintain network infrastructure device operating system software,
+System Testing and Evaluation,T1255,no,Perform cybersecurity testing of developed applications and systems,
+System Testing and Evaluation,T1346,no,Determine if system requirements are adequately demonstrated in data samples,
+System Testing and Evaluation,T1484,no,Establish testing specifications and requirements,
+System Testing and Evaluation,T1506,yes,Analyze software and hardware testing results,C2 M2; C2 M12; C3 M7; C3 M13
+System Testing and Evaluation,T1587,no,Perform cybersecurity testing on systems in development,
+System Testing and Evaluation,T1610,no,Determine if hardware and software complies with defined specifications and requirements,
+System Testing and Evaluation,T1611,yes,Record test data,C2 M1; C2 M2; C2 M11; C2 M12; C3 M2; C3 M7; C3 M11; C3 M13
+System Testing and Evaluation,T1612,no,Manage test data,
+System Testing and Evaluation,T1829,no,Evaluate locally developed tools,
+Technical Support,T0237,yes,Troubleshoot system hardware and software,C1 M8; C1 M13; C1 M16; C1 M20; C1 M23; C1 M24; C2 M4; C2 M7; C2 M8; C2 M12; C2 M13; C3 M1; C3 M2; C3 M3; C3 M10; C3 M11; C3 M12; C3 M13; C3 M17
+Technical Support,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
+Technical Support,T1024,yes,Implement organizational security policies and procedures,C2 M26; C2 M27
+Technical Support,T1214,no,Install network infrastructure device operating system software,
+Technical Support,T1215,no,Maintain network infrastructure device operating system software,
+Technical Support,T1334,no,Produce cybersecurity instructional materials,
+Technical Support,T1405,yes,Identify emerging incident trends,C2 M23
+Technical Support,T1411,yes,Develop technical training curriculum and resources,C1 M19
+Technical Support,T1412,no,Deliver technical training to customers,
+Technical Support,T1427,no,Maintain incident tracking and solution databases,
+Technical Support,T1429,yes,Prepare trend analysis reports,C1 M22; C2 M13
+Technical Support,T1538,yes,Resolve customer-reported system incidents and events,C1 M16; C1 M20; C1 M24; C6 M3; C6 M5; C6 M12
+Technical Support,T1554,yes,Recommend enhancements to software and hardware solutions,C6 M10
+Technical Support,T1566,yes,"Install system hardware, software, and peripheral equipment",C3 M1; C3 M7; C3 M11; C3 M17
+Technical Support,T1567,yes,"Configure system hardware, software, and peripheral equipment",C1 M2; C1 M3; C1 M4; C1 M5; C1 M6; C1 M7; C1 M8; C1 M10; C1 M12; C1 M13; C1 M15; C1 M16; C1 M19; C1 M20; C1 M21; C1 M24; C2 M1; C2 M2; C2 M3; C2 M4; C2 M5; C2 M6; C2 M7; C2 M8; C2 M9; C2 M10; C2 M11; C2 M12; C2 M13; C2 M14; C2 M15; C2 M16; C2 M17; C2 M18; C2 M19; C2 M20; C2 M21; C2 M22; C2 M23; C2 M24; C2 M26; C3 M1; C3 M2; C3 M4; C3 M5; C3 M6; C3 M9; C3 M10; C3 M14; C3 M15; C3 M16; C3 M17; C6 M5
+Technical Support,T1569,yes,Administer system and network user accounts,C2 M6; C2 M17; C2 M26; C2 M27; C2 M28
+Technical Support,T1570,no,Establish system and network rights processes and procedures,
+Technical Support,T1571,no,Establish systems and equipment access protocols,
+Technical Support,T1572,yes,Inventory technology resources,C6 M7; C6 M9; C6 M11
+Technical Support,T1580,no,Monitor client-level computer system performance,
+Technical Support,T1581,no,Create client-level computer system performance reports,
+Technical Support,T1606,yes,Prepare impact reports,C1 M17; C1 M18; C1 M24; C2 M13; C2 M16; C2 M22
+Technical Support,T1626,no,Determine impact of new systems and system interfaces on current and target environments,

@@ -103,8 +103,10 @@ export default defineConfig({
       '@rftk/iq-hackrf': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       // klgs packages import rftk by its bare package name
       rftk: path.resolve(__dirname, './lib/rftk/src/index.ts'),
+      '@klgs/equipment/db': path.resolve(__dirname, './lib/klgs/packages/equipment/src/db.ts'),
       '@klgs/equipment': path.resolve(__dirname, './lib/klgs/packages/equipment/src/index.ts'),
       '@klgs/rf-environment': path.resolve(__dirname, './lib/klgs/packages/rf-environment/src/index.ts'),
+      '@klgs/station-plan': path.resolve(__dirname, './lib/klgs/packages/station-plan/src/index.ts'),
       '@rftk/dsp-wasm': path.resolve(__dirname, './lib/rftk/packages/dsp-wasm/src/index.ts'),
       '@rftk/demod': path.resolve(__dirname, './lib/rftk/packages/demod/src/index.ts'),
       '@rftk/signal-synth': path.resolve(__dirname, './lib/rftk/packages/signal-synth/src/index.ts'),

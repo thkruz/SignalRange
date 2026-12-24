@@ -39,11 +39,17 @@
       "rftk": [
         "./lib/rftk/src/index.ts"
       ],
+      "@klgs/equipment/db": [
+        "./lib/klgs/packages/equipment/src/db.ts"
+      ],
       "@klgs/equipment": [
         "./lib/klgs/packages/equipment/src/index.ts"
       ],
       "@klgs/rf-environment": [
         "./lib/klgs/packages/rf-environment/src/index.ts"
+      ],
+      "@klgs/station-plan": [
+        "./lib/klgs/packages/station-plan/src/index.ts"
       ],
       "@rftk/dsp-wasm": [
         "./lib/rftk/packages/dsp-wasm/src/index.ts"

@@ -271,3 +271,46 @@ export function moveItem(layout: SiteLayout, part: PartKey, move: ItemMove): Edi
 
   return { ok: true, layout: bring({ ...layout, items: layout.items.map((i) => (i === found.item ? item : i)) }, part, room) };
 }
+
+/** Stands a new thing that is not a rack unit on the floor or a surface of a room */
+export function addItem(layout: SiteLayout, catalog: PartsCatalog, model: string, room: string, at: Vec3): Edit<{ readonly part: PartKey }> {
+  if (!Object.hasOwn(catalog, model)) return refuse('unknown-model', model);
+  if (!layout.rooms.some((r) => r.id === room)) return refuse('unknown-room', room, { where: model });
+  const part = freshKey(layout, model);
+
+  return { ok: true, part, layout: { ...layout, items: [...layout.items, { part, model, room, at, rot: [0, 0, 0] }] } };
+}
+
+/** Takes out a thing with whatever stands on it, and the cables and routes that went with it */
+export function removeItem(layout: SiteLayout, part: PartKey): Edit<{ readonly cables: readonly CableLink[] }> {
+  const found = findPart(layout, part);
+  if (!found || 'unit' in found) return refuse('unknown-part', part);
+  const gone = new Set([part, ...standingOn(layout, part).map((i) => i.part)]);
+  const cables = linksOf(layout, gone);
+  const routes = new Set(layout.routes.filter((r) => r.on !== undefined && gone.has(r.on)).map((r) => r.id));
+  const without = routes.size > 0 ? withoutRoutes(layout, routes) : layout;
+
+  return {
+    ok: true,
+    cables,
+    layout: {
+      ...without,
+      items: layout.items.filter((i) => !gone.has(i.part)),
+      cables: layout.cables.filter((c) => !cables.includes(c)),
+      spots: layout.spots.map(({ part: subject, ...spot }) => (subject === undefined || gone.has(subject) ? spot : { ...spot, part: subject })),
+    },
+  };
+}
+
+/** Another model for a thing, in the same place and under the same name. Cables it has no connector for come off. */
+export function replaceItem(layout: SiteLayout, catalog: PartsCatalog, part: PartKey, model: string): Edit<{ readonly cables: readonly CableLink[] }> {
+  const found = findPart(layout, part);
+  if (!found || 'unit' in found) return refuse('unknown-part', part);
+  if (!Object.hasOwn(catalog, model)) return refuse('unknown-model', model);
+  const placed: SiteLayout = { ...layout, items: layout.items.map((i) => (i === found.item ? { ...i, model } : i)) };
+  const isKnown = new Set(cableTrouble(layout, catalog).map((p) => p.subject));
+  const off = new Set(cableTrouble(placed, catalog).flatMap((p) => (p.code === 'does-not-connect' && !isKnown.has(p.subject) ? [p.subject] : [])));
+  for (const c of linksOf(placed, new Set([part]))) if ([c.from, c.to].some((end) => splitRef(end).part === part && !portType(placed, catalog, end))) off.add(c.id);
+
+  return { ok: true, cables: layout.cables.filter((c) => off.has(c.id)), layout: { ...placed, cables: placed.cables.filter((c) => !off.has(c.id)) } };
+}

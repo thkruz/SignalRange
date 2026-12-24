@@ -53,6 +53,8 @@ export interface RoomsFile {
   shelf: [id: string, x: number][];
   things: Thing[];
   props: Thing[];
+  /** Every packed prop, also those that stand nowhere yet: what the level editor can add */
+  library?: string[];
   mounted: Thing[];
   states: Record<string, UnitState>;
   models: string[];

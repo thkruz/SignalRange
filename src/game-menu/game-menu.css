@@ -81,3 +81,6 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .game-menu-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .game-menu-quick button { flex: 1 1 auto; padding: 10px 14px; font-weight: 600; }
 .game-menu-quick button[aria-pressed='false'] { opacity: 0.7; text-decoration: line-through; }
+
+.game-shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0; }
+.game-shortcuts dt, .game-shortcuts dd { margin: 0; }

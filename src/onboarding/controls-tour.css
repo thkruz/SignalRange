@@ -1,0 +1,22 @@
+.controls-tour {
+  position: fixed;
+  left: 1rem;
+  top: 34%;
+  z-index: 1100;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0.9rem 1rem;
+  color: #f2f4f5;
+  background: rgba(14, 18, 22, 0.94);
+  border: 1px solid #59636c;
+  border-left: 4px solid #ba160c;
+  border-radius: 6px;
+  font-size: 1rem;
+}
+
+.controls-tour[hidden] { display: none; }
+.controls-tour h2 { margin: 0 0 0.35rem; font-size: 1.15rem; color: inherit; }
+.controls-tour-count { margin: 0 0 0.2rem; font-size: 0.8rem; color: #b7c0c7; }
+.controls-tour-text { margin: 0 0 0.7rem; }
+.controls-tour div { display: flex; gap: 0.5rem; }
+.controls-tour button { padding: 0.35rem 0.9rem; color: inherit; background: #232b33; border: 1px solid #6b757e; border-radius: 4px; }
+.controls-tour[data-locked] div::after { content: 'Esc frees the mouse'; align-self: center; font-size: 0.8rem; color: #b7c0c7; }

@@ -275,6 +275,8 @@ export class MissionControlPage extends BasePage {
     MenuMusic.getInstance().setActive(false);
     SoundEvents.arm(ScenarioManager.getInstance().settings.groundStations);
     this.navigationOptions_.experiment?.onReady();
+    // Over the first words of the mission, which wait while it is open
+    if (this.stationRoom_?.seat === 'standing') void import('@app/game-menu/game-menu').then(({ GameMenu }) => GameMenu.getInstance().offerFirstRun());
   }
 
   /** A station with rooms is a place: the mission begins on the player's feet there, and the computer is one thing in it. */

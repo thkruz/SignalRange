@@ -101,7 +101,7 @@ describe('NICE coverage', () => {
   });
 
   it('claims more than the brief-reading code in every Campaign 3 mission', () => {
-    expect(hamTechScenarios.length).toBe(14);
+    expect(hamTechScenarios.length).toBe(17);
     const bare = hamTechScenarios.filter((s) => !(s.objectives ?? []).some((o) => (o.nice ?? []).some((code) => code !== 'K0645'))).map((s) => s.id);
     expect(bare).toEqual([]);
   });

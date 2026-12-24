@@ -27,13 +27,20 @@ describe('player preferences', () => {
     expect(audio.prefs.voiceVolume).toBe(0);
     expect(audio.prefs.uiVolume).toBe(1);
   });
+  it('keeps how the player looks around, and falls back when the saved value makes no sense', () => {
+    new DisplayPreferences().set({ lookAround: 'drag', lookSpeed: 1.6, invertLook: true });
+    expect(new DisplayPreferences().prefs).toMatchObject({ lookAround: 'drag', lookSpeed: 1.6, invertLook: true });
+    localStorage.setItem('__SR_DISPLAY__', JSON.stringify({ lookAround: 'fly', lookSpeed: 90 }));
+    expect(new DisplayPreferences().prefs).toMatchObject({ lookAround: 'free', lookSpeed: 1, invertLook: false });
+  });
+
   it('restores reading size and reduced motion on the document', () => {
     const original = new DisplayPreferences();
     original.set({ textSize: 'largest', reducedMotion: true });
     original.dispose();
     const restored = new DisplayPreferences();
     restored.apply();
-    expect(restored.prefs).toEqual({ textSize: 'largest', reducedMotion: true, resolution: 'native' });
+    expect(restored.prefs).toMatchObject({ textSize: 'largest', reducedMotion: true, resolution: 'native' });
     expect(document.documentElement.dataset.textSize).toBe('largest');
     expect(document.documentElement.classList.contains('reduce-motion')).toBe(true);
     restored.set({ textSize: 'standard', reducedMotion: false });

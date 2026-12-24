@@ -1,0 +1,251 @@
+/* The full-screen field view (field-view.ts). Nothing here applies without html.field-immersive. */
+
+.fv { display: none; }
+
+.field-immersive {
+  --fv-ink: #f4f5f5;
+  --fv-quiet: #cdd2d4;
+  --fv-sheet: rgba(14, 17, 19, 0.88);
+  --fv-line: rgba(255, 255, 255, 0.16);
+  --fv-text: clamp(16px, 1.72vh, 20px);
+}
+
+.field-immersive .fv {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--fv-ink);
+  font-family: 'Roboto', sans-serif;
+  font-size: var(--fv-text);
+  line-height: 1.3;
+}
+
+/* The scene is the screen: no page around it, no tray, no frame */
+.field-immersive .site-tab { padding: 0; }
+.field-immersive .site-tab .site-stage-box.is-3d { position: fixed; inset: 0; z-index: 1; min-height: 0; padding: 0; border: 0; border-radius: 0; background: #0c0f11; }
+.field-immersive .site-tab .site-stage-box.is-3d > .pp-stage { border: 0; border-radius: 0; background: none; }
+.field-immersive .site-field-kit { display: none; }
+.field-immersive .site-stage-box .pp-stage.is-looking, .field-immersive .pp-stage.is-looking .pp-hotspot { cursor: none; }
+.field-immersive .site-stage-box.is-3d > .pp-stage:not(.is-dragging) { cursor: default; }
+
+/* No rings and no boxes: the thing itself lights up. The elements stay, questions and menus are placed by them. */
+.field-immersive .is-3d .pp-hotspot .pp-pip-svg, .field-immersive .is-3d .pp-point .pp-marker, .field-immersive .is-3d .pp-point .pp-pip-svg, .field-immersive .is-3d .pp-point .pp-ring { opacity: 0; }
+.field-immersive .is-3d .pp-label-layer, .field-immersive .pp-menu-hint { display: none; }
+.field-immersive .is-3d .pp-hotspot .pp-glow-fb-path, .field-immersive .is-3d .pp-point .pp-region-box { fill: transparent !important; stroke: none !important; }
+.field-immersive .is-3d .pp-hotspot:focus-visible, .field-immersive .is-3d .pp-point:focus-visible { outline: none; }
+
+.site3d-canvas { transition: filter 0.25s ease-out; }
+.field-held .site3d-canvas { filter: blur(3px); }
+
+.fv-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+}
+.fv.has-dot .fv-dot { opacity: 0.85; }
+.fv.has-dot.is-on .fv-dot { opacity: 1; transform: scale(1.5); }
+
+.fv-names { position: absolute; inset: 0; }
+.fv-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 10px 4px;
+  white-space: nowrap;
+  color: var(--fv-ink);
+  background: var(--fv-sheet);
+  border-radius: 4px;
+  animation: fv-in 0.16s ease-out;
+}
+.fv-name:not(.is-main) { font-size: 0.89em; color: var(--fv-quiet); }
+@keyframes fv-in { from { opacity: 0; } }
+
+.fv-ask, .fv-place, .fv-hints, .fv-kit { opacity: 0; transition: opacity 0.25s ease-out; }
+.fv.is-asking .fv-ask, .fv.has-place .fv-place { opacity: 1; }
+
+.fv-ask {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  margin: 0;
+  padding: 5px 14px;
+  transform: translateX(-50%);
+  background: var(--fv-sheet);
+  border-radius: 4px;
+}
+
+.fv-place {
+  position: absolute;
+  top: clamp(14px, 2vh, 22px);
+  right: 118px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 7px 18px 8px;
+  white-space: nowrap;
+  background: var(--fv-sheet);
+  border-radius: 4px;
+}
+.fv-place strong { font-size: 1.15em; font-weight: 500; }
+.fv-place span { color: var(--fv-quiet); }
+.fv-place span:empty { display: none; }
+
+.fv-foot { position: absolute; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.fv-hints, .fv-kit, .fv-papers { display: flex; align-items: center; border: 1px solid var(--fv-line); padding: 6px 6px; background: var(--fv-sheet); border-radius: 6px; }
+.fv.has-hints .fv-hints:not(:empty), .fv-hints:focus-within, .fv.has-kit .fv-kit, .fv-kit:focus-within { opacity: 1; }
+.fv-hints:empty, .fv-papers:empty { visibility: hidden; }
+.fv-papers { flex-direction: column; align-items: stretch; pointer-events: auto; }
+.fv.has-hints .fv-hints button, .fv.has-kit .fv-kit button { pointer-events: auto; }
+.is-closeup .fv-kit { display: none; }
+
+.fv-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 11px;
+  color: var(--fv-quiet);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  white-space: nowrap;
+}
+button.fv-hint { cursor: pointer; }
+button.fv-hint:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+button.fv-hint:focus-visible { color: #fff; outline: 2px solid #fff; outline-offset: -2px; }
+.fv-hint kbd {
+  padding: 1px 7px 2px;
+  color: var(--fv-ink);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 4px;
+  box-shadow: none;
+  font: 500 0.86em/1.3 'Roboto', sans-serif;
+}
+
+/* The place name and trips are in the view now; the ask before stepping out stays, in the same quiet look */
+.field-immersive .mc-hud-tent .tent-control { margin: 0; padding: 0; background: none; box-shadow: none; }
+.field-immersive .mc-hud-tent .tent-control #tent-location, .field-immersive .mc-hud-tent .tent-control .tent-trips {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.field-immersive .mc-hud-tent .tent-control .tent-confirm, .field-immersive .mc-hud-tent .tent-control .tent-confirm.tent-confirm-pinned {
+  max-width: 340px;
+  padding: 14px 16px;
+  color: var(--fv-ink);
+  background: rgba(14, 17, 19, 0.88);
+  border: 1px solid var(--fv-line);
+  border-radius: 6px;
+  box-shadow: none;
+  font: 400 var(--fv-text) / 1.35 'Roboto', sans-serif;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+.field-immersive .mc-hud-tent .tent-control .tent-confirm .btn {
+  padding: 6px 14px;
+  color: var(--fv-ink);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--fv-line);
+  border-radius: 4px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.field-immersive .mc-hud-tent .tent-control .tent-confirm #tent-confirm { color: #fff; background: #ba160c; border-color: #ba160c; }
+.field-immersive .mc-hud-tent .tent-control .tent-confirm .btn:focus-visible { outline: 2px solid #fff; }
+
+/* The menu of a thing */
+.field-immersive .pp-menu {
+  padding: 6px;
+  color: var(--fv-ink);
+  background: rgba(14, 17, 19, 0.92);
+  border: 1px solid var(--fv-line);
+  border-radius: 6px;
+  box-shadow: none;
+  font: 400 var(--fv-text) / 1.35 'Roboto', sans-serif;
+}
+.field-immersive .pp-menu-title { padding: 6px 12px 8px; border-color: var(--fv-line); font-size: 1em; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.field-immersive .pp-menu-item { padding: 6px 12px; border-radius: 4px; }
+.field-immersive .pp-menu-item:hover, .field-immersive .pp-menu-item:focus, .field-immersive .pp-menu-item[aria-expanded='true'] { background: rgba(255, 255, 255, 0.12); border-color: transparent; }
+.field-immersive .pp-menu-item:focus-visible { border-color: rgba(255, 255, 255, 0.6); }
+.field-immersive .pp-menu-detail { color: var(--fv-quiet); font-size: 0.9em; }
+
+/* A piece of equipment up close: the picture to the edges, a flat dark sheet beside it. The modal leaves 396 px and 168 px for them. */
+.field-immersive #part-closeup-modal, .field-immersive .pp-closeup, .field-immersive .immersive-view.immersive-equipment:has(#part-closeup-modal) { background: #0e1113; }
+.field-immersive .pp-closeup .pp-closeup-body { grid-template-columns: minmax(0, 1fr) 396px; gap: 0; padding: 0; }
+.field-immersive .pp-closeup .pp-stage-col { gap: 0; }
+.field-immersive #part-closeup-modal :is(.pp-stage-box, .pp-stage, .site3d-host, canvas) { border-radius: 0; }
+.field-immersive .pp-closeup .pp-stage-col > .pp-svc-tag {
+  --mc-surface-1: transparent; --mc-text-primary: #f4f5f5; --mc-text-secondary: #cdd2d4; --mc-text-muted: #aeb5b8; --mc-border: var(--fv-line);
+  width: 100%;
+  height: 168px;
+  gap: 24px;
+  padding: 12px 24px;
+  color: var(--fv-ink);
+  background: #0e1113;
+  border-top: 1px solid var(--fv-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.field-immersive .pp-closeup .pp-stage-col > .pp-svc-tag::before, .field-immersive .pp-closeup .fp-screw { display: none; }
+.field-immersive .pp-closeup .pp-history-wrap { padding-left: 24px; border-left: 1px solid var(--fv-line); }
+.field-immersive .pp-closeup .pp-log-row { border-color: var(--fv-line); }
+.field-immersive .pp-closeup :is(.pp-section-title, .pp-latest, .pp-latest-meta, .pp-latest-text, .pp-hint, .pp-log, .pp-target, .pp-tag, .pp-item-title, .fp-engrave, .fp-cost, .fp-plate, .fp-readouts, .fp-hint, .fp-light-log, .fp-toggle-label, .fp-position, summary) {
+  font-family: 'Roboto', sans-serif;
+  font-style: normal;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+.field-immersive .pp-closeup .pp-stage-col > .pp-svc-tag :is(.pp-section-title, .pp-hint, .pp-latest-meta) { color: #aeb5b8; font-family: 'Roboto', sans-serif; font-style: normal; }
+.field-immersive .pp-closeup :is(.pp-latest-text, .pp-log) { color: var(--fv-ink); }
+.field-immersive .pp-closeup :is(.pp-latest-text, .pp-target, .fp-engrave) { font-size: var(--fv-text); font-weight: 400; }
+.field-immersive .pp-closeup :is(.pp-section-title, .pp-hint, .pp-latest-meta, .pp-log, .fp-cost, .fp-readouts, .fp-hint, .fp-plate, .fp-light-log, .fp-light-log summary, .pp-tag, .fp-toggle-label) { font-size: calc(var(--fv-text) * 0.86); font-weight: 400; line-height: 1.35; }
+.field-immersive .pp-closeup .pp-side > .fp-panel { --fp-label: #f4f5f5; --fp-stencil: #f4f5f5; padding: 18px 20px; color: var(--fv-ink); background: #14181b; border: 0; border-left: 1px solid var(--fv-line); border-radius: 0; box-shadow: none; }
+.field-immersive .pp-closeup .pp-item-title { margin: 0 0 12px; padding: 0 130px 0 0; font-size: 1.35rem; font-weight: 500; color: #fff; background: #14181b; }
+.field-immersive .pp-closeup .fp-window { margin-bottom: 14px; padding: 0; background: none; border: 0; box-shadow: none; }
+.field-immersive .pp-closeup .pp-target { color: var(--fv-quiet); }
+.field-immersive .pp-closeup :is(.fp-readouts, .fp-cost, .fp-plate, .fp-hint, .pp-hint, .fp-light-log, .fp-light-log summary) { color: var(--fv-quiet); }
+.field-immersive .pp-closeup :is(.fp-push, .fp-breaker) { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--fv-line); border-image: none; border-radius: 6px; box-shadow: none; }
+.field-immersive .pp-closeup :is(.fp-push, .fp-breaker):hover:not(:disabled) { background: rgba(255, 255, 255, 0.11); }
+.field-immersive .pp-closeup .fp-positions { background: rgba(255, 255, 255, 0.05); box-shadow: none; }
+/* A light nobody has read yet: a plain dim cover, not a hatched one */
+.field-immersive .pp-closeup .fp-led[data-led-state='unread'] .fp-lens { background: #7b8487; }
+.field-immersive .pp-closeup .fp-lens-row { --fp-art-lens: max(26px, calc(var(--pcu-img-w, 1200px) * 0.02)); }
+.field-immersive .pp-closeup .fp-lens-row .fp-led[data-led-state='unread'] .fp-lens { box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6), 0 0 0 2.5px rgba(255, 255, 255, 0.55); opacity: 0.8; }
+/* The field view names what is pointed at */
+.field-immersive .is-3d #pcu-callout { display: none; }
+/* Tab shows the points now */
+.field-immersive .is-3d #pcu-points { display: none; }
+.field-immersive .immersive-equipment:has(#part-closeup-modal) .immersive-leave { top: 16px; right: 20px; padding: 5px 12px; color: var(--fv-ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--fv-line); border-radius: 4px; box-shadow: none; font: 400 calc(var(--fv-text) * 0.86) / 1.35 'Roboto', sans-serif; letter-spacing: 0; text-transform: none; }
+
+/* The working document and the logs: the same dark sheet as everything else that is not paper */
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) {
+  width: min(680px, calc(100vw - 48px));
+  color: var(--fv-ink);
+  background: rgba(14, 17, 19, 0.92);
+  border: 1px solid var(--fv-line);
+  border-radius: 6px;
+  font: 400 var(--fv-text) / 1.45 'Roboto', sans-serif;
+}
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) :is(.draggable-box__title-bar, .draggable-box__content, .ops-log-header) { background: none; border-color: var(--fv-line); }
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) .draggable-box__title-bar { padding: 8px 12px 8px 18px; border-bottom: 1px solid var(--fv-line); }
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) :is(.draggable-box__title, .draggable-box__title h3) { color: var(--fv-ink); font: 600 var(--fv-text) / 1.35 'Roboto', sans-serif; letter-spacing: 0; text-align: left; text-transform: none; }
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record) .draggable-box__content :is(div, p, span, li) { font-family: 'Roboto', sans-serif; font-size: var(--fv-text); }
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) .draggable-box__close-btn { padding: 3px 12px; color: var(--fv-ink); background: rgba(255, 255, 255, 0.1); border: 1px solid var(--fv-line); border-radius: 4px; font: 400 calc(var(--fv-text) * 0.88) / 1.35 'Roboto', sans-serif; }
+.field-immersive #ops-log-modal :is(.ops-log-title, .ops-log-clock, .ops-log-timestamp, .ops-log-message, .ops-log-source, .ops-log-empty, .form-control, .btn) { color: var(--fv-ink); font: 400 calc(var(--fv-text) * 0.92) / 1.4 'Roboto', sans-serif; letter-spacing: 0; text-transform: none; }
+.field-immersive #ops-log-modal .btn { background: rgba(255, 255, 255, 0.1); border: 1px solid var(--fv-line); }
+
+html.reduce-motion .fv *, html.reduce-motion .site3d-canvas { transition: none; animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fv *, .site3d-canvas { transition: none; animation: none; }
+}

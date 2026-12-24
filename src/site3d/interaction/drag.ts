@@ -2,8 +2,18 @@
  * @file drag - Drag the picture to look around
  */
 
+/** A press that moves less than this many pixels is a click */
+export const CLICK_PX = 6;
+
+export interface DragStage {
+  drag(dx: number, dy: number): void;
+  settle(): void;
+  /** True where the first pixels must not make the picture jump */
+  readonly isSmooth?: boolean;
+}
+
 /** Let the player drag to look around. A drag never counts as a click on what is under it. */
-export function dragToLook(el: HTMLElement, stage: { drag(dx: number, dy: number): void; settle(): void }, active: () => boolean): void {
+export function dragToLook(el: HTMLElement, stage: DragStage, active: () => boolean): void {
   let last: [number, number] | null = null;
   let moved = 0;
   el.addEventListener('pointerdown', (ev) => {
@@ -18,13 +28,20 @@ export function dragToLook(el: HTMLElement, stage: { drag(dx: number, dy: number
     }
     const [dx, dy] = [ev.clientX - last[0], ev.clientY - last[1]];
     const before = moved;
-    moved += Math.hypot(dx, dy);
-    if (moved < 6) {
+    // Measured from the press, so that a slow start counts too; `last` stays there until then
+    moved = stage.isSmooth && before < CLICK_PX ? Math.max(before, Math.hypot(dx, dy)) : before + Math.hypot(dx, dy);
+    if (moved < CLICK_PX) {
       return;
     }
-    if (before < 6) {
+    if (before < CLICK_PX) {
       el.setPointerCapture(ev.pointerId);
       el.classList.add('is-dragging');
+      if (stage.isSmooth) {
+        // From here on: the pixels that told a drag from a click are not part of the turn
+        last = [ev.clientX, ev.clientY];
+
+        return;
+      }
     }
     last = [ev.clientX, ev.clientY];
     stage.drag(dx / el.clientWidth, dy / el.clientHeight);
@@ -39,7 +56,7 @@ export function dragToLook(el: HTMLElement, stage: { drag(dx: number, dy: number
   el.addEventListener(
     'click',
     (ev) => {
-      if (moved >= 6) {
+      if (moved >= CLICK_PX) {
         moved = 0;
         ev.stopPropagation();
         ev.preventDefault();

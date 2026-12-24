@@ -161,7 +161,7 @@ export abstract class DraggableBox {
     // The control element exists (hidden) on every mission-control page; only a displayed one marks the field console
     const tent = document.getElementById('tent-control');
 
-    return !!tent && tent.style.display !== 'none';
+    return !!tent && tent.style.display !== 'none' && !document.documentElement.classList.contains('field-immersive');
   }
 
   /** Returns the box to the docked strip beside the Site stage and reflows the stage (the header "Dock" control) */
@@ -218,7 +218,8 @@ export abstract class DraggableBox {
    * window (accounting for page scroll). Override to dock it instead.
    */
   protected placeOnFirstOpen(boxContent: HTMLElement): void {
-    if (document.getElementById('tent-control')) {
+    // The full-screen field view gives no strip away: a box lies in the middle of it
+    if (document.getElementById('tent-control') && !document.documentElement.classList.contains('field-immersive')) {
       this.dockBesideSite_(boxContent);
 
       return;

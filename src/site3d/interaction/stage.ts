@@ -4,10 +4,11 @@
  * something changed, and looks at what can be clicked once the camera is still.
  */
 
-import { type Pose, turned, walk } from './camera';
+import { type Pose, turned, viewProjection, walk } from './camera';
 import type { Area } from './pick-areas';
 import type { OutlinePoints, Sight } from './placement';
-import type { Vec3 } from './projection';
+import { projectPoint, type Vec3 } from './projection';
+import { Steer } from './steer';
 
 export interface StageClient {
   /** The picture fills this element */
@@ -33,6 +34,9 @@ export interface StageScene<State> {
   areas(keys: readonly string[]): ReadonlyMap<string, Area>;
   pointsOf(part: string): readonly Vec3[];
   highlight(keys: readonly string[]): void;
+  softenOutline?(isSoft: boolean): void;
+  /** Which of the targets asked for last was in front at a place (0..1) on the picture looked at last */
+  seen?(x: number, y: number): string | null;
   /** Fewer pixels on a slow machine; false when it cannot go lower */
   coarser?(): boolean;
   dispose(): void;
@@ -57,6 +61,12 @@ const DRAG_PITCH = 0.28;
 const SLOW_FRAME_MS = 42;
 /** After a drag the picture has to be still this long before the outlines are taken again */
 const STILL_MS = 100;
+/** How far up and down a head turns, radians; `turned` has the same limit */
+const NECK = 1.45;
+/** While the head turns far, look again at what is in front this often */
+const GLANCE_MS = 220;
+/** Thin and small things under the dot count from this many pixels away */
+const NEAR_DOT = [6, 12];
 
 const clamp = (v: number, m: number): number => Math.max(-m, Math.min(m, v));
 
@@ -69,6 +79,17 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   private pose_: Pose | null = null;
   private flight_: { start: number; seconds: number; at: (t: number) => Pose; end: Pose } | null = null;
   private drag_ = [0, 0];
+  /** Smooth turning, when a view asked for it */
+  private steer_: Steer | null = null;
+  private isCut_: () => boolean = () => false;
+  private isHeld_ = false;
+  private lit_: readonly string[] = [];
+  private isSoft_ = false;
+  /** From where, and how wide, the picture was that `seen` answers about */
+  private glanced_: { pose: Pose; aspect: number; at: number } | null = null;
+  private isGlance_ = false;
+  /** Where the player looked when another view went in front */
+  private readonly left_ = new WeakMap<StageClient, readonly [number, number]>();
   /** What the player sees from here; null while the camera moves */
   private sight_: Sight | null = null;
   /** The time from which the scene has to be looked at again, null when that is done */
@@ -139,6 +160,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       clearTimeout(limit);
       this.hasError_ = isError;
       this.scene_ = scene;
+      if (this.isSoft_) scene?.softenOutline?.(true);
       this.blink_();
       this.status_ = scene ? 'ready' : 'failed';
       scene?.canvas.addEventListener('webglcontextlost', () => this.lost_(scene));
@@ -176,6 +198,8 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   attach(client: StageClient): void {
     clearTimeout(this.retire_);
     if (!this.clients_.includes(client)) {
+      const front = this.front_();
+      if (front && this.steer_) this.left_.set(front, [this.drag_[0], this.drag_[1]]);
       this.clients_.push(client);
       this.observer_?.observe(client.host);
     }
@@ -258,6 +282,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   goTo(pose: Pose, instant = false): void {
     const from = this.pose();
     this.drag_ = [0, 0];
+    this.steer_?.reset();
     this.dirty_ = true;
     this.blink_();
     if (!from || instant || !this.scene_ || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -291,14 +316,110 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       return;
     }
     const k = this.pose_.pivot ? 2.2 : (this.pose_.fov * Math.PI) / 180;
+    if (this.steer_) {
+      this.isHeld_ = true;
+      this.push_((this.pose_.pivot ? -dx : dx) * k, dy * k * (this.pose_.pivot ? 0.7 : 1));
+
+      return;
+    }
     this.drag_ = [clamp(this.drag_[0] + (this.pose_.pivot ? -dx : dx) * k, DRAG_YAW), clamp(this.drag_[1] + dy * k * 0.7, DRAG_PITCH)];
     this.dirty_ = true;
     this.blink_(STILL_MS);
     this.front_()?.moved();
   }
 
+  /**
+   * Turn smoothly, with soft stops and a short glide after a drag; null for the plain drag. Standing, the head then turns all
+   * the way round. `isCut` says when movements are cut short (reduced motion).
+   */
+  useSteer(isCut: (() => boolean) | null): void {
+    if ((this.steer_ !== null) === (isCut !== null)) {
+      return;
+    }
+    this.steer_ = isCut ? new Steer() : null;
+    this.isCut_ = isCut ?? this.isCut_;
+    this.drag_ = [0, 0];
+    this.dirty_ = true;
+    this.blink_();
+  }
+
+  get isSmooth(): boolean {
+    return this.steer_ !== null;
+  }
+
+  /** Turn the head by an angle (free look), radians */
+  look(yaw: number, pitch: number): void {
+    if (this.steer_ && !this.flight_ && this.pose_ && !this.pose_.pivot) this.push_(yaw, pitch);
+  }
+
+  /** Back to a place, looking where the player looked when another view went in front */
+  returnTo(client: StageClient, pose: Pose): void {
+    const [yaw, pitch] = this.left_.get(client) ?? [0, 0];
+    this.goTo(pose.pivot ? pose : turned(pose, yaw, pitch));
+  }
+
+  private push_(yaw: number, pitch: number): void {
+    const pose = this.pose_;
+    if (!this.steer_ || !pose) {
+      return;
+    }
+    this.steer_.push([yaw, pitch], ...this.bounds_(pose));
+  }
+
+  private bounds_(pose: Pose): [limits: [number, number], hard?: [number, number]] {
+    return pose.pivot
+      ? [[DRAG_YAW, DRAG_PITCH]]
+      : [
+          [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
+          [-NECK - pose.pitch, NECK - pose.pitch],
+        ];
+  }
+
+  /**
+   * The target at a place (0..1) on the picture, also while the head turns: the last look at the scene is a picture from the
+   * same eye, so the direction finds its place in it. Null when nothing is there or it is not known yet.
+   */
+  aim(x = 0.5, y = 0.5): string | null {
+    const [pose, last, scene, host] = [this.pose(), this.glanced_, this.scene_, this.front_()?.host];
+    if (!pose || !last || !scene?.seen || !host || this.flight_ || last.pose.from.some((v, i) => Math.abs(v - pose.from[i]) > 1e-6)) {
+      return null;
+    }
+    const [w, h] = [host.clientWidth || 1, host.clientHeight || 1];
+    const up = Math.tan((pose.fov * Math.PI) / 360);
+    const around = [[0, 0], ...NEAR_DOT.flatMap((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]))];
+    const matrix = viewProjection(last.pose, last.aspect);
+    const [cy, sy, cp, sp] = [Math.cos(pose.yaw), Math.sin(pose.yaw), Math.cos(pose.pitch), Math.sin(pose.pitch)];
+    for (const [i, [px, py]] of around.entries()) {
+      const a = (2 * (x + px / w) - 1) * up * (w / h);
+      const b = (1 - 2 * (y + py / h)) * up;
+      const dir = [cy * a + sy * sp * b - sy * cp, cp * b + sp, -sy * a + cy * sp * b - cy * cp];
+      const at = projectPoint(matrix, [pose.from[0] + dir[0], pose.from[1] + dir[1], pose.from[2] + dir[2]]);
+      if (!at || at[0] < 0 || at[0] >= 1 || at[1] < 0 || at[1] >= 1) {
+        if (i === 0) {
+          this.isGlance_ = performance.now() - last.at > GLANCE_MS;
+
+          return null;
+        }
+        continue;
+      }
+      const key = scene.seen(at[0], at[1]);
+      if (key) {
+        return key;
+      }
+    }
+
+    return null;
+  }
+
   /** The player let go: do not wait to see if the drag goes on */
   settle(): void {
+    if (this.steer_ && this.pose_) {
+      if (this.isHeld_) this.steer_.release(...this.bounds_(this.pose_));
+      this.isHeld_ = false;
+      if (this.steer_.isMoving) {
+        return;
+      }
+    }
     if (this.lookAt_ !== null) {
       this.lookAt_ = 0;
     }
@@ -315,7 +436,20 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     this.changed(this.scene_?.setState(state) ?? 'none');
   }
 
+  /** What is lit now */
+  get lit(): readonly string[] {
+    return this.lit_;
+  }
+
+  /** A thin quiet line around what is pointed at, instead of the strong yellow one */
+  softenOutline(isSoft: boolean): void {
+    this.isSoft_ = isSoft;
+    this.scene_?.softenOutline?.(isSoft);
+    this.dirty_ = true;
+  }
+
   highlight(parts: readonly string[]): void {
+    this.lit_ = parts;
     this.scene_?.highlight(parts);
     this.dirty_ = true;
   }
@@ -341,8 +475,14 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     const start = performance.now();
     scene.look(!pose.pivot);
     this.sight_ = { pose, areas: (keys) => scene.areas(keys) };
+    this.glance_(front, pose, now);
     front.moved();
     this.lookedMs_ = performance.now() - start;
+  }
+
+  private glance_(front: StageClient, pose: Pose, now: number): void {
+    this.glanced_ = { pose, aspect: front.host.clientWidth / Math.max(1, front.host.clientHeight), at: now };
+    this.isGlance_ = false;
   }
 
   private start_(): void {
@@ -373,6 +513,12 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       this.pose_ = flight.at(t);
       if (t >= 1) this.flight_ = null;
     }
+    if (this.steer_ && !flight && this.steer_.step(step, this.isCut_())) {
+      this.drag_ = [...this.steer_.shown];
+      this.dirty_ = true;
+      this.blink_(STILL_MS);
+      front.moved();
+    }
     const goal = this.indoors_() ? 1 : 0;
     const adapting = Math.abs(goal - this.within_) > 0.004;
     this.within_ = adapting ? this.within_ + (goal - this.within_) * Math.min(1, step / 260) : goal;
@@ -387,6 +533,11 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     scene.draw(this.pose() ?? this.pose_, this.within_, now / 1000);
     if (flight) front.moved();
     this.look_(scene, front, performance.now());
+    const pose = this.pose();
+    if (this.isGlance_ && !flight && pose) {
+      scene.look(!pose.pivot);
+      this.glance_(front, pose, performance.now());
+    }
     this.watchSpeed_(step);
   }
 
@@ -406,6 +557,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     this.scene_ = null;
     this.pose_ = null;
     this.sight_ = null;
+    this.glanced_ = null;
     this.flight_ = null;
     scene?.dispose();
   }

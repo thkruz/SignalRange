@@ -1,0 +1,65 @@
+/* The current task as one line, top left over the scene */
+.objective-line {
+  position: fixed;
+  z-index: 890;
+  left: clamp(16px, 1.5vw, 28px);
+  top: clamp(14px, 2vh, 22px);
+  max-width: min(50vw, 60rem);
+  display: flex;
+  align-items: baseline;
+  gap: 0.75em;
+  padding: 0.55em 0.95em 0.6em;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(14, 17, 19, 0.88);
+  color: #f2f4f5;
+  font: 400 clamp(16px, 1.76vh, 19px) / 1.35 Roboto, "Segoe UI", sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 400ms ease-out,
+    transform 250ms ease-out;
+}
+.objective-line.is-shown {
+  opacity: 1;
+  transform: none;
+}
+.objective-line:empty {
+  visibility: hidden;
+}
+.objective-line-title {
+  flex: none;
+  max-width: 45%;
+  font-weight: 650;
+}
+.objective-line.is-done .objective-line-title {
+  max-width: none;
+}
+.objective-line-next {
+  padding-left: 0.75em;
+  border-left: 1px solid #ffffff4d;
+  color: #dfe3e5;
+}
+.objective-line-more {
+  flex: none;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.objective-line.is-done::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 0.38em;
+  height: 0.75em;
+  margin: -0.15em 0.15em 0 0.2em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .objective-line {
+    transition: none;
+    transform: none;
+  }
+}

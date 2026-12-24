@@ -373,8 +373,30 @@ export async function dismissDialogs(page: Page): Promise<string[]> {
 // Site tab: views, panels and the close-up
 // ---------------------------------------------------------------------------
 
-/** Put down whatever is held fullscreen (a kit object, the laptop, the watch, the notebook) */
+/** The full-screen field view (`isFieldImmersive`): no kit tray; C, N, R and F take things in the hand */
+export async function isFieldView(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.documentElement.classList.contains('field-immersive'));
+}
+
+/** Field view: press a key of the kit, as the hints name it, and wait for the thing to be held */
+async function takeByKey(page: Page, key: 'c' | 'n', held: Locator): Promise<void> {
+  if (!(await isShown(held))) await page.keyboard.press(key);
+  await expect(held, `key ${key.toUpperCase()} takes it in the hand`).toBeVisible();
+}
+
+const heldClipboard = (page: Page): Locator => page.locator('.held-board[data-held="clipboard"]');
+const notebookPage = (page: Page): Locator => page.getByRole('dialog', { name: 'Notebook', exact: true });
+
+/** Put down whatever is held (a kit object, the laptop, the watch, the notebook) */
 async function putDownHeld(page: Page): Promise<void> {
+  if (await isShown(notebookPage(page))) {
+    await notebookPage(page).getByRole('button', { name: 'Put away' }).click();
+    await expect(notebookPage(page)).toBeHidden();
+  }
+  if (await isShown(heldClipboard(page))) {
+    await heldClipboard(page).getByRole('button', { name: 'Put down' }).click();
+    await expect(heldClipboard(page)).toHaveCount(0);
+  }
   const focused = page.locator('.immersive-view[open] .immersive-leave');
   if (await focused.isVisible()) await focused.click();
   const book = page.getByRole('dialog', { name: 'Field notebook', exact: true });
@@ -402,7 +424,7 @@ export async function openSiteTab(page: Page): Promise<void> {
 /** The Site panels (Service checks, Workloads, Notebook, Handover...) by summary text */
 function panel(page: Page, title: RegExp): Locator {
   if (title.test('Laptop') || title.test('Service checks')) return page.locator('#site-service-panel');
-  if (title.test('Notebook')) return page.locator('#site-notebook-panel > .fnb');
+  if (title.test('Notebook')) return page.locator('#site-notebook-panel > .fnb, .fnp');
   // The clipboard sheets are paper, not folds
   if (title.test('Handover')) return page.locator('#site-handover-panel');
   if (title.test('Records and notices')) return page.locator('#site-records-panel');
@@ -448,6 +470,24 @@ async function openFieldSheet(page: Page, title: RegExp): Promise<boolean> {
     return true;
   }
   await openSiteTab(page);
+  if (await isFieldView(page)) {
+    // A spoken line may cover the hint; the keys work all the same
+    if (sheet.kit === 'notebook') await takeByKey(page, 'n', notebookPage(page));
+    else if (sheet.kit === 'clipboard') {
+      await takeByKey(page, 'c', heldClipboard(page));
+      const tab = heldClipboard(page).locator(`.held-tabs [data-field-object="${sheet.tabId}"]`);
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    } else {
+      await page.keyboard.down('Tab');
+      await page.locator('.fv-kit [data-does="documents"]').click();
+      await page.keyboard.up('Tab');
+      const paper = page.locator('.fv-papers button', { hasText: sheet.title === 'Power' ? 'Power plan' : 'Wiring diagram' });
+      if (await isShown(paper)) await paper.click();
+    }
+
+    return true;
+  }
   const item = page.locator(`[data-field-kit="${sheet.kit}"]`);
   // The tray button only opens something once the site tab has synced the page it opens (data-field-*): a click
   // before that is swallowed, so wait until the object offers a page, not just until it is attached
@@ -476,6 +516,7 @@ async function openFieldSheet(page: Page, title: RegExp): Promise<boolean> {
 
 /** Open a field workspace (the kit tray or laptop with the field HUD, else the main tab bar); closing returns to Site. */
 export async function setPanelOpen(page: Page, title: RegExp, open: boolean): Promise<Locator> {
+  if (await isFieldView(page)) await putDownHeld(page);
   const focused = page.locator('.immersive-view[open] .immersive-leave');
   if (await focused.isVisible()) await focused.click();
   const book = page.getByRole('dialog', { name: 'Field notebook', exact: true });
@@ -1088,6 +1129,7 @@ export async function recordsSubmit(page: Page, formId: string, input: Record<st
  * through the pending-quiz indicator or the checklist "?" button.
  */
 export async function answerStatusCheck(page: Page, answerText: string, timeoutMs = 15000): Promise<void> {
+  if (await isFieldView(page)) return answerRadioCall(page, answerText, timeoutMs);
   const quiz = page.locator('#quiz-modal');
   const deadline = Date.now() + timeoutMs;
   while (!(await isShown(quiz))) {
@@ -1120,6 +1162,24 @@ export async function answerStatusCheck(page: Page, answerText: string, timeoutM
   const cont = page.locator('#quiz-continue-btn');
   await expect(cont).toBeVisible();
   await cont.click();
+  await dismissDialogs(page);
+}
+
+/** Field view: somebody calls by radio. F takes the call, a click gives the reply. */
+async function answerRadioCall(page: Page, answerText: string, timeoutMs: number): Promise<void> {
+  await closeCloseup(page);
+  await putDownHeld(page);
+  const notice = page.locator('.radio-notice');
+  await expect(async () => {
+    await dismissDialogs(page);
+    await expect(notice).toBeVisible({ timeout: 1000 });
+  }, 'somebody calls by radio').toPass({ timeout: Math.max(timeoutMs, 60000) });
+  await page.keyboard.press('f');
+  const reply = page.locator('.radio-reply', { hasText: answerText });
+  await expect(reply, `the call offers "${answerText.slice(0, 60)}"`).toBeVisible();
+  await reply.click();
+  await page.locator('.radio-continue').click();
+  await expect(page.locator('.radio-panel')).toBeHidden();
   await dismissDialogs(page);
 }
 
@@ -1188,6 +1248,36 @@ export async function workloadsSetPriority(page: Page, cardId: string, priority:
   await setPanelOpen(page, /Workloads|MissionRunner/u, false);
 }
 
+/** Field view: N opens the page; the conclusion is one sentence built from choices, the entries are clicked */
+async function writeConclusion(page: Page, h: { scope: string; target: string; cause?: string; confidence?: string; cites: number | 'all' }): Promise<void> {
+  await dismissDialogs(page);
+  await setPanelOpen(page, /Notebook/u, true);
+  const book = notebookPage(page);
+  const act = (what: string, value: string): Locator => book.locator(`[data-do="${what}"][data-value="${value}"]`);
+  const older = book.locator('[data-do="older"]');
+  while ((await older.count()) > 0) await older.first().click();
+  const ids = await book.locator('[data-do="cite"]').evaluateAll((rows) => rows.map((n) => (n as HTMLElement).dataset.value ?? ''));
+  for (const id of h.cites === 'all' ? ids : ids.slice(0, h.cites)) {
+    await act('cite', id).click();
+    await expect(act('cite', id)).toHaveAttribute('aria-pressed', 'true');
+  }
+  if (h.cause) {
+    await act('pick', 'cause').click();
+    await act('cause', h.cause).click();
+  }
+  await act('pick', 'place').click();
+  await act('tab', h.scope).click();
+  await act('place', h.target).click();
+  if (h.confidence) {
+    await act('pick', 'sure').click();
+    await act('sure', h.confidence).click();
+  }
+  await book.locator('[data-do="save"]').click();
+  await expect(book).toContainText(/Written down at/u);
+  await page.keyboard.press('Escape');
+  await expect(book).toBeHidden();
+}
+
 /**
  * Add a hypothesis in the Notebook ("I suspect ... Add hypothesis"). `cites` is
  * a count (the first N entries listed) or all entries when 'all'.
@@ -1195,6 +1285,7 @@ export async function workloadsSetPriority(page: Page, cardId: string, priority:
 export async function notebookAddHypothesis(page: Page, h: { scope: string; target: string; cause?: string; confidence?: string; cites: number | 'all' }): Promise<void> {
   await closeCloseup(page);
   await goInside(page);
+  if (await isFieldView(page)) return writeConclusion(page, h);
   const d = await setPanelOpen(page, /Notebook/u, true);
   await d.locator('[data-nb-pick="scope"]').click();
   await d.locator(`input[data-nb-scope][value="${h.scope}"]`).check();

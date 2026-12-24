@@ -238,6 +238,8 @@ export interface World {
   setWeather(weather: 'clear' | 'wet' | 'snow'): void;
   /** Look around inside the tent and light what is in there with it (after a change of weather or light) */
   relight(renderer: THREE.WebGLRenderer): void;
+  /** The light in the tent, as it falls on things there */
+  indoorLight(): THREE.Texture | null;
   dispose(): void;
 }
 
@@ -586,6 +588,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
       fog.density = dull ? 0.016 : 0.004;
       fog.color.setRGB(0.56, 0.6, 0.64).lerp(new THREE.Color(0.62, 0.72, 0.86), 1 - dull);
     },
+    indoorLight: () => probe?.texture ?? null,
     relight(gl) {
       if (indoor.length === 0) {
         return;

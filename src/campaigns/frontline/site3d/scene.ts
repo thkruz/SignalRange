@@ -3,6 +3,7 @@
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Site3dStage.
  */
 
+import type { Studio } from '@app/site3d/held/board-picture';
 import type { Pose } from '@app/site3d/interaction/camera';
 import { Outline, outlinePoints } from '@app/site3d/interaction/outline';
 import type { Area } from '@app/site3d/interaction/pick-areas';
@@ -20,7 +21,7 @@ import { CONNECTIONS, CORD_ITEMS, type CordPiece, connectionPieces, cordPieces, 
 import { FaultView } from './faults';
 import HANGING from './hanging.json';
 import { HangingPlugs } from './hanging-plugs';
-import { doorSheet, markCorners } from './overlay';
+import { doorSheet, indoors, markCorners } from './overlay';
 import { PICK_RULES, type SitePiece } from './pick-rules';
 import { cordKey, type SiteMode3d } from './site3d-map';
 import type { SiteState } from './site3d-state';
@@ -218,6 +219,10 @@ export class SiteScene implements StageScene<SiteState> {
     }
   }
 
+  softenOutline(isSoft: boolean): void {
+    this.outline_.soften(isSoft);
+  }
+
   pointsOf(part: string): readonly Vec3[] {
     return this.outlines_.get(part) ?? [];
   }
@@ -292,6 +297,13 @@ export class SiteScene implements StageScene<SiteState> {
     this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * within;
     this.world_.setTime(seconds);
     this.composer_.render();
+  }
+
+  /** What this place lends to draw something held in front of the eye */
+  studio(pose: Pose): Studio & { key: string } {
+    const isIndoors = this.mode_ === 'camp' && indoors(pose.from);
+
+    return { renderer: this.renderer_, scene: this.world_.scene, pose, surroundings: isIndoors ? this.world_.indoorLight() : null, key: `${this.mode_}-${isIndoors}` };
   }
 
   /** Find out what is in front at every pixel of the picture drawn last */

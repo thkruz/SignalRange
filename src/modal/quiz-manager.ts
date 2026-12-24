@@ -132,6 +132,11 @@ export class QuizManager {
     return this.pendingQuizKey_;
   }
 
+  /** Who asks the pending quiz; undefined when none is pending or nobody is named */
+  getPendingCharacter(): Character | undefined {
+    return this.pendingQuizKey_ === null ? undefined : this.quizStates_.get(this.pendingQuizKey_)?.character;
+  }
+
   /**
    * Reopen the pending quiz
    */

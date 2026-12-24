@@ -1,0 +1,178 @@
+/* A clipboard held up in the scene. Above the site view and its HUD, below the game's windows. */
+.held-board {
+  --tblr-font-sans-serif: Roboto, "Segoe UI", sans-serif;
+  --held-ink: #17191b;
+  --held-quiet: #4b5054;
+  --held-line: #17191b38;
+  --held-accent: #ba160c;
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+  outline: none;
+  overflow: hidden;
+  color: var(--held-ink);
+  font-family: var(--tblr-font-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif);
+}
+.held-board .held-lift {
+  position: absolute;
+  transform-origin: 60% 100%;
+}
+.held-board.is-coming {
+  visibility: hidden;
+}
+.held-board canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(-10px 16px 22px #0000006b);
+}
+.held-board .held-flat {
+  position: absolute;
+  inset: 5% 9% 4%;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #80603f, #5b4029);
+  box-shadow: 0 18px 40px #0008;
+}
+.held-board .held-flat::after {
+  content: "";
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  top: 1.5%;
+  height: 6.5%;
+  border-radius: 5px;
+  background: linear-gradient(#e4e6e8, #8d9296 55%, #c6cacd);
+}
+.held-board .held-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: auto;
+  font-size: var(--held-text);
+}
+.held-board .held-flat:not([hidden]) ~ .held-sheet .held-paper {
+  background: var(--held-paper);
+}
+.held-board .held-paper,
+.held-board .held-page {
+  position: absolute;
+  inset: 0;
+}
+.held-board .held-page {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 0.4em 1.9em 0;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: #17191b59 transparent;
+  font-size: 1em;
+  line-height: 1.42;
+}
+.held-board .held-page[hidden] {
+  display: none;
+}
+
+/* Index tabs */
+.held-board .held-tabs {
+  position: absolute;
+  left: 100%;
+  top: 4%;
+  width: var(--held-tab);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+.held-board .held-tabs button {
+  position: relative;
+  width: 100%;
+  min-height: 3.5em;
+  padding: 0.5em 0.6em 0.5em calc(var(--held-past) + 0.55em);
+  border: 0;
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--held-paper) 76%, #33383c);
+  box-shadow: 2px 3px 7px #0000004d;
+  color: var(--held-ink);
+  font-family: inherit;
+  font-size: 1em;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.held-board .held-tabs button:hover {
+  background: color-mix(in srgb, var(--held-paper) 90%, #33383c);
+}
+.held-board .held-tabs button[aria-pressed="true"] {
+  background: var(--held-paper);
+  font-weight: 650;
+}
+.held-board .held-tabs button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  left: var(--held-past);
+  top: 0.75em;
+  bottom: 0.75em;
+  width: 3px;
+  background: var(--held-accent);
+}
+.held-board .held-tabs button[data-badge]::after {
+  content: attr(data-badge);
+  position: absolute;
+  right: 0.4em;
+  top: 0.4em;
+  min-width: 1.5em;
+  padding: 0 0.3em;
+  border-radius: 0.8em;
+  background: var(--held-accent);
+  color: #fff;
+  font-size: 0.8em;
+  text-align: center;
+}
+/* The equipment style gives every button "transition: all": here they would fade and grow while the board rises */
+.held-board button {
+  transition: none;
+}
+.held-board :is(button, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--held-ink);
+  outline-offset: 2px;
+}
+.held-board .held-page:focus-visible {
+  outline: none;
+}
+
+.held-board .held-down {
+  position: absolute;
+  right: var(--held-edge);
+  bottom: 3.2%;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(14, 17, 19, 0.88);
+  color: #f1f3f4;
+  font: 500 15px / 1.2 var(--tblr-font-sans-serif, system-ui, sans-serif);
+  cursor: pointer;
+}
+.held-board .held-down:hover {
+  background: #1e2225e6;
+}
+.held-board .held-down:focus-visible {
+  outline-color: #fff;
+}
+.held-board .held-down kbd {
+  min-width: 1.7em;
+  padding: 1px 7px 2px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+}

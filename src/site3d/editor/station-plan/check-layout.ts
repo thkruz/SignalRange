@@ -24,9 +24,7 @@ export const APPROVED: Readonly<Record<string, Readonly<Record<string, string>>>
     'rating-below-amplifier wg-section-a:Amplifier end': UNDER_SATURATION,
     'rating-below-amplifier wg-section-b:Amplifier end': UNDER_SATURATION,
   },
-  'GW-01': {
-    'cable-not-listed room:Overhead outlets': 'A UK mains plug to IEC C19 cord is an ordinary product. The list of cable assemblies does not have it yet.',
-  },
+  'GW-01': {},
 };
 
 /** The code and the first port; a finding about a setting names a unit and no port */

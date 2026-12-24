@@ -1,5 +1,6 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { PRIVACY_URL } from '@app/utils/legal-links';
 
 /**
  * GA4 measurement ID for app.signalrange.space.
@@ -22,8 +23,6 @@ export const CONSENT_COOKIE = 'sr_analytics_consent';
 const ONE_YEAR_S = 60 * 60 * 24 * 365;
 /** Raised clear of the C3 bench dock (Logbook, Reference cards) and kept compact; centred at the bottom it covered them (issue 306). */
 export const BANNER_POSITION_CSS = 'position:fixed;left:16px;right:16px;bottom:96px;z-index:2147483000;max-width:380px;margin:0;';
-
-const PRIVACY_URL = 'https://signalrange.space/privacy';
 
 type ConsentChoice = 'granted' | 'denied';
 

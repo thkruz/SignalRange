@@ -109,6 +109,10 @@ describe('game menus', () => {
     expect(document.querySelector('#game-menu-title')?.textContent).toBe('Game menu');
     expect(document.querySelector('[data-action="restart"]')).toBeNull();
     expect(document.querySelector('#game-menu a[href="/credits.txt"]')?.textContent).toContain('Credits and licenses');
+    expect([...document.querySelectorAll<HTMLAnchorElement>('.game-menu-legal a')].map((a) => a.href)).toEqual([
+      'https://signalrange.space/terms',
+      'https://signalrange.space/privacy',
+    ]);
     expect(document.querySelector<HTMLAnchorElement>('.game-menu-quit')?.href).toBe('https://signalrange.space/');
     click('settings');
     expect(document.querySelector('#setting-master')).not.toBeNull();

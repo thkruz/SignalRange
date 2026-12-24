@@ -2,6 +2,7 @@ import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { html } from '@app/engine/utils/development/formatter';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { hideEl } from '@app/engine/utils/get-el';
+import { legalLink, PRIVACY_URL, TERMS_URL } from '@app/utils/legal-links';
 import { Auth, UserProfile } from './auth';
 
 type OAuthProvider = 'google' | 'linkedin_oidc' | 'github' | 'facebook';
@@ -81,6 +82,7 @@ export class ModalLogin extends DraggableModal {
       <div class="oauth-section">
         ${this.renderOAuthButtons()}
       </div>
+      <p class="auth-legal">Read the ${legalLink(TERMS_URL, 'Terms of service', 'auth-toggle-link')} and the ${legalLink(PRIVACY_URL, 'Privacy policy', 'auth-toggle-link')} before you create an account.</p>
     `;
   }
 

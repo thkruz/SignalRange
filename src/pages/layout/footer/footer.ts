@@ -1,6 +1,7 @@
 import { BaseElement } from '@app/components/base-element';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
+import { legalLink, PRIVACY_URL, TERMS_URL } from '@app/utils/legal-links';
 import './footer.css';
 
 /**
@@ -50,7 +51,9 @@ export class Footer extends BaseElement {
     return `
       © 2025-${new Date().getFullYear()} Kruczek Labs LLC. All rights reserved. SignalRange&#8482; is a trademark.<br>
       Licensed under GNU AGPL v3.0. Attribution and this notice required.
-      <a href="https://raw.githubusercontent.com/thkruz/SignalRange/dev/LICENSE.md" target="_blank" rel="noopener noreferrer">LICENSE</a>
+      <a href="https://raw.githubusercontent.com/thkruz/SignalRange/dev/LICENSE.md" target="_blank" rel="noopener noreferrer">LICENSE</a> |
+      ${legalLink(TERMS_URL, 'Terms of service')} |
+      ${legalLink(PRIVACY_URL, 'Privacy')}
     `;
   }
 

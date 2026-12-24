@@ -450,14 +450,12 @@ export interface SimulationSettings {
   telemetry?: {
     groundStationId: string;
     satelliteNoradId: number;
-    /** Antenna that must be locked on the bird for frames to flow (default: any) */
+    /** Antenna whose receivers may take the stream (default: any) */
     antennaIndex?: number;
     /** Frames per second of mission time (default 1) */
     frameRateHz?: number;
     /** Seconds without a frame before the stream reads STALE (default 10) */
     staleAfterS?: number;
-    /** Pointing tolerance (deg) for a manually pointed antenna to count as linked (default 1.5) */
-    pointingToleranceDeg?: number;
     channels: Array<{
       id: string;
       label: string;

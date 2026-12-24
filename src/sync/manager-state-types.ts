@@ -86,6 +86,8 @@ export type TelemetrySnapshot = {
   elapsedS: number;
   frameAccumulatorS: number;
   frameCount: number;
+  /** Part of a lost frame not counted yet (absent in older saves) */
+  lostFrames?: number;
   lastFrameElapsedS: number | null;
   values: Array<[string, number]>;
   anchors: AnchorsSnapshot;

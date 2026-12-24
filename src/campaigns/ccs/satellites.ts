@@ -1,7 +1,7 @@
 import { OrbitalObserver, OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { TransponderConfig } from '@app/equipment/satellite/satellite';
 import { SignalOrigin } from '@app/signal-origin';
-import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency } from '@app/types';
+import type { dBi, dBm, FECType, Hertz, MHz, ModulationType, RfFrequency } from '@app/types';
 import type { TransponderPhysics } from '@klgs/equipment';
 import type { Degrees, Kilometers, TleLine1, TleLine2 } from 'ootk';
 
@@ -125,10 +125,14 @@ export const cobalt4Satellite = new OrbitalSatellite(
  * 2027-11-08 02:00:00 UTC S3 epoch.
  *
  * X-band plan: TT&C uplink 8200 MHz (H-pol, IF 1200 through the 7000 MHz BUC
- * LO); telemetry / beacon downlink 7300 MHz (V-pol CW carrier, IF 1625
- * through the 8925 MHz LNB LO). The state-of-health stream itself is
- * settings.telemetry; the beacon is what the aperture points at.
+ * LO); telemetry / beacon downlink 7300 MHz (V-pol, 1 MHz BPSK 1/2, IF
+ * 1625 through the 8925 MHz LNB LO). The channel values are
+ * settings.telemetry; they reach the console only through a receiver that
+ * decodes this carrier.
  */
+/** Demodulator settings that decode the TALON-2 telemetry carrier. */
+export const TALON2_TELEMETRY_MODEM = { frequency: 1625 as MHz, bandwidth: 1 as MHz, modulation: 'BPSK' as ModulationType, fec: '1/2' as FECType };
+
 /** TALON-2 element set at the S3 epoch (slot 110.0 W); S5's post-burn set. */
 export const TALON2_TLE = {
   tle1: '1 90071U 27300A   27312.08333333  .00000010  00000-0  00000-0 0  9991' as TleLine1,
@@ -159,14 +163,14 @@ export const talon2Satellite = new OrbitalSatellite(
         frequencyOffset: 0.9e9 as Hertz, // Downlink centre: 7300 MHz
         polarization: 'H',
         beacon: {
-          frequency: 7300e6 as RfFrequency, // Telemetry carrier (CW)
+          frequency: 7300e6 as RfFrequency, // Telemetry carrier
           signalId: 'TALON-2-Beacon',
           serverId: 1,
           noradId: 90071,
-          power: 6 as dBm,
-          bandwidth: 1e3 as Hertz,
-          modulation: 'CW' as ModulationType,
-          fec: 'null' as FECType,
+          power: 50 as dBm,
+          bandwidth: 1e6 as Hertz,
+          modulation: 'BPSK' as ModulationType,
+          fec: '1/2' as FECType,
           polarization: 'V',
           feed: '',
           isDegraded: false,

@@ -3,8 +3,8 @@
  * @description A read-only telemetry stream from one satellite: channels
  * grouped by subsystem, each with a nominal value, noise, yellow/red limit
  * bands, and scripted excursions on the mission clock. Frames flow only while
- * the station has an antenna locked on the bird; when the link drops the
- * last values freeze and the stream reads STALE.
+ * a receiver on the station has frame sync on the bird's carrier, less the
+ * share its packet error rate loses; when the link drops the last values freeze and the stream reads STALE.
  *
  * The telemetry-frames-received / telemetry-channel-in-band /
  * telemetry-soh-nominal conditions and the soh-red-limit / soh-yellow-limit /
@@ -13,7 +13,7 @@
  */
 
 import { CommandingManager } from '@app/commanding/commanding-manager';
-import { OrbitalSatellite, observerFromLocation } from '@app/equipment/satellite/orbital-satellite';
+import { readModemFrames } from '@app/equipment/receiver/fec-simulator';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { ObjectiveAnchors } from '@app/objectives/objective-anchor';
@@ -73,14 +73,12 @@ export interface TelemetryExcursionConfig {
 export interface TelemetryConfig {
   groundStationId: string;
   satelliteNoradId: number;
-  /** Antenna that must be locked on the bird for frames to flow (default: any antenna on the station) */
+  /** Antenna whose receivers may take the stream (default: any receiver on the station) */
   antennaIndex?: number;
   /** Frames per second of mission time (default 1) */
   frameRateHz?: number;
   /** Seconds without a frame before the stream reads STALE (default 10) */
   staleAfterS?: number;
-  /** Pointing tolerance (deg) for a manually pointed antenna to count as linked (default 1.5) */
-  pointingToleranceDeg?: number;
   channels: TelemetryChannelConfig[];
   excursions?: TelemetryExcursionConfig[];
 }
@@ -106,6 +104,8 @@ export class TelemetryManager {
   private lastElapsedS_ = 0;
   private frameAccumulatorS_ = 0;
   private frameCount_ = 0;
+  /** Part of a lost frame not counted yet */
+  private lostFrames_ = 0;
   private lastFrameElapsedS_: number | null = null;
   /** Last received value per channel (frozen while stale) */
   private readonly values_ = new Map<string, number>();
@@ -151,6 +151,7 @@ export class TelemetryManager {
       elapsedS: this.lastElapsedS_,
       frameAccumulatorS: this.frameAccumulatorS_,
       frameCount: this.frameCount_,
+      lostFrames: this.lostFrames_,
       lastFrameElapsedS: this.lastFrameElapsedS_,
       values: [...this.values_],
       anchors: this.anchors_.getState(),
@@ -163,6 +164,7 @@ export class TelemetryManager {
     if (valid(snapshot.missionStartTimeMs)) this.missionStartTime_ = snapshot.missionStartTimeMs;
     if (valid(snapshot.elapsedS)) this.lastElapsedS_ = snapshot.elapsedS;
     if (valid(snapshot.frameAccumulatorS)) this.frameAccumulatorS_ = snapshot.frameAccumulatorS;
+    if (valid(snapshot.lostFrames)) this.lostFrames_ = snapshot.lostFrames;
     if (valid(snapshot.frameCount)) this.frameCount_ = Math.floor(snapshot.frameCount);
     if (snapshot.lastFrameElapsedS === null || (valid(snapshot.lastFrameElapsedS) && snapshot.lastFrameElapsedS <= this.lastElapsedS_)) {
       this.lastFrameElapsedS_ = snapshot.lastFrameElapsedS;
@@ -187,36 +189,30 @@ export class TelemetryManager {
     return this.secondsSinceFrame > (this.config_.staleAfterS ?? 10);
   }
 
-  /**
-   * Whether an antenna on the station has the bird in its beam right now:
-   * either locked on it (program-track / auto-track), or pointed within
-   * pointingToleranceDeg of where the bird is from this site (a manually
-   * pointed dish on a GEO slot).
-   */
+  /** Whether a receiver on the station has frame sync on a carrier of this bird right now. */
   isLinked(): boolean {
-    if (this.linkOverride_ !== null) return this.linkOverride_;
-    if (!SimulationManager.hasInstance()) return false;
-    const sim = SimulationManager.getInstance();
-    const gs = sim.groundStations.find((g) => g.state.id === this.config_.groundStationId);
-    if (!gs) return false;
-    const antennas = this.config_.antennaIndex !== undefined ? [gs.antennas[this.config_.antennaIndex]] : gs.antennas;
-    const sat = sim.getSatByNoradId(this.config_.satelliteNoradId);
-    const view = sat instanceof OrbitalSatellite ? sat.geometryFor(observerFromLocation(gs.state.location)) : (sat as { az?: number; el?: number } | undefined);
-    const tolerance = this.config_.pointingToleranceDeg ?? 1.5;
+    return this.packetErrorRate_() !== null;
+  }
 
-    return antennas.some((antenna) => {
-      if (!antenna) return false;
-      const state = antenna.state as { isLocked?: boolean; isPowered?: boolean; targetSatelliteId?: number | null; azimuth: number; elevation: number };
-      if (state.isPowered === false) return false;
-      const target = state.targetSatelliteId;
-      const targetOk = target === undefined || target === null || target === this.config_.satelliteNoradId;
-      if (state.isLocked && targetOk) return true;
-      if (!view || view.az === undefined || view.el === undefined) return false;
-      let azDiff = Math.abs((((state.azimuth % 360) + 360) % 360) - view.az);
-      if (azDiff > 180) azDiff = 360 - azDiff;
+  /** Frames that fail, 0 to 1, at the station's best receiver on this bird; null while none has frame sync. */
+  private packetErrorRate_(): number | null {
+    if (this.linkOverride_ !== null) return this.linkOverride_ ? 0 : null;
+    if (!SimulationManager.hasInstance()) return null;
+    const gs = SimulationManager.getInstance().groundStations.find((g) => g.state.id === this.config_.groundStationId);
+    if (!gs) return null;
+    const { antennaIndex, satelliteNoradId } = this.config_;
 
-      return azDiff <= tolerance && Math.abs(state.elevation - view.el) <= tolerance;
-    });
+    let best: number | null = null;
+    for (const receiver of gs.receivers) {
+      if (antennaIndex !== undefined && receiver.rfFrontEnd_?.antenna !== gs.antennas[antennaIndex]) continue;
+      for (const modem of receiver.state.modems) {
+        if (!modem.isPowered || receiver.getVisibleSignals(modem)[0]?.noradId !== satelliteNoradId) continue;
+        const { hasFrameSync, packetErrorRate } = readModemFrames(receiver.getSignalsInBandwidth(modem), modem);
+        if (hasFrameSync && (best === null || packetErrorRate < best)) best = packetErrorRate;
+      }
+    }
+
+    return best;
   }
 
   /** Test hook: force the link up or down (null = read the antennas again). */
@@ -264,13 +260,14 @@ export class TelemetryManager {
 
   /**
    * Advance the stream by a number of mission seconds. Frames arrive at
-   * frameRateHz while linked; each frame samples every channel. Exposed for
+   * frameRateHz while linked, less the ones that fail; each frame samples every channel. Exposed for
    * deterministic tests; the tick calls it from the mission clock in-app.
    */
   advance(seconds: number): void {
     if (seconds <= 0) return;
     this.lastElapsedS_ += seconds;
-    if (!this.isLinked()) {
+    const packetErrorRate = this.packetErrorRate_();
+    if (packetErrorRate === null) {
       this.frameAccumulatorS_ = 0;
 
       return;
@@ -282,7 +279,12 @@ export class TelemetryManager {
     if (this.frameAccumulatorS_ >= period) {
       const frames = Math.min(Math.floor(this.frameAccumulatorS_ / period), 10);
       this.frameAccumulatorS_ -= frames * period;
-      this.frameCount_ += frames;
+      // The expected number of lost frames, so the same run always loses the same ones
+      this.lostFrames_ += frames * packetErrorRate;
+      const lost = Math.floor(this.lostFrames_);
+      this.lostFrames_ -= lost;
+      if (lost >= frames) return;
+      this.frameCount_ += frames - lost;
       this.lastFrameElapsedS_ = this.lastElapsedS_;
       this.sample_(this.lastElapsedS_);
     }

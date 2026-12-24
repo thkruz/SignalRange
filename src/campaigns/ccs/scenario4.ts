@@ -1,10 +1,10 @@
 import type { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
 import { Character } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
-import type { Hertz, IfFrequency, MHz } from '@app/types';
+import type { Hertz, IfFrequency } from '@app/types';
 import type { Degrees } from 'ootk';
 import { sandstormGroundStation } from './ground-stations';
-import { cobalt4Satellite, talon2Satellite } from './satellites';
+import { cobalt4Satellite, TALON2_TELEMETRY_MODEM, talon2Satellite } from './satellites';
 
 /**
  * Campaign 4 (9th EWS / Counter Communications) - Scenario 4 "State of Health"
@@ -58,7 +58,7 @@ sandstormSoh.antennasState![1] = {
   targetElevation: 49.6 as Degrees,
   beaconFrequencyHz: 7300e6 as Hertz,
 };
-sandstormSoh.receivers![2].modems![0] = { ...sandstormSoh.receivers![2].modems![0], frequency: 1625 as MHz };
+sandstormSoh.receivers![2].modems![0] = { ...sandstormSoh.receivers![2].modems![0], ...TALON2_TELEMETRY_MODEM };
 sandstormSoh.transmitters![0].modems[0] = {
   ...sandstormSoh.transmitters![0].modems[0],
   ifSignal: { ...sandstormSoh.transmitters![0].modems[0].ifSignal, frequency: 1200e6 as IfFrequency },

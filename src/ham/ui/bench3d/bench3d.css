@@ -38,6 +38,8 @@ body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }
 .ham-build ul { margin: 0; padding: 0; list-style: none; }
 .ham-build li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin: 4px 0; }
 .ham-build input { width: 5rem; }
+.ham-build li button { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
+.ham-build li span { flex: 1 1 10rem; }
 .ham-bench3d-retry { align-self: center; flex: 0 0 auto; margin: 4px 8px; padding: 6px 12px; color: #f0f2f3; background: #20262a; border: 1px solid #66727a; border-radius: 3px; cursor: pointer; }
 
 /* A refusal, at the part it is about */

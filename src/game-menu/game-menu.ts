@@ -6,6 +6,7 @@ import { setupFullscreenButton } from '@app/pages/layout/header/fullscreen-butto
 import { selectionText } from '@app/pages/selection-browser';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { minimalHudShown } from '@app/presentation/minimal-hud/minimal-hud-policy';
+import { guardTab } from '@app/presentation/tab-guard';
 import { Router } from '@app/router';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SimClock } from '@app/simulation/sim-clock';
@@ -60,6 +61,7 @@ export class GameMenu {
       event.preventDefault();
       this.openMenu();
     });
+    guardTab(() => this.inMission_());
     window.addEventListener('blur', () => {
       // Focusing an embedded brief can blur the window while the page still has focus.
       if (!document.hasFocus() && !this.dialog_?.open && !this.blurPauseSuppressed_) this.openPause();

@@ -40,6 +40,9 @@
       "@klgs/equipment/receivers/*": [
         "./lib/klgs/packages/equipment/src/receivers/*.ts"
       ],
+      "@klgs/equipment/hardware/products": [
+        "./lib/klgs/packages/equipment/src/hardware/products.ts"
+      ],
       "@klgs/equipment/db": [
         "./lib/klgs/packages/equipment/src/db.ts"
       ],

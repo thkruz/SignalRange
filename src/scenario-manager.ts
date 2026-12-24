@@ -93,6 +93,11 @@ export interface SimulationSettings {
   receivers?: Partial<ReceiverState>[];
   /** Phase 38.1: opt-in physical-layer plant (C6 sandbox). Absent means nothing changes. */
   physicalPlant?: PlantConfig;
+  /**
+   * The field mission fills the screen with the 3D site: free look, one objective line, clipboard and notebook held in the
+   * scene, questions asked by people. Absent = the earlier field screen with the tray.
+   */
+  isFieldImmersive?: boolean;
   /** Campaign 3 (ham-sdr) station manager config; absent = no ham station */
   hamStation?: HamStationConfig;
   /**

@@ -7890,7 +7890,8 @@
             "id": "the-m-and-c-path",
             "nice": [
               "K0915",
-              "K0689"
+              "K0689",
+              "T0274"
             ]
           },
           {
@@ -8203,7 +8204,7 @@
     "id": "ham-sdr",
     "title": "Backyard Operator",
     "subtitle": "Amateur Radio Technician Practicals",
-    "description": "Riley Brooks holds an amateur radio license and has offered to show you how a working station fits together, from the first receiver on a desk to a portable station you run on your own.<br><br>Receive a training transmission on a small SDR, then measure a powered circuit with a real meter. Make your first simplex contact, get into a repeater with the right offset and tone, and find out why a digital radio needs its codeplug. Cut a dipole to length and check it with an analyzer. Chase lost watts down a crushed feed line, a radio reset down a tired power lead, and noise down to a plug-in supply.<br><br>Then reach further: packet messages that wait for an acknowledgement, a ten-meter contact when the band opens, a grid exchange through a passing satellite, and a club net that loses its repeater halfway through.<br><br>Twelve scenarios inside US Technician privileges, with practice questions from the public 2026-2030 Technician question pool. The simulator decides every result: a setting only counts when the station works.",
+    "description": "Riley Brooks holds an amateur radio license and has offered to show you how a working station fits together, from the first receiver on a desk to a portable station you run on your own.<br><br>Receive a training transmission on a small SDR, then measure a powered circuit with a real meter. Make your first simplex contact, get into a repeater with the right offset and tone, and find out why a digital radio needs its codeplug. Cut a dipole to length and check it with an analyzer. Chase lost watts down a crushed feed line, a radio reset down a tired power lead, and noise down to a plug-in supply.<br><br>Then reach further: packet messages that wait for an acknowledgement, a ten-meter contact when the band opens, a grid exchange through a passing satellite, and a club net that loses its repeater halfway through.<br><br>Seventeen missions inside US Technician privileges, with practice questions from the public 2026-2030 Technician question pool. The simulator decides every result: a setting only counts when the station works.",
     "imageUrl": "home-sdr/home-sdr.png",
     "difficulty": "beginner",
     "totalDuration": "445-560 min",
@@ -10986,8 +10987,8 @@
           {
             "id": "s06-report-suitability",
             "nice": [
-              "K0645",
-              "T0153"
+              "K0740",
+              "K0773"
             ]
           }
         ]

@@ -219,7 +219,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = {
         ),
         withNext(
           layerObserved(SKYLINK_SERVICE, 'application', { status: 'up' }, "Result confirmed by the remote operator's report, taken after the run finishes"),
-          'when the run has finished, pick up the Radio from the tray. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 REM OP, choose the SkyLink question (ASK arrows) and press PTT. The report from the far end does not come through the laptop browser.'
+          'when the run has finished, pick up the Radio. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 REM OP, choose the SkyLink question (ASK arrows) and press PTT. The report from the far end does not come through the laptop browser.'
         ),
       ],
     },
@@ -238,7 +238,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = {
     intro: {
       character: Character.MAREK_DOMANSKI,
       audioUrl: '',
-      text: '<p>Today the connection works, but we have less energy available. The exercise reserve is 200 watt-hours. Choose what needs to run, then show that the service remains useful when the external supply is interrupted.</p><p>Your task sheet is on the clipboard in the tray. Work down it in order; each line opens when the one above is done, and the power plan comes after the first two.</p>',
+      text: '<p>Today the connection works, but we have less energy available. The exercise reserve is 200 watt-hours. Choose what needs to run, then show that the service remains useful when the external supply is interrupted.</p><p>Your task sheet is on the clipboard. Work down it in order; each line opens when the one above is done, and the power plan comes after the first two.</p>',
     },
     objectivesOnStart: {
       's2-read-resources': {

@@ -244,7 +244,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = {
         ),
         withNext(
           layerObserved(SKYLINK_SERVICE, 'application', { status: 'up' }, 'Result confirmed at the remote end (endpoint-report reading taken after the run finishes)'),
-          'when the run has finished, pick up the Radio from the tray. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 REM OP, choose the SkyLink application question and press PTT.'
+          'when the run has finished, pick up the Radio. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 REM OP, choose the SkyLink application question and press PTT.'
         ),
       ],
     },
@@ -297,7 +297,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = {
       's1-test-application': {
         character: Character.ALEKSANDRA_WYSOCKA,
         audioUrl: '',
-        text: "<p>I'm Aleksandra Wysocka, but you can call me Ola. I'll report what happens at my end when you start the check, including anything that doesn't update.</p><p>Start the check from the laptop. When it finishes, the Radio in the tray gets you the remote operator's report. Take that report after the run, because an earlier one doesn't count.</p>",
+        text: "<p>I'm Aleksandra Wysocka, but you can call me Ola. I'll report what happens at my end when you start the check, including anything that doesn't update.</p><p>Start the check from the laptop. When it finishes, the Radio gets you the remote operator's report. Take that report after the run, because an earlier one doesn't count.</p>",
       },
       's1-record-baseline': {
         character: Character.MAREK_DOMANSKI,

@@ -61,6 +61,18 @@ describe('a mission with a conflict', () => {
     expect(manager.data?.id).toBe('nats-scenario5');
   });
 
+  it('is not made by interference that the mission played before left on a shared satellite', () => {
+    const settings = settingsOf('nats-scenario9');
+    const bird = settings.satellites.find((s) => s.name === 'TIDEMARK-2')!;
+    const [own] = bird.externalSignal;
+    bird.externalSignal.push({ ...own!, signalId: 'INTERFERER-left-over', frequency: 6005e6 as never, bandwidth: 6e6 as never });
+    try {
+      expect(() => assertSpectrumIsClear('nats-scenario9', settings)).not.toThrow();
+    } finally {
+      bird.externalSignal.pop();
+    }
+  });
+
   it('is not excused by a note for other carriers or for the other kind', () => {
     const settings = settingsOf('nats-scenario5');
     const note = settings.spectrumNotes![0]!;

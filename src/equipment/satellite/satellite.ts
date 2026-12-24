@@ -374,6 +374,11 @@ export class Satellite {
     this.externalSignal = [...externalSignal];
   }
 
+  /** The uplinks of other operators as the mission gives them, without what a run added */
+  get authoredUplinks(): readonly RfSignal[] {
+    return this.authored_.externalSignal;
+  }
+
   /** What a run has changed on the satellite and the scenario clock does not give back, for a save */
   get runState(): SatelliteRunState {
     return { health: this.health, phase: this.phase_, positionAtMs: this.lastPositionUpdateTime_ };

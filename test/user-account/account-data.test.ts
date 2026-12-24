@@ -152,6 +152,7 @@ describe('what is saved in the browser', () => {
       'src/ham/quiz/quiz-history.ts',
       'src/logging/error-reporter.ts',
       'src/onboarding/first-run.ts',
+      'src/release-notes/whats-new.ts',
       'src/scenarios/campaign-document-store.ts',
       'src/scoring/mission-records.ts',
       'src/site3d/editor/editor.ts',

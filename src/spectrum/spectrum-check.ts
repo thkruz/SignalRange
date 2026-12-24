@@ -141,7 +141,7 @@ function satelliteOf(s: Satellite) {
 
 /** What a moving satellite sends down from the uplinks the mission gives it */
 function relayedOf(s: Satellite) {
-  return s.externalSignal.flatMap((e) => {
+  return s.authoredUplinks.flatMap((e) => {
     const t = s.transponderFor(e.frequency, e.polarization);
     return t
       ? [
@@ -160,7 +160,7 @@ function relayedOf(s: Satellite) {
 
 /** Uplinks of other operators. Their dishes are not known, so their quality is not calculated */
 function outsideCarriersOf(s: Satellite) {
-  return s.externalSignal.flatMap((e) => {
+  return s.authoredUplinks.flatMap((e) => {
     const t = s.transponders.find((x) => x.polarization === e.polarization && Math.abs(e.frequency - x.uplinkFrequency) < x.bandwidth / 2);
     return t ? [{ id: `${s.name} ${e.signalId}`, satellite: s.name, channel: t.id, bandwidthHz: e.bandwidth, uplinkEirpDbw: e.power - 30, uplinkHz: e.frequency }] : [];
   });

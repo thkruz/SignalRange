@@ -42,8 +42,6 @@ import { OrbitView } from './orbit';
 
 export type MarkColor = 'free' | 'swap' | 'refused' | 'select' | 'stale';
 const COLORS: Readonly<Record<MarkColor, string>> = { free: '#2fd465', swap: '#3b9cff', refused: '#ff3b30', select: '#ffb340', stale: '#c86bff' };
-/** Laid again when a part is let go, not while it is dragged */
-const SETTLE_ROUNDS = 2;
 const NOON = { daylight: [1, 1, 1] as [number, number, number], beam: [0, 0, 0] as [number, number, number], lamps: 1 };
 
 const once = <T>(make: (id: string) => Promise<T>): ((id: string) => Promise<T>) => {
@@ -219,7 +217,7 @@ export class EditorRoom {
     }
     this.showDoors(this.areDoorsShown_);
     root.updateMatrixWorld(true);
-    this.lay_(isSettled ? SETTLE_ROUNDS : 0);
+    this.lay_(isSettled);
     this.rooms_.redrawShadows();
   }
 
@@ -242,9 +240,10 @@ export class EditorRoom {
     object.matrixWorldNeedsUpdate = true;
   }
 
-  private lay_(rounds: number): void {
+  private lay_(isSettled: boolean): void {
     const fittings = this.layout_.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
-    this.plan = this.router_.route({ layout: this.layout_, placement: this.placement, fittings, choices: this.choices_ }, rounds);
+    const input = { layout: this.layout_, placement: this.placement, fittings, choices: this.choices_ };
+    this.plan = isSettled ? this.router_.settle(input) : this.router_.route(input);
     this.cables_.update(this.plan);
   }
 

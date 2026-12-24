@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { expect, type Page, test } from '@playwright/test';
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1600, height: 900 } });
@@ -199,5 +201,177 @@ test('a developer moves, wires and saves a station', async ({ page }) => {
   await expect.poll(() => sent).toBe(kept);
   await expect(status).toContainText('written to src/site3d/layout/vt-01.json');
   expect(readFileSync('src/site3d/layout/vt-01.json', 'utf8')).toBe(FILE);
+  expect(errors).toEqual([]);
+});
+
+/**
+ * The dev server's own save handler, writing into a folder of the test instead of the repository. It reads the layout
+ * without the validator: its loader (tsx) does not work inside Playwright's own.
+ */
+async function saveServer(folder: string): Promise<{ url: string; close: () => void }> {
+  const { layoutSave } = await import('../../scripts/site3d-layout-save.mjs');
+  const { layoutText } = await import('../../src/site3d/layout/layout-text');
+  const reader = (value: Parameters<typeof layoutText>[0]) => ({ station: value.station, text: layoutText(value) });
+  const handle = layoutSave({ root: process.cwd(), folder, reader });
+  const server = createServer((request, response) => handle(request, response, () => response.writeHead(404).end()));
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
+}
+
+test('a developer adds, replaces, deletes and types places', async ({ page }) => {
+  test.setTimeout(420000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    (window as unknown as { DEVELOPER_MODE: boolean }).DEVELOPER_MODE = true;
+  });
+  const folder = test.info().outputPath('layout');
+  mkdirSync(folder, { recursive: true });
+  const copy = `${folder}/vt-01.json`;
+  writeFileSync(copy, FILE);
+  const server = await saveServer(folder);
+  await page.route('**/__site3d/layout/vt-01', async (route) => {
+    const answer = await fetch(`${server.url}/__site3d/layout/vt-01`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: route.request().postData() ?? '' });
+    await route.fulfill({ status: answer.status, contentType: 'application/json', body: await answer.text() });
+  });
+
+  // From the developer menu: no page load, so the console switch is still set
+  await page.goto('/');
+  const rooms = await page.request.head('/cctv/vermont/indoor/rooms.json');
+  const hasGpu = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }));
+  test.skip(!hasGpu || !(rooms.headers()['content-type'] ?? '').includes('json'), 'no hardware 3D or no indoor models here');
+  await page.locator('#dev-menu-btn').click();
+  await page.locator('#dev-level-editor').click();
+
+  const editor = page.locator('.level-editor');
+  const status = editor.locator('.level-editor-status');
+  const button = (name: string) => editor.getByRole('button', { name, exact: true });
+  const goTo = (name: string) => editor.getByRole('combobox', { name: 'Go to' }).selectOption(name);
+  const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  const rackOf = (part: string) => page.evaluate((p) => window.levelEditor?.layout.racks.find((r) => r.units.some((u) => u.part === p))?.id, part);
+  const item = (part: string) => page.evaluate((p) => window.levelEditor?.layout.items.find((i) => i.part === p), part);
+  const parts = () => page.evaluate(() => [...(window.levelEditor?.layout.racks.flatMap((r) => r.units) ?? []), ...(window.levelEditor?.layout.items ?? [])].map((p) => p.part));
+  const select = async (part: string) => {
+    const p = await at(page, 'screenOfPart', part);
+    await page.mouse.click(p.x, p.y);
+    await expect(button('Delete')).toBeVisible();
+  };
+  const addOne = async (model: string, rack = 'rack-1') => {
+    const before = await parts();
+    await editor.getByRole('combobox', { name: 'Part to add' }).selectOption(model);
+    await editor.getByRole('combobox', { name: 'Rack to add to' }).selectOption(rack);
+    await button('Add').click();
+    await expect.poll(async () => (await parts()).length).toBe(before.length + 1);
+
+    return (await parts()).find((p) => !before.includes(p)) as string;
+  };
+  await expect(editor).toHaveAttribute('data-ready', 'true', { timeout: 120000 });
+
+  // Delete a unit, add one in its place, replace it
+  await goTo('racks');
+  await zoom(page, 250);
+  await select('blank-1u.5');
+  await button('Delete').click();
+  await expect.poll(() => rackOf('blank-1u.5')).toBeUndefined();
+  await expect(status).toContainText('Deleted blank-1u.5');
+  const added = await addOne('blank-1u');
+  expect(await rackOf(added)).toBe('rack-1');
+  expect(await uOf(page, added)).toBe(14);
+  const before = await parts();
+  await editor.getByRole('combobox', { name: 'Replace with' }).selectOption('brush-panel');
+  await expect(status).toContainText(`Replaced ${added}`);
+  const brush = (await parts()).find((p) => !before.includes(p)) ?? added;
+  expect(await page.evaluate((p) => window.levelEditor?.layout.racks.flatMap((r) => r.units).find((u) => u.part === p)?.model, brush)).toBe('brush-panel');
+  await shot('a1-replaced');
+
+  // From rack 1 to rack 2
+  await goTo('equipment');
+  await goTo('racks');
+  await zoom(page, 500);
+  await select('blank-2u.5.R2');
+  await button('Delete').click();
+  await expect.poll(() => rackOf('blank-2u.5.R2')).toBeUndefined();
+  await take(page, await at(page, 'screenOfPart', 'blank-1u.1'), await at(page, 'screenOfSlot', 'rack-2', 31));
+  await expect(status).toContainText('free');
+  await shot('a2-to-rack-2');
+  await page.mouse.up();
+  await expect.poll(() => rackOf('blank-1u.1')).toBe('rack-2');
+
+  // A thing of the room: add, type its place and turn, lift it with Shift, replace, delete
+  await goTo('bench');
+  const lamp = await addOne('desk-lamp');
+  await page.keyboard.press('Escape');
+  await page.evaluate((p) => window.levelEditor?.lookAtPart(p), lamp);
+  await select(lamp);
+  const type = async (name: string, value: number) => {
+    await editor.locator(`input[name="${name}"]`).fill(String(value));
+    await editor.locator(`input[name="${name}"]`).press('Tab');
+  };
+  const was = (await item(lamp))?.at as number[];
+  const x = Math.round((was[0] + 0.1) * 1000) / 1000;
+  await type('x', x);
+  await expect.poll(async () => (await item(lamp))?.at[0]).toBe(x);
+  await type('y', 1);
+  await expect.poll(async () => (await item(lamp))?.at[1]).toBe(1);
+  await type('z', Math.round((was[2] + 0.05) * 1000) / 1000);
+  await type('turn', 90);
+  await expect.poll(async () => (await item(lamp))?.rot[1]).toBe(90);
+  await page.evaluate((p) => window.levelEditor?.lookAtPart(p), lamp);
+  const placed = (await item(lamp))?.at as number[];
+  const from = await at(page, 'screenOfPart', lamp);
+  await page.keyboard.down('Shift');
+  await take(page, from, { x: from.x, y: from.y - 80 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect.poll(async () => (await item(lamp))?.at[1]).toBeGreaterThan(placed[1]);
+  expect((await item(lamp))?.at[0]).toBe(placed[0]);
+  expect((await item(lamp))?.at[2]).toBe(placed[2]);
+  await shot('a3-lifted');
+  await select(lamp);
+  const others = await parts();
+  await editor.getByRole('combobox', { name: 'Replace with' }).selectOption('desk-phone');
+  await expect(status).toContainText(`Replaced ${lamp}`);
+  const phone = (await parts()).find((p) => !others.includes(p)) ?? lamp;
+  expect((await item(phone))?.model).toBe('desk-phone');
+  await select(phone);
+  await page.keyboard.press('Delete');
+  await expect.poll(() => item(phone)).toBeUndefined();
+
+  // Doors off and on again
+  const doors = () =>
+    page.evaluate(() => {
+      const drawn = (window.levelEditor as unknown as { room_: { drawn_: Map<string, { kind: string; object: { visible: boolean } }> } }).room_.drawn_;
+
+      return [...drawn.values()].filter((d) => /^rack-(?:rear-)?door/u.test(d.kind)).map((d) => d.object.visible);
+    });
+  await goTo('racks');
+  expect((await doors()).length).toBeGreaterThan(0);
+  expect(new Set(await doors())).toEqual(new Set([true]));
+  await shot('a4-doors');
+  await button('Hide doors').click();
+  expect(new Set(await doors())).toEqual(new Set([false]));
+  await shot('a5-no-doors');
+  await button('Show doors').click();
+  expect(new Set(await doors())).toEqual(new Set([true]));
+
+  // Save writes the copy; after a reload nothing of the work is left over as a draft
+  const kept = await text(page);
+  const downloading = page.waitForEvent('download');
+  await button('Save').click();
+  await downloading;
+  await expect(status).toContainText('written to src/site3d/layout/vt-01.json');
+  expect(readFileSync(copy, 'utf8')).toBe(kept);
+  expect(await page.evaluate(() => window.localStorage.getItem('sr-level-editor:vt-01'))).toBeNull();
+  await page.reload();
+  await page.evaluate(() => {
+    (window as unknown as { DEVELOPER_MODE: boolean }).DEVELOPER_MODE = true;
+  });
+  await expect(editor).toHaveAttribute('data-ready', 'true', { timeout: 120000 });
+  // This build holds the file it was made from; a dev server would now hold the saved one
+  expect(await text(page)).toBe(FILE);
+  await expect(status).not.toContainText('changed since your last visit');
+  expect(readFileSync('src/site3d/layout/vt-01.json', 'utf8')).toBe(FILE);
+  server.close();
   expect(errors).toEqual([]);
 });

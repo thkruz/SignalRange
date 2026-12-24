@@ -8,6 +8,7 @@ import { guideSides } from './guide';
 import { along, bendThrough, type Corner, type Curve, cross, dist, dot, type P, sub, unit } from './path';
 import { type Placement, partOf, type ResolvedPort, rackLookup } from './ports';
 import { type Access, LANE, type Lane, laneCorners, lanePoint, middleOf, nearest, RouteGraph, type Visit, type Way } from './routes';
+import { hang } from './slack';
 import { type Body, beyond, enters, type Opening, SolidSpace, Space, type Tube } from './space';
 
 /** Two connectors in the same rack or on the same desk that are closer than this may be joined directly, meters */
@@ -135,15 +136,17 @@ const CROSSINGS = SHIFTS.flatMap((up) => [true, false].map((isStraight) => ({ up
 
 /**
  * Lays the cables of a station again and again while things are moved. Cables that are not touched by a move stay as
- * they are, also when a better lane has become free. So the lanes can depend on the moves before; `routeCables` gives
- * the same cables for the same layout every time.
+ * they are, also when a better lane has become free. So while a part is dragged the lanes depend on the moves before;
+ * `settle`, like `routeCables`, gives the same cables for the same layout every time.
  */
 export class CableRouter {
   private readonly known_ = new Map<string, Known>();
+  /** The cables as they were last drawn, with their slack */
+  private readonly drawn_ = new Map<string, { run: RoutedRun; text: string }>();
   private readonly seats_ = new Map<string, string[]>();
   private ways_ = new Map<string, string>();
   private bodies_ = new Map<string, string>();
-  private readonly solids_ = new SolidSpace();
+  private solids_ = new SolidSpace();
   /** Which cables touch or go into something, as they are now */
   private faults_: readonly CableWarning[] = [];
   /** Cables laid anew in the last call; the others are the same objects as before */
@@ -151,6 +154,21 @@ export class CableRouter {
 
   /** @param repairs_ Rounds in which cables that got no free way are laid again together with those in their way */
   constructor(private readonly repairs_ = REPAIRS) {}
+
+  /**
+   * Lays everything as a fresh load does, whatever was moved before. Cables that come out as they were stay the same
+   * objects. For an edit that is finished; `route` is for while a part is dragged.
+   */
+  settle(input: CableInput): CablePlan {
+    this.known_.clear();
+    this.seats_.clear();
+    this.ways_.clear();
+    this.bodies_.clear();
+    this.solids_ = new SolidSpace();
+    this.faults_ = [];
+
+    return this.route(input);
+  }
 
   /** @param rounds Rounds of laying again when parts were moved. None while a part is dragged; some when it is let go. */
   route(input: CableInput, rounds = 0): CablePlan {
@@ -222,7 +240,13 @@ export class CableRouter {
     this.repair_(job, work, lay, isLive ? rounds : this.repairs_);
     const plan = work.flatMap(({ link }) => this.known_.get(link.id) ?? []);
     const changed = new Set(plan.filter((k) => before.get(k.run.id) !== k).map((k) => k.run.id));
-    this.changed = changed;
+    const shown = new Map([...this.drawn_].map(([id, d]) => [id, d.run]));
+    const cables = hang(
+      plan.map((k) => k.run),
+      input.placement.bodies,
+      this.drawn_
+    );
+    this.changed = new Set(cables.filter((c) => shown.get(c.id) !== c).map((c) => c.id));
     // Between what stayed where it was, nothing is different
     const pairs = new Set<string>();
     this.faults_ = [
@@ -238,7 +262,7 @@ export class CableRouter {
     const uses = plan.flatMap((k) => k.lanes);
 
     return {
-      cables: plan.map((k) => k.run),
+      cables,
       warnings: [...plan.flatMap((k) => k.warnings), ...this.faults_],
       choices: Object.fromEntries(plan.map((k) => [k.run.id, k.solved.chosen.map((c) => c ?? 0)])),
       fill: fillOf(graph.ways, uses),
@@ -698,7 +722,10 @@ class Job {
       return { route: v.way.route.id, w: seen.lane.w, d: seen.lane.d, from: seen.from, to: seen.to, radius };
     });
     const length = visible + extra.length;
-    const runs = solved.curves.map((c, i) => ({ points: c.points.map(m), ends: solved.lines[i].ends.map((e) => ({ at: m(e.at), out: e.out, plug: e.plug })) }));
+    const runs = solved.curves.map((c, i) => ({
+      points: c.points.map(m),
+      ends: solved.lines[i].ends.map((e) => ({ at: m(e.at), out: e.out, plug: e.plug })),
+    }));
     const flag = visits?.some((v) => v.way.route.type === 'ladder') ? this.flag_(link, visits, solved) : undefined;
     const run: RoutedRun = {
       id: link.id,

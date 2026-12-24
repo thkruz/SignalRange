@@ -35,7 +35,7 @@
     {"label":"Module 4 output","at":[0.10871,-0.01547,-0.5544],"out":[0,0,-1],"connector":"sma","gender":"socket","signals":["if-l-band"],"direction":"out","ohms":50}
   ]},
   "analyzer-selector": {"model":"analyzer-selector","title":"Analyzer input selector","size":[0.0668,0.0254,0.0541],"solids":[[[-33,-13,-54],[33,-11,0]],[[-30,-10,-75],[30,10,-54]],[[-33,-7,-61],[-30,7,0]],[[30,-7,-61],[33,7,0]],[[-27,-7,0],[27,11,0]],[[-33,11,-54],[33,19,0]],[[-32,11,0],[-32,11,0]],[[32,11,0],[32,11,0]],[[-3,22,-26],[3,32,-20]]],"ports":[
-    {"label":"Transmit sample in","at":[0.022,0,-0.0571],"out":[0,0,-1],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"out","ohms":50},
+    {"label":"Transmit sample in","at":[0.022,0,-0.0571],"out":[0,0,-1],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"in","ohms":50},
     {"label":"Common output","at":[0,0,-0.0571],"out":[0,0,-1],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"out","ohms":50},
     {"label":"Receive IF in","at":[-0.022,0,-0.0571],"out":[0,0,-1],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"in","ohms":50}
   ]},
@@ -286,8 +286,8 @@
   ]},
   "ops-view": {"model":"ops-view","title":"Outside","size":[12.8,4.8,0.001],"ports":[]},
   "pad-20db": {"model":"pad-20db","title":"20 dB pad","size":[0.0206,0.0206,0.05626],"ports":[
-    {"label":"Input","at":[0,0,0.039],"out":[0,0,1],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"in","ohms":50},
-    {"label":"Output","at":[0,0,0],"out":[0,0,-1],"connector":"n","gender":"plug","signals":["if-l-band"],"direction":"out","ohms":50}
+    {"label":"Input","at":[0,0,0.039],"out":[0,0,1],"connector":"n","gender":"socket","signals":["if-l-band","rf-c-band"],"direction":"both","ohms":50},
+    {"label":"Output","at":[0,0,0],"out":[0,0,-1],"connector":"n","gender":"plug","signals":["if-l-band","rf-c-band"],"direction":"both","ohms":50}
   ]},
   "pad-hpa": {"model":"pad-hpa","title":"20 dB pad","size":[0.0206,0.0206,0.05626],"ports":[
     {"label":"Input","at":[0,0,0.039],"out":[0,0,1],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"in","ohms":50},

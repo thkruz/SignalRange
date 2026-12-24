@@ -1,4 +1,7 @@
 {
+  "pad-20db:Input": {"signals": ["if-l-band", "rf-c-band"], "direction": "both", "why": "A passive pad passes any band either way. It sits between the coupler's C-band sample port and the analyzer selector."},
+  "pad-20db:Output": {"signals": ["if-l-band", "rf-c-band"], "direction": "both", "why": "A passive pad passes any band either way. It sits between the coupler's C-band sample port and the analyzer selector."},
+  "analyzer-selector:Transmit sample in": {"direction": "in", "why": "An input of the selector: the word sample in the label does not make it an output."},
   "net-switch:Console port": {"signals": ["rs232"], "why": "A serial port in a socket for network or phone plugs. The note says serial and names no standard; such console ports are RS-232."},
   "router:Console port": {"signals": ["rs232"], "why": "A serial port in a socket for network or phone plugs. The note says serial and names no standard; such console ports are RS-232."},
   "router-lte:Console port": {"signals": ["rs232"], "why": "A serial port in a socket for network or phone plugs. The note says serial and names no standard; such console ports are RS-232."},

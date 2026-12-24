@@ -538,10 +538,11 @@ export const scenario2Data: ScenarioData = {
       // confirming all RF equipment is de-energized
       nice: ['K0741', 'K0770'],
       title: 'Confirm RF Chain Shutdown',
-      description: 'Verify the complete RF chain is now powered down and safe for maintenance.',
+      description:
+        'Verify the complete RF chain is now powered down and safe for maintenance. Then see that HPA A is dark at the amplifiers in Rack 2, and put the amplifier in Local on the redundancy controller in Rack 1 so nobody can start it from a console.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['power-down-lnb'],
-      timeLimitSeconds: 2 * 60,
+      timeLimitSeconds: 4 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {
@@ -559,6 +560,36 @@ export const scenario2Data: ScenarioData = {
             explanation:
               'The GPSDO and control systems stay powered for timing and monitoring, but all the RF equipment (LNB, BUC and HPA) is de-energized, so the antenna is safe for the crew to approach. Each of the other options leaves one RF unit energized, and none of them should be.',
             pointPenalty: 10,
+          },
+          mustMaintain: false,
+        },
+        {
+          type: 'unit-read',
+          description: 'HPA A Seen Dark',
+          next: 'Go to Rack 2 and look at HPA A.',
+          params: { part: 'hpa.A' },
+        },
+        {
+          type: 'hpa-control-set',
+          description: 'HPA in Local at the Rack',
+          hint: 'Amplifier control is on the redundancy controller in Rack 1.',
+          params: { control: 'local' },
+          mustMaintain: true,
+        },
+        {
+          type: 'status-check',
+          description: 'Why Local',
+          params: {
+            question: 'The HPA is already off. What does Local add?',
+            options: [
+              'Nobody can switch it on from a console while the crew is at the feed',
+              'It removes the last charge from the amplifier so the feed is cold',
+              'It moves the traffic to amplifier B until the crew is done',
+              'It tells the antenna to stay at its maintenance position',
+            ],
+            correctIndex: 0,
+            explanation: 'Off can be undone from any console. In Local the amplifier takes commands at the rack only, so nobody can start it while people are at the feed.',
+            pointPenalty: 5,
           },
           mustMaintain: false,
         },
@@ -1111,12 +1142,19 @@ export const scenario2Data: ScenarioData = {
       // S0421: Skill in operating network equipment - executing HPA power control
       nice: ['T1567', 'S0421'],
       title: 'Power On HPA',
-      description: 'Power on the High Power Amplifier.',
+      description: 'Give control back to the console: press Remote on the redundancy controller in Rack 1. Then power on the High Power Amplifier.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['power-on-buc'],
-      timeLimitSeconds: 2 * 60,
+      timeLimitSeconds: 4 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
+        {
+          type: 'hpa-control-set',
+          description: 'HPA Back in Remote',
+          hint: 'Amplifier control is on the redundancy controller in Rack 1.',
+          params: { control: 'remote' },
+          mustMaintain: true,
+        },
         {
           type: 'tab-active',
           description: 'TX Chain Tab Open',

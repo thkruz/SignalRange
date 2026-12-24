@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { waitUntilHpaReady } from '../utils/hpa-warmup';
+import { expectRow, pressControl, readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
@@ -649,6 +650,14 @@ test.describe('Scenario 2 Full Completion', () => {
   test('Objective: Confirm RF Chain Shutdown', async () => {
     const objective = SCENARIO_2_OBJECTIVES.find((o) => o.id === 'verify-rf-chain-shutdown-quiz')!;
     await executeObjective(page, missionControlPage, objective);
+    // On foot: HPA A seen dark in Rack 2, control taken on the redundancy controller in Rack 1
+    await standUp(page);
+    await readUnit(page, 'Amplifiers', { until: () => expectRow(page, objective.id, 'unit-read') });
+    await readUnit(page, 'Redundancy controller');
+    await pressControl(page, 'Local');
+    await waitForQuizToAppear(page);
+    await answerQuizByText(page, 'Nobody can switch it on from a console while the crew is at the feed');
+    await sitDown(page);
   });
 
   // ============================================================
@@ -780,6 +789,10 @@ test.describe('Scenario 2 Full Completion', () => {
 
   test('Objective: Power On HPA', async () => {
     const objective = SCENARIO_2_OBJECTIVES.find((o) => o.id === 'power-on-hpa')!;
+    await standUp(page);
+    await readUnit(page, 'Redundancy controller');
+    await pressControl(page, 'Remote');
+    await sitDown(page);
     await executeObjective(page, missionControlPage, objective);
   });
 

@@ -920,7 +920,7 @@ export const scenario24Data: ScenarioData = {
     intro: {
       text: `
       <p>
-        <em>[Dana, at the door, 06:58]</em>
+        <em>[Call from Dana, 06:58]</em>
       </p>
       <p>
         "Everything at once this morning. There's a storm front about to hit Vermont, and Maine's BUC is running hot again. It's the same unit with the same signature you caught before, because the replacement never got through procurement. AURORA-7 has a SeaLink pass at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning. You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours. I'm your resource, not your safety net."

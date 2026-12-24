@@ -19,13 +19,13 @@ export interface Slot {
   readonly u: number;
 }
 
-const withUnits = (layout: SiteLayout, rackId: string, change: (units: readonly RackUnit[]) => readonly RackUnit[]): SiteLayout => ({
+export const withUnits = (layout: SiteLayout, rackId: string, change: (units: readonly RackUnit[]) => readonly RackUnit[]): SiteLayout => ({
   ...layout,
   racks: layout.racks.map((r) => (r.id === rackId ? { ...r, units: change(r.units) } : r)),
 });
 
 /** Whatever stands on a part, directly or not */
-function standingOn(layout: SiteLayout, base: string): PlacedItem[] {
+export function standingOn(layout: SiteLayout, base: string): PlacedItem[] {
   const found: PlacedItem[] = [];
   const bases = [base];
   for (const on of bases) {
@@ -40,7 +40,7 @@ function standingOn(layout: SiteLayout, base: string): PlacedItem[] {
 }
 
 /** Takes what stands on a part along to its new room */
-function bring(layout: SiteLayout, base: string, room: string): SiteLayout {
+export function bring(layout: SiteLayout, base: string, room: string): SiteLayout {
   const along = new Set(standingOn(layout, base).filter((i) => i.room !== room));
 
   const parts = new Set([base, ...standingOn(layout, base).map((i) => i.part)]);

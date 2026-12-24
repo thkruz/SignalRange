@@ -5,6 +5,7 @@
  */
 
 import { displayPreferences, prefersReducedMotion } from '@app/game-menu/display-preferences';
+import { tabStops } from '@app/presentation/tab-stops';
 import { FreeLook } from '@app/site3d/interaction/free-look';
 import { litThings } from '@app/site3d/interaction/highlight';
 import { PartMenu } from '@app/site3d/interaction/menu';
@@ -48,7 +49,6 @@ interface Thing {
 
 /** What the player holds beside or over the scene; Tab stays inside it */
 const HELD_THINGS = '.held-board[data-held], .fnp:not([hidden]), .radio-panel:not([hidden])';
-const FOCUSABLE = 'button:not(:disabled), a[href], summary, input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
 
 const isTyping = (target: EventTarget | null): boolean => target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'));
 
@@ -268,7 +268,9 @@ export class FieldView {
   }
 
   private keyDown_(ev: KeyboardEvent): void {
-    if (ev.ctrlKey || ev.altKey || ev.metaKey || !this.options_.isShown() || PartMenu.isOpen()) {
+    // The results lie over whatever is held
+    const isInResults = ev.target instanceof Element && ev.target.closest('[data-holds-tab]') !== null;
+    if (ev.ctrlKey || ev.altKey || ev.metaKey || isInResults || !this.options_.isShown() || PartMenu.isOpen()) {
       return;
     }
     if (ev.key === 'Escape' && this.look_.takesEscape) {
@@ -335,16 +337,7 @@ export class FieldView {
 
   /** Tab goes round inside these: from the last button it would leave the page, and that pauses the mission */
   private nextIn_(holders: HTMLElement[], ev: KeyboardEvent): void {
-    const items = holders
-      .flatMap((holder) => [...holder.querySelectorAll<HTMLElement>(FOCUSABLE)])
-      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-      // The arrow keys choose within a group of round buttons; Tab stops at the chosen one, or else the first
-      .filter((el, _, all) => {
-        if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || !el.name) return true;
-        const group = all.filter((o): o is HTMLInputElement => o instanceof HTMLInputElement && o.type === 'radio' && o.name === el.name);
-
-        return el === (group.find((o) => o.checked) ?? group[0]);
-      });
+    const items = tabStops(...holders);
     ev.preventDefault();
     const at = items.indexOf(document.activeElement as HTMLElement);
     const next = ev.shiftKey ? (at < 0 ? items.length : at) - 1 : at + 1;

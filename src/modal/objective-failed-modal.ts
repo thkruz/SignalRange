@@ -2,6 +2,7 @@ import stopwatchPng from '@app/assets/icons/stopwatch.png';
 import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { html } from '@app/engine/utils/development/formatter';
 import { OpsLogModal } from '@app/ops-log/ops-log-modal';
+import { holdTab } from '@app/presentation/tab-guard';
 import { ScenarioManager } from '@app/scenario-manager';
 import { WorkingDocumentManager } from '@app/scenarios/working-document-manager';
 import { SimulationManager } from '@app/simulation/simulation-manager';
@@ -69,6 +70,12 @@ export class ObjectiveFailedModal extends DraggableModal {
         </div>
       </div>
     `;
+  }
+
+  override open(cb?: () => void): void {
+    super.open(cb);
+    const dialog = this.boxEl?.querySelector<HTMLElement>(`#${ObjectiveFailedModal.id}`);
+    if (dialog) holdTab(dialog);
   }
 
   protected override onOpen(): void {

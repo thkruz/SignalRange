@@ -5,6 +5,7 @@ import { missionRuntime } from '@app/mission-runtime';
 import { setupFullscreenButton } from '@app/pages/layout/header/fullscreen-button';
 import { selectionText } from '@app/pages/selection-browser';
 import { minimalHudShown } from '@app/presentation/minimal-hud/minimal-hud-policy';
+import { guardTab } from '@app/presentation/tab-guard';
 import { Router } from '@app/router';
 import { SimClock } from '@app/simulation/sim-clock';
 import { AudioPreferences, type VolumeChannel } from '@app/sound/audio-preferences';
@@ -56,6 +57,7 @@ export class GameMenu {
       event.preventDefault();
       this.openMenu();
     });
+    guardTab(() => this.inMission_());
     window.addEventListener('blur', () => {
       // Focusing an embedded brief can blur the window while the page still has focus.
       if (!document.hasFocus() && !this.dialog_?.open && !this.blurPauseSuppressed_) this.openPause();

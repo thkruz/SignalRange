@@ -35,7 +35,7 @@ const UI_SOUNDS = new Set([
 
 const SFX_DEFS: Record<Sfx, SfxDef> = {
   [Sfx.UI_BACK]: { files: ['/sfx/ui-click.mp3'], volume: 0.35, throttleMs: 100 },
-  [Sfx.ACHIEVEMENT]: { files: [sfx('ui-confirm')], volume: 0.25, throttleMs: 800 },
+  [Sfx.ACHIEVEMENT]: { files: ['/sfx/ui-confirm.ogg'], volume: 0.25, throttleMs: 800 },
   [Sfx.HPA_WARMUP]: { files: [sfx('hpa-warmup')], volume: 0.5, throttleMs: 1000, restart: true },
   [Sfx.ON_TARGET]: { files: [sfx('on-target')], volume: 0.45, throttleMs: 1200 },
   [Sfx.STATIC_BURST]: { files: [sfx('static-burst')], volume: 0.35, throttleMs: 3000 },
@@ -61,9 +61,9 @@ const SFX_DEFS: Record<Sfx, SfxDef> = {
   [Sfx.BREAKER_RESET]: { files: [sfx('breaker-reset')], volume: 0.7, throttleMs: 500 },
   [Sfx.FAN_SPINDOWN]: { files: [sfx('fan-spindown')], volume: 0.6, throttleMs: 2000 },
   [Sfx.UI_CLICK]: { files: [sfx('ui-click')], volume: 0.35, throttleMs: 80 },
-  [Sfx.UI_CONFIRM]: { files: [sfx('ui-confirm')], volume: 0.5, throttleMs: 300 },
+  [Sfx.UI_CONFIRM]: { files: ['/sfx/ui-confirm.ogg'], volume: 0.5, throttleMs: 300 },
   [Sfx.UI_ERROR]: { files: ['/sfx/ui-error.ogg'], volume: 0.5, throttleMs: 300 },
-  [Sfx.NOTIFY]: { files: [sfx('notify')], volume: 0.5, throttleMs: 1000 },
+  [Sfx.NOTIFY]: { files: ['/sfx/notify.ogg'], volume: 0.5, throttleMs: 1000 },
   [Sfx.OBJECTIVE_COMPLETE]: { files: [sfx('objective-complete')], volume: 0.6, throttleMs: 800 },
   [Sfx.SCENARIO_COMPLETE]: { files: [sfx('scenario-complete')], volume: 0.7, throttleMs: 3000 },
   [Sfx.SCENARIO_FAILED]: { files: [sfx('scenario-failed')], volume: 0.7, throttleMs: 3000 },

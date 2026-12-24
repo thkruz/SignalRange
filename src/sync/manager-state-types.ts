@@ -8,6 +8,7 @@
  * checkpoint state unchanged. Older checkpoints simply lack the field.
  */
 
+import type { SatelliteRunState } from '@app/equipment/satellite/satellite';
 import type { AggregatedAlarm } from '@app/events/events';
 import type { HamStationState } from '@app/ham/station/station-core';
 import type { EvidenceLogState } from '@app/physical/evidence-log';
@@ -16,6 +17,7 @@ import type { PlantEnvironment, PlantState } from '@app/physical/physical-plant-
 import type { PlantEventState } from '@app/physical/plant-event-controller';
 import type { ServiceModelState } from '@app/physical/service-types';
 import type { WorkloadRunnerState } from '@app/physical/workload-types';
+import type { RngStreamState } from '@app/simulation/rng';
 import type { SitePowerSnapshot } from '@app/site3d/faults/power';
 
 export type SpaceEventsSnapshot = { phases: Array<[string, string]> };
@@ -122,6 +124,10 @@ export type DecisionsSnapshot = { records: DecisionRecordSnapshot[] };
 /** Operator-facing manager state that a checkpoint must carry (v1). */
 export interface ManagerStates {
   v: 1;
+  /** Place of each random stream (src/simulation/rng.ts) */
+  random?: Record<string, RngStreamState>;
+  /** By NORAD id */
+  satellites?: Record<string, SatelliteRunState>;
   spaceEvents?: SpaceEventsSnapshot;
   commanding?: CommandingSnapshot;
   /** CryptoState, raw (keyLoadedAt is scenario-elapsed mission time) */

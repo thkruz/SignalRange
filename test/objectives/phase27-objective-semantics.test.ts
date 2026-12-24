@@ -246,6 +246,28 @@ describe('Phase 27 objective semantics', () => {
       expect(resolved.get(objectives[1].conditions[0])).toBe(true);
     });
 
+    it('an objective that activates after a reload still asks for a change', () => {
+      const objectives = [
+        objective('first', [{ type: 'receiver-snr-threshold', description: 'C/N >= 9', mustMaintain: false, params: { minCNRatio: 9 } }]),
+        { ...objective('heater', [heaterRow]), prerequisiteObjectiveIds: ['first'] },
+      ];
+      station.snr = 5;
+      ObjectivesManager.initialize(objectives);
+      tick();
+      const saved = structuredClone(ObjectivesManager.getInstance().getObjectiveStates());
+      expect(saved[1].isActive).toBe(false);
+      ObjectivesManager.destroy();
+
+      station.heaterEnabled = true; // already on when the heater objective opens
+      ObjectivesManager.initialize(objectives);
+      ObjectivesManager.getInstance().restoreState(JSON.parse(JSON.stringify(saved)) as never);
+      station.snr = 10;
+      tick();
+      tick();
+      expect(stateOf('heater').isActive).toBe(true);
+      expect(stateOf('heater').isCompleted).toBe(false);
+    });
+
     it('arms restored conditions so a reload does not demand the work again', () => {
       station.heaterEnabled = true;
       const objectives = [objective('heater', [heaterRow])];

@@ -4,6 +4,7 @@ import type { RealTimeSpectrumAnalyzerState } from '@app/equipment/real-time-spe
 import type { ReceiverState } from '@app/equipment/receiver/receiver';
 import type { RFFrontEndState } from '@app/equipment/rf-front-end/rf-front-end-core';
 import type { TransmitterState } from '@app/equipment/transmitter/transmitter';
+import type { PathFadingSaved } from '@klgs/rf-environment';
 
 /**
  * Ground station location information
@@ -37,6 +38,8 @@ export interface GroundStationState {
   location: GroundStationLocation;
   isOperational: boolean;
   equipment: Partial<GroundStationEquipmentState>;
+  /** Only in a save: the scintillation of the station's signal paths */
+  fades?: PathFadingSaved;
   /** Station class (see GroundStationConfig.stationClass); undefined = professional */
   stationClass?: 'professional' | 'backyard' | 'field';
 }

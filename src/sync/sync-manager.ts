@@ -202,7 +202,7 @@ export class SyncManager {
       scenarioTimeRemaining,
       opsLogState,
       managerStates: collectManagerStatesViaHook(),
-      groundStationStates: this.groundStations.map(savedStation),
+      groundStationStates: this.groundStations.map((station) => station.saveState),
       equipment: {
         spectrumAnalyzersState: this.equipment.spectrumAnalyzers?.map((sa) => sa.state),
         antennasState: this.equipment.antennas?.map((a) => a.state),
@@ -333,9 +333,4 @@ export interface AppState {
     transmittersState?: TransmitterState[];
     receiversState?: ReceiverState[];
   };
-}
-
-/** A station's state with each front end's device memory, so a restored chain picks up its pending locks and timers */
-function savedStation(gs: GroundStation): GroundStationState {
-  return { ...gs.state, equipment: { ...gs.state.equipment, rfFrontEnds: gs.rfFrontEnds.map((rf) => rf.saveState) } };
 }

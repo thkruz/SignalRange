@@ -17,12 +17,9 @@ declare global {
 
 const sites = import.meta.webpackContext('./layout', { recursive: false, regExp: /-site\.json$/u }) as Found<StationFiles['site']>;
 const layouts = import.meta.webpackContext('./layout', { recursive: false, regExp: /^\.\/[a-z]+-\d+\.json$/u }) as Found<StationFiles['layout']>;
-const cables = import.meta.webpackContext('./layout', { recursive: false, regExp: /-cables\.json$/u, mode: 'lazy' }) as Found<
-  Promise<{ default: Awaited<ReturnType<StationFiles['cables']>> }>
->;
-const lights = import.meta.webpackContext('./layout', { recursive: false, regExp: /-light\.json$/u, mode: 'lazy' }) as Found<
-  Promise<{ default: Awaited<ReturnType<StationFiles['light']>> }>
->;
+// Found this way, a JSON file is the data itself: no `default` as import() has
+const cables = import.meta.webpackContext('./layout', { recursive: false, regExp: /-cables\.json$/u, mode: 'lazy' }) as Found<ReturnType<StationFiles['cables']>>;
+const lights = import.meta.webpackContext('./layout', { recursive: false, regExp: /-light\.json$/u, mode: 'lazy' }) as Found<ReturnType<StationFiles['light']>>;
 
 export const STATION_FILES: Readonly<Record<string, StationFiles>> = Object.fromEntries(
   sites
@@ -34,8 +31,8 @@ export const STATION_FILES: Readonly<Record<string, StationFiles>> = Object.from
       {
         site: sites(`./${id}-site.json`),
         layout: layouts(`./${id}.json`),
-        cables: async () => (await cables(`./${id}-cables.json`)).default,
-        light: async () => (await lights(`./${id}-light.json`)).default,
+        cables: () => cables(`./${id}-cables.json`),
+        light: () => lights(`./${id}-light.json`),
       } satisfies StationFiles,
     ])
 );

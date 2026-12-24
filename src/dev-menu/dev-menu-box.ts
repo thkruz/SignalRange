@@ -13,6 +13,7 @@ import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { Header } from '@app/pages/layout/header/header';
 import { ScenarioSelectionPage } from '@app/pages/scenario-selection';
 import { PluginManager } from '@app/plugins/plugin-manager';
+import { Router } from '@app/router';
 import { SettingsManager } from '@app/settings/settings-manager';
 import { achievementCatalog } from '@app/user-account/achievement-catalog';
 import { achievementToast } from '@app/user-account/achievement-toast';
@@ -238,8 +239,11 @@ export class DevMenuBox extends DraggableBox {
     const autoSkipToggle = getEl('dev-auto-skip') as HTMLInputElement;
     const unlockScenariosToggle = getEl('dev-unlock-scenarios') as HTMLInputElement;
     const forceEngButtonToggle = getEl('dev-force-eng-button') as HTMLInputElement;
-    // A full load: the route's own check runs again, and whatever scenario was open is put away
-    getEl('dev-level-editor')?.addEventListener('click', () => window.location.assign('/level-editor/vt-01'));
+    // Without a page load: `window.DEVELOPER_MODE` set in the console would be gone after one
+    getEl('dev-level-editor')?.addEventListener('click', () => {
+      this.close();
+      Router.getInstance().navigate('/level-editor/vt-01');
+    });
     const completeObjectiveBtn = getEl('dev-complete-objective');
     const uncompleteObjectiveBtn = getEl('dev-uncomplete-objective');
     const missionTimerInput = getEl('dev-mission-timer-value') as HTMLInputElement;

@@ -52,6 +52,7 @@ export const hamTechS04Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'read-repeater-entry',
+        nice: ['K0925'],
         title: 'Read the Repeater Entry',
         description: 'Use the directory card to copy the repeater output frequency, the offset and the access tone into the worksheet.',
         points: 10,
@@ -59,6 +60,7 @@ export const hamTechS04Data: ScenarioData = {
       },
       {
         id: 'check-transmit-frequency',
+        nice: ['T0237', 'T1567'],
         title: 'Check the Transmit Frequency',
         description:
           'Key the radio briefly and read the repeater response. Then set the offset so your radio transmits on the repeater input, 600 kHz below its output, without changing the receive frequency.',
@@ -70,6 +72,7 @@ export const hamTechS04Data: ScenarioData = {
       },
       {
         id: 'correct-access-tone',
+        nice: ['T0237', 'T1567', 'T1092'],
         title: 'Correct the Access Tone',
         description:
           'Key the radio again and read the response. Set the transmit tone to the access tone from the entry, keep the receive frequency and offset, then key up and hear yourself relayed.',
@@ -93,6 +96,7 @@ export const hamTechS04Data: ScenarioData = {
       },
       {
         id: 'save-and-recall-channel',
+        nice: ['T1567', 'T1092'],
         title: 'Save and Recall the Channel',
         description: 'Store the working settings in a named memory, switch away from the channel, then recall the memory and key up to prove it still works.',
         points: 15,
@@ -122,6 +126,7 @@ export const hamTechS04Data: ScenarioData = {
       },
       {
         id: 'complete-repeater-contact',
+        nice: ['K0645', 'K0925'],
         title: 'Complete the Repeater Contact',
         description:
           'Call the club operator through the repeater with your call sign, trade a name or location, then end with your call sign. A courtesy tone alone is not an answer, so wait for a real reply each time.',
@@ -130,6 +135,7 @@ export const hamTechS04Data: ScenarioData = {
       },
       {
         id: 'explore-digital-memory',
+        nice: ['T0237', 'T1567', 'K0812'],
         title: 'Explore a Digital Memory',
         description:
           'Copy the color code, time slot and talkgroup from the digital card. Then try the loaner radio channels one at a time, read why each failure happens, and load the channel that matches the card to get a reply.',

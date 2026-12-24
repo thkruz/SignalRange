@@ -161,6 +161,7 @@ export const hamSdrO02Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'find-college-station',
+        nice: ['K0925'],
         title: 'Look for the College Station',
         description: 'Tune the receiver to 89.1 MHz. Look for the small station next to the strong one.',
         points: 10,
@@ -173,6 +174,7 @@ export const hamSdrO02Data: ScenarioData = {
       },
       {
         id: 'turn-it-up',
+        nice: ['T1611', 'K0925'],
         title: 'Turn It All the Way Up',
         description: 'You cannot read it yet. Stay on 89.1 MHz, turn the RF gain to the top, and watch what the noise floor does.',
         points: 15,
@@ -186,6 +188,7 @@ export const hamSdrO02Data: ScenarioData = {
       },
       {
         id: 'move-to-dipole',
+        nice: ['T0237', 'K0925'],
         title: 'Try the Other Antenna',
         description: 'The vertical is the wrong antenna for this station. Move the coax to the dipole and look again.',
         points: 15,
@@ -199,6 +202,7 @@ export const hamSdrO02Data: ScenarioData = {
       },
       {
         id: 'set-the-gain',
+        nice: ['T1567', 'K0925'],
         title: 'Set the Gain That Works',
         description: 'The dipole brings in more of everything, including the strong station. Find the gain where the college station stands clear and nothing overloads.',
         points: 30,

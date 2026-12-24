@@ -41,6 +41,7 @@ export const hamTechS02Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'match-circuit-symbols',
+        nice: ['K0773'],
         title: 'Match the Circuit Symbols',
         description: 'Match each symbol on the drawing to the part it stands for on the board.',
         points: 10,
@@ -48,6 +49,7 @@ export const hamTechS02Data: ScenarioData = {
       },
       {
         id: 'select-meter-function',
+        nice: ['K1090'],
         title: 'Select the Meter Function',
         description: 'Choose the meter setting and red-lead socket you need to check the supply voltage, then set the meter to DC voltage.',
         points: 10,
@@ -55,6 +57,7 @@ export const hamTechS02Data: ScenarioData = {
       },
       {
         id: 'measure-test-supply',
+        nice: ['T0431', 'K1090'],
         title: 'Measure the Test Supply',
         description: 'Put the probes across the supply and read 12.0 V. Then swap the probes once to see what a negative reading means.',
         points: 15,
@@ -68,6 +71,7 @@ export const hamTechS02Data: ScenarioData = {
       },
       {
         id: 'predict-branch-current',
+        nice: ['T0431', 'S0842'],
         title: 'Predict the Branch Current',
         description:
           'Calculate the current and power in the R1 branch. Then leave the board powered, close SW1 and measure that branch current with the meter in series at the R1 branch break point.',
@@ -85,6 +89,7 @@ export const hamTechS02Data: ScenarioData = {
       },
       {
         id: 'find-open-branch',
+        nice: ['T1588', 'S0672'],
         title: 'Find the Open Branch',
         description:
           'Switch the board off and prove with the meter that its supply reads zero. Leave SW1 on, then use continuity across the SW1 contact to find where the R1 branch is broken. Nothing can be repaired until the meter has shown where.',
@@ -121,6 +126,7 @@ export const hamTechS02Data: ScenarioData = {
       },
       {
         id: 'restore-indicator-circuit',
+        nice: ['T1589', 'S0594'],
         title: 'Restore the Indicator Circuit',
         description:
           'Now that the meter has shown the open contact, repair it with the board off. Then power the board back on and confirm both branches carry their normal current.',
@@ -142,6 +148,7 @@ export const hamTechS02Data: ScenarioData = {
       },
       {
         id: 'compare-circuit-families',
+        nice: ['K0773'],
         title: 'Compare the Circuit Families',
         description: 'Use the board diagram to tell series from parallel, electric from magnetic energy storage, and rectification from regulation.',
         points: 15,

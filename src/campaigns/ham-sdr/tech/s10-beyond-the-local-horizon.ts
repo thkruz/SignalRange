@@ -34,7 +34,7 @@ export const hamTechS10Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'check-segment',
-        nice: ['K0645'],
+        nice: ['K0645', 'K0773'],
         title: 'Check the Segment',
         description:
           'Read the privilege card and answer the worksheet: the phone segment limits, the highest USB dial frequency that keeps the whole signal inside it, and whether voice is allowed on 28.250 MHz.',
@@ -43,7 +43,7 @@ export const hamTechS10Data: ScenarioData = {
       },
       {
         id: 'set-mode-and-filter',
-        nice: ['K0645'],
+        nice: ['T1567', 'K0925'],
         title: 'Set the Mode and Filter',
         description: 'Tune to the local net on 28.380 MHz, select upper sideband and a receive filter between 2.4 and 3 kHz, and listen until you copy the local net station.',
         points: 15,
@@ -57,7 +57,7 @@ export const hamTechS10Data: ScenarioData = {
       },
       {
         id: 'tune-with-rit',
-        nice: ['K0645'],
+        nice: ['T1567', 'K0925'],
         title: 'Fine Tune with RIT',
         description:
           'A station on 28.420 MHz is a few hundred hertz off your dial and sounds distorted. Tune there, turn on RIT and use it to copy that station, then transmit briefly to confirm that your transmit frequency stayed on 28.420 MHz.',
@@ -70,7 +70,7 @@ export const hamTechS10Data: ScenarioData = {
       },
       {
         id: 'read-propagation',
-        nice: ['K0645'],
+        nice: ['K0773'],
         title: 'Read the Propagation Evidence',
         description: 'Use the propagation examples to match line of sight, an ionospheric path, sporadic E, ducting and the radio horizon to what each one shows.',
         points: 10,
@@ -78,7 +78,7 @@ export const hamTechS10Data: ScenarioData = {
       },
       {
         id: 'make-hf-contact',
-        nice: ['K0645'],
+        nice: ['K0645', 'K0925'],
         title: 'Make the HF Contact',
         description: 'Listen on 28.400 MHz, then call CQ at low power. When W0SRC answers, give a signal report and identify with KF0SRT at the end.',
         points: 25,
@@ -86,7 +86,7 @@ export const hamTechS10Data: ScenarioData = {
       },
       {
         id: 'compare-modes',
-        nice: ['K0645'],
+        nice: ['K0812'],
         title: 'Compare CW and FT8',
         description: 'Tune the CW example on 28.060 MHz and the FT8 example on 28.074 MHz, compare how narrow they are, and place them on the band chart.',
         points: 15,

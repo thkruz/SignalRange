@@ -131,6 +131,7 @@ export const hamSdrO03Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'read-the-marks',
+        nice: ['K0925'],
         title: 'Read the Marks',
         description: `Tune to each mark in ${SIGNALBENCH_NAME}: 446.100, 446.400 and 445.503 MHz. Note how each one looks with the antenna on.`,
         points: 10,
@@ -146,6 +147,7 @@ export const hamSdrO03Data: ScenarioData = {
       },
       {
         id: 'take-the-antenna-off',
+        nice: ['T0237', 'K0761'],
         title: 'Take the Antenna Off',
         description: 'Unscrew the antenna lead from the receiver and fit the 50 ohm termination. Then look at 446.100 MHz again.',
         points: 20,
@@ -158,6 +160,7 @@ export const hamSdrO03Data: ScenarioData = {
       },
       {
         id: 'check-the-lines',
+        nice: ['T0237', 'K0761'],
         title: 'Check the Lines',
         description: 'With the termination still on, tune to 446.400 and then 445.503 MHz.',
         points: 15,
@@ -171,6 +174,7 @@ export const hamSdrO03Data: ScenarioData = {
       },
       {
         id: 'move-the-receiver',
+        nice: ['K0761'],
         title: 'Move the Receiver',
         description: 'Tune to 447.200 MHz and look at the middle of the screen. One mark has come with you.',
         points: 10,
@@ -178,6 +182,7 @@ export const hamSdrO03Data: ScenarioData = {
       },
       {
         id: 'refit-and-sort',
+        nice: ['S0842', 'K0925'],
         title: 'Refit and Sort',
         description: 'Put the antenna lead back on the receiver, find the club station again, and sort the four marks for the log.',
         points: 25,

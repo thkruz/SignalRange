@@ -39,6 +39,7 @@ export const hamTechS05Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'calculate-length',
+        nice: ['K0925'],
         title: 'Calculate a Starting Length',
         description: 'Use the dipole rule to work out the total starting length for 146.550 MHz, and the length of each element.',
         points: 10,
@@ -46,6 +47,7 @@ export const hamTechS05Data: ScenarioData = {
       },
       {
         id: 'select-site',
+        nice: ['K0925'],
         title: 'Select the Installation Site',
         description: 'Decide which candidate sites to reject and which one to use. Think about wires, stability and space already in use.',
         points: 10,
@@ -53,6 +55,7 @@ export const hamTechS05Data: ScenarioData = {
       },
       {
         id: 'assemble-antenna',
+        nice: ['T1566', 'T1611'],
         title: 'Assemble the Antenna',
         description:
           'Inspect the dipole, then connect the feed line to it. The elements are cut slightly long, so leave them alone for now. With the receiver on the dipole, record a baseline reading of the reference signal.',
@@ -65,6 +68,7 @@ export const hamTechS05Data: ScenarioData = {
       },
       {
         id: 'resonant-region',
+        nice: ['T0431', 'S0842'],
         title: 'Find the Resonant Region',
         description:
           'Replace the receiver with the analyzer at the coax, calibrate it and sweep 120 to 160 MHz. Shorten both elements by the same amount, sweep again, and stop when the dip sits on 146.550 MHz.',
@@ -80,6 +84,7 @@ export const hamTechS05Data: ScenarioData = {
       },
       {
         id: 'match-polarization',
+        nice: ['T1611', 'S0889'],
         title: 'Match the Polarization',
         description:
           'Put the receiver back on the coax. Record the reference signal with the dipole horizontal, then turn it vertical and record again. End with the orientation that hears the vertical reference better.',
@@ -103,6 +108,7 @@ export const hamTechS05Data: ScenarioData = {
       },
       {
         id: 'check-exposure',
+        nice: ['K0773'],
         title: 'Check the Exposure Plan',
         description: 'Before anyone transmits on this antenna, estimate the power density at 1 m from 5 W, the antenna gain, the duty cycle and the public limit.',
         points: 10,
@@ -110,6 +116,7 @@ export const hamTechS05Data: ScenarioData = {
       },
       {
         id: 'compare-reports',
+        nice: ['T1506', 'S0889'],
         title: 'Compare the Signal Reports',
         description: 'Compare your first baseline reading with the finished antenna, taken under the same receiver settings, and confirm the improvement.',
         points: 15,

@@ -12,6 +12,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = process.cwd();
@@ -97,5 +98,11 @@ describe('NICE coverage', () => {
     const distinct = new Set(claims.map((c) => c.code).filter((c) => validCodes.has(c)));
     // Campaign 1 alone claims ~45 distinct codes; this is a regression floor.
     expect(distinct.size).toBeGreaterThanOrEqual(40);
+  });
+
+  it('claims more than the brief-reading code in every Campaign 3 mission', () => {
+    expect(hamTechScenarios.length).toBe(14);
+    const bare = hamTechScenarios.filter((s) => !(s.objectives ?? []).some((o) => (o.nice ?? []).some((code) => code !== 'K0645'))).map((s) => s.id);
+    expect(bare).toEqual([]);
   });
 });

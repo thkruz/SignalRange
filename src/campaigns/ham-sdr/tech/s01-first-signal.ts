@@ -46,6 +46,7 @@ export const hamTechS01Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'trace-receive-path',
+        nice: ['T1566', 'K0787'],
         title: 'Trace the Receive Path',
         description: 'Match each part of the bench to its job, then plug the receiver into the laptop so the whole chain from antenna to laptop is connected.',
         points: 10,
@@ -58,6 +59,7 @@ export const hamTechS01Data: ScenarioData = {
       },
       {
         id: 'inspect-antenna-plug',
+        nice: ['T0431', 'T1589', 'S0595'],
         title: 'Inspect the Antenna Plug',
         description: 'Inspect the antenna plug at the receiver. Unplug the receiver from the laptop to power it down, tighten the connector fully, then plug it back in.',
         points: 10,
@@ -71,6 +73,7 @@ export const hamTechS01Data: ScenarioData = {
       },
       {
         id: 'find-training-signal',
+        nice: ['T1567', 'K0925'],
         title: 'Find the Training Signal',
         description: 'Tune to 146.550 MHz in FM and pick the 15 kHz filter. The signal should show up in the waterfall.',
         points: 10,
@@ -81,6 +84,7 @@ export const hamTechS01Data: ScenarioData = {
       },
       {
         id: 'open-audio-path',
+        nice: ['T0237', 'T1567', 'K0925'],
         title: 'Open the Audio Path',
         description: 'You can see the signal but hear nothing. Turn the volume up first and watch what happens, then work out which control is holding the audio back and open it.',
         points: 15,
@@ -93,6 +97,7 @@ export const hamTechS01Data: ScenarioData = {
       },
       {
         id: 'compare-filter-settings',
+        nice: ['T1567', 'K0773'],
         title: 'Compare the Filter Settings',
         description:
           'Select a filter narrower than the signal and listen to the distortion. Then restore a filter that suits an FM voice signal and confirm the audio is clear again.',
@@ -110,6 +115,7 @@ export const hamTechS01Data: ScenarioData = {
       },
       {
         id: 'recover-message',
+        nice: ['K0925'],
         title: 'Recover the Message',
         description: 'Hold a stable, clear reception and select the message the training transmission actually sent.',
         points: 20,

@@ -570,6 +570,11 @@
   font-size: 0.8rem;
 }
 
+.ham-closeup-port-fixed {
+  color: var(--mc-text-secondary, #8b949e);
+  font-size: 0.8rem;
+}
+
 .ham-closeup-port-free:hover {
   color: var(--mc-text-primary, #e6edf3);
   border-color: var(--mc-accent, #58a6ff);

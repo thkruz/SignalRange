@@ -128,10 +128,13 @@ async function clear3d(page: Page): Promise<void> {
   await still3d(page);
 }
 
+/** Places beside an antenna that stands away from the bench */
+const AWAY_SPOTS = ['dipole', 'yagi', 'mast'];
+
 /** The shape of a part, from a place in the room where it can be reached */
 async function shape3d(page: Page, testId: string): Promise<Locator | null> {
   const el = page.getByTestId(testId).first();
-  for (const spot of ['', 'work', 'under-bench', 'wall-plate', 'wall-antenna']) {
+  for (const spot of ['', 'work', 'under-bench', 'wall-plate', 'wall-antenna', ...AWAY_SPOTS]) {
     if (spot) {
       const button = page.getByTestId(`ham-bench-spot-${spot}`);
       if (!(await button.isVisible().catch(() => false))) continue;
@@ -184,12 +187,37 @@ async function verb3d(page: Page, testId: string, hints: string[]): Promise<void
 async function tool3d(page: Page, testId: string, hints: string[]): Promise<boolean> {
   await clear3d(page);
   const prefix = Object.keys(INSTRUMENT_PREFIXES).find((p) => testId.startsWith(p)) ?? '';
-  const action = testId.startsWith('ham-packet-') ? 'program:packet' : testId.startsWith('ham-radio-') ? 'tool:radio' : `tool:${INSTRUMENT_PREFIXES[prefix] ?? 'radio'}`;
-  for (const id of new Set([...hints, ...(await ids3d(page))])) {
-    if ((await choose3d(page, id, action)) && ((await appears(page, testId)) || (await pickUpInstrument(page, testId)))) return true;
+  const action = testId.startsWith('ham-packet-')
+    ? 'program:packet'
+    : testId.startsWith('ham-sat-')
+      ? 'program:satellite'
+      : testId.startsWith('ham-radio-')
+        ? 'tool:radio'
+        : `tool:${INSTRUMENT_PREFIXES[prefix] ?? 'radio'}`;
+  // The control of an antenna names it: go straight there
+  const named = /^ham-antenna-(.+)-[a-z]+$/u.exec(testId)?.[1];
+  const ids = new Set([...hints, ...(named ? [named] : []), ...(await ids3d(page))]);
+  const seen = new Set<string>();
+  const tryAll = async (): Promise<boolean> => {
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if ((await choose3d(page, id, action)) && ((await appears(page, testId)) || (await pickUpInstrument(page, testId)))) return true;
+    }
+
+    return false;
+  };
+  if (await tryAll()) return true;
+  // An antenna in the yard is out of sight from the table
+  for (const spot of AWAY_SPOTS) {
+    const button = page.getByTestId(`ham-bench-spot-${spot}`);
+    if (!(await button.isVisible().catch(() => false))) continue;
+    await button.click();
+    await still3d(page);
+    for (const id of await ids3d(page)) ids.add(id);
   }
 
-  return false;
+  return await tryAll();
 }
 
 const appears = (page: Page, testId: string): Promise<boolean> =>

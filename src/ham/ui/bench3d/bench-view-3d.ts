@@ -435,7 +435,7 @@ export class BenchView3d {
 
   /** The rods are high on the mast and out of the mast spot's picture, so a click there looks up at them first */
   private mastLook_(): CloseLook {
-    const [x, y, z] = this.place_.antenna.mast.seat;
+    const [x, y, z] = this.place_.antenna?.mast.seat ?? [0, 0, 0];
 
     return { size: 1, dir: [-0.35, -0.35, 1], at: [x, y, z - 0.1] };
   }

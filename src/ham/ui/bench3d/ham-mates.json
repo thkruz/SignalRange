@@ -511,6 +511,49 @@
   ],
   "leds": []
  },
+ "hf-radio": {
+  "size": [
+   0.2,
+   0.09,
+   0.1111
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "bnc-jack",
+    "at": [
+     0.055,
+     0.045,
+     -0.054
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "DC IN",
+    "type": "powerpole-device",
+    "at": [
+     -0.04,
+     0.045,
+     -0.051
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_tx",
+    "color": "#ff2a1c"
+   }
+  ]
+ },
  "ht-antenna": {
   "size": [
    0.012,
@@ -592,6 +635,58 @@
     "color": "#ff2a1c"
    }
   ]
+ },
+ "mm-multimeter": {
+  "size": [
+   0.0858,
+   0.167,
+   0.0569
+  ],
+  "mates": [
+   {
+    "label": "A",
+    "type": "banana-jack",
+    "at": [
+     -0.021,
+     0.017,
+     0.0236
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "COM",
+    "type": "banana-jack",
+    "at": [
+     0,
+     0.017,
+     0.0236
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "V OHM",
+    "type": "banana-jack",
+    "at": [
+     0.021,
+     0.017,
+     0.0236
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
  },
  "mob-mic": {
   "size": [
@@ -1060,6 +1155,30 @@
   ],
   "leds": []
  },
+ "vertical-outdoor": {
+  "size": [
+   0.5427,
+   0.8846,
+   0.5427
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     -0.1034,
+     0
+    ],
+    "out": [
+     0,
+     -1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
  "wire-dipole": {
   "size": [
    5.9003,
@@ -1131,6 +1250,30 @@
      0,
      -1,
      0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "yagi-sat": {
+  "size": [
+   1.028,
+   0.353,
+   0.84
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     -0.02,
+     -0.0934
+    ],
+    "out": [
+     0,
+     0,
+     -1
     ]
    }
   ],

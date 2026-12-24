@@ -113,8 +113,8 @@ describe('the adjustable dipole of the missions', () => {
       m.act({ type: 'antenna.adjust', deviceId: 'dipole-050', orientation: 'horizontal', azDeg });
       const [x, , z] = at();
       const az = (azDeg * Math.PI) / 180;
-      expect(z - 0.5 * Math.abs(Math.cos(az)), `${azDeg}`).toBeGreaterThan(place.walls.back);
-      expect(Math.abs(x) + 0.5 * Math.abs(Math.sin(az)), `${azDeg}`).toBeLessThan(place.walls.side);
+      expect(z - 0.5 * Math.abs(Math.cos(az)), `${azDeg}`).toBeGreaterThan(place.antenna.walls.back);
+      expect(Math.abs(x) + 0.5 * Math.abs(Math.sin(az)), `${azDeg}`).toBeLessThan(place.antenna.walls.side);
     }
     m.act({ type: 'antenna.place', deviceId: 'dipole-050', place: 'sill' });
     expect(at()).toEqual(place.antenna.sill);

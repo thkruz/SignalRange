@@ -5,7 +5,7 @@
  */
 
 import type { ConnectorFamily, HamDeviceKind, PortDef } from '@app/ham/ham-types';
-import { add } from '@app/site3d/layout/pose';
+import { add, turned, turnOf } from '@app/site3d/layout/pose';
 import type { ConnectorId, PartsCatalog, Vec3 } from '@app/site3d/layout/site-layout';
 import { KIT } from './mates';
 import { type AntennaSet, type DipolePose, kitModel } from './sdr-parts';
@@ -90,10 +90,12 @@ interface HamPart {
   model: string;
   /** Port id of the station to the connector's label on the model */
   ports: Readonly<Record<string, string>>;
+  /** Only where the place has this part, which holds it up */
+  needs?: string;
   /** Ports that are inside or under a cover on the model: nothing on the bench plugs into them */
   hidden?: readonly string[];
-  /** Stands on its connector: the model lies along its connector's axis, and is turned upright */
-  isUpright?: boolean;
+  /** Turned by this around its left-right axis, degrees: 90 stands a model that lies along its connector's axis upright */
+  tilt?: number;
   /** Ports on a lead that stays on the part, and the plug at the part's end of it */
   leads?: Readonly<Record<string, Pick<PartLead, 'family' | 'gender' | 'plug'>>>;
 }
@@ -104,7 +106,7 @@ const HAM_PARTS: readonly HamPart[] = [
   { kind: 'circuit-board', model: 'practice-board', ports: {} },
   { kind: 'handheld', profileId: 'dual-band-ht', fits: { ant: 'SMA jack' }, model: 'ht-fm', ports: { ant: 'ANT' }, hidden: ['batt', 'spk'] },
   { kind: 'dmr-handheld', profileId: 'loaner-dmr-ht', fits: { ant: 'SMA jack' }, model: 'ht-dmr', ports: { ant: 'ANT' }, hidden: ['batt'] },
-  { kind: 'antenna', antennaKind: 'rubber-duck', fits: { in: 'SMA plug' }, model: 'ht-antenna', ports: { in: 'ANT' }, isUpright: true },
+  { kind: 'antenna', antennaKind: 'rubber-duck', fits: { in: 'SMA plug' }, model: 'ht-antenna', ports: { in: 'ANT' }, tilt: 90 },
   { kind: 'adapter', fits: { a: 'SMA plug', b: 'UHF jack' }, model: 'ham-sma-uhf', ports: { a: 'SMA', b: 'UHF' } },
   { kind: 'adapter', fits: { a: 'UHF jack', b: 'UHF jack' }, model: 'ham-uhf-barrel', ports: { a: 'UHF A', b: 'UHF B' } },
   { kind: 'mobile', profileId: 'dual-band-mobile', fits: { ant: 'UHF jack' }, model: 'mob-radio', ports: { ant: 'ANT', data: 'DATA', dc: 'DC IN' } },
@@ -122,7 +124,12 @@ const HAM_PARTS: readonly HamPart[] = [
     leads: { radio: { family: 'MINI-DIN-6', gender: 'plug' }, usb: { family: 'USB-A', gender: 'plug', plug: 'ham-usb-b-plug-end' } },
   },
   { kind: 'duplexer', model: 'duplexer', ports: { common: 'COMMON', vhf: '2M', uhf: '70CM' } },
-  { kind: 'antenna', antennaKind: 'df-yagi', fits: { in: 'UHF jack' }, model: 'yagi-df', ports: { in: 'FEED' }, isUpright: true },
+  { kind: 'antenna', antennaKind: 'df-yagi', fits: { in: 'UHF jack' }, model: 'yagi-df', ports: { in: 'FEED' }, tilt: 90 },
+  { kind: 'antenna', antennaKind: 'ten-meter-dipole', fits: { in: 'UHF jack' }, model: 'wire-dipole', ports: { in: 'FEED' } },
+  { kind: 'antenna', antennaKind: 'quarter-wave-vertical', fits: { in: 'UHF jack' }, model: 'vertical-outdoor', ports: { in: 'FEED' }, needs: 'portable-mast' },
+  // It points up over the trees, where the satellite comes from
+  { kind: 'antenna', antennaKind: 'dual-band-yagi', fits: { in: 'UHF jack' }, model: 'yagi-sat', ports: { in: 'FEED' }, tilt: -35 },
+  { kind: 'hf-rig', profileId: 'loaner-hf', fits: { ant: 'BNC jack' }, model: 'hf-radio', ports: { ant: 'ANT', dc: 'DC IN' } },
 ];
 
 const BOXES: Readonly<Partial<Record<HamDeviceKind, Vec3>>> = {
@@ -158,11 +165,15 @@ function adapter(size: Vec3, ports: readonly PortDef[]): PartModel {
   return { model: null, size, round: true, ports: new Map(ports.map((p, i) => [p.id, place(p, i)])) };
 }
 
+/** A quarter turn without the last digits of its sine */
+const tidy = (v: number): number => Math.round(v * 1e9) / 1e9;
+
 /** The model of a piece of ham equipment; null when there is none with the connectors this one has */
-function hamModel(part: BenchPart): PartModel | null {
+function hamModel(part: BenchPart, catalog: PartsCatalog): PartModel | null {
   const known = HAM_PARTS.find(
     (k) =>
       k.kind === part.kind &&
+      (k.needs === undefined || catalog[k.needs] !== undefined) &&
       (k.profileId === undefined || k.profileId === part.profileId) &&
       (k.antennaKind === undefined || k.antennaKind === part.antennaKind) &&
       Object.entries(k.fits ?? {}).every(([id, what]) => part.ports.some((p) => p.id === id && `${p.family} ${p.gender}` === what))
@@ -170,22 +181,44 @@ function hamModel(part: BenchPart): PartModel | null {
   const data = known && KIT[known.model];
   if (!known || !data) return null;
   const [w, h, d] = data.size;
-  const upright = ([x, y, z]: readonly number[]): Vec3 => (known.isUpright ? [x, -z, y] : [x, y, z]);
+  const tilt = known.tilt ?? 0;
+  const tilted = (v: readonly number[]): Vec3 => {
+    const [x, y, z] = tilt ? turned(turnOf([tilt, 0, 0]), v as Vec3) : v;
+
+    return [x, tidy(y), tidy(z)];
+  };
+  const [c, s] = [Math.abs(Math.cos((tilt * Math.PI) / 180)), Math.abs(Math.sin((tilt * Math.PI) / 180))];
   // Small adapters are drawn around their axis, not on their underside
-  const lift = !known.isUpright && data.mates.length > 0 && data.mates.every((m) => m.at[1] === 0) ? h / 2 : 0;
+  const lift = !tilt && data.mates.length > 0 && data.mates.every((m) => m.at[1] === 0) ? h / 2 : 0;
   const ports = new Map<string, PartPort>();
   for (const p of part.ports) {
     const mate = data.mates.find((m) => m.label === known.ports[p.id]);
     if (mate) {
-      const [x, y, z] = upright(mate.at);
-      const port: PartPort = { id: p.id, at: [x, y + lift, z], out: upright(mate.out), family: p.family, radius: radiusOf(p.family) };
+      const [x, y, z] = tilted(mate.at);
+      const port: PartPort = { id: p.id, at: [x, y + lift, z], out: tilted(mate.out), family: p.family, radius: radiusOf(p.family) };
       const lead = known.leads?.[p.id];
       const reach = add(port.at, [port.out[0] * LEAD_REACH, port.out[1] * LEAD_REACH, port.out[2] * LEAD_REACH]);
       ports.set(p.id, lead ? { ...port, at: reach, lead: { ...lead, at: port.at, out: port.out } } : port);
     } else if (known.ports[p.id] || !known.hidden?.includes(p.id)) return null;
   }
 
-  return { model: known.model, size: known.isUpright ? [w, d, h] : [w, h, d], lift, ports, ...(known.isUpright ? { tilt: 90 } : {}) };
+  return { model: known.model, size: [w, tidy(h * c + d * s), tidy(h * s + d * c)], lift, ports, ...(tilt ? { tilt } : {}) };
+}
+
+/** The model stood on end, so that port `id` points straight down: an adapter on the top of a handheld */
+export function stood(model: PartModel, id: string): PartModel {
+  const own = model.ports.get(id);
+  if (!own || model.tilt || Math.abs(own.out[2]) < 0.99) return model;
+  const tilt = own.out[2] > 0 ? 90 : -90;
+  const lift = model.lift ?? 0;
+  const up = ([x, y, z]: Vec3, drop = 0): Vec3 => {
+    const [a, b, c] = turned(turnOf([tilt, 0, 0]), [x, y - drop, z]);
+
+    return [a, tidy(b), tidy(c)];
+  };
+  const [w, h, d] = model.size;
+
+  return { ...model, tilt, lift: 0, size: [w, d, h], ports: new Map([...model.ports].map(([key, p]) => [key, { ...p, at: up(p.at, lift), out: up(p.out) }])) };
 }
 
 /** Which 3D part stands for a bench object */
@@ -205,7 +238,7 @@ export function modelFor(part: BenchPart, catalog: PartsCatalog): PartModel {
 
     return { model: OUTSIDE_LEAD, isOutside: true, size: [0.02, 0.02, 0.05], ports: new Map([[id, { id, at: [0, 0, 0], out: [0, 0, 1], family, radius: radiusOf(family) }]]) };
   }
-  const ham = hamModel(part);
+  const ham = hamModel(part, catalog);
   if (ham) return ham;
   const known = KNOWN.find((k) => k.kind === part.kind);
   const type = known && catalog[known.model];

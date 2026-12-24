@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "station": "HAM-YARD",
+  "rooms": [
+    {"id":"yard","shell":"ham-yard","at":[0,0,0],"turn":0}
+  ],
+  "racks": [],
+  "items": [
+    {"part":"bench","model":"yard-table","room":"yard","at":[0,0,-0.93],"rot":[0,0,0],"baked":true},
+    {"part":"laptop","model":"laptop","room":"yard","at":[-0.34,0.74,-0.8],"rot":[0,10,0]},
+    {"part":"chair","model":"yard-chair","room":"yard","at":[-1.62,0,-0.62],"rot":[0,58,0],"prop":true},
+    {"part":"toolbox","model":"toolbox","room":"yard","at":[-1.22,0,-1.42],"rot":[0,24,0],"prop":true},
+    {"part":"picnic-table","model":"yard-picnic-table","room":"yard","at":[4.9,0,-7.4],"rot":[0,62,0],"prop":true},
+    {"part":"shed","model":"garden-shed","room":"yard","at":[-5.3,0,-8.2],"rot":[0,28,0],"prop":true},
+    {"part":"bucket","model":"bucket","room":"yard","at":[-4.05,0,-7.75],"rot":[0,40,0],"prop":true},
+    {"part":"pallet","model":"pallet","room":"yard","at":[-3.6,0,-8.5],"rot":[0,12,0],"prop":true},
+    {"part":"wall-1","model":"stone-wall-section","room":"yard","at":[-11.6,-0.45,-12.2],"rot":[0,3,0],"prop":true},
+    {"part":"wall-2","model":"stone-wall-section","room":"yard","at":[-9.7,-0.52,-12.3],"rot":[0,182,0],"prop":true},
+    {"part":"wall-3","model":"stone-wall-section","room":"yard","at":[-7.8,-0.48,-12.35],"rot":[0,1,0],"prop":true},
+    {"part":"wall-4","model":"stone-wall-section","room":"yard","at":[-5.9,-0.55,-12.4],"rot":[0,181,0],"prop":true},
+    {"part":"wall-5","model":"stone-wall-section","room":"yard","at":[-4,-0.5,-12.4],"rot":[0,-1,0],"prop":true},
+    {"part":"wall-6","model":"stone-wall-section","room":"yard","at":[-2.1,-0.58,-12.35],"rot":[0,179,0],"prop":true},
+    {"part":"wall-7","model":"stone-wall-section","room":"yard","at":[-0.2,-0.5,-12.3],"rot":[0,-2,0],"prop":true},
+    {"part":"gate","model":"field-gate","room":"yard","at":[3.1,0.02,-12.25],"rot":[0,-2,0],"prop":true},
+    {"part":"wall-8","model":"stone-wall-section","room":"yard","at":[6.4,-0.52,-12.1],"rot":[0,184,0],"prop":true},
+    {"part":"wall-9","model":"stone-wall-section","room":"yard","at":[8.3,-0.47,-11.95],"rot":[0,-5,0],"prop":true},
+    {"part":"wall-10","model":"stone-wall-section","room":"yard","at":[10.2,-0.55,-11.75],"rot":[0,174,0],"prop":true},
+    {"part":"wall-11","model":"stone-wall-section","room":"yard","at":[12.1,-0.5,-11.5],"rot":[0,-7,0],"prop":true}
+  ],
+  "cables": [],
+  "routes": [],
+  "outside": {},
+  "spots": [
+    {"id":"work","room":"yard","name":"Table","eye":[0.12,1.4,-0.08],"look":[0.12,0.74,-0.92]},
+    {"id":"yard","room":"yard","name":"Yard","eye":[-1.5,1.66,2.7],"look":[0.75,1.45,-4]}
+  ],
+  "fittings": {"outlets":{},"wallSockets":{},"exits":[]}
+}

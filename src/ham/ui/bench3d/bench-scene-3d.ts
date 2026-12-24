@@ -91,7 +91,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     renderer.toneMapping = THREE.NeutralToneMapping;
     try {
       const world = new THREE.Scene();
-      const room = await state.place.furnish(world, renderer, leftOut(state.place.layout, state.scenery));
+      const room = await state.place.furnish(world, renderer, leftOut(state.place.layout, state.scenery), state.place.layout);
       const library = new PartsLibrary();
       // The antenna is put together from models of its own; any part or plug of the kit may come later
       await library.load([...state.parts.flatMap((p) => p.model.model ?? []).filter((m) => m !== ANTENNA_KIT && m !== OUTSIDE_LEAD), ...KIT_MODELS], room.model);

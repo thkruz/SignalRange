@@ -16,8 +16,9 @@ const STATION_ASSETS = '/cctv/vermont/indoor/';
 /** Where the models of each kit are */
 const KITS: readonly (readonly [RegExp, string])[] = [
   [/^sdr-/u, '/cctv/ham/sdr/'],
+  [/^yard-/u, '/cctv/ham/yard/'],
   [
-    /^(?:ham|cal)-|^(?:ant-analyzer|ht-antenna|ht-dmr|ht-fm|packet-interface|portable-mast|practice-board|wire-dipole|mob-radio|mob-mic|swr-meter|psu-clean|psu-noisy|psu-charger|dummy-load-100w|battery|duplexer|yagi-df)$/u,
+    /^(?:ham|cal)-|^(?:ant-analyzer|hf-radio|ht-antenna|ht-dmr|ht-fm|packet-interface|portable-mast|practice-board|wire-dipole|mm-multimeter|mob-radio|mob-mic|swr-meter|psu-clean|psu-noisy|psu-charger|dummy-load-100w|battery|duplexer|vertical-outdoor|yagi-df|yagi-sat)$/u,
     '/cctv/ham/bench/',
   ],
 ];
@@ -33,6 +34,7 @@ const PRINTED: ReadonlySet<string> = new Set([
   'sdr-transceiver',
   'sdr-usb-hub',
   'ant-analyzer',
+  'mm-multimeter',
   'ht-dmr',
   'ht-fm',
   'practice-board',
@@ -52,8 +54,11 @@ const PRINTED: ReadonlySet<string> = new Set([
   'cal-open',
   'cal-short',
   'cal-load',
+  'hf-radio',
   'portable-mast',
+  'vertical-outdoor',
   'wire-dipole',
+  'yagi-sat',
 ]);
 
 /** The station rooms add the daylight of their own window; here a lamp of the scene does that */
@@ -83,10 +88,31 @@ function drawScreen(): THREE.Texture {
   return Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, flipY: false });
 }
 
+/** The display of the HF radio while nobody looks at it closely: its close-up has the real one */
+function drawDial(): THREE.Texture {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 480, height: 270 });
+  const c = canvas.getContext('2d') as CanvasRenderingContext2D;
+  c.fillStyle = '#0c1318';
+  c.fillRect(0, 0, 480, 270);
+  c.fillStyle = '#f2a33a';
+  c.fillRect(0, 168, 480, 3);
+  for (let i = 0; i < 96; i++) {
+    const h = 14 + 10 * Math.sin(i * 1.7) + 8 * Math.sin(i * 0.61) + (i > 44 && i < 52 ? 46 : 0);
+    c.fillStyle = i > 44 && i < 52 ? '#ffd48a' : '#4f8f9f';
+    c.fillRect(i * 5, 262 - h, 3, h);
+  }
+  c.fillStyle = '#ffe2b0';
+  c.font = '600 84px "Segoe UI", sans-serif';
+  c.textAlign = 'center';
+  c.fillText('10 m', 240, 118);
+
+  return Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, flipY: false });
+}
+
 class Wardrobe {
   constructor(private readonly library_: Materials) {}
 
-  dress(model: THREE.Object3D, print: THREE.Texture | null): THREE.Object3D {
+  dress(model: THREE.Object3D, print: THREE.Texture | null, screen = drawScreen): THREE.Object3D {
     model.traverse((o) => {
       if (!isMesh(o)) return;
       o.castShadow = o.receiveShadow = true;
@@ -96,7 +122,7 @@ class Wardrobe {
         o.castShadow = false;
         if (print) o.material = printMaterial(print, NO_DAYLIGHT);
         else o.visible = false;
-      } else if (name === 'Screen') o.material = screenMaterial(drawScreen());
+      } else if (name === 'Screen') o.material = screenMaterial(screen());
       else if (name === 'Blue') o.material = this.library_.PanelBlue ?? o.material;
       else o.material = this.library_[name] ?? o.material;
     });
@@ -111,7 +137,12 @@ async function station(model: string, wardrobe: Wardrobe): Promise<THREE.Object3
 
     return wardrobe.dress(await loadModel(`${STATION_ASSETS}models/${model}.glb`), print);
   }
-  const prop = await loadModel(`${STATION_ASSETS}props/${model}.glb`);
+
+  return plain(await loadModel(`${STATION_ASSETS}props/${model}.glb`));
+}
+
+/** Furniture keeps the materials of its file */
+function plain(prop: THREE.Object3D): THREE.Object3D {
   prop.traverse((o) => {
     if (!isMesh(o)) return;
     o.castShadow = o.receiveShadow = true;
@@ -123,8 +154,10 @@ async function station(model: string, wardrobe: Wardrobe): Promise<THREE.Object3
 }
 
 async function radio(assets: string, model: string, wardrobe: Wardrobe): Promise<THREE.Object3D> {
+  if (assets.endsWith('/yard/')) return plain(await openModel(`${assets}${model}.glb`));
   const [found, print] = await Promise.all([openModel(`${assets}${model}.glb`), PRINTED.has(model) ? loadPicture(`${assets}${model}-print.webp`) : null]);
-  return wardrobe.dress(found, print);
+
+  return wardrobe.dress(found, print, model === 'hf-radio' ? drawDial : undefined);
 }
 
 /** A receiver whose plug points away from the player would be read upside down, so its print is turned on its face */
@@ -170,14 +203,14 @@ export async function shackModels(anisotropy = 8): Promise<ShackModels> {
 }
 
 /** Loads everything in the layout that is not baked. `skip`: part keys to leave to the caller. */
-export async function openShackItems(open: ShackModels, skip: ReadonlySet<string> = new Set()): Promise<ShackItems> {
+export async function openShackItems(open: ShackModels, skip: ReadonlySet<string> = new Set(), layout = shackLayout, catalog = shackCatalog): Promise<ShackItems> {
   const group = new THREE.Group();
   const parts = new Map<string, THREE.Object3D>();
   const missing: string[] = [];
   await Promise.all(
-    shackLayout.items.map(async (item) => {
+    layout.items.map(async (item) => {
       if (item.baked || skip.has(item.part)) return;
-      const place = partTransform(shackLayout, shackCatalog, item.part);
+      const place = partTransform(layout, catalog, item.part);
       const model = await open(item.model).catch(() => null);
       if (!model || place.ok === false) {
         missing.push(item.part);

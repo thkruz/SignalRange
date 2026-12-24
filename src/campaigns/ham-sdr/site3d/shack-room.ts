@@ -224,7 +224,8 @@ function glass(): THREE.Object3D {
   return both;
 }
 
-function sky(picture: THREE.Texture): THREE.Object3D {
+/** The sky all around */
+export function sky(picture: THREE.Texture): THREE.Object3D {
   picture.wrapT = THREE.ClampToEdgeWrapping;
   // The scan goes from straight up to a little below the horizon
   const down = (1100 / 2048) * Math.PI;
@@ -249,7 +250,8 @@ const TREES = [
   { name: 'fir_2', foot: 0.5, size: 5 },
 ] as const;
 /** Which picture, x, z, scale, and turned the other way round */
-const PLANTED: readonly (readonly [number, number, number, number, boolean?])[] = [
+export type PlantedTree = readonly [number, number, number, number, boolean?];
+const PLANTED: readonly PlantedTree[] = [
   [0, 5.4, -10.4, 1],
   [1, -1.6, -17, 1.35],
   [2, 3.6, -19, 1.55, true],
@@ -270,7 +272,12 @@ const PLANTED: readonly (readonly [number, number, number, number, boolean?])[] 
   [5, -22, -29, 2.7],
 ];
 
-async function trees(picture: (name: string) => Promise<THREE.Texture>): Promise<THREE.Object3D[]> {
+export async function trees(
+  picture: (name: string) => Promise<THREE.Texture>,
+  planted = PLANTED,
+  ground = GRADE - 0.03,
+  eye: readonly [number, number] = [0.5, -2]
+): Promise<THREE.Mesh[]> {
   const materials = await Promise.all(
     TREES.map(async ({ name }) => {
       const material = new THREE.MeshBasicMaterial({ map: await picture(name), alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide });
@@ -280,16 +287,16 @@ async function trees(picture: (name: string) => Promise<THREE.Texture>): Promise
     })
   );
 
-  return PLANTED.map(([kind, x, z, scale, isTurned]) => {
+  return planted.map(([kind, x, z, scale, isTurned]) => {
     const { foot, size } = TREES[kind];
     const [w, h] = [kind > 2 ? size * 0.625 : size, size];
     const geometry = new THREE.PlaneGeometry(w, h).translate(w * (0.5 - foot), h / 2, 0);
     const uv = geometry.getAttribute('uv');
     for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
     const card = new THREE.Mesh(geometry, materials[kind]);
-    card.position.set(x, GRADE - 0.03, z);
+    card.position.set(x, ground, z);
     card.scale.set(isTurned ? -scale : scale, scale, 1);
-    card.rotation.y = Math.atan2(0.5 - x, -2 - z);
+    card.rotation.y = Math.atan2(eye[0] - x, eye[1] - z);
 
     return card;
   });

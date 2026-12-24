@@ -1,0 +1,8 @@
+{
+  "yard-table": { "model": "yard-table", "title": "Folding table", "size": [1.83, 0.74, 0.76], "ports": [] },
+  "yard-post": { "model": "yard-post", "title": "Wooden post", "size": [0.11, 4.6, 0.11], "ports": [] },
+  "yard-chair": { "model": "yard-chair", "title": "Lawn chair", "size": [0.591, 0.81, 0.578], "ports": [] },
+  "yard-picnic-table": { "model": "yard-picnic-table", "title": "Picnic table", "size": [2.163, 0.72, 2.917], "ports": [] },
+  "portable-mast": { "model": "portable-mast", "title": "Portable mast", "size": [1.134, 1.77, 0.99], "ports": [] },
+  "battery": { "model": "battery", "title": "Battery", "size": [0.151, 0.114, 0.128], "ports": [] }
+}

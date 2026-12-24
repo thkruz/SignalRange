@@ -18,9 +18,7 @@ import type { BenchView } from '../bench3d/bench-host';
 import type { RadioPanel } from '../panels/radio-panel';
 import type { PanelContext, StationPanel } from '../station-panel';
 import { badge, button, h, PASSIVE_KINDS, PORTABLE_KINDS, RADIO_KINDS, Rebuilder, tid } from '../ui-kit';
-import { artKeyFor } from './bench-art';
-import type { BenchSelection } from './bench-scene';
-import { Faceplate } from './faceplate';
+import type { BenchSelection } from './bench-model';
 import { INSTRUMENTS, InstrumentFace, PROGRAMS } from './instrument-face';
 import { buildJobTagSection } from './job-tag-section';
 import { benchSheet, jobTags } from './job-tags';
@@ -116,7 +114,6 @@ export class Closeup {
   private readonly panels_: Map<string, StationPanel>;
   private readonly hosts_ = new Map<string, HTMLElement>();
   private readonly mounted_ = new Set<string>();
-  private readonly faceplate_: Faceplate;
   private readonly face_ = new InstrumentFace();
   private readonly operates_ = new Map<string, HTMLButtonElement>();
   private readonly clues_ = new Map<string, string>();
@@ -132,7 +129,6 @@ export class Closeup {
     this.panels_ = new Map(panels.map((p) => [p.id, p]));
     this.head_ = h('div', { class: 'ham-closeup-head' });
     this.instruments_ = h('div', { class: 'ham-closeup-instruments' });
-    this.faceplate_ = new Faceplate(this.instruments_);
     this.el = h('div', { class: 'ham-closeup', id: 'ham-closeup', 'data-testid': 'ham-closeup' }, this.head_, this.instruments_);
   }
 
@@ -143,7 +139,6 @@ export class Closeup {
 
   dispose(): void {
     this.closeFace_();
-    this.faceplate_.dispose();
     for (const id of this.mounted_) this.panels_.get(id)?.dispose();
     this.el.remove();
   }
@@ -163,7 +158,6 @@ export class Closeup {
     else this.rebuild_.run(this.head_, sig, () => this.buildHead_(m));
     this.placeInstruments_(m);
     if (this.face_.isOpen) this.face_.sync(m, this.selection_?.kind === 'device' ? this.selection_.id : null);
-    if (this.faceplate_.active) this.faceplate_.update(m, force);
     for (const id of this.shownPanels_) {
       const p = this.panels_.get(id);
       if (p?.isRelevant(m)) p.update(m);
@@ -210,7 +204,7 @@ export class Closeup {
       this.clues_.set(deviceId, ok ? `Correct. ${r.message}` : `${r.message} Look again at: ${sheet.wrong.join(', ')}.`);
     }
     this.update(m, true);
-    this.scene_.render(m, true);
+    this.scene_.render();
   }
 
   /** Put a held instrument down and park every instrument panel again */
@@ -287,13 +281,6 @@ export class Closeup {
     this.instruments_.dataset.key = key;
     this.closeFace_();
     this.instruments_.replaceChildren();
-    if (dev && artKeyFor(dev, m.ports(dev.id))) {
-      this.instruments_.append(this.faceplate_.el);
-      this.faceplate_.show(dev.id);
-      this.faceplate_.update(m, true);
-    } else {
-      this.faceplate_.hide();
-    }
     if (showSdr && dev) {
       this.instruments_.append(
         button(
@@ -361,7 +348,7 @@ export class Closeup {
         { class: 'ham-closeup-title' },
         h('strong', { text: d.label }),
         (KIND_NAME[d.kind] ?? d.kind) === d.label ? null : h('span', { class: 'text-secondary small ms-2', text: KIND_NAME[d.kind] ?? d.kind }),
-        // The pill showed 'energized' (switch on and supply, fuse, battery, polarity good), which the bench art, faceplates and front panel already show on the device; only the SDR, which has no switch, keeps it
+        // The pill showed 'energized' (switch on and supply, fuse, battery, polarity good), which the bench and the front panel already show on the device; only the SDR, which has no switch, keeps it
         d.kind !== 'sdr' ? null : badge(m.energized(d.id) ? 'on' : 'off', m.energized(d.id) ? 'success' : 'secondary')
       )
     );
@@ -415,7 +402,7 @@ export class Closeup {
       d.id,
       () => {
         this.update(this.ctx_.manager, true);
-        this.scene_.render(this.ctx_.manager, true);
+        this.scene_.render();
       },
       (wsId) => this.checkJobs_(wsId, d.id)
     );

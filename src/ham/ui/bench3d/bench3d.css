@@ -30,7 +30,15 @@ body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }
 .ham-station-tab:has(.ham-bench3d) { position: relative; }
 .ham-station-tab:has(.ham-bench3d) > .ham-hint-strip { position: absolute; top: 0.5rem; z-index: 5; }
 .ham-station-tab:has(.ham-bench3d) > .ham-station-main { margin-top: 2.6rem; }
-.ham-bench3d-retry { align-self: flex-start; flex: 0 0 auto; margin: 4px 8px; padding: 6px 12px; color: #f0f2f3; background: #20262a; border: 1px solid #66727a; border-radius: 3px; cursor: pointer; }
+.ham-bench3d-status { margin: auto; max-width: 36rem; padding: 1rem; color: #dfe3e5; text-align: center; }
+.ham-build { position: absolute; z-index: 5; top: 3.5rem; right: 8px; max-width: min(22rem, 45%); max-height: calc(100% - 9rem); overflow: auto; color: #f0f2f3; background: #20262a; border: 1px solid #66727a; border-radius: 3px; font-size: 0.9rem; }
+.ham-build summary { padding: 6px 12px; cursor: pointer; }
+.ham-build-body { padding: 0 12px 8px; }
+.ham-build h3 { margin: 8px 0 4px; font-size: 0.95rem; }
+.ham-build ul { margin: 0; padding: 0; list-style: none; }
+.ham-build li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin: 4px 0; }
+.ham-build input { width: 5rem; }
+.ham-bench3d-retry { align-self: center; flex: 0 0 auto; margin: 4px 8px; padding: 6px 12px; color: #f0f2f3; background: #20262a; border: 1px solid #66727a; border-radius: 3px; cursor: pointer; }
 
 /* A refusal, at the part it is about */
 .ham-bench3d-refusal {

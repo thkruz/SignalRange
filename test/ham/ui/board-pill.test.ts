@@ -19,7 +19,7 @@ describe('bench close-up power pill on the practice board (issue 306)', () => {
     const devices = [...baseDevices(), { id: 'board', kind: 'circuit-board' as HamDeviceKind, label: 'Practice board', location: 'bench', board: true as const, powered: false }];
     const h = harness(baseConfig({ devices }));
     const tab = new HamStationTab(h.m, 'canvas-content');
-    q('ham-bench-dev-board').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    tab.pick({ kind: 'device', id: 'board' });
     const pill = q('ham-conn-board-power');
     expect(pill.textContent).toBe('Switch on');
     pill.click();

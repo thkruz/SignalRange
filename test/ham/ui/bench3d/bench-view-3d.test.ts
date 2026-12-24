@@ -101,7 +101,7 @@ describe('dragging on the 3D bench', () => {
 
 describe('arrow keys on the 3D bench', () => {
   const free = (s: Parameters<Parameters<typeof bench>[0] & object>[0]): void => {
-    s.build = { shelf: [] } as never;
+    s.build = { parts: [], limits: { maxDevices: 8, minCoaxM: 0.5, maxCoaxM: 100 }, coaxTypes: ['rg58'], lengthPresetsM: [3] };
   };
 
   it('records one undo step per key-up and undoes it', async () => {

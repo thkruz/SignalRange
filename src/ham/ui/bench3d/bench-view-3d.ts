@@ -18,9 +18,7 @@ import type { CloseLook, PartAction, PickablePart } from '@app/site3d/interactio
 import { PlaceView } from '@app/site3d/interaction/place-view';
 import { unit } from '@app/site3d/layout/pose';
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
-import type { SeatLink } from '../bench/bench-layout';
-import { type BenchAction, type BenchEvent, BenchModel, type BenchTarget, type Point, portKey, SDR_PROGRAM } from '../bench/bench-model';
-import type { BenchSelection } from '../bench/bench-scene';
+import { type BenchAction, type BenchEvent, BenchModel, type BenchSelection, type BenchTarget, type Point, portKey, SDR_PROGRAM, type SeatLink } from '../bench/bench-model';
 import { connectorName } from '../bench/bench-wiring';
 import type { HamActionResult, PanelContext } from '../station-panel';
 import { readBench } from './bench-input';
@@ -28,6 +26,7 @@ import { BenchSpace, type BenchState, connPick, devPick, type PlacedCable, type 
 import { type BenchView3dState, PLACE_NAMES } from './bench-scene-3d';
 import { BenchScreen, SCREEN_EVERY_MS } from './bench-screen';
 import { Bench3dStage } from './bench-stage-3d';
+import { BuildShelf } from './build-shelf';
 import { DipoleControls } from './dipole-controls';
 import type { BenchPlace } from './places';
 import { ANTENNA_KIT, dipoleHead } from './sdr-parts';
@@ -114,6 +113,8 @@ export class BenchView3d {
   private readonly stage_ = Bench3dStage.getInstance();
   private readonly space_: BenchSpace;
   private readonly live_: HTMLElement;
+  /** Parts and cables, on a bench that can be built on */
+  private shelf_: BuildShelf | null = null;
   private view_: PlaceView | null = null;
   private state_: BenchState;
   private sig_ = '';
@@ -160,6 +161,10 @@ export class BenchView3d {
     this.screen_.paint(this.ctx_.manager, input.parts);
     this.live_ = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'data-testid': 'ham-bench-live' });
     this.el = h('div', { class: 'ham-bench ham-bench3d', id: 'ham-bench-scene', 'data-testid': 'ham-bench-scene', 'data-bench': '3d' });
+    if (this.model_.build) {
+      this.shelf_ = new BuildShelf(this.model_, this.ctx_);
+      this.el.append(this.shelf_.el);
+    }
     this.model_.on((e) => this.onModel_(e));
     this.el.addEventListener('pointerdown', this.onDown_, true);
     this.el.addEventListener('pointermove', this.onMove_, true);
@@ -287,6 +292,7 @@ export class BenchView3d {
   render(): void {
     this.model_.sync();
     this.draw_();
+    this.shelf_?.render();
   }
 
   dispose(): void {
@@ -307,6 +313,7 @@ export class BenchView3d {
   private onModel_(e: BenchEvent): void {
     if (e.type === 'changed' || e.type === 'station') {
       this.draw_();
+      this.shelf_?.render();
     } else if (e.type === 'said') {
       this.live_.textContent = e.text;
     } else if (e.type === 'open') {

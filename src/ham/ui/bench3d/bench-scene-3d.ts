@@ -80,7 +80,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     for (const pass of [new RenderPass(this.scene_, this.camera_), this.shading_, names, this.picking_.pass, new OutputPass()]) this.composer_.addPass(pass);
   }
 
-  /** Null without real 3D hardware, unless the player chose slow 3D (the drawn bench is used instead) */
+  /** Null without real 3D hardware, unless the player chose slow 3D (the bench then shows a status) */
   static async create(state: BenchView3dState): Promise<BenchScene3d | null> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });

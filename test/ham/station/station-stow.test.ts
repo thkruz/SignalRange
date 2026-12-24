@@ -5,7 +5,7 @@ import type { PortDef } from '../../../src/ham/ham-types';
 import { planAdapter } from '../../../src/ham/rf/adapter-plan';
 import { validateConnection } from '../../../src/ham/rf/rf-path';
 import { portsFor } from '../../../src/ham/station/station-devices';
-import { sdrsOnLaptop } from '../../../src/ham/ui/bench/bench-scene';
+import { sdrsOnLaptop } from '../../../src/ham/ui/bench/bench-model';
 import { baseConfig, harness } from '../manager/harness';
 import { BUILD, bareBench } from './build-fixture';
 

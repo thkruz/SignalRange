@@ -1,6 +1,6 @@
 /**
  * @file places - The rooms a 3D bench can stand in
- * @description A mission names one in its station config (`bench3d`); without one the drawn bench is shown.
+ * @description A mission names one in its station config (`bench3d`); without one it is the shack.
  */
 
 import type { PartsCatalog, SiteLayout, Spot, Vec3 } from '@app/site3d/layout/site-layout';

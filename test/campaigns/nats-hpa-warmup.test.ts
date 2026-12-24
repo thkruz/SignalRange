@@ -73,6 +73,8 @@ describe.each(stations)('$name', ({ station }) => {
     const restart = (frontEnd: RFFrontEndCore) => {
       const { hpaModule } = frontEnd;
       const { buc } = frontEnd.device;
+      // S12 starts with the amplifier in Local at the rack
+      hpaModule.handleControlPlaceChange(false);
       buc.state.isPowered = true;
       buc.state.isMuted = false;
       if (hpaModule.state.isPowered) hpaModule.handlePowerToggle(false, () => undefined);

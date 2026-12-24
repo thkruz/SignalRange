@@ -82,7 +82,7 @@ const SURFACES: Readonly<Record<string, Surface>> = {
   CoatTape: ['#17181b', 0, 0.85],
   CoatZip: ['#a08a5c', 1, 0.38],
   BootGreen: ['#2c4a2b', 0, 0.42],
-  BootBlack: ['#16181b', 0, 0.46],
+  BootBlack: ['#0d1114', 0, 0.42],
   BootSole: ['#141414', 0, 0.8],
   Ceramic: ['#e6e0d2', 0, 0.22, 'plastic', 0.1, 1],
   Paper: ['#eeece4', 0, 0.85],
@@ -271,7 +271,7 @@ const CLOTH: Record<string, readonly [number, number, number, number]> = {
   CoatCord: [3.2, 0.9, 0.1, 0],
   CoatTape: [1.1, 0.5, 0, 0],
   BootGreen: [0, 0, 0, 1],
-  BootBlack: [0, 0, 0, 1],
+  BootBlack: [0, 0, 0, 0.12],
   BootSole: [0, 0, 0, 0.7],
 };
 const CLOTH_LOOK = /* glsl */ `

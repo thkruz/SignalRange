@@ -275,7 +275,7 @@ export interface EngineDiagnostics {
   /** Fraction (0 to 1) of raw 8-bit values at full scale in the latest report, or null when unknown. */
   fullScaleFraction: number | null;
   /** Simulated radio only: I/O worker compute per block, ms (scene and front-end model), or null. */
-  simCost?: { sceneMs: number; frontendMs: number; blockMs: number; slow?: boolean } | null;
+  simCost?: { sceneMs: number; frontendMs: number; blockMs: number; recentMs?: number; slow?: boolean } | null;
 }
 
 export class SdrEngine implements MeasuredSource {

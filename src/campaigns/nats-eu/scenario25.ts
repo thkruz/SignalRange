@@ -289,7 +289,8 @@ export const natsEuScenario25Data: ScenarioData = {
     },
     {
       id: 'the-m-and-c-path',
-      nice: ['K0915', 'K0689'],
+      // T0274: the signed-off log review is auditable evidence of a security measure
+      nice: ['K0915', 'K0689', 'T0274'],
       title: 'Stop 7 - The Monitor-and-Control Path',
       description:
         'Open the Security console, sign off the log as reviewed, and follow the path from the workstation you’re sitting at to the dish. Everything the fortnight did to the station went along it.',

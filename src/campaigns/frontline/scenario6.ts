@@ -330,7 +330,7 @@ export const frontlineScenario6Data: FrontlineScenarioData = withPlaces(
         description: 'Submit the four-case comparison with supported tasks, unmet requirements, and unresolved limits. Keep an unsuitable result when the evidence supports it.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s06-assess-tolerant'],
-        nice: ['K0645', 'T0153'],
+        nice: ['K0740', 'K0773'],
         points: 25,
         conditions: [handoverValid('suitability', 'Suitability report matches the four recorded results')],
       },

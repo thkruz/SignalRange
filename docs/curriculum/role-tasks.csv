@@ -131,7 +131,7 @@ System Administration,T1579,yes,Maintain system and server configurations,C2 M26
 System Administration,T1588,yes,Diagnose faulty system and server hardware,C1 M23; C2 M16; C3 M8; C3 M11; C3 M12; C3 M17
 System Administration,T1589,yes,Repair faulty system and server hardware,C3 M1; C3 M8; C3 M9; C3 M11; C3 M12; C3 M13; C3 M17; C6 M2; C6 M3; C6 M8; C6 M16
 System Testing and Evaluation,T0080,no,Develop test plans to address specifications and requirements,
-System Testing and Evaluation,T0274,no,Create auditable evidence of security measures,
+System Testing and Evaluation,T0274,yes,Create auditable evidence of security measures,C2 M25
 System Testing and Evaluation,T0512,no,Perform interoperability testing on systems exchanging electronic information with other systems,
 System Testing and Evaluation,T0513,yes,Perform operational testing,C2 M2; C2 M11; C2 M12; C3 M12; C3 M14; C3 M17
 System Testing and Evaluation,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,

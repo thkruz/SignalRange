@@ -78,7 +78,13 @@ export function portType(layout: SiteLayout, catalog: PartsCatalog, ref: PortRef
   const { part, label } = splitRef(isOutside ? ref.slice(1) : ref);
   if (label === undefined) return undefined;
   if (isOutside) return Object.hasOwn(layout.outside, part) ? portOf(catalog, layout.outside[part].model ?? '', label) : undefined;
-  if (layout.rooms.some((r) => r.shell === part)) return portOf(catalog, part, label);
+  if (layout.rooms.some((r) => r.shell === part)) {
+    const port = portOf(catalog, part, label);
+    // The shells are one model for all stations. A station with other wall outlets says so where it places them.
+    const isWallOutlet = layout.fittings?.outlets[ref]?.connector === 'bs-1363';
+
+    return port && isWallOutlet ? { ...port, connector: 'bs-1363', signals: ['mains-230'] } : port;
+  }
   const found = findPart(layout, part);
 
   return found && portOf(catalog, 'unit' in found ? found.unit.model : found.item.model, label);

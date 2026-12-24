@@ -192,7 +192,7 @@ export interface PortType {
 
 export type Gender = 'plug' | 'socket' | 'none';
 
-/** A connector on a unit, or the plug of a cable. `iec-c13` is only ever a plug: it goes on an `iec-c14` inlet. */
+/** A connector on a unit, or the plug of a cable. Of the IEC pairs, the odd one is the outlet or the plug that goes on an inlet. */
 export type ConnectorId =
   | 'rj45'
   | 'rj11'
@@ -212,6 +212,8 @@ export type ConnectorId =
   | 'round-flange'
   | 'iec-c14'
   | 'iec-c13'
+  | 'iec-c19'
+  | 'iec-c20'
   | 'nema-5-15r'
   | 'nema-l21-30r'
   | 'nema-5-20r'
@@ -270,6 +272,7 @@ export type SignalId =
   | 'gpib'
   | 'digital-iq'
   | 'mains-120'
+  | 'mains-230'
   | 'mains-208'
   | 'dc'
   | 'ground'

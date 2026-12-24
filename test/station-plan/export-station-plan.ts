@@ -78,6 +78,8 @@ const CONNECTORS: Partial<Record<ConnectorId, string>> = {
   'round-flange': 'round-waveguide-flange',
   'iec-c14': 'IEC C14',
   'iec-c13': 'IEC C13',
+  'iec-c19': 'IEC C19',
+  'iec-c20': 'IEC C20',
   'nema-5-15r': 'NEMA 5-15R',
   'nema-5-20r': 'NEMA 5-20R',
   'bs-1363': 'BS 1363',
@@ -107,6 +109,7 @@ const SIGNALS: Partial<Record<SignalId, SignalClass>> = {
   phone: 'serial',
   usb: 'usb',
   'mains-120': 'power',
+  'mains-230': 'power',
   'mains-208': 'power',
   dc: 'power',
   ground: 'ground',
@@ -116,6 +119,9 @@ const SIGNALS: Partial<Record<SignalId, SignalClass>> = {
   'ref-10mhz': '10MHz',
   video: 'video',
 };
+
+/** The plug of the cord that goes on an IEC connector is its partner */
+const IEC_PLUG: Readonly<Record<string, string>> = { 'IEC C14': 'IEC C13', 'IEC C13': 'IEC C14', 'IEC C20': 'IEC C19', 'IEC C19': 'IEC C20' };
 
 const GENDERS = { socket: 'female', plug: 'male', none: null } as const;
 
@@ -380,7 +386,7 @@ export function exportStationPlan(layout: SiteLayout, station: StationFacts = VT
     const cls = linkClass(cable.kind, ends);
     const outside = cable.from.startsWith('@') || cable.to.startsWith('@');
     const base = { id: cable.id, from: endOf(cable.from), to: endOf(cable.to), signalClass: cls, bidirectional: false };
-    const plug = (p: Port | undefined): string | null => (p?.connector === 'IEC C14' ? 'IEC C13' : (p?.connector ?? null));
+    const plug = (p: Port | undefined): string | null => IEC_PLUG[p?.connector ?? ''] ?? p?.connector ?? null;
     const connectors = { from: plug(ends[0]), to: plug(ends[1]) };
     // A peripheral's own lead has no second cable between it and the socket
     if (cable.joined || ends.some((p) => p?.id === 'Cable')) {

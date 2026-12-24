@@ -224,7 +224,7 @@
         },
         {
           "part": "ups.A",
-          "model": "ups",
+          "model": "ups-230",
           "u": 0
         }
       ]
@@ -285,7 +285,7 @@
     },
     {
       "part": "pdu.A",
-      "model": "pdu",
+      "model": "pdu-230",
       "room": "equipment",
       "on": "rack-1",
       "at": [
@@ -302,7 +302,7 @@
     },
     {
       "part": "pdu.B",
-      "model": "pdu",
+      "model": "pdu-230",
       "room": "equipment",
       "on": "rack-1",
       "at": [
@@ -1619,7 +1619,7 @@
     },
     {
       "id": "link-42",
-      "from": "ups.A:Outlet 1 (20 A)",
+      "from": "ups.A:Outlet 1",
       "to": "pdu.A:Input cord",
       "kind": "power",
       "carries": "Battery-backed mains"

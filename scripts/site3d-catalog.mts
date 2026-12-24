@@ -52,9 +52,11 @@ const repeated: string[] = [];
 for (const model of files('models', '.json')) {
   const { title, size, tags } = readJson<ModelFile>(join(MODELS, `models/${model}.json`));
   const ports = new Map<string, PartType['ports'][number]>();
+  // The 230 V variants (-230) stand where their model stands, and their cables are its cables
+  const base = model.replace(/-230$/u, '');
   for (const { label, kind, note, pos, dir } of tags) {
     const ref = `${model}:${label}`;
-    const cables = used.get(ref);
+    const cables = used.get(`${base}:${label}`);
     const isKnown = Object.hasOwn(KINDS, kind);
     if (isKnown ? KINDS[kind] === null : !cables && !SOUNDS_LIKE_ONE.test(kind)) {
       if (cables) throw new Error(`A cable ends at ${ref}, which is a ${kind}`);
@@ -63,7 +65,7 @@ for (const model of files('models', '.json')) {
     if (ports.has(label)) repeated.push(ref);
     else ports.set(label, { label, at: each(pos, meters), out: each(dir, (n) => n + 0), ...portFacts(ref, label, kind, note ?? '', cables ?? new Set()) });
   }
-  catalog[model] = { model, title, size: each(size, meters), ...(racked.has(model) ? { rackUnits: layout.heights[model] ?? 1 } : {}), ...(SHAPED.has(model) ? { solids: solidsOf(join(MODELS, `models/${model}.glb`)) } : {}), ports: [...ports.values()] };
+  catalog[model] = { model, title, size: each(size, meters), ...(racked.has(base) ? { rackUnits: layout.heights[base] ?? 1 } : {}), ...(SHAPED.has(base) ? { solids: solidsOf(join(MODELS, `models/${model}.glb`)) } : {}), ports: [...ports.values()] };
 }
 for (const model of files('props', '.glb')) {
   if (catalog[model]) throw new Error(`${model} is both a model and a prop`);

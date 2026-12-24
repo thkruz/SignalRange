@@ -15,7 +15,7 @@ const materials = new Proxy({} as Record<string, Material>, { get: (_, name) => 
 describe('the cables of the station in its rooms', () => {
   let cables: StationCables;
   const room = new Group();
-  const { station } = loadVt01();
+  const { station, input } = loadVt01();
   /** From 30 cm away, at the middle of a long piece of the cable */
   const at = (id: string, from: Vector3): Raycaster => {
     const run = cables.plan.cables.find((c) => c.id === id)!;
@@ -30,7 +30,7 @@ describe('the cables of the station in its rooms', () => {
   };
 
   beforeEach(() => {
-    cables = new StationCables(materials, () => undefined);
+    cables = new StationCables(station, input(station).choices ?? {}, materials, () => undefined);
     room.add(cables.meshes.group);
   });
   afterEach(() => {

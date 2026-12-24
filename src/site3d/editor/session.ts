@@ -96,6 +96,7 @@ const KIND: Partial<Record<PortType['signals'][number], CableKind>> = {
   dc: 'dc',
   ground: 'ground',
   'mains-120': 'power',
+  'mains-230': 'power',
   'mains-208': 'power',
   gps: 'ref',
   'ref-10mhz': 'ref',

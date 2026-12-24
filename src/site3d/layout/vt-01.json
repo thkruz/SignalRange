@@ -218,7 +218,7 @@
     {"part":"cable-tray.1","model":"cable-tray","room":"equipment","on":"rack-1","at":[0,0.5556,0],"rot":[0,0,0],"baked":true},
     {"part":"cable-tray.2","model":"cable-tray","room":"equipment","on":"rack-1","at":[0,0.4667,0],"rot":[0,0,0],"baked":true},
     {"part":"lacing-rod.1","model":"lacing-rod","room":"equipment","on":"rack-1","at":[0,0.8223,0],"rot":[0,0,0],"baked":true},
-    {"part":"lacing-rod.2","model":"lacing-rod","room":"equipment","on":"rack-1","at":[0,1.1559,0],"rot":[0,0,0],"baked":true},
+    {"part":"lacing-rod.2","model":"lacing-rod","room":"equipment","on":"rack-1","at":[0,1.1999,0],"rot":[0,0,0],"baked":true},
     {"part":"lacing-rod.3","model":"lacing-rod","room":"equipment","on":"rack-1","at":[0,1.6224,0],"rot":[0,0,0],"baked":true},
     {"part":"wall-calendar","model":"wall-calendar","room":"operations","at":[-9.404,1.42,-2.28],"rot":[0,90,0],"prop":true,"baked":true},
     {"part":"umbrella-stand","model":"umbrella-stand","room":"operations","at":[-9.22,0,1.38],"rot":[0,0,0],"prop":true,"baked":true},
@@ -503,10 +503,10 @@
     {"id":"desk-2-edge-5","room":"operations","on":"sit-stand-desk-up.2","type":"pass","path":[[0.2,0.863,-0.415],[0.2,1.103,-0.415]],"width":0.06,"depth":0.06,"kinds":["power","lan","video","usb","audio"],"joins":["desk-2"]},
     {"id":"desk-2-edge-6","room":"operations","on":"sit-stand-desk-up.2","type":"pass","path":[[0.38,0.863,-0.415],[0.38,1.103,-0.415]],"width":0.06,"depth":0.06,"kinds":["power","lan","video","usb","audio"],"joins":["desk-2"]},
     {"id":"desk-2-edge-7","room":"operations","on":"sit-stand-desk-up.2","type":"pass","path":[[0.62,0.863,-0.415],[0.62,1.103,-0.415]],"width":0.06,"depth":0.06,"kinds":["power","lan","video","usb","audio"],"joins":["desk-2"]},
-    {"id":"rack-1-tray-u12","room":"equipment","on":"rack-1","type":"tray","path":[[-0.13,0.556,-0.05],[-0.13,0.556,-0.5],[0.15,0.556,-0.5]],"width":0.15,"depth":0.03,"kinds":["lan","data","fiber","rf"],"joins":["rack-1-signal"]},
-    {"id":"rack-1-tray-u10","room":"equipment","on":"rack-1","type":"tray","path":[[-0.13,0.4672,-0.05],[-0.13,0.4672,-0.5],[0.15,0.4672,-0.5]],"width":0.15,"depth":0.03,"kinds":["lan","data","fiber","rf"],"joins":["rack-1-signal"]},
+    {"id":"rack-1-tray-u12","room":"equipment","on":"rack-1","type":"tray","path":[[-0.13,0.556,-0.05],[-0.13,0.556,-0.48],[0.15,0.556,-0.48]],"width":0.15,"depth":0.03,"kinds":["lan","data","fiber","rf"],"joins":["rack-1-signal"]},
+    {"id":"rack-1-tray-u10","room":"equipment","on":"rack-1","type":"tray","path":[[-0.13,0.4672,-0.05],[-0.13,0.4672,-0.48],[0.15,0.4672,-0.48]],"width":0.15,"depth":0.03,"kinds":["lan","data","fiber","rf"],"joins":["rack-1-signal"]},
     {"id":"rack-1-bar-u18","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,0.8423,-0.66],[0.2,0.8423,-0.66]],"width":0.03,"depth":0.03,"kinds":["rx","tx","rf","ground"],"ports":["loop-translator:RF input A","loop-translator:RF input B"]},
-    {"id":"rack-1-bar-u26","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,1.1759,-0.66],[0.2,1.1759,-0.66]],"width":0.03,"depth":0.03,"kinds":["ground"],"ports":["link-encryptor.A:Ground stud","link-encryptor.B:Ground stud"]},
+    {"id":"rack-1-bar-u26","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,1.2199,-0.66],[0.2,1.2199,-0.66]],"width":0.03,"depth":0.03,"kinds":["ground"],"ports":["link-encryptor.A:Ground stud","link-encryptor.B:Ground stud"]},
     {"id":"rack-1-bar-u36","room":"equipment","on":"rack-1","type":"lacing","path":[[-0.17,1.6424,-0.66],[0.2,1.6424,-0.66]],"width":0.03,"depth":0.03,"kinds":["ground"],"ports":["if-hybrid:Ground stud"]}
   ],
   "outside": {

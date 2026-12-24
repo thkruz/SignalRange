@@ -6,7 +6,8 @@ import './graphics.css';
 /** The campaigns whose stations are 3D places */
 const CAMPAIGNS_3D: ReadonlySet<string> = new Set(['nats', 'nats-eu', 'ham-sdr', 'frontline']);
 
-export const needs3d = (campaignId: string | undefined, isSandbox: boolean): boolean => !isSandbox && CAMPAIGNS_3D.has(campaignId ?? '');
+/** Campaign 6 has no other picture of its site, so its sandboxes need 3D too */
+export const needs3d = (campaignId: string | undefined, isSandbox: boolean): boolean => campaignId === 'frontline' || (!isSandbox && CAMPAIGNS_3D.has(campaignId ?? ''));
 
 const WORDS: Record<Exclude<Graphics, 'hardware'>, { title: string; missing: string }> = {
   none: {

@@ -4,6 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSite3d } from './fake-site3d';
 
 vi.mock('draggabilly', () => ({
   default: class {
@@ -47,6 +48,7 @@ const start = (): PhysicalPlantManager => {
 };
 
 beforeEach(() => {
+  fakeSite3d();
   document.body.innerHTML = '<div id="root"></div><div id="canvas-content"></div>';
 });
 

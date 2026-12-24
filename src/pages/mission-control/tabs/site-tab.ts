@@ -1,13 +1,13 @@
 import { showConnectorView } from '@app/campaigns/frontline/connector-view/connector-view';
 import { isFrontlineAllowed, isTrainerVisible } from '@app/campaigns/frontline/frontline-gate';
-import { closeupFor, FORWARD_SITE_ASPECT, FORWARD_SITE_IMAGE, forwardSceneLayers, SITE_ASPECT, SITE_IMAGES, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
-import { sceneLayerImageFor, siteImageFor } from '@app/campaigns/frontline/site-layers';
+import { closeupFor, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
 import { FieldView } from '@app/campaigns/frontline/site3d/field-view';
 import { type KitAction, kitSpots, spareName, verbOf, whereIsKit } from '@app/campaigns/frontline/site3d/kit-things';
 import { modeOf, placeSpots, viewPose } from '@app/campaigns/frontline/site3d/overlay';
 import { partsOf, type SceneView, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
 import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
+import { syncSite3dStatus } from '@app/campaigns/frontline/site3d/site3d-status';
 import { neededThing } from '@app/campaigns/frontline/step-places';
 import { BaseElement } from '@app/components/base-element';
 import { html } from '@app/engine/utils/development/formatter';
@@ -38,14 +38,13 @@ import { runPlantAction } from '@app/physical/ui/plant-actions';
 import { PlantTrainerBox } from '@app/physical/ui/plant-trainer-box';
 import { entryDisplayText, escapeHtml, hotspotPip, internetPaths, skylinkPathLabel } from '@app/physical/ui/plant-ui-helpers';
 import { hideResultNote, prepareResultNote, showResultNote } from '@app/physical/ui/result-note';
-import type { SceneLayer, SiteHotspot, SiteView } from '@app/physical/ui/site-types';
+import type { SiteHotspot, SiteView } from '@app/physical/ui/site-types';
 import { ScenarioManager } from '@app/scenario-manager';
 import { bindParts } from '@app/site3d/interaction/bind';
 import { dragToLook } from '@app/site3d/interaction/drag';
 import { type MenuRequest, PartMenu } from '@app/site3d/interaction/menu';
 import { morphInto, shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/site3d/interaction/overlay-svg';
 import type { StageClient } from '@app/site3d/interaction/stage';
-import { getAssetUrl } from '@app/utils/asset-url';
 import '@app/physical/ui/plant-ui.css';
 import './site-workspace.css';
 
@@ -63,7 +62,7 @@ const SITE_WORKSPACES = [
 /**
  * SiteTab - The Frontline site view (Phase 38.1 physical-layer sandbox)
  *
- * The painted site master with a hotspot per part. Hover shows the label,
+ * The 3D site with a hotspot per part. Hover shows the label,
  * the pip shows what the player can observe (powered, rebooting, dark), a
  * click opens the close-up. The header strip carries the spares count and
  * path status; location, trips and the spotted flag live in the global TentControl.
@@ -150,14 +149,9 @@ export class SiteTab extends BaseElement {
   private pathPanel_: FieldPathDiagramPanel | null = null;
   /** Fallback view when no plant exists; with a plant the manager's outside flag is the only truth */
   private fallbackView_: SiteView = 'inside';
-  /** The view whose image and hotspots are currently painted */
+  /** The view the 3D camera was last sent to */
   private renderedView_: SiteView = 'inside';
-  /** The painting currently shown (changes with the weather) */
-  private renderedImage_ = '';
-  private renderedAspect_ = 0;
   private workspace_ = 'scene';
-  /** Url of the painted scene image, for the letterbox backdrop */
-  private backdropUrl_ = '';
   private active_ = false;
   /** This tab's place in the shared 3D view, while it shows the site in 3D */
   private client3d_: StageClient | null = null;
@@ -240,7 +234,7 @@ export class SiteTab extends BaseElement {
     return this.isForward_() ? 'forward' : this.view;
   }
 
-  /** True when the site is drawn in 3D; false keeps the painted views (still loading, or no graphics hardware) */
+  /** True when the site is drawn in 3D; false while it loads or when it cannot */
   private is3d_(): boolean {
     return Site3dStage.getInstance().isReady(modeOf(this.sceneView_()));
   }
@@ -248,15 +242,28 @@ export class SiteTab extends BaseElement {
   /** Start the 3D site, or pass it what changed on the plant */
   private sync3d_(): void {
     const plant = PhysicalPlantService.plantOrNull();
-    if (!plant || !Site3dStage.supported()) {
+    if (!plant) {
       return;
     }
     const stage = Site3dStage.getInstance();
     const mode = modeOf(this.sceneView_());
-    // Asked on every update: a failure is not retried from here
-    if (!stage.failedOn(mode)) stage.load(mode, siteStateOf(plant));
-    stage.setState(siteStateOf(plant));
-    this.cache_('site-scene-panel')?.classList.toggle('is-loading-3d', stage.isLoading(mode));
+    if (Site3dStage.supported()) {
+      // Asked on every update: a failure is not retried from here
+      if (!stage.failedOn(mode)) stage.load(mode, siteStateOf(plant));
+      stage.setState(siteStateOf(plant));
+    }
+    this.syncStatus_();
+  }
+
+  private syncStatus_(): void {
+    const panel = this.cache_('site-scene-panel');
+    if (panel) {
+      syncSite3dStatus(panel, modeOf(this.sceneView_()), () => {
+        const plant = PhysicalPlantService.plantOrNull();
+
+        return plant ? siteStateOf(plant) : null;
+      });
+    }
   }
 
   /** Put the 3D view on the stage; walk to the other side of the flap when the view changed */
@@ -322,7 +329,7 @@ export class SiteTab extends BaseElement {
     });
   }
 
-  /** Back to the paintings (the graphics driver gave up) */
+  /** Take the 3D view off the stage (the graphics driver gave up, or another site is loading) */
   private leave3d_(): void {
     this.field_?.dispose();
     this.field_ = null;
@@ -330,6 +337,7 @@ export class SiteTab extends BaseElement {
       Site3dStage.getInstance().detach(this.client3d_);
       this.client3d_ = null;
       this.cache_('site-scene-panel')?.classList.remove('is-3d');
+      this.cache_('site-stage')?.replaceChildren();
     }
   }
 
@@ -392,7 +400,6 @@ export class SiteTab extends BaseElement {
   private overlaySvg_(): string {
     const overlay = [svgOpen(this.aspect_(), 'site-overlay')];
     overlay.push(GLOW_FILTERS_SVG);
-    overlay.push(this.sceneLayersSvg_());
     for (const spot of this.spots_()) {
       overlay.push(this.hotspotHtml_(spot));
     }
@@ -402,26 +409,9 @@ export class SiteTab extends BaseElement {
     return overlay.join('');
   }
 
-  /** The image and hotspot overlay of the current view */
-  private stageHtml_(): string {
-    const view = this.view;
-    this.renderedView_ = view;
-    this.renderedAspect_ = this.aspect_();
-    const image = siteImageFor(view, this.baseImage_(), PhysicalPlantService.plantOrNull()?.getWeather() ?? 'clear');
-    this.renderedImage_ = this.imageKey_(image);
-    this.backdropUrl_ = getAssetUrl(image);
-
-    return `<img src="${getAssetUrl(image)}" alt="${this.stageLabel_()}" draggable="false" />${this.overlaySvg_()}`;
-  }
-
   /** Forward site: one outdoor view, no tent, no trips */
   private isForward_(): boolean {
     return PhysicalPlantService.plantOrNull()?.getSiteMode() === 'forward';
-  }
-
-  /** Forward scene layers (EuroSat gear) whose plant ids are on the site; inventory-driven, never weather or fault */
-  private sceneLayers_(): SceneLayer[] {
-    return this.isForward_() && !this.client3d_ ? forwardSceneLayers(this.hasTarget_) : [];
   }
 
   private readonly hasTarget_ = (id: string): boolean => {
@@ -430,33 +420,8 @@ export class SiteTab extends BaseElement {
     return !plant || plant.getTargetTraits(id) !== null;
   };
 
-  /** Image plus the layer set: a change in either re-renders the stage */
-  private imageKey_(image: string): string {
-    return [image, ...this.sceneLayers_().map((l) => l.id)].join('|');
-  }
-
-  private sceneLayersSvg_(): string {
-    const h = viewHeight(this.aspect_());
-    const weather = PhysicalPlantService.plantOrNull()?.getWeather() ?? 'clear';
-
-    return this.sceneLayers_()
-      .map(
-        (l) =>
-          `<image class="site-scene-layer" data-scene-layer="${l.id}" href="${getAssetUrl(sceneLayerImageFor(l, weather))}" x="${(l.bbox[0] * VIEW_W).toFixed(2)}" y="${(l.bbox[1] * h).toFixed(2)}" width="${(l.bbox[2] * VIEW_W).toFixed(2)}" height="${(l.bbox[3] * h).toFixed(2)}" preserveAspectRatio="none" pointer-events="none"/>`
-      )
-      .join('');
-  }
-
   private aspect_(): number {
-    if (this.client3d_) {
-      return this.aspect3d_;
-    }
-
-    return this.isForward_() ? FORWARD_SITE_ASPECT : SITE_ASPECT[this.view];
-  }
-
-  private baseImage_(): string {
-    return this.isForward_() ? FORWARD_SITE_IMAGE : SITE_IMAGES[this.view];
+    return this.aspect3d_;
   }
 
   /** Hotspots of the current scene; those for equipment missing from the site inventory are hidden */
@@ -465,26 +430,20 @@ export class SiteTab extends BaseElement {
     const shared = Site3dStage.getInstance();
     const pose = this.client3d_ ? shared.pose() : null;
     if (!pose) {
-      return spots;
+      return [];
     }
     const view = this.sceneView_();
 
     return placeSpots(spots, { mode: modeOf(view), pose, aspect: this.aspect3d_, parts: shared.parts }, viewPose(view, this.aspect3d_));
   }
 
-  /** Hover glow: the silhouette matte through the shared glow filter, or (no matte) a soft blurred copy of the shapes */
+  /** Hover glow: a soft blurred copy of the shapes */
   private glowSvg_(spot: SiteHotspot, aspect: number): string {
     // In 3D the object itself is outlined; only things with no object of their own (the door) glow as a shape
     if (this.client3d_ && partsOf(targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0])).length > 0) {
       return '';
     }
-    if (!spot.mask) {
-      return spot.shapes.map((s) => shapeSvg(s, aspect, 'pp-glow-fb', 'pp-glow-fb-path')).join('');
-    }
-    const h = viewHeight(aspect);
-    const [x, y, w, hh] = spot.mask.bbox;
-
-    return `<image class="pp-glow" href="${getAssetUrl(spot.mask.file)}" x="${(x * VIEW_W).toFixed(2)}" y="${(y * h).toFixed(2)}" width="${(w * VIEW_W).toFixed(2)}" height="${(hh * h).toFixed(2)}" preserveAspectRatio="none" filter="url(#pp-glow)" pointer-events="none"/>`;
+    return spot.shapes.map((s) => shapeSvg(s, aspect, 'pp-glow-fb', 'pp-glow-fb-path')).join('');
   }
 
   private hotspotHtml_(spot: SiteHotspot): string {
@@ -495,7 +454,7 @@ export class SiteTab extends BaseElement {
     const ay = spot.anchor[1] * viewHeight(aspect);
     const plant = PhysicalPlantService.plantOrNull();
     const pip = this.client3d_ && plant && spot.partIds.length > 0 ? hotspotPip(plant, spot.partIds) : 'ok';
-    const target = spot.action ? `data-action="${spot.action}"` : spot.pendingArt ? 'data-pending="1" aria-disabled="true"' : `data-closeup="${spot.closeup}"`;
+    const target = spot.action ? `data-action="${spot.action}"` : `data-closeup="${spot.closeup}"`;
 
     return `<g class="pp-hotspot" data-hotspot="${spot.id}" ${target} tabindex="0" role="button" aria-label="${escapeHtml(spot.label)}">${shapes}<circle class="pp-pip-svg ${pip}" id="${spot.id}-pip" cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="6"/></g>`;
   }
@@ -553,82 +512,10 @@ export class SiteTab extends BaseElement {
     }
     if (this.is3d_()) {
       this.render3d_(stage);
-
-      return;
+    } else {
+      this.leave3d_();
     }
-    this.leave3d_();
-    if (this.patchStage_(stage)) {
-      return;
-    }
-    stage.style.setProperty('--pp-ar', String(this.aspect_()));
-    this.renderedAspect_ = this.aspect_();
-    stage.innerHTML = this.stageHtml_();
-    this.syncBackdrop_();
-  }
-
-  /** The letterbox around the scene is the scene itself, blurred and dimmed, so the picture fills the screen at any window shape */
-  private syncBackdrop_(): void {
-    const el = this.dom_?.querySelector<HTMLElement>('#site-backdrop');
-    if (el) el.style.backgroundImage = `url("${this.backdropUrl_}")`;
-  }
-
-  /**
-   * A weather or inventory change touches the picture and a few hotspots, not the whole stage. Replacing every
-   * hotspot would swap the node under the pointer and swallow a click, so change only what differs.
-   * Returns false when the view itself changed and the stage needs a full repaint.
-   */
-  private patchStage_(stage: HTMLElement): boolean {
-    const svg = stage.querySelector<SVGSVGElement>('svg.site-overlay');
-    const img = stage.querySelector<HTMLImageElement>('img');
-    if (!svg || !img || this.renderedView_ !== this.view || this.renderedAspect_ !== this.aspect_()) {
-      return false;
-    }
-    const image = siteImageFor(this.view, this.baseImage_(), PhysicalPlantService.plantOrNull()?.getWeather() ?? 'clear');
-    const nextSrc = getAssetUrl(image);
-    if (img.getAttribute('src') !== nextSrc) {
-      img.setAttribute('src', nextSrc);
-    }
-    this.renderedImage_ = this.imageKey_(image);
-    this.backdropUrl_ = nextSrc;
-    this.syncBackdrop_();
-    const parse = (markup: string): Element[] => {
-      const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      tmp.innerHTML = markup;
-
-      return [...tmp.children];
-    };
-    for (const old of svg.querySelectorAll('.site-scene-layer')) {
-      old.remove();
-    }
-    const firstSpot = svg.querySelector('.pp-hotspot');
-    for (const layer of parse(this.sceneLayersSvg_())) {
-      svg.insertBefore(layer, firstSpot);
-    }
-    const wanted = this.spots_();
-    const wantedIds = new Set(wanted.map((spot) => spot.id));
-    const present = new Set<string>();
-    for (const g of svg.querySelectorAll<SVGElement>('.pp-hotspot')) {
-      const id = g.dataset.hotspot ?? '';
-      if (wantedIds.has(id)) {
-        present.add(id);
-      } else {
-        g.remove();
-      }
-    }
-    for (const spot of wanted) {
-      if (!present.has(spot.id)) {
-        for (const node of parse(this.hotspotHtml_(spot))) {
-          svg.appendChild(node);
-        }
-      }
-    }
-    svg.querySelector('.pp-label-layer')?.remove();
-    for (const node of parse(this.labelLayerHtml_())) {
-      svg.appendChild(node);
-    }
-    this.showTag_(this.pointedId_);
-
-    return true;
+    this.syncStatus_();
   }
 
   /** Show a view. Going outside opens a trip in the plant; going inside closes it. */
@@ -784,8 +671,6 @@ export class SiteTab extends BaseElement {
   }
 
   protected get html_(): string {
-    const stageMarkup = this.stageHtml_();
-
     return html`
       <div class="site-tab">
         <div class="site-tab-col">
@@ -798,7 +683,7 @@ export class SiteTab extends BaseElement {
           <span class="site-strip-spacer"></span>
           <button type="button" class="btn btn-sm btn-outline-warning" id="site-open-trainer" style="display:none">Trainer</button>
         </div>
-        <div class="site-stage-box" id="site-scene-panel"><div class="site-backdrop" id="site-backdrop" aria-hidden="true" style="background-image:url('${this.backdropUrl_}')"></div><div class="site-loading" aria-hidden="true">Walking out to the site</div><div class="pp-stage" id="site-stage" style="--pp-ar:${this.aspect_()}">${stageMarkup}</div></div>
+        <div class="site-stage-box" id="site-scene-panel"><div class="pp-stage" id="site-stage"></div></div>
         <nav class="site-field-kit fk-tray" aria-label="Field kit">${SiteTab.trayHtml_()}</nav>
         <div id="site-power-panel" style="display:none"></div>
         <div id="site-service-panel" style="display:none"></div>
@@ -952,8 +837,7 @@ export class SiteTab extends BaseElement {
     }
     this.sync3d_();
     const outside = plant.isOutside();
-    const image = siteImageFor(this.view, this.baseImage_(), plant.getWeather());
-    if (this.dom_ && (this.client3d_ || this.is3d_() || this.renderedView_ !== this.view || this.renderedImage_ !== this.imageKey_(image))) {
+    if (this.dom_ && (this.client3d_ || this.is3d_())) {
       this.renderStage_();
     }
     const forward = this.isForward_();

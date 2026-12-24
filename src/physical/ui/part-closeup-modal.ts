@@ -1,6 +1,6 @@
 /**
  * @file part-closeup-modal - Close-up of one part of the site (Phase 38.1, WP12)
- * @description A painted close-up with a live SVG overlay: connectors with seat
+ * @description A close-up of the 3D site with a live SVG overlay: connectors with seat
  * depth, corrosion and water, cable damage once revealed, part regions. Selecting
  * a point is free; only an action button costs sim time, and every button shows
  * its cost first. The plant decides what happens and the panel shows the latest
@@ -9,11 +9,11 @@
 
 import { showConnectorView } from '@app/campaigns/frontline/connector-view/connector-view';
 import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
-import { closeupImageFor } from '@app/campaigns/frontline/site-layers';
 import { closeupPose, modeOf, type OverlayView, placeCloseup, placeFault } from '@app/campaigns/frontline/site3d/overlay';
 import { PASSING, partsWithCords, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
 import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { type SiteState, siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
+import { syncSite3dStatus } from '@app/campaigns/frontline/site3d/site3d-status';
 import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
@@ -21,7 +21,6 @@ import { displayViewport } from '@app/game-menu/display-viewport';
 import { TentControl } from '@app/pages/mission-control/tent-control';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
-import type { PlantWeather } from '@app/physical/physical-plant-types';
 import { affordanceOf, DISRUPTIVE_ACTIONS, VERB_COSTS_S } from '@app/physical/plant-verb-rules';
 import { ImmersiveView } from '@app/presentation/immersive-view';
 import { bindParts } from '@app/site3d/interaction/bind';
@@ -29,8 +28,7 @@ import { dragToLook } from '@app/site3d/interaction/drag';
 import { type MenuRequest, PartMenu } from '@app/site3d/interaction/menu';
 import { morphInto, pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/site3d/interaction/overlay-svg';
 import type { StageClient } from '@app/site3d/interaction/stage';
-import { getAssetUrl } from '@app/utils/asset-url';
-import { activeLayers, evidenceCallouts } from './closeup-evidence';
+import { evidenceCallouts } from './closeup-evidence';
 import { type FaceTone, fpPlate, fpPush, fpSelector } from './faceplate-kit';
 import { FaceplateLights, type LedAnchor } from './faceplate-lights';
 import { buildPartMenu, type MenuCommand } from './part-menu-model';
@@ -83,7 +81,7 @@ export class PartCloseupModal extends DraggableModal {
   private showPoints_ = false;
   private opener_: Element | null = null;
   private lastOverlay_ = '';
-  private lastImage_ = '';
+  private stopStatus_: (() => void) | null = null;
   /** This close-up's place in the shared 3D view, while it is drawn in 3D */
   private client3d_: StageClient | null = null;
   /** Close-up, selection and picture shape the camera was last sent to */
@@ -166,6 +164,7 @@ export class PartCloseupModal extends DraggableModal {
       if (title) {
         title.textContent = def.title;
       }
+      this.stopStatus_ ??= Site3dStage.getInstance().onStatus(() => this.render_());
       this.render_();
       this.bindOnce_();
       if (this.boxEl) this.immersive_.open(this.boxEl, def.title, 'equipment', () => this.close());
@@ -182,6 +181,8 @@ export class PartCloseupModal extends DraggableModal {
     hideResultNote();
     this.clearThrown_();
     this.immersive_.close();
+    this.stopStatus_?.();
+    this.stopStatus_ = null;
     this.leave3d_();
     const id = this.def_?.id;
     this.unsubscribe_();
@@ -302,7 +303,7 @@ export class PartCloseupModal extends DraggableModal {
         <div class="pp-closeup-body">
           <div class="pp-stage-col">
             <div class="pp-stage-box" id="pcu-stagebox">
-              <div class="pp-stage" id="pcu-stage"><img id="pcu-img" alt="" draggable="false"/><div class="pp-layers" id="pcu-layers"></div><div class="pp-overlay" id="pcu-overlay"></div><div class="pp-evidence" id="pcu-evidence"></div><div class="pp-lenses" id="pcu-lenses"></div></div>
+              <div class="pp-stage" id="pcu-stage"><div class="pp-overlay" id="pcu-overlay"></div><div class="pp-evidence" id="pcu-evidence"></div><div class="pp-lenses" id="pcu-lenses"></div></div>
               <div class="pp-callout" id="pcu-callout" role="presentation" hidden></div>
             </div>
             <div class="pp-svc-tag" id="pcu-tag" role="group" aria-label="Service tag">
@@ -495,14 +496,8 @@ export class PartCloseupModal extends DraggableModal {
     this.lastRenderMs_ = Date.now();
     this.sizeFrame_(def);
     this.enter3d_(root, plant, def);
-    const img = root.querySelector<HTMLImageElement>('#pcu-img')!;
-    const weather = plant.getWeather();
-    const image = closeupImageFor(def, weather);
-    if (this.lastImage_ !== image) {
-      this.lastImage_ = image;
-      img.src = getAssetUrl(image);
-      img.alt = def.title;
-    }
+    const mode = modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside');
+    syncSite3dStatus(root.querySelector<HTMLElement>('#pcu-stage')!, mode, () => siteStateOf(plant));
     this.renderPicture_();
     root.querySelector('#pcu-title')!.textContent = def.title;
     this.renderSide_(root, plant);
@@ -577,7 +572,7 @@ export class PartCloseupModal extends DraggableModal {
     return pose ? { mode: modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside'), pose, aspect: this.frameAspect_(def), parts: shared.parts } : null;
   }
 
-  /** What lies over the picture: points, rings and lenses. In 3D this follows the camera. */
+  /** What lies over the picture: points, rings and lenses. It follows the camera; without the 3D view there is nothing. */
   private renderPicture_(): void {
     const root = this.root_();
     const plant = PhysicalPlantService.plantOrNull();
@@ -587,15 +582,15 @@ export class PartCloseupModal extends DraggableModal {
     const view = this.view3d_(plant, this.def_);
     const chosen = this.selectedKey_ ? targetKey(this.selectedKey_, this.selected_ ?? undefined) : null;
     const passing = PASSING.filter((id) => plant.getTargetTraits(id) !== null).map((id) => ({ target: id, label: plant.getLabel(id) }));
-    const def = view ? placeCloseup(this.def_, view, chosen, passing) : this.def_;
-    this.renderEvidence_(root, plant, def, plant.getWeather(), view);
-    if (view) {
+    const def = view ? placeCloseup(this.def_, view, chosen, passing) : null;
+    this.renderEvidence_(root, plant, def, view);
+    if (def) {
       const at = (id: string): LedAnchor | undefined => def.leds?.find((l) => l.target === this.ledOwners_[id]);
       this.lights_?.moveAnchors(Object.fromEntries(Object.keys(this.ledOwners_).map((id) => [id, at(id)])));
       root.classList.toggle('is-walking', Site3dStage.getInstance().isWalking());
     }
     const overlay = root.querySelector<HTMLElement>('#pcu-overlay')!;
-    const html = this.overlaySvg_(plant, def);
+    const html = def ? this.overlaySvg_(plant, def) : '';
     if (view && this.lastOverlay_ && overlay.firstElementChild) {
       this.lastOverlay_ = html;
       morphInto(overlay.firstElementChild, html);
@@ -626,21 +621,11 @@ export class PartCloseupModal extends DraggableModal {
     }
   }
 
-  /** Paint layers (always, when the fault is present) and callouts (only after the reveal) */
-  private renderEvidence_(root: HTMLElement, plant: PhysicalPlantManager, def: CloseupDef, weather: PlantWeather, view: OverlayView | null): void {
+  /** Callouts, only after the reveal; the fault itself is on the object */
+  private renderEvidence_(root: HTMLElement, plant: PhysicalPlantManager, def: CloseupDef | null, view: OverlayView | null): void {
     const pct = (v: number): string => `${(v * 100).toFixed(3)}%`;
-    // In 3D the fault is on the object itself
-    const layers = (view ? [] : activeLayers(plant, def, weather))
-      .map(
-        ({ layer, src }) =>
-          `<img class="pp-layer" data-layer="${layer.id}" alt="" draggable="false" src="${getAssetUrl(src)}" style="left:${pct(layer.bbox[0])};top:${pct(layer.bbox[1])};width:${pct(layer.bbox[2])};height:${pct(layer.bbox[3])}"/>`
-      )
-      .join('');
-    const layerHost = root.querySelector<HTMLElement>('#pcu-layers');
-    if (layerHost && layerHost.innerHTML !== layers) {
-      layerHost.innerHTML = layers;
-    }
-    const callouts = evidenceCallouts(plant, def, weather, plantUiState.xray, view ? (active) => placeFault(active, view, siteStateOf(plant).harm) : undefined)
+    const found = def && view ? evidenceCallouts(plant, def, plantUiState.xray, (active) => placeFault(active, view, siteStateOf(plant).harm)) : [];
+    const callouts = found
       .map((c) => {
         const flip = c.x > 0.62 ? ' pp-evidence-left' : '';
 
@@ -659,7 +644,7 @@ export class PartCloseupModal extends DraggableModal {
     return [viewport.width - PANEL_W - FRAME_PAD * 3, viewport.height - FRAME_PAD * 3 - TAG_H];
   }
 
-  /** The 3D view takes the whole room; a painting keeps its own shape */
+  /** The 3D view takes the whole room; the status that stands in for it keeps a fixed shape */
   private frameAspect_(def: CloseupDef): number {
     const plant = PhysicalPlantService.plantOrNull();
     const [w, h] = this.room_();
@@ -667,7 +652,7 @@ export class PartCloseupModal extends DraggableModal {
     return plant && this.is3d_(plant) && w > 0 && h > 0 ? w / h : def.aspect;
   }
 
-  /** The painting fills what the plate and the service tag leave; only the close-up changes it */
+  /** The picture fills what the plate and the service tag leave; only the close-up changes it */
   private sizeFrame_(def: CloseupDef): void {
     const modal = document.getElementById(PartCloseupModal.MODAL_ID);
     if (!modal) {

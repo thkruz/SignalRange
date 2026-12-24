@@ -4,6 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSite3d } from './fake-site3d';
 
 vi.mock('draggabilly', () => ({
   default: class {
@@ -39,6 +40,7 @@ function plantService() {
 }
 
 beforeEach(() => {
+  fakeSite3d();
   EventBus.destroy();
   SimClock.reset();
   Rng.setSeed(7);
@@ -65,7 +67,7 @@ describe('SiteTab', () => {
       const present = document.querySelector(`[data-hotspot="${spot.id}"]`) !== null;
       expect(present).toBe(spot.view === 'inside');
     }
-    expect(document.querySelector<HTMLImageElement>('.pp-stage img')!.src).toContain('site-inside.webp');
+    expect(document.querySelector('[data-hotspot="site-in-router"]')).not.toBeNull();
     document.querySelector<SVGElement>('[data-hotspot="site-in-power-station"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(PartCloseupModal.getInstance().currentId()).toBe('power-station');
     tab.dispose();
@@ -106,29 +108,14 @@ describe('SiteTab', () => {
     tab.dispose();
   });
 
-  it('a rebuilt label layer keeps the shown tag', () => {
-    plantService();
-    const tab = new SiteTab('canvas-content');
-    const [a] = hotspotsForView('inside');
-    document.querySelector(`[data-hotspot="${a.id}"]`)!.dispatchEvent(new Event('focusin', { bubbles: true }));
-    const oldLayer = document.querySelector('.pp-label-layer')!;
-    const stage = document.querySelector('svg.site-overlay')!.parentElement as HTMLElement;
-    expect((tab as unknown as { patchStage_(s: HTMLElement): boolean }).patchStage_(stage)).toBe(true);
-    expect(document.querySelector('.pp-label-layer')).not.toBe(oldLayer);
-    expect([...document.querySelectorAll('.pp-label-tag.on')].map((t) => t.getAttribute('data-for'))).toEqual([a.id]);
-    tab.dispose();
-  });
-
   it('snow that starts between press and release keeps the thing that was pressed', () => {
     plantService();
     const plant = PhysicalPlantService.plantOrNull()!;
     plant.goOutside();
     const tab = new SiteTab('canvas-content');
     const pressed = [...document.querySelectorAll('.pp-hotspot')];
-    const picture = document.querySelector('#site-stage img')!.getAttribute('src');
     vi.spyOn(plant, 'getWeather').mockReturnValue('snow');
     (tab as unknown as { renderStage_(): void }).renderStage_();
-    expect(document.querySelector('#site-stage img')!.getAttribute('src')).not.toBe(picture);
     expect([...document.querySelectorAll('.pp-hotspot')]).toEqual(pressed);
     expect(pressed.every((el) => el.isConnected)).toBe(true);
     tab.dispose();
@@ -154,7 +141,7 @@ describe('SiteTab', () => {
     expect(tab.getView()).toBe('outside');
     expect(plant.isOutside()).toBe(true);
     expect(plant.getReport().trips).toBe(1);
-    expect(document.querySelector<HTMLImageElement>('.pp-stage img')!.src).toContain('site-outside.webp');
+    expect(document.querySelector('[data-hotspot="site-out-generator"]')).not.toBeNull();
     for (const spot of SITE_HOTSPOTS) {
       expect(document.querySelector(`[data-hotspot="${spot.id}"]`) !== null).toBe(spot.view === 'outside');
     }
@@ -212,7 +199,7 @@ describe('SiteTab view derives from the plant', () => {
     const second = new SiteTab('canvas-content');
     expect(second.getView()).toBe('outside');
     expect(plant.isOutside()).toBe(true);
-    expect(document.querySelector<HTMLImageElement>('.pp-stage img')!.src).toContain('site-outside.webp');
+    expect(document.querySelector('[data-hotspot="site-out-generator"]')).not.toBeNull();
     expect(document.getElementById('site-outside-note')!.style.display).toBe('');
     expect(document.getElementById('site-outside-note')!.textContent).toBe('Outside. Go inside to use the laptop.');
     second.dispose();
@@ -225,10 +212,10 @@ describe('SiteTab view derives from the plant', () => {
     plant.goOutside();
     tab.activate();
     expect(tab.getView()).toBe('outside');
-    expect(document.querySelector<HTMLImageElement>('.pp-stage img')!.src).toContain('site-outside.webp');
+    expect(document.querySelector('[data-hotspot="site-out-generator"]')).not.toBeNull();
     plant.returnInside();
     tab.activate();
-    expect(document.querySelector<HTMLImageElement>('.pp-stage img')!.src).toContain('site-inside.webp');
+    expect(document.querySelector('[data-hotspot="site-in-router"]')).not.toBeNull();
     expect(document.getElementById('site-outside-note')!.style.display).toBe('none');
     tab.dispose();
   });

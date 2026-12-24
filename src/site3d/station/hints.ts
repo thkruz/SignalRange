@@ -88,6 +88,7 @@ export type MouseLook = 'on' | 'off' | undefined;
 const LOOKING: readonly Hint[] = [
   ['Click', 'Go there or use it'],
   ['Hold Tab', 'Show everything'],
+  ['B C M', 'Papers'],
   ['Esc', 'Free the mouse'],
 ];
 

@@ -43,10 +43,10 @@ const LOAD_LIMIT_MS = 60_000;
 /** Everything the room hides. Hidden things must not take the keyboard. */
 const COMPUTER = '#mission-command-bar-mount, .app-shell-main, #timeline-deck-container, header.header, footer.footer, #kt-embed-host';
 
-const PAPERS: readonly { item: MissionItem; name: string; picture: string }[] = [
-  { item: 'brief', name: 'Mission brief', picture: documentsJpg },
-  { item: 'checklist', name: 'Checklist', picture: clipboardJpg },
-  { item: 'dialog-history', name: 'Messages', picture: radioJpg },
+const PAPERS: readonly { item: MissionItem; name: string; key: string; picture: string }[] = [
+  { item: 'brief', name: 'Mission brief', key: 'B', picture: documentsJpg },
+  { item: 'checklist', name: 'Checklist', key: 'C', picture: clipboardJpg },
+  { item: 'dialog-history', name: 'Messages', key: 'M', picture: radioJpg },
 ];
 
 export interface StationRoomOptions {
@@ -138,7 +138,7 @@ export class StationRoom {
       <div class="station-room-tags" aria-hidden="true"></div>
       <div class="station-room-dock">
         <div class="station-room-papers">
-          ${PAPERS.map(({ item, name, picture }) => `<button type="button" class="station-room-paper" data-item="${item}"><img src="${picture}" alt="" draggable="false" /><span>${name}</span></button>`).join('')}
+          ${PAPERS.map(({ item, name, key, picture }) => `<button type="button" class="station-room-paper" data-item="${item}" aria-keyshortcuts="${key}"><img src="${picture}" alt="" draggable="false" /><span>${name}</span></button>`).join('')}
         </div>
         <div class="station-room-rows">
           <div class="station-room-bar">

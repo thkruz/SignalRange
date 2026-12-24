@@ -333,6 +333,12 @@ html[data-input='pad'] .station-room-dock :is(button, select):focus {
   box-shadow: inset 0 0 0 5px #ba160c;
 }
 
+/* The mouse looks around, so this frame would only be left over */
+.station-room.is-looking .station-room-dock .station-room-paper:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* On the red of the place where the player is, the second ring is dark */
 .station-room-dock [aria-current]:focus-visible,
 html[data-input='pad'] .station-room-dock [aria-current]:focus {

@@ -152,13 +152,66 @@ const MIRRORED = ShaderChunk.envmap_physical_pars_fragment.replaceAll('envMapRot
 
 /** Shade where things meet takes from the light of the room, not from that of a lamp. A light picture has part of it already. */
 const contact = (strength: string): string => `#ifdef ROOM_BOUNCE
-float shade = mix(1., contactShade(), ${strength});
+float shade = mix(1., touch.x, ${strength}) * touch.y;
 reflectedLight.indirectDiffuse *= shade;
 reflectedLight.indirectSpecular *= mix(shade, 1., .3 * (1. - material.roughness));
 #endif`;
 
 /** Shaders have the light that the room throws back only where it is measured: some are at the limit of 16 textures without it */
 const hasBounce = ({ bounceMap }: RoomUniforms): boolean => !!bounceMap?.value;
+
+/** Edges, dust and smudges, scuffs of a floor; 0 for none */
+const wearOf = ({ name, metalness, userData }: MeshStandardMaterial, isWorn: boolean): Vector3 => {
+  if (name.endsWith('Floor')) return new Vector3(0, 0.6, 1);
+  if (!isWorn) return new Vector3(0, name === 'Print' ? 0 : 0.35, 0);
+  const isPaint = userData.surface === 'powder' || userData.surface === 'cast';
+
+  return new Vector3(/^(?:Fabric|Felt)/u.test(name) ? 0 : isPaint ? 1 : metalness > 0.5 ? 0.6 : 0.35, 1, 0);
+};
+
+/**
+ * Wear of rooms with the full look. Bent edges are found from how fast the surface turns: paint is rubbed thin there and
+ * metal polished. Dirt stays where a cloth does not reach, which the fine shade tells. White paint returns 80% at most.
+ */
+const WEAR = /* glsl */ `
+vec2 touch = contactShade();
+{
+  vec3 facing = normalize(vFacing), dx = dFdx(vPlace), dy = dFdy(vPlace), q = mat3(.8, .36, -.48, -.6, .48, -.64, 0., .8, .6) * vPlace;
+  float big = wearNoise(q * 6.) * .5 + wearNoise(q.zxy * 17. + 3.) * .3 + wearNoise(q.yzx * 53. + 7.) * .2 - .5;
+  float pixel = length(dx) + length(dy), small = (wearNoise(q * 240.) - .5) * smoothstep(.004, .001, pixel);
+  float turn = (dot(dFdx(facing), dx) + dot(dFdy(facing), dy)) / max(dot(dx, dx) + dot(dy, dy), 1e-12);
+  float edge = wear.x * smoothstep(180., 700., turn) * smoothstep(-.22, .2, big + small * .7);
+  float dust = wear.y * smoothstep(.8, 1., facing.y) * (1. - wear.z) * (.6 + big + small) * .055;
+  float grime = wear.y * smoothstep(.95, .45, touch.y) * (.65 + big);
+  float smudge = wear.y * smoothstep(.02, .3, wearNoise(q.yxz * 4.3 + 11.) - .5 + big * .5);
+  roughnessFactor *= 1. + wear.y * (big * .36 + small * .2) + smudge * .16;
+  roughnessFactor = mix(roughnessFactor + dust + grime * .2, roughnessFactor * .62, edge);
+  diffuseColor.rgb *= 1. + wear.y * (big * .08 + small * .04);
+  if (wear.z > 0.) {
+    vec2 f = mat2(.88, .47, -.47, .88) * vPlace.xz;
+    float scuff = smoothstep(.7, .86, wearNoise(vec3(f * vec2(5., 90.), 1.))) * smoothstep(.5, .7, wearNoise(vec3(f * 2.6, 5.))) * smoothstep(.012, .003, pixel);
+    roughnessFactor = roughnessFactor * .62 + scuff * .25;
+    diffuseColor.rgb *= 1. - scuff * .16;
+  }
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .4, .37), dust);
+  diffuseColor.rgb *= mix(vec3(1.), vec3(.62, .57, .5), clamp(grime, 0., 1.) * .8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + .1, edge * (1. - metalness) * .6);
+  diffuseColor.rgb *= min(1., .8 / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 1e-3));
+  roughnessFactor = clamp(roughnessFactor, .05, 1.);
+}`;
+
+/** A bump too small to see still spreads the light: what the smaller pictures of a normal map lose in length comes back as roughness */
+const CALM = /* glsl */ `
+{
+  vec3 du = dFdx(normal), dv = dFdy(normal);
+  float spread = min(.35 * (dot(du, du) + dot(dv, dv)), .16);
+#ifdef USE_NORMALMAP_TANGENTSPACE
+  float kept = clamp(length(texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.), .5, 1.);
+  spread += min((1. - kept) / kept * dot(normalScale, normalScale), .2);
+#endif
+  float square = material.roughness * material.roughness;
+  material.roughness = min(sqrt(sqrt(square * square + spread)), 1.);
+}`;
 
 type Patch = (shader: WebGLProgramParametersWithUniforms) => void;
 
@@ -170,9 +223,17 @@ function patched(material: MeshStandardMaterial, uniforms: RoomUniforms, isWorn:
       .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying vec3 vFacing;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.)).xyz; vFacing = mat3(modelMatrix) * normal;');
     const isMeasured = hasBounce(uniforms);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${windowGlsl()}${isMeasured ? `#define ROOM_BOUNCE\n${lookGlsl()}` : ''}`);
-    if (isMeasured) s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', MIRRORED);
-    if (isWorn) {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <common>',
+      `#include <common>\n${NOISE}${windowGlsl()}${isMeasured ? `#define ROOM_BOUNCE\nuniform vec3 wear;\n${lookGlsl()}` : ''}`
+    );
+    if (isMeasured) {
+      s.uniforms.wear = { value: wearOf(material, isWorn) };
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <envmap_physical_pars_fragment>', MIRRORED)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${WEAR}`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${CALM}`);
+    } else if (isWorn) {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
@@ -201,7 +262,7 @@ export function roomMaterial(material: MeshStandardMaterial, uniforms: RoomUnifo
 if (bounce > 0.) {
   irradiance = vec3(0.);
   iblIrradiance = bounceLight(vPlace + outward * .22, transformNormalByInverseViewMatrix(geometryNormal, viewMatrix));
-  radiance *= bounceShare(vPlace + outward * .22);
+  radiance = screenMirror(radiance * bounceShare(vPlace + outward * .22), material.roughness, normal - nonPerturbedNormal);
 }
 #endif
 #include <lights_fragment_end>
@@ -239,7 +300,10 @@ export function bakedMaterial(material: MeshStandardMaterial, uniforms: BakedUni
       if (night) s.fragmentShader = `uniform sampler2D nightLightMap; uniform float nightWhite;\n${s.fragmentShader}`;
       s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', sunOnly).replace(
         '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
+        `#ifdef ROOM_BOUNCE
+radiance = screenMirror(radiance * bounceShare(vPlace + normalize(vFacing) * .22), material.roughness, normal - nonPerturbedNormal);
+#endif
+#include <lights_fragment_end>
 vec3 baked = texture2D(lightMap, vLightMapUv).rgb;
 baked *= baked * lightMapIntensity * RECIPROCAL_PI;
 ${night ? 'vec3 dark = texture2D(nightLightMap, vLightMapUv).rgb;\nbaked = mix(baked, dark * dark * nightWhite, night);' : ''}
@@ -252,7 +316,9 @@ baked = baked * (1. - part) * lamps + daylight * share * part / max(day, 1e-4);
 // Light that has been round the room too often for the picture to have it: the shade under a desk is dim, not black
 baked += vec3(${FILL}) * lamps / (1. + dot(baked, vec3(3.5)));
 reflectedLight.indirectDiffuse = baked * material.diffuseContribution;
+#ifndef ROOM_BOUNCE
 reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));
+#endif
 ${contact('.5')}`
       );
     },
@@ -286,6 +352,7 @@ export async function createMaterials(
   const library: Materials = {};
   for (const [name, [color, metalness, roughness, surface, strength = 1, tiles = 1]] of Object.entries(SURFACES)) {
     const m = new MeshStandardMaterial({ name, color, metalness, roughness });
+    m.userData.surface = surface;
     if (surface) {
       const tiled = (t: Texture): Texture => {
         const c = t.clone();

@@ -1,4 +1,4 @@
-import { type Material, Mesh, type Object3D, type Raycaster } from 'three';
+import { type BufferGeometry, type Material, Mesh, type Object3D, type Raycaster } from 'three';
 import catalogFile from '../catalog/parts-catalog.json';
 import type { PartsCatalog, SiteLayout } from '../layout/site-layout';
 import { isMet } from './blocker';
@@ -20,13 +20,19 @@ export class StationCables {
   /** `finish` gives a material of the cables the light of the rooms */
   readonly layout: SiteLayout;
 
-  constructor(layout: SiteLayout, choices: CableChoices, materials: Readonly<Record<string, Material>>, finish: (m: Material) => void) {
+  constructor(
+    layout: SiteLayout,
+    choices: CableChoices,
+    materials: Readonly<Record<string, Material>>,
+    finish: (m: Material) => void,
+    smooth?: (g: BufferGeometry) => BufferGeometry
+  ) {
     this.layout = layout;
     const fittings = this.layout.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
     this.plan = new CableRouter().route({ layout: this.layout, placement: placementOf(this.layout, this.catalog_), fittings, choices });
     const flags = createFlagText();
     finish(flags.material);
-    this.meshes = new CableMeshes(materials, flags);
+    this.meshes = new CableMeshes(materials, flags, smooth);
     this.meshes.update(this.plan);
   }
 

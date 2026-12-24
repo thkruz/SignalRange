@@ -31,10 +31,12 @@ export const lookUniforms = () => ({
   bounceOpsMax: { value: new Vector3(1, 1, 1) },
   bounceEquipmentMin: { value: new Vector3() },
   bounceEquipmentMax: { value: new Vector3(1, 1, 1) },
-  /** Shade where things meet, in the pixels of the picture; `contact` is its strength */
+  /** Shade where things meet and what the picture itself mirrors (screen-light.ts); `contact` is their strength */
   contact: { value: 0 },
   contactMap: { value: null as Texture | null },
   contactSize: { value: new Vector2(1, 1) },
+  /** Counts the pictures, so that noise is another in every one */
+  beat: { value: 0 },
   /** The room that is reflected, and where its reflection was taken; `mirror` 0 takes it as infinitely far away */
   mirror: { value: 0 },
   mirrorAt: { value: new Vector3() },
@@ -49,7 +51,7 @@ const f = (v: number): string => v.toFixed(4);
 export const lookGlsl = (): string => /* glsl */ `
 uniform float bounce; uniform highp sampler3D bounceMap;
 uniform vec3 bounceOpsMin; uniform vec3 bounceOpsMax; uniform vec3 bounceEquipmentMin; uniform vec3 bounceEquipmentMax;
-uniform float contact; uniform sampler2D contactMap; uniform vec2 contactSize;
+uniform float contact; uniform sampler2D contactMap; uniform vec2 contactSize; uniform float beat;
 uniform float mirror; uniform vec3 mirrorAt; uniform vec3 mirrorMin; uniform vec3 mirrorMax;
 vec4 bounceTexel(vec3 at, float part) {
   vec3 uvw = vec3(at.xy, (at.z + 1. + part * ${f(POINTS.z + 2)}) / ${f(2 * BOUNCE_SIZE.z)});
@@ -83,7 +85,22 @@ vec3 mirrored(vec3 way) {
   vec3 far = max((mirrorMin - p) / to, (mirrorMax - p) / to);
   return normalize(p + to * min(far.x, min(far.y, far.z)) - mirrorAt);
 }
-float contactShade() { return mix(1., texture2D(contactMap, gl_FragCoord.xy / contactSize).r, contact); }
+/** Shade over a hand's width, and over a finger's */
+vec2 contactShade() { return mix(vec2(1.), textureLod(contactMap, gl_FragCoord.xy / contactSize * vec2(.5, 1.), 0.).rg, contact); }
+/** What the last picture shows in the mirror of this surface takes the place of the room's reflection, as far as it is known */
+vec3 screenMirror(vec3 room, float rough, vec3 bump) {
+  float keen = contact * smoothstep(.68, .3, rough);
+  if (keen <= 0.) return room;
+  float a = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(beat, 64.), vec2(.06711056, .00583715))));
+  vec2 uv = gl_FragCoord.xy / contactSize + bump.xy * .12, far = vec2(contactSize.y / contactSize.x, 1.) * (.001 + rough * rough * .075);
+  vec4 sum = vec4(0.);
+  for (int i = 0; i < 5; i++) {
+    float r = sqrt((float(i) + .5) / 5.), b = a + float(i) * 2.3999632;
+    vec2 to = clamp(uv + vec2(cos(b), sin(b)) * r * far, vec2(.001), vec2(.999));
+    sum += textureLod(contactMap, vec2(.5, 0.) + to * vec2(.25, .5), 0.);
+  }
+  return mix(room, sum.rgb / max(sum.a, 1e-3), clamp(sum.a / 5., 0., 1.) * keen);
+}
 `;
 
 /** Tells the shaders where the points of measurement are */

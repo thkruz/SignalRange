@@ -32,11 +32,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { stationClock } from './draw';
+import { FilmPass } from './film';
 import { type Furnished, furnish } from './furnish';
 import { type BakedUniforms, type RoomUniforms, roomUniforms } from './materials';
 import { type Pace, prepare } from './prepare';
 import type { RoomLight } from './room-light';
 import { EQUIPMENT_ROOM, OPS_ROOM, ROOM_DOOR, SITE } from './room-plan';
+import { moveNoise, ScreenLight } from './screen-light';
+import { SteadyPass } from './steady-pass';
 import type { UnitState } from './unit-behavior';
 import { Walk } from './walk';
 import { WindowPane } from './window-pane';
@@ -50,6 +53,9 @@ const REACH_OF_SUN = 9;
 /** Light from all around where no lamp shines, for the things that have no light in a picture */
 const SKY = 2.6;
 
+/** Behind this line, one stands at the backs of the racks */
+const BEHIND_RACKS = -0.8;
+
 /** Strength of the lamps over an even fill, and where the light that the room throws back is measured. The latter agree with a path traced picture. */
 const LAMPS = {
   filled: { ceiling: 11, rack: 6.6, ops: 6, rear: 3 },
@@ -59,6 +65,16 @@ const LAMPS = {
 /** Daylight, as brightness of the view, at which the light picture of the night and that of the day count alone */
 const NIGHT_BELOW = 0.02;
 const DAY_ABOVE = 0.5;
+
+/** What the film gets of the light in each room: how open the lens is, and white balance against the warm lamps */
+const FILM = {
+  operations: [1.55, 1.55, 1.6],
+  equipment: [1.8, 1.81, 1.88],
+} as const;
+/** Time that the eye takes to get used to the other room, seconds */
+const ADAPTS_S = 0.5;
+/** Screens keep their brightness against the film, which holds back white */
+const SCREEN_GAIN = 1.9;
 
 const brightness = ([r, g, b]: readonly number[]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
@@ -77,8 +93,11 @@ export class IndoorScene {
   private readonly sky_ = new HemisphereLight('#f4f3ee', '#a3a5a4', SKY);
   private readonly composer_: EffectComposer;
   private readonly contact_: GTAOPass;
+  /** The full look, in rooms whose light is measured */
+  private readonly look_: { fine: GTAOPass; screen: ScreenLight; steady: SteadyPass; film: FilmPass; gain: number[]; noise: ((beat: number) => void)[] } | null = null;
+  private lookedFrom_ = new Vector3();
   private readonly pmrem_: PMREMGenerator;
-  private environments_: { equipment: WebGLRenderTarget; operations: WebGLRenderTarget } | null = null;
+  private environments_: { equipment: WebGLRenderTarget; operations: WebGLRenderTarget; behind: WebGLRenderTarget | null } | null = null;
   private light_: RoomLight = { daylight: [0, 0, 0], beam: [0, 0, 0], lamps: 1 };
   private capturedAt_ = Number.NaN;
   private sinceCapture_ = REFLECTIONS_EVERY_S;
@@ -119,11 +138,28 @@ export class IndoorScene {
       // Measured before the picture, whose materials take it from the light of the room only
       this.contact_.output = GTAOPass.OUTPUT.Off;
       this.contact_.updateGtaoMaterial({ radius: 0.28, distanceExponent: 1.6, thickness: 0.6, scale: 1.15, samples: 16 });
-      uniforms_.contactMap.value = this.contact_.pdRenderTarget.texture;
-      this.composer_.addPass(drawRooms);
+      // The same shade again over the width of a finger, from the depth that is there already
+      const fine = new GTAOPass(this.scene_, this.camera, 1, 1);
+      fine.setGBuffer(this.contact_.depthTexture, this.contact_.normalTexture);
+      fine.output = GTAOPass.OUTPUT.Off;
+      fine.updateGtaoMaterial({ radius: 0.035, distanceExponent: 1.2, thickness: 0.08, scale: 1.25, samples: 8 });
+      const steady = new SteadyPass(this.camera, this.contact_.depthTexture);
+      const screen = new ScreenLight(
+        this.camera,
+        { depth: this.contact_.depthTexture, normal: this.contact_.normalTexture, wide: this.contact_.pdRenderTarget.texture, fine: fine.pdRenderTarget.texture },
+        steady
+      );
+      this.look_ = { fine, screen, steady, film: new FilmPass(), gain: [...FILM.operations], noise: [this.contact_, fine].map(moveNoise) };
+      uniforms_.contactMap.value = screen.target.texture;
+      for (const pass of [fine, screen, drawRooms, steady]) this.composer_.addPass(pass);
+      this.pane.mesh.material.uniforms.isLight.value = 1;
+      this.scene_.traverse((o) => {
+        const m = (o as Mesh).material;
+        if (m instanceof MeshStandardMaterial && m.name === 'Screen') m.emissiveIntensity = SCREEN_GAIN;
+      });
     }
     this.composer_.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.05, 0.3, 1.6));
-    this.composer_.addPass(new OutputPass());
+    this.composer_.addPass(this.look_?.film ?? new OutputPass());
     this.walk.apply(this.camera);
   }
 
@@ -297,6 +333,9 @@ export class IndoorScene {
 
   setContactShading(isOn: boolean): void {
     this.contact_.enabled = isOn;
+    if (!this.look_) return;
+    for (const pass of [this.look_.fine, this.look_.screen, this.look_.steady]) pass.enabled = isOn;
+    this.look_.steady.forget();
   }
 
   resize(width: number, height: number): void {
@@ -322,24 +361,45 @@ export class IndoorScene {
     this.renderer_.toneMappingExposure = 1;
     const now = brightness(this.light_.daylight) + 0.1;
     if (this.sinceCapture_ >= REFLECTIONS_EVERY_S && !(Math.abs(now / this.capturedAt_ - 1) < NEW_LIGHT)) this.takeReflections_();
-    this.scene_.environment = this.environments_?.[this.camera.position.x < ROOM_DOOR.x ? 'operations' : 'equipment'].texture ?? null;
-    this.aimLook_();
+    const place = this.place_;
+    this.scene_.environment = (this.environments_?.[place] ?? this.environments_?.equipment)?.texture ?? null;
+    this.aimLook_(place, dt);
     this.renderer_.shadowMap.needsUpdate = this.isShadowOld_;
     this.isShadowOld_ = false;
+    const steady = this.look_?.steady.enabled ? this.look_.steady : null;
+    steady?.shift();
     this.composer_.render(dt);
+    steady?.straighten();
     this.renderer_.shadowMap.needsUpdate = false;
     Object.assign(this.renderer_, { toneMapping, toneMappingExposure });
   }
 
-  private aimLook_(): void {
-    if (!this.furnished_.hasBounce) return;
-    const isInOps = this.camera.position.x < ROOM_DOOR.x;
+  /** Which of the reflections fits where the camera stands */
+  private get place_(): 'operations' | 'equipment' | 'behind' {
+    const { x, z } = this.camera.position;
+    if (x < ROOM_DOOR.x) return 'operations';
+
+    return this.environments_?.behind && z < BEHIND_RACKS ? 'behind' : 'equipment';
+  }
+
+  private aimLook_(place: 'operations' | 'equipment' | 'behind', dt: number): void {
+    if (!this.look_) return;
+    const isInOps = place === 'operations';
     const room = isInOps ? OPS_ROOM : EQUIPMENT_ROOM;
+    const { film, gain, steady } = this.look_;
+    const part = 1 - Math.exp(-dt / ADAPTS_S);
+    for (const [i, v] of FILM[isInOps ? 'operations' : 'equipment'].entries()) gain[i] += (v - gain[i]) * part;
+    film.setGain(gain);
+    // Whoever is put down somewhere else has no last picture of that place
+    if (this.lookedFrom_.distanceToSquared(this.camera.position) > 0.5) steady.forget();
+    this.lookedFrom_.copy(this.camera.position);
+    this.uniforms_.beat.value = steady.beat;
+    for (const move of this.look_.noise) move(steady.beat);
     const u = this.uniforms_;
     u.contact.value = Number(this.contact_.enabled);
     u.contactSize.value.set(this.composer_.readBuffer.width, this.composer_.readBuffer.height);
     u.mirror.value = 1;
-    u.mirrorAt.value.set(...SITE.rooms.reflections[isInOps ? 'operations' : 'equipment']);
+    u.mirrorAt.value.set(...(SITE.rooms.reflections[place] ?? SITE.rooms.reflections.equipment));
     u.mirrorMin.value.set(room.west, 0, room.north);
     u.mirrorMax.value.set(room.east, room.height, room.south);
   }
@@ -376,9 +436,11 @@ export class IndoorScene {
     this.renderer_.shadowMap.needsUpdate = true;
     const take = (at: readonly [number, number, number]): WebGLRenderTarget => this.pmrem_.fromScene(this.scene_, 0.01, 0.05, 20, { position: new Vector3(...at) });
     const old = this.environments_;
-    this.environments_ = { equipment: take(SITE.rooms.reflections.equipment), operations: take(SITE.rooms.reflections.operations) };
+    const { equipment, operations, behind } = SITE.rooms.reflections;
+    this.environments_ = { equipment: take(equipment), operations: take(operations), behind: behind && this.look_ ? take(behind) : null };
     old?.equipment.dispose();
     old?.operations.dispose();
+    old?.behind?.dispose();
     this.scene_.environment = this.environments_.operations.texture;
     isFlat.value = 0;
     this.capturedAt_ = brightness(this.light_.daylight) + 0.1;
@@ -399,6 +461,7 @@ export class IndoorScene {
     this.sun_.dispose();
     this.environments_?.equipment.dispose();
     this.environments_?.operations.dispose();
+    this.environments_?.behind?.dispose();
     this.pmrem_.dispose();
     this.uniforms_.bounceMap.value?.dispose();
     for (const pass of this.composer_.passes) pass.dispose();

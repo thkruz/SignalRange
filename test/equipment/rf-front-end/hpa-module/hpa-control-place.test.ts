@@ -30,6 +30,47 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+describe('HPA power right after the up-converter', () => {
+  const setBuc = (isOn: boolean) => frontEnd.bucModule.handlePowerToggle(isOn, vi.fn());
+
+  beforeEach(() => {
+    setBuc(false);
+    frontEnd.update();
+  });
+
+  it('is not lost when no step has run in between: the switch stays on and the next step switches the amplifier on', () => {
+    setBuc(true);
+    setPower(true);
+    expect(hpa().isPowerSwitchOn).toBe(true);
+    frontEnd.update();
+    expect(hpa().state.isPowered).toBe(true);
+    expect(hpa().isPowerSwitchOn).toBe(true);
+  });
+
+  it('is taken back with the switch, or when the up-converter goes off again', () => {
+    setBuc(true);
+    setPower(true);
+    setPower(false);
+    frontEnd.update();
+    expect(hpa().state.isPowered).toBe(false);
+
+    setBuc(false);
+    frontEnd.update();
+    setBuc(true);
+    setPower(true);
+    setBuc(false);
+    frontEnd.update();
+    expect(hpa().isPowerSwitchOn).toBe(false);
+  });
+
+  it('is still refused with the up-converter off', () => {
+    setPower(true);
+    expect(hpa().isPowerSwitchOn).toBe(false);
+    frontEnd.update();
+    expect(hpa().state.isPowered).toBe(false);
+  });
+});
+
 describe('HPA control place', () => {
   it('starts in Remote, where the console works as before', () => {
     expect(hpa().isLocal).toBe(false);

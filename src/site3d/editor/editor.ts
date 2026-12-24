@@ -21,6 +21,7 @@ import { spotsOf } from '../layout/spots';
 import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transform';
 import { validate } from '../layout/validate';
 import './editor.css';
+import { effectsOf } from '../faults/effects';
 import { subjectOf } from '../faults/variant';
 import { button, el, numberField, section } from './dom';
 import { FaultsPanel } from './faults-panel';
@@ -550,6 +551,8 @@ export class LevelEditor {
 
   private panel_(): void {
     const { layout } = this.session_;
+    this.room_.showFaults(effectsOf(layout, this.faults_.variantFor(layout.station) ?? { faults: [] }));
+    this.isDirty_ = true;
     const spots = el('select', { className: 'level-editor-spots', ariaLabel: 'Go to' }, el('option', { textContent: 'Go to ...', value: '' }));
     for (const s of layout.spots) spots.append(el('option', { value: s.id, textContent: s.name }));
     spots.onchange = () => this.goTo_(spots.value);

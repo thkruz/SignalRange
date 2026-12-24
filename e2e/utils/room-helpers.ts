@@ -39,7 +39,8 @@ export async function goTo(page: Page, name: string, by: By = 'click'): Promise<
 
 export async function standUp(page: Page, by: By = 'click'): Promise<void> {
   await activate(page, page.getByRole('button', { name: 'Stand up', exact: true }), by);
-  await expect(stationRoom(page)).toHaveAttribute('data-seat', 'standing', { timeout: 60000 });
+  // The game itself gives up after a minute for the load and a minute for the first picture
+  await expect(stationRoom(page)).toHaveAttribute('data-seat', 'standing', { timeout: 125000 });
 }
 
 /** Walk to a unit and wait for its front. `until` waits for what reading it does in the mission. */

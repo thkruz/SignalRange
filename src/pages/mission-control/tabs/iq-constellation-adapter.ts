@@ -9,6 +9,9 @@ import { constellationNoiseSigmaPerAxisFromDb, esN0DbFromCnDb } from '@rftk';
 /** Seeded draws for this module (see simulation/rng.ts). */
 const random = (): number => Rng.stream('display:iq-constellation').next();
 
+/** Asking the page costs a new layout, so not for each picture */
+const SEEN_CHECK_MS = 200;
+
 /**
  * IQConstellationAdapter - Displays I&Q constellation diagram for receiver signals
  *
@@ -23,8 +26,10 @@ export class IQConstellationAdapter {
   private readonly receiver_: Receiver;
   private readonly canvas_: HTMLCanvasElement;
   private readonly ctx_: CanvasRenderingContext2D;
-  private updateHandler_: (() => void) | null = null;
+  private drawHandler_: (() => void) | null = null;
   private animationFrameId_: number | null = null;
+  private seenAtMs_ = Number.NEGATIVE_INFINITY;
+  private wasSeen_ = true;
   private readonly width_ = 200;
   private readonly height_ = 200;
 
@@ -58,9 +63,11 @@ export class IQConstellationAdapter {
     // Start rendering
     this.startRendering_();
 
-    // Subscribe to updates
-    this.updateHandler_ = () => this.render_();
-    EventBus.getInstance().on(Events.UPDATE, this.updateHandler_);
+    // Once for each picture. A slow page runs many simulation steps for one picture and must not draw for each of them.
+    this.drawHandler_ = () => {
+      if (this.isSeen_()) this.render_();
+    };
+    EventBus.getInstance().on(Events.DRAW, this.drawHandler_);
   }
 
   private createStatusElements_(container: Element): void {
@@ -98,6 +105,16 @@ export class IQConstellationAdapter {
 
   private startRendering_(): void {
     this.render_();
+  }
+
+  /** False on another tab, and while the player stands in the 3D room */
+  private isSeen_(): boolean {
+    const now = performance.now();
+    if (now - this.seenAtMs_ < SEEN_CHECK_MS) return this.wasSeen_;
+    this.seenAtMs_ = now;
+    this.wasSeen_ = !this.canvas_.isConnected || (this.canvas_.checkVisibility?.({ visibilityProperty: true }) ?? true);
+
+    return this.wasSeen_;
   }
 
   private render_(): void {
@@ -540,9 +557,9 @@ export class IQConstellationAdapter {
   }
 
   public dispose(): void {
-    if (this.updateHandler_) {
-      EventBus.getInstance().off(Events.UPDATE, this.updateHandler_);
-      this.updateHandler_ = null;
+    if (this.drawHandler_) {
+      EventBus.getInstance().off(Events.DRAW, this.drawHandler_);
+      this.drawHandler_ = null;
     }
 
     if (this.animationFrameId_) {

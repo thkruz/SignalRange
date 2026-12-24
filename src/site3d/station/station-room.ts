@@ -19,6 +19,7 @@ import { Logger } from '@app/logging/logger';
 import { type MissionItem, missionItemBridge } from '@app/pages/mission-control/tabs/field-kit';
 import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { computerTrouble } from '../faults/fault-state';
 import type { Direction } from './focus-move';
 import { placeTowards } from './heading';
 import { isAtRack1, placesFrom } from './places';
@@ -42,6 +43,9 @@ const CLICK_PX = 6;
 const LOOK_AWAY = 0.2;
 const FADE_MS = 250;
 const LOAD_LIMIT_MS = 60_000;
+const WORKSTATION = SPOTS.find(({ id }) => id === SEAT)?.part;
+/** Before this a second press of the button is a double click. After it, the button is the way back. */
+const CANCEL_AFTER_MS = 1000;
 /** Everything the room hides. Hidden things must not take the keyboard. */
 const COMPUTER = '#mission-command-bar-mount, .app-shell-main, #timeline-deck-container, header.header, footer.footer, #kt-embed-host';
 
@@ -120,6 +124,10 @@ export class StationRoom {
   private isHeld_ = false;
   private scene_: CctvScene | null = null;
   private rooms_: IndoorScene | null = null;
+  /** Loading under way or done. A player who gives up and tries again waits for the same one. */
+  private loading_: Promise<void> | null = null;
+  private ready_: Promise<void> | undefined;
+  private cancelTimer_ = 0;
   private tags_: { tag: Tag; button: HTMLButtonElement }[] = [];
   private tagsOf_ = '';
   private size_ = { width: 0, height: 0 };
@@ -223,7 +231,7 @@ export class StationRoom {
     this.standButton.type = 'button';
     this.standButton.className = 'stand-up-button';
     this.standButton.textContent = 'Stand up';
-    this.standButton.addEventListener('click', () => void this.standUp());
+    this.standButton.addEventListener('click', () => (this.seat_ === 'opening' ? this.stay_() : void this.standUp()));
     this.watchCanvas_();
     this.input_ = new RoomInput({
       el: this.el,
@@ -282,11 +290,20 @@ export class StationRoom {
     this.notice_?.remove();
     const isFirst = !this.scene_;
     const attempt = ++this.attempt_;
+    // Disposed, given up, or the graphics were lost, while loading
+    const isOver = (): boolean => this.isDisposed_ || attempt !== this.attempt_ || this.seat !== 'opening';
     this.move_('stand-up');
     try {
-      await this.load_();
+      await this.inTime_(this.loadOnce_());
+      if (isOver()) return false;
+      this.el.classList.toggle('is-flat', !this.rooms_);
+      this.walk_?.go(isArriving ? HOME : SEAT, true);
+      this.syncReadouts_();
+      this.fit_();
+      this.ready_ ??= this.scene_?.getReady();
+      await this.inTime_(this.ready_);
     } catch (error) {
-      if (this.isDisposed_ || attempt !== this.attempt_) return false;
+      if (isOver()) return false;
       const reason = error instanceof Error ? error.message : String(error);
       Logger.warn(`The operations room has no picture: ${reason}`);
       this.unload_();
@@ -298,16 +315,12 @@ export class StationRoom {
       }
       this.flatWalk_ = new Walk();
     }
-    // Disposed, or the graphics were lost, while loading
-    const isOver = (): boolean => this.isDisposed_ || attempt !== this.attempt_ || this.seat !== 'opening';
     if (isOver()) return false;
     this.el.classList.toggle('is-flat', !this.rooms_);
     this.walk_?.go(isArriving ? HOME : SEAT, true);
     this.listCables_();
     this.syncReadouts_();
     this.fit_();
-    if (isFirst) await this.scene_?.getReady();
-    if (isOver()) return false;
     this.lastDrawMs_ = performance.now();
     this.draw_(0);
     this.move_('ready');
@@ -320,8 +333,23 @@ export class StationRoom {
     return true;
   }
 
+  /** The player does not want to wait. The rooms go on loading for the next time. */
+  private stay_(): void {
+    if (this.seat_ !== 'opening') return;
+    this.attempt_++;
+    this.move_('sit-down');
+    this.standButton.focus({ preventScroll: true });
+  }
+
   async sitDown(): Promise<void> {
     if (this.seat_ !== 'standing') return;
+    const trouble = computerTrouble(this.stationId_, WORKSTATION);
+    if (trouble) {
+      // They see the dark screens for themselves
+      if (this.walk_?.spot.id !== SEAT) this.walkTo_(SEAT);
+      this.said_.textContent = trouble;
+      return;
+    }
     this.move_('sit-down');
     const walk = this.walk_;
     const isStill = this.isStill_;
@@ -414,6 +442,7 @@ export class StationRoom {
   dispose(): void {
     if (this.isDisposed_) return;
     this.isDisposed_ = true;
+    clearTimeout(this.cancelTimer_);
     RoomLog.leave();
     cancelAnimationFrame(this.frame_);
     document.removeEventListener('keydown', this.onKey_);
@@ -473,8 +502,7 @@ export class StationRoom {
     this.el.inert = !isUp || this.isHeld_;
     this.hud_.setActive(isUp && !this.isHeld_);
     this.look_.sync();
-    this.standButton.disabled = this.seat_ !== 'seated';
-    this.standButton.textContent = this.seat_ === 'opening' ? 'Standing up' : 'Stand up';
+    this.showStandButton_();
     if (isUp) {
       this.cover_();
       return;
@@ -485,6 +513,19 @@ export class StationRoom {
     if (this.seat_ !== 'seated') return;
     this.size_ = { width: 2, height: 2 };
     this.scene_?.resize(2, 2);
+  }
+
+  private showStandButton_(): void {
+    clearTimeout(this.cancelTimer_);
+    const isOpening = this.seat_ === 'opening';
+    this.standButton.disabled = this.seat_ !== 'seated';
+    this.standButton.textContent = isOpening ? 'Standing up' : 'Stand up';
+    // No way back to a computer that a fault has taken out
+    if (!isOpening || computerTrouble(this.stationId_, WORKSTATION)) return;
+    this.cancelTimer_ = window.setTimeout(() => {
+      this.standButton.disabled = false;
+      this.standButton.textContent = 'Cancel standing up';
+    }, CANCEL_AFTER_MS);
   }
 
   private cover_(): void {
@@ -504,36 +545,48 @@ export class StationRoom {
     this.covered_.clear();
   }
 
+  private loadOnce_(): Promise<void> {
+    if (this.loading_) return this.loading_;
+    const loading = this.load_();
+    this.loading_ = loading;
+    loading.catch(() => {
+      // Failed after the player gave up: nobody else clears it away for the next try
+      if (this.loading_ === loading && this.seat_ === 'seated' && !this.isDisposed_) this.unload_();
+    });
+
+    return loading;
+  }
+
   private async load_(): Promise<void> {
     if (this.scene_ && this.rooms_) return;
     this.flatWalk_ = null;
     const canvas = this.canvas_;
-    let isLate = false;
-    const loading = (async () => {
-      if (!acceptsSlowGraphics()) needHardware3d();
-      const { CctvScene: Scene } = await import('@app/cctv/scene/cctv-scene');
-      const scene = await Scene.create(canvas, this.site_, acceptsSlowGraphics());
-      if (isLate || this.isDisposed_ || canvas !== this.canvas_) {
-        scene.dispose();
-        return;
-      }
-      this.scene_ = scene;
-      scene.setContactShading(this.quality_.hasContactShading);
-      const rooms = await scene.enter();
-      if (this.scene_ === scene) this.rooms_ = rooms;
-    })();
+    if (!acceptsSlowGraphics()) needHardware3d();
+    const { CctvScene: Scene } = await import('@app/cctv/scene/cctv-scene');
+    const scene = await Scene.create(canvas, this.site_, acceptsSlowGraphics());
+    if (this.isDisposed_ || canvas !== this.canvas_) {
+      scene.dispose();
+      return;
+    }
+    this.scene_ = scene;
+    scene.setContactShading(this.quality_.hasContactShading);
+    const rooms = await scene.enter();
+    if (this.scene_ === scene) this.rooms_ = rooms;
+  }
+
+  /** What comes too late finds another canvas and is thrown away */
+  private async inTime_(step: Promise<void> | undefined): Promise<void> {
     let timer = 0;
     const limit = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => {
-        isLate = true;
-        reject(new Error('loading took too long'));
-      }, LOAD_LIMIT_MS);
+      timer = window.setTimeout(() => reject(new Error('loading took too long')), LOAD_LIMIT_MS);
     });
-    await Promise.race([loading, limit]).finally(() => clearTimeout(timer));
+    await Promise.race([step, limit]).finally(() => clearTimeout(timer));
   }
 
   /** Free everything. A canvas whose graphics are gone never draws again, so the next visit gets a new one. */
   private unload_(): void {
+    this.loading_ = null;
+    this.ready_ = undefined;
     this.rooms_ = null;
     this.scene_?.dispose();
     this.scene_ = null;
@@ -831,7 +884,8 @@ export class StationRoom {
     if (this.seat_ !== 'standing') return;
     if (spot === SEAT) {
       this.said_.textContent =
-        this.input_.device === 'pad' ? 'At the workstation. Press A to sit down, or B to go back.' : 'At the workstation. Press Enter to sit down, or Escape to go back.';
+        computerTrouble(this.stationId_, WORKSTATION) ??
+        (this.input_.device === 'pad' ? 'At the workstation. Press A to sit down, or B to go back.' : 'At the workstation. Press Enter to sit down, or Escape to go back.');
       sit?.focus({ preventScroll: true });
     } else if (sit && document.activeElement === sit) this.el.focus({ preventScroll: true });
   }

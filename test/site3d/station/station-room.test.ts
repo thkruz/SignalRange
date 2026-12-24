@@ -1,6 +1,8 @@
 import { cctvSiteFor } from '@app/cctv/cctv-sites';
 import { facing, Walk } from '@app/cctv/indoor/walk';
 import { ANTENNA_CONFIGS } from '@app/equipment/antenna/antenna-configs';
+import { setFaults } from '@app/site3d/faults/fault-state';
+import { SITES } from '@app/site3d/sites';
 import { RoomDot } from '@app/site3d/station/room-dot';
 import { RoomLog } from '@app/site3d/station/room-log';
 import { StationRoom } from '@app/site3d/station/station-room';
@@ -221,6 +223,87 @@ describe('StationRoom', () => {
     room.el.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost'));
     expect(room.seat).toBe('seated');
     expect(computer.inert).toBe(false);
+  });
+
+  it('lets the player stay at the computer while the rooms load, and uses the same load at the next try', async () => {
+    vi.useFakeTimers();
+    const slow = Promise.withResolvers<{ walk: Walk }>();
+    picture.enter.mockReturnValueOnce(slow.promise);
+    const first = room.standUp();
+    expect(room.standButton.disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(room.standButton.disabled).toBe(false);
+    expect(room.standButton.textContent).toBe('Cancel standing up');
+    room.standButton.click();
+    expect(room.seat).toBe('seated');
+    expect(computer.inert).toBeFalsy();
+    const second = room.standUp();
+    slow.resolve({ walk: new Walk() });
+    await expect(first).resolves.toBe(false);
+    await expect(second).resolves.toBe(true);
+    expect(scene.create).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it('starts afresh when the load failed after the player gave up', async () => {
+    vi.useFakeTimers();
+    const slow = Promise.withResolvers<{ walk: Walk }>();
+    picture.enter.mockReturnValueOnce(slow.promise);
+    const first = room.standUp();
+    await vi.advanceTimersByTimeAsync(1000);
+    room.standButton.click();
+    slow.reject(new Error('gone'));
+    await expect(first).resolves.toBe(false);
+    vi.useRealTimers();
+    await expect(room.standUp()).resolves.toBe(true);
+    expect(scene.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after a minute also when the first picture never gets ready', async () => {
+    vi.useFakeTimers();
+    const ready = vi.spyOn(picture, 'getReady').mockReturnValueOnce(new Promise(() => undefined));
+    const standing = room.standUp();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect(standing).resolves.toBe(false);
+    expect(room.seat).toBe('seated');
+    expect(document.querySelector('.station-room-notice')?.textContent).toContain('loading took too long');
+    ready.mockRestore();
+    vi.useRealTimers();
+  });
+
+  describe('a computer that a fault has taken out', () => {
+    const none = new Set<string>();
+    const fault = (dark: string[], hasScreen = true) =>
+      setFaults({ station: 'VT-01', site: SITES['vt-01'], cut: none, noPicture: none, dark: new Set(dark), hasScreen: () => hasScreen });
+    const said = () => room.el.querySelector('.station-room-said')?.textContent;
+
+    beforeEach(() => {
+      room.dispose();
+      room = new StationRoom(document.querySelector('#app')!, site, () => reading, { stationId: 'VT-01' });
+    });
+    afterEach(() => setFaults(undefined));
+
+    it.each([
+      ['no power', () => fault(['workstation.1'])],
+      ['no picture', () => fault([], false)],
+    ])('does not let the player sit down: %s', async (words, breakIt) => {
+      breakIt();
+      await room.standUp(true);
+      await room.sitDown();
+      expect(room.seat).toBe('standing');
+      expect(room.el.dataset.spot).toBe('workstation');
+      expect(said()).toContain(`This computer has ${words}`);
+      setFaults(undefined);
+      await room.sitDown();
+      expect(room.seat).toBe('seated');
+    });
+
+    it('minds only the computer of the player', async () => {
+      fault(['workstation.2']);
+      await room.standUp(true);
+      await room.sitDown();
+      expect(room.seat).toBe('seated');
+    });
   });
 
   describe('when the graphics are lost while the rooms load, and the player stands up again', () => {

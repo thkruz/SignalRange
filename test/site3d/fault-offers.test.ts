@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import rawCatalog from '@app/site3d/catalog/parts-catalog.json';
 import { FaultsPanel } from '@app/site3d/editor/faults-panel';
+import { effectsOf, hasScreen } from '@app/site3d/faults/effects';
 import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
 
 const catalog = rawCatalog as unknown as PartsCatalog;
@@ -71,4 +72,16 @@ describe('the faults on offer', () => {
     },
     60_000
   );
+});
+
+describe('the screens of a computer', () => {
+  const layout = JSON.parse(readFileSync('src/site3d/layout/vt-01.json', 'utf8')) as SiteLayout;
+  const cables = layout.cables.filter(({ to }) => /^monitor\.1[AB]:DisplayPort/u.test(to)).map(({ id }) => ({ kind: 'missing-cable' as const, cable: id }));
+
+  it('shows no picture any more when the last video cable is gone', () => {
+    expect(cables).toHaveLength(2);
+    expect(hasScreen(layout, effectsOf(layout, { faults: cables.slice(0, 1) }), 'workstation.1')).toBe(true);
+    expect(hasScreen(layout, effectsOf(layout, { faults: cables }), 'workstation.1')).toBe(false);
+    expect(hasScreen(layout, effectsOf(layout, { faults: cables }), 'workstation.2')).toBe(true);
+  });
 });

@@ -9,7 +9,7 @@ import { layAhead } from '../cables/laid-ahead';
 import type { SiteLayout } from '../layout/site-layout';
 import { SITES, type StationSite } from '../sites';
 import { type Signals, signalFrom } from './cable-signal';
-import { type Effects, effectsIn } from './effects';
+import { type Effects, effectsIn, hasScreen } from './effects';
 import { setFaults } from './fault-state';
 import { isPowerFault, SitePower, type SitePowerSnapshot } from './power';
 import { applyVariant, type Fault, type FaultVariant, readVariant } from './variant';
@@ -119,6 +119,7 @@ export function playVariant(id: string | undefined): void {
     station,
     site: withFaults(normal, variant),
     ...effects,
+    hasScreen: (computer) => layout === undefined || hasScreen(layout, effects, computer),
     step: (running) => {
       clock.step();
       if (power?.step({ acu: running.antennas.some(({ state }) => state.isSlewing) ? ANTENNA_MOVING_W : (WATTS.acu ?? 0) })) follow();

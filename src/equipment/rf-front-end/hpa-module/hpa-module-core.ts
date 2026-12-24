@@ -39,6 +39,9 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
     return this.device_.distortion as RfSignal[];
   }
 
+  /** Switched on right after the up-converter: given to the device again when it has learned of that */
+  private isPowerOnDue_ = false;
+
   get model(): AmplifierModel {
     return this.device_.model;
   }
@@ -169,9 +172,27 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
       return;
     }
 
+    this.setPower_(isEnabled);
+    // The device goes by the up-converter of its last step, which may have been off until a moment ago
+    this.isPowerOnDue_ = isEnabled && !this.state.isPowered && this.device_.hasSupply && this.rfFrontEnd_.bucModule.state.isPowered;
+    callback(this.state);
+  }
+
+  private setPower_(isEnabled: boolean): void {
     const action = this.device_.setPower(isEnabled);
     if (action) this.logOperatorAction_(action.code === 'hpa.power-on' ? 'HPA Power ON' : 'HPA Power OFF');
-    callback(this.state);
+  }
+
+  /** What the power switch shows: also on while the command waits for the next step */
+  get isPowerSwitchOn(): boolean {
+    return this.state.isPowered || this.isPowerOnDue_;
+  }
+
+  override afterStep(): void {
+    super.afterStep();
+    if (!this.isPowerOnDue_) return;
+    this.isPowerOnDue_ = false;
+    if (!this.isLocal) this.setPower_(true);
   }
 
   handleBackOffChange(backOff: number): void {

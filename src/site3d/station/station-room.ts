@@ -709,6 +709,15 @@ export class StationRoom {
     for (const button of this.spotButtons_) if (!this.unitList_.contains(button)) button.hidden = !isOpen && !near.has(button.dataset.spot ?? '');
   }
 
+  /** A narrow window scrolls the bar: the place the player is at stays in it. Only the bar moves, never the room. */
+  private showCurrent_(): void {
+    const button = this.el.querySelector<HTMLElement>('.station-room-bar [aria-current]');
+    const bar = button?.closest<HTMLElement>('.station-room-bar');
+    if (!button || !bar || button.hidden) return;
+    const [at, box] = [button.getBoundingClientRect(), bar.getBoundingClientRect()];
+    bar.scrollLeft += Math.min(0, at.left - box.left) + Math.max(0, at.right - box.right);
+  }
+
   private readonly onKey_ = (event: KeyboardEvent): void => {
     if (this.seat_ !== 'standing' || this.isHeld_ || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     const { target } = event;
@@ -855,7 +864,7 @@ export class StationRoom {
     this.el.classList.toggle('is-close', isClose);
     const part = spot?.part;
     const lines = part ? unitReadout(part, reading.rooms?.()[part], reading.clockMs) : [];
-    const words = lines.join('\n');
+    const words = [...lines, (part && this.rooms_?.lampsOf(part)) || ''].filter(Boolean).join('\n');
     if (this.readout_.textContent !== words) this.readout_.textContent = words;
   }
 
@@ -872,6 +881,7 @@ export class StationRoom {
       if (button.dataset.spot === spot.id) button.setAttribute('aria-current', 'location');
       else button.removeAttribute('aria-current');
     }
+    this.showCurrent_();
     this.note_.textContent = this.seat_ === 'standing' ? spot.name : '';
     this.offerSeat_(spot.id);
     this.syncUnit_();
@@ -937,7 +947,7 @@ export class StationRoom {
     }
     const { clientWidth: width, clientHeight: height } = this.canvas_;
     const scene = { ...shared, cables: this.cables_, eye: this.eye_, width, height, isAll: this.look_.isAll };
-    this.dot_.point({ ...scene, cableAt: (x, y) => rooms.cableAt(x, y) }, performance.now());
+    this.dot_.point({ ...scene, cableAt: (x, y) => rooms.cableAt(x, y), unitAt: (x, y) => rooms.unitAt(x, y), lampsOf: (unit) => rooms.lampsOf(unit) }, performance.now());
   }
 
   private place_({ at, corners }: Tag, button: HTMLButtonElement): void {

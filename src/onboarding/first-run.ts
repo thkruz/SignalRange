@@ -50,13 +50,20 @@ export async function saveToAccount(): Promise<void> {
   }
 }
 
+/** The fields of a reply that have the type of the device's own. The others leave the device copy as it is. */
+function sent<T extends object>(reply: unknown, device: T): Partial<T> {
+  const fields = Object.entries(reply ?? {}).filter(([key, value]) => typeof value === typeof (device as Record<string, unknown>)[key]);
+
+  return Object.fromEntries(fields) as Partial<T>;
+}
+
 /** True when the account has been through the setup on another device; its settings then apply here. */
 export async function adoptFromAccount(): Promise<boolean> {
   try {
     const saved = await getUserDataService().getUserPreferences();
     if (!saved.firstRunSeen) return false;
-    if (saved.display) displayPreferences.set(saved.display);
-    if (saved.audio) AudioPreferences.getInstance().set(saved.audio);
+    displayPreferences.set(sent(saved.display, displayPreferences.prefs));
+    AudioPreferences.getInstance().set(sent(saved.audio, AudioPreferences.getInstance().prefs));
     setSeen('setup');
     setSeen('tour');
 

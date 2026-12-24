@@ -43,6 +43,7 @@ const PULL_FREE = 0.04;
 /** A connector this close to one it fits goes in when let go, meters */
 const SNAP = 0.035;
 const NUDGE = 0.01;
+const NUDGE_BIG_TIMES = 4;
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
 
 /** How long a refusal stays at its part, ms */
@@ -979,7 +980,8 @@ export class BenchView3d {
     ev.stopPropagation();
     if (this.nudge_?.id !== id) this.endNudge_();
     this.nudge_ ??= { id, from: this.model_.pins.get(id) ?? null };
-    this.model_.move(id, { x: from.x + step[0], y: from.y + step[1] });
+    const times = ev.shiftKey ? NUDGE_BIG_TIMES : 1;
+    this.model_.move(id, { x: from.x + step[0] * times, y: from.y + step[1] * times });
     this.draw_();
   };
 

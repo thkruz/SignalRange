@@ -7,7 +7,7 @@ import type { dBm, FECType, Hertz, IfFrequency, MHz, ModulationType } from '@app
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
+import { spindrift10Satellite, TIDEMARK_2_3_COORDINATION, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
 
 /**
  * NATS Level 15: "Frequency Coordination"
@@ -162,6 +162,7 @@ export const scenario15Data: ScenarioData = {
         ],
       },
     ],
+    spectrumNotes: [TIDEMARK_2_3_COORDINATION],
     satellites: [tidemark3Satellite, tidemark1Satellite, tidemark2Satellite, spindrift10Satellite],
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-15?content-only=true&dark=true',
     isExtraSatellitesVisible: true,

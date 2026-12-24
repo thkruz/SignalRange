@@ -94,6 +94,14 @@ export const scenario5Data: ScenarioData = {
     scenarioStartWallTime: '14:30:00',
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-5?content-only=true&dark=true',
     isExtraSatellitesVisible: true,
+    spectrumNotes: [
+      {
+        kind: 'on-purpose',
+        satellites: ['TIDEMARK-1'],
+        carriers: ['VT-01 TIDEMARK-1-Teleport', 'TIDEMARK-1 cross-pol-interference'],
+        why: 'The spike inside our carrier is what the player has to find and notch out',
+      },
+    ],
     satellites: [
       new Satellite(
         'TIDEMARK-1',

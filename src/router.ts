@@ -474,7 +474,7 @@ export class Router {
           const card = SCENARIOS.find((s) => s.id === id);
           if (!card) throw new Error(`Scenario ${id} not found`);
           this.whenLoaded_(card, CampaignManager.getInstance().getCampaignForScenario(id)?.id, (runtime) => {
-            runtime.ScenarioManager.getInstance().scenario = id;
+            if (!this.chooseMission_(runtime, card)) return;
             this.startScenario_(runtime, options);
           });
         }
@@ -543,6 +543,22 @@ export class Router {
       );
     };
     load();
+  }
+
+  /** False when the mission has a frequency conflict that its author did not list. The player gets a message, not an empty page. */
+  private chooseMission_(runtime: MissionRuntime, card: Pick<ScenarioData, 'id' | 'title' | 'imageUrl' | 'dialogClips'>): boolean {
+    try {
+      runtime.ScenarioManager.getInstance().scenario = card.id;
+      return true;
+    } catch (error) {
+      // By name: the class is in the mission code, which this file does not import
+      if (!(error instanceof Error) || error.name !== 'SpectrumConflictError') throw error;
+      console.error(error.message);
+      const back = /^\/campaigns\/[^/]+/u.exec(globalThis.location.pathname)?.[0] ?? '/';
+      this.tleScreen_ = new MissionLoadingScreen(card, () => this.navigate(back));
+      this.tleScreen_.fail('This mission has a frequency conflict and cannot start. The browser console names the signals.');
+      return false;
+    }
   }
 
   /** Download the constellation TLE sets, then build the mission page; Retry repeats this with the same options. */

@@ -1,5 +1,6 @@
 import { Satellite, TransponderConfig } from '@app/equipment/satellite/satellite';
 import { SignalOrigin } from '@app/signal-origin';
+import type { SpectrumNote } from '@app/spectrum/spectrum-check';
 import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency } from '@app/types';
 import type { TransponderPhysics } from '@klgs/equipment';
 import type { Degrees } from 'ootk';
@@ -340,3 +341,13 @@ export const aurora7Satellite = new Satellite(
     ],
   }
 );
+
+/**
+ * TIDEMARK-2 and TIDEMARK-3 are 2 degrees apart and use 5967 to 6003 MHz both. The dishes on the ground keep them apart:
+ * with every channel full, the noise rise is 3 %. Real operators agree on this once, so each mission with both lists it.
+ */
+export const TIDEMARK_2_3_COORDINATION: SpectrumNote = {
+  kind: 'coordinated',
+  satellites: ['TIDEMARK-2', 'TIDEMARK-3'],
+  why: 'Same bands, 2 degrees apart: the operators agreed on power levels, and the dishes keep the two satellites apart',
+};

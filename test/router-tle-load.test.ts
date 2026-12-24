@@ -93,6 +93,7 @@ const mocks = vi.hoisted(() => ({
   fail: vi.fn(),
   dispose: vi.fn(),
   setStatus: vi.fn(),
+  choose: vi.fn(),
   leave: vi.fn(),
   onBack: undefined as undefined | (() => void),
 }));
@@ -129,7 +130,9 @@ vi.mock('../src/pages/mission-loading-screen', () => ({
 vi.mock('../src/scenario-manager', () => ({
   ScenarioManager: {
     getInstance: vi.fn(() => ({
-      scenario: null,
+      set scenario(id: string) {
+        mocks.choose(id);
+      },
       data: { title: 'Range Watch' },
       settings: { constellations: [{ id: 'starlink' }] },
     })),
@@ -174,6 +177,19 @@ describe('Router TLE set launch', () => {
     await d.promise;
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(mocks.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a message, not a mission, when the mission has a frequency conflict', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.choose.mockImplementation(() => {
+      throw Object.assign(new Error('watch1 has frequency conflicts: carrier-overlap (A, B)'), { name: 'SpectrumConflictError' });
+    });
+    Router.getInstance().navigate(SCENARIO_PATH);
+    expect(mocks.fail).toHaveBeenCalledWith(expect.stringContaining('frequency conflict'));
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('carrier-overlap (A, B)'));
+    expect(mocks.ensureTleSets).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it('ignores a completed download after the player navigated away', async () => {

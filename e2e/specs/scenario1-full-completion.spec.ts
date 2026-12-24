@@ -2,7 +2,7 @@ import { BrowserContext, test as base, expect, Page } from '@playwright/test';
 import { CampaignSelectionPage } from '../pages/campaign-selection.page';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { ScenarioSelectionPage } from '../pages/scenario-selection.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, dismissDialogIfPresent, finishReading, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /**
  * Scenario 1 objectives - expanded tutorial with interactive conditions and quizzes.
@@ -169,10 +169,7 @@ async function completeObjective(page: Page, missionControlPage: MissionControlP
 
     case 'click-tab':
       await missionControlPage.selectTab(objective.tabId!);
-      // Observation-gated conditions latch only after the default dwell on
-      // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
-      // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await finishReading(page, objective.id);
       break;
   }
 

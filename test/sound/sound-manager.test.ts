@@ -63,7 +63,7 @@ describe('SoundManager.getInstance', () => {
     });
 
     it('stops mission sounds, blocks late equipment cues, and preserves UI sounds and next-mission playback', () => {
-      manager.play(Sfx.SMALL_MOTOR);
+      manager.play(Sfx.GENERATOR_STEADY_OUT);
       expect(mockAudio.play).toHaveBeenCalledOnce();
       manager.setMenuPaused(true);
       manager.setMissionActive(false);
@@ -71,12 +71,12 @@ describe('SoundManager.getInstance', () => {
       expect(mockAudio.currentTime).toBe(0);
       manager.setMenuPaused(false);
       manager.play(Sfx.RAIN_ARRIVAL);
-      manager.play(Sfx.SMALL_MOTOR);
+      manager.play(Sfx.GENERATOR_STEADY_OUT);
       expect(mockAudio.play).toHaveBeenCalledOnce();
       manager.play(Sfx.UI_CONFIRM);
       expect(mockAudio.play).toHaveBeenCalledTimes(2);
       manager.setMissionActive(true);
-      manager.play(Sfx.SMALL_MOTOR);
+      manager.play(Sfx.GENERATOR_STEADY_OUT);
       expect(mockAudio.play).toHaveBeenCalledTimes(3);
     });
 
@@ -161,7 +161,7 @@ describe('SoundManager.getInstance', () => {
       it('should create and play a new audio element', () => {
         manager.play(Sfx.SWITCH);
 
-        expect(global.Audio).toHaveBeenCalledWith('/sfx/switch.mp3');
+        expect(global.Audio).toHaveBeenCalledWith('/sfx/toggle-off.mp3');
         expect(mockAudio.play).toHaveBeenCalled();
         expect(mockAudio.currentTime).toBe(0);
       });
@@ -193,17 +193,17 @@ describe('SoundManager.getInstance', () => {
       });
 
       it('should set loop property for looping sounds', () => {
-        manager.play(Sfx.SMALL_MOTOR);
+        manager.play(Sfx.GENERATOR_STEADY_OUT);
 
         expect(mockAudio.loop).toBe(true);
         expect(mockAudio.play).toHaveBeenCalled();
       });
 
       it('should not restart looping sounds if already playing', () => {
-        manager.play(Sfx.SMALL_MOTOR);
+        manager.play(Sfx.GENERATOR_STEADY_OUT);
         expect(mockAudio.play).toHaveBeenCalledTimes(1);
 
-        manager.play(Sfx.SMALL_MOTOR);
+        manager.play(Sfx.GENERATOR_STEADY_OUT);
         expect(mockAudio.play).toHaveBeenCalledTimes(1); // Should not play again
       });
 
@@ -215,13 +215,13 @@ describe('SoundManager.getInstance', () => {
       });
 
       it('should track currently playing for looping sounds', () => {
-        manager.play(Sfx.SMALL_MOTOR);
+        manager.play(Sfx.GENERATOR_STEADY_OUT);
 
-        expect((manager as any).currentlyPlaying.has(Sfx.SMALL_MOTOR)).toBe(true);
+        expect((manager as any).currentlyPlaying.has(Sfx.GENERATOR_STEADY_OUT)).toBe(true);
       });
 
       it('should not add ended listener for looping sounds', () => {
-        manager.play(Sfx.SMALL_MOTOR);
+        manager.play(Sfx.GENERATOR_STEADY_OUT);
 
         expect(mockAudio.addEventListener).not.toHaveBeenCalled();
       });

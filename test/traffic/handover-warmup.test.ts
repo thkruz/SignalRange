@@ -47,6 +47,8 @@ function run(frontEnd: RFFrontEndCore, seconds: number): void {
 
 /** The mission's preparation: converter on, gain corrected, amplifier on, modem on */
 function prepare(frontEnd: RFFrontEndCore, modems: TransmitterModem[]): void {
+  // S12 starts with the amplifier in Local at the rack
+  frontEnd.hpaModule.handleControlPlaceChange(false);
   frontEnd.device.buc.state.isPowered = true;
   run(frontEnd, 0.1);
   frontEnd.hpaModule.handlePowerToggle(true, () => undefined);
@@ -109,6 +111,26 @@ describe('handover while the amplifier warms up', () => {
     expect(manager.executeHandover(NORAD)).toBe(true);
     expect(manager.getOwner(NORAD)).toBe('VT-01');
     expect(frontEnd.hpaModule.operatingState).toBe('transmit');
+  });
+
+  it('takes back a remembered enable at the station that gives the traffic away', () => {
+    const { frontEnd, modems } = build();
+    run(frontEnd, 0.1);
+    prepare(frontEnd, modems);
+    frontEnd.hpaModule.handleHpaToggle();
+    expect(frontEnd.hpaModule.isEnableRequested).toBe(true);
+
+    const manager = TrafficControlManager.getInstance();
+    manager.initializeOwnership(NORAD, 'VT-01');
+    manager.initiateHandover(NORAD, 'ME-02');
+    Object.assign(manager.getOwnershipState(NORAD) as object, { sourceStationReady: true, targetStationReady: true });
+    stations.push({ state: { id: 'ME-02' }, rfFrontEnds: [], antennas: [], receivers: [receiver], transmitters: [] });
+    expect(manager.executeHandover(NORAD)).toBe(true);
+    expect(frontEnd.hpaModule.isEnableRequested).toBe(false);
+
+    SimClock.advanceRun(300_000);
+    run(frontEnd, 0.1);
+    expect(frontEnd.hpaModule.operatingState).toBe('standby');
   });
 
   it('gives no reason at a station without a warm-up', () => {

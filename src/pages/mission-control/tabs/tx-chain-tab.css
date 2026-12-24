@@ -350,14 +350,14 @@
 
 .hpa-trip-cover {
   color: #1a1a1a;
-  text-shadow: 0 0 4px #f5c542, 0 0 4px #f5c542, 0 0 4px #f5c542;
-  background: repeating-linear-gradient(135deg, #f5c542 0 8px, #2a2a2a 8px 12px);
+  background:
+    linear-gradient(#f5c542 0 0) center / calc(100% - 2rem) 100% no-repeat,
+    repeating-linear-gradient(135deg, #f5c542 0 6px, #2a2a2a 6px 12px);
   border: 1px solid #f5c542;
 }
 
 .hpa-trip-cover[aria-expanded='true'] {
   color: #f5c542;
-  text-shadow: none;
   background: transparent;
 }
 

@@ -69,6 +69,8 @@ export class HPAAdapter {
     }
 
     this.protection_ = new HpaProtectionPanel(hpaModule, containerEl, () => {
+      // A refusal because of the trip no longer applies once it is reset
+      if (!this.hpaModule.isTripped) this.showNote_('hpaEnableStatus', null);
       this.lastStateString = '';
       this.syncDomWithState_(this.hpaModule.state);
     });

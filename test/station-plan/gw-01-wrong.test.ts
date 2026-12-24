@@ -39,6 +39,11 @@ interface Wrong {
 
 const WRONG: Wrong[] = [
   {
+    name: 'the hub unit is on no supply',
+    layout: wired(['ups.A:Switched outlet 1', '@hub:Mains input', null]),
+    finds: ['required-port-open hub:Mains input'],
+  },
+  {
     name: 'the amplifier comes before the upconverter, the fault Vermont had',
     layout: wired(
       ['@hub:Transmit IF out', '@ku-buc:IF input', { to: '@ku-sspa:RF input' }],

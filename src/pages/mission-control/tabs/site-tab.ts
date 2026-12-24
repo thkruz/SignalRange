@@ -243,7 +243,8 @@ export class SiteTab extends BaseElement {
     }
     const stage = Site3dStage.getInstance();
     const mode = modeOf(this.sceneView_());
-    stage.load(mode, siteStateOf(plant));
+    // Asked on every update: a failure is not retried from here
+    if (!stage.failedOn(mode)) stage.load(mode, siteStateOf(plant));
     stage.setState(siteStateOf(plant));
     this.cache_('site-scene-panel')?.classList.toggle('is-loading-3d', stage.isLoading(mode));
   }

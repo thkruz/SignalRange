@@ -19,8 +19,10 @@ import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { isAtRack1, placesFrom } from './places';
 import { ROOM_CONTROLS, type RoomControlId, type RoomControls } from './room-controls';
+import { OVER_THE_ROOM, RoomInput } from './room-input';
 import { RoomLog } from './room-log';
 import { nextSeat, type Seat, type SeatEvent } from './seat';
+import './room-windows.css';
 import './station-room.css';
 import { CLOSE_SPOTS, type Tag, tagsFrom } from './tags';
 import { unitReadout } from './unit-readout';
@@ -36,8 +38,6 @@ const FADE_MS = 250;
 const LOAD_LIMIT_MS = 60_000;
 /** Everything the room hides. Hidden things must not take the keyboard. */
 const COMPUTER = '#mission-command-bar-mount, .app-shell-main, #timeline-deck-container, header.header, footer.footer, #kt-embed-host';
-/** Windows that lie over the room and have the keyboard to themselves */
-const OVER_THE_ROOM = 'dialog[open], .dialog-overlay';
 
 const PAPERS: readonly { item: MissionItem; name: string; picture: string }[] = [
   { item: 'brief', name: 'Mission brief', picture: documentsJpg },
@@ -84,6 +84,7 @@ export class StationRoom {
   /** Where the player is when there is no picture */
   private flatWalk_: Walk | null = null;
   private readonly hud_: MinimalHud;
+  private readonly input_: RoomInput;
   private readonly quality_ = new PictureQuality();
   private readonly eye_ = new PerspectiveCamera();
   private readonly covered_ = new Set<HTMLElement>();
@@ -149,9 +150,12 @@ export class StationRoom {
             </div>
             <button type="button" class="station-room-spot station-room-back" hidden>Step back</button>
             <label class="station-room-cables" hidden><span>Read a cable</span><select></select></label>
-            <p class="station-room-said" role="status"></p>
             <div class="station-room-readout"></div>
           </div>
+        </div>
+        <div class="station-room-line">
+          <p class="station-room-said" role="status"></p>
+          <p class="station-room-hints" aria-hidden="true"></p>
         </div>
       </div>
       <p class="station-room-cable" hidden></p>
@@ -179,7 +183,12 @@ export class StationRoom {
     });
     for (const button of this.controlButtons_) button.addEventListener('click', () => this.press(button.dataset.control as RoomControlId));
     for (const button of this.spotButtons_) button.addEventListener('click', () => this.goTo(button.dataset.spot ?? HOME));
-    for (const button of this.paperButtons_) button.addEventListener('click', () => missionItemBridge.open(button.dataset.item as MissionItem));
+    for (const button of this.paperButtons_) {
+      button.addEventListener('click', () => {
+        missionItemBridge.open(button.dataset.item as MissionItem);
+        this.input_.expectPanel(button.dataset.item ?? '');
+      });
+    }
     this.hud_ = new MinimalHud(this.el, { onPause, scene: 'room' });
     this.standButton = document.createElement('button');
     this.standButton.type = 'button';
@@ -187,6 +196,19 @@ export class StationRoom {
     this.standButton.textContent = 'Stand up';
     this.standButton.addEventListener('click', () => void this.standUp());
     this.watchCanvas_();
+    this.input_ = new RoomInput({
+      el: this.el,
+      hintLine: qs('.station-room-hints', this.el),
+      cablePick: this.cablePick_,
+      standButton: this.standButton,
+      spot: () => this.walk_?.spot,
+      isStanding: () => this.seat_ === 'standing' && !this.isHeld_,
+      back: () => this.stepBack_(),
+      step: (by) => this.step_(by),
+      look: (yaw, pitch) => this.rooms_?.walk.look(yaw, pitch),
+      sit: () => this.goTo(SEAT),
+      pause: onPause,
+    });
     document.addEventListener('keydown', this.onKey_);
     host.append(this.el);
     this.show_();
@@ -298,6 +320,7 @@ export class StationRoom {
     document.removeEventListener('keydown', this.onKey_);
     this.uncover_();
     this.hud_.dispose();
+    this.input_.dispose();
     this.unload_();
     this.notice_?.remove();
     this.standButton.remove();
@@ -423,18 +446,24 @@ export class StationRoom {
     const canvas = this.canvas_;
     canvas.addEventListener('pointerdown', ({ pointerId }) => canvas.setPointerCapture(pointerId));
     let dragged = 0;
-    canvas.addEventListener('pointerdown', () => {
+    let hand = { id: -1, x: 0, y: 0 };
+    canvas.addEventListener('pointerdown', ({ pointerId, isPrimary, clientX, clientY }) => {
+      // A second finger does not turn the head
+      if (!isPrimary) return;
       dragged = 0;
+      hand = { id: pointerId, x: clientX, y: clientY };
     });
     canvas.addEventListener('click', ({ offsetX, offsetY }) => {
       if (dragged < CLICK_PX) this.nameCable_(offsetX, offsetY);
     });
-    canvas.addEventListener('pointermove', ({ buttons, movementX, movementY }) => {
-      if (!(buttons & 1) || this.seat_ !== 'standing') return;
-      dragged += Math.abs(movementX) + Math.abs(movementY);
+    canvas.addEventListener('pointermove', ({ buttons, pointerId, clientX, clientY }) => {
+      if (!(buttons & 1) || pointerId !== hand.id || this.seat_ !== 'standing') return;
+      const [across, down] = [clientX - hand.x, clientY - hand.y];
+      hand = { id: pointerId, x: clientX, y: clientY };
+      dragged += Math.abs(across) + Math.abs(down);
       if (dragged >= CLICK_PX) this.leaveCable_();
       const turn = LOOK_ACROSS / Math.max(1, canvas.clientWidth);
-      this.rooms_?.walk.look(movementX * turn, movementY * turn);
+      this.rooms_?.walk.look(across * turn, down * turn);
     });
     canvas.addEventListener('webglcontextlost', () => {
       if (this.isDisposed_ || canvas !== this.canvas_) return;
@@ -519,25 +548,38 @@ export class StationRoom {
     const { target } = event;
     const isElsewhere = target instanceof Element && target !== document.body && !this.el.contains(target);
     if (isElsewhere || document.querySelector(OVER_THE_ROOM)) return;
-    if (event.key === 'Escape' && this.isListing_) {
-      this.listPlaces_(false);
-      this.allButton_.focus({ preventScroll: true });
-      event.preventDefault();
+    if (event.key === 'Escape') {
+      // An open paper closes first, by itself; at the operations room Escape opens the game menu
+      if (this.input_.hasPanel) return;
+      if (this.stepBack_()) event.preventDefault();
       return;
     }
     // The list of cables has its own arrow keys
-    if (target === this.cablePick_) {
-      if (event.key !== 'Escape' || this.cableName_.hidden) return;
-      this.leaveCable_();
-      event.preventDefault();
-      return;
-    }
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') this.walk_?.step(event.key === 'ArrowRight' ? 1 : -1, this.isStill_);
-    else if (event.key === 'Escape' && this.walk_?.spot.id !== HOME) this.walk_?.go(HOME, this.isStill_);
-    else return; // at the operations room Escape opens the game menu
+    if (target === this.cablePick_ || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
+    this.step_(event.key === 'ArrowRight' ? 1 : -1);
     event.preventDefault();
-    this.syncSpot_();
   };
+
+  private step_(by: 1 | -1): void {
+    this.walk_?.step(by, this.isStill_);
+    this.syncSpot_();
+  }
+
+  /** Put down the last thing that was taken up: the list, a cable, a unit, the place. False when nothing is left. */
+  private stepBack_(): boolean {
+    const spot = this.walk_?.spot.id ?? HOME;
+    if (this.isListing_) {
+      this.listPlaces_(false);
+      this.allButton_.focus({ preventScroll: true });
+    } else if (!this.cableName_.hidden) this.leaveCable_();
+    else if (spot === HOME) return false;
+    else {
+      this.walk_?.go(CLOSE_SPOTS.includes(spot) ? 'racks' : HOME, this.isStill_);
+      this.syncSpot_();
+    }
+
+    return true;
+  }
 
   private readonly tick_ = (now: number): void => {
     this.frame_ = requestAnimationFrame(this.tick_);
@@ -580,6 +622,7 @@ export class StationRoom {
     // The map of the computer may have appeared since
     if (this.seat_ === 'standing') this.cover_();
     this.syncUnit_(reading);
+    this.input_.sync();
   }
 
   /** The command bar's own clock, which the room hides; its source when there is no command bar */
@@ -622,6 +665,7 @@ export class StationRoom {
     this.note_.textContent = this.seat_ === 'standing' ? spot.name : '';
     this.offerSeat_(spot.id);
     this.syncUnit_();
+    this.input_.sync();
   }
 
   /** The computer stays dead until the player sits, so the way on is put under their hand and in words */
@@ -629,7 +673,8 @@ export class StationRoom {
     const sit = this.spotButtons_.find((b) => b.dataset.spot === SEAT);
     if (this.seat_ !== 'standing') return;
     if (spot === SEAT) {
-      this.said_.textContent = 'At the workstation. Press Enter to sit down, or Escape to go back.';
+      this.said_.textContent =
+        this.input_.device === 'pad' ? 'At the workstation. Press A to sit down, or B to go back.' : 'At the workstation. Press Enter to sit down, or Escape to go back.';
       sit?.focus({ preventScroll: true });
     } else if (sit && document.activeElement === sit) this.el.focus({ preventScroll: true });
   }
@@ -657,7 +702,12 @@ export class StationRoom {
     }
     this.eye_.aspect = this.canvas_.clientWidth / Math.max(1, this.canvas_.clientHeight);
     walk.apply(this.eye_);
-    for (const { tag, button } of this.tags_) this.place_(tag, button);
+    // A finger and a gamepad do not hover: the button in the dock names the thing in the picture
+    const inHand = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : {};
+    for (const { tag, button } of this.tags_) {
+      this.place_(tag, button);
+      button.classList.toggle('is-pointed', !!tag.isQuiet && (tag.control ? tag.control === inHand.control : tag.to === inHand.spot));
+    }
   }
 
   private place_({ at, corners }: Tag, button: HTMLButtonElement): void {

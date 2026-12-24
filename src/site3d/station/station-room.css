@@ -94,18 +94,39 @@
   box-shadow: 0 0 0 2px #f4f6f4c0;
 }
 
+.station-room-tag.is-pointed {
+  box-shadow: 0 0 0 2px #f4f6f4c0;
+}
+
+/* A finger needs 44 px, whatever the size of the thing */
+.station-room-tag::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+/* The two buttons of a unit that are close together share the space evenly */
+.station-room.is-close .station-room-tag::after {
+  width: 100%;
+}
+
 .station-room-tag:hover span,
 .station-room-spot:hover {
   background: linear-gradient(#3b4043, #282c2f);
 }
 
-.station-room-tag.is-quiet:not(:hover) span {
+.station-room-tag.is-quiet:not(:hover, .is-pointed) span {
   display: none;
 }
 
 /* The buttons and the papers have a strip of their own under the picture, so they cover nothing in it */
 .station-room {
-  --dock: 104px;
+  --dock: 124px;
+  --line: 28px;
 }
 
 .station-room-dock {
@@ -116,14 +137,14 @@
   align-items: center;
   gap: 12px;
   height: var(--dock);
-  padding: 0 12px;
+  padding: 0 12px var(--line);
 }
 
 .station-room-rows {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -138,8 +159,57 @@
   gap: 8px;
 }
 
+.station-room-bar,
 .station-room-acts {
-  min-height: 40px;
+  justify-content: safe center;
+  min-height: 44px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.station-room-bar > *,
+.station-room-acts > *,
+.station-room-spot {
+  flex: none;
+}
+
+/* On a low window a question lies over the buttons until it is folded */
+.station-room.is-under :is(.station-room-rows, .station-room-papers) {
+  visibility: hidden;
+}
+
+/* What was said, and what the buttons do: under everything, so it covers nothing */
+.station-room-line {
+  position: absolute;
+  inset: auto 12px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: calc(var(--line) - 2px);
+  overflow: hidden;
+  color: #f4f6f4;
+  font: 600 17px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  white-space: nowrap;
+}
+
+.station-room-line p {
+  margin: 0;
+}
+
+.station-room-hints {
+  display: flex;
+  gap: 16px;
+  margin-left: auto !important;
+  color: #c9cdca;
+}
+
+.station-room-hints kbd {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #e9ebe7;
+  color: #16181a;
+  font: inherit;
 }
 
 .station-room-spots[hidden],
@@ -151,7 +221,7 @@
 .station-room-clock {
   margin: 0 4px 0 0;
   color: #f4f6f4;
-  font: 600 16px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font: 600 17px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -175,34 +245,18 @@
   color: #16181a;
 }
 
-.station-room-said {
-  position: absolute;
-  bottom: calc(var(--dock) + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
 .station-room.is-flat .station-room-readout {
-  position: absolute;
-  bottom: calc(var(--dock) + 56px);
+  position: fixed;
+  top: 32%;
   left: 50%;
-  transform: translateX(-50%);
-}
-
-.station-room-said,
-.station-room.is-flat .station-room-readout {
   margin: 0;
   padding: 8px 12px;
   border-radius: 2px;
   background: #16181af0;
   color: #f4f6f4;
-  font: 600 17px / 1.4 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font: 600 18px / 1.4 'Roboto Condensed', 'Arial Narrow', sans-serif;
   white-space: pre-line;
-}
-
-.station-room-said:empty {
-  display: none;
+  transform: translate(-50%, -50%);
 }
 
 /* Beside a picture the words are for screen readers only */
@@ -215,8 +269,8 @@
 }
 
 .station-room-spot {
-  min-height: 40px;
-  font-size: 16px;
+  min-height: 44px;
+  font-size: 18px;
   pointer-events: auto;
 }
 
@@ -236,12 +290,12 @@
 }
 
 .station-room-paper {
-  width: 76px;
+  width: 88px;
   padding: 0;
   border: 0;
   background: none;
   color: #f4f6f4;
-  font: 600 14px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font: 600 17px / 1.2 'Roboto Condensed', 'Arial Narrow', sans-serif;
   white-space: nowrap;
 }
 
@@ -249,7 +303,7 @@
   display: block;
   width: 60px;
   height: 60px;
-  margin: 0 auto 4px;
+  margin: 0 auto 2px;
   border-radius: 3px;
   object-fit: cover;
 }
@@ -269,6 +323,35 @@
 .stand-up-button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;
+}
+
+/* Inside the edge: the rows of buttons cut off what goes past it */
+.station-room-dock :is(button, select):focus-visible,
+html[data-input='pad'] .station-room-dock :is(button, select):focus {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px #ba160c;
+}
+
+/* On the red of the place where the player is, the second ring is dark */
+.station-room-dock [aria-current]:focus-visible,
+html[data-input='pad'] .station-room-dock [aria-current]:focus {
+  box-shadow: inset 0 0 0 5px #16181a;
+}
+
+/* The gamepad is going through the list */
+html[data-input='pad'] .station-room-cables select:focus {
+  background: #ba160c;
+}
+
+/* The view itself has the keyboard */
+html:is([data-input='pad'], [data-input='keys']) .station-room:focus::after {
+  position: absolute;
+  inset: 0 0 var(--dock);
+  z-index: 1;
+  border: 2px solid #ffffffa0;
+  content: '';
+  pointer-events: none;
 }
 
 .station-room-note {
@@ -334,7 +417,7 @@
   align-items: center;
   gap: 6px;
   color: #f4f6f4;
-  font: 600 15px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font: 600 17px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
   white-space: nowrap;
 }
 
@@ -344,8 +427,8 @@
 }
 
 .station-room-cables select {
-  width: 110px;
-  min-height: 40px;
+  width: 130px;
+  min-height: 44px;
   padding: 4px 8px;
   border: 1px solid #5b6165;
   border-radius: 2px;
@@ -354,53 +437,21 @@
   font: inherit;
 }
 
-.station-room-cables select:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
-}
-
+/* From the list, in the line under the buttons: one end at the left, and it covers nothing of the picture */
 .station-room-cable.is-listed {
-  right: 12px;
-  bottom: calc(var(--dock) + 8px);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  gap: 14px;
+  max-width: none;
+  min-height: var(--line);
+  padding: 2px 12px;
   transform: none;
 }
 
-/* At a unit a question sits under it, wide and low, clear of its front and what that reads */
-body:has(.station-room.is-close[data-seat='standing']) #quiz-modal {
-  top: auto !important;
-  bottom: 8px !important;
-  left: 50% !important;
-  width: min(940px, 96vw) !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  max-width: none !important;
-  height: auto !important;
-  max-height: 42vh !important;
-  overflow-y: auto;
-  transform: translateX(-50%);
-}
-
-body:has(.station-room.is-close[data-seat='standing']) #quiz-modal .draggable-box__content {
-  height: auto !important;
-  min-height: 0 !important;
-}
-
-body:has(.station-room.is-close[data-seat='standing']) #quiz-modal .quiz-modal-content {
-  padding: 8px 16px;
-}
-
-body:has(.station-room.is-close[data-seat='standing']) #quiz-modal .quiz-header {
+.station-room-cable.is-listed[hidden] {
   display: none;
-}
-
-body:has(.station-room.is-close[data-seat='standing']) #quiz-modal .quiz-question {
-  margin-bottom: 8px;
-}
-
-body:has(.station-room.is-close[data-seat='standing']) #quiz-modal .quiz-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 
 /* Why there is no room, printed and laid over whatever the player has in front of them */
@@ -447,4 +498,41 @@ body:has(.station-room.is-close[data-seat='standing']) #quiz-modal .quiz-options
 .station-room-notice button:focus-visible {
   outline: 3px solid #ba160c;
   outline-offset: 2px;
+}
+
+.station-room-notice button,
+.station-room .mc-hud-plate-ack,
+.station-room .mc-watch-pusher,
+html[data-input='touch'] .stand-up-button {
+  min-height: 44px;
+}
+
+.station-room > .station-room-notice {
+  bottom: calc(var(--dock) + 12px);
+}
+
+/* A small window, or a large zoom of the browser */
+@media (width <= 1100px) {
+  .station-room-clock {
+    display: none;
+  }
+
+  .station-room-paper {
+    width: 76px;
+    font-size: 15px;
+  }
+
+  .station-room-spot {
+    padding: 6px 9px;
+  }
+
+  .station-room-hints {
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .station-room.is-fading {
+    transition: none;
+  }
 }

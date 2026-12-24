@@ -60,6 +60,7 @@ const PLUG_MODELS: Readonly<Record<string, string>> = {
   'USB-A plug': 'sdr-usb-plug-end',
   'USB-MICRO-B plug': 'sdr-micro-b-end',
   'MINI-DIN-6 plug': 'ham-minidin-plug-end',
+  'POWERPOLE genderless': 'ham-pp-end',
 };
 
 /** Every model the bench may ask for */
@@ -71,6 +72,10 @@ export const KIT_MODELS: readonly string[] = [
   'sdr-dipole-base',
   'sdr-whip-long',
   MAST_BRACKET,
+  // The end of an outdoor antenna's lead, and the fixed lead of the audio interface
+  'ham-n-plug-end',
+  'ham-uhf-jack-end',
+  'ham-usb-b-plug-end',
 ];
 
 export const plugModel = (family: PortDef['family'], gender: PortDef['gender']): string | null => PLUG_MODELS[`${family} ${gender}`] ?? null;

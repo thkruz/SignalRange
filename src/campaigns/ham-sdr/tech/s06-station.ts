@@ -39,6 +39,8 @@ const weatherSheet: Worksheet = {
 
 export const s06Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
+  outside3d: ['outdoor-ant'],
   pauseOnQuiz: true,
   seed: 606,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },

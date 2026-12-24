@@ -94,6 +94,18 @@ describe('Faceplate', () => {
     fp.dispose();
   });
 
+  it('is gone when its picture is not on the server, and back for the next part', () => {
+    const { fp } = make();
+    fp.show('dev');
+    fp.update(fakeManager({ kind: 'swr-meter', energized: true }), true);
+    fp.el.querySelector('img')?.dispatchEvent(new Event('error'));
+    expect(fp.el.hidden).toBe(true);
+    fp.show('dev');
+    fp.update(fakeManager({ kind: 'mobile', energized: true }), true);
+    expect(fp.el.hidden).toBe(false);
+    fp.dispose();
+  });
+
   it('radio screen follows the manager', () => {
     const { fp } = make();
     fp.show('dev');

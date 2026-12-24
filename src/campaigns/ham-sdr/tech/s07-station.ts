@@ -69,6 +69,8 @@ const enduranceSheet: Worksheet = {
 
 export const s07Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
+  outside3d: ['outdoor-ant'],
   pauseOnQuiz: true,
   seed: 707,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },

@@ -30,6 +30,10 @@ export interface BenchView {
 
 const HANDHELDS: readonly string[] = ['handheld', 'dmr-handheld'];
 
+/** They stand by themselves and reach what they are plugged into with a lead of their own */
+const ON_A_LEAD: readonly string[] = ['dummy-load', 'audio-interface'];
+const hasLead = (kind: string | undefined): boolean => ON_A_LEAD.includes(kind ?? '');
+
 /**
  * A handheld stands on the bench and holds its antenna up. The bench model goes by the size of the drawings, where the
  * antenna is the larger one, and would hang the radio under it.
@@ -38,11 +42,13 @@ export function standHandhelds(model: BenchModel, manager: HamStationManager): v
   const kindOf = (id: string): string | undefined => manager.device(id)?.kind;
   model['geo_'].seats = () =>
     new Map(
-      [...model['deriveSeats_']()].map(([id, seat]) =>
-        HANDHELDS.includes(kindOf(id) ?? '') && kindOf(seat.parentId) === 'antenna'
-          ? [seat.parentId, { parentId: id, connId: seat.connId, own: seat.host, host: seat.own }]
-          : [id, seat]
-      )
+      [...model['deriveSeats_']()]
+        .filter(([id, seat]) => !hasLead(kindOf(id)) && !hasLead(kindOf(seat.parentId)))
+        .map(([id, seat]) =>
+          HANDHELDS.includes(kindOf(id) ?? '') && kindOf(seat.parentId) === 'antenna'
+            ? [seat.parentId, { parentId: id, connId: seat.connId, own: seat.host, host: seat.own }]
+            : [id, seat]
+        )
     );
 }
 
@@ -120,7 +126,11 @@ export class BenchHost implements BenchView {
 
     return m
       .devices()
-      .map(({ id, kind, profileId, antenna }) => modelFor({ kind, profileId, antennaKind: antenna?.kind, elementsM: antenna?.elementLengthsM, ports: m.ports(id) }, catalog).model);
+      .map(
+        ({ id, kind, profileId, antenna }) =>
+          modelFor({ kind, profileId, antennaKind: antenna?.kind, elementsM: antenna?.elementLengthsM, isOutside: m.config.outside3d?.includes(id), ports: m.ports(id) }, catalog)
+            .model
+      );
   }
 
   /** The stage is up or has failed */

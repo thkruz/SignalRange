@@ -31,6 +31,8 @@ import { Bench3dStage } from './bench-stage-3d';
 import type { BenchPlace } from './places';
 import { ANTENNA_KIT } from './sdr-parts';
 
+/** What stands on the shelf under the bench */
+const ON_SHELF: readonly string[] = ['psu-clean', 'psu-noisy', 'battery'];
 /** A cable goes from its quick form to its full one in this time, ms */
 const SWAP_MS = 200;
 /** Travel of the pointer before a press on a part is a drag, pixels */
@@ -208,7 +210,9 @@ export class BenchView3d {
   /** Buttons to the other places of the room, and back */
   private visits_(): HTMLElement {
     const nav = h('nav', { class: 'ham-bench3d-spots', 'aria-label': 'Places in the room' });
-    for (const { spot, name } of this.place_.visits) {
+    const here = new Set(this.state_.parts.map((p) => p.model.model));
+    for (const { spot, name, with: only } of this.place_.visits) {
+      if (only === 'power-shelf' ? !ON_SHELF.some((m) => here.has(m)) : only && !here.has(only)) continue;
       const button = h('button', { type: 'button', 'data-spot': spot, 'data-testid': tid('ham-bench-spot', spot), text: name });
       button.addEventListener('click', () => this.view_?.goTo(spot));
       nav.append(button);
@@ -558,6 +562,7 @@ export class BenchView3d {
       actions: () => [
         ...(antenna ? this.antennaActions_(id, this.antennaAt_(id) ?? antenna) : []),
         ...this.actionsOf_(model.thing(id)?.actions ?? []).map((a) => (antenna ? { ...a, primary: false } : a)),
+        ...this.swaps_(id),
         ...model.jobs(id).flatMap((job) =>
           job.options.map((option) => ({
             id: `job:${job.fieldId}:${option}`,
@@ -578,6 +583,18 @@ export class BenchView3d {
           : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
       attrs: () => ({ 'data-testid': tid('ham-bench-dev', id), 'data-dev': id, 'data-kind': model.thing(id)?.kind ?? '' }),
     };
+  }
+
+  /** What is on the shelf to take the place of this part */
+  private swaps_(id: string): PartAction[] {
+    const { model_: model } = this;
+    const old = this.ctx_.manager.device(id);
+    if (!old) return [];
+
+    return this.ctx_.manager
+      .devices()
+      .filter((d) => d.spare && !d.removed && d.kind === old.kind)
+      .map((d) => ({ id: `install:${d.id}`, label: `Swap in: ${d.label}`, run: () => void model.use({ type: 'install', spareId: d.id, replaces: id }) }));
   }
 
   private joint_({ pick }: Pick<PlacedJack, 'pick'>): PickablePart {

@@ -91,6 +91,8 @@ const networksSheet: Worksheet = {
 
 export const s09Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
+  outside3d: ['mob-ant'],
   pauseOnQuiz: true,
   seed: 109,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },

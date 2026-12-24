@@ -4,6 +4,11 @@ import { s02Station } from '../../../../src/campaigns/ham-sdr/tech/s02-station';
 import { s03Station } from '../../../../src/campaigns/ham-sdr/tech/s03-station';
 import { s04Station } from '../../../../src/campaigns/ham-sdr/tech/s04-station';
 import { s05Station } from '../../../../src/campaigns/ham-sdr/tech/s05-station';
+import { s06Station } from '../../../../src/campaigns/ham-sdr/tech/s06-station';
+import { s07Station } from '../../../../src/campaigns/ham-sdr/tech/s07-station';
+import { s08Station } from '../../../../src/campaigns/ham-sdr/tech/s08-station';
+import { s09Station } from '../../../../src/campaigns/ham-sdr/tech/s09-station';
+import { s12Station } from '../../../../src/campaigns/ham-sdr/tech/s12-station';
 import { HamStationManager } from '../../../../src/ham/ham-station-manager';
 import { standHandhelds } from '../../../../src/ham/ui/bench3d/bench-host';
 import { modelFor } from '../../../../src/ham/ui/bench3d/bench-models';
@@ -25,12 +30,24 @@ describe.each([
   ['s03', s03Station],
   ['s04', s04Station],
   ['s05', s05Station],
+  ['s06', s06Station],
+  ['s07', s07Station],
+  ['s08', s08Station],
+  ['s09', s09Station],
+  ['s12', s12Station],
 ])('the 3D bench of %s', (_id, station) => {
   async function open() {
     const { m } = harness(structuredClone(station));
     const room = await openPlace('shack');
     const models = m.devices().map((d) => {
-      const part = { kind: d.kind, profileId: d.profileId, antennaKind: d.antenna?.kind, elementsM: d.antenna?.elementLengthsM, ports: m.ports(d.id) };
+      const part = {
+        kind: d.kind,
+        profileId: d.profileId,
+        antennaKind: d.antenna?.kind,
+        elementsM: d.antenna?.elementLengthsM,
+        isOutside: m.config.outside3d?.includes(d.id),
+        ports: m.ports(d.id),
+      };
 
       return modelFor(part, room.catalog).model;
     });
@@ -49,7 +66,7 @@ describe.each([
 
   it('has a model and every connector of every device', async () => {
     const { m, view, state } = await open();
-    const parts = m.devices().filter((d) => !CABLES.includes(d.kind));
+    const parts = m.devices().filter((d) => !CABLES.includes(d.kind) && !d.spare);
     expect(state.parts.map((p) => p.id).sort()).toEqual(parts.map((d) => d.id).sort());
     for (const p of state.parts) {
       expect(p.model.model, p.id).not.toBeNull();
@@ -89,12 +106,33 @@ describe.each([
     ];
     for (const [i, a] of boxes.entries()) {
       if (!state.parts.some((p) => p.id === a.id)) continue;
-      expect(a.at[1], a.id).toBeCloseTo(0.76, 3);
-      expect(Math.abs(a.at[0]) + a.foot[0] / 2, a.id).toBeLessThanOrEqual(0.9);
+      const part = state.parts.find((p) => p.id === a.id);
+      if (part?.model.isOutside || part?.model.model === 'yagi-df') continue;
+      if (a.at[1] < 0.7) {
+        // On the shelf under the bench, 0.72 m wide around x 0.5
+        expect(a.at[1], a.id).toBeCloseTo(0.36, 3);
+        expect(Math.abs(a.at[0] - 0.5) + a.foot[0] / 2, a.id).toBeLessThanOrEqual(0.36);
+        expect(view['space_'].where(a.id), a.id).toBeNull();
+      } else {
+        expect(a.at[1], a.id).toBeCloseTo(0.76, 3);
+        expect(Math.abs(a.at[0]) + a.foot[0] / 2, a.id).toBeLessThanOrEqual(0.9);
+      }
       for (const b of boxes.slice(i + 1)) {
+        if (Math.abs(a.at[1] - b.at[1]) > 0.3) continue;
         const apart = Math.abs(a.at[0] - b.at[0]) >= (a.foot[0] + b.foot[0]) / 2 || Math.abs(a.at[2] - b.at[2]) >= (a.foot[1] + b.foot[1]) / 2;
         expect(apart, `${a.id} and ${b.id}`).toBe(true);
       }
+    }
+    view.dispose();
+  });
+
+  it('draws a lead for every supply and has no plug in the air', async () => {
+    const { m, view, state } = await open();
+    const supplies = m.config.devices.filter((d) => d.dcSystem).map((d) => `fixed:${d.id}:dc`);
+    const drawn = state.cables.map((c) => c.id);
+    expect(supplies.filter((id) => !drawn.includes(id))).toEqual([]);
+    for (const { id, plugs } of state.cables.filter((c) => c.isFixed)) {
+      for (const p of plugs.filter((q) => q.pick.startsWith('port:'))) expect(p.at[1], id).toBeCloseTo(0.7695, 3);
     }
     view.dispose();
   });

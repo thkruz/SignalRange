@@ -838,7 +838,8 @@
 }
 
 .ham-side-close {
-  align-self: flex-end;
+  /* The right corner is under the watch */
+  align-self: flex-start;
   margin: 0.4rem 0.4rem 0;
   padding: 0.2rem 0.7rem;
   border: 1px solid var(--mc-border, #2a3340);

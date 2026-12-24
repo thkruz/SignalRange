@@ -8,8 +8,8 @@ import type { RoutedRun } from '@app/site3d/cables/route-cables';
 import { frame, Shape } from '@app/site3d/cables/shapes';
 import type { Vec3 } from '@app/site3d/layout/site-layout';
 import * as THREE from 'three';
-import { MAST_PIGTAIL, type PlacedCable, type PlacedPlug } from './bench-layout-3d';
-import type { PartModel } from './bench-models';
+import { MAST_PIGTAIL, OUTSIDE_PIGTAIL, type PlacedCable, type PlacedPlug } from './bench-layout-3d';
+import { OUTSIDE_LEAD, type PartModel } from './bench-models';
 import { join, KIT, mateOf } from './mates';
 import { ANTENNA_LEAD, ANTENNA_PLUG, MAST_BRACKET, plugModel } from './sdr-parts';
 
@@ -104,6 +104,7 @@ export class PartsLibrary {
   }
 
   part(id: string, label: string, model: PartModel): THREE.Group {
+    if (model.model === OUTSIDE_LEAD) return this.outsideLead_();
     const known = model.model === null ? null : this.model(model.model);
     if (known && model.lift) known.children[0].position.y += model.lift;
     const group = known ?? (model.round ? this.bar_(model) : this.box_(label, model));
@@ -154,6 +155,24 @@ export class PartsLibrary {
     return group;
   }
 
+  /** The lead of an antenna in the yard, on this side of the wall: from the plate to the jack at the origin */
+  private outsideLead_(): THREE.Group {
+    const group = new THREE.Group();
+    const [plate, jack] = [this.model('ham-n-plug-end'), this.model('ham-uhf-jack-end')];
+    plate?.position.set(0, 0, -OUTSIDE_PIGTAIL);
+    plate?.rotation.set(0, Math.PI, 0);
+    for (const end of [plate, jack]) if (end) group.add(end);
+    const lead = new Shape();
+    lead.tube(
+      [-70, -56, -43].map((z): Vec3 => [0, 0, z]),
+      5,
+      14
+    );
+    group.add(this.mesh_(lead.geometry(), 'Rubber'));
+
+    return group;
+  }
+
   /** The thin lead of the antenna, along a smooth curve */
   private lead_(path: readonly Vec3[]): THREE.Mesh {
     const lead = new Shape();
@@ -168,11 +187,13 @@ export class PartsLibrary {
   }
 
   /** The connector on the end of a lead, seated at its mating face; null when there is no model of it */
-  plug({ at, out, family, gender }: PlacedPlug, cable: number): THREE.Group | null {
-    const id = plugModel(family, gender);
+  plug({ at, out, family, gender, model }: PlacedPlug, cable: number): THREE.Group | null {
+    const id = model ?? plugModel(family, gender);
     const made = id === null ? null : this.model(id);
     if (!made) return null;
-    made.position.set(...at);
+    // The mating face of a power plug is not at its origin
+    const into = KIT[id]?.mates[0]?.at[2] ?? 0;
+    made.position.set(at[0] + out[0] * into, at[1] + out[1] * into, at[2] + out[2] * into);
     // The models face +Z, into the jack
     made.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...out).negate().normalize());
     // The lead runs on into the back of the connector

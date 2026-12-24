@@ -71,6 +71,7 @@ export class StationRoom {
   private cables_: ReturnType<IndoorScene['cableList']> = [];
   private readonly controlButtons_: HTMLButtonElement[];
   private readonly readout_: HTMLElement;
+  private readonly backButton_: HTMLButtonElement;
   private readonly said_: HTMLElement;
   private readonly controls_: RoomControls | undefined;
   private readonly isNeeded_: boolean;
@@ -130,10 +131,11 @@ export class StationRoom {
         <div class="station-room-controls">
           ${ROOM_CONTROLS.map(({ id, label }) => `<button type="button" class="station-room-spot" data-control="${id}" hidden>${label}</button>`).join('')}
         </div>
+        <button type="button" class="station-room-spot station-room-back" hidden>Step back</button>
         <p class="station-room-said" role="status"></p>
         <div class="station-room-readout"></div>
+        <label class="station-room-cables" hidden><span>Read a cable</span><select></select></label>
       </div>
-      <label class="station-room-cables" hidden><span>Read a cable</span><select></select></label>
       <p class="station-room-cable" hidden></p>
       <p class="station-room-note" role="status"></p>
     `;
@@ -148,6 +150,11 @@ export class StationRoom {
     this.controlButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-control]')];
     this.readout_ = qs('.station-room-readout', this.el);
     this.said_ = qs('.station-room-said', this.el);
+    this.backButton_ = qs('.station-room-back', this.el) as HTMLButtonElement;
+    this.backButton_.addEventListener('click', () => {
+      this.goTo('racks');
+      this.el.focus({ preventScroll: true });
+    });
     for (const button of this.controlButtons_) button.addEventListener('click', () => this.press(button.dataset.control as RoomControlId));
     for (const button of this.spotButtons_) button.addEventListener('click', () => this.goTo(button.dataset.spot ?? HOME));
     for (const button of this.paperButtons_) button.addEventListener('click', () => missionItemBridge.open(button.dataset.item as MissionItem));
@@ -521,6 +528,7 @@ export class StationRoom {
       button.hidden = !this.controls_ || ROOM_CONTROLS.find((c) => c.id === id)?.spot !== spot?.id;
       if (!button.hidden) button.setAttribute('aria-pressed', String(this.controls_?.isOn(id)));
     }
+    this.backButton_.hidden = !spot || !CLOSE_SPOTS.includes(spot.id);
     const part = spot?.part;
     const lines = part ? unitReadout(part, reading.rooms?.()[part], reading.clockMs) : [];
     const words = lines.join('\n');

@@ -217,6 +217,11 @@ describe('StationRoom', () => {
     button('[data-control="hpa-local"]').click();
     expect(controls.press).toHaveBeenCalledWith('hpa-local');
     expect(room.el.querySelector('.station-room-said')?.textContent).toBe('Leave this as it is.');
+    const back = button('.station-room-back');
+    expect(back.hidden).toBe(false);
+    back.click();
+    expect(room.el.dataset.spot).toBe('racks');
+    expect(back.hidden).toBe(true);
   });
 
   it('is still there in words when a mission needs it and there is no picture', async () => {

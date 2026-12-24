@@ -118,6 +118,17 @@ describe('arrow keys on the 3D bench', () => {
     view.dispose();
   });
 
+  it('moves four times as far with Shift', async () => {
+    const { view, part, at } = await bench(free);
+    const laptop = part('dev:laptop');
+    const start = at('laptop').x;
+    key(laptop, 'keydown');
+    const small = start - at('laptop').x;
+    laptop.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }));
+    expect(start - small - at('laptop').x).toBeCloseTo(small * 4, 5);
+    view.dispose();
+  });
+
   it('settles the part off the one it was moved into, as a drag does', async () => {
     const { view, part, at } = await bench(free);
     const laptop = part('dev:laptop');

@@ -266,9 +266,9 @@ describe('ProgressSaveManager', () => {
   });
 
   it('refuses a checkpoint from a newer version of the game and writes nothing', async () => {
-    mockUserDataService.getCheckpoint.mockResolvedValue({ scenarioId: 'scenario-123', state: { schemaVersion: SAVE_SCHEMA_VERSION + 1 } });
+    mockUserDataService.getCheckpoint.mockResolvedValue({ scenarioId: 'scenario-newer', state: { schemaVersion: SAVE_SCHEMA_VERSION + 1 } });
 
-    await expect(manager.loadCheckpoint('scenario-123')).rejects.toThrow(/newer version of SignalRange/u);
+    await expect(manager.loadCheckpoint('scenario-newer')).rejects.toThrow(/newer version of SignalRange/u);
     expect(mockUserDataService.saveCheckpoint).not.toHaveBeenCalled();
   });
 

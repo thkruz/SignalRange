@@ -45,6 +45,10 @@ interface Wrong {
 
 const CONTACT = 'dummy-load:Over-temperature contact';
 const WRONG: Wrong[] = [
+  { name: 'a unit loses its bond to the rack bar', layout: without('link-196'), finds: ['required-port-open agc:Ground stud'] },
+  { name: 'a rack bar loses its conductor to the room', layout: without('link-207'), finds: ['required-port-open rack-bond-bar.1:Conductor lug'] },
+  { name: 'the LNB plate loses its bond', layout: without('link-209'), finds: ['required-port-open lnb-plate:Ground stud'] },
+  { name: 'an output sample is left without its termination', layout: without('link-210'), finds: ['port-open hpa.A:RF output sample (J10)'] },
   { name: 'the load contact cable to one amplifier is lost', layout: without('link-33'), finds: [`required-link-missing ${CONTACT}`] },
   { name: 'both load contact cables are lost', layout: without('link-33', 'link-37'), finds: [`required-port-open ${CONTACT}`] },
   { name: 'the pad ahead of amplifier A is left out', layout: bypass('link-10', 'link-11'), finds: ['level-over-limit hpa.A:RF input (J7)'] },

@@ -207,6 +207,17 @@ export const MODELS: Readonly<Record<string, ModelFacts>> = {
       { port: 'Over-temperature contact', basis: 'assumed', required: true, multipleLinks: true },
     ],
   },
+  'term-n': {
+    kind: 'load',
+    ports: [rf('Input', { frequencyMHz: HPA_BAND, required: true }, 'assumed')],
+  },
+  // A copper bar with a tapped hole at every unit of the rack; only the conductor to the room's bar must be there
+  'rack-bond-bar': {
+    ports: [
+      { port: 'Conductor lug', basis: 'assumed', required: true },
+      { port: 'Stud U\\d+', basis: 'assumed' },
+    ],
+  },
   omt: {
     kind: 'diplexer',
     ports: [
@@ -467,6 +478,8 @@ export const REQUIRED_LINKS: readonly (readonly [string, string, string])[] = [
   ['dummy-load:Over-temperature contact', 'hpa.B:Discrete control (J1)', 'Amplifier B must switch off when the high-power load is too hot.'],
   ['hpa.A:Discrete control (J1)', 'redundancy-controller:External alarms (J8)', 'The switchover controller must see the alarm of amplifier A.'],
   ['hpa.B:Discrete control (J1)', 'redundancy-controller:External alarms (J8)', 'The switchover controller must see the alarm of amplifier B.'],
+  ['rack-bond-bar.1:Conductor lug', 'room:Ground bar', 'The bonding bar of rack 1 is bonded to the room ground bar.'],
+  ['rack-bond-bar.2:Conductor lug', 'room:Ground bar', 'The bonding bar of rack 2 is bonded to the room ground bar.'],
   ['room:Transfer switch', 'room:Electrical panel', 'The electrical panel is fed by the transfer switch.'],
   ['room:Electrical panel', 'room:Overhead outlets', 'The overhead outlets are fed by the electrical panel.'],
   ['room:Electrical panel', 'room:Desk power outlets', 'The desk power outlets are fed by the electrical panel.'],
@@ -483,6 +496,7 @@ const PERIPHERAL = 'spare computer or display port';
 
 /** Ports left open on purpose: model, port pattern, reason, and the units when not all. Everything else open is reported. */
 export const OPEN_ON_PURPOSE: readonly (readonly [string, string, string, (readonly string[])?])[] = [
+  ['rack-bond-bar', 'Stud U\\d+', 'spare tapped hole of the rack bonding bar'],
   ['acu', '.*\\((J1|J2|J4|J8|J9|J10|J13|J15)\\)', 'optional accessory connector of the antenna controller'],
   ['ats', 'Outlet \\d+', SPARE],
   ['ats', '(Serial|USB) port', MANAGEMENT],

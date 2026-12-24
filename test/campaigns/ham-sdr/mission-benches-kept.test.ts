@@ -21,11 +21,11 @@ const tidy = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (_, v
 
 /** Everything that the 3D bench of a mission places, for each place that its antenna can be carried to */
 async function benchOf(station: HamStationConfig): Promise<unknown> {
-  const isCarried = station.devices.some((d) => d.antenna?.place);
+  const isCarried = station.devices.some((d) => d.antenna?.overrides?.place);
   const states = [];
   for (const place of isCarried ? ANTENNA_PLACES : [undefined]) {
     const config = structuredClone(station);
-    if (place) for (const d of config.devices) if (d.antenna?.place) d.antenna.place = place;
+    if (place) for (const d of config.devices) if (d.antenna?.overrides?.place) d.antenna.overrides.place = place;
     const { m } = harness(config);
     const room = await openPlace(config.bench3d ?? 'shack');
     const models = m.devices().map((d) => {

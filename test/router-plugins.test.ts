@@ -29,21 +29,24 @@ vi.mock('../src/plugins/plugin-manager', () => ({
 
 vi.mock('../src/campaigns/campaign-manager', () => ({
   CampaignManager: {
-    getInstance: vi.fn(() => ({ registerCampaign: vi.fn(), getCampaign: vi.fn(() => undefined) })),
+    getInstance: vi.fn(() => ({ registerCampaign: vi.fn(), getCampaign: vi.fn(() => undefined), getCampaignForScenario: vi.fn(() => undefined) })),
   },
 }));
 
-vi.mock('../src/campaigns/nats/campaign-data', () => ({
-  natsCampaignData: {},
-  natsEuCampaignData: {},
-  hamSdrCampaignData: {},
-  ccsCampaignData: {},
-  geolocationCampaignData: {},
+// The mission code is here already, so a mission route builds at once
+vi.mock('../src/mission-runtime', async () => {
+  const runtime = {
+    ...(await import('../src/scenario-manager')),
+    ...(await import('../src/simulation/simulation-manager')),
+    ...(await import('../src/pages/mission-control/mission-control-page')),
+    ...(await import('../src/pages/sandbox-page')),
+  };
+  return { missionRuntime: () => runtime, loadMissionRuntime: async () => runtime };
+});
+
+vi.mock('../src/campaigns/scenario-list', () => ({
+  SCENARIOS: ['first-light2', 'nats-sandbox', 'scenario1', 'scenario3', 'watch1'].map((id) => ({ id, title: id, imageUrl: 'x.png' })),
 }));
-
-vi.mock('../src/campaigns/nats-eu/campaign-data', () => ({ natsEuCampaignData: {} }));
-
-vi.mock('../src/campaigns/frontline/campaign-data', () => ({ frontlineCampaignData: {} }));
 
 vi.mock('../src/pages/campaign-selection', () => ({
   CampaignSelectionPage: { getInstance: vi.fn(() => ({ show: vi.fn(), hide: vi.fn() })) },

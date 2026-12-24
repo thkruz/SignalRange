@@ -15,21 +15,25 @@ vi.mock('../src/campaigns/campaign-manager', () => ({
       // router takes its 'standard' fallback - which is the path worth
       // exercising anyway (a campaign that declares no variant).
       getCampaign: vi.fn(() => undefined),
+      getCampaignForScenario: vi.fn(() => undefined),
     })),
   },
 }));
 
-vi.mock('../src/campaigns/nats/campaign-data', () => ({
-  natsCampaignData: {},
-}));
+// The mission code is here already, so a mission route builds at once
+vi.mock('../src/mission-runtime', async () => {
+  const runtime = {
+    ...(await import('../src/scenario-manager')),
+    ...(await import('../src/simulation/simulation-manager')),
+    ...(await import('../src/pages/mission-control/mission-control-page')),
+    ...(await import('../src/pages/sandbox-page')),
+    ...(await import('../src/simulation/satellite-registry')),
+    ...(await import('../src/tle-sets/tle-set-loader')),
+  };
+  return { missionRuntime: () => runtime, loadMissionRuntime: async () => runtime };
+});
 
-vi.mock('../src/campaigns/nats-eu/campaign-data', () => ({
-  natsEuCampaignData: {},
-}));
-
-vi.mock('../src/campaigns/frontline/campaign-data', () => ({
-  frontlineCampaignData: {},
-}));
+vi.mock('../src/campaigns/scenario-list', () => ({ SCENARIOS: ['first-light2', 'scenario1', 'scenario3', 'watch1'].map((id) => ({ id, title: id, imageUrl: 'x.png' })) }));
 
 vi.mock('../src/pages/campaign-selection', () => ({
   CampaignSelectionPage: {

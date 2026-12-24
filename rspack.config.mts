@@ -194,6 +194,8 @@ const config: rspack.Configuration = {
             ignore: ['**/wip/**'],
           },
         },
+        // Response headers for the static host, with the content security policy
+        { from: 'public/_headers', to: '[name]', toType: 'template' },
         // Menu soundtrack ships with the application, independent of campaign CDN assets.
         { from: 'public/music/', to: 'music/', globOptions: { ignore: ['**/wip/**'] } },
         // UI and equipment effects use same-origin /sfx URLs in SoundManager.

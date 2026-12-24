@@ -1,21 +1,21 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { CampaignData } from '@app/campaigns/campaign-types';
 import { getReleaseStage, renderReleaseCallout } from '@app/campaigns/release-stage';
+import { getNextPrerequisiteScenario, isScenarioLocked, SCENARIOS } from '@app/campaigns/scenario-list';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs, qsa } from '@app/engine/utils/query-selector';
 import { ExperimentCodeField } from '@app/experiments/experiment-code-field';
 import { Logger } from '@app/logging/logger';
+import { loadMissionRuntime } from '@app/mission-runtime';
 import { campaignEpilogue, campaignFinale } from '@app/presentation/campaign-epilogue';
 import { type SceneData, SceneModal } from '@app/presentation/scene-modal';
 import { Router } from '@app/router';
 import { ScenarioData } from '@app/ScenarioData';
-import { getNextPrerequisiteScenario, isScenarioLocked, SCENARIOS } from '@app/scenario-manager';
-import { clearPersistedStore } from '@app/sync/storage';
 import { selectionProgressCache } from '@app/user-account/selection-progress-cache';
 import { getUserDataService } from '@app/user-account/user-data-service';
 import { getAssetUrl } from '@app/utils/asset-url';
-import { BasePage } from './base-page';
+import { MenuPage } from './menu-page';
 import { selectionArtworkPosition } from './selection-artwork';
 import { animateSelection, selectionKeyboard, selectionText, updateSelectionDetail, updateSelectionList } from './selection-browser';
 import { renderSelectionCrew } from './selection-crew';
@@ -34,7 +34,7 @@ declare global {
 /**
  * Scenario selection page implementation
  */
-export class ScenarioSelectionPage extends BasePage {
+export class ScenarioSelectionPage extends MenuPage {
   id = 'scenario-selection-page';
   private static instance_: ScenarioSelectionPage;
   private readonly scenarioCheckpoints_: Map<string, boolean> = new Map();
@@ -480,7 +480,7 @@ export class ScenarioSelectionPage extends BasePage {
     return html`
       <article class="scenario-card ${isDisabledOrLocked ? 'disabled' : ''}" data-scenario-url="${scenario.url}" data-scenario-id="${scenario.id}" data-scenario="${selectionText(scenario.title)}" aria-labelledby="scenario-detail-title">
         <div class="selection-art scenario-image">
-          <img style="object-position: ${selectionArtworkPosition(scenario.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + scenario.imageUrl)}" alt="${selectionText(scenario.title)}" onerror="this.onerror=null; this.src='/images/placeholder.png'" />
+          <img style="object-position: ${selectionArtworkPosition(scenario.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + scenario.imageUrl)}" alt="${selectionText(scenario.title)}" data-fallback-src="/images/placeholder.png" />
           <span class="selection-art-caption">${scenario.number === 0 ? 'Free play' : `Mission ${String(scenario.number).padStart(2, '0')}`}</span>
         </div>
         <div class="selection-briefing">
@@ -589,7 +589,7 @@ export class ScenarioSelectionPage extends BasePage {
           await userDataService.deleteCheckpoint(scenarioId);
 
           // Clear local equipment state so scenario starts with default equipment settings
-          await clearPersistedStore();
+          await (await loadMissionRuntime()).clearPersistedStore();
 
           Logger.info(`Checkpoint cleared for scenario: ${scenarioId}`);
 
@@ -640,7 +640,7 @@ export class ScenarioSelectionPage extends BasePage {
 
     // Clear local equipment state so scenario starts with default equipment settings
     // This must always run regardless of API call results
-    await clearPersistedStore();
+    await (await loadMissionRuntime()).clearPersistedStore();
     Logger.info(`Cleared local state for Play Again: ${scenarioId}`);
 
     // Use absolute path to ensure correct routing

@@ -1,18 +1,28 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { getCurrentState, scenarioData } = vi.hoisted(() => ({
   getCurrentState: vi.fn(),
   scenarioData: { id: 'scn-1' },
 }));
 
+vi.mock('@app/mission-runtime/modules', async () => ({
+  ...(await import('@app/scenario-manager')),
+  ...(await import('@app/simulation/simulation-manager')),
+  ...(await import('@app/sync/storage')),
+}));
 vi.mock('@app/sync/storage', () => ({ syncManager: { getCurrentState } }));
 vi.mock('@app/scenario-manager', () => ({ ScenarioManager: { getInstance: () => ({ data: scenarioData }) } }));
 vi.mock('@app/campaigns/campaign-manager', () => ({ CampaignManager: { getInstance: () => ({ getCampaignForScenario: () => ({ id: 'camp-1' }) }) } }));
 
+import { loadMissionRuntime } from '@app/mission-runtime';
 import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { burstAdvance, captureCheckpoint, installTestHook } from '@app/testing/sr-test-hook';
 import { ReplaySession } from '@app/user-account/replay-session';
+
+beforeAll(async () => {
+  await loadMissionRuntime();
+});
 
 const state = {
   objectiveStates: [

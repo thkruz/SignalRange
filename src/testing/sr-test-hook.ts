@@ -1,10 +1,8 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
-import { ScenarioManager } from '@app/scenario-manager';
+import { type MissionRuntime, missionRuntime } from '@app/mission-runtime';
 import { SimClock } from '@app/simulation/sim-clock';
-import { SimulationManager } from '@app/simulation/simulation-manager';
 import { type RoomStep, testRoomSteps } from '@app/site3d/station/room-controls';
 import type { AppState } from '@app/sync/storage';
-import { syncManager } from '@app/sync/storage';
 import { ReplaySession } from '@app/user-account/replay-session';
 
 /** A saved game for one scenario, as written to e2e/fixtures/checkpoints/*.json */
@@ -51,8 +49,16 @@ declare global {
   }
 }
 
+function running(): MissionRuntime {
+  const runtime = missionRuntime();
+  if (!runtime) throw new Error('No mission is open');
+  return runtime;
+}
+
 export function spectrumTrace(groundStationId: string, analyzerIndex = 0, atFrequencyHz?: number): SpectrumTraceSummary | null {
-  const station = SimulationManager.getInstance().groundStations.find((gs) => gs.state.id === groundStationId);
+  const station = running()
+    .SimulationManager.getInstance()
+    .groundStations.find((gs) => gs.state.id === groundStationId);
   const analyzer = station?.spectrumAnalyzers[analyzerIndex];
   const data = analyzer?.spectrumDataProcessor.combinedData;
   if (!analyzer || !data || data.length === 0) return null;
@@ -90,8 +96,8 @@ const BURST_WALL_CAP_MS = 30000;
  * propagation worker is behind. Returns early when the sim cannot step (tab hidden, loading, menu).
  */
 export async function burstAdvance(ms: number): Promise<number> {
-  if (!(ms > 0) || !SimulationManager.hasInstance()) return 0;
-  const sim = SimulationManager.getInstance();
+  if (!(ms > 0) || !missionRuntime()?.SimulationManager.hasInstance()) return 0;
+  const sim = running().SimulationManager.getInstance();
   const startRun = SimClock.runMs();
   const startWall = performance.now();
   let frames = 0;
@@ -120,8 +126,8 @@ export function isTestHookEnabled(): boolean {
 }
 
 export function captureCheckpoint(): TestCheckpoint {
-  const scenarioId = ScenarioManager.getInstance().data.id;
-  const state = JSON.parse(JSON.stringify(syncManager.getCurrentState())) as AppState;
+  const scenarioId = running().ScenarioManager.getInstance().data.id;
+  const state = JSON.parse(JSON.stringify(running().syncManager.getCurrentState())) as AppState;
   const completedObjectiveIds = (state.objectiveStates ?? []).filter((o) => o.isCompleted).map((o) => o.objective.id);
 
   return {

@@ -1,17 +1,13 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { contactUrl, feedbackEntry } from '@app/feedback/feedback-entry';
-import { HamStationService } from '@app/ham/ham-station-service';
+import { missionRuntime } from '@app/mission-runtime';
 import { setupFullscreenButton } from '@app/pages/layout/header/fullscreen-button';
 import { selectionText } from '@app/pages/selection-browser';
-import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { minimalHudShown } from '@app/presentation/minimal-hud/minimal-hud-policy';
 import { Router } from '@app/router';
-import { ScenarioManager } from '@app/scenario-manager';
 import { SimClock } from '@app/simulation/sim-clock';
-import { SimulationManager } from '@app/simulation/simulation-manager';
 import { AudioPreferences, type VolumeChannel } from '@app/sound/audio-preferences';
-import { clearPersistedStore } from '@app/sync/storage';
 import { achievementToast } from '@app/user-account/achievement-toast';
 import { Auth } from '@app/user-account/auth';
 import { getUserDataService } from '@app/user-account/user-data-service';
@@ -78,7 +74,7 @@ export class GameMenu {
   }
 
   private inMission_(): boolean {
-    return /^\/campaigns\/[^/]+\/scenarios\/[^/]+$/u.test(location.pathname) && SimulationManager.hasInstance() && !SimClock.isPaused('loading');
+    return /^\/campaigns\/[^/]+\/scenarios\/[^/]+$/u.test(location.pathname) && !!missionRuntime()?.SimulationManager.hasInstance() && !SimClock.isPaused('loading');
   }
 
   private inSelection_(): boolean {
@@ -157,7 +153,7 @@ export class GameMenu {
     this.cleanup_?.();
     this.cleanup_ = null;
     this.screen_ = screen;
-    const mission = this.inMission_() ? ScenarioManager.getInstance().data : null;
+    const mission = this.inMission_() ? missionRuntime()?.ScenarioManager.getInstance().data : null;
     const selectionMenu = screen === 'pause' && !mission;
     const title =
       screen === 'pause' ? (mission ? 'Mission paused' : 'Game menu') : screen === 'settings' ? 'Settings' : screen === 'restart' ? 'Restart mission?' : 'Return to missions?';
@@ -343,25 +339,27 @@ export class GameMenu {
     const status = this.dialog_!.querySelector<HTMLElement>('#game-menu-status')!;
     status.textContent = this.screen_ === 'restart' ? 'Preparing mission…' : 'Saving checkpoint…';
     try {
-      const mission = ScenarioManager.getInstance().data;
+      const runtime = missionRuntime();
+      if (!runtime) throw new Error('No mission is running');
+      const mission = runtime.ScenarioManager.getInstance().data;
       const campaignPath = location.pathname.split('/scenarios/')[0];
       const signedIn = !!(await Auth.getSession());
       if (this.screen_ === 'restart') {
-        await SimulationManager.getInstance().progressSaveManager.waitForPendingSave();
+        await runtime.SimulationManager.getInstance().progressSaveManager.waitForPendingSave();
         if (signedIn) {
           await getUserDataService().deleteCheckpoint(mission.id);
           await getUserDataService().resetScenarioForReplay(mission.id);
         }
-        await clearPersistedStore();
+        await runtime.clearPersistedStore();
         this.close_();
         // The old run's plant may still be outside the tent. Tear it down now so a stray tab or
         // asset event during the navigation cannot raise the "You are outside" confirm.
-        PhysicalPlantService.destroy();
-        HamStationService.destroy();
+        runtime.PhysicalPlantService.destroy();
+        runtime.HamStationService.destroy();
         Router.getInstance().navigate(`${campaignPath}/scenarios/${mission.id}`, { forceReplay: true });
       } else {
         if (signedIn) {
-          await SimulationManager.getInstance().progressSaveManager.saveCheckpoint();
+          await runtime.SimulationManager.getInstance().progressSaveManager.saveCheckpoint();
           await getUserDataService().updateScenarioProgress(mission.id, { lastPlayed: new Date().toISOString(), scenarioNumber: mission.number });
         }
         this.close_();

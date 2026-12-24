@@ -79,6 +79,7 @@ vi.mock('../../src/user-account/auth', () => ({
 }));
 
 // Import after mocks are defined
+import { SAVE_SCHEMA_VERSION } from '../../src/sync/save-schema';
 import { Auth } from '../../src/user-account/auth';
 import { checkpointRecovery } from '../../src/user-account/checkpoint-recovery';
 import { ProgressSaveManager } from '../../src/user-account/progress-save-manager';
@@ -261,7 +262,14 @@ describe('ProgressSaveManager', () => {
 
     const result = await manager.loadCheckpoint('scenario-123');
 
-    expect(result).toEqual(checkpoint);
+    expect(result).toEqual({ ...checkpoint, state: { data: true, schemaVersion: SAVE_SCHEMA_VERSION } });
+  });
+
+  it('refuses a checkpoint from a newer version of the game and writes nothing', async () => {
+    mockUserDataService.getCheckpoint.mockResolvedValue({ scenarioId: 'scenario-newer', state: { schemaVersion: SAVE_SCHEMA_VERSION + 1 } });
+
+    await expect(manager.loadCheckpoint('scenario-newer')).rejects.toThrow(/newer version of SignalRange/u);
+    expect(mockUserDataService.saveCheckpoint).not.toHaveBeenCalled();
   });
 
   describe('during a replay session', () => {
@@ -271,7 +279,7 @@ describe('ProgressSaveManager', () => {
     afterEach(() => ReplaySession.end());
 
     it('serves the replayed checkpoint for its scenario without asking the backend', async () => {
-      await expect(manager.loadCheckpoint('scenario-123')).resolves.toEqual({ state: replay.state });
+      await expect(manager.loadCheckpoint('scenario-123')).resolves.toEqual({ state: { ...replay.state, schemaVersion: SAVE_SCHEMA_VERSION } });
       expect(mockUserDataService.getCheckpoint).not.toHaveBeenCalled();
     });
 

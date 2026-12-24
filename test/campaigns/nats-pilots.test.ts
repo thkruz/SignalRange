@@ -9,7 +9,7 @@ import { SCENARIOS } from '@app/scenario-manager';
 import { variantOf } from '@app/site3d/faults/play-variant';
 import { vi } from 'vitest';
 
-const isListed = (): boolean => SCENARIOS.includes(wrongPortPilotData);
+const isListed = (): boolean => SCENARIOS.some((s) => s.id === wrongPortPilotData.id);
 
 describe('the pilots', () => {
   it('come in with a developer, and in no list', () => {
@@ -27,9 +27,9 @@ describe('the pilots', () => {
     isDev.mockReturnValue(true);
     tell();
     tell();
-    expect([isListed(), campaigns.getCampaign(natsPilotsData.id), then.mock.calls.length]).toEqual([true, natsPilotsData, 1]);
-    expect(campaigns.getAllCampaigns()).not.toContain(natsPilotsData);
-    expect(SCENARIOS.filter((s) => s === wrongPortPilotData)).toHaveLength(1);
+    expect([isListed(), campaigns.getCampaign(natsPilotsData.id)?.id, then.mock.calls.length]).toEqual([true, natsPilotsData.id, 1]);
+    expect(campaigns.getAllCampaigns().map((c) => c.id)).not.toContain(natsPilotsData.id);
+    expect(SCENARIOS.filter((s) => s.id === wrongPortPilotData.id)).toHaveLength(1);
   });
 
   it('name a variant of their own station, have no voice, and their steps follow each other', () => {

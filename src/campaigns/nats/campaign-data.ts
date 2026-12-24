@@ -1,16 +1,4 @@
 import type { CampaignData } from '@app/campaigns/campaign-types';
-import { ccsScenario1Data } from '@app/campaigns/ccs/scenario1';
-import { ccsScenario2Data } from '@app/campaigns/ccs/scenario2';
-import { ccsScenario3Data } from '@app/campaigns/ccs/scenario3';
-import { ccsScenario4Data } from '@app/campaigns/ccs/scenario4';
-import { ccsScenario5Data } from '@app/campaigns/ccs/scenario5';
-import { hamSdrSandboxData } from '@app/campaigns/ham-sdr/sandbox';
-import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
-import { signalHunterSandboxData } from '@app/campaigns/signal-hunter/sandbox';
-import { signalHunterScenario1Data } from '@app/campaigns/signal-hunter/scenario1';
-import { signalHunterScenario2Data } from '@app/campaigns/signal-hunter/scenario2';
-import { signalHunterScenario3Data } from '@app/campaigns/signal-hunter/scenario3';
-import { signalHunterScenario4Data } from '@app/campaigns/signal-hunter/scenario4';
 import { sandboxData } from './sandbox';
 import { scenario1Data } from './scenario1';
 import { scenario2Data } from './scenario2';
@@ -88,78 +76,6 @@ export const natsCampaignData: CampaignData = {
     scenario23Data,
     scenario24Data,
   ],
-  isLocked: false,
-  isDisabled: false,
-};
-
-export const hamSdrCampaignData: CampaignData = {
-  id: 'ham-sdr',
-  title: 'Backyard Operator',
-  subtitle: 'Amateur Radio Technician Practicals',
-  description: `Riley Brooks holds an amateur radio license and has offered to show you how a working station fits together, from the first receiver on a desk to a portable station you run on your own.<br><br>Receive a training transmission on a small SDR, then measure a powered circuit with a real meter. Make your first simplex contact, get into a repeater with the right offset and tone, and find out why a digital radio needs its codeplug. Cut a dipole to length and check it with an analyzer. Chase lost watts down a crushed feed line, a radio reset down a tired power lead, and noise down to a plug-in supply.<br><br>Then reach further: packet messages that wait for an acknowledgement, a ten-meter contact when the band opens, a grid exchange through a passing satellite, and a club net that loses its repeater halfway through.<br><br>Twelve scenarios inside US Technician privileges, with practice questions from the public 2026-2030 Technician question pool. The simulator decides every result: a setting only counts when the station works.`,
-  // Art lives under assets/campaigns/home-sdr/, which does not match the
-  // 'ham-sdr' campaign id.
-  imageUrl: 'home-sdr/home-sdr.png',
-  difficulty: 'beginner',
-  totalDuration: '445-560 min',
-  campaignType: 'Amateur Radio Operations',
-  headerIdentity: {
-    name: 'BACKYARD',
-    nameAccent: 'SDR',
-    icon: 'dish',
-  },
-  chromeVariant: 'sdr',
-  // The Technician curriculum (phase 42) replaced the eight earlier alpha
-  // scenarios outright; old C3 completions are not migrated. Alpha until a human playtest.
-  releaseStage: 'alpha',
-  scenarios: [hamSdrSandboxData, ...hamTechScenarios],
-  isLocked: false,
-  isDisabled: false,
-};
-
-export const ccsCampaignData: CampaignData = {
-  id: 'ccs',
-  title: '9th Electronic Warfare Squadron',
-  subtitle: 'Counter Communications Systems',
-  description: `This campaign delves into the realm of electronic warfare and counter communications systems. As a specialist in this field, you'll navigate through a series of scenarios that challenge you to identify, analyze, and disrupt hostile communication signals while ensuring the integrity of friendly communications.<br><br>Through these scenarios, you'll develop expertise in signal intelligence, jamming techniques, and electronic countermeasures, all while operating within the constraints of modern electronic warfare environments.`,
-  imageUrl: 'ccs/ccs.png',
-  difficulty: 'advanced',
-  totalDuration: '100-140 min',
-  campaignType: 'Electronic Warfare',
-  headerIdentity: {
-    name: 'COUNTER',
-    nameAccent: 'COMMS',
-    icon: 'tower',
-  },
-  chromeVariant: 'astro',
-  // Sandbox, Failover, and the spacecraft half (First Shift, State of Health, Ranging Pass).
-  releaseStage: 'alpha',
-  scenarios: [ccsScenario1Data, ccsScenario2Data, ccsScenario3Data, ccsScenario4Data, ccsScenario5Data],
-  isLocked: false,
-  isDisabled: false,
-};
-
-export const geolocationCampaignData: CampaignData = {
-  // Campaign 5: "Signal Hunter" (README Q4). Was id 'ccs', a duplicate of
-  // ccsCampaignData; renamed to a unique id matching its /campaigns/:id route
-  // and body theme class (.campaign-signal-hunter).
-  id: 'signal-hunter',
-  title: '22nd Electronic Warfare Squadron',
-  subtitle: 'Signal Hunter — Geolocation of Interference Sources',
-  description: `Someone is jamming allied satellites. As a member of the 22nd Electronic Warfare Squadron, you'll locate the sources of hostile interference using advanced RF geolocation.<br><br>Learn the two-satellite TDOA/FDOA cross-fix technique: an uplink jammer leaks into a neighboring satellite's sidelobes, and correlating the two downlinks lets you draw crossing lines of position over the emitter. Detect, characterize, and geolocate intermittent interference, then hand a fix and error ellipse to the incident response cell.`,
-  imageUrl: 'signal-hunter/signal-hunter.png',
-  difficulty: 'advanced',
-  totalDuration: '130-170 min',
-  campaignType: 'Electronic Warfare',
-  headerIdentity: {
-    name: 'SIGNAL',
-    nameAccent: 'HUNTER',
-    icon: 'crosshairs',
-  },
-  chromeVariant: 'astro',
-  // Sandbox plus the four-scenario arc: First Fix, Two Carriers, Cold Trail, Prove It.
-  releaseStage: 'alpha',
-  scenarios: [signalHunterSandboxData, signalHunterScenario1Data, signalHunterScenario2Data, signalHunterScenario3Data, signalHunterScenario4Data],
   isLocked: false,
   isDisabled: false,
 };

@@ -1,43 +1,5 @@
 import { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
-import { ccsScenario1Data } from '@app/campaigns/ccs/scenario1';
-import { ccsScenario2Data } from '@app/campaigns/ccs/scenario2';
-import { ccsScenario3Data } from '@app/campaigns/ccs/scenario3';
-import { ccsScenario4Data } from '@app/campaigns/ccs/scenario4';
-import { ccsScenario5Data } from '@app/campaigns/ccs/scenario5';
-import { rangeWatchCampaignData } from '@app/campaigns/constellation-sandbox/campaign-data';
-import { hamSdrSandboxData } from '@app/campaigns/ham-sdr/sandbox';
-import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
-import { sandboxData as natsSandboxData } from '@app/campaigns/nats/sandbox';
-import { scenario1Data } from '@app/campaigns/nats/scenario1';
-import { scenario2Data } from '@app/campaigns/nats/scenario2';
-import { scenario3Data } from '@app/campaigns/nats/scenario3';
-import { scenario4Data } from '@app/campaigns/nats/scenario4';
-import { scenario5Data } from '@app/campaigns/nats/scenario5';
-import { scenario6Data } from '@app/campaigns/nats/scenario6';
-import { scenario7Data } from '@app/campaigns/nats/scenario7';
-import { scenario8Data } from '@app/campaigns/nats/scenario8';
-import { scenario9Data } from '@app/campaigns/nats/scenario9';
-import { scenario10Data } from '@app/campaigns/nats/scenario10';
-import { scenario11Data } from '@app/campaigns/nats/scenario11';
-import { scenario12Data } from '@app/campaigns/nats/scenario12';
-import { scenario13Data } from '@app/campaigns/nats/scenario13';
-import { scenario14Data } from '@app/campaigns/nats/scenario14';
-import { scenario15Data } from '@app/campaigns/nats/scenario15';
-import { scenario16Data } from '@app/campaigns/nats/scenario16';
-import { scenario17Data } from '@app/campaigns/nats/scenario17';
-import { scenario18Data } from '@app/campaigns/nats/scenario18';
-import { scenario19Data } from '@app/campaigns/nats/scenario19';
-import { scenario20Data } from '@app/campaigns/nats/scenario20';
-import { scenario21Data } from '@app/campaigns/nats/scenario21';
-import { scenario22Data } from '@app/campaigns/nats/scenario22';
-import { scenario23Data } from '@app/campaigns/nats/scenario23';
-import { scenario24Data } from '@app/campaigns/nats/scenario24';
-import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
-import { signalHunterSandboxData } from '@app/campaigns/signal-hunter/sandbox';
-import { signalHunterScenario1Data } from '@app/campaigns/signal-hunter/scenario1';
-import { signalHunterScenario2Data } from '@app/campaigns/signal-hunter/scenario2';
-import { signalHunterScenario3Data } from '@app/campaigns/signal-hunter/scenario3';
-import { signalHunterScenario4Data } from '@app/campaigns/signal-hunter/scenario4';
+import { isScenarioLoaded, putScenario, SCENARIOS } from '@app/campaigns/scenario-list';
 import { AntennaState } from '@app/equipment/antenna';
 import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys';
 import type { AntennaConfigId } from '@app/equipment/antenna/antenna-registry';
@@ -75,6 +37,11 @@ declare global {
     DEVELOPER_MODE?: boolean;
   }
 }
+
+export { getNextPrerequisiteScenario, getPrerequisiteScenarioNames, isScenarioLocked, SCENARIOS } from '@app/campaigns/scenario-list';
+
+// Free Play belongs to no campaign and is always here
+putScenario(sandboxData);
 
 export interface DialogClip {
   text: string;
@@ -579,6 +546,7 @@ export class ScenarioManager {
 
   set scenario(scenarioId: string) {
     const scenario = SCENARIOS.find((s) => s.id === scenarioId);
+    if (scenario && !isScenarioLoaded(scenario)) throw new Error(`Scenario ${scenarioId} is not loaded: call loadCampaign first`);
     if (scenario) {
       // Sandboxes may override their authored equipment (station loadout);
       // every other scenario gets its settings object back untouched.
@@ -603,89 +571,4 @@ export class ScenarioManager {
     FieldTabPolicy.reset();
     Rng.setSeed(resolveScenarioSeed(scenario.id, scenario.seed));
   }
-}
-
-export const SCENARIOS: ScenarioData[] = [
-  sandboxData,
-  natsSandboxData,
-  scenario1Data,
-  scenario2Data,
-  scenario3Data,
-  scenario4Data,
-  scenario5Data,
-  scenario6Data,
-  scenario7Data,
-  scenario8Data,
-  scenario9Data,
-  scenario10Data,
-  scenario11Data,
-  scenario12Data,
-  scenario13Data,
-  scenario14Data,
-  scenario15Data,
-  scenario16Data,
-  scenario17Data,
-  scenario18Data,
-  scenario19Data,
-  scenario20Data,
-  scenario21Data,
-  scenario22Data,
-  scenario23Data,
-  scenario24Data,
-  ...natsEuCampaignData.scenarios,
-  hamSdrSandboxData,
-  ...hamTechScenarios,
-  signalHunterSandboxData,
-  signalHunterScenario1Data,
-  signalHunterScenario2Data,
-  signalHunterScenario3Data,
-  signalHunterScenario4Data,
-  ccsScenario1Data,
-  ccsScenario2Data,
-  ccsScenario3Data,
-  ccsScenario4Data,
-  ccsScenario5Data,
-  // Campaign 6 (Frontline Signals, public alpha): campaigns/frontline/frontline-gate.ts appends its scenarios when the viewer may see them
-  ...rangeWatchCampaignData.scenarios,
-];
-
-export function isScenarioLocked(scenario: ScenarioData, completedScenarioIds: string[]): boolean {
-  if (!scenario.prerequisiteScenarioIds || scenario.prerequisiteScenarioIds.length === 0) {
-    return false;
-  }
-
-  if (window.DEVELOPER_MODE) {
-    return false;
-  }
-
-  return !scenario.prerequisiteScenarioIds.every((prereqId) => completedScenarioIds.includes(prereqId));
-}
-
-/** Function finds the next scenario the user needs to complete in order to unlock the provided scenario */
-export function getNextPrerequisiteScenario(scenario: ScenarioData, completedScenarioIds: string[]): ScenarioData | null {
-  if (!scenario.prerequisiteScenarioIds || scenario.prerequisiteScenarioIds.length === 0) {
-    return null;
-  }
-
-  for (const prereqId of scenario.prerequisiteScenarioIds) {
-    if (!completedScenarioIds.includes(prereqId)) {
-      const prereqScenario = SCENARIOS.find((s) => s.id === prereqId);
-      return prereqScenario || null;
-    }
-  }
-
-  return null;
-}
-
-export function getPrerequisiteScenarioNames(scenario: ScenarioData): string[] {
-  if (!scenario.prerequisiteScenarioIds || scenario.prerequisiteScenarioIds.length === 0) {
-    return [];
-  }
-
-  return scenario.prerequisiteScenarioIds
-    .map((prereqId) => {
-      const prereqScenario = SCENARIOS.find((s) => s.id === prereqId);
-      return prereqScenario ? prereqScenario.title : prereqId;
-    })
-    .filter(Boolean);
 }

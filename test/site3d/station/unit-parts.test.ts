@@ -1,3 +1,4 @@
+import '../../helpers/all-campaigns';
 import type { GroundStation } from '@app/assets/ground-station/ground-station';
 import { liveStates } from '@app/cctv/indoor/live-states';
 import { SPOTS } from '@app/cctv/indoor/spots';

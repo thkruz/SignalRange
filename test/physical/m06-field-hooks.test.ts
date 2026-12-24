@@ -18,11 +18,14 @@ vi.mock('@app/simulation/simulation-manager', () => ({
 }));
 
 import type { CampaignData } from '@app/campaigns/campaign-types';
+import { ccsCampaignData } from '@app/campaigns/ccs/campaign-data';
 import { frontlineCampaignData } from '@app/campaigns/frontline/campaign-data';
 import * as C from '@app/campaigns/frontline/frontline-conditions';
 import { frontlineScenarios } from '@app/campaigns/frontline/scenarios';
-import { ccsCampaignData, geolocationCampaignData, hamSdrCampaignData, natsCampaignData } from '@app/campaigns/nats/campaign-data';
+import { hamSdrCampaignData } from '@app/campaigns/ham-sdr/campaign-data';
+import { natsCampaignData } from '@app/campaigns/nats/campaign-data';
 import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
+import { geolocationCampaignData } from '@app/campaigns/signal-hunter/campaign-data';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { EVIDENCE_FACTS } from '@app/objectives/evidence-facts';

@@ -9,6 +9,9 @@ import '@tabler/core/dist/css/tabler.min.css';
 import './tabler-overrides.css';
 import './index.css';
 import { testRun } from './site3d/play/isolate';
+import { installMarkupListeners } from './utils/markup-listeners';
+
+installMarkupListeners();
 
 // Initialize the application
 document.addEventListener('DOMContentLoaded', async () => {

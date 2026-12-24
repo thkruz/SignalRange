@@ -1,3 +1,4 @@
+import '../helpers/all-campaigns';
 import { OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { PassPlannerService } from '@app/services/pass-planner-service';
 import { dB, dBm, FECType, Hertz, IfSignal, MHz, ModulationType, RfFrequency, RfSignal } from '@app/types';
@@ -460,7 +461,7 @@ describe('Campaign 3: LNB direct sampling', () => {
 describe('Campaign 3: scenario registration', () => {
   it('registers the sandbox as free play on the open receive bench', async () => {
     const { hamSdrSandboxData } = await import('../../src/campaigns/ham-sdr/sandbox');
-    const { hamSdrCampaignData } = await import('../../src/campaigns/nats/campaign-data');
+    const { hamSdrCampaignData } = await import('../../src/campaigns/ham-sdr/campaign-data');
 
     expect(hamSdrSandboxData.id).toBe('ham-sdr-sandbox');
     expect(hamSdrSandboxData.missionType).toBe('Sandbox');
@@ -480,7 +481,7 @@ describe('Campaign 3: scenario registration', () => {
   });
 
   it('registers the Technician scenarios in the campaign, the flat list, and a prerequisite chain', async () => {
-    const { hamSdrCampaignData } = await import('../../src/campaigns/nats/campaign-data');
+    const { hamSdrCampaignData } = await import('../../src/campaigns/ham-sdr/campaign-data');
     const { SCENARIOS } = await import('../../src/scenario-manager');
 
     const ids = Array.from({ length: 12 }, (_, i) => `ham-tech-s${String(i + 1).padStart(2, '0')}`);

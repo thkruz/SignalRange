@@ -12,6 +12,7 @@ import { OpsLogState } from '@app/ops-log/ops-log-types';
 import type { Equipment } from '@app/pages/sandbox/equipment';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { collectManagerStatesViaHook, type ManagerStates } from './manager-state-types';
+import { migrateSave, NewerSaveError, SAVE_SCHEMA_VERSION } from './save-schema';
 import type { StorageProvider } from './storage-provider';
 
 /**
@@ -165,7 +166,7 @@ export class SyncManager {
    */
   private buildAppStateObject(): AppState {
     if (!this.equipment) {
-      return { equipment: undefined };
+      return { schemaVersion: SAVE_SCHEMA_VERSION, equipment: undefined };
     }
 
     // Get objective states and scenario timer from SimulationManager if available
@@ -196,6 +197,7 @@ export class SyncManager {
     }
 
     return {
+      schemaVersion: SAVE_SCHEMA_VERSION,
       objectiveStates,
       scenarioTimeRemaining,
       opsLogState,
@@ -214,8 +216,18 @@ export class SyncManager {
   /**
    * Sync equipment from storage state
    */
-  private syncFromStorage(state: AppState): void {
-    if (!this.equipment || !state.equipment) {
+  private syncFromStorage(stored: AppState): void {
+    if (!this.equipment || !stored.equipment) {
+      return;
+    }
+
+    let state: AppState;
+    try {
+      state = migrateSave(stored);
+    } catch (error) {
+      if (!(error instanceof NewerSaveError)) throw error;
+      // Another tab runs a newer version. This copy only mirrors the running mission, so do without it.
+      Logger.warn('Stored equipment state ignored:', error.message);
       return;
     }
 
@@ -306,6 +318,8 @@ export class SyncManager {
  * AppState interface (should match your existing type)
  */
 export interface AppState {
+  /** Shape of this save, see save-schema.ts. Saves from before versions existed have none. */
+  schemaVersion?: number;
   objectiveStates?: ObjectiveState[];
   scenarioTimeRemaining?: number;
   opsLogState?: OpsLogState;

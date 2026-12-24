@@ -3,9 +3,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { ccsCampaignData } from '../../src/campaigns/ccs/campaign-data';
 import { frontlineCampaignData } from '../../src/campaigns/frontline/campaign-data';
-import { ccsCampaignData, geolocationCampaignData, hamSdrCampaignData, natsCampaignData } from '../../src/campaigns/nats/campaign-data';
+import { hamSdrCampaignData } from '../../src/campaigns/ham-sdr/campaign-data';
+import { natsCampaignData } from '../../src/campaigns/nats/campaign-data';
 import { natsEuCampaignData } from '../../src/campaigns/nats-eu/campaign-data';
+import { geolocationCampaignData } from '../../src/campaigns/signal-hunter/campaign-data';
 import { lostParts, missionParts, missionsOf, namesOf } from '../../src/site3d/editor/mission-parts';
 import type { SiteLayout } from '../../src/site3d/layout/site-layout';
 import { SITES } from '../../src/site3d/sites';

@@ -1,7 +1,5 @@
-import { ScenarioManager } from '@app/scenario-manager';
+import { missionRuntime } from '@app/mission-runtime';
 import { SimClock } from '@app/simulation/sim-clock';
-import { syncManager } from '@app/sync/storage';
-import html2canvas from 'html2canvas';
 import { type CaptureFailure, type CaptureStage, describeCaptureFailure, FeedbackCaptureError } from './feedback-capture-error';
 import { encodeScreenshot } from './feedback-image';
 
@@ -22,7 +20,7 @@ export interface FeedbackSnapshot {
 export function captureFeedbackState(): FeedbackSnapshot {
   let scenarioId: string | null = null;
   try {
-    scenarioId = ScenarioManager.getInstance().data?.id ?? null;
+    scenarioId = missionRuntime()?.ScenarioManager.getInstance().data?.id ?? null;
   } catch {
     // Selection screens do not have a scenario yet.
   }
@@ -39,11 +37,11 @@ export function captureFeedbackState(): FeedbackSnapshot {
     viewport: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
     screen: { dialogs: visible('dialog[open], [role="dialog"], .draggable-modal'), tabs: visible('[role="tab"][aria-selected="true"], .nav-link.active') },
     clock: { runMs: SimClock.runMs(), scenarioMs: SimClock.scenarioElapsedMs(), speed: SimClock.speed },
-    gameState: JSON.parse(JSON.stringify(syncManager.getCurrentState())),
+    gameState: JSON.parse(JSON.stringify(missionRuntime()?.syncManager.getCurrentState() ?? {})),
   };
 }
 
-/** html2canvas clones synchronously, before the feedback dialog is shown. */
+/** The dialogs are measured before the feedback dialog is shown. The feedback dialog itself is `data-feedback-ui`, so it is never in the picture. */
 export async function captureFeedbackScreen(): Promise<string> {
   let stage: CaptureStage = 'render';
   try {
@@ -52,6 +50,7 @@ export async function captureFeedbackScreen(): Promise<string> {
       background: getComputedStyle(dialog).backgroundColor,
       backdrop: getComputedStyle(dialog, '::backdrop').backgroundColor,
     }));
+    const { default: html2canvas } = await import('html2canvas');
     const canvas = await html2canvas(document.body, {
       width: innerWidth,
       height: innerHeight,

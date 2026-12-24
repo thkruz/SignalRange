@@ -8,7 +8,7 @@ import { Logger } from '@app/logging/logger';
 import { Router } from '@app/router';
 import { selectionProgressCache } from '@app/user-account/selection-progress-cache';
 import { getAssetUrl } from '@app/utils/asset-url';
-import { BasePage } from './base-page';
+import { MenuPage } from './menu-page';
 import { selectionArtworkPosition } from './selection-artwork';
 import { animateSelection, selectionKeyboard, selectionText, updateSelectionDetail, updateSelectionList } from './selection-browser';
 import { SelectionLoadingScreen } from './selection-loading-screen';
@@ -16,7 +16,7 @@ import { selectionStatusIcon } from './selection-status-icon';
 import './selection-browser.css';
 import './campaign-selection.css';
 
-export class CampaignSelectionPage extends BasePage {
+export class CampaignSelectionPage extends MenuPage {
   id = 'campaign-selection-page';
   private static instance_: CampaignSelectionPage;
   private completedScenarioIds_: string[] = [];
@@ -159,7 +159,7 @@ export class CampaignSelectionPage extends BasePage {
             : `${progress.completedScenarios.length} of ${progress.totalScenarios} missions completed`;
     const stage = getReleaseStage(campaign);
     return html`<article aria-labelledby="campaign-detail-title">
-      <div class="selection-art campaign-image"><img style="object-position: ${selectionArtworkPosition(campaign.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + campaign.imageUrl)}" alt="${selectionText(campaign.title)}" onerror="this.onerror=null; this.src='/images/placeholder.png'" />
+      <div class="selection-art campaign-image"><img style="object-position: ${selectionArtworkPosition(campaign.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + campaign.imageUrl)}" alt="${selectionText(campaign.title)}" data-fallback-src="/images/placeholder.png" />
         <span class="selection-art-caption">${selectionText(campaign.campaignType)}</span>
       </div>
       <div class="selection-briefing">

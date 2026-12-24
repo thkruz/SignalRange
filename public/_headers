@@ -1,0 +1,11 @@
+# Response headers of the static host. The policy only reports: the browser console names what it would block.
+# To enforce it, rename Content-Security-Policy-Report-Only after a full round without a report.
+# test/security-headers.test.ts checks this file.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://assets.signalrange.space https://eumetview.eumetsat.int https://*.google-analytics.com https://www.googletagmanager.com; font-src 'self' data:; media-src 'self' data: blob: https://assets.signalrange.space; connect-src 'self' data: blob: https://assets.signalrange.space https://*.supabase.co wss://*.supabase.co https://user.keeptrack.space https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; worker-src 'self' blob:; frame-src 'self' https://docs.signalrange.space; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'
+
+# The orbit view is a page of its own, on this origin, with scripts in its HTML
+/keeptrack/*
+  ! Content-Security-Policy-Report-Only

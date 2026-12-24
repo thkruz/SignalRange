@@ -3,6 +3,7 @@
  * from the campaign list, wired to real TLE sets and structurally valid.
  */
 
+import '../helpers/all-campaigns';
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { rangeWatchCampaignData } from '@app/campaigns/constellation-sandbox/campaign-data';
 import { geoSurveyData } from '@app/campaigns/constellation-sandbox/geo-survey';

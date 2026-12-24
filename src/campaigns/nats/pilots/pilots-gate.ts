@@ -3,18 +3,16 @@
  * @description Developers, the local dev server, and the test run of the level editor, which only they can open. The
  * missions are in no list for anybody: see `registerDevCampaign`.
  */
-import { CampaignManager } from '@app/campaigns/campaign-manager';
+import { registerCampaignCard } from '@app/campaigns/campaign-loader';
 import { isLocalDevServer } from '@app/campaigns/frontline/frontline-gate';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
-import { SCENARIOS } from '@app/scenario-manager';
 import { testRun } from '@app/site3d/play/isolate';
-import { natsPilotsData } from './wrong-port';
+
+export const PILOTS_ID = 'nats-pilots';
 
 function registerIfAllowed(): boolean {
   if (!isLocalDevServer() && !testRun && !DevMenuService.getInstance().isDev()) return false;
-  const campaigns = CampaignManager.getInstance();
-  if (!campaigns.getCampaign(natsPilotsData.id)) campaigns.registerDevCampaign(natsPilotsData);
-  for (const scenario of natsPilotsData.scenarios) if (!SCENARIOS.includes(scenario)) SCENARIOS.push(scenario);
+  registerCampaignCard(PILOTS_ID, true);
 
   return true;
 }

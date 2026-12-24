@@ -1,3 +1,4 @@
+import type { Character } from './modal/character-enum';
 import type { Objective } from './objectives';
 import type { SceneData } from './presentation/scene-modal';
 import type { DialogClip, SimulationSettings } from './scenario-manager';
@@ -20,6 +21,8 @@ export interface ScenarioData {
   openingScene?: Partial<SceneData>;
   settings: SimulationSettings;
   objectives?: Objective[];
+  /** The people of the mission, on a menu card only: a full mission has them in its dialog */
+  crew?: Character[];
   dialogClips?: {
     intro?: DialogClip;
     /** Played when the keyed objective COMPLETES */

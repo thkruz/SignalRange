@@ -59,19 +59,20 @@ describe('ExperimentPage', () => {
     expect(document.querySelector('.experiment-session-tag')).not.toBeNull();
   });
 
-  it('an unconfirmed code asks first and changes nothing until Start', () => {
+  it('an unconfirmed code asks first and changes nothing until Start', async () => {
     ExperimentPage.getInstance().show({ code: 'HTQRV' });
     expect(MissionControlPage.create).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('.experiment-code-field__confirm')?.hidden).toBe(false));
     expect(document.querySelector('.experiment-code-field__title')?.textContent).toBe('FM voice and receive bandwidth');
     (document.querySelector('.experiment-code-field__start') as HTMLButtonElement).click();
     expect(MissionControlPage.create).toHaveBeenCalledTimes(1);
     expect(document.querySelector('#experiment-page')).toBeNull();
   });
 
-  it('an invalid code shows an actionable error and starts nothing', () => {
+  it('an invalid code shows an actionable error and starts nothing', async () => {
     ExperimentPage.getInstance().show({ code: 'HT0RV' });
     const status = document.querySelector('.experiment-code-field__status') as HTMLElement;
-    expect(status.dataset.state).toBe('error');
+    await vi.waitFor(() => expect(status.dataset.state).toBe('error'));
     expect(status.textContent).toContain('0');
     expect((document.querySelector('.experiment-code-field__confirm') as HTMLElement).hidden).toBe(true);
     expect(MissionControlPage.create).not.toHaveBeenCalled();

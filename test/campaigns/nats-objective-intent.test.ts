@@ -29,6 +29,7 @@
  * the content pass clears the list, then flip it to `it`.
  */
 
+import '../helpers/all-campaigns';
 import { vi } from 'vitest';
 
 const sim = vi.hoisted(() => ({ groundStations: [] as unknown[], satellites: [] as Array<{ noradId: number }> }));

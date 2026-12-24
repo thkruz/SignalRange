@@ -581,7 +581,17 @@ export async function createMaterials(
   glowing('Daylight', '#30363a', '#ffffff', 1);
   library.Daylight.roughness = 0.1;
   const holes = (name: string, color: string, roughness: number, tiles: number, opacity: number): void => {
-    library[name] = new MeshStandardMaterial({ name, color, roughness, alphaMap: perforation(anisotropy, tiles), transparent: true, opacity, depthWrite: false, side: DoubleSide });
+    library[name] = new MeshStandardMaterial({
+      name,
+      color,
+      roughness,
+      alphaMap: perforation(anisotropy, tiles),
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      side: DoubleSide,
+      forceSinglePass: true,
+    });
   };
   holes('Perforated', '#262728', 0.5, 7.5, 1);
   holes('Mesh', '#24272b', 0.7, 6, 0.96);

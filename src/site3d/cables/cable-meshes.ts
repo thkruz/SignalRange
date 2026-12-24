@@ -8,6 +8,16 @@ import type { CablePlan, RoutedRun } from './route-cables';
 import { type Buffers, geometryOf } from './shapes';
 import { finish } from './steps';
 
+/** A material that a batch shares with an ordinary mesh gets its program looked up anew at each change between them, every frame */
+function forBatch(shared: Material): Material {
+  const own = shared.clone();
+  // clone() leaves these behind
+  own.onBeforeCompile = shared.onBeforeCompile;
+  own.customProgramCacheKey = shared.customProgramCacheKey;
+
+  return own;
+}
+
 /** The cables of a station as meshes: one per material, whatever the number of cables */
 export class CableMeshes {
   readonly group = new Group();
@@ -57,7 +67,7 @@ export class CableMeshes {
         continue;
       }
       const batch = new Batch(
-        this.material_(name),
+        forBatch(this.material_(name)),
         [...built.values()].flatMap((m) => m.get(name) ?? [])
       );
       this.batches_.set(name, batch);
@@ -128,6 +138,7 @@ export class CableMeshes {
     this.highlight(undefined);
     for (const b of this.batches_.values()) {
       b.mesh.dispose();
+      (b.mesh.material as Material).dispose();
     }
     for (const id of [...this.flags_.keys()]) {
       this.drawFlag_(id, undefined);

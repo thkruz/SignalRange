@@ -11,6 +11,10 @@ describe('the air intake of the equipment room', () => {
     for (let t = 0; t < seconds; t += 0.1) room.tick(0.1);
   };
 
+  it('takes the state sent to the room', () => {
+    expect(room.key).toBe('room');
+  });
+
   it('shuts over four seconds when no air is moving, and opens again', () => {
     run(1);
     expect(turned()).toBe(0);

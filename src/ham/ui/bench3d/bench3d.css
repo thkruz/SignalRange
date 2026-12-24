@@ -14,6 +14,13 @@
 .ham-bench3d .pv-panel { bottom: 60px; max-height: calc(100% - 76px); overflow-y: auto; }
 .ham-bench3d .pv-panel button { background: #303a40; border-color: #66727a; }
 .ham-bench3d .pv-panel button[aria-pressed='true'] { background: #8d1410; border-color: #e0a09e; }
+.ham-dipole-controls { padding-bottom: 6px; border-bottom: 1px solid #66727a; }
+.ham-dipole-controls label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.ham-dipole-controls input { width: 6rem; min-height: 40px; padding: 4px 8px; color: #f0f2f3; background: #11161a; border: 1px solid #66727a; border-radius: 3px; font: inherit; text-align: right; }
+.ham-dipole-controls input:focus-visible { outline: 2px solid #ffffff; }
+.ham-dipole-controls > div { display: flex; gap: 6px; }
+/* With settings in it, the panel has its buttons in two columns, so all of them show on a low screen */
+.pv-panel > div:has(.ham-dipole-controls) + div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; }
 body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }
 .ham-bench3d-spots { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; z-index: 2; }
 .ham-bench3d-spots button { padding: 6px 12px; color: #f0f2f3; background: rgb(32 38 42 / 88%); border: 1px solid #66727a; border-radius: 3px; font-size: 0.9rem; cursor: pointer; }

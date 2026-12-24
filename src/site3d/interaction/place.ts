@@ -64,6 +64,8 @@ export interface PickablePart {
   /** Extra attributes on its clickable shape, for styles and checks */
   attrs?: () => Readonly<Record<string, string>>;
   closeup?: CloseLook;
+  /** Shown beside its close look, between its name and its actions; the same element for as long as the place is open */
+  controls?: HTMLElement;
 }
 
 export interface Place {

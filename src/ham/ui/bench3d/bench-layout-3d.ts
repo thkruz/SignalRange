@@ -17,7 +17,7 @@ import type { SeatLink } from '../bench/bench-layout';
 import type { Point } from '../bench/bench-model';
 import { modelFor, type PartModel, type PartPort, ROUTED_AS } from './bench-models';
 import { type BenchPlace, EQUIPMENT } from './places';
-import { ANTENNA_KIT, type AntennaSet, type DipolePose, dipoleAxis } from './sdr-parts';
+import { ANTENNA_KIT, type AntennaSet, type DipolePose, dipoleAxis, dipoleHead } from './sdr-parts';
 
 export interface BenchPartInput extends AntennaSet {
   id: string;
@@ -355,7 +355,7 @@ export class BenchSpace {
   }
 
   /** A dipole stands where its elements clear the walls; on the sill it has no room to move */
-  private dipolePose_(part: BenchPartInput, pose: DipolePose, at: Vec3): Pick<PlacedPart, 'at' | 'yaw' | 'antennaPlace'> {
+  private dipolePose_(part: Pick<BenchPartInput, 'antennaPlace'>, pose: DipolePose, at: Vec3): Pick<PlacedPart, 'at' | 'yaw' | 'antennaPlace'> {
     const { antennaPlace } = part;
     if (antennaPlace === 'sill') return { at: this.place.antenna.sill, yaw: 0, antennaPlace };
     const { back, side } = this.place.walls;
@@ -364,6 +364,22 @@ export class BenchSpace {
     const clear = this.clamp({ x: Math.max(x - side, Math.min(side - x, at[0])), y: Math.max(back + z, at[2]) });
 
     return { at: [clear.x, at[1], clear.y], yaw: 0, antennaPlace };
+  }
+
+  /** Why a dipole set like this cannot stand there, for the player; null when it can */
+  noRoomFor(pose: DipolePose, place: AntennaPlace): string | null {
+    const { back, side, top } = this.place.walls;
+    const isUpright = pose.orientation === 'vertical';
+    const { at } = this.dipolePose_({ antennaPlace: place }, pose, place === 'sill' ? this.place.antenna.sill : this.benchAntenna_());
+    if (isUpright) return at[1] + dipoleHead(pose) + pose.elementsM[0] > top - WALL_GAP ? 'The antenna would hit the ceiling. Make the elements shorter, or put them level.' : null;
+    const [x, , z] = dipoleAxis(pose).map((v) => Math.abs(v) * Math.max(...pose.elementsM));
+    if (at[2] - z < back) {
+      return place === 'sill'
+        ? 'The window is in the way: the arms would go through the glass. Put the antenna on the bench to point it like this.'
+        : 'The arms would hit the wall behind the bench. Make them shorter.';
+    }
+
+    return Math.abs(at[0]) + x > side ? 'The arms would hit the wall at the side. Make them shorter.' : null;
   }
 
   private wallJack_({ part, port }: { part: string; port: string }): { at: Vec3; out: Vec3 } {

@@ -28,8 +28,9 @@ import { BenchSpace, type BenchState, connPick, devPick, type PlacedCable, type 
 import { type BenchView3dState, PLACE_NAMES } from './bench-scene-3d';
 import { BenchScreen, SCREEN_EVERY_MS } from './bench-screen';
 import { Bench3dStage } from './bench-stage-3d';
+import { DipoleControls } from './dipole-controls';
 import type { BenchPlace } from './places';
-import { ANTENNA_KIT } from './sdr-parts';
+import { ANTENNA_KIT, dipoleHead } from './sdr-parts';
 
 /** What stands on the shelf under the bench */
 const ON_SHELF: readonly string[] = ['psu-clean', 'psu-noisy', 'battery'];
@@ -120,6 +121,9 @@ export class BenchView3d {
   private swap_ = 0;
   private drag_: Drag | null = null;
   private look_: string | null = null;
+  /** The telescopic antenna that is looked at from near: only then does it have a close look, as a click picks it up */
+  private near3d_: string | null = null;
+  private readonly dipoles_ = new Map<string, DipoleControls>();
   /** The click after a drag is not a click */
   private skipClick_ = false;
   private end_: EndDrag | null = null;
@@ -132,7 +136,7 @@ export class BenchView3d {
 
   /** The antenna in the player's hands */
   private carry_: string | null = null;
-  /** The part that was last used: a refusal is shown at it */
+  /** the part that was last looked at or used: a refusal is shown at it */
   private usedAt_ = '';
   private refusal3d_: HTMLElement | null = null;
   private refusalTimer_: ReturnType<typeof setTimeout> | null = null;
@@ -198,7 +202,10 @@ export class BenchView3d {
           this.markSpot_();
           if (look === this.look_) return;
           this.look_ = look;
-          if (look !== null) this.lookedAt_(look);
+          if (this.near3d_ && look !== devPick(this.near3d_)) this.near3d_ = null;
+          if (look === null) return;
+          this.usedAt_ = look;
+          this.lookedAt_(look);
         },
       }
     );
@@ -442,7 +449,7 @@ export class BenchView3d {
         checked: place === now,
         run: () => this.setDown_(id, place),
       })),
-      { id: 'look', label: 'Look closely', run: () => this.view_?.lookAt(devPick(id)) },
+      { id: 'look', label: 'Look closely', run: () => this.lookNear_(id) },
     ];
   }
 
@@ -487,7 +494,59 @@ export class BenchView3d {
     if (place !== 'bench') this.model_.pins.delete(id);
     if (r.message) this.model_.announce(r.message);
     this.draw_();
-    this.view_?.focusOn(devPick(id));
+    // The view goes with it, to where all of it is in the picture
+    this.lookNear_(id);
+  }
+
+  private lookNear_(id: string): void {
+    this.near3d_ = id;
+    this.view_?.refresh();
+    this.view_?.lookAt(devPick(id));
+  }
+
+  /** Far enough from the antenna to see it from tip to tip, wherever it stands */
+  private antennaLook_(id: string): CloseLook | undefined {
+    const part = this.state_.parts.find((p) => p.id === id);
+    if (part?.antennaPlace === 'mast') return this.mastLook_();
+    if (!part) return undefined;
+    const [x, y, z] = part.at;
+    const { dipole } = part.model;
+    if (!dipole) return this.near3d_ === id ? { size: 0.8, dir: [-0.2, 0.25, 1], at: [x, y + 0.12, z] } : undefined;
+    const [a, b] = dipole.elementsM;
+    const head = y + dipoleHead(dipole);
+    // Upright: from the foot to the upper tip. Level: from tip to tip, with the stand.
+    if (dipole.orientation === 'vertical') return { size: Math.max(0.8, (head + a - y) * 1.15), dir: [-0.25, 0.1, 1], at: [x + 0.15, (y + head + a) / 2, z] };
+
+    // The panel covers the right of the picture, so the middle of the look is to the right of the stand.
+    const size = Math.max(0.8, (a + b) * 1.15);
+
+    return { size, dir: [-0.1, 0.1, 1], at: [x + size * 0.3, y + 0.3, z] };
+  }
+
+  /** Why the room has no place for the antenna as this would leave it; null when it has, or when it did not fit before */
+  noRoom(a: HamAction): string | null {
+    if (a.type !== 'antenna.adjust' && a.type !== 'antenna.place') return null;
+    const now = this.ctx_.manager.device(a.deviceId)?.antenna;
+    if (now?.kind !== 'adjustable-dipole') return null;
+    const why = (state: typeof now): string | null => {
+      const { elementLengthsM: m, orientation, azDeg, place } = state;
+
+      return place === 'mast' ? null : this.space_.noRoomFor({ elementsM: [m[0], m[1]], orientation, azDeg }, place ?? 'bench');
+    };
+    const next =
+      a.type === 'antenna.place'
+        ? { ...now, place: a.place }
+        : { ...now, elementLengthsM: a.elementLengthsM ?? now.elementLengthsM, orientation: a.orientation ?? now.orientation, azDeg: a.azDeg ?? now.azDeg };
+
+    return why(now) === null ? why(next) : null;
+  }
+
+  private controlsOf_(id: string): HTMLElement {
+    const controls = this.dipoles_.get(id) ?? new DipoleControls(this.ctx_, id);
+    this.dipoles_.set(id, controls);
+    controls.sync();
+
+    return controls.el;
   }
 
   // ─── Refusals ──────────────────────────────────────────────────────────
@@ -530,7 +589,10 @@ export class BenchView3d {
     if (!at) return;
     const box = this.el.getBoundingClientRect();
     const half = bubble.offsetWidth / 2;
-    const x = Math.min(box.width - half - 8, Math.max(half + 8, at.x + at.width / 2 - box.x));
+    // Beside the open panel, not over it
+    const panel = this.el.querySelector('.pv-panel:not([hidden])')?.getBoundingClientRect();
+    const right = panel && at.x < panel.x ? panel.x - box.x : box.width;
+    const x = Math.min(right - half - 8, Math.max(half + 8, at.x + at.width / 2 - box.x));
     const y = Math.max(bubble.offsetHeight + 8, at.y - box.y - 8);
     bubble.style.left = `${x}px`;
     bubble.style.top = `${y}px`;
@@ -586,13 +648,10 @@ export class BenchView3d {
       // dipole are above the picture of the bench, so a click there steps back to see all of it, with its actions beside it
       closeup: isLaptop
         ? undefined
-        : isDipole
-          ? { size: Math.max(0.8, Math.max(...size) * 1.2), dir: [-0.25, 0.1, 1] }
-          : antenna
-            ? antenna === 'mast'
-              ? this.mastLook_()
-              : undefined
-            : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
+        : isDipole || antenna
+          ? this.antennaLook_(id)
+          : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
+      controls: isDipole && !this.ctx_.manager.config.outside3d?.includes(id) ? this.controlsOf_(id) : undefined,
       attrs: () => ({ 'data-testid': tid('ham-bench-dev', id), 'data-dev': id, 'data-kind': model.thing(id)?.kind ?? '' }),
     };
   }

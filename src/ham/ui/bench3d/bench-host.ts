@@ -2,7 +2,7 @@
  * @file bench-host - The bench of a mission: in 3D when its station names a room and this machine can draw it, else drawn
  */
 
-import type { HamStationManager } from '@app/ham/ham-station-manager';
+import type { HamAction, HamStationManager } from '@app/ham/ham-station-manager';
 import { h } from '@app/ham/ui/ui-kit';
 import { type BenchModel, SDR_PROGRAM } from '../bench/bench-model';
 import { BenchScene, type BenchSelection } from '../bench/bench-scene';
@@ -25,6 +25,8 @@ export interface BenchView {
   clickPort(deviceId: string, portId: string): void;
   announce(text: string): void;
   render(m: HamStationManager, force?: boolean): void;
+  /** Why the room has no place for what this would do; null when it has */
+  noRoom?(a: HamAction): string | null;
   dispose(): void;
 }
 
@@ -166,6 +168,11 @@ export class BenchHost implements BenchView {
     });
 
     return button;
+  }
+
+  /** Why the room has no place for what this would do; the drawn bench has no room */
+  noRoom(a: HamAction): string | null {
+    return this.hasGivenUp_ ? null : (this.view3d_?.noRoom(a) ?? null);
   }
 
   /** For checks */

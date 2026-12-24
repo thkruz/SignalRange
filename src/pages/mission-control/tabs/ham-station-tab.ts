@@ -526,7 +526,8 @@ export class HamStationTab {
   }
 
   private act_(a: HamAction): ReturnType<HamStationManager['act']> {
-    const r = this.manager_.act(a);
+    const noRoom = this.scene_.noRoom?.(a) ?? null;
+    const r: ReturnType<HamStationManager['act']> = noRoom === null ? this.manager_.act(a) : { ok: false, message: noRoom };
     const correct = r.data?.correct;
     this.feedback(r.message, !r.ok ? 'warning' : correct === false ? 'warning' : 'success');
     const svc = HamStationService.getInstance();

@@ -281,7 +281,12 @@ export async function answerTechQuiz(page: Page): Promise<string> {
   const question = norm((await page.locator('#quiz-question').textContent()) ?? '');
   const item = items().find((i) => norm(i.stem) === question);
   if (!item) throw new Error(`No quiz item for question: ${question}`);
-  const option = page.locator('.quiz-option-btn', { hasText: item.options[item.correctIndex] });
+  // Case counts ("mHz" and "MHz" can stand side by side), and no option may match as a part of another
+  const answer = item.options[item.correctIndex]
+    .trim()
+    .replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+    .replace(/\s+/gu, '\\s+');
+  const option = page.locator('.quiz-option-btn', { hasText: new RegExp(`${answer}\\s*$`, 'u') });
   await expect(option.first()).toBeVisible({ timeout: 10000 });
   await option.first().click();
   const next = page.locator('#quiz-continue-btn');

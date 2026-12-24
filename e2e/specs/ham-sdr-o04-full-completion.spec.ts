@@ -1,0 +1,44 @@
+import { test } from '../fixtures/test-fixtures';
+import { answerTechQuizzes, expectMissionComplete, openStationTab, openTechScenario, reviewMissionBrief, submitWorksheet } from '../utils/ham-tech-helpers';
+import { SdrBench } from '../utils/sdr-opener-helpers';
+
+test.use({ testClock: true, viewport: { width: 1600, height: 900 } });
+
+/** O4 "The Second Receiver" on the 3D bench. Mirrors test/campaigns/ham-sdr/opening-missions.test.ts. */
+test('ham-sdr-o04 is played to the end', async ({ page, missionControlPage: mc }) => {
+  test.setTimeout(170000);
+  await openTechScenario(page, mc, 'ham-sdr-o04');
+  const b = new SdrBench(page, mc);
+  await reviewMissionBrief(page, mc);
+  await openStationTab(page, mc);
+
+  for (const mhz of [145.21, 147.95, 146.55]) await b.visit(mhz);
+  await b.step('One Station at a Time', 4);
+
+  await b.join('ham-port-usb-a', 'ham-port-laptop-usb2');
+  await b.join('ham-port-wide-usb', 'ham-port-usb-b');
+  await b.step('Power the Second Receiver', 0);
+
+  await submitWorksheet(page, 'o04-tag', { limit: -5, handheld: 42, rule: 'An antenna, and never a transmitter' });
+  await b.step('Read the Tag', 3);
+
+  await b.unplug('ham-bench-conn-sdr-sma');
+  await b.join('ham-port-wide-ant', 'ham-port-sdr-adapter-a');
+  await b.pickReceiver('wide');
+  await page.getByTestId('ham-engine-gain-lna').fill('32');
+  await page.getByTestId('ham-engine-gain-vga').fill('30');
+  await b.visit(146.55, 'wide');
+  await b.step('Move the Antenna', 2);
+
+  await b.program();
+  await page.getByTestId('ham-sdr-wide-span').getByText('Full', { exact: true }).click();
+  await submitWorksheet(page, 'o04-compare', {
+    usb: 1,
+    wide: 3,
+    'narrow-job': 'The USB SDR: it hears one station just as well, with one gain to set',
+    'wide-job': 'The wideband receiver, with its view set to show all three at once',
+  });
+  await b.leave();
+  await answerTechQuizzes(page, 3);
+  await expectMissionComplete(page);
+});

@@ -1,6 +1,6 @@
 # SignalRange | Satellite Ground Station Training Platform
 
-![Latest Version](https://img.shields.io/badge/version-1.0.0-darkgreen?style=flat-square)
+![Latest Version](https://img.shields.io/github/package-json/v/thkruz/SignalRange/main?color=darkgreen&label=version&style=flat-square)
 [![Discord](https://img.shields.io/discord/1451232817517166816?color=5865F2&label=discord&logo=discord&logoColor=white&style=flat-square)](https://discord.gg/G4tJfSkmzx)
 ![GitHub commit activity](https://img.shields.io/github/commit-activity/m/thkruz/SignalRange?style=flat-square)
 ![GitHub issues](https://img.shields.io/github/issues/thkruz/SignalRange?style=flat-square)
@@ -12,33 +12,20 @@ A web-based training simulation for satellite ground station operations, built w
 
 SignalRange simulates a commercial satellite ground station environment where operators learn to configure and troubleshoot RF equipment chains. The training scenarios are set at North Atlantic Teleport Services (NATS), a fictional satellite ground station facility in Vermont serving the TIDEMARK constellation.
 
-## Campaign 1: North Atlantic Teleport Services (NATS)
+## Campaigns
 
-Five scenarios (with three more coming in January) taking you from observation to independent operations at a commercial C-band ground station in Vermont. Progress from health checks and maintenance procedures through satellite handovers, acquisitions, and RF troubleshooting. See the [scenario guide](https://docs.signalrange.space) for details.
+| Campaign | Title | Missions |
+|----------|-------|----------|
+| 1 | North Atlantic Teleport Services | 24 |
+| 2 | North Atlantic Teleport Services EU | 28 |
+| 3 | Backyard Operator | 17 |
+| 4 | 9th Electronic Warfare Squadron | 5 |
+| 5 | 22nd Electronic Warfare Squadron | 4 |
+| 6 | Frontline Signals | 16 |
 
-## 2026 Roadmap
-
-Campaign 1 is the beginning. Here's what's planned for 2026:
-
-### Jan - NATS Scenarios 6-8
-
-Complete the NATS campaign with advanced scenarios: rain fade compensation, full link budget analysis, and independent troubleshooting under time pressure.
-
-### Q1 - Campaign 2: European Operations
-
-Charlie transfers to NATS Europe. LEO satellite tracking, multi-contact mission planning, video feed decoding, and Ku-band operations.
-
-### Q2 - Campaign 3: Backyard Operator
-
-Charlie's niece teaches you how to track satellites from your backyard. Software-defined radios, SatNOGS, circular polarization, GPS signal tracking, and DIY antenna setups.
-
-### Q3 - Campaign 4: Electronic Warfare
-
-Military counter-communications operations. SATCOM denial, redundant hardware management, multi-antenna coordination, X-band.
-
-### Q4 - Campaign 5: Signal Hunter
-
-Someone is jamming allied satellites. Find them using geolocation and advanced RF techniques.
+Campaigns 1 and 2 are complete. Campaigns 3 to 6 are alpha versions. There are also sandboxes without objectives. The
+[docs site](https://docs.signalrange.space) has the current list with a guide for each mission, and
+[CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 
 ## Equipment Simulated
 
@@ -55,7 +42,7 @@ Someone is jamming allied satellites. Find them using geolocation and advanced R
 
 ### Prerequisites
 
-- **Node.js** 24.x (see `.nvmrc`; [Volta](https://volta.sh) picks it up automatically)
+- **Node.js** 24.x (see `.nvmrc`)
 - **pnpm** 10.x — `corepack enable` or `npm install -g pnpm@10`
 
 ### Quick Start
@@ -91,6 +78,18 @@ pnpm run dev
 > library. SignalRange uses its RF environment contracts, imported as `@klgs/rf-environment`.
 
 The app will be available at `http://localhost:3000` (or the port shown in terminal).
+
+### Test Setup
+
+```bash
+git submodule update --init lib/rftk lib/klgs   # libraries the unit tests import
+pnpm exec playwright install chromium           # the browser build that belongs to the installed Playwright version
+npm ci --prefix src/private/app                 # only with access to src/private
+pnpm run preflight                              # names what is missing, before a suite fails for it
+```
+
+Run the Playwright line again after each Playwright update: a browser of another build does not start. Without the
+packages of `src/private/app`, `pnpm test` skips the tests that need them and says so.
 
 ### Environment Variables
 
@@ -128,6 +127,9 @@ Assets are downloaded to `public/assets/campaigns/` and `public/assets/character
 | `pnpm run preview` | Preview production build with Wrangler |
 | `pnpm run r2:pull` | Download campaign assets from R2 |
 | `pnpm test` | Run the Vitest suite |
+| `pnpm run preflight` | Check that this checkout can run the tests |
+| `pnpm run test:e2e` | Run the browser tests |
+| `pnpm run smoke <address>` | Short check of a deployed site, read only |
 | `pnpm run typecheck` | Type-check with tsgo (TypeScript 7 native) |
 | `pnpm run typecheck:tsc` | Same check on stock tsc, as a fallback |
 | `pnpm run lint` | Lint and format-check with Biome |

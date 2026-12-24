@@ -1,8 +1,17 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 const PRIVATE_STUB_ID = '\0private-stub';
+
+// The private app has packages of its own. Without them the tests that need them cannot load, so they are left out.
+const PRIVATE_APP = path.resolve(__dirname, 'src/private/app');
+const privateTests = fs.existsSync(path.join(PRIVATE_APP, 'test')) && !fs.existsSync(path.join(PRIVATE_APP, 'node_modules/ts-morph')) ? fs.readdirSync(path.join(PRIVATE_APP, 'test')) : [];
+const skippedPrivateTests = privateTests.filter((file) => file.endsWith('.test.ts') && fs.readFileSync(path.join(PRIVATE_APP, 'test', file), 'utf8').includes('authoring/server/scenario-source'));
+if (skippedPrivateTests.length) {
+  console.warn(`SKIPPED: ${skippedPrivateTests.length} test files of src/private/app, because its packages are not installed. Run "npm ci" in src/private/app.`);
+}
 
 export default defineConfig({
   plugins: [
@@ -41,7 +50,7 @@ export default defineConfig({
     // External plugin tests belong to their own repos; `pnpm run plugin -- test <name>`
     // runs them through vitest.external.config.mts.
     // .claude/worktrees holds agent worktrees (full repo copies); never collect their tests.
-    exclude: ['node_modules/', 'dist/', 'src/engine/', 'lib/', 'e2e/', 'src/plugins-external/**', '**/.claude/**', 'supabase/**'],
+    exclude: ['node_modules/', 'dist/', 'src/engine/', 'lib/', 'e2e/', 'src/plugins-external/**', '**/.claude/**', 'supabase/**', ...skippedPrivateTests.map((file) => `src/private/app/test/${file}`)],
     coverage: {
       provider: 'v8',
       reportsDirectory: 'coverage',

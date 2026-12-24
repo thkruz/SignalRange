@@ -11,6 +11,7 @@ import {
   type Texture,
   Vector2,
   Vector3,
+  Vector4,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { type LookUniforms, lookGlsl, lookUniforms } from './bounce-light';
@@ -73,6 +74,16 @@ const SURFACES: Readonly<Record<string, Surface>> = {
   FabricNavy: ['#26324a', 0, 0.92, 'cast', 0.6, 2.4],
   FabricRust: ['#a04e2a', 0, 0.92, 'cast', 0.6, 2.4],
   FabricOlive: ['#59603f', 0, 0.92, 'cast', 0.6, 2.4],
+  // Clothes on the hook rail of Galway and the boots under it
+  CoatYellow: ['#d29a12', 0, 0.44],
+  CoatNavy: ['#232c40', 0, 0.9],
+  CoatWax: ['#4d4a2f', 0, 0.62],
+  CoatCord: ['#4a3423', 0, 0.94],
+  CoatTape: ['#17181b', 0, 0.85],
+  CoatZip: ['#a08a5c', 1, 0.38],
+  BootGreen: ['#2c4a2b', 0, 0.42],
+  BootBlack: ['#16181b', 0, 0.46],
+  BootSole: ['#141414', 0, 0.8],
   Ceramic: ['#e6e0d2', 0, 0.22, 'plastic', 0.1, 1],
   Paper: ['#eeece4', 0, 0.85],
 };
@@ -166,7 +177,7 @@ const wearOf = ({ name, metalness, userData }: MeshStandardMaterial, isWorn: boo
   if (!isWorn) return new Vector3(0, name === 'Print' ? 0 : 0.35, 0);
   const isPaint = userData.surface === 'powder' || userData.surface === 'cast';
 
-  return new Vector3(/^(?:Fabric|Felt)/u.test(name) ? 0 : isPaint ? 1 : metalness > 0.5 ? 0.6 : 0.35, 1, 0);
+  return new Vector3(/^(?:Fabric|Felt|Coat|Boot)/u.test(name) ? 0 : isPaint ? 1 : metalness > 0.5 ? 0.6 : 0.35, 1, 0);
 };
 
 /**
@@ -213,6 +224,128 @@ const CALM = /* glsl */ `
   material.roughness = min(sqrt(sqrt(square * square + spread)), 1.);
 }`;
 
+/**
+ * A light picture knows nothing of joints and folds. The room's light comes more from some sides than from others, so what
+ * leans toward it gets more and what leans away less: the light on the bumpy surface against that on a flat one.
+ * Shadows of the lamps are left out, as the light picture has them.
+ */
+const RELIEF_LIGHT = /* glsl */ `
+float reliefLight(vec3 flatNormal, vec3 bumpNormal, vec3 seen) {
+  vec3 a = transformNormalByInverseViewMatrix(flatNormal, viewMatrix), b = transformNormalByInverseViewMatrix(bumpNormal, viewMatrix), at = bouncePlace(vPlace + a * .22);
+  const vec3 gray = vec3(.2126, .7152, .0722);
+  vec4 s0 = bounceTexel(at, 0.), s1 = bounceTexel(at, 1.), s2 = bounceTexel(at, 2.);
+  float mean = .886227 * dot(s0.xyz, gray);
+  vec3 way = 1.023328 * vec3(dot(s2.yzw, gray), dot(vec3(s0.w, s1.xy), gray), dot(vec3(s1.zw, s2.x), gray));
+  vec2 sum = max(vec2(mean + dot(way, a), mean + dot(way, b)), .1 * mean);
+#if NUM_SPOT_LIGHTS > 0
+  IncidentLight lamp;
+#pragma unroll_loop_start
+  for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+    getSpotLightInfo(spotLights[i], seen, lamp);
+    sum += dot(lamp.color, gray) * max(vec2(dot(flatNormal, lamp.direction), dot(bumpNormal, lamp.direction)), 0.);
+  }
+#pragma unroll_loop_end
+#endif
+  sum += dot(daylight, gray) * PI * vec2(windowShare(vPlace, a), windowShare(vPlace, b));
+  return clamp(sum.y / max(sum.x, 1e-4), .35, 1.9);
+}`;
+
+/** What is too fine for a picture with 2 mm pixels: the stipple of the paint roller, the pits of fired clay. Only near by. */
+const GRAIN = /* glsl */ `
+{
+  float near = smoothstep(.0028, .0009, length(dFdx(vPlace)) + length(dFdy(vPlace)));
+  if (near > 0.) {
+    vec3 p = vPlace * ${num(1000 / 3.2)};
+    float h = wearNoise(p) + .5 * wearNoise(p * 2.3);
+    vec3 way = vec3(wearNoise(p + vec3(.35, 0., 0.)) + .5 * wearNoise((p + vec3(.35, 0., 0.)) * 2.3), wearNoise(p + vec3(0., .35, 0.)) + .5 * wearNoise((p + vec3(0., .35, 0.)) * 2.3),
+      wearNoise(p + vec3(0., 0., .35)) + .5 * wearNoise((p + vec3(0., 0., .35)) * 2.3)) - h;
+    normal = normalize(normal - (viewMatrix * vec4(way, 0.)).xyz * near * .16);
+  }
+}`;
+
+/** Clothes: size of a thread or rib in mm, its depth, depth of the creases, dried mud. They have no pictures. */
+const CLOTH: Record<string, readonly [number, number, number, number]> = {
+  CoatYellow: [0, 0, 0.3, 0],
+  CoatNavy: [1.3, 0.5, 0.3, 0],
+  CoatWax: [0.9, 0.22, 0.75, 0],
+  CoatCord: [3.2, 0.9, 0.1, 0],
+  CoatTape: [1.1, 0.5, 0, 0],
+  BootGreen: [0, 0, 0, 1],
+  BootBlack: [0, 0, 0, 1],
+  BootSole: [0, 0, 0, 0.7],
+};
+const CLOTH_LOOK = /* glsl */ `
+#include <normal_fragment_maps>
+{
+  vec2 ux = dFdx(vCloth), uy = dFdy(vCloth);
+  float pixel = length(ux) + length(uy);
+  vec2 slope = vec2(0.);
+  if (cloth.x > 0.) {
+    vec2 t = vCloth * 6283.2 / cloth.x;
+    bool isCord = cloth.x > 2.;
+    slope = (isCord ? vec2(cos(t.x), 0.) : vec2(cos(t.x + t.y * .5) * .8, cos(t.y - t.x * .5) * .6)) * cloth.y * smoothstep(cloth.x * .0006, cloth.x * .00025, pixel);
+    float slub = wearNoise(vec3(vCloth * vec2(900., 130.), 2.)) + wearNoise(vec3(vCloth * vec2(130., 900.), 8.)) - 1.;
+    diffuseColor.rgb *= 1. + slub * .16 * smoothstep(.004, .001, pixel);
+    if (isCord) diffuseColor.rgb *= 1. - .3 * (.5 + .5 * sin(t.x)) * smoothstep(.0024, .0009, pixel);
+  }
+  // Small creases that the shape does not have: where cloth was folded, a waxed or rubber coat keeps a pale line
+  float line = 0.;
+  if (cloth.z > 0.) {
+    vec2 bend = vec2(wearNoise(vec3(vCloth * 9., 1.)), wearNoise(vec3(vCloth * 9., 5.))) * .05;
+    for (int i = 0; i < 2; i++) {
+      // Two sets of long lines that cross, not one noise: that would draw rings
+      vec2 q = vCloth + bend;
+      vec3 p = vec3(i == 0 ? vec2(q.x * .8 + q.y * .6, q.y * .8 - q.x * .6) * vec2(6., 34.) : vec2(q.x * .7 - q.y * .71, q.y * .7 + q.x * .71) * vec2(9., 42.), float(i) * 7. + 3.);
+      const float e = .06;
+      vec3 n = abs(vec3(wearNoise(p), wearNoise(p + vec3(e, 0., 0.)), wearNoise(p + vec3(0., e, 0.))) - .5) * 2.;
+      n = 1. - smoothstep(0., .34, n);
+      slope += (n.yz - n.x) / e * cloth.z * (i == 0 ? .055 : .045);
+      line += n.x * n.x * .5;
+    }
+    float patchy = wearNoise(vec3(vCloth * 7., 21.)) - .5;
+    diffuseColor.rgb *= 1. + patchy * .3 * cloth.z;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + .012, line * cloth.z * .55);
+    roughnessFactor = clamp(roughnessFactor + patchy * .22 * cloth.z + line * .1, .2, 1.);
+  }
+  if (cloth.w > 0.) {
+    // Rubber: dull where it is handled, and mud that dried on it, most near the sole
+    float up = vPlace.y - .022, blot = wearNoise(vPlace * 31.) * .5 + wearNoise(vPlace * 83.) * .3 + wearNoise(vPlace * 240.) * .2;
+    float mud = smoothstep(.54, .7, blot + .26 * smoothstep(.06, .0, up) - .2 * smoothstep(.03, .14, up)) * smoothstep(.3, .1, up);
+    float film = smoothstep(.16, .0, up) * (.35 + .5 * blot);
+    float bloom = wearNoise(vPlace * 14.) * .6 + wearNoise(vPlace * 47.) * .4;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .30, .27), .10 * bloom * cloth.w);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.125, .095, .062) * (.7 + .6 * blot), clamp(max(film * .5, mud * .8) * cloth.w, 0., 1.));
+    roughnessFactor = mix(roughnessFactor + bloom * .16, .95, clamp(max(film, mud), 0., 1.));
+  }
+  if (dot(slope, slope) > 0.) {
+    vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), a = cross(py, normal), b = cross(normal, px), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y;
+    normal = normalize(normal - (T * slope.x + B * slope.y) * inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)) * faceDirection);
+  }
+}`;
+
+/** Paint put on with a brush, and wood: 1 for strokes that run upright, their depth, how much the color changes along them. 1 UV is 100 mm. */
+const STROKES: Record<string, readonly [number, number, number]> = {
+  KeyRed: [1, 1, 0.1],
+  FabricOlive: [0, 1, 0.14],
+  WoodEdge: [0, 0.5, 0.5],
+};
+const STROKES_LOOK = /* glsl */ `
+#include <normal_fragment_maps>
+{
+  vec2 across = (strokes.x > .5 ? vCloth.yx : vCloth) * .1, ux = dFdx(vCloth), uy = dFdy(vCloth);
+  float pixel = (length(ux) + length(uy)) * .1;
+  vec3 p = vec3(across.x * 5. + wearNoise(vec3(across * 9., 3.)), across.y * 330., 1.);
+  const float e = .15;
+  float h = wearNoise(p) - .5, coarse = wearNoise(vec3(p.x * .7, across.y * 90., 9.)) - .5, near = smoothstep(.004, .0012, pixel);
+  float slope = (wearNoise(p + vec3(0., e, 0.)) - .5 - h) / e * .14 * strokes.y * near;
+  float tone = (h * near + coarse) * strokes.z;
+  diffuseColor.rgb *= 1. + tone;
+  roughnessFactor = clamp(roughnessFactor - tone * .3, .1, 1.);
+  vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), a = cross(py, normal), b = cross(normal, px);
+  vec3 T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y;
+  normal = normalize(normal - (strokes.x > .5 ? T : B) * slope * inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)) * faceDirection);
+}`;
+
 type Patch = (shader: WebGLProgramParametersWithUniforms) => void;
 
 /** Adds the light from the window, and wear, to a material. Objects in the rooms are drawn where they stand in the world. */
@@ -243,9 +376,25 @@ roughnessFactor = clamp(roughnessFactor * (1. + wearBig * .5) + wearDust, .04, 1
 diffuseColor.rgb = mix(diffuseColor.rgb * (1. + wearBig * .09), vec3(.42, .4, .37), wearDust);`
       );
     }
+    if (isMeasured && material.userData.isRelief) {
+      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${GRAIN}`).replace('float scuff = ', 'float scuff = 0. * '); // the picture has its own scuffs, where people walk
+    }
+    const cloth = CLOTH[material.name];
+    if (cloth && isMeasured) {
+      s.uniforms.cloth = { value: new Vector4(...cloth) };
+      s.vertexShader = `varying vec2 vCloth;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = uv;');
+      s.fragmentShader = `varying vec2 vCloth; uniform vec4 cloth;\n${s.fragmentShader}`.replace('#include <normal_fragment_maps>', CLOTH_LOOK);
+    }
+    const strokes = STROKES[material.name];
+    if (strokes && isMeasured) {
+      s.uniforms.strokes = { value: new Vector3(...strokes) };
+      s.vertexShader = `varying vec2 vCloth;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = uv;');
+      s.fragmentShader = `varying vec2 vCloth; uniform vec3 strokes;\n${s.fragmentShader}`.replace('#include <normal_fragment_maps>', STROKES_LOOK);
+    }
     extra(s);
   };
-  material.customProgramCacheKey = () => `room ${key} ${isWorn} ${hasBounce(uniforms)}`;
+  material.customProgramCacheKey = () =>
+    `room ${key} ${isWorn} ${hasBounce(uniforms)}${material.userData.isRelief ? ' relief' : ''}${CLOTH[material.name] ? ' cloth' : ''}${STROKES[material.name] ? ' strokes' : ''}`;
 }
 
 /** For things lit by lamps in the scene */
@@ -281,6 +430,8 @@ ${contact('1.')}`
  * summer's day together. The day's share is known from the window, so it is taken out and today's put in.
  */
 export function bakedMaterial(material: MeshStandardMaterial, uniforms: BakedUniforms, { day, white, night, hasSunPatch }: BakedLight, isWorn: boolean): MeshStandardMaterial {
+  // Clothes hang where the picture of the light has none of them: the lamps and the measured light do
+  if (/^(?:Coat|Boot)/u.test(material.name)) return material;
   const m = material.clone();
   m.lightMap = day;
   // A property of the material, so that it is thrown away with the others
@@ -319,8 +470,12 @@ reflectedLight.indirectDiffuse = baked * material.diffuseContribution;
 #ifndef ROOM_BOUNCE
 reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));
 #endif
-${contact('.5')}`
+${contact('.5')}
+#ifdef ROOM_BOUNCE
+if (bounce > 0.) reflectedLight.indirectDiffuse *= reliefLight(nonPerturbedNormal, normal, -vViewPosition);
+#endif`
       );
+      if (hasBounce(uniforms)) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${RELIEF_LIGHT}`);
     },
     `baked ${isWorn} ${!!night} ${hasSunPatch}`
   );
@@ -353,6 +508,7 @@ export async function createMaterials(
   for (const [name, [color, metalness, roughness, surface, strength = 1, tiles = 1]] of Object.entries(SURFACES)) {
     const m = new MeshStandardMaterial({ name, color, metalness, roughness });
     m.userData.surface = surface;
+    if (name in CLOTH) m.side = DoubleSide;
     if (surface) {
       const tiled = (t: Texture): Texture => {
         const c = t.clone();
@@ -369,19 +525,22 @@ export async function createMaterials(
   }
   await Promise.all(
     painted
-      .filter((n) => !/-(?:rough|light|light-night)$/u.test(n))
+      .filter((n) => !/-(?:rough|relief|light|light-night)$/u.test(n))
       .map(async (n) => {
-        const [map, roughnessMap] = await Promise.all([n, `${n}-rough`].map(async (f) => (painted.includes(f) ? picture(url(`surfaces/${f}.webp`), anisotropy) : null)));
+        const [map, roughnessMap, relief] = await Promise.all(
+          [n, `${n}-rough`, `${n}-relief`].map(async (f) => (painted.includes(f) ? picture(url(`surfaces/${f}.webp`), anisotropy) : null))
+        );
         if (!map) return;
         map.colorSpace = SRGBColorSpace;
         const name = n.replace(/(?:^|-)(\w)/gu, (_, c: string) => c.toUpperCase()); // room-floor -> RoomFloor
-        const normalMap = maps[n.includes('floor') ? 'plastic_normal' : 'powder_normal'].clone();
+        const normalMap = relief ?? maps[n.includes('floor') ? 'plastic_normal' : 'powder_normal'].clone();
         const { width, height } = map.image as ImageBitmap;
-        normalMap.repeat.set((width * 2) / 100, (height * 2) / 100); // the pictures have 2 mm pixels
-        library[name] = roomMaterial(
-          new MeshStandardMaterial({ name, map, roughnessMap, roughness: roughnessMap ? 1 : 0.7, normalMap, normalScale: new Vector2(0.3, 0.3) }),
-          uniforms
-        );
+        if (!relief) normalMap.repeat.set((width * 2) / 100, (height * 2) / 100); // the pictures have 2 mm pixels
+        // Floors are shiny and nearly flat: their pictures are five times too steep, or the steps between two colors would show
+        const steep = !relief ? 0.3 : n.includes('floor') ? 0.2 : 1;
+        const m = new MeshStandardMaterial({ name, map, roughnessMap, roughness: roughnessMap ? 1 : 0.7, normalMap, normalScale: new Vector2(steep, steep) });
+        m.userData.isRelief = !!relief;
+        library[name] = roomMaterial(m, uniforms);
       })
   );
   const glowing = (name: string, color: string, emissive: string, emissiveIntensity: number): void => {

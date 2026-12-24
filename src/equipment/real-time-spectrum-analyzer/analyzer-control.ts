@@ -92,9 +92,15 @@ export class AnalyzerControl extends BaseElement {
     this.specA = options.spectrumAnalyzer;
     this.dom_ = options.element;
 
-    this.minorAdjKnob = ContinuousRotaryKnob.create(`analyzer-control-selector-knob-${this.specA.state.uuid}`, 0, 10, this.handleMinorTickChange.bind(this), 'Minor Tick');
+    this.minorAdjKnob = ContinuousRotaryKnob.create(`analyzer-control-selector-knob-${this.specA.state.uuid}`, 0, 10, this.handleMinorTickChange.bind(this), 'Minor Tick', {
+      label: 'Minor Tick',
+      valueText: () => this.knobReadout_,
+    });
 
-    this.majorAdjKnob = ContinuousRotaryKnob.create(`analyzer-control-selector-knob-${this.specA.state.uuid}-major`, 0, 10, this.handleMajorTickChange.bind(this), 'Major Tick');
+    this.majorAdjKnob = ContinuousRotaryKnob.create(`analyzer-control-selector-knob-${this.specA.state.uuid}-major`, 0, 10, this.handleMajorTickChange.bind(this), 'Major Tick', {
+      label: 'Major Tick',
+      valueText: () => this.knobReadout_,
+    });
   }
 
   init_(parentId: string, type: 'add' | 'replace' = 'replace'): void {
@@ -104,6 +110,11 @@ export class AnalyzerControl extends BaseElement {
 
   private handleMinorTickChange(value: number): void {
     this.controlSelection?.onMinorTickChange(-value / 10); // Normalize to 0-1 and reverse direction
+  }
+
+  /** The setting that both knobs change now, and its value */
+  private get knobReadout_(): string {
+    return this.controlSelection?.knobReadout || 'No setting selected';
   }
 
   private handleMajorTickChange(value: number): void {

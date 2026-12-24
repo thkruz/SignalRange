@@ -43,8 +43,6 @@ import type { Degrees } from 'ootk';
 import { expectWithinAbs, referenceCase } from './reference-helpers';
 
 // These tests run the real simulation and can pass the 5 s default on a busy machine.
-vi.setConfig({ testTimeout: 30_000 });
-
 const WGS84_A_KM = 6378.137;
 
 describe('GEO look angles from a slot (spherical geometry, Pratt & Bostian ch. 2)', () => {

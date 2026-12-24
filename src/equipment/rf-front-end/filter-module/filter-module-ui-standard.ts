@@ -32,7 +32,8 @@ export class IfFilterBankModuleUIStandard extends IfFilterBankModuleCore {
         this.handleBandwidthChange(value);
         this.syncDomWithState_();
       },
-      config.label
+      config.label,
+      { label: 'IF filter bandwidth' }
     );
 
     // Store components
@@ -189,14 +190,8 @@ export class IfFilterBankModuleUIStandard extends IfFilterBankModuleCore {
 
     const config = this.getFilterConfig();
 
-    const knobLabelElement = qs('.knob-value', this.bandwidthKnob_.dom);
-    // Update knob label
-    if (knobLabelElement) {
-      knobLabelElement.textContent = config.label;
-    }
-
-    // Update bandwidth knob value override
     this.bandwidthKnob_.valueOverride = config.label;
+    this.bandwidthKnob_.updateDisplay();
 
     // TODO: We should be using a domCache instead of querying each time
 

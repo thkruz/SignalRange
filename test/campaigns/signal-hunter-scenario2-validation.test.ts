@@ -120,5 +120,5 @@ describe('signal-hunter scenario 2: accuracy targets are achievable', () => {
 
     expectReachable(scenario, uplink, captures, (s) => s.errorKm < fix);
     expectReachable(scenario, uplink, stretchCount, (s) => s.errorKm < stretchFix, { minPassRate: 0.8 });
-  }, 30_000);
+  });
 });

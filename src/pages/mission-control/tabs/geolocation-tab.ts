@@ -72,7 +72,7 @@ export class GeolocationTab extends BaseElement {
               <div class="card-header"><h3 class="card-title">Correlator</h3></div>
               <div class="card-body">
                 <div class="mb-3">
-                  <label class="form-label geo-label">ADJACENT SATELLITE</label>
+                  <label class="form-label geo-label" for="geo-adjacent-select">ADJACENT SATELLITE</label>
                   <select id="geo-adjacent-select" class="form-select">${adjacentOptions}</select>
                   <div class="text-muted small mt-1">
                     Primary (victim): <span id="geo-primary-name" class="font-monospace"></span>

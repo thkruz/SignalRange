@@ -46,7 +46,7 @@ describe('the dev server save of a layout', () => {
     expect(readFileSync(join(folder, 'vt-01.json'), 'utf8')).toContain('"Changed"');
     expect(await send('vt-01', JSON.stringify(JSON.parse(text)))).toBe(200);
     expect(readFileSync(join(folder, 'vt-01.json'), 'utf8')).toBe(text);
-  }, 30_000);
+  });
 
   it('refuses everything else', async () => {
     expect(await send('vt-01', '{"version":1}')).toBe(422);
@@ -91,5 +91,5 @@ describe('the dev server save of a layout', () => {
     rmSync(join(folder, 'vt-01.json.tmp'), { recursive: true, force: true });
     expect(await send('vt-01', JSON.stringify(moved))).toBe(200);
     expect(readFileSync(join(folder, 'vt-01.json'), 'utf8')).toContain('"Changed"');
-  }, 30_000);
+  });
 });

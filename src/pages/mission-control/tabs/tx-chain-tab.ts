@@ -74,7 +74,7 @@ export class TxChainTab extends BaseElement {
                     <button id="buc-lo-dec-fine" class="btn-equip" title="-10 MHz">-10</button>
                   </div>
                   <div class="equip-adjust-display">
-                    <input type="number" id="buc-lo-frequency" class="equip-adjust-input"
+                    <input type="number" id="buc-lo-frequency" aria-label="BUC LO frequency in MHz" class="equip-adjust-input"
                            min="6000" max="7500" step="1" value="6425" />
                   </div>
                   <div class="equip-adjust-buttons equip-adjust-increase">
@@ -94,7 +94,7 @@ export class TxChainTab extends BaseElement {
                     <button id="buc-gain-dec-fine" class="btn-equip" title="-0.5 dB">-.5</button>
                   </div>
                   <div class="equip-adjust-display">
-                    <input type="number" id="buc-gain" class="equip-adjust-input"
+                    <input type="number" id="buc-gain" aria-label="BUC gain in dB" class="equip-adjust-input"
                            min="0" max="70" step="0.5" value="58" />
                   </div>
                   <div class="equip-adjust-buttons equip-adjust-increase">
@@ -391,7 +391,7 @@ export class TxChainTab extends BaseElement {
                     <div class="card-body">
                       <!-- Antenna selector -->
                       <div class="mb-2">
-                        <label class="form-label small">Antenna</label>
+                        <label class="form-label small" for="tx-antenna-select">Antenna</label>
                         <select id="tx-antenna-select" class="form-select form-select-sm">
                           ${this.generateAntennaOptions_()}
                         </select>
@@ -399,28 +399,28 @@ export class TxChainTab extends BaseElement {
 
                       <!-- Frequency input -->
                       <div class="mb-2">
-                        <label class="form-label small">Frequency (MHz)</label>
+                        <label class="form-label small" for="tx-frequency-input">Frequency (MHz)</label>
                         <input id="tx-frequency-input" type="number" class="form-control form-control-sm" step="0.1" />
                         <small class="text-muted">Current: <span id="tx-frequency-current">--</span></small>
                       </div>
 
                       <!-- Bandwidth input -->
                       <div class="mb-2">
-                        <label class="form-label small">Bandwidth (MHz)</label>
+                        <label class="form-label small" for="tx-bandwidth-input">Bandwidth (MHz)</label>
                         <input id="tx-bandwidth-input" type="number" class="form-control form-control-sm" step="0.1" />
                         <small class="text-muted">Current: <span id="tx-bandwidth-current">--</span></small>
                       </div>
 
                       <!-- Power input -->
                       <div class="mb-2">
-                        <label class="form-label small">Power (dBm)</label>
+                        <label class="form-label small" for="tx-power-input">Power (dBm)</label>
                         <input id="tx-power-input" type="number" class="form-control form-control-sm" step="0.5" />
                         <small class="text-muted">Current: <span id="tx-power-current">--</span></small>
                       </div>
 
                       <!-- Modulation selector -->
                       <div class="mb-2">
-                        <label class="form-label small">Modulation</label>
+                        <label class="form-label small" for="tx-modulation-select">Modulation</label>
                         <select id="tx-modulation-select" class="form-select form-select-sm">
                           <option value="BPSK">BPSK</option>
                           <option value="QPSK">QPSK</option>
@@ -432,7 +432,7 @@ export class TxChainTab extends BaseElement {
 
                       <!-- FEC selector -->
                       <div class="mb-2">
-                        <label class="form-label small">FEC</label>
+                        <label class="form-label small" for="tx-fec-select">FEC</label>
                         <select id="tx-fec-select" class="form-select form-select-sm">
                           <option value="1/2">1/2</option>
                           <option value="2/3">2/3</option>

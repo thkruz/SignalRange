@@ -165,6 +165,10 @@ export class ACTraceBtn extends BaseControlButton {
     this.playSound();
   }
 
+  override get knobReadout(): string {
+    return this.subMenuSelected === 'traceselect' ? `Trace ${this.analyzerControl.specA.state.selectedTrace}` : '';
+  }
+
   onMajorTickChange(value: number): void {
     if (this.subMenuSelected !== 'traceselect') {
       return;
@@ -184,7 +188,10 @@ export class ACTraceBtn extends BaseControlButton {
   }
 
   private adjustTraceSelection(delta: number): void {
-    const newTrace = this.analyzerControl.specA.state.selectedTrace + delta;
+    // A fine step of the knob is a part of a trace
+    const traces = Math.round(delta);
+    if (traces === 0) return;
+    const newTrace = this.analyzerControl.specA.state.selectedTrace + traces;
 
     // Validate trace is in range 1-3
     if (newTrace < 1 || newTrace > 3) {

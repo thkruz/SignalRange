@@ -8,7 +8,7 @@ import '../helpers/all-campaigns';
 import { signalHunterScenario3Data } from '@app/campaigns/signal-hunter/scenario3';
 import { SCENARIOS } from '@app/scenario-manager';
 import { greatCircleKm } from '@app/services/geolocation-service';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   eventOf,
   expectInsideAreaOfInterest,
@@ -20,8 +20,6 @@ import {
 } from './signal-hunter-validation-helpers';
 
 // These tests run the real simulation and can pass the 5 s default on a busy machine.
-vi.setConfig({ testTimeout: 30_000 });
-
 const scenario = signalHunterScenario3Data;
 const first = eventOf(scenario, 'clayton-a');
 const second = eventOf(scenario, 'clayton-b');
@@ -102,5 +100,5 @@ describe('signal-hunter scenario 3: both fixes are achievable', () => {
 
     expectReachable(scenario, first, objectiveOf(scenario, 'capture-carrier-a').conditions[0].params!.minCount!, (s) => s.errorKm < firstFix);
     expectReachable(scenario, second, objectiveOf(scenario, 'capture-carrier-b').conditions[0].params!.minCount!, (s) => s.errorKm < secondFix);
-  }, 30_000);
+  });
 });

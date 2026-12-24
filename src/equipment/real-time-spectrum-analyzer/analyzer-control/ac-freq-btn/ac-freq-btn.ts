@@ -2,6 +2,7 @@ import { AnalyzerControl } from '@app/equipment/real-time-spectrum-analyzer/anal
 import { BaseControlButton } from '@app/equipment/real-time-spectrum-analyzer/analyzer-control/base-control-button';
 import { Logger } from '@app/logging/logger';
 import { Hertz } from '@app/types';
+import { formatFrequencyMHz } from '@app/utils/format-number';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
 import './ac-freq-btn.css';
 
@@ -107,6 +108,17 @@ export class ACFreqBtn extends BaseControlButton {
     newVal = Math.round(newVal);
 
     this.adjustValueInHz(newVal as Hertz);
+  }
+
+  override get knobReadout(): string {
+    const { centerFrequency, span } = this.analyzerControl.specA.state;
+    const [name, hz] = {
+      center: ['Center frequency', centerFrequency],
+      start: ['Start frequency', centerFrequency - span / 2],
+      stop: ['Stop frequency', centerFrequency + span / 2],
+    }[this.subMenuSelected] as [string, number];
+
+    return `${name} ${formatFrequencyMHz(hz)} MHz`;
   }
 
   onMajorTickChange(value: number): void {

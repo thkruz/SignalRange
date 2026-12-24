@@ -258,5 +258,5 @@ describe('discrete components of the classical station (tell 5)', () => {
     const pilotMusic = music.level(18_700, 19_400) - 0.5 * (music.level(14_000, 16_500) + music.level(21_500, 24_000));
     // The gap is 13 dB down, not silent, so the pilot no longer stands out of it (it did when the gap was silent); in music it is no line
     expect(pilotMusic).toBeLessThan(12);
-  }, 30_000);
+  });
 });

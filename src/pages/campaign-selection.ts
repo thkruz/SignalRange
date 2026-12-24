@@ -162,7 +162,7 @@ export class CampaignSelectionPage extends MenuPage {
       <div class="selection-art campaign-image"><img style="object-position: ${selectionArtworkPosition(campaign.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + campaign.imageUrl)}" alt="${selectionText(campaign.title)}" data-fallback-src="/images/placeholder.png" />
         <span class="selection-art-caption">${selectionText(campaign.campaignType)}</span>
       </div>
-      <div class="selection-briefing">
+      <div class="selection-briefing" tabindex="0" role="region" aria-label="Campaign details">
         <div class="selection-detail-label">Campaign overview</div>
         <h2 class="campaign-title" id="campaign-detail-title">${selectionText(campaign.title)}</h2>
         <div class="campaign-subtitle">${selectionText(campaign.subtitle)}</div>

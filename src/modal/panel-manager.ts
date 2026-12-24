@@ -52,7 +52,7 @@ export class PanelManager {
           </button>
         </div>
         <div class="hm-panel-body">
-          ${isUrl ? `<iframe src="${htmlContent}" style="width:100%;height:100%;border:none;"></iframe>` : htmlContent}
+          ${isUrl ? `<iframe src="${htmlContent}" title="${title}" style="width:100%;height:100%;border:none;"></iframe>` : htmlContent}
         </div>
       </div>
     `;
@@ -83,7 +83,7 @@ export class PanelManager {
     }
 
     const isUrl = /^https?:\/\//.test(htmlContent);
-    body.innerHTML = isUrl ? `<iframe src="${htmlContent}" style="width:100%;height:100%;border:none;"></iframe>` : htmlContent;
+    body.innerHTML = isUrl ? `<iframe src="${htmlContent}" title="Document" style="width:100%;height:100%;border:none;"></iframe>` : htmlContent;
   }
 
   hide(): void {

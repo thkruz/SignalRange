@@ -28,6 +28,12 @@ export class ACMkrBtn extends BaseControlButton {
     this.playSound();
   }
 
+  override get knobReadout(): string {
+    const { isMarkerOn, topMarkers, markerIndex } = this.analyzerControl.specA.state;
+
+    return isMarkerOn && topMarkers.length > 0 ? `Marker ${markerIndex + 1} of ${topMarkers.length}` : '';
+  }
+
   onMajorTickChange(value: number): void {
     // Positive value means increment marker index, negative means decrement
     this.changeMarkerIndex(value < 0 ? 1 : -1);

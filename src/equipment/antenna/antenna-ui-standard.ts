@@ -66,9 +66,26 @@ export class AntennaUIStandard extends AntennaCore {
     const tempId = `antenna-temp`;
     this.autoTrackSwitch_ = ToggleSwitch.create(`${tempId}-auto-track`, tempState.isAutoTrackSwitchUp, false);
     this.powerSwitch_ = PowerSwitch.create(`${tempId}-power-switch`, tempState.isPowered, true, true);
-    this.polarizationKnob_ = RotaryKnob.create(`${tempId}-skew-knob`, tempState.polarization, -90, 90, 1, (value) => this.handlePolarizationChange(value));
-    this.azKnob_ = RotaryKnob.create(`${tempId}-az-knob`, this.state.targetAzimuth, ...azControlRangeDeg(this.config), 0.1, (value) => this.handleAzimuthChange(value));
-    this.elKnob_ = RotaryKnob.create(`${tempId}-el-knob`, this.state.targetElevation, ...elControlRangeDeg(this.config), 0.1, (value) => this.handleElevationChange(value));
+    this.polarizationKnob_ = RotaryKnob.create(`${tempId}-skew-knob`, tempState.polarization, -90, 90, 1, (value) => this.handlePolarizationChange(value), undefined, {
+      label: 'Antenna polarization skew',
+      unit: 'degrees',
+    });
+    this.azKnob_ = RotaryKnob.create(`${tempId}-az-knob`, this.state.targetAzimuth, ...azControlRangeDeg(this.config), 0.1, (value) => this.handleAzimuthChange(value), undefined, {
+      label: 'Antenna azimuth command',
+      unit: 'degrees',
+    });
+    this.elKnob_ = RotaryKnob.create(
+      `${tempId}-el-knob`,
+      this.state.targetElevation,
+      ...elControlRangeDeg(this.config),
+      0.1,
+      (value) => this.handleElevationChange(value),
+      undefined,
+      {
+        label: 'Antenna elevation command',
+        unit: 'degrees',
+      }
+    );
     this.loopbackSwitch_ = ToggleSwitch.create(`${tempId}-loopback`, tempState.isLoopback, false);
     this.helpBtn_ = HelpButton.create(
       `${tempId}-help-btn`,

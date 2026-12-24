@@ -483,7 +483,7 @@ export class ScenarioSelectionPage extends MenuPage {
           <img style="object-position: ${selectionArtworkPosition(scenario.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + scenario.imageUrl)}" alt="${selectionText(scenario.title)}" data-fallback-src="/images/placeholder.png" />
           <span class="selection-art-caption">${scenario.number === 0 ? 'Free play' : `Mission ${String(scenario.number).padStart(2, '0')}`}</span>
         </div>
-        <div class="selection-briefing">
+        <div class="selection-briefing" tabindex="0" role="region" aria-label="Mission details">
           <div class="selection-detail-label scenario-number">${scenario.number === 0 ? 'Sandbox' : `Scenario ${scenario.number}`}</div>
           <h2 id="scenario-detail-title" class="scenario-title">${selectionText(scenario.title)}</h2>
           <div class="scenario-subtitle">${selectionText(scenario.subtitle)}</div>

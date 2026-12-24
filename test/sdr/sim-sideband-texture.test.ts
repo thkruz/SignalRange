@@ -11,7 +11,7 @@ beforeAll(() => {
     samples[i] = 0.5 * Math.sin((2 * Math.PI * 440 * i) / rate);
   }
   tracks = buildProgrammeTracks({ samples, audioRateHz: rate }, BULLETIN_PERIOD_S);
-}, 30_000);
+});
 
 /**
  * The digital-sideband look-alike must read as noise: no fixed vertical stripes (a row of the waterfall must not repeat
@@ -137,7 +137,7 @@ function corr(a0: number[], b0: number[]): number {
   return sab / Math.sqrt(saa * sbb);
 }
 
-describe('digital sideband texture', { timeout: 30_000 }, () => {
+describe('digital sideband texture', () => {
   it('has no row that repeats an earlier row (the old loop repeated every fourth block, correlation 0.97)', () => {
     const blocks = render('fm-99.1', 9);
     for (const w of [0, 20_480, 61_440]) {

@@ -376,7 +376,7 @@ export const scenario15Data: ScenarioData = {
     {
       id: 'check-tx-modem-frequency',
       nice: ['K0792', 'K0773'],
-      title: 'Verify TX Modem Configuration',
+      title: 'Read TX Modem 1 and Place the Uplink',
       description:
         "Scroll down on the TX Chain tab to the Transmitter Modems card, below the BUC and HPA panels. Read TX modem 1's frequency and bandwidth, and confirm they put the carrier on the coordinated TP-1 slot.",
       groundStation: 'VT-01',

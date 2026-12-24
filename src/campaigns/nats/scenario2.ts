@@ -1183,8 +1183,8 @@ export const scenario2Data: ScenarioData = {
       // K0741: Knowledge of system availability measures - confirming full
       // service restoration
       nice: ['K0741'],
-      title: 'Confirm Service Restored',
-      description: 'Confirm the TIDEMARK-1 link is back in service, then recall the shutdown and restore order.',
+      title: 'Recall the Shutdown and Restore Order',
+      description: 'TIDEMARK-1 is back on the air. Pick the shutdown and restore order to follow at the next scheduled maintenance.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['enable-hpa-output'],
       timeLimitSeconds: 3 * 60,
@@ -1192,7 +1192,7 @@ export const scenario2Data: ScenarioData = {
       conditions: [
         {
           type: 'status-check',
-          description: 'Confirm Service Restoration',
+          description: 'Shutdown and Restore Order',
           params: {
             question: "TIDEMARK-1 should now be back in full service. What's the correct sequence for future scheduled maintenance?",
             options: [

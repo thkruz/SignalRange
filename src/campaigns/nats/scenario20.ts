@@ -621,9 +621,9 @@ export const scenario20Data: ScenarioData = {
       // Rule-out evidence the brief promises: no unexplained RF (nats-s20-F8)
       id: 'me-spectrum-check',
       nice: ['K0751', 'T0153'],
-      title: 'Sweep the Maine Spectrum',
+      title: 'Bring Up the Maine Spectrum',
       description:
-        "On RX Analysis, center ME-02's analyzer on the TM-2 carrier (1458 MHz IF) with a span of about 50 MHz, and look for any signal that isn't ours. This is rule-out evidence for James.",
+        "On RX Analysis, center ME-02's analyzer on the TM-2 carrier (1458 MHz IF) with a span of about 50 MHz, so the carrier and both its edges are on screen. A signal that isn't ours would show here, which makes this view your rule-out evidence for James.",
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['me-verify-quiz'],
       timeLimitSeconds: 3 * 60,

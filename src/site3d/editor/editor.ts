@@ -66,6 +66,7 @@ export class LevelEditor {
   private readonly side_ = el('div', { className: 'level-editor-side' });
   private readonly status_ = el('div', { className: 'level-editor-status' });
   private readonly abort_ = new AbortController();
+  private readonly fileInput_ = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
   private room_!: EditorRoom;
   private session_!: EditSession;
   private selected_: PartKey | undefined;
@@ -85,7 +86,7 @@ export class LevelEditor {
   readonly moveMs: number[] = [];
 
   constructor(private readonly site_: string) {
-    this.root_.append(this.canvas_, this.bar_, this.side_, this.status_);
+    this.root_.append(this.canvas_, this.bar_, this.side_, this.status_, this.fileInput_);
     document.body.append(this.root_);
   }
 
@@ -213,6 +214,7 @@ export class LevelEditor {
         },
         { disabled: !this.session_.isChanged }
       ),
+      button('Open file', () => this.pickFile_()),
       button('Save', () => void this.save_())
     );
     this.side_.replaceChildren(this.selection_(), this.adding_(), this.stale_(), this.problems_(), this.fill_());
@@ -491,6 +493,31 @@ export class LevelEditor {
     if (written) this.session_.saved();
     this.say_(message);
     this.panel_();
+  }
+
+  private pickFile_(): void {
+    const input = this.fileInput_;
+    input.onchange = () => {
+      const [file] = input.files ?? [];
+      // So that the same file can be chosen again after it was mended
+      input.value = '';
+      if (file) void this.openFile_(file);
+    };
+    input.click();
+  }
+
+  /** Shows the layout of a file as one step, which Undo takes back */
+  private async openFile_(file: File): Promise<void> {
+    const no = (why: string) => this.say_(`${file.name} was not opened: ${why}.`, true);
+    try {
+      const read = readLayout(await file.text(), this.session_.file.station, catalog);
+      if (read.ok === false) return no(read.why);
+      this.session_.openLayout(read.layout);
+      this.say_(`Opened ${file.name}. Undo takes it back.`);
+      await this.refresh_();
+    } catch (error) {
+      no(String(error));
+    }
   }
 
   private toggleDoors_(): void {

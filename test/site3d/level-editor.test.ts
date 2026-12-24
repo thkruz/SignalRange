@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
-import { addCable, dropUnit, EditSession, nudgeItem, removeCable, staleLight } from '@app/site3d/editor/session';
+import { addCable, dropUnit, EditSession, nudgeItem, readLayout, removeCable, staleLight } from '@app/site3d/editor/session';
 import { addItem, removeItem, removeUnit, replaceItem } from '@app/site3d/layout/edit';
 import { layoutText } from '@app/site3d/layout/layout-text';
 import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
@@ -108,5 +108,35 @@ describe('level editor session', () => {
     expect(gone.ok && layoutText(gone.layout)).toBe(layoutText(file));
     const laptop = removeItem(file, 'laptop');
     expect(laptop.ok && laptop.cables.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a layout file opened in the editor', () => {
+  const why = (text: string): string => {
+    const read = readLayout(text, file.station, catalog);
+
+    return read.ok ? '' : read.why;
+  };
+
+  it('is taken when it is a layout of this station', () => {
+    expect(readLayout(layoutText(file), file.station, catalog).ok).toBe(true);
+  });
+
+  it('is refused with a reason otherwise', () => {
+    expect(why('{"version":')).toContain('damaged');
+    expect(why('[1]')).toContain('not a station layout');
+    expect(why(JSON.stringify({ ...file, version: 2 }))).toContain('newer');
+    expect(why(JSON.stringify({ ...file, station: 'GW-01' }))).toContain('GW-01');
+    expect(why(JSON.stringify({ ...file, racks: 'none' }))).not.toBe('');
+  });
+
+  it('keeps its own order, so that it saves as it was opened', () => {
+    const [first, ...rest] = file.racks[0].units;
+    const other = { ...file, racks: [{ ...file.racks[0], units: [...rest, first] }, ...file.racks.slice(1)] };
+    const s = new EditSession('vt-01', file, catalog);
+    s.openLayout(other);
+    expect(s.text).toBe(layoutText(other));
+    s.undo();
+    expect(s.text).toBe(layoutText(file));
   });
 });

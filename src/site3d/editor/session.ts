@@ -212,6 +212,11 @@ export class EditSession {
     this.history_ = record(this.history_, inFileOrder(this.file_, next));
     this.keep_();
   }
+  /** A layout from a file, in the order it has there, so that it saves as the text that was opened */
+  openLayout(next: SiteLayout): void {
+    this.history_ = record(this.history_, next);
+    this.keep_();
+  }
   undo(): void {
     this.history_ = undo(this.history_);
     this.keep_();

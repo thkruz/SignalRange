@@ -10,7 +10,8 @@ import type { Vec3 } from '@app/site3d/layout/site-layout';
 import * as THREE from 'three';
 import { MAST_PIGTAIL, type PlacedCable, type PlacedPlug } from './bench-layout-3d';
 import type { PartModel } from './bench-models';
-import { ANTENNA_LEAD, ANTENNA_PLUG, KIT, plugModel } from './sdr-parts';
+import { join, KIT, mateOf } from './mates';
+import { ANTENNA_LEAD, ANTENNA_PLUG, MAST_BRACKET, plugModel } from './sdr-parts';
 
 /** Surfaces of the cables and of the parts that are made here */
 const LOOKS: Readonly<Record<string, readonly [string, number, number]>> = {
@@ -34,6 +35,17 @@ const LOOKS: Readonly<Record<string, readonly [string, number, number]>> = {
   Glass: ['#0a0c0e', 0.1, 0],
   Box: ['#59656e', 0.55, 0],
 };
+
+/** From the antenna along the arm of the side bracket to the cable of the mast; from the screw of the bracket */
+const MAST_LEAD: readonly Vec3[] = [
+  [0.0095, 0.0137, 0],
+  [0.014, 0.004, -0.012],
+  [0.013, -0.012, -0.04],
+  [0.012, -0.018, -0.16],
+  [0.014, -0.02, -0.28],
+  [0.043, -0.03, -0.315],
+  [0.041, -0.1, -0.333],
+];
 
 export class PartsLibrary {
   private readonly looks_ = new Map<string, THREE.Material>();
@@ -101,10 +113,10 @@ export class PartsLibrary {
   }
 
   /**
-   * The telescopic antenna. On the bench or the sill it stands on its tripod with its lead beside it; up the mast (`body`,
-   * from the part's origin) only the rods are up there, and the plug comes out of the wall plate.
+   * The telescopic antenna. On the bench or the sill it stands on its tripod with its lead beside it; on the mast (`seat`:
+   * the screw of the bracket, from the part's origin) the rods are on the side bracket, and the plug comes out of the wall plate.
    */
-  antenna(body?: Vec3): THREE.Group {
+  antenna(seat?: Vec3): THREE.Group {
     const group = new THREE.Group();
     const stand = new THREE.Group();
     const add = (id: string, at: Vec3, roll = 0): void => {
@@ -114,31 +126,45 @@ export class PartsLibrary {
       made.rotation.z = roll;
       stand.add(made);
     };
-    if (body) stand.position.set(...body);
-    else add('sdr-tripod', [0, 0, 0]);
-    add('sdr-dipole-base', [0, 0.106, 0]);
-    add('sdr-whip-long', [-0.0246, 0.1315, 0], Math.PI / 2);
-    add('sdr-whip-long', [0.0246, 0.1315, 0], -Math.PI / 2);
+    const [under, screw] = seat ? [MAST_BRACKET, mateOf(MAST_BRACKET, 'Mount')] : ['sdr-tripod', mateOf('sdr-tripod', 'Screw')];
+    const mount = mateOf('sdr-dipole-base', 'Mount');
+    const joined = screw && mount && join(screw, mount);
+    if (seat) stand.position.set(...seat);
+    add(under, [0, 0, 0]);
+    if (joined?.ok) {
+      // Both have their screw upright, so the base is not turned
+      const [x, y, z] = joined.at;
+      add('sdr-dipole-base', [x, y, z]);
+      add('sdr-whip-long', [x - 0.0246, y + 0.0255, z], Math.PI / 2);
+      add('sdr-whip-long', [x + 0.0246, y + 0.0255, z], -Math.PI / 2);
+    }
+    if (seat) stand.add(this.lead_(MAST_LEAD));
     group.add(stand);
 
-    const [x, y, z] = body ? [0, 0, 0] : ANTENNA_PLUG;
+    const [x, y, z] = seat ? [0, 0, 0] : ANTENNA_PLUG;
     const plug = this.model('sdr-sma-plug-end');
     if (plug) {
       plug.position.set(x, y, z);
       group.add(plug);
     }
-    const lead = new Shape();
     const back: Vec3 = [x, y, z - 0.02];
-    const path: Vec3[] = body ? [[0, 0, -MAST_PIGTAIL], back] : [ANTENNA_LEAD, [0.012, 0.09, 0.012], [0.02, 0.02, 0.03], [x, 0.002, z - 0.055], back];
+    const path: Vec3[] = seat ? [[0, 0, -MAST_PIGTAIL], back] : [ANTENNA_LEAD, [0.012, 0.09, 0.012], [0.02, 0.02, 0.03], [x, 0.002, z - 0.055], back];
+    group.add(this.lead_(path));
+
+    return group;
+  }
+
+  /** The thin lead of the antenna, along a smooth curve */
+  private lead_(path: readonly Vec3[]): THREE.Mesh {
+    const lead = new Shape();
     const curve = new THREE.CatmullRomCurve3(path.map((q) => new THREE.Vector3(...q)));
     lead.tube(
       curve.getPoints(48).map((q): Vec3 => [q.x * 1000, q.y * 1000, q.z * 1000]),
       1.4,
       10
     );
-    group.add(this.mesh_(lead.geometry(), 'Rubber'));
 
-    return group;
+    return this.mesh_(lead.geometry(), 'Rubber');
   }
 
   /** The connector on the end of a lead, seated at its mating face; null when there is no model of it */

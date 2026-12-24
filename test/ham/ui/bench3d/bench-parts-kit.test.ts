@@ -79,7 +79,10 @@ describe('the real parts on the 3D bench', () => {
 
     expect(m.act({ type: 'antenna.place', deviceId: 'whips', place: 'mast' }).ok).toBe(true);
     const mast = antenna();
-    expect(mast.part?.body?.[1]).toBeGreaterThan(4);
+    // On the bracket at the side, under the top antenna and out from the 24 mm tube
+    expect(mast.part?.seat?.[1]).toBeGreaterThan(2.45);
+    expect(mast.part?.seat?.[1]).toBeLessThan(3.4);
+    expect(away([mast.part?.seat?.[0] ?? 0, 0, mast.part?.seat?.[2] ?? 0], [1.5, 0, -6.5])).toBeGreaterThan(0.3);
     // The lead comes off the wall plate, not out of the mast
     expect(mast.plug?.at[1]).toBeLessThan(2);
     expect(MAST_PIGTAIL).toBeGreaterThan(0.05);

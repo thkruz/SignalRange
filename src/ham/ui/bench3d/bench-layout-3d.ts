@@ -25,6 +25,8 @@ export interface BenchPartInput {
   ports: readonly PortDef[];
   isOn: boolean;
   antennaKind?: string;
+  /** Length of each element of a dipole, meters */
+  elementsM?: readonly number[];
   /** Where the simulation has the antenna */
   antennaPlace?: AntennaPlace;
   /** Names of the lamps of the model that are lit */
@@ -65,8 +67,8 @@ export interface PlacedPart {
   isOn: boolean;
   lit?: readonly string[];
   antennaPlace?: AntennaPlace;
-  /** An antenna whose lead is away from it: where it stands */
-  body?: Vec3;
+  /** An antenna whose lead is away from it: the screw it stands on */
+  seat?: Vec3;
 }
 
 /** A connector or a joint that can be clicked */
@@ -92,6 +94,8 @@ export interface PlacedPlug {
 export interface PlacedMark {
   place: AntennaPlace;
   at: Vec3;
+  /** Middle of its name, to the right of and over the mark, before the mark is scaled */
+  tag: readonly [number, number];
 }
 
 export interface PlacedCable {
@@ -110,6 +114,14 @@ export interface BenchState {
 
 /** From the wall plate to the plug the bench lead screws onto, for an antenna up the mast */
 export const MAST_PIGTAIL = 0.075;
+
+/** Width and height of the name of a mark, meters */
+export const TAG_SIZE = [0.15, 0.045] as const;
+const TAG_OVER = [0, 0.09] as const;
+/** The place on the bench is at the left edge of the picture */
+const TAG_INWARD = [0.04, 0.09] as const;
+/** The sill is at the top of the picture from the bench and in shadow below, so its name is on it beside the ring */
+const TAG_BESIDE = [-0.165, -0.03] as const;
 
 export const placePick = (place: AntennaPlace): string => `place:${place}`;
 export const devPick = (id: string): string => `dev:${id}`;
@@ -265,9 +277,9 @@ export class BenchSpace {
     const { sill, mast } = this.place.antenna;
 
     return [
-      { place: 'bench', at: this.benchAntenna_() },
-      { place: 'sill', at: sill },
-      { place: 'mast', at: mast.mark },
+      { place: 'bench', at: this.benchAntenna_(), tag: TAG_INWARD },
+      { place: 'sill', at: sill, tag: TAG_BESIDE },
+      { place: 'mast', at: mast.mark, tag: TAG_OVER },
     ];
   }
 
@@ -278,7 +290,7 @@ export class BenchSpace {
   }
 
   /** The telescopic antenna stands where the simulation says it is */
-  private antennaPose_(part: BenchPartInput, model: PartModel, pin: Point | undefined): Pick<PlacedPart, 'at' | 'yaw' | 'model' | 'body' | 'antennaPlace'> {
+  private antennaPose_(part: BenchPartInput, model: PartModel, pin: Point | undefined): Pick<PlacedPart, 'at' | 'yaw' | 'model' | 'seat' | 'antennaPlace'> {
     const antennaPlace = part.antennaPlace ?? 'bench';
     const { sill, mast } = this.place.antenna;
     if (antennaPlace === 'mast') {
@@ -287,7 +299,7 @@ export class BenchSpace {
       const ports = new Map([...model.ports].map(([id, p]) => [id, { ...p, at: [0, 0, 0] as Vec3 }]));
       const at = add(jack.at, [jack.out[0] * MAST_PIGTAIL, jack.out[1] * MAST_PIGTAIL, jack.out[2] * MAST_PIGTAIL]);
 
-      return { at, yaw: bearing(jack.out), model: { ...model, size: [0.01, 0.01, 0.01], ports }, body: mast.body, antennaPlace };
+      return { at, yaw: bearing(jack.out), model: { ...model, size: [0.01, 0.01, 0.01], ports }, seat: mast.seat, antennaPlace };
     }
     const [bx, by, bz] = this.benchAntenna_();
     const at: Vec3 = antennaPlace === 'sill' ? sill : pin ? [pin.x, by, pin.y] : [bx, by, bz];

@@ -1,35 +1,39 @@
 /**
  * @file sdr-parts - The real parts of the receive bench: which model stands for what, and where it seats
- * @description The connectors and lamps come from the models' own data (`sdr-mates.json`, written by the packing script).
+ * @description The connectors and lamps come from the models' own data (see `mates.ts`).
  * Pure; meters, in the axes of the part.
  */
 
 import type { HamDeviceKind, PortDef } from '@app/ham/ham-types';
 import type { Vec3 } from '@app/site3d/layout/site-layout';
-import mates from './sdr-mates.json';
-
-interface Mate {
-  label: string;
-  type: string;
-  at: number[];
-  out: number[];
-}
-
-export interface KitData {
-  size: number[];
-  mates: Mate[];
-  leds: { node: string; color: string }[];
-}
-
-export const KIT: Readonly<Record<string, KitData>> = mates;
+import { KIT, mateOf } from './mates';
 
 /** The telescopic antenna: tripod, dipole base and two rods, put together on the bench */
 export const ANTENNA_KIT = 'antenna-kit';
 /** Footprint of the tripod; the rods reach out above everything on the bench */
 export const ANTENNA_SIZE: Vec3 = [0.17, 0.135, 0.14];
+/** Holds the telescopic antenna at the side of the mast, whose top has an antenna of its own */
+export const MAST_BRACKET = 'ham-side-bracket';
 /** Where the antenna's own lead ends, in its plug, and where that lead leaves the dipole base */
 export const ANTENNA_PLUG: Vec3 = [0.03, 0.0062, 0.1];
 export const ANTENNA_LEAD: Vec3 = [0.0095, 0.1197, 0];
+
+/** Dipoles with a UHF feed, by the length of one element, meters */
+const DIPOLES: readonly { element: number; model: string }[] = [
+  { element: 0.5, model: 'ham-dipole-050' },
+  { element: 0.8, model: 'ham-dipole-080' },
+];
+/** A dipole set to another length has no model: its elements would be drawn wrong */
+const SAME_LENGTH = 0.02;
+/** Foot and pole; the elements reach out above everything on the bench */
+const DIPOLE_SIZE: Vec3 = [0.13, 0.419, 0.12];
+
+function dipole(elements: readonly number[] | undefined, feed: PortDef): KitModel | null {
+  const found = DIPOLES.find(({ element }) => elements?.length === 2 && elements.every((m) => Math.abs(m - element) < SAME_LENGTH));
+  const mate = found && mateOf(found.model, 'FEED');
+
+  return found && mate ? { model: found.model, size: DIPOLE_SIZE, lift: 0, ports: [{ id: feed.id, at: vec(mate.at), out: vec(mate.out) }] } : null;
+}
 
 interface KitPart {
   kind: HamDeviceKind;
@@ -55,10 +59,19 @@ const PLUG_MODELS: Readonly<Record<string, string>> = {
   'SMA jack': 'sdr-sma-jack-end',
   'USB-A plug': 'sdr-usb-plug-end',
   'USB-MICRO-B plug': 'sdr-micro-b-end',
+  'MINI-DIN-6 plug': 'ham-minidin-plug-end',
 };
 
 /** Every model the bench may ask for */
-export const KIT_MODELS: readonly string[] = [...PARTS.map((p) => p.model), ...Object.values(PLUG_MODELS), 'sdr-tripod', 'sdr-dipole-base', 'sdr-whip-long'];
+export const KIT_MODELS: readonly string[] = [
+  ...PARTS.map((p) => p.model),
+  ...Object.values(PLUG_MODELS),
+  ...DIPOLES.map((d) => d.model),
+  'sdr-tripod',
+  'sdr-dipole-base',
+  'sdr-whip-long',
+  MAST_BRACKET,
+];
 
 export const plugModel = (family: PortDef['family'], gender: PortDef['gender']): string | null => PLUG_MODELS[`${family} ${gender}`] ?? null;
 
@@ -73,11 +86,13 @@ export interface KitModel {
 }
 
 /** The real part for a bench object; null when there is none */
-export function kitModel(part: { kind: HamDeviceKind; profileId?: string; antennaKind?: string; ports: readonly PortDef[] }): KitModel | null {
+export function kitModel(part: { kind: HamDeviceKind; profileId?: string; antennaKind?: string; elementsM?: readonly number[]; ports: readonly PortDef[] }): KitModel | null {
   const is = (p: PortDef, what: string): boolean => `${p.family} ${p.gender}` === what;
   if (part.kind === 'antenna') {
     const [feed] = part.ports;
-    if (part.antennaKind !== 'adjustable-dipole' || !feed || !is(feed, 'SMA plug')) return null;
+    if (part.antennaKind !== 'adjustable-dipole' || !feed) return null;
+    if (is(feed, 'UHF jack')) return dipole(part.elementsM, feed);
+    if (!is(feed, 'SMA plug')) return null;
 
     return { model: ANTENNA_KIT, size: ANTENNA_SIZE, lift: 0, ports: [{ id: feed.id, at: ANTENNA_PLUG, out: [0, 0, 1] }] };
   }

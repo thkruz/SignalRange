@@ -1132,7 +1132,7 @@ export class SdrApp {
       const status = `${who}. ${audioOn ? (sqlOpen ? 'Audio on.' : 'Audio on, squelch closed.') : 'Audio is off.'}`;
       if (audio.textContent !== status) audio.textContent = status;
       audio.className = 'ham-sdr-audio sdr-live-status is-neutral';
-      const text = '(live reception: no captions for a real radio)';
+      const text = engine.active && engine.simulated ? '(simulated receiver: this signal has no captions)' : '(live reception: no captions for a real radio)';
       if (lastCaption !== text) {
         caption.textContent = text;
         lastCaption = text;

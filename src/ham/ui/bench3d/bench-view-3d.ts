@@ -341,11 +341,11 @@ export class BenchView3d {
     return this.ctx_.manager.device(id)?.antenna?.place ?? 'bench';
   }
 
-  /** The rods are far up and out of the mast spot's picture, so a click there looks up at them first */
+  /** The rods are high on the mast and out of the mast spot's picture, so a click there looks up at them first */
   private mastLook_(): CloseLook {
-    const [x, y, z] = this.place_.antenna.mast.body;
+    const [x, y, z] = this.place_.antenna.mast.seat;
 
-    return { size: 1, dir: [-0.35, -0.35, 1], at: [x, y + 0.13, z] };
+    return { size: 1, dir: [-0.35, -0.35, 1], at: [x, y, z - 0.1] };
   }
 
   private antennaActions_(id: string, now: AntennaPlace): PartAction[] {

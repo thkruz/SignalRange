@@ -41,6 +41,7 @@ export function readBench(model: BenchModel, manager: HamStationManager, isPlaci
         ports: manager.ports(id),
         isOn,
         antennaKind: device?.antenna?.kind,
+        elementsM: device?.antenna?.elementLengthsM,
         antennaPlace: device?.antenna?.place,
         lit: kind === 'sdr' ? litLamps(isOn, receiver?.id === id) : undefined,
       };

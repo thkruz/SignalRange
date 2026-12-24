@@ -124,8 +124,8 @@ export class HPAAdapter {
 
     // Sync power switch in case HPA was auto-powered-off by BUC
     const powerSwitch = this.domCache_.get('powerSwitch') as HTMLInputElement;
-    if (powerSwitch && powerSwitch.checked !== isPowered) {
-      powerSwitch.checked = isPowered;
+    if (powerSwitch && powerSwitch.checked !== this.hpaModule.isPowerSwitchOn) {
+      powerSwitch.checked = this.hpaModule.isPowerSwitchOn;
       // Also update staged display since power state changed
       this.updateStagedDisplay_();
     }
@@ -520,7 +520,7 @@ export class HPAAdapter {
     // Update Power switch
     if (state.isPowered !== undefined) {
       const powerSwitch = this.domCache_.get('powerSwitch') as HTMLInputElement;
-      if (powerSwitch) powerSwitch.checked = state.isPowered;
+      if (powerSwitch) powerSwitch.checked = state.isPowered || this.hpaModule.isPowerSwitchOn;
     }
 
     // Update HPA Enable switch

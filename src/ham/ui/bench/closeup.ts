@@ -49,6 +49,9 @@ const KIND_NAME: Record<string, string> = {
   'circuit-board': 'Circuit board',
   'noise-source': 'Noise source',
   duplexer: 'Duplexer',
+  'usb-cable': 'USB cable',
+  termination: '50 ohm termination',
+  attenuator: '30 dB pad',
   headphones: 'Headphones',
 };
 

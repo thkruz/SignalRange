@@ -407,17 +407,19 @@ export function connectorName(port: Pick<PortDef, 'family' | 'gender'>): string 
   const family =
     port.family === 'POWERPOLE'
       ? 'Powerpole'
-      : port.family === 'TRS-3.5'
-        ? '3.5 mm audio'
-        : port.family === 'BINDING-POST'
-          ? 'binding post'
-          : port.family === 'BANANA'
-            ? 'banana'
-            : port.family === 'BATTERY-CONTACTS'
-              ? 'battery contacts'
-              : port.family === 'MINI-DIN-6'
-                ? 'mini-DIN'
-                : port.family;
+      : port.family === 'USB-MICRO-B'
+        ? 'Micro-B USB'
+        : port.family === 'TRS-3.5'
+          ? '3.5 mm audio'
+          : port.family === 'BINDING-POST'
+            ? 'binding post'
+            : port.family === 'BANANA'
+              ? 'banana'
+              : port.family === 'BATTERY-CONTACTS'
+                ? 'battery contacts'
+                : port.family === 'MINI-DIN-6'
+                  ? 'mini-DIN'
+                  : port.family;
 
   return port.gender === 'genderless' ? `${family} connector` : `${family} ${port.gender}`;
 }

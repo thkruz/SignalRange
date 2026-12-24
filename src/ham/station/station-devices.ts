@@ -35,11 +35,14 @@ export interface DeviceRuntime {
   fuseRatingA?: number;
 }
 
+/** The pad in the parts drawer, dB */
+export const PAD_LOSS_DB = 30;
+
 const RADIO_KINDS: readonly HamDeviceKind[] = ['handheld', 'mobile', 'dmr-handheld', 'hf-rig'];
 export const isRadioKind = (k: HamDeviceKind): boolean => RADIO_KINDS.includes(k);
 export const isReceiverKind = (k: HamDeviceKind): boolean => k === 'sdr' || isRadioKind(k);
 /** Feedlines, adapters and leads span locations, so the player can handle them anywhere */
-export const isPortable = (k: HamDeviceKind): boolean => k === 'coax' || k === 'adapter' || k === 'dc-lead';
+export const isPortable = (k: HamDeviceKind): boolean => k === 'coax' || k === 'adapter' || k === 'dc-lead' || k === 'usb-cable' || k === 'termination' || k === 'attenuator';
 
 const port = (id: string, label: string, family: PortDef['family'], gender: PortDef['gender'], role: PortDef['role']): PortDef => ({
   id,
@@ -116,6 +119,12 @@ export function portsFor(cfg: HamDeviceConfig): PortDef[] {
     }
     case 'duplexer':
       return [port('common', 'Antenna', 'UHF', 'jack', 'rf'), port('vhf', 'VHF', 'UHF', 'jack', 'rf'), port('uhf', 'UHF', 'UHF', 'jack', 'rf')];
+    case 'usb-cable':
+      return [port('a', 'USB-A plug', 'USB-A', 'plug', 'usb-device'), port('b', 'Micro-B plug', 'USB-MICRO-B', 'plug', 'usb-host')];
+    case 'termination':
+      return [port('in', '50 ohm load', 'SMA', 'plug', 'rf')];
+    case 'attenuator':
+      return [port('a', 'Plug end', 'SMA', 'plug', 'rf'), port('b', 'Jack end', 'SMA', 'jack', 'rf')];
     case 'audio-interface':
       return [port('radio', 'Radio data', 'MINI-DIN-6', 'plug', 'data'), port('usb', 'USB', 'USB-A', 'plug', 'usb-device')];
     case 'power-supply':
@@ -141,6 +150,9 @@ const RF_KIND: Partial<Record<HamDeviceKind, RfDeviceKind>> = {
   'swr-meter': 'swr-meter',
   'dummy-load': 'dummy-load',
   'cal-load': 'cal-load',
+  // A small termination is a load no transmitter may key into, as the calibration load is
+  termination: 'cal-load',
+  attenuator: 'adapter',
   analyzer: 'analyzer',
   antenna: 'antenna',
   duplexer: 'duplexer',
@@ -152,7 +164,15 @@ export function rfDeviceTable(devices: Readonly<Record<string, DeviceRuntime>>, 
   for (const d of Object.values(devices)) {
     const kind = RF_KIND[d.kind];
     if (!kind || d.spare || d.removed) continue;
-    out[d.id] = { id: d.id, kind, label: d.label, ports: ports[d.id] ?? [], coax: d.coax, antenna: d.antenna };
+    out[d.id] = {
+      id: d.id,
+      kind,
+      label: d.label,
+      ports: ports[d.id] ?? [],
+      coax: d.coax,
+      antenna: d.antenna,
+      ...(d.kind === 'attenuator' ? { insertionLossDb: PAD_LOSS_DB } : {}),
+    };
   }
 
   return out;
@@ -185,14 +205,27 @@ export function otherEnd(c: HamConnection, deviceId: string): { deviceId: string
   return c.a.deviceId === deviceId ? c.b : c.a;
 }
 
-/** SDR is usable only when its USB plug sits fully in a powered laptop */
-export function sdrUsbConnected(devices: Readonly<Record<string, DeviceRuntime>>, connections: readonly HamConnection[], sdrId: string): boolean {
+/** What the SDR's USB runs to: the port its plug is in, or, through a USB cable, the port at the cable's far end */
+export function usbHostOf(devices: Readonly<Record<string, DeviceRuntime>>, connections: readonly HamConnection[], sdrId: string): string | null {
   const c = connectionAt(connections, sdrId, 'usb');
-  if (!c?.seated) return false;
-  const host = devices[otherEnd(c, sdrId).deviceId];
-  if (!host || host.removed || host.spare) return false;
-  if (host.kind === 'laptop') return host.powered;
-  return false;
+  if (!c?.seated) return null;
+  const end = otherEnd(c, sdrId);
+  const next = devices[end.deviceId];
+  if (!next || next.removed || next.spare) return null;
+  if (next.kind !== 'usb-cable') return next.id;
+  const far = connectionAt(connections, next.id, end.portId === 'a' ? 'b' : 'a');
+  if (!far?.seated) return null;
+  const host = devices[otherEnd(far, next.id).deviceId];
+
+  return host && !host.removed && !host.spare ? host.id : null;
+}
+
+/** SDR is usable only when its USB runs to a powered laptop */
+export function sdrUsbConnected(devices: Readonly<Record<string, DeviceRuntime>>, connections: readonly HamConnection[], sdrId: string): boolean {
+  const id = usbHostOf(devices, connections, sdrId);
+  const host = id === null ? undefined : devices[id];
+
+  return host?.kind === 'laptop' && host.powered;
 }
 
 export function polarizationLabel(a: AntennaState | undefined): 'V' | 'H' | 'RHCP' | 'LHCP' {

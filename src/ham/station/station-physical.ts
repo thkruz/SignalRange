@@ -9,7 +9,7 @@ import type { HamConnection, HamLocationId, PortDef } from '../ham-types';
 import { validateConnection } from '../rf/rf-path';
 import { canonicalConnectionId, orderedEnds } from './connection-id';
 import { type ActionResult, done, type FaultRuntime, refuse, type StationCore } from './station-core';
-import { connectionAt, isPortable } from './station-devices';
+import { connectionAt, isPortable, isRadioKind, profileOf } from './station-devices';
 import { measurementSeq } from './station-log';
 import { endTx } from './station-tx';
 
@@ -28,6 +28,39 @@ function portOf(core: StationCore, ref: PortRef): ActionResult | null {
   return core.reachable(ref.deviceId);
 }
 
+/** Ports the player may never join: capped jacks, and anything that would put a transmitter on a receive-only SDR */
+export function receiverRefusal(core: StationCore, a: PortRef, b: PortRef, pa: PortDef, pb: PortDef): ActionResult | null {
+  if (pa.covered || pb.covered) return refuse('That jack has a cap on it. This receiver runs on its own clock: leave the cap on.', 'covered');
+  if (pa.role !== 'rf' || pb.role !== 'rf') return null;
+  // Everything joined by feed line to either end; a duplexer or an antenna ends the walk
+  const seen = new Set<string>();
+  const queue = [a.deviceId, b.deviceId];
+  const joined: PortRef[][] = [[a, b], ...core.state.connections.map((c) => [c.a, c.b])];
+  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const kind = core.device(id)?.kind;
+    if (kind === 'duplexer' || kind === 'antenna') continue;
+    for (const [x, y] of joined) {
+      for (const [from, to] of [
+        [x, y],
+        [y, x],
+      ]) {
+        const fromPort = core.ports[from.deviceId]?.find((p) => p.id === from.portId);
+        if (from.deviceId === id && fromPort?.role === 'rf') queue.push(to.deviceId);
+      }
+    }
+  }
+  const found = [...seen].map((id) => core.device(id));
+  const radio = found.find((d) => d && isRadioKind(d.kind));
+  const sdr = found.find((d) => d?.kind === 'sdr');
+  if (!radio || !sdr) return null;
+  const limit = profileOf(sdr)?.maxInputDbm;
+  const why = limit === undefined ? 'A transmitter destroys a receiver input' : `Its input takes ${limit} dBm at most, under a thousandth of a watt, and a transmitter destroys it`;
+
+  return refuse(`Not connected: that would put the ${radio.label} on the ${sdr.label}. ${why}. Only a duplexer or a coupler may sit between them.`, 'tx-to-sdr');
+}
+
 export function connect(core: StationCore, a: PortRef, b: PortRef): ActionResult {
   if (core.state.keyed) return refuse(KEYED_TEXT, 'keyed');
   const bad = portOf(core, a) ?? portOf(core, b);
@@ -43,6 +76,8 @@ export function connect(core: StationCore, a: PortRef, b: PortRef): ActionResult
   if (!pa || !pb) return refuse('Unknown port.', 'unknown-port');
   const check = validateConnection(pa, pb);
   if (check.ok === false) return refuse(check.reason, 'mismatch');
+  const unsafe = receiverRefusal(core, a, b, pa, pb);
+  if (unsafe) return unsafe;
   const [first, second] = orderedEnds(core, a, b, pa, pb);
   const id = canonicalConnectionId(first, second);
   const c: HamConnection = { id, a: { ...first }, b: { ...second }, seated: true };

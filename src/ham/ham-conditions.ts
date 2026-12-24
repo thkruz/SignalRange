@@ -10,7 +10,7 @@ import type { Condition } from '@app/objectives/objective-types';
 import { boardTestPointNode } from './dc/circuit-board';
 import type { EngineReading } from './engine-reading';
 import { HamStationManager } from './ham-station-manager';
-import type { HamContactRecord, HamMeasurement, RadioSettings } from './ham-types';
+import type { AntennaPlace, HamContactRecord, HamMeasurement, RadioSettings } from './ham-types';
 import type { DmrAccessCode } from './ops/dmr';
 import type { RepeaterAccessCode } from './ops/repeater';
 
@@ -89,6 +89,11 @@ export function signalVisible(emitterId: string, deviceId: string, minSnrDb: num
       .liveReception(deviceId)
       .some((r) => (r.emissionId === emitterId || r.emissionId.startsWith(`${emitterId}#`)) && r.snrDb >= minSnrDb && !r.impairments.some((i) => blocking.includes(i)))
   );
+}
+
+/** The antenna stands at this place now */
+export function antennaAt(deviceId: string, place: AntennaPlace, description = `Move the antenna to the ${place}`): Condition {
+  return make(`antennaAt:${deviceId}:${place}`, description, (m) => m.device(deviceId)?.antenna?.place === place);
 }
 
 /**

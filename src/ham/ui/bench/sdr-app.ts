@@ -20,10 +20,12 @@
 import { signalbenchAbout } from '@app/sdr/app/signalbench';
 import { sdrEngine } from '@app/sdr/engine/engine-client';
 import { wideSpans } from '@app/sdr/engine/engine-math';
+import { DEFAULT_RECEIVE_GAINS } from '@app/sdr/engine/gains';
 import { RX_CENTRE_MAX_HZ, RX_CENTRE_MIN_HZ } from '@app/sdr/engine/protocol';
 import { capabilitiesFor, nearestTunerGainDb } from '@app/sdr/engine/radio-kinds';
 import { loadSimProgramme } from '@app/sdr/engine/sim/sim-programme-loader';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
+import { SIM_HACKRF_LABEL } from '@app/sdr/engine/sim/simulated-hackrf';
 import { readingFromChannel, setEngineReadingSource } from '../../engine-reading';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
@@ -49,6 +51,9 @@ import { SdrDisplayControls } from './sdr-display-controls';
 import { LIVE_TRACE_POINTS, LIVE_TRACE_SPAN_HZ, powerToDbfs, setLiveReadoutSource } from './sdr-live-readout';
 
 /** Receive filter presets. 500 Hz to 6 kHz and 12.5 to 25 kHz are used by Technician missions; 3 and 9 kHz added for FM experiments */
+/** The wideband receiver's sample rate: at 8 MS/s the simulation cannot keep up (measured in Node), so 4 */
+const SIM_HACKRF_RATE_HZ = 4_000_000;
+
 export const SDR_FILTER_PRESETS = [500, 2400, 3000, 6000, 9000, 12500, 15000, 25000];
 /** Display span presets, Hz */
 export const SDR_SPAN_PRESETS = [25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
@@ -148,6 +153,7 @@ export class SdrApp {
   private offEngine_: () => void = () => undefined;
   /** The simulated radio starts by itself once per program; after that only when asked (Stop is respected) */
   private simAutoTried_ = false;
+  private stationGains_ = '/';
   /** Tuning step chosen by the operator, Hz; null = the default for the band and mode. Used while a real radio is the source. */
   private stepHz_: number | null = null;
   /** Wheel and arrow steps go to the step grid first */
@@ -218,16 +224,27 @@ export class SdrApp {
     }
   }
 
+  /** Which receiver model the chosen SDR is */
+  private simModel_(): 'rtlsdr' | 'hackrf' {
+    return profileOf(this.ctx_.manager.device(this.sdrId_ ?? ''))?.receiverModel ?? 'rtlsdr';
+  }
+
   /** Starts the simulated RTL-SDR Blog V3 on the view of the selected receiver, once its programme audio is decoded. */
   private startSimulated_(tunedHz: number, view: { centerHz: number; spanHz: number }, gesture: boolean): void {
     const sim = this.opts_.simulatedRadio;
     if (!sim) return;
     // Opened inside the gesture when there is one; reception does not wait for it
     if (gesture) void sdrEngine().startAudio();
+    const model = this.simModel_();
+    const r = this.ctx_.manager.radio(this.sdrId_ ?? '');
+    const gain =
+      model === 'hackrf'
+        ? { sampleRateHz: SIM_HACKRF_RATE_HZ, lnaGainDb: r?.lnaDb ?? DEFAULT_RECEIVE_GAINS.lnaDb, vgaGainDb: r?.vgaDb ?? DEFAULT_RECEIVE_GAINS.vgaDb }
+        : sim.scene
+          ? { tunerGainDb: this.missionGainDb_() }
+          : {};
     loadSimProgramme()
-      .then((clip) =>
-        sdrEngine().startSimulated(sim.seed, clip, { centerFrequencyHz: tunedHz, ...(sim.scene ? { tunerGainDb: this.missionGainDb_() } : {}) }, view, gesture, sim.scene)
-      )
+      .then((clip) => sdrEngine().startSimulated(sim.seed, clip, { centerFrequencyHz: tunedHz, ...gain }, view, gesture, sim.scene, model, r?.ppm ?? 0))
       .catch((e: unknown) => this.ctx_.feedback(`The simulated radio could not start: ${e instanceof Error ? e.message : String(e)}`, 'warning'));
   }
 
@@ -709,9 +726,27 @@ export class SdrApp {
 
       return h('label', { class: 'ham-sdr-slider', for: i.id }, h('span', { class: 'ham-sdr-slider-head' }, h('span', { class: 'ham-sdr-tool-label', text: label }), val), i);
     };
+    // Frequency correction: read a reference carrier, type the error here
+    const ppm = h('input', {
+      type: 'number',
+      class: 'form-control',
+      min: -100,
+      max: 100,
+      step: 0.1,
+      id: tid('ham-sdr', id, 'ppm'),
+      'data-testid': tid('ham-sdr', id, 'ppm'),
+    }) as HTMLInputElement;
+    ppm.addEventListener('change', () => {
+      const v = Number(ppm.value);
+      if (Number.isFinite(v)) set({ ppm: Math.max(-100, Math.min(100, v)) });
+    });
+    this.syncs_.push((r) => {
+      if (!isFocused(ppm)) ppm.value = String(r.ppm);
+    });
     const sliders = h(
       'div',
       { class: 'ham-sdr-sliders' },
+      h('label', { class: 'ham-sdr-slider', for: ppm.id }, h('span', { class: 'ham-sdr-tool-label', text: 'Correction (ppm)' }), ppm),
       slider(
         'volume',
         'Volume',
@@ -949,14 +984,20 @@ export class SdrApp {
       setEngineReadingSource((receiverId) => {
         if (receiverId !== this.sdrId_ || engine.state !== 'running' || !engine.simulated) return null;
         const d = engine.diagnostics();
+        const wideband = engine.source === 'hackrf';
         const gain = engine.config.tunerGainDb;
 
-        return readingFromChannel({
-          tunedHz: tunedHz(),
-          gainDb: typeof gain === 'number' ? gain : null,
-          channel: d.dsp?.receiver ?? null,
-          fullScaleFraction: d.fullScaleFraction,
-        });
+        return {
+          ...readingFromChannel({
+            tunedHz: tunedHz(),
+            gainDb: !wideband && typeof gain === 'number' ? gain : null,
+            channel: d.dsp?.receiver ?? null,
+            fullScaleFraction: d.fullScaleFraction,
+          }),
+          radio: wideband ? ('hackrf' as const) : ('rtlsdr' as const),
+          sampleRateHz: engine.config.sampleRateHz,
+          ...(wideband ? { lnaDb: d.gains.lnaDb } : {}),
+        };
       });
     }
     const engineControls =
@@ -968,6 +1009,7 @@ export class SdrApp {
             realRadio: this.opts_.realRadio === true,
             mission,
             ...(this.opts_.simulatedRadio ? { simulated: () => this.startSimulated_(Math.round(tunedHz()), engineView(), true) } : {}),
+            ...(this.simModel_() === 'hackrf' ? { simulatedName: SIM_HACKRF_LABEL } : {}),
           })
         : null;
     // A rebuild must not leave the last build's listener on the engine
@@ -995,7 +1037,21 @@ export class SdrApp {
         // Not a user gesture: the sound card stays closed until the learner starts audio
         this.startSimulated_(Math.round(tunedHz()), engineView(), false);
       }
-      if (mission && engine.simulated && engine.config.tunerGainDb !== this.missionGainDb_()) engine.setTunerGain(this.missionGainDb_());
+      // Another receiver was picked: stop the model of the old one; the automatic start above brings up the new one
+      if (this.opts_.simulatedRadio && engine.simulated && engine.state === 'running' && engine.source !== this.simModel_()) {
+        engine.stop();
+        this.simAutoTried_ = false;
+      }
+      if (engine.simulated) {
+        engine.setSimPpm(r.ppm);
+        // Gains set on the station (a mission action) reach the receiver once; the sliders then move it freely
+        const gains = `${r.lnaDb ?? ''}/${r.vgaDb ?? ''}`;
+        if (engine.source === 'hackrf' && gains !== this.stationGains_) {
+          this.stationGains_ = gains;
+          engine.setGains({ ...(r.lnaDb === undefined ? {} : { lnaDb: r.lnaDb }), ...(r.vgaDb === undefined ? {} : { vgaDb: r.vgaDb }) });
+        }
+      }
+      if (mission && engine.simulated && engine.source === 'rtlsdr' && engine.config.tunerGainDb !== this.missionGainDb_()) engine.setTunerGain(this.missionGainDb_());
       engineControls?.sync();
       this.followRealAudio_();
       realRadio?.sync();

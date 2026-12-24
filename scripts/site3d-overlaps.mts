@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { RoomsFile } from '../src/cctv/indoor/furnish';
+import { naturalPlan } from '../src/site3d/cables/natural';
 import { placementOf } from '../src/site3d/cables/placement';
 import { type CablePlan, CableRouter } from '../src/site3d/cables/route-cables';
 import type { PartsCatalog } from '../src/site3d/layout/site-layout';
@@ -127,7 +128,9 @@ export async function cablePlan(id: string): Promise<CablePlan> {
   const [layout, choices] = await Promise.all([SITES[id].layout(), SITES[id].choices()]);
   const fittings = layout.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
 
-  return new CableRouter().route({ layout, placement: placementOf(layout, catalog), fittings, choices });
+  const placement = placementOf(layout, catalog);
+
+  return naturalPlan(new CableRouter().route({ layout, placement, fittings, choices }), { layout, placement });
 }
 
 export const folderOf = (id: string): string => `public/${SITES[id].assets.replace(/\/$/u, '')}`;

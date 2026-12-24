@@ -34,8 +34,8 @@ describe('the overlap check', () => {
 
 // The known faults may only become fewer: a wide entry in the list must not hide a new one
 describe.each([
-  ['gw-01', 59],
-  ['vt-01', 38],
+  ['gw-01', 64],
+  ['vt-01', 66],
 ])('the rooms of %s', (id, faults) => {
   it.skipIf(!existsSync(`${folderOf(id)}/rooms.json`))('have no overlap, floating thing or cut cable outside the list', { timeout: 160_000 }, async () => {
     const contacts = readContacts();

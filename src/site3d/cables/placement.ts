@@ -2,6 +2,11 @@ import { add, NO_TURN, turned } from '../layout/pose';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
 import { partTransform, portInRoom, portType, rackPose, roomToStation } from '../layout/transform';
 import { bodyIn, type Placement, partOf, rackBodies } from './ports';
+import type { Body } from './space';
+
+const ORIGIN: Vec3 = [0, 0, 0];
+const X: Vec3 = [1, 0, 0];
+const Z: Vec3 = [0, 0, 1];
 
 /** Bodies of the things that are not rack units, mm, from the drawings of the models */
 const SOLID: Readonly<Record<string, readonly [low: Vec3, high: Vec3]>> = {
@@ -30,6 +35,9 @@ const SOLID: Readonly<Record<string, readonly [low: Vec3, high: Vec3]>> = {
     [22, 320, 0],
   ],
 };
+
+/** The small boxes of the parts of a catalog where they last stood: hundreds each, and only a few parts move at a time */
+const shapes = new WeakMap<PartsCatalog, Map<PartKey, { pose: string; boxes: readonly Body[] }>>();
 
 /** Where the connectors and bodies of a layout stand, in station coordinates */
 export function placementOf(layout: SiteLayout, catalog: PartsCatalog): Placement {
@@ -69,6 +77,31 @@ export function placementOf(layout: SiteLayout, catalog: PartsCatalog): Placemen
     if (solid) {
       bodies.push(bodyIn(i.part, solid[0], solid[1], (p) => place(i.part, p)));
     }
+  }
+
+  const last = shapes.get(catalog) ?? new Map<PartKey, { pose: string; boxes: readonly Body[] }>();
+  shapes.set(catalog, last);
+  const shaped = (part: PartKey, model: string): void => {
+    const solids = catalog[model]?.solids;
+    if (!solids?.length) {
+      return;
+    }
+    const pose = `${model} ${[ORIGIN, X, Z].map((p) => place(part, p)?.join()).join()}`;
+    const old = last.get(part);
+    const boxes = old?.pose === pose ? old.boxes : solids.map(([low, high]) => ({ ...bodyIn(part, low, high, (p) => place(part, p)), isFine: true }));
+    last.set(part, { pose, boxes });
+    for (const b of boxes) {
+      bodies.push(b);
+    }
+  };
+  for (const r of layout.racks) {
+    shaped(r.id, (r.width ?? 0) > 0.65 ? 'rack-wide' : 'rack');
+    for (const u of r.units) {
+      shaped(u.part, u.model);
+    }
+  }
+  for (const i of layout.items) {
+    shaped(i.part, i.model);
   }
 
   return { port, place, bodies };

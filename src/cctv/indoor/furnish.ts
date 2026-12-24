@@ -1,3 +1,5 @@
+import { areCablesRouted } from '@app/site3d/cables/cable-switch';
+import type { StationCables } from '@app/site3d/cables/station-cables';
 import {
   Box3,
   BoxGeometry,
@@ -66,8 +68,12 @@ export interface Furnished {
   materials: Materials;
   /** Flat things that contact shading would draw as solid cards */
   overlays: Object3D[];
+  /** The cables, when they are not part of the room models */
+  cables?: StationCables;
 }
 
+/** The models that the routed cables replace */
+const CABLE_MODELS = ['ops-cables', 'rack-cables'];
 /** Rack unit, meters */
 const U = 0.04445;
 const RACK_WIDTH = 0.4826;
@@ -94,6 +100,10 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
   const response = await fetch(`${base}rooms.json`);
   if (!response.ok) throw new Error(`the plan of the rooms is missing (${response.status})`);
   const plan = (await response.json()) as RoomsFile;
+  const { rack2 } = plan;
+  // The layout with the routes is of the room with the amplifier rack
+  const isRouted = !!rack2 && areCablesRouted(document.cookie);
+  const models = isRouted ? plan.models.filter((id) => !CABLE_MODELS.includes(id)) : plan.models;
   const materials = await createMaterials(base, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
 
   const model = once((id) => loadModel(`${base}models/${id}.glb`));
@@ -127,7 +137,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
 
   const pictures = standIns(renderer, create, pace);
   // Load side by side, then place in order
-  await Promise.all([...plan.models.map((id) => Promise.all([model(id), wardrobe(id)])), ...[...new Set(plan.props.map((t) => t.id))].map(prop)]);
+  await Promise.all([...models.map((id) => Promise.all([model(id), wardrobe(id)])), ...[...new Set(plan.props.map((t) => t.id))].map(prop)]);
 
   const stage = new Group();
   const units: RoomUnit[] = [];
@@ -145,8 +155,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     e.key = tag ? `${e.name}.${tag}` : e.name;
     if (plan.states[e.key]) e.setState(plan.states[e.key]);
   };
-  for (const id of ['room', 'ops-room', 'ops-cables']) await put(id, 0, 0, 0);
-  const { rack2 } = plan;
+  for (const id of ['room', 'ops-room', ...(isRouted ? [] : ['ops-cables'])]) await put(id, 0, 0, 0);
   const { x, z, floor } = plan.rack;
   const heightOf = (id: string): number => plan.heights[id] ?? 1;
   for (const [id, u, tag] of plan.units) {
@@ -171,7 +180,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     await put('rack-rear-door-wide', rack2.x + 0.373, 0.045, z - 1.008, 72);
     (await put('rack-rear-door-wide', rack2.x - 0.373, 0.045, z - 1.008, 288)).scale.x = -1;
   }
-  await put('rack-cables', x, floor, z);
+  if (!isRouted) await put('rack-cables', x, floor, z);
   for (const [i, rx] of [x, ...plan.neighbors.map((n) => n.x)].entries()) {
     await put('rack', rx, floor, z);
     const [front, back] = [z + 0.118, z - 1.008];
@@ -226,7 +235,16 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
     if (o.userData.isOverlay) overlays.push(o);
   });
 
-  return { object, live, clock, materials, overlays };
+  if (!isRouted) return { object, live, clock, materials, overlays };
+  const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
+  await pace.rest();
+  const start = performance.now();
+  const cables = new Cables(materials, (m) => roomMaterial(m as MeshStandardMaterial, uniforms, true));
+  performance.measure('station-room:cables', { start, end: performance.now() });
+  object.add(cables.meshes.group);
+  await pace.rest();
+
+  return { object, live, clock, materials, overlays, cables };
 }
 
 /** Units in the neighboring cabinets are seen only through a closed perforated door, so a box with pictures will do */

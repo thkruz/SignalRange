@@ -54,6 +54,27 @@ describe('StationRoom', () => {
     expect(scene.create).toHaveBeenCalledTimes(1);
   });
 
+  it('names the cable that is clicked, until the player looks away', async () => {
+    const chooseCable = vi.fn().mockReturnValue({ name: 'Power cord', from: 'Power strip B, Outlet 1', to: 'Spectrum analyzer, AC power inlet' });
+    const leaveCable = vi.fn();
+    picture.enter.mockResolvedValue({ walk: new Walk(), chooseCable, leaveCable });
+    await room.standUp(true);
+    const canvas = room.el.querySelector('canvas')!;
+    const name = room.el.querySelector<HTMLElement>('.station-room-cable')!;
+    expect(name.hidden).toBe(true);
+    canvas.dispatchEvent(new MouseEvent('click'));
+    expect(name.hidden).toBe(false);
+    expect([...name.children].map((e) => e.textContent)).toEqual(['Power cord', 'Power strip B, Outlet 1', 'Spectrum analyzer, AC power inlet']);
+    expect(room.el.querySelector('.station-room-note')?.textContent).toBe('Power cord from Power strip B, Outlet 1 to Spectrum analyzer, AC power inlet');
+
+    room.goTo('racks');
+    expect(name.hidden).toBe(true);
+    expect(leaveCable).toHaveBeenCalledTimes(1);
+    chooseCable.mockReturnValue(undefined);
+    canvas.dispatchEvent(new MouseEvent('click'));
+    expect(name.hidden).toBe(true);
+  });
+
   it('stays at the computer when the room cannot be drawn, and can try again', async () => {
     scene.create.mockRejectedValueOnce(new Error('no hardware 3D'));
     await expect(room.standUp(true)).resolves.toBe(false);

@@ -74,19 +74,22 @@ const layoutRule = record({
   station: text,
   rooms: list(record({ id: text, shell: key, at: vector, turn: number })),
   racks: list(
-    record({
-      id: key,
-      room: text,
-      at: vector,
-      turn: number,
-      label: text,
-      height: whole,
-      closed: flag,
-      units: list(record({ part: key, model: text, u: whole }, { color: text })),
-    })
+    record(
+      {
+        id: key,
+        room: text,
+        at: vector,
+        turn: number,
+        label: text,
+        height: whole,
+        closed: flag,
+        units: list(record({ part: key, model: text, u: whole }, { color: text })),
+      },
+      { width: number }
+    )
   ),
   items: list(record({ part: key, model: text, room: text, at: vector, rot: vector }, { on: text, prop: flag, baked: flag, mirrored: flag, spare: text })),
-  cables: list(record({ id: text, from: text, to: text, kind: cableKind, carries: text }, { via: list(vector) })),
+  cables: list(record({ id: text, from: text, to: text, kind: cableKind, carries: text }, { via: list(vector), joined: flag })),
   routes: list(
     record(
       {

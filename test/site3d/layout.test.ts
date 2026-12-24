@@ -1,4 +1,3 @@
-import catalogFile from '@app/site3d/catalog/parts-catalog.json';
 import { addUnit, cablesOf, canPlace, type Edit, freeSlots, moveItem, moveUnit, removeUnit, replaceUnit, swapUnits } from '@app/site3d/layout/edit';
 import { record, redo, startHistory, undo } from '@app/site3d/layout/history';
 import { layoutText } from '@app/site3d/layout/layout-text';
@@ -7,8 +6,9 @@ import { addRoute, moveRoute, removeRoute, routePath } from '@app/site3d/layout/
 import type { PartsCatalog, SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
 import { findPart, partTransform, portInRoom, RACK_UNIT, roomToStation } from '@app/site3d/layout/transform';
 import { parseLayout, validate } from '@app/site3d/layout/validate';
-import vt01File from '@app/site3d/layout/vt-01.json';
 import { describe, expect, it } from 'vitest';
+import vt01File from './fixtures/one-rack.json';
+import catalogFile from './fixtures/one-rack-catalog.json';
 
 const catalog = catalogFile as unknown as PartsCatalog;
 const vt01 = vt01File as unknown as SiteLayout;

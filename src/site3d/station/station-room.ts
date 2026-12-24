@@ -22,6 +22,10 @@ import { type Tag, tagsFrom } from './tags';
 const READOUT_MS = 250;
 const LOOK_ACROSS = 1.6;
 const HEAVY_ICE_DB = 3;
+/** A press that moves further than this looks around; a shorter one is a click */
+const CLICK_PX = 6;
+/** Where a click looks for a cable, in pixels: the point itself, then a ring around it */
+const CLICK_REACH = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [5 * Math.cos((i * Math.PI) / 4), 5 * Math.sin((i * Math.PI) / 4)])];
 const FADE_MS = 250;
 const LOAD_LIMIT_MS = 60_000;
 /** Everything the room hides. Hidden things must not take the keyboard. */
@@ -52,6 +56,7 @@ export class StationRoom {
   private readonly spotButtons_: HTMLButtonElement[];
   private readonly paperButtons_: HTMLButtonElement[];
   private readonly note_: HTMLElement;
+  private readonly cableName_: HTMLElement;
   private readonly hud_: MinimalHud;
   private readonly quality_ = new PictureQuality();
   private readonly eye_ = new PerspectiveCamera();
@@ -89,11 +94,13 @@ export class StationRoom {
       <nav class="station-room-spots" aria-label="Places to go">
         ${SPOTS.map(({ id, name }) => `<button type="button" class="station-room-spot" data-spot="${id}">${id === SEAT ? 'Sit down at the computer' : name}</button>`).join('')}
       </nav>
+      <p class="station-room-cable" hidden></p>
       <p class="station-room-note" role="status"></p>
     `;
     this.el.prepend(this.canvas_);
     this.tagLayer_ = qs('.station-room-tags', this.el);
     this.note_ = qs('.station-room-note', this.el);
+    this.cableName_ = qs('.station-room-cable', this.el);
     this.spotButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-spot]')];
     this.paperButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-item]')];
     for (const button of this.spotButtons_) button.addEventListener('click', () => this.goTo(button.dataset.spot ?? HOME));
@@ -270,8 +277,17 @@ export class StationRoom {
   private watchCanvas_(): void {
     const canvas = this.canvas_;
     canvas.addEventListener('pointerdown', ({ pointerId }) => canvas.setPointerCapture(pointerId));
+    let dragged = 0;
+    canvas.addEventListener('pointerdown', () => {
+      dragged = 0;
+    });
+    canvas.addEventListener('click', ({ offsetX, offsetY }) => {
+      if (dragged < CLICK_PX) this.nameCable_(offsetX, offsetY);
+    });
     canvas.addEventListener('pointermove', ({ buttons, movementX, movementY }) => {
       if (!(buttons & 1) || this.seat_ !== 'standing') return;
+      dragged += Math.abs(movementX) + Math.abs(movementY);
+      if (dragged >= CLICK_PX) this.leaveCable_();
       const turn = LOOK_ACROSS / Math.max(1, canvas.clientWidth);
       this.rooms_?.walk.look(movementX * turn, movementY * turn);
     });
@@ -281,6 +297,35 @@ export class StationRoom {
       this.unload_();
       this.move_('lost');
     });
+  }
+
+  /** A cable that is clicked lights up, with its name and both its ends beside it */
+  private nameCable_(x: number, y: number): void {
+    const rooms = this.rooms_;
+    if (!rooms || this.seat_ !== 'standing' || rooms.walk.isWalking) return;
+    const { clientWidth, clientHeight } = this.canvas_;
+    // A thin cable is only a few pixels wide, so a click just beside it counts as well
+    let cable: ReturnType<typeof rooms.chooseCable>;
+    for (const [dx, dy] of CLICK_REACH) {
+      cable = rooms.chooseCable(((x + dx) / Math.max(1, clientWidth)) * 2 - 1, 1 - ((y + dy) / Math.max(1, clientHeight)) * 2);
+      if (cable) break;
+    }
+    if (!cable) {
+      this.leaveCable_();
+      return;
+    }
+    const line = (tag: string, text: string): HTMLElement => Object.assign(document.createElement(tag), { textContent: text });
+    this.cableName_.replaceChildren(line('strong', cable.name), line('span', cable.from), line('span', cable.to));
+    this.cableName_.classList.toggle('is-left', x > clientWidth * 0.7);
+    Object.assign(this.cableName_.style, { left: `${x}px`, top: `${Math.min(Math.max(y, 60), clientHeight - 60)}px` });
+    this.cableName_.hidden = false;
+    this.note_.textContent = `${cable.name} from ${cable.from} to ${cable.to}`;
+  }
+
+  private leaveCable_(): void {
+    if (this.cableName_.hidden) return;
+    this.cableName_.hidden = true;
+    this.rooms_?.leaveCable();
   }
 
   private readonly onKey_ = (event: KeyboardEvent): void => {
@@ -336,6 +381,7 @@ export class StationRoom {
   }
 
   private syncSpot_(): void {
+    this.leaveCable_();
     const spot = this.rooms_?.walk.spot;
     if (!spot) return;
     this.el.dataset.spot = spot.id;

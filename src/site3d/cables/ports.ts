@@ -62,17 +62,19 @@ export function bodyIn(key: string, low: Vec3, high: Vec3, place: (p: Vec3) => V
 export function rackBodies(layout: SiteLayout, catalog: PartsCatalog, place: Placement['place']): Body[] {
   return layout.racks.flatMap((rack) => {
     const at = (p: Vec3): Vec3 | undefined => place(rack.id, p);
+    const half = 219;
+    const wide = (rack.width ?? 0.6) * 500;
     const cases = rack.units.flatMap(({ part, model, u }) => {
       const type = catalog[model];
       const depth = (type?.size[2] ?? 0) * 1000;
       // A shelf is open: what stands on it is in the way, not the shelf
-      if (!type || depth < 60 || layout.items.some((i) => i.on === part)) {
+      if (!type || layout.items.some((i) => i.on === part)) {
         return [];
       }
 
-      return [bodyIn(part, [-219, u * RACK_UNIT + 1, 1 - depth], [219, (u + (type.rackUnits ?? 1)) * RACK_UNIT - 1, -1], at)];
+      return [bodyIn(part, [-half, u * RACK_UNIT + 1, Math.min(1 - depth, -4)], [half, (u + (type.rackUnits ?? 1)) * RACK_UNIT - 1, -1], at)];
     });
 
-    return [bodyIn(`${rack.id} front`, [-300, 0, -3], [300, rack.height * RACK_UNIT + 45, -1], at), ...cases];
+    return [bodyIn(`${rack.id} front`, [-wide, 0, -3], [wide, rack.height * RACK_UNIT + 45, -1], at), ...cases];
   });
 }

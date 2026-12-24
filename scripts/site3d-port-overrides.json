@@ -61,7 +61,7 @@
   "rx-modem:Receiver D input": {"signals": ["if-l-band"], "why": "Same as receiver A."},
   "router-lte:Main antenna": {"signals": ["cellular"], "why": "Cellular."},
   "router-lte:Diversity antenna": {"signals": ["cellular"], "why": "Cellular."},
-  "redundancy-controller:Switch control (J3)": {"signals": ["switch-control"], "why": "Drives the waveguide switch and reads its position."},
+  "redundancy-controller:Switch control (J3)": {"signals": ["switch-control"], "capacity": 2, "why": "Drives the waveguide switch and reads its position."},
   "redundancy-controller:Parallel I/O (J7)": {"signals": ["parallel-io", "alarm-contacts"], "why": "Note: one relay contact per function."},
   "redundancy-controller:External alarms (J8)": {"signals": ["alarm-contacts"], "direction": "in", "capacity": 2, "why": "Contacts held closed by each amplifier; one Y cable, listed as two."},
   "ref-switch:Splitter input": {"signals": ["ref-10mhz"], "why": "Note: the chosen 10 MHz."},
@@ -98,7 +98,6 @@
   "wall-display:RS232C out": {"signals": ["rs232"], "why": "RS-232 on an audio jack."},
   "wall-display:IR in": {"signals": ["infrared"], "why": "Infrared sensor on an audio jack."},
   "room:Ground bar": {"capacity": 9, "why": "Nine bolts on the bar."},
-  "room:Overhead outlets": {"signals": ["mains-120", "mains-208"], "capacity": 10, "why": "Note: ten outlets, 120 V for the UPS units and 208 V for the amplifier supplies."},
   "room:Desk power outlets": {"capacity": 4, "why": "station.py draws four."},
   "room:Desk network sockets": {"capacity": 4, "why": "station.py draws four, and two coax sockets that are not told apart here."},
   "ops-room:Position 1 outlets": {"capacity": 5, "why": "ops_room.py draws five."},
@@ -106,5 +105,11 @@
   "ops-room:Position 2 outlets": {"capacity": 5, "why": "ops_room.py draws five."},
   "ops-room:Position 2 network sockets": {"capacity": 2, "why": "ops_room.py draws two."},
   "room:Electrical panel": {"capacity": 24, "why": "Feeds every circuit of the station."},
-  "room:Transfer switch": {"capacity": 3, "why": "Utility, generator and the panel."}
+  "room:Transfer switch": {"capacity": 3, "why": "Utility, generator and the panel."},
+  "hpa:RF output sample (J10)": {"signals": ["rf-c-band"], "why": "The label does not say the band."},
+  "hpa:Input sample (J11)": {"signals": ["rf-c-band"], "why": "A sample of the C-band drive."},
+  "hpa:Discrete control (J1)": {"signals": ["alarm-contacts"], "capacity": 2, "why": "Note: one contact pair per alarm."},
+  "hpa:Computer interface (J2)": {"signals": ["rs485"], "why": "Note."},
+  "hpa:Switch control (J6)": {"signals": ["switch-control"], "why": "Note."},
+  "lnb-plate:Control and power": {"signals": ["dc", "switch-control"], "capacity": 2, "why": "Note: control and supply of the LNB switch."}
 }

@@ -2,9 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import type { CableRoute } from '../src/site3d/layout/site-layout';
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 
-const { values } = parseArgs({ options: { again: { type: 'boolean' }, art: { type: 'string', default: 'src/private/art/equipment' }, models: { type: 'string' } } });
+const { values } = parseArgs({ options: { again: { type: 'boolean' }, art: { type: 'string', default: 'src/private/art/equipment' }, models: { type: 'string' }, layout: { type: 'string', default: 'src/site3d/layout/vt-01.json' }, catalog: { type: 'string', default: 'src/site3d/catalog/parts-catalog.json' } } });
+/** The files that the scripts write */
+export const LAYOUT_FILE = values.layout;
+export const CATALOG_FILE = values.catalog;
 /** Overwrite a layout that is there */
 export const AGAIN = values.again ?? false;
 /** Has layout.json and connections.json */
@@ -20,6 +24,8 @@ export interface ArtLayout {
   rack: { x: number; z: number; floor: number };
   neighbors: { x: number; label: string; units: [id: string, u: number, color?: string][] }[];
   units: [id: string, u: number, tag?: string][];
+  /** An open rack beside the first one */
+  rack2?: { x: number; width: number; units: [id: string, u: number, tag?: string][]; mounted: ArtThing[] };
   heights: Record<string, number>;
   shelf: [id: string, x: number][];
   things: ArtThing[];
@@ -36,10 +42,17 @@ export interface ArtThing {
 }
 export interface ArtConnections {
   outside: Record<string, [name: string, where: string, model?: string]>;
-  links: [from: string, to: string, kind: string, carries: string][];
+  links: ([from: string, to: string, kind: string, carries: string, how?: string] & { line?: number })[];
 }
 export const artLayout = (): ArtLayout => readJson(join(ART, 'layout.json'));
-export const artConnections = (): ArtConnections => readJson(join(ART, 'connections.json'));
+/** The routes that the art lane drew: the waveguide follows the clamps on the wall of these */
+export const artRoutes = (): readonly CableRoute[] => readJson<{ routes: CableRoute[] }>(join(ART, 'cable-routes.json')).routes;
+/** Without the air ducts, which are models and no cables. A link keeps its line number: the old cable models carry it. */
+export function artConnections(): ArtConnections {
+  const file = readJson<ArtConnections>(join(ART, 'connections.json'));
+
+  return { ...file, links: file.links.map((l, i) => ({ l, i })).filter(({ l }) => l[2] !== 'air').map(({ l, i }) => Object.assign(l, { line: i })) };
+}
 
 interface Gltf {
   scene?: number;

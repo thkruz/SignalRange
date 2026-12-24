@@ -3,20 +3,21 @@ import { roomMaterial, roomUniforms } from '@app/cctv/indoor/materials';
 import { MeshStandardMaterial, ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 
-const HALF = BOUNCE_SIZE.x * BOUNCE_SIZE.y * BOUNCE_SIZE.z * 4;
+const VALUES = BOUNCE_SIZE.x * BOUNCE_SIZE.y * BOUNCE_SIZE.z * 2 * 4;
+
+const shaderOf = (uniforms: ReturnType<typeof roomUniforms>): string => {
+  const shader = { ...ShaderLib.standard, uniforms: {} } as unknown as WebGLProgramParametersWithUniforms;
+  roomMaterial(new MeshStandardMaterial(), uniforms).onBeforeCompile(shader, null as unknown as WebGLRenderer);
+
+  return shader.fragmentShader;
+};
 
 describe('light that the rooms throw back', () => {
-  it('keeps the even fill until a file is there', () => {
-    expect(roomUniforms().bounce.value).toBe(0);
-  });
-
-  it('reads the light of the lamps first and that of the day after it', () => {
-    const file = new Uint16Array(HALF * 2).fill(1, 0, HALF).fill(2, HALF);
+  it('puts the file in one texture, for the lamps and for the day', () => {
     const uniforms = lookUniforms();
-    useBounce(uniforms, file);
+    useBounce(uniforms, new Uint16Array(VALUES));
     expect(uniforms.bounce.value).toBe(1);
-    expect((uniforms.bounceLamps.value!.image as { data: Uint16Array }).data.every((v) => v === 1)).toBe(true);
-    expect((uniforms.bounceDay.value!.image as { data: Uint16Array }).data.every((v) => v === 2)).toBe(true);
+    expect(uniforms.bounceMap.value!.image).toMatchObject({ width: BOUNCE_SIZE.x, height: BOUNCE_SIZE.y, depth: BOUNCE_SIZE.z * 2 });
   });
 
   it('refuses a file of another size', () => {
@@ -24,11 +25,15 @@ describe('light that the rooms throw back', () => {
   });
 
   it('finds every place in the shaders of three that it changes', () => {
-    const material = roomMaterial(new MeshStandardMaterial(), roomUniforms());
-    const shader = { ...ShaderLib.standard, uniforms: {} } as unknown as WebGLProgramParametersWithUniforms;
-    material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
-    expect(shader.fragmentShader).toContain('envMapRotation * mirrored(reflectVec)');
-    expect(shader.fragmentShader).toContain('iblIrradiance = bounceLight(');
-    expect(shader.fragmentShader).toContain('reflectedLight.indirectDiffuse *= shade');
+    const uniforms = roomUniforms();
+    useBounce(uniforms, new Uint16Array(VALUES));
+    const shader = shaderOf(uniforms);
+    expect(shader).toContain('#define ROOM_BOUNCE');
+    expect(shader).toContain('envMapRotation * mirrored(reflectVec)');
+    expect(shader).toContain('iblIrradiance = bounceLight(');
+  });
+
+  it('takes no texture from the 16 of a shader in rooms without a file', () => {
+    expect(shaderOf(roomUniforms())).not.toMatch(/bounceMap;|contactMap;/u);
   });
 });

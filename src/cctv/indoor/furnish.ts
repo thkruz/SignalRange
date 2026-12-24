@@ -22,6 +22,7 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isMesh, loadModel } from '../scene/load-model';
+import { useBounce } from './bounce-light';
 import { joinMeshes } from './join-meshes';
 import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, roomMaterial } from './materials';
 import { type Pace, prepare } from './prepare';
@@ -72,8 +73,8 @@ export interface RoomsFile {
 
 export interface Furnished {
   object: Group;
-  /** The light that the rooms throw back, where it is measured */
-  bounce?: Uint16Array | null;
+  /** The light that the rooms throw back is measured, and the shaders have it */
+  hasBounce?: boolean;
   /** Equipment with lamps, screens or switches */
   live: RoomUnit[];
   clock: WallClock;
@@ -113,6 +114,8 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   const site = SITE;
   const { plan } = files;
   files.useBake(uniforms);
+  const bounce = await files.bounce();
+  if (bounce) useBounce(uniforms, bounce);
   const { rack2 } = plan;
   // Vermont's layout with the routes is of the room with the amplifier rack; a station without fixed cables is always routed
   const isRouted = site.hasModeledCables ? !!rack2 && areCablesRouted(document.cookie) : true;
@@ -252,8 +255,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     if (o.userData.isOverlay) overlays.push(o);
   });
 
-  const bounce = await files.bounce();
-  if (!isRouted) return { object, bounce, live, clock, materials, overlays };
+  if (!isRouted) return { object, hasBounce: !!bounce, live, clock, materials, overlays };
   const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
   const [layout, choices] = await Promise.all([site.layout(), site.choices()]);
   await pace.rest();
@@ -263,7 +265,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   object.add(cables.meshes.group);
   await pace.rest();
 
-  return { object, bounce, live, clock, materials, overlays, cables };
+  return { object, hasBounce: !!bounce, live, clock, materials, overlays, cables };
 }
 
 /** Units in the neighboring cabinets are seen only through a closed perforated door, so a box with pictures will do */

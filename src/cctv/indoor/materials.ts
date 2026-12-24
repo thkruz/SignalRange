@@ -151,9 +151,14 @@ float bakedPatch(vec3 p) {
 const MIRRORED = ShaderChunk.envmap_physical_pars_fragment.replaceAll('envMapRotation * reflectVec', 'envMapRotation * mirrored(reflectVec)');
 
 /** Shade where things meet takes from the light of the room, not from that of a lamp. A light picture has part of it already. */
-const contact = (strength: string): string => `float shade = mix(1., contactShade(), ${strength});
+const contact = (strength: string): string => `#ifdef ROOM_BOUNCE
+float shade = mix(1., contactShade(), ${strength});
 reflectedLight.indirectDiffuse *= shade;
-reflectedLight.indirectSpecular *= mix(shade, 1., .3 * (1. - material.roughness));`;
+reflectedLight.indirectSpecular *= mix(shade, 1., .3 * (1. - material.roughness));
+#endif`;
+
+/** Shaders have the light that the room throws back only where it is measured: some are at the limit of 16 textures without it */
+const hasBounce = ({ bounceMap }: RoomUniforms): boolean => !!bounceMap?.value;
 
 type Patch = (shader: WebGLProgramParametersWithUniforms) => void;
 
@@ -164,9 +169,9 @@ function patched(material: MeshStandardMaterial, uniforms: RoomUniforms, isWorn:
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying vec3 vFacing;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.)).xyz; vFacing = mat3(modelMatrix) * normal;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${NOISE}${windowGlsl()}${lookGlsl()}`)
-      .replace('#include <envmap_physical_pars_fragment>', MIRRORED);
+    const isMeasured = hasBounce(uniforms);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${windowGlsl()}${isMeasured ? `#define ROOM_BOUNCE\n${lookGlsl()}` : ''}`);
+    if (isMeasured) s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', MIRRORED);
     if (isWorn) {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
@@ -179,7 +184,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * (1. + wearBig * .09), vec3(.42, .4, .3
     }
     extra(s);
   };
-  material.customProgramCacheKey = () => `room ${key} ${isWorn}`;
+  material.customProgramCacheKey = () => `room ${key} ${isWorn} ${hasBounce(uniforms)}`;
 }
 
 /** For things lit by lamps in the scene */
@@ -192,11 +197,13 @@ export function roomMaterial(material: MeshStandardMaterial, uniforms: RoomUnifo
       s.fragmentShader = s.fragmentShader.replace(
         '#include <lights_fragment_end>',
         `vec3 outward = normalize(vFacing) * (gl_FrontFacing ? 1. : -1.);
+#ifdef ROOM_BOUNCE
 if (bounce > 0.) {
   irradiance = vec3(0.);
   iblIrradiance = bounceLight(vPlace + outward * .22, transformNormalByInverseViewMatrix(geometryNormal, viewMatrix));
   radiance *= bounceShare(vPlace + outward * .22);
 }
+#endif
 #include <lights_fragment_end>
 reflectedLight.indirectDiffuse += daylight * windowShare(vPlace, outward) * material.diffuseContribution;
 ${contact('1.')}`

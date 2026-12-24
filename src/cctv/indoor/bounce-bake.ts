@@ -1,7 +1,7 @@
-import { GLSL3, HalfFloatType, type Scene, ShaderMaterial, type Texture, Vector3, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { GLSL3, HalfFloatType, type Mesh, type Scene, ShaderMaterial, type Texture, Vector3, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { BOUNCE_SIZE, inside, type LookUniforms, POINTS, placeBounce } from './bounce-light';
+import { BOUNCE_SIZE, inside, type LookUniforms, POINTS, useBounce } from './bounce-light';
 import type { Pace } from './prepare';
 import { EQUIPMENT_ROOM, OPS_ROOM } from './room-plan';
 
@@ -51,12 +51,14 @@ void main() { ivec2 at = ivec2(gl_FragCoord.xy); texel = texelFetch(from, ivec3(
 
 /** `light` puts on the lamps alone, or a daylight of 1 alone. The second pass has the light that the furniture throws back. */
 export async function bakeBounce(renderer: WebGLRenderer, scene: Scene, uniforms: LookUniforms, pace: Pace, light: (part: 'lamps' | 'day') => void): Promise<Uint16Array> {
-  placeBounce(uniforms);
-  uniforms.bounce.value = 1;
-  uniforms.bounceLamps.value = uniforms.bounceDay.value = null;
+  const half = BOUNCE_SIZE.x * BOUNCE_SIZE.y * BOUNCE_SIZE.z * 4;
+  const file = new Uint16Array(half * 2);
+  useBounce(uniforms, file);
+  scene.traverse((o) => {
+    for (const m of [(o as Partial<Mesh>).material ?? []].flat()) m.needsUpdate = true;
+  });
   const total = BOUNCE_SIZE.x * POINTS.y * POINTS.z;
-  const file: Uint16Array[] = [];
-  for (const part of ['lamps', 'day'] as const) {
+  for (const [i, part] of (['lamps', 'day'] as const).entries()) {
     light(part);
     const points = grid();
     for (let pass = 0; pass < 2; pass++) {
@@ -64,15 +66,11 @@ export async function bakeBounce(renderer: WebGLRenderer, scene: Scene, uniforms
         points.bake(renderer, scene, { cubemapSize: 16, near: 0.03, far: 20, start, count: Math.min(PER_SLICE, total - start) });
         await pace.rest();
       }
-      uniforms[part === 'lamps' ? 'bounceLamps' : 'bounceDay'].value = points.texture;
+      file.set(read(renderer, points.texture as Texture), i * half);
+      if (uniforms.bounceMap.value) uniforms.bounceMap.value.needsUpdate = true;
     }
-    file.push(read(renderer, points.texture as Texture));
-    uniforms.bounceLamps.value = uniforms.bounceDay.value = null;
     points.dispose();
   }
-  const all = new Uint16Array(file[0].length * 2);
-  all.set(file[0]);
-  all.set(file[1], file[0].length);
 
-  return all;
+  return file;
 }

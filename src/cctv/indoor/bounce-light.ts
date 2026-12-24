@@ -25,8 +25,8 @@ export const inside = (room: { west: number; east: number; north: number; south:
 export const lookUniforms = () => ({
   /** 1 where the light of the room is measured, 0 for the even fill */
   bounce: { value: 0 },
-  bounceLamps: { value: null as Texture | null },
-  bounceDay: { value: null as Texture | null },
+  /** By the lamps, and on top of it by a daylight of 1. In one texture, because a shader may have only 16. */
+  bounceMap: { value: null as Data3DTexture | null },
   bounceOpsMin: { value: new Vector3() },
   bounceOpsMax: { value: new Vector3(1, 1, 1) },
   bounceEquipmentMin: { value: new Vector3() },
@@ -47,13 +47,13 @@ const f = (v: number): string => v.toFixed(4);
 
 /** Needs vPlace, daylight and lamps before it */
 export const lookGlsl = (): string => /* glsl */ `
-uniform float bounce; uniform highp sampler3D bounceLamps; uniform highp sampler3D bounceDay;
+uniform float bounce; uniform highp sampler3D bounceMap;
 uniform vec3 bounceOpsMin; uniform vec3 bounceOpsMax; uniform vec3 bounceEquipmentMin; uniform vec3 bounceEquipmentMax;
 uniform float contact; uniform sampler2D contactMap; uniform vec2 contactSize;
 uniform float mirror; uniform vec3 mirrorAt; uniform vec3 mirrorMin; uniform vec3 mirrorMax;
 vec4 bounceTexel(vec3 at, float part) {
-  vec3 uvw = vec3(at.xy, (at.z + 1. + part * ${f(POINTS.z + 2)}) / ${f(7 * (POINTS.z + 2))});
-  return texture(bounceLamps, uvw) * lamps + texture(bounceDay, uvw) * dot(daylight, vec3(.2126, .7152, .0722));
+  vec3 uvw = vec3(at.xy, (at.z + 1. + part * ${f(POINTS.z + 2)}) / ${f(2 * BOUNCE_SIZE.z)});
+  return texture(bounceMap, uvw) * lamps + texture(bounceMap, uvw + vec3(0., 0., .5)) * dot(daylight, vec3(.2126, .7152, .0722));
 }
 /** Place in the texture: x and y from 0 to 1, z in points */
 vec3 bouncePlace(vec3 p) {
@@ -87,7 +87,7 @@ float contactShade() { return mix(1., texture2D(contactMap, gl_FragCoord.xy / co
 `;
 
 /** Tells the shaders where the points of measurement are */
-export function placeBounce(uniforms: LookUniforms): void {
+function placeBounce(uniforms: LookUniforms): void {
   const [ops, equipment] = [inside(OPS_ROOM), inside(EQUIPMENT_ROOM)];
   uniforms.bounceOpsMin.value.copy(ops.min);
   uniforms.bounceOpsMax.value.copy(ops.max);
@@ -95,19 +95,11 @@ export function placeBounce(uniforms: LookUniforms): void {
   uniforms.bounceEquipmentMax.value.copy(equipment.max);
 }
 
-/** Puts a file of measured light to use: half floats, by lamps first and by daylight after */
+/** Puts a file of measured light to use: half floats, by lamps first and by daylight after. Before any shader is built. */
 export function useBounce(uniforms: LookUniforms, file: Uint16Array): void {
-  const half = BOUNCE_SIZE.x * BOUNCE_SIZE.y * BOUNCE_SIZE.z * 4;
-  if (file.length !== half * 2) throw new Error(`the measured light has ${file.length} values and not ${half * 2}`);
-  const texture = (from: number): Data3DTexture =>
-    Object.assign(new Data3DTexture(file.slice(from, from + half), BOUNCE_SIZE.x, BOUNCE_SIZE.y, BOUNCE_SIZE.z), {
-      type: HalfFloatType,
-      minFilter: LinearFilter,
-      magFilter: LinearFilter,
-      needsUpdate: true,
-    });
+  const { x, y, z } = BOUNCE_SIZE;
+  if (file.length !== x * y * z * 2 * 4) throw new Error(`the measured light has ${file.length} values and not ${x * y * z * 2 * 4}`);
   placeBounce(uniforms);
-  uniforms.bounceLamps.value = texture(0);
-  uniforms.bounceDay.value = texture(half);
+  uniforms.bounceMap.value = Object.assign(new Data3DTexture(file, x, y, z * 2), { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, needsUpdate: true });
   uniforms.bounce.value = 1;
 }

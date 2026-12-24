@@ -31,7 +31,6 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { useBounce } from './bounce-light';
 import { stationClock } from './draw';
 import { type Furnished, furnish } from './furnish';
 import { type BakedUniforms, type RoomUniforms, roomUniforms } from './materials';
@@ -98,9 +97,8 @@ export class IndoorScene {
     this.addWalls_();
     this.pmrem_ = new PMREMGenerator(renderer_);
     this.composer_ = new EffectComposer(renderer_, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
-    const hasBounce = !!furnished_.bounce;
-    if (furnished_.bounce) {
-      useBounce(uniforms_, furnished_.bounce);
+    const hasBounce = furnished_.hasBounce === true;
+    if (hasBounce) {
       this.sky_.visible = false;
       this.scene_.environmentIntensity = 1;
     }
@@ -153,7 +151,7 @@ export class IndoorScene {
   }
 
   private get power_(): Record<keyof typeof LAMPS.filled, number> {
-    return this.furnished_.bounce ? LAMPS.measured : LAMPS.filled;
+    return this.furnished_.hasBounce ? LAMPS.measured : LAMPS.filled;
   }
 
   get scene(): Scene {
@@ -334,7 +332,7 @@ export class IndoorScene {
   }
 
   private aimLook_(): void {
-    if (!this.furnished_.bounce) return;
+    if (!this.furnished_.hasBounce) return;
     const isInOps = this.camera.position.x < ROOM_DOOR.x;
     const room = isInOps ? OPS_ROOM : EQUIPMENT_ROOM;
     const u = this.uniforms_;
@@ -402,8 +400,7 @@ export class IndoorScene {
     this.environments_?.equipment.dispose();
     this.environments_?.operations.dispose();
     this.pmrem_.dispose();
-    this.uniforms_.bounceLamps.value?.dispose();
-    this.uniforms_.bounceDay.value?.dispose();
+    this.uniforms_.bounceMap.value?.dispose();
     for (const pass of this.composer_.passes) pass.dispose();
     this.composer_.dispose();
   }

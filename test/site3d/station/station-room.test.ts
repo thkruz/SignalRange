@@ -42,6 +42,21 @@ describe('StationRoom', () => {
     expect(computer.inert).toBeFalsy();
   });
 
+  it('is not standing, and takes no keys, while the loading screen holds the keyboard', async () => {
+    room.hold();
+    await room.standUp(true);
+    expect(room.el.dataset.seat).toBe('arriving');
+    expect(room.el.inert).toBe(true);
+    press('ArrowRight');
+    expect(room.el.dataset.spot).toBe('operations');
+    room.release();
+    expect(room.el.dataset.seat).toBe('standing');
+    expect(room.el.inert).toBe(false);
+    expect(document.activeElement).toBe(room.el);
+    press('ArrowRight');
+    expect(room.el.dataset.spot).toBe('window');
+  });
+
   it('covers the computer, and gives it back as it was', async () => {
     await expect(room.standUp(true)).resolves.toBe(true);
     expect(room.seat).toBe('standing');

@@ -81,6 +81,8 @@ export class StationRoom {
   private readonly eye_ = new PerspectiveCamera();
   private readonly covered_ = new Set<HTMLElement>();
   private seat_: Seat = 'seated';
+  /** Something else holds the keyboard: the room is drawn, but the player has not got up yet as far as anybody can tell */
+  private isHeld_ = false;
   private scene_: CctvScene | null = null;
   private rooms_: IndoorScene | null = null;
   private tags_: { tag: Tag; button: HTMLButtonElement }[] = [];
@@ -163,6 +165,22 @@ export class StationRoom {
 
   get seat(): Seat {
     return this.seat_;
+  }
+
+  /** Until `release`, the room shows as `arriving` and takes no input */
+  hold(): void {
+    this.isHeld_ = true;
+    this.show_();
+  }
+
+  release(): void {
+    if (!this.isHeld_) return;
+    this.isHeld_ = false;
+    if (this.isDisposed_) return;
+    this.show_();
+    if (this.seat_ !== 'standing') return;
+    this.el.focus({ preventScroll: true });
+    this.syncSpot_();
   }
 
   /** Get up and look at the room. False, and the player stays at the computer, when the room has no picture. */
@@ -278,9 +296,9 @@ export class StationRoom {
 
   private show_(): void {
     const isUp = this.seat_ === 'standing' || this.seat_ === 'sitting';
-    this.el.dataset.seat = this.seat_;
-    this.el.inert = !isUp;
-    this.hud_.setActive(isUp);
+    this.el.dataset.seat = this.isHeld_ && this.seat_ === 'standing' ? 'arriving' : this.seat_;
+    this.el.inert = !isUp || this.isHeld_;
+    this.hud_.setActive(isUp && !this.isHeld_);
     this.standButton.disabled = this.seat_ !== 'seated';
     this.standButton.textContent = this.seat_ === 'opening' ? 'Standing up' : 'Stand up';
     if (isUp) {
@@ -435,7 +453,7 @@ export class StationRoom {
   }
 
   private readonly onKey_ = (event: KeyboardEvent): void => {
-    if (this.seat_ !== 'standing' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (this.seat_ !== 'standing' || this.isHeld_ || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     const { target } = event;
     const isElsewhere = target instanceof Element && target !== document.body && !this.el.contains(target);
     if (isElsewhere || document.querySelector(OVER_THE_ROOM)) return;

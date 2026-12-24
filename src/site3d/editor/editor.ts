@@ -73,6 +73,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 const button = (text: string, onclick: () => void, more: Partial<HTMLButtonElement> = {}): HTMLButtonElement =>
   el('button', { type: 'button', textContent: text, onclick, ...more });
 
+/** After the next picture is painted */
+const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+
 export class LevelEditor {
   private readonly root_ = el('div', { className: 'level-editor' });
   private readonly canvas_ = el('canvas', { className: 'level-editor-canvas' });
@@ -103,6 +106,7 @@ export class LevelEditor {
   private areNotesOpen_ = false;
   private checkTimer_ = 0;
   private editedAt_ = 0;
+  private edits_ = 0;
   /** Of the last edits, ms: to the first list, to the list with all cables laid again, and the longer of the two checks alone */
   readonly checkMs: { readonly first: number; readonly laid: number; readonly check: number }[] = [];
   private firstCheck_ = { at: 0, took: 0 };
@@ -166,45 +170,86 @@ export class LevelEditor {
   /* Drawing what there is */
 
   /** False if the room could not be drawn, after saying so */
-  private show_(layout: SiteLayout, isSettled: boolean): Promise<boolean> {
-    const done = this.queue_
-      .then(async () => {
-        // To lay all cables again holds the page, so the list with the first findings is painted before it
-        if (isSettled) await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-        const stale = new Set(staleLight(this.session_.file, layout, catalog));
-        await this.room_.show(layout, isSettled, stale);
-        this.isDirty_ = true;
+  private show_(layout: SiteLayout): Promise<boolean> {
+    return this.draw_(async () => {
+      await this.room_.show(layout, new Set(staleLight(this.session_.file, layout, catalog)));
 
-        return true;
-      })
-      .catch((error: unknown) => {
-        this.say_(`The room could not be drawn: ${String(error)}`, true);
+      return true;
+    });
+  }
 
-        return false;
-      });
-    this.queue_ = done;
+  private draw_(work: () => Promise<boolean>): Promise<boolean> {
+    const done = this.queue_.then(work).catch((error: unknown) => {
+      this.say_(`The room could not be drawn: ${String(error)}`, true);
+
+      return false;
+    });
+    this.queue_ = done.then(() => {
+      this.isDirty_ = true;
+    });
 
     return done;
   }
 
+  /**
+   * Shows the layout with the cables that it touches laid again, then the panel, then the findings. Last, all cables are
+   * laid as a fresh load would, in small steps that the next edit or drag drops.
+   */
   private async refresh_(): Promise<boolean> {
     this.editedAt_ = performance.now();
+    this.edits_++;
+    const mine = this.edits_;
+    const isOver = (): boolean => mine !== this.edits_ || this.isClosed_;
+    window.clearTimeout(this.checkTimer_);
     const { layout } = this.session_;
     if (this.selected_ !== undefined && !findPart(layout, this.selected_)) this.selected_ = undefined;
     if (this.cable_ !== undefined && !layout.cables.some((c) => c.id === this.cable_)) this.cable_ = undefined;
     this.root_.dataset.checked = 'false';
+    const isFirst = !this.room_.plan;
+    if (!(await this.show_(layout))) return false;
+    if (isOver()) return true;
     this.firstCheck_ = { at: 0, took: 0 };
-    // The cables that changed are laid in a moment, as in a drag; to lay all of them again takes far longer
-    if (this.room_.plan && (await this.show_(layout, false))) this.firstCheck_ = { took: this.check_(), at: performance.now() - this.editedAt_ };
-    const isDrawn = await this.show_(layout, true);
-    this.mark_();
-    this.room_.showSlots([]);
-    this.room_.showPorts(this.isCabling_, this.firstPort_);
-    this.room_.lightCable(this.cable_);
-    this.panel_();
+    if (!isFirst) {
+      this.mark_();
+      this.room_.showSlots([]);
+      this.room_.showPorts(this.isCabling_, this.firstPort_);
+      this.room_.lightCable(this.cable_);
+      this.panel_();
+      await nextFrame();
+      if (isOver()) return true;
+      if (!this.isDragging_) this.firstCheck_ = { took: this.check_(), at: performance.now() - this.editedAt_ };
+      await nextFrame();
+      if (isOver()) return true;
+    }
+    let isSettled = false;
+    // Not in the queue: a drag need not wait for it
+    try {
+      isSettled = await this.room_.settle();
+    } catch (error) {
+      this.say_(`The room could not be drawn: ${String(error)}`, true);
+
+      return false;
+    }
+    if (!isSettled || isOver()) return true;
+    this.isDirty_ = true;
+    if (isFirst) {
+      this.mark_();
+      this.panel_();
+    } else {
+      this.swap_('problems', this.problems_());
+      this.swap_('fill', this.fill_());
+    }
     this.checkSoon_();
 
-    return isDrawn;
+    return true;
+  }
+
+  private get isDragging_(): boolean {
+    return this.drag_?.kind === 'unit' || this.drag_?.kind === 'item';
+  }
+
+  private swap_(name: string, section: HTMLElement): void {
+    this.side_.querySelector(`[data-section="${name}"]`)?.replaceWith(section);
   }
 
   /** Again with the lengths of the cables as they now lie, at the end of a drag and of a run of edits */
@@ -213,7 +258,7 @@ export class LevelEditor {
     this.root_.dataset.checked = 'false';
     this.checkTimer_ = window.setTimeout(() => {
       if (this.isClosed_) return;
-      if (this.drag_?.kind === 'unit' || this.drag_?.kind === 'item') return this.checkSoon_();
+      if (this.isDragging_) return this.checkSoon_();
       const check = Math.max(this.check_(), this.firstCheck_.took);
       this.checkMs.push({ first: this.firstCheck_.at, laid: performance.now() - this.editedAt_, check });
       if (this.checkMs.length > 200) this.checkMs.shift();
@@ -227,7 +272,7 @@ export class LevelEditor {
     const { layout } = this.session_;
     this.station_ = checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
     const took = performance.now() - started;
-    this.side_.querySelector('[data-section="problems"]')?.replaceWith(this.problems_());
+    this.swap_('problems', this.problems_());
 
     return took;
   }
@@ -480,7 +525,10 @@ export class LevelEditor {
         );
       });
 
-    return this.section_('Tray and lacing fill', el('ul', { className: 'level-editor-fill' }, ...rows));
+    const section = this.section_('Tray and lacing fill', el('ul', { className: 'level-editor-fill' }, ...rows));
+    section.dataset.section = 'fill';
+
+    return section;
   }
 
   /* Going places */
@@ -513,7 +561,7 @@ export class LevelEditor {
     // Halfway along it: of the two points either side of the middle
     const [a, b] = [path.path[Math.floor((path.path.length - 1) / 2)], path.path[Math.ceil((path.path.length - 1) / 2)]];
     const middle = a.map((n, i) => (n + b[i]) / 2) as unknown as Vec3;
-    this.say_(`${id}: ${Math.round(this.room_.plan.fill[id] ?? 0)}% full.`);
+    this.say_(`${id}: ${Math.round(this.room_.plan?.fill[id] ?? 0)}% full.`);
     const at = roomToStation(layout, route.room, { at: middle, turn: NO_TURN })?.at;
     const rack = route.on === undefined ? undefined : this.room_.matrixOf(route.on);
     // A run inside a rack is seen from behind it, level: from above the roof would hide it
@@ -818,7 +866,7 @@ export class LevelEditor {
     const { drop } = drag;
     const found = findPart(drag.from, drag.part);
     const height = found && 'unit' in found ? this.session_.heightOf(found.unit.model) : 1;
-    void this.show_(drop.fit === 'refused' ? drag.from : drop.layout, false).then(() => {
+    void this.show_(drop.fit === 'refused' ? drag.from : drop.layout).then(() => {
       this.measured_(started);
       this.mark_();
       this.room_.showSlots([...this.slots_, { ...to, height, color: drop.fit === 'refused' ? 'refused' : drop.fit, isStrong: true }]);
@@ -842,7 +890,7 @@ export class LevelEditor {
     const done = nudgeItem(drag.from, drag.part, [Math.round(by.x * 1000) / 1000, Math.round(by.y * 1000) / 1000, Math.round(by.z * 1000) / 1000]);
     if (done.ok === false) return;
     drag.next = done.layout;
-    void this.show_(done.layout, false).then(() => {
+    void this.show_(done.layout).then(() => {
       this.measured_(started);
       this.mark_();
     });

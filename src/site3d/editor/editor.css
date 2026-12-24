@@ -132,7 +132,14 @@
 .level-editor-fields label {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   color: #9aa3ad;
+}
+
+.level-editor-fields input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
 
 .level-editor-side h3 {

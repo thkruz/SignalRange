@@ -419,19 +419,26 @@ export async function reviewMissionBrief(page: Page, missionControl: MissionCont
   await waitForObjectiveComplete(missionControl, title);
 }
 
-/** Answer the next pending status-check quiz with the correct option from c3-quiz-items.json. Returns the localId. */
-export async function answerTechQuiz(page: Page): Promise<string> {
-  await putDownAll(page);
-  await waitForQuizToAppear(page);
+/** The quiz item on the screen, and what the label of its correct option ends with */
+export async function quizAnswer(page: Page): Promise<{ item: QuizItem; answer: RegExp }> {
   const question = norm((await page.locator('#quiz-question').textContent()) ?? '');
   const item = items().find((i) => norm(i.stem) === question);
   if (!item) throw new Error(`No quiz item for question: ${question}`);
   // Case counts ("mHz" and "MHz" can stand side by side), and no option may match as a part of another
-  const answer = item.options[item.correctIndex]
+  const text = item.options[item.correctIndex]
     .trim()
     .replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
     .replace(/\s+/gu, '\\s+');
-  const option = page.locator('.quiz-option-btn', { hasText: new RegExp(`${answer}\\s*$`, 'u') });
+
+  return { item, answer: new RegExp(`${text}\\s*$`, 'u') };
+}
+
+/** Answer the next pending status-check quiz with the correct option from c3-quiz-items.json. Returns the localId. */
+export async function answerTechQuiz(page: Page): Promise<string> {
+  await putDownAll(page);
+  await waitForQuizToAppear(page);
+  const { item, answer } = await quizAnswer(page);
+  const option = page.locator('.quiz-option-btn', { hasText: answer });
   await expect(option.first()).toBeVisible({ timeout: 10000 });
   await option.first().click();
   const next = page.locator('#quiz-continue-btn');

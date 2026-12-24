@@ -21,6 +21,9 @@
  *   npm run r2:sync:dry          # Preview what would be uploaded
  *   npm run r2:pull              # Download assets from R2
  *   npm run r2:pull:dry          # Preview what would be downloaded
+ *
+ * Every file is uploaded without its metadata (scripts/strip-metadata.js): no prompts, model names, tool names, tags or
+ * EXIF reach the bucket. The local file keeps them. A file that cannot be cleaned is not uploaded.
  */
 
 const { execSync } = require('node:child_process');
@@ -28,6 +31,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const https = require('node:https');
+const os = require('node:os');
+const { cleanAsset } = require('./strip-metadata.js');
 
 // Configuration
 const BUCKET_NAME = 'signal-range-assets';
@@ -111,6 +116,7 @@ ${colors.bright}Examples:${colors.reset}
 ${colors.bright}Notes:${colors.reset}
   - Sync uploads only new or changed files: it compares each file's MD5 with
     the ETag the public URL returns (R2 single-part ETag = MD5)
+  - Metadata is removed from every file on the way up; the local file keeps it
   - Syncs audio files: .mp3, .wav, .ogg
   - Syncs image files: .png, .jpg, .jpeg, .webp
   - Syncs 3D scene files: .glb, .hdr
@@ -120,13 +126,22 @@ ${colors.bright}Notes:${colors.reset}
 }
 
 /**
- * Calculate MD5 hash of a file
+ * MD5 of what would be uploaded: the file without its metadata
  */
-function getFileHash(filePath) {
-  const fileBuffer = fs.readFileSync(filePath);
-  const hashSum = crypto.createHash('md5');
-  hashSum.update(fileBuffer);
-  return hashSum.digest('hex');
+function getUploadHash(filePath) {
+  return crypto.createHash('md5').update(cleanAsset(filePath)).digest('hex');
+}
+
+/** Upload the file without its metadata, from a temporary copy with the same name */
+function uploadClean(filePath, r2Key) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r2-sync-'));
+  try {
+    const copy = path.join(dir, path.basename(filePath));
+    fs.writeFileSync(copy, cleanAsset(filePath));
+    return uploadToR2(copy, r2Key);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -216,11 +231,17 @@ async function classifyFiles(entries) {
     while (next < entries.length) {
       const i = next++;
       const entry = entries[i];
+      let localHash;
+      try {
+        localHash = getUploadHash(entry.filePath);
+      } catch (error) {
+        results[i] = { ...entry, reason: 'unclean', error: error.message };
+        continue;
+      }
       if (isForce) {
         results[i] = { ...entry, reason: 'forced' };
         continue;
       }
-      const localHash = getFileHash(entry.filePath);
       const remote = await fetchRemoteEtag(entry.r2Key);
       let reason;
       if (remote.status === 404) reason = 'new';
@@ -363,9 +384,14 @@ async function syncAssets() {
     'green',
   );
 
-  for (const { filePath, r2Key, reason } of classified) {
+  for (const { filePath, r2Key, reason, error } of classified) {
     if (reason === 'same') {
       skipped++;
+      continue;
+    }
+    if (reason === 'unclean') {
+      failed++;
+      log(`✗ Not uploaded, its metadata cannot be removed: ${error}`, 'red');
       continue;
     }
     const fileSize = fs.statSync(filePath).size;
@@ -373,7 +399,7 @@ async function syncAssets() {
 
     log(`📤 ${r2Key} (${fileSizeMB} MB, ${reason})`, 'bright');
 
-    const result = uploadToR2(filePath, r2Key);
+    const result = uploadClean(filePath, r2Key);
 
     if (result.success) {
       uploaded++;

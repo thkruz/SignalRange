@@ -8,3 +8,6 @@ Campaign media is not in git. Run these before a release, and again after any ch
 4. `npx vitest run test/campaigns/campaign-card-images.test.ts test/campaigns/campaign-audio-assets.test.ts`
 
 The generated files are gitignored. Upload is a separate step (`scripts/sync-r2-assets.js`).
+
+The upload removes the metadata of every file (`scripts/strip-metadata.js`): no prompt, model or tool name reaches the bucket. Files that go to
+storage in another way are cleaned first with `node scripts/strip-metadata.js --write <folder>`.

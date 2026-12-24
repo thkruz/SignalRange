@@ -26,7 +26,14 @@ interface QuizItem {
 let quizItems: QuizItem[] | null = null;
 
 function items(): QuizItem[] {
-  quizItems ??= (JSON.parse(readFileSync(join(process.cwd(), 'src/campaigns/ham-sdr/quiz/c3-quiz-items.json'), 'utf8')) as { items: QuizItem[] }).items;
+  if (quizItems) return quizItems;
+  const read = <T>(name: string): T => JSON.parse(readFileSync(join(process.cwd(), 'src/campaigns/ham-sdr/quiz', name), 'utf8')) as T;
+  // O2 and O3 keep their own items; their official rows take the wording from the pool
+  const pool = read<{ questions: { id: string; stem: string; options: string[]; correctIndex: number }[] }>('technician-pool.json').questions;
+  const opening = read<{ items: (Partial<QuizItem> & { localId: string; officialId?: string; question?: string })[] }>('c3-opening-items.json').items.map(
+    (i) => (i.officialId ? { ...pool.find((q) => q.id === i.officialId), localId: i.localId } : { ...i, stem: i.question }) as QuizItem
+  );
+  quizItems = [...read<{ items: QuizItem[] }>('c3-quiz-items.json').items, ...opening];
 
   return quizItems;
 }

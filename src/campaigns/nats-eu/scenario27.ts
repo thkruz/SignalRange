@@ -46,7 +46,7 @@ export const natsEuScenario27Data: ScenarioData = {
   subtitle: 'Security Drill 3/4',
   duration: '15 min',
   missionType: 'Security Drill',
-  description: `08:00, Galway, Friday. The ACU vendor’s technician is on site for the annual service and has been in the equipment room since 07:30. The audit log has two entries from the last twenty minutes that were not on the service plan: a USB device mounted on the M&C workstation, and an ACU firmware image staged from it.<br><br>Nothing has installed yet. The drill is what you do in the next ten minutes: the transfer rule, how a firmware image earns trust, and why the machine that moves the dish gets none of the shortcuts a laptop gets.`,
+  description: `08:00, Galway, Friday. The ACU vendor’s technician is on site for the annual service and has been in the equipment room since 07:30. Charlie is staying with the technician, so you work from the console. The audit log has two entries from the last twenty minutes that were not on the service plan: a USB device mounted on the M&C workstation, and an ACU firmware image staged from it.<br><br>Nothing has installed yet. The drill is what you do in the next ten minutes: the transfer rule, how a firmware image earns trust, and why the machine that moves the dish gets none of the shortcuts a laptop gets.`,
   equipment: DRILL_EQUIPMENT,
   settings: {
     isSync: true,

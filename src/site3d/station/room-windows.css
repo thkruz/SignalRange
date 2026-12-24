@@ -12,10 +12,10 @@ body:has(.station-room[data-seat='standing']) #quiz-modal {
   width: min(1240px, calc(100% - 24px)) !important;
   min-width: 0 !important;
   max-width: none !important;
-  height: var(--room-band, 40%) !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow: hidden;
+  height: auto !important;
+  min-height: min(var(--room-band, 40%), 236px) !important;
+  max-height: var(--room-band, 40%) !important;
+  overflow: clip;
   outline: none;
   transform: translateX(-50%);
 }
@@ -29,6 +29,7 @@ body:has(.station-room[data-seat='standing']):has(.quiz-modal-overlay) #quiz-mod
 
 body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded {
   height: 46px !important;
+  min-height: 0 !important;
   bottom: 126px !important;
 }
 
@@ -78,6 +79,7 @@ body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded .quiz-fold {
 }
 
 body:has(.station-room[data-seat='standing']) :is(#quiz-modal, [id^='draggable-html-box-']) .draggable-box__close-btn {
+  position: static;
   order: 2;
   min-width: 72px;
   min-height: 44px;
@@ -154,6 +156,19 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-continue-btn {
   font-size: 18px;
 }
 
+/* A question that was closed waits here, clear of the papers, the watch and the unit */
+body:has(.station-room[data-seat='standing']) .pending-quiz-indicator {
+  top: 64px;
+  right: 130px;
+  left: auto;
+  transform: none;
+}
+
+body:has(.station-room[data-seat='standing']) .pending-quiz-indicator button {
+  min-height: 44px;
+  font-size: 17px;
+}
+
 /* The papers: a column on the left of a room, clear of the watch, the buttons and the question */
 body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) {
   flex-direction: column;
@@ -187,12 +202,13 @@ body:has(.station-room[data-seat='standing']) #draggable-html-box-mission-brief 
 body:has(.station-room.is-close[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) {
   left: 50% !important;
   width: min(1240px, calc(100% - 24px)) !important;
-  max-height: calc(var(--room-band, 40%) - 8px) !important;
+  max-height: calc(var(--room-band, 40%) + var(--room-band-bottom, 124px) - var(--room-panel-bottom, 132px)) !important;
   transform: translateX(-50%) !important;
 }
 
 body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .draggable-box__title-bar {
   flex: none;
+  height: 46px;
 }
 
 body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .draggable-box__content {
@@ -207,6 +223,7 @@ body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .dra
 body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-content-'] {
   max-height: none !important;
   overflow: visible !important;
+  font-size: 17px;
 }
 
 body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-content-'] > iframe {

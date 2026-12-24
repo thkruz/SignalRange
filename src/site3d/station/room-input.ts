@@ -19,6 +19,8 @@ const PANEL_OF: Readonly<Record<string, string>> = {
   checklist: 'draggable-html-box-checklist',
   'dialog-history': 'draggable-html-box-dialog-history',
 };
+/** The way back to a question that was closed */
+const WAITING = '.pending-quiz-indicator.show button';
 /** A paper that opens later than this after its button was not opened by it */
 const OPENING_MS = 2000;
 /** The height of the folded question, and of the line under it */
@@ -103,7 +105,7 @@ export class RoomInput {
     // Its box takes the focus and not an answer, so an Enter that is still held answers nothing
     if (isNew && (this.isFree_() || this.room_.el.contains(document.activeElement))) this.question.box?.focus({ preventScroll: true });
     this.keepFocus_();
-    showHints(this.room_.hintLine, this.device_, this.scene_(), this.question.canFold);
+    showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_);
   }
 
   /** Read the gamepad once */
@@ -138,7 +140,7 @@ export class RoomInput {
   private readonly onPointer_ = ({ pointerType }: PointerEvent): void => {
     this.isChoosing_ = false;
     this.use_(pointerType === 'touch' ? 'touch' : 'mouse');
-    if (this.room_.isStanding()) showHints(this.room_.hintLine, this.device_, this.scene_(), this.question.canFold);
+    if (this.room_.isStanding()) showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_);
   };
 
   private readonly onFocus_ = ({ target }: FocusEvent): void => {
@@ -156,7 +158,7 @@ export class RoomInput {
     const { target, key } = event;
     const isInQuestion = target instanceof Node && !!this.question.box?.contains(target) && this.question.isShowing;
     const isInRoom = target === document || target === document.body || this.room_.el.contains(target as Node);
-    if (key.toLowerCase() === 'f' && this.question.canFold && (isInQuestion || isInRoom) && target !== this.room_.cablePick) this.toggleQuestion_();
+    if (key.toLowerCase() === 'f' && this.canAsk_ && (isInQuestion || isInRoom) && target !== this.room_.cablePick) this.toggleQuestion_();
     else if (!isInQuestion) return;
     else if (key === 'Escape' && this.question.canFold) this.foldAway_();
     else if (ARROWS[key]) this.move_(ARROWS[key], [this.question.box as HTMLElement]);
@@ -173,7 +175,16 @@ export class RoomInput {
     this.toRoom_();
   }
 
+  /** A question is folded, or was closed and waits */
+  private get canAsk_(): boolean {
+    return this.question.canFold || (!this.question.isShowing && !!document.querySelector(WAITING));
+  }
+
   private toggleQuestion_(): void {
+    if (!this.question.isShowing) {
+      document.querySelector<HTMLElement>(WAITING)?.click();
+      return;
+    }
     if (this.question.isOpen) {
       this.foldAway_();
       return;

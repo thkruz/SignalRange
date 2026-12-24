@@ -296,6 +296,15 @@ describe('one set of controls for every device', () => {
       expect(box.classList.contains('is-folded')).toBe(false);
     });
 
+    it('gets a closed question back with X and with F', () => {
+      document.body.insertAdjacentHTML('beforeend', '<div class="pending-quiz-indicator show"><button>Open Quiz</button></div>');
+      const opened = vi.fn();
+      document.querySelector('.pending-quiz-indicator button')?.addEventListener('click', opened);
+      poll(X);
+      key('f', document);
+      expect(opened).toHaveBeenCalledTimes(2);
+    });
+
     it('opens again for the next question, and cannot be folded once it is answered', () => {
       const box = askQuestion();
       input.question.fold(true);

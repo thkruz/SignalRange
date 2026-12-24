@@ -94,7 +94,20 @@ export class Rebuilder {
 
 /** Cables and adapters span locations, so the player can handle them anywhere */
 export const PORTABLE_KINDS: readonly string[] = ['coax', 'adapter', 'dc-lead'];
-export const PASSIVE_KINDS: readonly string[] = ['antenna', 'coax', 'adapter', 'dc-lead', 'dummy-load', 'cal-load', 'headphones', 'duplexer'];
+/** These have no switch and take no power */
+export const PASSIVE_KINDS: readonly string[] = [
+  'antenna',
+  'coax',
+  'adapter',
+  'dc-lead',
+  'usb-cable',
+  'dummy-load',
+  'cal-load',
+  'termination',
+  'attenuator',
+  'headphones',
+  'duplexer',
+];
 export const RADIO_KINDS: readonly string[] = ['handheld', 'mobile', 'dmr-handheld', 'hf-rig'];
 
 /** Label for an emitter / remote station id */

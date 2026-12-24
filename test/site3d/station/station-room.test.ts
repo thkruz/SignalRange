@@ -1,6 +1,7 @@
 import { cctvSiteFor } from '@app/cctv/cctv-sites';
 import { Walk } from '@app/cctv/indoor/walk';
 import { ANTENNA_CONFIGS } from '@app/equipment/antenna/antenna-configs';
+import { RoomLog } from '@app/site3d/station/room-log';
 import { StationRoom } from '@app/site3d/station/station-room';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -88,6 +89,58 @@ describe('StationRoom', () => {
     room.el.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost'));
     expect(room.seat).toBe('seated');
     expect(computer.inert).toBe(false);
+  });
+
+  it('tells at which unit the player stands, until they walk on, sit down or close the room', async () => {
+    await room.standUp(true);
+    expect(RoomLog.isAt('gpsdo.A')).toBe(false);
+    room.goTo('gpsdo');
+    expect(RoomLog.isAt('gpsdo.A')).toBe(true);
+    room.goTo('racks');
+    expect(RoomLog.isAt('gpsdo.A')).toBe(false);
+    room.goTo('acu');
+    await room.sitDown();
+    expect(RoomLog.isAt('acu')).toBe(false);
+    await room.standUp(true);
+    room.goTo('redundancy');
+    room.dispose();
+    expect(RoomLog.isAt('redundancy-controller')).toBe(false);
+  });
+
+  it('knows of no place after the page is loaded again', async () => {
+    await room.standUp(true);
+    room.goTo('gpsdo');
+    vi.resetModules();
+    const { RoomLog: fresh } = await import('@app/site3d/station/room-log');
+    expect(fresh.isAt('gpsdo.A')).toBe(false);
+  });
+
+  it('has a button for every close spot, and for the buttons of the unit in front of the player', async () => {
+    const controls = { isOn: vi.fn().mockReturnValue(true), press: vi.fn().mockReturnValue('Leave this as it is.') };
+    room.dispose();
+    room = new StationRoom(document.querySelector('#app')!, site, () => reading, { controls, stationId: 'VT-01' });
+    await room.standUp(true);
+    const button = (selector: string): HTMLButtonElement => room.el.querySelector<HTMLButtonElement>(selector)!;
+    for (const id of ['gpsdo', 'tx-modem', 'acu', 'redundancy', 'amplifiers']) expect(button(`[data-spot="${id}"]`)).not.toBeNull();
+    expect(button('[data-control="hpa-local"]').hidden).toBe(true);
+    button('[data-spot="redundancy"]').click();
+    expect(button('[data-control="hpa-local"]').hidden).toBe(false);
+    expect(button('[data-control="acu-power"]').hidden).toBe(true);
+    button('[data-control="hpa-local"]').click();
+    expect(controls.press).toHaveBeenCalledWith('hpa-local');
+    expect(room.el.querySelector('.station-room-said')?.textContent).toBe('Leave this as it is.');
+  });
+
+  it('is still there in words when a mission needs it and there is no picture', async () => {
+    room.dispose();
+    const gpsdo = { isPowered: true, isLocked: true, gnssSignalPresent: true, isInHoldover: false };
+    room = new StationRoom(document.querySelector('#app')!, site, () => ({ ...reading, clockMs: 8 * 3_600_000, rooms: () => ({ 'gpsdo.A': gpsdo }) }), { isNeeded: true });
+    scene.create.mockRejectedValueOnce(new Error('no hardware 3D'));
+    await expect(room.standUp(true)).resolves.toBe(true);
+    expect(room.el.classList.contains('is-flat')).toBe(true);
+    room.goTo('gpsdo');
+    expect(RoomLog.isAt('gpsdo.A')).toBe(true);
+    expect(room.el.querySelector('.station-room-readout')?.textContent).toContain('Clock 08:00:00');
   });
 
   it('leads back with Escape, which then goes to the game menu', async () => {

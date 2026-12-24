@@ -15,6 +15,11 @@ export const SPOTS: readonly Spot[] = [
   { id: 'racks-rear', room: 'equipment', name: 'Behind rack 1', eye: [1.72, 1.5, -1.52], look: [1.6, 1.1, -0.55] },
   { id: 'racks-2', room: 'equipment', name: 'Rack 2', eye: [2.1, 1.5, 1.4], look: [2.27, 1.05, 0.35] },
   { id: 'racks-2-rear', room: 'equipment', name: 'Behind rack 2', eye: [2.35, 1.55, -1.5], look: [2.27, 1.2, -0.55] },
-  { id: 'amplifiers', room: 'equipment', name: 'Amplifiers', eye: [2.27, 1.12, 1.0], look: [2.27, 0.82, 0.43] },
+  { id: 'amplifiers', room: 'equipment', name: 'Amplifiers', eye: [2.275, 0.93, 0.8], look: [2.275, 0.89, 0.31], part: 'hpa.A' },
   { id: 'bench', room: 'equipment', name: 'Bench', eye: [-1.7, 1.55, 0.2], look: [-1.7, 0.95, -1.15], part: 'spectrum-analyzer' },
+  // Close enough to read one unit at the front of rack 1
+  { id: 'gpsdo', room: 'equipment', name: 'GPS reference A', eye: [1.6, 1.875, 0.59], look: [1.6, 1.875, 0.31], part: 'gpsdo.A' },
+  { id: 'tx-modem', room: 'equipment', name: 'Transmit modem 1', eye: [1.6, 1.52, 0.59], look: [1.6, 1.52, 0.31], part: 'tx-modem.1' },
+  { id: 'acu', room: 'equipment', name: 'Antenna control unit', eye: [1.6, 1.231, 0.61], look: [1.6, 1.231, 0.31], part: 'acu' },
+  { id: 'redundancy', room: 'equipment', name: 'Redundancy controller', eye: [1.642, 1.075, 0.6], look: [1.642, 1.075, 0.31], part: 'redundancy-controller' },
 ];

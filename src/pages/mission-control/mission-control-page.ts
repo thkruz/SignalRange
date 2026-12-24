@@ -282,9 +282,13 @@ export class MissionControlPage extends BasePage {
     const [antenna] = station?.antennas ?? [];
     const site = antenna && cctvSiteFor(station.state.id, 0, antenna.config);
     if (!site || !(await hasRooms(site)) || this.disposed_) return;
-    const { StationRoom: Room } = await import('@app/site3d/station/station-room');
+    const [{ StationRoom: Room }, { needsRoom, roomControls }] = await Promise.all([import('@app/site3d/station/station-room'), import('@app/site3d/station/room-controls')]);
     if (this.disposed_) return;
+    // The rooms are those of the first station, the player's own, whichever one the console has selected
     const room = new Room(this.dom_, site, stationReading(station, 0), {
+      stationId: station.state.id,
+      controls: roomControls(station, () => (ObjectivesManager.hasInstance() ? ObjectivesManager.getInstance().getObjectiveStates() : [])),
+      isNeeded: needsRoom(ScenarioManager.getInstance().data.objectives ?? []),
       onPause: () => void import('@app/game-menu/game-menu').then(({ GameMenu }) => GameMenu.getInstance().openMenu()),
     });
     this.stationRoom_ = room;

@@ -5,6 +5,8 @@ import { drawDesk, drawLocked, drawWall } from './station-pages';
 import { type Lamps, type UnitBehavior, unit } from './unit-behavior';
 
 const D = '#1c2024';
+/** The lamp of a fault row nothing reports on */
+const UNKNOWN = '#6b747b';
 function path(c: Pen, pts: readonly [number, number][], color: string, width: number): void {
   c.beginPath();
   pts.forEach(([x, y]) => c.lineTo(x, y));
@@ -15,13 +17,14 @@ function path(c: Pen, pts: readonly [number, number][], color: string, width: nu
 
 const redundancyController = unit({
   // unit: the amplifier and the LNB that are on the air, 1 or 2
-  defaults: { isPowered: true, amplifier: 1, lnb: 1, isAuto: true, isRemote: true, faults: [] as string[] },
+  defaults: { isPowered: true, amplifier: 1, lnb: 1, isAuto: true, isRemote: true, faults: [] as string[], isSecondUnitKnown: true },
   draw(c, w, h, s) {
     fill(c, 0, 0, w, h, '#1a1d21');
     fill(c, 6, 6, 330, h - 12, '#262b31');
     text(c, 'FAULTS', 20, 38, 28);
     ['Summary', 'Unit 1', 'Unit 2', 'LNB 1 and 2', 'Power supply'].forEach((k, i) => {
-      dot(c, 32, 64 + i * 33, 9, s.faults.includes(k) ? BAD : OK);
+      const isUnknown = !s.isSecondUnitKnown && (k === 'Unit 2' || k === 'LNB 1 and 2');
+      dot(c, 32, 64 + i * 33, 9, s.faults.includes(k) ? BAD : isUnknown ? UNKNOWN : OK);
       text(c, k, 54, 73 + i * 33, 26, INK, 'left', 500);
     });
     const half = (x: number, title: string, on: number, names: string, ends: readonly [string, string]): void => {
@@ -49,6 +52,7 @@ const redundancyController = unit({
       });
       [y1, y2].forEach((y, i) => {
         const live = on === i + 1;
+        const isUnknown = i === 1 && !s.isSecondUnitKnown;
         c.beginPath();
         c.moveTo(x + 230, y - 28);
         c.lineTo(x + 230, y + 28);
@@ -60,7 +64,7 @@ const redundancyController = unit({
         c.lineWidth = 3;
         c.stroke();
         text(c, `${names} ${i + 1}`, x + 296, y - 8, 23, D, 'left', 600);
-        text(c, live ? 'Online' : 'Standby', x + 296, y + 26, 23, live ? '#13713a' : '#4b5258', 'left', 600);
+        text(c, isUnknown ? 'No data' : live ? 'Online' : 'Standby', x + 296, y + 26, 23, live ? '#13713a' : '#4b5258', 'left', 600);
       });
     };
     half(346, 'Transmit: waveguide switch', s.amplifier, 'Unit', ['BUC', 'Antenna']);

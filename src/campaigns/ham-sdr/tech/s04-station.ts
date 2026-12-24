@@ -65,6 +65,7 @@ const { hears: _hears, playerCallsign: _playerCallsign, ...clubRepeater } = make
 
 export const s04Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 104,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },

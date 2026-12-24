@@ -37,6 +37,8 @@ const TAKES: Readonly<Record<string, string>> = {
   'tripod-socket': 'tripod-screw',
   'rope-clip': 'rope-end',
   'mast-bracket': 'mast-head',
+  'probe-tip': 'test-point',
+  'powerpole-cable': 'powerpole-device',
 };
 const GOES_INTO: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(TAKES).map(([a, b]) => [b, a]));
 
@@ -65,6 +67,10 @@ const NAMES: Readonly<Record<string, string>> = {
   'rope-end': 'rope eye',
   'mast-bracket': 'mast bracket',
   'mast-head': 'mast head',
+  'probe-tip': 'probe tip',
+  'test-point': 'test point',
+  'powerpole-cable': 'power plug',
+  'powerpole-device': 'power socket',
 };
 
 /** What fits a connector type; null for a type nobody has described */

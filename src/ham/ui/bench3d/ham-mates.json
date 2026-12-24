@@ -1,4 +1,28 @@
 {
+ "ant-analyzer": {
+  "size": [
+   0.103,
+   0.2204,
+   0.0382
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0.2204,
+     -0.002
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
  "cal-load": {
   "size": [
    0.0188,
@@ -215,6 +239,44 @@
   ],
   "leds": []
  },
+ "ham-sma-uhf": {
+  "size": [
+   0.0219,
+   0.019,
+   0.0319
+  ],
+  "mates": [
+   {
+    "label": "SMA",
+    "type": "sma-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "UHF",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0,
+     -0.0294
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
  "ham-usb-b-plug-end": {
   "size": [
    0.012,
@@ -238,6 +300,88 @@
    }
   ],
   "leds": []
+ },
+ "ht-antenna": {
+  "size": [
+   0.012,
+   0.012,
+   0.1735
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "sma-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ht-dmr": {
+  "size": [
+   0.0625,
+   0.1276,
+   0.0465
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "sma-jack",
+    "at": [
+     -0.015,
+     0.12207,
+     -0.002
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_status",
+    "color": "#ff2a1c"
+   }
+  ]
+ },
+ "ht-fm": {
+  "size": [
+   0.0625,
+   0.1276,
+   0.0465
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "sma-jack",
+    "at": [
+     -0.015,
+     0.12207,
+     -0.002
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_status",
+    "color": "#ff2a1c"
+   }
+  ]
  },
  "packet-interface": {
   "size": [
@@ -309,6 +453,119 @@
    }
   ],
   "leds": []
+ },
+ "practice-board": {
+  "size": [
+   0.16,
+   0.029,
+   0.136
+  ],
+  "mates": [
+   {
+    "label": "TP1",
+    "type": "test-point",
+    "at": [
+     -0.064,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "TP2",
+    "type": "test-point",
+    "at": [
+     -0.033,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "TP3",
+    "type": "test-point",
+    "at": [
+     -0.003,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "TP4",
+    "type": "test-point",
+    "at": [
+     0.027,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "TP5",
+    "type": "test-point",
+    "at": [
+     0.058,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "GND",
+    "type": "test-point",
+    "at": [
+     0.058,
+     0.015,
+     0.03
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "DC IN",
+    "type": "powerpole-device",
+    "at": [
+     -0.063,
+     0.008,
+     0.086
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_lamp",
+    "color": "#2bd04a"
+   }
+  ]
  },
  "wire-dipole": {
   "size": [

@@ -144,6 +144,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
         known?.group.removeFromParent();
         const group = model.model === ANTENNA_KIT ? this.library_.antenna(seat && local(seat, at, yaw)) : this.library_.part(id, label, model);
         group.name = id;
+        if (model.model && model.tilt) for (const drawn of group.children) drawn.rotation.x = model.tilt * RAD;
         known = { group, model: key };
         this.parts_.set(id, known);
         this.equipment_.add(known.group);

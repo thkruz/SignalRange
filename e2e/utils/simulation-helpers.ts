@@ -434,3 +434,26 @@ export async function dismissDialogIfPresent(page: Page): Promise<void> {
     // No dialog present, continue
   }
 }
+
+/** Longest wait for a reading, ms: a reading whose value is not true yet belongs to a later step */
+const READING_LIMIT_MS = 15000;
+
+/**
+ * Stay on the open tab until the game has counted the readings this objective takes there. A reading needs 2 s of game
+ * time, and on a busy machine (3 frames a second, each capped at 250 ms) a fixed 3 s wait ends before that; leaving the
+ * tab then resets the reading and strands the mission.
+ */
+export async function finishReading(page: Page, objectiveId: string): Promise<void> {
+  await page.waitForTimeout(3000);
+  const isRead = (): Promise<boolean> =>
+    page.evaluate((id) => {
+      type Dump = { isActive?: boolean; isCompleted?: boolean; conditions?: { observationActive: boolean; isSatisfied: boolean }[] } | undefined;
+      const dump = (window as unknown as { debugObjective?: (id: string) => Dump }).debugObjective?.(id);
+
+      return !dump?.isActive || dump.isCompleted === true || !dump.conditions?.some((c) => c.observationActive && !c.isSatisfied);
+    }, objectiveId);
+  await expect
+    .poll(isRead, { timeout: READING_LIMIT_MS })
+    .toBe(true)
+    .catch(() => undefined);
+}

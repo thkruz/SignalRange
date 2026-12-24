@@ -97,6 +97,7 @@ export class SiteScene implements StageScene<SiteState> {
   /** The cords in the shared wiring while every plug is in */
   private readonly cords_: CordPiece[];
   private size_ = [0, 0];
+  private isRefit_ = false;
   private quality_ = 1;
 
   private constructor(
@@ -257,7 +258,8 @@ export class SiteScene implements StageScene<SiteState> {
       this.shading_.enabled = false;
     } else {
       this.quality_ *= 0.8;
-      this.fit_();
+      // Resizing empties the canvas, so it waits for the draw that fills it again
+      this.isRefit_ = true;
     }
 
     return true;
@@ -276,6 +278,10 @@ export class SiteScene implements StageScene<SiteState> {
 
   /** Eyes adapt: darker outside, brighter in the tent. `within` is 0 (outside) to 1 (inside) */
   draw(pose: Pose, within: number, seconds: number): void {
+    if (this.isRefit_) {
+      this.isRefit_ = false;
+      this.fit_();
+    }
     const c = this.camera_;
     c.position.set(...pose.from);
     c.rotation.set(pose.pitch, pose.yaw, 0);

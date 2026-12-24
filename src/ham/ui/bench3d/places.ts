@@ -3,7 +3,9 @@
  * @description A mission names one in its station config (`bench3d`); without one the drawn bench is shown.
  */
 
-import type { PartsCatalog, SiteLayout, Spot } from '@app/site3d/layout/site-layout';
+import type { PartsCatalog, SiteLayout, Spot, Vec3 } from '@app/site3d/layout/site-layout';
+import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
+import type { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 export interface BenchPlace {
   layout: SiteLayout;
@@ -18,6 +20,21 @@ export interface BenchPlace {
   spots: readonly Spot[];
   /** Spot the player starts at */
   spot: string;
+  /** Spots the player can go to by name, in the order offered; the first is the start */
+  visits: readonly { spot: string; name: string }[];
+  /** The points the camera passes between two places */
+  route(from: Vec3, to: Vec3): Vec3[];
+  /** Build the room, with everything that stands in it except the items in `skip` */
+  furnish(scene: Scene, renderer: WebGLRenderer, skip: ReadonlySet<string>): Promise<FurnishedRoom>;
+}
+
+export interface FurnishedRoom {
+  /** A model of the room's kit, fetched once; null when there is none */
+  model(name: string): Promise<Object3D | null>;
+  /** Not for picking */
+  overlays: readonly Object3D[];
+  contactShading(camera: Camera): GTAOPass;
+  dispose(): void;
 }
 
 /** Near enough to hit a connector with the pointer, far enough to see every part */
@@ -25,7 +42,10 @@ const CLOSE_TO_BENCH: Spot = { id: 'work', name: 'Work at the bench', room: 'sha
 
 const PLACES = {
   shack: async (): Promise<BenchPlace> => {
-    const { shackLayout, shackCatalog } = await import('@app/campaigns/ham-sdr/site3d/shack-layout');
+    const [{ shackLayout, shackCatalog }, { shackRoute }] = await Promise.all([
+      import('@app/campaigns/ham-sdr/site3d/shack-layout'),
+      import('@app/campaigns/ham-sdr/site3d/shack-place'),
+    ]);
 
     return {
       layout: shackLayout,
@@ -35,6 +55,30 @@ const PLACES = {
       spare: ['sdr-transceiver', 'antenna-tripod'],
       spots: [CLOSE_TO_BENCH],
       spot: CLOSE_TO_BENCH.id,
+      visits: [
+        { spot: CLOSE_TO_BENCH.id, name: 'Bench' },
+        { spot: 'shelf', name: 'Parts shelf' },
+        { spot: 'window', name: 'Window' },
+        { spot: 'mast', name: 'Mast' },
+      ],
+      route: shackRoute,
+      furnish: async (scene, renderer, skip) => {
+        const [{ furnishShack, shadeContacts }, { shackModels }] = await Promise.all([
+          import('@app/campaigns/ham-sdr/site3d/shack-scene'),
+          import('@app/campaigns/ham-sdr/site3d/shack-items'),
+        ]);
+        const anisotropy = renderer.capabilities.getMaxAnisotropy();
+        const open = await shackModels(anisotropy);
+        const shack = await furnishShack(scene, open, anisotropy, skip);
+        shack.takeReflections(renderer);
+
+        return {
+          model: (name) => open(name).catch(() => null),
+          overlays: shack.overlays,
+          contactShading: (camera) => shadeContacts(scene, camera, shack.overlays),
+          dispose: () => shack.dispose(),
+        };
+      },
     };
   },
 };

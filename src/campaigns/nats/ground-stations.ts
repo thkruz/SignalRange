@@ -274,7 +274,7 @@ export const vermontGroundStation = {
         {
           modemNumber: 1,
           isPowered: true,
-          frequency: 1532 as MHz, // IF frequency for 3718 MHz RF with 5150 MHz LO
+          frequency: 1532 as MHz, // IF frequency for 3718 MHz RF with 5250 MHz LO
           bandwidth: 36 as MHz, // Match payload bandwidth
           modulation: 'QPSK',
           fec: '3/4',

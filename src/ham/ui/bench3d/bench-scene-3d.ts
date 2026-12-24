@@ -48,6 +48,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   private pictures_: THREE.CanvasTexture[] | null = null;
   private size_: [number, number] = [4, 4];
   private quality_ = 1;
+  private isRefit_ = false;
 
   private constructor(
     private readonly renderer_: THREE.WebGLRenderer,
@@ -261,7 +262,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       this.shading_.enabled = false;
     } else {
       this.quality_ *= 0.8;
-      this.fit_();
+      this.isRefit_ = true;
     }
 
     return true;
@@ -278,6 +279,11 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   }
 
   draw(pose: Pose): void {
+    // A new size empties the picture, so it waits for the drawing that fills it again
+    if (this.isRefit_) {
+      this.isRefit_ = false;
+      this.fit_();
+    }
     const c = this.camera_;
     c.position.set(...pose.from);
     c.rotation.set(pose.pitch, pose.yaw, 0);

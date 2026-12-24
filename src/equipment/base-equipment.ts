@@ -75,6 +75,12 @@ export abstract class BaseEquipment {
     return parentDom;
   }
 
+  /** Equipment without a place on the page keeps its controls in a hidden box, which has to go with the mission */
+  removeHiddenDom(): void {
+    const { parent } = this.domCache;
+    if (parent?.id === `antenna-headless-${this.uuid}`) parent.remove();
+  }
+
   /**
    * Add event listeners
    * MUST be implemented by child classes

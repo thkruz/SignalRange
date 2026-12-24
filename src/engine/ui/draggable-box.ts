@@ -99,6 +99,8 @@ export abstract class DraggableBox {
     this.height = opts?.height ?? '300px';
     this.isDockable = opts?.isDockable ?? false;
     this.hasSiteDockButton_ = opts?.hasSiteDockButton ?? false;
+    // A window that was taken off the page would keep the finished mission it belongs to in memory
+    for (const box of DraggableBox.all_) if (box.boxEl && !box.boxEl.isConnected) DraggableBox.all_.delete(box);
     DraggableBox.all_.add(this);
 
     if (!this.boxEl && !opts?.skipDomCreation) {
@@ -402,6 +404,12 @@ export abstract class DraggableBox {
   }
 
   /** Whether the window is on screen (a second click on its sidebar item closes it) */
+  /** Takes the window off the page for good */
+  destroy(): void {
+    this.boxEl?.remove();
+    DraggableBox.all_.delete(this);
+  }
+
   isShowing(): boolean {
     return Boolean(this.boxEl?.isConnected && this.boxEl.style.display !== 'none');
   }

@@ -76,22 +76,20 @@ describe('ContinuousRotaryKnob', () => {
       expect(addEventListenerSpy).toHaveBeenCalledWith('mousedown', expect.any(Function));
     });
 
-    it('should attach mousemove listener to document', () => {
-      const knob = createKnobInDom('mousemove-knob');
-      const addEventListenerSpy = vi.spyOn(document, 'addEventListener');
+    it('listens to the document only while the knob is held, so a finished mission is not kept in memory', () => {
+      const knob = createKnobInDom('held-knob');
+      const add = vi.spyOn(document, 'addEventListener');
+      const remove = vi.spyOn(document, 'removeEventListener');
+      const names = (spy: { mock: { calls: unknown[][] } }): unknown[] => spy.mock.calls.map(([name]) => name).filter((name) => name === 'mousemove' || name === 'mouseup');
 
       EventBus.getInstance().emit(Events.DOM_READY);
+      expect(names(add)).toEqual([]);
 
-      expect(addEventListenerSpy).toHaveBeenCalledWith('mousemove', expect.any(Function));
-    });
+      knob.dom.querySelector('.knob-body')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(names(add)).toEqual(['mousemove', 'mouseup']);
 
-    it('should attach mouseup listener to document', () => {
-      const knob = createKnobInDom('mouseup-knob');
-      const addEventListenerSpy = vi.spyOn(document, 'addEventListener');
-
-      EventBus.getInstance().emit(Events.DOM_READY);
-
-      expect(addEventListenerSpy).toHaveBeenCalledWith('mouseup', expect.any(Function));
+      document.dispatchEvent(new MouseEvent('mouseup'));
+      expect(names(remove)).toEqual(['mousemove', 'mouseup']);
     });
 
     it('should attach wheel listener to knob body', () => {

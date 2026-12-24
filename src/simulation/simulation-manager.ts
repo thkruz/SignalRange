@@ -255,6 +255,8 @@ export class SimulationManager {
     if (SimulationManager.instance_) {
       // Stop the animation loop
       SimulationManager.instance_.isDestroyed_ = true;
+      // What they put on the page and the window would keep the whole mission in memory
+      for (const station of SimulationManager.instance_.groundStations) station.destroy();
       SimulationManager.instance_.scheduler_?.dispose();
       SimulationManager.instance_.unsubscribeClock_?.();
       document.removeEventListener('visibilitychange', SimulationManager.instance_.boundVisibilityHandler_);

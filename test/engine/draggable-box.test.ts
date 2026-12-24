@@ -46,6 +46,18 @@ describe('DraggableBox placement', () => {
     expect(el.style.top).toBe('450px');
   });
 
+  it('forgets the windows of a finished mission, which the page threw away', () => {
+    const { all_: all } = DraggableBox as unknown as { all_: Set<DraggableBox> };
+    const old = new TestBox();
+    document.body.innerHTML = '<div id="root"></div>';
+    const box = new TestBox();
+    expect([all.has(old), all.has(box)]).toEqual([false, true]);
+
+    box.destroy();
+    expect(all.has(box)).toBe(false);
+    expect(document.getElementById('test-box')).toBeNull();
+  });
+
   it('reopens where the player dragged it', () => {
     const box = new TestBox();
     box.open();

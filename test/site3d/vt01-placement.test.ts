@@ -92,12 +92,12 @@ describe.runIf(existsSync(ART))('the layout against the rooms of the game', () =
   it('puts every part where furnish.ts puts it', async () => {
     const art = JSON.parse(readFileSync(ART, 'utf8'));
     const plan = { ...art, states: {}, models: [], prints: [], surfaces: [], textures: [], white: {} };
-    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => plan }));
+    vi.stubGlobal('fetch', async () => ({ ok: true, headers: new Headers({ 'content-type': 'application/json' }), json: async () => plan }));
     const renderer = { capabilities: { getMaxAnisotropy: () => 1 }, setRenderTarget: vi.fn(), render: vi.fn() };
-    await furnish(renderer as never, '/', {} as never, { rest: async () => undefined } as never);
+    await furnish(renderer as never, '/cctv/vermont/indoor/', {} as never, { rest: async () => undefined } as never);
 
-    // The old cable models are replaced by the cable router
-    const named = joined.filter((m) => m.name && !/-cables$/u.test(m.name)).map((m) => ofMatrix(m.name, m.matrixWorld));
+    // The old cable models are replaced by the cable router; the A and B on paired units are print, not parts
+    const named = joined.filter((m) => m.name && !/-cables$|^Letter_[AB]$/u.test(m.name)).map((m) => ofMatrix(m.name, m.matrixWorld));
     // Units in closed cabinets are boxes without a name
     const boxes = joined.filter((m) => !m.name && m.geometry.type === 'BoxGeometry').map((m) => ofMatrix('box', m.matrixWorld));
 

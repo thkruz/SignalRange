@@ -8,7 +8,7 @@ export type By = 'click' | 'keyboard';
 
 /** The close spots, by the name on their buttons */
 const SPOTS = {
-  'GPS reference A': 'gpsdo',
+  'GPSDO A': 'gpsdo',
   'Redundancy controller': 'redundancy',
 } as const;
 
@@ -25,6 +25,13 @@ async function activate(page: Page, button: Locator, by: By): Promise<void> {
 
 const roomButton = (page: Page, name: string): Locator => stationRoom(page).getByRole('button', { name, exact: true });
 
+/** Walk to a place by its name, from the full list when the bar does not have it */
+export async function goTo(page: Page, name: string, by: By = 'click'): Promise<void> {
+  const button = roomButton(page, name).and(page.locator('.station-room-spot'));
+  if (!(await button.isVisible())) await activate(page, roomButton(page, 'All places'), by);
+  await activate(page, button, by);
+}
+
 export async function standUp(page: Page, by: By = 'click'): Promise<void> {
   await activate(page, page.getByRole('button', { name: 'Stand up', exact: true }), by);
   await expect(stationRoom(page)).toHaveAttribute('data-seat', 'standing', { timeout: 60000 });
@@ -32,7 +39,8 @@ export async function standUp(page: Page, by: By = 'click'): Promise<void> {
 
 /** Walk to a unit and wait for its front. `until` waits for what reading it does in the mission. */
 export async function readUnit(page: Page, unit: keyof typeof SPOTS, { by = 'click', until }: { by?: By; until?: () => Promise<unknown> } = {}): Promise<Locator> {
-  await activate(page, roomButton(page, unit).and(page.locator('.station-room-spot')), by);
+  if (!(await roomButton(page, unit).isVisible())) await goTo(page, 'Rack 1', by);
+  await goTo(page, unit, by);
   await expect(stationRoom(page)).toHaveAttribute('data-spot', SPOTS[unit]);
   const readout = stationRoom(page).locator('.station-room-readout');
   await expect(readout).not.toBeEmpty();

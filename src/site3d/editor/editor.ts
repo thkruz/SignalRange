@@ -9,6 +9,7 @@ import { getAssetUrl } from '@app/utils/asset-url';
 import { Matrix4, Plane, Vector3 } from 'three';
 import catalogFile from '../catalog/parts-catalog.json';
 import { addItem, addUnit, freeSlots, moveItem, removeItem, removeUnit, replaceItem, replaceUnit } from '../layout/edit';
+import { type Clip, copyGroup, kindOfGroup, moveItems, moveUnits, pasteGroup, removeGroup, type Said, withStanding } from '../layout/group';
 import { NO_TURN } from '../layout/pose';
 import type { Problem } from '../layout/problems';
 import { routePath } from '../layout/routes';
@@ -63,7 +64,29 @@ interface ItemDrag {
   next?: SiteLayout;
   isMoving?: boolean;
 }
-type Drag = ViewDrag | UnitDrag | ItemDrag;
+/** Several parts at once: rack units by whole units, other things over the floor */
+interface GroupDrag {
+  readonly kind: 'group';
+  readonly part: PartKey;
+  readonly parts: ReadonlySet<PartKey>;
+  readonly from: SiteLayout;
+  readonly start: Vector3;
+  readonly isUp: boolean;
+  readonly grab: number;
+  key: string;
+  next?: SiteLayout;
+  isMoving?: boolean;
+}
+/** A box drawn over the picture */
+interface BoxDrag {
+  readonly kind: 'box';
+}
+type Drag = ViewDrag | UnitDrag | ItemDrag | GroupDrag | BoxDrag;
+
+/** Copied parts, kept in the browser so that another station's editor can paste them */
+const CLIP_KEY = 'signal-range:level-editor:copied';
+const GROUP_KEYS = 'Arrows: move. [ and ]: turn. Delete: remove. Ctrl+C: copy. Ctrl+V: paste. Ctrl+D: duplicate.';
+const MORE_KEYS = 'Shift+click: select more. Shift+drag from an empty place, or Alt+drag anywhere: select with a box.';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
   const node = Object.assign(document.createElement(tag), props);
@@ -84,10 +107,13 @@ export class LevelEditor {
   private readonly side_ = el('div', { className: 'level-editor-side' });
   private readonly status_ = el('div', { className: 'level-editor-status' });
   private readonly abort_ = new AbortController();
+  private readonly boxMark_ = el('div', { className: 'level-editor-box', hidden: true });
   private readonly fileInput_ = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
   private room_!: EditorRoom;
   private session_!: EditSession;
-  private selected_: PartKey | undefined;
+  private one_: PartKey | undefined;
+  /** What is selected when it is more than one part */
+  private group_: ReadonlySet<PartKey> = new Set();
   private cable_: string | undefined;
   private isCabling_ = false;
   private firstPort_: PortRef | undefined;
@@ -117,7 +143,7 @@ export class LevelEditor {
   private firstCheck_ = { at: 0, took: 0 };
 
   constructor(private readonly site_: string) {
-    this.root_.append(this.canvas_, this.bar_, this.side_, this.status_, this.fileInput_);
+    this.root_.append(this.canvas_, this.bar_, this.side_, this.status_, this.boxMark_, this.fileInput_);
     document.body.append(this.root_);
   }
 
@@ -172,6 +198,81 @@ export class LevelEditor {
     this.status_.classList.toggle('is-bad', isBad);
   }
 
+  /* What is selected */
+
+  private get selected_(): PartKey | undefined {
+    return this.one_;
+  }
+  private set selected_(part: PartKey | undefined) {
+    this.one_ = part;
+    this.group_ = new Set();
+  }
+
+  private get chosen_(): readonly PartKey[] {
+    return this.group_.size > 0 ? [...this.group_] : this.one_ === undefined ? [] : [this.one_];
+  }
+
+  private choose_(parts: Iterable<PartKey>): void {
+    const list = [...new Set(parts)].filter((p) => findPart(this.session_.layout, p));
+    this.selected_ = list.at(-1);
+    if (list.length > 1) this.group_ = new Set(list);
+  }
+
+  private showChosen_(message: string): void {
+    this.cable_ = undefined;
+    this.room_.lightCable(undefined);
+    this.mark_();
+    this.panel_();
+    this.say_(message);
+  }
+
+  /** What stands on the selected things, also what only rests on them without belonging to them */
+  private takeStanding_(): void {
+    const { layout } = this.session_;
+    const all = withStanding(layout, this.chosen_);
+    for (const part of this.chosen_) {
+      const under = this.room_.boxOf(part);
+      if (!under) continue;
+      for (const item of layout.items) {
+        const box = all.has(item.part) || item.on !== undefined ? undefined : this.room_.boxOf(item.part);
+        const middle = box?.getCenter(new Vector3());
+        if (!box || !middle || middle.x < under.min.x || middle.x > under.max.x || middle.z < under.min.z || middle.z > under.max.z) continue;
+        // On its top or on a shelf of it, not on the floor below
+        if (box.min.y < under.min.y + 0.1 || box.min.y > under.max.y + 0.03) continue;
+        for (const each of withStanding(layout, [item.part])) all.add(each);
+      }
+    }
+    this.choose_(all);
+    this.showChosen_(`${this.chosen_.length} parts selected.`);
+  }
+
+  /** The parts whose middle is in the box and that the eye sees there */
+  private inBox_(e: PointerEvent): PartKey[] {
+    const { x, y } = this.down_;
+    const [left, right] = [Math.min(x, e.offsetX), Math.max(x, e.offsetX)];
+    const [top, bottom] = [Math.min(y, e.offsetY), Math.max(y, e.offsetY)];
+    const { clientWidth, clientHeight } = this.canvas_;
+    const seen = (px: number, py: number): PartKey | undefined => this.room_.pickPart((px / clientWidth) * 2 - 1, 1 - (py / clientHeight) * 2, false)?.part;
+    const { layout } = this.session_;
+    const found = new Set<PartKey>();
+    const missed: { readonly part: PartKey; readonly at: { readonly x: number; readonly y: number } }[] = [];
+    for (const { part } of [...layout.racks.flatMap((n) => n.units), ...layout.items]) {
+      const middle = this.room_.boxOf(part)?.getCenter(new Vector3());
+      const at = middle && this.room_.screenOf([middle.x, middle.y, middle.z]);
+      if (!at || at.x < left || at.x > right || at.y < top || at.y > bottom) continue;
+      if (seen(at.x, at.y) === part) found.add(part);
+      else missed.push({ part, at });
+    }
+    // Something may stand before the middle of it: look at the rest of the box
+    const waiting = new Set(missed.map((m) => m.part));
+    for (let i = 0; waiting.size > 0 && i < 256; i++) {
+      const part = seen(left + ((right - left) * ((i % 16) + 0.5)) / 16, top + ((bottom - top) * (Math.floor(i / 16) + 0.5)) / 16);
+      if (part !== undefined && waiting.delete(part)) found.add(part);
+    }
+
+    return [...found];
+  }
+
   /* Drawing what there is */
 
   /** False if the room could not be drawn, after saying so */
@@ -207,7 +308,7 @@ export class LevelEditor {
     const isOver = (): boolean => mine !== this.edits_ || this.isClosed_;
     window.clearTimeout(this.checkTimer_);
     const { layout } = this.session_;
-    if (this.selected_ !== undefined && !findPart(layout, this.selected_)) this.selected_ = undefined;
+    if (this.chosen_.some((part) => !findPart(layout, part))) this.choose_(this.chosen_);
     if (this.cable_ !== undefined && !layout.cables.some((c) => c.id === this.cable_)) this.cable_ = undefined;
     this.root_.dataset.checked = 'false';
     const isFirst = !this.room_.plan;
@@ -250,7 +351,9 @@ export class LevelEditor {
   }
 
   private get isDragging_(): boolean {
-    return this.drag_?.kind === 'unit' || this.drag_?.kind === 'item';
+    const kind = this.drag_?.kind;
+
+    return kind === 'unit' || kind === 'item' || kind === 'group';
   }
 
   private swap_(name: string, section: HTMLElement): void {
@@ -286,9 +389,10 @@ export class LevelEditor {
 
   private mark_(): void {
     const stale = staleLight(this.session_.file, this.room_.layout, catalog);
+    const chosen = new Set(this.chosen_);
     this.room_.mark([
-      ...stale.filter((p) => p !== this.selected_).map((part) => ({ part, color: 'stale' as const })),
-      ...(this.selected_ === undefined ? [] : [{ part: this.selected_, color: 'select' as const }]),
+      ...stale.filter((p) => !chosen.has(p)).map((part) => ({ part, color: 'stale' as const })),
+      ...[...chosen].map((part) => ({ part, color: 'select' as const })),
     ]);
     this.isDirty_ = true;
   }
@@ -322,6 +426,7 @@ export class LevelEditor {
         },
         { disabled: !this.session_.isChanged }
       ),
+      button('Paste', () => this.paste_(this.kept_()), { disabled: !this.kept_() }),
       button('Open file', () => this.pickFile_()),
       button('Save', () => void this.save_(), { disabled: this.isSaving_ })
     );
@@ -332,7 +437,43 @@ export class LevelEditor {
     return el('section', { ariaLabel: title }, el('h2', { textContent: title }), ...children);
   }
 
+  private groupPanel_(): HTMLElement {
+    const { layout } = this.session_;
+    const kind = kindOfGroup(layout, this.group_);
+    const names = [...this.group_].map((part) =>
+      el(
+        'li',
+        {},
+        button(partName(layout, catalog, part), () => this.toggle_(part), { title: 'Take out of the selection' })
+      )
+    );
+
+    return this.section_(
+      `Selected (${this.group_.size})`,
+      ...(typeof kind === 'string' ? [] : [el('p', { className: 'level-editor-stale', textContent: kind.why })]),
+      ...this.groupButtons_(),
+      el('ul', { className: 'level-editor-group' }, ...names),
+      el('small', { textContent: `${GROUP_KEYS} ${MORE_KEYS}` })
+    );
+  }
+
+  private groupButtons_(): HTMLElement[] {
+    return [
+      button('Select what stands on it', () => this.takeStanding_()),
+      button('Copy', () => this.copy_()),
+      button('Duplicate', () => this.duplicate_()),
+      ...(this.group_.size > 0 ? [button('Delete', () => this.delete_())] : []),
+    ];
+  }
+
+  private toggle_(part: PartKey): void {
+    const has = this.chosen_.includes(part);
+    this.choose_(has ? this.chosen_.filter((p) => p !== part) : [...this.chosen_, part]);
+    this.showChosen_(this.chosen_.length === 1 ? `${this.chosen_[0]} selected.` : `${this.chosen_.length} parts selected.`);
+  }
+
   private selection_(): HTMLElement {
+    if (this.group_.size > 0) return this.groupPanel_();
     const { layout } = this.session_;
     const found = this.selected_ === undefined ? undefined : findPart(layout, this.selected_);
     const cables = layout.cables.filter((c) => (this.cable_ !== undefined ? c.id === this.cable_ : [c.from, c.to].some((end) => splitRef(end).part === this.selected_)));
@@ -348,7 +489,7 @@ export class LevelEditor {
         )
       )
     );
-    if (!found || this.selected_ === undefined) return this.section_('Selected', cables.length > 0 ? list : 'Nothing. Click a part or a cable.');
+    if (!found || this.selected_ === undefined) return this.section_('Selected', cables.length > 0 ? list : `Nothing. Click a part or a cable. ${MORE_KEYS}`);
     const part = this.selected_;
     const fields = el('div', { className: 'level-editor-fields' });
     const field = (label: string, value: number, step: number, commit: (n: number) => void): void => {
@@ -392,7 +533,9 @@ export class LevelEditor {
       fields,
       replace,
       button('Delete', () => this.delete_()),
-      list
+      ...this.groupButtons_(),
+      list,
+      el('small', { textContent: MORE_KEYS })
     );
   }
 
@@ -637,8 +780,91 @@ export class LevelEditor {
     this.apply_(done.layout, `Added ${done.part} at U${u + 1}.`);
   }
 
+  /* Several parts at once */
+
+  private applyGroup_(done: Said, message: string): void {
+    if (done.ok === false) return this.say_(done.why, true);
+    if (done.layout !== this.session_.layout) void this.apply_(done.layout, message);
+  }
+
+  private copied_(): Clip | undefined {
+    const done = copyGroup(this.session_.layout, this.chosen_);
+    if (done.ok === false) {
+      this.say_(done.why, true);
+
+      return undefined;
+    }
+
+    return done.clip;
+  }
+
+  private copy_(): void {
+    const clip = this.copied_();
+    if (!clip) return;
+    try {
+      window.localStorage.setItem(CLIP_KEY, JSON.stringify(clip));
+    } catch {
+      return this.say_('Not copied: the browser has no room to keep it.', true);
+    }
+    this.panel_();
+    this.say_(`Copied ${clip.units.length + clip.items.length} parts and ${clip.cables.length} cables. Paste here or in the editor of another station.`);
+  }
+
+  private kept_(): Clip | undefined {
+    try {
+      const clip = JSON.parse(window.localStorage.getItem(CLIP_KEY) ?? 'null') as Clip | null;
+
+      return clip && [clip.units, clip.items, clip.cables, clip.routes].every((list) => Array.isArray(list)) && clip.bases ? clip : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Beside the parts that it copies */
+  private duplicate_(): void {
+    const clip = this.copied_();
+    if (!clip) return;
+    const first = clip.items.find((i) => i.on === undefined);
+    this.paste_(clip, first && { room: first.room, at: [first.at[0] + 0.5, first.at[2] + 0.5] });
+  }
+
+  private paste_(clip: Clip | undefined, beside?: { readonly room: string; readonly at: readonly [number, number] }): void {
+    if (!clip) return this.say_('Nothing to paste. Select parts and copy them first.', true);
+    const { layout } = this.session_;
+    const from = clip.units[0] && layout.racks.find((rack) => rack.units.some((n) => n.part === clip.units[0].part));
+    const done = pasteGroup(layout, catalog, clip, {
+      ...(beside ?? this.lookedAt_()),
+      rack: (this.addRack_ || from?.id) ?? layout.racks[0]?.id ?? '',
+      models: this.room_.models,
+    });
+    if (done.ok === false) return this.say_(done.why, true);
+    this.cable_ = undefined;
+    const added = withStanding(done.layout, done.parts);
+    this.selected_ = done.parts.at(-1);
+    if (added.size > 1) this.group_ = added;
+    void this.apply_(done.layout, `Added ${clip.units.length + clip.items.length} parts and ${done.cables} cables.`);
+  }
+
+  /** The place on the floor that the camera looks at, measured in its room */
+  private lookedAt_(): { readonly room: string; readonly at: readonly [number, number] } {
+    const { target } = this.room_.view;
+    const { room } = this.room_.floorUnder(target);
+    const plan = this.session_.layout.rooms.find((n) => n.id === room);
+    const local = target.clone();
+    if (plan) local.sub(new Vector3(...plan.at)).applyAxisAngle(new Vector3(0, 1, 0), (-plan.turn * Math.PI) / 180);
+
+    return { room, at: [Math.round(local.x * 100) / 100, Math.round(local.z * 100) / 100] };
+  }
+
   private delete_(): void {
     const { layout } = this.session_;
+    if (this.group_.size > 0) {
+      const done = removeGroup(layout, this.group_);
+      if (done.ok === false) return this.say_(problemText(done.reason), true);
+      this.selected_ = undefined;
+      void this.apply_(done.layout, `Deleted ${done.parts} parts and ${done.cables} cables.`);
+      return;
+    }
     if (this.cable_ !== undefined && this.selected_ === undefined) {
       void this.apply_(removeCable(layout, this.cable_), `Removed ${this.cable_}.`);
       return;
@@ -806,15 +1032,23 @@ export class LevelEditor {
     }
     const hit = this.isCabling_ ? undefined : this.room_.pickPart(...this.ndc_(e));
     const found = hit && findPart(this.session_.layout, hit.part);
+    if (e.altKey || (e.shiftKey && !found && !this.isCabling_)) {
+      this.drag_ = { kind: 'box' };
+      return;
+    }
     if (!hit || !found || e.ctrlKey) {
       this.drag_ = { kind: 'turn' };
       return;
     }
     const from = this.session_.layout;
+    const parts = withStanding(from, this.group_);
     if ('unit' in found) {
       const base = this.room_.matrixOf(found.rack.id);
       const local = base ? hit.point.clone().applyMatrix4(base.clone().invert()) : new Vector3();
-      this.drag_ = { kind: 'unit', part: hit.part, grab: local.y / RACK_UNIT - found.unit.u, from, key: `${found.rack.id} ${found.unit.u}` };
+      const at = { part: hit.part, grab: local.y / RACK_UNIT - found.unit.u, from, key: `${found.rack.id} ${found.unit.u}` };
+      this.drag_ = parts.has(hit.part) ? { kind: 'group', ...at, parts, start: hit.point.clone(), isUp: false } : { kind: 'unit', ...at };
+    } else if (parts.has(hit.part)) {
+      this.drag_ = { kind: 'group', part: hit.part, parts, from, start: hit.point.clone(), isUp: e.shiftKey, grab: 0, key: '' };
     } else {
       this.drag_ = { kind: 'item', part: hit.part, from, start: hit.point.clone(), isUp: e.shiftKey };
     }
@@ -826,7 +1060,8 @@ export class LevelEditor {
     const [dx, dy] = [e.offsetX - this.down_.lastX, e.offsetY - this.down_.lastY];
     this.down_.lastX = e.offsetX;
     this.down_.lastY = e.offsetY;
-    if (drag.kind !== 'unit' && drag.kind !== 'item') {
+    if (drag.kind === 'box') return this.drawBox_(e);
+    if (drag.kind !== 'unit' && drag.kind !== 'item' && drag.kind !== 'group') {
       this.room_.view[drag.kind](dx, dy);
       this.isDirty_ = true;
       return;
@@ -834,13 +1069,14 @@ export class LevelEditor {
     if (Math.hypot(e.offsetX - this.down_.x, e.offsetY - this.down_.y) < CLICK_PX) return;
     if (!drag.isMoving) {
       drag.isMoving = true;
-      this.selected_ = drag.part;
+      if (drag.kind !== 'group') this.selected_ = drag.part;
       this.cable_ = undefined;
       this.room_.lightCable(undefined);
       this.room_.setContactShading(false);
       if (drag.kind === 'unit') this.lightSlots_(drag);
     }
     if (drag.kind === 'unit') this.dragUnit_(drag, ...this.ndc_(e));
+    else if (drag.kind === 'group') this.dragGroup_(drag, ...this.ndc_(e));
     else this.dragItem_(drag, ...this.ndc_(e));
   }
 
@@ -862,7 +1098,7 @@ export class LevelEditor {
   }
 
   /** The rack and rack unit under the pointer, on the face of the rack that the eye sees */
-  private slotAt_(drag: UnitDrag, x: number, y: number): { rack: string; u: number } | undefined {
+  private slotAt_(drag: UnitDrag | GroupDrag, x: number, y: number): { rack: string; u: number } | undefined {
     const ray = this.room_.ray(x, y).ray;
     let best: { rack: string; u: number; far: number } | undefined;
     for (const rack of drag.from.racks) {
@@ -900,15 +1136,60 @@ export class LevelEditor {
     });
   }
 
-  private dragItem_(drag: ItemDrag, x: number, y: number): void {
-    const ray = this.room_.ray(x, y).ray;
-    // On its surface: level with where it was taken. With Shift, up and down on a plane that faces the eye.
+  private drawBox_(e: PointerEvent): void {
+    const { offsetLeft, offsetTop } = this.canvas_;
+    const { x, y } = this.down_;
+    this.boxMark_.hidden = false;
+    Object.assign(this.boxMark_.style, {
+      left: `${offsetLeft + Math.min(x, e.offsetX)}px`,
+      top: `${offsetTop + Math.min(y, e.offsetY)}px`,
+      width: `${Math.abs(e.offsetX - x)}px`,
+      height: `${Math.abs(e.offsetY - y)}px`,
+    });
+  }
+
+  private dragGroup_(drag: GroupDrag, x: number, y: number): void {
+    const { from, parts } = drag;
+    const started = performance.now();
+    let done: Said;
+    if (kindOfGroup(from, parts) === 'units') {
+      const found = findPart(from, drag.part);
+      const to = this.slotAt_(drag, x, y);
+      const key = to ? `${to.rack} ${to.u}` : '';
+      if (!to || key === drag.key || !found || !('unit' in found)) return;
+      drag.key = key;
+      done = moveUnits(from, catalog, parts, to.u - found.unit.u, to.rack);
+      if (done.ok) this.say_(`${from.racks.find((n) => n.id === to.rack)?.label}, U${to.u + 1}: free`);
+    } else {
+      const by = this.dragged_(drag, x, y);
+      if (!by) return;
+      done = moveItems(from, catalog, parts, { by: [by.x, by.y, by.z] });
+      if (done.ok) this.say_(`Moving ${parts.size} parts.`);
+    }
+    if (done.ok === false) {
+      drag.next = undefined;
+      this.say_(done.why, true);
+    } else drag.next = done.layout;
+    void this.show_(drag.next ?? from).then(() => {
+      this.measured_(started);
+      this.mark_();
+    });
+  }
+
+  /** How far the pointer took a thing: over its surface, or up and down on a plane that faces the eye */
+  private dragged_(drag: ItemDrag | GroupDrag, x: number, y: number): Vector3 | undefined {
     const facing = this.room_.view.camera.getWorldDirection(new Vector3()).setY(0).normalize();
     const plane = new Plane().setFromNormalAndCoplanarPoint(drag.isUp ? facing : new Vector3(0, 1, 0), drag.start);
-    const hit = ray.intersectPlane(plane, new Vector3());
-    if (!hit) return;
+    const hit = this.room_.ray(x, y).ray.intersectPlane(plane, new Vector3());
+    if (!hit) return undefined;
     const by = hit.sub(drag.start);
-    if (drag.isUp) by.set(0, by.y, 0);
+
+    return drag.isUp ? by.set(0, by.y, 0) : by;
+  }
+
+  private dragItem_(drag: ItemDrag, x: number, y: number): void {
+    const by = this.dragged_(drag, x, y);
+    if (!by) return;
     by.applyMatrix4(new Matrix4().copy(this.room_.frameOf(drag.part)).invert());
     const started = performance.now();
     const done = nudgeItem(drag.from, drag.part, [Math.round(by.x * 1000) / 1000, Math.round(by.y * 1000) / 1000, Math.round(by.z * 1000) / 1000]);
@@ -931,7 +1212,14 @@ export class LevelEditor {
     this.drag_ = undefined;
     const isClick = Math.hypot(e.offsetX - this.down_.x, e.offsetY - this.down_.y) < CLICK_PX;
     if (!drag) return;
+    this.boxMark_.hidden = true;
     this.room_.setContactShading(true);
+    if (drag.kind === 'box' && !isClick) {
+      const parts = this.inBox_(e);
+      this.choose_(e.shiftKey ? [...this.chosen_, ...parts] : parts);
+      this.showChosen_(this.chosen_.length > 0 ? `${this.chosen_.length} parts selected.` : 'Nothing in the box.');
+      return;
+    }
     if (isClick && e.button === 0) {
       this.click_(e);
       return;
@@ -944,6 +1232,9 @@ export class LevelEditor {
         if (drop?.fit === 'refused') this.say_(drop.why, true);
         void this.refresh_();
       }
+    } else if (drag.kind === 'group') {
+      if (drag.next) void this.apply_(drag.next, `Moved ${drag.parts.size} parts.`);
+      else void this.refresh_();
     } else if (drag.kind === 'item') {
       if (drag.next) this.apply_(drag.next, `Moved ${drag.part}.`);
       else void this.refresh_();
@@ -951,6 +1242,7 @@ export class LevelEditor {
   }
 
   private cancelDrag_(): void {
+    this.boxMark_.hidden = true;
     this.drag_ = undefined;
     this.slots_ = [];
     this.room_.setContactShading(true);
@@ -962,6 +1254,10 @@ export class LevelEditor {
     const [x, y] = this.ndc_(e);
     const cable = this.room_.pickCable(x, y);
     const part = this.isCabling_ ? undefined : this.room_.pickPart(x, y)?.part;
+    if (e.shiftKey || e.ctrlKey) {
+      if (part !== undefined && findPart(this.session_.layout, part)) this.toggle_(part);
+      return;
+    }
     this.cable_ = part === undefined ? cable : undefined;
     this.selected_ = part !== undefined && findPart(this.session_.layout, part) ? part : undefined;
     this.room_.lightCable(this.cable_);
@@ -974,6 +1270,7 @@ export class LevelEditor {
     const name = e.key.toLowerCase();
     let act: (() => void) | undefined;
     if ((e.ctrlKey || e.metaKey) && (name === 'z' || name === 'y')) act = () => this.step_(name === 'y' || e.shiftKey ? 'redo' : 'undo');
+    else if ((e.ctrlKey || e.metaKey) && !isTyping && 'cvd'.includes(name)) act = this.copyKey_(name);
     else if (!isTyping && e.key === 'Delete') act = () => this.delete_();
     else if (!isTyping && e.key === 'Escape') {
       act = () => {
@@ -981,11 +1278,36 @@ export class LevelEditor {
         this.selected_ = this.cable_ = this.firstPort_ = undefined;
         void this.refresh_();
       };
-    } else if (!isTyping && this.selected_ !== undefined) act = this.stepKey_(e, this.selected_);
+    } else if (!isTyping && this.group_.size > 0) act = this.groupKey_(e);
+    else if (!isTyping && this.selected_ !== undefined) act = this.stepKey_(e, this.selected_);
     if (!act) return;
     e.preventDefault();
     e.stopPropagation();
     act();
+  }
+
+  private copyKey_(name: string): (() => void) | undefined {
+    // Words marked on the page are copied as text, as everywhere
+    if (name === 'c' && window.getSelection()?.isCollapsed === false) return undefined;
+    if (name === 'v') return () => this.paste_(this.kept_());
+    if (this.chosen_.length === 0) return undefined;
+
+    return name === 'c' ? () => this.copy_() : () => this.duplicate_();
+  }
+
+  /** The keys of one part, for all that are selected */
+  private groupKey_(e: KeyboardEvent): (() => void) | undefined {
+    const step = this.stepOf_(e);
+    if (!step) return undefined;
+    const { layout } = this.session_;
+    const message = `Moved ${this.group_.size} parts.`;
+    if (kindOfGroup(layout, this.group_) === 'units') {
+      const by = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+
+      return by === undefined ? undefined : () => this.applyGroup_(moveUnits(this.session_.layout, catalog, this.group_, by), message);
+    }
+
+    return () => this.applyGroup_(moveItems(this.session_.layout, catalog, this.group_, step), step.turn ? `Turned ${this.group_.size} parts.` : message);
   }
 
   /** Arrows move along the floor, Page Up and Down in height, [ and ] turn. Shift: ten times; Alt: a tenth. */
@@ -997,6 +1319,17 @@ export class LevelEditor {
 
       return by === undefined ? undefined : () => this.place_(part, found.rack.id, found.unit.u + by);
     }
+    const step = this.stepOf_(e);
+    if (!step) return undefined;
+
+    return () => {
+      const by = new Vector3(...step.by).applyMatrix4(new Matrix4().copy(this.room_.frameOf(part)).invert());
+      this.edit_(nudgeItem(this.session_.layout, part, [by.x, by.y, by.z], step.turn), `Moved ${part}.`);
+    };
+  }
+
+  /** What a key asks for, in the axes of the station */
+  private stepOf_(e: KeyboardEvent): { readonly by: Vec3; readonly turn: number } | undefined {
     const step = e.shiftKey ? 0.1 : e.altKey ? 0.001 : 0.01;
     const { right, away } = this.room_.view.axes();
     const way: Record<string, readonly number[]> = {
@@ -1011,10 +1344,9 @@ export class LevelEditor {
     const direction = way[e.key];
     if (!direction && !turn) return undefined;
 
-    return () => {
-      const by = new Vector3(...((direction ?? [0, 0, 0]) as [number, number, number])).applyMatrix4(new Matrix4().copy(this.room_.frameOf(part)).invert()).multiplyScalar(step);
-      this.edit_(nudgeItem(this.session_.layout, part, [by.x, by.y, by.z], turn), `Moved ${part}.`);
-    };
+    const [x, y, z] = direction ?? [0, 0, 0];
+
+    return { by: [x * step, y * step, z * step], turn };
   }
 
   /* For the browser test: where things are on screen */

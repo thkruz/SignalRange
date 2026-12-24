@@ -294,15 +294,24 @@ export class EditorRoom {
   }
 
   /** The unit or thing at a place of the picture, -1 to 1 from left and bottom */
-  pickPart(x: number, y: number): { part: PartKey; point: Vector3 } | undefined {
+  /** @param isBehindWalls Also what a wall hides. Glass and the outside of a wall never hide anything. */
+  pickPart(x: number, y: number, isBehindWalls = true): { part: PartKey; point: Vector3 } | undefined {
     const racks = new Set(this.layout_.racks.map((r) => r.id));
-    const objects = [...this.drawn_].filter(([part, d]) => d.object.visible && !part.startsWith('shell ') && !racks.has(part)).map(([, d]) => d.object);
-    const [hit] = this.ray(x, y).intersectObjects(objects, true);
-    if (!hit) return undefined;
-    let o: Object3D | null = hit.object;
-    while (o && o.userData.part === undefined) o = o.parent;
+    const objects = [...this.drawn_].filter(([part, d]) => d.object.visible && !(isBehindWalls && part.startsWith('shell ')) && !racks.has(part)).map(([, d]) => d.object);
+    const isGlass = (o: Object3D): boolean => o instanceof Mesh && [o.material].flat().every((n) => n.transparent);
+    const partOf = (o: Object3D): PartKey => {
+      let up: Object3D | null = o;
+      while (up && up.userData.part === undefined) up = up.parent;
 
-    return o ? { part: o.userData.part as PartKey, point: hit.point } : undefined;
+      return up?.userData.part ?? '';
+    };
+    const hit = this.ray(x, y)
+      .intersectObjects(objects, true)
+      .find((h) => !(partOf(h.object).startsWith('shell ') && isGlass(h.object)));
+    if (!hit) return undefined;
+    const part = partOf(hit.object);
+
+    return part === '' || part.startsWith('shell ') ? undefined : { part, point: hit.point };
   }
 
   pickCable(x: number, y: number): string | undefined {

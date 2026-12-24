@@ -21,5 +21,5 @@ export const SPOTS: readonly Spot[] = [
   { id: 'gpsdo', room: 'equipment', name: 'GPS reference A', eye: [1.6, 1.875, 0.59], look: [1.6, 1.875, 0.31], part: 'gpsdo.A' },
   { id: 'tx-modem', room: 'equipment', name: 'Transmit modem 1', eye: [1.6, 1.52, 0.59], look: [1.6, 1.52, 0.31], part: 'tx-modem.1' },
   { id: 'acu', room: 'equipment', name: 'Antenna control unit', eye: [1.6, 1.231, 0.61], look: [1.6, 1.231, 0.31], part: 'acu' },
-  { id: 'redundancy', room: 'equipment', name: 'Redundancy controller', eye: [1.6, 1.075, 0.56], look: [1.6, 1.075, 0.31], part: 'redundancy-controller' },
+  { id: 'redundancy', room: 'equipment', name: 'Redundancy controller', eye: [1.642, 1.075, 0.6], look: [1.642, 1.075, 0.31], part: 'redundancy-controller' },
 ];

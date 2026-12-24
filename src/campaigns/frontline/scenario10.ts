@@ -7,6 +7,7 @@ import { applyForwardField, FORWARD_PROVIDER, FORWARD_SKYLINK_ACCOUNT, FORWARD_S
 import { correctionApproved, correctionFiled, diagramSelection, eventFired, handoverValid, sampleAfterEvent, samplesCurrent, workloadVerified } from './frontline-conditions';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S10: objective-anchored ground-service capacity restriction, with healthy local equipment.
@@ -261,7 +262,7 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario10Data: FrontlineScenarioData = {
+export const frontlineScenario10Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario10',
   url: 'frontline/scenarios/frontline-scenario10',
   imageUrl: 'frontline/physical/card-forward-evening.webp',
@@ -450,4 +451,4 @@ export const frontlineScenario10Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

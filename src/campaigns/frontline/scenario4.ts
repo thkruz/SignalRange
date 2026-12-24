@@ -5,6 +5,7 @@ import { applyCampField, OLA_CHECK_CARD, SKYLINK_SERVICE } from './camp-field-co
 import { eventFired, handoverValid, recoveryObserved, sampleAfterEvent, workloadVerified } from './frontline-conditions';
 import { pick, reading, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * S4: normal terminal recovery, then one authored net obstruction.
@@ -85,7 +86,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario4Data: FrontlineScenarioData = {
+export const frontlineScenario4Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario4',
   url: 'frontline/scenarios/frontline-scenario4',
   imageUrl: 'frontline/physical/card-outside-rain.webp',
@@ -283,4 +284,4 @@ export const frontlineScenario4Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

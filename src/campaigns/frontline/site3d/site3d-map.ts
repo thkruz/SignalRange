@@ -7,6 +7,7 @@
 import type { CloseupId } from '@app/physical/ui/site-types';
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import { campStand } from './camp-places';
+import { KIT_THINGS } from './kit-things';
 
 export type SiteMode3d = 'camp' | 'post';
 export type SceneView = 'inside' | 'outside' | 'forward';
@@ -18,6 +19,7 @@ export type Anchor = { parts: string[]; also?: string[] } | { box: string } | { 
 const DOOR: Vec3[] = [-0.85, 0.85].flatMap((x) => [0.12, 1.92].map((z): Vec3 => [x, -0.02, z]));
 
 export const TARGETS: Record<string, Anchor> = {
+  ...Object.fromEntries(Object.keys(KIT_THINGS).map((key) => [key, { box: key }])),
   'skylink-dish': { parts: ['skylink-dish'] },
   'skylink-antenna': { parts: ['skylink-dish'], also: ['skylink-stand'] },
   'vsat-dish': { parts: ['vsat-dish'], also: ['vsat-feed'] },

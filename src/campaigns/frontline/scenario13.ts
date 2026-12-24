@@ -18,6 +18,7 @@ import {
 import { diagramSelection, eventFired, handoverValid, layerObserved, samplesCurrent, workloadRunFinished } from './frontline-conditions';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 13: Recognize a Remote-Terminal Restriction.
@@ -276,7 +277,7 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario13Data: FrontlineScenarioData = {
+export const frontlineScenario13Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario13',
   url: 'frontline/scenarios/frontline-scenario13',
   imageUrl: 'frontline/physical/card-forward-eurosat-scene-morning.webp',
@@ -454,4 +455,4 @@ export const frontlineScenario13Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

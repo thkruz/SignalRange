@@ -122,6 +122,8 @@
   white-space: nowrap;
 }
 button.fv-hint { cursor: pointer; }
+.fv-papers .fv-hint { justify-content: space-between; gap: 28px; }
+.fv-papers small { color: var(--fv-quiet); font-size: 0.86em; }
 button.fv-hint:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
 button.fv-hint:focus-visible { color: #fff; outline: 2px solid #fff; outline-offset: -2px; }
 .fv-hint kbd {

@@ -31,6 +31,7 @@ import {
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 import { S11_INTERACTIVE_CARD, S11_TRANSFER_CARD } from './scenario11';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 14: Manage Two Available Terminals.
@@ -292,7 +293,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario14Data: FrontlineScenarioData = {
+export const frontlineScenario14Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario14',
   url: 'frontline/scenarios/frontline-scenario14',
   imageUrl: 'frontline/physical/card-forward-eurosat-scene-evening.webp',
@@ -478,4 +479,4 @@ export const frontlineScenario14Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

@@ -5,6 +5,7 @@ import { applyForwardField, FORWARD_ENDPOINT, FORWARD_FIRST_CARD, FORWARD_PROVID
 import { diagramSelection, eventFired, forecastMeetsReserve, handoverCurrent, handoverValid, recordAccepted, samplesCurrent, serviceReserveVerified } from './frontline-conditions';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S9: first forward-site commissioning, in the fictional Rautala district.
@@ -175,7 +176,7 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario9Data: FrontlineScenarioData = {
+export const frontlineScenario9Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario9',
   url: 'frontline/scenarios/frontline-scenario9',
   imageUrl: 'frontline/physical/card-forward-morning.webp',
@@ -361,4 +362,4 @@ export const frontlineScenario9Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

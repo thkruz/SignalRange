@@ -9,7 +9,8 @@ import type { CloseupDef, CloseupId, CloseupRegion, SiteHotspot } from '@app/phy
 import { alongPath, distance, inFrame, lookPose, type Pose, standPose, viewProjection } from '@app/site3d/interaction/camera';
 import { middle, type OutlinePoints, type Placed, type PlacementView, placeParts } from '@app/site3d/interaction/placement';
 import { type Point2, projectPoint, type Vec3 } from '@app/site3d/interaction/projection';
-import { camp } from './camp-places';
+import { camp, campMoves, follow } from './camp-places';
+import { KIT_THINGS, kitBoxes } from './kit-things';
 import postLayout from './post.json';
 import { cordKey, hasFocus, isMarked, LABELS, type Look, lookAt, type SceneView, type SiteMode3d, STANDS, TARGETS, targetKey } from './site3d-map';
 import type { CableHarm } from './site3d-state';
@@ -20,7 +21,24 @@ interface Marks {
   cables: Record<string, number[][]>;
 }
 
-const MARKS: Record<SiteMode3d, Marks> = { camp: camp.marks as unknown as Marks, post: postLayout.marks as unknown as Marks };
+const withKit = (mode: SiteMode3d, marks: Marks): Marks => {
+  const boxes = Object.entries(kitBoxes(mode)).map(([key, corners]) => {
+    const way = mode === 'camp' ? follow(campMoves, KIT_THINGS[key].at.camp!.part) : undefined;
+
+    // World axes: x, up, and toward the door
+    return [
+      key,
+      corners.map(([x, y, z]) => {
+        const at = way?.point([x, z, -y]) ?? [x, z, -y];
+
+        return [at[0], -at[2], at[1]];
+      }),
+    ];
+  });
+
+  return { ...marks, boxes: { ...marks.boxes, ...Object.fromEntries(boxes) } };
+};
+const MARKS: Record<SiteMode3d, Marks> = { camp: withKit('camp', camp.marks as unknown as Marks), post: withKit('post', postLayout.marks as unknown as Marks) };
 const world = (p: ArrayLike<number>): Vec3 => [p[0], p[2], -p[1]];
 export const modeOf = (view: SceneView): SiteMode3d => (view === 'forward' ? 'post' : 'camp');
 

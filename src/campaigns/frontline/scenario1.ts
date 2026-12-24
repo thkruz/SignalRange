@@ -5,6 +5,7 @@ import { applyCampField, CAMP_VSAT_SERVICE, OLA_CHECK_CARD, SKYLINK_SERVICE } fr
 import { handoverValid, layerObserved, siteChecked, workloadVerified } from './frontline-conditions';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * S1: healthy Kivilahti camp kit; first baseline and application check.
@@ -115,7 +116,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario1Data: FrontlineScenarioData = {
+export const frontlineScenario1Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario1',
   url: 'frontline/scenarios/frontline-scenario1',
   imageUrl: 'frontline/physical/card-outside-morning.webp',
@@ -329,4 +330,4 @@ export const frontlineScenario1Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

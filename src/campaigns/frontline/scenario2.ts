@@ -15,6 +15,7 @@ import {
 } from './frontline-conditions';
 import { checked, pick, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
+import { withPlaces } from './step-places';
 
 const withNext = (condition: Condition, next: string): Condition => ({ ...condition, next });
 
@@ -84,7 +85,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario2Data: FrontlineScenarioData = {
+export const frontlineScenario2Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario2',
   url: 'frontline/scenarios/frontline-scenario2',
   imageUrl: 'frontline/physical/card-inside-morning.webp',
@@ -291,4 +292,4 @@ export const frontlineScenario2Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

@@ -28,6 +28,7 @@ import {
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 import { S11_TRANSFER_CARD } from './scenario11';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 12: Locate the Affected Connection Segment.
@@ -281,7 +282,7 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario12Data: FrontlineScenarioData = {
+export const frontlineScenario12Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario12',
   url: 'frontline/scenarios/frontline-scenario12',
   imageUrl: 'frontline/physical/card-forward-eurosat-scene-rain.webp',
@@ -465,4 +466,4 @@ export const frontlineScenario12Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

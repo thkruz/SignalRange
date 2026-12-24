@@ -5,6 +5,7 @@
  * uses these types lives in campaigns/frontline/site-hotspots.ts.
  */
 
+import type { KitAction } from '@app/campaigns/frontline/site3d/kit-things';
 import type { OverlayShape } from '@app/site3d/interaction/overlay-svg';
 import type { UiVerb } from './plant-ui-helpers';
 
@@ -39,8 +40,8 @@ export interface SiteHotspot {
   anchor: [number, number];
   /** Close-up to open on click; absent for a door */
   closeup?: CloseupId;
-  /** A door: switches to the other view (opening or closing a trip) instead of opening a close-up */
-  action?: 'go-outside' | 'go-inside';
+  /** A door switches to the other view (opening or closing a trip), a thing of the field kit is taken: no close-up opens */
+  action?: 'go-outside' | 'go-inside' | KitAction;
   /** Plant parts whose supply state drives the pip */
   partIds: string[];
   /** Extra plant ids (cables) that must exist on the site for the hotspot to show */

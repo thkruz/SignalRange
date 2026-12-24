@@ -7,6 +7,7 @@ import { applyCampField, SKYLINK_SERVICE } from './camp-field-config';
 import { handoverValid, hypothesisFiled, priorityDeferred, samplesCurrent, workloadRunFinished, workloadsInspected, workloadVerified } from './frontline-conditions';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * S5: healthy physical plant and online terminal; one nonessential simulated
@@ -211,7 +212,7 @@ if (settings.physicalPlant) {
   }
 }
 
-export const frontlineScenario5Data: FrontlineScenarioData = {
+export const frontlineScenario5Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario5',
   url: 'frontline/scenarios/frontline-scenario5',
   imageUrl: 'frontline/physical/card-inside-rain.webp',
@@ -404,4 +405,4 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

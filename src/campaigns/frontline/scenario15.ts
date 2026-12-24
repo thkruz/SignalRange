@@ -34,6 +34,7 @@ import {
 import { pick } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
 import { S11_TRANSFER_CARD } from './scenario11';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 15: Report the EuroSat Incident.
@@ -313,7 +314,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario15Data: FrontlineScenarioData = {
+export const frontlineScenario15Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario15',
   url: 'frontline/scenarios/frontline-scenario15',
   imageUrl: 'frontline/physical/card-forward-eurosat-scene-night.webp',
@@ -480,4 +481,4 @@ export const frontlineScenario15Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

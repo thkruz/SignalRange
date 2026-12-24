@@ -27,6 +27,7 @@ import {
 } from './frontline-conditions';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 11: Bring EuroSat Into Service.
@@ -251,7 +252,7 @@ if (scenarioSettings.physicalPlant) {
   };
 }
 
-export const frontlineScenario11Data: FrontlineScenarioData = {
+export const frontlineScenario11Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario11',
   url: 'frontline/scenarios/frontline-scenario11',
   imageUrl: 'frontline/physical/site-forward-eurosat-scene.webp',
@@ -434,4 +435,4 @@ export const frontlineScenario11Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

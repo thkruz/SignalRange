@@ -4,6 +4,7 @@ import { applyCampField, OLA_CHECK_CARD, SKYLINK_SERVICE } from './camp-field-co
 import { correctionApproved, correctionFiled, handoverCurrent, handoverValid, recordAccepted, samplesCurrent, workloadVerified } from './frontline-conditions';
 import { checked, pick } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S7: equipment acceptance at Kivilahti. A configuration discrepancy is not proof of compromise.
@@ -210,7 +211,7 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario7Data: FrontlineScenarioData = {
+export const frontlineScenario7Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario7',
   url: 'frontline/scenarios/frontline-scenario7',
   imageUrl: 'frontline/physical/card-inside-night.webp',
@@ -374,4 +375,4 @@ export const frontlineScenario7Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

@@ -15,6 +15,7 @@ import {
 } from './frontline-conditions';
 import { checked, pick, reading, repaired } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S8: independent camp assessment using concepts introduced in S1–S7.
@@ -222,7 +223,7 @@ if (scenarioSettings.physicalPlant) {
   }
 }
 
-export const frontlineScenario8Data: FrontlineScenarioData = {
+export const frontlineScenario8Data: FrontlineScenarioData = withPlaces({
   id: 'frontline-scenario8',
   url: 'frontline/scenarios/frontline-scenario8',
   imageUrl: 'frontline/physical/site-outside-snow.webp',
@@ -362,4 +363,4 @@ export const frontlineScenario8Data: FrontlineScenarioData = {
       },
     },
   },
-};
+});

@@ -2,6 +2,7 @@ import { RfChain, RfFrontEnd } from '@klgs/equipment';
 import { vi } from 'vitest';
 import { GroundStation } from '../../../src/assets/ground-station/ground-station';
 import type { GroundStationConfig } from '../../../src/assets/ground-station/ground-station-state';
+import { vermontGroundStation } from '../../../src/campaigns/nats/ground-stations';
 import { AntennaCore } from '../../../src/equipment/antenna';
 import { RealTimeSpectrumAnalyzer } from '../../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { EventBus } from '../../../src/events/event-bus';
@@ -141,6 +142,17 @@ describe('GroundStation step order', () => {
     step();
     for (const orphan of orphans) expect(orphan).toHaveBeenCalledTimes(1);
     station.destroy();
+  });
+
+  it('logs what the amplifier does by itself', () => {
+    const { rfFrontEnds, transmitters } = vermontGroundStation;
+    const [frontEnd] = rfFrontEnds;
+    build({ rfFrontEnds: [{ ...frontEnd, hpa: { ...frontEnd.hpa, backOff: 0 } }], transmitters } as never);
+    const logged: string[] = [];
+    EventBus.getInstance().on(Events.EQUIPMENT_ACTION, ({ message }) => logged.push(message));
+    for (let i = 0; i < 5; i++) step();
+
+    expect(logged).toEqual(['HPA output limiting at the station limit (59.0 dBm, 794 W)']);
   });
 
   it('stops stepping its equipment when it is destroyed', () => {

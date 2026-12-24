@@ -39,7 +39,7 @@ export function liveStates({ antennas, rfFrontEnds, transmitters, receivers }: E
       isRadiating: isHpaRadiating(frontEnd.hpaModule),
       operatingState,
       warmupRemaining: Math.ceil(warmupRemainingMs / 1000),
-      warmupTotal: frontEnd.hpaWarmup ? frontEnd.hpaWarmup.coldMs / 1000 : undefined,
+      warmupTotal: frontEnd.hpaWarmupS ?? undefined,
       isEnableRequested,
       isTripped,
       isLimiting,

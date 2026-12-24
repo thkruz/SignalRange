@@ -1,6 +1,7 @@
+import { Hpa } from '@klgs/equipment';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { vermontGroundStation } from '../../../../src/campaigns/nats/ground-stations';
-import { formatWarmupTime, HpaWarmup } from '../../../../src/equipment/rf-front-end/hpa-module/hpa-warmup';
+import { formatWarmupTime } from '../../../../src/equipment/rf-front-end/hpa-module/hpa-texts';
 import type { RFFrontEndCore, RFFrontEndState } from '../../../../src/equipment/rf-front-end/rf-front-end-core';
 import { createRFFrontEnd } from '../../../../src/equipment/rf-front-end/rf-front-end-factory';
 import { EventBus } from '../../../../src/events/event-bus';
@@ -12,7 +13,29 @@ import { TimeSkipController } from '../../../../src/simulation/time-skip-control
 const MIN = 60_000;
 const COLD = 5 * MIN;
 
-describe('HpaWarmup', () => {
+/** The klgs amplifier on a clock the test sets */
+class HpaWarmup {
+  private nowMs = 0;
+  private readonly hpa: Hpa;
+
+  constructor(coldMs: number, isPowered: boolean) {
+    const clock = { runMs: () => this.nowMs, nowMs: () => this.nowMs };
+    this.hpa = new Hpa({ clock } as never, { ...Hpa.defaultState(), isPowered }, undefined, { warmup: { coldMs } });
+  }
+
+  setHeating(isOn: boolean, nowMs: number): void {
+    this.nowMs = nowMs;
+    this.hpa.setPower(isOn);
+  }
+
+  remainingMs(nowMs: number): number {
+    this.nowMs = nowMs;
+
+    return this.hpa.warmupRemainingMs;
+  }
+}
+
+describe('amplifier warm-up time', () => {
   it('needs 5 minutes from cold and starts warm when authored powered', () => {
     const cold = new HpaWarmup(COLD, false);
     expect(cold.remainingMs(0)).toBe(COLD);
@@ -182,7 +205,7 @@ describe('amplifier warm-up in the Vermont front end', () => {
 
   it('loads a save from before the warm-up with a warm amplifier', () => {
     const save = JSON.parse(JSON.stringify(build().saveState)) as RFFrontEndState;
-    delete save.deviceMemory?.hpaWarmup;
+    delete save.deviceMemory?.hpa.warmup;
     const frontEnd = build(COLD_HPA);
     frontEnd.sync(save);
     run(frontEnd, 0.1);

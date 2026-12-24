@@ -16,7 +16,10 @@ const STATION_ASSETS = '/cctv/vermont/indoor/';
 /** Where the models of each kit are */
 const KITS: readonly (readonly [RegExp, string])[] = [
   [/^sdr-/u, '/cctv/ham/sdr/'],
-  [/^(?:ham|cal)-|^(?:ant-analyzer|ht-antenna|ht-dmr|ht-fm|packet-interface|portable-mast|practice-board|wire-dipole)$/u, '/cctv/ham/bench/'],
+  [
+    /^(?:ham|cal)-|^(?:ant-analyzer|ht-antenna|ht-dmr|ht-fm|packet-interface|portable-mast|practice-board|wire-dipole|mob-radio|mob-mic|swr-meter|psu-clean|psu-noisy|psu-charger|dummy-load-100w|battery|duplexer|yagi-df)$/u,
+    '/cctv/ham/bench/',
+  ],
 ];
 const kitOf = (model: string): string | null => KITS.find(([names]) => names.test(model))?.[1] ?? null;
 const RELIEFS = ['powder', 'brushed', 'cast', 'plastic', 'plated'].flatMap((n) => [`${n}_normal`, `${n}_rough`]);
@@ -33,12 +36,22 @@ const PRINTED: ReadonlySet<string> = new Set([
   'ht-dmr',
   'ht-fm',
   'practice-board',
+  'mob-radio',
+  'mob-mic',
+  'swr-meter',
+  'psu-clean',
+  'psu-noisy',
+  'psu-charger',
+  'dummy-load-100w',
+  'battery',
+  'duplexer',
+  'packet-interface',
+  'yagi-df',
   'ham-dipole-050',
   'ham-dipole-080',
   'cal-open',
   'cal-short',
   'cal-load',
-  'packet-interface',
   'portable-mast',
   'wire-dipole',
 ]);

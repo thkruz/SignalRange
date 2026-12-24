@@ -35,7 +35,7 @@ export interface CoaxFault {
   gammaMag?: number;
   /** Override extra attenuation, dB */
   extraLossDb?: number;
-  /** DC centre-to-shield resistance when the fault shorted it (crush or short) */
+  /** DC center-to-shield resistance when the fault shorted it (crush or short) */
   dcShortOhm?: number;
 }
 

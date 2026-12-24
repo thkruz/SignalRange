@@ -28,7 +28,15 @@ export function readBench(model: BenchModel, manager: HamStationManager, isPlaci
     return { side, plug, mate, connId, family: def?.family ?? 'UHF', gender: def?.gender };
   };
 
+  // The simulation has a supply lead only as `dcSystem` of the supply
+  const dcLeads = manager.config.devices.flatMap(({ id, dcSystem }) =>
+    dcSystem && parts.some((p) => p.id === id) && parts.some((p) => p.id === dcSystem.radioId)
+      ? [{ from: { deviceId: id, portId: 'dc-out' }, to: { deviceId: dcSystem.radioId, portId: 'dc' } }]
+      : []
+  );
+
   return {
+    dcLeads,
     parts: parts.map(({ id, kind, name }) => {
       const device = manager.device(id);
       const isOn = manager.energized(id) || (kind === 'laptop' && device?.powered === true);
@@ -42,6 +50,7 @@ export function readBench(model: BenchModel, manager: HamStationManager, isPlaci
         isOn,
         antennaKind: device?.antenna?.kind,
         elementsM: device?.antenna?.elementLengthsM,
+        isOutside: manager.config.outside3d?.includes(id),
         antennaPlace: device?.antenna?.place,
         lit: kind === 'sdr' ? litLamps(isOn, receiver?.id === id) : undefined,
       };

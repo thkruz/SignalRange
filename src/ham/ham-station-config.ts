@@ -231,4 +231,6 @@ export interface HamStationConfig {
   build?: BenchBuildConfig;
   /** Show the bench in 3D, in this room. Only for stations whose equipment the 3D bench can show. */
   bench3d?: BenchPlaceId;
+  /** Antennas that are in the yard: the 3D bench has the end of their lead at the wall plate. For the picture only. */
+  outside3d?: readonly string[];
 }

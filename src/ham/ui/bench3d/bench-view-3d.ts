@@ -31,6 +31,8 @@ import { Bench3dStage } from './bench-stage-3d';
 import type { BenchPlace } from './places';
 import { ANTENNA_KIT } from './sdr-parts';
 
+/** What stands on the shelf under the bench */
+const ON_SHELF: readonly string[] = ['psu-clean', 'psu-noisy', 'battery'];
 /** A cable goes from its quick form to its full one in this time, ms */
 const SWAP_MS = 200;
 /** Travel of the pointer before a press on a part is a drag, pixels */
@@ -208,7 +210,9 @@ export class BenchView3d {
   /** Buttons to the other places of the room, and back */
   private visits_(): HTMLElement {
     const nav = h('nav', { class: 'ham-bench3d-spots', 'aria-label': 'Places in the room' });
-    for (const { spot, name } of this.place_.visits) {
+    const here = new Set(this.state_.parts.map((p) => p.model.model));
+    for (const { spot, name, with: only } of this.place_.visits) {
+      if (only === 'power-shelf' ? !ON_SHELF.some((m) => here.has(m)) : only && !here.has(only)) continue;
       const button = h('button', { type: 'button', 'data-spot': spot, 'data-testid': tid('ham-bench-spot', spot), text: name });
       button.addEventListener('click', () => this.view_?.goTo(spot));
       nav.append(button);

@@ -38,6 +38,7 @@ const TAKES: Readonly<Record<string, string>> = {
   'rope-clip': 'rope-end',
   'mast-bracket': 'mast-head',
   'probe-tip': 'test-point',
+  'banana-plug': 'banana-jack',
   'powerpole-cable': 'powerpole-device',
 };
 const GOES_INTO: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(TAKES).map(([a, b]) => [b, a]));

@@ -5,6 +5,7 @@
  */
 
 import type { ConnectorFamily, HamDeviceKind, PortDef } from '@app/ham/ham-types';
+import { add } from '@app/site3d/layout/pose';
 import type { ConnectorId, PartsCatalog, Vec3 } from '@app/site3d/layout/site-layout';
 import { KIT } from './mates';
 import { kitModel } from './sdr-parts';
@@ -17,6 +18,18 @@ export interface PartPort {
   family: ConnectorFamily;
   /** Radius of the metal around it, meters */
   radius: number;
+  /** The connector is on the end of a lead that stays on the part; `at` is where it lies while it is free */
+  lead?: PartLead;
+}
+
+/** Where a fixed lead leaves the part, and the plug it has there */
+export interface PartLead {
+  at: Vec3;
+  out: Vec3;
+  family: ConnectorFamily;
+  gender: PortDef['gender'];
+  /** Model of the plug at the part, when its family has none */
+  plug?: string;
 }
 
 export interface PartModel {
@@ -32,7 +45,12 @@ export interface PartModel {
   /** The model is drawn this far above its origin */
   lift?: number;
   ports: ReadonlyMap<string, PartPort>;
+  /** It is outdoors: only the end of its lead is here, at the wall plate */
+  isOutside?: boolean;
 }
+
+/** The end of an outdoor antenna's lead: an N plug in the wall plate and a UHF jack for the bench cable */
+export const OUTSIDE_LEAD = 'outside-lead';
 
 /** The connector as the cable router knows it. It has no UHF: an N plug has the same length and bend. */
 export const ROUTED_AS: Readonly<Partial<Record<ConnectorFamily, ConnectorId>>> = {
@@ -45,6 +63,8 @@ export const ROUTED_AS: Readonly<Partial<Record<ConnectorFamily, ConnectorId>>> 
   'USB-C': 'usb-c',
   'USB-MICRO-B': 'usb-c',
   'TRS-3.5': 'audio-3.5',
+  'MINI-DIN-6': 'audio-3.5',
+  POWERPOLE: 'audio-3.5',
 };
 
 const RADIUS: Readonly<Partial<Record<ConnectorFamily, number>>> = { SMA: 0.0045, MCX: 0.004, UHF: 0.0082, N: 0.0082, BNC: 0.0065 };
@@ -72,6 +92,8 @@ interface HamPart {
   hidden?: readonly string[];
   /** Stands on its connector: the model lies along its connector's axis, and is turned upright */
   isUpright?: boolean;
+  /** Ports on a lead that stays on the part, and the plug at the part's end of it */
+  leads?: Readonly<Record<string, Pick<PartLead, 'family' | 'gender' | 'plug'>>>;
 }
 
 /** The equipment of the Technician missions */
@@ -82,6 +104,23 @@ const HAM_PARTS: readonly HamPart[] = [
   { kind: 'dmr-handheld', profileId: 'loaner-dmr-ht', fits: { ant: 'SMA jack' }, model: 'ht-dmr', ports: { ant: 'ANT' }, hidden: ['batt'] },
   { kind: 'antenna', antennaKind: 'rubber-duck', fits: { in: 'SMA plug' }, model: 'ht-antenna', ports: { in: 'ANT' }, isUpright: true },
   { kind: 'adapter', fits: { a: 'SMA plug', b: 'UHF jack' }, model: 'ham-sma-uhf', ports: { a: 'SMA', b: 'UHF' } },
+  { kind: 'adapter', fits: { a: 'UHF jack', b: 'UHF jack' }, model: 'ham-uhf-barrel', ports: { a: 'UHF A', b: 'UHF B' } },
+  { kind: 'mobile', profileId: 'dual-band-mobile', fits: { ant: 'UHF jack' }, model: 'mob-radio', ports: { ant: 'ANT', data: 'DATA', dc: 'DC IN' } },
+  { kind: 'swr-meter', model: 'swr-meter', ports: { tx: 'TX', ant: 'ANT' } },
+  { kind: 'power-supply', model: 'psu-clean', ports: { 'dc-out': 'DC OUT' } },
+  { kind: 'battery', model: 'battery', ports: { 'dc-out': 'DC OUT' } },
+  { kind: 'noise-source', model: 'psu-noisy', ports: {} },
+  { kind: 'charger', model: 'psu-charger', ports: {} },
+  // A load of this size has a jack and cannot hang from a radio: it comes with a short lead, plug to plug
+  { kind: 'dummy-load', fits: { in: 'UHF plug' }, model: 'dummy-load-100w', ports: { in: 'RF IN' }, leads: { in: { family: 'UHF', gender: 'plug' } } },
+  {
+    kind: 'audio-interface',
+    model: 'packet-interface',
+    ports: { radio: 'RADIO', usb: 'USB' },
+    leads: { radio: { family: 'MINI-DIN-6', gender: 'plug' }, usb: { family: 'USB-A', gender: 'plug', plug: 'ham-usb-b-plug-end' } },
+  },
+  { kind: 'duplexer', model: 'duplexer', ports: { common: 'COMMON', vhf: '2M', uhf: '70CM' } },
+  { kind: 'antenna', antennaKind: 'df-yagi', fits: { in: 'UHF jack' }, model: 'yagi-df', ports: { in: 'FEED' }, isUpright: true },
 ];
 
 const BOXES: Readonly<Partial<Record<HamDeviceKind, Vec3>>> = {
@@ -93,6 +132,8 @@ const BOXES: Readonly<Partial<Record<HamDeviceKind, Vec3>>> = {
   'power-supply': [0.16, 0.07, 0.2],
 };
 const ANTENNA_ROD = 0.49;
+/** The free end of a fixed lead lies this far in front of the connector it comes from */
+const LEAD_REACH = 0.11;
 
 export interface BenchPart {
   kind: HamDeviceKind;
@@ -100,6 +141,8 @@ export interface BenchPart {
   antennaKind?: string;
   /** Length of each element of a dipole, meters */
   elementsM?: readonly number[];
+  /** It is an antenna in the yard */
+  isOutside?: boolean;
   ports: readonly PortDef[];
 }
 
@@ -135,7 +178,10 @@ function hamModel(part: BenchPart): PartModel | null {
     const mate = data.mates.find((m) => m.label === known.ports[p.id]);
     if (mate) {
       const [x, y, z] = upright(mate.at);
-      ports.set(p.id, { id: p.id, at: [x, y + lift, z], out: upright(mate.out), family: p.family, radius: radiusOf(p.family) });
+      const port: PartPort = { id: p.id, at: [x, y + lift, z], out: upright(mate.out), family: p.family, radius: radiusOf(p.family) };
+      const lead = known.leads?.[p.id];
+      const reach = add(port.at, [port.out[0] * LEAD_REACH, port.out[1] * LEAD_REACH, port.out[2] * LEAD_REACH]);
+      ports.set(p.id, lead ? { ...port, at: reach, lead: { ...lead, at: port.at, out: port.out } } : port);
     } else if (known.ports[p.id] || !known.hidden?.includes(p.id)) return null;
   }
 
@@ -153,6 +199,11 @@ export function modelFor(part: BenchPart, catalog: PartsCatalog): PartModel {
     });
 
     return { model: kit.model, size: kit.size, lift: kit.lift, ports: new Map(ports) };
+  }
+  if (part.isOutside && part.ports[0]?.family === 'UHF') {
+    const [{ id, family }] = part.ports;
+
+    return { model: OUTSIDE_LEAD, isOutside: true, size: [0.02, 0.02, 0.05], ports: new Map([[id, { id, at: [0, 0, 0], out: [0, 0, 1], family, radius: radiusOf(family) }]]) };
   }
   const ham = hamModel(part);
   if (ham) return ham;

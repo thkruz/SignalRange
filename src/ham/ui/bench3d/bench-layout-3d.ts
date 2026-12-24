@@ -15,8 +15,8 @@ import { add, type Pose, turned, turnOf, unit } from '@app/site3d/layout/pose';
 import type { SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
 import type { SeatLink } from '../bench/bench-layout';
 import type { Point } from '../bench/bench-model';
-import { modelFor, type PartModel, ROUTED_AS } from './bench-models';
-import type { BenchPlace } from './places';
+import { modelFor, type PartModel, type PartPort, ROUTED_AS } from './bench-models';
+import { type BenchPlace, EQUIPMENT } from './places';
 import { ANTENNA_KIT } from './sdr-parts';
 
 export interface BenchPartInput {
@@ -29,6 +29,8 @@ export interface BenchPartInput {
   antennaKind?: string;
   /** Length of each element of a dipole, meters */
   elementsM?: readonly number[];
+  /** It is an antenna in the yard: its lead is at the wall plate */
+  isOutside?: boolean;
   /** Where the simulation has the antenna */
   antennaPlace?: AntennaPlace;
   /** Names of the lamps of the model that are lit */
@@ -55,6 +57,8 @@ export interface BenchInput {
   loose: ReadonlyMap<string, Point>;
   cables: readonly { id: string; ends: readonly CableEndInput[] }[];
   links: readonly { id: string; a: PortRef; b: PortRef; seated: boolean }[];
+  /** Supply leads, from the supply to what it feeds */
+  dcLeads?: readonly { from: PortRef; to: PortRef }[];
   /** An antenna is in the player's hands: the places it can go are marked */
   isPlacing?: boolean;
 }
@@ -90,6 +94,8 @@ export interface PlacedPlug {
   out: Vec3;
   family: PortDef['family'];
   gender?: PortDef['gender'];
+  /** Model of this plug, when its family has none */
+  model?: string;
 }
 
 /** A place an antenna can be set down, while one is carried */
@@ -105,6 +111,8 @@ export interface PlacedCable {
   radius: number;
   runs: readonly CableRun[];
   plugs: readonly PlacedPlug[];
+  /** It belongs to a part and is not a thing of its own to click */
+  isFixed?: boolean;
 }
 
 export interface BenchState {
@@ -124,6 +132,14 @@ const TAG_OVER = [0, 0.09] as const;
 const TAG_INWARD = [0.04, 0.09] as const;
 /** The sill is at the top of the picture from the bench and in shadow below, so its name is on it beside the ring */
 const TAG_BESIDE = [-0.165, -0.03] as const;
+
+/** From the wall plate to the jack the bench cable screws onto, for an antenna in the yard */
+export const OUTSIDE_PIGTAIL = 0.11;
+/** Higher or lower than this from the top of the bench, a part is on the wall or on the shelf and stays there, meters */
+const OFF_BENCH = 0.3;
+/** Pick of a plug that cannot be pulled */
+const FIXED = 'fixed:';
+const isFixedLead = (id: string): boolean => id.startsWith(FIXED);
 
 export const placePick = (place: AntennaPlace): string => `place:${place}`;
 export const devPick = (id: string): string => `dev:${id}`;
@@ -155,6 +171,7 @@ const FREE_SPOTS: readonly (readonly [number, number])[] = [
   [-0.68, -0.05],
 ];
 
+const minus = ([x, y, z]: Vec3): Vec3 => [-x, -y, -z];
 const yawTurn = (yaw: number): Pose['turn'] => turnOf([0, yaw, 0]);
 const bearing = (v: Vec3): number => (Math.atan2(v[0], v[2]) * 180) / Math.PI;
 
@@ -167,6 +184,8 @@ export class BenchSpace {
   /** Where each cable end was plugged in last: it falls next to that */
   private readonly fell_ = new Map<string, Point>();
   private placed_ = new Map<string, PlacedPart>();
+  /** What the plug on a fixed lead is in, by its pick */
+  private leadsIn_ = new Map<string, PortRef>();
   /** The last routing, for checks */
   routeMs = 0;
 
@@ -226,7 +245,7 @@ export class BenchSpace {
     const p = this.placed_.get(id);
 
     // An antenna on the sill or up the mast is not slid along the bench
-    return p && (p.antennaPlace ?? 'bench') === 'bench' ? { x: p.at[0], y: p.at[2] } : null;
+    return p && (p.antennaPlace ?? 'bench') === 'bench' && Math.abs(p.at[1] - this.top_[1]) < OFF_BENCH ? { x: p.at[0], y: p.at[2] } : null;
   }
 
   /** Whether `id` can stand at `at` with the antenna still clear of the receiver's plug */
@@ -256,6 +275,14 @@ export class BenchSpace {
     const port = part?.model.ports.get(ref.portId);
     if (!part || !port) return undefined;
     const turn = yawTurn(part.yaw);
+    if (port.lead) {
+      const into = this.leadsIn_.get(portPick(ref));
+      const jack = into && this.jackOf(into);
+      const [x, , z] = add(part.at, turned(turn, port.at));
+      const { at, out } = jack ? { at: jack.at, out: minus(jack.out) } : { at: [x, this.top_[1] + LYING, z] as Vec3, out: turned(turn, port.out) };
+
+      return { at, out, radius: port.radius, family: port.family };
+    }
 
     return { at: add(part.at, turned(turn, port.at)), out: turned(turn, port.out), radius: port.radius, family: port.family };
   }
@@ -276,11 +303,11 @@ export class BenchSpace {
   quick(input: BenchInput, before: readonly PlacedCable[]): { state: BenchState; lay: PlacedInput } {
     this.placeParts_(input);
     const known = new Map(before.map((c) => [c.id, c]));
-    const cables = this.cables_(input).map(({ id, ends }): PlacedCable => {
-      const plugs = ends.map(({ pick, at, out, family, gender }): PlacedPlug => ({ pick, at, out, family, gender }));
+    const cables = [...this.cables_(input), ...this.fixedLeads_(input)].map(({ id, ends }): PlacedCable => {
+      const plugs = ends.map(({ pick, at, out, family, gender, model }): PlacedPlug => ({ pick, at, out, family, gender, model }));
       const old = known.get(id);
 
-      return { id, ...((old && bent(old, plugs, this.top_[1])) ?? straight(plugs)), plugs };
+      return { id, ...((old && bent(old, plugs, this.top_[1])) ?? straight(plugs)), plugs, ...(isFixedLead(id) ? { isFixed: true } : {}) };
     });
     const state = { parts: [...this.placed_.values()], jacks: this.jacks_(input), cables, marks: input.isPlacing ? this.marks_() : [] };
 
@@ -291,7 +318,7 @@ export class BenchSpace {
   routed(state: BenchState, plan: CablePlan): BenchState {
     const runs = new Map(plan.cables.map((c) => [c.id, { runs: c.runs, radius: c.radiusM }]));
 
-    return { ...state, cables: state.cables.map(({ id, plugs }) => ({ id, ...(runs.get(id) ?? straight(plugs, [])), plugs })) };
+    return { ...state, cables: state.cables.map(({ id, plugs, isFixed }) => ({ id, ...(runs.get(id) ?? straight(plugs, [])), plugs, isFixed })) };
   }
 
   private marks_(): PlacedMark[] {
@@ -343,14 +370,22 @@ export class BenchSpace {
     const byId = new Map(parts.map((p) => [p.id, p]));
     const used = new Set<string>();
     this.placed_ = new Map();
+    this.leadsIn_ = new Map(links.flatMap((l) => [[portPick(l.a), l.b] as const, [portPick(l.b), l.a] as const]));
     let spare = 0;
     const [cx, y, cz] = this.top_;
     const isAntennaOut = parts.some((p) => p.kind === 'antenna' && (p.antennaPlace ?? 'bench') === 'bench' && modelFor(p, catalog).model === ANTENNA_KIT);
     const [ax, , az] = this.benchAntenna_();
     const spots = FREE_SPOTS.map(([x, z]): readonly [number, number] => [cx + x, cz + z]).filter(([x, z]) => !isAntennaOut || Math.hypot(x - ax, z - az) > 0.2);
     const home = (model: PartModel): { at: Vec3; yaw: number } => {
+      if (model.isOutside) {
+        const { at, out } = this.wallJack_(this.place.outside);
+
+        return { at: add(at, [out[0] * OUTSIDE_PIGTAIL, out[1] * OUTSIDE_PIGTAIL, out[2] * OUTSIDE_PIGTAIL]), yaw: bearing(out) };
+      }
       const item =
-        model.model === null ? undefined : layout.items.find((i) => i.model === model.model && i.room === this.place.room && !used.has(i.part) && Math.abs(i.at[1] - y) < 0.05);
+        model.model === null
+          ? undefined
+          : layout.items.find((i) => i.model === model.model && i.room === this.place.room && !used.has(i.part) && (i.part.startsWith(EQUIPMENT) || Math.abs(i.at[1] - y) < 0.05));
       if (item) {
         used.add(item.part);
 
@@ -368,7 +403,7 @@ export class BenchSpace {
       const parent = seat && byId.get(seat.parentId);
       // Its home is taken either way, so nothing jumps when it comes off
       const own = home(model);
-      const pin = pins.get(part.id);
+      const pin = Math.abs(own.at[1] - y) < OFF_BENCH ? pins.get(part.id) : undefined;
       let pose = pin ? { at: [pin.x, y, pin.y] as Vec3, yaw: own.yaw } : own;
       if (seat && parent) {
         place(parent);
@@ -403,13 +438,14 @@ export class BenchSpace {
     const free = parts.flatMap((p) =>
       p.ports.flatMap((port): PlacedJack[] => {
         const ref = { deviceId: p.id, portId: port.id };
-        const jack = busy.has(portPick(ref)) ? undefined : this.jackOf(ref);
+        // The plug on a fixed lead is drawn, and clicked, as a plug
+        const jack = busy.has(portPick(ref)) || this.leadOf_(ref) ? undefined : this.jackOf(ref);
 
         return jack ? [{ pick: portPick(ref), at: jack.at, out: jack.out, radius: jack.radius, over: [devPick(p.id)] }] : [];
       })
     );
     const joints = links.flatMap((l): PlacedJack[] => {
-      const jack = onPart(l.a.deviceId) && onPart(l.b.deviceId) ? this.jackOf(l.a) : undefined;
+      const jack = onPart(l.a.deviceId) && onPart(l.b.deviceId) && !this.leadOf_(l.a) && !this.leadOf_(l.b) ? this.jackOf(l.a) : undefined;
 
       return jack ? [{ pick: connPick(l.id), at: jack.at, out: jack.out, radius: jack.radius + 0.004, over: [devPick(l.a.deviceId), devPick(l.b.deviceId)] }] : [];
     });
@@ -453,6 +489,43 @@ export class BenchSpace {
     });
   }
 
+  private leadOf_({ deviceId, portId }: PortRef): PartPort['lead'] {
+    return this.placed_.get(deviceId)?.model.ports.get(portId)?.lead;
+  }
+
+  /** The leads that are part of the equipment: from a part to its own plug, and from a supply to the radio */
+  private fixedLeads_({ parts, links, dcLeads = [] }: BenchInput): { id: string; ends: End[] }[] {
+    const own = parts.flatMap((p) =>
+      p.ports.flatMap((port) => {
+        const ref = { deviceId: p.id, portId: port.id };
+        const [lead, part, end] = [this.leadOf_(ref), this.placed_.get(p.id), this.jackOf(ref)];
+        if (!lead || !part || !end) return [];
+        const id = `${FIXED}${p.id}:${port.id}`;
+        const turn = yawTurn(part.yaw);
+        const link = links.find((l) => [l.a, l.b].some((r) => portPick(r) === portPick(ref)));
+        const at = add(part.at, turned(turn, lead.at));
+
+        return [
+          {
+            id,
+            ends: [
+              { pick: `${id}:0`, at, out: turned(turn, lead.out), family: lead.family, gender: lead.gender, model: lead.plug },
+              { pick: link ? connPick(link.id) : portPick(ref), at: end.at, out: minus(end.out), family: port.family, gender: port.gender },
+            ],
+          },
+        ];
+      })
+    );
+    const supply = dcLeads.flatMap(({ from, to }) => {
+      const [a, b] = [this.jackOf(from), this.jackOf(to)];
+      const id = `${FIXED}${from.deviceId}:dc`;
+
+      return a && b ? [{ id, ends: [a, b].map(({ at, out, family }, i): End => ({ pick: `${id}:${i}`, at, out, family, gender: 'genderless' })) }] : [];
+    });
+
+    return [...own, ...supply];
+  }
+
   private wood_(): Body {
     const [[x, y, z], [w, d]] = [this.top_, this.half_];
 
@@ -470,7 +543,7 @@ export class BenchSpace {
       ports: cables.flatMap(({ id, plugs }) =>
         plugs.map(({ at, out, family }, i) => [`${id}:${i}`, { at, out, connector: ROUTED_AS[family] ?? 'sma', gender: 'socket' }] as const)
       ),
-      bodies: [this.wood_(), ...this.bodies_, ...[...this.placed_.values()].map(bodyOf)],
+      bodies: [this.wood_(), ...this.bodies_, ...[...this.placed_.values()].filter((p) => p.at[1] < this.top_[1] + OFF_BENCH).map(bodyOf)],
     };
   }
 }
@@ -493,6 +566,7 @@ interface End {
   out: Vec3;
   family: PortDef['family'];
   gender?: PortDef['gender'];
+  model?: string;
 }
 
 /** The plugs as the router would put them on */

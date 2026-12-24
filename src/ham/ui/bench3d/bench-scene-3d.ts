@@ -17,6 +17,7 @@ import type { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { type BenchState, devPick, type PlacedMark, placePick, TAG_SIZE } from './bench-layout-3d';
+import { OUTSIDE_LEAD } from './bench-models';
 import { drawCable, PartsLibrary } from './bench-parts-3d';
 import type { BenchScreen } from './bench-screen';
 import type { BenchPlace, FurnishedRoom } from './places';
@@ -93,7 +94,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       const room = await state.place.furnish(world, renderer, leftOut(state.place.layout, state.scenery));
       const library = new PartsLibrary();
       // The antenna is put together from models of its own; any part or plug of the kit may come later
-      await library.load([...state.parts.flatMap((p) => p.model.model ?? []).filter((m) => m !== ANTENNA_KIT), ...KIT_MODELS], room.model);
+      await library.load([...state.parts.flatMap((p) => p.model.model ?? []).filter((m) => m !== ANTENNA_KIT && m !== OUTSIDE_LEAD), ...KIT_MODELS], room.model);
       const scene = new BenchScene3d(renderer, library, room, world);
       scene.setState(state);
       renderer.setRenderTarget(scene.composer_.renderTarget1);
@@ -190,12 +191,13 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       }
       const { cable: line, plugs } = drawCable(cable);
       this.fill_(known.line, line);
-      pickables.push({ id: devPick(cable.id), name: cable.id, object: known.line, reach: 'cable', over });
+      if (!cable.isFixed) pickables.push({ id: devPick(cable.id), name: cable.id, object: known.line, reach: 'cable', over });
       for (const [i, plug] of plugs.entries()) {
         const made = this.library_.plug(cable.plugs[i], cable.radius);
         if (made) known.plugs[i].clear().add(made);
         else this.fill_(known.plugs[i], plug);
-        pickables.push({ id: cable.plugs[i].pick, name: cable.id, object: known.plugs[i], reach: 'plug', over: [...over, devPick(cable.id)] });
+        if (!cable.plugs[i].pick.startsWith('fixed:'))
+          pickables.push({ id: cable.plugs[i].pick, name: cable.id, object: known.plugs[i], reach: 'plug', over: [...over, devPick(cable.id)] });
       }
     }
   }

@@ -20,6 +20,8 @@ export interface BenchPlace {
     sill: Vec3;
     mast: { seat: Vec3; mark: Vec3; wall: { part: string; port: string } };
   };
+  /** The jack the lead of an antenna in the yard comes in at */
+  outside: { part: string; port: string };
   /** Equipment that is out only in missions that use it */
   spare: readonly string[];
   /** Places to stand that the layout does not have */
@@ -27,7 +29,7 @@ export interface BenchPlace {
   /** Spot the player starts at */
   spot: string;
   /** Spots the player can go to by name, in the order offered; the first is the start */
-  visits: readonly { spot: string; name: string }[];
+  visits: readonly { spot: string; name: string /** Offered only while this model is in the room */; with?: string }[];
   /** The points the camera passes between two places */
   route(from: Vec3, to: Vec3): Vec3[];
   /** Build the room, with everything that stands in it except the items in `skip` */
@@ -45,6 +47,15 @@ export interface FurnishedRoom {
 
 /** Near enough to hit a connector with the pointer, far enough to see every part */
 const CLOSE_TO_BENCH: Spot = { id: 'work', name: 'Work at the bench', room: 'shack', eye: [0.27, 1.3, -0.28], look: [0.27, 0.8, -0.86] };
+
+/** The shelf under the bench, where the supplies and the battery stand */
+const UNDER_BENCH: Spot = { id: 'under-bench', name: 'Under the bench', room: 'shack', eye: [0.5, 0.86, 0.12], look: [0.5, 0.46, -0.9] };
+
+/** The direction finding antenna hangs on the left wall */
+const WALL_ANTENNA: Spot = { id: 'wall-antenna', name: 'Antenna on the wall', room: 'shack', eye: [0.1, 1.5, 0.1], look: [-1.55, 1.2, -0.1] };
+
+/** Items of the layout that a mission's equipment adds; they may stand anywhere in the room */
+export const EQUIPMENT = 'equipment-';
 
 /** From the yard, looking up at the mast: its own antenna on top, and the bracket for the carried one at its side */
 const MAST_TOP: Spot = { id: 'mast-top', name: 'Top of the mast', room: 'yard', eye: [0.9, 1.55, -4.6], look: [1.5, 3.35, -6.4] };
@@ -66,12 +77,15 @@ const PLACES = {
         sill: [0.5, 1.04, -1.215],
         mast: { seat: [1.5, 2.685, -6.15], mark: [1.45, 0.95, -6.25], wall: { part: 'wall-plate', port: 'Antenna C' } },
       },
+      outside: { part: 'wall-plate', port: 'Antenna B' },
       spare: ['sdr-transceiver', 'antenna-tripod'],
-      spots: [CLOSE_TO_BENCH, MAST_TOP],
+      spots: [CLOSE_TO_BENCH, MAST_TOP, UNDER_BENCH, WALL_ANTENNA],
       spot: CLOSE_TO_BENCH.id,
       visits: [
         { spot: CLOSE_TO_BENCH.id, name: 'Bench' },
         { spot: 'shelf', name: 'Parts shelf' },
+        { spot: UNDER_BENCH.id, name: 'Under the bench', with: 'power-shelf' },
+        { spot: WALL_ANTENNA.id, name: 'Antenna on the wall', with: 'yagi-df' },
         { spot: 'window', name: 'Window' },
         { spot: 'mast', name: 'Mast' },
         { spot: MAST_TOP.id, name: 'Mast top' },

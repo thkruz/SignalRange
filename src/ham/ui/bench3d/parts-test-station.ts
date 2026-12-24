@@ -1,13 +1,13 @@
 /**
  * @file parts-test-station - A developer's station with every real part of the receive bench
  * @description On a local server, `?bench=parts` puts it in place of a mission's station, so the parts and the antenna
- * places can be tried without a mission.
+ * places can be tried without a mission. `?bench=dipoles` puts out the two mission dipoles instead.
  */
 
 import type { HamStationConfig } from '@app/ham/ham-station-config';
 
 /** Read once at load: the router drops the query later */
-const isAsked = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/u.test(location.hostname) && new URLSearchParams(location.search).get('bench') === 'parts';
+const asked = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/u.test(location.hostname) ? new URLSearchParams(location.search).get('bench') : null;
 
 export function partsTestStation(base: HamStationConfig): HamStationConfig {
   const bench = { location: 'bench' } as const;
@@ -44,5 +44,21 @@ export function partsTestStation(base: HamStationConfig): HamStationConfig {
   };
 }
 
-/** The station to start: the mission's own, unless the test station was asked for */
-export const withTestStation = (config: HamStationConfig): HamStationConfig => (isAsked ? partsTestStation(config) : config);
+export function dipoleTestStation(base: HamStationConfig): HamStationConfig {
+  const dipole = { location: 'bench', kind: 'antenna' } as const;
+
+  return {
+    ...partsTestStation(base),
+    devices: [
+      { location: 'bench', id: 'laptop', kind: 'laptop', label: 'Laptop', powered: true },
+      { ...dipole, id: 'dipole-050', label: 'Dipole, 0.5 m elements', antenna: { kind: 'adjustable-dipole', overrides: { elementLengthsM: [0.5, 0.5] } } },
+      { ...dipole, id: 'dipole-080', label: 'Dipole, 0.8 m elements', antenna: { kind: 'adjustable-dipole', overrides: { elementLengthsM: [0.8, 0.8] } } },
+    ],
+    connections: [],
+  };
+}
+
+const TEST_STATIONS: Readonly<Record<string, (base: HamStationConfig) => HamStationConfig>> = { parts: partsTestStation, dipoles: dipoleTestStation };
+
+/** The station to start: the mission's own, unless a test station was asked for */
+export const withTestStation = (config: HamStationConfig): HamStationConfig => TEST_STATIONS[asked ?? '']?.(config) ?? config;

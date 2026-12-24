@@ -70,6 +70,8 @@ export interface BenchPart {
   kind: HamDeviceKind;
   profileId?: string;
   antennaKind?: string;
+  /** Length of each element of a dipole, meters */
+  elementsM?: readonly number[];
   ports: readonly PortDef[];
 }
 

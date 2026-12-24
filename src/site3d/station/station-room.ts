@@ -67,6 +67,8 @@ export class StationRoom {
   private readonly paperButtons_: HTMLButtonElement[];
   private readonly note_: HTMLElement;
   private readonly cableName_: HTMLElement;
+  private readonly cablePick_: HTMLSelectElement;
+  private cables_: ReturnType<IndoorScene['cableList']> = [];
   private readonly controlButtons_: HTMLButtonElement[];
   private readonly readout_: HTMLElement;
   private readonly said_: HTMLElement;
@@ -129,6 +131,7 @@ export class StationRoom {
         <p class="station-room-said" role="status"></p>
         <div class="station-room-readout"></div>
       </div>
+      <label class="station-room-cables" hidden><span>Read a cable</span><select></select></label>
       <p class="station-room-cable" hidden></p>
       <p class="station-room-note" role="status"></p>
     `;
@@ -136,6 +139,8 @@ export class StationRoom {
     this.tagLayer_ = qs('.station-room-tags', this.el);
     this.note_ = qs('.station-room-note', this.el);
     this.cableName_ = qs('.station-room-cable', this.el);
+    this.cablePick_ = qs('.station-room-cables select', this.el);
+    this.cablePick_.addEventListener('change', () => this.readCable_(this.cablePick_.value));
     this.spotButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-spot]')];
     this.paperButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-item]')];
     this.controlButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-control]')];
@@ -186,6 +191,7 @@ export class StationRoom {
     this.el.classList.toggle('is-flat', !this.rooms_);
     this.walk_?.go(isArriving ? HOME : SEAT, true);
     this.lastDrawMs_ = performance.now();
+    this.listCables_();
     this.syncReadouts_();
     this.draw_(0);
     this.move_('ready');
@@ -385,16 +391,45 @@ export class StationRoom {
       this.leaveCable_();
       return;
     }
-    const line = (tag: string, text: string): HTMLElement => Object.assign(document.createElement(tag), { textContent: text });
-    this.cableName_.replaceChildren(line('strong', cable.name), line('span', cable.from), line('span', cable.to));
+    this.cablePick_.value = '';
+    this.tellCable_(cable);
+    this.cableName_.classList.remove('is-listed');
     this.cableName_.classList.toggle('is-left', x > clientWidth * 0.7);
     Object.assign(this.cableName_.style, { left: `${x}px`, top: `${Math.min(Math.max(y, 60), clientHeight - 60)}px` });
+  }
+
+  private tellCable_({ name, from, to }: { name: string; from: string; to: string }): void {
+    const line = (tag: string, text: string): HTMLElement => Object.assign(document.createElement(tag), { textContent: text });
+    this.cableName_.replaceChildren(line('strong', name), line('span', from), line('span', to));
     this.cableName_.hidden = false;
-    this.note_.textContent = `${cable.name} from ${cable.from} to ${cable.to}`;
+    this.note_.textContent = `${name} from ${from} to ${to}`;
+  }
+
+  private listCables_(): void {
+    this.cables_ = this.rooms_?.cableList?.() ?? [];
+    const options = this.cables_.map(({ id, name, from, to }) => new Option(`${name}: ${from} to ${to}`, id));
+    options.sort((a, b) => a.text.localeCompare(b.text, 'en-US', { numeric: true }));
+    this.cablePick_.replaceChildren(new Option('None', ''), ...options);
+    (this.cablePick_.parentElement as HTMLElement).hidden = this.cables_.length === 0;
+  }
+
+  /** The same words as a click gives, beside the list instead of at the pointer */
+  private readCable_(id: string): void {
+    const cable = this.cables_.find((c) => c.id === id);
+    if (!cable) {
+      this.leaveCable_();
+      return;
+    }
+    this.rooms_?.showCable(id);
+    this.tellCable_(cable);
+    this.cableName_.classList.remove('is-left');
+    this.cableName_.classList.add('is-listed');
+    this.cableName_.removeAttribute('style');
   }
 
   private leaveCable_(): void {
     if (this.cableName_.hidden) return;
+    this.cablePick_.value = '';
     this.cableName_.hidden = true;
     this.rooms_?.leaveCable();
   }
@@ -404,6 +439,13 @@ export class StationRoom {
     const { target } = event;
     const isElsewhere = target instanceof Element && target !== document.body && !this.el.contains(target);
     if (isElsewhere || document.querySelector(OVER_THE_ROOM)) return;
+    // The list of cables has its own arrow keys
+    if (target === this.cablePick_) {
+      if (event.key !== 'Escape' || this.cableName_.hidden) return;
+      this.leaveCable_();
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') this.walk_?.step(event.key === 'ArrowRight' ? 1 : -1, this.isStill_);
     else if (event.key === 'Escape' && this.walk_?.spot.id !== HOME) this.walk_?.go(HOME, this.isStill_);
     else return; // at the operations room Escape opens the game menu
@@ -479,7 +521,18 @@ export class StationRoom {
       else button.removeAttribute('aria-current');
     }
     this.note_.textContent = this.seat_ === 'standing' ? spot.name : '';
+    this.offerSeat_(spot.id);
     this.syncUnit_();
+  }
+
+  /** The computer stays dead until the player sits, so the way on is put under their hand and in words */
+  private offerSeat_(spot: string): void {
+    const sit = this.spotButtons_.find((b) => b.dataset.spot === SEAT);
+    if (this.seat_ !== 'standing') return;
+    if (spot === SEAT) {
+      this.said_.textContent = 'At the workstation. Press Enter to sit down, or Escape to go back.';
+      sit?.focus({ preventScroll: true });
+    } else if (sit && document.activeElement === sit) this.el.focus({ preventScroll: true });
   }
 
   /** The spots strip has the same places for the keyboard; the tags are for the pointer. */

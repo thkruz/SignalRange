@@ -279,3 +279,42 @@
 .station-room-cable[hidden] {
   display: none;
 }
+
+/* Cables for the keyboard and the screen reader */
+.station-room-cables {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  width: 260px;
+  color: #f4f6f4;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  text-shadow: 0 1px 3px #000;
+}
+
+.station-room-cables[hidden] {
+  display: none;
+}
+
+.station-room-cables select {
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid #5b6165;
+  border-radius: 2px;
+  background: #16181a;
+  color: #f4f6f4;
+  font: inherit;
+}
+
+.station-room-cables select:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.station-room-cable.is-listed {
+  top: 92px;
+  right: 16px;
+  transform: none;
+}

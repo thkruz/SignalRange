@@ -76,6 +76,40 @@ describe('StationRoom', () => {
     expect(name.hidden).toBe(true);
   });
 
+  it('reads a cable chosen with the keyboard, in the same words as a click', async () => {
+    const cable = { name: 'Power cord', from: 'Power strip B, Outlet 1', to: 'Spectrum analyzer, AC power inlet' };
+    const showCable = vi.fn();
+    const leaveCable = vi.fn();
+    picture.enter.mockResolvedValue({ walk: new Walk(), cableList: () => [{ id: 'c1', ...cable }], showCable, leaveCable });
+    await room.standUp(true);
+    const list = room.el.querySelector<HTMLSelectElement>('.station-room-cables select')!;
+    expect([...list.options].map((o) => o.text)).toEqual(['None', 'Power cord: Power strip B, Outlet 1 to Spectrum analyzer, AC power inlet']);
+    list.value = 'c1';
+    list.dispatchEvent(new Event('change'));
+    expect(showCable).toHaveBeenCalledWith('c1');
+    const name = room.el.querySelector<HTMLElement>('.station-room-cable')!;
+    expect([...name.children].map((e) => e.textContent)).toEqual([cable.name, cable.from, cable.to]);
+    expect(room.el.querySelector('.station-room-note')?.textContent).toBe('Power cord from Power strip B, Outlet 1 to Spectrum analyzer, AC power inlet');
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(room.el.dataset.spot).toBe('operations');
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(name.hidden).toBe(true);
+    expect(list.value).toBe('');
+    expect(leaveCable).toHaveBeenCalled();
+  });
+
+  it('gives a way on when the arrow keys stop at the workstation', async () => {
+    await room.standUp(true);
+    press('ArrowRight');
+    press('ArrowRight');
+    expect(room.el.dataset.spot).toBe('workstation');
+    expect(document.activeElement?.textContent).toBe('Sit down at the computer');
+    expect(room.el.querySelector('.station-room-said')?.textContent).toBe('At the workstation. Press Enter to sit down, or Escape to go back.');
+    press('Escape');
+    expect(room.el.dataset.spot).toBe('operations');
+    expect(document.activeElement).toBe(room.el);
+  });
+
   it('stays at the computer when the room cannot be drawn, and can try again', async () => {
     scene.create.mockRejectedValueOnce(new Error('no hardware 3D'));
     await expect(room.standUp(true)).resolves.toBe(false);

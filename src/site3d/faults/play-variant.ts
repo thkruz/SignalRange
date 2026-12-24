@@ -100,9 +100,9 @@ export function playVariant(id: string | undefined): void {
   const normal = SITES[variant.station.toLowerCase()];
   if (!normal) throw new Error(`the variant ${variant.name} is for ${variant.station}, which has no rooms`);
   const { station, faults } = variant;
-  const effects = { cut: new Set<string>(), dark: new Set<string>() };
+  const effects = { cut: new Set<string>(), dark: new Set<string>(), noPicture: new Set<string>() };
   const apply = (next: Effects): void => {
-    for (const kind of ['cut', 'dark'] as const) {
+    for (const kind of ['cut', 'dark', 'noPicture'] as const) {
       effects[kind].clear();
       for (const name of next[kind]) effects[kind].add(name);
     }

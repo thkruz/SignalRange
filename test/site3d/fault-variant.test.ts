@@ -6,7 +6,9 @@ import type { GroundStation as Station } from '@app/assets/ground-station/ground
 import { GroundStation } from '@app/assets/ground-station/ground-station';
 import type { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
 import { vermontGroundStation } from '@app/campaigns/nats/ground-stations';
+import { BEHAVIORS } from '@app/cctv/indoor/behaviors';
 import { liveStates } from '@app/cctv/indoor/live-states';
+import type { UnitState } from '@app/cctv/indoor/unit-behavior';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { SCENARIOS, ScenarioManager } from '@app/scenario-manager';
@@ -15,7 +17,7 @@ import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import rawCatalog from '@app/site3d/catalog/parts-catalog.json';
 import { type Signals, signalFrom } from '@app/site3d/faults/cable-signal';
-import { effectsOf, isSimulated } from '@app/site3d/faults/effects';
+import { effectOf, effectsOf } from '@app/site3d/faults/effects';
 import { isCableLost, isWithoutPower, setFaults, withDarkUnits } from '@app/site3d/faults/fault-state';
 import { playVariant, useTestVariant, variantOf } from '@app/site3d/faults/play-variant';
 import { applyVariant, type Fault, otherPorts, readVariant, whyNotFault } from '@app/site3d/faults/variant';
@@ -93,7 +95,7 @@ describe('what the simulation gets', () => {
     ['hpa.B', false],
     ['rx-modem.B', false],
   ])('says whether the simulation shows %s without power', (part, expected) => {
-    expect(isSimulated(vermont, { kind: 'no-power', part })).toBe(expected);
+    expect(effectOf(vermont, { kind: 'no-power', part })?.kind === 'simulated').toBe(expected);
   });
 
   /** The cable between two connectors, which is how a person names it. The numbers of the cables are free to change. */
@@ -149,7 +151,7 @@ describe('what the simulation gets', () => {
       const layout = fileOf(id);
       const fault = between(layout, from, to);
       expect([...effectsOf(layout, { faults: [fault] }).cut].sort()).toEqual([...lost].sort());
-      expect(isSimulated(layout, fault)).toBe(lost.length > 0);
+      expect(effectOf(layout, fault)?.kind === 'simulated').toBe(lost.length > 0);
     }
   );
 
@@ -160,6 +162,46 @@ describe('what the simulation gets', () => {
     const moved = (port: string): Fault => ({ kind: 'wrong-port', cable: a.cable, end: 'from', port });
     expect(effects(moved('gpsdo.A:10 MHz out 3'), b).cut.size).toBe(0);
     expect([...effects(moved('gpsdo.A:1 PPS out'), b).cut]).toContain('buc:10 MHz');
+  });
+});
+
+describe('what only the room shows', () => {
+  const site = SITES['vt-01'];
+  const show = (dark: string[], noPicture: string[] = []) => ({ station: 'VT-01', site, cut: new Set<string>(), dark: new Set(dark), noPicture: new Set(noPicture) });
+  const cable = (to: string): Fault => ({ kind: 'missing-cable', cable: vermont.cables.find((c) => c.to === to)?.id ?? '' });
+  afterEach(() => setFaults(undefined));
+
+  it('has no picture without the video cable, with the plug in an output, or with a dark computer', () => {
+    const screens = (fault: Fault) => [...effectsOf(vermont, { faults: [fault] }).noPicture].sort();
+    const lead = cable('monitor.1A:DisplayPort in');
+    expect(screens(lead)).toEqual(['monitor.1A']);
+    if (lead.kind !== 'missing-cable') throw new Error('not a cable');
+    expect(screens({ kind: 'wrong-port', cable: lead.cable, end: 'to', port: 'monitor.1A:DisplayPort out' })).toEqual(['monitor.1A']);
+    expect(screens({ kind: 'no-power', part: 'workstation.1' })).toEqual(['monitor.1A', 'monitor.1B']);
+    expect(effectOf(vermont, { kind: 'no-power', part: 'workstation.1' })).toEqual({ kind: 'visible', dark: ['workstation.1'], noPicture: ['monitor.1A', 'monitor.1B'] });
+  });
+
+  it('puts out the lamps of a unit, also the standby lamp of the analyzer', () => {
+    setFaults(show(['spectrum-analyzer', 'net-switch.A']));
+    const states = withDarkUnits<UnitState>('VT-01', { 'spectrum-analyzer': { span: 1e6 } });
+    for (const [part, model] of [
+      ['spectrum-analyzer', 'spectrum-analyzer'],
+      ['net-switch.A', 'net-switch'],
+    ]) {
+      const behavior = BEHAVIORS[model];
+      const state = { ...behavior.defaults, ...states[part] };
+      expect(Object.values(behavior.lamps?.(state, []) ?? {}).filter(Boolean)).toEqual([]);
+      expect(behavior.running?.(state) ?? state.isPowered).toBe(false);
+    }
+  });
+
+  it('lights a unit again when its power is back', () => {
+    const state = show(['monitor.1A', 'workstation.1'], ['monitor.1B']);
+    setFaults(state);
+    expect(withDarkUnits<UnitState>('VT-01', {})).toMatchObject({ 'monitor.1A': { isPowered: false }, 'monitor.1B': { isPowered: true, hasPicture: false } });
+    state.dark.clear();
+    state.noPicture.clear();
+    expect(withDarkUnits<UnitState>('VT-01', {})).toMatchObject({ 'monitor.1A': { isPowered: true }, 'monitor.1B': { isPowered: true, hasPicture: true } });
   });
 });
 
@@ -414,7 +456,7 @@ describe('a station in a mission', () => {
     const before = frontEnd.state.agc.inputPower;
     const site = siteOfStation('VT-01');
     if (!site) throw new Error('no rooms');
-    setFaults({ station: 'VT-01', site, cut: new Set(), dark: new Set(['lnb']) });
+    setFaults({ station: 'VT-01', site, cut: new Set(), dark: new Set(['lnb']), noPicture: new Set() });
     step(5);
     expect(frontEnd.state.agc.inputPower).toBeLessThan(before - 10);
   });

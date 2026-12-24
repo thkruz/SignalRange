@@ -3,7 +3,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { PRODUCT_OF, portEffectWords } from '@app/site3d/editor/port-effect';
-import { effectsOf, isFedByOtherCord, isSimulated } from '@app/site3d/faults/effects';
+import { effectOf, effectsOf } from '@app/site3d/faults/effects';
 import { SitePower, unknownDraw } from '@app/site3d/faults/power';
 import { type Fault, readVariant } from '@app/site3d/faults/variant';
 import { ANTENNA_MOVING_W, WATTS } from '@app/site3d/faults/watts';
@@ -34,6 +34,8 @@ function running(layout: SiteLayout, faults: Fault[], watts = {}) {
   };
 }
 
+const kindOf = (...of: Parameters<typeof effectOf>) => effectOf(...of)?.kind;
+
 describe('the power of a station', () => {
   it.each(['vt-01', 'gw-01', 'sh-02'])('%s has all units on without a fault', (id) => {
     expect([...running(layoutOf(id), []).power.dark]).toEqual([]);
@@ -42,16 +44,16 @@ describe('the power of a station', () => {
   it('stops only the unit on a dead outlet', () => {
     expect(darkWith(vermont, outlet('pdu.A:Outlet 6'))).toEqual(['tx-modem.1']);
     expect(darkWith(vermont, outlet('pdu.A:Outlet 4'))).toEqual([]);
-    expect(isSimulated(vermont, outlet('pdu.A:Outlet 6'))).toBe(true);
-    expect(isSimulated(vermont, outlet('pdu.A:Outlet 4'))).toBe(false);
+    expect(kindOf(vermont, outlet('pdu.A:Outlet 6')) === 'simulated').toBe(true);
+    expect(kindOf(vermont, outlet('pdu.A:Outlet 4')) === 'simulated').toBe(false);
   });
 
   it('knows that two faults do together what neither does alone', () => {
     const [first, second, elsewhere] = [outlet('pdu.A:Outlet 4'), outlet('pdu.B:Outlet 4'), outlet('pdu.A:Outlet 6')];
     expect(darkWith(vermont, first, second)).toEqual(['agc']);
-    expect([isSimulated(vermont, first, [second]), isSimulated(vermont, second, [first])]).toEqual([true, true]);
-    expect(isSimulated(vermont, first, [elsewhere])).toBe(false);
-    expect(isSimulated(vermont, elsewhere, [first])).toBe(true);
+    expect([kindOf(vermont, first, [second]) === 'simulated', kindOf(vermont, second, [first]) === 'simulated']).toEqual([true, true]);
+    expect(kindOf(vermont, first, [elsewhere]) === 'simulated').toBe(false);
+    expect(kindOf(vermont, elsewhere, [first]) === 'simulated').toBe(true);
   });
 
   it('stops everything behind a dead power strip, and nothing that has a second cord', () => {
@@ -175,9 +177,9 @@ describe('the power of a station', () => {
 
   it('knows when the other cord of a unit still feeds it', () => {
     const [first, second, single] = [outlet('pdu.A:Outlet 4'), outlet('pdu.B:Outlet 4'), outlet('pdu.A:Outlet 6')];
-    expect([isFedByOtherCord(vermont, first), isFedByOtherCord(vermont, first, [second]), isFedByOtherCord(vermont, single)]).toEqual([true, false, false]);
-    expect(isFedByOtherCord(vermont, cable(vermont, 'pdu.A:Outlet 4', 'agc:AC in 1'))).toBe(true);
-    expect(isFedByOtherCord(vermont, without('agc'))).toBe(false);
+    expect([kindOf(vermont, first) === 'other-cord', kindOf(vermont, first, [second]) === 'other-cord', kindOf(vermont, single) === 'other-cord']).toEqual([true, false, false]);
+    expect(kindOf(vermont, cable(vermont, 'pdu.A:Outlet 4', 'agc:AC in 1')) === 'other-cord').toBe(true);
+    expect(kindOf(vermont, without('agc')) === 'other-cord').toBe(false);
   });
 
   it('is part of a variant file', () => {

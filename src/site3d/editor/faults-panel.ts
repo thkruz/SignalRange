@@ -5,7 +5,7 @@
  */
 import { cableName } from '../cables/cable-names';
 import type { Signals } from '../faults/cable-signal';
-import { isFedByOtherCord, isSimulated } from '../faults/effects';
+import { effectOf, type FaultEffect } from '../faults/effects';
 import { applyVariant, type Fault, type FaultVariant, otherPorts, outletsOf, readVariant, whyNotFault } from '../faults/variant';
 import { VARIANT_FILES } from '../faults/variant-files';
 import type { PartKey, PartsCatalog, SiteLayout } from '../layout/site-layout';
@@ -36,10 +36,21 @@ export const idOf = (name: string): string =>
     .slice(0, 60)
     .replace(/-+$/u, '');
 
-function shownWhere(layout: SiteLayout, fault: Fault, others: readonly Fault[]): string {
-  if (isSimulated(layout, fault, others)) return 'Room and simulation';
+const listed = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-  return isFedByOtherCord(layout, fault, others) ? 'The other power cord still feeds this unit' : 'Room only: no simulated effect yet';
+/** What a person sees of a fault. A variant from an older version can hold one that does nothing now. */
+function effectWords(layout: SiteLayout, catalog: PartsCatalog, effect: FaultEffect | undefined): string {
+  if (effect === undefined) return 'Has no effect in this version';
+  if (effect.kind === 'simulated') return 'Room and simulation';
+  if (effect.kind === 'other-cord') return 'The other power cord still feeds this unit';
+  const sentences = (
+    [
+      [effect.dark, 'is dark', 'are dark'],
+      [effect.noPicture, 'shows "No signal"', 'show "No signal"'],
+    ] as const
+  ).flatMap(([parts, one, more]) => (parts.length > 0 ? [`${listed(parts.map((part) => partName(layout, catalog, part)))} ${parts.length > 1 ? more : one}.`] : []));
+
+  return sentences.join(' ');
 }
 
 export class FaultsPanel {
@@ -135,15 +146,16 @@ export class FaultsPanel {
     };
     const rows = this.faults_.map((fault, i) => {
       const why = this.whyNot_(fault);
-      const others = this.faults_.filter((other, at) => at !== i && this.whyNot_(other) === undefined);
+      const others = this.valid_().filter((other) => other !== fault);
+      const effect = effectOf(this.host_.layout(), fault, others);
 
       return el(
         'li',
         { className: why === undefined ? '' : 'is-error' },
         button(this.words_(fault), () => this.host_.show(fault, this.words_(fault))),
         button('Remove fault', () => this.change_(this.faults_.filter((_, at) => at !== i))),
-        el('small', { textContent: why ?? shownWhere(this.host_.layout(), fault, others) }),
-        ...(why === undefined && fault.kind === 'wrong-port' ? [el('p', { textContent: portEffectWords(this.host_.layout(), fault, this.signals_) })] : [])
+        el('small', { textContent: why ?? effectWords(this.host_.layout(), this.catalog_, effect) }),
+        ...(why === undefined && effect !== undefined && fault.kind === 'wrong-port' ? [el('p', { textContent: portEffectWords(this.host_.layout(), fault, this.signals_) })] : [])
       );
     });
     const close = (): void => {
@@ -166,17 +178,25 @@ export class FaultsPanel {
     ];
   }
 
-  /** What can be done to the selected cable or part */
+  private valid_(): Fault[] {
+    return this.faults_.filter((fault) => this.whyNot_(fault) === undefined);
+  }
+
+  /** What can be done to the selected cable or part. Only faults that have an effect are offered. */
   private adding_(): HTMLElement[] {
     const layout = this.host_.layout();
     const now = applyVariant(layout, { faults: this.faults_ });
     const id = this.host_.chosenCable();
     const cable = now.cables.find((c) => c.id === id);
     const part = this.host_.chosenPart();
+    const present = this.valid_();
+    const hasEffect = (fault: Fault): boolean => effectOf(layout, fault, present) !== undefined;
     const made: HTMLElement[] = [];
     if (cable && !this.faults_.some((f) => f.kind === 'wrong-port' && f.cable === id)) {
-      made.push(button('Take this cable away', () => this.add_({ kind: 'missing-cable', cable: cable.id })));
-      const ports = (['from', 'to'] as const).flatMap((end) => otherPorts(now, this.catalog_, cable, end).map((port) => ({ end, port })));
+      if (hasEffect({ kind: 'missing-cable', cable: cable.id })) made.push(button('Take this cable away', () => this.add_({ kind: 'missing-cable', cable: cable.id })));
+      const ports = (['from', 'to'] as const)
+        .flatMap((end) => otherPorts(now, this.catalog_, cable, end).map((port) => ({ end, port })))
+        .filter(({ end, port }) => hasEffect({ kind: 'wrong-port', cable: cable.id, end, port }));
       if (ports.length > 0) {
         const list = el('select', { ariaLabel: 'Wrong port for the plug' }, el('option', { textContent: 'Put a plug in the wrong port ...', value: '' }));
         for (const { end, port } of ports) list.append(el('option', { value: `${end} ${port}`, textContent: `${cable[end]} to ${splitRef(port).label ?? port}` }));
@@ -187,9 +207,12 @@ export class FaultsPanel {
         made.push(list);
       }
     }
-    if (part !== undefined && isUnit(layout, part) && !this.faults_.some((f) => f.kind === 'no-power' && f.part === part))
+    if (part !== undefined && isUnit(layout, part) && !this.faults_.some((f) => f.kind === 'no-power' && f.part === part) && hasEffect({ kind: 'no-power', part }))
       made.push(button('Take the power from this part', () => this.add_({ kind: 'no-power', part })));
-    const outlets = part === undefined ? [] : outletsOf(now, part).filter((port) => !this.faults_.some((f) => f.kind === 'dead-outlet' && f.port === port));
+    const outlets =
+      part === undefined
+        ? []
+        : outletsOf(now, part).filter((port) => !this.faults_.some((f) => f.kind === 'dead-outlet' && f.port === port) && hasEffect({ kind: 'dead-outlet', port }));
     if (outlets.length > 0) {
       const list = el('select', { ariaLabel: 'Dead outlet' }, el('option', { textContent: 'Make an outlet dead ...', value: '' }));
       for (const port of outlets) list.append(el('option', { value: port, textContent: splitRef(port).label ?? port }));
@@ -199,7 +222,9 @@ export class FaultsPanel {
       made.push(list);
     }
 
-    return made.length > 0 ? made : [el('small', { textContent: 'Select a cable or a part to add a fault to it.' })];
+    if (made.length > 0) return made;
+
+    return [el('small', { textContent: id === undefined && part === undefined ? 'Select a cable or a part to add a fault to it.' : 'There is no fault to add here.' })];
   }
 
   private add_(fault: Fault): void {

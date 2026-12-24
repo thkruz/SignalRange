@@ -1428,7 +1428,8 @@
         0,
         0
       ],
-      "prop": false
+      "prop": false,
+      "baked": true
     },
     {
       "part": "ceiling-panel.2",
@@ -1444,7 +1445,8 @@
         0,
         0
       ],
-      "prop": false
+      "prop": false,
+      "baked": true
     },
     {
       "part": "ceiling-panel.3",
@@ -1460,7 +1462,8 @@
         0,
         0
       ],
-      "prop": false
+      "prop": false,
+      "baked": true
     },
     {
       "part": "ceiling-panel-soft.1",
@@ -1476,7 +1479,8 @@
         0,
         0
       ],
-      "prop": false
+      "prop": false,
+      "baked": true
     },
     {
       "part": "ceiling-panel-soft.2",
@@ -1492,7 +1496,8 @@
         0,
         0
       ],
-      "prop": false
+      "prop": false,
+      "baked": true
     },
     {
       "part": "ceiling-panel-soft.3",
@@ -1508,7 +1513,8 @@
         0,
         0
       ],
-      "prop": false
+      "prop": false,
+      "baked": true
     },
     {
       "part": "ceiling-panel-soft.4",
@@ -1524,7 +1530,8 @@
         0,
         0
       ],
-      "prop": false
+      "prop": false,
+      "baked": true
     }
   ],
   "cables": [

@@ -17,7 +17,7 @@ const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/u;
 
 /** A page of another site, or another machine, asks in vain */
-function isLocal(request) {
+export function isLocal(request) {
   const { host, origin } = request.headers;
   if (!LOCAL.has(request.socket.remoteAddress) || !LOCAL_HOST.test(host ?? '')) return false;
 

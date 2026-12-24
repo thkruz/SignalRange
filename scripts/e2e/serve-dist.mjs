@@ -3,8 +3,8 @@
  * Zero-dependency static server for the prebuilt e2e bundle.
  * Usage: node scripts/e2e/serve-dist.mjs --port 3101 [--dir dist-e2e] [--fallback-dir public] [--save-layouts <repo>]
  *
- * --save-layouts (off without it) lets the level editor save the station layouts of that repository folder, from this
- * machine only (scripts/site3d-layout-save.mjs). For a trial server; the deployed site has no such thing.
+ * --save-layouts (off without it) lets the level editor save the station layouts of that repository folder and bake their light, from this
+ * machine only (scripts/site3d-layout-save.mjs, site3d-bake-server.mjs). For a trial server; the deployed site has no such thing.
  *
  * Mirrors the rspack dev server: files from --dir, then --fallback-dir (the dev server also serves public/),
  * /auth/callback* -> auth/callback.html, every other extensionless GET -> index.html. Mounts the private
@@ -63,7 +63,9 @@ if (args.includes('--save-layouts')) {
     process.exit(1);
   }
   const { layoutSave } = await import('../site3d-layout-save.mjs');
-  layouts = layoutSave({ root: path.resolve(repo) });
+  const { lightBake } = await import('../site3d-bake-server.mjs');
+  const [save, bake] = [layoutSave, lightBake].map((make) => make({ root: path.resolve(repo) }));
+  layouts = (req, res, next) => save(req, res, () => bake(req, res, next));
 }
 
 const resolveFile = (base, rel) => {

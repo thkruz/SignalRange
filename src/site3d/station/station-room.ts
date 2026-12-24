@@ -7,7 +7,7 @@ import type { CctvSite } from '@app/cctv/cctv-sites';
 import type { IndoorScene } from '@app/cctv/indoor/indoor-scene';
 import { roomsSiteOf, useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
-import { type Aim, Walk } from '@app/cctv/indoor/walk';
+import { type Aim, facing, Walk } from '@app/cctv/indoor/walk';
 import { needHardware3d, PictureQuality } from '@app/cctv/picture-quality';
 import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
@@ -19,6 +19,8 @@ import { Logger } from '@app/logging/logger';
 import { type MissionItem, missionItemBridge } from '@app/pages/mission-control/tabs/field-kit';
 import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
 import { PerspectiveCamera, Vector3 } from 'three';
+import type { Direction } from './focus-move';
+import { placeTowards } from './heading';
 import { isAtRack1, placesFrom } from './places';
 import { ROOM_CONTROLS, type RoomControlId, type RoomControls } from './room-controls';
 import { REACH, RoomDot } from './room-dot';
@@ -42,6 +44,19 @@ const FADE_MS = 250;
 const LOAD_LIMIT_MS = 60_000;
 /** Everything the room hides. Hidden things must not take the keyboard. */
 const COMPUTER = '#mission-command-bar-mount, .app-shell-main, #timeline-deck-container, header.header, footer.footer, #kt-embed-host';
+
+/** The arrow keys, and W A S D for the hand that is not on the mouse */
+const WAYS: Readonly<Record<string, Direction>> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  w: 'up',
+  s: 'down',
+  a: 'left',
+  d: 'right',
+};
+const WAY_SIGNS: Readonly<Record<Direction, string>> = { up: '↑', down: '↓', left: '←', right: '→' };
 
 const PAPERS: readonly { item: MissionItem; name: string; key: string; picture: string }[] = [
   { item: 'brief', name: 'Mission brief', key: 'B', picture: documentsJpg },
@@ -648,10 +663,44 @@ export class StationRoom {
       return;
     }
     // The list of cables has its own arrow keys
-    if (target === this.cablePick_ || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
-    this.step_(event.key === 'ArrowRight' ? 1 : -1);
+    const direction = WAYS[event.key] ?? WAYS[event.key.toLowerCase()];
+    if (target === this.cablePick_ || !direction) return;
+    // A key that is held goes one place, not through the whole station
+    if (!event.repeat) this.goTowards_(direction);
     event.preventDefault();
   };
+
+  /** The place that lies that way from where the player looks; on the way to a place, from there */
+  private towards_(direction: Direction): string | undefined {
+    const walk = this.walk_;
+
+    return walk && placeTowards(SPOTS, walk.spot, walk.isWalking ? facing(walk.spot) : walk, direction)?.id;
+  }
+
+  private goTowards_(direction: Direction): void {
+    const spot = this.towards_(direction);
+    if (spot === undefined) return;
+    this.look_.want();
+    // Only as far as the chair: sitting down is a choice of its own
+    this.walkTo_(spot);
+  }
+
+  /** The buttons of the places say which arrow goes there now */
+  private signWays_(): void {
+    const ways = new Map<string | undefined, string>();
+    if (this.look_.isOn || this.input_.device === 'keys') {
+      for (const [direction, sign] of Object.entries(WAY_SIGNS)) {
+        const spot = this.towards_(direction as Direction);
+        ways.set(spot, `${ways.get(spot) ?? ''}${sign}`);
+      }
+    }
+    for (const { dataset } of this.spotButtons_) {
+      const way = ways.get(dataset.spot);
+      if (dataset.way === way) continue;
+      if (way) dataset.way = way;
+      else delete dataset.way;
+    }
+  }
 
   private step_(by: 1 | -1): void {
     this.look_.want();
@@ -707,6 +756,7 @@ export class StationRoom {
     this.scene_.setPose(azimuth, elevation, polarization);
     this.scene_.draw(dt);
     this.placeTags_();
+    this.signWays_();
   }
 
   private syncReadouts_(): void {

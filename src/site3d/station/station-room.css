@@ -278,6 +278,12 @@
   display: none;
 }
 
+/* The arrow key that goes there from where the player looks */
+.station-room-spot[data-way]::before {
+  content: attr(data-way) / "";
+  margin-right: 6px;
+}
+
 /* Brand red marks where the player stands */
 .station-room-spot[aria-current] {
   background: #ba160c;

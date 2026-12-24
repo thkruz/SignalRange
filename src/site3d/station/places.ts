@@ -7,6 +7,7 @@
 import { HOME, SEAT } from '@app/cctv/indoor/spots';
 import { CLOSE_SPOTS } from './tags';
 
+/** The first one is the way back */
 const NEXT: Readonly<Record<string, readonly string[]>> = {
   [HOME]: ['window', 'equipment'],
   window: [HOME],
@@ -22,9 +23,12 @@ const NEXT: Readonly<Record<string, readonly string[]>> = {
 /** The spots that the game goes to by their id */
 export const NAMED_SPOTS: ReadonlySet<string> = new Set([...Object.keys(NEXT), ...CLOSE_SPOTS]);
 
+/** The places that somebody walks to from here without passing another one, the way back first */
+export const nextPlaces = (here: string): readonly string[] => NEXT[here] ?? (CLOSE_SPOTS.includes(here) ? ['racks', 'racks-2'] : []);
+
 /** The places with a button on the bar: here, the next ones, and the computer from anywhere */
 export function placesFrom(here: string): ReadonlySet<string> {
-  return new Set([here, ...(NEXT[here] ?? (CLOSE_SPOTS.includes(here) ? ['racks', 'racks-2'] : [])), SEAT]);
+  return new Set([here, ...nextPlaces(here), SEAT]);
 }
 
 /** Whether the units of rack 1 are within reach */

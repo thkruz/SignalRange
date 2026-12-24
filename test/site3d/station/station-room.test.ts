@@ -63,8 +63,8 @@ describe('StationRoom', () => {
     expect(room.el.dataset.seat).toBe('standing');
     expect(room.el.inert).toBe(false);
     expect(document.activeElement).toBe(room.el);
-    press('ArrowRight');
-    expect(room.el.dataset.spot).toBe('window');
+    press('ArrowUp');
+    expect(room.el.dataset.spot).toBe('workstation');
   });
 
   it('opens and closes the papers with their keys, but not while the player types', async () => {
@@ -150,8 +150,7 @@ describe('StationRoom', () => {
 
   it('gives a way on when the arrow keys stop at the workstation', async () => {
     await room.standUp(true);
-    press('ArrowRight');
-    press('ArrowRight');
+    press('w');
     expect(room.el.dataset.spot).toBe('workstation');
     expect(document.activeElement?.textContent).toBe('Sit down at the computer');
     expect(room.el.querySelector('.station-room-said')?.textContent).toBe('At the workstation. Press Enter to sit down, or Escape to go back.');

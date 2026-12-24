@@ -5,7 +5,7 @@
 .field-immersive {
   --fv-ink: #f4f5f5;
   --fv-quiet: #cdd2d4;
-  --fv-sheet: rgba(14, 17, 19, 0.74);
+  --fv-sheet: rgba(14, 17, 19, 0.88);
   --fv-line: rgba(255, 255, 255, 0.16);
   --fv-text: clamp(16px, 1.72vh, 20px);
 }
@@ -87,13 +87,12 @@
 
 .fv-place {
   position: absolute;
-  top: 28px;
-  left: 50%;
+  top: clamp(14px, 2vh, 22px);
+  right: 118px;
   display: flex;
   align-items: baseline;
   gap: 14px;
   padding: 7px 18px 8px;
-  transform: translateX(-50%);
   white-space: nowrap;
   background: var(--fv-sheet);
   border-radius: 4px;
@@ -103,9 +102,10 @@
 .fv-place span:empty { display: none; }
 
 .fv-foot { position: absolute; right: 24px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.fv-hints, .fv-kit { display: flex; align-items: center; padding: 6px 6px; background: var(--fv-sheet); border-radius: 6px; }
+.fv-hints, .fv-kit, .fv-papers { display: flex; align-items: center; border: 1px solid var(--fv-line); padding: 6px 6px; background: var(--fv-sheet); border-radius: 6px; }
 .fv.has-hints .fv-hints:not(:empty), .fv-hints:focus-within, .fv.has-kit .fv-kit, .fv-kit:focus-within { opacity: 1; }
-.fv-hints:empty { visibility: hidden; }
+.fv-hints:empty, .fv-papers:empty { visibility: hidden; }
+.fv-papers { flex-direction: column; align-items: stretch; pointer-events: auto; }
 .fv.has-hints .fv-hints button, .fv.has-kit .fv-kit button { pointer-events: auto; }
 .is-closeup .fv-kit { display: none; }
 
@@ -227,6 +227,23 @@ button.fv-hint:focus-visible { color: #fff; outline: 2px solid #fff; outline-off
 /* Tab shows the points now */
 .field-immersive .is-3d #pcu-points { display: none; }
 .field-immersive .immersive-equipment:has(#part-closeup-modal) .immersive-leave { top: 16px; right: 20px; padding: 5px 12px; color: var(--fv-ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--fv-line); border-radius: 4px; box-shadow: none; font: 400 calc(var(--fv-text) * 0.86) / 1.35 'Roboto', sans-serif; letter-spacing: 0; text-transform: none; }
+
+/* The working document and the logs: the same dark sheet as everything else that is not paper */
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) {
+  width: min(680px, calc(100vw - 48px));
+  color: var(--fv-ink);
+  background: rgba(14, 17, 19, 0.92);
+  border: 1px solid var(--fv-line);
+  border-radius: 6px;
+  font: 400 var(--fv-text) / 1.45 'Roboto', sans-serif;
+}
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) :is(.draggable-box__title-bar, .draggable-box__content, .ops-log-header) { background: none; border-color: var(--fv-line); }
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) .draggable-box__title-bar { padding: 8px 12px 8px 18px; border-bottom: 1px solid var(--fv-line); }
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) :is(.draggable-box__title, .draggable-box__title h3) { color: var(--fv-ink); font: 600 var(--fv-text) / 1.35 'Roboto', sans-serif; letter-spacing: 0; text-align: left; text-transform: none; }
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record) .draggable-box__content :is(div, p, span, li) { font-family: 'Roboto', sans-serif; font-size: var(--fv-text); }
+.field-immersive :is(#draggable-html-box-working-document, #draggable-html-box-campaign-record, #ops-log-modal) .draggable-box__close-btn { padding: 3px 12px; color: var(--fv-ink); background: rgba(255, 255, 255, 0.1); border: 1px solid var(--fv-line); border-radius: 4px; font: 400 calc(var(--fv-text) * 0.88) / 1.35 'Roboto', sans-serif; }
+.field-immersive #ops-log-modal :is(.ops-log-title, .ops-log-clock, .ops-log-timestamp, .ops-log-message, .ops-log-source, .ops-log-empty, .form-control, .btn) { color: var(--fv-ink); font: 400 calc(var(--fv-text) * 0.92) / 1.4 'Roboto', sans-serif; letter-spacing: 0; text-transform: none; }
+.field-immersive #ops-log-modal .btn { background: rgba(255, 255, 255, 0.1); border: 1px solid var(--fv-line); }
 
 html.reduce-motion .fv *, html.reduce-motion .site3d-canvas { transition: none; animation: none; }
 @media (prefers-reduced-motion: reduce) {

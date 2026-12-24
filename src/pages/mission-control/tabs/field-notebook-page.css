@@ -116,9 +116,10 @@ button.fnp-row[aria-pressed="true"] { border-left-color: var(--fnp-accent); back
   box-sizing: border-box;
   max-width: min(520px, calc(var(--mc-viewport-width, 100vw) * 0.34));
   padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-left: 3px solid #ba160c;
-  border-radius: 3px;
-  background: rgba(17, 19, 20, 0.9);
+  border-radius: 6px;
+  background: rgba(14, 17, 19, 0.92);
   color: #f1f1ef;
   font: 400 18px/1.4 Roboto, "Segoe UI", sans-serif;
   opacity: 0;

@@ -1,5 +1,6 @@
 /* A clipboard held up in the scene. Above the site view and its HUD, below the game's windows. */
 .held-board {
+  --tblr-font-sans-serif: Roboto, "Segoe UI", sans-serif;
   --held-ink: #17191b;
   --held-quiet: #4b5054;
   --held-line: #17191b38;
@@ -152,9 +153,9 @@
   align-items: center;
   gap: 5px;
   padding: 9px 12px;
-  border: 1px solid #ffffff2e;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 6px;
-  background: #101315d1;
+  background: rgba(14, 17, 19, 0.88);
   color: #f1f3f4;
   font: 500 15px / 1.2 var(--tblr-font-sans-serif, system-ui, sans-serif);
   cursor: pointer;
@@ -167,11 +168,11 @@
 }
 .held-board .held-down kbd {
   min-width: 1.7em;
-  padding: 2px 5px;
-  border: 1px solid #ffffff66;
+  padding: 1px 7px 2px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 4px;
-  background: none;
+  background: rgba(255, 255, 255, 0.1);
   color: inherit;
   font: inherit;
-  font-weight: 650;
+  font-weight: 500;
 }

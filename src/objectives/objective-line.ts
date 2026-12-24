@@ -113,7 +113,16 @@ export class ObjectiveLine {
       this.isWaiting_ = key !== '';
     }
     // Behind a window nobody would read it: it waits until the player is back in the scene
-    if (document.hidden || this.isCovered_()) return;
+    if (document.hidden || this.isCovered_()) {
+      // Somebody began to speak while the task was up: it is told again afterwards
+      if (this.hideAt_ > now && this.root_.classList.contains('is-open')) {
+        this.isWaiting_ = true;
+        this.hideAt_ = now;
+        this.root_.classList.remove('is-shown');
+      }
+
+      return;
+    }
     if (this.until_ > now) return;
     const done = this.done_.shift();
     if (done !== undefined) {
@@ -141,7 +150,7 @@ export class ObjectiveLine {
   }
 
   private isCovered_(): boolean {
-    return [...document.querySelectorAll<HTMLElement>('.modal, dialog[open], .dialog-overlay.dialog-visible')].some((el) => el.getClientRects().length > 0);
+    return [...document.querySelectorAll<HTMLElement>('.modal, dialog[open], .dialog-overlay.dialog-visible, .is-loading-3d')].some((el) => el.getClientRects().length > 0);
   }
 
   private paint_(state: 'is-done' | 'is-open', title: string, next: string, more = 0): void {

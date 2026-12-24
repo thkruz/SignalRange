@@ -9,11 +9,11 @@
   align-items: baseline;
   gap: 0.75em;
   padding: 0.55em 0.95em 0.6em;
-  border: 1px solid #ffffff24;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 6px;
-  background: #0e1113d9;
+  background: rgba(14, 17, 19, 0.88);
   color: #f2f4f5;
-  font: 400 clamp(16px, 1.76vh, 19px) / 1.35 var(--tblr-font-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif);
+  font: 400 clamp(16px, 1.76vh, 19px) / 1.35 Roboto, "Segoe UI", sans-serif;
   pointer-events: none;
   opacity: 0;
   transform: translateY(-6px);

@@ -1,7 +1,7 @@
 /* Radio call and spoken lines in the field view: one quiet panel, bottom center, above the key hints */
 .radio-call,
 .dialog-overlay--field {
-  --radio-bg: rgba(17, 19, 20, 0.93);
+  --radio-bg: rgba(14, 17, 19, 0.92);
   --radio-line: rgba(255, 255, 255, 0.16);
   --radio-text: #f1f1ef;
   --radio-soft: #b9bdbd;
@@ -21,6 +21,13 @@
   pointer-events: none;
 }
 
+/* The clipboard takes the right part of the screen: the call and the spoken line stay beside it */
+body:has(.held-board[data-held]) :is(.radio-call, .dialog-overlay--field) {
+  --radio-width: min(820px, calc(var(--mc-viewport-width, 100vw) * 0.55 - 48px));
+}
+body:has(.held-board[data-held]) .radio-call { right: 45%; }
+body:has(.held-board[data-held]) .dialog-overlay--field { padding-right: 45%; }
+
 .radio-notice[hidden],
 .radio-panel[hidden] { display: none; }
 
@@ -33,7 +40,7 @@ body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
   box-sizing: border-box;
   border: 1px solid var(--radio-line);
   border-left: 3px solid var(--radio-accent);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--radio-bg);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
   color: var(--radio-text);
@@ -67,10 +74,10 @@ body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
   box-sizing: border-box;
   min-width: 28px;
   margin-right: 8px;
-  padding: 2px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  padding: 1px 7px 2px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 4px;
-  background: none;
+  background: rgba(255, 255, 255, 0.1);
   color: var(--radio-text);
   font: 500 16px/1.35 Roboto, "Segoe UI", sans-serif;
   text-align: center;

@@ -106,13 +106,14 @@ const VERMONT: RoomShape = {
 const GALWAY: RoomShape = {
   equipment: { west: -2.5, east: 2.5, north: -1.6, south: 1.6, height: 2.75 },
   ops: { west: -8.12, east: -2.62, north: -2.6, south: 1.6, height: 2.75, entryZ: 0.75 },
-  window: { left: -6.9, right: -4.9, sill: 0.9, head: 2.15, glassZ: 1.8 },
+  window: { left: -5, right: -3.2, sill: 0.9, head: 2.15, glassZ: 1.8 },
   door: { x: -2.56, z: 0.75, width: 0.92 },
   roundRacks: [
     [2.0, 1.62, 0.95],
     [2.0, 1.6, -1.3],
   ],
-  ceilingX: [-1.4, 1.2],
+  // A meter to the side of the panel over the rack, as in Vermont: from straight above, the lamp bleaches the unit fronts
+  ceilingX: [-1.4, 2.2],
   rackLightX: [1.2],
   opsLamps: [
     [-6.9, -0.4],
@@ -125,14 +126,14 @@ const GALWAY: RoomShape = {
     [-7.68, 1.24, 0.75],
   ],
   hangs: {
-    window: [-5.9, 1.75, 1.78],
+    window: [-4.1, 1.75, 1.78],
     racks: [1.2, 1.75, 0.6],
     'racks-rear': [2.0, 0.6, 0.9],
     bench: [-1.1, 1.45, -1.25],
   },
   spots: [
     { id: 'operations', room: 'operations', name: 'Operations room', eye: [-3.2, 1.62, -0.1], look: [-6.9, 1.15, -0.8] },
-    { id: 'window', room: 'operations', name: 'Window', eye: [-6.3, 1.62, 0.65], look: [-5.75, 1.6, 1.8] },
+    { id: 'window', room: 'operations', name: 'Window', eye: [-5, 1.62, 0.5], look: [-3.75, 1.68, 1.8] },
     { id: 'workstation', room: 'operations', name: 'Workstation', eye: [-6.94, 1.18, 0.12], look: [-7.68, 1.04, 0.12], part: 'workstation.1' },
     { id: 'equipment', room: 'equipment', name: 'Equipment room', eye: [2.2, 1.7, 1.4], look: [0.2, 0.8, 0.0] },
     { id: 'racks', room: 'equipment', name: 'Rack 1', eye: [0.95, 1.45, 1.35], look: [1.2, 1.15, 0.35] },

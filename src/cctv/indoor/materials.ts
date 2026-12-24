@@ -21,9 +21,12 @@ import { GLASS } from './window-view';
 export type Materials = Record<string, MeshStandardMaterial>;
 
 type Surface = readonly [color: string, metalness: number, roughness: number, texture?: string, normalStrength?: number, tilesPer100mm?: number];
+/** Cases that are shown as new: no handling marks or dust, which read as cloudy on a large flat face */
+const CLEAN = new Set(['CasePaint']);
 const SURFACES: Readonly<Record<string, Surface>> = {
   PanelDark: ['#23272c', 0, 0.52, 'powder', 0.4, 2.8],
   PanelLight: ['#b4b8b9', 0, 0.5, 'powder', 0.4, 2.8],
+  CasePaint: ['#c2c6c8', 0, 0.5, 'powder', 0.25, 2.8],
   PanelBlack: ['#131416', 0, 0.46, 'powder', 0.4, 2.8],
   Chassis: ['#b4b8bb', 1, 0.42, 'brushed', 0.35, 1],
   Aluminum: ['#c6c9cb', 1, 0.4, 'brushed', 0.22, 1.2],
@@ -231,7 +234,7 @@ export async function createMaterials(base: string, textures: readonly string[],
       m.roughnessMap = tiled(maps[`${surface}_rough`]);
       m.roughness = Math.min(1, roughness * 2); // the map's middle gray means "no change"
     }
-    library[name] = roomMaterial(m, uniforms, true);
+    library[name] = roomMaterial(m, uniforms, !CLEAN.has(name));
   }
   await Promise.all(
     painted

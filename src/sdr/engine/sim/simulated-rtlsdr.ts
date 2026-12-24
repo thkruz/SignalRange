@@ -41,6 +41,8 @@ export interface SimulatedRtlsdrOptions {
   clip?: 'single-tone' | 'broadband';
   /** Adds the antenna-port external noise and the seeded weak signals (sim-ambient.ts). Default on; the scene tests that need an empty band switch it off. */
   ambient?: boolean;
+  /** Compute every sample the long way (the reference the fast wideband path is tested against). */
+  exact?: boolean;
   /** Start of this listening session, any integer (the worker passes the wall clock in seconds; tests pass a fixed value). Moves every station's programme position. Absent or 0: none. */
   sessionStart?: number;
   /** Multipath on the broadcast stations (sim-multipath.ts). Default on; a level-prediction test switches it off because the channel fades the carrier. */
@@ -122,6 +124,7 @@ export class SimulatedRtlsdrSource implements RtlSourceSurface {
       session: opts_.sessionStart ?? 0,
       multipath: opts_.multipath !== false,
       deferBuild: opts_.builder !== undefined,
+      exact: opts_.exact === true,
     });
     this.scene_.setReceiverGainDb(this.gainDb_());
     this.scene_.prepare(this.rate_);

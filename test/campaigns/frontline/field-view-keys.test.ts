@@ -20,7 +20,7 @@ describe('FieldView, keys that the page must not get', () => {
   const open = (): HTMLElement => {
     document.body.innerHTML = '<div id="panel"><div id="stage"></div></div>';
     const stage = document.querySelector<HTMLElement>('#stage')!;
-    const scene = { useSteer: vi.fn(), softenOutline: vi.fn(), aim: () => null, highlight: vi.fn(), look: vi.fn(), isBusy: false, lit: null };
+    const scene = { useSteer: vi.fn(), softenOutline: vi.fn(), aim: () => null, highlight: vi.fn(), look: vi.fn(), isBusy: false, lit: [] };
     view = new FieldView({
       panel: document.querySelector<HTMLElement>('#panel')!,
       stage,

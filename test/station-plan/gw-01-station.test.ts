@@ -17,8 +17,6 @@ const catalog = catalogFile as unknown as PartsCatalog;
 
 /** Warnings that are known and accepted, each by its code and the first port it names */
 const APPROVED: Readonly<Record<string, string>> = {};
-/** The catalog has the sample connector of the selector as an output. Vermont's list of known cables has the same fault. */
-const CATALOG_FAULT = 'if-hybrid:Combiner monitor > analyzer-selector:Transmit sample in';
 
 const key = (f: Finding): string => `${f.code} ${f.ports[0]}`;
 
@@ -51,7 +49,7 @@ describe('the Galway layout', () => {
   it('is sound, but for the units at the antenna that have no model yet', () => {
     const open = validate(gw01, catalog).filter((p) => !(p.code === 'missing-port' && p.subject.startsWith('@')));
 
-    expect(open.map((p) => `${p.code} ${p.where}`)).toEqual([`does-not-connect ${CATALOG_FAULT}`]);
+    expect(open.map((p) => `${p.code} ${p.where}`)).toEqual([]);
   });
 
   it('has a clear way for every cable', () => {

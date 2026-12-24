@@ -728,6 +728,15 @@ settings: {
 
 ---
 
+### Frequency conflicts
+
+A mission does not start when two of its signals use the same frequencies and the dishes do not keep them apart. The browser console names the signals. Move one of them, or list the overlap in `settings.spectrumNotes` (type `SpectrumNote` in `src/spectrum/spectrum-check.ts`):
+
+- `on-purpose`: the interference is what the mission teaches (NATS mission 5).
+- `coordinated`: the operators agreed on it, as with TIDEMARK-2 and TIDEMARK-3 (`TIDEMARK_2_3_COORDINATION`).
+
+`test/spectrum` checks every mission and fails on a note that no longer matches an overlap. The check reads the mission as it starts: frequency changes during the mission and `interferenceEvents` are not checked.
+
 ## 13. Anti-Patterns to Avoid
 
 ### Shallow Objectives

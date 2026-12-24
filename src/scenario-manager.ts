@@ -28,6 +28,7 @@ import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
 import { Rng, resolveScenarioSeed } from '@app/simulation/rng';
 import type { ConstellationRef } from '@app/simulation/satellite-registry';
 import { playVariant } from '@app/site3d/faults/play-variant';
+import { assertSpectrumIsClear, type SpectrumNote } from '@app/spectrum/spectrum-check';
 import type { Degrees } from 'ootk';
 import type { LinkBudgetConfig } from './link-budget/link-budget-manager';
 import { ScenarioData } from './ScenarioData';
@@ -97,6 +98,8 @@ export interface SimulationSettings {
   docsUrl?: string;
   isExtraSatellitesVisible?: boolean;
   satellites: Satellite[];
+  /** Frequency conflicts that are part of the lesson, and overlaps the operators have settled. Any other conflict stops the mission from loading. */
+  spectrumNotes?: SpectrumNote[];
   /** TLE-set constellations (Phase 3); members hydrate on demand, see SatelliteRegistry */
   constellations?: ConstellationRef[];
   weatherEvents?: Array<{
@@ -554,6 +557,8 @@ export class ScenarioManager {
     const scenario = SCENARIOS.find((s) => s.id === scenarioId);
     if (scenario && !isScenarioLoaded(scenario)) throw new Error(`Scenario ${scenarioId} is not loaded: call loadCampaign first`);
     if (scenario) {
+      // The mission as written: what a player puts into a sandbox station is up to them
+      assertSpectrumIsClear(scenario.id, scenario.settings);
       // Sandboxes may override their authored equipment (station loadout);
       // every other scenario gets its settings object back untouched.
       this.settings = SandboxLoadoutService.getInstance().applyToScenario(scenario);
@@ -571,6 +576,7 @@ export class ScenarioManager {
    * are used exactly as given: no sandbox loadout, stored or from the URL, is applied.
    */
   loadDetachedScenario(scenario: ScenarioData): void {
+    assertSpectrumIsClear(scenario.id, scenario.settings);
     this.settings = scenario.settings;
     playVariant(this.settings.faultVariant);
     this.data = scenario;

@@ -52,6 +52,12 @@
       "@klgs/rf-environment": [
         "./lib/klgs/packages/rf-environment/src/index.ts"
       ],
+      "@klgs/space-link": [
+        "./lib/klgs/packages/space-link/src/index.ts"
+      ],
+      "@klgs/spectrum-plan": [
+        "./lib/klgs/packages/spectrum-plan/src/index.ts"
+      ],
       "@klgs/station-plan": [
         "./lib/klgs/packages/station-plan/src/index.ts"
       ],

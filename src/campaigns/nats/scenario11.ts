@@ -9,7 +9,7 @@ import type { dB, dBi, dBm, FECType, Hertz, IfFrequency, MHz, ModulationType } f
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
+import { spindrift10Satellite, TIDEMARK_2_3_COORDINATION, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
 
 /**
  * NATS Level 11: "Planned Maintenance: Hand Off"
@@ -193,6 +193,7 @@ export const scenario11Data: ScenarioData = {
         ],
       },
     ],
+    spectrumNotes: [TIDEMARK_2_3_COORDINATION],
     satellites: [tidemark1Satellite, tidemark2Satellite, tidemark3Satellite, spindrift10Satellite],
     trafficOwnership: [
       {

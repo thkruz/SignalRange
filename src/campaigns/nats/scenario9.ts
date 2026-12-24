@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { ME02_TM2_TRANSMITTER, vermontGroundStation } from './ground-stations';
-import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
+import { spindrift10Satellite, TIDEMARK_2_3_COORDINATION, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
 
 /**
  * NATS Level 9: "Morning Rounds"
@@ -157,6 +157,7 @@ export const scenario9Data: ScenarioData = {
         ],
       },
     ],
+    spectrumNotes: [TIDEMARK_2_3_COORDINATION],
     satellites: [tidemark1Satellite, tidemark2Satellite, tidemark3Satellite, spindrift10Satellite],
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-9?content-only=true&dark=true',
     isExtraSatellitesVisible: true,

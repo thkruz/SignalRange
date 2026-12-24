@@ -9,6 +9,7 @@ import { Events } from '@app/events/events';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
+import { isCableLost, isWithoutPower } from '@app/site3d/faults/fault-state';
 import { FECType, IfSignal, MHz, ModulationType } from '@app/types';
 import {
   CARRIER_DETECT_CN_DB,
@@ -151,6 +152,8 @@ export class Receiver extends BaseEquipment {
   private videoPlayTime: { [url: string]: number } = {};
   powerSwitch: PowerSwitch;
   rfFrontEnd_: RFFrontEndCore | null = null;
+  /** The A or B of its unit in the station's rooms */
+  roomTag?: string;
   /** The placeholder uuid getDefaultState() carries, never a real receiver's */
   private static readonly DEFAULT_UUID_ = 'default';
 
@@ -295,17 +298,42 @@ export class Receiver extends BaseEquipment {
 
   /** The modem's power switch AND the physical plant's supply (read time only; the switch state is never rewritten) */
   private modemLive_(modem: { isPowered: boolean }): boolean {
-    return modem.isPowered && plantPowers('modem');
+    return modem.isPowered && this.hasSupply_();
   }
 
   update(): void {
     // Run every modem each step, so acquisition time accrues whether or not anything is looking at it
-    const input = this.modemInput_();
-    this.receiveModems.forEach((modem, index) => {
-      const event = modem.update(input);
-      if (event) this.onReceiveModemEvent(index, event);
-    });
+    this.receiveModems.forEach((modem, index) => this.stepModem_(modem, index));
     this.afterStep();
+  }
+
+  private stepModem_(modem: ReceiveModem, index: number): void {
+    const event = modem.update(this.modemInput_(index));
+    if (event) this.onReceiveModemEvent(index, event);
+  }
+
+  private hasOwnPower_(): boolean {
+    return !isWithoutPower(this.rfFrontEnd_?.groundStationId, `rx-modem.${this.roomTag}`);
+  }
+
+  private hasSupply_(): boolean {
+    return plantPowers('modem') && this.hasOwnPower_();
+  }
+
+  private hasCable_(index: number): boolean {
+    return !isCableLost(this.rfFrontEnd_?.groundStationId, `rx-modem.${this.roomTag}:Receiver ${'ABCD'[index]} input`);
+  }
+
+  /** False for a modem that lost its cable or its power. The rest of the station has both. */
+  isOnLine(index: number): boolean {
+    return this.hasCable_(index) && this.hasOwnPower_();
+  }
+
+  /** Steps the modems that the station's chain leaves out */
+  stepOffLine(): void {
+    this.receiveModems.forEach((modem, index) => {
+      if (!this.isOnLine(index)) this.stepModem_(modem, index);
+    });
   }
 
   /** The klgs receive modems, in the order of `state.modems` */
@@ -764,14 +792,14 @@ export class Receiver extends BaseEquipment {
     };
   }
 
-  /** What reaches every modem now. No line without a front end. */
-  private modemInput_(): ReceiveModemInput {
-    return { hasSupply: plantPowers('modem'), line: this.rfFrontEnd_?.receiveLine() ?? null };
+  /** What reaches a modem now. No line without a front end, or without the cable to it. */
+  private modemInput_(index: number): ReceiveModemInput {
+    return { hasSupply: this.hasSupply_(), line: (this.hasCable_(index) && this.rfFrontEnd_?.receiveLine()) || null };
   }
 
   /** The klgs modem's reading, or null without a front end */
   private readModem_(modem: ReceiverModemState): DemodulatorReading | null {
-    return this.receiveModem_(modem).read(this.modemInput_());
+    return this.receiveModem_(modem).read(this.modemInput_(this.state.modems.indexOf(modem)));
   }
 
   /** A carrier below this C/N in its own bandwidth is not a carrier to the modem (dB; the antenna's carriage floor too, 19.4) */
@@ -787,7 +815,7 @@ export class Receiver extends BaseEquipment {
    * first to advance the tracker to now.
    */
   public getLockTransition(modem: ReceiverModemState): ModemLockTransition | null {
-    const history = this.receiveModem_(modem).lockHistory(plantPowers('modem'));
+    const history = this.receiveModem_(modem).lockHistory(this.hasSupply_());
 
     return history ? { hadLock: true, lockLostAtMs: history.lostAtMs, lastSignalId: history.signalId } : null;
   }

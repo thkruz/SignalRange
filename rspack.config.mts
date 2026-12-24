@@ -65,6 +65,7 @@ const config: rspack.Configuration = {
     alias: {
       // The game finds the stations of its level editor when it is built, tests and scripts read the folder
       [path.resolve(__dirname, 'src/site3d/station-files')]: path.resolve(__dirname, 'src/site3d/station-files.bundle.ts'),
+      [path.resolve(__dirname, 'src/site3d/faults/variant-files')]: path.resolve(__dirname, 'src/site3d/faults/variant-files.bundle.ts'),
       '@app': path.resolve(__dirname, 'src'),
       // rftk DSP for real receivers: only the modules that run in a browser (no Node file access)
       '@rftk/dsp-types': path.resolve(__dirname, 'lib/rftk/packages/dsp-types/src/index.ts'),

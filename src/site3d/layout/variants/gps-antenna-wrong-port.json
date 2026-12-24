@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "GPS antenna cable in the wrong port",
+  "station": "VT-01",
+  "faults": [{ "kind": "wrong-port", "cable": "link-59", "end": "to", "port": "gpsdo.A:10 MHz out 3" }]
+}

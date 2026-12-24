@@ -5,6 +5,7 @@
  */
 import { layAhead } from './cables/laid-ahead';
 import type { CableChoices } from './cables/route-cables';
+import { faultedSite } from './faults/fault-state';
 import type { PartKey, RoomShape, SiteLayout, Spot } from './layout/site-layout';
 import type { StationFiles } from './station-file-types';
 import { STATION_FILES } from './station-files';
@@ -69,7 +70,8 @@ export function stationSite({ site, layout, cables, light }: StationFiles): Stat
 export const SITES: Record<string, StationSite> = Object.fromEntries(Object.entries(STATION_FILES).map(([id, files]) => [id, stationSite(files)]));
 
 /** The rooms of a station by its id, such as GW-01 */
-export const siteOfStation = (station: string): StationSite | undefined => (Object.hasOwn(SITES, station.toLowerCase()) ? SITES[station.toLowerCase()] : undefined);
+export const siteOfStation = (station: string): StationSite | undefined =>
+  faultedSite(station) ?? (Object.hasOwn(SITES, station.toLowerCase()) ? SITES[station.toLowerCase()] : undefined);
 
 /** The site whose models are in this folder, however the address before it looks. Copies that share the folder are not meant. */
 export function siteOfAssets(folder: string): StationSite {

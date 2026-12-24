@@ -21,6 +21,7 @@ import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { Rng } from '@app/simulation/rng';
 import { SignalPathManager } from '@app/simulation/signal-path-manager';
 import { SimClock } from '@app/simulation/sim-clock';
+import { isCableLost, isWithoutPower } from '@app/site3d/faults/fault-state';
 import { Hertz, IfFrequency, IfSignal, RfFrequency } from '@app/types';
 import {
   type AgcMemory,
@@ -167,6 +168,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   transmitters: Transmitter[] = [];
   /** Ground station this front end belongs to (set by GroundStation; GNSS threat scoping) */
   groundStationId: string | null = null;
+  /** The A or B of its units in the station's rooms */
+  roomTag?: string;
 
   constructor(state?: Partial<RFFrontEndState>, teamId: number = 1, serverId: number = 1) {
     // Note: parentId is required for BaseEquipment but may not be used in core
@@ -294,6 +297,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   beforeStep(): void {
     this.device.cables = this.state_.cables ?? {};
     applyWarmupDuration(this.device);
+    if (this.device.gpsdo.state.isPowered && isWithoutPower(this.groundStationId, `gpsdo.${this.roomTag}`)) this.device.gpsdo.setPower(false);
+    if (isWithoutPower(this.groundStationId, `hpa.${this.roomTag}`)) this.device.hpa.state.isPowered = false;
     // The HPA has no supply of its own
     if (!this.device.buc.state.isPowered) this.device.hpa.state.isPowered = false;
   }
@@ -337,7 +342,10 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         xpdDb: antenna.config?.xpd_dB,
       },
       transmit: { carriers: this.modemCarriers(false), loopbackCarriers: this.modemCarriers(true) },
-      gnss: { isSignalAvailable: !this.device.gpsdo.isGnssOutage, disturbance: ReferenceDisturbances.forStation(groundStationId) },
+      gnss: {
+        isSignalAvailable: !this.device.gpsdo.isGnssOutage && !isCableLost(groundStationId, `gpsdo.${this.roomTag}:Antenna input`),
+        disturbance: ReferenceDisturbances.forStation(groundStationId),
+      },
       plant: {
         isLnbSupplyPowered: plantPowers('lnb'),
         preLnaLossDb: plantPreLnaLossDb(groundStationId),

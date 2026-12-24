@@ -44,6 +44,7 @@ import { HamStationTab } from '@app/pages/mission-control/tabs/ham-station-tab';
 import { LinkBudgetTab } from '@app/pages/mission-control/tabs/link-budget-tab';
 import { MissionOverviewTab } from '@app/pages/mission-control/tabs/mission-overview-tab';
 import { PassScheduleTab } from '@app/pages/mission-control/tabs/pass-schedule-tab';
+import { PayloadTab } from '@app/pages/mission-control/tabs/payload-tab';
 import { RxAnalysisTab } from '@app/pages/mission-control/tabs/rx-analysis-tab';
 import { SatelliteDashboardTab } from '@app/pages/mission-control/tabs/satellite-dashboard-tab';
 import { SecurityConsoleTab } from '@app/pages/mission-control/tabs/security-console-tab';
@@ -121,6 +122,7 @@ export class TabbedCanvas extends BaseElement {
     | LinkBudgetTab
     | CommandingTab
     | TelemetryTab
+    | PayloadTab
     | ContactScheduleTab
     | SecurityConsoleTab
     | SiteTab
@@ -465,6 +467,9 @@ export class TabbedCanvas extends BaseElement {
     }
     if (settings.telemetry) {
       tabs.push({ id: 'telemetry', label: 'Telemetry', icon: activityPng, isDisabled: groundStation.state.isOperational === false });
+    }
+    if (settings.payloadCheckout) {
+      tabs.push({ id: 'payload', label: 'Payload', icon: activityPng, isDisabled: groundStation.state.isOperational === false });
     }
     if (settings.security || settings.transec) {
       tabs.push({ id: 'security-console', label: 'Security', icon: activityPng, isDisabled: groundStation.state.isOperational === false });
@@ -959,6 +964,9 @@ export class TabbedCanvas extends BaseElement {
         this.renderSiteTab_();
         break;
 
+      case 'payload':
+        this.renderPayloadTab_();
+        break;
       case 'telemetry':
         this.renderTelemetryTab_();
         break;
@@ -1372,6 +1380,26 @@ export class TabbedCanvas extends BaseElement {
     }
 
     tlmTab.activate();
+  }
+
+  /**
+   * Render Payload tab (River Watch camera checkout)
+   */
+  private renderPayloadTab_(): void {
+    const tabKey = 'payload';
+    let payloadTab = this.tabInstances_.get(tabKey) as PayloadTab | undefined;
+
+    if (payloadTab && !document.contains(payloadTab.dom)) {
+      payloadTab.dispose();
+      payloadTab = undefined;
+    }
+
+    if (!payloadTab) {
+      payloadTab = new PayloadTab('canvas-content');
+      this.tabInstances_.set(tabKey, payloadTab);
+    }
+
+    payloadTab.activate();
   }
 
   /**

@@ -1,0 +1,203 @@
+/* Camera checkout console */
+
+.payload-tab {
+  padding: 0.75rem;
+  color: var(--mc-text-primary);
+}
+
+.payload-tab .pl-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.payload-tab .pl-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.payload-tab .pl-status dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+}
+
+.payload-tab .pl-status dt {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--mc-text-secondary);
+}
+
+.payload-tab .pl-status dd {
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.payload-tab .pl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr);
+  gap: 0.75rem;
+  padding-bottom: 4rem;
+}
+
+.payload-tab .pl-bays {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.payload-tab .pl-bay {
+  margin: 0;
+}
+
+/* Lighter than black, so a black picture reads as a picture */
+.payload-tab .pl-screen {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  padding: 0.5rem;
+  background: #3a3d40;
+  border: 1px solid var(--mc-border);
+  border-radius: 4px;
+}
+
+.payload-tab .pl-screen img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.payload-tab .pl-screen-note {
+  color: #c9cdd1;
+}
+
+.payload-tab .pl-bay figcaption {
+  display: flex;
+  flex-direction: column;
+  min-height: 3.25rem;
+  padding-top: 0.375rem;
+}
+
+.payload-tab .pl-bay-name {
+  font-weight: 600;
+}
+
+.payload-tab .pl-bay-facts {
+  font-size: 0.8125rem;
+  color: var(--mc-text-secondary);
+}
+
+.payload-tab .pl-telemetry {
+  min-height: 0;
+  max-height: 36rem;
+}
+
+.payload-tab .pl-telemetry .card-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.payload-tab .pl-readings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payload-tab .pl-readings button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.375rem 1rem;
+  color: inherit;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8125rem;
+  background: none;
+  border: 0;
+}
+
+.payload-tab .pl-readings button:hover {
+  background: var(--mc-surface-2);
+}
+
+.payload-tab .pl-readings button[aria-pressed='true'] {
+  background: var(--mc-surface-3);
+  box-shadow: inset 3px 0 0 var(--mc-accent-red);
+}
+
+.payload-tab .pl-cover-open,
+.payload-tab [data-tone='good'] {
+  color: var(--mc-status-normal);
+}
+
+.payload-tab .pl-cover-closed,
+.payload-tab [data-tone='busy'] {
+  color: var(--mc-status-caution);
+}
+
+.payload-tab [data-tone='bad'] {
+  color: var(--mc-danger-bright);
+}
+
+.payload-tab .pl-table {
+  font-size: 0.8125rem;
+}
+
+.payload-tab .pl-table th {
+  color: var(--mc-text-secondary);
+  font-weight: 400;
+  text-transform: none;
+}
+
+.payload-tab .pl-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.payload-tab .pl-note {
+  min-height: 1.25rem;
+  margin: 0.5rem 0;
+  color: var(--mc-text-secondary);
+}
+
+.payload-tab .pl-field {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.payload-tab .pl-field legend {
+  margin-bottom: 0.25rem;
+  font-size: inherit;
+}
+
+.payload-tab .pl-field output {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.payload-tab .pl-verdict {
+  min-height: 2.5rem;
+  margin: 0.75rem 0 0;
+}
+
+.payload-tab .pl-record {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+@media (max-width: 1100px) {
+  .payload-tab .pl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .payload-tab .pl-telemetry {
+    max-height: 18rem;
+  }
+}

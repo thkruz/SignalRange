@@ -4,6 +4,7 @@
  * callers keep the painted views.
  */
 
+import type { Studio } from '@app/site3d/held/board-picture';
 import { SceneStage } from '@app/site3d/interaction/stage';
 import campLayout from './camp.json';
 import { doorWalk, indoors } from './overlay';
@@ -37,5 +38,12 @@ export class Site3dStage extends SceneStage<SiteMode3d, SiteState, SiteScene> {
     }
 
     return Site3dStage.instance_;
+  }
+
+  /** The place the player stands in, to draw something held in it; null without a 3D view */
+  studio(): (Studio & { key: string }) | null {
+    const pose = this.pose();
+
+    return this.scene_ && this.status_ === 'ready' && pose ? this.scene_.studio(pose) : null;
   }
 }

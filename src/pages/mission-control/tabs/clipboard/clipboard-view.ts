@@ -7,6 +7,7 @@ import { clipboardSheets, type MissionItem } from '../field-kit';
 import '@app/objectives/where-page.css';
 import { ClipboardCover } from './clipboard-cover';
 import { type ClipboardPage, ClipboardShell } from './clipboard-shell';
+import { HeldClipboard } from './held-clipboard';
 
 /** The pages of the clipboard the scenario offers; the cover opens through `openCover` */
 export function clipboardPages(
@@ -53,7 +54,7 @@ export class ClipboardView {
 
   /** `pages` are the clipboard's tabs as the scenario offers them */
   open(pages: ClipboardPage[]): void {
-    if (this.immersive_.isOpen()) return;
+    if (this.immersive_.isOpen() || HeldClipboard.get()?.pickUp(pages)) return;
     this.cover_ = new ClipboardCover();
     // The "Site map" sketch under the cover sheet: built from the checklist rows' `where` data, so a scenario without any shows nothing
     if (ObjectivesManager.hasInstance()) {

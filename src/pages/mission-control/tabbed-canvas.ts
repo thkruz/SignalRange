@@ -25,11 +25,13 @@ import type { GroundStation } from '@app/assets/ground-station/ground-station';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { HamStationService } from '@app/ham/ham-station-service';
+import { ObjectiveLine } from '@app/objectives/objective-line';
 import { type AntennaPage, AntennaPageRegistry, STATION_TAB_PREFIX, type StationTabFactory } from '@app/pages/mission-control/antenna-page-registry';
 import { fieldDefaultTabId } from '@app/pages/mission-control/field-default-tab';
 import { ACUControlTab } from '@app/pages/mission-control/tabs/acu-control-tab';
 import { ClipboardShell } from '@app/pages/mission-control/tabs/clipboard/clipboard-shell';
 import { clipboardPages } from '@app/pages/mission-control/tabs/clipboard/clipboard-view';
+import { HeldClipboard } from '@app/pages/mission-control/tabs/clipboard/held-clipboard';
 import { CommandingTab } from '@app/pages/mission-control/tabs/commanding-tab';
 import { ContactScheduleTab } from '@app/pages/mission-control/tabs/contact-schedule-tab';
 import { DashboardTab } from '@app/pages/mission-control/tabs/dashboard-tab';
@@ -192,6 +194,8 @@ export class TabbedCanvas extends BaseElement {
       onPause: () => void import('@app/game-menu/game-menu').then(({ GameMenu }) => GameMenu.getInstance().openMenu()),
     });
     EventBus.getInstance().on(Events.UPDATE, this.boundTentSync_);
+    HeldClipboard.install(() => SiteTab.openClipboard());
+    ObjectiveLine.install();
     this.showMissionOverview_();
     this.preloadMapEmbed_();
   }
@@ -701,6 +705,12 @@ export class TabbedCanvas extends BaseElement {
     if (this.fieldTabIds_ && !this.fieldTabIds_.has(tabId)) {
       return;
     }
+    // In an immersive field mission a form is a sheet on the held clipboard: the view behind it stays
+    const held = HeldClipboard.get();
+    if (held?.showSheet(tabId)) {
+      return;
+    }
+    if (tabId !== 'site' && tabId !== 'field-notebook') held?.putDown(true);
     const portable =
       ['field-power', 'field-path', 'field-notebook', 'field-handover', 'field-records'].includes(tabId) ||
       (tabId === 'field-service' && ['pilot-report', 'endpoint-report'].includes(SiteTab.source));
@@ -1522,6 +1532,8 @@ export class TabbedCanvas extends BaseElement {
    */
   public destroy(): void {
     this.immersive_.close();
+    HeldClipboard.dispose();
+    ObjectiveLine.dispose();
     // Remove event listeners first, so a late event cannot resurrect a tab
     // while we are tearing them down.
     const eventBus = EventBus.getInstance();

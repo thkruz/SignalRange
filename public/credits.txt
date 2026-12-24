@@ -18,12 +18,9 @@ Menu music: generated with Stable Audio 3 Medium. Powered by Stability AI.
 
 SOUND EFFECTS
 Most equipment, weather and camp sounds: generated with Stable Audio 3. Powered by Stability AI.
-Alarms, phone, door badge, UPS and mission result tones: made with the project's own scripts.
-Back and error sounds (ui-back.ogg, ui-error.ogg): Kenney, Interface Sounds (kenney.nl), CC0.
-Confirm sound (ui-confirm.ogg): The Chris Alan, Analog Synthesized UI & SFX, from the Sonniss
-GDC 2019 bundle.
-Notification sound (notify.ogg): Cinematic Sound Design, Interface & Infographics, from the
-Sonniss GDC 2026 bundle.
+Alarms, phone, door badge, UPS, mission result tones, rotary knob and power-on: made with the
+project's own scripts.
+Back, confirm, notice and error sounds (ui-back.ogg, ui-confirm.ogg, notify.ogg, ui-error.ogg): Kenney, Interface Sounds (kenney.nl), CC0.
 
 VOICE
 Character voice lines are computer-generated speech, made with ElevenLabs.
@@ -44,6 +41,13 @@ Sign-in and social network logos are trademarks of their owners.
 Station, bench, camp and antenna models: built for SignalRange with the project's own scripts.
 Scanned surface textures, skies and some objects: Poly Haven (polyhaven.com), CC0.
 Coastlines on the wall map: Natural Earth (naturalearthdata.com), public domain.
+
+EARTH MAPS
+Day map: NASA Earth Observatory, Blue Marble: Next Generation with Topography and Bathymetry, July, by
+Reto Stöckli (NASA/GSFC).
+Night map: NASA Earth Observatory image by Robert Simmon, using Suomi NPP VIIRS data provided
+courtesy of Chris Elvidge (NOAA National Geophysical Data Center).
+Both are resized and tone-adjusted. NASA does not endorse SignalRange.
 
 QUIZ QUESTIONS
 Amateur radio Technician questions: NCVEC question pool, 2026-2030.

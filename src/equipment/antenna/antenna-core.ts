@@ -47,7 +47,7 @@ import {
   thermalNoiseDbm,
   wirePattern,
 } from '@klgs/equipment';
-import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb } from '@klgs/rf-environment';
+import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb, rainTiltDeg } from '@klgs/rf-environment';
 import { downconvertIfFrequencyHz, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
@@ -1281,7 +1281,10 @@ export abstract class AntennaCore extends BaseEquipment {
     if (carrier.polarization !== 'H' && carrier.polarization !== 'V') {
       return this.polMismatchLoss_dB_('H', this.config.polType ?? 'linear', this.state.polarization);
     }
-    const coupling = omt.rxLinearCoupling(carrier);
+    // The receive path gets rain's share of the leakage from the site environment (rainXpdDb on the arrival); the figure takes it from there too
+    const rainXpdDb =
+      sat && carrier.rotation !== undefined ? this.siteEnvironment_().rainXpdDb(frequency, this.satView_(sat).el, rainTiltDeg(carrier.polarization, carrier.rotation)) : undefined;
+    const coupling = omt.rxLinearCoupling({ ...carrier, rainXpdDb });
     return (Number.isNaN(coupling) ? Number.NaN : -powerRatioToDb(coupling)) as dB;
   }
 

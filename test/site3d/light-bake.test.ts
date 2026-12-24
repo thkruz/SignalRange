@@ -88,6 +88,12 @@ describe('the light bake on the local server', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('goes on without a light record to read', async () => {
+    rmSync(join(root, 'src/site3d/layout/vt-01-light.json'));
+    expect((await ask(`${BAKE_PATH}vt-01`)).status).toBe(404);
+    expect((await ask(`${BAKE_PATH}gw-01`)).status).toBe(200);
+  });
+
   it('answers the light files as they are now, and no other file', async () => {
     expect((await ask('/cctv/galway/indoor/rooms.json')).text).toBe('{"now":true}');
     expect((await ask('/cctv/galway/indoor/../../../src/site3d/layout/vt-01-light.json')).status).toBe(404);

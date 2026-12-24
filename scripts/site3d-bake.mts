@@ -294,7 +294,7 @@ const free = takeLock();
 try {
   await bake(station);
 } catch (error) {
-  console.log(`BAKE failed: ${(error as Error).message}`);
+  console.log(`BAKE ${(error as Error).message}`);
   process.exitCode = 1;
 } finally {
   free();

@@ -54,7 +54,11 @@ export function lightBake({ root, run = command }) {
     const station = STATIONS.find((name) => name === url.slice(BAKE_PATH.length));
     if (!station) return answer(404, { error: 'no station of that name' });
     if (request.method === 'GET') {
-      return answer(200, { ...states.get(station), light: JSON.parse(readFileSync(join(root, `src/site3d/layout/${station}-light.json`), 'utf8')) });
+      try {
+        return answer(200, { ...states.get(station), light: JSON.parse(readFileSync(join(root, `src/site3d/layout/${station}-light.json`), 'utf8')) });
+      } catch {
+        return answer(404, { error: 'no light record to read' });
+      }
     }
     if (request.method !== 'POST') return answer(405, { error: 'GET or POST only' });
     if (!String(request.headers['content-type']).startsWith('application/json')) return answer(415, { error: 'JSON only' });

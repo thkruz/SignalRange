@@ -271,7 +271,7 @@ export class EditorRoom {
     if (!this.isPreview_) return;
     this.furnished_.object.traverse((o) => {
       if (!isMesh(o) || (o.material as MeshStandardMaterial).name !== 'WarmLamp') return;
-      const lamp = new PointLight('#ffcf94', 6, 5, 2);
+      const lamp = new PointLight('#ffcf94', 3, 5, 2);
       new Box3().setFromObject(o).getCenter(lamp.position);
       this.glows_.add(lamp);
     });

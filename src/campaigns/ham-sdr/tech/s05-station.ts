@@ -125,7 +125,7 @@ export const s05Station: HamStationConfig = {
       freqMHz: S05_TARGET_MHZ,
       mode: 'FM',
       erpDbm: -10,
-      position: { xKm: 0, yKm: 8, heightM: 20 },
+      position: { xKm: 8, yKm: 0, heightM: 20 },
       polarization: 'V',
       payload: { kind: 'voice', text: 'Club reference beacon, vertical polarization, one four six five five zero', callsign: 'W0SRC' },
     },

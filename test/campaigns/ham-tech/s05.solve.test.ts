@@ -30,6 +30,15 @@ describe(`S5 solve (${A})`, () => {
     expect(data.objectives?.[0].id).toBe('review-mission-brief');
   });
 
+  it('starts with the broad side of the dipole toward the beacon', () => {
+    const { devices, emitters } = data.settings.hamStation ?? { devices: [], emitters: [] };
+    const beacon = emitters.find((e) => e.id === 'reference')?.position;
+    const dipole = devices.find((d) => d.id === 'dipole')?.antenna?.overrides;
+
+    // End-on, the dipole hears nothing and the program has no station to record
+    expect((Math.atan2(beacon?.xKm ?? 0, beacon?.yKm ?? 0) * 180) / Math.PI).toBeCloseTo(dipole?.azDeg ?? 0, 5);
+  });
+
   it('can be solved step by step with the manager', () => {
     h = harness(data.settings.hamStation!);
     m = h.m;

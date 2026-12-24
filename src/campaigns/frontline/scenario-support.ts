@@ -64,6 +64,8 @@ export function createFrontlineSettings(scenarioNumber: number): SimulationSetti
   const sitePlant = applySiteInventory(physicalPlant);
   return {
     isSync: true,
+    // The full-screen camp view: every mission of the campaign has it from here
+    isFieldImmersive: true,
     groundStations: [station],
     satellites: [eurosat9eSatellite],
     isExtraSatellitesVisible: false,

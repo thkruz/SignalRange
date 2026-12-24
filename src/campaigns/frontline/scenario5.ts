@@ -17,7 +17,6 @@ import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-
  * running before the first symptom observation and cannot be stopped from the panel.
  */
 const settings = createFrontlineSettings(5);
-settings.isFieldImmersive = true;
 
 const APP_CARD = 'ola-app';
 const TRANSFER_CARD = 'sync-transfer';

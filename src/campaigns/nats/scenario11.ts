@@ -850,7 +850,7 @@ export const scenario11Data: ScenarioData = {
             options: [
               'Planned TM-1 handover to ME-02 complete. VT-01 safed, antenna at maintenance position, crew on-site. Return to service after crew sign-off.',
               'Emergency TM-1 handover to ME-02 complete. VT-01 fault cause unknown, antenna still on TM-1, crew on-site. Investigation pending.',
-              'Crew on-site for VT-01 HPA waveguide gasket. TM-1 handover to ME-02 deferred, VT-01 still carrying traffic. Return to service after crew sign-off.',
+              'Crew on-site for VT-01 feed waveguide gasket. TM-1 handover to ME-02 deferred, VT-01 still carrying traffic. Return to service after crew sign-off.',
               'Planned TM-1 handover to ME-02 complete. VT-01 maintenance finished, antenna back on TM-1, crew released. Traffic resumed on VT-01.',
             ],
             correctIndex: 0,
@@ -872,7 +872,7 @@ export const scenario11Data: ScenarioData = {
         <em>[Text message from Dana at 09:30]</em>
       </p>
       <p>
-        "The maintenance window opens at 10:00 so the crew can inspect the waveguide gasket on VT-01's HPA. Catherine's already got ME-02 tracking TM-1 with the receive chain hot, and she's waiting on your commit. Verify her side, stage ME-02's transmit chain, do the transfer, and then safe VT-01 for the crew. They'll be at the gate in thirty minutes."
+        "The maintenance window opens at 10:00 so the crew can inspect the transmit waveguide gasket at VT-01's feed. Catherine's already got ME-02 tracking TM-1 with the receive chain hot, and she's waiting on your commit. Verify her side, stage ME-02's transmit chain, do the transfer, and then safe VT-01 for the crew. They'll be at the gate in thirty minutes."
       </p>
       `,
       character: Character.DANA_TORRES,

@@ -123,6 +123,17 @@ describe('operator profile', () => {
     expect(el('profile-earned').textContent).toBe('3 / 8');
   });
 
+  it('offers log out when the record does not load', async () => {
+    mocks.progress.mockRejectedValueOnce(new Error('offline'));
+    mocks.signOut.mockResolvedValue({ error: null });
+    ModalProfile.getInstance().open();
+    expect(el('profile-status-logout').hidden).toBe(true);
+    await vi.waitFor(() => expect(el('profile-status-logout').hidden).toBe(false));
+    expect(el('profile-panels').hidden).toBe(true);
+    el('profile-status-logout').click();
+    await vi.waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
+  });
+
   it('supports keyboard tabs, achievement filters, Escape, and focus return', async () => {
     el('opener').focus();
     ModalProfile.getInstance().open();

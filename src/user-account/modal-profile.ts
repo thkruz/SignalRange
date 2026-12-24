@@ -54,7 +54,8 @@ export class ModalProfile extends DraggableModal {
       </div>
       <div class="profile-tabs" role="tablist" aria-label="Profile sections">${TABS.map((tab) => `<button type="button" role="tab" id="profile-tab-${tab.id}" aria-controls="profile-panel-${tab.id}" aria-selected="${tab.id === this.activeTab_}" tabindex="${tab.id === this.activeTab_ ? 0 : -1}" data-profile-tab="${tab.id}">${tab.label}</button>`).join('')}</div>
       <div class="profile-status" id="profile-status" role="status"><span>Loading your service record…</span>
-        <button type="button" id="profile-retry" hidden>Retry</button></div>
+        <button type="button" id="profile-retry" hidden>Retry</button>
+        <button type="button" id="profile-status-logout" hidden>Log out</button></div>
       <div class="profile-panels" id="profile-panels" hidden>
         <section role="tabpanel" id="profile-panel-record" aria-labelledby="profile-tab-record" tabindex="0"></section>
         <section role="tabpanel" id="profile-panel-achievements" aria-labelledby="profile-tab-achievements" tabindex="0" hidden>
@@ -105,7 +106,7 @@ export class ModalProfile extends DraggableModal {
         this.renderAwards_();
       };
     });
-    this.boxEl!.querySelector<HTMLButtonElement>('#logout-btn')!.onclick = () => void this.handleLogout_();
+    for (const id of ['logout-btn', 'profile-status-logout']) this.boxEl!.querySelector<HTMLButtonElement>(`#${id}`)!.onclick = () => void this.handleLogout_();
     this.boxEl!.querySelector<HTMLButtonElement>('#clear-progress-btn')!.onclick = () => this.handleClearProgress_();
     this.boxEl!.querySelector<HTMLButtonElement>('#profile-retry')!.onclick = () => void this.loadProfile_();
     this.boxEl!.querySelector<HTMLSelectElement>('#profile-achievement-style')!.onchange = (event) => {
@@ -186,9 +187,12 @@ export class ModalProfile extends DraggableModal {
     const status = this.boxEl!.querySelector<HTMLElement>('#profile-status')!;
     const panels = this.boxEl!.querySelector<HTMLElement>('#profile-panels')!;
     const retry = this.boxEl!.querySelector<HTMLButtonElement>('#profile-retry')!;
+    // The usual button is in the panels, which stay hidden when the record does not load
+    const logout = this.boxEl!.querySelector<HTMLButtonElement>('#profile-status-logout')!;
     status.hidden = false;
     panels.hidden = true;
     retry.hidden = true;
+    logout.hidden = true;
     status.querySelector('span')!.textContent = 'Loading your service record…';
     this.setText_('profile-name', 'Loading profile…');
     for (const id of ['profile-initials', 'profile-score', 'profile-completed', 'profile-earned', 'profile-email', 'profile-member-since']) this.setText_(id, '—');
@@ -224,6 +228,7 @@ export class ModalProfile extends DraggableModal {
       this.setText_('profile-name', 'Operator profile');
       status.querySelector('span')!.textContent = 'Your service record could not be loaded. Check your connection and try again.';
       retry.hidden = false;
+      logout.hidden = false;
     }
   }
 

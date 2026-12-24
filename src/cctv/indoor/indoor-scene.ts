@@ -389,6 +389,17 @@ export class IndoorScene {
     return cables.choose(ray, object);
   }
 
+  /** The cable at this point of the picture, by its id. Lights nothing. */
+  cableAt(x: number, y: number): string | undefined {
+    const { cables, object } = this.furnished_;
+    if (!cables) return undefined;
+    this.camera.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(x, y), this.camera);
+
+    return cables.at(ray, object);
+  }
+
   /** Every cable there is to read, for those who cannot point at one */
   cableList(): (CableName & { id: string })[] {
     return (this.furnished_.cables?.plan.cables ?? []).flatMap(({ id }) => {
@@ -398,8 +409,8 @@ export class IndoorScene {
     });
   }
 
-  showCable(id: string): void {
-    this.furnished_.cables?.meshes.highlight(id);
+  showCable(...ids: string[]): void {
+    this.furnished_.cables?.meshes.highlight(...ids);
   }
 
   /** Lights no cable */

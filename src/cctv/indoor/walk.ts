@@ -4,16 +4,23 @@ import { ROOM_DOOR, SITE } from './room-plan';
 import { SPOTS } from './spots';
 
 const FOV = 54;
-const MAX_PITCH = 1.25;
+/** How far up and down a head goes, radians */
+export const MAX_PITCH = 1.25;
 const SECONDS = 0.9;
 const STRAIGHT = Math.PI;
 
 const nearestTurn = (from: number, to: number): number => from + ((((to - from + STRAIGHT) % (2 * STRAIGHT)) + 2 * STRAIGHT) % (2 * STRAIGHT)) - STRAIGHT;
-const facing = ({ eye, look }: Spot): { yaw: number; pitch: number } => {
+const facing = ({ eye, look }: Spot): Aim => {
   const [x, y, z] = look.map((v, i) => v - eye[i]);
 
   return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
 };
+
+/** Which way somebody looks, radians: to the left, and up */
+export interface Aim {
+  readonly yaw: number;
+  readonly pitch: number;
+}
 
 interface Place {
   x: number;
@@ -55,19 +62,19 @@ export class Walk {
     return this.progress_ < 1;
   }
 
-  /** False when there is no such spot. `isStill` skips the walk, for people whom moving pictures make ill. */
-  go(id: string, isStill = false): boolean {
+  /** False when there is no such spot. `isStill` skips the walk, for people whom moving pictures make ill. `aim` is for a way back. */
+  go(id: string, isStill = false, aim?: Aim): boolean {
     const spot = SPOTS.find((s) => s.id === id);
     if (!spot) return false;
-    const aim = facing(spot);
+    const { yaw, pitch } = aim ?? facing(spot);
     const target = new Vector3(...spot.eye);
     if (isStill) {
       this.position.copy(target);
-      Object.assign(this, aim);
+      Object.assign(this, { yaw, pitch });
       this.progress_ = 1;
     } else {
       this.path_ = [this.position.clone(), ...corners(this.position, target).map((p) => new Vector3(...p)), target];
-      this.turn_ = { yaw: [this.yaw, nearestTurn(this.yaw, aim.yaw)], pitch: [this.pitch, aim.pitch] };
+      this.turn_ = { yaw: [this.yaw, nearestTurn(this.yaw, yaw)], pitch: [this.pitch, pitch] };
       this.progress_ = 0;
     }
     this.spot_ = spot;

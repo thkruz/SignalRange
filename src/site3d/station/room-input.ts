@@ -7,7 +7,7 @@
 import type { Spot } from '@app/site3d/layout/site-layout';
 import { DOCK_PX, questionBand } from './band';
 import { controlsIn, type Direction, nextIndex } from './focus-move';
-import { type Device, type HintScene, showHints } from './hints';
+import { type Device, type HintScene, type MouseLook, showHints } from './hints';
 import { MovedWindows } from './moved-windows';
 import { currentPad, type PadAction, PadReader, type PadState } from './pad';
 import { RoomQuestion } from './question';
@@ -45,6 +45,7 @@ export interface RoomPort {
   readonly look: (yaw: number, pitch: number) => void;
   readonly sit: () => void;
   readonly pause?: () => void;
+  readonly mouseLook: () => MouseLook;
 }
 
 const isShown = (el: HTMLElement): boolean => el.isConnected && el.style.display !== 'none';
@@ -110,7 +111,7 @@ export class RoomInput {
     // Its box takes the focus and not an answer, so an Enter that is still held answers nothing
     if (isNew && (this.isFree_() || this.room_.el.contains(document.activeElement))) this.question.box?.focus({ preventScroll: true });
     this.keepFocus_();
-    showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_);
+    showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_, this.room_.mouseLook());
   }
 
   /** Read the gamepad once */
@@ -145,7 +146,7 @@ export class RoomInput {
   private readonly onPointer_ = ({ pointerType }: PointerEvent): void => {
     this.isChoosing_ = false;
     this.use_(pointerType === 'touch' ? 'touch' : 'mouse');
-    if (this.room_.isStanding()) showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_);
+    if (this.room_.isStanding()) showHints(this.room_.hintLine, this.device_, this.scene_(), this.canAsk_, this.room_.mouseLook());
   };
 
   private readonly onFocus_ = ({ target }: FocusEvent): void => {

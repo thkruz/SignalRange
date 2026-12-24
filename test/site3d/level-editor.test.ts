@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
-import { addCable, dropUnit, EditSession, nudgeItem, readLayout, removeCable, staleLight } from '@app/site3d/editor/session';
+import { lightRecord, staleLight } from '@app/site3d/editor/light';
+import { addCable, dropUnit, EditSession, nudgeItem, readLayout, removeCable } from '@app/site3d/editor/session';
 import { addItem, removeItem, removeUnit, replaceItem } from '@app/site3d/layout/edit';
 import { layoutText } from '@app/site3d/layout/layout-text';
 import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
 import layoutFile from '@app/site3d/layout/vt-01.json';
+import { SITES } from '@app/site3d/sites';
 import { describe, expect, it } from 'vitest';
 
 const catalog = catalogFile as unknown as PartsCatalog;
@@ -79,10 +81,10 @@ describe('level editor session', () => {
     const lamp = nudgeItem(s.layout, 'floor-lamp', [0.1, 0, 0], 15);
     if (lamp.ok === false) throw new Error('lamp');
     s.apply(lamp.layout);
-    expect(staleLight(s.file, s.layout, catalog)).toEqual(['floor-lamp']);
+    expect(staleLight(lightRecord(s.file, catalog), s.layout, catalog)).toEqual(['floor-lamp']);
     s.undo();
     expect(s.text).toBe(layoutText(file));
-    expect(staleLight(s.file, s.layout, catalog)).toEqual([]);
+    expect(staleLight(lightRecord(s.file, catalog), s.layout, catalog)).toEqual([]);
     s.redo();
     expect(s.isChanged).toBe(true);
   });
@@ -101,7 +103,7 @@ describe('level editor session', () => {
   it('adds, replaces and removes a thing', () => {
     const added = addItem(file, catalog, 'kettle', 'operations', [-6, 0, 0]);
     if (added.ok === false) throw new Error('add');
-    expect(staleLight(file, added.layout, catalog)).toEqual([added.part]);
+    expect(staleLight(lightRecord(file, catalog), added.layout, catalog)).toEqual([added.part]);
     const swapped = replaceItem(added.layout, catalog, added.part, 'box');
     expect(swapped.ok && swapped.layout.items.at(-1)?.model).toBe('box');
     const gone = removeItem(added.layout, added.part);
@@ -151,5 +153,20 @@ describe('a layout file opened in the editor', () => {
     s.saved(sent);
     expect(s.isChanged).toBe(true);
     expect(storage.getItem('sr-level-editor:vt-01')).not.toBeNull();
+  });
+});
+
+describe('the light after a save', () => {
+  it('stays out of date in the saved layout, and the record in the repository is readable for both stations', async () => {
+    for (const site of Object.values(SITES)) {
+      const [layout, light] = await Promise.all([site.layout(), site.light()]);
+      const unit = layout.racks[0].units[0];
+      expect(Object.keys(light).length).toBeGreaterThan(100);
+      const before = staleLight(light, layout, catalog);
+      const saved: SiteLayout = { ...layout, racks: [{ ...layout.racks[0], units: [{ ...unit, u: unit.u + 1 }, ...layout.racks[0].units.slice(1)] }, ...layout.racks.slice(1)] };
+      expect(staleLight(light, saved, catalog)).toEqual(expect.arrayContaining([...before, unit.part]));
+      const gone: SiteLayout = { ...layout, items: layout.items.filter((i) => i.part !== 'floor-lamp') };
+      expect(staleLight(light, gone, catalog)).toContain('floor-lamp');
+    }
   });
 });

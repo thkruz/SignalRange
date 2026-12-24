@@ -52,6 +52,8 @@ export interface StationSite {
   readonly savedChoices: () => Promise<CableChoices>;
   /** The same for a room of the game. It waits until the cables are laid beside the page. */
   readonly choices: () => Promise<CableChoices>;
+  /** For which placement the light was baked: see editor/light.ts */
+  readonly light: () => Promise<Readonly<Record<PartKey, string>>>;
   readonly rooms: RoomShape;
   /** The room models also hold fixed cables, for the room without the amplifier rack */
   readonly hasModeledCables: boolean;
@@ -197,6 +199,7 @@ export const SITES: Readonly<Record<string, StationSite>> = {
       async () => (await import('./layout/vt-01-cables.json')).default as CableChoices,
       VERMONT
     ),
+    light: async () => (await import('./layout/vt-01-light.json')).default,
     hasModeledCables: true,
   },
   'gw-01': {
@@ -208,6 +211,7 @@ export const SITES: Readonly<Record<string, StationSite>> = {
       async () => (await import('./layout/gw-01-cables.json')).default as CableChoices,
       GALWAY
     ),
+    light: async () => (await import('./layout/gw-01-light.json')).default,
     hasModeledCables: false,
   },
 };

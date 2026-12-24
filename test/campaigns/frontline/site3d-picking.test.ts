@@ -4,7 +4,7 @@ import { closeupPose, type OutlinePoints, placeCloseup, placeSpots } from '@app/
 import { claimFor, claimOf } from '@app/campaigns/frontline/site3d/pick-rules';
 import { cordKey, isMarked, partsOf, TARGETS } from '@app/campaigns/frontline/site3d/site3d-map';
 import { lookPose, viewProjection } from '@app/site3d/interaction/camera';
-import { type Area, areasOf, type Claim, grow } from '@app/site3d/interaction/pick-areas';
+import { type Area, areasOf, type Claim, grow, keepCore } from '@app/site3d/interaction/pick-areas';
 import { type Point2, projectPoint } from '@app/site3d/interaction/projection';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
@@ -304,5 +304,37 @@ describe('the overlay of a still camera', () => {
     expect(closeupPose('camp', 'router', 'router:dc', seen, null, 1.6)).toBeNull();
     expect(closeupPose('camp', 'router', 'router:dc', partsWith({}, near), null, 1.6)).not.toBeNull();
     expect(projectPoint(viewProjection(near, 1.6), near.pivot!)![0]).toBeCloseTo(0.5);
+  });
+});
+
+describe('a small part under the click areas of its own connectors', () => {
+  const claims: Claim[] = [
+    { key: 'pad', kind: 'exact' },
+    { key: 'in', kind: 'exact', over: ['pad'] },
+    { key: 'out', kind: 'exact', over: ['pad'] },
+  ];
+  // The pad is 30 x 12 pixels; the two connector areas together cover all of it
+  const bare = picture([1, 45, 44, 30, 12]);
+  const front = picture([2, 40, 40, 20, 20], [3, 60, 40, 20, 20]);
+
+  it('has no area of its own without the picture that leaves the click areas out', () => {
+    expect(areasOf(front, W, H, claims).has('pad')).toBe(false);
+  });
+
+  it('keeps a patch in its middle, and the connectors keep most of theirs', () => {
+    const found = areasOf(front, W, H, claims, 10, bare);
+    const [x, y] = found.get('pad')!.anchor;
+    expect(Math.abs(x * W - 60)).toBeLessThan(8);
+    expect(Math.abs(y * H - 50)).toBeLessThan(6);
+    const patch = keepCore(front, bare, W, H, claims, 10);
+    const count = (id: number): number => patch.filter((v) => v === id).length;
+    expect(count(1)).toBeGreaterThan(100);
+    expect(count(2)).toBeGreaterThan(200);
+    expect(count(3)).toBeGreaterThan(200);
+  });
+
+  it('takes nothing when the part is already easy to hit', () => {
+    const seen = picture([1, 10, 10, 60, 40], [2, 40, 40, 20, 20]);
+    expect(keepCore(seen, picture([1, 10, 10, 60, 50]), W, H, claims, 10)).toEqual(seen);
   });
 });

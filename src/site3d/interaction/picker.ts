@@ -33,6 +33,8 @@ export interface Layer<P extends Piece> {
   pieces: ReadonlyArray<{ piece: P; geometry: THREE.BufferGeometry /** It moves with this; without it the geometry is in world axes */; on?: THREE.Object3D }>;
   /** Which of two shapes on the same surface wins: the higher one, and any of them from the scene itself when above 0 */
   above: number;
+  /** The shapes are larger than the things, so they can hide a small thing they lie over */
+  larger?: boolean;
   /** Only from the places to stand, not in a close look */
   standing?: boolean;
   /** Free the geometry when the layer is replaced */
@@ -70,6 +72,8 @@ export class Picker<P extends Piece = Piece> {
   private size_ = [0, 0];
   private scale_ = 1;
   private picture_ = new Uint16Array(0);
+  /** The same picture without the shapes that are larger than their things; null when there are none */
+  private bare_: Uint16Array | null = null;
   /** The targets asked for last, and which of them each piece is */
   private asked_: Asked | null = null;
   private readonly areas_ = new Map<string, Asked>();
@@ -231,17 +235,30 @@ export class Picker<P extends Piece = Piece> {
     this.follow_(standing);
     const color = renderer.getClearColor(new THREE.Color());
     const alpha = renderer.getClearAlpha();
-    renderer.setRenderTarget(this.target_);
     renderer.setClearColor(0x000000, 0);
+    this.draw_(renderer, camera, this.picture_);
+    const larger = [...this.layers_.values()].flatMap(({ layer, meshes }) => (layer.larger ? meshes.filter((m) => m.visible) : []));
+    this.bare_ = null;
+    if (larger.length > 0) {
+      for (const mesh of larger) mesh.visible = false;
+      this.bare_ = new Uint16Array(pw * ph);
+      this.draw_(renderer, camera, this.bare_);
+      for (const mesh of larger) mesh.visible = true;
+    }
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(color, alpha);
+  }
+
+  private draw_(renderer: THREE.WebGLRenderer, camera: THREE.Camera, into: Uint16Array): void {
+    const [pw, ph] = this.size_;
+    renderer.setRenderTarget(this.target_);
     renderer.clear();
     renderer.render(this.scene_, camera);
     const raw = new Uint8Array(pw * ph * 4);
     renderer.readRenderTargetPixels(this.target_, 0, 0, pw, ph, raw);
-    renderer.setRenderTarget(null);
-    renderer.setClearColor(color, alpha);
     // The graphics card counts rows from the bottom
     for (let y = 0; y < ph; y++) {
-      for (let x = 0, from = (ph - 1 - y) * pw * 4, to = y * pw; x < pw; x++, from += 4, to++) this.picture_[to] = raw[from] | (raw[from + 1] << 8);
+      for (let x = 0, from = (ph - 1 - y) * pw * 4, to = y * pw; x < pw; x++, from += 4, to++) into[to] = raw[from] | (raw[from + 1] << 8);
     }
   }
 
@@ -253,7 +270,8 @@ export class Picker<P extends Piece = Piece> {
       const claims = [...new Set(keys)].map((key) => this.rules_.claimOf(key));
       const table = Uint16Array.from(this.pieces_, (p) => (p?.item ? this.rules_.claimFor(p, claims) : 0));
       const ids = this.picture_.map((piece) => table[piece]);
-      found = { claims, table, areas: areasOf(ids, this.size_[0], this.size_[1], claims, REACH * this.scale_) };
+      const bare = this.bare_?.map((piece) => table[piece]);
+      found = { claims, table, areas: areasOf(ids, this.size_[0], this.size_[1], claims, REACH * this.scale_, bare) };
       this.areas_.set(id, found);
     }
     this.asked_ = found;

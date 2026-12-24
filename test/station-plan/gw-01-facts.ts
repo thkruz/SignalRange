@@ -6,8 +6,8 @@
  *
  * The hub unit runs from the UPS. On-UPS load with every two-supply unit drawing all of it from UPS A: GPS reference 40,
  * splitter 30, level control 60, receive modem 60, transmit modems 1 and 3 80, encryptor 40, switches 72, router 45,
- * antenna controller 60, hub without the feed heater 300 (assumed): 787 W. A 2200 VA, 120 V, 20 A class rack UPS is
- * stated at 1920 W (maker's data sheet, SMT2200RM2 class), so it carries 41 percent.
+ * antenna controller 60, hub without the feed heater 300 (assumed): 787 W. A 2200 VA, 230 V class rack UPS is
+ * stated at 1980 W (maker's data sheet, SMT2200RMI2U class), so it carries 40 percent.
  */
 import type { CableChoices } from '../../src/site3d/cables/route-cables';
 import choices from '../../src/site3d/layout/gw-01-cables.json';
@@ -84,7 +84,7 @@ const KU_MODELS: Readonly<Record<string, ModelFacts>> = {
         required: true,
       },
       { port: 'Ethernet', basis: 'assumed', connector: 'RJ-45', gender: 'female', signalClass: 'network', required: true },
-      { port: 'Mains input', basis: 'assumed', signalClass: 'power', direction: 'in', required: true },
+      { port: 'Mains input', basis: 'assumed', connector: 'IEC C14', gender: 'male', signalClass: 'power', direction: 'in', required: true },
       { port: '24 V out \\d', basis: 'assumed', signalClass: 'power', direction: 'out', dc: { role: 'supplies', volts: 24 }, required: true },
       { port: 'Heater supply', basis: 'assumed', signalClass: 'power', direction: 'out', required: true },
       control('Control \\d'),
@@ -186,7 +186,7 @@ const ROOMS: Readonly<Record<string, ModelFacts>> = {
 
 export const GW01: StationFacts = {
   choices: choices as CableChoices,
-  models: { ...MODELS, ...KU_MODELS, ...ROOMS },
+  models: { ...MODELS, ...KU_MODELS, ...ROOMS, 'ups-230': MODELS.ups, 'pdu-230': MODELS.pdu },
   planned: PLANNED,
   settings: {
     'tx-modem': { values: { powerDbm: -7, frequencyMHz: TX_IF }, basis: { powerDbm: 'assumed', frequencyMHz: 'assumed' } },
@@ -197,7 +197,13 @@ export const GW01: StationFacts = {
   roles: { 'tx-modem.1': 'primary', 'tx-modem.2': 'spare', 'tx-modem.3': 'spare', 'tx-modem.4': 'spare' },
   requiredPorts: { 'tx-modem.1': ['HSSI data and clock (slot 2, J1)'], 'spectrum-analyzer': ['External reference in'] },
   requiredLinks: inRoom,
-  openOnPurpose: [...OPEN_ON_PURPOSE, ['tx-modem', 'HSSI.*', 'spare modem channel', ['tx-modem.2']]],
+  openOnPurpose: [
+    ...OPEN_ON_PURPOSE,
+    ['pdu-230', 'Outlet \\d+', 'spare, not used'],
+    ['ups-230', '(Card console|Serial port|USB port)', 'management or service port, not used'],
+    ['ups-230', '(Outlet (2|3 \\(C19\\))|Switched outlet \\d)', 'spare, not used'],
+    ['tx-modem', 'HSSI.*', 'spare modem channel', ['tx-modem.2']],
+  ],
   worksWithAmplifierOff: new Set(),
   // No coax of the room carries the microwave signal
   topMhz: { txRf: TX_IF[1], rxRf: RX_IF[1], txIf: TX_IF[1], rxIf: RX_IF[1] },

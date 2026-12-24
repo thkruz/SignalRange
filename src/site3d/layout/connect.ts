@@ -42,7 +42,9 @@ const PORT_NAMES: Record<ConnectorId, string> = {
   cpr229: 'CPR-229 flange',
   'round-flange': 'round waveguide flange',
   'iec-c14': 'C14 power inlet',
-  'iec-c13': 'C13 power plug',
+  'iec-c13': 'C13 outlet',
+  'iec-c19': 'C19 outlet',
+  'iec-c20': 'C20 power inlet',
   'nema-5-15r': '15 A outlet',
   'nema-5-20r': '20 A outlet',
   'bs-1363': 'wall outlet',
@@ -96,6 +98,7 @@ const SIGNAL_NAMES: Record<SignalId, string> = {
   gpib: 'GPIB',
   'digital-iq': 'digital IQ',
   'mains-120': '120 V mains',
+  'mains-230': 'mains power',
   'mains-208': '208 V mains',
   dc: 'DC power',
   ground: 'ground',
@@ -126,6 +129,14 @@ const SIGNAL_NAMES: Record<SignalId, string> = {
   trigger: 'a trigger',
   analog: 'an analog voltage',
   'probe-power': 'probe power',
+};
+
+/** What a message calls the signals. A port that also takes the other kind of mains is named for no voltage. */
+const signalNames = (signals: readonly SignalId[]): string[] => {
+  const either = signals.includes('mains-230');
+  const shown = either ? signals.filter((s) => s !== 'mains-120' && s !== 'mains-208') : signals;
+
+  return shown.map((s) => SIGNAL_NAMES[s]);
 };
 
 /** Every pair of these, each with itself too */
@@ -162,12 +173,18 @@ const ASSEMBLIES: readonly Assembly[] = [
   cable('cpr137', 'n', ['rf-c-band'], 'Coax with a waveguide adapter at the flange'),
   cable('cpr229', 'n', ['rf-c-band'], 'Coax with a waveguide adapter at the flange'),
   cable('nema-5-15p', 'iec-c13', ['mains-120']),
+  cable('bs-1363', 'iec-c13', ['mains-230']),
+  cable('bs-1363', 'iec-c19', ['mains-230']),
+  cable('iec-c14', 'iec-c13', ['mains-230']),
+  cable('iec-c20', 'iec-c19', ['mains-230']),
   ...(['overhead-outlets', 'nema-l21-30r'] as const).map((from) => cable(from, 'terminal-block', ['mains-208'], 'Its wires go under the screws')),
   ...(['panel', 'wall-outlets', 'overhead-outlets', 'nema-5-20r', 'bs-1363', 'nema-l21-30r'] as const).map((to) =>
-    cable('panel', to, ['mains-120', 'mains-208'], 'Wired by an electrician')
+    cable('panel', to, ['mains-120', 'mains-208', 'mains-230'], 'Wired by an electrician')
   ),
   { plugs: ['nema-5-15p', 'dc-jack'], signals: ['mains-120'], into: 'dc', note: 'With its own power supply' },
   { plugs: ['nema-5-15p', 'usb-c'], signals: ['mains-120'], into: 'usb', note: 'Through a charger' },
+  { plugs: ['bs-1363', 'dc-jack'], signals: ['mains-230'], into: 'dc', note: 'With its own power supply' },
+  { plugs: ['bs-1363', 'usb-c'], signals: ['mains-230'], into: 'usb', note: 'Through a charger' },
   cable('bus-bar', 'dc-quick-connect', ['dc']),
   ...pairs(['ground-stud', 'bus-bar'], ['ground']),
   ...pairs(['usb-a', 'usb-c'], ['usb']).filter(({ plugs }) => plugs[1] !== 'usb-a'),
@@ -181,11 +198,13 @@ const ASSEMBLIES: readonly Assembly[] = [
 /** Plugs that go on a connector, where that is more than its own other half */
 const TAKES: Partial<Record<ConnectorId, readonly ConnectorId[]>> = {
   'iec-c14': ['iec-c13'],
+  'iec-c13': ['iec-c14'],
+  'iec-c19': ['iec-c20'],
+  'iec-c20': ['iec-c19'],
   'nema-5-15r': ['nema-5-15p'],
   'nema-l21-30r': ['nema-l21-30r'],
   'nema-5-20r': ['nema-5-20p', 'nema-5-15p', 'nema-5-20r'],
   'wall-outlets': ['nema-5-15p', 'wall-outlets'],
-  'bs-1363': ['nema-5-15p', 'nema-5-20p', 'bs-1363'],
   'overhead-outlets': ['nema-5-20p', 'nema-5-15p', 'overhead-outlets'],
 };
 const takes = (port: PortFacts, plug: ConnectorId): boolean => (TAKES[port.connector] ?? [port.connector]).includes(plug);
@@ -219,8 +238,8 @@ function joined(a: PortFacts, b: PortFacts): Connection {
   const found = cables.find(carries);
   if (!found) {
     const shared = a.signals.filter((s) => b.signals.includes(s));
-    if (shared.length > 0) return no(`No cable for ${listed(shared.map((s) => SIGNAL_NAMES[s]))} has plugs for both ${named(a)} and ${named(b)}`);
-    const [ofA, ofB] = [a, b].map((p) => listed(p.signals.map((s) => SIGNAL_NAMES[s])));
+    if (shared.length > 0) return no(`No cable for ${listed(signalNames(shared))} has plugs for both ${named(a)} and ${named(b)}`);
+    const [ofA, ofB] = [a, b].map((p) => listed(signalNames(p.signals)));
 
     return no(`A plug would fit, but ${a.label} is for ${ofA} and ${b.label} is for ${ofB}`);
   }

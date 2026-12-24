@@ -66,6 +66,14 @@ const molded =
     sleeve(job, neck, 1.6);
   };
 
+/** A BS 1363 plug: a flat square head over the socket, and the cord through a grip at its middle */
+const wallPlug: Draw = (job) => {
+  const { shape, f, plug } = job;
+  shape('Rubber').block(f, 48, 50, plug.seat, 20, [42, 44]);
+  shape('Rubber').block(f, 20, 24, 20, plug.reach - 8, [13, 15]);
+  sleeve(job, plug.reach - 8, 1.6);
+};
+
 const lug = ({ shape, f, plug, radius }: PlugJob): void => {
   shape('Copper').block(f, 10, 1.6, plug.seat, 6);
   shape('Copper').round(f, radius * 1.05, radius * 1.05, 5, plug.reach, 10);
@@ -108,7 +116,7 @@ const DRAWINGS: Readonly<Partial<Record<ConnectorId, Draw>>> = {
   'iec-c14': molded(25, 17, 'Rubber'),
   'nema-5-15r': molded(25, 24, 'Rubber'),
   'nema-5-20r': molded(29, 27, 'Rubber'),
-  'bs-1363': molded(46, 30, 'Rubber'),
+  'bs-1363': wallPlug,
   'nema-l21-30r': molded(52, 58, 'Rubber'),
   'terminal-block': wires,
   'bus-bar': lug,
@@ -145,6 +153,8 @@ const DRAWINGS: Readonly<Partial<Record<ConnectorId, Draw>>> = {
   'digital-bus': molded(30, 10, 'BlackOxide'),
   pcie: molded(20, 8, 'BlackOxide'),
   'iec-c13': molded(25, 17, 'Rubber'),
+  'iec-c19': molded(31, 23, 'Rubber'),
+  'iec-c20': molded(31, 23, 'Rubber'),
   'nema-5-15p': molded(25, 24, 'Rubber'),
   'nema-5-20p': molded(29, 27, 'Rubber'),
   'wall-outlets': molded(25, 24, 'Rubber'),

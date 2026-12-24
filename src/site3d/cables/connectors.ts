@@ -63,6 +63,8 @@ const PLUGS: Readonly<Partial<Record<ConnectorId, PlugSpec>>> = {
   cpr229: plug('cpr229', 9, 0.2),
   'round-flange': plug('round-flange', 8, 0.2),
   'iec-c13': plug('iec-c13', 30, -8),
+  'iec-c19': plug('iec-c19', 34, -8),
+  'iec-c20': plug('iec-c20', 34, -8),
   'nema-5-15p': plug('nema-5-15p', 28, 0),
   'nema-5-20p': plug('nema-5-20p', 30, 0),
   'wall-outlets': plug('wall-outlets', 28, 0),

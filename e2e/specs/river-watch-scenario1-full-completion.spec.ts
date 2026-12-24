@@ -20,11 +20,10 @@ test.describe('The Black Frame full completion', () => {
 
   const shot = async (name: string): Promise<void> => {
     if (process.env.SR_SHOTS) {
-      await page.screenshot({ path: `${process.env.SR_SHOTS}/${name}.png` });
+      await page.screenshot({ path: `${process.env.SR_SHOTS}/m1-${name}.png` });
     }
   };
   const command = (name: string) => page.locator(`[data-command="${name}"]`);
-  const lastState = () => page.locator('#pl-history tr').first();
 
   test.beforeAll(async ({ browser }) => {
     context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, userAgent: 'game-check/1.0' });
@@ -107,8 +106,11 @@ test.describe('The Black Frame full completion', () => {
 
   test('takes, downloads and approves the second picture', async () => {
     await command('capture').click();
-    await expect(lastState()).toContainText('completed', { timeout: 20_000 });
-    await expect(lastState()).toContainText('image');
+    const capture = page
+      .locator('#pl-history tr')
+      .filter({ hasText: /Capture/u })
+      .first();
+    await expect(capture).toContainText('image 2', { timeout: 20_000 });
     await dismissDialogIfPresent(page);
     await command('list').click();
     const download = page.locator('[data-download]');
@@ -129,6 +131,8 @@ test.describe('The Black Frame full completion', () => {
   });
 
   test('continues a saved mission in the middle of the pass', async () => {
+    // Two open tabs share their state: the finished mission would complete this one
+    await page.close();
     const resumed = await context.newPage();
     await resumed.addInitScript(
       (start) => {
@@ -148,7 +152,13 @@ test.describe('The Black Frame full completion', () => {
     await expect(resumed.locator('#pl-cover')).toHaveText('OPEN');
     await expect(resumed.locator('#pl-utc')).toHaveText(/^03:5[56]/u);
     await resumed.locator('[data-command="capture"]').click();
-    await expect(resumed.locator('#pl-history tr').first()).toContainText('image 2', { timeout: 20_000 });
+    // The ground system lists the images by itself after a capture, so this row may not be the newest
+    await expect(
+      resumed
+        .locator('#pl-history tr')
+        .filter({ hasText: /Capture/u })
+        .first()
+    ).toContainText('image 2', { timeout: 20_000 });
     await resumed.close();
   });
 });

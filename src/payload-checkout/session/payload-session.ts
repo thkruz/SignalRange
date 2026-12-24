@@ -13,7 +13,7 @@ import { buildEnduranceSchedule, type ScheduleEvent } from '@klgs/passes';
 import { acceptFlight, GROUND_TICK_MS, tickGround } from '@klgs/server/flightLink';
 import { type FlightLink, Ground } from '@klgs/server/ground';
 import testTargetUrl from '@klsat/assets/test-pattern.jpg';
-import { FlightCore, MemoryImageStore, MemoryStore, scidOf, trainingKeys } from '@klsat/core';
+import { Equipment, FlightCore, MemoryImageStore, MemoryStore, Mode, scidOf, trainingKeys } from '@klsat/core';
 import { bundledProfile, Craft, restoreSession, type Session, saveSession } from '@klsat/craft';
 import type { OpenPayloadSession, PayloadCommand, PayloadSession, PayloadSessionOptions, PayloadView, SavedPayloadSession } from '../payload-session-api';
 import { fromBase64, isLeftOut, type PackedFiles, packFiles, toBase64, unpackFiles } from './pack-files';
@@ -91,7 +91,8 @@ class PageSession implements PayloadSession {
     this.draws_ = new Draws(saved?.random ?? options.seed);
     const clock = { monoMs: () => this.elapsedMs_, utcMs: () => startUtcMs + this.elapsedMs_ };
 
-    loadFiles(saved ? unpackFiles(saved.ground, options.scene) : { files: [], folders: [] });
+    const savedPictures = (saved?.pictures ?? []).map(({ jpeg, capturedUtcMs }) => ({ jpeg: jpeg === null ? options.scene : fromBase64(jpeg), capturedUtcMs }));
+    loadFiles(saved ? unpackFiles(saved.ground, [options.scene, ...savedPictures.map((picture) => picture.jpeg)]) : { files: [], folders: [] });
     if (!saved) {
       const plan = buildEnduranceSchedule({ missionId: 'plan', startMs: startUtcMs, hours: options.hours, station: options.station, maxBytes: PLAN_BYTES });
       mkdirSync('/schedules', { recursive: true });
@@ -117,11 +118,13 @@ class PageSession implements PayloadSession {
     if (!profile) {
       throw new Error(`No spacecraft profile ${CRAFT}`);
     }
-    this.craft_ = new Craft(profile, clock, () => this.core_.missionUtcMs(), { pictures: (_view, done) => done({ jpeg: options.scene.slice() }) });
+    this.craft_ = new Craft(profile, clock, () => this.core_.missionUtcMs(), {
+      pictures: (view, done) => done({ jpeg: options.camera && view ? options.camera(view) : options.scene.slice() }),
+    });
     this.store_ = new MemoryStore(saved?.values ?? []);
     // In order: the store numbers them again from 1
-    for (const picture of saved?.pictures ?? []) {
-      this.pictures_.save(picture.jpeg === null ? options.scene : fromBase64(picture.jpeg), picture.capturedUtcMs);
+    for (const picture of savedPictures) {
+      this.pictures_.save(picture.jpeg, picture.capturedUtcMs);
     }
 
     const groundEnd: FlightLink = {
@@ -151,6 +154,10 @@ class PageSession implements PayloadSession {
     );
     if (saved) {
       restoreSession(this.core_, this.craft_, saved.craft);
+    } else if (options.isAwake) {
+      const state = this.core_.save();
+      this.core_.restore({ ...state, plain: { ...state.plain, mode: Mode.NOMINAL } });
+      this.craft_.vehicle.setEquipment(Equipment.CAMERA_COVER, Equipment.COVER_CLOSED);
     }
   }
 
@@ -250,12 +257,18 @@ class PageSession implements PayloadSession {
       isInContact: view.contact === 'YES' && view.contactFresh,
       isStale: view.stale,
       cover: view.equipment?.cameraCover ?? null,
+      pointing: this.pointing_(view),
       nextPass: this.nextPass_(view.schedule?.events ?? []),
       refuseReason: view.refuseReason,
       commands: view.commands.map((record) => ({ ...record, answer: record.payloadText ?? null })),
       images: view.images,
       listed: view.imageCatalog.filter((image) => image.onBoard).map((image) => ({ imageId: image.imageId, lengthBytes: image.length, capturedUtcMs: image.capturedUtcMs })),
     };
+  }
+
+  private pointing_({ autonomy, readingAges }: View): PayloadView['pointing'] {
+    const age = readingAges?.autonomy;
+    return autonomy?.pointing && age ? { target: autonomy.pointing, angleDeg: autonomy.nadirAngleDeg, atMs: this.startUtcMs_ + this.elapsedMs_ - age.ageMs } : null;
   }
 
   private nextPass_(events: { tS: number; kind: string }[]): PayloadView['nextPass'] {
@@ -277,15 +290,16 @@ class PageSession implements PayloadSession {
     for (const { path } of files.files.filter((file) => isLeftOut(file.path))) {
       rmSync(path);
     }
+    const pictures = [...this.pictures_.images.values()];
     const state: SavedState = {
       random: this.draws_.state,
       craft: saveSession(this.core_, this.craft_),
       values: [...this.store_.values],
-      pictures: [...this.pictures_.images.values()].map((image) => ({
+      pictures: pictures.map((image) => ({
         jpeg: isSame(image.jpeg, this.scene_) ? null : toBase64(image.jpeg),
         capturedUtcMs: image.info.capturedUtcMs,
       })),
-      ground: packFiles(files, this.scene_),
+      ground: packFiles(files, [this.scene_, ...pictures.map((image) => image.jpeg)]),
     };
     return { version: 1, elapsedMs: this.elapsedMs_, state };
   }

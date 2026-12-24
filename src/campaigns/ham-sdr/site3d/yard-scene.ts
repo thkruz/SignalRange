@@ -208,6 +208,16 @@ function hills(picture: THREE.Texture): THREE.Mesh {
   for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
   const material = new THREE.MeshBasicMaterial({ map: picture, side: THREE.BackSide, alphaTest: 0.4, alphaToCoverage: true, fog: false });
   material.color.setRGB(1.25, 1.28, 1.2);
+  // The photo has bright sky between the needles at the tops of the trees, and white haze on the ridges: against our darker sky both look like snow.
+  // Only sky and haze have this much blue; the dry grass does not.
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      float pale = smoothstep(0.14, 0.42, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.42, 0.44), pale);`
+    );
+  };
   const mesh = new THREE.Mesh(geometry, material);
   // The top of the meadow in the picture is a little over the edge of the lawn
   mesh.position.y = height / 2 - height * 0.235;

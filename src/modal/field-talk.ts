@@ -11,6 +11,8 @@ export type FieldItem = 'clipboard' | 'notebook' | 'radio';
 export const FIELD_OPEN = 'field:open';
 /** Something was taken in the hand (its name) or put away (null) */
 export const FIELD_HELD = 'field:held';
+/** Ask for the radio itself, with its channels, to call somebody */
+export const FIELD_CHANNELS = 'field:channels';
 
 /** The mission is played in the full 3D view; without 3D the earlier screen with its own quiz box and notebook shows */
 export function isFieldTalk(): boolean {

@@ -1,12 +1,14 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events, type QuizPendingData, type QuizShowData } from '@app/events/events';
+import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { escapeHtml } from '@app/physical/ui/plant-ui-helpers';
+import { ScenarioManager } from '@app/scenario-manager';
 import { SimClock } from '@app/simulation/sim-clock';
 import { Character, CharacterNames, CharacterTitles, Emotion } from './character-enum';
 import { renderCharacterPortrait } from './character-portrait';
 import { DialogHistoryManager } from './dialog-history-manager';
 import { DialogManager } from './dialog-manager';
-import { FIELD_HELD, FIELD_OPEN, isCommandKey, isFieldTalk, itemOf, oncePerPress, tellHeld } from './field-talk';
+import { FIELD_CHANNELS, FIELD_HELD, FIELD_OPEN, isCommandKey, isFieldTalk, itemOf, oncePerPress, tellHeld } from './field-talk';
 import { PendingQuizIndicator } from './pending-quiz-indicator';
 import { optionOrder, QuizAttempt } from './quiz-attempt';
 import { QuizManager } from './quiz-manager';
@@ -26,6 +28,22 @@ const LOG_LINES = 4;
 const RING_CHECK_MS = 250;
 
 const firstName = (character: Character): string => CharacterNames[character].split(' ')[0];
+
+/** Who leads each site, for a question that names nobody */
+const SITE_LEAD: Record<'camp' | 'forward', Character> = { camp: Character.MAREK_DOMANSKI, forward: Character.IRENA_MAZUR };
+
+/**
+ * Who asks a mission question on the radio. A question marked as a knowledge check or a notice names no person: then it is
+ * the person who speaks about that objective, else the lead of the site.
+ */
+export function callerOf(asked: Character | undefined, objectiveId: string | undefined): Character {
+  const isPerson = (character: Character | undefined): character is Character => character !== undefined && character !== Character.SYSTEM && character !== Character.NOTICE;
+  const { data, settings } = ScenarioManager.getInstance();
+  const speaker = objectiveId === undefined ? undefined : data?.dialogClips?.objectives?.[objectiveId]?.character;
+  const site = settings?.physicalPlant?.site?.mode;
+
+  return [asked, speaker, site && SITE_LEAD[site]].find(isPerson) ?? Character.CHARLIE_BROOKS;
+}
 
 const keyCap = (key: string): string => `<kbd class="radio-key" aria-hidden="true">${key}</kbd>`;
 
@@ -119,7 +137,7 @@ export class RadioCall {
     if (!isFieldTalk()) return;
     this.stopRing_();
     this.attempt_ = new QuizAttempt(quiz);
-    this.caller_ = quiz.character ?? Character.CHARLIE_BROOKS;
+    this.caller_ = callerOf(quiz.character, quiz.objectiveId);
     const key = `${quiz.objectiveId}:${quiz.conditionIndex}`;
     if (this.order_?.key !== key) this.order_ = { key, order: optionOrder(quiz) };
     this.renderQuestion_();
@@ -167,7 +185,10 @@ export class RadioCall {
     const button = (event.target as HTMLElement).closest('button');
     if (!button || button.disabled) return;
     if (button.dataset.reply !== undefined) this.reply_(Number(button.dataset.reply), button);
-    else this.lower_(true);
+    else {
+      this.lower_(true);
+      if (button.classList.contains('radio-channels')) document.dispatchEvent(new CustomEvent(FIELD_CHANNELS));
+    }
   };
 
   // ------------------------------------------------------------------- steps
@@ -189,7 +210,8 @@ export class RadioCall {
   }
 
   private ring_(phase: 'ringing' | 'lowered'): void {
-    this.caller_ = QuizManager.getInstance().getPendingCharacter() ?? this.caller_;
+    const quizzes = QuizManager.getInstance();
+    this.caller_ = callerOf(quizzes.getPendingCharacter(), quizzes.getPendingQuizKey()?.split(':')[0]);
     const says = phase === 'ringing' ? 'is calling' : 'is waiting for your answer';
     const action = phase === 'ringing' ? 'Answer' : 'Take the call';
     this.notice_.innerHTML = `${renderCharacterPortrait(this.caller_, Emotion.CONFIDENT, { className: 'radio-portrait', alt: '' })}
@@ -242,7 +264,9 @@ export class RadioCall {
   // ---------------------------------------------------------------- pictures
 
   private footHtml_(button: string): string {
-    return `<div class="radio-foot"><button type="button" class="radio-lower">${keyCap('Esc')}${button}</button></div>`;
+    const canCall = document.documentElement.classList.contains('field-immersive') && (PhysicalPlantService.servicesOrNull()?.getServiceIds().length ?? 0) > 0;
+
+    return `<div class="radio-foot">${canCall ? '<button type="button" class="radio-channels">Call somebody</button>' : ''}<button type="button" class="radio-lower">${keyCap('Esc')}${button}</button></div>`;
   }
 
   private renderQuestion_(): void {

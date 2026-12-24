@@ -36,6 +36,8 @@ export interface FieldViewOptions {
   /** Everything to read that is not on the clipboard or in the notebook: drawings, records, logs */
   papers: () => ReadonlyArray<{ label: string; open: () => void }>;
   spares: () => number;
+  /** Take the radio with its channels, to ask somebody for a report */
+  callOut: () => void;
 }
 
 interface Thing {
@@ -199,6 +201,7 @@ export class FieldView {
       },
       { signal }
     );
+    document.addEventListener('field:channels', () => this.options_.callOut(), { signal });
     this.root_.addEventListener(
       'click',
       (ev) => {
@@ -297,6 +300,14 @@ export class FieldView {
       return;
     }
     const closeup = document.querySelector(CLOSEUP);
+    // A window that closed a moment ago is no reason any more
+    this.isBusy_ = this.findBusy_();
+    // While somebody speaks there is nothing to go to, and Tab would leave the page: that pauses the mission
+    if (ev.key === 'Tab' && isTalking() && !this.isBusy_ && !this.held_) {
+      ev.preventDefault();
+
+      return;
+    }
     if (this.held_ || ((this.isBusy_ || isTalking()) && !closeup)) {
       return;
     }

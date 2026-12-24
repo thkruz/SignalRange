@@ -294,6 +294,7 @@ export class SiteTab extends BaseElement {
       scene: Site3dStage.getInstance(),
       isShown: () => this.active_ && this.workspace_ === 'scene',
       keys: () => this.fieldKeys_,
+      callOut: () => SiteTab.openSource('pilot-report'),
       papers: () => {
         const offered = new Set(SiteTab.availableWorkspaces().map((item) => item.id));
         // The drawings, and the books that lie in the notebook's pocket elsewhere. The notebook itself has its own key.

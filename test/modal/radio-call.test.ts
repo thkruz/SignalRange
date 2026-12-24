@@ -2,10 +2,12 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { Character } from '@app/modal/character-enum';
 import { DialogManager } from '@app/modal/dialog-manager';
+import { FIELD_CHANNELS } from '@app/modal/field-talk';
 import { PendingQuizIndicator } from '@app/modal/pending-quiz-indicator';
 import { QuizManager } from '@app/modal/quiz-manager';
 import { QuizModal } from '@app/modal/quiz-modal';
-import { RadioCall } from '@app/modal/radio-call';
+import { callerOf, RadioCall } from '@app/modal/radio-call';
+import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { ScenarioManager } from '@app/scenario-manager';
 import { Rng } from '@app/simulation/rng';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -186,6 +188,51 @@ describe('RadioCall', () => {
     expect(phase()).toBe('log');
     press('r');
     expect(phase()).toBe('idle');
+  });
+
+  it.each([Character.SYSTEM, Character.NOTICE, undefined])('lets a person of the mission call when the question names none (%s)', (asked) => {
+    const scenarios = ScenarioManager.getInstance();
+    const before = scenarios.data;
+    scenarios.settings = { ...scenarios.settings, physicalPlant: { site: { mode: 'forward' } } } as never;
+    const clip = (character: Character) => ({ character, text: '', audioUrl: '' });
+    try {
+      scenarios.data = { ...before, dialogClips: { intro: clip(Character.ALEKSANDRA_WYSOCKA), objectives: { other: clip(Character.TOMASZ_WRONA) } } } as never;
+      expect(callerOf(asked, 'obj')).toBe(Character.IRENA_MAZUR);
+      scenarios.settings.physicalPlant!.site!.mode = 'camp';
+      expect(callerOf(asked, 'obj')).toBe(Character.MAREK_DOMANSKI);
+      scenarios.settings.physicalPlant!.site!.mode = 'forward';
+      expect(callerOf(asked, 'other')).toBe(Character.TOMASZ_WRONA);
+      expect(callerOf(Character.ALEKSANDRA_WYSOCKA, 'other')).toBe(Character.ALEKSANDRA_WYSOCKA);
+      manager().registerQuiz('obj', 0, QUESTION.question, QUESTION.options, 1, QUESTION.explanation, 5, asked);
+      vi.advanceTimersByTime(6000);
+      expect(q('.radio-notice-text')?.textContent).toBe('Irena is calling');
+      press('f');
+      expect(q('.radio-name')?.textContent).toBe('Irena Mazur');
+    } finally {
+      scenarios.data = before;
+      scenarios.settings = { ...scenarios.settings, physicalPlant: undefined } as never;
+    }
+  });
+
+  it('offers the channels where there are services to ask about, and puts the call down first', () => {
+    const asked = vi.fn();
+    document.addEventListener(FIELD_CHANNELS, asked);
+    press('r');
+    expect(q('.radio-channels')).toBeNull();
+    press('r');
+    vi.spyOn(PhysicalPlantService, 'servicesOrNull').mockReturnValue({ getServiceIds: () => ['a'] } as never);
+    document.documentElement.classList.add('field-immersive');
+    press('r');
+    q('.radio-channels')!.click();
+    expect(phase()).toBe('idle');
+    expect(asked).toHaveBeenCalledTimes(1);
+    ask();
+    press('f');
+    q('.radio-channels')!.click();
+    expect(phase()).toBe('lowered');
+    expect(asked).toHaveBeenCalledTimes(2);
+    document.documentElement.classList.remove('field-immersive');
+    document.removeEventListener(FIELD_CHANNELS, asked);
   });
 
   it('leaves every other mission with the quiz box', () => {

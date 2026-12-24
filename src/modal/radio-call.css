@@ -26,6 +26,8 @@ body:has(.held-board[data-held]) :is(.radio-call, .dialog-overlay--field) {
   --radio-width: min(820px, calc(var(--mc-viewport-width, 100vw) * 0.55 - 48px));
 }
 body:has(.held-board[data-held]) .radio-call { right: 45%; }
+/* The open notebook is on the left; with the clipboard up as well, the clipboard decides */
+body:has(.fnp:not([hidden])):not(:has(.held-board[data-held])) .radio-call { left: 50%; }
 body:has(.held-board[data-held]) .dialog-overlay--field { padding-right: 45%; }
 
 .radio-notice[hidden],
@@ -146,6 +148,7 @@ body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
 .radio-notice:focus-visible,
 .radio-reply:focus-visible,
 .radio-lower:focus-visible,
+.radio-channels:focus-visible,
 .radio-continue:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 
 .radio-said:empty { display: none; }
@@ -160,6 +163,7 @@ body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
 .radio-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
 
 .radio-lower,
+.radio-channels,
 .radio-continue {
   display: inline-flex;
   align-items: center;
@@ -172,7 +176,9 @@ body:has(.dialog-overlay--field) .radio-call { visibility: hidden; }
   cursor: pointer;
 }
 
-.radio-lower:hover { color: var(--radio-text); }
+.radio-channels { margin-right: auto; }
+.radio-lower:hover,
+.radio-channels:hover { color: var(--radio-text); }
 .radio-continue { padding: 9px 22px; background: var(--radio-accent); color: #fff; font-weight: 500; }
 .radio-continue:hover { background: #d01c10; }
 

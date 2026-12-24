@@ -132,7 +132,7 @@
       "label": "Club training transmission",
       "freqMHz": 146.55,
       "mode": "FM",
-      "erpDbm": -13,
+      "erpDbm": 10.4,
       "position": {
         "xKm": 8,
         "yKm": 0,

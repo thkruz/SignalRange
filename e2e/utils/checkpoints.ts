@@ -70,11 +70,11 @@ export function loadCheckpoint(name: string): StoredCheckpoint {
 }
 
 /**
- * Open the checkpoint's scenario already restored: call before any other navigation. Resolves once the
+ * Open the checkpoint's scenario already restored: call before any other navigation.
+ * Pass `cp` to resume a game captured in this run. Resolves once the
  * app shell is live and the checkpoint's completed objectives are completed again in the running game.
  */
-export async function startAtCheckpoint(page: Page, name: string): Promise<StoredCheckpoint> {
-  const cp = loadCheckpoint(name);
+export async function startAtCheckpoint(page: Page, name: string, cp = loadCheckpoint(name)): Promise<StoredCheckpoint> {
   await page.addInitScript(
     (start) => {
       (window as unknown as { __SR_START_CHECKPOINT__: unknown }).__SR_START_CHECKPOINT__ = start;

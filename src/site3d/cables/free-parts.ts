@@ -5,6 +5,7 @@
  */
 import { dist, dot, type P, sub, unit } from './path';
 import type { Body } from './space';
+import { finish, type Steps } from './steps';
 
 /** A point hangs free, lies on something that holds it, or sits in its plug and does not move at all */
 export type Grip = 'free' | 'lies' | 'fixed';
@@ -120,7 +121,10 @@ interface Span {
 }
 
 /** Moves the free points of all strands to where they hang. Gives the points of each strand. */
-export function hangFree(strands: readonly Strand[], bodies: readonly Body[]): P[][] {
+export const hangFree = (strands: readonly Strand[], bodies: readonly Body[]): P[][] => finish(hangingFree(strands, bodies));
+
+/** The same in small steps */
+export function* hangingFree(strands: readonly Strand[], bodies: readonly Body[]): Steps<P[][]> {
   const total = strands.reduce((n, s) => n + s.points.length, 0);
   const [at, start] = [new Float64Array(total * 3), new Float64Array(total * 3)];
   const free = new Uint8Array(total);
@@ -420,6 +424,7 @@ export function hangFree(strands: readonly Strand[], bodies: readonly Body[]): P
     if (round % LOOK === 0) {
       look();
     }
+    yield;
     before.set(at);
     const isLast = round >= ROUNDS - LAST;
     if (!isLast) {
@@ -504,6 +509,7 @@ export function hangFree(strands: readonly Strand[], bodies: readonly Body[]): P
   };
   for (const s of spans) {
     const { grip, bend } = strands[s.strand];
+    yield;
     const [low, high] = [first[s.strand], first[s.strand] + grip.length - 1];
     let [from, to] = [Math.max(low, s.from - 1), Math.min(high, s.to + 1)];
     // Where a bend stays too tight, the cable comes away from what holds it a little earlier

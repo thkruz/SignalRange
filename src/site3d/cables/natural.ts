@@ -4,13 +4,14 @@
  */
 import type { SiteLayout } from '../layout/site-layout';
 import { CABLE_SPECS } from './cable-kinds';
-import { type Grip, hangFree, type Strand } from './free-parts';
+import { type Grip, hangingFree, type Strand } from './free-parts';
 import { chance, Holders, type Strap } from './held';
 import { add, along, dist, dot, mul, type P, sub } from './path';
 import type { Placement } from './ports';
 import type { CablePlan, CableRun, RoutedRun } from './route-cables';
 import { lanePoint, RouteGraph, type Way } from './routes';
 import type { Body } from './space';
+import { finish, type Steps } from './steps';
 
 export interface DrawnPlan extends CablePlan {
   /** Straps around the bundles as they lie now; they take the place of the plain ties */
@@ -150,14 +151,24 @@ interface Piece {
   readonly grip: readonly Grip[];
 }
 
+/** The station around the cables */
+export interface Around {
+  readonly layout: SiteLayout;
+  readonly placement: Placement;
+}
+
 /** Lets the cables of a plan hang */
-export function naturalPlan(plan: CablePlan, { layout, placement }: { readonly layout: SiteLayout; readonly placement: Placement }): DrawnPlan {
+export const naturalPlan = (plan: CablePlan, around: Around): DrawnPlan => finish(hanging(plan, around));
+
+/** The same in small steps */
+export function* hanging(plan: CablePlan, { layout, placement }: Around): Steps<DrawnPlan> {
   const { ways } = new RouteGraph(layout.routes, placement);
   const holders = new Holders(ways, plan.cables);
   const moves = blankPlaces(plan, ways);
   const pieces: Piece[] = [];
   const strands: Strand[] = [];
   for (const cable of plan.cables) {
+    yield;
     if (cable.kind === 'waveguide') {
       continue;
     }
@@ -187,7 +198,11 @@ export function naturalPlan(plan: CablePlan, { layout, placement }: { readonly l
       strands.push({ points, grip, radius: cable.radiusM * 1000, bend, stiff, slack });
     }
   }
-  const hung = hangFree(strands, solidOf(placement.bodies)).map(smooth);
+  const hung: P[][] = [];
+  for (const line of yield* hangingFree(strands, solidOf(placement.bodies))) {
+    yield;
+    hung.push(smooth(line));
+  }
   const byCable = new Map<string, CableRun[]>();
   const strapped = new Map<string, P[]>();
   for (const [i, { cable, run, points, grip }] of pieces.entries()) {

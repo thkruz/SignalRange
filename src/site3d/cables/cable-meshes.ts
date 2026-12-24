@@ -2,8 +2,12 @@ import { type BufferGeometry, Group, type Intersection, type Material, Mesh, Mes
 import { Batch } from './cable-batch';
 import { type FlagText, flagShape } from './cable-flags';
 import { cableShapes, strapGeometry, tieGeometry } from './cable-shapes';
-import { type DrawnPlan, naturalPlan } from './natural';
+import { type Around, type DrawnPlan, hanging } from './natural';
 import type { CablePlan, RoutedRun } from './route-cables';
+import { finish, type Steps } from './steps';
+
+/** The shapes of one cable by material */
+type Built = ReadonlyMap<string, BufferGeometry>;
 
 /** The cables of a station as meshes: one per material, whatever the number of cables */
 export class CableMeshes {
@@ -41,15 +45,43 @@ export class CableMeshes {
    * With the station `around` them the cables hang as real ones do. While a part is dragged that takes too long: without it
    * those that moved are drawn as the router laid them, and the others stay.
    */
-  update(routed: CablePlan, around?: Parameters<typeof naturalPlan>[1]): readonly string[] {
-    const plan: CablePlan & Partial<DrawnPlan> = around ? this.hang_(routed, around) : { ...routed, cables: routed.cables.map((c) => this.hung_.get(c) ?? c) };
+  update(routed: CablePlan, around?: Around): readonly string[] {
+    return around ? finish(this.settling(routed, around)) : this.show_({ ...routed, cables: routed.cables.map((c) => this.hung_.get(c) ?? c) });
+  }
+
+  /** Lets the cables hang and draws them, in small steps. The picture changes in the last one. */
+  *settling(routed: CablePlan, around: Around): Steps<readonly string[]> {
+    const plan = yield* hanging(routed, around);
+    const built = new Map<string, Built>();
+    const cables: RoutedRun[] = [];
+    for (const c of plan.cables) {
+      const old = this.drawn_.get(c.id);
+      const isSame = old && JSON.stringify(old) === JSON.stringify(c);
+      cables.push(isSame ? old : c);
+      if (!isSame) {
+        yield;
+        built.set(c.id, this.build_(c));
+      }
+    }
+    for (const [i, c] of cables.entries()) {
+      this.hung_.set(routed.cables[i], c);
+    }
+
+    return this.show_({ ...plan, cables }, built);
+  }
+
+  private build_(cable: RoutedRun): Built {
+    return new Map([...cableShapes(cable)].map(([name, s]) => [name, this.smooth_(s.geometry())]));
+  }
+
+  private show_(plan: CablePlan & Partial<DrawnPlan>, ready?: ReadonlyMap<string, Built>): readonly string[] {
     const wanted = new Map(plan.cables.map((c) => [c.id, c]));
     const gone = [...this.drawn_.keys()].filter((id) => !wanted.has(id));
     const anew = plan.cables.filter((c) => this.drawn_.get(c.id) !== c);
     if (gone.length + anew.length === 0) {
       return [];
     }
-    const built = new Map(anew.map((c) => [c.id, new Map([...cableShapes(c)].map(([name, s]) => [name, this.smooth_(s.geometry())]))]));
+    const built = ready ?? new Map(anew.map((c) => [c.id, this.build_(c)]));
     for (const name of new Set([...built.values()].flatMap((m) => [...m.keys()]))) {
       if (this.batches_.has(name)) {
         continue;
@@ -90,19 +122,6 @@ export class CableMeshes {
     }
 
     return [...built.keys()];
-  }
-
-  private hang_(routed: CablePlan, around: Parameters<typeof naturalPlan>[1]): DrawnPlan {
-    const plan = naturalPlan(routed, around);
-    const cables = plan.cables.map((c, i) => {
-      const old = this.drawn_.get(c.id);
-      const shown = old && JSON.stringify(old) === JSON.stringify(c) ? old : c;
-      this.hung_.set(routed.cables[i], shown);
-
-      return shown;
-    });
-
-    return { ...plan, cables };
   }
 
   /** The cable a ray meets first */

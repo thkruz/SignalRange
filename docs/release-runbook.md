@@ -79,3 +79,8 @@ Both are separate repositories.
 
 A rollback changes only the Worker version. It does not undo R2 uploads, database migrations, functions or
 saved games already written by 2.0.0. Before the release, check what 1.1.0 does with a 2.0.0 save (not tried).
+
+## Related
+
+- [Minimum hardware (draft)](minimum-hardware.md)
+- [Feedback screenshot library](screenshot-library.md)

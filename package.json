@@ -17,6 +17,7 @@
     "prebuild": "tsx ./scripts/plugin/index.ts sync && node scripts/fetch-keeptrack-embed.mjs && node scripts/fetch-tle-sets.mjs",
     "build": "cross-env NODE_ENV=production rspack build --mode production",
     "curriculum:matrix": "node scripts/curriculum-matrix.mjs",
+    "perf:frames": "node scripts/perf-frame-time.mjs",
     "bundle:budget": "node scripts/bundle-budget.mjs",
     "lane:new": "node scripts/lanes/new-lane.mjs",
     "lane:sync": "node scripts/lanes/sync-lane.mjs",

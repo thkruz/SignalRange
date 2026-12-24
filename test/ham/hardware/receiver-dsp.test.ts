@@ -140,7 +140,7 @@ describe('recordings', () => {
   it('refuses a datatype it cannot play and broken metadata, in plain words', () => {
     expect(() => parseSigmfMeta(meta.replace('ci8', 'cf32_le'))).toThrow(/Only ci8/u);
     expect(() => parseSigmfMeta('{')).toThrow(/not valid JSON/u);
-    expect(() => parseSigmfMeta(JSON.stringify({ global: { 'core:datatype': 'cu8', 'core:sample_rate': FS }, captures: [] }))).toThrow(/centre frequency/u);
+    expect(() => parseSigmfMeta(JSON.stringify({ global: { 'core:datatype': 'cu8', 'core:sample_rate': FS }, captures: [] }))).toThrow(/center frequency/u);
   });
 
   it('plays blocks at the recorded rate and marks the wrap as a discontinuity', async () => {

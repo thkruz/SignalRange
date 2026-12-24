@@ -1,4 +1,5 @@
 {
+  "bench3d": "shack",
   "schema": "c3-tech-v1",
   "pauseOnQuiz": true,
   "seed": 101,
@@ -187,7 +188,7 @@
           "kind": "choice",
           "options": [
             "Saturday's antenna workshop begins at nine thirty",
-            "Saturday's club picnic is cancelled",
+            "Saturday's club picnic is canceled",
             "The repeater is down for maintenance until Friday"
           ],
           "answer": "Saturday's antenna workshop begins at nine thirty"

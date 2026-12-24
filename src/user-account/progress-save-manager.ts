@@ -4,6 +4,7 @@ import { Logger } from '@app/logging/logger';
 import { SaveProgressToast } from '@app/modal/save-progress-toast';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SimClock } from '@app/simulation/sim-clock';
+import { migrateSave } from '@app/sync/save-schema';
 import { type AppState, syncManager } from '@app/sync/storage';
 import packageJson from '../../package.json';
 import { Auth } from './auth';
@@ -241,7 +242,7 @@ export class ProgressSaveManager {
     const replay = ReplaySession.checkpointFor(scenarioId);
     if (replay) {
       Logger.info(`Replay checkpoint served for scenario: ${scenarioId} (${replay.label})`);
-      return { state: replay.state };
+      return { state: replay.state && migrateSave(replay.state) };
     }
 
     try {
@@ -255,7 +256,7 @@ export class ProgressSaveManager {
           toast.offerRetry(() => this.retrySave());
         }
         Logger.info(`Checkpoint found for scenario: ${scenarioId}`, checkpoint);
-        return checkpoint;
+        return checkpoint.state ? { ...checkpoint, state: migrateSave(checkpoint.state) } : checkpoint;
       }
 
       Logger.info(`No checkpoint found for scenario: ${scenarioId}`);

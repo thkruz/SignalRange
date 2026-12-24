@@ -51,6 +51,8 @@ import { MenuMusic } from '@app/sound/menu-music';
 import { SoundEvents } from '@app/sound/sound-events';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
 import { syncEquipmentWithStore } from '@app/sync';
+import { restoreGroundStations } from '@app/sync/restore-ground-stations';
+import { NewerSaveError } from '@app/sync/save-schema';
 import { AppState, syncManager } from '@app/sync/storage';
 import { TelemetryManager } from '@app/telemetry/telemetry-manager';
 import { TransecManager } from '@app/transec/transec-manager';
@@ -190,7 +192,7 @@ export class MissionControlPage extends BasePage {
       Logger.error('Failed to prepare mission:', error);
       SimClock.pause('loading');
       this.dom_.inert = true;
-      this.loadingScreen_?.fail();
+      this.loadingScreen_?.fail(error instanceof NewerSaveError ? error.message : undefined);
     });
   }
 
@@ -371,45 +373,7 @@ export class MissionControlPage extends BasePage {
       Logger.info(`loadCheckpointIfExists_: Checkpoint result:`, checkpoint ? 'found' : 'not found');
 
       if (checkpoint?.state) {
-        // Manually sync ground station equipment states
-        // Note: GroundStation.sync() checks UUID which won't match (UUIDs are regenerated on page load)
-        // So we need to sync equipment directly by index
-        const gsStates = checkpoint.state.groundStationStates;
-        Logger.info(`loadCheckpointIfExists_: Found ${gsStates?.length ?? 0} ground station states to restore`);
-
-        if (gsStates) {
-          gsStates.forEach((gsState, gsIndex) => {
-            const gs = this.groundStations_[gsIndex];
-            if (!gs || !gsState.equipment) return;
-
-            // Sync antennas
-            gsState.equipment.antennas?.forEach((antennaState, i) => {
-              gs.antennas[i]?.sync(antennaState);
-            });
-
-            // Sync RF front ends (includes GPSDO, LNB, BUC, HPA, Filter)
-            gsState.equipment.rfFrontEnds?.forEach((rfState, i) => {
-              gs.rfFrontEnds[i]?.sync(rfState);
-            });
-
-            // Sync spectrum analyzers
-            gsState.equipment.spectrumAnalyzers?.forEach((specState, i) => {
-              gs.spectrumAnalyzers[i]?.sync(specState);
-            });
-
-            // Sync transmitters
-            gsState.equipment.transmitters?.forEach((txState, i) => {
-              gs.transmitters[i]?.sync(txState);
-            });
-
-            // Sync receivers
-            gsState.equipment.receivers?.forEach((rxState, i) => {
-              gs.receivers[i]?.sync(rxState);
-            });
-
-            Logger.info(`loadCheckpointIfExists_: Synced equipment for ground station ${gsIndex}`);
-          });
-        }
+        restoreGroundStations(this.groundStations_, checkpoint.state.groundStationStates);
 
         // Write checkpoint state to local storage for persistence
         await syncManager['provider'].write(checkpoint.state);

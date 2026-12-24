@@ -71,7 +71,7 @@ Stores full AppState blobs for scenario resume functionality.
 | app_id | text | **FK → apps.id**, NOT NULL | App reference |
 | scenario_id | text | NOT NULL | Scenario identifier |
 | version | text | NOT NULL | App version when saved |
-| state | jsonb | NOT NULL | Full AppState snapshot |
+| state | jsonb | NOT NULL | Full AppState snapshot. `state.schemaVersion` is the save format (`src/sync/save-schema.ts`); saves without it are version 0 |
 | saved_at | timestamptz | DEFAULT now() | Save timestamp |
 | created_at | timestamptz | DEFAULT now() | Creation time |
 | updated_at | timestamptz | DEFAULT now() | Last update |

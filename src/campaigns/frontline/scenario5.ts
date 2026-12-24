@@ -242,7 +242,7 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
           type: 'status-check',
           description: 'Meaning of terminal status understood',
           params: {
-            character: Character.SYSTEM,
+            character: Character.MAREK_DOMANSKI,
             question: 'A terminal is registered, but an application is missing its service requirement. What can registration alone establish?',
             options: [
               'It establishes that every local device and application meets its current service requirement.',

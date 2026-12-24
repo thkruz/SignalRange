@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { EventBus } from '../../src/events/event-bus';
 import { Events, QuizShowData } from '../../src/events/events';
+import { optionOrder, QuizAttempt } from '../../src/modal/quiz-attempt';
 import { optionLetter, QuizModal } from '../../src/modal/quiz-modal';
 
 // Mock DraggableBox
@@ -87,6 +88,11 @@ vi.mock('../../src/modal/quiz-modal.css', () => ({}));
 
 describe('QuizModal', () => {
   let modal: QuizModal;
+  /** The question on screen, with a fresh count of attempts */
+  const setQuiz = (quiz: QuizShowData): void => {
+    (modal as any).currentQuiz_ = quiz;
+    (modal as any).attempt_ = new QuizAttempt(quiz);
+  };
   let eventBus: EventBus;
 
   const createMockQuizData = (overrides?: Partial<QuizShowData>): QuizShowData => ({
@@ -171,21 +177,21 @@ describe('QuizModal', () => {
     });
 
     it('should reset attempts counter', () => {
-      (modal as any).attempts_ = 5;
+      (modal as any).attempt_ = { attempts_: 5 };
 
       const quizData = createMockQuizData();
       eventBus.emit(Events.QUIZ_SHOW, quizData);
 
-      expect((modal as any).attempts_).toBe(0);
+      expect((modal as any).attempt_.attempts_).toBe(0);
     });
 
     it('should reset total points deducted', () => {
-      (modal as any).totalPointsDeducted_ = 30;
+      (modal as any).attempt_ = { points_: 30 };
 
       const quizData = createMockQuizData();
       eventBus.emit(Events.QUIZ_SHOW, quizData);
 
-      expect((modal as any).totalPointsDeducted_).toBe(0);
+      expect((modal as any).attempt_.points_).toBe(0);
     });
 
     it('should reset feedback flag', () => {
@@ -249,7 +255,7 @@ describe('QuizModal', () => {
 
     it('should set question text', () => {
       const quizData = createMockQuizData({ question: 'Test question?' });
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
 
       (modal as any).renderQuiz_();
 
@@ -259,7 +265,7 @@ describe('QuizModal', () => {
 
     it('should create option buttons', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
 
       (modal as any).renderQuiz_();
 
@@ -269,7 +275,7 @@ describe('QuizModal', () => {
 
     it('should hide feedback element initially', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
 
       (modal as any).renderQuiz_();
 
@@ -280,7 +286,7 @@ describe('QuizModal', () => {
 
     it('should hide penalty element initially', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
 
       (modal as any).renderQuiz_();
 
@@ -293,7 +299,7 @@ describe('QuizModal', () => {
       const feedbackEl = mockElements.get('quiz-feedback')!;
       penaltyEl.innerHTML = '-10 points';
       feedbackEl.innerHTML = 'Not quite. Try again.';
-      (modal as any).currentQuiz_ = createMockQuizData();
+      setQuiz(createMockQuizData());
 
       (modal as any).renderQuiz_();
 
@@ -306,7 +312,7 @@ describe('QuizModal', () => {
         options: ['Acknowledge'],
         correctIndex: 0,
       });
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
 
       (modal as any).renderQuiz_();
 
@@ -317,7 +323,7 @@ describe('QuizModal', () => {
 
     it.each([5, 6])('letters every option of a %i-option quiz with no undefined label (nats-r4-s08-F1)', (count) => {
       const options = Array.from({ length: count - 1 }, (_, i) => `Option ${i + 1}`).concat('All of the above');
-      (modal as any).currentQuiz_ = createMockQuizData({ options, correctIndex: count - 1, preserveOptionOrder: true });
+      setQuiz(createMockQuizData({ options, correctIndex: count - 1, preserveOptionOrder: true }));
 
       (modal as any).renderQuiz_();
 
@@ -337,7 +343,7 @@ describe('QuizModal', () => {
       // Skip: avatar is now created dynamically inside .quiz-header element
       // Testing this would require setting up boxEl with full DOM structure
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
 
       (modal as any).renderQuiz_();
 
@@ -373,19 +379,19 @@ describe('QuizModal', () => {
 
     it('should increment attempts counter', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
-      (modal as any).attempts_ = 0;
+      (modal as any).attempt_.attempts_ = 0;
 
       (modal as any).handleOptionClick_(0);
 
-      expect((modal as any).attempts_).toBe(1);
+      expect((modal as any).attempt_.attempts_).toBe(1);
     });
 
     it('should emit QUIZ_PASSED when correct answer selected', () => {
       const emitSpy = vi.spyOn(eventBus, 'emit');
       const quizData = createMockQuizData({ correctIndex: 1 });
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       // Add close button for showCorrectFeedback_
@@ -407,7 +413,7 @@ describe('QuizModal', () => {
     it('should emit QUIZ_ANSWERED when incorrect answer selected', () => {
       const emitSpy = vi.spyOn(eventBus, 'emit');
       const quizData = createMockQuizData({ correctIndex: 1, pointPenalty: 15 });
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).handleOptionClick_(0); // Wrong answer
@@ -424,22 +430,22 @@ describe('QuizModal', () => {
 
     it('should not process click when showing feedback', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).isShowingFeedback_ = true;
-      (modal as any).attempts_ = 0;
+      (modal as any).attempt_.attempts_ = 0;
 
       (modal as any).handleOptionClick_(0);
 
-      expect((modal as any).attempts_).toBe(0);
+      expect((modal as any).attempt_.attempts_).toBe(0);
     });
 
     it('should not process click when no quiz is active', () => {
+      setQuiz(createMockQuizData());
       (modal as any).currentQuiz_ = null;
-      (modal as any).attempts_ = 0;
 
       (modal as any).handleOptionClick_(0);
 
-      expect((modal as any).attempts_).toBe(0);
+      expect((modal as any).attempt_.attempts_).toBe(0);
     });
   });
 
@@ -468,22 +474,22 @@ describe('QuizModal', () => {
 
     it('should accumulate point penalties', () => {
       const quizData = createMockQuizData({ pointPenalty: 10 });
-      (modal as any).currentQuiz_ = quizData;
-      (modal as any).totalPointsDeducted_ = 0;
+      setQuiz(quizData);
+      (modal as any).attempt_.points_ = 0;
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
-      (modal as any).showIncorrectFeedback_(0);
+      (modal as any).handleOptionClick_(0);
 
-      expect((modal as any).totalPointsDeducted_).toBe(10);
+      expect((modal as any).attempt_.points_).toBe(10);
 
-      (modal as any).showIncorrectFeedback_(2);
+      (modal as any).handleOptionClick_(2);
 
-      expect((modal as any).totalPointsDeducted_).toBe(20);
+      expect((modal as any).attempt_.points_).toBe(20);
     });
 
     it('should show feedback element', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showIncorrectFeedback_(0);
@@ -494,8 +500,8 @@ describe('QuizModal', () => {
 
     it('should show penalty notice', () => {
       const quizData = createMockQuizData({ pointPenalty: 10 });
-      (modal as any).currentQuiz_ = quizData;
-      (modal as any).totalPointsDeducted_ = 0;
+      setQuiz(quizData);
+      (modal as any).attempt_.points_ = 0;
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showIncorrectFeedback_(0);
@@ -507,7 +513,7 @@ describe('QuizModal', () => {
 
     it('should update avatar to concerned emotion', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showIncorrectFeedback_(0);
@@ -518,7 +524,7 @@ describe('QuizModal', () => {
 
     it('should disable wrong answer button', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       // Create the button for the wrong answer
@@ -559,7 +565,7 @@ describe('QuizModal', () => {
 
     it('should set feedback showing flag', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showCorrectFeedback_();
@@ -569,7 +575,7 @@ describe('QuizModal', () => {
 
     it('should hide close button', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showCorrectFeedback_();
@@ -580,7 +586,7 @@ describe('QuizModal', () => {
 
     it('should show feedback with correct message', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showCorrectFeedback_();
@@ -592,7 +598,7 @@ describe('QuizModal', () => {
 
     it('should show explanation if provided', () => {
       const quizData = createMockQuizData({ explanation: 'This is the explanation.' });
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showCorrectFeedback_();
@@ -603,7 +609,7 @@ describe('QuizModal', () => {
 
     it('should create Continue button', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showCorrectFeedback_();
@@ -615,7 +621,7 @@ describe('QuizModal', () => {
 
     it('should update avatar to happy emotion', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showCorrectFeedback_();
@@ -626,7 +632,7 @@ describe('QuizModal', () => {
 
     it('should create overlay', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).showCorrectFeedback_();
@@ -647,9 +653,9 @@ describe('QuizModal', () => {
     it('should emit QUIZ_COMPLETED event', () => {
       const emitSpy = vi.spyOn(eventBus, 'emit');
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
-      (modal as any).attempts_ = 2;
-      (modal as any).totalPointsDeducted_ = 10;
+      setQuiz(quizData);
+      (modal as any).attempt_.attempts_ = 2;
+      (modal as any).attempt_.points_ = 10;
       (modal as any).isShowingFeedback_ = true;
 
       (modal as any).handleContinueClick_();
@@ -667,7 +673,7 @@ describe('QuizModal', () => {
 
     it('should hide overlay', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).isShowingFeedback_ = true;
 
       // Create an overlay
@@ -710,7 +716,7 @@ describe('QuizModal', () => {
     it('should emit QUIZ_DISMISSED when closing without completing', () => {
       const emitSpy = vi.spyOn(eventBus, 'emit');
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).isShowingFeedback_ = false;
 
       modal.close();
@@ -727,7 +733,7 @@ describe('QuizModal', () => {
     it('should not emit QUIZ_DISMISSED when showing feedback (completed)', () => {
       const emitSpy = vi.spyOn(eventBus, 'emit');
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).isShowingFeedback_ = true;
 
       modal.close();
@@ -757,7 +763,7 @@ describe('QuizModal', () => {
 
     it('should clear current quiz', () => {
       const quizData = createMockQuizData();
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
 
       modal.close();
 
@@ -773,29 +779,17 @@ describe('QuizModal', () => {
     });
   });
 
-  describe('shuffleIndices_', () => {
-    it('should return empty array when no quiz', () => {
-      (modal as any).currentQuiz_ = null;
-
-      const result = (modal as any).shuffleIndices_();
-
-      expect(result).toEqual([]);
-    });
-
+  describe('answer order', () => {
     it('should not shuffle single option quiz', () => {
       const quizData = createMockQuizData({ options: ['Only option'] });
-      (modal as any).currentQuiz_ = quizData;
-
-      const result = (modal as any).shuffleIndices_();
+      const result = optionOrder(quizData);
 
       expect(result).toEqual([0]);
     });
 
     it('should return indices for all options', () => {
       const quizData = createMockQuizData({ options: ['A', 'B', 'C', 'D'] });
-      (modal as any).currentQuiz_ = quizData;
-
-      const result = (modal as any).shuffleIndices_();
+      const result = optionOrder(quizData);
 
       expect(result.sort()).toEqual([0, 1, 2, 3]);
     });
@@ -913,7 +907,7 @@ describe('QuizModal', () => {
 
     it('should mark selected button as correct when answer is correct', () => {
       const quizData = createMockQuizData({ correctIndex: 1 });
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).updateButtonStates_(1, true);
@@ -925,7 +919,7 @@ describe('QuizModal', () => {
 
     it('should mark selected button as incorrect when answer is wrong', () => {
       const quizData = createMockQuizData({ correctIndex: 1 });
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       (modal as any).updateButtonStates_(0, false);
@@ -937,7 +931,7 @@ describe('QuizModal', () => {
 
     it('should remove previous state classes', () => {
       const quizData = createMockQuizData({ correctIndex: 1 });
-      (modal as any).currentQuiz_ = quizData;
+      setQuiz(quizData);
       (modal as any).shuffledIndices_ = [0, 1, 2, 3];
 
       // Add some classes first

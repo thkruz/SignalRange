@@ -42,6 +42,7 @@ import { CableMeshes } from '../cables/cable-meshes';
 import type { LayKind } from '../cables/cable-work';
 import { placementOf } from '../cables/placement';
 import type { CableChoices, CablePlan } from '../cables/route-cables';
+import type { Effects } from '../faults/effects';
 import { bender, shellOf } from '../layout/shell-bend';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
 import { RACK_UNIT } from '../layout/transform';
@@ -82,6 +83,8 @@ const shellKind = ({ shape }: SiteLayout, room: string, shell: string): string =
 /** What draws the rooms and what stands in them */
 export type RoomStage = Pick<IndoorScene, 'scene' | 'camera' | 'hangLamps' | 'redrawShadows' | 'setContactShading' | 'resize' | 'draw' | 'dispose'>;
 
+type Lights = Pick<Effects, 'dark' | 'noPicture'>;
+
 export class EditorRoom {
   readonly view: OrbitView;
   plan: CablePlan | undefined;
@@ -102,6 +105,8 @@ export class EditorRoom {
   /** The rooms without their light pictures: the lamps alone, with the shadows of the parts where they stand now */
   private isPreview_ = false;
   private readonly glows_ = new Group();
+  /** What the units show with the faults of the open variant */
+  private faults_: Lights = { dark: new Set(), noPicture: new Set() };
 
   protected constructor(
     private readonly renderer_: WebGLRenderer,
@@ -177,6 +182,7 @@ export class EditorRoom {
       // Without its light picture: the lamps of the scene alone, with its own print
       const unit = new RoomUnit(id, source.clone(true), isUnbaked ? { ...materials, ...(own.Print ? { Print: own.Print } : {}) } : own);
       if (plan.states[id]) unit.setState(plan.states[id]);
+      unit.userData.state = plan.states[id];
       unit.tick(0);
       unit.redraw();
 
@@ -239,6 +245,7 @@ export class EditorRoom {
       object.userData.part = part;
       root.add(object);
       this.drawn_.set(part, { object, kind: model });
+      this.light_(part);
     }
     for (const room of layout.rooms) {
       const shell = this.drawn_.get(`shell ${room.id}`)?.object;
@@ -318,6 +325,22 @@ export class EditorRoom {
   /** Lays every cable as a fresh load does. False if another layout was shown before the end. */
   settle(): Promise<boolean> {
     return this.lay_('settle');
+  }
+
+  /** Units without power go dark and screens without a picture say so, as in Play */
+  showFaults(lights: Lights): void {
+    const before = this.faults_;
+    this.faults_ = lights;
+    for (const part of new Set([before, lights].flatMap(({ dark, noPicture }) => [...dark, ...noPicture]))) this.light_(part, true);
+  }
+
+  private light_(part: PartKey, isAgain = false): void {
+    const unit = this.drawn_.get(part)?.object;
+    const hasSupply = !this.faults_.dark.has(part);
+    const hasPicture = !this.faults_.noPicture.has(part);
+    if (!(unit instanceof RoomUnit) || (!isAgain && hasSupply && hasPicture)) return;
+    unit.setState({ isPowered: true, ...unit.userData.state, hasSupply, hasPicture, ...(!hasSupply && { isPowered: false }) });
+    unit.tick(0);
   }
 
   showDoors(areShown: boolean): void {

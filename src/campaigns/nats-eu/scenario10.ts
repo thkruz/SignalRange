@@ -600,7 +600,7 @@ export const natsEuScenario10Data: ScenarioData = {
               'On a low pass the bird never gets close: range falls from 2000 km to 1040 km and climbs straight back, so C/N is a spike',
               'The Doppler rate is highest on a low pass: the modem loses lock as the shift crosses zero, so the window is only the crossing',
               'The imaging block is short: the bird transmits the collect for only forty seconds, so the carrier is only there for that long',
-              'The HPA at 4 dB back-off desensitises the receiver: the uplink leaks into the LNB everywhere except at closest approach',
+              'The HPA at 4 dB back-off desensitizes the receiver: the uplink leaks into the LNB everywhere except at closest approach',
             ],
             correctIndex: 0,
             explanation:

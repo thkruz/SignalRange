@@ -463,7 +463,7 @@ export const scenario18Data: ScenarioData = {
               'Program-track IS on the ephemeris target - the satellite is elsewhere, and the gap between prediction and reality costs pattern loss',
               'The beacon transmitter is failing on the satellite - pointing is fine, and the wander is the beacon output sagging with the power bus',
               "The ACU encoder is slipping - the dish isn't where it reports, and the gap between commanded and actual pointing costs pattern loss",
-              'Cross-pol interference from SES-10 - pointing is fine, and the wander is the SES-10 carrier beating against our beacon C/N',
+              'Cross-pol interference from a neighboring satellite - pointing is fine, and the wander is its carrier beating against our beacon C/N',
             ],
             correctIndex: 0,
             explanation:

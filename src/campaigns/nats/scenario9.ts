@@ -626,10 +626,11 @@ export const scenario9Data: ScenarioData = {
     {
       id: 'me-tx-payload-spot',
       nice: ['T0153', 'K0740'],
-      title: 'ME-02 Customer Traffic Indicator',
+      title: 'Know the Payload Health Indicators',
       // nats-r4-s09-F1: frame sync / CRC / FEC live on RX Analysis > Payload
       // Data Integrity; the Dashboard has no such indicators
-      description: 'Spot-check downlink data integrity on RX Analysis. The Payload Data Integrity card shows frame sync, CRC and FEC for the receiver.',
+      description:
+        'Open RX Analysis on ME-02 and find the Payload Data Integrity card, which shows frame sync, CRC and FEC for the receiver. Then pick the indicators that prove the downlink data path is healthy.',
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['me-verify-tracking'],
       timeLimitSeconds: 1 * 60,

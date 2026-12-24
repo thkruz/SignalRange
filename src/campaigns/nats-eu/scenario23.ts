@@ -197,7 +197,7 @@ export const natsEuScenario23Data: ScenarioData = {
         id: 'SAR2-DAM',
         satelliteNoradId: 61702,
         maneuverAtS: 840,
-        label: 'MERIDIAN-SAR-2 debris-avoidance manoeuvre executed 21:14Z; post-burn element set issued',
+        label: 'MERIDIAN-SAR-2 debris-avoidance maneuver executed 21:14Z; post-burn element set issued',
         newTle: { tle1: SAR2_S23_TLE.tle1 as string, tle2: SAR2_S23_TLE.tle2 as string },
         initialTle: { tle1: SAR2_S23_TLE.tle1 as string, tle2: SAR2_S23_PRE_BURN_TLE2 },
       },

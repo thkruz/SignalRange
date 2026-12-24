@@ -12,6 +12,26 @@ import { tidemark1Satellite, tidemark2Satellite } from './satellites';
  *
  * Phase: Qualified Operations (Phase 2, Scenario 5 of 8)
  *
+ * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1314: Maintain network infrastructure, including software and hardware devices
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
+ * Primary Codes:
+ *   - K0064: Knowledge of performance tuning tools and techniques
+ *   - S0672: Skill in troubleshooting failed system components
+ *
+ * Supporting Codes:
+ *   - K0645: Knowledge of standard operating procedures (SOPs)
+ *   - K0721: Knowledge of risk management principles and practices
+ *   - K0740: Knowledge of system performance indicators
+ *   - K0741: Knowledge of system availability measures
+ *   - K0773: Knowledge of telecommunications principles and practices
+ *   - S0421: Skill in operating network equipment
+ *
  * Premise: Mid-shift. VT-01 is up on TIDEMARK-1 carrying normal customer
  * traffic. The BUC temperature has been creeping upward for the last
  * ~10 minutes: 57°C -> 62°C, the slope easing to ~+0.3°C/min. No

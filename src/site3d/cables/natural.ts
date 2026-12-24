@@ -123,6 +123,23 @@ function solidOf(bodies: readonly Body[]): Body[] {
   return bodies.filter((b) => !b.key.endsWith(' front') && (b.isFine || !shaped.has(b.key)));
 }
 
+/** Thickness of the bar under a level lacing route, and its top over the lowest lane, mm */
+const BAR = 16;
+const OVER_LOW = 6;
+
+/** The lacing bars that a layout names as routes. A cable that only crosses one lies on it. */
+function barsOf(ways: readonly Way[]): Body[] {
+  return ways.flatMap(({ route, path: [a, b, more] }): Body[] => {
+    if (route.type !== 'lacing' || more || Math.abs(b[1] - a[1]) > 1) {
+      return [];
+    }
+    const top = a[1] - route.depth * 500 + OVER_LOW;
+    const edge = (k: number, by: -1 | 1): number => (by < 0 ? Math.min(a[k], b[k]) : Math.max(a[k], b[k])) + (by * BAR) / 2;
+
+    return [{ key: `bar ${route.id}`, isFine: true, low: [edge(0, -1), top - BAR, edge(2, -1)], high: [edge(0, 1), top, edge(2, 1)] }];
+  });
+}
+
 /**
  * Cords that come out of a brush panel and hang down over other units go out where front panels carry no writing: left of
  * the middle, after the name and before the lamps. The router only looks for the shortest way.
@@ -224,7 +241,7 @@ export function* hanging(plan: CablePlan, { layout, placement }: Around): Steps<
     }
   }
   const hung: P[][] = [];
-  for (const line of yield* hangingFree(strands, solidOf(placement.bodies))) {
+  for (const line of yield* hangingFree(strands, [...solidOf(placement.bodies), ...barsOf(ways)])) {
     yield;
     hung.push(smooth(line));
   }

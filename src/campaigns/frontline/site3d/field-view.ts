@@ -31,8 +31,8 @@ export interface FieldViewOptions {
   isShown: () => boolean;
   /** The key in the scene of each hotspot, by id */
   keys: () => ReadonlyMap<string, string | null>;
-  /** Opens the drawings; null when the mission has none */
-  documents: () => (() => void) | null;
+  /** Everything to read that is not on the clipboard or in the notebook: drawings, records, logs */
+  papers: () => ReadonlyArray<{ label: string; open: () => void }>;
   spares: () => number;
 }
 
@@ -41,6 +41,10 @@ interface Thing {
   name: string;
   el: Element;
 }
+
+/** What the player holds beside or over the scene; Tab stays inside it */
+const HELD_THINGS = '.held-board[data-held], .fnp:not([hidden]), .radio-panel:not([hidden])';
+const FOCUSABLE = 'button:not(:disabled), a[href], summary, input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
 
 const isTyping = (target: EventTarget | null): boolean => target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'));
 
@@ -63,6 +67,7 @@ export class FieldView {
   private isBusy_ = false;
   private isTouch_ = false;
   private hintsKey_ = '';
+  private arePapersOpen_ = false;
   private namesKey_ = '';
   /** The dot is on this hotspot */
   private aimed_: string | null = null;
@@ -75,7 +80,7 @@ export class FieldView {
     this.root_.className = 'fv';
     this.root_.innerHTML =
       '<div class="fv-names" aria-hidden="true"></div><div class="fv-dot" aria-hidden="true"></div><p class="fv-ask" aria-hidden="true">Click to look around</p>' +
-      '<div class="fv-place" role="status"></div><div class="fv-foot"><div class="fv-kit" role="group" aria-label="Field kit"></div><div class="fv-hints" role="group" aria-label="Keys"></div></div>';
+      '<div class="fv-place" role="status"></div><div class="fv-foot"><div class="fv-papers" role="group" aria-label="Documents"></div><div class="fv-kit" role="group" aria-label="Field kit"></div><div class="fv-hints" role="group" aria-label="Keys"></div></div>';
     panel.append(this.root_);
     document.documentElement.classList.add(FIELD_CLASS);
     scene.useSteer(prefersReducedMotion);
@@ -168,17 +173,21 @@ export class FieldView {
         if (this.held_) this.isAll_ = false;
         document.documentElement.classList.toggle(HELD_CLASS, this.held_ !== null);
         this.clock_.progress(performance.now());
-        this.update_(performance.now());
+        // The next frame updates the view: when the notebook goes, the clipboard may say in a moment that it is still up
       },
       { signal }
     );
     this.root_.addEventListener(
       'click',
       (ev) => {
-        const does = (ev.target as Element).closest<HTMLElement>('[data-does]')?.dataset.does;
+        const button = (ev.target as Element).closest<HTMLElement>('[data-does]');
+        const does = button?.dataset.does;
         if (does === 'look') this.look_.enter();
-        else if (does === 'documents') this.options_.documents()?.();
-        else if (does) this.open_(does);
+        else if (does === 'documents') this.openPapers_(!this.arePapersOpen_);
+        else if (does === 'paper') {
+          this.openPapers_(false);
+          this.options_.papers()[Number(button?.dataset.paper)]?.open();
+        } else if (does) this.open_(does);
       },
       { signal }
     );
@@ -187,6 +196,19 @@ export class FieldView {
   private open_(item: string): void {
     this.clock_.progress(performance.now());
     document.dispatchEvent(new CustomEvent('field:open', { detail: { item } }));
+  }
+
+  /** One paper opens at once; of several the player picks one */
+  private openPapers_(isOpen: boolean): void {
+    const papers = this.options_.papers();
+    if (isOpen && papers.length === 1) {
+      papers[0].open();
+
+      return;
+    }
+    this.arePapersOpen_ = isOpen && papers.length > 0;
+    this.update_(performance.now());
+    this.root_.querySelector<HTMLElement>(this.arePapersOpen_ ? '[data-does="paper"]' : '[data-does="documents"]')?.focus({ preventScroll: true });
   }
 
   private showAll_(isAll: boolean): void {
@@ -199,39 +221,71 @@ export class FieldView {
   }
 
   private keyDown_(ev: KeyboardEvent): void {
-    if (isTyping(ev.target) || ev.ctrlKey || ev.altKey || ev.metaKey || !this.options_.isShown() || PartMenu.isOpen()) {
+    if (ev.ctrlKey || ev.altKey || ev.metaKey || !this.options_.isShown() || PartMenu.isOpen()) {
+      return;
+    }
+    const hasWindow = document.querySelector('dialog[open]') !== null;
+    if (this.held_ && ev.key === 'Tab' && !hasWindow) {
+      this.nextIn_([...document.querySelectorAll<HTMLElement>(HELD_THINGS)], ev);
+
+      return;
+    }
+    // The log is the one window with no Escape of its own
+    const log = document.querySelector<HTMLElement>('#ops-log-modal-close');
+    if (ev.key === 'Escape' && !hasWindow && log?.checkVisibility()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      log.click();
+
+      return;
+    }
+    if (isTyping(ev.target)) {
+      return;
+    }
+    const item = ({ c: 'clipboard', n: 'notebook', r: 'radio' } as Record<string, string>)[ev.key.toLowerCase()];
+    if (item && !hasWindow) {
+      // Only this asks for it: the things themselves listen for the same keys further down, and would put it away again
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!ev.repeat) this.open_(item);
+
       return;
     }
     const closeup = document.querySelector(CLOSEUP);
     if (this.held_ || (this.isBusy_ && !closeup)) {
       return;
     }
+    if (ev.key === 'Escape' && this.arePapersOpen_) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.openPapers_(false);
+
+      return;
+    }
     if (ev.key === 'Tab') {
       // A tap goes on to the next thing, as everywhere; held, or while looking around, it only shows
       if (ev.repeat || this.look_.isOn) ev.preventDefault();
-      else if (closeup) this.nextInCloseup_(closeup, ev);
+      else this.nextIn_(closeup ? [closeup.closest('dialog')!] : [this.options_.stage, ...document.querySelectorAll<HTMLElement>('.fv')], ev);
       this.showAll_(true);
-
-      return;
-    }
-    const item = ({ c: 'clipboard', n: 'notebook', r: 'radio' } as Record<string, string>)[ev.key.toLowerCase()];
-    if (item && !closeup && !ev.repeat) {
-      ev.preventDefault();
-      this.open_(item);
     }
   }
 
-  /** Tab goes round inside the close-up: from its last button it would leave the page, and that pauses the mission */
-  private nextInCloseup_(closeup: Element, ev: KeyboardEvent): void {
-    const items = [...closeup.closest('dialog')!.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], summary, select:not(:disabled), [tabindex="0"]')].filter((el) =>
-      el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
-    );
-    if (items.length === 0) {
-      return;
-    }
+  /** Tab goes round inside these: from the last button it would leave the page, and that pauses the mission */
+  private nextIn_(holders: HTMLElement[], ev: KeyboardEvent): void {
+    const items = holders
+      .flatMap((holder) => [...holder.querySelectorAll<HTMLElement>(FOCUSABLE)])
+      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      // The arrow keys choose within a group of round buttons; Tab stops at the chosen one, or else the first
+      .filter((el, _, all) => {
+        if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || !el.name) return true;
+        const group = all.filter((o): o is HTMLInputElement => o instanceof HTMLInputElement && o.type === 'radio' && o.name === el.name);
+
+        return el === (group.find((o) => o.checked) ?? group[0]);
+      });
     ev.preventDefault();
     const at = items.indexOf(document.activeElement as HTMLElement);
-    items[(at + (ev.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+    const next = ev.shiftKey ? (at < 0 ? items.length : at) - 1 : at + 1;
+    items[(next + items.length) % items.length]?.focus();
   }
 
   /** While the cursor is hidden a click is on the stage itself: it goes to the thing under the dot */
@@ -361,7 +415,8 @@ export class FieldView {
     const isAsking = !isLocked && !needsCursor && this.canLook_ && !this.isAll_;
     const { classList } = this.root_;
     classList.toggle('has-hints', areHintsShown);
-    classList.toggle('has-kit', !closeup && !needsCursor && (this.isAll_ || (areHintsShown && !isLocked)));
+    classList.toggle('has-kit', !closeup && !needsCursor && (this.isAll_ || this.arePapersOpen_ || (areHintsShown && !isLocked)));
+    if (closeup || needsCursor || isLocked) this.arePapersOpen_ = false;
     classList.toggle('has-dot', isLocked && !needsCursor);
     classList.toggle('is-on', this.aimed_ !== null);
     classList.toggle('is-asking', isAsking && areHintsShown && main === null);
@@ -477,9 +532,10 @@ export class FieldView {
 
   private drawHints_(context: HintContext): void {
     const hints = hintsFor(context).slice(0, MOST_HINTS);
-    const documents = this.options_.documents() !== null;
+    const papers = this.options_.papers().map((p) => p.label);
     const spares = this.options_.spares();
-    const key = `${JSON.stringify(hints)}${documents}${spares}`;
+    if (papers.length === 0) this.arePapersOpen_ = false;
+    const key = JSON.stringify([hints, papers, spares, this.arePapersOpen_]);
     if (key === this.hintsKey_) {
       return;
     }
@@ -500,7 +556,18 @@ export class FieldView {
 
       return el;
     };
+    const toggle = row('', 'Documents', 'documents');
+    if (papers.length > 1) toggle.setAttribute('aria-expanded', String(this.arePapersOpen_));
+    const choices = this.arePapersOpen_
+      ? papers.map((label, i) => {
+          const el = row('', label, 'paper');
+          el.dataset.paper = String(i);
+
+          return el;
+        })
+      : [];
     this.root_.querySelector('.fv-hints')!.replaceChildren(...hints.map((h) => row(h.key, h.text, h.does)));
-    this.root_.querySelector('.fv-kit')!.replaceChildren(...(documents ? [row('', 'Documents', 'documents')] : []), row('', `Spares crate: ${spares}`));
+    this.root_.querySelector('.fv-kit')!.replaceChildren(...(papers.length > 0 ? [toggle] : []), row('', `Spares crate: ${spares}`));
+    this.root_.querySelector('.fv-papers')!.replaceChildren(...choices);
   }
 }

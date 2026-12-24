@@ -17,7 +17,7 @@ describe('field key hints', () => {
     expect(hintsFor({ ...none, canLook: false }).some((h) => h.key === 'Click')).toBe(false);
     expect(hintsFor({ ...none, isLooking: true })[0]).toEqual({ key: 'Esc', text: 'Free the cursor' });
     expect(hintsFor({ ...none, main: 'Go outside' })[0]).toEqual({ key: 'Click', text: 'Go outside' });
-    expect(hintsFor({ ...none, isHeld: true })).toHaveLength(1);
+    expect(hintsFor({ ...none, isHeld: true })).toHaveLength(0);
   });
 
   it('fades after 6 s and comes back when asked or after 20 s of nothing', () => {

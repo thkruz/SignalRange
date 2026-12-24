@@ -33,11 +33,9 @@ const ALL: Hint = { key: 'Tab', text: 'Show everything' };
 export const MOST_HINTS = 4;
 
 export function hintsFor(c: HintContext): Hint[] {
-  if (c.isMenu) {
+  // What is held says itself how to put it down
+  if (c.isMenu || c.isHeld) {
     return [];
-  }
-  if (c.isHeld) {
-    return [{ key: 'Esc', text: 'Put it down' }];
   }
   if (c.isCloseup) {
     const act: Hint[] = c.main ? [{ key: 'Right click', text: 'Actions' }] : [];
@@ -60,7 +58,7 @@ export function hintsFor(c: HintContext): Hint[] {
 }
 
 /** A situation the player has not seen yet names its keys once */
-export const situationOf = (c: HintContext): string => (c.isMenu ? '' : c.isHeld ? 'held' : c.isCloseup ? 'closeup' : c.main ? 'thing' : c.isLooking ? 'looking' : 'standing');
+export const situationOf = (c: HintContext): string => (c.isMenu || c.isHeld ? '' : c.isCloseup ? 'closeup' : c.main ? 'thing' : c.isLooking ? 'looking' : 'standing');
 
 const SHOW_MS = 6000;
 const STUCK_MS = 20_000;

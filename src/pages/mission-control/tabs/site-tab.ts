@@ -284,19 +284,18 @@ export class SiteTab extends BaseElement {
   }
 
   private openField_(stage: HTMLElement): FieldView {
-    const documents = FIELD_KIT.find((item) => item.id === 'documents')!;
-
     return new FieldView({
       panel: this.cache_('site-scene-panel')!,
       stage,
       scene: Site3dStage.getInstance(),
       isShown: () => this.active_ && this.workspace_ === 'scene',
       keys: () => this.fieldKeys_,
-      documents: () => {
+      papers: () => {
         const offered = new Set(SiteTab.availableWorkspaces().map((item) => item.id));
-        const sheet = offeredSheets(documents, offered, SiteTab.missionAvailable)[0];
+        // The drawings, and the books that lie in the notebook's pocket elsewhere. The notebook itself has its own key.
+        const sheets = FIELD_KIT.filter((item) => item.id === 'documents' || item.id === 'notebook').flatMap((item) => offeredSheets(item, offered, SiteTab.missionAvailable));
 
-        return sheet ? () => SiteTab.openSheet(sheet) : null;
+        return sheets.filter((sheet) => !('tabId' in sheet) || sheet.tabId !== 'field-notebook').map((sheet) => ({ label: sheet.label, open: () => SiteTab.openSheet(sheet) }));
       },
       spares: () => Number(this.cache_('site-spares-crate')?.textContent ?? 0),
     });

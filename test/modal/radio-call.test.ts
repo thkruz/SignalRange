@@ -114,7 +114,7 @@ describe('RadioCall', () => {
     expect(phase()).toBe('lowered');
   });
 
-  it('tells the view what is in the hand and goes down when something else is taken', () => {
+  it('tells the view what is in the hand and goes down for the notebook, not for the clipboard', () => {
     const items: unknown[] = [];
     const onHeld = (e: Event): void => void items.push((e as CustomEvent).detail.item);
     document.addEventListener('field:held', onHeld);
@@ -123,9 +123,11 @@ describe('RadioCall', () => {
     press('Escape');
     press('f');
     document.dispatchEvent(new CustomEvent('field:held', { detail: { item: 'clipboard' } }));
+    expect(phase()).not.toBe('lowered');
+    document.dispatchEvent(new CustomEvent('field:held', { detail: { item: 'notebook' } }));
     document.removeEventListener('field:held', onHeld);
     expect(phase()).toBe('lowered');
-    expect(items).toEqual(['radio', null, 'radio', 'clipboard']);
+    expect(items).toEqual(['radio', null, 'radio', 'clipboard', 'notebook']);
   });
 
   it('ignores the keys while the player types', () => {

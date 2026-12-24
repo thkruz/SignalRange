@@ -114,7 +114,6 @@ export class HeldClipboard {
       onPutDown: () => this.putDown(),
     });
     this.board_ = board;
-    this.other_ = null;
     void board.raise(ImmersiveView.topDialog() ?? document.body).then(() => {
       if (this.board_ === board) board.element.focus({ preventScroll: true });
     });

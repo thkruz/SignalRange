@@ -127,13 +127,13 @@ export class RadioCall {
   };
 
   private readonly onOpenAsked_ = (event: Event): void => {
-    if (itemOf(event) === 'radio' && isFieldTalk()) this.press_();
+    if (itemOf(event) === 'radio' && isFieldTalk() && !DialogManager.getInstance().isShowing()) this.press_();
   };
 
   /** Something else was taken in the hand: the radio goes down, the person waits */
   private readonly onHeld_ = (event: Event): void => {
     const item = itemOf(event);
-    if (item !== null && item !== 'radio') this.lower_(false);
+    if (item !== null && item !== 'radio' && item !== 'clipboard') this.lower_(false);
   };
 
   private readonly onKey_ = (event: KeyboardEvent): void => {
@@ -141,7 +141,8 @@ export class RadioCall {
     const key = event.key.toLowerCase();
     if (key === 'escape' && this.isOpen_()) {
       event.preventDefault();
-      event.stopPropagation();
+      // One press puts one thing away: the clipboard listens on the same node
+      event.stopImmediatePropagation();
       this.lower_(true);
     } else if (key === 'r' || (key === 'f' && (this.phase_ === 'ringing' || this.phase_ === 'lowered'))) {
       event.preventDefault();

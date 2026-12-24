@@ -175,14 +175,16 @@ export class FieldNotebookPage {
 
   private readonly onHeld_ = (event: Event): void => {
     const item = itemOf(event);
-    if (item !== null && item !== 'notebook') this.close(false);
+    // The clipboard is held beside the page, whichever came first
+    if (item !== null && item !== 'notebook' && item !== 'clipboard') this.close(false);
   };
 
   private readonly onKey_ = (event: KeyboardEvent): void => {
     if (!isFieldTalk()) return;
     if (event.key === 'Escape' && this.isOpen_ && !document.querySelector('dialog[open]')) {
       event.preventDefault();
-      event.stopPropagation();
+      // One press puts one thing away: the clipboard listens on the same node
+      event.stopImmediatePropagation();
       // One step back: first the open choice, then the page
       if (this.picker_) this.pick_(null);
       else this.close(true);

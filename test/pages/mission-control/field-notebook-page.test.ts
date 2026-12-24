@@ -110,7 +110,7 @@ describe('FieldNotebookPage', () => {
     document.body.innerHTML = '';
   });
 
-  it('opens with N or on request, reports it is held, and Escape closes it', () => {
+  it('opens with N or on request, reports it is held, stays beside the clipboard, and Escape closes it', () => {
     const held: unknown[] = [];
     const onHeld = (e: Event): void => {
       held.push((e as CustomEvent).detail.item);
@@ -123,9 +123,11 @@ describe('FieldNotebookPage', () => {
     document.dispatchEvent(new CustomEvent('field:open', { detail: { item: 'notebook' } }));
     expect(page()).not.toBeNull();
     document.dispatchEvent(new CustomEvent('field:held', { detail: { item: 'clipboard' } }));
+    expect(page()).not.toBeNull();
+    document.dispatchEvent(new CustomEvent('field:held', { detail: { item: 'radio' } }));
     expect(page()).toBeNull();
     document.removeEventListener('field:held', onHeld);
-    expect(held).toEqual(['notebook', null, 'notebook', 'clipboard']);
+    expect(held).toEqual(['notebook', null, 'notebook', 'clipboard', 'radio']);
   });
 
   it('closes an open choice before the page', () => {

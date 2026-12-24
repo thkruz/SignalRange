@@ -748,7 +748,7 @@ export const natsEuScenario12Data: ScenarioData = {
                 feedback: 'Nothing on the receive chain is broken. The AGC is doing exactly what an AGC does with a strong in-band signal.',
               },
               {
-                label: 'External interference: characterise it and report',
+                label: 'External interference: characterize it and report',
                 correctWhen: {
                   all: [
                     { fact: 'interference-active', is: true },

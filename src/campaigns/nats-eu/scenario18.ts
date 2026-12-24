@@ -107,7 +107,7 @@ export const natsEuScenario18Data: ScenarioData = {
   subtitle: 'Persistent Interference (Gray Zone 2/8)',
   duration: '40 min',
   missionType: 'Security Operations',
-  description: `10:00, Galway, two days on. The incident record from Monday night is open, the interference report is with the regulator, and nothing has been attributed. SAR-2 at 10:18 and SAR-1 at 10:40, both receive-only. Fiona flies both from Shetland in parallel.<br><br>If the carrier comes back, it won’t be a coincidence twice. Characterise it, keep the pass, and build the package the regulator can act on. And notice what it does when the plan changes.`,
+  description: `10:00, Galway, two days on. The incident record from Monday night is open, the interference report is with the regulator, and nothing has been attributed. SAR-2 at 10:18 and SAR-1 at 10:40, both receive-only. Fiona flies both from Shetland in parallel.<br><br>If the carrier comes back, it won’t be a coincidence twice. Characterize it, keep the pass, and build the package the regulator can act on. And notice what it does when the plan changes.`,
   equipment: [
     'GW-01 Galway: 4m Ku-Band LEO Tracker',
     'Ku-Band RF Front End (13100 MHz LNB LO) with IF Notch Filter',
@@ -228,7 +228,7 @@ export const natsEuScenario18Data: ScenarioData = {
             options: [
               'The record: a repeat is evidence of persistence, so every capture is timestamped; the call still rests on what the station shows',
               'The call: a second appearance proves intent, so it is treated as an attack from the first second and commanding is held until Rotterdam answers',
-              'Nothing: each event is its own incident, characterised from scratch, and Monday night is not admissible in today’s report',
+              'Nothing: each event is its own incident, characterized from scratch, and Monday night is not admissible in today’s report',
               'The mitigation: a repeat interferer is retuned around rather than notched, so the modem moves off the frequency it knows',
             ],
             correctIndex: 0,

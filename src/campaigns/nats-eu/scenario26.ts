@@ -134,7 +134,7 @@ export const natsEuScenario26Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The daybook holds a recorded configuration for every unit on the station. What is it for?',
             options: [
-              'It is the known-good state: what the station looks like untouched. Any difference is an authorised, logged change, or drift',
+              'It is the known-good state: what the station looks like untouched. Any difference is an authorized, logged change, or drift',
               'It is a convenience for restoring settings after a power cut, and nobody has to check the live station against it from day to day',
               'It is the vendor’s factory default, kept for warranty purposes, so the live station is allowed to differ from it whenever it needs to',
               'It is the customer’s frequency plan, and the station is allowed to differ from it as operations need, without anyone recording why',
@@ -143,7 +143,7 @@ export const natsEuScenario26Data: ScenarioData = {
             explanation:
               'A baseline is only a control if somebody checks it. Every difference between it and the live station is either a change with a ticket behind it or drift, and drift is how a compromise shows up before anything else does. The sweep makes that comparison every shift.',
             pointPenalty: 5,
-            documentLine: 'Baseline: the recorded known-good configuration; every difference is an authorised change or drift.',
+            documentLine: 'Baseline: the recorded known-good configuration; every difference is an authorized change or drift.',
           },
           mustMaintain: false,
         },
@@ -175,7 +175,7 @@ export const natsEuScenario26Data: ScenarioData = {
             options: [
               'RX modem 1 is at 1410 MHz; the baseline says 1414. The vendor account logged in at 03:09 and changed it at 03:12 with no change ticket',
               'Nothing differs; 1410 is within the modem’s tuning tolerance of 1414, so the live station matches the baseline and needs no further check',
-              'RX modem 1 is at 1410 MHz and the log shows the site lead changed it at 22:04, so the change is authorised and needs no ticket',
+              'RX modem 1 is at 1410 MHz and the log shows the site lead changed it at 22:04, so the change is authorized and needs no ticket',
               'The bandwidth is wrong; the frequency is fine, so the finding is a width setting on the modem and not a retune of the receiver',
             ],
             correctIndex: 0,
@@ -211,14 +211,14 @@ export const natsEuScenario26Data: ScenarioData = {
           description: 'Drift or Change',
           params: {
             character: Character.SYSTEM,
-            prompt: 'Charlie, by text: "Is the modem 1 change drift or an authorised change, and what are you doing about it before 06:10?"',
+            prompt: 'Charlie, by text: "Is the modem 1 change drift or an authorized change, and what are you doing about it before 06:10?"',
             evidence: ['modem-read'],
             decisionOptions: [
               {
                 label:
-                  'Drift, unauthorised: no ticket, wrong account, wrong hour. Restore 1414 from the baseline, flag the entries, disable the vendor account and refer it to Group Security',
+                  'Drift, unauthorized: no ticket, wrong account, wrong hour. Restore 1414 from the baseline, flag the entries, disable the vendor account and refer it to Group Security',
                 correctWhen: { fact: 'config-drifted', is: true },
-                consequence: { log: 'RX modem 1 drift called as unauthorised change by svc-vendor; restore and hold ordered' },
+                consequence: { log: 'RX modem 1 drift called as unauthorized change by svc-vendor; restore and hold ordered' },
               },
               {
                 label: 'No drift: the log has nothing unacknowledged against the configuration, so carry on with the sweep and the pass',
@@ -228,8 +228,8 @@ export const natsEuScenario26Data: ScenarioData = {
               {
                 label: 'Accept it as the new baseline: a vendor account made the change, so there must have been a reason. Update the daybook to 1410',
                 feedback:
-                  'A baseline that updates itself to whatever the station currently says isn’t a baseline. The vendor account isn’t authorised to retune a receiver, there’s no ticket, and 1410 doesn’t lock the video. The reason has to come from a person with a name.',
-                consequence: { pointDelta: -5, log: 'Baseline overwritten to 1410 without authorisation' },
+                  'A baseline that updates itself to whatever the station currently says isn’t a baseline. The vendor account isn’t authorized to retune a receiver, there’s no ticket, and 1410 doesn’t lock the video. The reason has to come from a person with a name.',
+                consequence: { pointDelta: -5, log: 'Baseline overwritten to 1410 without authorization' },
               },
               {
                 label: 'Reset the modem to factory defaults and reconfigure it from scratch, so nothing from the overnight change is left on it',
@@ -319,7 +319,7 @@ export const natsEuScenario26Data: ScenarioData = {
       id: 'confirm-access',
       nice: ['K0645', 'K1032'],
       title: 'Confirm the Access Request',
-      description: 'Before the first transmit of the morning, confirm what authorises GW-01 to take the 06:10 pass and who has confirmed it.',
+      description: 'Before the first transmit of the morning, confirm what authorizes GW-01 to take the 06:10 pass and who has confirmed it.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['hold-the-account'],
       conditions: [
@@ -331,7 +331,7 @@ export const natsEuScenario26Data: ScenarioData = {
             question: 'The sheet lists an access request for the 06:10 SAR-1 pass. What do you confirm before keying anything, and against what?',
             options: [
               'That the request (SAR-2027-0429-011) names GW-01, SAR-1, the 06:08-06:17 window and the planned frequencies, and that Rotterdam confirmed it for today',
-              'That the pass is on the board, because the board is the authorisation and it shows everything the station is allowed to do, and nothing else is needed',
+              'That the pass is on the board, because the board is the authorization and it shows everything the station is allowed to do, and nothing else is needed',
               'That the customer wants the imagery, because the station’s license covers the rest of what is needed to take the pass, so no request has to be checked',
               'Nothing on a receive pass, because access requests only matter once the BUC is keyed up and the station is transmitting, which a receive pass never does',
             ],

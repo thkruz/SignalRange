@@ -242,7 +242,7 @@ export const natsEuScenario2Data: ScenarioData = {
     {
       id: 'read-the-rack',
       nice: ['S0015', 'K0740', 'T0431'],
-      title: 'Read the Survey Inputs Off the Rack',
+      title: 'Check the Survey Inputs',
       description:
         'Before the survey numbers go into the worksheet, verify the one you can read on the console: LNB gain of 65 dB on RX analysis. Then work out where the system noise temperature on the card comes from.',
       groundStation: 'GW-01',

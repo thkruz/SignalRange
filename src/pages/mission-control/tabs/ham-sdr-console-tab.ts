@@ -32,22 +32,8 @@ let scenarioAudio_: { manager: HamStationManager; port: StationSdrAudioPort } | 
 export function releaseScenarioReceiverAudio(): void {
   scenarioAudio_?.port.dispose();
   scenarioAudio_ = null;
-  // The simulated radio belongs to the scenario too; a real radio the learner started is left alone
+  // The simulated radio belongs to the scenario too
   stopSimulatedEngine();
-}
-
-/**
- * The default bench, as a standalone manager built from the scenario's own station config: the real radio's samples are
- * attenuated by how much worse the bench's feed is than this one. Built once per scenario station.
- */
-let referenceBench_: { config: unknown; manager: HamStationManager } | null = null;
-
-function defaultBench_(): HamStationManager | null {
-  const config = ScenarioManager.getInstance().settings.hamStation;
-  if (!config) return null;
-  if (referenceBench_?.config !== config) referenceBench_ = { config, manager: HamStationManager.createForTest(structuredClone(config)) };
-
-  return referenceBench_.manager;
 }
 
 /** The scenario's simulated radio, when it declares one (sandbox) */
@@ -55,21 +41,14 @@ function simulatedRadioOption(): Pick<SdrAppOptions, 'simulatedRadio'> {
   const sim = ScenarioManager.getInstance().settings.hamSimulatedRadio;
   if (!sim) return {};
   if (sim.scene) {
-    return { simulatedRadio: { seed: sim.seed, scene: sim.scene, antenna: { stations: sim.scene.stations, reference: () => null, realSamples: false } } };
+    return { simulatedRadio: { seed: sim.seed, scene: sim.scene, antenna: { stations: sim.scene.stations } } };
   }
-  const antenna = sim.antennaModel ? { antenna: { stations: SANDBOX_SCENE, reference: defaultBench_, realSamples: true } } : {};
+  const antenna = sim.antennaModel ? { antenna: { stations: SANDBOX_SCENE } } : {};
 
   return { simulatedRadio: { seed: sim.seed, ...antenna } };
 }
 
-/** The game has no real radio. The specs of the shared hardware code open it here, never in a production build. */
-function testHostOption(): Pick<SdrAppOptions, 'realRadio'> {
-  const wanted = process.env.NODE_ENV !== 'production' && (window as { SR_TEST_REAL_RADIO?: boolean }).SR_TEST_REAL_RADIO === true;
-
-  return wanted ? { realRadio: true } : {};
-}
-
-/** SignalBench workspace backed by the Technician station's actual USB receiver. */
+/** SignalBench workspace backed by the Technician station's simulated receiver. */
 export class HamSdrConsoleTab {
   readonly dom: HTMLElement;
   private readonly app_: SdrApp;
@@ -104,7 +83,7 @@ export class HamSdrConsoleTab {
           this.feedback_.hidden = !message;
         },
       },
-      { audioPort: this.createAudioPort_(), ...this.sessionOptions_(), ...simulatedRadioOption(), ...testHostOption() }
+      { audioPort: this.createAudioPort_(), ...this.sessionOptions_(), ...simulatedRadioOption() }
     );
     this.dom = h(
       'div',

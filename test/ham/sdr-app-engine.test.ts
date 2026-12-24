@@ -1,5 +1,5 @@
 /**
- * @file sdr-app-real-radio - the SDR program while a real radio is the source: signal meter, tuning step, frequency entry
+ * @file sdr-app-engine - the SDR program while the engine is the source: signal meter, tuning step, frequency entry
  * with units, peak hold and the hidden training aids. The shared engine is the real SdrEngine with its read-outs replaced.
  */
 

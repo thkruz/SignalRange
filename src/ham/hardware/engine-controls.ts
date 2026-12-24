@@ -1,21 +1,21 @@
 /**
  * @file engine-controls - The SDR program's controls for the wideband receiver engine
- * @description Phase 51 stage 1. Runs a HackRF at 8 MS/s through the worker engine and shows what it reports: the
+ * @description Runs the simulated receiver through the worker engine and shows what it reports: the
  * spectrum on the program's display, and a continuity read-out that says what is known about lost samples and what
  * cannot be known. The engine also plays what is tuned, and reports its audio buffer, delay and stream breaks. Receive only.
  *
- * Test ids: ham-engine, ham-engine-start, ham-engine-sim, ham-engine-test, ham-engine-stop, ham-engine-status, ham-engine-verdict,
+ * Test ids: ham-engine, ham-engine-sim, ham-engine-test, ham-engine-stop, ham-engine-status, ham-engine-verdict,
  * ham-engine-detail. The root carries data-state, data-verdict, data-fps (spectra drawn in the last second), data-spectra-per-s
  * (spectra delivered by the engine in the last second) and data-long-tasks.
  */
 
 import { OVERLOAD_THRESHOLD } from '@app/ham/engine-reading';
 import { decodeAudioFile } from '@app/sdr/engine/audio-decode';
-import { biasTeeNote, plainStartError } from '@app/sdr/engine/bias-tee';
-import { type EngineDiagnostics, type SdrEngine, webUsbAvailable } from '@app/sdr/engine/engine-client';
+import { type EngineDiagnostics, type SdrEngine } from '@app/sdr/engine/engine-client';
 import { LNA_GAIN, VGA_GAIN } from '@app/sdr/engine/gains';
 import { SCENE_AUDIO_RATE_HZ, type SceneTransmitter } from '@app/sdr/engine/protocol';
 import { RTL_GAIN_STEPS_DB } from '@app/sdr/engine/radio-kinds';
+import { RADIO_NAMES } from '../radio-names';
 import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
 
@@ -122,17 +122,13 @@ function statusText(d: EngineDiagnostics): string {
     case 'stopping':
       return 'Stopping, and comparing what the radio sent with what arrived...';
     case 'lost':
-      return `The radio stopped answering (${d.message || 'unplugged'}). Plug it back in: reception restarts by itself.`;
+      return `The receiver stopped answering (${d.message || 'no reason given'}). Stop it and start it again.`;
     case 'error':
-      return plainStartError(d.message) || 'The wideband receiver stopped.';
+      return d.message || 'The wideband receiver stopped.';
     default: {
-      const firmware = d.info?.firmware ? `, firmware ${d.info.firmware}` : '';
-      // 8 MS/s for the HackRF, 2 MS/s for an RTL-SDR
       const rate = String(Number(((d.info?.sampleRateHz ?? 0) / 1e6).toFixed(3)));
 
-      const note = biasTeeNote(d.info ? { biasTeeObserved: d.info.biasTeeObserved ?? 'unknown', biasTeeForcedOff: d.info.biasTeeForcedOff ?? 'not-checked' } : null);
-
-      return `${d.info?.label ?? 'Radio'}${firmware}. Receiving only, uncalibrated. Centre ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. ${d.audioOn ? 'Audio from this receiver.' : 'Audio off.'}${note ? ` ${note}` : ''}`;
+      return `${d.info?.label ?? 'Radio'}. Receiving only, uncalibrated. Centre ${mhz(d.info?.centerFrequencyHz ?? 0)}, ${rate} MS/s. ${d.audioOn ? 'Audio from this receiver.' : 'Audio off.'}`;
     }
   }
 }
@@ -204,14 +200,12 @@ export function buildEngineControls(
     tunedHz: () => number;
     view: () => { centerHz: number; spanHz: number };
     say: (msg: string, kind: 'info' | 'warning') => void;
-    /** Starts the simulated RTL-SDR Blog V3 (scenarios that offer it); omitted = no such button. */
+    /** Starts the simulated receiver (scenarios that offer it); omitted = no such button. */
     simulated?: () => void;
     /** What that button calls it (default the dongle) */
     simulatedName?: string;
     /** The player moved a receive gain slider: the values now in force, to be saved with the station. */
     onGains?: (gains: { lnaDb: number; vgaDb: number }) => void;
-    /** Offer a real radio on USB. Omitted = never: no button is built and nothing asks for a USB device. */
-    realRadio?: boolean;
     /** The receiver of a mission: no test signal, extra stations or second gain control. Omitted = shown. */
     mission?: boolean;
   }
@@ -219,14 +213,7 @@ export function buildEngineControls(
   const status = h('div', { class: 'ham-real-status small', id: 'ham-engine-status', 'data-testid': 'ham-engine-status', role: 'status' });
   const verdict = h('div', { class: 'ham-engine-verdict', id: 'ham-engine-verdict', 'data-testid': 'ham-engine-verdict' });
   const detail = h('dl', { class: 'ham-engine-detail', id: 'ham-engine-detail', 'data-testid': 'ham-engine-detail' });
-  const start = button(
-    'ham-engine-start',
-    'Wideband receiver (USB: HackRF or RTL-SDR)',
-    // The browser's chooser lists every supported radio; a KerberosSDR shows its four tuners there
-    () => void engine.startRadio({ centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()),
-    'ham-sdr-tool'
-  );
-  const simButton = button('ham-engine-sim', o.simulatedName ?? 'Simulated RTL-SDR Blog V3', () => o.simulated?.(), 'ham-sdr-tool');
+  const simButton = button('ham-engine-sim', o.simulatedName ?? `Simulated ${RADIO_NAMES['rtlsdr-blog-v3'].short}`, () => o.simulated?.(), 'ham-sdr-tool');
   const test = button('ham-engine-test', 'Wideband test signal', () => void engine.start('test-signal', { centerFrequencyHz: Math.round(o.tunedHz()) }, o.view()), 'ham-sdr-tool');
   const stop = button('ham-engine-stop', 'Stop wideband receiver', () => engine.stop(), 'ham-sdr-tool');
   // What is on the air: the radio's own signal and one simulated station, each switched alone while the receiver runs
@@ -332,7 +319,7 @@ export function buildEngineControls(
     audioClear,
     audioNote
   );
-  // RTL-SDR tuner gain: Auto, or one of the R820T2's table steps
+  // Tuner gain: Auto, or one of the tuner's table steps
   const gainSelect = h('select', { class: 'form-select form-select-sm', 'aria-label': 'Tuner gain, dB' }) as HTMLSelectElement;
   gainSelect.id = 'ham-engine-tuner-gain';
   gainSelect.setAttribute('data-testid', 'ham-engine-tuner-gain');
@@ -347,7 +334,7 @@ export function buildEngineControls(
     'div',
     { class: 'ham-real-radio ham-engine', id: 'ham-engine', 'data-testid': 'ham-engine' },
     status,
-    h('div', { class: 'ham-real-buttons' }, ...(o.realRadio ? [start] : []), simButton, test, stop),
+    h('div', { class: 'ham-real-buttons' }, simButton, test, stop),
     gainRow,
     scene,
     verdict,
@@ -383,10 +370,9 @@ export function buildEngineControls(
     { class: 'ham-engine-gains', id: 'ham-engine-gains', 'data-testid': 'ham-engine-gains', role: 'group', 'aria-label': 'Receive gains', hidden: true },
     lnaCtl.row,
     vgaCtl.row,
-    h('div', { class: 'ham-engine-locked small', id: 'ham-engine-amp-locked', 'data-testid': 'ham-engine-amp-locked', text: 'RF amplifier: off (locked)' }),
-    h('div', { class: 'ham-engine-locked small', id: 'ham-engine-antpower-locked', 'data-testid': 'ham-engine-antpower-locked', text: 'Antenna power: off (locked)' })
+    h('div', { class: 'ham-engine-locked small', id: 'ham-engine-amp-locked', 'data-testid': 'ham-engine-amp-locked', text: 'RF amplifier: off (locked)' })
   );
-  if (o.realRadio || o.simulated) el.insertBefore(gainsBox, verdict);
+  if (o.simulated) el.insertBefore(gainsBox, verdict);
   const slow = h('div', { class: 'ham-engine-slow small', id: 'ham-engine-slow', 'data-testid': 'ham-engine-slow', role: 'alert', hidden: true, text: SLOW_TEXT });
   el.insertBefore(slow, verdict);
   let lastDetail = '';
@@ -395,8 +381,6 @@ export function buildEngineControls(
   const sync = (): void => {
     const d = engine.diagnostics();
     const idle = d.state === 'idle' || d.state === 'error';
-    // A real radio can take over from the simulated one at any time
-    start.hidden = !(idle || (engine.simulated && d.state === 'running')) || !webUsbAvailable();
     simButton.hidden = !idle || !o.simulated;
     // A stopped simulated radio: this is the obvious next step
     simButton.classList.toggle('is-start-cta', idle && Boolean(o.simulated));
@@ -404,8 +388,8 @@ export function buildEngineControls(
     test.hidden = !idle || o.mission === true;
     stop.hidden = idle;
     scene.hidden = idle || o.mission === true;
-    const realRunning = d.state === 'running' && engine.source === 'hackrf';
-    gainsBox.hidden = !realRunning;
+    const wideRunning = d.state === 'running' && engine.source === 'hackrf';
+    gainsBox.hidden = !wideRunning;
     slow.hidden = !(d.state === 'running' && engine.simulated && d.simCost?.slow === true);
     for (const [ctl, key, unit] of [
       [lnaCtl, 'lnaDb', 'LNA gain'],
@@ -470,7 +454,7 @@ export function buildEngineControls(
     el.dataset.recoveries = String(d.recoveries);
     if (d.state === 'error' && d.message && d.message !== lastSaid) {
       lastSaid = d.message;
-      o.say(plainStartError(d.message), 'warning');
+      o.say(d.message, 'warning');
     }
     // The driver's own words stay on the element for the diagnostics and the log
     status.dataset.rawMessage = d.state === 'error' ? d.message : '';
@@ -508,7 +492,7 @@ export function buildEngineControls(
             'Receive gain (as sent)',
             engine.config.tunerGainDb === 'auto' || engine.config.tunerGainDb === undefined ? 'Tuner gain automatic' : `Tuner gain ${engine.config.tunerGainDb} dB`
           )
-        : row('Receive gain (as sent)', `LNA ${d.gains.lnaDb} dB, VGA ${d.gains.vgaDb} dB; RF amplifier off, antenna power off`),
+        : row('Receive gain (as sent)', `LNA ${d.gains.lnaDb} dB, VGA ${d.gains.vgaDb} dB; RF amplifier off`),
       row('Samples received', `${(Number(r.samplesDelivered) / 1e6).toFixed(1)} million in ${seconds.toFixed(0)} s`),
       row('Radio overruns', r.deviceOverrunEvents === null ? unknown : `${r.deviceOverrunEvents}${r.deviceOverrunEvents ? ` (longest ${r.deviceLongestOverrunBytes} bytes)` : ''}`),
       row('Radio sent minus received', sentMinusReceived),
@@ -533,7 +517,7 @@ export function buildEngineControls(
         ? [
             row(
               'Simulated radio',
-              `Virtual stations through a model of the ${engine.source === 'hackrf' ? 'wideband receiver' : 'RTL-SDR Blog V3'} front end. Compute per ${d.simCost.blockMs.toFixed(1)} ms block: stations ${d.simCost.sceneMs.toFixed(1)} ms, front end ${d.simCost.frontendMs.toFixed(1)} ms`
+              `Virtual stations through a model of the ${RADIO_NAMES[engine.source === 'hackrf' ? 'hackrf-one' : 'rtlsdr-blog-v3'].short} front end. Compute per ${d.simCost.blockMs.toFixed(1)} ms block: stations ${d.simCost.sceneMs.toFixed(1)} ms, front end ${d.simCost.frontendMs.toFixed(1)} ms`
             ),
           ]
         : []),

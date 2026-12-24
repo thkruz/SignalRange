@@ -12,6 +12,7 @@
  * bytes. Receive only: nothing here can transmit.
  */
 
+import { RADIO_NAMES } from '@app/ham/radio-names';
 import { RTLSDR_BLOG_V3 } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import type { IqFrame, StreamEvent } from '@rftk/dsp-types';
 import type { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
@@ -27,7 +28,7 @@ type Info = RtlsdrWebusbSource['info'];
 
 /** RTL tuner AGC ('auto') is not modelled; the simulated tuner holds this step instead. */
 export const SIM_AUTO_GAIN_DB = 29.7;
-export const SIM_RADIO_LABEL = 'Simulated RTL-SDR Blog V3';
+export const SIM_RADIO_LABEL = `Simulated ${RADIO_NAMES['rtlsdr-blog-v3'].short}`;
 
 export interface SimulatedRtlsdrOptions {
   centerFrequencyHz: number;

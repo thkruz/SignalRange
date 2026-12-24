@@ -3,6 +3,7 @@
  * @description Pure: no browser or driver imports, so the I/O worker, the page and the tests read the same facts. The
  * driver never turns antenna power on; it reads the state at start, switches it off if it was on, and refuses to start
  * when it cannot show that it is off. Nothing here can turn a bias tee on.
+ * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 
 /** What the driver read from the radio's antenna-power register at start */

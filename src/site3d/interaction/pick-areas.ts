@@ -70,7 +70,7 @@ function boxesOf(ids: Numbers, w: number, count: number): Box[] {
 }
 
 /** Who gets each pixel once the small things have grown by up to `reach` pixels */
-export function grow(ids: Numbers, w: number, h: number, claims: readonly Claim[], reach: number): Numbers {
+export function grow(ids: Numbers, w: number, h: number, claims: readonly Claim[], reach: number, held?: ReadonlySet<number>): Numbers {
   const boxes = boxesOf(ids, w, claims.length);
   const owner = ids.slice();
   const near = new Uint16Array(ids.length).fill(0xffff);
@@ -103,12 +103,53 @@ export function grow(ids: Numbers, w: number, h: number, claims: readonly Claim[
         for (const [dx, dy, d] of disc) {
           const [qx, qy] = [x + dx, y + dy];
           const q = qy * w + qx;
-          if (qx >= 0 && qx < w && qy >= 0 && qy < h && free[ids[q]] && d < near[q]) {
+          if (qx >= 0 && qx < w && qy >= 0 && qy < h && free[ids[q]] && !held?.has(q) && d < near[q]) {
             near[q] = d;
             owner[q] = id;
           }
         }
       }
+    }
+  });
+
+  return owner;
+}
+
+/** A part that others lie over keeps a round patch of this radius, as a part of the reach */
+const CORE = 0.8;
+
+/**
+ * A small part can be hidden whole behind the click areas of its own connectors. It gets back a patch in the middle of
+ * what is seen of it without those areas (`bare`), and each thing lying over it keeps at least half of what it had.
+ */
+export function keepCore(ids: Numbers, bare: Numbers, w: number, h: number, claims: readonly Claim[], reach: number, held?: Set<number>): Numbers {
+  const r = reach * CORE;
+  const owner = ids.slice();
+  const boxes = boxesOf(ids, w, claims.length);
+  const whole = boxesOf(bare, w, claims.length);
+  claims.forEach(({ key }, i) => {
+    const id = i + 1;
+    const over = claims.flatMap((c, k) => (c.over?.includes(key) && c.kind !== 'cable' ? [k + 1] : []));
+    if (over.length === 0 || boxes[id].n >= Math.PI * r * r || whole[id].n < SPECK) {
+      return;
+    }
+    const [cx, cy] = deepest(bare, w, id, whole[id]);
+    const left = boxes.map((b) => b.n);
+    const near: number[][] = [];
+    for (let y = Math.max(0, Math.ceil(cy - r)); y <= Math.min(h - 1, cy + r); y++) {
+      for (let x = Math.max(0, Math.ceil(cx - r)); x <= Math.min(w - 1, cx + r); x++) {
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (d <= r * r && bare[y * w + x] === id) near.push([d, y * w + x]);
+      }
+    }
+    for (const [, p] of near.sort((a, b) => a[0] - b[0])) {
+      const from = owner[p];
+      if (over.includes(from) && left[from] > boxes[from].n / 2) {
+        left[from]--;
+        owner[p] = id;
+      }
+      // Nothing that grows afterwards takes the patch away again
+      if (owner[p] === id) held?.add(p);
     }
   });
 
@@ -231,9 +272,11 @@ function deepest(ids: Numbers, w: number, id: number, b: Box): Point2 {
 }
 
 /** The clickable area of every claim that is seen in the picture (rows from the top) */
-export function areasOf(ids: Numbers, w: number, h: number, claims: readonly Claim[], reach = 10): Map<string, Area> {
+export function areasOf(front: Numbers, w: number, h: number, claims: readonly Claim[], reach = 10, bare?: Numbers): Map<string, Area> {
+  const held = new Set<number>();
+  const ids = bare ? keepCore(front, bare, w, h, claims, reach, held) : front;
   const seen = boxesOf(ids, w, claims.length);
-  const owner = grow(ids, w, h, claims, reach);
+  const owner = grow(ids, w, h, claims, reach, held);
   const grown = boxesOf(owner, w, claims.length);
   const areas = new Map<string, Area>();
   claims.forEach(({ key }, i) => {

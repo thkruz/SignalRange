@@ -57,7 +57,7 @@ test('the sandbox receives from the simulated RTL-SDR Blog V3 when no radio is c
   const engine = page.getByTestId('ham-engine');
   await expect(engine).toHaveAttribute('data-state', 'running', { timeout: 30000 });
   await expect(engine).toHaveAttribute('data-simulated', 'true');
-  await expect(page.getByTestId('ham-engine-status')).toContainText('Simulated RTL-SDR Blog V3');
+  await expect(page.getByTestId('ham-engine-status')).toContainText('Simulated USB SDR');
   await expect(page.getByTestId('ham-engine-tuner-gain')).toBeVisible();
   expect((await audioTapState(page)).workletNodes).toBe(0);
 

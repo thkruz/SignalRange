@@ -3,6 +3,7 @@
  * @description Wraps the rftk HackRF source (lib/rftk/packages/iq-sources/src/hackrf-webusb.ts), which can only
  * receive: it has no transmit request at all. The browser asks the user to pick the radio; that needs a click, a
  * Chromium browser and a page served over https or from localhost.
+ * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 
 import { detectRadioKind, SDR_USB_FILTERS } from '@app/sdr/engine/radio-kinds';

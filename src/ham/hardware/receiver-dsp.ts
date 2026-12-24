@@ -5,6 +5,7 @@
  * rftk DSP kernels (lib/rftk/packages/dsp, the TypeScript reference the hardware validation harness checks against
  * NumPy). The demodulators that follow them (FM discriminator, envelope, sideband) are listening aids, not
  * measurements. Levels are dB relative to the converter's full scale (dBFS): nothing here is calibrated in dBm.
+ * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 
 import { linearPowerToDb } from '@app/utils/rftk-db';

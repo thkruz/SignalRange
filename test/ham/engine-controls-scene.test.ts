@@ -116,7 +116,7 @@ function setup(): { engine: FakeEngine; controls: ReturnType<typeof buildEngineC
   const controls = buildEngineControls(engine as unknown as SdrEngine, {
     tunedHz: () => TUNED_HZ,
     view: () => ({ centerHz: TUNED_HZ, spanHz: 2e6 }),
-    realRadio: true,
+    simulated: () => {},
     say: vi.fn(),
   });
   document.body.append(controls.el);

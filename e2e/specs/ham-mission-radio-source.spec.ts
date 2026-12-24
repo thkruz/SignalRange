@@ -4,7 +4,7 @@ import { connectPorts, openStationTab, openTechScenario, reviewMissionBrief, set
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /** The game is a full simulation: with WebUSB present it still shows and builds no real-radio control, and asks for no device. */
-const REAL_CONTROLS = ['ham-real-radio', 'ham-real-connect', 'ham-engine-start', 'ham-engine-gains'];
+const REAL_CONTROLS = ['ham-real-radio', 'ham-real-connect', 'ham-engine-start'];
 
 async function fakeWebUsb(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -31,7 +31,7 @@ async function fakeWebUsb(page: Page): Promise<void> {
 
 async function expectSimulatedOnly(page: Page): Promise<void> {
   await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-state', 'running', { timeout: 30000 });
-  await expect(page.getByTestId('ham-engine-status')).toContainText('Simulated RTL-SDR');
+  await expect(page.getByTestId('ham-engine-status')).toContainText('Simulated USB SDR');
   for (const id of REAL_CONTROLS) await expect(page.getByTestId(id)).toHaveCount(0);
   expect(await page.evaluate(() => (window as { SR_TEST_USB_CALLS?: string[] }).SR_TEST_USB_CALLS)).toEqual([]);
 }

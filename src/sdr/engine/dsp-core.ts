@@ -783,7 +783,7 @@ export class DspCore {
           id: v.id,
           enabled: true,
           rendering: virtualOn && Math.abs(v.frequencyHz - this.centerFrequencyHz_) <= this.sampleRateHz_ / 2,
-          reason: !fe ? 'No RTL-SDR front end behind the stream.' : !this.tracks_ ? 'No programme material loaded.' : '',
+          reason: !fe ? 'No front end behind the stream.' : !this.tracks_ ? 'No programme material loaded.' : '',
           frequencyHz: v.frequencyHz,
           levelDbfs: fe ? hybridDbfs(v.levelDbm, fe.tunerGainDb, this.centerFrequencyHz_) : Number.NEGATIVE_INFINITY,
           levelDbm: v.levelDbm,

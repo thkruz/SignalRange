@@ -82,6 +82,7 @@ export class RoomPicking {
   private layHits_(): void {
     this.picker_.setLayer('hit', {
       above: 1,
+      larger: true,
       pieces: [...this.parts_.values()].flatMap(({ id, hit }) => (hit ? [{ piece: { item: id }, geometry: hit.geometry, on: hit.on }] : [])),
     });
   }

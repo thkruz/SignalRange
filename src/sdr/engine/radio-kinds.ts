@@ -2,6 +2,7 @@
  * @file radio-kinds - What each supported USB radio is and can do, as data
  * @description The engine and the controls ask this table instead of assuming a HackRF. Pure: no browser or driver
  * imports, so the I/O worker, the page and the tests all read the same facts. Receive only.
+ * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 
 export type RadioKind = 'hackrf' | 'rtlsdr';

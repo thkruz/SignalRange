@@ -2,6 +2,7 @@
  * @file real-radio - Sources of real IQ samples: a radio on USB, or a recording of one
  * @description The SDR program reads either through one small interface, so a recording can stand in for the radio in
  * tests and on machines with no hardware. Receive only: nothing here can make a radio transmit.
+ * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 
 import type { BiasTeeStatus } from '@app/sdr/engine/bias-tee';

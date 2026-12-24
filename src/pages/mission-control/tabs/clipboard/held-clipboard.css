@@ -12,7 +12,7 @@
 }
 .held-board :is(.cbk-kicker, .cbk-tasks-title, .fhf .fhf-forms-label) {
   margin: 0 0 0.35em;
-  font: 600 0.8em / 1.3 var(--tblr-font-sans-serif, system-ui, sans-serif);
+  font: 600 0.88em / 1.3 var(--tblr-font-sans-serif, system-ui, sans-serif);
   letter-spacing: 0;
   text-transform: none;
   color: var(--held-quiet);
@@ -128,7 +128,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font: 500 0.86em / 1.3 var(--tblr-font-sans-serif, system-ui, sans-serif);
+  font: 500 0.88em / 1.3 var(--tblr-font-sans-serif, system-ui, sans-serif);
   font-variant-numeric: tabular-nums;
   color: var(--held-quiet);
   animation: none;
@@ -208,7 +208,7 @@
   border-radius: 4px;
   background: none;
   box-shadow: none;
-  font: 600 0.9em / 1.3 var(--tblr-font-sans-serif, system-ui, sans-serif);
+  font: 600 0.92em / 1.3 var(--tblr-font-sans-serif, system-ui, sans-serif);
   color: var(--held-ink);
   cursor: pointer;
 }
@@ -384,7 +384,7 @@
   transform: none;
 }
 .held-board .fhf .fhf-foot .fhf-msg {
-  max-height: 2.8em;
+  max-height: 5.6em;
   font-weight: 400;
 }
 .held-board .fhf .fhf-foot .fhf-msg:not(:empty) ~ .fhf-howto {
@@ -466,4 +466,40 @@
 /* No fold animation height limit on paper */
 .held-board .cbk-checklist .objective-item:not(.collapsed) .objective-content {
   max-height: none;
+}
+
+/* A low screen: the form gets the room, its head and foot take as little as they can. Nothing goes below 14 px. */
+@media (max-height: 850px) {
+  .held-board .fhf .fhf-forms-label,
+  .held-board .fhf .fhf-foot .fhf-howto {
+    display: none;
+  }
+  .held-board .fhf .fhf-forms {
+    gap: 0.25em;
+    margin-bottom: 0.45em;
+    padding-bottom: 0.45em;
+  }
+  .held-board .fhf .fhf-formtab,
+  .held-board .fhf .fhf-formtab:has(input:checked) {
+    padding: 0.12em 0.4em;
+    font-size: 0.91em;
+  }
+  .held-board .fhf .fhf-title {
+    margin-bottom: 0.3em;
+    font-size: 1.12em;
+  }
+  .held-board .fhf .fhf-field {
+    padding: 0.5em 0;
+  }
+  .held-board .fhf .fhf-foot {
+    margin-top: 0.3em;
+    padding: 0.35em 0.5em 0.45em;
+  }
+  .held-board .fhf .fhf-actions {
+    margin-top: 0.2em;
+  }
+  .held-board .fhf :is(.fhf-pencil-btn, .fhf-sign-btn) {
+    min-height: 0;
+    padding: 0.05em 0.7em;
+  }
 }

@@ -256,7 +256,7 @@ export class HeldBoard {
     this.element.style.setProperty('--held-edge', `${Math.round(left + width + EDGE - window.innerWidth)}px`);
     this.element.style.setProperty('--held-past', `${Math.round(past)}px`);
     this.element.style.setProperty('--held-paper', picture ? picture.paper : '#f1f0eb');
-    this.element.style.setProperty('--held-text', `${(Math.min(20, Math.max(15.5, h * 0.0246)) / 16).toFixed(3)}rem`);
+    this.element.style.setProperty('--held-text', `${(Math.min(20, Math.max(16, h * 0.0246)) / 16).toFixed(3)}rem`);
   }
 
   private move_(way: 'up' | 'down'): Animation | null {

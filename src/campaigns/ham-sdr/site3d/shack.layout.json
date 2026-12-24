@@ -25,11 +25,16 @@
     {"part":"terminator","model":"sdr-terminator","room":"shack","at":[-1.05,1.429,-1.145],"rot":[0,0,0]},
     {"part":"whip-short.1","model":"sdr-whip-short","room":"shack","at":[-1,1.427,-1.13],"rot":[0,0,-90]},
     {"part":"whip-short.2","model":"sdr-whip-short","room":"shack","at":[-1,1.427,-1.16],"rot":[0,0,-90]},
-    {"part":"usb-hub","model":"sdr-usb-hub","room":"shack","at":[-0.8,1.42,-1.16],"rot":[0,0,0]},
+    {"part":"usb-hub","model":"sdr-usb-hub","room":"shack","at":[-0.75,1.42,-1.16],"rot":[0,0,0]},
     {"part":"chair","model":"office-chair","room":"shack","at":[-0.62,0,0.12],"rot":[0,205,0],"prop":true},
-    {"part":"desk-lamp","model":"desk-lamp","room":"shack","at":[-0.72,0.76,-1],"rot":[0,40,0],"prop":true},
+    {"part":"desk-lamp","model":"desk-lamp","room":"shack","at":[-0.72,0.76,-1],"rot":[0,-50,0],"prop":true},
     {"part":"clock","model":"clock","room":"shack","at":[1.12,1.62,-1.27],"rot":[0,0,0],"prop":true},
     {"part":"books","model":"books","room":"shack","at":[-1.13,1.78,-1.18],"rot":[0,0,0],"prop":true},
+    {"part":"plant","model":"plant-small","room":"shack","at":[-0.42,1.04,-1.2],"rot":[0,30,0],"prop":true},
+    {"part":"pencil-cup","model":"pencil-cup","room":"shack","at":[-0.46,0.76,-1.1],"rot":[0,20,0],"prop":true},
+    {"part":"binder","model":"binder","room":"shack","at":[-0.86,1.78,-1.17],"rot":[0,8,0],"prop":true},
+    {"part":"toolbox","model":"toolbox","room":"shack","at":[-0.35,0,-1],"rot":[0,6,0],"prop":true},
+    {"part":"box","model":"box","room":"shack","at":[1.24,0,-1.02],"rot":[0,-12,0],"prop":true},
     {"part":"mast","model":"shack-mast","room":"yard","at":[1.5,-0.15,-6.5],"rot":[0,0,0],"baked":true}
   ],
   "cables": [

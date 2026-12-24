@@ -1,0 +1,131 @@
+/**
+ * @file shack-items - The loose things in the radio shack, placed by its layout
+ * @description Furniture that stays where it is comes from the station rooms' set, the antenna plate from the shack's own
+ * files, and the radio kit from the equipment models. A model that is not there is left out and named.
+ */
+
+import * as THREE from 'three';
+import { createMaterials, type Materials, printMaterial, type RoomUniforms, screenMaterial } from '../../../cctv/indoor/materials';
+import { loadPicture } from '../../../cctv/indoor/prepare';
+import { loadModel } from '../../../cctv/scene/load-model';
+import { partTransform } from '../../../site3d/layout/transform';
+import { shackCatalog, shackLayout } from './shack-layout';
+import { isMesh, openModel, openWallPlate, SHACK_ASSETS } from './shack-room';
+
+const STATION_ASSETS = '/cctv/vermont/indoor/';
+const RADIO_ASSETS = '/cctv/ham/sdr/';
+const RELIEFS = ['powder', 'brushed', 'cast', 'plastic', 'plated'].flatMap((n) => [`${n}_normal`, `${n}_rough`]);
+const FROM_STATION: ReadonlySet<string> = new Set(['laptop', 'office-chair']);
+/** Models whose lettering is a picture of its own */
+const PRINTED: ReadonlySet<string> = new Set(['laptop', 'sdr-attenuator', 'sdr-dongle', 'sdr-terminator', 'sdr-transceiver', 'sdr-usb-hub']);
+
+/** The station rooms add the daylight of their own window; here a lamp of the scene does that */
+const NO_DAYLIGHT = { daylight: { value: new THREE.Vector3() }, lamps: { value: 1 } } satisfies RoomUniforms;
+
+export interface ShackItems {
+  readonly group: THREE.Group;
+  /** By part key of the layout */
+  readonly parts: ReadonlyMap<string, THREE.Object3D>;
+  /** Part keys whose model could not be loaded */
+  readonly missing: readonly string[];
+}
+
+function drawScreen(): THREE.Texture {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 640 });
+  const c = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const shade = c.createLinearGradient(0, 0, 0, 640);
+  shade.addColorStop(0, '#23333d');
+  shade.addColorStop(1, '#10181d');
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 1024, 640);
+  c.fillStyle = 'rgb(255 255 255 / 85%)';
+  c.font = '300 120px "Segoe UI", sans-serif';
+  c.textAlign = 'center';
+  c.fillText('10:08', 512, 300);
+
+  return Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, flipY: false });
+}
+
+class Wardrobe {
+  constructor(private readonly library_: Materials) {}
+
+  dress(model: THREE.Object3D, print: THREE.Texture | null): THREE.Object3D {
+    model.traverse((o) => {
+      if (!isMesh(o)) return;
+      o.castShadow = o.receiveShadow = true;
+      const { name } = o.material as THREE.Material;
+      if (name === 'Print') {
+        o.castShadow = false;
+        if (print) o.material = printMaterial(print, NO_DAYLIGHT);
+        else o.visible = false;
+      } else if (name === 'Screen') o.material = screenMaterial(drawScreen());
+      else if (name === 'Blue') o.material = this.library_.PanelBlue ?? o.material;
+      else o.material = this.library_[name] ?? o.material;
+    });
+
+    return model;
+  }
+}
+
+async function station(model: string, wardrobe: Wardrobe): Promise<THREE.Object3D> {
+  if (FROM_STATION.has(model)) {
+    const print = PRINTED.has(model) ? await loadPicture(`${STATION_ASSETS}prints/${model}.webp`) : null;
+
+    return wardrobe.dress(await loadModel(`${STATION_ASSETS}models/${model}.glb`), print);
+  }
+  const prop = await loadModel(`${STATION_ASSETS}props/${model}.glb`);
+  prop.traverse((o) => {
+    if (!isMesh(o)) return;
+    o.castShadow = o.receiveShadow = true;
+    const m = o.material as THREE.MeshStandardMaterial;
+    if (m.transparent && !/glass/iu.test(m.name)) Object.assign(m, { transparent: false, alphaTest: 0.45, side: THREE.DoubleSide }); // leaves
+  });
+
+  return prop;
+}
+
+async function radio(model: string, wardrobe: Wardrobe): Promise<THREE.Object3D> {
+  const [found, print] = await Promise.all([openModel(`${RADIO_ASSETS}${model}.glb`), PRINTED.has(model) ? loadPicture(`${RADIO_ASSETS}${model}-print.webp`) : null]);
+  return wardrobe.dress(found, print);
+}
+
+/** Loads everything in the layout that is not baked. `skip`: part keys to leave to the caller. */
+export async function openShackItems(anisotropy = 8, skip: ReadonlySet<string> = new Set()): Promise<ShackItems> {
+  const wardrobe = new Wardrobe(await createMaterials(STATION_ASSETS, RELIEFS, [], NO_DAYLIGHT, anisotropy));
+  const models = new Map<string, Promise<THREE.Object3D>>();
+  const open = (model: string): Promise<THREE.Object3D> => {
+    let found = models.get(model);
+    if (!found) {
+      if (model === 'shack-wall-plate') found = openWallPlate(SHACK_ASSETS, anisotropy);
+      else found = model.startsWith('sdr-') ? radio(model, wardrobe) : station(model, wardrobe);
+      models.set(model, found);
+    }
+
+    return found;
+  };
+  const group = new THREE.Group();
+  const parts = new Map<string, THREE.Object3D>();
+  const missing: string[] = [];
+  await Promise.all(
+    shackLayout.items.map(async (item) => {
+      if (item.baked || skip.has(item.part)) return;
+      const place = partTransform(shackLayout, shackCatalog, item.part);
+      const model = await open(item.model).catch(() => null);
+      if (!model || place.ok === false) {
+        missing.push(item.part);
+
+        return;
+      }
+      const thing = new THREE.Group();
+      thing.name = item.part;
+      thing.add(model.clone(true));
+      const [x, y, z] = place.turn;
+      thing.matrix.set(...x, place.at[0], ...y, place.at[1], ...z, place.at[2], 0, 0, 0, 1);
+      thing.matrix.decompose(thing.position, thing.quaternion, thing.scale);
+      group.add(thing);
+      parts.set(item.part, thing);
+    })
+  );
+
+  return { group, parts, missing };
+}

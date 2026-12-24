@@ -5,6 +5,7 @@ import { HamStationManager } from '../../../../src/ham/ham-station-manager';
 import { BenchModel } from '../../../../src/ham/ui/bench/bench-model';
 import { readBench } from '../../../../src/ham/ui/bench3d/bench-input';
 import { BenchSpace, type BenchState, MAST_PIGTAIL } from '../../../../src/ham/ui/bench3d/bench-layout-3d';
+import { drawCable } from '../../../../src/ham/ui/bench3d/bench-parts-3d';
 import { partsTestStation } from '../../../../src/ham/ui/bench3d/parts-test-station';
 import { openPlace } from '../../../../src/ham/ui/bench3d/places';
 import { litLamps } from '../../../../src/ham/ui/bench3d/sdr-parts';
@@ -50,6 +51,11 @@ describe('the real parts on the 3D bench', () => {
     const [a, b] = state.cables.find((c) => c.id === 'usb-lead')?.plugs ?? [];
     expect(away(a.at, space.jackOf({ deviceId: 'laptop', portId: 'usb2' })?.at ?? [])).toBeLessThan(1e-6);
     expect(away(b.at, space.jackOf({ deviceId: 'wideband', portId: 'usb' })?.at ?? [])).toBeLessThan(1e-6);
+  });
+
+  it('can draw every cable and its ends', async () => {
+    const { look } = await bench();
+    for (const cable of look().cables) expect(drawCable(cable).plugs).toHaveLength(2);
   });
 
   it('moves the antenna to the place the simulation has it, and the lead with it', async () => {

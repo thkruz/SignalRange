@@ -46,6 +46,9 @@ export interface FurnishedRoom {
 /** Near enough to hit a connector with the pointer, far enough to see every part */
 const CLOSE_TO_BENCH: Spot = { id: 'work', name: 'Work at the bench', room: 'shack', eye: [0.27, 1.3, -0.28], look: [0.27, 0.8, -0.86] };
 
+/** From the yard, looking up at the top of the mast, where the carried antenna can be set */
+const MAST_TOP: Spot = { id: 'mast-top', name: 'Top of the mast', room: 'yard', eye: [0.9, 1.55, -4.6], look: [1.5, 4.55, -6.5] };
+
 const PLACES = {
   shack: async (): Promise<BenchPlace> => {
     const [{ shackLayout, shackCatalog }, { shackRoute }] = await Promise.all([
@@ -61,16 +64,17 @@ const PLACES = {
       antenna: {
         bench: [-0.5, -0.04],
         sill: [0.5, 1.04, -1.215],
-        mast: { body: [1.5, 4.65, -6.5], mark: [1.45, 0.95, -6.25], wall: { part: 'wall-plate', port: 'Antenna C' } },
+        mast: { body: [1.5, 4.5, -6.5], mark: [1.45, 0.95, -6.25], wall: { part: 'wall-plate', port: 'Antenna C' } },
       },
       spare: ['sdr-transceiver', 'antenna-tripod'],
-      spots: [CLOSE_TO_BENCH],
+      spots: [CLOSE_TO_BENCH, MAST_TOP],
       spot: CLOSE_TO_BENCH.id,
       visits: [
         { spot: CLOSE_TO_BENCH.id, name: 'Bench' },
         { spot: 'shelf', name: 'Parts shelf' },
         { spot: 'window', name: 'Window' },
         { spot: 'mast', name: 'Mast' },
+        { spot: MAST_TOP.id, name: 'Mast top' },
       ],
       route: shackRoute,
       furnish: async (scene, renderer, skip) => {

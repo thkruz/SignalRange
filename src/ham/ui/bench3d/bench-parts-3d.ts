@@ -346,7 +346,10 @@ export function drawCable(cable: PlacedCable): { cable: Map<string, Shape>; plug
       return own;
     }
 
-    return cableShapes({ kind: 'rx', radiusM: cable.radius, runs: [{ points: [], ends: [end] }] } as unknown as RoutedRun);
+    // The shapes of a run are a line and its plugs; the line here is a stub inside the plug
+    const stub = [0.014, 0.022].map((d): Vec3 => [end.at[0] + end.out[0] * d, end.at[1] + end.out[1] * d, end.at[2] + end.out[2] * d]);
+
+    return cableShapes({ kind: 'rx', radiusM: cable.radius, runs: [{ points: stub, ends: [end] }] } as unknown as RoutedRun);
   });
 
   return { cable: line, plugs };

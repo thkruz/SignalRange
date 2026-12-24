@@ -9,7 +9,7 @@ import type { AntennaPlace } from '@app/ham/ham-types';
 import type { PortRef } from '@app/ham/station/station-physical';
 import { h, tid } from '@app/ham/ui/ui-kit';
 import type { Pose } from '@app/site3d/interaction/camera';
-import type { PartAction, PickablePart } from '@app/site3d/interaction/place';
+import type { CloseLook, PartAction, PickablePart } from '@app/site3d/interaction/place';
 import { PlaceView } from '@app/site3d/interaction/place-view';
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
 import type { SeatLink } from '../bench/bench-layout';
@@ -341,6 +341,13 @@ export class BenchView3d {
     return this.ctx_.manager.device(id)?.antenna?.place ?? 'bench';
   }
 
+  /** The rods are far up and out of the mast spot's picture, so a click there looks up at them first */
+  private mastLook_(): CloseLook {
+    const [x, y, z] = this.place_.antenna.mast.body;
+
+    return { size: 1, dir: [-0.35, -0.35, 1], at: [x, y + 0.13, z] };
+  }
+
   private antennaActions_(id: string, now: AntennaPlace): PartAction[] {
     return [
       { id: 'pick-up', label: this.carry_ === id ? 'Put it back' : 'Pick up', primary: true, run: () => this.carryOn_(this.carry_ === id ? null : id) },
@@ -487,9 +494,14 @@ export class BenchView3d {
           }))
         ),
       ],
-      // A click on the laptop starts its program; its other actions are in its menu
-      // A click picks the antenna up; the rods reach far wider than its footprint
-      closeup: isLaptop ? undefined : antenna ? undefined : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
+      // A click on the laptop starts its program, one on the antenna picks it up; the rest is in the menu
+      closeup: isLaptop
+        ? undefined
+        : antenna
+          ? antenna === 'mast'
+            ? this.mastLook_()
+            : undefined
+          : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
       attrs: () => ({ 'data-testid': tid('ham-bench-dev', id), 'data-dev': id, 'data-kind': model.thing(id)?.kind ?? '' }),
     };
   }

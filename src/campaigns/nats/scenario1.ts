@@ -171,10 +171,11 @@ export const scenario1Data: ScenarioData = {
       // indicates about the timing reference availability to downstream equipment
       nice: ['T0431', 'K0741'],
       title: 'GPSDO Status Check',
-      description: "Check that the GPSDO is locked, which means it's providing a stable timing reference.",
+      description:
+        "Check that the GPSDO is locked, which means it's providing a stable timing reference. Then note the time in the command bar, walk to Rack 1 and see whether GPSDO A shows the time you expect.",
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['navigate-gps-timing'],
-      timeLimitSeconds: 3 * 60,
+      timeLimitSeconds: 5 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {
@@ -198,6 +199,30 @@ export const scenario1Data: ScenarioData = {
             explanation:
               'The green "Locked" indicator means the GPSDO is receiving GPS timing signals and providing a stable 10 MHz reference to all equipment in the rack. Holdover would mean it had lost GPS and was running on its backup oscillator, so the reference would slowly drift.',
             pointPenalty: 10,
+          },
+          mustMaintain: false,
+        },
+        {
+          type: 'unit-read',
+          description: 'GPSDO A Read at Rack 1',
+          next: 'Go to Rack 1 and read GPSDO A.',
+          params: { part: 'gpsdo.A' },
+        },
+        {
+          type: 'status-check',
+          description: 'Clock Compared',
+          params: {
+            question: 'What does the clock on the front of GPSDO A show?',
+            options: [
+              'The same time as the command bar, running in step with it',
+              'The time of the last GPS lock, standing still',
+              'The time since the unit was switched on',
+              'The right time, but about a minute behind',
+            ],
+            correctIndex: 0,
+            explanation:
+              'The unit and the console agree. The console only repeats what the equipment reports, so once in a while you check the equipment itself. A difference would mean one of the two is wrong.',
+            pointPenalty: 5,
           },
           mustMaintain: false,
         },

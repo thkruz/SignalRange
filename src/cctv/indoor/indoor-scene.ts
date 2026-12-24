@@ -1,3 +1,4 @@
+import type { CableName } from '@app/site3d/cables/cable-names';
 import {
   BoxGeometry,
   Color,
@@ -10,6 +11,7 @@ import {
   NeutralToneMapping,
   PerspectiveCamera,
   PMREMGenerator,
+  Raycaster,
   Scene,
   SpotLight,
   Texture,
@@ -194,6 +196,22 @@ export class IndoorScene {
     for (const u of this.furnished_.live) u.redraw();
   }
 
+  /** Lights up the cable at a place in the picture, -1 to 1 from left to right and from bottom to top, and tells its name */
+  chooseCable(x: number, y: number): CableName | undefined {
+    const { cables, object } = this.furnished_;
+    if (!cables) return undefined;
+    this.camera.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(x, y), this.camera);
+
+    return cables.choose(ray, object);
+  }
+
+  /** Lights no cable */
+  leaveCable(): void {
+    this.furnished_.cables?.meshes.highlight(undefined);
+  }
+
   setContactShading(isOn: boolean): void {
     this.contact_.enabled = isOn;
   }
@@ -253,6 +271,7 @@ export class IndoorScene {
         m.dispose();
       }
     });
+    this.furnished_.cables?.meshes.dispose();
     for (const { light } of this.spots_) light.dispose();
     this.sun_.dispose();
     this.environments_?.equipment.dispose();

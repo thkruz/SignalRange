@@ -18,6 +18,7 @@ import { candidateSatellites } from '@app/simulation/sim-queries';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { createSiteEnvironment } from '@app/simulation/site-environment';
+import { isWithoutPower } from '@app/site3d/faults/fault-state';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
 import {
   Antenna,
@@ -253,6 +254,8 @@ export abstract class AntennaCore extends BaseEquipment {
   state: AntennaState;
   protected lastRenderState: AntennaState;
   protected rfFrontEnd_: RFFrontEndCore | null = null;
+  /** Name of its control unit in the station's rooms */
+  roomTag?: string;
 
   /**
    * WGS-84 location of the station this antenna belongs to. Attached by
@@ -480,7 +483,7 @@ export abstract class AntennaCore extends BaseEquipment {
     return {
       // Real frame time when the simulation loop supplies it, else 60 Hz (tests and direct callers)
       frameMs: dtMs !== undefined && Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 1000 / 60,
-      hasSupply: plantPowers('antenna'),
+      hasSupply: this.hasSupply_,
       isAcuFaulted: antenna.state.isAcuAutomationFaulted,
       get prediction() {
         return antenna.predictedDirection_();
@@ -721,7 +724,12 @@ export abstract class AntennaCore extends BaseEquipment {
 
   /** The operator's power switch AND the physical plant's supply (read time only; the switch state is never rewritten) */
   get isLivePowered(): boolean {
-    return this.state.isPowered && plantPowers('antenna');
+    return this.state.isPowered && this.hasSupply_;
+  }
+
+  /** Mains at the control unit: the plant has it, and no deliberate fault of the mission took it away */
+  private get hasSupply_(): boolean {
+    return plantPowers('antenna') && !(this.roomTag !== undefined && isWithoutPower(this.rfFrontEnd_?.groundStationId, this.roomTag));
   }
 
   handlePowerToggle(isPowered?: boolean): void {

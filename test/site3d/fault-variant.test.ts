@@ -85,6 +85,7 @@ describe('what the simulation gets', () => {
   it('says which faults KLGS has no input for', () => {
     expect(isSimulated(vermont, { kind: 'missing-cable', cable: 'link-48' })).toBe(true);
     expect(isSimulated(vermont, { kind: 'no-power', part: 'agc' })).toBe(false);
+    expect(isSimulated(vermont, { kind: 'no-power', part: 'acu' })).toBe(true);
     const tenMegahertz = vermont.cables.find((c) => c.from.startsWith('gpsdo.A:10 MHz') && c.kind !== 'power');
     expect(tenMegahertz && isSimulated(vermont, { kind: 'missing-cable', cable: tenMegahertz.id })).toBe(false);
   });
@@ -178,6 +179,26 @@ describe('a station in a mission', () => {
     expect(station.rfFrontEnds[0].state.gpsdo.isPowered).toBe(false);
     expect(station.rfFrontEnds[0].state.hpa.isPowered).toBe(false);
     expect(station.transmitters[0].state.modems[0]).toMatchObject({ isPowered: false, isTransmitting: false, isBooting: false });
+  });
+
+  it.each([
+    ['without power leave the antenna where it is', 'acu', false],
+    ['with power turn the antenna', 'agc', true],
+  ])('has a control unit %s', async (_, part, isMoved) => {
+    useTestVariant({ version: 1, name: 'x', station: 'VT-01', faults: [{ kind: 'no-power', part }] });
+    playVariant(undefined);
+    await settled();
+    const station = build();
+    const [antenna] = station.antennas;
+    step(2);
+    // The mode comes from the mission, so set it here: a refused command must be for want of power
+    antenna.state.trackingMode = 'manual';
+    const before = antenna.state.azimuth;
+    antenna.handleAzimuthChange(before + 5);
+    step(120);
+    expect(antenna.state.azimuth !== before).toBe(isMoved);
+    expect(antenna.isLivePowered).toBe(isMoved);
+    if (!isMoved) expect(states(station).acu).toMatchObject({ isPowered: false });
   });
 
   it('is whole again in the next mission', async () => {

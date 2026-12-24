@@ -178,6 +178,9 @@ export class GroundStation {
       // position; without it the antenna hears ground emitters never
       antenna.attachStationLocation(latitude, longitude, elevation, surfaceWaterVapourGm3, environment);
 
+      // The rooms have one control unit, for the first antenna
+      if (index === 0) antenna.roomTag = 'acu';
+
       this.antennas.push(antenna);
     });
 

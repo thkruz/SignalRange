@@ -11,7 +11,7 @@ import type { Fault, FaultVariant } from './variant';
 /** Connectors whose cable KLGS can do without: the GPS antenna of a clock, the line of a receive modem */
 const SIMULATED_PORT = /^(?:gpsdo\.[AB]:Antenna input|rx-modem\.[AB]:Receiver [A-D] input)$/u;
 /** Units whose power KLGS can take away */
-const SIMULATED_POWER = /^(?:gpsdo\.[AB]|hpa\.[AB]|rx-modem\.[AB]|tx-modem\.[1-4])$/u;
+const SIMULATED_POWER = /^(?:gpsdo\.[AB]|hpa\.[AB]|rx-modem\.[AB]|tx-modem\.[1-4]|acu)$/u;
 
 export interface Effects {
   /** Connectors that get nothing any more */

@@ -4,7 +4,7 @@
  * draw: the picture on a display, laid out like the display of the real product. Canvas scale is 10 px per mm.
  */
 
-import { BAD, BLUE_LCD, characters, clamp, DIM, dot, fill, GREEN_LCD, hertz, INK, minus, noise, OK, sevenSegment, stationClock, text, today, utc, WARN } from './draw';
+import { BAD, BLUE_LCD, characters, clamp, DIM, dot, fill, GREEN_LCD, hertz, INK, minus, OK, sevenSegment, stationClock, text, today, utc, WARN } from './draw';
 import { SUPPORT } from './support-behaviors';
 import { type UnitBehavior, unit } from './unit-behavior';
 
@@ -317,11 +317,20 @@ const acu = unit({
 
 const spectrumAnalyzer = unit({
   live: true,
-  // `trace` (dBm values left to right) replaces the bare noise when the simulation supplies one
-  defaults: { isPowered: true, centerFrequency: 1532e6, span: 100e6, rbw: 300e3, referenceLevel: -30, scaleDbPerDiv: 10, trace: null as readonly number[] | null, marker: false },
+  // `trace` (dBm, left to right) and `marker` are the simulated analyzer's; without them the graticule stays empty
+  defaults: {
+    isPowered: true,
+    centerFrequency: 1532e6,
+    span: 100e6,
+    rbw: 300e3,
+    referenceLevel: -30,
+    scaleDbPerDiv: 10,
+    trace: null as readonly number[] | null,
+    marker: null as { at: number; level: number } | null,
+  },
   running: (s) => s.isPowered,
   lamps: (s) => (s.isPowered ? { on: 'green' } : { standby: 'amber' }),
-  draw(c, w, h, s, _n, t) {
+  draw(c, w, h, s) {
     fill(c, 0, 0, w, h, '#050608');
     fill(c, 0, 0, w, 70, '#22272d');
     fill(c, 14, 10, 330, 60, '#0d5d86');
@@ -339,11 +348,6 @@ const spectrumAnalyzer = unit({
       text(c, b, 26 + i * 400, 166, 33, INK, 'left', 500);
     });
     const [x0, y0, gw, gh] = [110, 296, w - 560, 960];
-    const n = 700;
-    const level = (i: number): number => {
-      if (s.trace?.length) return s.trace[Math.min(s.trace.length - 1, Math.floor((i / n) * s.trace.length))];
-      return -93 + 10 * Math.log10(0.35 + (0.9 * (noise(i, t) + noise(i + 4000, t + 0.1))) / 1.4) - 0.5;
-    };
     c.strokeStyle = '#343c43';
     c.lineWidth = 2;
     for (let i = 0; i <= 10; i++) {
@@ -356,27 +360,26 @@ const spectrumAnalyzer = unit({
       if (i % 2 === 0) text(c, minus(s.referenceLevel - i * s.scaleDbPerDiv, 0), x0 - 12, y0 + (gh * i) / 10 + 12, 34, DIM, 'right', 500);
     }
     const y = (v: number): number => y0 + gh * clamp((s.referenceLevel - v) / (10 * s.scaleDbPerDiv), 0, 1);
-    let peak = [0, -999];
-    c.beginPath();
-    for (let i = 0; i <= n; i++) {
-      const v = level(i);
-      if (v > peak[1]) peak = [i, v];
-      c.lineTo(x0 + (gw * i) / n, y(v));
+    const trace = s.trace ?? [];
+    if (trace.length > 0) {
+      c.beginPath();
+      for (let i = 0; i <= 700; i++) c.lineTo(x0 + (gw * i) / 700, y(trace[Math.min(trace.length - 1, Math.floor((i / 700) * trace.length))]));
+      c.strokeStyle = '#ffe24a';
+      c.lineWidth = 3;
+      c.stroke();
     }
-    c.strokeStyle = '#ffe24a';
-    c.lineWidth = 3;
-    c.stroke();
     text(c, `Scale/Div ${s.scaleDbPerDiv.toFixed(0)} dB`, x0, 262, 36, INK, 'left', 500);
     text(c, `Ref Level ${minus(s.referenceLevel, 0)} dBm`, x0 + 420, 262, 36, INK, 'left', 500);
     if (s.marker) {
-      const [px, py] = [x0 + (gw * peak[0]) / n, y(peak[1])];
+      const { at, level } = s.marker;
+      const [px, py] = [x0 + gw * at, y(level)];
       c.fillStyle = INK;
       c.beginPath();
       c.moveTo(px, py - 6);
       c.lineTo(px - 16, py - 36);
       c.lineTo(px + 16, py - 36);
       c.fill();
-      text(c, `Mkr1  ${((s.centerFrequency + (peak[0] / n - 0.5) * s.span) / 1e9).toFixed(5)} GHz   ${minus(peak[1])} dBm`, x0 + gw, 262, 36, INK, 'right');
+      text(c, `Mkr1  ${((s.centerFrequency + (at - 0.5) * s.span) / 1e9).toFixed(5)} GHz   ${minus(level)} dBm`, x0 + gw, 262, 36, INK, 'right');
     }
     text(c, `Center ${(s.centerFrequency / 1e9).toFixed(5)} GHz`, x0, 1312, 36, INK, 'left', 500);
     text(c, `Res BW ${hertz(s.rbw)}`, x0, 1364, 36, DIM, 'left', 500);

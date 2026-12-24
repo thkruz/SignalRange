@@ -377,8 +377,6 @@ export class BenchView3d {
     }
     this.model_.move(d.id, { x: d.from.x + pull.x, y: d.from.y + pull.y });
     this.draw_();
-    const ms = this.space_.routeMs;
-    this.el.dataset.dragMs = Math.max(ms, Number(this.el.dataset.dragMs ?? 0)).toFixed(2);
   };
 
   private readonly onUp_ = (): void => {

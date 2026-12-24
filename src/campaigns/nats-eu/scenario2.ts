@@ -18,7 +18,7 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  *
  * Phase 16 rewrite: the acceptance shift around the pass. The uplink is
  * confirmed cold, the reference and LNB are checked, the survey inputs are read
- * off the rack before they go into the worksheet, the path loss is checked at
+ * on the console before they go into the worksheet, the path loss is checked at
  * the mask as well as at culmination, and the measurement is taken on the
  * rising leg, at culmination and on the setting leg so the elevation curve is
  * observed rather than asserted. A second bird runs as an optional regression.
@@ -83,7 +83,7 @@ export const natsEuScenario2Data: ScenarioData = {
   subtitle: 'Acceptance Testing & Link Budgets',
   duration: '30-35 min',
   missionType: 'Commissioning',
-  description: `GW-01 isn't accepted yet. Its first MERIDIAN contact worked, but now it has to prove it performs to the number on the contract, and you'll sign a test card saying so.<br><br>The acceptance test is simple to state and hard to fake. First predict the carrier-to-noise ratio (C/N) for the next MERIDIAN-SAR-1 pass from the link budget. Then measure it on the rising leg, at culmination and on the setting leg, and show the two agree with margin over the demodulator threshold.<br><br>Charlie has left the site survey numbers on the console. Read the ones you can verify off the rack first, and do the arithmetic before the pass starts, because the pass is about seven minutes long and the useful part is shorter than that.`,
+  description: `GW-01 isn't accepted yet. Its first MERIDIAN contact worked, but now it has to prove it performs to the number on the contract, and you'll sign a test card saying so.<br><br>The acceptance test is simple to state and hard to fake. First predict the carrier-to-noise ratio (C/N) for the next MERIDIAN-SAR-1 pass from the link budget. Then measure it on the rising leg, at culmination and on the setting leg, and show the two agree with margin over the demodulator threshold.<br><br>Charlie has left the site survey numbers on the console. Read the ones you can verify on the console first, and do the arithmetic before the pass starts, because the pass is about seven minutes long and the useful part is shorter than that.`,
   equipment: ['4m Ku-Band LEO Tracking Antenna', 'Ku-Band RF Front End (13100 MHz LNB LO)', 'Link Analysis Console', 'QPSK 3/4 Receiver'],
   settings: {
     isSync: true,
@@ -244,7 +244,7 @@ export const natsEuScenario2Data: ScenarioData = {
       nice: ['S0015', 'K0740', 'T0431'],
       title: 'Read the Survey Inputs Off the Rack',
       description:
-        'Before the survey numbers go into the worksheet, verify the one you can read off the rack: LNB gain of 65 dB on RX analysis. Then work out where the system noise temperature on the card comes from.',
+        'Before the survey numbers go into the worksheet, verify the one you can read on the console: LNB gain of 65 dB on RX analysis. Then work out where the system noise temperature on the card comes from.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['reference-and-lnb'],
       timeLimitSeconds: 3 * 60,

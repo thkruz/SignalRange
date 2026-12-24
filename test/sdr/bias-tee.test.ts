@@ -4,7 +4,6 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { buildEngineControls } from '@app/ham/hardware/engine-controls';
 import {
   BIAS_TEE_STILL_ON_TEXT,
   BIAS_TEE_SWITCHED_OFF_NOTE,
@@ -19,7 +18,7 @@ import type { DspEvent, IoEvent } from '@app/sdr/engine/protocol';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import { buildProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const STILL_ON_RAW = 'bias tee still reads on after the off write; unplug the radio and plug it in again to clear it [bias tee: observed on, off-write still-on]';
 const UNREAD_RAW =
@@ -146,77 +145,6 @@ describe('refused starts, in plain words', () => {
       expect(biasTeeNote({ biasTeeObserved: 'off', biasTeeForcedOff: forced })).toBeNull();
     }
     expect(biasTeeNote(null)).toBeNull();
-  });
-});
-
-describe('the wideband panel shows it', () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-  });
-
-  function panel(diag: Record<string, unknown>) {
-    const said: string[] = [];
-    const engine = {
-      state: diag.state,
-      source: 'rtlsdr',
-      radioKind: 'rtlsdr',
-      config: { tunerGainDb: 'auto' },
-      gains: { lnaDb: 16, vgaDb: 16 },
-      fullScaleFraction: null,
-      scene: { hardwareEnabled: true, transmitters: [] },
-      start: () => {},
-      stop: () => {},
-      diagnostics: () => ({
-        continuity: null,
-        dsp: null,
-        scene: { hardwareEnabled: true, transmitters: [] },
-        framesPerSecond: 0,
-        longTasks: 0,
-        longestTaskMs: 0,
-        recoveries: 0,
-        audio: null,
-        audioOn: false,
-        latency: null,
-        vfo: null,
-        gains: { lnaDb: 16, vgaDb: 16 },
-        fullScaleFraction: null,
-        ...diag,
-      }),
-    };
-    const controls = buildEngineControls(engine as never, {
-      tunedHz: () => 98.3e6,
-      view: () => ({ centerHz: 98.3e6, spanHz: 2e6 }),
-      say: (m) => void said.push(m),
-    });
-    document.body.append(controls.el);
-    controls.sync();
-    const status = document.querySelector<HTMLElement>('[data-testid="ham-engine-status"]') as HTMLElement;
-
-    return { status, said };
-  }
-
-  it.each([
-    [STILL_ON_RAW, BIAS_TEE_STILL_ON_TEXT],
-    [UNREAD_RAW, BIAS_TEE_UNVERIFIED_TEXT],
-  ])('shows a refusal in plain words and keeps the raw error on the element', (raw, plain) => {
-    const { status, said } = panel({ state: 'error', message: raw, info: null });
-    expect(status.textContent).toBe(plain);
-    expect(said).toEqual([plain]);
-    expect(status.dataset.rawMessage).toBe(raw);
-  });
-
-  it('shows an unrelated start error as it was', () => {
-    const { status, said } = panel({ state: 'error', message: 'No RTL-SDR is available to this page.', info: null });
-    expect(status.textContent).toBe('No RTL-SDR is available to this page.');
-    expect(said).toEqual(['No RTL-SDR is available to this page.']);
-  });
-
-  it('adds the one-line note after a verified switch-off, and not for the simulated V3', () => {
-    const on = panel({ state: 'running', message: '', info: info({ biasTeeObserved: 'on', biasTeeForcedOff: 'verified' }) });
-    expect(on.status.textContent).toContain(BIAS_TEE_SWITCHED_OFF_NOTE);
-    document.body.replaceChildren();
-    const sim = panel({ state: 'running', message: '', info: info({ biasTeeObserved: 'off', biasTeeForcedOff: 'not-needed' }) });
-    expect(sim.status.textContent).not.toContain('bias tee');
   });
 });
 

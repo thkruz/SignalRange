@@ -43,17 +43,7 @@ import {
   type VfoSettings,
   ZOOM_FFT,
 } from './protocol';
-import {
-  capabilitiesFor,
-  clampSampleRate,
-  clampTuning,
-  detectRadioKind,
-  HACKRF_USB_ID,
-  type RadioKind,
-  RTLSDR_DEFAULT_TUNER_GAIN_DB,
-  radioIdentity,
-  SDR_USB_FILTERS,
-} from './radio-kinds';
+import { capabilitiesFor, clampSampleRate, clampTuning, detectRadioKind, type RadioKind, RTLSDR_DEFAULT_TUNER_GAIN_DB } from './radio-kinds';
 import type { ProgrammeTracks } from './sim/sim-programme';
 import type { SimRadioScene } from './sim/sim-scene';
 
@@ -116,7 +106,9 @@ export interface EngineDeps {
   /** Folder that holds the WebAssembly DSP builds and their manifest, with a trailing slash. */
   wasmBaseUrl: string;
   /** Asks the browser for a HackRF when none is remembered. Must be called from a user gesture. */
-  requestHackrf(): Promise<boolean>;
+  /** USB access for a real radio. The game passes none of these three: SignalRange is a simulation only. */
+  requestHackrf?(): Promise<boolean>;
+  usb?: UsbApi;
   /** Asks the browser for any supported radio (HackRF or RTL-SDR) and says which one the user picked. Must be called from a user gesture. */
   requestRadio?(): Promise<RadioPick | null>;
   /** Opens the sound card. Must be called from a user gesture. Absent where there is no audio (tests). */
@@ -145,13 +137,6 @@ interface UsbApi {
   requestDevice(o: { filters: { vendorId: number; productId: number }[] }): Promise<UsbDeviceInfo>;
   addEventListener(type: 'connect' | 'disconnect', fn: () => void): void;
 }
-const HACKRF = HACKRF_USB_ID;
-const usbApi = (): UsbApi | null => (typeof navigator === 'undefined' ? null : ((navigator as unknown as { usb?: UsbApi }).usb ?? null));
-
-export function webUsbAvailable(): boolean {
-  return usbApi() !== null;
-}
-
 async function browserAudio(workletUrl: string): Promise<EngineAudio> {
   const ctx = new AudioContext({ latencyHint: 'interactive' });
   await ctx.audioWorklet.addModule(workletUrl);
@@ -195,44 +180,6 @@ export function browserDeps(): EngineDeps {
     createSimBuilderWorker: () => new Worker(new URL('./sim/sim-programme-builder.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
     // Served from the site root (public/sdr), whatever route the page is on
     wasmBaseUrl: new URL('/sdr/', window.location.origin).href,
-    requestHackrf: async () => {
-      const usb = usbApi();
-      if (!usb) {
-        throw new Error('This browser cannot reach USB radios (use Chrome, Edge or Brave).');
-      }
-      // A radio allowed once is remembered by the browser: only ask when there is none
-      if ((await usb.getDevices()).some((d) => d.vendorId === HACKRF.vendorId && d.productId === HACKRF.productId)) {
-        return true;
-      }
-      try {
-        await usb.requestDevice({ filters: [HACKRF] });
-
-        return true;
-      } catch (e) {
-        if (e instanceof Error && e.name === 'NotFoundError') {
-          return false;
-        }
-        throw e;
-      }
-    },
-    requestRadio: async () => {
-      const usb = usbApi();
-      if (!usb) {
-        throw new Error('This browser cannot reach USB radios (use Chrome, Edge or Brave).');
-      }
-      try {
-        // Always ask: a KerberosSDR shows four tuners and only the user knows which antenna is on which
-        const d = await usb.requestDevice({ filters: [...SDR_USB_FILTERS] });
-        const kind = detectRadioKind(d);
-
-        return kind ? { kind, serialNumber: d.serialNumber ?? undefined, productName: d.productName ?? undefined, label: radioIdentity(d, kind) } : null;
-      } catch (e) {
-        if (e instanceof Error && e.name === 'NotFoundError') {
-          return null;
-        }
-        throw e;
-      }
-    },
     now: () => performance.now(),
   };
 }
@@ -635,6 +582,7 @@ export class SdrEngine implements MeasuredSource {
     }
     if (source === 'hackrf' && !picked) {
       try {
+        if (!this.deps_.requestHackrf) throw new Error('SignalRange does not use a real radio.');
         if (!(await this.deps_.requestHackrf())) {
           return;
         }
@@ -1096,7 +1044,7 @@ export class SdrEngine implements MeasuredSource {
       if (!this.wantRunning_ || this.state_ !== 'lost') {
         return;
       }
-      const usb = usbApi();
+      const usb = this.deps_.usb;
       void (usb ? usb.getDevices() : Promise.resolve([])).then((devices) => {
         if (this.wantRunning_ && this.state_ === 'lost' && devices.some((d) => this.isOurRadio_(d))) {
           this.recoveries_++;
@@ -1105,7 +1053,7 @@ export class SdrEngine implements MeasuredSource {
       });
     };
     this.recoveryTimer_ = setInterval(attempt, RECOVERY_INTERVAL_MS);
-    usbApi()?.addEventListener('connect', attempt);
+    this.deps_.usb?.addEventListener('connect', attempt);
   }
 
   private clearRecovery_(): void {

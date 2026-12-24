@@ -2,6 +2,7 @@
  * @file rtlsdr-radio - An RTL-SDR family radio on USB (one tuner of a KerberosSDR included), read through WebUSB
  * @description Wraps the rftk RTL-SDR source (lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts). Receive only. Samples
  * are unsigned 8-bit (cu8).
+ * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 
 import { type BiasTeeStatus, biasTeeStatusOf } from '@app/sdr/engine/bias-tee';

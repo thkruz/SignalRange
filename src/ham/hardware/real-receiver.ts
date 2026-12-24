@@ -3,6 +3,7 @@
  * @description The SDR program keeps its own controls and settings. While a real radio is attached this object follows
  * them: it tunes the hardware to the display, processes its samples, and answers the display's and the audio port's
  * questions (spectrum for this view, signal level, sound). One instance for the app: a USB radio cannot be shared.
+ * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 
 import { RTLSDR_DEFAULT_TUNER_GAIN_DB } from '../../sdr/engine/radio-kinds';

@@ -2,6 +2,7 @@
 /**
  * I/O worker of the receiver engine: owns the radio and hands sample blocks to the DSP worker.
  * Receive only. The HackRF driver refuses every request outside its receive set.
+ * Not used by SignalRange, which is a simulation only: kept until SignalBench has its own copy.
  */
 import type { DspError, IqFrame } from '@rftk/dsp-types';
 import { type HackrfContinuity, HackrfWebusbSource, type UsbDeviceLike } from '@rftk/iq-hackrf';

@@ -1,6 +1,6 @@
 /**
  * @file engine-controls-gains - the LNA and VGA gain controls of the SDR program's wideband engine panel
- * The engine is a fake. Receive only: the amplifier and antenna power lines are fixed text, not controls.
+ * The engine is a fake. Receive only: the amplifier line is fixed text, not a control.
  */
 import { buildEngineControls } from '@app/ham/hardware/engine-controls';
 import type { SdrEngine } from '@app/sdr/engine/engine-client';
@@ -71,7 +71,12 @@ class FakeEngine {
 
 function setup() {
   const engine = new FakeEngine();
-  const controls = buildEngineControls(engine as unknown as SdrEngine, { tunedHz: () => 98.3e6, view: () => ({ centerHz: 98.3e6, spanHz: 2e6 }), realRadio: true, say: () => {} });
+  const controls = buildEngineControls(engine as unknown as SdrEngine, {
+    simulated: () => {},
+    tunedHz: () => 98.3e6,
+    view: () => ({ centerHz: 98.3e6, spanHz: 2e6 }),
+    say: () => {},
+  });
   document.body.append(controls.el);
   const q = (id: string): HTMLElement => document.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 
@@ -87,7 +92,7 @@ describe('engine controls: receive gains', () => {
     document.body.replaceChildren();
   });
 
-  it('shows the gains only while a real radio runs', () => {
+  it('shows the gains only while the wideband receiver runs', () => {
     const { engine, controls, q } = setup();
     expect(q('ham-engine-gains').hidden).toBe(false);
     engine.source = 'test-signal';
@@ -141,10 +146,9 @@ describe('engine controls: receive gains', () => {
     expect(lna.value).toBe('8');
   });
 
-  it('shows the amplifier and antenna power as fixed text, with no control for either', () => {
+  it('shows the amplifier as fixed text, with no control for it', () => {
     const { q } = setup();
     expect(q('ham-engine-amp-locked').textContent).toBe('RF amplifier: off (locked)');
-    expect(q('ham-engine-antpower-locked').textContent).toBe('Antenna power: off (locked)');
     const inputs = q('ham-engine-gains').querySelectorAll('input, button, select');
     expect(Array.from(inputs).map((i) => i.id)).toEqual(['ham-engine-gain-lna', 'ham-engine-gain-vga']);
   });

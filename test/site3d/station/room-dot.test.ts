@@ -113,7 +113,7 @@ describe('the way back from a unit', () => {
 
 describe('the hints of mouse look', () => {
   it('say what a click does, and stay as they were without it', () => {
-    expect(hintsFor('mouse', 'room', 'on').map(([sign]) => sign)).toEqual(['Click', 'Hold Tab', 'B C M', 'Esc']);
+    expect(hintsFor('mouse', 'room', 'on').map(([sign]) => sign)).toEqual(['Click', 'Arrows', 'Hold Tab', 'B C M', 'Esc']);
     expect(hintsFor('mouse', 'room', 'off')[0]).toEqual(['Click', 'Look around']);
     expect(hintsFor('touch', 'room', 'off')).toEqual(hintsFor('touch', 'room'));
     expect(hintsFor('pad', 'room', 'on')).toEqual(hintsFor('pad', 'room'));

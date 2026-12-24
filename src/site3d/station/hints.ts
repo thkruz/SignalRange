@@ -41,13 +41,13 @@ const PAD: Readonly<Record<HintScene, readonly Hint[]>> = {
 };
 const KEYS: Readonly<Record<HintScene, readonly Hint[]>> = {
   room: [
-    ['← →', 'Places'],
+    ['Arrows', 'Walk that way'],
     ['Tab', 'Controls'],
     ['Enter', 'Choose'],
     ['Esc', 'Back'],
   ],
   unit: [
-    ['← →', 'Places'],
+    ['Arrows', 'Walk that way'],
     ['Tab', 'Controls'],
     ['Enter', 'Choose'],
     ['Esc', 'Step back'],
@@ -87,6 +87,7 @@ const TOUCH: Readonly<Record<HintScene, readonly Hint[]>> = {
 export type MouseLook = 'on' | 'off' | undefined;
 const LOOKING: readonly Hint[] = [
   ['Click', 'Go there or use it'],
+  ['Arrows', 'Walk that way'],
   ['Hold Tab', 'Show everything'],
   ['B C M', 'Papers'],
   ['Esc', 'Free the mouse'],

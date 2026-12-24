@@ -10,7 +10,8 @@ const SECONDS = 0.9;
 const STRAIGHT = Math.PI;
 
 const nearestTurn = (from: number, to: number): number => from + ((((to - from + STRAIGHT) % (2 * STRAIGHT)) + 2 * STRAIGHT) % (2 * STRAIGHT)) - STRAIGHT;
-const facing = ({ eye, look }: Spot): Aim => {
+/** How the player looks when they arrive at a spot */
+export const facing = ({ eye, look }: Spot): Aim => {
   const [x, y, z] = look.map((v, i) => v - eye[i]);
 
   return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
@@ -39,6 +40,9 @@ function corners(from: Place, to: Place): readonly Vec3[] {
     ...(isBehindRacks(to) ? SITE.rooms.roundRacks : []),
   ];
 }
+
+/** The bends on the way from one point to another; none when it is straight */
+export const wayTo = (from: Vec3, to: Vec3): readonly Vec3[] => corners({ x: from[0], z: from[2] }, { x: to[0], z: to[2] });
 
 /** Somebody walking through the rooms: stands at a spot, looks around, and goes to the next one through the door */
 export class Walk {

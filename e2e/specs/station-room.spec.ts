@@ -47,7 +47,7 @@ test('a mission in Vermont begins on foot, and the computer keeps its state', as
   await expect(room).toHaveAttribute('data-spot', 'racks');
   await expect(spot('Rack 1')).toHaveAttribute('aria-current', 'location');
   await page.keyboard.press('ArrowRight');
-  await expect(room).toHaveAttribute('data-spot', 'racks-rear');
+  await expect(room).toHaveAttribute('data-spot', 'racks-2');
   await page.keyboard.press('Escape');
   await expect(room).toHaveAttribute('data-spot', 'operations');
   await expect(page.locator('dialog#game-menu[open]')).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { type Problem, type Refusal, refuse } from './problems';
 import { withoutRoutes } from './routes';
 import type { CableLink, CableRoute, PartKey, PartsCatalog, PlacedItem, RackPlan, RackUnit, SiteLayout, Vec3 } from './site-layout';
+import { withoutParts, withRenamedPart } from './spots';
 import { findPart, heightOf, portType, splitRef } from './transform';
 import { cableTrouble } from './validate';
 
@@ -190,7 +191,7 @@ export function replaceUnit(
     ...withUnits(layout, found.rack.id, (units) => units.map((o) => (o === found.unit ? { part, model, u: o.u } : o))),
     items: layout.items.map((i) => (i.on === old ? { ...i, on: part } : i)),
     routes: layout.routes.map((r) => (r.on === old ? { ...r, on: part } : r)),
-    spots: layout.spots.map((s) => (s.part === old ? { ...s, part } : s)),
+    ...withRenamedPart(layout, old, part),
     cables: layout.cables.map((c) => ({ ...c, from: renamed(c.from), to: renamed(c.to) })),
   };
   const isMissing = (ref: string): boolean => splitRef(ref).part === part && !portType(placed, catalog, ref);
@@ -218,6 +219,7 @@ export const cablesOf = (layout: SiteLayout, part: PartKey): CableLink[] => link
 /** Takes out a unit with whatever stands on it, and lists the things, the cables and the routes that went with it */
 export function removeUnit(
   layout: SiteLayout,
+  catalog: PartsCatalog,
   part: PartKey
 ): Edit<{ readonly items: readonly PlacedItem[]; readonly cables: readonly CableLink[]; readonly routes: readonly CableRoute[] }> {
   const found = unitOf(layout, part);
@@ -237,7 +239,7 @@ export function removeUnit(
       ...without,
       items: layout.items.filter((i) => !gone.has(i.part)),
       cables: layout.cables.filter((c) => !cables.includes(c)),
-      spots: layout.spots.map(({ part: subject, ...spot }) => (subject === undefined || gone.has(subject) ? spot : { ...spot, part: subject })),
+      ...withoutParts(layout, catalog, gone),
     },
   };
 }
@@ -282,7 +284,7 @@ export function addItem(layout: SiteLayout, catalog: PartsCatalog, model: string
 }
 
 /** Takes out a thing with whatever stands on it, and the cables and routes that went with it */
-export function removeItem(layout: SiteLayout, part: PartKey): Edit<{ readonly cables: readonly CableLink[] }> {
+export function removeItem(layout: SiteLayout, catalog: PartsCatalog, part: PartKey): Edit<{ readonly cables: readonly CableLink[] }> {
   const found = findPart(layout, part);
   if (!found || 'unit' in found) return refuse('unknown-part', part);
   const gone = new Set([part, ...standingOn(layout, part).map((i) => i.part)]);
@@ -297,7 +299,7 @@ export function removeItem(layout: SiteLayout, part: PartKey): Edit<{ readonly c
       ...without,
       items: layout.items.filter((i) => !gone.has(i.part)),
       cables: layout.cables.filter((c) => !cables.includes(c)),
-      spots: layout.spots.map(({ part: subject, ...spot }) => (subject === undefined || gone.has(subject) ? spot : { ...spot, part: subject })),
+      ...withoutParts(layout, catalog, gone),
     },
   };
 }

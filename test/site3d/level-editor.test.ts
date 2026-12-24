@@ -28,7 +28,7 @@ describe('level editor session', () => {
     const gap = file.racks[2].units.find((x) => catalog[x.model].rackUnits === 1);
     const x = file.racks[0].units.find((y) => catalog[y.model].rackUnits === 1);
     if (!gap || !x) throw new Error('nothing of one unit');
-    const cleared = removeUnit(s.layout, gap.part);
+    const cleared = removeUnit(s.layout, catalog, gap.part);
     if (cleared.ok === false) throw new Error('remove');
     s.apply(cleared.layout);
     const start = s.text;
@@ -106,9 +106,9 @@ describe('level editor session', () => {
     expect(staleLight(lightRecord(file, catalog), added.layout, catalog)).toEqual([added.part]);
     const swapped = replaceItem(added.layout, catalog, added.part, 'box');
     expect(swapped.ok && swapped.layout.items.at(-1)?.model).toBe('box');
-    const gone = removeItem(added.layout, added.part);
+    const gone = removeItem(added.layout, catalog, added.part);
     expect(gone.ok && layoutText(gone.layout)).toBe(layoutText(file));
-    const laptop = removeItem(file, 'laptop');
+    const laptop = removeItem(file, catalog, 'laptop');
     expect(laptop.ok && laptop.cables.length).toBeGreaterThan(0);
   });
 });

@@ -12,7 +12,7 @@ import catalogFile from '../catalog/parts-catalog.json';
 import { addItem, addUnit, freeSlots, moveItem, removeItem, removeUnit, replaceItem, replaceUnit } from '../layout/edit';
 import { type Clip, copyGroup, kindOfGroup, moveItems, moveUnits, pasteGroup, removeGroup, type Said, withStanding } from '../layout/group';
 import { NO_TURN } from '../layout/pose';
-import { isCableTrouble, type Problem } from '../layout/problems';
+import { isMild, type Problem } from '../layout/problems';
 import { routePath } from '../layout/routes';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
 import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transform';
@@ -471,7 +471,7 @@ export class LevelEditor {
     if (!mission || this.play_) return;
     const { layout, text } = this.session_;
     if (this.checked_ !== layout) this.check_();
-    const wrong = validate(layout, catalog).filter(isCableTrouble).length + this.station_.filter((p) => p.severity === 'error' && p.approved === undefined).length;
+    const wrong = validate(layout, catalog).filter(isMild).length + this.station_.filter((p) => p.severity === 'error' && p.approved === undefined).length;
     if (wrong > 0 && !window.confirm(`This draft has ${wrong} connection ${wrong === 1 ? 'problem' : 'problems'}. Play it anyway?`)) return;
     this.play_ = new PlayWindow(this.root_, mission, { site: this.site_, layoutText: text }, () => {
       this.stopPlay_();
@@ -935,7 +935,7 @@ export class LevelEditor {
   private delete_(): void {
     const { layout } = this.session_;
     if (this.group_.size > 0) {
-      const done = removeGroup(layout, this.group_);
+      const done = removeGroup(layout, catalog, this.group_);
       if (done.ok === false) return this.say_(problemText(done.reason), true);
       if (!this.isAgreed_(done.layout)) return;
       this.selected_ = undefined;
@@ -949,7 +949,7 @@ export class LevelEditor {
     const part = this.selected_;
     const found = part === undefined ? undefined : findPart(layout, part);
     if (part === undefined || !found) return;
-    const done = 'unit' in found ? removeUnit(layout, part) : removeItem(layout, part);
+    const done = 'unit' in found ? removeUnit(layout, catalog, part) : removeItem(layout, catalog, part);
     if (done.ok === false) return this.say_(problemText(done.reason), true);
     if (!this.isAgreed_(done.layout)) return;
     this.selected_ = undefined;

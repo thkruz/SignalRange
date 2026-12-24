@@ -1,7 +1,7 @@
 import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
+import { spotsWith } from '@app/site3d/layout/spots';
 import type { RoomsFile } from './furnish';
 import { type BakedLight, type BakedUniforms, printMaterial, type RoomUniforms } from './materials';
-import { spotsWith } from './places';
 import { loadPicture } from './prepare';
 import { useRoomsOf, useSpots } from './room-plan';
 

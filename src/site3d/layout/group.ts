@@ -163,7 +163,7 @@ export function moveItems(layout: SiteLayout, catalog: PartsCatalog, parts: Iter
 const transposed = (turn: readonly [Vec3, Vec3, Vec3], v: Vec3): Vec3 => [0, 1, 2].map((k) => turn[0][k] * v[0] + turn[1][k] * v[1] + turn[2][k] * v[2]) as unknown as Vec3;
 
 /** Takes out the parts with what stands on them and all their cables */
-export function removeGroup(layout: SiteLayout, parts: Iterable<PartKey>): Edit<{ readonly parts: number; readonly cables: number }> {
+export function removeGroup(layout: SiteLayout, catalog: PartsCatalog, parts: Iterable<PartKey>): Edit<{ readonly parts: number; readonly cables: number }> {
   const all = withStanding(layout, parts);
   let next = layout;
   for (const part of all) {
@@ -171,7 +171,7 @@ export function removeGroup(layout: SiteLayout, parts: Iterable<PartKey>): Edit<
     if (!found) {
       continue;
     }
-    const done = 'unit' in found ? removeUnit(next, part) : removeItem(next, part);
+    const done = 'unit' in found ? removeUnit(next, catalog, part) : removeItem(next, catalog, part);
     if (done.ok === false) {
       return done;
     }

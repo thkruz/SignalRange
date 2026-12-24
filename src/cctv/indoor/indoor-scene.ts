@@ -1,6 +1,6 @@
 import { type CableName, cableName } from '@app/site3d/cables/cable-names';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
-import type { PartsCatalog } from '@app/site3d/layout/site-layout';
+import type { PartsCatalog, RoomShape } from '@app/site3d/layout/site-layout';
 import {
   BoxGeometry,
   Color,
@@ -81,6 +81,8 @@ const brightness = ([r, g, b]: readonly number[]): number => 0.2126 * r + 0.7152
 /** Both rooms of the shelter, from inside. The yard behind the window is drawn by somebody else and handed in. */
 /** The soft work light behind each rack in use, meters */
 const REAR_PANEL = { width: 0.5, height: 1.8, y: 1.05, z: -1.3 } as const;
+/** The ceiling lights hang this far below the ceiling */
+const LAMP_DROP = 0.07;
 
 export class IndoorScene {
   readonly walk = new Walk();
@@ -221,7 +223,7 @@ export class IndoorScene {
       this.spots_.push({ light, full });
       this.scene_.add(light, light.target);
     };
-    for (const x of SITE.rooms.ceilingX) lamp('#fff4e8', power.ceiling, 7, 1.25, [x, 2.68, 0.7], [0, -0.35], 6, 0.75);
+    for (const x of SITE.rooms.ceilingX) lamp('#fff4e8', power.ceiling, 7, 1.25, [x, EQUIPMENT_ROOM.height - LAMP_DROP, 0.7], [0, -0.35], 6, 0.75);
     // Work lamps before the two racks in use, set back and low enough to reach between the posts. Without shadows,
     // which would cost more than they show. Their reach ends inside the rack, so that they do not light the units from behind the front panels
     for (const x of SITE.rooms.rackLightX) lamp('#fff4e8', power.rack, 2.2, 0.9, [x, 1.75, 1.64], [0.65, 0.2], 0, 0);
@@ -234,7 +236,7 @@ export class IndoorScene {
       this.panels_.push(panel);
       this.scene_.add(panel);
     }
-    for (const [i, [x, z]] of SITE.rooms.opsLamps.entries()) lamp('#ffe2bd', power.ops, 6, 1.2, [x, 2.68, z], [0, i ? -1 : -1.2], 7, 0.7);
+    for (const [i, [x, z]] of SITE.rooms.opsLamps.entries()) lamp('#ffe2bd', power.ops, 6, 1.2, [x, OPS_ROOM.height - LAMP_DROP, z], [0, i ? -1 : -1.2], 7, 0.7);
 
     const { shadow, target } = this.sun_;
     this.sun_.castShadow = true;
@@ -248,7 +250,14 @@ export class IndoorScene {
   /** The rooms' walls are open to the lamps, so the sun needs walls of its own: a box with a hole where the window is */
   private addWalls_(): void {
     const material = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-    const [west, east, north, south, low, high] = [OPS_ROOM.west - 0.1, EQUIPMENT_ROOM.east + 0.1, OPS_ROOM.north - 0.1, 1.68, -0.1, 2.95];
+    const [west, east, north, south, low, high] = [
+      OPS_ROOM.west - 0.1,
+      EQUIPMENT_ROOM.east + 0.1,
+      OPS_ROOM.north - 0.1,
+      OPS_ROOM.south + 0.08,
+      -0.1,
+      Math.max(OPS_ROOM.height, EQUIPMENT_ROOM.height) + 0.2,
+    ];
     const wall = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void => {
       const mesh = new Mesh(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
       mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -268,6 +277,21 @@ export class IndoorScene {
     wall(east, east + thick, low, high, north, south);
     wall(west, east, high, high + thick, north, south + 0.28); // the roof, with its eave
     this.furnished_.overlays.push(this.pane.mesh);
+  }
+
+  /** Puts the ceiling lights where a changed layout has them */
+  hangLamps({ ceilingX, rackLightX, opsLamps, equipment, ops }: RoomShape): void {
+    const place = (i: number, x: number, y: number, z?: number): void => {
+      const { light } = this.spots_[i];
+      const at = [x, y, z ?? light.position.z] as const;
+      if (light.position.equals(new Vector3(...at))) return;
+      light.target.position.x = x;
+      light.position.set(...at);
+      light.target.updateMatrixWorld();
+      light.shadow.needsUpdate = true;
+    };
+    for (const [i, x] of ceilingX.entries()) place(i, x, equipment.height - LAMP_DROP);
+    for (const [i, [x, z]] of opsLamps.entries()) place(ceilingX.length + rackLightX.length + i, x, ops.height - LAMP_DROP, z);
   }
 
   /** `toSun` points to the sun or moon, in the coordinates of the rooms */

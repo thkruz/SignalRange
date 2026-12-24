@@ -29,8 +29,52 @@ export interface SiteLayout {
   /** What this station calls a unit, by part id, where that is not the title of its model */
   readonly titles?: Readonly<Record<string, string>>;
   readonly spots: readonly Spot[];
+  /** The walls and openings of the rooms, their lights, and the places in them that the code has to know */
+  readonly shape?: RoomShape;
   /** Places for cable ends that are not on a part */
   readonly fittings?: Fittings;
+}
+
+/** Inside faces of the walls, meters */
+export interface RoomBox {
+  readonly west: number;
+  readonly east: number;
+  readonly north: number;
+  readonly south: number;
+  readonly height: number;
+}
+
+/** What can be changed about the shells: walls, openings and ceiling lights, in station coordinates */
+export interface ShellShape {
+  readonly equipment: RoomBox;
+  /** `entryZ` is the middle of the door to the yard */
+  readonly ops: RoomBox & { readonly entryZ: number };
+  /** The window of the operations room; sill and head from the floor of the rooms */
+  readonly window: { readonly left: number; readonly right: number; readonly sill: number; readonly head: number; readonly glassZ: number };
+  /** The way between the rooms; `x` is the middle of the shared wall */
+  readonly door: { readonly x: number; readonly z: number; readonly width: number };
+  /** Ceiling lights of the equipment room, and the lights of the operations room */
+  readonly ceilingX: readonly number[];
+  readonly opsLamps: readonly (readonly [x: number, z: number])[];
+}
+
+export interface RoomShape extends ShellShape {
+  /** What the models of the shells were made for. They are bent from this to the shape above. */
+  readonly modeled: ShellShape;
+  /** The racks are lit from front and rear here */
+  readonly rackLightX: readonly number[];
+  /** The way round the racks, from the front to the back */
+  readonly roundRacks: readonly Vec3[];
+  /** `behind` is for whoever stands behind the racks; only rooms with the full look use it */
+  readonly reflections: { readonly equipment: Vec3; readonly operations: Vec3; readonly behind?: Vec3 };
+  /** Middle of rack 1 */
+  readonly rackX: number;
+  /** The screens of the player's desk, two corners */
+  readonly screens: readonly [Vec3, Vec3];
+  /** Where the tag of a spot hangs when that is not where one looks from the spot */
+  readonly hangs: Readonly<Partial<Record<string, Vec3>>>;
+  /** Where the parts of `spots` stood when these were written. A spot moves by what its part has moved since. */
+  readonly written: Readonly<Partial<Record<PartKey, Vec3>>>;
 }
 
 /** Sockets of the building: the first one, and the step from one to the next, meters */

@@ -201,6 +201,7 @@ SignalRange/
 - `PUBLIC_SUPABASE_ANON_KEY`
 - `PUBLIC_USER_API_URL`
 - `PUBLIC_ASSETS_BASE_URL`
+- `PUBLIC_ERROR_REPORTS_LIVE` → `true` only after `client-errors` is deployed (`supabase/functions/client-errors/README.md`)
 
 ---
 

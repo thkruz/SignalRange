@@ -10,6 +10,8 @@ declare global {
   const __KT_EMBED_LICENSE__: string;
   /** True when env PUBLIC_FEEDBACK_EDGE_LIVE is "true" at build time: the feedback-submit function is deployed and smoked, so every signed-in player sees the Feedback form. */
   const __FEEDBACK_EDGE_LIVE__: boolean;
+  /** True when env PUBLIC_ERROR_REPORTS_LIVE is "true" at build time: the client-errors function is deployed, so crash reports are sent and the setting shows. */
+  const __ERROR_REPORTS_LIVE__: boolean;
 
   interface Window {
     signalRange: App;

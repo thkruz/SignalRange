@@ -35,6 +35,8 @@ export const OTHER_TABLES: Readonly<Record<string, string>> = {
   'public.apps': 'List of apps, no player rows',
   'public.achievements': 'List of achievements, no player rows',
   'public.users': 'Sign-in profile shared with KeepTrack',
+  'signalrange_private.client_errors': 'Crash reports, no player id on the rows',
+  'signalrange_private.client_error_rate': 'Random id of one visit, no player id, cleared after two days',
   'public.user_preferences': 'Old table shared with KeepTrack, rows do not say which app they belong to',
   'public.user_progress': 'Old table shared with KeepTrack, rows do not say which app they belong to',
   'public.user_data': 'Old table shared with KeepTrack, rows do not say which app they belong to',

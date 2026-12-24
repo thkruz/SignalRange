@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { RoomsFile } from '../src/cctv/indoor/furnish';
+import { placesOf, stand } from '../src/cctv/indoor/places';
+import type { Pose } from '../src/site3d/layout/pose';
+import type { PartsCatalog, SiteLayout } from '../src/site3d/layout/site-layout';
 import { Body } from './site3d-body.mjs';
 
 Object.assign(globalThis, { self: globalThis });
@@ -14,11 +17,8 @@ interface Piece {
   readonly material: string;
   readonly node: string;
 }
-type Vector = [number, number, number];
-type Placed = RoomsFile['things'][number];
 
-/** Rack unit, meters */
-const U = 0.04445;
+const catalog = JSON.parse(readFileSync('src/site3d/catalog/parts-catalog.json', 'utf8')) as PartsCatalog;
 /** Writing and light on a surface: they have no body */
 const FLAT = /^(?:Print|Lamp|Daylight|Led|Decal)/u;
 
@@ -47,7 +47,7 @@ export async function piecesOf(path: string): Promise<Piece[]> {
     const p = new THREE.Vector3();
     // Packed to integers, as src/cctv/scene/load-model.ts reads them
     const { posScale = 1, posOffset = [0, 0, 0] } = o.userData.posScale ? o.userData : (o.parent?.userData ?? {});
-    const offset = new THREE.Vector3(...(posOffset as Vector));
+    const offset = new THREE.Vector3(...(posOffset as [number, number, number]));
     for (let i = 0; i < triangles.length / 3; i++) {
       p.fromBufferAttribute(position, index ? index.getX(i) : i).multiplyScalar(posScale).add(offset).applyMatrix4(o.matrixWorld).toArray(triangles, i * 3);
     }
@@ -99,8 +99,9 @@ function islands({ triangles, material, node }: Piece): { triangles: Float32Arra
   return [...groups.values()].map((list) => ({ triangles: join(list.map((t) => triangles.subarray(t * 9, t * 9 + 9))), label: `${node}/${material}` }));
 }
 
-/** Everything in the rooms of a station, as src/cctv/indoor/furnish.ts puts it there. `folder` has rooms.json. */
-export async function roomBodies(folder: string, plan: RoomsFile = JSON.parse(readFileSync(`${folder}/rooms.json`, 'utf8'))): Promise<Body[]> {
+/** Everything in the rooms of a station by its key in the layout, as src/cctv/indoor/furnish.ts puts it there. `folder` has rooms.json. */
+export async function roomBodies(folder: string, layout: SiteLayout): Promise<Body[]> {
+  const plan: RoomsFile = JSON.parse(readFileSync(`${folder}/rooms.json`, 'utf8'));
   const own = plan.shared && new Set(plan.shared.own);
   const fileOf = (id: string): string => `${own && !own.has(id) ? folder.replace(/[^/]+\/indoor$/u, plan.shared?.from.replace(/\/$/u, '') ?? '') : folder}/${id}.glb`;
   const loaded = new Map<string, Promise<Piece[]>>();
@@ -111,62 +112,26 @@ export async function roomBodies(folder: string, plan: RoomsFile = JSON.parse(re
     return pieces;
   };
   const bodies: Body[] = [];
-  const put = async (id: string, name: string, role: Body['role'], at: Vector, rot: Vector = [0, 0, 0], isMirrored = false, stand = false): Promise<Body> => {
-    const pieces = await load(id);
-    const turn = new THREE.Euler(...(rot.map(THREE.MathUtils.degToRad) as Vector), 'YXZ');
-    const place = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(turn), new THREE.Vector3(isMirrored ? -1 : 1, 1, 1));
-    const body = new Body(name, role, join(pieces.map((p) => p.triangles)), place);
-    if (stand) return put(id, name, role, [at[0], 2 * at[1] - body.low[1], at[2]], rot, isMirrored);
-    bodies.push(body);
-
-    return body;
+  const put = async (id: string, name: string, role: Body['role'], pose: Pose): Promise<void> => {
+    const at = new THREE.Object3D();
+    stand(at, pose);
+    at.updateMatrix();
+    bodies.push(new Body(name, role, join((await load(id)).map((p) => p.triangles)), at.matrix));
   };
-  for (const id of ['room', 'ops-room']) {
-    for (const piece of await load(`models/${id}`)) {
-      for (const { triangles, label } of islands(piece)) bodies.push(new Body(`${id}:${label}`, 'shell', triangles));
+  const places = placesOf(layout, catalog, plan.library);
+  for (const { model } of places.shells) {
+    for (const piece of await load(`models/${model}`)) {
+      for (const { triangles, label } of islands(piece)) bodies.push(new Body(`${model}:${label}`, 'shell', triangles));
     }
   }
-
-  const { x, z, floor } = plan.rack;
-  const { rack2 } = plan;
-  const heightOf = (id: string): number => plan.heights[id] ?? 1;
-  const fill = async (units: RoomsFile['units'], rackX: number, rack: string): Promise<void> => {
-    for (const [id, u, tag] of units) {
-      const y = floor + (u + heightOf(id) / 2) * U;
-      await put(`models/${id}`, `${id}.${tag ?? `u${u}`}${rack}`, 'unit', [rackX, y, z]);
-      if (id === 'filter-shelf') for (const [f, dx] of plan.shelf) await put(`models/${f}`, f, 'unit', [rackX + dx, y - 0.00145, z - 0.01]);
-    }
-  };
-  const mount = async (list: readonly Placed[], rackX: number): Promise<void> => {
-    for (const t of list) await put(`models/${t.id}`, t.tag ? `${t.id}.${t.tag}` : t.id, 'mounted', [rackX + t.at[0], floor + t.at[1], z + t.at[2]], t.rot);
-  };
-  const doors = async (rackX: number, half: number, n: number, front: string, rear: string, isClosed: boolean): Promise<void> => {
-    await put(`models/${front}`, `rack-door.${n}`, 'mounted', [rackX - half, 0.045, z + 0.118], [0, isClosed ? 0 : -112, 0]);
-    await put(`models/${rear}`, `rack-rear-door-right.${n}`, 'mounted', [rackX + half, 0.045, z - 1.008], [0, isClosed ? 180 : n === 1 && rack2 ? 96 : 72, 0]);
-    await put(`models/${rear}`, `rack-rear-door-left.${n}`, 'mounted', [rackX - half, 0.045, z - 1.008], [0, isClosed ? 180 : n === 2 ? 264 : 288, 0], true);
-  };
-  await put('models/rack', 'rack-1', 'rack', [x, floor, z]);
-  await fill(plan.units, x, '');
-  await mount(plan.mounted, x);
-  await doors(x, 0.298, 1, 'rack-door', 'rack-rear-door', false);
-  if (rack2) {
-    await put('models/rack-wide', 'rack-2', 'rack', [rack2.x, floor, z]);
-    await fill(rack2.units, rack2.x, '.R2');
-    await mount(rack2.mounted, rack2.x);
-    await doors(rack2.x, 0.373, 2, 'rack-door-wide', 'rack-rear-door-wide', false);
+  for (const [i, frame] of places.frames.entries()) await put(`models/${frame.model}`, layout.racks[i].id, 'rack', frame);
+  for (const unit of [...places.units, ...places.closed]) await put(`models/${unit.model}`, unit.part, 'unit', unit);
+  // What a rack or a unit carries hangs on it; everything else has to stand on something
+  const racked = new Set(layout.racks.flatMap((r) => [r.id, ...r.units.map((u) => u.part)]));
+  for (const [i, item] of places.items.entries()) {
+    const { part, on } = layout.items[i];
+    await put(`${item.isProp ? 'props' : 'models'}/${item.model}`, part, on !== undefined && racked.has(on) ? 'mounted' : 'free', item);
   }
-  for (const [i, n] of plan.neighbors.entries()) {
-    await put('models/rack', `rack-${i + 3}`, 'rack', [n.x, floor, z]);
-    await fill(n.units.map(([id, u]) => [id, u]), n.x, `.R${i + 3}`);
-    await doors(n.x, 0.298, i + 3, rack2 ? 'rack-door-reserved' : 'rack-door-plain', 'rack-rear-door', true);
-  }
-  const count = new Map<string, number>();
-  for (const t of plan.props) {
-    const n = (count.get(t.id) ?? 0) + 1;
-    count.set(t.id, n);
-    await put(`props/${t.id}`, plan.props.filter((p) => p.id === t.id).length > 1 ? `${t.id}.${n}` : t.id, 'free', t.at, t.rot);
-  }
-  for (const t of plan.things) await put(`models/${t.id}`, t.tag ? `${t.id}.${t.tag}` : t.id, 'free', t.at, t.rot, false, t.stand);
 
   return bodies;
 }

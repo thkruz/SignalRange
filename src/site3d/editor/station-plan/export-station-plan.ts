@@ -2,14 +2,14 @@
  * @file export-station-plan - The station of a layout, written as a `klgs-station-plan/1` for the KLGS connection check
  * @description Units, ports and links come from the layout and the parts catalog, lengths from the cable router, and the
  * electrical facts from `model-facts`. It adds no rule about what may be joined to what: that is the check's business.
- * Used by tests only; nothing in the game imports it.
+ * For the level editor and the tests; nothing a player loads imports it.
  */
 
-import { placementOf } from '../../src/site3d/cables/placement';
-import { type CableChoices, routeCables } from '../../src/site3d/cables/route-cables';
-import catalogFile from '../../src/site3d/catalog/parts-catalog.json';
-import type { CableLink, ConnectorId, PartsCatalog, PortType, SignalId, SiteLayout } from '../../src/site3d/layout/site-layout';
-import vt01Choices from '../../src/site3d/layout/vt-01-cables.json';
+import { placementOf } from '../../cables/placement';
+import { type CableChoices, routeCables } from '../../cables/route-cables';
+import catalogFile from '../../catalog/parts-catalog.json';
+import type { CableLink, ConnectorId, PartsCatalog, PortType, SignalId, SiteLayout } from '../../layout/site-layout';
+import vt01Choices from '../../layout/vt-01-cables.json';
 import {
   coaxDbPerM,
   MODELS,
@@ -27,6 +27,15 @@ import {
 } from './model-facts';
 
 const catalog = catalogFile as unknown as PartsCatalog;
+
+/** Meters of each cable of the layout, by its id */
+export type CableLengths = ReadonlyMap<string, number>;
+
+export function lengthsOf(layout: SiteLayout, choices: CableChoices): CableLengths {
+  const fittings = layout.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
+
+  return new Map(routeCables({ layout, placement: placementOf(layout, catalog), fittings, choices }).cables.map((c) => [c.id, c.lengthM]));
+}
 
 /** What the check needs to know about one station besides its layout */
 export interface StationFacts {
@@ -180,6 +189,7 @@ interface Port {
   impedanceOhm: number | null;
   required: boolean;
   multipleLinks: boolean;
+  powerRating?: { watts: number | null; kind: string; basis: string };
   [fact: string]: unknown;
 }
 
@@ -325,10 +335,8 @@ export interface Plan {
   [part: string]: unknown;
 }
 
-export function exportStationPlan(layout: SiteLayout, station: StationFacts = VT01): Plan {
-  const fittings = layout.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
-  const routed = routeCables({ layout, placement: placementOf(layout, catalog), fittings, choices: station.choices });
-  const lengths = new Map(routed.cables.map((c) => [c.id, c.lengthM]));
+/** @param lengths Those of cables that are laid already; without them this lays the cables, which takes most of its time */
+export function exportStationPlan(layout: SiteLayout, station: StationFacts = VT01, lengths: CableLengths = lengthsOf(layout, station.choices)): Plan {
   const units = modelsOfUnits(layout);
 
   const plugged = new Map<string, Map<string, CableLink['kind']>>([...units.values()].map((m) => [m, new Map(Object.entries(station.planned?.[m] ?? {}))]));

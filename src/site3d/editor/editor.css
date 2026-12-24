@@ -84,6 +84,26 @@
   text-align: left;
 }
 
+.level-editor-severity {
+  padding: 0 4px;
+  font-weight: 600;
+  color: #14161a;
+  background: #b9c0c7;
+}
+
+.is-error .level-editor-severity {
+  background: #ff8f85;
+}
+
+.is-warning .level-editor-severity {
+  background: #ffc857;
+}
+
+.level-editor-side summary {
+  margin-top: 8px;
+  cursor: pointer;
+}
+
 .level-editor-fill li {
   display: grid;
   grid-template-columns: 1fr 90px 40px;
@@ -128,4 +148,16 @@
 
 .level-editor-status.is-bad {
   background: #5a1f1c;
+}
+
+.level-editor-box {
+  position: absolute;
+  border: 1px solid #ffc857;
+  background: rgb(255 200 87 / 15%);
+  pointer-events: none;
+}
+
+.level-editor-group button {
+  width: 100%;
+  text-align: left;
 }

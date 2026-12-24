@@ -3,11 +3,11 @@
  */
 import type { Finding } from '@klgs/station-plan';
 import { describe, expect, it } from 'vitest';
+import type { Plan } from '../../src/site3d/editor/station-plan/export-station-plan';
+import { GW01 } from '../../src/site3d/editor/station-plan/gw-01-facts';
 import layoutFile from '../../src/site3d/layout/gw-01.json';
 import type { CableLink, SiteLayout } from '../../src/site3d/layout/site-layout';
-import { check, inWords } from './check-station';
-import type { Plan } from './export-station-plan';
-import { GW01 } from './gw-01-facts';
+import { check, inEditor, inWords } from './check-station';
 
 const gw01 = layoutFile as unknown as SiteLayout;
 
@@ -104,5 +104,8 @@ describe('the Galway station, wired wrong', () => {
     const fresh = check(layout, alter, GW01).filter((f) => f.severity !== 'info' && !healthy.has(key(f)));
 
     expect(fresh.map(key).sort(), fresh.map((f) => inWords(f, layout)).join('\n')).toEqual([...finds].sort());
+    if (!alter) {
+      expect(inEditor(layout)).toEqual(check(layout, undefined, GW01).map((f) => `${f.severity} ${f.code} ${[...f.ports, ...f.units].join(' ')}`));
+    }
   });
 });

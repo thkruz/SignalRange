@@ -1,10 +1,11 @@
 import type { BufferGeometry } from 'three';
 import { CABLE_SPECS, materialOf, WAVEGUIDE } from './cable-kinds';
 import { guideSides } from './guide';
-import { along, dist, type P, sub, unit } from './path';
+import { bandAround, type Strap } from './held';
+import { along, cross, dist, type P, sub, unit } from './path';
 import { drawPlug } from './plug-shapes';
 import type { RoutedRun, Tie } from './route-cables';
-import { frame, Shape } from './shapes';
+import { frame, Shape, sideways } from './shapes';
 
 export type Shapes = Map<string, Shape>;
 
@@ -89,3 +90,29 @@ export function tieGeometry(ties: readonly Tie[]): BufferGeometry | null {
 }
 
 const crossOf = ({ across: a, up: u }: Tie): P => [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]];
+
+/** Half the width of a strap and how thick it is, mm */
+const STRAP = { half: 6.5, thick: 1.1 };
+
+/** Straps that lie tight around the cables of a bundle */
+export function strapGeometry(straps: readonly Strap[]): BufferGeometry | null {
+  const shape = new Shape();
+  for (const s of straps) {
+    const level = sideways(s.along);
+    const up = cross(s.along, level);
+    const rim = bandAround(s, level, up, STRAP.thick);
+    const inner = bandAround(s, level, up, 0.05);
+    for (const [i, a] of rim.entries()) {
+      const b = rim[(i + 1) % rim.length];
+      const edge = (p: P, k: number): P => along(p, s.along, STRAP.half * k);
+      shape.face([edge(a, -1), edge(b, -1), edge(b, 1), edge(a, 1)]);
+      const [c, d] = [inner[i], inner[(i + 1) % inner.length]];
+      if (inner.length === rim.length) {
+        shape.face([edge(a, 1), edge(b, 1), edge(d, 1), edge(c, 1)]);
+        shape.face([edge(b, -1), edge(a, -1), edge(c, -1), edge(d, -1)]);
+      }
+    }
+  }
+
+  return shape.isEmpty ? null : shape.geometry();
+}

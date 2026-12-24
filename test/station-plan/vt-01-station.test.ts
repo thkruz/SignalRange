@@ -3,19 +3,10 @@
  */
 import type { Finding } from '@klgs/station-plan';
 import { describe, expect, it } from 'vitest';
+import { APPROVED as STATIONS_APPROVED } from '../../src/site3d/editor/station-plan/check-layout';
 import { check, inWords, vt01 } from './check-station';
 
-// The check takes the amplifier's saturation as the worst case. The station's protection is the drive limit, a setting
-const UNDER_SATURATION = 'rated below what the amplifier could give at saturation; the ratings are assumed';
-
-/** Warnings that are known and accepted, each by its code and the first port it names */
-const APPROVED: Readonly<Record<string, string>> = {
-  'rating-below-amplifier coupler:Main line, input': UNDER_SATURATION,
-  'rating-below-amplifier hpa-waveguide:Coupler joint, below': UNDER_SATURATION,
-  'rating-below-amplifier omt:Transmit port': UNDER_SATURATION,
-  'rating-below-amplifier wg-section-a:Amplifier end': UNDER_SATURATION,
-  'rating-below-amplifier wg-section-b:Amplifier end': UNDER_SATURATION,
-};
+const APPROVED = STATIONS_APPROVED['VT-01'];
 
 const key = (f: Finding): string => `${f.code} ${f.ports[0]}`;
 const words = (findings: Finding[]): string[] => findings.map((f) => inWords(f, vt01));

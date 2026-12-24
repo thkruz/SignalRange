@@ -270,14 +270,14 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       id: 's5-read-service-quality',
       title: 'Read the Service Indicators',
       description:
-        'Read available capacity, delay, variation in delay, and interruptions in the service panel and the SkyLink speed test. Terminal-side capacity is what the terminal could carry; the speed test and the run show what the application got. Compare them with the stated requirement, then record the comparison in Handover > Service readings.',
+        'Read available capacity, delay, variation in delay, and interruptions in the service panel and the SkyLink speed test. Terminal-side capacity is what the terminal could carry; the speed test and the run show what the application got. Compare them with the stated requirement, then record the comparison under Service readings on the handover form.',
       groundStation: 'FL-01',
       prerequisiteObjectiveIds: ['s5-compare-endpoints'],
       points: 15,
       nice: ['K0740', 'K0773'],
       conditions: [
         withNext(
-          handoverValid('service-comparison', 'Readings compared with the requirement: record it in Handover > Service readings'),
+          handoverValid('service-comparison', 'Readings compared with the requirement: record it under Service readings on the handover form'),
           'compare the readings, then fill in Service readings on the handover form.'
         ),
       ],
@@ -352,7 +352,7 @@ export const frontlineScenario5Data: FrontlineScenarioData = {
       character: Character.ALEKSANDRA_WYSOCKA,
       emotion: Emotion.CONCERNED,
       audioUrl: '',
-      text: "<p>The terminal shows online, but my application updates are arriving too slowly for this exercise. I can describe what I'm seeing; I can't tell you yet which part of the service explains it.</p><p>Your task sheet is on the clipboard in the tray.</p>",
+      text: "<p>The terminal shows online, but my application updates are arriving too slowly for this exercise. I can describe what I'm seeing; I can't tell you yet which part of the service explains it.</p><p>Your task sheet is on the clipboard.</p>",
     },
     objectivesOnStart: {
       's5-compare-endpoints': {

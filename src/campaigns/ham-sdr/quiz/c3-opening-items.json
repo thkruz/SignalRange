@@ -91,6 +91,35 @@
       ],
       "correctIndex": 2,
       "explanation": "5 watts is 37 dBm, and the limit is -5 dBm. The input takes the full power whatever the gain or the tuning."
+    },
+    { "localId": "O05-Q1", "officialId": "T5C06", "explanation": "Small k for kilo, capital H and small z for hertz." },
+    { "localId": "O05-Q2", "officialId": "T4B04", "explanation": "When the receiver sits to one side of an FM signal, part of the signal falls outside the filter and the sound breaks up." },
+    { "localId": "O05-Q3", "officialId": "T3B12", "explanation": "In free space every radio wave moves at the speed of light, whatever its frequency." },
+    { "localId": "O05-Q4", "officialId": "T3B07", "explanation": "Bands are named by wavelength. 146 MHz is in the 2-meter band." },
+    { "localId": "O05-Q5", "officialId": "T1B03", "explanation": "The 6-meter band runs from 50 to 54 MHz." },
+    { "localId": "O05-Q6", "officialId": "T1B07", "explanation": "The bottom 100 kHz of the 6-meter and 2-meter bands is for Morse code only." },
+    { "localId": "O05-Q7", "officialId": "T4B10", "explanation": "A voice signal on single sideband is about 2.4 kHz wide. A wider filter only lets in more noise." },
+    { "localId": "O05-Q8", "officialId": "T2B11", "explanation": "QSY means a change of frequency." },
+    { "localId": "O05-Q9", "officialId": "T7A08", "explanation": "Modulation puts the speech on the carrier. A reference has none, which leaves one sharp line to read." },
+    { "localId": "O05-Q10", "officialId": "T1B08", "explanation": "Where amateurs are secondary, other services may be there and must not be disturbed." },
+    {
+      "localId": "O05-A1",
+      "question": "Your receiver reads 1 ppm high. Where does it show a carrier that is exactly on 1000 MHz?",
+      "options": ["1 Hz above 1000 MHz", "1000 Hz above 1000 MHz", "1000 Hz below 1000 MHz", "1 MHz above 1000 MHz"],
+      "correctIndex": 1,
+      "explanation": "1 ppm is 1 Hz for every megahertz. At 1000 MHz that is 1000 Hz."
+    },
+    {
+      "localId": "O05-A2",
+      "question": "You typed the correction that is right for your USB SDR. Then you plug in another receiver of the same model. What do you do?",
+      "options": [
+        "Keep the same number, because the model is the same",
+        "Measure the second one and give it its own number",
+        "Use the same number with a minus sign",
+        "Divide the number between the two"
+      ],
+      "correctIndex": 1,
+      "explanation": "The error comes from the crystal inside each receiver. No two are quite the same."
     }
   ]
 }

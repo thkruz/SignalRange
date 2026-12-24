@@ -20,11 +20,13 @@ import {
   O04_SCENE,
   O04_USB_CONNECTION,
 } from '../../../src/campaigns/ham-sdr/tech/o04-the-second-receiver';
+import { hamSdrO05Data, O05_HIGH_HZ, O05_LOW_HZ, O05_SCENE, O05_SEED, O05_TOLERANCE_PPM } from '../../../src/campaigns/ham-sdr/tech/o05-how-far-off';
 import { evaluateWith } from '../../../src/ham/ham-conditions';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
 import type { ScenarioData } from '../../../src/ScenarioData';
 import { isScenarioLocked } from '../../../src/scenario-manager';
 import { wideSpans } from '../../../src/sdr/engine/engine-math';
+import { SimulatedRtlsdrSource } from '../../../src/sdr/engine/sim/simulated-rtlsdr';
 import { engineReceiver, loadEngineReceiver } from '../../ham/helpers/engine-receiver';
 import { harness } from '../../ham/manager/harness';
 import { practical, quizIds } from '../ham-tech/solve-utils-a';
@@ -61,6 +63,7 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     ['O02', hamSdrO02Data],
     ['O03', hamSdrO03Data],
     ['O04', hamSdrO04Data],
+    ['O05', hamSdrO05Data],
   ] as const)('%s asks 10 pool questions and 2 applied, each once', (prefix, data) => {
     const ids = quizIds(data);
     expect([...ids].sort()).toEqual(
@@ -229,9 +232,98 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     expect(inView(Math.max(...wideSpans(4_000_000).map((w) => w.hz)))).toBe(3);
   });
 
+  it('O5 is solved by measuring the error, correcting it and checking on a higher band', () => {
+    const h = bench(hamSdrO05Data);
+    h.advance(2);
+    expect(h.ok('find-the-reference')).toBe(false);
+    h.tune(O05_LOW_HZ);
+    expect(h.ok('find-the-reference')).toBe(true);
+
+    const high = 'Above it: the receiver reads high';
+    for (const wrong of [
+      { side: high, hz: 0, ppm: 0 },
+      { side: high, hz: 2000, ppm: 4.5 },
+      { side: 'Below 446.000 MHz: the receiver reads low', hz: 446, ppm: 1 },
+    ]) {
+      h.actOk({ type: 'worksheet.answer', id: 'o05-measure', values: wrong });
+      expect(h.ok('measure-the-error')).toBe(false);
+    }
+    h.actOk({ type: 'worksheet.answer', id: 'o05-measure', values: { side: high, hz: 400, ppm: 0.9 } });
+    expect(h.ok('measure-the-error')).toBe(true);
+
+    const correct = (ppm: number) => h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { ppm } });
+    for (const [ppm, good] of [
+      [0, false],
+      [-1, false],
+      [2, false],
+      [0.5, true],
+      [0.9, true],
+      [1.5, true],
+    ] as const) {
+      correct(ppm);
+      expect(h.met('correct-it')[0], `${ppm} ppm`).toBe(good);
+    }
+    correct(0.9);
+    expect(h.ok('correct-it')).toBe(true);
+
+    h.tune(O05_HIGH_HZ);
+    h.actOk({
+      type: 'worksheet.answer',
+      id: 'o05-higher',
+      values: { at1296: 1296, at146: 146, why: 'Because the error in ppm is the same at every frequency' },
+    });
+    expect(h.ok('check-it-higher-up')).toBe(true);
+    h.actOk({
+      type: 'worksheet.answer',
+      id: 'o05-reference',
+      values: { fm: 20, best: 'The club reference, locked to GPS, good to 0.01 ppm', rule: 'It is known better than the thing you are checking' },
+    });
+    expect(h.ok('pick-a-reference')).toBe(true);
+  });
+
+  it('O5: the receiver shows the reference high, by an amount the worksheet accepts', () => {
+    const fs = 2_000_000;
+    const n = 1 << 17;
+    const shownHz = (carrierHz: number, ppmCorrection: number): number => {
+      const src = new SimulatedRtlsdrSource({
+        centerFrequencyHz: carrierHz - 250_000,
+        sampleRateHz: fs,
+        tunerGainDb: 40.2,
+        ppmCorrection,
+        transferBytes: n * 2,
+        seed: O05_SEED,
+        scene: O05_SCENE.stations.map((x) => ({ ...x, levelDbm: -60 })),
+        ambient: false,
+        tracks: { mono: new Float32Array(1), left: new Float32Array(1), right: new Float32Array(1) } as never,
+      });
+      const iq = src.renderBlock().data;
+      let best = { hz: 0, power: -1 };
+      // The line is within 3 kHz of the carrier: a plain sum at each step is quick enough
+      for (let off = -3000; off <= 3000; off += 20) {
+        const w = (-2 * Math.PI * (250_000 + off)) / fs;
+        let re = 0;
+        let im = 0;
+        for (let i = 0; i < n; i++) {
+          const a = (iq[2 * i] as number) - 127.5;
+          const b = (iq[2 * i + 1] as number) - 127.5;
+          re += a * Math.cos(w * i) - b * Math.sin(w * i);
+          im += a * Math.sin(w * i) + b * Math.cos(w * i);
+        }
+        const power = re * re + im * im;
+        if (power > best.power) best = { hz: off, power };
+      }
+
+      return best.hz;
+    };
+    expect(shownHz(O05_LOW_HZ, 0) / 446).toBeGreaterThan(1 - O05_TOLERANCE_PPM);
+    expect(shownHz(O05_LOW_HZ, 0) / 446).toBeLessThan(1 + O05_TOLERANCE_PPM);
+    expect(shownHz(O05_HIGH_HZ, 0)).toBeGreaterThan(1000);
+    expect(Math.abs(shownHz(O05_HIGH_HZ, 1))).toBeLessThan(300);
+  });
+
   it('keeps every mission a player already had open, from saved completed ids alone', () => {
     const locked = (id: string, done: string[]) => isScenarioLocked(hamTechScenarios.find((s) => s.id === id) as ScenarioData, done);
-    expect(hamTechScenarios.slice(0, 5).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-tech-s05']);
+    expect(hamTechScenarios.slice(0, 6).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-sdr-o05', 'ham-tech-s05']);
     expect(locked('ham-sdr-o02', [])).toBe(true);
     expect(locked('ham-sdr-o02', ['ham-tech-s01'])).toBe(false);
     expect(locked('ham-sdr-o03', ['ham-tech-s01'])).toBe(true);

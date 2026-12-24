@@ -1,7 +1,7 @@
 import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
 import { describe, expect, it } from 'vitest';
 
-const NEW_ORDER = ['s01', 'o02', 'o03', 'o04', 's05', 's02', 's03', 's04', 's06', 's07', 's08', 's09', 's11', 's10', 's12'];
+const NEW_ORDER = ['s01', 'o02', 'o03', 'o04', 'o05', 's05', 's02', 's03', 's04', 's06', 's07', 's08', 's09', 's11', 's10', 's12'];
 /** What each mission asked for before version 2: first S1 to S12 by number, later with O2 and O3 beside them */
 const OLD: Readonly<Record<string, string | null>> = {
   s01: null,

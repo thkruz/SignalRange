@@ -96,13 +96,9 @@ export class BenchHost implements BenchView {
 
   private async open3d_(id: BenchPlaceId): Promise<void> {
     try {
-      const [room, { BenchView3d: View }, { withEquipment }] = await Promise.all([
-        openPlace(id),
-        import('./bench-view-3d'),
-        import('@app/campaigns/ham-sdr/site3d/shack-equipment'),
-      ]);
+      const [room, { BenchView3d: View }] = await Promise.all([openPlace(id), import('./bench-view-3d')]);
       if (this.isDisposed_ || this.wanted_ !== id) return;
-      const place = { ...room, layout: withEquipment(room.layout, this.models_(room)) };
+      const place = { ...room, layout: room.equip(room.layout, this.models_(room)) };
       const view = new View(this.ctx_, place);
       standHandhelds(view['model_'], this.ctx_.manager);
       view.render();

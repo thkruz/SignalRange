@@ -14,14 +14,20 @@ export interface BenchPlace {
   room: string;
   /** Item of the layout the equipment stands on */
   bench: string;
-  /** Where the telescopic antenna can stand: on the bench (x and z from the middle of its top), the sill, or the mast */
+  /** Where the telescopic antenna can stand: on the bench (x and z from the middle of its top), the sill, or the mast. Null: not used here. */
   antenna: {
     bench: readonly [number, number];
     sill: Vec3;
     mast: { seat: Vec3; mark: Vec3; wall: { part: string; port: string } };
-  };
-  /** The jack the lead of an antenna in the yard comes in at */
-  outside: { part: string; port: string };
+  } | null;
+  /** The jack the lead of an antenna in the yard comes in at. Null: the antennas are here, and their cables go to them. */
+  outside: { part: string; port: string } | null;
+  /** The room with a place for each of these models that the layout itself has none for */
+  equip(layout: SiteLayout, models: Iterable<string | null>): SiteLayout;
+  /** By model of an antenna away from the bench: the points its cable passes, from the antenna to the edge of the bench */
+  feeds?: Readonly<Record<string, readonly Vec3[]>>;
+  /** By model of a radio: the supply that `equip` stands beside it, for a station that has no supply of its own */
+  supplies?: Readonly<Record<string, { port: string; from: string; out: string }>>;
   /** Equipment that is out only in missions that use it */
   spare: readonly string[];
   /** Places to stand that the layout does not have */
@@ -32,8 +38,8 @@ export interface BenchPlace {
   visits: readonly { spot: string; name: string /** Offered only while this model is in the room */; with?: string }[];
   /** The points the camera passes between two places */
   route(from: Vec3, to: Vec3): Vec3[];
-  /** Build the room, with everything that stands in it except the items in `skip` */
-  furnish(scene: Scene, renderer: WebGLRenderer, skip: ReadonlySet<string>): Promise<FurnishedRoom>;
+  /** Build the room, with everything in `layout` that stands in it except the items in `skip` */
+  furnish(scene: Scene, renderer: WebGLRenderer, skip: ReadonlySet<string>, layout: SiteLayout): Promise<FurnishedRoom>;
 }
 
 export interface FurnishedRoom {
@@ -64,10 +70,13 @@ export const EQUIPMENT = 'equipment-';
 const MAST_TOP: Spot = { id: 'mast-top', name: 'Top of the mast', room: 'yard', eye: [0.9, 1.55, -4.6], look: [1.5, 3.35, -6.4] };
 
 const PLACES = {
+  /** Riley's back yard: a folding table, and the antennas standing on the grass behind it */
+  yard: async (): Promise<BenchPlace> => (await import('@app/campaigns/ham-sdr/site3d/yard-place')).yardPlace,
   shack: async (): Promise<BenchPlace> => {
-    const [{ shackLayout, shackCatalog }, { shackRoute }] = await Promise.all([
+    const [{ shackLayout, shackCatalog }, { shackRoute }, { withEquipment }] = await Promise.all([
       import('@app/campaigns/ham-sdr/site3d/shack-layout'),
       import('@app/campaigns/ham-sdr/site3d/shack-place'),
+      import('@app/campaigns/ham-sdr/site3d/shack-equipment'),
     ]);
 
     return {
@@ -81,6 +90,7 @@ const PLACES = {
         mast: { seat: [1.5, 2.685, -6.15], mark: [1.45, 0.95, -6.25], wall: { part: 'wall-plate', port: 'Antenna C' } },
       },
       outside: { part: 'wall-plate', port: 'Antenna B' },
+      equip: withEquipment,
       spare: ['sdr-transceiver', 'antenna-tripod'],
       spots: [CLOSE_TO_BENCH, MAST_TOP, UNDER_BENCH, WALL_ANTENNA, WALL_PLATE],
       spot: CLOSE_TO_BENCH.id,

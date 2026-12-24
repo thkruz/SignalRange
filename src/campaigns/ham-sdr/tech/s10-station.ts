@@ -95,10 +95,13 @@ const allowedSheet: Worksheet = {
 
 export const s10Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'yard',
   pauseOnQuiz: true,
   seed: 110,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
-  locations: [{ id: 'bench', label: "Riley's shack", description: 'Borrowed HF transceiver on the shack desk', position: { xKm: 0, yKm: 0, heightM: 10 } }],
+  locations: [
+    { id: 'bench', label: "Riley's backyard", description: 'Borrowed HF transceiver on a folding table, under the ten-meter dipole', position: { xKm: 0, yKm: 0, heightM: 10 } },
+  ],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 10 },
   devices: [

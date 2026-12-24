@@ -159,8 +159,7 @@ const { hears: _hears, playerCallsign: _playerCallsign, clubOperator: _clubOpera
 
 export const s12Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
-  bench3d: 'shack',
-  outside3d: ['mast-ant'],
+  bench3d: 'yard',
   pauseOnQuiz: true,
   seed: 112,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },

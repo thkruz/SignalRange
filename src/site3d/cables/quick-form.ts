@@ -65,6 +65,39 @@ export function arc(a: Tip, b: Tip, count: number, leaves = LEAVES_M, aside: Vec
   });
 }
 
+/** Points of a feed line between two points of its way, and on the table */
+const PER_LEG = 10;
+
+/** The line from an antenna along `way`, and on in one arc to the plug at the other end */
+export function feedLine(antenna: Tip, way: readonly Vec3[], other: Tip): Vec3[] {
+  const from: Vec3 = [antenna.at[0] + antenna.out[0] * LEAVES_M, antenna.at[1] + antenna.out[1] * LEAVES_M, antenna.at[2] + antenna.out[2] * LEAVES_M];
+  const marks = [antenna.at, from, ...way];
+  const [last, before] = [marks[marks.length - 1], marks[marks.length - 2]];
+  const line: Vec3[] = [];
+  for (let i = 0; i < marks.length - 1; i++) {
+    const [a, b, c, d] = [marks[Math.max(0, i - 1)], marks[i], marks[i + 1], marks[Math.min(marks.length - 1, i + 2)]];
+    // The slopes are held to the length of the leg, so a short leg beside a long one does not loop
+    const leg = Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]);
+    const slope = (p: Vec3, q: Vec3): Vec3 => {
+      const span = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) || 1;
+
+      return [((q[0] - p[0]) * leg) / span, ((q[1] - p[1]) * leg) / span, ((q[2] - p[2]) * leg) / span];
+    };
+    const [m, n] = [slope(a, c), slope(b, d)];
+    for (let k = 0; k < PER_LEG; k++) {
+      const t = k / PER_LEG;
+      const [h0, h1, g0, g1] = [2 * t ** 3 - 3 * t * t + 1, -2 * t ** 3 + 3 * t * t, t ** 3 - 2 * t * t + t, t ** 3 - t * t];
+      const on = (axis: 0 | 1 | 2): number => h0 * b[axis] + h1 * c[axis] + g0 * m[axis] + g1 * n[axis];
+      // Not under the lower end of the leg: the grass
+      line.push([on(0), Math.max(on(1), Math.min(b[1], c[1])), on(2)]);
+    }
+  }
+  const run = Math.hypot(last[0] - before[0], last[1] - before[1], last[2] - before[2]) || 1;
+  const on: Vec3 = [(last[0] - before[0]) / run, (last[1] - before[1]) / run, (last[2] - before[2]) / run];
+
+  return [...line, ...arc({ at: last, out: on }, other, PER_LEG * 2)];
+}
+
 /** Straight piece of a line behind each plug, meters */
 const TAIL_M = 0.05;
 /** Points of a bent line */

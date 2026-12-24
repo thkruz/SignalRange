@@ -35,7 +35,8 @@ import {
 import { createFlagText } from '../cables/cable-flags';
 import { CableMeshes } from '../cables/cable-meshes';
 import { placementOf } from '../cables/placement';
-import { type CableChoices, type CablePlan, CableRouter } from '../cables/route-cables';
+import { type CableChoices, type CableInput, type CablePlan, CableRouter } from '../cables/route-cables';
+import { inSlices } from '../cables/steps';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
 import { RACK_UNIT } from '../layout/transform';
 import { OrbitView } from './orbit';
@@ -81,6 +82,8 @@ export class EditorRoom {
   private readonly ball_ = new SphereGeometry(0.007, 8, 6);
   private readonly fills_ = new Map<string, MeshBasicMaterial>();
   private areDoorsShown_ = true;
+  /** Counts what makes a settling under way pointless */
+  private laying_ = 0;
 
   private constructor(
     private readonly renderer_: WebGLRenderer,
@@ -168,8 +171,9 @@ export class EditorRoom {
     return this.layout_;
   }
 
-  /** Draws a layout. `isSettled` is false while something is dragged. */
-  async show(layout: SiteLayout, isSettled = true, moved: ReadonlySet<PartKey> = new Set()): Promise<void> {
+  /** Draws a layout. Only the cables that it touches are laid again, as in a drag; `settle` lays all of them. */
+  async show(layout: SiteLayout, moved: ReadonlySet<PartKey> = new Set()): Promise<void> {
+    this.laying_++;
     const placement = placementOf(layout, this.catalog_);
     const wanted = new Map<PartKey, string>();
     for (const room of layout.rooms) wanted.set(`shell ${room.id}`, room.shell);
@@ -213,7 +217,7 @@ export class EditorRoom {
     }
     this.showDoors(this.areDoorsShown_);
     root.updateMatrixWorld(true);
-    this.lay_(isSettled);
+    if (this.plan) this.useCables_(this.router_.drag(this.cableInput_()));
     this.rooms_.redrawShadows();
   }
 
@@ -236,11 +240,25 @@ export class EditorRoom {
     object.matrixWorldNeedsUpdate = true;
   }
 
-  private lay_(isSettled: boolean): void {
-    const fittings = this.layout_.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
-    const input = { layout: this.layout_, placement: this.placement, fittings, choices: this.choices_ };
-    this.plan = isSettled ? this.router_.settle(input) : this.router_.route(input);
-    this.cables_.update(this.plan);
+  private cableInput_(): CableInput {
+    return { layout: this.layout_, placement: this.placement, fittings: this.layout_.fittings ?? { outlets: {}, wallSockets: {}, exits: [] }, choices: this.choices_ };
+  }
+
+  private useCables_(plan: CablePlan): void {
+    this.plan = plan;
+    this.cables_.update(plan);
+  }
+
+  /** Lays every cable as a fresh load does, in small steps. False if another layout was shown before the end. */
+  async settle(): Promise<boolean> {
+    this.laying_++;
+    const mine = this.laying_;
+    const plan = await inSlices(this.router_.settling(this.cableInput_()), () => mine !== this.laying_);
+    if (!plan) return false;
+    this.useCables_(plan);
+    this.rooms_.redrawShadows();
+
+    return true;
   }
 
   showDoors(areShown: boolean): void {
@@ -276,15 +294,24 @@ export class EditorRoom {
   }
 
   /** The unit or thing at a place of the picture, -1 to 1 from left and bottom */
-  pickPart(x: number, y: number): { part: PartKey; point: Vector3 } | undefined {
+  /** @param isBehindWalls Also what a wall hides. Glass and the outside of a wall never hide anything. */
+  pickPart(x: number, y: number, isBehindWalls = true): { part: PartKey; point: Vector3 } | undefined {
     const racks = new Set(this.layout_.racks.map((r) => r.id));
-    const objects = [...this.drawn_].filter(([part, d]) => d.object.visible && !part.startsWith('shell ') && !racks.has(part)).map(([, d]) => d.object);
-    const [hit] = this.ray(x, y).intersectObjects(objects, true);
-    if (!hit) return undefined;
-    let o: Object3D | null = hit.object;
-    while (o && o.userData.part === undefined) o = o.parent;
+    const objects = [...this.drawn_].filter(([part, d]) => d.object.visible && !(isBehindWalls && part.startsWith('shell ')) && !racks.has(part)).map(([, d]) => d.object);
+    const isGlass = (o: Object3D): boolean => o instanceof Mesh && [o.material].flat().every((n) => n.transparent);
+    const partOf = (o: Object3D): PartKey => {
+      let up: Object3D | null = o;
+      while (up && up.userData.part === undefined) up = up.parent;
 
-    return o ? { part: o.userData.part as PartKey, point: hit.point } : undefined;
+      return up?.userData.part ?? '';
+    };
+    const hit = this.ray(x, y)
+      .intersectObjects(objects, true)
+      .find((h) => !(partOf(h.object).startsWith('shell ') && isGlass(h.object)));
+    if (!hit) return undefined;
+    const part = partOf(hit.object);
+
+    return part === '' || part.startsWith('shell ') ? undefined : { part, point: hit.point };
   }
 
   pickCable(x: number, y: number): string | undefined {
@@ -413,6 +440,7 @@ export class EditorRoom {
   }
 
   dispose(): void {
+    this.laying_++;
     this.cables_.dispose();
     this.rooms_.dispose();
     this.box_.dispose();

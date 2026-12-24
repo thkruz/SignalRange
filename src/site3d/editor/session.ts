@@ -85,12 +85,20 @@ const POINTS: readonly Vec3[] = [
   [0, 0.1, 0],
 ];
 
+/** Layouts are never changed in place, and the file and the shown one are asked for again and again */
+const places = new WeakMap<SiteLayout, Map<PartKey, string>>();
+
 /** Where each rack unit and each baked thing stands, as text */
 function bakedPlaces(layout: SiteLayout, catalog: PartsCatalog): Map<PartKey, string> {
+  const known = places.get(layout);
+  if (known) return known;
   const placement = placementOf(layout, catalog);
   const parts = [...layout.racks.flatMap((r) => r.units), ...layout.items.filter((i) => i.baked)];
 
-  return new Map(parts.map((p) => [p.part, `${p.model} ${POINTS.map((at) => placement.place(p.part, at)?.map(round).join()).join(' ')}`]));
+  const found = new Map(parts.map((p) => [p.part, `${p.model} ${POINTS.map((at) => placement.place(p.part, at)?.map(round).join()).join(' ')}`]));
+  places.set(layout, found);
+
+  return found;
 }
 
 /**

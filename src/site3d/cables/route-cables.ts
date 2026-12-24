@@ -10,6 +10,7 @@ import { type Placement, partOf, type ResolvedPort, rackLookup } from './ports';
 import { type Access, LANE, type Lane, laneCorners, lanePoint, middleOf, nearest, RouteGraph, type Visit, type Way } from './routes';
 import { hang } from './slack';
 import { type Body, beyond, enters, type Opening, SolidSpace, Space, type Tube } from './space';
+import { finish, type Steps } from './steps';
 
 /** Two connectors in the same rack or on the same desk that are closer than this may be joined directly, meters */
 export const JUMPER_LIMIT = 0.4;
@@ -126,6 +127,9 @@ interface Solved {
 const mm = (v: Vec3): P => [v[0] * 1000, v[1] * 1000, v[2] * 1000];
 const m = (v: P): Vec3 => [v[0] / 1000, v[1] / 1000, v[2] / 1000];
 
+/** More than a cable sags or wanders from its lane, mm */
+const SAG = 500;
+
 /** Small shifts up and down, so that cables of one row do not lie in each other's way; nearest first */
 const SHIFTS = [0, -7.5, 7.5, -15, 15, -22.5, 22.5, -30, 30];
 /** How a cable leaves a connector: straight out until it is level with its lane, or slanting toward it */
@@ -140,10 +144,10 @@ const CROSSINGS = SHIFTS.flatMap((up) => [true, false].map((isStraight) => ({ up
  * `settle`, like `routeCables`, gives the same cables for the same layout every time.
  */
 export class CableRouter {
-  private readonly known_ = new Map<string, Known>();
+  private known_ = new Map<string, Known>();
   /** The cables as they were last drawn, with their slack */
-  private readonly drawn_ = new Map<string, { run: RoutedRun; text: string }>();
-  private readonly seats_ = new Map<string, string[]>();
+  private drawn_ = new Map<string, { run: RoutedRun; text: string }>();
+  private seats_ = new Map<string, string[]>();
   private ways_ = new Map<string, string>();
   private bodies_ = new Map<string, string>();
   private solids_ = new SolidSpace();
@@ -160,18 +164,53 @@ export class CableRouter {
    * objects. For an edit that is finished; `route` is for while a part is dragged.
    */
   settle(input: CableInput): CablePlan {
-    this.known_.clear();
-    this.seats_.clear();
-    this.ways_.clear();
-    this.bodies_.clear();
-    this.solids_ = new SolidSpace();
-    this.faults_ = [];
+    return finish(this.settling(input));
+  }
 
-    return this.route(input);
+  /** `settle` in small steps. Until the last one this router is as it was, so the steps can be dropped at any time. */
+  *settling(input: CableInput): Steps<CablePlan> {
+    const fresh = new CableRouter(this.repairs_);
+    fresh.drawn_ = new Map(this.drawn_);
+    const plan = yield* fresh.routing_(input, 0);
+    this.known_ = fresh.known_;
+    this.drawn_ = fresh.drawn_;
+    this.seats_ = fresh.seats_;
+    this.ways_ = fresh.ways_;
+    this.bodies_ = fresh.bodies_;
+    this.solids_ = fresh.solids_;
+    this.faults_ = fresh.faults_;
+    this.changed = fresh.changed;
+
+    return plan;
   }
 
   /** @param rounds Rounds of laying again when parts were moved. None while a part is dragged; some when it is let go. */
   route(input: CableInput, rounds = 0): CablePlan {
+    return finish(this.routing_(input, rounds));
+  }
+
+  /**
+   * `route` for a part under the pointer: the same lanes, lengths and findings, but only cables with a new lane are drawn
+   * again, without regard to the slack of the others. `settle` puts that right.
+   */
+  drag(input: CableInput): CablePlan {
+    return finish(this.routing_(input, 0, true));
+  }
+
+  /** Gives the laid cables their slack. Nothing about the lanes, lengths or findings comes from here. */
+  private draw_(plan: readonly Known[], bodies: readonly Body[], only?: ReadonlySet<string>): RoutedRun[] {
+    const shown = new Map([...this.drawn_].map(([id, d]) => [id, d.run]));
+    const anew = plan.map((k) => k.run).filter((c) => !only || only.has(c.id) || !shown.has(c.id));
+    // While a part is dragged, only what is near the cables in hand
+    const near = only ? [...new Set(anew.flatMap((c) => closeTo(c.points.map(mm), SAG, bodies)))] : bodies;
+    const drawn = new Map(hang(anew, near, this.drawn_).map((c) => [c.id, c]));
+    const cables = plan.flatMap((k) => drawn.get(k.run.id) ?? shown.get(k.run.id) ?? []);
+    this.changed = new Set(cables.filter((c) => shown.get(c.id) !== c).map((c) => c.id));
+
+    return cables;
+  }
+
+  private *routing_(input: CableInput, rounds: number, isDrag = false): Steps<CablePlan> {
     const graph = new RouteGraph(input.layout.routes, input.placement);
     this.solids_.update(input.placement.bodies);
     const job = new Job(input, graph, this.seats_, this.solids_);
@@ -187,10 +226,12 @@ export class CableRouter {
     this.ways_ = ways;
     this.bodies_ = bodies;
     const seen = new Set<string>();
-    const work = job.links.flatMap((link) => {
+    const work: { readonly link: CableLink; readonly ends: Prepared; readonly signature: string; readonly old: Known | undefined; readonly isKept: boolean }[] = [];
+    yield;
+    for (const link of job.links) {
       const ends = job.prepare(link);
       if (!ends) {
-        return [];
+        continue;
       }
       seen.add(link.id);
       const signature = JSON.stringify([link, ends.a, ends.b]);
@@ -201,8 +242,9 @@ export class CableRouter {
         !isIn(old.solved.tube, newBodies) &&
         (!movedKinds.has(link.kind) || job.visitsKey(link, ends) === old.visits);
 
-      return [{ link, ends, signature, old, isKept }];
-    });
+      work.push({ link, ends, signature, old, isKept });
+      yield;
+    }
     for (const id of this.known_.keys()) {
       if (!seen.has(id)) {
         this.known_.delete(id);
@@ -236,30 +278,26 @@ export class CableRouter {
         continue;
       }
       lay(w, tries, w.old?.solved.chosen ?? input.choices?.[w.link.id]);
+      yield;
     }
-    this.repair_(job, work, lay, isLive ? rounds : this.repairs_);
+    yield* this.repair_(job, work, lay, isLive ? rounds : this.repairs_);
     const plan = work.flatMap(({ link }) => this.known_.get(link.id) ?? []);
     const changed = new Set(plan.filter((k) => before.get(k.run.id) !== k).map((k) => k.run.id));
-    const shown = new Map([...this.drawn_].map(([id, d]) => [id, d.run]));
-    const cables = hang(
-      plan.map((k) => k.run),
-      input.placement.bodies,
-      this.drawn_
-    );
-    this.changed = new Set(cables.filter((c) => shown.get(c.id) !== c).map((c) => c.id));
     // Between what stayed where it was, nothing is different
     const pairs = new Set<string>();
-    this.faults_ = [
-      ...this.faults_.filter(
-        (f) => [f.cable, f.other ?? ''].every((id) => !changed.has(id) && !movedParts.has(id)) && seen.has(f.cable) && (seen.has(f.other ?? '') || bodies.has(f.other ?? ''))
-      ),
-      ...plan
-        .filter((k) => changed.has(k.run.id))
-        .flatMap((k) => job.faultsOf(k.solved.tube, k.run.kind))
-        .filter(({ cable, other }) => !pairs.has(`${other} ${cable}`) && pairs.add(`${cable} ${other}`)),
-    ];
-
+    const faults = this.faults_.filter(
+      (f) => [f.cable, f.other ?? ''].every((id) => !changed.has(id) && !movedParts.has(id)) && seen.has(f.cable) && (seen.has(f.other ?? '') || bodies.has(f.other ?? ''))
+    );
+    for (const k of plan) {
+      if (changed.has(k.run.id)) {
+        faults.push(...job.faultsOf(k.solved.tube, k.run.kind).filter(({ cable, other }) => !pairs.has(`${other} ${cable}`) && pairs.add(`${cable} ${other}`)));
+        yield;
+      }
+    }
+    this.faults_ = faults;
     const uses = plan.flatMap((k) => k.lanes);
+    const cables = this.draw_(plan, input.placement.bodies, isDrag ? changed : undefined);
+    yield;
 
     return {
       cables,
@@ -275,7 +313,7 @@ export class CableRouter {
    * route with it, and they are laid again from other choices and in another order. The new cables stay when they are no worse.
    * Two that stay in each other's way count more every time. The random numbers are the same ones every time.
    */
-  private repair_<W extends Work>(job: Job, work: readonly W[], lay: (w: W, tries: number, start?: readonly number[]) => Known, rounds: number): void {
+  private *repair_<W extends Work>(job: Job, work: readonly W[], lay: (w: W, tries: number, start?: readonly number[]) => Known, rounds: number): Steps<void> {
     const random = randomFrom(1);
     const free = work.filter((w) => w.link.kind !== 'waveguide');
     const byId = new Map(free.map((w) => [w.link.id, w]));
@@ -312,9 +350,11 @@ export class CableRouter {
         for (const k of old) {
           job.take(k.solved.tube);
         }
+        yield;
         for (const [i, g] of all.entries()) {
           const { chosen } = old[i].solved;
           lay(g, TRIES, random() < 0.4 ? chosen : chosen.map((c) => (random() < 0.25 ? Math.floor(random() * 500) : c)));
+          yield;
         }
         if (faults(all) <= was) {
           continue;
@@ -450,13 +490,25 @@ const openingsOf = (ways: readonly Way[]): Opening[] =>
 const freePiece = (points: readonly P[], i: number, ends: readonly P[]): [P, P] | null =>
   i > 1 && i < points.length - 1 ? [points[i - 1], points[i]] : beyond(points[i - 1], points[i], ends, PLUGGED);
 
-const isIn = ({ points, radius, shared, gaps }: Tube, bodies: readonly Body[]): boolean =>
-  bodies.length > 0 &&
-  points.some((_, i) => {
-    const piece = i > 0 && !gaps?.has(i) ? freePiece(points, i, shared) : null;
+/** The bodies that come so close to the box around these points. Those farther away cannot touch a line between them. */
+function closeTo(points: readonly P[], reach: number, bodies: readonly Body[]): readonly Body[] {
+  const [low, high] = [Math.min, Math.max].map((pick) => [0, 1, 2].map((k) => points.reduce((n, p) => pick(n, p[k]), points[0]?.[k] ?? 0)));
 
-    return piece !== null && bodies.some((k) => enters(k, piece[0], piece[1], radius - 1));
-  });
+  return bodies.filter((b) => [0, 1, 2].every((k) => b.low[k] <= high[k] + reach && b.high[k] >= low[k] - reach));
+}
+
+function isIn({ points, radius, shared, gaps }: Tube, bodies: readonly Body[]): boolean {
+  const close = bodies.length > 0 ? closeTo(points, radius, bodies) : [];
+
+  return (
+    close.length > 0 &&
+    points.some((_, i) => {
+      const piece = i > 0 && !gaps?.has(i) ? freePiece(points, i, shared) : null;
+
+      return piece !== null && close.some((k) => enters(k, piece[0], piece[1], radius - 1));
+    })
+  );
+}
 
 const isHidden = (visits: readonly Visit[], i: number): boolean => {
   const type = (at: number): string | undefined => visits[at]?.way.route.type;

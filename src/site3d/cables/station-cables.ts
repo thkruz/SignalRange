@@ -29,11 +29,12 @@ export class StationCables {
   ) {
     this.layout = layout;
     const fittings = this.layout.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
-    this.plan = new CableRouter().route({ layout: this.layout, placement: placementOf(this.layout, this.catalog_), fittings, choices });
+    const placement = placementOf(this.layout, this.catalog_);
+    this.plan = new CableRouter().route({ layout: this.layout, placement, fittings, choices });
     const flags = createFlagText();
     finish(flags.material);
     this.meshes = new CableMeshes(materials, flags, smooth);
-    this.meshes.update(this.plan);
+    this.meshes.update(this.plan, { layout: this.layout, placement });
   }
 
   /** Points at the cable the ray meets, unless something of `room` is in front of it. The cable lights up. */

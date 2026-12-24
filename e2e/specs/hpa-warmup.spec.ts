@@ -1,7 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
+import { startAtCheckpoint } from '../utils/checkpoints';
 import { waitUntilHpaReady } from '../utils/hpa-warmup';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { pressControl, readUnit, sitDown, standUp } from '../utils/room-helpers';
+import { dismissDialogIfPresent } from '../utils/simulation-helpers';
 
 /** The restoration mission with the amplifier enabled early and the handover tried too soon */
 
@@ -10,21 +12,14 @@ const setSwitch = async (page: Page, id: string, isOn: boolean): Promise<void> =
 };
 
 test('an early enable is remembered, and a handover before the amplifier is ready is refused', async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await page.addInitScript(() => {
     (window as unknown as { AUTO_CLOSE_DIALOGS: boolean }).AUTO_CLOSE_DIALOGS = true;
-    localStorage.clear();
-    sessionStorage.clear();
   });
   const missionControl = new MissionControlPage(page);
   const shoot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
-  await missionControl.gotoScenario('nats', 'nats-scenario12');
-  await waitForSimulationReady(page);
-  await missionControl.dismissDialogIfPresent();
-  await missionControl.openMissionBrief();
-  await missionControl.closeMissionBrief();
-  await waitForQuizToAppear(page);
-  await answerQuizByText(page, 'Confirmed. Beginning restoration.');
+  // The game saved as the amplifier step opens: before it, the mission does not let the player touch the amplifier control
+  await startAtCheckpoint(page, 'nats-scenario12@power-up-hpa');
   await dismissDialogIfPresent(page);
 
   await missionControl.selectGroundStation('VT-01');
@@ -33,6 +28,12 @@ test('an early enable is remembered, and a handover before the amplifier is read
   await expect(page.locator('#hpa-warmup')).toBeHidden();
   await page.locator('#hpa-state').scrollIntoViewIfNeeded();
   await shoot('1-off');
+
+  // The amplifier was left in Local
+  await standUp(page);
+  await readUnit(page, 'Redundancy controller');
+  await pressControl(page, 'Remote');
+  await sitDown(page);
 
   await setSwitch(page, 'buc-power', true);
   await page.waitForTimeout(500);

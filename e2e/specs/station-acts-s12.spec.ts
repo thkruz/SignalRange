@@ -67,21 +67,26 @@ test.describe('S12 amplifier left in Local', () => {
   test('a game saved in the middle of the step goes on, with no 3D picture', async ({ browser }) => {
     const open = async (): Promise<Page> => {
       const page = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
-      // No WebGL 2: the rooms are words and buttons
+      // The check before the mission is passed (without WebGL 2 no mission starts), then the room gets no picture: words and buttons
       await page.addInitScript(() => {
         const get = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-          return type === 'webgl2' ? null : (get as (...args: unknown[]) => unknown).call(this, type, ...rest);
+          return type === 'webgl2' && this.isConnected ? null : (get as (...args: unknown[]) => unknown).call(this, type, ...rest);
         } as typeof get;
       });
 
       return page;
     };
 
+    const standUpWithoutPicture = async (page: Page): Promise<void> => {
+      await standUp(page);
+      await page.locator('.station-room-notice').getByRole('button', { name: 'OK' }).click();
+    };
+
     const first = await open();
     await resume(first);
     await expectRefused(first);
-    await standUp(first);
+    await standUpWithoutPicture(first);
     await readUnit(first, 'Redundancy controller');
     await pressControl(first, 'Remote');
     await expect.poll(async () => (await hpaStep(first)).rows['hpa-control-set']).toBe(true);
@@ -92,7 +97,7 @@ test.describe('S12 amplifier left in Local', () => {
     const page = await open();
     await resume(page, saved);
     await expect.poll(async () => (await hpaStep(page)).rows['hpa-control-set']).toBe(true);
-    await standUp(page);
+    await standUpWithoutPicture(page);
     const readout = await readUnit(page, 'Redundancy controller');
     await expect(readout).toContainText('Control: Remote');
     await expect(stationRoom(page)).toHaveAttribute('data-spot', 'redundancy');

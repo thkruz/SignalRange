@@ -10,7 +10,8 @@
 .ham-bench3d .pv-part:focus-visible { stroke: #ffffff; stroke-width: 3px; }
 .ham-bench3d .pv-tag, .ham-bench3d .pv-panel { color: #f0f2f3; background: #20262a; border-color: #66727a; font-family: inherit; }
 .ham-bench3d .pv-tag-state { color: #c3cbd0; }
-.ham-bench3d .pv-panel { max-height: calc(100% - 32px); overflow-y: auto; }
+/* Above the row of places to stand */
+.ham-bench3d .pv-panel { bottom: 60px; max-height: calc(100% - 76px); overflow-y: auto; }
 .ham-bench3d .pv-panel button { background: #303a40; border-color: #66727a; }
 .ham-bench3d .pv-panel button[aria-pressed='true'] { background: #8d1410; border-color: #e0a09e; }
 body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }

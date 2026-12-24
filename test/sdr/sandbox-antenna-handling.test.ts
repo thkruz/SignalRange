@@ -17,7 +17,7 @@ type Bench = ReturnType<typeof bench>;
 function terms(h: Bench): Record<string, number> {
   h.advance(2);
 
-  return antennaLevels(h.m, 'sdr', ALL, 99_100_000, null).stationTermsDb;
+  return antennaLevels(h.m, 'sdr', ALL).stationTermsDb;
 }
 const id = (r: { data?: { deviceId?: unknown } }): string => r.data?.deviceId as string;
 

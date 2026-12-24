@@ -1,9 +1,8 @@
 // The bench's antenna, feed line and connections set the level of every station the sandbox SDR shows.
 import { openBenchAntennas } from '@app/experiments/open-bench-antennas';
 import { HamStationManager } from '@app/ham/ham-station-manager';
-import { NO_ANTENNA_LEAKAGE_DB, nonDirectionalTermDb, realSampleTermDb, type StationGeometry } from '@app/ham/rf/station-antenna-term';
+import { NO_ANTENNA_LEAKAGE_DB, type StationGeometry } from '@app/ham/rf/station-antenna-term';
 import { antennaLevels } from '@app/ham/station-antenna-levels';
-import { type EngineDeps, SdrEngine } from '@app/sdr/engine/engine-client';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import { buildProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { SceneRenderer } from '@app/sdr/engine/sim/sim-scene';
@@ -49,7 +48,7 @@ function dipoleBench(overrides: Record<string, unknown> = {}) {
 
   return harness(baseConfig({ devices }));
 }
-const terms = (h: ReturnType<typeof harness>, ids = ALL) => antennaLevels(h.m, 'sdr', ids, 146_550_000, null).stationTermsDb;
+const terms = (h: ReturnType<typeof harness>, ids = ALL) => antennaLevels(h.m, 'sdr', ids).stationTermsDb;
 
 describe('station levels from the bench antenna', () => {
   it('(a) the stored levels are the link-budget levels (table pinned)', () => {
@@ -60,7 +59,7 @@ describe('station levels from the bench antenna', () => {
 
   it('(a) the default bench shows each station at its budgeted port level, within 0.5 dB', () => {
     const m = HamStationManager.createForTest(structuredClone(openBenchAntennas.stationFactory(openBenchAntennas.defaultParams)), { nowS: 0 });
-    const t = antennaLevels(m, 'sdr', ALL, 146_550_000, null).stationTermsDb;
+    const t = antennaLevels(m, 'sdr', ALL).stationTermsDb;
     for (const s of SANDBOX_SCENE) {
       const shown = s.levelDbm + (t[s.id] as number);
       expect(Math.abs(shown - (LEGACY_DBM[s.id] as number)), s.id).toBeLessThan(0.5);
@@ -117,20 +116,6 @@ describe('station levels from the bench antenna', () => {
     expect(NO_ANTENNA_LEAKAGE_DB).toBe(-60);
   });
 
-  it('(g) the real-sample term is never above 0 dB', () => {
-    expect(realSampleTermDb(3, 0)).toBe(0);
-    expect(realSampleTermDb(-4, 0)).toBe(-4);
-    const ref = HamStationManager.createForTest(structuredClone(baseConfig()), { nowS: 0 });
-    const better = antennaLevels(ref, 'sdr', [], 146_550_000, ref).realSamplesDb;
-    expect(better).toBe(0);
-    const h = harness(baseConfig({ devices: baseDevices().map((d) => (d.id === 'sdr-coax' ? { ...d, coax: { type: 'rg58' as const, length: 60, unit: 'm' as const } } : d)) }));
-    const worse = antennaLevels(h.m, 'sdr', [], 146_550_000, ref).realSamplesDb;
-    expect(worse).toBeLessThan(0);
-    // Without a reference there is no term
-    expect(antennaLevels(h.m, 'sdr', [], 146_550_000, null).realSamplesDb).toBe(0);
-    expect(nonDirectionalTermDb({ elements: [], loadGamma: { re: 0, im: 0 }, totalLossDb: 0 } as never, undefined)).toBe(NO_ANTENNA_LEAKAGE_DB);
-  });
-
   it('(h) the same seed and bench state give the same terms and the same rendered samples', () => {
     const run = (): number[] => {
       const r = new SceneRenderer(SANDBOX_SCENE, tracks, 5);
@@ -174,21 +159,5 @@ describe('the term applied at the single amplitude point', () => {
     expect(r.termDbOf(FM_97)).toBeGreaterThan(-20);
     r.render(new Float32Array(2 * 12_000), 12_000, 2048, CENTRE, RATE);
     expect(r.termDbOf(FM_97)).toBeCloseTo(-20, 1);
-  });
-});
-
-describe('the engine client', () => {
-  it('(g) keeps the real-sample term at or below 0 dB and off until set', () => {
-    const deps: EngineDeps = {
-      createIoWorker: () => ({}) as never,
-      createDspWorker: () => ({}) as never,
-      wasmBaseUrl: 'http://x/sdr/',
-      requestHackrf: async () => true,
-      now: () => 0,
-    };
-    const e = new SdrEngine(deps);
-    expect(e.antennaLevels).toBeNull();
-    e.setAntennaLevels({ stationTermsDb: { a: -3 }, realSamplesDb: 5 });
-    expect(e.antennaLevels?.realSamplesDb).toBeLessThanOrEqual(0);
   });
 });

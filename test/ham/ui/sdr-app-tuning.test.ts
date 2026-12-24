@@ -1,4 +1,4 @@
-import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from '../../../src/ham/ui/bench/sdr-app-real';
+import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from '../../../src/ham/ui/bench/sdr-app-tuning';
 
 const hzOf = (text: string, range?: { min: number; max: number }): number | string => {
   const r = parseFrequencyEntry(text, range);

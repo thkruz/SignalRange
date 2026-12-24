@@ -99,8 +99,6 @@ export default defineConfig({
       '@app': path.resolve(__dirname, './src'),
       '@rftk/dsp-types': path.resolve(__dirname, './lib/rftk/packages/dsp-types/src/index.ts'),
       '@rftk/dsp-kernels': path.resolve(__dirname, './lib/rftk/packages/dsp/src/kernels.ts'),
-      '@rftk/iq-rtlsdr': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts'),
-      '@rftk/iq-hackrf': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       // klgs packages import rftk by its bare package name
       'rftk/rx-frontend': path.resolve(__dirname, './lib/rftk/packages/rx-frontend/src/index.ts'),
       '@klgs/equipment/receivers': path.resolve(__dirname, './lib/klgs/packages/equipment/src/receivers'),

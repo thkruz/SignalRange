@@ -6,8 +6,8 @@ const HAM = 'src/campaigns/ham-sdr/site3d/';
 const CAMP = 'src/campaigns/frontline/site3d/';
 
 const SCENE_FILES = {
-  'ham-shack': { layout: `${HAM}shack.layout.json`, parts: [`${HAM}shack-parts.json`] },
-  'ham-yard': { layout: `${HAM}yard.layout.json`, parts: [`${HAM}yard-parts.json`] },
+  'ham-shack': { layout: `${HAM}shack.layout.json`, parts: [`${HAM}shack-parts.json`, `${HAM}equipment-parts.json`] },
+  'ham-yard': { layout: `${HAM}yard.layout.json`, parts: [`${HAM}yard-parts.json`, `${HAM}equipment-parts.json`] },
   'c6-camp': { layout: `${CAMP}camp.layout.json`, parts: [`${CAMP}camp-parts.json`] },
 };
 

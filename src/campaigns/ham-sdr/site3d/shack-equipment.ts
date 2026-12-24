@@ -1,58 +1,30 @@
-/**
- * @file shack-equipment - Where the equipment of the Technician missions stands in the radio shack
- * @description The layout has the receive bench that every mission shares. These places are for equipment that is out only
- * in the missions that use it. Pure; meters, in the axes of the room.
- */
+/** @file shack-equipment - The equipment of the Technician missions in the radio shack, and the places for a carried antenna */
 
-import { EQUIPMENT } from '@app/ham/ui/bench3d/places';
-import type { PlacedItem, SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
-
-/** Height of the bench top, and of the shelf under it that holds the supplies */
-const TOP = 0.76;
-const UNDER = 0.36;
-
-interface Home {
-  at: Vec3;
-  /** Degrees around the vertical */
-  yaw?: number;
-}
-
-const onTop = (x: number, z: number, yaw = 0): Home => ({ at: [x, TOP, z], yaw });
-const under = (x: number, z: number): Home => ({ at: [x, UNDER, z] });
-
-/** By model: clear of the laptop, the receiver, the lamp and of what the same mission puts out; one place for each copy */
-const HOMES: Readonly<Record<string, readonly Home[]>> = {
-  'ant-analyzer': [onTop(0.76, -0.72)],
-  'ham-dipole-050': [onTop(0.62, -1.06)],
-  'practice-board': [onTop(0.48, -0.76)],
-  'ht-fm': [onTop(0.47, -0.8)],
-  'ht-dmr': [onTop(0.64, -0.8)],
-  // Their connectors are at the back
-  'mob-radio': [onTop(0.6, -0.83)],
-  'swr-meter': [onTop(0.79, -0.8)],
-  'dummy-load-100w': [onTop(0.46, -0.84, 180)],
-  'ham-uhf-barrel': [onTop(0.33, -0.66)],
-  'packet-interface': [onTop(0.25, -0.98)],
-  'psu-clean': [under(0.3, -0.97)],
-  battery: [under(0.5, -0.92)],
-  'psu-noisy': [under(0.55, -0.93), under(0.75, -0.93)],
-  'psu-charger': [onTop(0.415, -1.0)],
-  'yagi-df': [{ at: [-1.55, 0.92, -0.1], yaw: -90 }],
-};
+import type { SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
+import { inRoom, withPieces } from './mission-equipment';
+import { shackFile } from './shack-layout';
 
 /** The room with a place for each of these models that the layout itself has none for */
-export function withEquipment(layout: SiteLayout, models: Iterable<string | null>): SiteLayout {
-  const known = new Set(layout.items.map((i) => i.model));
-  const count = new Map<string, number>();
-  const extra = [...models].flatMap((model): PlacedItem[] => {
-    if (!model || known.has(model)) return [];
-    const copy = count.get(model) ?? 0;
-    const home = HOMES[model]?.[copy];
-    if (!home) return [];
-    count.set(model, copy + 1);
+export const withEquipment = (layout: SiteLayout, models: Iterable<string | null>): SiteLayout => withPieces(layout, shackFile, models);
 
-    return [{ part: `${EQUIPMENT}${model}${copy ? `-${copy + 1}` : ''}`, model, at: home.at, rot: [0, home.yaw ?? 0, 0], room: 'shack' }];
-  });
+function placeOf(file: SiteLayout, part: string): Vec3 {
+  const item = file.items.find((i) => i.part === part);
+  if (!item) throw new Error(`The layout of the radio bench has no ${part}`);
 
-  return { ...layout, items: [...layout.items, ...extra] };
+  return inRoom(file, item).at;
+}
+
+/** Height of the point the player looks at when he puts the antenna on the mast, and its distance from the bracket */
+const MARK: Vec3 = [-0.05, -1.735, -0.1];
+const tidy = (n: number): number => Math.round(n * 1e6) / 1e6;
+
+/** Where a carried antenna can stand: `bench` is measured from the middle of the bench top */
+export function antennaSeats(file: SiteLayout = shackFile): { bench: readonly [number, number]; sill: Vec3; mast: { seat: Vec3; mark: Vec3 } } {
+  const [bench, onBench, sill, seat] = ['bench', 'seat-bench', 'antenna-tripod', 'seat-mast'].map((part) => placeOf(file, part));
+
+  return {
+    bench: [tidy(onBench[0] - bench[0]), tidy(onBench[2] - bench[2])],
+    sill,
+    mast: { seat, mark: [tidy(seat[0] + MARK[0]), tidy(seat[1] + MARK[1]), tidy(seat[2] + MARK[2])] },
+  };
 }

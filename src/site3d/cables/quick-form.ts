@@ -48,6 +48,23 @@ export function follow<T extends Tip>(thing: T, from: Tip, to: Tip): T {
   return { ...thing, at: [x + to.at[0], y + to.at[1], z + to.at[2]], out: turn(thing.out) };
 }
 
+/** How far an arc keeps going the way it leaves a plug, meters */
+export const LEAVES_M = 0.09;
+
+/** A curve between two plugs that leaves both of them straight. `aside` is how far its middle goes to one side. */
+export function arc(a: Tip, b: Tip, count: number, leaves = LEAVES_M, aside: Vec3 = [0, 0, 0]): Vec3[] {
+  const pull = ({ at, out }: Tip, axis: 0 | 1 | 2): number => at[axis] + out[axis] * leaves;
+
+  return Array.from({ length: count }, (_, i): Vec3 => {
+    const t = i / (count - 1);
+    const s = 1 - t;
+    const on = (axis: 0 | 1 | 2): number =>
+      s ** 3 * a.at[axis] + 3 * s * s * t * pull(a, axis) + 3 * s * t * t * pull(b, axis) + t ** 3 * b.at[axis] + (4 * s * t) ** 2 * aside[axis];
+
+    return [on(0), on(1), on(2)];
+  });
+}
+
 /** Straight piece of a line behind each plug, meters */
 const TAIL_M = 0.05;
 /** Points of a bent line */

@@ -479,6 +479,16 @@ export class Transmitter extends BaseEquipment {
     this.powerSwitch.addEventListeners(this.togglePower.bind(this));
   }
 
+  /** Takes the power from the modems that have no supply of their own. Their switch does nothing. */
+  cutPower(isCut: (modemNumber: number) => boolean): void {
+    for (const { modem_number, isPowered, isBooting } of this.state.modems) {
+      if (!isCut(modem_number) || !(isPowered || isBooting)) continue;
+      const modulator = this.modulator_(modem_number);
+      modulator.setPower(false);
+      modulator.state.isPowered = false;
+    }
+  }
+
   protected checkForAlarms_(): void {
     this.updateStatusBar(this.domCache['bottom-status-bar'], this.getStatusAlarms());
   }

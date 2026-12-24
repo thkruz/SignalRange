@@ -65,8 +65,9 @@ if (args.includes('--save-layouts')) {
   const { layoutSave } = await import('../site3d-layout-save.mjs');
   const { lightBake } = await import('../site3d-bake-server.mjs');
   const { stationNew } = await import('../site3d-station-new.mjs');
-  const [save, bake, station] = [layoutSave, lightBake, stationNew].map((make) => make({ root: path.resolve(repo) }));
-  layouts = (req, res, next) => save(req, res, () => bake(req, res, () => station(req, res, next)));
+  const { variantSave } = await import('../site3d-variant-save.mjs');
+  const [save, bake, station, variant] = [layoutSave, lightBake, stationNew, variantSave].map((make) => make({ root: path.resolve(repo) }));
+  layouts = (req, res, next) => save(req, res, () => bake(req, res, () => station(req, res, () => variant(req, res, next))));
 }
 
 const resolveFile = (base, rel) => {

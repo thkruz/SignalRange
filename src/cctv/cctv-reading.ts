@@ -1,6 +1,7 @@
 import type { GroundStation } from '@app/assets/ground-station/ground-station';
 import { SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { withDarkUnits } from '@app/site3d/faults/fault-state';
 import { WeatherManager } from '@app/weather/weather-manager';
 import type { CctvReading } from './cctv-monitor';
 import { liveStates } from './indoor/live-states';
@@ -22,9 +23,10 @@ export function stationReading(station: GroundStation, antennaIndex: number): ()
     events: WeatherManager.getInstance().getActiveWeatherEvents(stationId),
     windMps: antenna.state.windSpeed_mps,
     iceDb: antenna.state.iceAccumulation_dB,
-    rooms: () => ({
-      ...liveStates(station, (id) => SimulationManager.getInstance().getSatByNoradId(id)?.name),
-      ...boardStates(board.read(SimClock.nowMs())),
-    }),
+    rooms: () =>
+      withDarkUnits(stationId, {
+        ...liveStates(station, (id) => SimulationManager.getInstance().getSatByNoradId(id)?.name),
+        ...boardStates(board.read(SimClock.nowMs())),
+      }),
   });
 }

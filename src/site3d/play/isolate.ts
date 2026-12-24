@@ -5,8 +5,12 @@
  * storage, no request that writes. Anywhere else it does nothing.
  */
 
+import type { FaultVariant } from '../faults/variant';
+
 /** The draft that the editor hands to its frame. It lives on the frame element alone, so no other page can start with it. */
 export interface TestRun {
+  /** Deliberate faults to play with, for the station of the mission */
+  readonly variant?: FaultVariant;
   /** The station of the mission, by the name in the address of the level editor */
   readonly site: string;
   readonly layoutText: string;

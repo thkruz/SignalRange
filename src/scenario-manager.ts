@@ -65,6 +65,7 @@ import { sandboxData } from '@app/scenarios/sandbox';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
 import { Rng, resolveScenarioSeed } from '@app/simulation/rng';
 import type { ConstellationRef } from '@app/simulation/satellite-registry';
+import { playVariant } from '@app/site3d/faults/play-variant';
 import type { Degrees } from 'ootk';
 import type { LinkBudgetConfig } from './link-budget/link-budget-manager';
 import { ScenarioData } from './ScenarioData';
@@ -83,6 +84,8 @@ export interface DialogClip {
 }
 
 export interface SimulationSettings {
+  /** Deliberate faults in the station: the name of a file in site3d/layout/variants. Absent = the station as it is. */
+  faultVariant?: string;
   isSync: boolean;
   groundStations: GroundStationConfig[];
   antennas?: AntennaConfigId[];
@@ -580,6 +583,7 @@ export class ScenarioManager {
       // Sandboxes may override their authored equipment (station loadout);
       // every other scenario gets its settings object back untouched.
       this.settings = SandboxLoadoutService.getInstance().applyToScenario(scenario);
+      playVariant(this.settings.faultVariant);
       this.data = scenario;
       FieldTabPolicy.reset();
       Rng.setSeed(resolveScenarioSeed(scenario.id, scenario.seed));
@@ -594,6 +598,7 @@ export class ScenarioManager {
    */
   loadDetachedScenario(scenario: ScenarioData): void {
     this.settings = scenario.settings;
+    playVariant(this.settings.faultVariant);
     this.data = scenario;
     FieldTabPolicy.reset();
     Rng.setSeed(resolveScenarioSeed(scenario.id, scenario.seed));

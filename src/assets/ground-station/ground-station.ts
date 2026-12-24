@@ -12,6 +12,7 @@ import { Logger } from '@app/logging/logger';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { createSiteEnvironment } from '@app/simulation/site-environment';
+import { isWithoutPower } from '@app/site3d/faults/fault-state';
 import { type ModulatorEvent, type ReceiveModemEvent, RfChain } from '@klgs/equipment';
 import type { GroundStationConfig, GroundStationState } from './ground-station-state';
 
@@ -129,7 +130,10 @@ export class GroundStation {
     const transmitters = this.transmitters.filter(isOnChain);
     const receivers = this.receivers.filter(isOnChain);
     const modulators = transmitters.flatMap((tx) => tx.modulators.map((device, index) => ({ device, report: (e: ModulatorEvent) => tx.onModulatorEvent(index, e) })));
-    const receiveModems = receivers.flatMap((rx) => rx.receiveModems.map((device, index) => ({ device, report: (e: ReceiveModemEvent) => rx.onReceiveModemEvent(index, e) })));
+    // A modem that lost its cable or its power is not on this chain: it is stepped by its receiver below
+    const receiveModems = receivers.flatMap((rx) =>
+      rx.receiveModems.flatMap((device, index) => (rx.isOnLine(index) ? [{ device, report: (e: ReceiveModemEvent) => rx.onReceiveModemEvent(index, e) }] : []))
+    );
 
     // Made for each step: a sync can change the modem lists. The devices hold everything that lasts.
     const chain = new RfChain(
@@ -138,6 +142,8 @@ export class GroundStation {
       receiveModems.map((m) => m.device)
     );
     frontEnd.beforeStep();
+    // The rooms have the four modems of the first transmitter
+    if (chainIndex === 0) this.transmitters[0]?.cutPower((modem) => isWithoutPower(this.state.id, `tx-modem.${modem}`));
     const events = chain.update({ ...frontEnd.deviceInput(), hasModemSupply: plantPowers('modem') });
     frontEnd.afterStep();
     for (const event of events) {
@@ -145,6 +151,7 @@ export class GroundStation {
       else if (event.device === 'modulator') modulators[event.index].report(event.event);
       else receiveModems[event.index].report(event.event);
     }
+    for (const rx of receivers) rx.stepOffLine();
     for (const equipment of [...transmitters, ...receivers]) equipment.afterStep();
   }
 
@@ -178,6 +185,7 @@ export class GroundStation {
     config.rfFrontEnds.forEach((rfConfig, index) => {
       const rfFrontEnd = createRFFrontEnd(`gs-${this.uuid}-rf-front-end${index + 1}-container`, rfConfig, 'standard');
       rfFrontEnd.groundStationId = config.id;
+      rfFrontEnd.roomTag = 'AB'[index];
       this.rfFrontEnds.push(rfFrontEnd);
     });
 
@@ -241,6 +249,7 @@ export class GroundStation {
 
     // Wire receivers to RF front-ends
     this.receivers.forEach((rx, index) => {
+      rx.roomTag = 'AB'[index];
       rx.connectRfFrontEnd(this.rfFrontEnds[GroundStation.frontEndIndex_(index)]);
     });
 

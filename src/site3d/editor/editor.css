@@ -240,3 +240,28 @@
   margin: 0;
   color: #ff9d8a;
 }
+
+.level-editor-faults {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.level-editor-faults li {
+  margin-bottom: 8px;
+  padding-left: 6px;
+  border-left: 3px solid #d9a21b;
+}
+
+.level-editor-faults button:first-child {
+  width: 100%;
+  text-align: left;
+}
+
+.level-editor-faults small {
+  display: block;
+}
+
+.level-editor-faults .is-error small {
+  color: #ff9b90;
+}

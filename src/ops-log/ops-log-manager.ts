@@ -22,6 +22,9 @@ interface SimClockDevHooks {
   simRunMs?: () => number;
 }
 
+/** Longer than any mission, time skips included */
+const MAX_MISSION_MS = 3 * 24 * 3600 * 1000;
+
 /**
  * Manages operations logging for scenario-based simulations
  */
@@ -220,8 +223,13 @@ export class OpsLogManager {
   restoreState(state: OpsLogState): void {
     this.entries_.length = 0;
     this.entries_.push(...state.entries);
-    SimClock.setScenarioNowMs(state.currentTimestampMs);
-    this.lastWholeSecond_ = Math.floor(state.currentTimestampMs / 1000);
+    const startMs = SimClock.nowMs() - SimClock.scenarioElapsedMs();
+    const elapsedMs = state.currentTimestampMs - startMs;
+    // The date of a mission can change after a save. Its time is then days away from the mission, and no event on the
+    // clock would ever come, so the clock begins again
+    const nowMs = elapsedMs >= 0 && elapsedMs < MAX_MISSION_MS ? state.currentTimestampMs : startMs;
+    SimClock.setScenarioNowMs(nowMs);
+    this.lastWholeSecond_ = Math.floor(nowMs / 1000);
     // Reset pause state on restore - ObjectivesManager controls pause state
     SimClock.resume('scenario');
 

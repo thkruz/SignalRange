@@ -43,6 +43,10 @@ test('a mission offers no real radio, with WebUSB present', async ({ page, missi
   await reviewMissionBrief(page, mc);
   await openStationTab(page, mc);
   await connectPorts(page, { device: 'sdr', port: 'usb' }, { device: 'laptop', port: 'usb1' });
+  // On the 3D bench the laptop itself starts SignalBench
+  await page.getByTestId('ham-bench-dev-laptop').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ham-sdr-console')).toBeVisible();
   await setVolume(page, 'sdr', 5);
   await expectSimulatedOnly(page);
   // The mission's receiver is not a playground: no test signal, no extra stations

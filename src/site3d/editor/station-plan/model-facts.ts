@@ -2,7 +2,7 @@
  * @file model-facts - What the station check needs to know about each model and the room files do not say
  * @description Electrical facts only: nothing here says what is wired to what, which comes from the layout. Each fact has a
  * basis: `stated` is read from the data sheet or manual of the product the model follows, `assumed` is our own choice.
- * Levels are dBm of all carriers together, ratings watts, frequencies MHz. Test data: it is not part of the game.
+ * Levels are dBm of all carriers together, ratings watts, frequencies MHz. For the station check only: the game does not read it.
  */
 
 export type Basis = 'stated' | 'assumed';

@@ -19,6 +19,7 @@ import './editor.css';
 import { EditorRoom } from './room';
 import { download, loadFromRepo, saveToRepo } from './save';
 import { addCable, type Drop, dropUnit, EditSession, nudgeItem, readLayout, removeCable, staleLight } from './session';
+import { checkLayout, type StationProblem } from './station-plan/check-layout';
 import { partName, problemText } from './words';
 
 const catalog = catalogFile as unknown as PartsCatalog;
@@ -26,6 +27,16 @@ const catalog = catalogFile as unknown as PartsCatalog;
 const NOT_ADDED = new Set(['room', 'ops-room', 'rack', 'rack-wide', 'rack-cables', 'ops-cables']);
 const CLICK_PX = 4;
 const PORT_PX = 12;
+/** The station check waits this long after an edit, so that a held key does not run it at every step */
+const CHECK_PAUSE_MS = 120;
+const SEVERITY = { error: 'Error', warning: 'Warning', info: 'Note' } as const;
+
+interface Entry {
+  readonly text: string;
+  readonly at?: Vec3;
+  readonly cable?: string;
+  readonly part?: PartKey;
+}
 
 interface ViewDrag {
   readonly kind: 'turn' | 'shift';
@@ -85,6 +96,12 @@ export class LevelEditor {
   private isClosed_ = false;
   /** How long the last moves took, ms: the edit, the cables and their meshes */
   readonly moveMs: number[] = [];
+  private station_: readonly StationProblem[] = [];
+  private areNotesOpen_ = false;
+  private checkTimer_ = 0;
+  private editedAt_ = 0;
+  /** From the last edits to the list that shows what the station check says of them, ms, and the check alone */
+  readonly checkMs: { readonly whole: number; readonly check: number }[] = [];
 
   constructor(private readonly site_: string) {
     this.root_.append(this.canvas_, this.bar_, this.side_, this.status_, this.fileInput_);
@@ -131,6 +148,7 @@ export class LevelEditor {
   close(): void {
     this.isClosed_ = true;
     cancelAnimationFrame(this.frame_);
+    window.clearTimeout(this.checkTimer_);
     this.abort_.abort();
     this.room_?.dispose();
     this.root_.remove();
@@ -164,6 +182,7 @@ export class LevelEditor {
   }
 
   private async refresh_(): Promise<boolean> {
+    this.editedAt_ = performance.now();
     const { layout } = this.session_;
     if (this.selected_ !== undefined && !findPart(layout, this.selected_)) this.selected_ = undefined;
     if (this.cable_ !== undefined && !layout.cables.some((c) => c.id === this.cable_)) this.cable_ = undefined;
@@ -173,8 +192,27 @@ export class LevelEditor {
     this.room_.showPorts(this.isCabling_, this.firstPort_);
     this.room_.lightCable(this.cable_);
     this.panel_();
+    this.checkSoon_();
 
     return isDrawn;
+  }
+
+  /** The station check takes about a frame or two, so it waits for the end of a drag and of a run of edits */
+  private checkSoon_(): void {
+    window.clearTimeout(this.checkTimer_);
+    this.root_.dataset.checked = 'false';
+    this.checkTimer_ = window.setTimeout(() => {
+      if (this.isClosed_) return;
+      if (this.drag_?.kind === 'unit' || this.drag_?.kind === 'item') return this.checkSoon_();
+      const started = performance.now();
+      const { layout } = this.session_;
+      this.station_ = checkLayout(layout, catalog, new Map(this.room_.plan?.cables.map((c) => [c.id, c.lengthM])));
+      const check = performance.now() - started;
+      this.side_.querySelector('[data-section="problems"]')?.replaceWith(this.problems_());
+      this.checkMs.push({ whole: performance.now() - this.editedAt_, check });
+      if (this.checkMs.length > 200) this.checkMs.shift();
+      this.root_.dataset.checked = 'true';
+    }, CHECK_PAUSE_MS);
   }
 
   private mark_(): void {
@@ -338,30 +376,71 @@ export class LevelEditor {
   }
 
   private problems_(): HTMLElement {
-    const items = this.problemList_().map((p) =>
-      el(
-        'li',
-        {},
-        button(p.text, () => this.goToProblem_(p))
-      )
-    );
+    const line = (text: string, where: () => Entry, ...before: Node[]): HTMLElement => {
+      const go = button('', () => this.goToProblem_(where()));
+      go.append(...before, text);
 
-    return this.section_(`Problems (${items.length})`, el('ul', { className: 'level-editor-problems' }, ...items));
+      return el('li', {}, go);
+    };
+    const own = this.problemList_().map((p) => line(p.text, () => p));
+    const found = this.station_.map((p) => {
+      const tag = el('span', { className: 'level-editor-severity', textContent: `${SEVERITY[p.severity]}${p.approved === undefined ? '' : ', approved'}` });
+      const item = line(p.text, () => ({ text: p.text, ...this.placeOf_(p) }), tag, document.createTextNode(' '));
+      item.className = `is-${p.approved === undefined ? p.severity : 'approved'}`;
+      item.title = p.approved === undefined ? p.more : `Approved: ${p.approved} ${p.more}`;
+
+      return { item, isNote: p.severity === 'info' };
+    });
+    const open = [...own, ...found.filter((f) => !f.isNote).map((f) => f.item)];
+    const notes = found.filter((f) => f.isNote).map((f) => f.item);
+    const more = el(
+      'details',
+      { open: this.areNotesOpen_ },
+      el('summary', { textContent: `Notes of the station check (${notes.length})` }),
+      el('ul', { className: 'level-editor-problems' }, ...notes)
+    );
+    more.ontoggle = () => {
+      this.areNotesOpen_ = more.open;
+    };
+    const section = this.section_(`Problems (${open.length})`, el('ul', { className: 'level-editor-problems' }, ...open), ...(notes.length > 0 ? [more] : []));
+    section.dataset.section = 'problems';
+
+    return section;
   }
 
-  private problemList_(): { text: string; at?: Vec3; cable?: string; part?: PartKey }[] {
+  /** The place of a finding: its first connector, or the near end of a cable that goes to it when it is outside the rooms */
+  private placeOf_({ refs, cables }: StationProblem): Omit<Entry, 'text'> {
     const { layout } = this.session_;
-    const { placement, plan } = this.room_;
-    const where = (subject: string): { at?: Vec3; cable?: string; part?: PartKey } => {
-      const link = layout.cables.find((c) => c.id === subject);
-      if (link) return { cable: link.id, at: placement.port(link.from)?.at ?? placement.port(link.to)?.at };
-      const port = subject.includes(':') ? placement.port(subject)?.at : undefined;
-      const part = splitRef(subject).part;
+    const { placement } = this.room_;
+    const [cable] = cables.filter((id) => layout.cables.some((c) => c.id === id));
+    const [first] = refs;
+    if (first === undefined) return cable === undefined ? {} : this.where_(cable);
+    const here = this.where_(first);
+    if (here.at) return { ...here, cable };
+    const ends = layout.cables.flatMap((c) => [
+      { id: c.id, end: c.from, other: c.to },
+      { id: c.id, end: c.to, other: c.from },
+    ]);
+    const { part } = splitRef(first);
+    const near = [...ends.filter((e) => e.end === first), ...ends.filter((e) => splitRef(e.end).part === part)].find((e) => placement.port(e.other));
 
-      return findPart(layout, part) ? { part, at: port ?? placement.place(part, [0, 0, 0]) } : {};
-    };
-    const checked = validate(layout, catalog).map((p: Problem) => ({ text: problemText(p), ...where(p.subject) }));
-    const laid = (plan?.warnings ?? []).map((w) => ({ text: w.reason.startsWith(w.cable) ? w.reason : `${w.cable}: ${w.reason}`, cable: w.cable, at: w.at }));
+    return near ? { at: placement.port(near.other)?.at, cable: near.id } : (refs.map((r) => this.where_(r)).find((w) => w.at) ?? { cable });
+  }
+
+  private where_(subject: string): Omit<Entry, 'text'> {
+    const { layout } = this.session_;
+    const { placement } = this.room_;
+    const link = layout.cables.find((c) => c.id === subject);
+    if (link) return { cable: link.id, at: placement.port(link.from)?.at ?? placement.port(link.to)?.at };
+    const port = subject.includes(':') ? placement.port(subject)?.at : undefined;
+    const part = splitRef(subject).part;
+
+    return findPart(layout, part) ? { part, at: port ?? placement.place(part, [0, 0, 0]) } : {};
+  }
+
+  private problemList_(): Entry[] {
+    const checked = validate(this.session_.layout, catalog).map((p: Problem) => ({ text: problemText(p), ...this.where_(p.subject) }));
+    const laid = (this.room_.plan?.warnings ?? []).map((w) => ({ text: w.reason.startsWith(w.cable) ? w.reason : `${w.cable}: ${w.reason}`, cable: w.cable, at: w.at }));
 
     return [...checked, ...laid];
   }
@@ -396,7 +475,7 @@ export class LevelEditor {
     this.isDirty_ = true;
   }
 
-  private goToProblem_(p: { text: string; at?: Vec3; cable?: string; part?: PartKey }): void {
+  private goToProblem_(p: Entry): void {
     if (p.at) this.room_.view.focus(p.at);
     this.selected_ = p.part;
     this.cable_ = p.cable;

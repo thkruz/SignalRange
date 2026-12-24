@@ -33,11 +33,29 @@ export function liveStates({ antennas, rfFrontEnds, transmitters, receivers }: E
   for (const [i, frontEnd] of rfFrontEnds.slice(0, 2).entries()) {
     const tag = 'AB'[i];
     const { hpa, gpsdo, agc } = frontEnd.state;
-    states[`hpa.${tag}`] = { ...hpa, isRadiating: isHpaRadiating(frontEnd.hpaModule) };
+    const { operatingState, warmupRemainingMs, isEnableRequested, isTripped, isLimiting } = frontEnd.hpaModule;
+    states[`hpa.${tag}`] = {
+      ...hpa,
+      isRadiating: isHpaRadiating(frontEnd.hpaModule),
+      operatingState,
+      warmupRemaining: Math.ceil(warmupRemainingMs / 1000),
+      warmupTotal: frontEnd.hpaWarmup ? frontEnd.hpaWarmup.coldMs / 1000 : undefined,
+      isEnableRequested,
+      isTripped,
+      isLimiting,
+    };
     states[`hpa-power.${tag}`] = { isPowered: hpa.isPowered };
     states[`gpsdo.${tag}`] = { ...gpsdo };
     if (i === 0) states.agc = { ...agc };
   }
+  const [onAir] = rfFrontEnds;
+  if (onAir) {
+    const { isLocal, isTripped } = onAir.hpaModule;
+    // One front end is simulated, so nothing is known about unit 2
+    states['redundancy-controller'] = { isRemote: !isLocal, faults: isTripped ? ['Summary', 'Unit 1'] : [], isSecondUnitKnown: false };
+  }
+  // Each amplifier blows out of the building, so the air intake is open while one of those the game knows has power
+  if (rfFrontEnds.length > 0) states.room = { isAirMoving: rfFrontEnds.slice(0, 2).some((f) => f.state.hpa.isPowered) };
   for (const { modem_number, isPowered, isTransmitting, isTransmittingSwitchUp, isLoopback, isFaulted, ifSignal } of transmitters[0]?.state.modems ?? []) {
     states[`tx-modem.${modem_number}`] = { modem_number, isPowered, isTransmitting, isTransmittingSwitchUp, isLoopback, isFaulted, ifSignal: { ...ifSignal } };
   }

@@ -118,10 +118,10 @@
   ]},
   "hpa": {"model":"hpa","title":"High power amplifier","size":[0.4826,0.39925,0.6096],"rackUnits":9,"ports":[
     {"label":"RF output sample (J10)","at":[0.16,-0.136,0.003],"out":[0,0,1],"connector":"n","gender":"socket","signals":["rf-c-band"],"direction":"out","ohms":50},
-    {"label":"Service port (J4)","at":[0.092,-0.136,0.003],"out":[0,0,1],"connector":"rj45","gender":"socket","signals":["ethernet"]},
+    {"label":"Service port (J4)","at":[0.092,-0.136,0.003],"out":[0,0,1],"connector":"dsub9","gender":"socket","signals":["rs232"]},
     {"label":"RF output (J8)","at":[-0.1397,0.15818,-0.616],"out":[0,0,-1],"connector":"cpr137","gender":"none","signals":["rf-c-band"],"direction":"out"},
     {"label":"RF input (J7)","at":[-0.1397,0.09888,-0.6126],"out":[0,0,-1],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"in","ohms":50},
-    {"label":"Input sample (J11)","at":[-0.0977,0.09888,-0.6126],"out":[0,0,-1],"connector":"sma","gender":"socket","signals":["rf-c-band"],"direction":"out","ohms":50},
+    {"label":"Input sample (J11)","at":[-0.0977,0.09888,-0.6126],"out":[0,0,-1],"connector":"n","gender":"socket","signals":["rf-c-band"],"direction":"out","ohms":50},
     {"label":"Discrete control (J1)","at":[-0.02,0.12998,-0.6126],"out":[0,0,-1],"connector":"dsub25","gender":"socket","signals":["alarm-contacts"],"capacity":2},
     {"label":"Computer interface (J2)","at":[-0.02,0.06197,-0.6126],"out":[0,0,-1],"connector":"dsub9","gender":"socket","signals":["rs485"]},
     {"label":"Switch control (J6)","at":[-0.02,-0.00403,-0.6126],"out":[0,0,-1],"connector":"dsub50","gender":"socket","signals":["switch-control"]},

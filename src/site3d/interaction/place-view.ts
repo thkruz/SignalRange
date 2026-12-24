@@ -8,7 +8,7 @@ import './place.css';
 import { bindParts } from './bind';
 import { lookPose, type Pose, standPose } from './camera';
 import { dragToLook } from './drag';
-import { type MenuRequest, PartMenu } from './menu';
+import { hideHint, type MenuRequest, PartMenu } from './menu';
 import { escapeHtml, morphInto, shapeSvg, svgOpen } from './overlay-svg';
 import { actionItem, type ClickPoint, type Command, clickOn, type Here, inReach, menuOf, type PartAction, type PickablePart, type Place } from './place';
 import { middle, type OutlinePoints, type Placed, placeParts } from './placement';
@@ -137,6 +137,8 @@ export class PlaceView {
   private move_(here: Here): void {
     this.here_ = here;
     this.stand_(false);
+    hideHint();
+    this.showTag_();
     this.fillPanel_();
     this.panel_.querySelector('button')?.focus({ preventScroll: true });
     this.options_.onMove?.(this.here());
@@ -216,7 +218,7 @@ export class PlaceView {
   private showTag_(): void {
     const id = this.pointed_ ?? '';
     const [part, at] = [this.parts_.get(id), this.placed_.get(id)?.anchor];
-    this.tag_.hidden = !part || !at || id === this.here_.look;
+    this.tag_.hidden = !part || !at || id === this.here_.look || this.stage_.isWalking();
     if (part && at) {
       this.tag_.innerHTML = `${escapeHtml(part.name)}${part.state ? `<span class="pv-tag-state">${escapeHtml(part.state())}</span>` : ''}`;
       Object.assign(this.tag_.style, { left: `clamp(6rem, ${at[0] * 100}%, calc(100% - 6rem))`, top: `max(5rem, ${at[1] * 100}%)` });

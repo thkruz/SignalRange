@@ -6,6 +6,7 @@ import type { CctvReading } from '@app/cctv/cctv-monitor';
 import type { CctvSite } from '@app/cctv/cctv-sites';
 import type { IndoorScene } from '@app/cctv/indoor/indoor-scene';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
+import { Walk } from '@app/cctv/indoor/walk';
 import { needHardware3d, PictureQuality } from '@app/cctv/picture-quality';
 import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
@@ -15,9 +16,12 @@ import { Logger } from '@app/logging/logger';
 import { type MissionItem, missionItemBridge } from '@app/pages/mission-control/tabs/field-kit';
 import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { ROOM_CONTROLS, type RoomControlId, type RoomControls } from './room-controls';
+import { RoomLog } from './room-log';
 import { nextSeat, type Seat, type SeatEvent } from './seat';
 import './station-room.css';
-import { type Tag, tagsFrom } from './tags';
+import { CLOSE_SPOTS, type Tag, tagsFrom } from './tags';
+import { unitReadout } from './unit-readout';
 
 const READOUT_MS = 250;
 const LOOK_ACROSS = 1.6;
@@ -41,6 +45,12 @@ const PAPERS: readonly { item: MissionItem; name: string; picture: string }[] = 
 
 export interface StationRoomOptions {
   onPause?: () => void;
+  /** The working buttons of the units */
+  controls?: RoomControls;
+  /** The mission cannot be finished without the rooms: without a picture they are still there, in words and buttons */
+  isNeeded?: boolean;
+  /** The station whose rooms these are */
+  stationId?: string;
 }
 
 /**
@@ -57,6 +67,13 @@ export class StationRoom {
   private readonly paperButtons_: HTMLButtonElement[];
   private readonly note_: HTMLElement;
   private readonly cableName_: HTMLElement;
+  private readonly controlButtons_: HTMLButtonElement[];
+  private readonly readout_: HTMLElement;
+  private readonly said_: HTMLElement;
+  private readonly controls_: RoomControls | undefined;
+  private readonly isNeeded_: boolean;
+  /** Where the player is when there is no picture */
+  private flatWalk_: Walk | null = null;
   private readonly hud_: MinimalHud;
   private readonly quality_ = new PictureQuality();
   private readonly eye_ = new PerspectiveCamera();
@@ -80,8 +97,10 @@ export class StationRoom {
     host: HTMLElement,
     private readonly site_: CctvSite,
     private readonly read_: () => CctvReading,
-    { onPause }: StationRoomOptions = {}
+    { onPause, controls, isNeeded = false, stationId = 'Station' }: StationRoomOptions = {}
   ) {
+    this.controls_ = controls;
+    this.isNeeded_ = isNeeded;
     this.el = document.createElement('section');
     this.el.className = 'station-room';
     this.el.tabIndex = -1;
@@ -92,8 +111,22 @@ export class StationRoom {
         ${PAPERS.map(({ item, name, picture }) => `<button type="button" class="station-room-paper" data-item="${item}"><img src="${picture}" alt="" draggable="false" /><span>${name}</span></button>`).join('')}
       </div>
       <nav class="station-room-spots" aria-label="Places to go">
-        ${SPOTS.map(({ id, name }) => `<button type="button" class="station-room-spot" data-spot="${id}">${id === SEAT ? 'Sit down at the computer' : name}</button>`).join('')}
+        ${SPOTS.filter(({ id }) => !CLOSE_SPOTS.includes(id))
+          .map(({ id, name }) => `<button type="button" class="station-room-spot" data-spot="${id}">${id === SEAT ? 'Sit down at the computer' : name}</button>`)
+          .join('')}
       </nav>
+      <div class="station-room-acts" role="group" aria-label="Units of ${stationId}">
+        <nav class="station-room-close" aria-label="${stationId}: read a unit">
+          ${SPOTS.filter(({ id }) => CLOSE_SPOTS.includes(id))
+            .map(({ id, name }) => `<button type="button" class="station-room-spot" data-spot="${id}">${name}</button>`)
+            .join('')}
+        </nav>
+        <div class="station-room-controls">
+          ${ROOM_CONTROLS.map(({ id, label }) => `<button type="button" class="station-room-spot" data-control="${id}" hidden>${label}</button>`).join('')}
+        </div>
+        <p class="station-room-said" role="status"></p>
+        <div class="station-room-readout"></div>
+      </div>
       <p class="station-room-cable" hidden></p>
       <p class="station-room-note" role="status"></p>
     `;
@@ -103,6 +136,10 @@ export class StationRoom {
     this.cableName_ = qs('.station-room-cable', this.el);
     this.spotButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-spot]')];
     this.paperButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-item]')];
+    this.controlButtons_ = [...this.el.querySelectorAll<HTMLButtonElement>('[data-control]')];
+    this.readout_ = qs('.station-room-readout', this.el);
+    this.said_ = qs('.station-room-said', this.el);
+    for (const button of this.controlButtons_) button.addEventListener('click', () => this.press(button.dataset.control as RoomControlId));
     for (const button of this.spotButtons_) button.addEventListener('click', () => this.goTo(button.dataset.spot ?? HOME));
     for (const button of this.paperButtons_) button.addEventListener('click', () => missionItemBridge.open(button.dataset.item as MissionItem));
     this.hud_ = new MinimalHud(this.el, { onPause, scene: 'room' });
@@ -134,18 +171,22 @@ export class StationRoom {
       if (this.isDisposed_) return false;
       Logger.warn(`The operations room has no picture: ${error instanceof Error ? error.message : String(error)}`);
       this.unload_();
-      this.standButton.title = 'The room cannot be shown on this computer';
-      this.move_('failed');
-      return false;
+      if (!this.isNeeded_) {
+        this.standButton.title = 'The room cannot be shown on this computer';
+        this.move_('failed');
+        return false;
+      }
+      this.flatWalk_ = new Walk();
     }
     // Disposed, or the graphics were lost, while loading
     if (this.isDisposed_ || this.seat !== 'opening') return false;
-    this.rooms_?.walk.go(isArriving ? HOME : SEAT, true);
+    this.el.classList.toggle('is-flat', !this.rooms_);
+    this.walk_?.go(isArriving ? HOME : SEAT, true);
     this.lastDrawMs_ = performance.now();
     this.syncReadouts_();
     this.draw_(0);
     this.move_('ready');
-    if (!isArriving) this.rooms_?.walk.go(HOME, prefersReducedMotion());
+    if (!isArriving) this.walk_?.go(HOME, this.isStill_);
     this.syncSpot_();
     this.el.focus({ preventScroll: true });
     performance.measure(isFirst ? 'station-room:first' : 'station-room:return', { start: this.standUpMs_, end: performance.now() });
@@ -157,8 +198,8 @@ export class StationRoom {
   async sitDown(): Promise<void> {
     if (this.seat_ !== 'standing') return;
     this.move_('sit-down');
-    const walk = this.rooms_?.walk;
-    const isStill = prefersReducedMotion();
+    const walk = this.walk_;
+    const isStill = this.isStill_;
     walk?.go(SEAT, isStill);
     this.syncSpot_();
     if (!isStill) {
@@ -179,13 +220,21 @@ export class StationRoom {
       void this.sitDown();
       return;
     }
-    this.rooms_?.walk.go(spot, prefersReducedMotion());
+    this.walk_?.go(spot, this.isStill_);
     this.syncSpot_();
+  }
+
+  /** A button of a unit, pressed in the picture or beside it */
+  press(id: RoomControlId): void {
+    if (this.seat_ !== 'standing' || !this.controls_) return;
+    this.said_.textContent = this.controls_.press(id);
+    this.syncReadouts_();
   }
 
   dispose(): void {
     if (this.isDisposed_) return;
     this.isDisposed_ = true;
+    RoomLog.leave();
     cancelAnimationFrame(this.frame_);
     document.removeEventListener('keydown', this.onKey_);
     this.uncover_();
@@ -195,9 +244,27 @@ export class StationRoom {
     this.el.remove();
   }
 
+  private get walk_(): Walk | undefined {
+    return this.rooms_?.walk ?? this.flatWalk_ ?? undefined;
+  }
+
+  /** Without a picture there is nothing to watch on the way */
+  private get isStill_(): boolean {
+    return !this.rooms_ || prefersReducedMotion();
+  }
+
   private move_(event: SeatEvent): void {
     this.seat_ = nextSeat(this.seat_, event);
     this.show_();
+    this.logPlace_();
+  }
+
+  /** The objectives learn at which unit the player stands, once they have got there */
+  private logPlace_(): void {
+    const walk = this.walk_;
+    const part = this.seat_ === 'standing' && !walk?.isWalking ? walk?.spot.part : undefined;
+    if (part) RoomLog.arrive(part);
+    else RoomLog.leave();
   }
 
   private show_(): void {
@@ -238,6 +305,7 @@ export class StationRoom {
 
   private async load_(): Promise<void> {
     if (this.scene_ && this.rooms_) return;
+    this.flatWalk_ = null;
     const canvas = this.canvas_;
     let isLate = false;
     const loading = (async () => {
@@ -333,8 +401,8 @@ export class StationRoom {
     const { target } = event;
     const isElsewhere = target instanceof Element && target !== document.body && !this.el.contains(target);
     if (isElsewhere || document.querySelector(OVER_THE_ROOM)) return;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') this.rooms_?.walk.step(event.key === 'ArrowRight' ? 1 : -1, prefersReducedMotion());
-    else if (event.key === 'Escape' && this.rooms_?.walk.spot.id !== HOME) this.rooms_?.walk.go(HOME, prefersReducedMotion());
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') this.walk_?.step(event.key === 'ArrowRight' ? 1 : -1, this.isStill_);
+    else if (event.key === 'Escape' && this.walk_?.spot.id !== HOME) this.walk_?.go(HOME, this.isStill_);
     else return; // at the operations room Escape opens the game menu
     event.preventDefault();
     this.syncSpot_();
@@ -357,6 +425,7 @@ export class StationRoom {
 
   private draw_(dt: number): void {
     if (!this.scene_) return;
+    this.logPlace_();
     const { width, height } = this.quality_.fit(this.el.clientWidth, this.el.clientHeight);
     if (width !== this.size_.width || height !== this.size_.height) {
       this.size_ = { width, height };
@@ -378,18 +447,36 @@ export class StationRoom {
     brief.classList.toggle('is-needed', missionItemBridge.locked());
     // The map of the computer may have appeared since
     if (this.seat_ === 'standing') this.cover_();
+    this.syncUnit_(reading);
+  }
+
+  /** The buttons of the unit in front of the player, and what its front says */
+  private syncUnit_(reading = this.read_()): void {
+    const spot = this.walk_?.spot;
+    for (const button of this.controlButtons_) {
+      const id = button.dataset.control as RoomControlId;
+      button.hidden = !this.controls_ || ROOM_CONTROLS.find((c) => c.id === id)?.spot !== spot?.id;
+      if (!button.hidden) button.setAttribute('aria-pressed', String(this.controls_?.isOn(id)));
+    }
+    const part = spot?.part;
+    const lines = part ? unitReadout(part, reading.rooms?.()[part], reading.clockMs) : [];
+    const words = lines.join('\n');
+    if (this.readout_.textContent !== words) this.readout_.textContent = words;
   }
 
   private syncSpot_(): void {
     this.leaveCable_();
-    const spot = this.rooms_?.walk.spot;
+    this.logPlace_();
+    const spot = this.walk_?.spot;
     if (!spot) return;
+    if (this.el.dataset.spot !== spot.id) this.said_.textContent = '';
     this.el.dataset.spot = spot.id;
     for (const button of this.spotButtons_) {
       if (button.dataset.spot === spot.id) button.setAttribute('aria-current', 'location');
       else button.removeAttribute('aria-current');
     }
     this.note_.textContent = this.seat_ === 'standing' ? spot.name : '';
+    this.syncUnit_();
   }
 
   /** The spots strip has the same places for the keyboard; the tags are for the pointer. */
@@ -405,9 +492,10 @@ export class StationRoom {
         const button = document.createElement('button');
         button.type = 'button';
         button.tabIndex = -1;
-        button.className = tag.corners ? 'station-room-tag is-thing' : 'station-room-tag';
+        button.className = `station-room-tag${tag.corners ? ' is-thing' : ''}${tag.isQuiet ? ' is-quiet' : ''}`;
         button.innerHTML = `<span>${tag.text}</span>`;
-        button.addEventListener('click', () => this.goTo(tag.to));
+        const { control } = tag;
+        button.addEventListener('click', () => (control ? this.press(control) : this.goTo(tag.to)));
         return { tag, button };
       });
       this.tagLayer_.replaceChildren(...this.tags_.map(({ button }) => button));

@@ -2,6 +2,7 @@ import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { type RoomStep, testRoomSteps } from '@app/site3d/station/room-controls';
 import type { AppState } from '@app/sync/storage';
 import { syncManager } from '@app/sync/storage';
 import { ReplaySession } from '@app/user-account/replay-session';
@@ -38,6 +39,8 @@ export interface SrTestApi {
    * which is less than asked when the sim is paused for a reason that stops stepping or the wall cap hit.
    */
   advance(ms: number): Promise<number>;
+  /** Treat a step as active for the working controls of the station rooms */
+  declareRoomStep(step: RoomStep): void;
 }
 
 declare global {
@@ -138,7 +141,10 @@ export function captureCheckpoint(): TestCheckpoint {
 export function installTestHook(): void {
   if (!isTestHookEnabled() || typeof window === 'undefined') return;
 
-  window.__srTest = { captureCheckpoint, spectrumTrace, advance: burstAdvance };
+  const declareRoomStep = (step: RoomStep): void => {
+    testRoomSteps.push(step);
+  };
+  window.__srTest = { captureCheckpoint, spectrumTrace, advance: burstAdvance, declareRoomStep };
 
   const start = window.__SR_START_CHECKPOINT__;
   if (start?.scenarioId && start.state) {

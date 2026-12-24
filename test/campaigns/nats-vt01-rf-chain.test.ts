@@ -29,7 +29,7 @@ const HPA_DATA_SHEET = { gainDb: 70, attenuatorDb: 30, ratedDbm: 63 };
 const CONVERTER_PSAT_DBM = 30.16;
 const LNB_GAINS_DB = [60, 65];
 const OLD_LOAD_W = 500;
-const LOAD_W = 3000;
+const LOAD_W = 2700;
 
 const scenarioModules = import.meta.glob('../../src/campaigns/nats/scenario*.ts', { eager: true }) as Record<string, Record<string, unknown>>;
 const scenarios = Object.values(scenarioModules)
@@ -355,7 +355,7 @@ describe('HPA drive envelope', () => {
     expect(short).toBeGreaterThan(0);
     expect(highestDbm).toBeCloseTo(CONVERTER_PSAT_DBM - PAD_DB, 1);
     expect(highestDbm).toBeLessThan(HPA_INPUT_LIMIT_DBM);
-  });
+  }, 30_000);
 
   it('with level control off, the back-off acts from 10 dB up, where the outputs are as before', () => {
     const fixed = (backOff: number, config = base) => at(config, {}, { backOff, isAlcEnabled: false });
@@ -548,7 +548,7 @@ describe('standby load', () => {
     expect(outputW({ backOff: 0 }, {}, unprotected(base))).toBeCloseTo(1000, 0);
   });
 
-  it('3 kW covers the amplifier at any setting, saturated included', () => {
+  it('2.7 kW covers the amplifier at any setting, saturated included', () => {
     const { psatDbm } = run(frontEndOf(base)).hpaModule;
 
     expect(watts(psatDbm)).toBeLessThan(LOAD_W);

@@ -352,7 +352,7 @@ export class LevelEditor {
       return findPart(layout, part) ? { part, at: port ?? placement.place(part, [0, 0, 0]) } : {};
     };
     const checked = validate(layout, catalog).map((p: Problem) => ({ text: problemText(p), ...where(p.subject) }));
-    const laid = (plan?.warnings ?? []).map((w) => ({ text: `${w.cable}: ${w.reason}${w.other ? ` (${w.other})` : ''}`, cable: w.cable, at: w.at }));
+    const laid = (plan?.warnings ?? []).map((w) => ({ text: w.reason.startsWith(w.cable) ? w.reason : `${w.cable}: ${w.reason}`, cable: w.cable, at: w.at }));
 
     return [...checked, ...laid];
   }
@@ -402,7 +402,10 @@ export class LevelEditor {
     const route = layout.routes.find((r) => r.id === id);
     const path = route && routePath(layout, catalog, route);
     if (!route || !path || path.ok === false) return;
-    const middle = path.path[Math.floor(path.path.length / 2)];
+    // Halfway along it: of the two points either side of the middle
+    const [a, b] = [path.path[Math.floor((path.path.length - 1) / 2)], path.path[Math.ceil((path.path.length - 1) / 2)]];
+    const middle = a.map((n, i) => (n + b[i]) / 2) as unknown as Vec3;
+    this.say_(`${id}: ${Math.round(this.room_.plan.fill[id] ?? 0)}% full.`);
     const at = roomToStation(layout, route.room, { at: middle, turn: NO_TURN })?.at;
     const rack = route.on === undefined ? undefined : this.room_.matrixOf(route.on);
     // A run inside a rack is seen from behind it, level: from above the roof would hide it

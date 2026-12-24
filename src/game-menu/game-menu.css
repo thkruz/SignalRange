@@ -89,3 +89,4 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .game-whats-new p, .game-whats-new dl { margin: 0; line-height: 1.5; }
 .game-whats-new dt { margin-top: 16px; font-weight: 650; }
 .game-whats-new dd { margin: 3px 0 0; color: #ccc; }
+#game-menu-version { margin: 16px 0 0; }

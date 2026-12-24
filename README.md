@@ -175,4 +175,10 @@ pnpm exec wrangler deploy --env production
 
 ## 📄 License
 
-AGPLv3 - See LICENSE.md
+SignalRange has two parts with different terms:
+
+- **Open source part:** the code in this repository, under the AGPL-3.0. See [LICENSE.md](LICENSE.md).
+- **Proprietary part:** the private submodule `src/private`, and the pictures, videos and voice lines that are not in
+  this repository. All rights reserved.
+
+A school can host the open source part itself. [NOTICE](NOTICE) explains how, and where the third-party licenses are.

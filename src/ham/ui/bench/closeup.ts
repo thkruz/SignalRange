@@ -96,6 +96,17 @@ function panelsForKind(kind: string): string[] {
   }
 }
 
+/** What a connector with a supply lead that cannot be pulled shows; null for any other connector */
+export function fixedLead(m: HamStationManager, deviceId: string, portId: string): string | null {
+  const isIn = m.ports(deviceId).some((p) => p.id === portId && p.role === 'dc-in');
+  const supply = m.config.devices.find((d) => (isIn ? d.dcSystem?.radioId === deviceId : portId === 'dc-out' && d.dcSystem && d.id === deviceId));
+  const far = supply && m.device(isIn ? supply.id : (supply.dcSystem?.radioId ?? ''));
+  if (far) return `fixed lead ${isIn ? 'from' : 'to'} ${far.label}`;
+
+  // The HF radio runs from a battery that its station does not list
+  return isIn && m.device(deviceId)?.kind === 'hf-rig' ? 'fixed supply lead' : null;
+}
+
 export class Closeup {
   readonly el: HTMLElement;
   private readonly ctx_: PanelContext;
@@ -417,6 +428,7 @@ export class Closeup {
       for (const p of ports) {
         const c = m.connectionAt(d.id, p.id);
         const other = c ? (c.a.deviceId === d.id && c.a.portId === p.id ? c.b : c.a) : null;
+        const supply = other ? null : fixedLead(m, d.id, p.id);
         const otherLabel = other ? `${m.device(other.deviceId)?.label ?? other.deviceId}` : '';
         list.append(
           h(
@@ -431,13 +443,15 @@ export class Closeup {
                   'btn btn-link btn-sm p-0',
                   `${p.label} connection to ${otherLabel}`
                 )
-              : button(
-                  tid('ham-closeup-port', d.id, p.id),
-                  p.gender === 'plug' ? 'not plugged in' : 'nothing plugged in',
-                  () => this.scene_.clickPort(d.id, p.id),
-                  'ham-closeup-port-free',
-                  p.gender === 'plug' ? `Pick up the ${p.label} of ${d.label}` : `Plug something into the ${p.label} of ${d.label}`
-                )
+              : supply
+                ? h('span', { class: 'ham-closeup-port-fixed', 'data-testid': tid('ham-closeup-port', d.id, p.id), text: supply })
+                : button(
+                    tid('ham-closeup-port', d.id, p.id),
+                    p.gender === 'plug' ? 'not plugged in' : 'nothing plugged in',
+                    () => this.scene_.clickPort(d.id, p.id),
+                    'ham-closeup-port-free',
+                    p.gender === 'plug' ? `Pick up the ${p.label} of ${d.label}` : `Plug something into the ${p.label} of ${d.label}`
+                  )
           )
         );
       }

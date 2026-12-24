@@ -3,6 +3,7 @@
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Bench3dStage.
  */
 
+import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import type { AntennaPlace } from '@app/ham/ham-types';
 import type { Pose } from '@app/site3d/interaction/camera';
 import type { Area } from '@app/site3d/interaction/pick-areas';
@@ -79,10 +80,10 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     for (const pass of [new RenderPass(this.scene_, this.camera_), this.shading_, names, this.picking_.pass, new OutputPass()]) this.composer_.addPass(pass);
   }
 
-  /** Null when this machine has no real 3D hardware (the drawn bench is used instead) */
+  /** Null without real 3D hardware, unless the player chose slow 3D (the drawn bench is used instead) */
   static async create(state: BenchView3dState): Promise<BenchScene3d | null> {
     const canvas = document.createElement('canvas');
-    const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+    const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
     if (!context) return null;
     const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });
     renderer.shadowMap.enabled = true;

@@ -3,6 +3,7 @@
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Site3dStage.
  */
 
+import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import type { Studio } from '@app/site3d/held/board-picture';
 import type { Pose } from '@app/site3d/interaction/camera';
 import { Outline, outlinePoints } from '@app/site3d/interaction/outline';
@@ -144,10 +145,10 @@ export class SiteScene implements StageScene<SiteState> {
     for (const [key, found] of [...this.pieces_, ...cordsByPlug(this.cords_)]) this.shading_.skip.push(this.light_(key, found));
   }
 
-  /** Null when this machine has no real 3D hardware (the painted site is used instead) */
+  /** Null without real 3D hardware, unless the player chose slow 3D (the painted site is used instead) */
   static async create(mode: SiteMode3d, layout: unknown, state: SiteState): Promise<SiteScene | null> {
     const canvas = document.createElement('canvas');
-    const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+    const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
     if (!context) {
       return null;
     }

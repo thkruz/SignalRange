@@ -16,7 +16,7 @@ const WORDS: Record<Exclude<Graphics, 'hardware'>, { title: string; missing: str
   software: {
     title: '3D will be slow on this computer',
     missing:
-      'The stations of this campaign are 3D places. This browser draws them with the processor, not with a graphics card. A room can take a minute to open, the picture is rough, and some places show as drawings.',
+      'The stations of this campaign are 3D places. This browser draws them with the processor, not with a graphics card. A room can take a minute to open, and the picture is rough.',
   },
 };
 

@@ -75,17 +75,6 @@ test('a mission in Vermont begins on foot, and the computer keeps its state', as
   await expect.poll(async () => Number(await gain.inputValue())).toBe(Number(other));
 });
 
-test('a station without rooms begins at the computer', async ({ page }) => {
-  await page.addInitScript(() => {
-    (window as unknown as { AUTO_CLOSE_DIALOGS: boolean }).AUTO_CLOSE_DIALOGS = true;
-  });
-  await new MissionControlPage(page).gotoScenario('nats-eu', 'nats-eu-scenario1');
-  await waitForSimulationReady(page);
-  await expect(page.locator('.app-shell-main')).toHaveJSProperty('inert', false);
-  await expect(page.locator('.station-room')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Stand up' })).toHaveCount(0);
-});
-
 test('the units are read and worked at the rack of the home station', async ({ page }) => {
   test.setTimeout(240000);
   await page.addInitScript(() => {

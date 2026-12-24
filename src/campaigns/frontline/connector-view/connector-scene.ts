@@ -5,6 +5,7 @@
  * nothing. It has a WebGL context of its own (the site's is private to its stage), given back on dispose.
  */
 
+import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { ConnectorCondition, ConnectorType } from './connector-condition';
@@ -140,10 +141,10 @@ export class ConnectorScene {
     this.sky_.shadow.mapSize.set(1024, 1024);
   }
 
-  /** Null when this machine has no real 3D hardware */
+  /** Null without real 3D hardware, unless the player chose slow 3D */
   static create(): ConnectorScene | null {
     const canvas = document.createElement('canvas');
-    const context = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: true });
+    const context = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
     if (!context) {
       return null;
     }

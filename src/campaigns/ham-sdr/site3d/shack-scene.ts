@@ -2,6 +2,7 @@
  * @file shack-scene - Draws the radio shack: renderer, light for the loose things, contact shading and picking
  */
 
+import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -93,10 +94,10 @@ export function shadeContacts(scene: THREE.Scene, camera: THREE.Camera, hidden: 
   return contact;
 }
 
-/** Null when this machine has no real 3D hardware */
+/** Null without real 3D hardware, unless the player chose slow 3D */
 export function shackRenderer(): THREE.WebGLRenderer | null {
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+  const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
   if (!context) return null;
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });
   renderer.shadowMap.enabled = true;
@@ -136,7 +137,7 @@ export class ShackScene implements StageScene<unknown> {
     shack_.takeReflections(renderer_);
   }
 
-  /** Null when this machine has no real 3D hardware */
+  /** Null without real 3D hardware, unless the player chose slow 3D */
   static async create(): Promise<ShackScene | null> {
     const renderer = shackRenderer();
     if (!renderer) return null;

@@ -27,6 +27,9 @@ export const ROOM_DOOR = { ...SITE.rooms.door };
 /** Places to stand in the rooms, in their coordinates */
 export const SPOTS: Spot[] = [];
 
+/** The places of a station whose layout has been read, which go with the parts they are for */
+const followed = new Map<StationSite, readonly Spot[]>();
+
 /** Takes the rooms of the station whose models are in this folder. Call it before anything of them is built. */
 export function useRoomsOf(folder: string): StationSite {
   SITE = siteOfAssets(folder);
@@ -35,11 +38,17 @@ export function useRoomsOf(folder: string): StationSite {
   Object.assign(OPS_ROOM, ops);
   Object.assign(OPS_WINDOW, window, { sill: SHELTER_FLOOR + window.sill, head: SHELTER_FLOOR + window.head });
   Object.assign(ROOM_DOOR, door);
-  SPOTS.splice(0, SPOTS.length, ...spots);
+  SPOTS.splice(0, SPOTS.length, ...(followed.get(SITE) ?? spots));
 
   return SITE;
 }
 useRoomsOf(SITE.assets);
+
+/** The places as the layout of that station has them, now and whenever its rooms are shown again */
+export function useSpots(site: StationSite, spots: readonly Spot[]): void {
+  followed.set(site, spots);
+  if (site === SITE) SPOTS.splice(0, SPOTS.length, ...spots);
+}
 
 export type RoomName = 'equipment' | 'operations';
 

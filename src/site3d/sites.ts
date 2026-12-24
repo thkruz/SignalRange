@@ -5,7 +5,7 @@
  */
 import { layAhead } from './cables/laid-ahead';
 import type { CableChoices } from './cables/route-cables';
-import type { SiteLayout, Spot, Vec3 } from './layout/site-layout';
+import type { PartKey, SiteLayout, Spot, Vec3 } from './layout/site-layout';
 
 /** Inside faces of the walls, meters */
 export interface RoomBox {
@@ -37,6 +37,8 @@ export interface RoomShape {
   /** Where a tag hangs when that is not where one looks from the spot */
   hangs: Readonly<Partial<Record<string, Vec3>>>;
   spots: readonly Spot[];
+  /** Where the parts of `spots` stood when these were written. A spot moves by what its part has moved since. */
+  written: Readonly<Partial<Record<PartKey, Vec3>>>;
 }
 
 export interface StationSite {
@@ -57,6 +59,9 @@ export interface StationSite {
 
 /** A spot close enough to read one unit at the front of rack 1. The view is aimed right of the unit, which leaves the buttons the right of the screen. */
 const close = (id: string, name: string, x: number, y: number, part: string): Spot => ({ id, room: 'equipment', name, eye: [x, y, 0.645], look: [x, y, 0.31], part });
+
+/** A slot of a rack on the common line and floor; `middle` in rack units from the bottom */
+const slot = (x: number, middle: number): Vec3 => [x, 0.075 + middle * 0.04445, 0.31];
 
 const VERMONT: RoomShape = {
   equipment: { west: -3.9, east: 3.9, north: -1.6, south: 1.6, height: 2.75 },
@@ -105,6 +110,15 @@ const VERMONT: RoomShape = {
     close('acu', 'Antenna control unit', 1.66, 1.231, 'acu'),
     close('redundancy', 'Redundancy controller', 1.66, 1.075, 'redundancy-controller'),
   ],
+  written: {
+    'workstation.1': [-8.11, 0.1892, -1.72],
+    'hpa.A': slot(2.275, 17.5),
+    'spectrum-analyzer': [-2.32, 0.8555, -1.02],
+    'gpsdo.A': slot(1.6, 40.5),
+    'tx-modem.1': slot(1.6, 32.5),
+    acu: slot(1.6, 26),
+    'redundancy-controller': slot(1.6, 22.5),
+  },
 };
 
 /** The sizes of GRM's shells; one rack, no amplifiers */
@@ -148,6 +162,13 @@ const GALWAY: RoomShape = {
     close('tx-modem', 'Transmit modem 1', 1.26, 1.52, 'tx-modem.1'),
     close('acu', 'Antenna control unit', 1.26, 1.231, 'acu'),
   ],
+  written: {
+    'workstation.1': [-7.041, 0.189, 0.76],
+    'spectrum-analyzer': [-1.45, 1.0035, -1.11],
+    'gpsdo.A': slot(1.2, 40.5),
+    'tx-modem.1': slot(1.2, 32.5),
+    acu: slot(1.2, 26),
+  },
 };
 
 function cablesOf(layout: StationSite['layout'], savedChoices: StationSite['savedChoices'], rooms: RoomShape): Pick<StationSite, 'layout' | 'savedChoices' | 'choices' | 'rooms'> {

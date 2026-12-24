@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { existsSync } from 'node:fs';
+import { SITES } from '@app/site3d/sites';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Body, type Role } from '../../scripts/site3d-body.mjs';
@@ -39,7 +40,7 @@ describe.each([
 ])('the rooms of %s', (id, faults) => {
   it.skipIf(!existsSync(`${folderOf(id)}/rooms.json`))('have no overlap, floating thing or cut cable outside the list', { timeout: 160_000 }, async () => {
     const contacts = readContacts();
-    const bodies = await roomBodies(folderOf(id));
+    const bodies = await roomBodies(folderOf(id), await SITES[id].layout());
     const found = [...findOverlaps(bodies, contacts), ...findFloating(bodies, contacts), ...findCables(bodies, await cablePlan(id), contacts)];
     expect(found.filter((f) => !f.why).map((f) => `${f.a} | ${f.b}`)).toEqual([]);
     expect(found.filter((f) => f.fix).length).toBeLessThanOrEqual(faults);

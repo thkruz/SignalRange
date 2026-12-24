@@ -1,25 +1,33 @@
+import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
 import type { RoomsFile } from './furnish';
 import { type BakedLight, type BakedUniforms, printMaterial, type RoomUniforms } from './materials';
+import { spotsWith } from './places';
 import { loadPicture } from './prepare';
-import { useRoomsOf } from './room-plan';
+import { useRoomsOf, useSpots } from './room-plan';
 
-/** The plan of one station's rooms, and where each of its files is */
+/** The plan of one station's rooms, its layout, and where each of its files is */
 export class RoomFiles {
   private readonly own_: ReadonlySet<string> | null;
   private readonly shared_: string;
 
   constructor(
     readonly base: string,
-    readonly plan: RoomsFile
+    readonly plan: RoomsFile,
+    readonly layout: SiteLayout,
+    readonly catalog: PartsCatalog
   ) {
     this.own_ = plan.shared ? new Set(plan.shared.own) : null;
     this.shared_ = plan.shared ? base.replace(/[^/]+\/indoor\/$/u, plan.shared.from) : base;
   }
 
-  /** Reads rooms.json, and makes the rooms of this station the ones shown */
+  /** Reads rooms.json and the layout, and makes the rooms of this station the ones shown */
   static async open(base: string): Promise<RoomFiles> {
     const site = useRoomsOf(base);
-    const response = await fetch(`${base}rooms.json`);
+    const [response, layout, catalog] = await Promise.all([
+      fetch(`${base}rooms.json`),
+      site.layout(),
+      import('@app/site3d/catalog/parts-catalog.json').then((file) => file.default as unknown as PartsCatalog),
+    ]);
     // A server that falls back to its front page answers a missing file with 200 and HTML
     if (!response.ok || !/json/u.test(response.headers.get('content-type') ?? '')) {
       throw new Error(`the rooms of ${site.station} (${site.name}) are missing: ${base}rooms.json (${response.status})`);
@@ -28,7 +36,9 @@ export class RoomFiles {
       throw new Error(`the room plan of ${site.station} (${site.name}) cannot be read: ${base}rooms.json`);
     });
 
-    return new RoomFiles(base, plan);
+    useSpots(site, spotsWith(layout, catalog, site.rooms.spots, site.rooms.written));
+
+    return new RoomFiles(base, plan, layout, catalog);
   }
 
   /** `path` is as in `models/rack.glb`. What the station does not have itself comes from the station it shares with. */

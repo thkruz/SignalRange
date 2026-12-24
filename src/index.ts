@@ -12,7 +12,7 @@ import { testRun } from './site3d/play/isolate';
 
 // Initialize the application
 document.addEventListener('DOMContentLoaded', async () => {
-  if (testRun) await (await import('./site3d/play/draft-rooms')).useDraft(testRun);
+  if (testRun) (await import('./site3d/play/draft-rooms')).useDraft(testRun);
   // Before App.create() so the ROUTE_CHANGED subscription catches the initial
   // route emitted during Router.init(). Opt-in: gtag.js loads only after the
   // visitor allows it on the consent banner (see src/analytics.ts).

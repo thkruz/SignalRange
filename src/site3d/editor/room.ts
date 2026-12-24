@@ -165,7 +165,7 @@ export class EditorRoom {
     const rooms = IndoorScene.around(renderer, furnished, uniforms);
     rooms.setLight(NOON, new Vector3(0, 1, 0), 0);
 
-    const models = new Set([...plan.models, ...plan.props.map((p) => p.id), ...(plan.library ?? [])]);
+    const models = new Set([...plan.models, ...(plan.library ?? [])]);
     const baked = new Set([...models].filter((id) => plan.surfaces.includes(`${id}-light`)));
 
     return new EditorRoom(renderer, rooms, furnished, make, models, baked, catalog, choices, uniforms);

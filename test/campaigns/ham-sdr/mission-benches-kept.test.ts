@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
+import type { HamStationConfig } from '@app/ham/ham-station-config';
 import { HamStationManager } from '@app/ham/ham-station-manager';
-import type { HamStationConfig } from '@app/ham/ham-types';
 import { standHandhelds } from '@app/ham/ui/bench3d/bench-host';
 import { modelFor } from '@app/ham/ui/bench3d/bench-models';
 import { BenchView3d } from '@app/ham/ui/bench3d/bench-view-3d';

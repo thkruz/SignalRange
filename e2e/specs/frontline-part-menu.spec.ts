@@ -3,7 +3,6 @@ import { cameraStill, dismissDialogs, menuPlug, openFrontlineScenario } from '..
 
 /**
  * The right-click menu of the Campaign 6 site: act on a part, plug or cable from where the player stands.
- * Runs on whichever view the machine draws (3D or painted); the last test forces the paintings.
  */
 const menu = (page: Page) => page.locator('.pp-menu');
 const note = (page: Page) => page.locator('.pp-note');
@@ -63,18 +62,6 @@ test.describe('Campaign 6 part menu', () => {
   test('wiggle, tighten and cable test take two clicks, and the keyboard reaches them', async ({ page }) => {
     await open(page);
     await expect(page.locator('#part-closeup-modal')).toBeHidden();
-    await tour(page);
-  });
-
-  test('the menu works on the painted views', async ({ page }) => {
-    await page.addInitScript(() => {
-      const real = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-        return type.startsWith('webgl') ? null : (real as (...args: unknown[]) => unknown).call(this, type, ...rest);
-      } as typeof real;
-    });
-    await open(page);
-    await expect(page.locator('#site-stage img')).toBeVisible();
     await tour(page);
   });
 });

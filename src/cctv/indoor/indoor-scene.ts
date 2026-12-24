@@ -15,6 +15,7 @@ import {
   PerspectiveCamera,
   PMREMGenerator,
   Raycaster,
+  RectAreaLight,
   Scene,
   SpotLight,
   Texture,
@@ -23,6 +24,7 @@ import {
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -52,6 +54,9 @@ const SKY = 2.6;
 const brightness = ([r, g, b]: readonly number[]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** Both rooms of the shelter, from inside. The yard behind the window is drawn by somebody else and handed in. */
+/** The soft work light behind each rack in use: meters, and nits */
+const REAR_PANEL = { width: 0.5, height: 1.8, y: 1.05, z: -1.3, intensity: 3 } as const;
+
 export class IndoorScene {
   readonly walk = new Walk();
   readonly camera = new PerspectiveCamera(54, 1, 0.02, 40);
@@ -59,6 +64,7 @@ export class IndoorScene {
   private readonly scene_ = new Scene();
   private readonly sun_ = new DirectionalLight('#ffffff', 0);
   private readonly spots_: { light: SpotLight; full: number }[] = [];
+  private readonly panels_: RectAreaLight[] = [];
   private readonly sky_ = new HemisphereLight('#f4f3ee', '#a3a5a4', SKY);
   private readonly composer_: EffectComposer;
   private readonly contact_: GTAOPass;
@@ -153,11 +159,17 @@ export class IndoorScene {
       this.scene_.add(light, light.target);
     };
     for (const x of [-2.4, 0.2, 2.6]) lamp('#fff4e8', 11, 7, 1.25, [x, 2.68, 0.7], [0, -0.35], 6, 0.75);
-    // Work lamps before and behind the two racks in use, set back and low enough to reach between the posts. Without
-    // shadows, which would cost more than they show
+    // Work lamps before the two racks in use, set back and low enough to reach between the posts. Without shadows,
+    // which would cost more than they show. Their reach ends inside the rack, so that they do not light the units from behind the front panels
+    for (const x of [1.6, 2.275]) lamp('#fff4e8', 6.6, 2.2, 0.9, [x, 1.75, 1.64], [0.65, 0.2], 0, 0);
+    // Behind them, a tall soft panel each: every rear connector gets the same light, and no unit gets a hot spot
+    RectAreaLightUniformsLib.init();
     for (const x of [1.6, 2.275]) {
-      lamp('#fff4e8', 5, 3.4, 0.9, [x, 1.75, 1.64], [0.65, 0.2], 0, 0);
-      lamp('#fff4e8', 7, 3.4, 1.0, [x, 2.25, -1.64], [0.75, -0.6], 0, 0);
+      const panel = new RectAreaLight('#fff4e8', REAR_PANEL.intensity, REAR_PANEL.width, REAR_PANEL.height);
+      panel.position.set(x, REAR_PANEL.y, REAR_PANEL.z);
+      panel.rotation.y = Math.PI; // a rect light shines down its own -z, here toward the backs of the units
+      this.panels_.push(panel);
+      this.scene_.add(panel);
     }
     lamp('#ffe2bd', 6, 6, 1.2, [-7.6, 2.68, -0.4], [0, -1.2], 7, 0.7);
     lamp('#ffe2bd', 6, 6, 1.2, [-5.6, 2.68, -0.2], [0, -1], 7, 0.7);
@@ -202,6 +214,7 @@ export class IndoorScene {
     this.uniforms_.daylight.value.set(...light.daylight);
     this.uniforms_.lamps.value = light.lamps;
     for (const { light: spot, full } of this.spots_) spot.intensity = full * light.lamps;
+    for (const panel of this.panels_) panel.intensity = REAR_PANEL.intensity * light.lamps;
     this.sky_.intensity = SKY * light.lamps;
     this.furnished_.materials.Daylight.emissive.setRGB(...light.daylight);
     this.pane.mesh.material.uniforms.rain.value = rain;

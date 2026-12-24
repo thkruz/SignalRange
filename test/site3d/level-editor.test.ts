@@ -139,4 +139,17 @@ describe('a layout file opened in the editor', () => {
     s.undo();
     expect(s.text).toBe(layoutText(file));
   });
+
+  it('counts as saved only what was sent', () => {
+    const storage = store();
+    const s = new EditSession('vt-01', file, catalog, storage);
+    const [one, two] = file.racks[0].units;
+    const swap = dropUnit(file, catalog, one.part, { rack: 'rack-1', u: two.u });
+    if (swap.fit === 'refused') throw new Error(swap.why);
+    const sent = s.layout;
+    s.apply(swap.layout);
+    s.saved(sent);
+    expect(s.isChanged).toBe(true);
+    expect(storage.getItem('sr-level-editor:vt-01')).not.toBeNull();
+  });
 });

@@ -80,6 +80,7 @@ export class LevelEditor {
   private down_ = { x: 0, y: 0, lastX: 0, lastY: 0 };
   private queue_: Promise<unknown> = Promise.resolve();
   private isDirty_ = true;
+  private isSaving_ = false;
   private frame_ = 0;
   private isClosed_ = false;
   /** How long the last moves took, ms: the edit, the cables and their meshes */
@@ -215,7 +216,7 @@ export class LevelEditor {
         { disabled: !this.session_.isChanged }
       ),
       button('Open file', () => this.pickFile_()),
-      button('Save', () => void this.save_())
+      button('Save', () => void this.save_(), { disabled: this.isSaving_ })
     );
     this.side_.replaceChildren(this.selection_(), this.adding_(), this.stale_(), this.problems_(), this.fill_());
   }
@@ -487,11 +488,19 @@ export class LevelEditor {
   }
 
   private async save_(): Promise<void> {
-    const { text } = this.session_;
+    // A second press while the first is on its way would download and write twice
+    if (this.isSaving_) return;
+    this.isSaving_ = true;
+    const { layout, text } = this.session_;
+    this.say_('Saving ...');
+    this.panel_();
     download(this.site_, text);
     const { written, message } = await saveToRepo(this.site_, text);
-    if (written) this.session_.saved();
-    this.say_(message);
+    this.isSaving_ = false;
+    if (this.isClosed_) return;
+    if (written) this.session_.saved(layout);
+    this.say_(message, !written);
+    this.mark_();
     this.panel_();
   }
 

@@ -23,15 +23,17 @@ export async function loadFromRepo(site: string): Promise<string | undefined> {
   }
 }
 
-/** Says what became of the file. Without the dev server nothing answers and only the download is left. */
+/** Says what became of the file. Without a server that saves, only the download is left. */
 export async function saveToRepo(site: string, text: string): Promise<{ written: boolean; message: string }> {
+  const not = (why: string) => ({ written: false, message: `Downloaded. Not written to the repo: ${why}. Your work is kept; press Save to try again.` });
+  let response: Response;
   try {
-    const response = await fetch(`${SAVE_PATH}${site}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text });
-    const answer = (await response.json()) as { file?: string; error?: string };
-    if (response.ok && answer.file) return { written: true, message: `Downloaded, and written to ${answer.file}.` };
-
-    return { written: false, message: `Downloaded. Not written to the repo: ${answer.error ?? response.status}.` };
+    response = await fetch(`${SAVE_PATH}${site}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, signal: AbortSignal.timeout(60_000) });
   } catch {
-    return { written: false, message: 'Downloaded. No dev server here, so the repo file is unchanged.' };
+    return not('the server did not answer');
   }
+  const answer = (await response.json().catch(() => undefined)) as { file?: string; error?: string } | undefined;
+  if (response.ok && answer?.file) return { written: true, message: `Downloaded, and written to ${answer.file}.` };
+
+  return not(answer?.error ?? `this server cannot save (${response.status})`);
 }

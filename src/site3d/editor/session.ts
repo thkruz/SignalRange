@@ -230,10 +230,10 @@ export class EditSession {
     this.history_ = record(this.history_, this.file_);
     this.keep_();
   }
-  /** The layout now is what the file holds */
-  saved(): void {
-    this.file_ = this.layout;
-    this.fileText_ = this.text;
+  /** The file holds this layout, the one that was sent: work done while it was on its way stays unsaved */
+  saved(sent: SiteLayout = this.layout): void {
+    this.file_ = sent;
+    this.fileText_ = layoutText(sent);
     this.keep_();
   }
 

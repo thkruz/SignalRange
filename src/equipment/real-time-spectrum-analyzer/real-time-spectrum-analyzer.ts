@@ -578,6 +578,7 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
 
   togglePause(): void {
     this.state.isPaused = !this.state.isPaused;
+    if (this.state.isPaused) this.dataProcessor.settle();
 
     this.emit(Events.SPEC_A_CONFIG_CHANGED, {
       uuid: this.uuid,

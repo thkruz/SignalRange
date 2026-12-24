@@ -1,4 +1,4 @@
-import type { NotchConfig } from '@klgs/equipment';
+import { type NotchConfig, SpectrumTrace } from '@klgs/equipment';
 import { Mocked, vi } from 'vitest';
 import { RealTimeSpectrumAnalyzer, RealTimeSpectrumAnalyzerState } from '../../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectrumDataProcessor } from '../../../src/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
@@ -106,6 +106,18 @@ describe('SpectrumDataProcessor', () => {
       // Average should be close to noise floor (log detection reads ~2.5 dB under it)
       expect(average).toBeGreaterThan(noiseFloor! - 5);
       expect(average).toBeLessThan(noiseFloor! + 5);
+    });
+
+    it('sweeps once for the updates that nobody reads, and not again without an update', () => {
+      const sweep = vi.spyOn(SpectrumTrace.prototype, 'sweep');
+      for (let i = 0; i < 15; i++) processor.generateData();
+      expect(sweep).not.toHaveBeenCalled();
+      const first = new Float32Array(processor.combinedData);
+      expect([...processor.combinedData]).toEqual([...first]);
+      expect(processor.noiseData).toHaveLength(testWidth);
+      processor.settle();
+      expect(sweep).toHaveBeenCalledTimes(1);
+      sweep.mockRestore();
     });
 
     it('should generate unique noise values each call (randomness)', () => {

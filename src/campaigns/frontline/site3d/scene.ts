@@ -218,6 +218,10 @@ export class SiteScene implements StageScene<SiteState> {
     }
   }
 
+  softenOutline(isSoft: boolean): void {
+    this.outline_.soften(isSoft);
+  }
+
   pointsOf(part: string): readonly Vec3[] {
     return this.outlines_.get(part) ?? [];
   }

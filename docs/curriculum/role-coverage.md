@@ -11,7 +11,7 @@ Coverage is the share of a work role's tasks that at least one mission in Campai
 | Incident Response | 29 | 13 | 44.8% | 0 | 13 | 0 | 0 |
 | Network Operations | 18 | 6 | 33.3% | 5 | 1 | 0 | 3 |
 | System Administration | 26 | 12 | 46.2% | 2 | 9 | 5 | 6 |
-| System Testing and Evaluation | 22 | 3 | 13.6% | 0 | 3 | 3 | 0 |
+| System Testing and Evaluation | 22 | 4 | 18.2% | 0 | 4 | 3 | 0 |
 | Technical Support | 23 | 12 | 52.2% | 6 | 7 | 3 | 4 |
 
 ## Unclaimed tasks
@@ -112,10 +112,9 @@ Coverage is the share of a work role's tasks that at least one mission in Campai
 - T1570: Establish system and network rights processes and procedures
 - T1571: Establish systems and equipment access protocols
 
-### System Testing and Evaluation (19)
+### System Testing and Evaluation (18)
 
 - T0080: Develop test plans to address specifications and requirements
-- T0274: Create auditable evidence of security measures
 - T0512: Perform interoperability testing on systems exchanging electronic information with other systems
 - T1020: Determine the operational and safety impacts of cybersecurity lapses
 - T1049: Determine appropriate level of test rigor for a given system

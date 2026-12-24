@@ -12,7 +12,12 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { frontlineCampaignData } from '@app/campaigns/frontline/campaign-data';
+import { hamSdrCampaignData } from '@app/campaigns/ham-sdr/campaign-data';
 import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
+import { natsCampaignData } from '@app/campaigns/nats/campaign-data';
+import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
+import type { ScenarioData } from '@app/ScenarioData';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = process.cwd();
@@ -106,10 +111,40 @@ describe('NICE coverage', () => {
     expect(bare).toEqual([]);
   });
 
-  it('meets the release targets per work role and campaign (docs/nice-role-targets.md)', () => {
-    const targets = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'nice-targets.json'), 'utf8')) as Record<'campaigns' | 'roles', Record<string, number>>;
-    const tasksOf = (names: string[]) => new Set(claims.filter((c) => c.code.startsWith('T') && names.includes(c.campaign)).map((c) => c.code));
+  // The release gate (#404). It reads the scenario objects the app loads, not the source text.
+  const release: Record<string, ScenarioData[]> = {
+    nats: natsCampaignData.scenarios,
+    'nats-eu': natsEuCampaignData.scenarios,
+    'ham-sdr': hamSdrCampaignData.scenarios,
+    frontline: frontlineCampaignData.scenarios,
+  };
+  const targets = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'nice-targets.json'), 'utf8')) as Record<'campaigns' | 'roles', Record<string, number>> & {
+    exceptions: { campaigns: Record<string, string>; scenarios: Record<string, string> };
+  };
+  /** Codes that count: opening the mission brief is an acknowledgment, so its codes do not. */
+  const counted = (scenario: ScenarioData): string[] =>
+    (scenario.objectives ?? []).filter((o) => !o.conditions.some((c) => c.type === 'mission-brief-opened')).flatMap((o) => o.nice ?? []);
+  const tasksOf = (names: string[]) => new Set(names.flatMap((name) => release[name].flatMap(counted)).filter((code) => code.startsWith('T')));
+
+  it('has a target or a written exception for every campaign folder', () => {
+    const folders = readdirSync(campaignsDir).filter((name) => statSync(join(campaignsDir, name)).isDirectory());
+    expect(folders.filter((name) => !(name in targets.campaigns) && !targets.exceptions.campaigns[name])).toEqual([]);
+    expect(Object.keys(targets.campaigns).sort()).toEqual(Object.keys(release).sort());
+  });
+
+  it('has codes beyond the mission brief in every scenario of a release campaign', () => {
+    const bare = Object.values(release)
+      .flat()
+      .filter((s) => counted(s).length === 0 && !targets.exceptions.scenarios[s.id])
+      .map((s) => s.id);
+    expect(bare).toEqual([]);
+  });
+
+  it('meets the minimum number of different tasks in each campaign', () => {
     for (const [campaign, minimum] of Object.entries(targets.campaigns)) expect(tasksOf([campaign]).size, campaign).toBeGreaterThanOrEqual(minimum);
+  });
+
+  it('meets the release target of each work role (docs/nice-role-targets.md)', () => {
     const claimed = tasksOf(Object.keys(targets.campaigns));
     for (const [role, share] of Object.entries(targets.roles)) {
       const tasks = catalog.codes.filter((code) => code.startsWith('T') && catalog.components[code].roles.includes(role));

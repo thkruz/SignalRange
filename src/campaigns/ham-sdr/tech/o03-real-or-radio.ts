@@ -4,8 +4,6 @@
  * ones measured on the bench V3 with a terminated input (rftk RTLSDR_V3_FIXED_SPURS, 446.4003 and 445.5027 MHz), so they
  * come from the front-end model and not from this scene. The center spike is the model's DC offset. Levels are checked in
  * test/campaigns/ham-sdr/opening-missions.test.ts. No mirror image is taught: the model has none.
- *
- * The 50 ohm termination is a load with an SMA plug. Package HRF's `termination` kind replaces it once merged.
  */
 import { connectionSeated, eventHappened, receiverReads, worksheetCorrect } from '@app/ham/ham-conditions';
 import type { HamStationConfig, Worksheet } from '@app/ham/ham-station-config';
@@ -49,7 +47,7 @@ const bench = createReceiveBench({
   smaSeated: true,
   usbConnected: true,
 });
-bench.devices.push({ id: 'term', kind: 'dummy-load', label: '50 ohm termination', location: 'bench', connector: { family: 'SMA', gender: 'plug' } });
+bench.devices.push({ id: 'term', kind: 'termination', label: '50 ohm termination', location: 'bench' });
 
 const AIR = 'On the air';
 const RADIO = 'Made by the receiver';

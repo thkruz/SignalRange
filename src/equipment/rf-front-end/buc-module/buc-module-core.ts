@@ -148,8 +148,10 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
   }
 }
 
-function alarmText(condition: BucCondition): string {
+export function alarmText(condition: BucCondition): string {
   switch (condition.code) {
+    case 'buc.no-supply':
+      return 'BUC has no power';
     case 'buc.acquiring-reference':
       return 'BUC acquiring 10 MHz reference';
     case 'buc.not-locked':

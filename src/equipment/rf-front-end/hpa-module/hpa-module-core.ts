@@ -244,8 +244,10 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
 }
 
 /** Amplifying noise and limiting are reported as events, not alarms. The trip alarm comes after all of these. */
-function alarmText(condition: HpaCondition): string | null {
+export function alarmText(condition: HpaCondition): string | null {
   switch (condition.code) {
+    case 'hpa.no-supply':
+      return 'HPA has no power';
     case 'hpa.overdrive':
       return condition.imdDbc === null ? 'HPA overdrive - IMD degradation' : `HPA overdrive (IM3 ${condition.imdDbc.toFixed(1)} dBc) - IMD degradation`;
     case 'hpa.alc-at-max-gain':

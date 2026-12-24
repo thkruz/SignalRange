@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { stationsIn } from './site3d-station-new.mjs';
 import { solidsOf } from './site3d-solids.mts';
 import type { PartsCatalog, PartType, SiteLayout, Vec3 } from '../src/site3d/layout/site-layout';
 import { validate } from '../src/site3d/layout/validate';
@@ -72,6 +73,8 @@ const buildOf = (model: string): string =>
 
 /** Cables run past, through or over these, so their shape counts and not only their size */
 const SHAPED = new Set([
+  'cable-tray',
+  'lacing-rod',
   'rack', 'rack-wide', 'pdu', 'hpa-slides', 'exhaust-duct-a', 'exhaust-duct-b', 'exhaust-section-a', 'exhaust-section-b', 'wg-section-a', 'wg-section-b', 'hpa-waveguide', 'wg-switch',
   'coupler', 'dummy-load', 'splitter-2way', 'if-filter', 'notch-filter', 'analyzer-selector', 'sit-stand-desk', 'sit-stand-desk-up', 'workstation', 'monitor', 'laptop',
 ]);
@@ -110,7 +113,7 @@ for (const model of propModels) {
 }
 
 // A connector that a station's cable ends at must not go away or change its name
-for (const station of ['vt-01', 'gw-01']) {
+for (const station of stationsIn('src/site3d/layout')) {
   const layout = readJson<SiteLayout>(`src/site3d/layout/${station}.json`);
   const gone = validate(layout, catalog).filter((p) => p.code === 'missing-port' && !p.subject.startsWith('@') && !validate(layout, before).some((b) => b.code === p.code && b.subject === p.subject));
   if (gone.length) throw new Error(`${station} has cables at connectors that the models no longer have: ${gone.map((p) => p.subject).join(', ')}. ${SOURCE}`);

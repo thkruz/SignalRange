@@ -473,7 +473,7 @@ export const scenario15Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'The panel reads 5 dB back-off and an IM3 of about -33 dBc, which is 10 dB worse than the -43 dBc you get at the standard 10 dB. Five dB is marginal for a modulated carrier, because third-order IMD grows quickly as the HPA nears compression, so more energy spills past the carrier edges and adjacent-channel power rises.',
+              'The panel reads 5 dB back-off and an IM3 of about -33 dBc, which is 10 dB worse than the -43 dBc you get at the standard 10 dB. Five dB is marginal for a modulated carrier, because third-order IMD grows quickly as the HPA nears compression (P1dB), so more energy spills past the carrier edges and adjacent-channel power rises.',
             pointPenalty: 5,
             preserveOptionOrder: true,
           },
@@ -507,7 +507,7 @@ export const scenario15Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Near saturation the HPA stops behaving linearly, so the spectral components of the carrier mix with each other and produce IMD. The dominant third-order products fall just outside the carrier edges and weaken as you move farther from the carrier.',
+              'Near compression (P1dB) the HPA stops behaving linearly, so the spectral components of the carrier mix with each other and produce IMD. The dominant third-order products fall just outside the carrier edges and weaken as you move farther from the carrier.',
             pointPenalty: 5,
           },
           mustMaintain: false,

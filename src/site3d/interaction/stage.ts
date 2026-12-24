@@ -66,7 +66,7 @@ const NECK = 1.45;
 /** While the head turns far, look again at what is in front this often */
 const GLANCE_MS = 220;
 /** Thin and small things under the dot count from this many pixels away */
-const NEAR_DOT = [10, 20];
+const NEAR_DOT = [6, 12];
 
 const clamp = (v: number, m: number): number => Math.max(-m, Math.min(m, v));
 

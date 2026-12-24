@@ -67,7 +67,7 @@ export class Outline {
   /** A thin warm white line, for a view without any other marks */
   soften(isSoft: boolean): void {
     this.pass.visibleEdgeColor.set(isSoft ? 0xfff1d6 : 0xffd866);
-    Object.assign(this.pass, isSoft ? { edgeStrength: 3.2, edgeGlow: 0.25, edgeThickness: 1.2 } : { edgeStrength: 5, edgeGlow: 0.5, edgeThickness: 2 });
+    Object.assign(this.pass, isSoft ? { edgeStrength: 1.5, edgeGlow: 0, edgeThickness: 1 } : { edgeStrength: 5, edgeGlow: 0.5, edgeThickness: 2 });
   }
 
   /** Give a key shapes of its own, instead of the ones it had. Returns the group, which only the outline can see. */

@@ -2,6 +2,7 @@ import { showConnectorView } from '@app/campaigns/frontline/connector-view/conne
 import { isFrontlineAllowed, isTrainerVisible } from '@app/campaigns/frontline/frontline-gate';
 import { closeupFor, FORWARD_SITE_ASPECT, FORWARD_SITE_IMAGE, forwardSceneLayers, SITE_ASPECT, SITE_IMAGES, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
 import { sceneLayerImageFor, siteImageFor } from '@app/campaigns/frontline/site-layers';
+import { FieldView } from '@app/campaigns/frontline/site3d/field-view';
 import { modeOf, placeSpots, viewPose } from '@app/campaigns/frontline/site3d/overlay';
 import { partsOf, type SceneView, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
 import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
@@ -158,6 +159,8 @@ export class SiteTab extends BaseElement {
   /** This tab's place in the shared 3D view, while it shows the site in 3D */
   private client3d_: StageClient | null = null;
   private aspect3d_ = 1.6;
+  /** The full-screen field view, in missions that ask for it */
+  private field_: FieldView | null = null;
   private stop3dStatus_: (() => void) | null = null;
 
   constructor(containerId: string, onNotebookPutDown: () => void = () => EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'site' })) {
@@ -263,9 +266,12 @@ export class SiteTab extends BaseElement {
         moved: () => this.place3d_(),
         returned: () => {
           this.lit3d_ = null;
-          shared.goTo(viewPose(this.sceneView_(), this.aspect3d_));
+          const pose = viewPose(this.sceneView_(), this.aspect3d_);
+          if (this.field_ && this.client3d_) shared.returnTo(this.client3d_, pose);
+          else shared.goTo(pose);
         },
       };
+      if (ScenarioManager.getInstance().settings?.isFieldImmersive) this.field_ = this.openField_(stage);
       this.measure3d_();
       shared.attach(this.client3d_);
     }
@@ -277,8 +283,29 @@ export class SiteTab extends BaseElement {
     this.place3d_();
   }
 
+  private openField_(stage: HTMLElement): FieldView {
+    const documents = FIELD_KIT.find((item) => item.id === 'documents')!;
+
+    return new FieldView({
+      panel: this.cache_('site-scene-panel')!,
+      stage,
+      scene: Site3dStage.getInstance(),
+      isShown: () => this.active_ && this.workspace_ === 'scene',
+      keys: () => this.fieldKeys_,
+      documents: () => {
+        const offered = new Set(SiteTab.availableWorkspaces().map((item) => item.id));
+        const sheet = offeredSheets(documents, offered, SiteTab.missionAvailable)[0];
+
+        return sheet ? () => SiteTab.openSheet(sheet) : null;
+      },
+      spares: () => Number(this.cache_('site-spares-crate')?.textContent ?? 0),
+    });
+  }
+
   /** Back to the paintings (the graphics driver gave up) */
   private leave3d_(): void {
+    this.field_?.dispose();
+    this.field_ = null;
     if (this.client3d_) {
       Site3dStage.getInstance().detach(this.client3d_);
       this.client3d_ = null;
@@ -313,6 +340,11 @@ export class SiteTab extends BaseElement {
     morphInto(svg, this.overlaySvg_());
     svg.classList.toggle('is-walking', shared.isWalking());
     this.showTag_(this.pointedId_);
+    if (this.field_) {
+      const spots = visibleHotspots(this.isForward_() ? 'forward' : this.view, this.hasTarget_);
+      this.fieldKeys_ = new Map(spots.map((spot) => [spot.id, targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0])]));
+      this.field_.placed(shared.parts.sight?.() !== null);
+    }
   }
 
   /** A hotspot reached with the keyboard while the player looks elsewhere: look back at the site */
@@ -462,13 +494,16 @@ export class SiteTab extends BaseElement {
   private pointedId_: string | null = null;
   /** The hotspot whose object is outlined in the 3D scene */
   private lit3d_: string | null = null;
+  /** The things in the scene of the hotspots, for the field view */
+  private fieldKeys_: ReadonlyMap<string, string | null> = new Map();
 
   /** Show the tag of the hovered or focused hotspot (null hides all) */
   private showTag_(id: string | null): void {
     for (const tag of this.dom_?.querySelectorAll<SVGElement>('.pp-label-tag') ?? []) {
       tag.classList.toggle('on', id !== null && tag.dataset.for === id);
     }
-    if (this.client3d_ && this.lit3d_ !== id) {
+    // The field view decides itself what lights up
+    if (this.client3d_ && !this.field_ && this.lit3d_ !== id) {
       this.lit3d_ = id;
       const spot = this.spots_().find((s) => s.id === id);
       Site3dStage.getInstance().highlight(spot ? partsOf(targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0])) : []);
@@ -776,11 +811,12 @@ export class SiteTab extends BaseElement {
 
   protected addEventListeners_(): void {
     const root = qs<HTMLElement>('.site-tab');
-    dragToLook(qs<HTMLElement>('#site-stage'), Site3dStage.getInstance(), () => this.client3d_ !== null);
+    dragToLook(qs<HTMLElement>('#site-stage'), Site3dStage.getInstance(), () => this.client3d_ !== null && !this.field_?.isLooking);
     bindParts(root, {
       selector: '.pp-hotspot',
-      point: (spot) => {
+      point: (spot, by) => {
         this.pointedId_ = spot?.getAttribute('data-hotspot') ?? null;
+        this.field_?.point(this.pointedId_, by);
         this.showTag_(this.pointedId_);
       },
       choose: (spot) => {

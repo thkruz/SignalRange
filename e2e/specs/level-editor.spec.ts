@@ -204,10 +204,15 @@ test('a developer moves, wires and saves a station', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-/** The dev server's own save handler, writing into a folder of the test instead of the repository */
+/**
+ * The dev server's own save handler, writing into a folder of the test instead of the repository. It reads the layout
+ * without the validator: its loader (tsx) does not work inside Playwright's own.
+ */
 async function saveServer(folder: string): Promise<{ url: string; close: () => void }> {
   const { layoutSave } = await import('../../scripts/site3d-layout-save.mjs');
-  const handle = layoutSave({ root: process.cwd(), folder });
+  const { layoutText } = await import('../../src/site3d/layout/layout-text');
+  const reader = (value: Parameters<typeof layoutText>[0]) => ({ station: value.station, text: layoutText(value) });
+  const handle = layoutSave({ root: process.cwd(), folder, reader });
   const server = createServer((request, response) => handle(request, response, () => response.writeHead(404).end()));
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
 

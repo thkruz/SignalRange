@@ -160,11 +160,13 @@ function modelsOfUnits(layout: SiteLayout): Map<string, string> {
   for (const [name, end] of Object.entries(layout.outside)) {
     out.set(name, end.model ?? name.replace(/\..*$/u, '').replace(/^gps$/u, 'gps-antenna'));
   }
+  // Unless a cable goes to it: then it is checked as what it is
+  const spares = new Map(layout.items.filter((i) => i.spare).map((i) => [i.part, i.model]));
   for (const cable of layout.cables) {
     for (const ref of [cable.from, cable.to]) {
       const { unit } = endOf(ref);
       if (!out.has(unit)) {
-        out.set(unit, unit);
+        out.set(unit, spares.get(unit) ?? unit);
       }
     }
   }
@@ -438,13 +440,15 @@ export function exportStationPlan(layout: SiteLayout, station: StationFacts = VT
       requiredPorts: station.requiredPorts[id] ?? [],
       mustWorkWithAmplifierOff: station.worksWithAmplifierOff.has(id),
     }));
+  const nothingGoesIn = (model: string, port: string): boolean => catalog[model]?.ports.some((p) => p.label === port && p.signals.length === 0) ?? false;
   const open = unitList.flatMap((u) =>
     models[u.model].ports
-      .filter((p) => !linked.has(`${u.id}:${p.id}`))
+      // Listed also when a cable goes there, so that the check can report it
+      .filter((p) => nothingGoesIn(u.model, p.id) || !linked.has(`${u.id}:${p.id}`))
       .map((p) => ({
         unit: u.id,
         port: p.id,
-        declared: station.openOnPurpose.some(([m, pattern, , only]) => m === u.model && (!only || only.includes(u.id)) && full(pattern, p.id)),
+        declared: nothingGoesIn(u.model, p.id) || station.openOnPurpose.some(([m, pattern, , only]) => m === u.model && (!only || only.includes(u.id)) && full(pattern, p.id)),
       }))
   );
   const end = (ref: string): { unit: string; port: string } => endOf(ref);

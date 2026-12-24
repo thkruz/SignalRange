@@ -32,11 +32,12 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { cableClient } from '../cables/cable-client';
 import { createFlagText } from '../cables/cable-flags';
 import { CableMeshes } from '../cables/cable-meshes';
+import type { LayKind } from '../cables/cable-work';
 import { placementOf } from '../cables/placement';
-import { type CableChoices, type CableInput, type CablePlan, CableRouter } from '../cables/route-cables';
-import { inSlices } from '../cables/steps';
+import type { CableChoices, CablePlan } from '../cables/route-cables';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
 import { RACK_UNIT } from '../layout/transform';
 import { OrbitView } from './orbit';
@@ -67,6 +68,9 @@ interface Port {
   readonly at: Vec3;
 }
 
+/** Longest wait of the picture for the cables of a move, ms */
+const CATCH_UP_MS = 50;
+
 export class EditorRoom {
   readonly view: OrbitView;
   plan: CablePlan | undefined;
@@ -76,14 +80,14 @@ export class EditorRoom {
   private readonly marks_ = new Group();
   private readonly slotMarks_ = new Group();
   private readonly portMarks_ = new Group();
-  private readonly router_ = new CableRouter();
+  private readonly laid_ = cableClient.room();
+  /** When a part was moved whose cables are not laid yet, or 0 */
+  private movedAt_ = 0;
   private readonly cables_: CableMeshes;
   private readonly box_ = new BoxGeometry(1, 1, 1);
   private readonly ball_ = new SphereGeometry(0.007, 8, 6);
   private readonly fills_ = new Map<string, MeshBasicMaterial>();
   private areDoorsShown_ = true;
-  /** Counts what makes a settling under way pointless */
-  private laying_ = 0;
 
   private constructor(
     private readonly renderer_: WebGLRenderer,
@@ -167,13 +171,17 @@ export class EditorRoom {
     return new EditorRoom(renderer, rooms, furnished, make, models, baked, catalog, choices, uniforms);
   }
 
+  /** The cables of a moved part are on their way. A picture without them would only hold them up, so it waits a moment. */
+  get isCatchingUp(): boolean {
+    return this.movedAt_ > 0 && performance.now() - this.movedAt_ < CATCH_UP_MS;
+  }
+
   get layout(): SiteLayout {
     return this.layout_;
   }
 
   /** Draws a layout. Only the cables that it touches are laid again, as in a drag; `settle` lays all of them. */
   async show(layout: SiteLayout, moved: ReadonlySet<PartKey> = new Set()): Promise<void> {
-    this.laying_++;
     const placement = placementOf(layout, this.catalog_);
     const wanted = new Map<PartKey, string>();
     for (const room of layout.rooms) wanted.set(`shell ${room.id}`, room.shell);
@@ -217,8 +225,12 @@ export class EditorRoom {
     }
     this.showDoors(this.areDoorsShown_);
     root.updateMatrixWorld(true);
-    if (this.plan) this.useCables_(this.router_.drag(this.cableInput_()));
     this.rooms_.redrawShadows();
+    if (!this.plan) return;
+    this.movedAt_ = performance.now();
+    await this.lay_('drag').finally(() => {
+      this.movedAt_ = 0;
+    });
   }
 
   private stand_(object: Object3D, part: PartKey, isMirrored: boolean): void {
@@ -240,27 +252,22 @@ export class EditorRoom {
     object.matrixWorldNeedsUpdate = true;
   }
 
-  private cableInput_(): CableInput {
-    return { layout: this.layout_, placement: this.placement, fittings: this.layout_.fittings ?? { outlets: {}, wallSockets: {}, exits: [] }, choices: this.choices_ };
-  }
-
-  private useCables_(plan: CablePlan): void {
-    this.plan = plan;
-    this.cables_.update(plan);
-  }
-
-  /** Lays every cable as a fresh load does, in small steps. False if another layout was shown before the end. */
-  async settle(): Promise<boolean> {
-    this.laying_++;
-    const mine = this.laying_;
-    const plan = await inSlices(this.router_.settling(this.cableInput_()), () => mine !== this.laying_);
-    if (!plan) return false;
-    this.plan = plan;
-    const hung = await inSlices(this.cables_.settling(plan, { layout: this.layout_, placement: this.placement }), () => mine !== this.laying_);
-    if (!hung) return false;
+  /** Lays the cables beside the page and draws them. False if another layout was shown before the end. */
+  private async lay_(kind: LayKind): Promise<boolean> {
+    const laid = await this.laid_.request(kind, { kind: 'station', layout: this.layout_, choices: this.choices_ });
+    if (!laid?.drawing) return false;
+    this.plan = laid.plan;
+    const start = performance.now();
+    this.cables_.show(laid.drawing);
+    performance.measure('cables:part', { start, end: performance.now() });
     this.rooms_.redrawShadows();
 
     return true;
+  }
+
+  /** Lays every cable as a fresh load does. False if another layout was shown before the end. */
+  settle(): Promise<boolean> {
+    return this.lay_('settle');
   }
 
   showDoors(areShown: boolean): void {
@@ -442,7 +449,7 @@ export class EditorRoom {
   }
 
   dispose(): void {
-    this.laying_++;
+    this.laid_.end();
     this.cables_.dispose();
     this.rooms_.dispose();
     this.box_.dispose();

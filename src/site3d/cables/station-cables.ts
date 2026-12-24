@@ -5,8 +5,9 @@ import { isMet } from './blocker';
 import { createFlagText } from './cable-flags';
 import { CableMeshes } from './cable-meshes';
 import { type CableName, cableName } from './cable-names';
-import { placementOf } from './placement';
+import { laidAhead } from './laid-ahead';
 import { type CableChoices, type CablePlan, CableRouter } from './route-cables';
+import { stationInput } from './station-input';
 
 /** Only solid things hide a cable */
 const isInTheWay = (o: Object3D): o is Mesh => o instanceof Mesh && o.visible && [o.material as Material | Material[]].flat().every((m) => !m.transparent);
@@ -28,13 +29,19 @@ export class StationCables {
     smooth?: (g: BufferGeometry) => BufferGeometry
   ) {
     this.layout = layout;
-    const fittings = this.layout.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
-    const placement = placementOf(this.layout, this.catalog_);
-    this.plan = new CableRouter().route({ layout: this.layout, placement, fittings, choices });
     const flags = createFlagText();
     finish(flags.material);
     this.meshes = new CableMeshes(materials, flags, smooth);
-    this.meshes.update(this.plan, { layout: this.layout, placement });
+    const ahead = laidAhead(layout, smooth !== undefined);
+    if (ahead?.drawing) {
+      this.plan = ahead.plan;
+      this.meshes.show(ahead.drawing);
+
+      return;
+    }
+    const input = stationInput({ kind: 'station', layout, choices });
+    this.plan = new CableRouter().route(input);
+    this.meshes.update(this.plan, input);
   }
 
   /** Points at the cable the ray meets, unless something of `room` is in front of it. The cable lights up. */

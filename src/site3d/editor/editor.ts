@@ -3,6 +3,7 @@
  * @description For developers only. `EditSession` decides what an edit does, `EditorRoom` draws it.
  */
 
+import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { SITES } from '@app/site3d/sites';
 import { getAssetUrl } from '@app/utils/asset-url';
@@ -11,12 +12,14 @@ import catalogFile from '../catalog/parts-catalog.json';
 import { addItem, addUnit, freeSlots, moveItem, removeItem, removeUnit, replaceItem, replaceUnit } from '../layout/edit';
 import { type Clip, copyGroup, kindOfGroup, moveItems, moveUnits, pasteGroup, removeGroup, type Said, withStanding } from '../layout/group';
 import { NO_TURN } from '../layout/pose';
-import type { Problem } from '../layout/problems';
+import { isCableTrouble, type Problem } from '../layout/problems';
 import { routePath } from '../layout/routes';
 import type { PartKey, PartsCatalog, PortRef, SiteLayout, Vec3 } from '../layout/site-layout';
 import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transform';
 import { validate } from '../layout/validate';
 import './editor.css';
+import { lostParts, missionParts, missionsOf, namesOf, type StationMission } from './mission-parts';
+import { PlayWindow } from './play-window';
 import { orderFindings, touchedBy } from './problem-order';
 import { EditorRoom } from './room';
 import { download, loadFromRepo, saveToRepo } from './save';
@@ -85,7 +88,7 @@ type Drag = ViewDrag | UnitDrag | ItemDrag | GroupDrag | BoxDrag;
 
 /** Copied parts, kept in the browser so that another station's editor can paste them */
 const CLIP_KEY = 'signal-range:level-editor:copied';
-const GROUP_KEYS = 'Arrows: move. [ and ]: turn. Delete: remove. Ctrl+C: copy. Ctrl+V: paste. Ctrl+D: duplicate.';
+const GROUP_KEYS = 'Arrows: move. [ and ]: turn. Delete: remove. Ctrl+C: copy. Ctrl+X: cut. Ctrl+V: paste. Ctrl+D: duplicate.';
 const MORE_KEYS = 'Shift+click: select more. Shift+drag from an empty place, or Alt+drag anywhere: select with a box.';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -129,6 +132,8 @@ export class LevelEditor {
   private isClosed_ = false;
   /** How long the last moves took, ms: the edit, the cables and their meshes */
   readonly moveMs: number[] = [];
+  /** Moves of the pointer in all drags, to know the last one */
+  private moves_ = 0;
   private station_: readonly StationProblem[] = [];
   private areNotesOpen_ = false;
   private areFollowersOpen_ = false;
@@ -141,6 +146,11 @@ export class LevelEditor {
   /** Of the last edits, ms: to the first list, to the list with all cables laid again, and the longer of the two checks alone */
   readonly checkMs: { readonly first: number; readonly laid: number; readonly check: number }[] = [];
   private firstCheck_ = { at: 0, took: 0 };
+  private missions_: readonly StationMission[] = [];
+  private needs_: ReadonlyMap<PartKey, readonly StationMission[]> = new Map();
+  /** The mission in the list beside the button */
+  private mission_ = '';
+  private play_: PlayWindow | undefined;
 
   constructor(private readonly site_: string) {
     this.root_.append(this.canvas_, this.bar_, this.side_, this.status_, this.boxMark_, this.fileInput_);
@@ -154,10 +164,12 @@ export class LevelEditor {
       return;
     }
     this.say_('Loading the rooms and laying the cables ...');
-    const [built, choices, text] = await Promise.all([site.layout(), site.choices(), loadFromRepo(this.site_)]);
+    const [built, choices, text] = await Promise.all([site.layout(), site.savedChoices(), loadFromRepo(this.site_)]);
     const repo = text === undefined ? undefined : readLayout(text, built.station, catalog);
     const layout = repo?.ok ? repo.layout : built;
     useRoomsOf(site.assets);
+    this.missions_ = missionsOf(site.station, CampaignManager.getInstance().getAllCampaigns());
+    this.needs_ = missionParts(this.missions_, site);
     this.session_ = new EditSession(this.site_, layout, catalog, window.localStorage);
     this.room_ = await EditorRoom.create(this.canvas_, getAssetUrl(`/${site.assets}`), catalog, choices);
     if (this.isClosed_) {
@@ -177,7 +189,7 @@ export class LevelEditor {
     this.root_.dataset.ready = 'true';
     const loop = (): void => {
       this.frame_ = requestAnimationFrame(loop);
-      if (!this.isDirty_) return;
+      if (!this.isDirty_ || this.room_.isCatchingUp) return;
       this.isDirty_ = false;
       this.room_.draw(0.016);
     };
@@ -186,6 +198,7 @@ export class LevelEditor {
 
   close(): void {
     this.isClosed_ = true;
+    this.stopPlay_();
     cancelAnimationFrame(this.frame_);
     window.clearTimeout(this.checkTimer_);
     this.abort_.abort();
@@ -428,9 +441,57 @@ export class LevelEditor {
       ),
       button('Paste', () => this.paste_(this.kept_()), { disabled: !this.kept_() }),
       button('Open file', () => this.pickFile_()),
-      button('Save', () => void this.save_(), { disabled: this.isSaving_ })
+      button('Save', () => void this.save_(), { disabled: this.isSaving_ }),
+      ...this.playButtons_()
     );
     this.side_.replaceChildren(this.selection_(), this.adding_(), this.stale_(), this.problems_(), this.fill_());
+  }
+
+  /* Playing the draft */
+
+  private playButtons_(): HTMLElement[] {
+    const list = el('select', { name: 'mission', ariaLabel: 'Mission to play' });
+    for (const campaign of new Set(this.missions_.map((m) => m.campaign))) {
+      const missions = this.missions_.filter((m) => m.campaign === campaign);
+      list.append(el('optgroup', { label: campaign }, ...missions.map((m) => el('option', { value: m.id, textContent: m.name, selected: m.id === this.mission_ }))));
+    }
+    list.onchange = () => {
+      this.mission_ = list.value;
+    };
+
+    return [list, button('Play this layout', () => this.playLayout_(list.value), { disabled: this.missions_.length === 0 })];
+  }
+
+  private playLayout_(id: string): void {
+    const mission = this.missions_.find((m) => m.id === id);
+    if (!mission || this.play_) return;
+    const { layout, text } = this.session_;
+    if (this.checked_ !== layout) this.check_();
+    const wrong = validate(layout, catalog).filter(isCableTrouble).length + this.station_.filter((p) => p.severity === 'error' && p.approved === undefined).length;
+    if (wrong > 0 && !window.confirm(`This draft has ${wrong} connection ${wrong === 1 ? 'problem' : 'problems'}. Play it anyway?`)) return;
+    this.play_ = new PlayWindow(this.root_, mission, { site: this.site_, layoutText: text }, () => {
+      this.stopPlay_();
+      this.say_(`Back from the test run of ${mission.name}. Nothing of it was saved.`);
+    });
+  }
+
+  private stopPlay_(): void {
+    this.play_?.close();
+    this.play_ = undefined;
+  }
+
+  /** Asks before an edit takes away what a mission needs */
+  private isAgreed_(next: SiteLayout): boolean {
+    const { layout } = this.session_;
+    const lines = lostParts(layout, next, this.needs_.keys()).map((part) => `${partName(layout, catalog, part)}: ${this.missionsWith_(part)}`);
+    if (lines.length === 0 || window.confirm(`Missions need ${lines.length === 1 ? 'this part' : 'these parts'}.\n\n${lines.join('\n')}\n\nTake away anyway?`)) return true;
+    this.say_('Nothing was changed.');
+
+    return false;
+  }
+
+  private missionsWith_(part: PartKey): string {
+    return namesOf(this.needs_.get(part) ?? [], this.missions_.length);
   }
 
   private section_(title: string, ...children: (Node | string)[]): HTMLElement {
@@ -460,7 +521,8 @@ export class LevelEditor {
   private groupButtons_(): HTMLElement[] {
     return [
       button('Select what stands on it', () => this.takeStanding_()),
-      button('Copy', () => this.copy_()),
+      button('Copy', () => void this.copy_()),
+      button('Cut', () => void (this.copy_() && this.delete_())),
       button('Duplicate', () => this.duplicate_()),
       ...(this.group_.size > 0 ? [button('Delete', () => this.delete_())] : []),
     ];
@@ -523,6 +585,10 @@ export class LevelEditor {
       const current = this.session_.layout;
       const done = 'unit' in found ? replaceUnit(current, catalog, part, replace.value) : replaceItem(current, catalog, part, replace.value);
       if (done.ok === false) return this.say_(problemText(done.reason), true);
+      if (!this.isAgreed_(done.layout)) {
+        replace.value = '';
+        return;
+      }
       if ('part' in done) this.selected_ = done.part as PartKey;
       this.apply_(done.layout, `Replaced ${part}.${done.cables.length > 0 ? ` ${done.cables.length} cables came off.` : ''}`);
     };
@@ -530,6 +596,7 @@ export class LevelEditor {
     return this.section_(
       'Selected',
       el('p', { textContent: partName(layout, catalog, part) }),
+      ...(this.needs_.has(part) ? [el('small', { textContent: `Needed by ${this.missionsWith_(part)}.` })] : []),
       fields,
       replace,
       button('Delete', () => this.delete_()),
@@ -798,16 +865,21 @@ export class LevelEditor {
     return done.clip;
   }
 
-  private copy_(): void {
+  /** @returns Whether it is copied */
+  private copy_(): boolean {
     const clip = this.copied_();
-    if (!clip) return;
+    if (!clip) return false;
     try {
       window.localStorage.setItem(CLIP_KEY, JSON.stringify(clip));
     } catch {
-      return this.say_('Not copied: the browser has no room to keep it.', true);
+      this.say_('Not copied: the browser has no room to keep it.', true);
+
+      return false;
     }
     this.panel_();
     this.say_(`Copied ${clip.units.length + clip.items.length} parts and ${clip.cables.length} cables. Paste here or in the editor of another station.`);
+
+    return true;
   }
 
   private kept_(): Clip | undefined {
@@ -861,6 +933,7 @@ export class LevelEditor {
     if (this.group_.size > 0) {
       const done = removeGroup(layout, this.group_);
       if (done.ok === false) return this.say_(problemText(done.reason), true);
+      if (!this.isAgreed_(done.layout)) return;
       this.selected_ = undefined;
       void this.apply_(done.layout, `Deleted ${done.parts} parts and ${done.cables} cables.`);
       return;
@@ -874,6 +947,7 @@ export class LevelEditor {
     if (part === undefined || !found) return;
     const done = 'unit' in found ? removeUnit(layout, part) : removeItem(layout, part);
     if (done.ok === false) return this.say_(problemText(done.reason), true);
+    if (!this.isAgreed_(done.layout)) return;
     this.selected_ = undefined;
     this.apply_(done.layout, `Deleted ${part} and ${done.cables.length} cables.`);
   }
@@ -1126,9 +1200,7 @@ export class LevelEditor {
     const { drop } = drag;
     const found = findPart(drag.from, drag.part);
     const height = found && 'unit' in found ? this.session_.heightOf(found.unit.model) : 1;
-    void this.show_(drop.fit === 'refused' ? drag.from : drop.layout).then(() => {
-      this.measured_(started);
-      this.mark_();
+    this.follow_(drop.fit === 'refused' ? drag.from : drop.layout, started, () => {
       this.room_.showSlots([...this.slots_, { ...to, height, color: drop.fit === 'refused' ? 'refused' : drop.fit, isStrong: true }]);
       const rack = drag.from.racks.find((r) => r.id === to.rack)?.label;
       if (drop.fit === 'refused') this.say_(drop.why, true);
@@ -1170,10 +1242,7 @@ export class LevelEditor {
       drag.next = undefined;
       this.say_(done.why, true);
     } else drag.next = done.layout;
-    void this.show_(drag.next ?? from).then(() => {
-      this.measured_(started);
-      this.mark_();
-    });
+    this.follow_(drag.next ?? from, started);
   }
 
   /** How far the pointer took a thing: over its surface, or up and down on a plane that faces the eye */
@@ -1195,9 +1264,26 @@ export class LevelEditor {
     const done = nudgeItem(drag.from, drag.part, [Math.round(by.x * 1000) / 1000, Math.round(by.y * 1000) / 1000, Math.round(by.z * 1000) / 1000]);
     if (done.ok === false) return;
     drag.next = done.layout;
-    void this.show_(done.layout).then(() => {
-      this.measured_(started);
+    this.follow_(done.layout, started);
+  }
+
+  /** Shows a layout of a drag. When the pointer went on before its turn came, only the last one is drawn. */
+  private follow_(layout: SiteLayout, started: number, onShown?: () => void): void {
+    const edited = performance.now() - started;
+    const { drag_: drag } = this;
+    this.moves_++;
+    const mine = this.moves_;
+    void this.draw_(async () => {
+      if (mine !== this.moves_ || this.drag_ !== drag) return false;
+      const from = performance.now();
+      await this.room_.show(layout, new Set(staleLight(this.session_.file, layout, catalog)));
+      this.measured_(from - edited);
+
+      return true;
+    }).then((isShown) => {
+      if (!isShown) return;
       this.mark_();
+      onShown?.();
     });
   }
 
@@ -1266,11 +1352,12 @@ export class LevelEditor {
   }
 
   private key_(e: KeyboardEvent): void {
+    if (this.play_) return;
     const isTyping = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
     const name = e.key.toLowerCase();
     let act: (() => void) | undefined;
     if ((e.ctrlKey || e.metaKey) && (name === 'z' || name === 'y')) act = () => this.step_(name === 'y' || e.shiftKey ? 'redo' : 'undo');
-    else if ((e.ctrlKey || e.metaKey) && !isTyping && 'cvd'.includes(name)) act = this.copyKey_(name);
+    else if ((e.ctrlKey || e.metaKey) && !isTyping && 'cxvd'.includes(name)) act = this.copyKey_(name);
     else if (!isTyping && e.key === 'Delete') act = () => this.delete_();
     else if (!isTyping && e.key === 'Escape') {
       act = () => {
@@ -1288,11 +1375,13 @@ export class LevelEditor {
 
   private copyKey_(name: string): (() => void) | undefined {
     // Words marked on the page are copied as text, as everywhere
-    if (name === 'c' && window.getSelection()?.isCollapsed === false) return undefined;
+    if ((name === 'c' || name === 'x') && window.getSelection()?.isCollapsed === false) return undefined;
     if (name === 'v') return () => this.paste_(this.kept_());
     if (this.chosen_.length === 0) return undefined;
 
-    return name === 'c' ? () => this.copy_() : () => this.duplicate_();
+    if (name === 'x') return () => void (this.copy_() && this.delete_());
+
+    return name === 'c' ? () => void this.copy_() : () => this.duplicate_();
   }
 
   /** The keys of one part, for all that are selected */

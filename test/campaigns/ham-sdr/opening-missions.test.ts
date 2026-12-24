@@ -21,6 +21,7 @@ import {
   O04_USB_CONNECTION,
 } from '../../../src/campaigns/ham-sdr/tech/o04-the-second-receiver';
 import { hamSdrO05Data, O05_HIGH_HZ, O05_LOW_HZ, O05_SCENE, O05_SEED, O05_TOLERANCE_PPM } from '../../../src/campaigns/ham-sdr/tech/o05-how-far-off';
+import { hamSdrO06Data, O06_ARM_CM, O06_BEACON_HZ, O06_LEVEL_SNR_DB, O06_SHORT_M } from '../../../src/campaigns/ham-sdr/tech/o06-length-direction-place';
 import { evaluateWith } from '../../../src/ham/ham-conditions';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
 import type { ScenarioData } from '../../../src/ScenarioData';
@@ -64,6 +65,7 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     ['O03', hamSdrO03Data],
     ['O04', hamSdrO04Data],
     ['O05', hamSdrO05Data],
+    ['O06', hamSdrO06Data],
   ] as const)('%s asks 10 pool questions and 2 applied, each once', (prefix, data) => {
     const ids = quizIds(data);
     expect([...ids].sort()).toEqual(
@@ -321,9 +323,68 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     expect(Math.abs(shownHz(O05_HIGH_HZ, 1))).toBeLessThan(300);
   });
 
+  it('O6 is solved by length, direction and place, and each one is needed', () => {
+    const h = bench(hamSdrO06Data);
+    h.advance(2);
+    expect(h.met('read-the-start')).toEqual([false, false]);
+    h.tune(O06_BEACON_HZ);
+    h.actOk({ type: 'worksheet.answer', id: 'o06-length', values: { arm: 2 * O06_ARM_CM } });
+    expect(h.met('read-the-start')).toEqual([true, false]);
+    h.actOk({ type: 'worksheet.answer', id: 'o06-length', values: { arm: O06_ARM_CM } });
+    expect(h.ok('read-the-start')).toBe(true);
+
+    const set = (armM: number, orientation: 'vertical' | 'horizontal', place: 'bench' | 'sill'): number => {
+      h.actOk({ type: 'antenna.adjust', deviceId: 'sdr-dipole', elementLengthsM: [armM, armM], orientation });
+      if (h.m.device('sdr-dipole')?.antenna?.place !== place) h.actOk({ type: 'antenna.place', deviceId: 'sdr-dipole', place });
+      h.advance(2);
+
+      return h.read().snrDb as number;
+    };
+    const right = O06_ARM_CM / 100;
+    const start = set(O06_SHORT_M, 'vertical', 'bench');
+    expect(h.ok('set-the-length')).toBe(false);
+    const long = set(0.5, 'vertical', 'bench');
+    expect(h.ok('set-the-length')).toBe(true);
+    expect(h.ok('turn-it-level')).toBe(false);
+    const level = set(right, 'horizontal', 'bench');
+    expect(h.ok('turn-it-level')).toBe(true);
+    expect(h.met('move-to-the-sill')).toEqual([false, false]);
+    const sill = set(right, 'horizontal', 'sill');
+    expect(h.ok('move-to-the-sill')).toBe(true);
+    // What the worksheet asks the player to find: turning helps most, the sill least
+    expect(level - long).toBeGreaterThan(long - start + 3);
+    expect(long - start).toBeGreaterThan(sill - level + 1);
+
+    // No two of the three are enough for the last step, and no other pair reaches the one before it
+    expect(set(right, 'vertical', 'sill')).toBeLessThan(O06_LEVEL_SNR_DB);
+    expect(h.ok('move-to-the-sill')).toBe(false);
+    set(O06_SHORT_M, 'horizontal', 'sill');
+    expect(h.ok('move-to-the-sill')).toBe(false);
+    expect([start, long, level, sill].map((x) => Math.round(x))).toMatchInlineSnapshot(`
+      [
+        -1,
+        10,
+        31,
+        38,
+      ]
+    `);
+
+    h.actOk({
+      type: 'worksheet.answer',
+      id: 'o06-result',
+      values: {
+        most: 'Turning it from upright to level',
+        least: 'Moving it from the bench to the sill',
+        why: 'The beacon sends with a level antenna, and the two must match',
+        home: 'Probably some gain, and you measure how much',
+      },
+    });
+    expect(h.ok('say-what-helped')).toBe(true);
+  });
+
   it('keeps every mission a player already had open, from saved completed ids alone', () => {
     const locked = (id: string, done: string[]) => isScenarioLocked(hamTechScenarios.find((s) => s.id === id) as ScenarioData, done);
-    expect(hamTechScenarios.slice(0, 6).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-sdr-o05', 'ham-tech-s05']);
+    expect(hamTechScenarios.slice(0, 7).map((s) => s.id)).toEqual(['ham-tech-s01', 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-sdr-o05', 'ham-sdr-o06', 'ham-tech-s05']);
     expect(locked('ham-sdr-o02', [])).toBe(true);
     expect(locked('ham-sdr-o02', ['ham-tech-s01'])).toBe(false);
     expect(locked('ham-sdr-o03', ['ham-tech-s01'])).toBe(true);

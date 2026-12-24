@@ -6,6 +6,7 @@ import { hamSdrO02Data } from './o02-too-much-of-a-good-thing';
 import { hamSdrO03Data } from './o03-real-or-radio';
 import { hamSdrO04Data } from './o04-the-second-receiver';
 import { hamSdrO05Data } from './o05-how-far-off';
+import { hamSdrO06Data } from './o06-length-direction-place';
 import { hamTechS01Data } from './s01-first-signal';
 import { hamTechS02Data } from './s02-power-on-the-bench';
 import { hamTechS03Data } from './s03-your-first-contact';
@@ -19,13 +20,14 @@ import { hamTechS10Data } from './s10-beyond-the-local-horizon';
 import { hamTechS11Data } from './s11-a-contact-through-space';
 import { hamTechS12Data } from './s12-your-station-your-call';
 
-/** The one place that sets the play order. A new opening mission is its import and one line after hamSdrO05Data. */
+/** The one place that sets the play order. A new opening mission is its import and one line after hamSdrO06Data. */
 const ORDER: ScenarioData[] = [
   hamTechS01Data,
   hamSdrO02Data,
   hamSdrO03Data,
   hamSdrO04Data,
   hamSdrO05Data,
+  hamSdrO06Data,
   hamTechS05Data,
   hamTechS02Data,
   hamTechS03Data,

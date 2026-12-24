@@ -120,6 +120,35 @@
       ],
       "correctIndex": 1,
       "explanation": "The error comes from the crystal inside each receiver. No two are quite the same."
+    },
+    { "localId": "O06-Q1", "officialId": "T3B02", "explanation": "Polarization follows the electric field. The arms of a dipole lie along that field." },
+    { "localId": "O06-Q2", "officialId": "T9A04", "explanation": "A short flexible antenna is far below the length it needs, so it turns less of the signal into something useful." },
+    { "localId": "O06-Q3", "officialId": "T9A08", "explanation": "19 inches is about 49 cm, one quarter wave at 146 MHz. One arm of your dipole is the same length." },
+    { "localId": "O06-Q4", "officialId": "T9A02", "explanation": "A coil in the element makes a short antenna act like a longer one." },
+    { "localId": "O06-Q5", "officialId": "T9A07", "explanation": "Metal around the antenna holds the signal back. A room costs signal in the same way, though usually less." },
+    { "localId": "O06-Q6", "officialId": "T9A06", "explanation": "A Yagi puts most of its response into one direction. Your dipole spreads it over two sides." },
+    { "localId": "O06-Q7", "officialId": "T9A01", "explanation": "A beam favors one direction and hears less from the others." },
+    { "localId": "O06-Q8", "officialId": "T3A02", "explanation": "Leaves absorb UHF and microwave signals. The higher the frequency, the more they matter." },
+    { "localId": "O06-Q9", "officialId": "T3A09", "explanation": "The ionosphere turns the polarization as it goes, so either antenna can work. Your beacon comes straight across, so for you it matters." },
+    { "localId": "O06-Q10", "officialId": "T3C11", "explanation": "The air bends radio waves slightly, so they reach a little past the visible horizon." },
+    {
+      "localId": "O06-A1",
+      "question": "Your dipole is set for 144 MHz. You now want 432 MHz, three times higher. How long should each arm be for a half-wave dipole?",
+      "options": ["Three times as long", "The same length", "About a third as long", "About a ninth as long"],
+      "correctIndex": 2,
+      "explanation": "Wavelength gets shorter as frequency goes up. Three times the frequency needs a third of the length."
+    },
+    {
+      "localId": "O06-A2",
+      "question": "You change the arm length, the direction and the place all at once, and the beacon gets louder. What have you learned?",
+      "options": [
+        "That the arm length was wrong",
+        "That the window was the problem",
+        "That the new setup is better, but not which change did it",
+        "That each change gave a third of it"
+      ],
+      "correctIndex": 2,
+      "explanation": "Change one thing at a time and read the level after each one. Then you know what helped."
     }
   ]
 }

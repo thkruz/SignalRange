@@ -8,10 +8,10 @@ import { type BenchModel, SDR_PROGRAM } from '../bench/bench-model';
 import { BenchScene, type BenchSelection } from '../bench/bench-scene';
 import type { PanelContext } from '../station-panel';
 import './bench3d.css';
-import { modelFor } from './bench-models';
 import { Bench3dStage } from './bench-stage-3d';
 import type { BenchView3d } from './bench-view-3d';
-import { type BenchPlace, type BenchPlaceId, openPlace } from './places';
+import { missionModels } from './mission-models';
+import { type BenchPlaceId, openPlace } from './places';
 
 /** What the station tab and the close-up need of a bench */
 export interface BenchView {
@@ -100,7 +100,9 @@ export class BenchHost implements BenchView {
     try {
       const [room, { BenchView3d: View }] = await Promise.all([openPlace(id), import('./bench-view-3d')]);
       if (this.isDisposed_ || this.wanted_ !== id) return;
-      const place = { ...room, layout: room.equip(room.layout, this.models_(room)) };
+      const { manager } = this.ctx_;
+      const models = missionModels(manager.devices(), manager.config, (part) => manager.ports(part), room.catalog);
+      const place = { ...room, layout: room.equip(room.layout, models) };
       const view = new View(this.ctx_, place);
       standHandhelds(view['model_'], this.ctx_.manager);
       view.render();
@@ -116,19 +118,6 @@ export class BenchHost implements BenchView {
       console.warn('The 3D bench is not available:', error);
       this.draw2d_(true);
     }
-  }
-
-  /** The models of the equipment this mission has */
-  private models_({ catalog }: BenchPlace): (string | null)[] {
-    const m = this.ctx_.manager;
-
-    return m
-      .devices()
-      .map(
-        ({ id, kind, profileId, antenna }) =>
-          modelFor({ kind, profileId, antennaKind: antenna?.kind, elementsM: antenna?.elementLengthsM, isOutside: m.config.outside3d?.includes(id), ports: m.ports(id) }, catalog)
-            .model
-      );
   }
 
   /** The stage is up or has failed */

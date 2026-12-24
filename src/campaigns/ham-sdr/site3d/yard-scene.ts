@@ -353,8 +353,19 @@ export function foldingTable([w, h, d]: Vec3): THREE.Group {
   return table;
 }
 
+/** From the middle of the wire to the insulator at its end */
+export const WIRE_END = 2.95;
+
+export async function yardWood(): Promise<THREE.Texture> {
+  const found = await loadPicture(`${SHACK_ASSETS}textures/raw_wooden_floor_01.webp`);
+  found.wrapS = found.wrapT = THREE.RepeatWrapping;
+  found.colorSpace = THREE.SRGBColorSpace;
+
+  return found;
+}
+
 /** A square post of gray wood with a screw eye, and the rope of the antenna made fast on it. `toward`: the side of the wire. */
-function post(wood: THREE.Texture, [w, h]: Vec3, toward: number, wireEnd: Vec3): THREE.Group {
+export function yardPost(wood: THREE.Texture, [w, h]: Vec3, toward: number, wireEnd: Vec3): THREE.Group {
   const group = new THREE.Group();
   const own = wood.clone();
   own.repeat.set(0.35, 0.35);
@@ -406,7 +417,7 @@ function post(wood: THREE.Texture, [w, h]: Vec3, toward: number, wireEnd: Vec3):
 }
 
 /** Slides the sections of the mast up, and ties it down with six ropes */
-function raise(mast: THREE.Object3D): void {
+export function raiseMast(mast: THREE.Object3D): void {
   for (const [i, travel] of [1.05, 2.1, 3.15].entries()) {
     const section = mast.getObjectByName(`Section_${i + 1}`);
     if (section) section.position.y += travel / (section.parent?.getWorldScale(new THREE.Vector3()).y || 1);
@@ -485,12 +496,12 @@ export async function furnishYard(scene: THREE.Scene, renderer: THREE.WebGLRende
   for (const item of layout.items.filter((i) => i.part.startsWith(POST))) {
     if (!wire) break;
     const toward = Math.sign(wire.at[0] - item.at[0]);
-    const made = post(wood, yardCatalog['yard-post'].size, toward, [wire.at[0] - toward * 2.95 - item.at[0], wire.at[1] + 0.025, 0]);
+    const made = yardPost(wood, yardCatalog['yard-post'].size, toward, [wire.at[0] - toward * WIRE_END - item.at[0], wire.at[1] + 0.025, 0]);
     made.position.set(...item.at);
     scene.add(made);
   }
   const mast = items.parts.get(RAISED_MAST);
-  if (mast) raise(mast);
+  if (mast) raiseMast(mast);
 
   // The first picture of the scene already needs the shadows
   renderer.shadowMap.needsUpdate = true;

@@ -32,6 +32,7 @@ import { download, loadFromRepo, saveToRepo } from './save';
 import { SceneRoom } from './scenes/scene-room';
 import type { SceneSite } from './scenes/scene-site';
 import { neededParts, notHere, SCENE_NAMES, sceneSite } from './scenes/scene-sites';
+import { SceneViews, withPieces } from './scenes/scene-views';
 import { addCable, type Drop, dropUnit, EditSession, nudgeItem, readLayout, removeCable } from './session';
 import { spotUse } from './spot-use';
 import { checkLayout, type StationProblem } from './station-plan/check-layout';
@@ -56,6 +57,8 @@ interface Entry {
   readonly out?: Vec3;
   readonly cable?: string;
   readonly part?: PartKey;
+  /** The view of the scene it is seen in */
+  readonly view?: string;
 }
 
 interface ViewDrag {
@@ -100,7 +103,8 @@ type Drag = ViewDrag | UnitDrag | ItemDrag | GroupDrag | BoxDrag;
 
 /** Copied parts, kept in the browser so that another station's editor can paste them */
 const CLIP_KEY = 'signal-range:level-editor:copied';
-const GROUP_KEYS = 'Arrows: move. [ and ]: turn. Delete: remove. Ctrl+C: copy. Ctrl+X: cut. Ctrl+V: paste. Ctrl+D: duplicate.';
+const MOVE_KEYS = 'Arrows: move. [ and ]: turn.';
+const COPY_KEYS = 'Delete: remove. Ctrl+C: copy. Ctrl+X: cut. Ctrl+V: paste. Ctrl+D: duplicate.';
 const MORE_KEYS = 'Shift+click: select more. Shift+drag from an empty place, or Alt+drag anywhere: select with a box.';
 
 /** After the next picture is painted */
@@ -165,6 +169,8 @@ export class LevelEditor {
   private play_: PlayWindow | undefined;
   /** Set where this is not a station */
   private scene_: SceneSite | undefined;
+  /** Set where the missions of a scene do not have the same things in it */
+  private views_: SceneViews | undefined;
   private readonly rooms_ = new RoomsPanel(
     {
       layout: () => this.session_.layout,
@@ -229,8 +235,22 @@ export class LevelEditor {
     this.missions_ = missionsOfCampaign(scene.campaign, CampaignManager.getInstance().getAllCampaigns());
     this.needs_ = neededParts(scene, this.missions_);
     this.session_ = new EditSession(this.site_, repo?.ok ? repo.layout : scene.layout, catalog, window.localStorage);
-    this.room_ = await SceneRoom.of(this.canvas_, scene);
+    const room = await SceneRoom.of(this.canvas_, scene);
+    this.room_ = room;
+    this.views_ = await SceneViews.of(scene, this.session_.layout, room);
+    if (this.views_) this.needs_ = withPieces(this.needs_, this.views_.views, this.missions_);
     await this.start_(repo?.ok === false ? repo.why : undefined);
+  }
+
+  /** Every thing here is a piece of one file, so none can be added, copied or taken away */
+  private get isFixedSet_(): boolean {
+    return this.scene_?.models.size === 0;
+  }
+
+  private showView_(name: string): void {
+    this.choose_(this.chosen_.filter((part) => !this.views_?.isHidden(part)));
+    void this.refresh_();
+    this.say_(`Shown: ${name}.`);
   }
 
   /** @param whyNot Why the file in the repo was not used, if it was not */
@@ -504,6 +524,7 @@ export class LevelEditor {
     this.bar_.replaceChildren(
       el('strong', { textContent: `${layout.station} level editor${this.session_.isChanged ? ' (unsaved)' : ''}` }),
       spots,
+      ...(this.views_ ? [this.views_.choice((view) => this.showView_(view.name))] : []),
       button('Undo', () => this.step_('undo'), { disabled: !this.session_.canUndo }),
       button('Redo', () => this.step_('redo'), { disabled: !this.session_.canRedo }),
       ...(this.scene_
@@ -520,13 +541,13 @@ export class LevelEditor {
         },
         { disabled: !this.session_.isChanged }
       ),
-      button('Paste', () => this.paste_(this.kept_()), { disabled: !this.kept_() }),
+      ...(this.isFixedSet_ ? [] : [button('Paste', () => this.paste_(this.kept_()), { disabled: !this.kept_() })]),
       button('Open file', () => this.pickFile_()),
       button('Save', () => void this.save_(), { disabled: this.isSaving_ }),
       ...(this.scene_ ? [] : [button('New station from this one', () => this.newStation_()), ...this.playButtons_()])
     );
     const forStation = this.scene_ ? [] : [this.rooms_.rooms(), this.stale_()];
-    const adding = this.scene_?.models.size === 0 ? [] : [this.adding_()];
+    const adding = this.isFixedSet_ ? [] : [this.adding_()];
     this.side_.replaceChildren(this.selection_(), ...adding, this.rooms_.spots(), ...forStation, this.problems_(), ...(this.scene_ ? [] : [this.fill_()]));
   }
 
@@ -632,17 +653,21 @@ export class LevelEditor {
       ...(typeof kind === 'string' ? [] : [el('p', { className: 'level-editor-stale', textContent: kind.why })]),
       ...this.groupButtons_(),
       el('ul', { className: 'level-editor-group' }, ...names),
-      el('small', { textContent: `${GROUP_KEYS} ${MORE_KEYS}` })
+      el('small', { textContent: `${this.isFixedSet_ ? MOVE_KEYS : `${MOVE_KEYS} ${COPY_KEYS}`} ${MORE_KEYS}` })
     );
   }
 
   private groupButtons_(): HTMLElement[] {
     return [
       button('Select what stands on it', () => this.takeStanding_()),
-      button('Copy', () => void this.copy_()),
-      button('Cut', () => void (this.copy_() && this.delete_())),
-      button('Duplicate', () => this.duplicate_()),
-      ...(this.group_.size > 0 ? [button('Delete', () => this.delete_())] : []),
+      ...(this.isFixedSet_
+        ? []
+        : [
+            button('Copy', () => void this.copy_()),
+            button('Cut', () => void (this.copy_() && this.delete_())),
+            button('Duplicate', () => this.duplicate_()),
+            ...(this.group_.size > 0 ? [button('Delete', () => this.delete_())] : []),
+          ]),
     ];
   }
 
@@ -714,8 +739,7 @@ export class LevelEditor {
       el('p', { textContent: partName(layout, catalog, part) }),
       ...(this.needs_.has(part) ? [el('small', { textContent: `Needed by ${this.missionsWith_(part)}.` })] : []),
       fields,
-      replace,
-      button('Delete', () => this.delete_()),
+      ...(this.isFixedSet_ ? [] : [replace, button('Delete', () => this.delete_())]),
       ...this.groupButtons_(),
       list,
       el('small', { textContent: MORE_KEYS })
@@ -924,7 +948,7 @@ export class LevelEditor {
     const checked = validate(this.session_.layout, catalog).map((p: Problem) => ({ text: problemText(p), ...this.where_(p.subject) }));
     const laid = (this.room_.plan?.warnings ?? []).map((w) => ({ text: w.reason.startsWith(w.cable) ? w.reason : `${w.cable}: ${w.reason}`, cable: w.cable, at: w.at }));
 
-    return [...checked, ...laid];
+    return [...checked, ...laid, ...(this.views_?.problems(this.session_.layout, catalog) ?? [])];
   }
 
   private fill_(): HTMLElement {
@@ -961,6 +985,7 @@ export class LevelEditor {
   }
 
   private goToProblem_(p: Entry): void {
+    if (p.view !== undefined && this.views_?.show(p.view)) void this.refresh_();
     if (p.at && p.out) this.room_.view.go(new Vector3(...p.at).addScaledVector(new Vector3(...p.out).normalize(), PORT_VIEW_M).toArray() as unknown as Vec3, p.at);
     else if (p.at) this.room_.view.focus(p.at);
     this.selected_ = p.part;
@@ -1543,8 +1568,8 @@ export class LevelEditor {
     const name = e.key.toLowerCase();
     let act: (() => void) | undefined;
     if ((e.ctrlKey || e.metaKey) && (name === 'z' || name === 'y')) act = () => this.step_(name === 'y' || e.shiftKey ? 'redo' : 'undo');
-    else if ((e.ctrlKey || e.metaKey) && !isTyping && 'cxvd'.includes(name)) act = this.copyKey_(name);
-    else if (!isTyping && e.key === 'Delete') act = () => this.delete_();
+    else if ((e.ctrlKey || e.metaKey) && !isTyping && !this.isFixedSet_ && 'cxvd'.includes(name)) act = this.copyKey_(name);
+    else if (!isTyping && !this.isFixedSet_ && e.key === 'Delete') act = () => this.delete_();
     else if (!isTyping && e.key === 'Escape') {
       act = () => {
         if (this.drag_) return this.cancelDrag_();

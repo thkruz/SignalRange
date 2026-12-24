@@ -11,7 +11,9 @@ export const SPOTS: readonly Spot[] = [
   { id: 'window', room: 'operations', name: 'Window', eye: [-7.75, 1.62, 0.62], look: [-7.05, 1.6, 1.74] },
   { id: SEAT, room: 'operations', name: 'Workstation', eye: [-7.47, 1.18, -1.62], look: [-7.47, 1.04, -2.36], part: 'workstation.1' },
   { id: 'equipment', room: 'equipment', name: 'Equipment room', eye: [-2.3, 1.62, 1.15], look: [1.3, 1.1, -0.35] },
-  { id: 'racks', room: 'equipment', name: 'Rack 1', eye: [1.35, 1.45, 1.3], look: [1.6, 1.15, 0.1] },
-  { id: 'racks-rear', room: 'equipment', name: 'Behind rack 1', eye: [1.72, 1.5, -1.52], look: [1.6, 1.1, -0.8] },
+  { id: 'racks', room: 'equipment', name: 'Rack 1', eye: [1.35, 1.45, 1.35], look: [1.6, 1.15, 0.35] },
+  { id: 'racks-rear', room: 'equipment', name: 'Behind rack 1', eye: [1.72, 1.5, -1.52], look: [1.6, 1.1, -0.55] },
+  { id: 'racks-2', room: 'equipment', name: 'Rack 2', eye: [2.1, 1.5, 1.4], look: [2.27, 1.05, 0.35] },
+  { id: 'racks-2-rear', room: 'equipment', name: 'Behind rack 2', eye: [2.35, 1.55, -1.5], look: [2.27, 1.2, -0.55] },
   { id: 'bench', room: 'equipment', name: 'Bench', eye: [-1.7, 1.55, 0.2], look: [-1.7, 0.95, -1.15], part: 'spectrum-analyzer' },
 ];

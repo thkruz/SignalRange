@@ -286,6 +286,8 @@ const config: rspack.Configuration = {
       // The level editor's Save: writes a site layout, for this machine only (scripts/site3d-layout-save.mjs)
       const { layoutSave } = require('./scripts/site3d-layout-save.mjs');
       middlewares.unshift({ name: 'site3d-layout-save', middleware: layoutSave({ root: __dirname }) });
+      const { lightBake } = require('./scripts/site3d-bake-server.mjs');
+      middlewares.unshift({ name: 'site3d-bake', middleware: lightBake({ root: __dirname }) });
       const privateMiddleware = path.join(PRIVATE_APP_DIR, 'dev-middleware.cjs');
 
       if (IS_AUTHORING && fs.existsSync(privateMiddleware)) {

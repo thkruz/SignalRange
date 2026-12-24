@@ -27,6 +27,7 @@ import {
   type MeshStandardMaterial,
   type Object3D,
   PCFShadowMap,
+  PointLight,
   Raycaster,
   SphereGeometry,
   Vector2,
@@ -62,7 +63,7 @@ const once = <T>(make: (id: string) => Promise<T>): ((id: string) => Promise<T>)
 interface Drawn {
   readonly object: Object3D;
   /** Model and finish: another one needs another object */
-  readonly kind: string;
+  kind: string;
 }
 
 interface Port {
@@ -93,6 +94,9 @@ export class EditorRoom {
   private readonly ball_ = new SphereGeometry(0.007, 8, 6);
   private readonly fills_ = new Map<string, MeshBasicMaterial>();
   private areDoorsShown_ = true;
+  /** The rooms without their light pictures: the lamps alone, with the shadows of the parts where they stand now */
+  private isPreview_ = false;
+  private readonly glows_ = new Group();
 
   private constructor(
     private readonly renderer_: WebGLRenderer,
@@ -105,19 +109,20 @@ export class EditorRoom {
     private readonly baked_: ReadonlySet<string>,
     private readonly catalog_: PartsCatalog,
     private readonly choices_: CableChoices,
+    private readonly reloadLight_: () => Promise<void>,
     uniforms: BakedUniforms
   ) {
     const flags = createFlagText();
     roomMaterial(flags.material as MeshStandardMaterial, uniforms, true);
     this.cables_ = new CableMeshes(furnished_.materials, flags);
-    rooms_.scene.add(this.cables_.group, this.marks_, this.slotMarks_, this.portMarks_);
+    rooms_.scene.add(this.cables_.group, this.marks_, this.slotMarks_, this.portMarks_, this.glows_);
     furnished_.overlays.push(this.marks_, this.slotMarks_, this.portMarks_);
     this.view = new OrbitView(rooms_.camera);
   }
 
   /** `base` is the folder of the room models of the station */
   static async create(canvas: HTMLCanvasElement, base: string, catalog: PartsCatalog, choices: CableChoices): Promise<EditorRoom> {
-    const files = await RoomFiles.open(base);
+    let files = await RoomFiles.open(base);
     const { plan } = files;
     const renderer = new WebGLRenderer({ canvas, preserveDrawingBuffer: true });
     renderer.shadowMap.enabled = true;
@@ -144,7 +149,7 @@ export class EditorRoom {
 
       return loaded;
     });
-    const wardrobe = once(async (id): Promise<Materials> => {
+    const dress = async (id: string): Promise<Materials> => {
       const own = { ...materials };
       const light = await files.light(id);
       if (light) for (const [name, m] of Object.entries(materials)) if (!UNBAKED.has(name)) own[name] = bakedMaterial(m, uniforms, light, m.metalness > 0 || !m.map);
@@ -152,7 +157,13 @@ export class EditorRoom {
       if (print) own.Print = print;
 
       return own;
-    });
+    };
+    let wardrobe = once(dress);
+    const reloadLight = async (): Promise<void> => {
+      files = await RoomFiles.open(base);
+      files.useBake(uniforms);
+      wardrobe = once(dress);
+    };
     const make = async (id: string, isUnbaked: boolean): Promise<Object3D> => {
       const source = await model(id);
       if (!plan.models.includes(id)) return source.clone(true);
@@ -173,7 +184,7 @@ export class EditorRoom {
     const models = new Set([...plan.models, ...(plan.library ?? [])]);
     const baked = new Set([...models].filter((id) => plan.surfaces.includes(`${id}-light`)));
 
-    return new EditorRoom(renderer, rooms, furnished, make, models, baked, catalog, choices, uniforms);
+    return new EditorRoom(renderer, rooms, furnished, make, models, baked, catalog, choices, reloadLight, uniforms);
   }
 
   /** The cables of a moved part are on their way. A picture without them would only hold them up, so it waits a moment. */
@@ -195,7 +206,7 @@ export class EditorRoom {
       for (const u of rack.units) wanted.set(u.part, u.model);
     }
     for (const item of layout.items) wanted.set(item.part, item.model);
-    for (const [part, model] of wanted) if (moved.has(part) && this.baked_.has(model)) wanted.set(part, `${model} unbaked`);
+    for (const [part, model] of wanted) if ((moved.has(part) || this.isPreview_) && this.baked_.has(model)) wanted.set(part, `${model} unbaked`);
     // New objects are made before anything changes, so the picture never shows half of an edit
     const fresh = await Promise.all(
       [...wanted]
@@ -234,11 +245,35 @@ export class EditorRoom {
     }
     this.showDoors(this.areDoorsShown_);
     root.updateMatrixWorld(true);
+    this.glow_();
     this.rooms_.redrawShadows();
     if (!this.plan) return;
     this.movedAt_ = performance.now();
     await this.lay_('drag').finally(() => {
       this.movedAt_ = 0;
+    });
+  }
+
+  /** Takes the light pictures from the server again, after a bake */
+  async renewLight(): Promise<void> {
+    await this.reloadLight_();
+    for (const drawn of this.drawn_.values()) if (this.baked_.has(drawn.kind)) drawn.kind = 'old light';
+  }
+
+  /** Shows the light of the lamps as they and the parts stand now, until a bake has it. Costs no texture: it uses fewer. */
+  setPreview(isOn: boolean): void {
+    this.isPreview_ = isOn;
+  }
+
+  /** The ceiling lights are in the scene for good; a standing lamp shines only in the picture of the light, so the preview gives it one */
+  private glow_(): void {
+    this.glows_.clear();
+    if (!this.isPreview_) return;
+    this.furnished_.object.traverse((o) => {
+      if (!isMesh(o) || (o.material as MeshStandardMaterial).name !== 'WarmLamp') return;
+      const lamp = new PointLight('#ffcf94', 3, 5, 2);
+      new Box3().setFromObject(o).getCenter(lamp.position);
+      this.glows_.add(lamp);
     });
   }
 

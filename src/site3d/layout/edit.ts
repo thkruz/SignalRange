@@ -1,3 +1,4 @@
+import { lampsAfterFittings } from './lamps';
 import { type Problem, type Refusal, refuse } from './problems';
 import { withoutRoutes } from './routes';
 import type { CableLink, CableRoute, PartKey, PartsCatalog, PlacedItem, RackPlan, RackUnit, SiteLayout, Vec3 } from './site-layout';
@@ -271,7 +272,7 @@ export function moveItem(layout: SiteLayout, part: PartKey, move: ItemMove): Edi
   } else if (!layout.rooms.some((r) => r.id === room)) return refuse('unknown-room', room, { where: part });
   const item: PlacedItem = { ...rest, room, ...(on === undefined ? {} : { on }), at: move.at ?? rest.at, rot: move.rot ?? rest.rot };
 
-  return { ok: true, layout: bring({ ...layout, items: layout.items.map((i) => (i === found.item ? item : i)) }, part, room) };
+  return { ok: true, layout: lampsAfterFittings(layout, bring({ ...layout, items: layout.items.map((i) => (i === found.item ? item : i)) }, part, room)) };
 }
 
 /** Stands a new thing that is not a rack unit on the floor or a surface of a room */

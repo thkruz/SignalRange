@@ -90,7 +90,7 @@ export class IndoorScene {
   readonly pane = new WindowPane();
   private readonly scene_ = new Scene();
   private readonly sun_ = new DirectionalLight('#ffffff', 0);
-  private readonly spots_: { light: SpotLight; full: number }[] = [];
+  private readonly spots_: { light: SpotLight; full: number; isOut?: boolean }[] = [];
   private readonly panels_: RectAreaLight[] = [];
   private readonly sky_ = new HemisphereLight('#f4f3ee', '#a3a5a4', SKY);
   private readonly composer_: EffectComposer;
@@ -223,7 +223,10 @@ export class IndoorScene {
       this.spots_.push({ light, full });
       this.scene_.add(light, light.target);
     };
-    for (const x of SITE.rooms.ceilingX) lamp('#fff4e8', power.ceiling, 7, 1.25, [x, EQUIPMENT_ROOM.height - LAMP_DROP, 0.7], [0, -0.35], 6, 0.75);
+    const { ceilingX, opsLamps, modeled } = SITE.rooms;
+    // A light that was taken out stays dark: the shaders are made for a fixed number
+    for (const x of [...ceilingX, ...modeled.ceilingX.slice(ceilingX.length)])
+      lamp('#fff4e8', power.ceiling, 7, 1.25, [x, EQUIPMENT_ROOM.height - LAMP_DROP, 0.7], [0, -0.35], 6, 0.75);
     // Work lamps before the two racks in use, set back and low enough to reach between the posts. Without shadows,
     // which would cost more than they show. Their reach ends inside the rack, so that they do not light the units from behind the front panels
     for (const x of SITE.rooms.rackLightX) lamp('#fff4e8', power.rack, 2.2, 0.9, [x, 1.75, 1.64], [0.65, 0.2], 0, 0);
@@ -236,7 +239,8 @@ export class IndoorScene {
       this.panels_.push(panel);
       this.scene_.add(panel);
     }
-    for (const [i, [x, z]] of SITE.rooms.opsLamps.entries()) lamp('#ffe2bd', power.ops, 6, 1.2, [x, OPS_ROOM.height - LAMP_DROP, z], [0, i ? -1 : -1.2], 7, 0.7);
+    for (const [i, [x, z]] of [...opsLamps, ...modeled.opsLamps.slice(opsLamps.length)].entries())
+      lamp('#ffe2bd', power.ops, 6, 1.2, [x, OPS_ROOM.height - LAMP_DROP, z], [0, i ? -1 : -1.2], 7, 0.7);
 
     const { shadow, target } = this.sun_;
     this.sun_.castShadow = true;
@@ -245,6 +249,15 @@ export class IndoorScene {
     Object.assign(shadow.camera, { left: -7.6, right: 7.6, top: 7.6, bottom: -7.6, near: 0.5, far: REACH_OF_SUN * 2.2 });
     target.position.set((OPS_ROOM.west + EQUIPMENT_ROOM.east) / 2, 1.2, -0.6);
     this.scene_.add(this.sun_, target);
+    this.putOut_(SITE.rooms);
+  }
+
+  private putOut_({ ceilingX, rackLightX, opsLamps, modeled }: RoomShape): void {
+    const firstOps = modeled.ceilingX.length + rackLightX.length;
+    for (const [i, spot] of this.spots_.entries()) {
+      spot.isOut = (i >= ceilingX.length && i < modeled.ceilingX.length) || i >= firstOps + opsLamps.length;
+      spot.light.intensity = spot.isOut ? 0 : spot.full * this.light_.lamps;
+    }
   }
 
   /** The rooms' walls are open to the lamps, so the sun needs walls of its own: a box with a hole where the window is */
@@ -280,7 +293,8 @@ export class IndoorScene {
   }
 
   /** Puts the ceiling lights where a changed layout has them */
-  hangLamps({ ceilingX, rackLightX, opsLamps, equipment, ops }: RoomShape): void {
+  hangLamps(shape: RoomShape): void {
+    const { ceilingX, rackLightX, opsLamps, equipment, ops, modeled } = shape;
     const place = (i: number, x: number, y: number, z?: number): void => {
       const { light } = this.spots_[i];
       const at = [x, y, z ?? light.position.z] as const;
@@ -291,7 +305,8 @@ export class IndoorScene {
       light.shadow.needsUpdate = true;
     };
     for (const [i, x] of ceilingX.entries()) place(i, x, equipment.height - LAMP_DROP);
-    for (const [i, [x, z]] of opsLamps.entries()) place(ceilingX.length + rackLightX.length + i, x, ops.height - LAMP_DROP, z);
+    for (const [i, [x, z]] of opsLamps.entries()) place(modeled.ceilingX.length + rackLightX.length + i, x, ops.height - LAMP_DROP, z);
+    this.putOut_(shape);
   }
 
   /** `toSun` points to the sun or moon, in the coordinates of the rooms */
@@ -300,7 +315,7 @@ export class IndoorScene {
     this.uniforms_.daylight.value.set(...light.daylight);
     this.uniforms_.lamps.value = light.lamps;
     this.uniforms_.night.value = 1 - MathUtils.smoothstep(brightness(light.daylight), NIGHT_BELOW, DAY_ABOVE);
-    for (const { light: spot, full } of this.spots_) spot.intensity = full * light.lamps;
+    for (const { light: spot, full, isOut } of this.spots_) spot.intensity = isOut ? 0 : full * light.lamps;
     for (const panel of this.panels_) panel.intensity = this.power_.rear * light.lamps;
     this.sky_.intensity = SKY * light.lamps;
     this.furnished_.materials.Daylight.emissive.setRGB(...light.daylight);

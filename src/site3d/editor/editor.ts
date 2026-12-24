@@ -21,6 +21,7 @@ import { validate } from '../layout/validate';
 import './editor.css';
 import { button, el, numberField, section } from './dom';
 import { type LightRecord, SHELL, staleLight } from './light';
+import { type BakeState, bakeState, bakeWords, startBake } from './light-bake';
 import { lostParts, missionParts, missionsOf, namesOf, type StationMission } from './mission-parts';
 import { PlayWindow } from './play-window';
 import { orderFindings, touchedBy } from './problem-order';
@@ -126,6 +127,10 @@ export class LevelEditor {
   private isSaving_ = false;
   /** The placement that the light was baked for, whatever was saved since */
   private light_: LightRecord = {};
+  /** The bake of the light, where the server offers one */
+  private bake_: BakeState | undefined;
+  private bakeTimer_ = 0;
+  private isPreview_ = false;
   private frame_ = 0;
   private isClosed_ = false;
   /** How long the last moves took, ms: the edit, the cables and their meshes */
@@ -179,8 +184,9 @@ export class LevelEditor {
       return;
     }
     this.say_('Loading the rooms and laying the cables ...');
-    const [built, choices, text, light] = await Promise.all([site.layout(), site.savedChoices(), loadFromRepo(this.site_), site.light()]);
-    this.light_ = light;
+    const [built, choices, text, light, bake] = await Promise.all([site.layout(), site.savedChoices(), loadFromRepo(this.site_), site.light(), bakeState(this.site_)]);
+    this.bake_ = bake;
+    this.light_ = bake?.light ?? light;
     const repo = text === undefined ? undefined : readLayout(text, built.station, catalog);
     const layout = repo?.ok ? repo.layout : built;
     useRoomsOf(site.assets);
@@ -203,6 +209,7 @@ export class LevelEditor {
         this.session_.isDraftStale ? 'The layout file changed since your last visit, so the kept work was not used.' : 'Drag a part to move it. Drag empty space to look around.'
       );
     this.root_.dataset.ready = 'true';
+    if (this.bake_?.state === 'running') this.watchBake_();
     const loop = (): void => {
       this.frame_ = requestAnimationFrame(loop);
       if (!this.isDirty_ || this.room_.isCatchingUp) return;
@@ -217,6 +224,7 @@ export class LevelEditor {
     this.stopPlay_();
     cancelAnimationFrame(this.frame_);
     window.clearTimeout(this.checkTimer_);
+    window.clearTimeout(this.bakeTimer_);
     this.abort_.abort();
     this.room_?.dispose();
     this.root_.remove();
@@ -655,13 +663,68 @@ export class LevelEditor {
 
   private stale_(): HTMLElement {
     const stale = staleLight(this.light_, this.session_.layout, catalog);
-    if (stale.length === 0) return section('Light', 'The baked light is up to date.');
-
-    return section(
+    const { state, text } = bakeWords(this.bake_, stale.length, Date.now());
+    const node = section(
       'Light',
-      el('p', { className: 'level-editor-stale', textContent: 'Out of date: these changed since the light was baked.' }),
-      el('ul', {}, ...stale.map((part) => el('li', { textContent: this.staleName_(part) })))
+      el('p', { className: state === 'done' ? '' : 'level-editor-stale', textContent: text }),
+      ...(stale.length > 0 ? [el('ul', {}, ...stale.map((part) => el('li', { textContent: this.staleName_(part) })))] : []),
+      ...(this.bake_ ? [button('Save and bake the light', () => void this.bakeLight_(), { disabled: this.isSaving_ || state === 'running' || stale.length === 0 })] : []),
+      ...(stale.length > 0 || this.isPreview_ ? [button('Quick preview', () => this.togglePreview_(), { ariaPressed: String(this.isPreview_) })] : [])
     );
+    node.dataset.section = 'light';
+    node.dataset.bake = state;
+
+    return node;
+  }
+
+  /** The bake reads the layout file, so the draft is written first. It goes on when the editor is closed. */
+  private async bakeLight_(): Promise<void> {
+    if (this.isSaving_ || this.bake_?.state === 'running') return;
+    if (this.session_.isChanged && !(await this.save_())) return;
+    const why = await startBake(this.site_);
+    if (this.isClosed_) return;
+    if (why) return this.say_(`The light was not baked: ${why}.`, true);
+    this.say_('Baking the light. This takes some minutes.');
+    this.bake_ = await bakeState(this.site_);
+    this.panel_();
+    this.watchBake_();
+  }
+
+  private watchBake_(): void {
+    window.clearTimeout(this.bakeTimer_);
+    this.bakeTimer_ = window.setTimeout(async () => {
+      const now = await bakeState(this.site_);
+      if (this.isClosed_) return;
+      if (now && now.state !== 'running') return void this.baked_(now);
+      this.bake_ = now ?? this.bake_;
+      this.swap_('light', this.stale_());
+      this.watchBake_();
+    }, 3000);
+  }
+
+  private async baked_(now: BakeState): Promise<void> {
+    this.bake_ = now;
+    this.light_ = now.light;
+    if (now.state === 'done') {
+      this.isPreview_ = false;
+      this.room_.setPreview(false);
+      await this.draw_(async () => {
+        await this.room_.renewLight();
+        await this.room_.show(this.session_.layout, new Set(staleLight(this.light_, this.session_.layout, catalog)));
+
+        return true;
+      });
+      if (this.isClosed_) return;
+    }
+    this.say_(now.state === 'done' ? `The light is baked: ${now.message}.` : `The bake failed, and the old light was kept: ${now.message}`, now.state !== 'done');
+    this.mark_();
+    this.panel_();
+  }
+
+  private togglePreview_(): void {
+    this.isPreview_ = !this.isPreview_;
+    this.room_.setPreview(this.isPreview_);
+    void this.refresh_();
   }
 
   private staleName_(part: PartKey): string {
@@ -979,9 +1042,9 @@ export class LevelEditor {
     void this.refresh_();
   }
 
-  private async save_(): Promise<void> {
+  private async save_(): Promise<boolean> {
     // A second press while the first is on its way would download and write twice
-    if (this.isSaving_) return;
+    if (this.isSaving_) return false;
     this.isSaving_ = true;
     const { layout, text } = this.session_;
     this.say_('Saving ...');
@@ -989,11 +1052,13 @@ export class LevelEditor {
     download(this.site_, text);
     const { written, message } = await saveToRepo(this.site_, text);
     this.isSaving_ = false;
-    if (this.isClosed_) return;
+    if (this.isClosed_) return written;
     if (written) this.session_.saved(layout);
     this.say_(message, !written);
     this.mark_();
     this.panel_();
+
+    return written;
   }
 
   private pickFile_(): void {

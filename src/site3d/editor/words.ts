@@ -32,6 +32,7 @@ const SENTENCES: Record<Problem['code'], (subject: string, where: string, parts:
   'unknown-route': (s) => `There is no cable route ${s}.`,
   'does-not-connect': (s, w) => `Cable ${s}: ${w}`,
   'port-full': (s) => `${s} has no room for another cable.`,
+  'off-wall': (s, w) => `${s} hangs in the air, free of its ${w}.`,
   'outside-walls': (s, w) => `${s.startsWith('spot ') ? `The camera spot ${s.slice(5)}` : s} is outside the walls of the ${roomName(w)}.`,
   'bad-room': (_, w) => `${w}.`,
   'bad-spot': (_, w) => `${w}.`,

@@ -5,7 +5,9 @@ import type { SiteLayout } from '@app/site3d/layout/site-layout';
 import vt01File from '@app/site3d/layout/vt-01.json';
 import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import catalogFile from '../../src/site3d/catalog/parts-catalog.json';
 
+const catalog = catalogFile as never;
 const vt = vt01File as unknown as SiteLayout;
 const box = (w: number, h: number, d: number, x: number, y: number, z: number): Mesh => {
   const mesh = new Mesh(new BoxGeometry(w, h, d), new MeshBasicMaterial());
@@ -23,7 +25,7 @@ describe('reshapeShell', () => {
   });
 
   it('takes the wall along, stretches the floor and keeps small things whole', () => {
-    const done = moveWall(vt, 'equipment', 'south', 2.2);
+    const done = moveWall(vt, catalog, 'equipment', 'south', 2.2);
     if (!done.ok || !done.layout.shape) throw new Error('wall');
     const bend = bender(done.layout.shape, 'equipment');
     if (!bend) throw new Error('bend');

@@ -18,6 +18,7 @@ export type ProblemCode =
   | 'does-not-connect'
   | 'port-full'
   | 'outside-walls'
+  | 'off-wall'
   | 'bad-room'
   | 'bad-spot'
   | 'unknown-spot'
@@ -27,7 +28,7 @@ export type ProblemCode =
 export const isCableTrouble = ({ code }: Problem): boolean => code === 'does-not-connect' || code === 'port-full';
 
 /** Everything has a place, though not a good one: such a layout can still be opened and put right */
-export const isMild = (problem: Problem): boolean => isCableTrouble(problem) || problem.code === 'outside-walls';
+export const isMild = (problem: Problem): boolean => isCableTrouble(problem) || problem.code === 'outside-walls' || problem.code === 'off-wall';
 
 /** Why a layout is wrong, or why an edit is refused */
 export interface Problem {
@@ -66,6 +67,7 @@ const TEXT: Record<ProblemCode, (p: Problem) => string> = {
   'does-not-connect': (p) => p.why ?? `${p.subject} does not connect`,
   'port-full': (p) => `${p.subject} has no room for ${p.parts?.length} cables`,
   'outside-walls': (p) => `${p.subject} is outside the walls of ${p.where}`,
+  'off-wall': (p) => `${p.subject} hangs free of the ${p.where}`,
   'bad-room': (p) => p.why ?? 'The walls do not go together',
   'bad-spot': (p) => p.why ?? `The camera spot ${p.subject} is not right`,
   'unknown-spot': (p) => `There is no camera spot ${p.subject}`,

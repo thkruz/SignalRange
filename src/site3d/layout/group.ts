@@ -4,6 +4,7 @@
  */
 
 import { bring, canPlace, type Edit, freshKey, removeItem, removeUnit, standingOn, withUnits } from './edit';
+import { lampsAfterFittings } from './lamps';
 import { add, turned, turnOf } from './pose';
 import { explain } from './problems';
 import type { CableLink, CableRoute, PartKey, PartsCatalog, PlacedItem, PortRef, RackUnit, SiteLayout, Vec3 } from './site-layout';
@@ -157,7 +158,7 @@ export function moveItems(layout: SiteLayout, catalog: PartsCatalog, parts: Iter
     })
   );
 
-  return { ok: true, layout: { ...layout, items: layout.items.map((i) => moved.get(i.part) ?? i) } };
+  return { ok: true, layout: lampsAfterFittings(layout, { ...layout, items: layout.items.map((i) => moved.get(i.part) ?? i) }) };
 }
 
 const transposed = (turn: readonly [Vec3, Vec3, Vec3], v: Vec3): Vec3 => [0, 1, 2].map((k) => turn[0][k] * v[0] + turn[1][k] * v[1] + turn[2][k] * v[2]) as unknown as Vec3;

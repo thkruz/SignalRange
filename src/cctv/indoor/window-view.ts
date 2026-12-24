@@ -3,12 +3,22 @@ import { OPS_WINDOW, SHELTER_FLOOR } from './room-plan';
 
 /** The window in the coordinates of the rooms */
 export const GLASS = {
-  left: OPS_WINDOW.left,
-  right: OPS_WINDOW.right,
-  low: OPS_WINDOW.sill - SHELTER_FLOOR,
-  high: OPS_WINDOW.head - SHELTER_FLOOR,
-  z: OPS_WINDOW.glassZ,
-} as const;
+  get left() {
+    return OPS_WINDOW.left;
+  },
+  get right() {
+    return OPS_WINDOW.right;
+  },
+  get low() {
+    return OPS_WINDOW.sill - SHELTER_FLOOR;
+  },
+  get high() {
+    return OPS_WINDOW.head - SHELTER_FLOOR;
+  },
+  get z() {
+    return OPS_WINDOW.glassZ;
+  },
+};
 
 export interface Rectangle {
   x: number;

@@ -25,7 +25,7 @@ import { isMesh, loadModel } from '../scene/load-model';
 import { joinMeshes } from './join-meshes';
 import { bakedMaterial, createMaterials, type Materials, printMaterial, type RoomUniforms, roomMaterial } from './materials';
 import { loadPicture, type Pace, prepare } from './prepare';
-import { ROOM_DOOR } from './room-plan';
+import { ROOM_DOOR, useRoomsOf } from './room-plan';
 import { RoomUnit } from './room-unit';
 import type { UnitState } from './unit-behavior';
 import { addUnitLetter } from './unit-letter';
@@ -98,12 +98,16 @@ const turn = (o: Object3D, [x, y, z]: Vector): void => {
 
 /** Loads both rooms and puts everything where the plan says */
 export async function furnish(renderer: WebGLRenderer, base: string, uniforms: RoomUniforms, pace: Pace): Promise<Furnished> {
+  const site = useRoomsOf(base);
   const response = await fetch(`${base}rooms.json`);
-  if (!response.ok) throw new Error(`the plan of the rooms is missing (${response.status})`);
+  // A server that falls back to its front page answers a missing file with 200 and HTML
+  if (!response.ok || !/json/u.test(response.headers.get('content-type') ?? '')) {
+    throw new Error(`the rooms of ${site.station} (${site.name}) are missing: ${base}rooms.json (${response.status})`);
+  }
   const plan = (await response.json()) as RoomsFile;
   const { rack2 } = plan;
-  // The layout with the routes is of the room with the amplifier rack
-  const isRouted = !!rack2 && areCablesRouted(document.cookie);
+  // Vermont's layout with the routes is of the room with the amplifier rack; a station without fixed cables is always routed
+  const isRouted = site.hasModeledCables ? !!rack2 && areCablesRouted(document.cookie) : true;
   const models = isRouted ? plan.models.filter((id) => !CABLE_MODELS.includes(id)) : plan.models;
   const materials = await createMaterials(base, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
 
@@ -243,9 +247,10 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
 
   if (!isRouted) return { object, live, clock, materials, overlays };
   const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
+  const [layout, choices] = await Promise.all([site.layout(), site.choices()]);
   await pace.rest();
   const start = performance.now();
-  const cables = new Cables(materials, (m) => roomMaterial(m as MeshStandardMaterial, uniforms, true));
+  const cables = new Cables(layout, choices, materials, (m) => roomMaterial(m as MeshStandardMaterial, uniforms, true));
   performance.measure('station-room:cables', { start, end: performance.now() });
   object.add(cables.meshes.group);
   await pace.rest();

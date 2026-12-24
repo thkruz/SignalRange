@@ -1,6 +1,6 @@
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
 import { type PerspectiveCamera, Vector3 } from 'three';
-import { ROOM_DOOR } from './room-plan';
+import { ROOM_DOOR, SITE } from './room-plan';
 import { SPOTS } from './spots';
 
 const FOV = 54;
@@ -15,12 +15,6 @@ const facing = ({ eye, look }: Spot): { yaw: number; pitch: number } => {
   return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
 };
 
-/** The way round the east end of the racks, from the front to the back */
-const ROUND_THE_RACKS: readonly Vec3[] = [
-  [2.95, 1.62, 0.95],
-  [2.95, 1.6, -1.3],
-];
-
 interface Place {
   x: number;
   z: number;
@@ -33,9 +27,9 @@ function corners(from: Place, to: Place): readonly Vec3[] {
   if (isBehindRacks(from) && isBehindRacks(to)) return [];
 
   return [
-    ...(isBehindRacks(from) ? [...ROUND_THE_RACKS].reverse() : []),
+    ...(isBehindRacks(from) ? [...SITE.rooms.roundRacks].reverse() : []),
     ...(isThroughDoor ? [[ROOM_DOOR.x, 1.62, ROOM_DOOR.z] as const] : []),
-    ...(isBehindRacks(to) ? ROUND_THE_RACKS : []),
+    ...(isBehindRacks(to) ? SITE.rooms.roundRacks : []),
   ];
 }
 

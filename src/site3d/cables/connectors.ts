@@ -36,6 +36,7 @@ const PLUGS: Readonly<Partial<Record<ConnectorId, PlugSpec>>> = {
   'iec-c14': plug('iec-c14', 30, -8),
   'nema-5-15r': plug('nema-5-15r', 28, 0),
   'nema-5-20r': plug('nema-5-20r', 30, 0),
+  'bs-1363': plug('bs-1363', 42, 0),
   'nema-l21-30r': plug('nema-l21-30r', 58, 0),
   'terminal-block': plug('terminal-block', 10, -2),
   'dc-jack': plug('dc-jack', 24, -4),

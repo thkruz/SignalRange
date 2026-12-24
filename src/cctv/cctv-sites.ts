@@ -102,6 +102,8 @@ export interface CctvSite {
   sea: number | null;
   /** Where the equipment shelter stands, when it is not where the yard model puts it. `turn` as for a piece. */
   shelter?: { east: number; north: number; turn: number };
+  /** Where the rooms are when the yard's own building holds them: the window looks out from here. No shelter is moved. */
+  roomsAt?: { east: number; north: number; turn: number };
   /** Folder under public/cctv/ with the rooms inside the shelter; left out, the station has yard cameras only */
   rooms?: string;
   /** Yard lamps on their poles, which light the yard after dark */
@@ -321,6 +323,9 @@ const MAINE: CctvSite = {
 /** Teleport among stone-walled fields that run down to Galway Bay */
 const GALWAY: CctvSite = {
   assets: 'galway/',
+  rooms: 'galway/indoor/',
+  // In the building, turned so that the window looks at the 4-meter dish
+  roomsAt: { east: -10.5, north: 12.2, turn: 0.71 },
   antenna: { band: 'Ku', diameter: 4 },
   latitude: 53.27,
   longitude: -9.05,

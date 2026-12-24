@@ -1,5 +1,7 @@
 /** The pages on the wall and desk screens. They print what the game's own pages of this station print, and nothing else. */
+
 import { BAD, DIM, dot, fill, hertz, INK, MONO, OK, type Pen, stationClock, text, today, utc, WARN } from './draw';
+import { SITE } from './room-plan';
 import type { BoardCard, BoardSpectrum, StationBoard } from './station-board';
 
 const TONES = { ok: OK, warn: WARN, bad: BAD, dim: DIM } as const;
@@ -181,5 +183,5 @@ export function drawLocked(c: Pen, w: number, h: number): void {
   fill(c, 0, v - 6, 1000, 6, '#ba160c');
   text(c, utc(), 500, v * 0.46, 150, INK, 'center', 400);
   text(c, `UTC   ${today({ weekday: 'long', month: 'long', day: 'numeric' })}`, 500, v * 0.58, 30, DIM, 'center', 500);
-  text(c, 'NATS Vermont ground station. Locked.', 500, v * 0.86, 24, DIM, 'center', 500);
+  text(c, `NATS ${SITE.name} ground station. Locked.`, 500, v * 0.86, 24, DIM, 'center', 500);
 }

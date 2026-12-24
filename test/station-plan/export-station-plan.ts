@@ -80,6 +80,7 @@ const CONNECTORS: Partial<Record<ConnectorId, string>> = {
   'iec-c13': 'IEC C13',
   'nema-5-15r': 'NEMA 5-15R',
   'nema-5-20r': 'NEMA 5-20R',
+  'bs-1363': 'BS 1363',
   'nema-5-15p': 'NEMA 5-15P',
   'nema-5-20p': 'NEMA 5-20P',
   'usb-a': 'USB type A',

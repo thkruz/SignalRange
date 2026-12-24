@@ -5,6 +5,7 @@ import { cctvConditions } from '@app/cctv/cctv-conditions';
 import type { CctvReading } from '@app/cctv/cctv-monitor';
 import type { CctvSite } from '@app/cctv/cctv-sites';
 import type { IndoorScene } from '@app/cctv/indoor/indoor-scene';
+import { useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
 import { Walk } from '@app/cctv/indoor/walk';
 import { needHardware3d, PictureQuality } from '@app/cctv/picture-quality';
@@ -110,6 +111,7 @@ export class StationRoom {
     private readonly read_: () => CctvReading,
     { onPause, controls, isNeeded = false, stationId = 'Station' }: StationRoomOptions = {}
   ) {
+    if (site_.rooms) useRoomsOf(site_.rooms);
     this.controls_ = controls;
     this.isNeeded_ = isNeeded;
     this.el = document.createElement('section');

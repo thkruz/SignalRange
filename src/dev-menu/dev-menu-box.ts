@@ -108,6 +108,7 @@ export class DevMenuBox extends DraggableBox {
         <div class="dev-menu__section">
           <h3 class="dev-menu__heading">Stations</h3>
           <button id="dev-level-editor" type="button" class="btn btn-secondary w-100">Level editor</button>
+          <button id="dev-level-editor-gw" type="button" class="btn btn-secondary w-100 mt-1">Level editor: Galway</button>
         </div>
         <div class="dev-menu__section">
           <h3 class="dev-menu__heading">Objectives</h3>
@@ -243,6 +244,10 @@ export class DevMenuBox extends DraggableBox {
     getEl('dev-level-editor')?.addEventListener('click', () => {
       this.close();
       Router.getInstance().navigate('/level-editor/vt-01');
+    });
+    getEl('dev-level-editor-gw')?.addEventListener('click', () => {
+      this.close();
+      Router.getInstance().navigate('/level-editor/gw-01');
     });
     const completeObjectiveBtn = getEl('dev-complete-objective');
     const uncompleteObjectiveBtn = getEl('dev-uncomplete-objective');

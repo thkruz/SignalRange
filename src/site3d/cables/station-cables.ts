@@ -1,8 +1,6 @@
 import { type Material, Mesh, type Object3D, type Raycaster } from 'three';
 import catalogFile from '../catalog/parts-catalog.json';
 import type { PartsCatalog, SiteLayout } from '../layout/site-layout';
-import layoutFile from '../layout/vt-01.json';
-import choices from '../layout/vt-01-cables.json';
 import { isMet } from './blocker';
 import { createFlagText } from './cable-flags';
 import { CableMeshes } from './cable-meshes';
@@ -13,17 +11,19 @@ import { type CableChoices, type CablePlan, CableRouter } from './route-cables';
 /** Only solid things hide a cable */
 const isInTheWay = (o: Object3D): o is Mesh => o instanceof Mesh && o.visible && [o.material as Material | Material[]].flat().every((m) => !m.transparent);
 
-/** The cables of the Vermont station, drawn from its layout */
+/** The cables of a station, drawn from its layout */
 export class StationCables {
   readonly meshes: CableMeshes;
   readonly plan: CablePlan;
-  private readonly layout_ = layoutFile as unknown as SiteLayout;
   private readonly catalog_ = catalogFile as unknown as PartsCatalog;
 
   /** `finish` gives a material of the cables the light of the rooms */
-  constructor(materials: Readonly<Record<string, Material>>, finish: (m: Material) => void) {
-    const fittings = this.layout_.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
-    this.plan = new CableRouter().route({ layout: this.layout_, placement: placementOf(this.layout_, this.catalog_), fittings, choices: choices as CableChoices });
+  readonly layout: SiteLayout;
+
+  constructor(layout: SiteLayout, choices: CableChoices, materials: Readonly<Record<string, Material>>, finish: (m: Material) => void) {
+    this.layout = layout;
+    const fittings = this.layout.fittings ?? { outlets: {}, wallSockets: {}, exits: [] };
+    this.plan = new CableRouter().route({ layout: this.layout, placement: placementOf(this.layout, this.catalog_), fittings, choices });
     const flags = createFlagText();
     finish(flags.material);
     this.meshes = new CableMeshes(materials, flags);
@@ -36,7 +36,7 @@ export class StationCables {
     const id = met && !this.isHidden_(ray, room, met.hit.distance) ? met.cable : undefined;
     this.meshes.highlight(id);
 
-    return id === undefined ? undefined : cableName(this.layout_, this.catalog_, id);
+    return id === undefined ? undefined : cableName(this.layout, this.catalog_, id);
   }
 
   private isHidden_(ray: Raycaster, room: Object3D, distance: number): boolean {

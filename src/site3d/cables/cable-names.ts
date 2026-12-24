@@ -37,7 +37,9 @@ function endName(layout: SiteLayout, catalog: PartsCatalog, ref: string): string
   const model = [...layout.racks.flatMap((r) => r.units), ...layout.items].find((p) => p.part === part)?.model ?? part.split('.')[0];
   const tag = part.includes('.') ? ` ${part.slice(part.indexOf('.') + 1)}` : '';
 
-  return `${catalog[model]?.title ?? model}${tag}${port ? `, ${port}` : ''}`;
+  const own = layout.titles?.[part];
+
+  return `${own ?? `${catalog[model]?.title ?? model}${tag}`}${port ? `, ${port}` : ''}`;
 }
 
 export function cableName(layout: SiteLayout, catalog: PartsCatalog, id: string): CableName | undefined {

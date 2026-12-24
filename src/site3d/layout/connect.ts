@@ -45,6 +45,7 @@ const PORT_NAMES: Record<ConnectorId, string> = {
   'iec-c13': 'C13 power plug',
   'nema-5-15r': '15 A outlet',
   'nema-5-20r': '20 A outlet',
+  'bs-1363': 'wall outlet',
   'nema-l21-30r': '30 A locking outlet',
   'nema-5-15p': '15 A power plug',
   'nema-5-20p': '20 A power plug',
@@ -162,7 +163,9 @@ const ASSEMBLIES: readonly Assembly[] = [
   cable('cpr229', 'n', ['rf-c-band'], 'Coax with a waveguide adapter at the flange'),
   cable('nema-5-15p', 'iec-c13', ['mains-120']),
   ...(['overhead-outlets', 'nema-l21-30r'] as const).map((from) => cable(from, 'terminal-block', ['mains-208'], 'Its wires go under the screws')),
-  ...(['panel', 'wall-outlets', 'overhead-outlets', 'nema-5-20r', 'nema-l21-30r'] as const).map((to) => cable('panel', to, ['mains-120', 'mains-208'], 'Wired by an electrician')),
+  ...(['panel', 'wall-outlets', 'overhead-outlets', 'nema-5-20r', 'bs-1363', 'nema-l21-30r'] as const).map((to) =>
+    cable('panel', to, ['mains-120', 'mains-208'], 'Wired by an electrician')
+  ),
   { plugs: ['nema-5-15p', 'dc-jack'], signals: ['mains-120'], into: 'dc', note: 'With its own power supply' },
   { plugs: ['nema-5-15p', 'usb-c'], signals: ['mains-120'], into: 'usb', note: 'Through a charger' },
   cable('bus-bar', 'dc-quick-connect', ['dc']),
@@ -182,6 +185,7 @@ const TAKES: Partial<Record<ConnectorId, readonly ConnectorId[]>> = {
   'nema-l21-30r': ['nema-l21-30r'],
   'nema-5-20r': ['nema-5-20p', 'nema-5-15p', 'nema-5-20r'],
   'wall-outlets': ['nema-5-15p', 'wall-outlets'],
+  'bs-1363': ['nema-5-15p', 'nema-5-20p', 'bs-1363'],
   'overhead-outlets': ['nema-5-20p', 'nema-5-15p', 'overhead-outlets'],
 };
 const takes = (port: PortFacts, plug: ConnectorId): boolean => (TAKES[port.connector] ?? [port.connector]).includes(plug);

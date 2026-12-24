@@ -103,7 +103,7 @@ Mirrors keeptrack commits `776ab9c2`, `518d7fae`, `49b220fd`, `7ba4c431`.
 6. CI: rewrite `.github/actions/setup-node-project/action.yml` to keeptrack's `node-setup`
    shape (pnpm/action-setup@v4, setup-node with `cache: pnpm`, node 24,
    `pnpm install --frozen-lockfile`). `deploy-pipeline.yml` has two inline copies of the old
-   setup (node 20, `npm ci --ignore-scripts`) in `build-production` and `build-uat`; switch both
+   setup (node 20, `npm ci --ignore-scripts`) in `build-production` and `build-uat` (removed 2026-10-05); switch both
    to the composite action. `npm audit` becomes `pnpm audit --audit-level=critical`.
    `npx playwright install` becomes `pnpm exec playwright install`.
 7. Docs: README, CLAUDE.md, CODE_PATTERNS.md, deploy.md, DEPLOYMENT_CONFIGURATION.md,

@@ -94,6 +94,8 @@ export interface SimulationSettings {
   /** Optional HTML override for complex layouts */
   layout?: string;
   missionBriefUrl?: string;
+  /** Page about this mission on the docs site, linked from the pause menu. For missions without `missionBriefUrl`. */
+  docsUrl?: string;
   isExtraSatellitesVisible?: boolean;
   satellites: Satellite[];
   /** Frequency conflicts that are part of the lesson, and overlaps the operators have settled. Any other conflict stops the mission from loading. */

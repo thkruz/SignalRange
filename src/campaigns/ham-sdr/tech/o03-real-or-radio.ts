@@ -11,7 +11,7 @@ import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SIGNALBENCH_NAME, SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
-import { inlineBrief, openingQuiz } from './o02-03-helpers';
+import { openingBrief, openingQuiz } from './o02-03-helpers';
 import { briefObjective, chain, locatedAt, riley, techSettings } from './s01-04-helpers';
 import { createReceiveBench, createReceiveStation } from './s01-station';
 
@@ -118,12 +118,7 @@ export const hamSdrO03Data: ScenarioData = {
   equipment: ['USB SDR receiver', 'Laptop', 'Short coax jumper and SMA adapter', 'Simple vertical antenna', '50 ohm termination'],
   settings: {
     ...techSettings(3, o03Station),
-    missionBriefUrl: inlineBrief('Real or Radio?', [
-      'Riley is filling in the club log and sees four marks near 446 MHz: at 445.503, 446.100, 446.400, and a short spike in the middle of the screen.',
-      'Only stations on the air belong in the log. A receiver also draws marks of its own.',
-      'On the bench: the receiver, the laptop, the vertical antenna, and a 50 ohm termination: a resistor in a plug that takes the place of the antenna and hears nothing.',
-      'This session is receive-only.',
-    ]),
+    missionBriefUrl: openingBrief(3),
     hamSimulatedRadio: { seed: 103, scene: O03_SCENE },
   },
   objectives: [

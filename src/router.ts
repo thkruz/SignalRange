@@ -16,6 +16,7 @@ import { Header } from '@app/pages/layout/header/header';
 import { MissionLoadingScreen } from '@app/pages/mission-loading-screen';
 import { ScenarioSelectionPage } from '@app/pages/scenario-selection';
 import { cancelSelectionExit, leaveSelection } from '@app/pages/selection-browser';
+import { clearSelectionNotice, showSelectionNotice } from '@app/pages/selection-notice';
 import { PluginManager } from '@app/plugins/plugin-manager';
 import { SandboxLoadoutService } from '@app/sandbox/sandbox-loadout';
 import { MenuMusic } from '@app/sound/menu-music';
@@ -86,6 +87,8 @@ export class Router {
   private pluginsReady_ = PluginManager.getInstance().isReady;
   /** Path deferred while plugins were loading; replayed once they are ready. */
   private heldPath_: string | null = null;
+  /** The address without a mission that led to the list on screen */
+  private missedPath_: string | null = null;
   /** Bumped on every route change so a stale async scenario launch can tell it was abandoned. */
   private routeGeneration_ = 0;
   private isPerfReady_ = false;
@@ -106,15 +109,9 @@ export class Router {
     for (const id of ['nats', 'nats-eu', 'ham-sdr', 'ccs', 'signal-hunter']) registerCampaignCard(id);
     // Campaign 6 (Frontline Signals) is a public alpha; frontline-gate.ts can make it
     // developer-only again (the dev flag can flip after auth resolves, so re-run the route)
-    watchFrontlineGate(() => {
-      if (window.location.pathname.startsWith('/campaigns/frontline')) {
-        this.handleRoute();
-      }
-    });
+    watchFrontlineGate(() => this.reopen_('/campaigns/frontline'));
     registerCampaignCard('range-watch');
-    watchPilotsGate(() => {
-      if (window.location.pathname.startsWith(`/campaigns/${PILOTS_ID}`)) this.handleRoute();
-    });
+    watchPilotsGate(() => this.reopen_(`/campaigns/${PILOTS_ID}`));
     // Dev-only perf harness (Phase 3 P3-WP0): dev server builds only, never listed in menus
     if (process.env.NODE_ENV === 'development') {
       if (window.location.pathname.startsWith('/campaigns/perf')) this.addPerfHarness_();
@@ -262,6 +259,8 @@ export class Router {
     this.graphicsPage_?.dispose();
     this.graphicsPage_ = null;
     closePictureLost();
+    clearSelectionNotice();
+    this.missedPath_ = null;
     const path = globalThis.location.pathname;
     this.currentPath = path;
     const selection = path === '/' || /^\/campaigns\/[^/]+$/u.test(path);
@@ -325,18 +324,14 @@ export class Router {
       const match = path.match(/^\/campaigns\/([^/]+)\/scenarios\/([^/]+)$/);
       const campaignId = match?.[1];
       const scenarioId = match?.[2];
+      if (!SCENARIOS.some((s) => s.id === scenarioId)) {
+        this.showMissionList_(campaignId, 'There is no mission at this address. Choose one from the list.');
+        return;
+      }
       this.showPage('scenario', { campaignId, scenarioId });
-    } else if (path === '/scenarios/1') {
-      // Legacy route - redirect to new format
-      this.navigate('/campaigns/nats/scenarios/scenario1', this.navigationOptions_);
-      return;
-    } else if (path === '/scenarios/2') {
-      // Legacy route - redirect to new format
-      this.navigate('/campaigns/nats/scenarios/first-light2', this.navigationOptions_);
-      return;
-    } else if (path === '/scenarios/3') {
-      // Legacy route - redirect to new format
-      this.navigate('/campaigns/nats/scenarios/scenario3', this.navigationOptions_);
+    } else if (/^\/scenarios\/[^/]+$/u.test(path)) {
+      // The first version had these addresses; its missions were replaced
+      this.showMissionList_('nats', 'This link is from an older version of SignalRange. Choose a mission from the list.');
       return;
     } else {
       if (!this.pluginsReady_) {
@@ -351,6 +346,23 @@ export class Router {
 
     // Emit route change event
     EventBus.getInstance().emit(Events.ROUTE_CHANGED, { path });
+  }
+
+  /** For an address without a mission: the list of its campaign, or all campaigns, with one line that says why */
+  private showMissionList_(campaignId: string | undefined, text: string): void {
+    const missed = this.currentPath;
+    const isKnown = campaignId && CampaignManager.getInstance().getCampaign(campaignId);
+    // Replaced, so that Back does not lead here again
+    globalThis.history.replaceState({}, '', isKnown ? `/campaigns/${campaignId}` : '/');
+    this.handleRoute();
+    this.missedPath_ = missed;
+    showSelectionNotice(text);
+  }
+
+  /** A campaign for developers was listed after the first route: open what the address asked for */
+  private reopen_(campaignPath: string): void {
+    if (this.missedPath_?.startsWith(campaignPath)) globalThis.history.replaceState({}, '', this.missedPath_);
+    if (globalThis.location.pathname.startsWith(campaignPath)) this.handleRoute();
   }
 
   /**

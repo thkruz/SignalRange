@@ -13,6 +13,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
+import { installedBrowser } from './installed-browser.mjs';
 
 const ENTRY_BUDGET = 2_600_000;
 const FIRST_LOAD_BUDGET = 2_800_000;
@@ -42,14 +43,6 @@ if (!entry) {
   process.exit(2);
 }
 
-/** Brave, Chrome or Edge as installed, else the browser Playwright brings */
-function launch() {
-  const roots = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)']].filter(Boolean);
-  const apps = ['BraveSoftware/Brave-Browser/Application/brave.exe', 'Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe'];
-  const executablePath = apps.flatMap((app) => roots.map((root) => join(root, app))).find((path) => existsSync(path));
-  return chromium.launch({ executablePath });
-}
-
 /** The scripts the home page asks for, from a browser with an empty cache. Requests to other hosts are blocked. */
 async function firstDownload() {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -65,7 +58,7 @@ async function firstDownload() {
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const browser = await launch();
+  const browser = await chromium.launch({ executablePath: installedBrowser() });
   try {
     const page = await browser.newPage();
     const scripts = new Set();

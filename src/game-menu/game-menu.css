@@ -84,3 +84,9 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 
 .game-shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0; }
 .game-shortcuts dt, .game-shortcuts dd { margin: 0; }
+
+.game-whats-new + .game-whats-new { border-top: 1px solid var(--mc-menu-border); margin-top: 24px; padding-top: 24px; }
+.game-whats-new p, .game-whats-new dl { margin: 0; line-height: 1.5; }
+.game-whats-new dt { margin-top: 16px; font-weight: 650; }
+.game-whats-new dd { margin: 3px 0 0; color: #ccc; }
+#game-menu-version { margin: 16px 0 0; }

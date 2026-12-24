@@ -13,7 +13,7 @@ import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SIGNALBENCH_NAME, SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
-import { inlineBrief, openingQuiz } from './o02-03-helpers';
+import { openingBrief, openingQuiz } from './o02-03-helpers';
 import { briefObjective, chain, locatedAt, riley, techSettings } from './s01-04-helpers';
 import { createReceiveBench, createReceiveStation } from './s01-station';
 
@@ -166,12 +166,7 @@ export const hamSdrO06Data: ScenarioData = {
   equipment: ['USB SDR receiver', 'Laptop', 'Short coax jumper and SMA adapter', 'Adjustable dipole on a stand'],
   settings: {
     ...techSettings(6, o06Station),
-    missionBriefUrl: inlineBrief('Length, Direction, Place', [
-      'The club runs a beacon on 144.290 MHz. It sends one steady carrier from a level dipole. Riley hears it well, and you hardly see it.',
-      'Your antenna is a dipole on a small stand. Its two arms slide in and out, it turns upright or level, and it can stand on the bench or on the window sill.',
-      'Change one thing at a time. Read the signal after each change, so you can say which one helped.',
-      'This session is receive-only.',
-    ]),
+    missionBriefUrl: openingBrief(6),
     hamSimulatedRadio: { seed: 106, scene: O06_SCENE },
   },
   objectives: [

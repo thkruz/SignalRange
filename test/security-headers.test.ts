@@ -20,6 +20,10 @@ describe('public/_headers', () => {
     expect(readFileSync('public/index.html', 'utf8')).not.toMatch(/<script(?![^>]*src=)|\son[a-z]+=/u);
   });
 
+  it('keeps version.json out of every cache', () => {
+    expect(text).toMatch(/^\/version\.json\n {2}Cache-Control: no-store$/mu);
+  });
+
   it('keeps each line under the 2,000 characters the host accepts', () => {
     expect(Math.max(...text.split('\n').map((line) => line.length))).toBeLessThan(2000);
   });

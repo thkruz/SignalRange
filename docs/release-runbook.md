@@ -35,7 +35,9 @@ version loads with a different one under the same name, because a rollback does 
 ## 4. Version bump
 
 - [ ] `package.json`: `"version": "2.0.0"`. The app shows this value.
-- [ ] `README.md` badge: `version-2.0.0` (it still says 1.0.0).
+- [ ] `src/release-notes/whats-new.json`: the owner approves the text for 2.0.0, then remove `"draft": true`. A test fails while the version in `package.json` has a draft.
+- [ ] `node scripts/changelog.mjs 2.0.0 v1.1.0 HEAD`, then read and commit `CHANGELOG.md`.
+- [ ] The badge in `README.md` reads `package.json` on `main`. Nothing to edit.
 - [ ] Commit on `dev`, then open the pull request from `dev` to `main`.
 
 ## 5. Record the current production version
@@ -47,12 +49,13 @@ version loads with a different one under the same name, because a rollback does 
 
 - [ ] Merge the pull request into `main` and wait for the Deploy Pipeline to finish.
 - [ ] `pnpm exec wrangler deployments list --name signal-range` shows a new version.
+- [ ] `node scripts/smoke-check.mjs https://app.signalrange.space --commit <merge commit>` passes. It sends no writes. If it reports a bot challenge, let it through in the firewall rules first.
 - [ ] On the production site: the home page loads, one mission of each campaign starts, a voice line plays, a 3D station loads, a saved game from 1.1.0 loads, the version reads 2.0.0.
 
 ## 7. Tag and release notes
 
 - [ ] `git tag -a v2.0.0 -m "v2.0.0" <merge commit>`, then `git push origin v2.0.0`.
-- [ ] `gh release create v2.0.0 --title "SignalRange 2.0.0" --notes-file <notes file>`. Notes: new campaigns and 3D rooms, changes to saved games, known limits, minimum hardware.
+- [ ] `gh release create v2.0.0 --title "SignalRange 2.0.0" --notes-file <notes file>`. Start from the section in `CHANGELOG.md`. Notes: new campaigns and 3D rooms, changes to saved games, known limits, minimum hardware.
 
 ### Backfill old tags
 
@@ -66,6 +69,7 @@ The remote has no tags (checked 2026-12-24). Local tags `v1.0.1`, `v1.0.2`, `v1.
 
 Both are separate repositories.
 
+- [ ] Docs site before the app: the mission briefs of Campaign 3 (`campaign-3/opening-2` to `opening-6`) and the guide links of Campaign 6 (`campaign-6/scenario-1` to `scenario-16`) open pages that are not published yet.
 - [ ] Docs site: Campaign 6 pages, the new mission lists, the curriculum files from `docs/curriculum/`, the minimum hardware spec, the credits.
 - [ ] Home site: regenerate its catalog with `npx tsx scripts/export-home-catalog.mts <path to the home checkout>/src/data/signalrange-catalog.json`, then publish the release post.
 - [ ] Open the mission briefs from the app and check that each link reaches a page.

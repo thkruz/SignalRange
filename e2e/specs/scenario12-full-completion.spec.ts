@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
+import { waitUntilHpaReady } from '../utils/hpa-warmup';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
@@ -520,6 +521,12 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
         await objective.assertBeforeAnswer(page);
       }
       await answerQuizByText(page, objective.correctAnswer!);
+      // Everything else was prepared during the warm-up; the handover needs the amplifier ready
+      if (objective.id === 'verify-tx-staged') {
+        await dismissDialogIfPresent(page);
+        await missionControlPage.selectTab('tx-chain');
+        await waitUntilHpaReady(page, 'Standby, ready');
+      }
       break;
 
     case 'select-station':

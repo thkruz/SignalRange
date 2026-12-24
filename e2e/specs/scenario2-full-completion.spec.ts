@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
+import { waitUntilHpaReady } from '../utils/hpa-warmup';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
@@ -463,6 +464,8 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'toggle-switch':
       // Toggle a switch to the specified state
       await toggleSwitch(page, objective.switchId!, objective.switchState!);
+      // Off for the whole maintenance window: enable is remembered until the amplifier is warm
+      if (objective.id === 'enable-hpa-output') await waitUntilHpaReady(page, 'Transmit');
       break;
 
     case 'set-tracking-mode':

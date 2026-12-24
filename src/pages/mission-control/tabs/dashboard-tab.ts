@@ -834,7 +834,7 @@ export class DashboardTab extends BaseElement {
         hpaStatusEl.className = 'status-badge status-badge-gray';
       } else if (!rfFe.hpaModule.state.isHpaEnabled) {
         // Powered but output disabled: not radiating, so not "OK" (phase 31 D6)
-        hpaStatusEl.textContent = 'DISABLED';
+        hpaStatusEl.textContent = rfFe.hpaModule.isWarming ? 'WARMING UP' : 'DISABLED';
         hpaStatusEl.className = 'status-badge status-badge-gray';
       } else if (isOverdriven) {
         // Amber: "HPA overdrive - IMD degradation" is a warning (Phase 32 D14)

@@ -10,6 +10,7 @@ import { defaultGpsdoState, GPSDOState } from '@app/equipment/rf-front-end/gpsdo
 import { ReferenceDisturbances } from '@app/equipment/rf-front-end/gpsdo-module/reference-disturbance';
 import { HPAModuleCore, HPAState } from '@app/equipment/rf-front-end/hpa-module/hpa-module-core';
 import { type HpaProtectionState, ProtectedHpa } from '@app/equipment/rf-front-end/hpa-module/hpa-protection';
+import { HpaWarmup, type HpaWarmupMemory } from '@app/equipment/rf-front-end/hpa-module/hpa-warmup';
 import { LNBModuleCore, LNBState } from '@app/equipment/rf-front-end/lnb-module/lnb-module-core';
 import { NotchFilterModuleCore, NotchFilterState } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { OMTModule, OMTState } from '@app/equipment/rf-front-end/omt-module/omt-module';
@@ -72,6 +73,8 @@ export interface RFFrontEndState {
   hpaTripDbm?: number;
   /** Latched trip and running protection timers. Only a station with a limit or a trip has it. */
   hpaProtection?: HpaProtectionState;
+  /** HPA heater warm-up from cold, seconds. Absent = the HPA is ready as soon as it has power. */
+  hpaWarmupS?: number;
   /** Device memory, present in saves only (see `saveState`) */
   deviceMemory?: RfFrontEndMemory;
 }
@@ -91,6 +94,7 @@ export interface RfFrontEndMemory {
   lnb: LnbMemory;
   agc: AgcMemory;
   gpsdo: GpsdoMemory;
+  hpaWarmup?: HpaWarmupMemory;
 }
 
 /** The modules that keep a memory */
@@ -123,6 +127,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   /** The simulated equipment. A restore replaces it, so read it each time. */
   device: RfFrontEnd;
+  /** HPA heater, or null where the HPA has no warm-up */
+  readonly hpaWarmup: HpaWarmup | null;
   /** Added to the simulation's run time so times in a restored save stay in step, ms */
   private clockOffsetMs_ = 0;
   private readonly context_: EquipmentContext = {
@@ -181,6 +187,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     };
 
     this.device = this.buildDevice_(this.state_, this.state_.deviceMemory);
+    this.hpaWarmup = this.state_.hpaWarmupS ? new HpaWarmup(this.state_.hpaWarmupS * 1000, this.device.hpa.state.isPowered) : null;
+    if (this.state_.deviceMemory?.hpaWarmup) this.hpaWarmup?.restore(this.state_.deviceMemory.hpaWarmup);
 
     // Subclass creates appropriate module types
     this.createModules();
@@ -237,6 +245,16 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     return this.device.hpa instanceof ProtectedHpa ? this.device.hpa : null;
   }
 
+  /** Warm-up the HPA would still need with its power on, ms */
+  get hpaWarmupRemainingMs(): number {
+    return this.hpaWarmup?.remainingMs(this.context_.clock.runMs()) ?? 0;
+  }
+
+  /** The heater runs whenever the amplifier has power */
+  followHpaPower(): void {
+    this.hpaWarmup?.setHeating(this.device.hpa.state.isPowered, this.context_.clock.runMs());
+  }
+
   /** True while the HPA is in Local: the rack has control and console commands are refused */
   get isHpaLocal(): boolean {
     return this.state_.isHpaLocal === true;
@@ -259,6 +277,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         lnb: lnb.snapshot().memory,
         agc: agc.snapshot().memory,
         gpsdo: gpsdo.snapshot().memory,
+        ...(this.hpaWarmup && { hpaWarmup: this.hpaWarmup.memory }),
       },
     };
   }
@@ -282,6 +301,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     applyWarmupDuration(this.device);
     // The HPA has no supply of its own
     if (!this.device.buc.state.isPowered) this.device.hpa.state.isPowered = false;
+    this.followHpaPower();
+    this.hpaModule.applyWarmup();
   }
 
   /** Lets the modules, the violation check and the alarms react to the step */
@@ -460,9 +481,11 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     let memory: Partial<RfFrontEndMemory> | undefined = data.deviceMemory;
     if (memory?.runMs !== undefined) {
       this.clockOffsetMs_ = memory.runMs - SimClock.runMs();
+      this.restoreHpaWarmup_(memory.hpaWarmup, states.hpa.isPowered);
     } else {
       const { deviceMemory } = this.saveState;
       memory = { ...deviceMemory };
+      if (data.uuid !== undefined) this.restoreHpaWarmup_(undefined, states.hpa.isPowered);
       if (data.gpsdo) {
         // The GPSDO's timers belong to its old state: start those the new state calls for
         const { isGnssOutage } = this.device.gpsdo;
@@ -473,6 +496,12 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     // Every load goes back into the running devices, which keep what is on their lines until the next step
     this.device.restore(this.deviceSave_(states, memory));
     this.afterDeviceLoad_(this.device);
+  }
+
+  /** A save from before the warm-up existed was made with a warm amplifier, or with one that was off */
+  private restoreHpaWarmup_(memory: HpaWarmupMemory | undefined, isPowered: boolean): void {
+    const warmup = this.hpaWarmup;
+    warmup?.restore(memory ?? new HpaWarmup(warmup.coldMs, isPowered).memory);
   }
 
   /**

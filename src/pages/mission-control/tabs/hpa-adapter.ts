@@ -10,6 +10,7 @@ import { stationTagForRfModule } from '@app/ops-log/station-tag';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
 import { dbmToWatts } from '@rftk';
 import { HpaProtectionPanel } from './hpa-protection-panel';
+import { HpaWarmupPanel } from './hpa-warmup-panel';
 
 /** True while the HPA is putting RF out: powered, enabled and driven */
 export function isHpaRadiating(hpa: HPAModuleCore, state: HPAState = hpa.state): boolean {
@@ -43,6 +44,7 @@ export class HPAAdapter {
   private lastSyncTime_: number = 0;
   private readonly domCache_: Map<string, HTMLElement> = new Map();
   private readonly boundHandlers: Map<string, EventListener> = new Map();
+  private warmupPanel_: HpaWarmupPanel | null = null;
   private readonly stateChangeHandler: (state: Partial<HPAState>) => void;
   private readonly boundUpdateHandler_: () => void;
   private readonly alarmBadge_: CardAlarmBadge;
@@ -92,6 +94,7 @@ export class HPAAdapter {
 
     // Setup DOM event listeners for user input
     this.setupInputListeners();
+    this.warmupPanel_ = new HpaWarmupPanel(this.hpaModule, this.containerEl);
 
     // Listen to HPA state changes via EventBus
     EventBus.getInstance().on(Events.RF_FE_HPA_CHANGED, this.stateChangeHandler as any);
@@ -129,8 +132,8 @@ export class HPAAdapter {
 
     // Sync HPA enable switch in case it was changed externally (scenario/fault)
     const hpaEnableSwitch = this.domCache_.get('hpaEnableSwitch') as HTMLInputElement;
-    if (hpaEnableSwitch && hpaEnableSwitch.checked !== state.isHpaEnabled) {
-      hpaEnableSwitch.checked = state.isHpaEnabled;
+    if (hpaEnableSwitch && hpaEnableSwitch.checked !== this.isEnableOn_(state)) {
+      hpaEnableSwitch.checked = this.isEnableOn_(state);
     }
 
     // Applied value can change without an event (scenario/fault); keep the
@@ -140,6 +143,7 @@ export class HPAAdapter {
     this.syncAmplifierReadouts_();
     this.syncControlPlace_();
     this.protection_.sync();
+    this.warmupPanel_?.sync();
 
     // Update temperature display
     const temperatureDisplay = this.domCache_.get('temperatureDisplay');
@@ -460,7 +464,7 @@ export class HPAAdapter {
     if (this.refuseInLocal_(isChecked ? 'enable' : 'disable')) return;
 
     // Only toggle if state doesn't match checkbox value
-    if (this.hpaModule.state.isHpaEnabled !== isChecked) {
+    if (this.isEnableOn_(this.hpaModule.state) !== isChecked) {
       const station = stationTagForRfModule(this.hpaModule);
       const reason = isChecked ? this.hpaModule.getEnableBlockReason() : null;
       if (reason) {
@@ -470,7 +474,7 @@ export class HPAAdapter {
       } else {
         this.hpaModule.handleHpaToggle();
         this.showNote_('hpaEnableStatus', null);
-        EventAutoLogger.getInstance().logAction(this.hpaModule.state.isHpaEnabled ? 'HPA enabled' : 'HPA disabled', 'RF FE', station);
+        EventAutoLogger.getInstance().logAction(this.enableLogText_(isChecked), 'RF FE', station);
       }
     }
     // A refused request leaves the state as it was; force the sync so the
@@ -487,11 +491,23 @@ export class HPAAdapter {
     status.classList.toggle('d-none', text === null);
   }
 
+  /** The switch shows what was asked for: during the warm-up the request is remembered */
+  private isEnableOn_(state: Pick<HPAState, 'isHpaEnabled'>): boolean {
+    return state.isHpaEnabled || this.hpaModule.isEnableRequested === true;
+  }
+
+  private enableLogText_(isChecked: boolean): string {
+    if (this.hpaModule.isWarming) return isChecked ? 'HPA enable requested, output waits for warm-up' : 'HPA enable request canceled';
+
+    return this.hpaModule.state.isHpaEnabled ? 'HPA enabled' : 'HPA disabled';
+  }
+
   private syncDomWithState_(state: Partial<HPAState>): void {
     // Prevent circular updates
     const stateStr = JSON.stringify(state);
     if (stateStr === this.lastStateString) return;
     this.lastStateString = stateStr;
+    this.warmupPanel_?.sync();
 
     const isPowered = state.isPowered ?? this.hpaModule.state.isPowered;
     const isEnabled = isPowered && (state.isHpaEnabled ?? this.hpaModule.state.isHpaEnabled);
@@ -509,7 +525,7 @@ export class HPAAdapter {
     // Update HPA Enable switch
     if (state.isHpaEnabled !== undefined) {
       const hpaEnableSwitch = this.domCache_.get('hpaEnableSwitch') as HTMLInputElement;
-      if (hpaEnableSwitch) hpaEnableSwitch.checked = state.isHpaEnabled;
+      if (hpaEnableSwitch) hpaEnableSwitch.checked = this.isEnableOn_({ isHpaEnabled: state.isHpaEnabled });
     }
 
     this.syncAmplifierReadouts_(state);
@@ -590,6 +606,7 @@ export class HPAAdapter {
     // Dispose alarm badge
     this.alarmBadge_.dispose();
     this.protection_.dispose();
+    this.warmupPanel_?.dispose();
 
     // Remove EventBus listeners
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdateHandler_);

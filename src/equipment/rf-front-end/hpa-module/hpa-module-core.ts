@@ -3,6 +3,7 @@ import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-modul
 import type { dBm, dBW, RfSignal } from '@app/types';
 import { type AmplifierModel, Hpa, type HpaCondition, type HpaState } from '@klgs/equipment';
 import { type HpaProtectionEvent, protectionLogText } from './hpa-protection';
+import { formatWarmupTime, type HpaOperatingState } from './hpa-warmup';
 
 export type HPAState = HpaState;
 
@@ -169,6 +170,7 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
 
     const action = this.device_.setPower(isEnabled && this.rfFrontEnd_.device.buc.state.isPowered);
     if (action) this.logOperatorAction_(action.code === 'hpa.power-on' ? 'HPA Power ON' : 'HPA Power OFF');
+    this.rfFrontEnd_.followHpaPower();
     callback(this.state);
   }
 
@@ -192,8 +194,67 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
     return this.getControlBlockReason() ?? this.tripBlockReason ?? (this.state.isPowered ? null : 'HPA power is off');
   }
 
+  /** While the amplifier warms up this asks for output, or takes the request back; the output itself waits. */
   handleHpaToggle(): void {
-    if (!this.isLocal) this.device_.toggleOutput();
+    if (this.isLocal) return;
+    if (this.isWarming) this.setEnableRequested(!this.isEnableRequested && !this.tripBlockReason);
+    else this.device_.toggleOutput();
+  }
+
+  /** Warm-up left, ms. 0 when warm, off, or without a warm-up. */
+  get warmupRemainingMs(): number {
+    return this.state.isPowered ? this.rfFrontEnd_.hpaWarmupRemainingMs : 0;
+  }
+
+  get hasWarmup(): boolean {
+    return Boolean(this.rfFrontEnd_.hpaWarmup);
+  }
+
+  get isWarming(): boolean {
+    return this.warmupRemainingMs > 0;
+  }
+
+  /** Output was asked for during the warm-up and comes on at its end */
+  get isEnableRequested(): boolean {
+    return this.rfFrontEnd_.hpaWarmup?.isEnableRequested === true;
+  }
+
+  setEnableRequested(isRequested: boolean): void {
+    const warmup = this.rfFrontEnd_.hpaWarmup;
+    if (warmup) warmup.isEnableRequested = isRequested;
+  }
+
+  get operatingState(): HpaOperatingState {
+    if (!this.state.isPowered) return 'off';
+    if (this.isWarming) return 'warming';
+
+    return this.state.isHpaEnabled ? 'transmit' : 'standby';
+  }
+
+  /** Why the amplifier could not go on air now, or null when it is ready or already on */
+  getNotReadyReason(): string | null {
+    if (!this.state.isPowered) return 'HPA power is off';
+    if (this.tripBlockReason) return this.tripBlockReason;
+    if (this.isWarming) return `HPA is warming up, ${formatWarmupTime(this.warmupRemainingMs)} left`;
+
+    return this.state.isHpaEnabled ? null : this.getControlBlockReason();
+  }
+
+  /** Holds the output off while warming and brings a remembered request on air at the end. Called before each step. */
+  applyWarmup(): void {
+    if (!this.state.isPowered) return;
+    if (this.isWarming) {
+      if (this.state.isHpaEnabled) {
+        // Power came back with the output still enabled: the amplifier returns to that state once it is warm
+        this.device_.toggleOutput();
+        this.setEnableRequested(true);
+      }
+    } else if (this.isEnableRequested) {
+      this.setEnableRequested(false);
+      if (this.tripBlockReason) return;
+      if (!this.state.isHpaEnabled) this.device_.toggleOutput();
+      this.logOperatorAction_('HPA enabled (warm-up complete)');
+    }
   }
 
   /** Five-segment output meter, full scale at saturated power */

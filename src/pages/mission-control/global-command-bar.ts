@@ -327,10 +327,12 @@ export class GlobalCommandBar {
   }
 
   /**
-   * Mount the skip control and the fast-forward overlay. No-op unless the
-   * scenario declared settings.timeSkip.
+   * Mount the fast-forward overlay, and the skip control when the scenario
+   * declared settings.timeSkip.
    */
   private initTimeSkip_(parentDom: HTMLElement | null): void {
+    // The overlay also covers an equipment warm-up wait, which any scenario may have
+    this.timeSkipOverlay_ = new TimeSkipOverlay();
     if (!this.isTimeSkipEnabled_ && !this.isObjectiveSkipEnabled_) {
       return;
     }
@@ -342,7 +344,6 @@ export class GlobalCommandBar {
       TimeSkipController.getInstance().startObjectiveSkip();
       this.refreshObjectiveSkipControl_();
     });
-    this.timeSkipOverlay_ = new TimeSkipOverlay();
     EventBus.getInstance().on(Events.TIME_SKIP_ENDED, this.boundOnTimeSkipEnded_);
     this.refreshTimeSkipControl_(true);
     this.refreshObjectiveSkipControl_();

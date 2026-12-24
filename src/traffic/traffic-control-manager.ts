@@ -45,6 +45,27 @@ export interface HandoverReadiness {
   hasCarrierLock: boolean;
   /** Current C/N ratio in dB (null if not locked) */
   cnRatio_dB: number | null;
+  /** What is not ready, for the operator. Null when ready, and at stations whose amplifier has no warm-up. */
+  notReadyReason?: string | null;
+}
+
+/**
+ * What keeps a station's transmit chain from taking traffic. The transfer itself unmutes the converter and enables the
+ * amplifier, so those may still be off. Only stations whose amplifier has a warm-up are held to this.
+ */
+function getTransmitNotReadyReasons(gs: GroundStation): string[] {
+  const frontEnd = gs.rfFrontEnds[0];
+  if (!frontEnd?.hpaWarmup) return [];
+
+  const reasons: string[] = [];
+  const { buc } = frontEnd.state;
+  const hpaReason = frontEnd.hpaModule.getNotReadyReason();
+  if (hpaReason) reasons.push(hpaReason);
+  if (!buc.isPowered) reasons.push('BUC power is off');
+  else if (!buc.isExtRefLocked) reasons.push('BUC is not locked to the reference');
+  if (frontEnd.modemCarriers(false).length === 0) reasons.push('TX modem is not transmitting');
+
+  return reasons;
 }
 
 /**
@@ -157,6 +178,9 @@ export class TrafficControlManager {
       targetStationId,
     });
 
+    const { notReadyReason } = this.checkStationReadiness(targetStationId, satelliteId);
+    if (notReadyReason) this.logHandover_(`Handover not available yet, ${notReadyReason}`);
+
     return true;
   }
 
@@ -205,6 +229,14 @@ export class TrafficControlManager {
     const ownership = this.trafficOwnership_.get(satelliteId);
     if (!ownership) return false;
     if (!ownership.isHandoverInProgress) return false;
+    // The equipment decides now: the ready flag is as old as the last step
+    const target = ownership.handoverTargetStationId ? this.findStation_(ownership.handoverTargetStationId) : undefined;
+    const reasons = target ? getTransmitNotReadyReasons(target) : [];
+    if (reasons.length > 0) {
+      this.logHandover_(`Handover refused, ${ownership.handoverTargetStationId}: ${reasons.join('; ')}`);
+
+      return false;
+    }
     if (!ownership.sourceStationReady || !ownership.targetStationReady) return false;
 
     const previousOwner = ownership.owningGroundStationId;
@@ -299,9 +331,16 @@ export class TrafficControlManager {
     const hasCarrierLock = signalInfo?.hasLock ?? false;
     const linkMargin = (cnRatio ?? -Infinity) - TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB;
 
+    const hasMargin = (cnRatio ?? 0) >= TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB;
+    const hasWarmup = Boolean(gs.rfFrontEnds[0]?.hpaWarmup);
+    const reasons = getTransmitNotReadyReasons(gs);
+    if (!hasCarrierLock) reasons.push('no receive carrier lock');
+    else if (!hasMargin) reasons.push(`receive C/N is under ${TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB} dB`);
+
     return {
       groundStationId,
-      isReady: hasCarrierLock && (cnRatio ?? 0) >= TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB,
+      isReady: reasons.length === 0,
+      notReadyReason: hasWarmup && reasons.length > 0 ? `${groundStationId}: ${reasons.join('; ')}` : null,
       linkMargin_dB: linkMargin,
       hasCarrierLock,
       cnRatio_dB: cnRatio,
@@ -390,6 +429,7 @@ export class TrafficControlManager {
     const rfFrontEnd = gs.rfFrontEnds[0];
     if (!rfFrontEnd) return;
 
+    rfFrontEnd.hpaModule.setEnableRequested?.(false);
     // Turn off HPA first
     if (rfFrontEnd.hpaModule.state.isHpaEnabled) {
       rfFrontEnd.hpaModule.handleHpaToggle();
@@ -449,6 +489,10 @@ export class TrafficControlManager {
    */
   private logHandover_(message: string, stationId?: string, system = 'HANDOVER'): void {
     EventAutoLogger.getInstance().logAction(message, system, stationId);
+  }
+
+  private findStation_(stationId: string): GroundStation | undefined {
+    return SimulationManager.getInstance().groundStations.find((g) => g.state.id === stationId);
   }
 
   /** Main update loop - monitors link quality during handover */

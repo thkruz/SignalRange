@@ -70,7 +70,7 @@ export const scenario12Data: ScenarioData = {
   missionType: 'Maintenance Recovery',
   description: `Waveguide gasket replacement is done, and the maintenance crew is clear of the antenna and signed out. VT-01 is stowed with its RF chain cold, and Catherine is holding TM-1 traffic on ME-02.<br><br>Bring Vermont back the clean way. Point the antenna at the target, check the receive chain against the beacon, sweep the transmit side for anything the maintenance crew left behind, and then take the traffic back from Maine. Marcus will want to hear from us once SeaLink's link is back where it started.<br><br>There's no clock pressure. Just do it right.`,
   equipment: ['9-meter C-band Antenna', 'RF Front End', 'Spectrum Analyzer', 'RX/TX Modems', 'ME-02: Holding TM-1 traffic'],
-  timeLimitSeconds: 35 * 60, // 35 minutes
+  timeLimitSeconds: 40 * 60, // 40 minutes: 35, and 5 for the HPA warm-up
   settings: {
     isSync: true,
     scenarioStartDate: '2026-02-24',
@@ -634,7 +634,7 @@ export const scenario12Data: ScenarioData = {
       id: 'power-up-hpa',
       nice: ['T1567', 'S0421'],
       title: 'Power Up HPA',
-      description: 'Power on the HPA. Its output stays disabled until you toggle enable.',
+      description: 'Power on the HPA. Its output stays disabled until you toggle enable. A cold amplifier warms up for 5 minutes; carry on with the next steps meanwhile.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['correct-buc-gain'],
       timeLimitSeconds: 2 * 60,
@@ -800,10 +800,11 @@ export const scenario12Data: ScenarioData = {
       id: 'execute-handover-return',
       nice: ['T0129', 'S0421', 'S0593'],
       title: 'Pull Traffic Back to VT-01',
-      description: 'Select TIDEMARK-1 and execute the planned handover return, moving its traffic from ME-02 back to VT-01.',
+      description:
+        'Select TIDEMARK-1 and execute the planned handover return, moving its traffic from ME-02 back to VT-01. The handover stays blocked until the VT-01 HPA has warmed up; the time left and Wait Until Ready are on its TX Chain tab.',
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['pre-handover-criteria'],
-      timeLimitSeconds: 3 * 60,
+      timeLimitSeconds: 8 * 60, // 3 min, and 5 for the warm-up
       timerStartTrigger: 'on-activate',
       conditions: [
         {

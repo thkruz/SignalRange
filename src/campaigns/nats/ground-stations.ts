@@ -29,6 +29,9 @@ const HPA_P1DB_DBM = 60 as dBm;
 const HPA_OUTPUT_LIMIT_DBM = 59;
 const HPA_TRIP_DBM = 59.5;
 
+/** Heater warm-up from cold: the longest the amplifier's operating manual gives */
+const HPA_WARMUP_S = 300;
+
 /**
  * Drive. The converter saturates at +30.2 dBm and the amplifier input (J1) takes +15 dBm (ASSUMPTION, the data sheet
  * states no damage level), ahead of its own attenuator, so a fixed 20 dB pad sits at J1. The gain is the data sheet
@@ -77,6 +80,7 @@ export const vermontGroundStation = {
       hpaRatedOutputDbm: HPA_RATED_OUTPUT_DBM,
       hpaOutputLimitDbm: HPA_OUTPUT_LIMIT_DBM,
       hpaTripDbm: HPA_TRIP_DBM,
+      hpaWarmupS: HPA_WARMUP_S,
       omt: {
         isPowered: true,
         txPolarization: 'H',
@@ -298,6 +302,7 @@ export const maineGroundStation = {
       hpaRatedOutputDbm: HPA_RATED_OUTPUT_DBM,
       hpaOutputLimitDbm: HPA_OUTPUT_LIMIT_DBM,
       hpaTripDbm: HPA_TRIP_DBM,
+      hpaWarmupS: HPA_WARMUP_S,
       omt: {
         isPowered: true,
         txPolarization: 'H',

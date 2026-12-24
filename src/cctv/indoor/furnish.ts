@@ -238,7 +238,9 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: R
   if (!isRouted) return { object, live, clock, materials, overlays };
   const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
   await pace.rest();
+  const start = performance.now();
   const cables = new Cables(materials, (m) => roomMaterial(m as MeshStandardMaterial, uniforms, true));
+  performance.measure('station-room:cables', { start, end: performance.now() });
   object.add(cables.meshes.group);
   await pace.rest();
 

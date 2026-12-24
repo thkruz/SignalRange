@@ -68,6 +68,14 @@ describe('the panel', () => {
     expect(root.querySelector('li')?.textContent).toMatch(/^Dead outlet: .+, Outlet 6.*Room and simulation$/u);
   });
 
+  it('says that the other cord feeds the unit on a dead outlet', () => {
+    press('New variant');
+    part = 'pdu.A';
+    draw();
+    pick('Dead outlet', 'pdu.A:Outlet 4');
+    expect(root.querySelector('li small')?.textContent).toBe('The other power cord still feeds this unit');
+  });
+
   it('says what the signal does in the wrong port, after a test run', () => {
     press('New variant');
     const link = layout.cables.find((c) => c.from === 'tx-modem.1:Transmit IF out (J7)');

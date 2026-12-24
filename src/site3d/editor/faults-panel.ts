@@ -5,7 +5,7 @@
  */
 import { cableName } from '../cables/cable-names';
 import type { Signals } from '../faults/cable-signal';
-import { isSimulated } from '../faults/effects';
+import { isFedByOtherCord, isSimulated } from '../faults/effects';
 import { applyVariant, type Fault, type FaultVariant, otherPorts, outletsOf, readVariant, whyNotFault } from '../faults/variant';
 import { VARIANT_FILES } from '../faults/variant-files';
 import type { PartKey, PartsCatalog, SiteLayout } from '../layout/site-layout';
@@ -35,6 +35,12 @@ export const idOf = (name: string): string =>
     .replace(/^-+|-+$/gu, '')
     .slice(0, 60)
     .replace(/-+$/u, '');
+
+function shownWhere(layout: SiteLayout, fault: Fault, others: readonly Fault[]): string {
+  if (isSimulated(layout, fault, others)) return 'Room and simulation';
+
+  return isFedByOtherCord(layout, fault, others) ? 'The other power cord still feeds this unit' : 'Room only: no simulated effect yet';
+}
 
 export class FaultsPanel {
   private files_: Readonly<Record<string, unknown>> = VARIANT_FILES;
@@ -130,14 +136,13 @@ export class FaultsPanel {
     const rows = this.faults_.map((fault, i) => {
       const why = this.whyNot_(fault);
       const others = this.faults_.filter((other, at) => at !== i && this.whyNot_(other) === undefined);
-      const simulated = isSimulated(this.host_.layout(), fault, others) ? 'Room and simulation' : 'Room only: no simulated effect yet';
 
       return el(
         'li',
         { className: why === undefined ? '' : 'is-error' },
         button(this.words_(fault), () => this.host_.show(fault, this.words_(fault))),
         button('Remove fault', () => this.change_(this.faults_.filter((_, at) => at !== i))),
-        el('small', { textContent: why ?? simulated }),
+        el('small', { textContent: why ?? shownWhere(this.host_.layout(), fault, others) }),
         ...(why === undefined && fault.kind === 'wrong-port' ? [el('p', { textContent: portEffectWords(this.host_.layout(), fault, this.signals_) })] : [])
       );
     });

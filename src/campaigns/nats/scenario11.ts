@@ -910,7 +910,7 @@ export const scenario11Data: ScenarioData = {
       'log-handover-entry': {
         text: `
         <p>
-          Clean handover. Log it and meet me in the conference room - I want to walk through the gasket replacement procedure with you before they start.
+          Clean handover. Log it and meet me in the operations room - I want to walk through the gasket replacement procedure with you before next Tuesday.
         </p>
         <p>
           When the crew signs the gasket work off, you bring it back.

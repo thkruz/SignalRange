@@ -970,7 +970,7 @@ export const scenario1Data: ScenarioData = {
       'verify-gpsdo-status': {
         text: `
       <p>
-        Locked. Good start. That green light means we have a stable frequency reference - everything downstream can trust the timing. If you ever see it drop to holdover, you've got maybe twenty minutes before drift becomes a problem. Unlocked means stop what you're doing and fix it.
+        Locked. Good start. That green light means we have a stable frequency reference - everything downstream can trust the timing. If you ever see it drop to holdover, you've got hours before drift becomes a problem, but find out why right away. Unlocked means stop what you're doing and fix it.
       </p>
       <p>
         Now let's check the receive chain. Click the RX Analysis tab.
@@ -1003,7 +1003,7 @@ export const scenario1Data: ScenarioData = {
         LNB is powered and temperature is stable. That's what you want to see. Cold LNBs drift. Hot LNBs fail. Stable is the goal.
       </p>
       <p>
-        43K noise temperature - that's solid. The lower that number, the less noise the LNB adds to your signal. Under 100K is acceptable for C-band. You start seeing that number climb, it's an early warning. Equipment doesn't fail all at once - it degrades. Your job is to catch it before the customer does.
+        44K noise temperature - that's solid. The lower that number, the less noise the LNB adds to your signal. Under 100K is acceptable for C-band. You start seeing that number climb, it's an early warning. Equipment doesn't fail all at once - it degrades. Your job is to catch it before the customer does.
       </p>
       <p>
         Now before we check the spectrum analyzer, take a look at the Tap Points card. That controls where the analyzer takes its signal from.
@@ -1145,7 +1145,7 @@ export const scenario1Data: ScenarioData = {
         ACU Control is the antenna control unit, and its job is keeping the dish pointed at TIDEMARK-1.
       </p>
       <p>
-        There are different tracking modes. There are different tracking modes. Program-track follows predictions from the satellite's ephemeris, which is its orbit data. Step-track follows the beacon, manual is operator-controlled, and stow parks the antenna safe. What mode are we in?
+        There are different tracking modes. Program-track follows predictions from the satellite's ephemeris, which is its orbit data. Step-track follows the beacon, manual is operator-controlled, and stow parks the antenna safe. What mode are we in?
       </p>
       `,
         character: Character.CHARLIE_BROOKS,

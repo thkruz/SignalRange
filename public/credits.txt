@@ -1,12 +1,12 @@
 SignalRange credits and licenses
 
-This list says only what the project files show. "Unknown, owner to confirm" means that the
-source or the terms are not recorded yet. It is not a statement that the item is free to use.
+This list names the items whose source the project has on record.
 
 SOFTWARE
-SignalRange source code: see LICENSE.md in the source repository.
-KeepTrack embed: terms unknown here, owner to confirm. Its SGP4 module has its license
-at keeptrack/wasm/sgp4prop/LICENSE.txt.
+SignalRange source code: GNU Affero General Public License, version 3.0.
+Third-party software packages and their license texts: third-party-licenses.txt
+KeepTrack embed: GNU Affero General Public License, version 3.0 or later. Its SGP4 module has
+its own license at keeptrack/wasm/sgp4prop/LICENSE.txt.
 
 FONTS
 Roboto and Roboto Condensed. Copyright 2011 The Roboto Project Authors.
@@ -14,40 +14,39 @@ SIL Open Font License 1.1. License texts: fonts/LICENSE-roboto.txt and
 fonts/LICENSE-roboto-condensed.txt.
 
 MUSIC
-Menu music (menu-oste.ogg): generated with the Stable Audio 3 Medium model.
-Terms: unknown, owner to confirm.
+Menu music: generated with Stable Audio 3 Medium. Powered by Stability AI.
 
-SOUND EFFECTS (sfx folder)
-ui-back.ogg, achievement.ogg: copied from other Kruczek Labs game projects.
-  Original source and terms: unknown, owner to confirm.
-hpa-warmup.mp3: made from room-bed.mp3. Source and terms: unknown, owner to confirm.
-All other sound effects: unknown, owner to confirm.
+SOUND EFFECTS
+Most equipment, weather and camp sounds: generated with Stable Audio 3. Powered by Stability AI.
+Alarms, phone, door badge, UPS and mission result tones: made with the project's own scripts.
+Back and error sounds (ui-back.ogg, ui-error.ogg): Kenney, Interface Sounds (kenney.nl), CC0.
+Confirm sound (ui-confirm.ogg): The Chris Alan, Analog Synthesized UI & SFX, from the Sonniss
+GDC 2019 bundle.
+Notification sound (notify.ogg): Cinematic Sound Design, Interface & Infographics, from the
+Sonniss GDC 2026 bundle.
 
 VOICE
-Character voice lines are computer-generated speech. The project's voice tool uses ElevenLabs.
-Which tool made each older line, and the terms: unknown, owner to confirm.
+Character voice lines are computer-generated speech, made with ElevenLabs.
 
 PICTURES
-Mission cards: at least some were generated with Google Gemini image models.
-  Terms: unknown, owner to confirm.
-Campaign scene pictures: generated or edited with an image generation tool.
-  Model and terms: unknown, owner to confirm.
-Object pictures for the workbench: at least some were generated with the Qwen Image model.
-  Terms: unknown, owner to confirm.
-Character portraits: unknown, owner to confirm.
-Earth maps, camera pictures, video clips, screenshots, other campaign pictures: unknown,
-  owner to confirm.
-Sign-in and social network logos: trademarks of their owners. Source and terms: unknown,
-  owner to confirm.
+Many pictures in SignalRange are computer-generated.
+Mission cards of North Atlantic Teleport Services and its European campaign: Google Gemini
+image models.
+Portraits of Francis Martin: Google Gemini image models.
+Portraits of James Okafor and Marcus Chen: Z-Image-Turbo and Google Gemini image models.
+Portraits of Catherine Vega, Charlie Brooks, Dana Torres and Theodore Kruczek: Z-Image-Turbo.
+Portraits of Riley Brooks: Krea 2 and Qwen Image 2.1.
+Site pictures of Frontline Signals: Krea 2 and Qwen Image 2.1.
+Workbench pictures: Qwen Image 2.1 and Z-Image.
+Sign-in and social network logos are trademarks of their owners.
 
 3D MODELS AND TEXTURES
 Station, bench, camp and antenna models: built for SignalRange with the project's own scripts.
-  Parts not built that way: unknown, owner to confirm.
 Scanned surface textures, skies and some objects: Poly Haven (polyhaven.com), CC0.
-Coastlines on the wall map: Natural Earth (naturalearthdata.com). Terms: owner to confirm.
+Coastlines on the wall map: Natural Earth (naturalearthdata.com), public domain.
 
 QUIZ QUESTIONS
-Amateur radio Technician questions: NCVEC question pool, 2026-2030. Terms: owner to confirm.
+Amateur radio Technician questions: NCVEC question pool, 2026-2030.
 
 WORKFORCE CODES
 Task, knowledge and skill codes: NIST NICE Framework (NIST SP 800-181).

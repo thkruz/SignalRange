@@ -1,4 +1,5 @@
 /** @file account-data-panel - "Your data" on the Account page of the profile window */
+import { FEEDBACK_CONTACT_URL } from '@app/campaigns/release-stage';
 import { Logger } from '@app/logging/logger';
 import { AccountDataNotReadyError, clearBrowserData, deleteAccountData, exportAccountData } from './account-data';
 import { ProgressSaveManager } from './progress-save-manager';
@@ -16,6 +17,7 @@ export const accountDataHtml = (): string => `<div class="profile-reset profile-
     <input type="text" id="delete-data-phrase" spellcheck="false" autocapitalize="characters" />
     <button type="submit" id="delete-data-btn" disabled>Delete my SignalRange data</button>
   </form>
+  <p>To delete your whole account, <a id="delete-account-link" href="${FEEDBACK_CONTACT_URL}" target="_blank" rel="noopener noreferrer">send us a request</a>. This also ends your access to KeepTrack and deletes your data there.</p>
   <p class="profile-data-status" id="profile-data-status" role="status"></p></div>`;
 
 function download(name: string, data: unknown): void {

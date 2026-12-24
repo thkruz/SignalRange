@@ -16,9 +16,9 @@ export function updateChecklistWithMotion(container: HTMLElement, content: strin
     Array.from(container.querySelectorAll<HTMLElement>('.objective-item[data-objective-id]'), (row) => [row.dataset.objectiveId, row.classList.contains('completed')])
   );
   const visible = container.getClientRects().length > 0;
-  const previousActiveId = container.querySelector<HTMLElement>('.objective-item.active[data-objective-id]')?.dataset.objectiveId;
+  const previousStep = activeStepKey(container);
   container.innerHTML = content;
-  revealNewActiveObjective(container, previousActiveId);
+  revealActiveStep(container, previousStep);
   if (!visible || prefersReducedMotion()) return;
   for (const row of container.querySelectorAll<HTMLElement>('.objective-item.completed[data-objective-id]')) {
     if (previous.get(row.dataset.objectiveId) !== false) continue;
@@ -26,30 +26,34 @@ export function updateChecklistWithMotion(container: HTMLElement, content: strin
   }
 }
 
+/** Which step is current and what its rows say. The countdown is left out, so a tick of the clock moves nothing. */
+function activeStepKey(container: HTMLElement): string {
+  const active = container.querySelector<HTMLElement>('.objective-item.active[data-objective-id]');
+  return active ? `${active.dataset.objectiveId}\n${active.querySelector('.conditions-list')?.innerHTML ?? ''}` : '';
+}
+
 /**
- * The checklist window scrolls and is short on a 1280x720 screen, so objectives
- * past the first four sit below the fold with no scrollbar cue. When the active
- * objective changes, bring it into view so the player sees what to do next
- * instead of a list that reads as finished. Unchanged refreshes never scroll,
- * so a player reading further down the list is not pulled back.
+ * Keeps the current step, with its rows and hint buttons, in view: when the step or its rows change. Unchanged
+ * refreshes never scroll, so a player reading further down the list is not pulled back.
  */
-function revealNewActiveObjective(container: HTMLElement, previousActiveId: string | undefined): void {
+function revealActiveStep(container: HTMLElement, previousStep: string | undefined): void {
   const active = container.querySelector<HTMLElement>('.objective-item.active[data-objective-id]');
   if (!active) return;
-  if (active.dataset.objectiveId === previousActiveId && !container.dataset.revealPending) return;
+  if (activeStepKey(container) === previousStep && !container.dataset.revealPending) return;
   // A hidden checklist cannot scroll; remember the reveal for when it is shown (revealActiveObjective)
   if (container.getClientRects().length === 0) {
     container.dataset.revealPending = '1';
     return;
   }
   delete container.dataset.revealPending;
-  active.scrollIntoView?.({ block: 'nearest' });
+  // A step taller than the list shows its end: the rows and their hints are what the player works from
+  const isTaller = container.clientHeight > 0 && active.offsetHeight > container.clientHeight;
+  active.scrollIntoView?.({ block: isTaller ? 'end' : 'nearest' });
 }
 
-/** Called when the checklist is opened: brings a reveal that was skipped while hidden into view. */
+/** Called when the checklist is opened: the current step is brought into view. */
 export function revealActiveObjective(container: HTMLElement): void {
-  if (!container.dataset.revealPending) return;
-  revealNewActiveObjective(container, undefined);
+  revealActiveStep(container, undefined);
 }
 
 export function fade(element: Pick<Element, 'animate'>, from: number, to: number, scene = false): Animation | null {

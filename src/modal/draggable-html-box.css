@@ -1,5 +1,5 @@
 #draggable-html-box-checklist {
-  max-height: calc(var(--mc-viewport-height, 100vh) * 0.8);
+  max-height: calc(var(--mc-viewport-height, 100vh) - 16px);
   width: 600px;
   min-width: 300px;
   min-height: 300px;
@@ -12,10 +12,16 @@
     color: var(--text-color, #ffffff);
   }
 
+  /* The current step has to show without scrolling, so the list takes the height there is */
+  .draggable-box__content {
+    height: auto;
+    max-height: none;
+  }
+
   #draggable-html-box-content-checklist {
     padding: 1rem;
     overflow-y: auto;
-    max-height: calc(calc(var(--mc-viewport-height, 100vh) * 0.7) - 8rem);
+    max-height: calc(var(--mc-viewport-height, 100vh) - 5rem);
 
     div {
       padding: 0.5rem;

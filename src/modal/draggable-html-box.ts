@@ -1,6 +1,8 @@
 import { DraggableBox } from '@app/engine/ui/draggable-box';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl } from '@app/engine/utils/get-el';
+import { displayViewport } from '@app/game-menu/display-viewport';
+import { clampBoxTop } from '@app/modal/clamp-box-top';
 import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { minimalHudShown } from '@app/presentation/minimal-hud/minimal-hud-policy';
 import { revealActiveObjective, updateChecklistWithMotion } from '@app/presentation/transitions';
@@ -121,7 +123,16 @@ export class DraggableHtmlBox extends DraggableBox {
       dockBtn.closest('.draggable-box__title-bar')?.classList.toggle('has-site-dock', dockable);
     }
     this.isOpen = true;
+    this.keepOnScreen_();
     revealActiveObjective(this.popupDom);
+  }
+
+  /** The checklist grows with its current step: pull it back up when its foot leaves the screen */
+  private keepOnScreen_(): void {
+    const el = this.boxEl;
+    if (this.boxId !== 'draggable-html-box-checklist' || !el?.offsetHeight) return;
+    const top = parseFloat(el.style.top);
+    if (Number.isFinite(top)) el.style.top = `${clampBoxTop(top, el.offsetHeight, displayViewport().height, window.scrollY)}px`;
   }
 
   /**
@@ -138,6 +149,7 @@ export class DraggableHtmlBox extends DraggableBox {
 
   updateContent(lastChecklistHtml_: string) {
     updateChecklistWithMotion(this.popupDom, lastChecklistHtml_);
+    this.keepOnScreen_();
   }
 
   close(cb?: () => void): void {

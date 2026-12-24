@@ -213,6 +213,7 @@ describe('what the equipment shows', () => {
     expect(states.room).toEqual({ isAirMoving: false });
     expect(states['tx-modem.2']).toMatchObject({ isPowered: true });
     expect(states['hpa.B']).toBeUndefined();
+    expect(states['redundancy-controller']).toEqual({ isRemote: true, faults: [], isSecondUnitKnown: false });
     expect(states['rx-modem.A']).toEqual({
       isPowered: true,
       receivers: [
@@ -224,6 +225,17 @@ describe('what the equipment shows', () => {
     // The game changes its objects in place, and the unit has to see that
     ifSignal.power = -10;
     expect(isSame(states['tx-modem.2'], liveStates(station)['tx-modem.2'])).toBe(false);
+  });
+
+  it('puts the Local switch and a trip of the amplifier on the redundancy controller', () => {
+    const station = {
+      antennas: [],
+      rfFrontEnds: [{ ...state({ hpa: {}, gpsdo: {}, agc: {} }), hpaModule: { state: {}, isLocal: true, isTripped: true } }],
+      transmitters: [],
+      receivers: [],
+    };
+    const states = liveStates(station as unknown as GroundStation);
+    expect(states['redundancy-controller']).toMatchObject({ isRemote: false, faults: ['Summary', 'Unit 1'] });
   });
 
   it('leaves everything idle at a station without equipment', () => {

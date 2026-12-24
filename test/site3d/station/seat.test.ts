@@ -42,7 +42,10 @@ describe('where a mission begins', () => {
 describe('the clickable places', () => {
   it('lead out of every spot, never to where the player stands', () => {
     for (const spot of SPOTS) {
-      const to = tagsFrom(spot).map((tag) => tag.to);
+      // A unit's own buttons lead nowhere
+      const to = tagsFrom(spot)
+        .filter((tag) => !tag.control)
+        .map((tag) => tag.to);
       expect(to).not.toHaveLength(0);
       if (spot.id !== HOME && spot.id !== 'equipment' && spot.id !== SEAT) expect(to).not.toContain(spot.id);
       for (const id of to) expect(SPOTS.some((s) => s.id === id)).toBe(true);

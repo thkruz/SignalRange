@@ -1,4 +1,13 @@
-import { type CheckoutEvidence, type CheckoutRecord, checkoutProgress, coverAt, judgeApproval, judgeEntry, type VerifiedPicture } from '@app/payload-checkout/black-frame';
+import {
+  type CheckoutEvidence,
+  type CheckoutProgress,
+  type CheckoutRecord,
+  checkoutProgress,
+  coverAt,
+  judgeApproval,
+  judgeEntry,
+  type VerifiedPicture,
+} from '@app/payload-checkout/black-frame';
 import { describe, expect, it } from 'vitest';
 
 const black: VerifiedPicture = { imageId: 1, capturedAtMs: 25_000, brightest: 1 };
@@ -16,7 +25,7 @@ const evidence = (over: Partial<CheckoutEvidence> = {}): CheckoutEvidence => ({
   pictures: [black, pattern],
   ...over,
 });
-const reason = (judgement: ReturnType<typeof judgeEntry>) => (judgement.ok ? 'ok' : judgement.reason);
+const reason = (judgement: ReturnType<typeof judgeEntry>) => ('reason' in judgement ? judgement.reason : 'ok');
 
 describe('coverAt', () => {
   const readings = evidence().coverReadings;
@@ -85,7 +94,7 @@ describe('judgeApproval', () => {
 });
 
 describe('checkoutProgress', () => {
-  const none = {
+  const none: CheckoutProgress = {
     blackFrameVerified: false,
     darkReferenceFiled: false,
     coverOpenConfirmed: false,
@@ -99,7 +108,7 @@ describe('checkoutProgress', () => {
     const early = all.coverReadings.slice(0, 4);
     const first = all.captures.slice(0, 1);
     let expected = { ...none };
-    const step = (done: Partial<typeof none>, over: Partial<CheckoutEvidence>, record: CheckoutRecord) => {
+    const step = (done: Partial<CheckoutProgress>, over: Partial<CheckoutEvidence>, record: CheckoutRecord) => {
       expected = { ...expected, ...done };
       expect(checkoutProgress(evidence(over), record)).toEqual(expected);
     };

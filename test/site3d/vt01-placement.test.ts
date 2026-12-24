@@ -9,7 +9,7 @@ import type { Matrix4, Mesh } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** Lowest point of the two models that furnish.ts stands on the table, from the packed files of the game, meters */
-const LOWEST: Record<string, number> = { omt: -0.045, lnb: -0.03495 };
+const LOWEST: Record<string, number> = { omt: -0.045, lnb: -0.03495, 'analyzer-selector': -0.0127 };
 const joined = vi.hoisted((): Mesh[] => []);
 
 vi.mock('three', async (original) => ({
@@ -94,7 +94,7 @@ describe.runIf(existsSync(ART))('the layout against the rooms of the game', () =
     const isClosed = new Set(layout.racks.filter((r) => r.closed).map((r) => r.id));
     const own = [
       ...layout.rooms.map((r) => ofPose(r.shell, { at: r.at, turn: turnOf([0, r.turn, 0]) })),
-      ...layout.racks.map((r) => ofPose('rack', rackPose(r))),
+      ...layout.racks.map((r) => ofPose(r.width ? 'rack-wide' : 'rack', rackPose(r))),
       ...layout.racks.filter((r) => !isClosed.has(r.id)).flatMap((r) => r.units.map((u) => ofPose(u.model, place(u.part)))),
       ...layout.items.map((i) => ofPose(i.model, place(i.part))),
     ];
@@ -106,6 +106,8 @@ describe.runIf(existsSync(ART))('the layout against the rooms of the game', () =
         .flatMap((r) => r.units.map((u) => ofPose('box', { at: place(u.part).at, turn: NO_TURN })))
         .sort()
     ).toEqual(boxes.sort());
-    expect(layout.racks.slice(1).map((r) => r.units.map((u) => [u.model, u.u, ...(u.color ? [u.color] : [])]))).toEqual(art.neighbors.map((n: { units: unknown }) => n.units));
+    expect(layout.racks.filter((r) => isClosed.has(r.id)).map((r) => r.units.map((u) => [u.model, u.u, ...(u.color ? [u.color] : [])]))).toEqual(
+      art.neighbors.map((n: { units: unknown }) => n.units)
+    );
   });
 });

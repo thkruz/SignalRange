@@ -105,7 +105,7 @@ const doors = racks.flatMap((rack, i): PlacedItem[] => {
 
   const isWide = rack.width !== undefined;
   const half = isWide ? rack.width / 2 - 0.002 : 0.298;
-  const [front, rear] = isWide ? ['rack-door-wide', 'rack-rear-door-wide'] : [i ? 'rack-door-plain' : 'rack-door', 'rack-rear-door'];
+  const [front, rear] = isWide ? ['rack-door-wide', 'rack-rear-door-wide'] : [i ? (art.rack2 ? 'rack-door-reserved' : 'rack-door-plain') : 'rack-door', 'rack-rear-door'];
 
   return [
     door('rack-door', front, -half, 0.118, rack.closed ? 0 : -112),

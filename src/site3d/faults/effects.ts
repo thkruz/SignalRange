@@ -110,11 +110,20 @@ const powerAtStart = (layout: SiteLayout, faults: readonly Fault[]): SitePower |
  */
 export const effectsOf = (layout: SiteLayout, { faults }: Pick<FaultVariant, 'faults'>): Effects => effectsIn(layout, faults, powerAtStart(layout, faults)?.dark ?? new Set());
 
-/** Whether the simulation shows this fault too, or only the room does */
-export function isSimulated(layout: SiteLayout, fault: Fault): boolean {
-  const power = powerAtStart(layout, [fault]);
-  const { cut, dark } = effectsIn(layout, [fault], power?.dark ?? new Set());
+/** What the simulation shows of these faults, as text to compare */
+function shown(layout: SiteLayout, faults: readonly Fault[]): string {
+  const power = powerAtStart(layout, faults);
+  const { cut, dark } = effectsIn(layout, faults, power?.dark ?? new Set());
   const { ups, ats } = power?.reading() ?? {};
+  const onBattery = [...(ups ?? [])].filter(([, reading]) => reading.isOnBattery).map(([part]) => part);
+  const onSecondInput = [...(ats ?? [])].filter(([, input]) => input === 'B').map(([part]) => part);
 
-  return cut.size > 0 || [...dark].some((part) => SIMULATED_POWER.test(part)) || [...(ups?.values() ?? [])].some((u) => u.isOnBattery) || [...(ats?.values() ?? [])].includes('B');
+  return JSON.stringify([[...cut], [...dark].filter((part) => SIMULATED_POWER.test(part)), onBattery, onSecondInput].map((names) => names.sort()));
 }
+
+/**
+ * Whether the simulation shows this fault too, or only the room does
+ * @param others The other faults of the variant: a unit with two cords goes dark only when both are dead
+ */
+export const isSimulated = (layout: SiteLayout, fault: Fault, others: readonly Fault[] = []): boolean =>
+  shown(layout, [fault]) !== shown(layout, []) || (others.length > 0 && shown(layout, [...others, fault]) !== shown(layout, others));

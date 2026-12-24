@@ -45,6 +45,14 @@ describe('the power of a station', () => {
     expect(isSimulated(vermont, outlet('pdu.A:Outlet 4'))).toBe(false);
   });
 
+  it('knows that two faults do together what neither does alone', () => {
+    const [first, second, elsewhere] = [outlet('pdu.A:Outlet 4'), outlet('pdu.B:Outlet 4'), outlet('pdu.A:Outlet 6')];
+    expect(darkWith(vermont, first, second)).toEqual(['agc']);
+    expect([isSimulated(vermont, first, [second]), isSimulated(vermont, second, [first])]).toEqual([true, true]);
+    expect(isSimulated(vermont, first, [elsewhere])).toBe(false);
+    expect(isSimulated(vermont, elsewhere, [first])).toBe(true);
+  });
+
   it('stops everything behind a dead power strip, and nothing that has a second cord', () => {
     const behind = ['gpsdo.A', 'link-encryptor.A', 'pdu.A', 'rack-buc.A', 'router', 'rx-modem.A', 'tx-modem.1', 'tx-modem.3'];
     expect(darkWith(vermont, without('pdu.A'))).toEqual(behind);

@@ -129,7 +129,8 @@ export class FaultsPanel {
     };
     const rows = this.faults_.map((fault, i) => {
       const why = this.whyNot_(fault);
-      const simulated = isSimulated(this.host_.layout(), fault) ? 'Room and simulation' : 'Room only: no simulated effect yet';
+      const others = this.faults_.filter((other, at) => at !== i && this.whyNot_(other) === undefined);
+      const simulated = isSimulated(this.host_.layout(), fault, others) ? 'Room and simulation' : 'Room only: no simulated effect yet';
 
       return el(
         'li',

@@ -5,9 +5,6 @@ import { AGCModuleCore, AGCState, AGCStatus } from '@app/equipment/rf-front-end/
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 
-/** An AGC without power has no level to show */
-const reading = (level: number): string => (Number.isFinite(level) ? level.toFixed(1) : '--');
-
 /**
  * AGCAdapter - Bridges AGCModuleCore state to web controls
  *
@@ -78,6 +75,9 @@ export class AGCAdapter {
    */
   private syncReadOnlyDisplays_(): void {
     const state = this.agcModule.state;
+    // Without power the state holds the level of an empty line, which no display would show
+    const hasSupply = this.agcModule.getStatus() !== 'no-supply';
+    const reading = (level: number): string => (hasSupply && Number.isFinite(level) ? level.toFixed(1) : '--');
 
     // Update gain display
     const gainDisplay = this.domCache_.get('gainDisplay');

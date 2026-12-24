@@ -146,6 +146,15 @@ describe('AGCAdapter', () => {
       expect(containerEl.querySelector('#agc-gain-display')?.textContent).toBe('-- dB');
     });
 
+    it('should show no levels without power, whatever the state still holds', () => {
+      mockAgcModule.getStatus.mockReturnValue('no-supply');
+      Object.assign(mockAgcModule.state, { currentGain: 0, inputPower: -120, outputPower: -120 });
+      (adapter as any).syncReadOnlyDisplays_();
+
+      const shown = ['gain', 'input-power', 'output-power'].map((name) => containerEl.querySelector(`#agc-${name}-display`)?.textContent);
+      expect(shown).toEqual(['-- dB', '-- dBm', '-- dBm']);
+    });
+
     it('should show Bypassed status', () => {
       mockAgcModule.getStatus.mockReturnValue('bypassed');
       (adapter as any).syncReadOnlyDisplays_();

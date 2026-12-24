@@ -76,7 +76,7 @@ export class BenchScreen {
     g.drawImage(this.canvas, 0, FALL, W, H - FALL - ROW, 0, FALL + ROW, W, H - FALL - ROW);
     const step = W / POINTS;
     for (const [i, v] of levels.entries()) {
-      g.fillStyle = `hsl(${225 - v * 175} 75% ${8 + v * 52}%)`;
+      g.fillStyle = `hsl(${225 - v * 175} 75% ${5 + v * v * 70}%)`;
       g.fillRect(i * step, FALL, step + 1, ROW);
     }
     g.strokeStyle = '#7fd3e8';

@@ -81,6 +81,9 @@ export async function startAtCheckpoint(page: Page, name: string, cp = loadCheck
     },
     { scenarioId: cp.scenarioId, state: cp.state, label: `e2e ${name}` }
   );
+  await page.addInitScript(() => {
+    localStorage.__SR_DISPLAY__ ??= '{"lookAround":"drag"}';
+  });
   await page.goto(`/campaigns/${cp.campaignId}/scenarios/${cp.scenarioId}`);
   await expect(page.locator('#app-shell-page')).toBeVisible({ timeout: 30000 });
   await page.waitForFunction(() => !!document.querySelector('.scene-modal[open]') || document.querySelector<HTMLElement>('#app-shell-page')?.inert === false, undefined, {

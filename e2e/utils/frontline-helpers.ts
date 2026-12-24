@@ -278,11 +278,17 @@ export async function openFrontlineScenario(page: Page, n: number): Promise<void
     w.AUTO_CLOSE_DIALOGS = true;
     w.UNLOCK_ALL_SCENARIOS = true;
     if (!sessionStorage.getItem('frontline-qa-cleared')) {
+      const display = localStorage.getItem('__SR_DISPLAY__');
       localStorage.clear();
+      if (display) localStorage.setItem('__SR_DISPLAY__', display);
       sessionStorage.setItem('frontline-qa-cleared', '1');
     }
   });
   const id = `frontline-scenario${n}`;
+  // These specs press parts with a cursor; one about mouse look sets the preference itself
+  await page.addInitScript(() => {
+    localStorage.__SR_DISPLAY__ ??= '{"lookAround":"drag"}';
+  });
   await page.goto('/campaigns/frontline');
   const container = page.locator('#scenario-selection-page');
   await expect(container).toBeVisible({ timeout: 30000 });
@@ -310,11 +316,25 @@ export async function openFrontlineScenario(page: Page, n: number): Promise<void
     undefined,
     { timeout: 60000 }
   );
+  await waitForSiteView(page);
   await dismissDialogs(page);
   // A field station opens at the site by itself (phase 44: no station computer sidebar); older builds needed the click
   const station = page.locator('a[data-asset-type="ground-station"]').first();
   if (await isShown(station)) await station.click();
   await openSiteTab(page);
+}
+
+/** The full view comes when the 3D scene is ready. Without 3D graphics the painted site with its kit tray stays, and nothing is waited for. */
+async function waitForSiteView(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const status = (window as unknown as { __site3d?: { status(): string } }).__site3d?.status();
+
+      return document.documentElement.classList.contains('field-immersive') || status === 'failed' || typeof WebGL2RenderingContext === 'undefined';
+    },
+    undefined,
+    { timeout: 60_000 }
+  );
 }
 
 /** The mission opening scene (prologue) waits for its Start button before the sim runs */
@@ -382,6 +402,14 @@ export async function isFieldView(page: Page): Promise<boolean> {
 async function takeByKey(page: Page, key: 'c' | 'n', held: Locator): Promise<void> {
   if (!(await isShown(held))) await page.keyboard.press(key);
   await expect(held, `key ${key.toUpperCase()} takes it in the hand`).toBeVisible();
+}
+
+/** Field view: nobody speaks and no window is open, so the keys of the kit work */
+async function kitReady(page: Page): Promise<void> {
+  await expect(async () => {
+    await dismissDialogs(page);
+    await expect(page.locator('.dialog-overlay, dialog[open]')).toHaveCount(0, { timeout: 1000 });
+  }, 'nobody speaks and no window is open').toPass({ timeout: 15_000 });
 }
 
 const heldClipboard = (page: Page): Locator => page.locator('.held-board[data-held="clipboard"]');
@@ -479,6 +507,7 @@ async function openFieldSheet(page: Page, title: RegExp): Promise<boolean> {
       await tab.click();
       await expect(tab).toHaveAttribute('aria-pressed', 'true');
     } else {
+      await kitReady(page);
       await page.keyboard.down('Tab');
       await page.locator('.fv-kit [data-does="documents"]').click();
       await page.keyboard.up('Tab');
@@ -794,13 +823,18 @@ export async function servicesTakeSample(
 }
 
 /**
- * Radio readings, taken the way a player would: pick the radio up off the kit tray, turn the channel knob (a real mouse click) to
+ * Radio readings, taken the way a player would: pick the radio up (R, or off the kit tray), turn the channel knob (a real mouse click) to
  * the party (the pilot for pilot reports, the remote operator for endpoint reports), step the question keys to
  * the service and layer, press PTT and read the answer off the call-log pad. Returns the logged reading.
  */
 async function radioTakeSample(page: Page, serviceId: string, layer: ServiceLayer, via: 'pilot-report' | 'endpoint-report'): Promise<string> {
   await openSiteTab(page);
-  await page.locator('[data-field-kit="radio"]').click();
+  if (await isFieldView(page)) {
+    await kitReady(page);
+    await page.keyboard.press('r');
+    // With a question waiting, R takes that call; the way to the channels is on the same radio
+    await page.locator('.radio-panel .radio-channels').click();
+  } else await page.locator('[data-field-kit="radio"]').click();
   const radio = page.locator('.immersive-view [data-radio-device]');
   await expect(radio, 'the field radio is in hand').toBeVisible();
   const lcd = radio.locator('[data-radio-lcd]');

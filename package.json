@@ -83,6 +83,7 @@
     "@types/three": "~0.186.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "^4.1.12",
+    "axe-core": "^4.14.1",
     "baseline-browser-mapping": "^2.9.11",
     "cross-env": "^10.1.0",
     "css-loader": "^7.1.4",

@@ -1,0 +1,131 @@
+.level-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  grid-template: "bar bar" auto "view side" 1fr "status side" auto / 1fr 340px;
+  background: #1b1d20;
+  color: #e8e8e8;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+.level-editor-canvas {
+  grid-area: view;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  touch-action: none;
+}
+
+.level-editor-bar {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  background: #26292d;
+}
+
+.level-editor-bar strong {
+  margin-right: auto;
+}
+
+.level-editor button,
+.level-editor select,
+.level-editor input {
+  font: inherit;
+  color: inherit;
+  background: #33373c;
+  border: 1px solid #4a4f55;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+
+.level-editor button:disabled {
+  opacity: 0.45;
+}
+
+.level-editor button[aria-pressed="true"] {
+  background: #1d6b3a;
+}
+
+.level-editor-side {
+  grid-area: side;
+  overflow-y: auto;
+  padding: 0 10px 20px;
+  background: #222428;
+}
+
+.level-editor-side h2 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  color: #9aa3ad;
+}
+
+.level-editor-side section > select {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.level-editor-side ul {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.level-editor-side li {
+  margin-bottom: 3px;
+}
+
+.level-editor-problems button {
+  width: 100%;
+  text-align: left;
+}
+
+.level-editor-fill li {
+  display: grid;
+  grid-template-columns: 1fr 90px 40px;
+  gap: 6px;
+  align-items: center;
+}
+
+.level-editor-fill meter {
+  width: 100%;
+}
+
+.level-editor-fill button {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.level-editor-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.level-editor-fields label {
+  display: flex;
+  flex-direction: column;
+  color: #9aa3ad;
+}
+
+.level-editor-stale {
+  color: #d9a0ff;
+}
+
+.level-editor-status {
+  grid-area: status;
+  min-height: 2em;
+  padding: 6px 10px;
+  background: #26292d;
+}
+
+.level-editor-status.is-bad {
+  background: #5a1f1c;
+}

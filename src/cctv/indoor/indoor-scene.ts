@@ -114,6 +114,20 @@ export class IndoorScene {
     return rooms;
   }
 
+  /** For the level editor, which furnishes the rooms itself from a layout and moves what is in them */
+  static around(renderer: WebGLRenderer, furnished: Furnished, uniforms: RoomUniforms): IndoorScene {
+    return new IndoorScene(renderer, furnished, uniforms);
+  }
+
+  get scene(): Scene {
+    return this.scene_;
+  }
+
+  /** After something that casts a shadow moved */
+  redrawShadows(): void {
+    this.isShadowOld_ = true;
+  }
+
   private addLamps_(): void {
     const lamp = (color: string, power: number, distance: number, angle: number, from: readonly [number, number, number], toZ: number, radius: number, intensity: number): void => {
       const light = new SpotLight(color, power, distance, angle, 1, 1.6);

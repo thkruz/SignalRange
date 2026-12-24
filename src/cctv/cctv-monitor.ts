@@ -5,6 +5,7 @@ import { ImmersiveView } from '@app/presentation/immersive-view';
 import { type CctvWeatherEvent, cctvConditions } from './cctv-conditions';
 import type { CctvSite } from './cctv-sites';
 import type { IndoorScene } from './indoor/indoor-scene';
+import { useRoomsOf } from './indoor/room-plan';
 import { SPOTS } from './indoor/spots';
 import type { UnitState } from './indoor/unit-behavior';
 import { hasRooms, needHardware3d, PictureQuality } from './picture-quality';
@@ -94,6 +95,7 @@ export class CctvMonitor {
     private readonly stationId_: string,
     private readonly read_: () => CctvReading
   ) {
+    if (site_.rooms) useRoomsOf(site_.rooms);
     this.el = document.createElement('section');
     this.el.className = 'cctv';
     this.el.setAttribute('aria-label', 'Yard camera monitor');

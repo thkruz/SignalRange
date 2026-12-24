@@ -3,6 +3,8 @@
  * @description For developers only. `EditSession` decides what an edit does, `EditorRoom` draws it.
  */
 
+import { useRoomsOf } from '@app/cctv/indoor/room-plan';
+import { SITES } from '@app/site3d/sites';
 import { getAssetUrl } from '@app/utils/asset-url';
 import { Matrix4, Plane, Vector3 } from 'three';
 import catalogFile from '../catalog/parts-catalog.json';
@@ -17,7 +19,6 @@ import './editor.css';
 import { EditorRoom } from './room';
 import { download, saveToRepo } from './save';
 import { addCable, type Drop, dropUnit, EditSession, nudgeItem, removeCable, staleLight } from './session';
-import { SITES } from './sites';
 import { partName, problemText } from './words';
 
 const catalog = catalogFile as unknown as PartsCatalog;
@@ -96,6 +97,7 @@ export class LevelEditor {
     }
     this.say_('Loading the rooms and laying the cables ...');
     const [layout, choices] = await Promise.all([site.layout(), site.choices()]);
+    useRoomsOf(site.assets);
     this.session_ = new EditSession(this.site_, layout, catalog, window.localStorage);
     this.room_ = await EditorRoom.create(this.canvas_, getAssetUrl(`/${site.assets}`), catalog, choices);
     if (this.isClosed_) {

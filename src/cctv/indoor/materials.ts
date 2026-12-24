@@ -102,7 +102,7 @@ float wearNoise(vec3 p) {
 `;
 
 /** Light from the window at a place in the operations room: the share of the half sphere above the surface that it fills */
-const WINDOW = /* glsl */ `
+const windowGlsl = (): string => /* glsl */ `
 uniform vec3 daylight; uniform float lamps; varying vec3 vPlace; varying vec3 vFacing;
 vec3 windowEdge(vec3 a, vec3 b) { vec3 n = cross(a, b); float s = length(n); return s < 1e-5 ? vec3(0.) : n / s * atan(s, dot(a, b)); }
 float windowShare(vec3 p, vec3 n) {
@@ -128,7 +128,7 @@ function patched(material: MeshStandardMaterial, uniforms: RoomUniforms, isWorn:
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPlace; varying vec3 vFacing;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.)).xyz; vFacing = mat3(modelMatrix) * normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${WINDOW}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${windowGlsl()}`);
     if (isWorn) {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',

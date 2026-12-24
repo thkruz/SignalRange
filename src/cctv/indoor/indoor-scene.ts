@@ -1,7 +1,6 @@
 import { type CableName, cableName } from '@app/site3d/cables/cable-names';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
-import type { PartsCatalog, SiteLayout } from '@app/site3d/layout/site-layout';
-import layoutFile from '@app/site3d/layout/vt-01.json';
+import type { PartsCatalog } from '@app/site3d/layout/site-layout';
 import {
   BoxGeometry,
   Color,
@@ -33,14 +32,12 @@ import { type Furnished, furnish } from './furnish';
 import { type RoomUniforms, roomUniforms } from './materials';
 import { type Pace, prepare } from './prepare';
 import type { RoomLight } from './room-light';
-import { EQUIPMENT_ROOM, OPS_ROOM, ROOM_DOOR } from './room-plan';
+import { EQUIPMENT_ROOM, OPS_ROOM, ROOM_DOOR, SITE } from './room-plan';
 import type { UnitState } from './unit-behavior';
 import { Walk } from './walk';
 import { WindowPane } from './window-pane';
 import { GLASS } from './window-view';
 
-/** Where the reflections of each room are taken from */
-const REFLECTIONS = { equipment: [1, 1.4, 0.75], operations: [-6.6, 1.35, 0.1] } as const;
 /** Reflections are taken again when the light has changed by this part, and no more often than this */
 const NEW_LIGHT = 0.2;
 const REFLECTIONS_EVERY_S = 4;
@@ -152,15 +149,14 @@ export class IndoorScene {
       this.spots_.push({ light, full: power });
       this.scene_.add(light, light.target);
     };
-    for (const x of [-2.4, 0.2, 2.6]) lamp('#fff4e8', 11, 7, 1.25, [x, 2.68, 0.7], [0, -0.35], 6, 0.75);
+    for (const x of SITE.rooms.ceilingX) lamp('#fff4e8', 11, 7, 1.25, [x, 2.68, 0.7], [0, -0.35], 6, 0.75);
     // Work lamps before and behind the two racks in use, set back and low enough to reach between the posts. Without
     // shadows, which would cost more than they show
-    for (const x of [1.6, 2.275]) {
+    for (const x of SITE.rooms.rackLightX) {
       lamp('#fff4e8', 5, 3.4, 0.9, [x, 1.75, 1.64], [0.65, 0.2], 0, 0);
       lamp('#fff4e8', 7, 3.4, 1.0, [x, 2.25, -1.64], [0.75, -0.6], 0, 0);
     }
-    lamp('#ffe2bd', 6, 6, 1.2, [-7.6, 2.68, -0.4], [0, -1.2], 7, 0.7);
-    lamp('#ffe2bd', 6, 6, 1.2, [-5.6, 2.68, -0.2], [0, -1], 7, 0.7);
+    for (const [i, [x, z]] of SITE.rooms.opsLamps.entries()) lamp('#ffe2bd', 6, 6, 1.2, [x, 2.68, z], [0, i ? -1 : -1.2], 7, 0.7);
 
     const { shadow, target } = this.sun_;
     this.sun_.castShadow = true;
@@ -240,7 +236,7 @@ export class IndoorScene {
   /** Every cable there is to read, for those who cannot point at one */
   cableList(): (CableName & { id: string })[] {
     return (this.furnished_.cables?.plan.cables ?? []).flatMap(({ id }) => {
-      const name = cableName(layoutFile as unknown as SiteLayout, catalogFile as unknown as PartsCatalog, id);
+      const name = cableName(this.furnished_.cables!.layout, catalogFile as unknown as PartsCatalog, id);
 
       return name ? [{ id, ...name }] : [];
     });
@@ -296,7 +292,7 @@ export class IndoorScene {
     this.renderer_.shadowMap.needsUpdate = true;
     const take = (at: readonly [number, number, number]): WebGLRenderTarget => this.pmrem_.fromScene(this.scene_, 0.01, 0.05, 20, { position: new Vector3(...at) });
     const old = this.environments_;
-    this.environments_ = { equipment: take(REFLECTIONS.equipment), operations: take(REFLECTIONS.operations) };
+    this.environments_ = { equipment: take(SITE.rooms.reflections.equipment), operations: take(SITE.rooms.reflections.operations) };
     old?.equipment.dispose();
     old?.operations.dispose();
     this.scene_.environment = this.environments_.operations.texture;

@@ -1,3 +1,4 @@
+import { ROOM_DOOR, SITE } from '@app/cctv/indoor/room-plan';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
 import type { RoomControlId } from './room-controls';
@@ -14,23 +15,6 @@ export interface Tag {
   isQuiet?: boolean;
 }
 
-const DOOR: Vec3 = [-3.96, 1.75, 1];
-/** Where a tag hangs when that is not where one looks from the spot */
-const HANGS_AT: Partial<Record<string, Vec3>> = {
-  window: [-7.32, 1.75, 1.72],
-  racks: [1.6, 1.75, 0.6],
-  // Rack 2 stands behind rack 1 from most places, so its tag hangs higher
-  'racks-2': [2.27, 1.8, 0.6],
-  amplifiers: [2.62, 0.72, 0.5],
-  'racks-rear': [2.9, 0.6, 0.9],
-  'racks-2-rear': [2.9, 0.9, 0.9],
-  bench: [-1.7, 1.45, -1.25],
-};
-const SCREENS: readonly [Vec3, Vec3] = [
-  [-8.1, 0.82, -2.36],
-  [-6.84, 1.24, -2.36],
-];
-
 /** The spots that stand in front of one unit of rack 1, close enough to read it */
 export const CLOSE_SPOTS: readonly string[] = ['gpsdo', 'tx-modem', 'acu', 'redundancy'];
 
@@ -40,6 +24,9 @@ const onFace = (x: number, y: number, width: number, height: number): readonly [
   [x - width / 2, y - height / 2, FACE_Z],
   [x + width / 2, y + height / 2, FACE_Z],
 ];
+/** Where a unit stands is given for Vermont's rack 1 and moved to where this station's rack 1 is */
+const inRack = ([x, y, z]: Vec3): Vec3 => [x + SITE.rooms.rackX - 1.6, y, z];
+const moved = (tag: Tag): Tag => ({ ...tag, at: inRack(tag.at), corners: tag.corners && [inRack(tag.corners[0]), inRack(tag.corners[1])] });
 const unitAt = (to: string, text: string, y: number, height: number): Tag => ({ to, text, at: [1.6, y, FACE_Z], corners: onFace(1.6, y, 0.46, height), isQuiet: true });
 const UNITS: readonly Tag[] = [
   unitAt('gpsdo', 'GPSDO A', 1.875, 0.044),
@@ -61,7 +48,7 @@ const isRear = (id: string): boolean => id.endsWith('-rear');
 /** What can be clicked from a spot: the other spots of the room, the computer, and the door */
 export function tagsFrom(here: Pick<Spot, 'id' | 'room'>): Tag[] {
   // In front of a unit there is only the unit: the way back is a button beside it
-  if (CLOSE_SPOTS.includes(here.id)) return [...(BUTTONS[here.id] ?? [])];
+  if (CLOSE_SPOTS.includes(here.id)) return (BUTTONS[here.id] ?? []).map(moved);
   // The bench is behind the racks from the room's own spot, so its tag would hang on rack 1's
   const near = SPOTS.filter(
     ({ id, room }) =>
@@ -74,10 +61,11 @@ export function tagsFrom(here: Pick<Spot, 'id' | 'room'>): Tag[] {
       (id !== 'amplifiers' || here.id === 'racks-2') &&
       (id !== 'bench' || here.id !== 'equipment')
   );
-  const tags: Tag[] = near.map(({ id, name, look }) => ({ to: id, text: name, at: isRear(id) && isRear(here.id) ? look : (HANGS_AT[id] ?? look) }));
-  if (here.id === 'racks') tags.push(...UNITS);
-  if (here.room === 'operations') tags.push({ to: SEAT, text: 'Sit down', at: [-7.47, 1.3, -2.36], corners: SCREENS });
-  tags.push(here.room === 'operations' ? { to: 'equipment', text: 'Equipment room', at: DOOR } : { to: HOME, text: 'Operations room', at: DOOR });
+  const { hangs, screens, door } = { ...SITE.rooms, door: [ROOM_DOOR.x, 1.75, ROOM_DOOR.z] as Vec3 };
+  const tags: Tag[] = near.map(({ id, name, look }) => ({ to: id, text: name, at: isRear(id) && isRear(here.id) ? look : (hangs[id] ?? look) }));
+  if (here.id === 'racks') tags.push(...UNITS.filter(({ to }) => SPOTS.some(({ id }) => id === to)).map(moved));
+  if (here.room === 'operations') tags.push({ to: SEAT, text: 'Sit down', at: [(screens[0][0] + screens[1][0]) / 2, 1.3, (screens[0][2] + screens[1][2]) / 2], corners: screens });
+  tags.push(here.room === 'operations' ? { to: 'equipment', text: 'Equipment room', at: door } : { to: HOME, text: 'Operations room', at: door });
 
   return tags;
 }

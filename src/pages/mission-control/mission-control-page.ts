@@ -45,6 +45,7 @@ import { SelectionService } from '@app/services/selection-service';
 import { SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { homeStation } from '@app/site3d/sites';
 import { startsSeated } from '@app/site3d/station/start-seat';
 import type { StationRoom } from '@app/site3d/station/station-room';
 import { MenuMusic } from '@app/sound/menu-music';
@@ -279,7 +280,7 @@ export class MissionControlPage extends BasePage {
 
   /** A station with rooms is a place: the mission begins on the player's feet there, and the computer is one thing in it. */
   private async enterStationRoom_(): Promise<void> {
-    const [station] = this.groundStations_;
+    const station = homeStation(this.groundStations_);
     const [antenna] = station?.antennas ?? [];
     const site = antenna && cctvSiteFor(station.state.id, 0, antenna.config);
     if (!site || !(await hasRooms(site)) || this.disposed_) return;

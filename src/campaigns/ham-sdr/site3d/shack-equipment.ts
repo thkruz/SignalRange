@@ -37,7 +37,7 @@ const HOMES: Readonly<Record<string, readonly Home[]>> = {
   battery: [under(0.5, -0.92)],
   'psu-noisy': [under(0.55, -0.93), under(0.75, -0.93)],
   'psu-charger': [onTop(0.415, -1.0)],
-  'yagi-df': [{ at: [-1.55, 1.45, -0.1], yaw: -90 }],
+  'yagi-df': [{ at: [-1.55, 0.92, -0.1], yaw: -90 }],
 };
 
 /** The room with a place for each of these models that the layout itself has none for */

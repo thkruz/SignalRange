@@ -136,7 +136,7 @@ const TAG_BESIDE = [-0.165, -0.03] as const;
 /** From the wall plate to the jack the bench cable screws onto, for an antenna in the yard */
 export const OUTSIDE_PIGTAIL = 0.11;
 /** Higher or lower than this from the top of the bench, a part is on the wall or on the shelf and stays there, meters */
-const OFF_BENCH = 0.3;
+const OFF_BENCH = 0.1;
 /** Pick of a plug that cannot be pulled */
 const FIXED = 'fixed:';
 const isFixedLead = (id: string): boolean => id.startsWith(FIXED);

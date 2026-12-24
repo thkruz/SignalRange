@@ -11,6 +11,10 @@
   user-select: none;
 }
 
+.ham-faceplate[hidden] {
+  display: none;
+}
+
 .ham-faceplate-img {
   position: absolute;
   inset: 0;

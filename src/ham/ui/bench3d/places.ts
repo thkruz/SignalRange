@@ -52,7 +52,7 @@ const CLOSE_TO_BENCH: Spot = { id: 'work', name: 'Work at the bench', room: 'sha
 const UNDER_BENCH: Spot = { id: 'under-bench', name: 'Under the bench', room: 'shack', eye: [0.5, 0.86, 0.12], look: [0.5, 0.46, -0.9] };
 
 /** The direction finding antenna hangs on the left wall */
-const WALL_ANTENNA: Spot = { id: 'wall-antenna', name: 'Antenna on the wall', room: 'shack', eye: [0.1, 1.5, 0.1], look: [-1.55, 1.2, -0.1] };
+const WALL_ANTENNA: Spot = { id: 'wall-antenna', name: 'Antenna on the wall', room: 'shack', eye: [0.1, 1.5, 0.1], look: [-1.55, 0.95, -0.1] };
 
 /** Items of the layout that a mission's equipment adds; they may stand anywhere in the room */
 export const EQUIPMENT = 'equipment-';

@@ -117,6 +117,12 @@ describe('3D bench layout', () => {
       [0.3, -0.6],
       [-0.4, -1.07],
       [-0.6, -0.94],
+      [-0.8, -1],
+      [-0.7, -0.8],
+      [-0.5, -1.2],
+      [-0.3, -0.9],
+      [0.1, -1.2],
+      [0.6, -0.6],
     ]) {
       model.move('sdr-ant', space.clamp({ x, y }));
       const [{ runs, radius }] = look().cables;
@@ -125,7 +131,7 @@ describe('3D bench layout', () => {
       const lowest = Math.min(...line.map((p) => p[1])) - space.height * 1000;
       expect(lowest, where).toBeGreaterThan(radius * 1000 - 0.5);
       expect(lowest, where).toBeLessThan(radius * 1000 + 3);
-      expect(tightestBend(line), where).toBeGreaterThan(16);
+      expect(tightestBend(line), where).toBeGreaterThan(18);
     }
   });
 

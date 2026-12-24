@@ -224,6 +224,11 @@ export class Faceplate {
     img.src = art.src;
     img.alt = '';
     img.draggable = false;
+    // Without its picture there is only text in the air; the panel below has the real controls
+    this.el.hidden = false;
+    img.onerror = () => {
+      if (this.artKey_ === artKey) this.el.hidden = true;
+    };
     if (art.mirror) img.style.transform = 'scaleX(-1)';
     const root = svg('svg', {
       class: 'ham-faceplate-svg',

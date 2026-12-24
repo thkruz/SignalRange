@@ -1,6 +1,9 @@
 import { Mesh, PlaneGeometry, ShaderMaterial, type Texture, Vector2, Vector3, Vector4 } from 'three';
 import { GLASS } from './window-view';
 
+/** Brightness of the yard as light, against what its own film is given */
+const YARD_GAIN = '1.3';
+
 /**
  * The yard behind the glass. The yard is drawn into a picture of its own, from the same eye, and this pane shows the
  * part of it that lies behind the pane. The picture gets the yard camera's film curve here, and the reverse of the
@@ -23,13 +26,15 @@ export class WindowPane {
         /** One color for the whole view, for the reflections in the room */
         flat_: { value: new Vector3() },
         isFlat: { value: 0 },
+        /** 1 where the picture of the room goes through film.ts: the yard then comes in as light, and one film sees both */
+        isLight: { value: 0 },
       },
       toneMapped: false,
       vertexShader: 'varying vec2 at; void main(){ at=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: /* glsl */ `
         #include <common>
         #include <tonemapping_pars_fragment>
-        uniform sampler2D yard; uniform vec2 size; uniform vec4 drawn; uniform float exposure,rain,time,isFlat; uniform vec3 flat_; varying vec2 at;
+        uniform sampler2D yard; uniform vec2 size; uniform vec4 drawn; uniform float exposure,rain,time,isFlat,isLight; uniform vec3 flat_; varying vec2 at;
         float chance(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         // Drops that sit, and drops that run down; xy bends the view, z darkens the rim
         vec3 drops(vec2 p,float cell,float share,float pace){
@@ -52,7 +57,9 @@ export class WindowPane {
           vec3 wet=vec3(0.);
           if(rain>0.) wet=drops(at,.011,.34,0.)+drops(at+.37,.024,.2,.02)+drops(at*vec2(1.,.45)+.71,.03,.1,1.7);
           vec2 uv=clamp(gl_FragCoord.xy/size+wet.xy,drawn.xy,drawn.zw);
-          vec3 c=ACESFilmicToneMapping(texture2D(yard,uv).rgb*exposure)*(1.-.35*wet.z);
+          vec3 light=texture2D(yard,uv).rgb*exposure;
+          if(isLight>.5){ gl_FragColor=vec4(min(light*${YARD_GAIN}*(1.-.35*wet.z),vec3(12.)),1.); return; }
+          vec3 c=ACESFilmicToneMapping(light)*(1.-.35*wet.z);
           gl_FragColor=vec4(unNeutral(c),1.);
         }`,
     });

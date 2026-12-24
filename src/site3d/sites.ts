@@ -27,7 +27,8 @@ export interface RoomShape {
   ceilingX: readonly number[];
   rackLightX: readonly number[];
   opsLamps: readonly (readonly [x: number, z: number])[];
-  reflections: { equipment: Vec3; operations: Vec3 };
+  /** `behind` is for whoever stands behind the racks; only rooms with the full look use it */
+  reflections: { equipment: Vec3; operations: Vec3; behind?: Vec3 };
   /** Middle of rack 1 */
   rackX: number;
   /** The screens of the player's desk, two corners */
@@ -119,7 +120,7 @@ const GALWAY: RoomShape = {
     [-6.9, -0.4],
     [-4.0, -0.2],
   ],
-  reflections: { equipment: [0.6, 1.4, 0.75], operations: [-5.4, 1.35, 0.1] },
+  reflections: { equipment: [0.6, 1.4, 0.75], operations: [-5.4, 1.35, 0.1], behind: [1.2, 1.25, -1.4] },
   rackX: 1.2,
   screens: [
     [-7.68, 0.82, -0.51],

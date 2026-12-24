@@ -3,6 +3,7 @@ import type { StationCables } from '@app/site3d/cables/station-cables';
 import {
   Box3,
   BoxGeometry,
+  type BufferGeometry,
   DoubleSide,
   Group,
   HalfFloatType,
@@ -22,12 +23,14 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isMesh, loadModel } from '../scene/load-model';
+import { useBounce } from './bounce-light';
 import { joinMeshes } from './join-meshes';
 import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, roomMaterial } from './materials';
 import { type Pace, prepare } from './prepare';
 import { RoomFiles } from './room-files';
 import { ROOM_DOOR, SITE } from './room-plan';
 import { RoomUnit } from './room-unit';
+import { roundEdges } from './round-edges';
 import type { UnitState } from './unit-behavior';
 import { addUnitLetter } from './unit-letter';
 import { WallClock } from './wall-clock';
@@ -44,6 +47,8 @@ interface Thing {
 
 /** rooms.json, which pack-indoor.mjs in the art folder writes beside the models */
 export interface RoomsFile {
+  /** bounce.bin is there: the light that these rooms throw back */
+  hasBounce?: boolean;
   rack: { x: number; z: number; floor: number };
   neighbors: { x: number; units: [id: string, u: number, color?: string][] }[];
   units: [id: string, u: number, tag?: string][];
@@ -70,6 +75,8 @@ export interface RoomsFile {
 
 export interface Furnished {
   object: Group;
+  /** The light that the rooms throw back is measured, and the shaders have it */
+  hasBounce?: boolean;
   /** Equipment with lamps, screens or switches */
   live: RoomUnit[];
   clock: WallClock;
@@ -85,6 +92,8 @@ const CABLE_MODELS = ['ops-cables', 'rack-cables'];
 /** Rack unit, meters */
 const U = 0.04445;
 const RACK_WIDTH = 0.4826;
+/** Between the upper and the lower side panel of a rack, above its first unit, meters */
+const PANEL_JOINT = 0.9415;
 /** These shine or are clear, so there is no light to look up for them */
 export const UNBAKED = new Set(['Lamp', 'Daylight', 'Glass', 'WarmLamp', 'SoftLamp', 'Window']);
 
@@ -109,13 +118,30 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   const site = SITE;
   const { plan } = files;
   files.useBake(uniforms);
+  const bounce = await files.bounce();
+  if (bounce) useBounce(uniforms, bounce);
   const { rack2 } = plan;
   // Vermont's layout with the routes is of the room with the amplifier rack; a station without fixed cables is always routed
   const isRouted = site.hasModeledCables ? !!rack2 && areCablesRouted(document.cookie) : true;
   const models = isRouted ? plan.models.filter((id) => !CABLE_MODELS.includes(id)) : plan.models;
   const materials = await createMaterials(files.url, plan.textures, plan.surfaces, uniforms, renderer.capabilities.getMaxAnisotropy());
 
-  const model = once((id) => loadModel(files.url(`models/${id}.glb`)));
+  // Rooms with the full look also have rounder models; the rooms themselves are flat, and their light pictures large
+  const load = async (path: string): Promise<Group> => {
+    const m = await loadModel(files.url(path));
+    if (!bounce || /room\.glb$/u.test(path)) return m;
+    const done = new Map<BufferGeometry, BufferGeometry>();
+    m.traverse((o) => {
+      if (!isMesh(o)) return;
+      const round = done.get(o.geometry) ?? roundEdges(o.geometry);
+      done.set(o.geometry, round);
+      o.geometry = round;
+    });
+    await pace.rest();
+
+    return m;
+  };
+  const model = once((id) => load(`models/${id}.glb`));
   const wardrobe = once(async (id): Promise<Materials> => {
     const own = { ...materials };
     const light = await files.light(id);
@@ -131,7 +157,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     return new RoomUnit(id, m.clone(true), own);
   };
   const prop = once(async (id) => {
-    const p = await loadModel(files.url(`props/${id}.glb`));
+    const p = await load(`props/${id}.glb`);
     p.traverse((o) => {
       if (!isMesh(o)) return;
       o.castShadow = o.receiveShadow = true;
@@ -201,6 +227,15 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     await put('rack-rear-door', rx + 0.298, 0.045, back, i ? 180 : 72);
     (await put('rack-rear-door', rx - 0.298, 0.045, back, i ? 180 : 288)).scale.x = -1;
   }
+  // The rail behind the joint of the side panels, without which the light of the room shows through the rack
+  if (bounce) {
+    for (const side of [-1, 1]) {
+      const rail = new Mesh(new BoxGeometry(0.002, 0.05, 1.01), materials.PanelBlack);
+      rail.position.set(x + side * 0.2965, floor + PANEL_JOINT, z - 0.445);
+      rail.castShadow = rail.receiveShadow = true;
+      stage.add(rail);
+    }
+  }
   for (const n of plan.neighbors) {
     for (const [id, u, color] of n.units) {
       const e = await pictures.create(id, heightOf(id), color);
@@ -248,17 +283,17 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     if (o.userData.isOverlay) overlays.push(o);
   });
 
-  if (!isRouted) return { object, live, clock, materials, overlays };
+  if (!isRouted) return { object, hasBounce: !!bounce, live, clock, materials, overlays };
   const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
   const [layout, choices] = await Promise.all([site.layout(), site.choices()]);
   await pace.rest();
   const start = performance.now();
-  const cables = new Cables(layout, choices, materials, (m) => roomMaterial(m as MeshStandardMaterial, uniforms, true));
+  const cables = new Cables(layout, choices, materials, (m) => roomMaterial(m as MeshStandardMaterial, uniforms, true), bounce ? roundEdges : undefined);
   performance.measure('station-room:cables', { start, end: performance.now() });
   object.add(cables.meshes.group);
   await pace.rest();
 
-  return { object, live, clock, materials, overlays, cables };
+  return { object, hasBounce: !!bounce, live, clock, materials, overlays, cables };
 }
 
 /** Units in the neighboring cabinets are seen only through a closed perforated door, so a box with pictures will do */

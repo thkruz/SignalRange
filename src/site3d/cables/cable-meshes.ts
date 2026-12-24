@@ -1,4 +1,4 @@
-import { Group, type Intersection, type Material, Mesh, MeshBasicMaterial, type Raycaster } from 'three';
+import { type BufferGeometry, Group, type Intersection, type Material, Mesh, MeshBasicMaterial, type Raycaster } from 'three';
 import { Batch } from './cable-batch';
 import { type FlagText, flagShape } from './cable-flags';
 import { cableShapes, tieGeometry } from './cable-shapes';
@@ -25,7 +25,9 @@ export class CableMeshes {
   /** `materials` are the shared ones of the rooms, by name; `flagText` draws the writing on the paper flags */
   constructor(
     private readonly materials_: Readonly<Record<string, Material>>,
-    private readonly flagText_?: FlagText
+    private readonly flagText_?: FlagText,
+    /** Work on the shape of a cable after it is built, such as more pieces in its bends */
+    private readonly smooth_: (g: BufferGeometry) => BufferGeometry = (g) => g
   ) {
     this.group.name = 'cables';
   }
@@ -38,7 +40,7 @@ export class CableMeshes {
     if (gone.length + anew.length === 0) {
       return [];
     }
-    const built = new Map(anew.map((c) => [c.id, new Map([...cableShapes(c)].map(([name, s]) => [name, s.geometry()]))]));
+    const built = new Map(anew.map((c) => [c.id, new Map([...cableShapes(c)].map(([name, s]) => [name, this.smooth_(s.geometry())]))]));
     for (const name of new Set([...built.values()].flatMap((m) => [...m.keys()]))) {
       if (this.batches_.has(name)) {
         continue;
@@ -103,7 +105,7 @@ export class CableMeshes {
     }
     const meshes = new Group();
     for (const s of cableShapes(run).values()) {
-      meshes.add(new Mesh(s.geometry(), this.glow_));
+      meshes.add(new Mesh(this.smooth_(s.geometry()), this.glow_));
     }
     this.group.add(meshes);
     this.lit_ = { cable: run.id, meshes };

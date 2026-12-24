@@ -27,7 +27,7 @@
     {"part":"laptop","model":"laptop","room":"camp","on":"tables","at":[-0.065,0.73,-0.4],"rot":[0,0,0]},
     {"part":"skylink-router","model":"skylink-router","room":"camp","on":"tables","at":[-0.09,0.73,-1.22],"rot":[0,0,0]},
     {"part":"vsat-modem","model":"vsat-modem","room":"camp","on":"tables","at":[-0.02,0.73,-0.815],"rot":[0,0,0]},
-    {"part":"table-kit","model":"table-kit","room":"camp","on":"tables","at":[0.055,0.73,0.7],"rot":[0,0,0]},
+    {"part":"table-kit","model":"table-kit","room":"camp","on":"tables","at":[0.055,0.73,0.79],"rot":[0,0,0]},
     {"part":"power-station","model":"power-station","room":"camp","at":[-2.535,0.11,-3.05],"rot":[0,0,0]},
     {"part":"power-strip","model":"power-strip","room":"camp","at":[-2.41,0.11,-2.58],"rot":[0,0,0]},
     {"part":"chair","model":"chair","room":"camp","at":[-1.655,0.11,-2.43],"rot":[0,0,0]},

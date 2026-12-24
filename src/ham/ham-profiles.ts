@@ -11,12 +11,13 @@
  */
 
 import type { HamCapabilityProfile, PortDef } from './ham-types';
+import { RADIO_NAMES } from './radio-names';
 
 const rf = (id: string, label: string, family: PortDef['family'], gender: PortDef['gender']): PortDef => ({ id, label, family, gender, role: 'rf' });
 
 export const SDR_PROFILE: HamCapabilityProfile = {
   id: 'usb-sdr',
-  label: 'USB SDR receiver',
+  label: RADIO_NAMES['rtlsdr-blog-v3'].name,
   referenceFamily: 'RTL-SDR Blog / Nooelec NESDR class',
   kind: 'sdr',
   rxRangesMHz: [
@@ -36,7 +37,7 @@ export const SDR_PROFILE: HamCapabilityProfile = {
 /** A HackRF One stand-in. Receive only here: no transmit range, no antenna power. */
 export const WIDEBAND_SDR_PROFILE: HamCapabilityProfile = {
   id: 'wideband-sdr',
-  label: 'Kruczek Labs wideband SDR receiver',
+  label: RADIO_NAMES['hackrf-one'].name,
   referenceFamily: 'HackRF One class',
   kind: 'sdr',
   rxRangesMHz: [[1, 6000]],

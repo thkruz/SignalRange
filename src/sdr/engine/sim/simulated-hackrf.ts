@@ -9,6 +9,7 @@
  * Bytes are signed (cs8), the profile's unsigned output with the top bit flipped.
  */
 
+import { RADIO_NAMES } from '@app/ham/radio-names';
 import { HACKRF_ONE_ESTIMATES, HACKRF_ONE_LNA_STEPS_DB, HACKRF_ONE_VGA_STEPS_DB, hackrfOneProfile } from '@klgs/equipment/receivers/hackrf-one';
 import type { IqFrame } from '@rftk/dsp-types';
 import { ReceiverFrontend } from '@rftk/rx-frontend';
@@ -16,7 +17,7 @@ import { FastRxFrontend } from './fast-frontend';
 import { SCENE_FULL_SCALE_DBM } from './sim-scene';
 import { type SimulatedRtlsdrOptions, SimulatedRtlsdrSource } from './simulated-rtlsdr';
 
-export const SIM_HACKRF_LABEL = 'Simulated Kruczek Labs wideband receiver';
+export const SIM_HACKRF_LABEL = `Simulated ${RADIO_NAMES['hackrf-one'].short}`;
 /** What the player would read on a steady carrier before correcting it, ppm */
 export const SIM_HACKRF_CLOCK_PPM: number = HACKRF_ONE_ESTIMATES.clockOffsetPpm.value;
 

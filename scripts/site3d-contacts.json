@@ -15,12 +15,6 @@
     { "name": "first-aid-box", "why": "Hangs on the wall" }
   ],
   "cables": [
-    { "cable": ".*", "through": "brush-panel.*", "why": "Passes between the bristles" },
-    { "cable": ".*", "through": "rack-1", "why": "Leaves the rear cable duct across the rear rail", "fix": "cable router: treat the rear rails as solid, z -0.33" },
-    { "cable": ".* > wall-display:.*", "through": "(wall-display|ops-room:Wall_(left|back)/(OpsRoomLeft|FeltBlue))", "why": "Plug is behind the display, between the display and the wall", "fix": "display and mount models: leave 12 mm free behind the two sockets" },
-    { "cable": ".* > (analyzer-selector|spectrum-analyzer):.*", "through": "spectrum-analyzer", "why": "Rises close behind the analyzer", "fix": "cable router: keep 5 mm from the back of the analyzer" },
-    { "cable": ".* > (laptop|phone|analyzer-selector|pad-20db|spectrum-analyzer):.*", "through": "room:(Wall_back|Body)/(PanelGrey|FeltBlue)", "why": "Hangs through the service bench, which is part of the shell", "fix": "cable drawing (natural.ts): let cables rest on the service bench, y 0.903 in Galway and 0.755 in Vermont" },
-    { "cable": ".*", "through": "(filter-shelf|load-shelf|pad-hpa|ref-switch|if-hybrid|ups|agc)(\\..*)?|rack-2|rack-bond-bar\\..*", "why": "Hangs through a unit or a part next to its plug", "fix": "cable drawing (natural.ts): keep hanging cables outside of the units near their plugs" },
-    { "cable": ".*mouse\\.1.*", "through": "sit-stand-desk\\.1", "why": "Hangs through the frame below the desk top", "fix": "cable drawing (natural.ts): keep hanging cords outside of the desk frame" }
+    { "cable": ".*", "through": "brush-panel.*", "why": "Passes between the bristles" }
   ]
 }

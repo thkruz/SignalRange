@@ -513,7 +513,9 @@ class Job {
     const isJumper = a && b && this.isJumper_(link, a, b);
     if (link.kind === 'waveguide') {
       const wall = this.exit_(link, a ?? b);
-      draft = (pick) => [{ corners: aside(rigid(a, b, wall), a, b, pick(1, DETOURS)), ends: [a, b].filter((e) => e !== null) }];
+      const built = this.guideWay_(a ?? b, a && b);
+      const ends = [a, b].filter((e) => e !== null);
+      draft = built ? () => [{ corners: built.map((at) => ({ at, stage: 0 })), ends }] : (pick) => [{ corners: aside(rigid(a, b, wall), a, b, pick(1, DETOURS)), ends }];
     } else if (a && b && isJumper) {
       draft = direct(a, b, spec.bend, link.via);
     } else {
@@ -637,6 +639,13 @@ class Job {
     const wall = way?.path[way.path.length - 1] ?? [0, 0, 0];
 
     return end && link.kind === 'waveguide' ? [wall[0], end.at[1], end.at[2]] : wall;
+  }
+
+  /** A waveguide to the outside follows the duct that starts at its flange, if the room has one */
+  private guideWay_(end: End | null, other: End | null): readonly P[] | null {
+    const way = end && !other && this.graph_.ways.find((w) => w.route.type === 'duct' && w.route.kinds.includes('waveguide') && dist(w.path[0], end.at) < GUIDE_START);
+
+    return way ? [end.at, ...way.path.slice(1)] : null;
   }
 
   /** Where a cable from this connector can get on the routes */
@@ -1222,6 +1231,9 @@ function rigid(a: End | null, b: End | null, wall: P): Corner[] {
   return [c(a.at), c([x, a.at[1], a.at[2]]), c([x, b.at[1], b.at[2]]), c(b.at)];
 }
 const RIGID_LEAD = 95;
+
+/** A duct for a waveguide belongs to the flange this close to its start, mm */
+const GUIDE_START = 60;
 
 /** How far a guide can go round another one: out of each connector by this much, then this far to the front or back */
 type Detour = readonly [lead: number, z: number];

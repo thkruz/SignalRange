@@ -8,8 +8,9 @@ import type { RoutedRun } from '@app/site3d/cables/route-cables';
 import { frame, Shape } from '@app/site3d/cables/shapes';
 import type { Vec3 } from '@app/site3d/layout/site-layout';
 import * as THREE from 'three';
-import type { PlacedCable, PlacedPlug } from './bench-layout-3d';
+import { MAST_PIGTAIL, type PlacedCable, type PlacedPlug } from './bench-layout-3d';
 import type { PartModel } from './bench-models';
+import { ANTENNA_LEAD, ANTENNA_PLUG, KIT, plugModel } from './sdr-parts';
 
 /** Surfaces of the cables and of the parts that are made here */
 const LOOKS: Readonly<Record<string, readonly [string, number, number]>> = {
@@ -92,10 +93,93 @@ export class PartsLibrary {
 
   part(id: string, label: string, model: PartModel): THREE.Group {
     const known = model.model === null ? null : this.model(model.model);
+    if (known && model.lift) known.children[0].position.y += model.lift;
     const group = known ?? (model.round ? this.bar_(model) : this.box_(label, model));
     group.name = id;
 
     return group;
+  }
+
+  /**
+   * The telescopic antenna. On the bench or the sill it stands on its tripod with its lead beside it; up the mast (`body`,
+   * from the part's origin) only the rods are up there, and the plug comes out of the wall plate.
+   */
+  antenna(body?: Vec3): THREE.Group {
+    const group = new THREE.Group();
+    const stand = new THREE.Group();
+    const add = (id: string, at: Vec3, roll = 0): void => {
+      const made = this.model(id);
+      if (!made) return;
+      made.position.set(...at);
+      made.rotation.z = roll;
+      stand.add(made);
+    };
+    if (body) stand.position.set(...body);
+    else add('sdr-tripod', [0, 0, 0]);
+    add('sdr-dipole-base', [0, 0.106, 0]);
+    add('sdr-whip-long', [-0.0246, 0.1315, 0], Math.PI / 2);
+    add('sdr-whip-long', [0.0246, 0.1315, 0], -Math.PI / 2);
+    group.add(stand);
+
+    const [x, y, z] = body ? [0, 0, 0] : ANTENNA_PLUG;
+    const plug = this.model('sdr-sma-plug-end');
+    if (plug) {
+      plug.position.set(x, y, z);
+      group.add(plug);
+    }
+    const lead = new Shape();
+    const back: Vec3 = [x, y, z - 0.02];
+    const path: Vec3[] = body ? [[0, 0, -MAST_PIGTAIL], back] : [ANTENNA_LEAD, [0.012, 0.09, 0.012], [0.02, 0.02, 0.03], [x, 0.002, z - 0.055], back];
+    const curve = new THREE.CatmullRomCurve3(path.map((q) => new THREE.Vector3(...q)));
+    lead.tube(
+      curve.getPoints(48).map((q): Vec3 => [q.x * 1000, q.y * 1000, q.z * 1000]),
+      1.4,
+      10
+    );
+    group.add(this.mesh_(lead.geometry(), 'Rubber'));
+
+    return group;
+  }
+
+  /** The connector on the end of a lead, seated at its mating face; null when there is no model of it */
+  plug({ at, out, family, gender }: PlacedPlug, cable: number): THREE.Group | null {
+    const id = plugModel(family, gender);
+    const made = id === null ? null : this.model(id);
+    if (!made) return null;
+    made.position.set(...at);
+    // The models face +Z, into the jack
+    made.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...out).negate().normalize());
+    // The lead runs on into the back of the connector
+    const tail = new Shape();
+    tail.tube(
+      [0.012, 0.0195, 0.027].map((d): Vec3 => [(at[0] + out[0] * d) * 1000, (at[1] + out[1] * d) * 1000, (at[2] + out[2] * d) * 1000]),
+      cable * 1000,
+      10
+    );
+
+    return new THREE.Group().add(made, this.mesh_(tail.geometry(), 'Rubber'));
+  }
+
+  /** A lamp of a model, lit or as it was made */
+  lamps(part: THREE.Object3D, model: string, lit: readonly string[]): void {
+    for (const { node, color } of KIT[model]?.leds ?? []) {
+      part.getObjectByName(node)?.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.userData.unlit ??= o.material;
+        o.material = lit.includes(node) ? this.lamp_(color) : (o.userData.unlit as THREE.Material);
+      });
+    }
+  }
+
+  private lamp_(color: string): THREE.Material {
+    const key = `lamp ${color}`;
+    let made = this.looks_.get(key);
+    if (!made) {
+      made = new THREE.MeshStandardMaterial({ name: key, color, emissive: color, emissiveIntensity: 2.4, roughness: 0.4 });
+      this.looks_.set(key, made);
+    }
+
+    return made;
   }
 
   /** A screw-on adapter: nut or thread at each end of a round body */
@@ -262,7 +346,10 @@ export function drawCable(cable: PlacedCable): { cable: Map<string, Shape>; plug
       return own;
     }
 
-    return cableShapes({ kind: 'rx', radiusM: cable.radius, runs: [{ points: [], ends: [end] }] } as unknown as RoutedRun);
+    // The shapes of a run are a line and its plugs; the line here is a stub inside the plug
+    const stub = [0.014, 0.022].map((d): Vec3 => [end.at[0] + end.out[0] * d, end.at[1] + end.out[1] * d, end.at[2] + end.out[2] * d]);
+
+    return cableShapes({ kind: 'rx', radiusM: cable.radius, runs: [{ points: stub, ends: [end] }] } as unknown as RoutedRun);
   });
 
   return { cable: line, plugs };

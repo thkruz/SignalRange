@@ -6,6 +6,7 @@
 
 import type { ConnectorFamily, HamDeviceKind, PortDef } from '@app/ham/ham-types';
 import type { ConnectorId, PartsCatalog, Vec3 } from '@app/site3d/layout/site-layout';
+import { kitModel } from './sdr-parts';
 
 export interface PartPort {
   id: string;
@@ -25,6 +26,8 @@ export interface PartModel {
   round?: boolean;
   /** A vertical rod on top, meters */
   rod?: number;
+  /** The model is drawn this far above its origin */
+  lift?: number;
   ports: ReadonlyMap<string, PartPort>;
 }
 
@@ -37,6 +40,7 @@ export const ROUTED_AS: Readonly<Partial<Record<ConnectorFamily, ConnectorId>>> 
   N: 'n',
   'USB-A': 'usb-a',
   'USB-C': 'usb-c',
+  'USB-MICRO-B': 'usb-c',
   'TRS-3.5': 'audio-3.5',
 };
 
@@ -45,17 +49,12 @@ const radiusOf = (family: ConnectorFamily): number => RADIUS[family] ?? 0.007;
 
 interface KnownModel {
   kind: HamDeviceKind;
-  /** Only this receiver; any of the kind without it */
-  profileId?: string;
   model: string;
   /** Port id of the station to the label in the catalog */
   ports: Readonly<Record<string, string>>;
 }
 
-const KNOWN: readonly KnownModel[] = [
-  { kind: 'laptop', model: 'laptop', ports: { usb1: 'USB port, right', usb2: 'USB port, left', audio: 'Headset jack' } },
-  { kind: 'sdr', profileId: 'usb-sdr', model: 'sdr-dongle', ports: { ant: 'RF IN', usb: 'USB' } },
-];
+const KNOWN: readonly KnownModel[] = [{ kind: 'laptop', model: 'laptop', ports: { usb1: 'USB port, right', usb2: 'USB port, left', audio: 'Headset jack' } }];
 
 const BOXES: Readonly<Partial<Record<HamDeviceKind, Vec3>>> = {
   adapter: [0.016, 0.016, 0.034],
@@ -70,6 +69,7 @@ const ANTENNA_ROD = 0.49;
 export interface BenchPart {
   kind: HamDeviceKind;
   profileId?: string;
+  antennaKind?: string;
   ports: readonly PortDef[];
 }
 
@@ -87,7 +87,17 @@ function adapter(size: Vec3, ports: readonly PortDef[]): PartModel {
 
 /** Which 3D part stands for a bench object */
 export function modelFor(part: BenchPart, catalog: PartsCatalog): PartModel {
-  const known = KNOWN.find((k) => k.kind === part.kind && (k.profileId === undefined || k.profileId === part.profileId));
+  const kit = kitModel(part);
+  if (kit) {
+    const ports = part.ports.flatMap((p): [string, PartPort][] => {
+      const port = kit.ports.find((q) => q.id === p.id);
+
+      return port ? [[p.id, { ...port, family: p.family, radius: radiusOf(p.family) }]] : [];
+    });
+
+    return { model: kit.model, size: kit.size, lift: kit.lift, ports: new Map(ports) };
+  }
+  const known = KNOWN.find((k) => k.kind === part.kind);
   const type = known && catalog[known.model];
   if (known && type) {
     const ports = part.ports.flatMap((p): [string, PartPort][] => {

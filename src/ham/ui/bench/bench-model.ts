@@ -657,7 +657,7 @@ export class BenchModel {
     const m = this.ctx_.manager;
     const rigid = new Map(
       this.devices()
-        .filter((d) => !CABLE_KINDS.includes(d.kind))
+        .filter((d) => !CABLE_KINDS.includes(d.kind) && d.kind !== 'usb-cable')
         .map((d) => [d.id, d.kind])
     );
     const adj = new Map<string, { other: string; own: string; host: string; connId: string }[]>();

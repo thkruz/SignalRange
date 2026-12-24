@@ -23,3 +23,48 @@ body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }
 .ham-station-tab:has(.ham-bench3d) > .ham-hint-strip { position: absolute; top: 0.5rem; z-index: 5; }
 .ham-station-tab:has(.ham-bench3d) > .ham-station-main { margin-top: 2.6rem; }
 .ham-bench3d-retry { align-self: flex-start; flex: 0 0 auto; margin: 4px 8px; padding: 6px 12px; color: #f0f2f3; background: #20262a; border: 1px solid #66727a; border-radius: 3px; cursor: pointer; }
+
+/* A refusal, at the part it is about */
+.ham-bench3d-refusal {
+  position: absolute;
+  z-index: 6;
+  top: 5rem;
+  left: 50%;
+  translate: -50% -100%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(24rem, 90%);
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #ba160c;
+  border-radius: 4px;
+  background: #16181b;
+  color: #f4f5f6;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+/* Where the carried antenna can go */
+.ham-bench3d-places {
+  position: absolute;
+  z-index: 5;
+  bottom: 4rem;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ham-bench3d-places button {
+  padding: 0.45rem 0.9rem;
+  border: 2px solid #ba160c;
+  border-radius: 4px;
+  background: #16181b;
+  color: #f4f5f6;
+  cursor: pointer;
+}
+
+.ham-bench3d-places button:hover,
+.ham-bench3d-places button:focus-visible {
+  background: #ba160c;
+}

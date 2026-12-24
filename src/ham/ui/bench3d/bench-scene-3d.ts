@@ -3,6 +3,7 @@
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Bench3dStage.
  */
 
+import type { AntennaPlace } from '@app/ham/ham-types';
 import type { Pose } from '@app/site3d/interaction/camera';
 import type { Area } from '@app/site3d/interaction/pick-areas';
 import type { PickablePart } from '@app/site3d/interaction/place';
@@ -15,10 +16,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import type { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { type BenchState, devPick } from './bench-layout-3d';
+import { type BenchState, devPick, placePick } from './bench-layout-3d';
 import { drawCable, PartsLibrary } from './bench-parts-3d';
 import type { BenchScreen } from './bench-screen';
 import type { BenchPlace, FurnishedRoom } from './places';
+import { ANTENNA_KIT, KIT_MODELS } from './sdr-parts';
 
 export interface BenchView3dState extends BenchState {
   place: BenchPlace;
@@ -46,6 +48,10 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   /** Geometry of the cables and hit areas drawn now */
   private drawn_: THREE.BufferGeometry[] = [];
   private hits_: THREE.BufferGeometry[] = [];
+  private readonly marks_ = new THREE.Group();
+  private readonly ring_ = new THREE.TorusGeometry(0.07, 0.006, 10, 48);
+  private readonly red_ = new THREE.MeshBasicMaterial({ color: '#ba160c', toneMapped: false });
+  private readonly tags_ = new Map<AntennaPlace, THREE.SpriteMaterial>();
   private screen_: THREE.MeshStandardMaterial | null = null;
   private picture_: THREE.CanvasTexture | null = null;
   private size_: [number, number] = [4, 4];
@@ -61,7 +67,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     this.canvas = renderer_.domElement;
     this.scene_ = scene;
     this.camera_.rotation.order = 'YXZ';
-    this.scene_.add(this.equipment_);
+    this.scene_.add(this.equipment_, this.marks_);
     this.composer_ = new EffectComposer(renderer_, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
     this.shading_ = room_.contactShading(this.camera_);
     this.picking_ = new RoomPicking(this.scene_, this.camera_, [], [...room_.overlays]);
@@ -82,10 +88,8 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       const world = new THREE.Scene();
       const room = await state.place.furnish(world, renderer, leftOut(state.place.layout, state.scenery));
       const library = new PartsLibrary();
-      await library.load(
-        state.parts.flatMap((p) => p.model.model ?? []),
-        room.model
-      );
+      // The antenna is put together from models of its own; any part or plug of the kit may come later
+      await library.load([...state.parts.flatMap((p) => p.model.model ?? []).filter((m) => m !== ANTENNA_KIT), ...KIT_MODELS], room.model);
       const scene = new BenchScene3d(renderer, library, room, world);
       scene.setState(state);
       renderer.setRenderTarget(scene.composer_.renderTarget1);
@@ -105,6 +109,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     const pickables: PickablePart[] = [];
     this.placeParts_(state, pickables);
     this.placeCables_(state, pickables);
+    this.placeMarks_(state.marks, pickables);
     this.renderer_.shadowMap.needsUpdate = true;
     if (state.isMoving) return 'picture';
     for (const g of this.hits_) g.dispose();
@@ -128,18 +133,21 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
         this.parts_.delete(id);
       }
     }
-    for (const { id, label, model, at, yaw } of parts) {
-      const key = `${model.model ?? 'box'}|${label}`;
+    for (const { id, label, model, at, yaw, lit, body, antennaPlace } of parts) {
+      const key = `${model.model ?? 'box'}|${label}|${antennaPlace ?? ''}`;
       let known = this.parts_.get(id);
       if (known?.model !== key) {
         known?.group.removeFromParent();
-        known = { group: this.library_.part(id, label, model), model: key };
+        const group = model.model === ANTENNA_KIT ? this.library_.antenna(body && local(body, at, yaw)) : this.library_.part(id, label, model);
+        group.name = id;
+        known = { group, model: key };
         this.parts_.set(id, known);
         this.equipment_.add(known.group);
       }
       known.group.position.set(...at);
       known.group.rotation.set(0, yaw * RAD, 0);
       if (model.model === 'laptop') this.showScreen_(known.group, screen);
+      else if (model.model && lit) this.library_.lamps(known.group, model.model, lit);
       pickables.push({ id: devPick(id), name: label, object: known.group });
     }
   }
@@ -179,10 +187,57 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       this.fill_(known.line, line);
       pickables.push({ id: devPick(cable.id), name: cable.id, object: known.line, reach: 'cable', over });
       for (const [i, plug] of plugs.entries()) {
-        this.fill_(known.plugs[i], plug);
+        const made = this.library_.plug(cable.plugs[i], cable.radius);
+        if (made) known.plugs[i].clear().add(made);
+        else this.fill_(known.plugs[i], plug);
         pickables.push({ id: cable.plugs[i].pick, name: cable.id, object: known.plugs[i], reach: 'plug', over: [...over, devPick(cable.id)] });
       }
     }
+  }
+
+  /** Rings on the places an antenna can be set down, with their names over them */
+  private placeMarks_(marks: BenchState['marks'], pickables: PickablePart[]): void {
+    this.marks_.clear();
+    for (const { place, at } of marks) {
+      const mark = new THREE.Group();
+      // The mast is far off, so its mark is larger
+      const size = place === 'mast' ? 4 : 1;
+      mark.position.set(...at);
+      mark.scale.setScalar(size);
+      const ring = new THREE.Mesh(this.ring_, this.red_);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.002;
+      mark.add(ring, this.tag_(place));
+      this.marks_.add(mark);
+      pickables.push({ id: placePick(place), name: PLACE_NAMES[place], object: mark });
+    }
+  }
+
+  private tag_(place: AntennaPlace): THREE.Sprite {
+    let material = this.tags_.get(place);
+    if (!material) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 96 });
+      const g = canvas.getContext('2d');
+      if (g) {
+        g.fillStyle = '#ba160c';
+        g.beginPath();
+        g.roundRect(0, 0, 320, 96, 20);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.font = '700 46px sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(PLACE_NAMES[place], 160, 50, 300);
+      }
+      const map = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
+      material = new THREE.SpriteMaterial({ map, depthTest: false, toneMapped: false });
+      this.tags_.set(place, material);
+    }
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(0.15, 0.045, 1);
+    sprite.position.y = 0.09;
+
+    return sprite;
   }
 
   private fill_(group: THREE.Group, shapes: ReturnType<typeof drawCable>['cable']): void {
@@ -262,6 +317,12 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     this.picking_.dispose();
     this.library_.dispose();
     this.picture_?.dispose();
+    this.ring_.dispose();
+    this.red_.dispose();
+    for (const m of this.tags_.values()) {
+      m.map?.dispose();
+      m.dispose();
+    }
     this.screen_?.dispose();
     this.room_.dispose();
     this.composer_.dispose();
@@ -269,6 +330,15 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     this.renderer_.forceContextLoss();
     this.canvas.remove();
   }
+}
+
+export const PLACE_NAMES: Readonly<Record<AntennaPlace, string>> = { bench: 'Bench', sill: 'Window sill', mast: 'Mast' };
+
+/** A point of the room in the axes of a part that stands at `at`, turned by `yaw` degrees */
+function local(point: Vec3, at: Vec3, yaw: number): Vec3 {
+  const v = new THREE.Vector3(point[0] - at[0], point[1] - at[1], point[2] - at[2]).applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw * RAD);
+
+  return [v.x, v.y, v.z];
 }
 
 /** Items of the room's layout that are not scenery here, and everything that stands on them */

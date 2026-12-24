@@ -4,23 +4,26 @@
 
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import type { HamAction } from '@app/ham/ham-station-manager';
+import type { AntennaPlace } from '@app/ham/ham-types';
 import type { PortRef } from '@app/ham/station/station-physical';
 import { h, tid } from '@app/ham/ui/ui-kit';
 import type { Pose } from '@app/site3d/interaction/camera';
-import type { PartAction, PickablePart } from '@app/site3d/interaction/place';
+import type { CloseLook, PartAction, PickablePart } from '@app/site3d/interaction/place';
 import { PlaceView } from '@app/site3d/interaction/place-view';
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
 import type { SeatLink } from '../bench/bench-layout';
 import { type BenchAction, type BenchEvent, BenchModel, type BenchTarget, type Point, portKey, SDR_PROGRAM } from '../bench/bench-model';
 import type { BenchSelection } from '../bench/bench-scene';
 import { connectorName } from '../bench/bench-wiring';
-import type { PanelContext } from '../station-panel';
+import type { HamActionResult, PanelContext } from '../station-panel';
 import { readBench } from './bench-input';
-import { BenchSpace, type BenchState, connPick, devPick, type PlacedJack, portPick } from './bench-layout-3d';
-import type { BenchView3dState } from './bench-scene-3d';
+import { BenchSpace, type BenchState, connPick, devPick, type PlacedJack, placePick, portPick } from './bench-layout-3d';
+import { type BenchView3dState, PLACE_NAMES } from './bench-scene-3d';
 import { BenchScreen, SCREEN_EVERY_MS } from './bench-screen';
 import { Bench3dStage } from './bench-stage-3d';
 import type { BenchPlace } from './places';
+import { ANTENNA_KIT } from './sdr-parts';
 
 /** Travel of the pointer before a press on a part is a drag, pixels */
 const DRAG_START = 6;
@@ -30,6 +33,11 @@ const PULL_FREE = 0.04;
 const SNAP = 0.035;
 const NUDGE = 0.01;
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
+
+/** How long a refusal stays at its part, ms */
+const REFUSAL_MS = 9000;
+const WHERE: Readonly<Record<AntennaPlace, string>> = { bench: 'On the bench', sill: 'On the window sill', mast: 'Up the mast' };
+const PLACES: readonly AntennaPlace[] = ['bench', 'sill', 'mast'];
 
 /** A loose cable end being dragged */
 interface EndDrag {
@@ -90,17 +98,27 @@ export class BenchView3d {
   private readonly screen_ = new BenchScreen();
   private screenTimer_: ReturnType<typeof setInterval> | null = null;
 
+  /** The antenna in the player's hands */
+  private carry_: string | null = null;
+  /** The part that was last used: a refusal is shown at it */
+  private usedAt_ = '';
+  private refusal3d_: HTMLElement | null = null;
+  private refusalTimer_: ReturnType<typeof setTimeout> | null = null;
+  private places_: HTMLElement | null = null;
+  private readonly ctx_: PanelContext;
+
   constructor(
-    private readonly ctx_: PanelContext,
+    ctx: PanelContext,
     private readonly place_: BenchPlace
   ) {
-    this.model_ = new BenchModel(ctx_, { space: 'room', clamp: (_id, to) => this.space_.clamp(to), settle: (id, at) => this.settle_(id, at) });
+    this.ctx_ = this.telling_(ctx);
+    this.model_ = new BenchModel(this.ctx_, { space: 'room', clamp: (_id, to) => this.space_.clamp(to), settle: (id, at) => this.settle_(id, at) });
     this.model_.sync();
-    const input = readBench(this.model_, ctx_.manager);
+    const input = readBench(this.model_, this.ctx_.manager);
     this.space_ = new BenchSpace(place_, BenchSpace.takenBy(place_, input.parts));
     this.state_ = this.space_.layOut(input);
     this.spot_ = place_.spot;
-    this.screen_.paint(ctx_.manager, input.parts);
+    this.screen_.paint(this.ctx_.manager, input.parts);
     this.live_ = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'data-testid': 'ham-bench-live' });
     this.el = h('div', { class: 'ham-bench ham-bench3d', id: 'ham-bench-scene', 'data-testid': 'ham-bench-scene', 'data-bench': '3d' });
     this.model_.on((e) => this.onModel_(e));
@@ -177,6 +195,8 @@ export class BenchView3d {
     const isNew = this.screen_.paint(this.ctx_.manager, readBench(this.model_, this.ctx_.manager).parts);
     this.el.dataset.screen = this.screen_.shows;
     if (isNew) this.stage_.screenPainted();
+    // The receive lamp follows the simulation, which starts and stops without a change on the bench
+    this.draw_();
   }
 
   private spots_(): readonly Spot[] {
@@ -191,7 +211,7 @@ export class BenchView3d {
   }
 
   get busy(): boolean {
-    return this.model_.held !== null || this.isMoving_ || this.look_ !== null;
+    return this.model_.held !== null || this.carry_ !== null || this.isMoving_ || this.look_ !== null;
   }
 
   get undoDepth(): number {
@@ -227,6 +247,7 @@ export class BenchView3d {
 
   dispose(): void {
     document.removeEventListener('keydown', this.onEscape_, true);
+    if (this.refusalTimer_) clearTimeout(this.refusalTimer_);
     window.removeEventListener('keyup', this.onArrowUp_, true);
     window.removeEventListener('blur', this.endNudge_);
     this.abortDrag_();
@@ -253,9 +274,18 @@ export class BenchView3d {
   private draw_(): void {
     // The model tells about a change while it is still being made here
     if (!this.space_) return;
-    const input = readBench(this.model_, this.ctx_.manager);
+    const input = readBench(this.model_, this.ctx_.manager, this.carry_ !== null);
     const { isMoving_: isMoving } = this;
-    const sig = JSON.stringify([input.parts.map((p) => [p.id, p.label, p.isOn]), [...input.seats], [...input.pins], [...input.loose], input.cables, input.links, isMoving]);
+    const sig = JSON.stringify([
+      input.parts.map((p) => [p.id, p.label, p.isOn, p.antennaPlace, p.lit]),
+      this.carry_,
+      [...input.seats],
+      [...input.pins],
+      [...input.loose],
+      input.cables,
+      input.links,
+      isMoving,
+    ]);
     if (sig !== this.sig_) {
       this.sig_ = sig;
       this.state_ = this.space_.layOut(input);
@@ -278,7 +308,154 @@ export class BenchView3d {
       .filter((c) => c.connectionId === null)
       .map((c) => this.connector_(c.ref, targets));
 
-    return [...devices, ...jacks, ...plugs, ...ports];
+    const marks = this.state_.marks.map((m) => this.mark_(m.place));
+
+    return [...devices, ...jacks, ...plugs, ...ports, ...marks].map((part) => this.tracked_(part));
+  }
+
+  /** Remember which part was used, for the message about it */
+  private tracked_(part: PickablePart): PickablePart {
+    const { actions } = part;
+    if (!actions) return part;
+
+    return {
+      ...part,
+      actions: () =>
+        actions().map((a) => ({
+          ...a,
+          run: (at) => {
+            this.usedAt_ = part.id;
+            this.clearRefusal_();
+            a.run(at);
+          },
+        })),
+    };
+  }
+
+  // ─── The antenna ───────────────────────────────────────────────────────
+
+  /** Where the simulation has a telescopic antenna; null for any other part */
+  private antennaAt_(id: string): AntennaPlace | null {
+    if (this.state_.parts.find((p) => p.id === id)?.model.model !== ANTENNA_KIT) return null;
+
+    return this.ctx_.manager.device(id)?.antenna?.place ?? 'bench';
+  }
+
+  /** The rods are far up and out of the mast spot's picture, so a click there looks up at them first */
+  private mastLook_(): CloseLook {
+    const [x, y, z] = this.place_.antenna.mast.body;
+
+    return { size: 1, dir: [-0.35, -0.35, 1], at: [x, y + 0.13, z] };
+  }
+
+  private antennaActions_(id: string, now: AntennaPlace): PartAction[] {
+    return [
+      { id: 'pick-up', label: this.carry_ === id ? 'Put it back' : 'Pick up', primary: true, run: () => this.carryOn_(this.carry_ === id ? null : id) },
+      ...PLACES.map((place) => ({
+        id: `put:${place}`,
+        label: `Put on the ${PLACE_NAMES[place].toLowerCase()}`,
+        checked: place === now,
+        run: () => this.setDown_(id, place),
+      })),
+      { id: 'look', label: 'Look closely', run: () => this.view_?.lookAt(devPick(id)) },
+    ];
+  }
+
+  private mark_(place: AntennaPlace): PickablePart {
+    return {
+      id: placePick(place),
+      name: PLACE_NAMES[place],
+      state: () => 'A place for the antenna',
+      actions: () => [{ id: 'set', label: 'Put it here', primary: true, run: () => this.carry_ && this.setDown_(this.carry_, place) }],
+      attrs: () => ({ 'data-testid': tid('ham-bench-place', place) }),
+    };
+  }
+
+  private carryOn_(id: string | null): void {
+    this.carry_ = id;
+    this.places_?.remove();
+    this.places_ = null;
+    if (id) {
+      this.places_ = h('div', { class: 'ham-bench3d-places', role: 'toolbar', 'aria-label': 'Put the antenna down' });
+      for (const place of PLACES) {
+        const button = h('button', { type: 'button', 'data-testid': tid('ham-bench-put', place), text: PLACE_NAMES[place] });
+        button.addEventListener('click', () => {
+          this.usedAt_ = devPick(id);
+          this.setDown_(id, place);
+        });
+        this.places_.append(button);
+      }
+      const cancel = h('button', { type: 'button', 'data-testid': 'ham-bench-put-cancel', text: 'Cancel' });
+      cancel.addEventListener('click', () => this.carryOn_(null));
+      this.places_.append(cancel);
+      this.el.append(this.places_);
+      this.model_.announce('Antenna picked up. Choose the bench, the window sill or the mast. Escape puts it back.');
+    }
+    this.draw_();
+  }
+
+  private setDown_(id: string, place: AntennaPlace): void {
+    this.carryOn_(null);
+    const r = this.model_.use({ type: 'antenna.place', deviceId: id, place });
+    if (!r.ok) return;
+    if (place !== 'bench') this.model_.pins.delete(id);
+    if (r.message) this.model_.announce(r.message);
+    this.draw_();
+    this.view_?.focusOn(devPick(id));
+  }
+
+  // ─── Refusals ──────────────────────────────────────────────────────────
+
+  /** The panel's context, with every refusal also shown at the part that was used */
+  private telling_(ctx: PanelContext): PanelContext {
+    return {
+      get manager() {
+        return ctx.manager;
+      },
+      get journal() {
+        return ctx.journal;
+      },
+      putDown: () => ctx.putDown?.(),
+      act: (a: HamAction): HamActionResult => {
+        const r = ctx.act(a);
+        if (!r.ok && r.message) this.refused_(r.message);
+
+        return r;
+      },
+      feedback: (msg, kind, opts) => {
+        ctx.feedback(msg, kind, opts);
+        if (kind === 'warning' || kind === 'danger') this.refused_(msg);
+      },
+    };
+  }
+
+  private refused_(message: string): void {
+    this.clearRefusal_();
+    const bubble = h('div', { class: 'ham-bench3d-refusal', role: 'alert', 'data-testid': 'ham-bench-refusal', text: message });
+    this.refusal3d_ = bubble;
+    this.el.append(bubble);
+    // The part may be drawn again by the same action, so it is found after that
+    requestAnimationFrame(() => this.placeRefusal_(bubble));
+    this.refusalTimer_ = setTimeout(() => this.clearRefusal_(), REFUSAL_MS);
+  }
+
+  private placeRefusal_(bubble: HTMLElement): void {
+    const at = this.usedAt_ ? this.el.querySelector(`.pv-part[data-sel="${CSS.escape(this.usedAt_)}"]`)?.getBoundingClientRect() : undefined;
+    if (!at) return;
+    const box = this.el.getBoundingClientRect();
+    const half = bubble.offsetWidth / 2;
+    const x = Math.min(box.width - half - 8, Math.max(half + 8, at.x + at.width / 2 - box.x));
+    const y = Math.max(bubble.offsetHeight + 8, at.y - box.y - 8);
+    bubble.style.left = `${x}px`;
+    bubble.style.top = `${y}px`;
+    bubble.classList.add('is-at-part');
+  }
+
+  private clearRefusal_(): void {
+    if (this.refusalTimer_) clearTimeout(this.refusalTimer_);
+    this.refusalTimer_ = null;
+    this.refusal3d_?.remove();
+    this.refusal3d_ = null;
   }
 
   private actionsOf_(actions: readonly BenchAction[]): PartAction[] {
@@ -292,6 +469,7 @@ export class BenchView3d {
     const isCable = model.thing(id)?.what === 'cable';
     const isLaptop = model.thing(id)?.kind === 'laptop';
     const size = this.state_.parts.find((p) => p.id === id)?.model.size ?? [0.2, 0.1, 0.2];
+    const antenna = this.antennaAt_(id);
 
     return {
       id: devPick(id),
@@ -299,10 +477,13 @@ export class BenchView3d {
       state: () => {
         const t = model.thing(id);
 
-        return [t?.state, t?.tag, t?.clue].filter(Boolean).join('. ');
+        const now = this.antennaAt_(id);
+
+        return [t?.state, t?.tag, now && WHERE[now], t?.clue].filter(Boolean).join('. ');
       },
       actions: () => [
-        ...this.actionsOf_(model.thing(id)?.actions ?? []),
+        ...(antenna ? this.antennaActions_(id, this.antennaAt_(id) ?? antenna) : []),
+        ...this.actionsOf_(model.thing(id)?.actions ?? []).map((a) => (antenna ? { ...a, primary: false } : a)),
         ...model.jobs(id).flatMap((job) =>
           job.options.map((option) => ({
             id: `job:${job.fieldId}:${option}`,
@@ -313,8 +494,14 @@ export class BenchView3d {
           }))
         ),
       ],
-      // A click on the laptop starts its program; its other actions are in its menu
-      closeup: isLaptop ? undefined : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
+      // A click on the laptop starts its program, one on the antenna picks it up; the rest is in the menu
+      closeup: isLaptop
+        ? undefined
+        : antenna
+          ? antenna === 'mast'
+            ? this.mastLook_()
+            : undefined
+          : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
       attrs: () => ({ 'data-testid': tid('ham-bench-dev', id), 'data-dev': id, 'data-kind': model.thing(id)?.kind ?? '' }),
     };
   }
@@ -655,7 +842,8 @@ export class BenchView3d {
     if ((at !== document.body && !this.el.contains(at)) || this.el.getClientRects().length === 0) return;
     ev.preventDefault();
     ev.stopPropagation();
-    if (this.model_.held) this.model_.putDown();
+    if (this.carry_) this.carryOn_(null);
+    else if (this.model_.held) this.model_.putDown();
     else if (this.look_ !== null) this.view_?.back();
     else this.view_?.goTo(this.place_.spot);
   };

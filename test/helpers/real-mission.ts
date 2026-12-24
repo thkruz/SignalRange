@@ -102,6 +102,7 @@ export async function startMission(
   OpsLogManager.getInstance().resume();
 
   const sync = new SyncManager({} as never);
+  sync.setEquipment({} as never); // as loadFromStorage does
   sync.setGroundStations(stations);
 
   return {

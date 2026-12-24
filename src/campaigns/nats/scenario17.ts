@@ -48,23 +48,21 @@ import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './
  *     computed offline: the Sun crosses TIDEMARK-1 (53 W, Az 153.1 El 35.1
  *     from VT-01) on 1-4 March 2026 at about 10:32-10:38 EST; on 2 March
  *     (day 2 of 4) it is within ~0.7 deg of boresight 10:32:30-10:37:15, peak
- *     ~10:35:00. The prediction sheet carries those times, and the sim is
- *     pinned to them by 'stand-by-for-window', a skippable hold that ends at
- *     10:32:30 on the station clock: the event starts when 'observe-onset'
- *     activates, so the noise starts rising at the sheet's window-open for
- *     every player who notifies before it (start 10:22 leaves 10 min).
- *   - weatherEvents 'sun-transit': starts as 'observe-onset' activates
- *     (startAfterObjectiveId, startTime 0), 300s duration, 16 dB peak. Profile
- *     sin^2 -> >2 dB from ~A+55s, >6 dB ~A+83..257s, peak A+150s (10:35:00),
- *     clear (<1 dB) by ~A+296s (10:37:26).
- *   - Since Phase 19.2 the transit raises the system noise temperature (the
- *     carrier keeps its power). The 16 dB peak takes the carrier C/N under
- *     the IF noise for ~90 s and under the demod threshold for ~2 min near
- *     the peak; it self-recovers. Uplink is unaffected by design.
+ *     ~10:35:00. The prediction sheet carries those times, and
+ *     'stand-by-for-window', a skippable hold, ends at its 10:32:30.
+ *   - weatherEvents 'sun-transit': 10:31:20 to 10:38:20, the time the Sun needs
+ *     to cross the main beam. Closest approach 0.35 deg at 10:34:50. It starts
+ *     then for every player who sends the notice before it, and as soon as
+ *     the notice is out for a later one.
+ *   - The rise comes from the solar flux measured on this date and the dish's
+ *     own beam (src/weather/solar-noise.ts): first noise 10:31:35, 2 dB 10:31:47,
+ *     peak 20.1 dB, under 1 dB by 10:38:00. The link has 8.9 dB over the demod
+ *     threshold, so the carrier is lost from 10:32:27 to 10:37:13 - the sheet's
+ *     window. It self-recovers. Uplink is unaffected by design.
  *   - Custom-evaluator conditions (onset >2 dB, cleared <1 dB) read
  *     skyNoiseDegradation_dB via the window.signalRange handle (no imports -
  *     avoids manager import cycles). The peak row is 'weather-event-peaked'
- *     (the transit midpoint) and the relock row 'receiver-relocked' watching
+ *     (the closest approach) and the relock row 'receiver-relocked' watching
  *     from onset (Phase 29 D10).
  */
 
@@ -95,7 +93,7 @@ export const scenario17Data: ScenarioData = {
   duration: '25-30 min',
   difficulty: 'intermediate',
   missionType: 'Environmental Operations',
-  description: `The semiannual sun transit window arrives this morning. For about five minutes the Sun passes directly behind TIDEMARK-1 as seen from Vermont, so the antenna stares into a 20,000-kelvin noise source at full gain. The noise floor climbs, the margin collapses, and near the peak the demodulator will lose the carrier.<br><br>Nothing is broken, and nothing can be fixed. The prediction sheet gives the timing to the minute, the SLA excuses the event if you give advance notice, and the geometry resolves itself.<br><br>Your job is discipline: notify the customer before the window, hold the configuration through it, verify the recovery, and document what actually happened. The only way to fail a sun transit is to fight one.`,
+  description: `The semiannual sun transit window arrives this morning. For about five minutes the Sun passes directly behind TIDEMARK-1 as seen from Vermont, so the antenna stares into a 56,000-kelvin noise source at full gain. The noise floor climbs, the margin collapses, and near the peak the demodulator will lose the carrier.<br><br>Nothing is broken, and nothing can be fixed. The prediction sheet gives the timing to the minute, the SLA excuses the event if you give advance notice, and the geometry resolves itself.<br><br>Your job is discipline: notify the customer before the window, hold the configuration through it, verify the recovery, and document what actually happened. The only way to fail a sun transit is to fight one.`,
   equipment: ['9-meter C-band Antenna', 'RF Front End', 'Spectrum Analyzer', 'RX/TX Modems', 'Sun Transit Prediction Sheet'],
   timeLimitSeconds: 30 * 60,
   settings: {
@@ -116,19 +114,17 @@ export const scenario17Data: ScenarioData = {
         groundStationId: 'VT-01',
         type: 'sun-transit',
         severity: 'severe',
-        // Anchored to the onset objective: a mission-start schedule ran the
-        // whole transit while slower players were still on the quizzes, and
-        // 'Sky Noise Rising' could never tick. The onset objective comes up
-        // when the stand-by hold reaches the sheet's 10:32:30 window-open
-        startAfterObjectiveId: 'observe-onset',
-        startTime: 0, // Window opens as the onset objective comes up
-        duration: 300, // ~5-minute transit
-        // Peak noise rise, dB (Phase 19.2: a rise in system noise, not a carrier
-        // loss). 16 dB on VT-01's ~13 dB link puts the carrier under the IF
-        // noise for ~1.5 min and under the demod threshold for ~2 min around
-        // the peak (the brief's 1-3 min). A quiet Sun behind a 9 m C-band dish
-        // is worth ~20 dB; the authored peak stays a little under that.
-        linkMarginDegradation: 16,
+        // The Sun keeps its own time, but never runs past a slow player: on a
+        // plain clock the transit was over while they were still on the
+        // quizzes, and 'Sky Noise Rising' could never tick
+        startAfterObjectiveId: 'stand-by-for-window',
+        startTime: 0,
+        earliestStartTime: 560, // 10:31:20
+        duration: 420, // The Sun crosses the main beam, 0.91 deg either side
+        // From the solar ephemeris for this date, station and satellite
+        closestApproachDeg: 0.35,
+        // Told, not used: the rise is computed (WeatherManager.updateSunTransit_)
+        linkMarginDegradation: 20,
       },
     ],
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-17?content-only=true&dark=true',
@@ -251,7 +247,7 @@ export const scenario17Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What actually degrades the link during a sun transit?',
             options: [
-              'The Sun (about 20,000 K at C-band) passes through the beam behind the satellite, so noise soars and C/N collapses; the signal is unchanged',
+              'The Sun (about 56,000 K at C-band) passes through the beam behind the satellite, so noise soars and C/N collapses; the signal is unchanged',
               'Solar radiation pressure, peaking near the equinox, pushes the satellite off station, so the antenna beam misses it and C/N collapses',
               'The Sun, sitting behind the satellite, physically blocks the radio path, so the carrier is shadowed, the noise is unchanged and C/N collapses',
               'Solar heating of the feed, about five minutes at full sun, detunes the LNB local oscillator, so the carrier walks off the demodulator',
@@ -417,7 +413,7 @@ export const scenario17Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Which notification goes to SeaLink ops right now?',
             options: [
-              'Predicted solar transit on TIDEMARK-1, with window and peak times. Possible 1-3 minute carrier loss near peak, self-recovering. SLA advance notice.',
+              'Predicted solar transit on TIDEMARK-1, with window and peak times. Expect about 5 minutes of carrier loss around the peak, self-recovering. SLA advance notice.',
               "TIDEMARK-1 will see an outage this morning, times to follow. Carrier loss is possible, duration unknown. We'll advise you when it clears.",
               'No notification before the window, because the SLA excludes solar events automatically. The transit record goes in the monthly report.',
               'Notification after the window closes, with the measured impact attached. Actual lock-loss duration and peak degradation. This is the SLA record of the event.',
@@ -493,7 +489,7 @@ export const scenario17Data: ScenarioData = {
           description: 'Onset Read',
           params: {
             character: Character.SYSTEM,
-            question: "The sky noise started climbing at the prediction sheet's window-open time. What does that agreement buy you?",
+            question: "The sky noise climbed as the prediction sheet's window opened. What does that agreement buy you?",
             options: [
               'Confidence that this is the predicted transit, not a coincidental fault, because the alarm tracking the sheet is the diagnosis',
               'Nothing, because every alarm still gets the full fault-isolation procedure and the sheet only tells you when to start it',
@@ -525,8 +521,7 @@ export const scenario17Data: ScenarioData = {
       timerStartTrigger: 'on-activate',
       conditions: [
         {
-          // Ticks at the transit midpoint (onset + 150 s, 10:35:00 on the
-          // sheet), when the sky noise starts falling. A >6 dB threshold fired
+          // Ticks at the closest approach (10:34:50, ~10:35 on the sheet), when the sky noise starts falling. A >6 dB threshold fired
           // ~90 s before the peak and opened Verify Self-Recovery while the
           // Sun was still closing on boresight (nats-r4-s17-F1, Phase 29 D10)
           type: 'weather-event-peaked',
@@ -764,9 +759,9 @@ export const scenario17Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Which entry correctly records this event?',
             options: [
-              'TM-1 transit per SOP-SX-001, customer notified pre-window. Peak ~16 dB, brief demod loss, self-recovered, no residual alarms. Next window tomorrow, about the same time.',
-              'TM-1 outage this morning, cause solar. Customer notified after recovery. Peak ~16 dB, demod loss ~2 min, self-recovered, no residual alarms. Resolved and series closed.',
-              'TM-1 transit per SOP-SX-001, event SLA-excused. No customer notification required. Peak ~16 dB, brief demod loss, self-recovered. No further entries needed this series.',
+              'TM-1 transit per SOP-SX-001, customer notified pre-window. Peak ~20 dB, demod loss ~5 min, self-recovered, no residual alarms. Next window tomorrow, about the same time.',
+              'TM-1 outage this morning, cause solar. Customer notified after recovery. Peak ~20 dB, demod loss ~5 min, self-recovered, no residual alarms. Resolved and series closed.',
+              'TM-1 transit per SOP-SX-001, event SLA-excused. No customer notification required. Peak ~20 dB, demod loss ~5 min, self-recovered. No further entries needed this series.',
               'TM-1 solar interference, emergency response per SOP-SX-001. Customer notified pre-window. Uplink muted at peak, demod re-acquired by hand, no residual alarms.',
             ],
             correctIndex: 0,

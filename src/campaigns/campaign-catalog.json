@@ -2866,7 +2866,7 @@
         "duration": "25-30 min",
         "difficulty": "intermediate",
         "missionType": "Environmental Operations",
-        "description": "The semiannual sun transit window arrives this morning. For about five minutes the Sun passes directly behind TIDEMARK-1 as seen from Vermont, so the antenna stares into a 20,000-kelvin noise source at full gain. The noise floor climbs, the margin collapses, and near the peak the demodulator will lose the carrier.<br><br>Nothing is broken, and nothing can be fixed. The prediction sheet gives the timing to the minute, the SLA excuses the event if you give advance notice, and the geometry resolves itself.<br><br>Your job is discipline: notify the customer before the window, hold the configuration through it, verify the recovery, and document what actually happened. The only way to fail a sun transit is to fight one.",
+        "description": "The semiannual sun transit window arrives this morning. For about five minutes the Sun passes directly behind TIDEMARK-1 as seen from Vermont, so the antenna stares into a 56,000-kelvin noise source at full gain. The noise floor climbs, the margin collapses, and near the peak the demodulator will lose the carrier.<br><br>Nothing is broken, and nothing can be fixed. The prediction sheet gives the timing to the minute, the SLA excuses the event if you give advance notice, and the geometry resolves itself.<br><br>Your job is discipline: notify the customer before the window, hold the configuration through it, verify the recovery, and document what actually happened. The only way to fail a sun transit is to fight one.",
         "equipment": [
           "9-meter C-band Antenna",
           "RF Front End",

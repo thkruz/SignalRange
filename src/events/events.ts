@@ -374,7 +374,10 @@ export interface WeatherEventData {
   severity: 'minor' | 'moderate' | 'severe';
   startTime: number;
   duration: number;
+  /** dB off the link margin. Only told: rain and sun-transit losses are computed */
   linkMarginDegradation: number;
+  /** sun-transit: how near the middle of the Sun comes to the beam, degrees (default 0, straight through it) */
+  closestApproachDeg?: number;
   /** rain/storm: peak rain rate in mm/h (default from severity: 4 / 12 / 30) */
   rainRateMmPerHour?: number;
   /** wind/storm: sustained wind in m/s (default from severity: wind 8 / 14 / 22, storm 10 / 18 / 26); de-points the beam */
@@ -390,6 +393,8 @@ export interface WeatherEventData {
   heaterMeltDbPerMin?: number;
   /** When set, startTime counts from this objective's activation instead of mission start */
   startAfterObjectiveId?: string;
+  /** With startAfterObjectiveId: the event does not start before this many seconds of mission time */
+  earliestStartTime?: number;
 }
 
 export interface WeatherMissionFailureData {

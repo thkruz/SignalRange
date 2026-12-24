@@ -7,8 +7,8 @@ import { advanceUntil, simAdvance } from '../utils/test-clock';
  * Scenario 17 - "Solar Event": Sun Transit Outage.
  *
  * Phase 3 opener. A predicted sun transit (weather event type 'sun-transit')
- * raises VT-01's sky noise for 300 s with a 16 dB sin^2 peak, starting as
- * 'observe-onset' activates (startAfterObjectiveId). 'stand-by-for-window'
+ * raises VT-01's sky noise by 20 dB at its peak, starting at 10:31:20 or as
+ * 'stand-by-for-window' activates if that is later. 'stand-by-for-window'
  * holds until the prediction sheet's 10:32:30 window-open on the station
  * clock (nats-r3-s17-F1); the spec takes its skip. The slow-player case
  * lives in scenario17-late-onset.spec.ts.
@@ -20,7 +20,7 @@ import { advanceUntil, simAdvance } from '../utils/test-clock';
  *  - 'wait-sky-noise' steps poll the simulation state directly
  *    (skyNoiseDegradation_dB on VT-01's antenna) instead of sleeping.
  *  - 'wait-objective' steps wait for the objective itself (Phase 29 D10):
- *    Hold Through the Peak ticks at the transit midpoint (onset + 150 s), and
+ *    Hold Through the Peak ticks at the closest approach (10:34:50), and
  *    Verify Self-Recovery needs the modem to have lost lock and locked again.
  *  - Total wall-clock is dominated by the transit timeline (~5 min).
  */
@@ -121,7 +121,8 @@ const SCENARIO_17_OBJECTIVES: Scenario17Objective[] = [
     id: 'notify-customer-quiz',
     title: 'Pre-Event Notification',
     type: 'quiz',
-    correctAnswer: 'Predicted solar transit on TIDEMARK-1, with window and peak times. Possible 1-3 minute carrier loss near peak, self-recovering. SLA advance notice.',
+    correctAnswer:
+      'Predicted solar transit on TIDEMARK-1, with window and peak times. Expect about 5 minutes of carrier loss around the peak, self-recovering. SLA advance notice.',
   },
 
   {
@@ -213,7 +214,7 @@ const SCENARIO_17_OBJECTIVES: Scenario17Objective[] = [
     title: 'Log the Event',
     type: 'quiz',
     correctAnswer:
-      'TM-1 transit per SOP-SX-001, customer notified pre-window. Peak ~16 dB, brief demod loss, self-recovered, no residual alarms. Next window tomorrow, about the same time.',
+      'TM-1 transit per SOP-SX-001, customer notified pre-window. Peak ~20 dB, demod loss ~5 min, self-recovered, no residual alarms. Next window tomorrow, about the same time.',
   },
 ];
 

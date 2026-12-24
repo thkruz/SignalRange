@@ -210,7 +210,7 @@ export const s01Station: HamStationConfig = createReceiveStation({
       label: 'Club training transmission',
       freqMHz: 146.55,
       mode: 'FM',
-      erpDbm: -13,
+      erpDbm: 10.4, // 11 mW: 18 dB SNR on the bench over 8 km of real ground
       position: { xKm: 8, yKm: 0, heightM: 20 },
       polarization: 'V',
       payload: { kind: 'voice', text: S01_BULLETIN, callsign: 'W0SRC' },

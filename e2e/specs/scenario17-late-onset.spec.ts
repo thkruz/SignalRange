@@ -193,7 +193,10 @@ test.describe('Scenario 17 Late Onset Regression', () => {
   test('AFTER onset objective activates: transit arrives on cue and the objective completes', async () => {
     test.setTimeout(180_000);
 
-    await answerQuiz(page, 'Predicted solar transit on TIDEMARK-1, with window and peak times. Possible 1-3 minute carrier loss near peak, self-recovering. SLA advance notice.');
+    await answerQuiz(
+      page,
+      'Predicted solar transit on TIDEMARK-1, with window and peak times. Expect about 5 minutes of carrier loss around the peak, self-recovering. SLA advance notice.'
+    );
 
     // The stand-by hold waits for the sheet's window-open; no transit before it
     await expect.poll(async () => (await readObjective(page, 'stand-by-for-window'))?.isActive, { timeout: 15_000 }).toBe(true);
@@ -205,7 +208,7 @@ test.describe('Scenario 17 Late Onset Regression', () => {
     await expect.poll(async () => (await readObjective(page, 'observe-onset'))?.isActive, { timeout: 15_000, intervals: [250] }).toBe(true);
     onsetElapsedS = await page.evaluate(() => (window as unknown as SimWindow).missionElapsedMs!() / 1000);
 
-    // Anchored start as the objective comes up, >2 dB ~55 s later: about a minute of run time
+    // The Sun has been in the beam since 10:31:20: over 2 dB as the window opens
     await expect.poll(() => readSkyNoiseDb(page), { timeout: 120_000, intervals: [1000] }).toBeGreaterThan(2);
 
     // Phase 27 B7: the onset quiz waits for the sky-noise row listed before it
@@ -230,14 +233,13 @@ test.describe('Scenario 17 Late Onset Regression', () => {
   test('Hold Through the Peak waits for the midpoint, not the >6 dB crossing', async () => {
     test.setTimeout(180_000);
 
-    // Onset + 120 s: sky noise is well past 6 dB (about 14.5 dB on the sin^2
-    // profile) but still rising, so the peak row must not have ticked
+    // Onset + 120 s: sky noise is well past 6 dB (about 20 dB) but still rising, so the peak row must not have ticked
     // (nats-r4-s17-F1: the old >6 dB evaluator fired here)
     await stepMissionTo(page, onsetElapsedS + 120);
     expect(await readSkyNoiseDb(page)).toBeGreaterThan(6);
     expect(await readObjective(page, 'ride-through-peak')).toEqual({ isActive: true, isCompleted: false });
 
-    // Past the midpoint (onset + 150 s): the row ticks and the step completes
+    // Past the closest approach (onset + 140 s): the row ticks and the step completes
     await stepMissionTo(page, onsetElapsedS + 160);
     await expect.poll(async () => (await readObjective(page, 'ride-through-peak'))?.isCompleted, { timeout: 15_000 }).toBe(true);
     // The demod has dropped by the peak, and the relock row has latched it
@@ -253,9 +255,9 @@ test.describe('Scenario 17 Late Onset Regression', () => {
     // The Sun is still close to boresight just after the peak: not recovered yet
     expect((await readObjective(page, 'verify-recovery'))?.isCompleted).toBe(false);
 
-    // Walk through the fall (relock about onset + 220 s, clear under 1 dB by
-    // about onset + 296 s)
-    await stepMissionTo(page, onsetElapsedS + 305);
+    // Walk through the fall (relock about onset + 290 s, clear under 1 dB by
+    // about onset + 335 s)
+    await stepMissionTo(page, onsetElapsedS + 355);
     await expect.poll(() => readSkyNoiseDb(page), { timeout: 15_000 }).toBeLessThan(1);
     await expect.poll(async () => (await readObjective(page, 'verify-recovery'))?.isCompleted, { timeout: 30_000 }).toBe(true);
     expect(await readLockLostSeen(page)).toBe(true);

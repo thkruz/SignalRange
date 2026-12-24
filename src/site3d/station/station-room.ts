@@ -13,6 +13,8 @@ import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { prefersReducedMotion } from '@app/game-menu/display-preferences';
+import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
+import { tellPictureLost } from '@app/graphics/lost-picture';
 import { Logger } from '@app/logging/logger';
 import { type MissionItem, missionItemBridge } from '@app/pages/mission-control/tabs/field-kit';
 import { MinimalHud } from '@app/presentation/minimal-hud/minimal-hud';
@@ -260,12 +262,16 @@ export class StationRoom {
       this.flatWalk_ = new Walk();
     }
     // Disposed, or the graphics were lost, while loading
-    if (this.isDisposed_ || attempt !== this.attempt_ || this.seat !== 'opening') return false;
+    const isOver = (): boolean => this.isDisposed_ || attempt !== this.attempt_ || this.seat !== 'opening';
+    if (isOver()) return false;
     this.el.classList.toggle('is-flat', !this.rooms_);
     this.walk_?.go(isArriving ? HOME : SEAT, true);
-    this.lastDrawMs_ = performance.now();
     this.listCables_();
     this.syncReadouts_();
+    this.fit_();
+    if (isFirst) await this.scene_?.getReady();
+    if (isOver()) return false;
+    this.lastDrawMs_ = performance.now();
     this.draw_(0);
     this.move_('ready');
     if (!isArriving) this.walk_?.go(HOME, this.isStill_);
@@ -410,9 +416,9 @@ export class StationRoom {
     const canvas = this.canvas_;
     let isLate = false;
     const loading = (async () => {
-      needHardware3d();
+      if (!acceptsSlowGraphics()) needHardware3d();
       const { CctvScene: Scene } = await import('@app/cctv/scene/cctv-scene');
-      const scene = await Scene.create(canvas, this.site_);
+      const scene = await Scene.create(canvas, this.site_, acceptsSlowGraphics());
       if (isLate || this.isDisposed_ || canvas !== this.canvas_) {
         scene.dispose();
         return;
@@ -471,6 +477,7 @@ export class StationRoom {
       Logger.warn('The operations room lost its picture; the player is back at the computer.');
       this.unload_();
       this.move_('lost');
+      tellPictureLost({ goOn: 'Go on at the computer', restore: { label: 'Show the room again', run: () => void this.standUp() } });
     });
   }
 
@@ -597,14 +604,18 @@ export class StationRoom {
     this.draw_(dt);
   };
 
-  private draw_(dt: number): void {
-    if (!this.scene_) return;
-    this.logPlace_();
+  private fit_(): void {
     const { width, height } = this.quality_.fit(this.canvas_.clientWidth, this.canvas_.clientHeight);
     if (width !== this.size_.width || height !== this.size_.height) {
       this.size_ = { width, height };
-      this.scene_.resize(width, height);
+      this.scene_?.resize(width, height);
     }
+  }
+
+  private draw_(dt: number): void {
+    if (!this.scene_) return;
+    this.logPlace_();
+    this.fit_();
     const { azimuth, elevation, polarization } = this.read_();
     this.scene_.setPose(azimuth, elevation, polarization);
     this.scene_.draw(dt);

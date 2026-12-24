@@ -42,9 +42,12 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
-    // Missions begin at the computer, not on foot in the 3D rooms. A spec about the rooms sets this back to { cookies: [], origins: [] }.
+    // Missions begin at the computer, not on foot in the 3D rooms, and a test machine without a graphics card is not asked about it. A spec about the rooms sets this back to { cookies: [], origins: [] }.
     storageState: {
-      cookies: [{ name: 'sr-start', value: 'seated', domain: '127.0.0.1', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' }],
+      cookies: [
+        { name: 'sr-start', value: 'seated' },
+        { name: 'sr-graphics', value: 'software' },
+      ].map((cookie) => ({ ...cookie, domain: '127.0.0.1', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' as const })),
       origins: [],
     },
   },

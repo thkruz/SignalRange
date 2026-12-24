@@ -1,4 +1,17 @@
-import { type Camera, ImageBitmapLoader, type Material, type Object3D, type Scene, Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import {
+  type Camera,
+  Group,
+  ImageBitmapLoader,
+  type Material,
+  Mesh,
+  type Object3D,
+  PlaneGeometry,
+  Scene,
+  ShaderMaterial,
+  Texture,
+  type WebGLRenderer,
+  type WebGLRenderTarget,
+} from 'three';
 
 /** How long the building of the rooms may keep the browser before the game gets a frame, ms */
 const SLICE_MS = 6;
@@ -22,12 +35,32 @@ export class Pace {
   }
 }
 
+/** Longest wait for the graphics device, ms. It is only a courtesy to the game: drawing works without it. */
+const DEVICE_LIMIT_MS = 4000;
+
+/**
+ * Until the graphics device has done all that it was given. The next question to it (a shader that is new, a large
+ * picture) would wait for that as well, with the whole page standing still.
+ */
+export async function deviceIsFree(renderer: WebGLRenderer): Promise<void> {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!mark) return;
+  gl.flush();
+  const until = performance.now() + DEVICE_LIMIT_MS;
+  while (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost() && performance.now() < until) await new Promise((next) => setTimeout(next, 4));
+  gl.deleteSync(mark);
+}
+
 /** A picture unpacked beside the main thread. An `img` would be unpacked during its upload, with the game standing still. */
 export async function loadPicture(url: string, isFlipped = false): Promise<Texture> {
   const loader = new ImageBitmapLoader().setOptions({ imageOrientation: isFlipped ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 
   return Object.assign(new Texture(await loader.loadAsync(url)), { flipY: false, needsUpdate: true });
 }
+
+/** Pictures that are sent before the device gets time to take them in */
+const PICTURES_AT_ONCE = 8;
 
 const materialsIn = (object: Object3D): Set<Material> => {
   const found = new Set<Material>();
@@ -56,9 +89,27 @@ export async function prepare(renderer: WebGLRenderer, object: Object3D, camera:
     await pace.rest();
   }
   await compile(() => renderer.compileAsync(object, camera, scene));
-  const pictures = new Set([...materialsIn(object)].flatMap((m) => Object.values(m).filter((v): v is Texture => v instanceof Texture && !v.isRenderTargetTexture)));
+  const uniformsOf = (m: Material): unknown[] => (m instanceof ShaderMaterial ? Object.values(m.uniforms).map((u) => u.value) : []);
+  const pictures = new Set(
+    [...materialsIn(object)].flatMap((m) => [...Object.values(m), ...uniformsOf(m)].filter((v): v is Texture => v instanceof Texture && !v.isRenderTargetTexture))
+  );
+  let sent = 0;
   for (const picture of pictures) {
     if (picture.image) renderer.initTexture(picture);
+    if (++sent % PICTURES_AT_ONCE === 0) await deviceIsFree(renderer);
     await pace.rest();
   }
+}
+
+/** Builds the shaders of the steps that work on the finished picture, side by side. Drawing would ask for them one by one. */
+export async function preparePasses(renderer: WebGLRenderer, passes: readonly object[], camera: Camera, target: WebGLRenderTarget | null): Promise<void> {
+  const area = new PlaneGeometry(2, 2);
+  area.deleteAttribute('normal'); // as three draws these steps; with normals it would be another shader
+  const quads = new Group();
+  for (const pass of passes) for (const m of Object.values(pass).flat()) if (m instanceof ShaderMaterial) quads.add(new Mesh(area, m));
+  renderer.setRenderTarget(target);
+  const isReady = renderer.compileAsync(quads, camera, new Scene());
+  renderer.setRenderTarget(null);
+  await isReady;
+  area.dispose();
 }

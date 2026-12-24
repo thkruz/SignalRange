@@ -39,7 +39,7 @@ export type SimSpeed = (typeof SIM_SPEEDS)[number];
  * `scenario` and leaves run time alone; it is a separate reason so a quiz closing
  * never releases a brief or failure pause that is still held.
  */
-export type PauseReason = 'scenario' | 'quiz' | 'hidden' | 'loading' | 'menu';
+export type PauseReason = 'scenario' | 'quiz' | 'hidden' | 'loading' | 'menu' | 'graphics';
 
 /** Default scenario epoch before a scenario sets one (menus, unit tests). */
 const DEFAULT_EPOCH_MS = Date.UTC(2026, 0, 1, 12, 0, 0);

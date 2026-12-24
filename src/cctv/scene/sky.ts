@@ -1,10 +1,12 @@
 import {
   BackSide,
   Color,
+  HalfFloatType,
   LinearFilter,
   MathUtils,
   Matrix3,
   Mesh,
+  PerspectiveCamera,
   PMREMGenerator,
   RepeatWrapping,
   Scene,
@@ -13,10 +15,11 @@ import {
   type Texture,
   Vector3,
   type WebGLRenderer,
-  type WebGLRenderTarget,
+  WebGLRenderTarget,
 } from 'three';
 import type { CctvConditions } from '../cctv-conditions';
 import type { CctvSite } from '../cctv-sites';
+import { deviceIsFree, type Pace, prepare } from '../indoor/prepare';
 import type { SkyPoint } from '../sky-position';
 import { Atmosphere } from './atmosphere';
 
@@ -133,7 +136,7 @@ export class Sky {
   private shown_: { light: SkyPoint; look: string } | null = null;
 
   constructor(
-    renderer: WebGLRenderer,
+    private readonly renderer_: WebGLRenderer,
     private readonly site_: CctvSite,
     maps: { clouds: Texture; landColor: Texture; landShape: Texture }
   ) {
@@ -170,7 +173,17 @@ export class Sky {
     this.mesh.renderOrder = -10;
     this.around_.add(new Mesh(this.mesh.geometry, material));
     this.around_.children[0].frustumCulled = false;
-    this.pmrem_ = new PMREMGenerator(renderer);
+    this.pmrem_ = new PMREMGenerator(renderer_);
+  }
+
+  /** Builds what the first `update` needs. Without this the page stands still for most of a second. */
+  async getReady(pace: Pace): Promise<void> {
+    const like = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+    await prepare(this.renderer_, this.around_, new PerspectiveCamera(), this.around_, like, pace);
+    like.dispose();
+    await deviceIsFree(this.renderer_);
+    this.pmrem_.fromScene(new Scene()).dispose();
+    await deviceIsFree(this.renderer_);
   }
 
   get environment(): Texture | null {

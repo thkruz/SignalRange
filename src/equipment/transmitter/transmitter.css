@@ -17,37 +17,11 @@
   }
 }
 
-/* Header */
-.transmitter-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--mc-equip-border-light);
-}
-
-.transmitter-title {
-  color: var(--mc-equip-text);
-  font-size: 18px;
-  font-weight: bold;
-}
-
 .transmitter-status {
   padding: 4px 12px;
   border-radius: 4px;
   font-size: 12px;
   font-weight: bold;
-}
-
-.status-active {
-  background-color: #f44336;
-  color: var(--mc-equip-text);
-}
-
-.status-standby {
-  background-color: var(--mc-equip-unlit);
-  color: var(--mc-equip-text);
 }
 
 /* Controls Container */

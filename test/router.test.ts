@@ -86,10 +86,12 @@ vi.mock('../src/pages/layout/footer/footer', () => ({
   },
 }));
 
+vi.mock('../src/graphics/graphics-check', () => ({ checkGraphics: () => 'hardware', acceptsSlowGraphics: () => false }));
 vi.mock('../src/scenario-manager', () => ({
   ScenarioManager: {
     getInstance: vi.fn(() => ({
       scenario: null,
+      data: {},
     })),
   },
 }));

@@ -1,0 +1,49 @@
+.graphics-page { overflow-y: auto; }
+.graphics-page .mission-loading-content { margin-top: auto; }
+.graphics-page h2 { margin: 24px 0 8px; font-size: 20px; }
+.graphics-page p,
+.graphics-page li { max-width: 46rem; color: var(--mc-equip-text-bright); font-size: 18px; line-height: 1.5; }
+.graphics-page ul { padding-left: 1.25rem; margin-bottom: 16px; }
+
+.graphics-page-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.graphics-page .graphics-page-buttons button { min-height: 48px; margin: 0; font-size: 18px; }
+
+/* A sheet on the player's desk, like the notice about the rooms */
+.lost-picture {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow-y: auto;
+  background: rgb(10 10 10 / 75%);
+}
+
+.lost-picture > section {
+  width: min(44rem, 100%);
+  padding: 1.5rem 2rem;
+  border-top: 6px solid #ba160c;
+  background: #f1efe8;
+  color: #1b1c1d;
+  font-size: 1.125rem;
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 60%);
+}
+
+.lost-picture h2 { margin: 0 0 0.75rem; color: inherit; font-size: 1.5rem; }
+.lost-picture summary { min-height: 32px; cursor: pointer; }
+.lost-picture ul { padding-left: 1.25rem; }
+
+.lost-picture button {
+  min-height: 48px;
+  padding: 0.4rem 1.25rem;
+  border: 1px solid #1b1c1d;
+  border-radius: 3px;
+  background: transparent;
+  color: #1b1c1d;
+  font-size: 1.125rem;
+}
+
+.lost-picture button:first-child { background: #1b1c1d; color: #fff; }
+.lost-picture button:focus-visible,
+.lost-picture summary:focus-visible { outline: 3px solid #ba160c; outline-offset: 2px; }

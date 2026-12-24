@@ -709,12 +709,16 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
   observeCanvasResize(): void {
     this.spectralDensity?.observeResize();
     this.spectralDensityBoth?.observeResize();
+    this.waterfall?.observeResize();
+    this.waterfallBoth?.observeResize();
   }
 
   /** Stop the plots' resize observers (the page that showed the canvases is going away) */
   dispose(): void {
     this.spectralDensity?.dispose();
     this.spectralDensityBoth?.dispose();
+    this.waterfall?.dispose();
+    this.waterfallBoth?.dispose();
   }
 
   /**

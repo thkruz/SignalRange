@@ -189,7 +189,7 @@
   height: calc(var(--line) - 2px);
   overflow: hidden;
   color: #f4f6f4;
-  font: 600 17px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
   white-space: nowrap;
 }
 
@@ -221,7 +221,7 @@
 .station-room-clock {
   margin: 0 4px 0 0;
   color: #f4f6f4;
-  font: 600 17px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -417,7 +417,7 @@ html:is([data-input='pad'], [data-input='keys']) .station-room:focus::after {
   align-items: center;
   gap: 6px;
   color: #f4f6f4;
-  font: 600 17px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
   white-space: nowrap;
 }
 

@@ -13,7 +13,7 @@ import { currentPad, type PadAction, PadReader, type PadState } from './pad';
 import { RoomQuestion } from './question';
 
 /** Windows that lie over the room and have the keyboard to themselves */
-export const OVER_THE_ROOM = 'dialog[open], .dialog-overlay';
+export const OVER_THE_ROOM = 'dialog[open], .dialog-overlay, .lost-picture';
 const PANELS = '#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history';
 const PANEL_OF: Readonly<Record<string, string>> = {
   brief: 'draggable-html-box-mission-brief',
@@ -326,7 +326,7 @@ export class RoomInput {
   private window_(): HTMLElement | null {
     const dialogs = document.querySelectorAll<HTMLElement>('dialog[open]');
 
-    return [...(dialogs.length > 0 ? dialogs : document.querySelectorAll<HTMLElement>('.dialog-overlay'))].at(-1) ?? null;
+    return [...(dialogs.length > 0 ? dialogs : document.querySelectorAll<HTMLElement>('.dialog-overlay, .lost-picture'))].at(-1) ?? null;
   }
 
   private panels_(): HTMLElement[] {

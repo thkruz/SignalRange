@@ -8,9 +8,6 @@
   background: var(--mc-text-muted, #6b6b6b);
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
 }
-.pp-pip-ok { background: var(--mc-status-normal, #22c55e); }
-.pp-pip-warn { background: var(--mc-status-caution, #eab308); }
-.pp-pip-bad { background: var(--mc-danger, #ba160c); }
 
 .pp-badge {
   display: inline-flex;
@@ -150,7 +147,7 @@
 .pp-closeup .pp-tags { min-height: 1.3rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; }
 .pp-closeup .pp-hint { color: var(--mc-text-muted); font-size: 0.78rem; }
 .pp-closeup .pp-tag { display: inline-block; padding: 0.02rem 0.35rem; border-radius: 2px; font: 700 0.68rem/1.4 'JetBrains Mono', monospace; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(160, 230, 150, 0.1); color: #a9e69b; border: 1px solid rgba(160, 230, 150, 0.35); }
-.pp-closeup .pp-tag-warn, .pp-closeup .pp-tag-bad { background: rgba(240, 180, 41, 0.14); color: #f0b429; border-color: rgba(240, 180, 41, 0.5); }
+.pp-closeup .pp-tag-warn { background: rgba(240, 180, 41, 0.14); color: #f0b429; border-color: rgba(240, 180, 41, 0.5); }
 .pp-closeup .fp-gauge { display: inline-flex; align-items: center; gap: 0.4rem; font: 0.7rem/1.4 'JetBrains Mono', monospace; color: #a9e69b; }
 .pp-closeup .fp-gauge-legend { font-weight: 700; letter-spacing: 0.08em; }
 .pp-closeup .fp-gauge-bar { position: relative; width: 5.5rem; height: 0.7rem; border: 1px solid rgba(160, 230, 150, 0.5); background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(160, 230, 150, 0.35) calc(25% - 1px) 25%); }
@@ -204,17 +201,11 @@
 .pp-point.pp-selected .pp-marker, .pp-point:hover .pp-marker, .pp-point:focus .pp-marker { stroke: #ffd866; }
 .pp-closeup .pp-callout { position: absolute; z-index: 3; max-width: 70%; padding: 0.25rem 0.5rem; border-radius: 0.25rem; background: #1b1b1b; color: #fff; border: 1px solid #6a6a6a; font-size: 0.8rem; line-height: 1.2; pointer-events: none; white-space: nowrap; }
 .pp-closeup .pp-callout[hidden] { display: none; }
-.pp-svg-text { font-size: 18px; fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, 0.85); stroke-width: 3px; pointer-events: none; }
-.pp-damage { fill: rgba(239, 59, 45, 0.9); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.pp-water-drop { fill: rgba(120, 190, 255, 0.85); }
 
 /* ---- floating boxes (SkyLink app, trainer) ---- */
 .pp-box { padding: 0.6rem; font-size: 0.8rem; color: var(--mc-text-secondary); overflow-y: auto; max-height: calc(var(--mc-viewport-height, 100vh) * 0.7); }
-.pp-box .pp-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
-.pp-box .pp-row b { color: var(--mc-text-primary); font-family: 'JetBrains Mono', monospace; }
 .pp-box h4 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--mc-text-muted); margin: 0.7rem 0 0.3rem; }
 .pp-box h4:first-child { margin-top: 0; }
-.pp-box .pp-event-log { max-height: 9rem; overflow-y: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; border: 1px solid var(--mc-border); padding: 0.3rem; background: var(--mc-surface-1); }
 .pp-box .pp-fault-row { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.15rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; }
 
 .pp-trainer { min-width: 380px; }

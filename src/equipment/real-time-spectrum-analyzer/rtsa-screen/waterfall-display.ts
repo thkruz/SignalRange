@@ -33,6 +33,10 @@ export class WaterfallDisplay extends RTSAScreen {
   cacheMinDb: number = 0;
   cacheGain: number = 0;
 
+  private readonly boundResize_ = (): void => {
+    this.resize();
+  };
+
   constructor(canvas: HTMLCanvasElement, specA: RealTimeSpectrumAnalyzer, dataProcessor: SpectrumDataProcessor, width: number, height: number) {
     super(canvas, specA, width, height);
 
@@ -58,12 +62,20 @@ export class WaterfallDisplay extends RTSAScreen {
     // Pre-compute color lookup table
     this.initializeColorCache();
 
-    window.addEventListener('resize', this.resize.bind(this));
+    this.observeResize();
     this.resize();
 
     setTimeout(() => {
       this.running = true;
     }, random() * 1000);
+  }
+
+  observeResize(): void {
+    window.addEventListener('resize', this.boundResize_);
+  }
+
+  dispose(): void {
+    window.removeEventListener('resize', this.boundResize_);
   }
 
   private initializeColorCache(): void {

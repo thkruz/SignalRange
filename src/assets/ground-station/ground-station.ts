@@ -335,7 +335,11 @@ export class GroundStation {
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdate_);
     EventBus.getInstance().off(Events.UPDATE, this.boundStep_);
 
-    // Equipment cleanup handled by their own destroy methods
+    for (const equipment of [...this.antennas, ...this.rfFrontEnds, ...this.transmitters, ...this.receivers, ...this.spectrumAnalyzers]) equipment.removeHiddenDom();
+    for (const analyzer of this.spectrumAnalyzers) {
+      analyzer.dispose();
+      analyzer.configPanel?.destroy();
+    }
     Logger.info(`GroundStation destroyed: ${this.config_.name} (${this.config_.id})`);
   }
 }

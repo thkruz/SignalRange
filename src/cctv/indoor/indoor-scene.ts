@@ -36,7 +36,7 @@ import { stationClock } from './draw';
 import { FilmPass } from './film';
 import { type Furnished, furnish } from './furnish';
 import { type BakedUniforms, type RoomUniforms, roomUniforms } from './materials';
-import { type Pace, prepare } from './prepare';
+import { deviceIsFree, type Pace, prepare, preparePasses } from './prepare';
 import type { RoomLight } from './room-light';
 import { EQUIPMENT_ROOM, OPS_ROOM, ROOM_DOOR, SITE } from './room-plan';
 import { moveNoise, ScreenLight } from './screen-light';
@@ -178,10 +178,46 @@ export class IndoorScene {
     }
     await prepare(renderer, rooms.furnished_.object, rooms.camera, rooms.scene_, rooms.composer_.readBuffer, pace);
     await prepare(renderer, rooms.scene_, rooms.camera, rooms.scene_, rooms.composer_.readBuffer, pace);
-    rooms.takeReflections_();
+    await rooms.warmUp_(pace);
     nothing.dispose();
 
     return rooms;
+  }
+
+  /** After the first readings: what changed on the screens goes to the device before the first picture asks for it */
+  async getReady(pace: Pace): Promise<void> {
+    await prepare(this.renderer_, this.scene_, this.camera, this.scene_, this.composer_.readBuffer, pace);
+  }
+
+  /**
+   * What the first picture would otherwise do in one go: shaders of the last steps, shadows, reflections and the first use
+   * of everything on the graphics device. Each step is drawn alone here, very small and not onto the page.
+   */
+  private async warmUp_(pace: Pace): Promise<void> {
+    const { passes, readBuffer } = this.composer_;
+    const last = passes[passes.length - 1];
+    await preparePasses(this.renderer_, passes.slice(0, -1), this.camera, readBuffer);
+    await preparePasses(this.renderer_, [last], this.camera, null);
+    const { bounceMap } = this.uniforms_;
+    if (bounceMap.value) this.renderer_.initTexture(bounceMap.value);
+    await pace.rest();
+    await deviceIsFree(this.renderer_);
+    await this.takeReflectionsSlowly_(pace);
+    const wasEnabled = passes.map((pass) => pass.enabled);
+    this.composer_.renderToScreen = false;
+    try {
+      for (const [i, pass] of passes.entries()) {
+        if (pass === last || !wasEnabled[i]) continue;
+        for (const other of passes) other.enabled = other === pass;
+        this.composer_.render(0);
+        await deviceIsFree(this.renderer_);
+        await pace.rest();
+      }
+    } finally {
+      for (const [i, pass] of passes.entries()) pass.enabled = wasEnabled[i];
+      this.composer_.renderToScreen = true;
+      this.look_?.steady.forget();
+    }
   }
 
   /** For the level editor, which furnishes the rooms itself from a layout and moves what is in them */
@@ -469,20 +505,42 @@ export class IndoorScene {
   }
 
   private takeReflections_(): void {
+    const steps = this.reflectionSteps_();
+    while (!steps.next().done);
+  }
+
+  private async takeReflectionsSlowly_(pace: Pace): Promise<void> {
+    for (const _ of this.reflectionSteps_()) {
+      await deviceIsFree(this.renderer_);
+      await pace.rest();
+    }
+  }
+
+  /** One room at a time, so that the first time can give the browser a break between them */
+  private *reflectionSteps_(): Generator<void, void> {
     const { contact, mirror } = this.uniforms_;
-    contact.value = mirror.value = 0;
     const { isFlat } = this.pane.mesh.material.uniforms;
-    isFlat.value = 1;
-    this.renderer_.shadowMap.needsUpdate = true;
-    const take = (at: readonly [number, number, number]): WebGLRenderTarget => this.pmrem_.fromScene(this.scene_, 0.01, 0.05, 20, { position: new Vector3(...at) });
+    const take = (at: readonly [number, number, number]): WebGLRenderTarget => {
+      contact.value = mirror.value = 0;
+      isFlat.value = 1;
+      const taken = this.pmrem_.fromScene(this.scene_, 0.01, 0.05, 20, { position: new Vector3(...at) });
+      isFlat.value = 0;
+
+      return taken;
+    };
     const old = this.environments_;
-    const { equipment, operations, behind } = SITE.rooms.reflections;
-    this.environments_ = { equipment: take(equipment), operations: take(operations), behind: behind && this.look_ ? take(behind) : null };
+    const { equipment: equipmentAt, operations: operationsAt, behind: behindAt } = SITE.rooms.reflections;
+    this.renderer_.shadowMap.needsUpdate = true;
+    const equipment = take(equipmentAt);
+    yield;
+    const operations = take(operationsAt);
+    yield;
+    const behind = behindAt && this.look_ ? take(behindAt) : null;
+    this.environments_ = { equipment, operations, behind };
     old?.equipment.dispose();
     old?.operations.dispose();
     old?.behind?.dispose();
-    this.scene_.environment = this.environments_.operations.texture;
-    isFlat.value = 0;
+    this.scene_.environment = operations.texture;
     this.capturedAt_ = brightness(this.light_.daylight) + 0.1;
     this.sinceCapture_ = 0;
   }

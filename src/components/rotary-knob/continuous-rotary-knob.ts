@@ -11,6 +11,8 @@ export class ContinuousRotaryKnob {
   private dom_?: HTMLInputElement;
   private angle: number = 0; // Continuous angle, can go beyond 360°
   private isDragging: boolean = false;
+  private readonly boundDragMove_ = this.onDragMove.bind(this);
+  private readonly boundDragEnd_ = this.onDragEnd.bind(this);
   private startY: number = 0;
   private startAngle: number = 0;
   private readonly step: number;
@@ -46,14 +48,15 @@ export class ContinuousRotaryKnob {
     const knobBody = qs('.knob-body', this.dom);
 
     knobBody.addEventListener('mousedown', this.onDragStart.bind(this));
-    document.addEventListener('mousemove', this.onDragMove.bind(this));
-    document.addEventListener('mouseup', this.onDragEnd.bind(this));
 
     knobBody.addEventListener('wheel', this.onWheel_.bind(this), { passive: false });
   }
 
   private onDragStart(e: MouseEvent): void {
     this.isDragging = true;
+    // Only while the knob is held: a listener that stays keeps the knob and its whole page alive after the mission
+    document.addEventListener('mousemove', this.boundDragMove_);
+    document.addEventListener('mouseup', this.boundDragEnd_);
     this.startY = e.clientY;
     this.startAngle = this.angle;
     e.preventDefault();
@@ -76,6 +79,8 @@ export class ContinuousRotaryKnob {
 
   private onDragEnd(): void {
     this.isDragging = false;
+    document.removeEventListener('mousemove', this.boundDragMove_);
+    document.removeEventListener('mouseup', this.boundDragEnd_);
   }
 
   private onWheel_(e: WheelEvent): void {

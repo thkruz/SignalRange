@@ -17,6 +17,11 @@
  * has a script and a file list. `--script` renders the same clips as one
  * Markdown file per character, in scenario order, with the emotion and target
  * file name above each line, which is what a voice actor or a TTS batch reads.
+ * Each clip also carries the file it plays (`file`), that file's SHA-1 (`sha1`, the
+ * take's key in vo-takes.json and vo-review.json) and the `model` and `voiceId` of the
+ * take (null when no record exists). `orphans` lists mp3 files of the campaign that
+ * no code names.
+ *
  * Both outputs are gitignored (`*-vo-manifest.json`, `*-vo-script-*.md`);
  * regenerate them from the scenario files. Target paths follow the Campaign 1 convention:
  * `assets/campaigns/<campaign>/<N>/intro.mp3` and `.../obj-<objective-id>.mp3`; the activation
@@ -29,10 +34,12 @@
  * Edits are made from TypeScript AST positions, so the surrounding formatting is
  * untouched (the authoring editor round-trips these files byte for byte).
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { assetReferences, listFiles, referenceState, toPosix } from './lib/asset-refs.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptsDir, '..');
@@ -43,6 +50,28 @@ const opt = (name, fallback) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
+
+const sha1Of = (file) => createHash('sha1').update(readFileSync(file)).digest('hex');
+const takesPath = join(repoRoot, 'src', 'private', 'notes', 'vo-takes.json');
+const takes = existsSync(takesPath) ? JSON.parse(readFileSync(takesPath, 'utf8')).takes : {};
+
+/** The file a clip plays, its hash and how that take was made. */
+function recording(audioUrl, target) {
+  const file = audioUrl.startsWith('/') ? audioUrl.slice(1) : target;
+  const path = join(publicDir, file);
+  const sha1 = existsSync(path) ? sha1Of(path) : null;
+  return { file, sha1, model: takes[sha1]?.model ?? null, voiceId: takes[sha1]?.voiceId ?? null };
+}
+
+/** mp3 files of this campaign that no code names. */
+function orphans(clips) {
+  const played = new Set(clips.map((clip) => clip.file));
+  const references = assetReferences(repoRoot);
+  return listFiles(join(publicDir, 'assets', 'campaigns', campaign))
+    .map((file) => toPosix(publicDir, file))
+    .filter((path) => path.endsWith('.mp3') && !played.has(path) && referenceState(path, references) !== 'used')
+    .sort();
+}
 
 const campaign = opt('--campaign', 'nats-eu');
 const apply = flag('--apply');
@@ -182,6 +211,7 @@ function readScenario(file) {
       // NOTICE clips are on-screen notices and stay text-only (Phase 35 decision 6): never counted as missing audio.
       textOnly: characterKey === 'NOTICE',
       audioUrl: audioUrlLiteral(audioProp?.initializer),
+      ...recording(audioUrlLiteral(audioProp?.initializer), target),
       _audioProp: audioProp,
     });
   };
@@ -282,6 +312,7 @@ const manifest = {
     number: s.number,
     clips: s.clips.map(({ _audioProp, ...clip }) => clip),
   })),
+  orphans: orphans(scenarios.flatMap((s) => s.clips)),
 };
 
 writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');

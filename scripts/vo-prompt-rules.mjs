@@ -96,6 +96,13 @@ const IDS = [
   [/\bMER-OPS-CAM-0?(\d+)\b/gu, (_m, n) => `Meridian ops cam ${intWords(Number(n))}`],
 ];
 
+/**
+ * LOS is loss of signal (the end of a pass) unless the words around it speak of geometry:
+ * "clear LOS", "no LOS", "LOS to the satellite", "LOS is blocked".
+ */
+const GEOMETRY_LOS =
+  /(?<=\b(?:clear|clean|direct|blocked|obstructed|unobstructed|no)\s)LOS\b|\bLOS\b(?=\s+(?:(?:to|between)\s+(?:the|a|an|that|this|your|our|each)\b|path\b|link\b|(?:is\s+)?(?:blocked|obstructed|clear)\b))/gu;
+
 /** The prompt to send for a scenario line. */
 export function promptFor(text, campaign) {
   const eu = campaign === 'nats-eu';
@@ -136,6 +143,7 @@ export function promptFor(text, campaign) {
     .replace(/\bTRR\b/gu, 'T.R.R')
     // Ted 2026-11-07: "AOS - acquisition of signal. LOS - loss of signal." (replaces the earlier "line of sight" note)
     .replace(/\bAOS\b/gu, 'acquisition of signal')
+    .replace(GEOMETRY_LOS, 'line of sight')
     .replace(/\bLOS\b/gu, 'loss of signal')
     .replace(/\bLEOP\b/gu, 'Lee-op')
     .replace(/\bNAK\b/gu, 'N.A.K')

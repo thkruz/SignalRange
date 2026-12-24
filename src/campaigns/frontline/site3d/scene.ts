@@ -17,6 +17,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { campMoves, placedHangs } from './camp-places';
 import { CONNECTIONS, CORD_ITEMS, type CordPiece, connectionPieces, cordPieces, cordsByPlug, cordsLeft, trianglesOf } from './connectors';
 import { FaultView } from './faults';
 import HANGING from './hanging.json';
@@ -128,7 +129,7 @@ export class SiteScene implements StageScene<SiteState> {
     for (const [name, item] of world_.items) {
       this.outlines_.set(name, outlinePoints(item));
     }
-    this.hanging_ = new HangingPlugs(world_.items, HANGING[mode_]);
+    this.hanging_ = new HangingPlugs(world_.items, mode_ === 'camp' ? placedHangs(campMoves, HANGING.camp) : HANGING.post);
     this.faults_ = new FaultView(world_, mode_, (id, at) => this.hanging_.moved(id, at));
     for (const [key, connection] of Object.entries(CONNECTIONS)) {
       const corners = markCorners(mode_, key);
@@ -156,7 +157,7 @@ export class SiteScene implements StageScene<SiteState> {
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = THREE.AgXToneMapping;
     try {
-      const world = await buildWorld(mode, layout as SceneLayout, renderer);
+      const world = await buildWorld(mode, layout as SceneLayout, renderer, mode === 'camp' ? campMoves : undefined);
       const scene = new SiteScene(renderer, world, mode);
       // Shaders depend on where they draw to: build them for the off-screen pictures, in the background, before anything draws
       renderer.setRenderTarget(scene.composer_.renderTarget1);

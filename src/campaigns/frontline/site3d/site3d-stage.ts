@@ -6,7 +6,7 @@
 
 import type { Studio } from '@app/site3d/held/board-picture';
 import { SceneStage } from '@app/site3d/interaction/stage';
-import campLayout from './camp.json';
+import { camp } from './camp-places';
 import { doorWalk, indoors } from './overlay';
 import postLayout from './post.json';
 import type { SiteScene } from './scene';
@@ -20,7 +20,7 @@ export class Site3dStage extends SceneStage<SiteMode3d, SiteState, SiteScene> {
   static getInstance(): Site3dStage {
     if (!Site3dStage.instance_) {
       const stage = new Site3dStage({
-        open: async (mode, state) => (await import('./scene')).SiteScene.create(mode, mode === 'post' ? postLayout : campLayout, state),
+        open: async (mode, state) => (await import('./scene')).SiteScene.create(mode, mode === 'post' ? postLayout : camp, state),
         route: (mode, from, to) => (mode === 'camp' ? doorWalk(from, to) : []),
         isIndoors: (mode, at) => mode === 'camp' && indoors(at),
       });

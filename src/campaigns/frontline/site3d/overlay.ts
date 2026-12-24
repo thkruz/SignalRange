@@ -9,7 +9,7 @@ import type { CloseupDef, CloseupId, CloseupRegion, SiteHotspot } from '@app/phy
 import { alongPath, distance, inFrame, lookPose, type Pose, standPose, viewProjection } from '@app/site3d/interaction/camera';
 import { middle, type OutlinePoints, type Placed, type PlacementView, placeParts } from '@app/site3d/interaction/placement';
 import { type Point2, projectPoint, type Vec3 } from '@app/site3d/interaction/projection';
-import campLayout from './camp.json';
+import { camp } from './camp-places';
 import postLayout from './post.json';
 import { cordKey, hasFocus, isMarked, LABELS, type Look, lookAt, type SceneView, type SiteMode3d, STANDS, TARGETS, targetKey } from './site3d-map';
 import type { CableHarm } from './site3d-state';
@@ -20,7 +20,7 @@ interface Marks {
   cables: Record<string, number[][]>;
 }
 
-const MARKS: Record<SiteMode3d, Marks> = { camp: campLayout.marks as unknown as Marks, post: postLayout.marks as unknown as Marks };
+const MARKS: Record<SiteMode3d, Marks> = { camp: camp.marks as unknown as Marks, post: postLayout.marks as unknown as Marks };
 const world = (p: ArrayLike<number>): Vec3 => [p[0], p[2], -p[1]];
 export const modeOf = (view: SceneView): SiteMode3d => (view === 'forward' ? 'post' : 'camp');
 
@@ -79,7 +79,7 @@ function pointsOf(mode: SiteMode3d, key: string, parts: OutlinePoints): Vec3[] {
   return anchor.corners.map(world);
 }
 
-const { half, length: depth } = campLayout.tent;
+const { half, length: depth } = camp.tent;
 
 /** Whether a place (world axes) is inside the camp's tent */
 export const indoors = ([x, , z]: Vec3): boolean => Math.abs(x) < half && z < 0 && z > -depth;

@@ -6,6 +6,7 @@
 
 import type { CloseupId } from '@app/physical/ui/site-types';
 import type { Vec3 } from '@app/site3d/interaction/projection';
+import { campStand } from './camp-places';
 
 export type SiteMode3d = 'camp' | 'post';
 export type SceneView = 'inside' | 'outside' | 'forward';
@@ -150,8 +151,8 @@ export interface Look {
 }
 
 export const STANDS: Record<SceneView, Stand> = {
-  outside: { from: [-2.5, -9.5, 1.85], to: [-3.0, -1.0, 0.8], fov: 50 },
-  inside: { from: [0.35, 4.1, 1.6], to: [-1.6, 2.1, 0.78], fov: 56 },
+  outside: { ...campStand('outside'), fov: 50 },
+  inside: { ...campStand('inside'), fov: 56 },
   forward: { from: [0.2, -5.6, 1.76], to: [0.62, 1.0, 0.72], fov: 48 },
 };
 

@@ -56,7 +56,13 @@ export interface EngineConfig {
    * RTL-SDR only: run the simulated RTL-SDR Blog V3 (virtual stations through the rftk front-end model, cu8 bytes on
    * this computer's clock) instead of opening a radio. The programme audio comes first with `sim-programme`.
    */
-  simulated?: { seed: number /** Stations on the air; absent = the sandbox scene. */; scene?: SimRadioScene };
+  simulated?: {
+    seed: number;
+    /** Stations on the air; absent = the sandbox scene. */
+    scene?: SimRadioScene;
+    /** The player's frequency correction, ppm */
+    ppm?: number;
+  };
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
@@ -201,6 +207,8 @@ export type IoCommand =
    * Antenna term per simulated station, dB, by station id (the bench's antenna and feed, see ham/rf/station-antenna-term.ts).
    * Simulated radio only; may arrive before `start` and is kept for it. The renderer ramps changes over about 50 ms.
    */
+  /** Simulated radio only: the player's frequency correction, ppm */
+  | { type: 'sim-ppm'; ppm: number }
   | { type: 'station-terms'; terms: Record<string, number> }
   /** Programme audio for the simulated radio's stations: mono samples at `audioRateHz`, sent before its `start`. */
   | { type: 'sim-programme'; samples: Float32Array; audioRateHz: number }

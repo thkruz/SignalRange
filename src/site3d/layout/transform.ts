@@ -1,3 +1,4 @@
+import { outsidePort } from './outside-ports';
 import { add, NO_TURN, type Pose, turned, turnOf, unit, within } from './pose';
 import { type Refusal, refuse } from './problems';
 import type { PartKey, PartsCatalog, PlacedItem, PortRef, PortType, RackPlan, RackUnit, SiteLayout, Vec3 } from './site-layout';
@@ -77,7 +78,14 @@ export function portType(layout: SiteLayout, catalog: PartsCatalog, ref: PortRef
   const isOutside = ref.startsWith('@');
   const { part, label } = splitRef(isOutside ? ref.slice(1) : ref);
   if (label === undefined) return undefined;
-  if (isOutside) return Object.hasOwn(layout.outside, part) ? portOf(catalog, layout.outside[part].model ?? '', label) : undefined;
+  if (isOutside) {
+    if (!Object.hasOwn(layout.outside, part)) return undefined;
+    const known = outsidePort(layout, ref);
+    // Outside the rooms nothing is drawn, so there is no place to give
+    if (known && !('cable' in known)) return { ...known, label, at: [0, 0, 0], out: [0, 1, 0] };
+
+    return portOf(catalog, layout.outside[part].model ?? '', label);
+  }
   if (layout.rooms.some((r) => r.shell === part)) {
     const port = portOf(catalog, part, label);
     // The shells are one model for all stations. A station with other wall outlets says so where it places them.
@@ -116,7 +124,9 @@ export function checkEnd(layout: SiteLayout, catalog: PartsCatalog, ref: PortRef
   if (!Object.hasOwn(layout.outside, part)) return refuse('unknown-outside', ref);
   const { model } = layout.outside[part];
 
-  return label === undefined || (model !== undefined && portOf(catalog, model, label)) ? null : refuse('missing-port', ref);
+  const isKnown = model === undefined ? outsidePort(layout, ref) !== undefined : portOf(catalog, model, label ?? '') !== undefined;
+
+  return label === undefined || isKnown ? null : refuse('missing-port', ref);
 }
 
 /** From the coordinates of a room to those the rooms of a station share */

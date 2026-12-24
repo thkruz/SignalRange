@@ -117,5 +117,6 @@
   "hpa:Discrete control (J1)": {"signals": ["alarm-contacts"], "capacity": 2, "why": "Note: one contact pair per alarm."},
   "hpa:Computer interface (J2)": {"signals": ["rs485"], "why": "Note."},
   "hpa:Switch control (J6)": {"signals": ["switch-control"], "why": "Note."},
-  "lnb-plate:Control and power": {"signals": ["dc", "switch-control"], "capacity": 2, "why": "Note: control and supply of the LNB switch."}
+  "lnb-plate:Control and power": {"signals": ["dc", "switch-control"], "capacity": 2, "why": "Note: control and supply of the LNB switch."},
+  "term-n:Input": {"signals": ["rf-c-band"], "direction": "in", "why": "A matched load that closes a C-band sample port: it only takes signal in."}
 }

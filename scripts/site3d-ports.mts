@@ -132,6 +132,8 @@ const overrides = readJson<Record<string, Override>>('scripts/site3d-port-overri
 const unused = new Set(Object.keys(overrides));
 /** Overrides that no tag asked for: a label was changed, or the model is gone */
 export const unusedOverrides = (): string[] => [...unused];
+/** For a connector that is taken over without being read */
+export const markUsed = (ref: string): void => void unused.delete(ref);
 
 function signalsOf(connector: ConnectorId, label: string, note: string, links: ReadonlySet<string>): readonly SignalId[] | undefined {
   const isCoax = COAX.includes(connector);

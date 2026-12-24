@@ -1,4 +1,5 @@
 import { canConnect } from './connect';
+import { outsidePort } from './outside-ports';
 import { isCableTrouble, type Problem, type ProblemCode } from './problems';
 import { routeTrouble } from './routes';
 import type { CableKind, CableRoute, PartsCatalog, SiteLayout } from './site-layout';
@@ -114,7 +115,13 @@ const repeated = (names: readonly string[]): string[] => [...new Set(names.filte
 export function cableTrouble(layout: SiteLayout, catalog: PartsCatalog): Problem[] {
   const found: Problem[] = [];
   const at = new Map<string, string[]>();
-  for (const { id, from, to } of layout.cables) {
+  for (const { id, from, to, kind } of layout.cables) {
+    for (const end of [from, to]) {
+      const outside = outsidePort(layout, end);
+      if (outside && 'cable' in outside && outside.cable !== kind) {
+        found.push({ code: 'does-not-connect', subject: id, where: `${from} > ${to}`, why: `${end} takes a ${outside.cable} cable, not a ${kind} one` });
+      }
+    }
     const [a, b] = [portType(layout, catalog, from), portType(layout, catalog, to)];
     if (a && b) {
       const joined = canConnect(a, b);

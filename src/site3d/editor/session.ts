@@ -9,7 +9,7 @@ import { canConnect } from '../layout/connect';
 import { canPlace, type Edit, moveItem, moveUnit, type Slot, swapUnits } from '../layout/edit';
 import { type History, record, redo, startHistory, undo } from '../layout/history';
 import { layoutText } from '../layout/layout-text';
-import type { Problem } from '../layout/problems';
+import { isCableTrouble, type Problem } from '../layout/problems';
 import type { CableKind, PartKey, PartsCatalog, PortRef, PortType, SiteLayout, Vec3 } from '../layout/site-layout';
 import { findPart, heightOf, portType } from '../layout/transform';
 import { cableTrouble, parseLayout } from '../layout/validate';
@@ -30,6 +30,25 @@ export function dropUnit(layout: SiteLayout, catalog: PartsCatalog, part: PartKe
   if (edit.ok === false) return no(edit.reason);
 
   return { fit: other === undefined ? 'free' : 'swap', layout: edit.layout, other };
+}
+
+/** A layout file as it was read from disk. Cables that do not fit are listed with the problems, as elsewhere. */
+export function readLayout(text: string, station: string, catalog: PartsCatalog): { ok: true; layout: SiteLayout } | { ok: false; why: string } {
+  const no = (why: string) => ({ ok: false as const, why });
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return no('it is not a layout file, or it is damaged');
+  }
+  const head = (value ?? {}) as { version?: unknown; station?: unknown };
+  if (typeof head.version !== 'number' || typeof head.station !== 'string') return no('it is not a station layout');
+  if (head.version > 1) return no(`it has format ${head.version}, newer than this editor reads`);
+  if (head.station !== station) return no(`it is the layout of ${head.station}, not of ${station}`);
+  const parsed = parseLayout(value, catalog);
+  if (parsed.ok === false) return no(problemText(parsed.problems.find((p) => !isCableTrouble(p)) ?? parsed.problems[0]).replace(/\.$/u, ''));
+
+  return { ok: true, layout: parsed.layout };
 }
 
 /** Tenths of a millimeter, so that a step there and back leaves the number as it was */

@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
  * Zero-dependency static server for the prebuilt e2e bundle.
- * Usage: node scripts/e2e/serve-dist.mjs --port 3101 [--dir dist-e2e] [--fallback-dir public]
+ * Usage: node scripts/e2e/serve-dist.mjs --port 3101 [--dir dist-e2e] [--fallback-dir public] [--save-layouts <repo>]
+ *
+ * --save-layouts (off without it) lets the level editor save the station layouts of that repository folder, from this
+ * machine only (scripts/site3d-layout-save.mjs). For a trial server; the deployed site has no such thing.
  *
  * Mirrors the rspack dev server: files from --dir, then --fallback-dir (the dev server also serves public/),
  * /auth/callback* -> auth/callback.html, every other extensionless GET -> index.html. Mounts the private
@@ -52,6 +55,17 @@ if (fs.existsSync(privateMiddleware)) {
   }
 }
 
+let layouts = null;
+if (args.includes('--save-layouts')) {
+  const repo = opt('save-layouts');
+  if (!repo || repo.startsWith('--') || !fs.existsSync(path.resolve(repo, 'src/site3d/layout'))) {
+    console.error('[serve-dist] --save-layouts needs a repository folder that has src/site3d/layout');
+    process.exit(1);
+  }
+  const { layoutSave } = await import('../site3d-layout-save.mjs');
+  layouts = layoutSave({ root: path.resolve(repo) });
+}
+
 const resolveFile = (base, rel) => {
   const p = path.join(base, rel);
   if (p !== base && !p.startsWith(base + path.sep)) return null;
@@ -85,6 +99,7 @@ const serve = (req, res) => {
 const server = http.createServer((req, res) => {
   const p = req.url || '';
   if (privateHandler && /^\/__(author|replay)/u.test(p)) return privateHandler(req, res, () => serve(req, res));
+  if (layouts) return layouts(req, res, () => serve(req, res));
   return serve(req, res);
 });
-server.listen(port, '127.0.0.1', () => console.log(`[serve-dist] ${dir} on http://127.0.0.1:${port}`));
+server.listen(port, '127.0.0.1', () => console.log(`[serve-dist] ${dir} on http://127.0.0.1:${server.address().port}`));

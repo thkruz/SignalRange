@@ -17,8 +17,8 @@ import { findPart, RACK_UNIT, roomToStation, splitRef } from '../layout/transfor
 import { validate } from '../layout/validate';
 import './editor.css';
 import { EditorRoom } from './room';
-import { download, saveToRepo } from './save';
-import { addCable, type Drop, dropUnit, EditSession, nudgeItem, removeCable, staleLight } from './session';
+import { download, loadFromRepo, saveToRepo } from './save';
+import { addCable, type Drop, dropUnit, EditSession, nudgeItem, readLayout, removeCable, staleLight } from './session';
 import { partName, problemText } from './words';
 
 const catalog = catalogFile as unknown as PartsCatalog;
@@ -96,7 +96,9 @@ export class LevelEditor {
       return;
     }
     this.say_('Loading the rooms and laying the cables ...');
-    const [layout, choices] = await Promise.all([site.layout(), site.choices()]);
+    const [built, choices, text] = await Promise.all([site.layout(), site.choices(), loadFromRepo(this.site_)]);
+    const repo = text === undefined ? undefined : readLayout(text, built.station, catalog);
+    const layout = repo?.ok ? repo.layout : built;
     useRoomsOf(site.assets);
     this.session_ = new EditSession(this.site_, layout, catalog, window.localStorage);
     this.room_ = await EditorRoom.create(this.canvas_, getAssetUrl(`/${site.assets}`), catalog, choices);
@@ -109,9 +111,11 @@ export class LevelEditor {
     this.resize_();
     await this.refresh_();
     this.listen_();
-    this.say_(
-      this.session_.isDraftStale ? 'The layout file changed since your last visit, so the kept work was not used.' : 'Drag a part to move it. Drag empty space to look around.'
-    );
+    if (repo?.ok === false) this.say_(`The repo file was not used: ${repo.why}. This is the layout this copy was built with.`, true);
+    else
+      this.say_(
+        this.session_.isDraftStale ? 'The layout file changed since your last visit, so the kept work was not used.' : 'Drag a part to move it. Drag empty space to look around.'
+      );
     this.root_.dataset.ready = 'true';
     const loop = (): void => {
       this.frame_ = requestAnimationFrame(loop);

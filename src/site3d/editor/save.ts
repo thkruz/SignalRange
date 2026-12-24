@@ -1,4 +1,4 @@
-/** Where the dev server writes a layout file: see scripts/site3d-layout-save.mjs */
+/** Where a local server reads and writes a layout file: see scripts/site3d-layout-save.mjs */
 export const SAVE_PATH = '/__site3d/layout/';
 
 export const fileName = (site: string): string => `${site}.json`;
@@ -9,6 +9,18 @@ export function download(site: string, text: string): void {
   link.download = fileName(site);
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+/** The layout file as the repo holds it now; nothing where no server offers it (scripts/site3d-layout-save.mjs) */
+export async function loadFromRepo(site: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(`${SAVE_PATH}${site}`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+
+    // A static site answers its own page or a 404 here
+    return response.ok && response.headers.get('content-type')?.startsWith('application/json') ? await response.text() : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Says what became of the file. Without the dev server nothing answers and only the download is left. */

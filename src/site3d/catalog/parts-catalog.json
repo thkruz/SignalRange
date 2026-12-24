@@ -664,6 +664,7 @@
   "couch": {"model":"couch","title":"Couch","size":[1.80717,0.70949,0.81775],"ports":[]},
   "croissant": {"model":"croissant","title":"Croissant","size":[0.2,0.062,0.07551],"ports":[]},
   "desk-lamp": {"model":"desk-lamp","title":"Desk lamp","size":[0.20203,0.89266,0.61407],"ports":[]},
+  "filing-cabinet": {"model":"filing-cabinet","title":"Filing cabinet","size":[0.47,1.321,0.622],"ports":[]},
   "kettle": {"model":"kettle","title":"Kettle","size":[0.32099,0.30476,0.24839],"ports":[]},
   "ladder": {"model":"ladder","title":"Ladder","size":[0.6615,2.13415,0.17463],"ports":[]},
   "pencil-cup": {"model":"pencil-cup","title":"Pencil cup","size":[0.08366,0.0839,0.08366],"ports":[]},
@@ -673,5 +674,6 @@
   "plant-leafy": {"model":"plant-leafy","title":"Plant leafy","size":[0.6006,0.42429,0.52563],"ports":[]},
   "plant-small": {"model":"plant-small","title":"Plant small","size":[0.168,0.26732,0.18461],"ports":[]},
   "sticky-notes": {"model":"sticky-notes","title":"Sticky notes","size":[0.07177,0.022,0.07177],"ports":[]},
-  "toolbox": {"model":"toolbox","title":"Toolbox","size":[0.40001,0.34723,0.29279],"ports":[]}
+  "toolbox": {"model":"toolbox","title":"Toolbox","size":[0.40001,0.34723,0.29279],"ports":[]},
+  "waste-bin": {"model":"waste-bin","title":"Waste bin","size":[0.29,0.288,0.29],"ports":[]}
 }

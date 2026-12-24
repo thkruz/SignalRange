@@ -553,5 +553,3613 @@
     "T1618",
     "T1626",
     "T1829"
-  ]
+  ],
+  "components": {
+    "K0064": {
+      "text": "Knowledge of performance tuning tools and techniques",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K0068": {
+      "text": "Knowledge of programming language structures and logic",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0159": {
+      "text": "Knowledge of Voice over IP (VoIP)",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K0645": {
+      "text": "Knowledge of standard operating procedures (SOPs)",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0647": {
+      "text": "Knowledge of data visualization tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0674": {
+      "text": "Knowledge of computer networking protocols",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0675": {
+      "text": "Knowledge of risk management processes",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0676": {
+      "text": "Knowledge of cybersecurity laws and regulations",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0677": {
+      "text": "Knowledge of cybersecurity policies and procedures",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0678": {
+      "text": "Knowledge of privacy laws and regulations",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0679": {
+      "text": "Knowledge of privacy policies and procedures",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0680": {
+      "text": "Knowledge of cybersecurity principles and practices",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0681": {
+      "text": "Knowledge of privacy principles and practices",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0682": {
+      "text": "Knowledge of cybersecurity threats",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0683": {
+      "text": "Knowledge of cybersecurity vulnerabilities",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0684": {
+      "text": "Knowledge of cybersecurity threat characteristics",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0685": {
+      "text": "Knowledge of access control principles and practices",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0686": {
+      "text": "Knowledge of authentication and authorization tools and techniques",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0689": {
+      "text": "Knowledge of network infrastructure principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations"
+      ]
+    },
+    "K0691": {
+      "text": "Knowledge of cyber defense tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0692": {
+      "text": "Knowledge of vulnerability assessment tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0693": {
+      "text": "Knowledge of complex data structure capabilities and applications",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0694": {
+      "text": "Knowledge of computer algorithm capabilities and applications",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0695": {
+      "text": "Knowledge of programming principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0698": {
+      "text": "Knowledge of cryptographic key management principles and practices",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0699": {
+      "text": "Knowledge of data administration policies and procedures",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0700": {
+      "text": "Knowledge of data standardization policies and procedures",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0701": {
+      "text": "Knowledge of data backup and recovery policies and procedures",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "K0702": {
+      "text": "Knowledge of data warehousing principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0703": {
+      "text": "Knowledge of data mining principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0704": {
+      "text": "Knowledge of database management system (DBMS) principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0705": {
+      "text": "Knowledge of database query language capabilities and applications",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0706": {
+      "text": "Knowledge of database schema capabilities and applications",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0707": {
+      "text": "Knowledge of database systems and software",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0708": {
+      "text": "Knowledge of digital rights management (DRM) tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0709": {
+      "text": "Knowledge of business continuity and disaster recovery (BCDR) policies and procedures",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "K0710": {
+      "text": "Knowledge of enterprise cybersecurity architecture principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0711": {
+      "text": "Knowledge of evaluation and validation principles and practices",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0712": {
+      "text": "Knowledge of Local Area Networks (LAN)",
+      "roles": [
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0713": {
+      "text": "Knowledge of Wide Area Networks (WAN)",
+      "roles": [
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0716": {
+      "text": "Knowledge of host access control (HAC) systems and software",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "System Administration"
+      ]
+    },
+    "K0717": {
+      "text": "Knowledge of network access control (NAC) systems and software",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "System Administration"
+      ]
+    },
+    "K0718": {
+      "text": "Knowledge of network communications principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations"
+      ]
+    },
+    "K0720": {
+      "text": "Knowledge of Assessment and Authorization (A&A) processes",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0721": {
+      "text": "Knowledge of risk management principles and practices",
+      "roles": [
+        "Network Operations",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0723": {
+      "text": "Knowledge of vulnerability data sources",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0724": {
+      "text": "Knowledge of incident response principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K0725": {
+      "text": "Knowledge of incident response tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Technical Support"
+      ]
+    },
+    "K0726": {
+      "text": "Knowledge of incident handling tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Technical Support"
+      ]
+    },
+    "K0728": {
+      "text": "Knowledge of Confidentiality, Integrity and Availability (CIA) principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0729": {
+      "text": "Knowledge of non-repudiation principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0730": {
+      "text": "Knowledge of cyber safety principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0731": {
+      "text": "Knowledge of systems security engineering (SSE) principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0732": {
+      "text": "Knowledge of intrusion detection tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K0736": {
+      "text": "Knowledge of information technology (IT) security principles and practices",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0737": {
+      "text": "Knowledge of bandwidth management tools and techniques",
+      "roles": [
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0738": {
+      "text": "Knowledge of low-level programming languages",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0739": {
+      "text": "Knowledge of mathematics principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0740": {
+      "text": "Knowledge of system performance indicators",
+      "roles": [
+        "Network Operations",
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0741": {
+      "text": "Knowledge of system availability measures",
+      "roles": [
+        "Network Operations",
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0742": {
+      "text": "Knowledge of identity and access management (IAM) principles and practices",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0743": {
+      "text": "Knowledge of new and emerging technologies",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0744": {
+      "text": "Knowledge of operating system (OS) systems and software",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "System Administration"
+      ]
+    },
+    "K0746": {
+      "text": "Knowledge of policy-based access controls",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0747": {
+      "text": "Knowledge of Risk Adaptive (Adaptable) Access Controls (RAdAC)",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0749": {
+      "text": "Knowledge of process engineering principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0750": {
+      "text": "Knowledge of query languages",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0751": {
+      "text": "Knowledge of system threats",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0752": {
+      "text": "Knowledge of system vulnerabilities",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0753": {
+      "text": "Knowledge of remote access principles and practices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K0756": {
+      "text": "Knowledge of security management principles and practices",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0757": {
+      "text": "Knowledge of system design tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0758": {
+      "text": "Knowledge of server administration principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0759": {
+      "text": "Knowledge of client and server architecture",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "System Administration"
+      ]
+    },
+    "K0760": {
+      "text": "Knowledge of server diagnostic tools and techniques",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K0761": {
+      "text": "Knowledge of Fault Detection and Diagnostics (FDD) tools and techniques",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K0762": {
+      "text": "Knowledge of software debugging principles and practices",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K0765": {
+      "text": "Knowledge of software engineering principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0766": {
+      "text": "Knowledge of data asset management principles and practices",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0769": {
+      "text": "Knowledge of system design standards and best practices",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K0770": {
+      "text": "Knowledge of system administration principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0772": {
+      "text": "Knowledge of systems testing and evaluation tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0773": {
+      "text": "Knowledge of telecommunications principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations"
+      ]
+    },
+    "K0775": {
+      "text": "Knowledge of information management tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0778": {
+      "text": "Knowledge of enterprise information technology (IT) architecture principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0779": {
+      "text": "Knowledge of systems engineering processes",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0780": {
+      "text": "Knowledge of hardware maintenance policies and procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K0781": {
+      "text": "Knowledge of virtual private network (VPN) systems and software",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0783": {
+      "text": "Knowledge of network attack characteristics",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations"
+      ]
+    },
+    "K0784": {
+      "text": "Knowledge of insider threat laws and regulations",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0785": {
+      "text": "Knowledge of insider threat tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0786": {
+      "text": "Knowledge of physical computer components",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K0787": {
+      "text": "Knowledge of computer peripherals",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K0788": {
+      "text": "Knowledge of adversarial tactics principles and practices",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0789": {
+      "text": "Knowledge of adversarial tactics tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0790": {
+      "text": "Knowledge of adversarial tactics policies and procedures",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0791": {
+      "text": "Knowledge of defense-in-depth principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0792": {
+      "text": "Knowledge of network configurations",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0793": {
+      "text": "Knowledge of file extensions",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Technical Support"
+      ]
+    },
+    "K0794": {
+      "text": "Knowledge of file system implementation principles and practices",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K0803": {
+      "text": "Knowledge of supply chain risk management principles and practices",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0805": {
+      "text": "Knowledge of command-line tools and techniques",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0806": {
+      "text": "Knowledge of machine virtualization tools and techniques",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K0811": {
+      "text": "Knowledge of web filtering systems and software",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K0812": {
+      "text": "Knowledge of digital communication systems and software",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations"
+      ]
+    },
+    "K0813": {
+      "text": "Knowledge of interpreted and compiled programming language characteristics",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0814": {
+      "text": "Knowledge of secure coding tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0815": {
+      "text": "Knowledge of intelligence collection management processes",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0816": {
+      "text": "Knowledge of front-end intelligence collection systems and software",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0820": {
+      "text": "Knowledge of supply chain risks",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0828": {
+      "text": "Knowledge of supply chain risk management standards and best practices",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0829": {
+      "text": "Knowledge of account creation policies and procedures",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0830": {
+      "text": "Knowledge of password policies and procedures",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0831": {
+      "text": "Knowledge of network attack vectors",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations"
+      ]
+    },
+    "K0832": {
+      "text": "Knowledge of cyberattack characteristics",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K0833": {
+      "text": "Knowledge of cyberattack actor characteristics",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K0837": {
+      "text": "Knowledge of hardening tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0838": {
+      "text": "Knowledge of supply chain risk management policies and procedures",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0839": {
+      "text": "Knowledge of critical infrastructure systems and software",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0840": {
+      "text": "Knowledge of hardware reverse engineering tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0842": {
+      "text": "Knowledge of software reverse engineering tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0844": {
+      "text": "Knowledge of cyber attack stages",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K0845": {
+      "text": "Knowledge of cyber intrusion activity phases",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K0848": {
+      "text": "Knowledge of network systems management principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations"
+      ]
+    },
+    "K0849": {
+      "text": "Knowledge of network systems management tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations"
+      ]
+    },
+    "K0851": {
+      "text": "Knowledge of reverse engineering principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0857": {
+      "text": "Knowledge of malware analysis tools and techniques",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "K0858": {
+      "text": "Knowledge of virtual machine detection tools and techniques",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K0859": {
+      "text": "Knowledge of encryption tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0860": {
+      "text": "Knowledge of malware signature principles and practices",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0861": {
+      "text": "Knowledge of network port capabilities and applications",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0862": {
+      "text": "Knowledge of data remediation tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0863": {
+      "text": "Knowledge of cloud computing principles and practices",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K0864": {
+      "text": "Knowledge of knowledge management principles and practices",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K0865": {
+      "text": "Knowledge of data classification standards and best practices",
+      "roles": [
+        "Incident Response",
+        "Network Operations",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0866": {
+      "text": "Knowledge of data classification tools and techniques",
+      "roles": [
+        "Incident Response",
+        "Network Operations",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0867": {
+      "text": "Knowledge of database application programming interfaces (APIs)",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0870": {
+      "text": "Knowledge of enterprise architecture (EA) reference models and frameworks",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0871": {
+      "text": "Knowledge of enterprise architecture (EA) principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0872": {
+      "text": "Knowledge of service management principles and practices",
+      "roles": [
+        "Network Operations",
+        "Technical Support"
+      ]
+    },
+    "K0873": {
+      "text": "Knowledge of service management standards and best practices",
+      "roles": [
+        "Network Operations",
+        "Technical Support"
+      ]
+    },
+    "K0874": {
+      "text": "Knowledge of key management service (KMS) principles and practices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K0875": {
+      "text": "Knowledge of symmetric encryption principles and practices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K0876": {
+      "text": "Knowledge of key management service (KMS) key rotation policies and procedures",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K0877": {
+      "text": "Knowledge of application firewall principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0878": {
+      "text": "Knowledge of network firewall principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0879": {
+      "text": "Knowledge of industry cybersecurity models and frameworks",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0880": {
+      "text": "Knowledge of access control models and frameworks",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0881": {
+      "text": "Knowledge of learning assessment tools and techniques",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0891": {
+      "text": "Knowledge of the Open Systems Interconnect (OSI) reference model",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0892": {
+      "text": "Knowledge of cyber defense laws and regulations",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0897": {
+      "text": "Knowledge of logging tools and technologies",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0898": {
+      "text": "Knowledge of cloud service models and frameworks",
+      "roles": [
+        "Incident Response",
+        "Technical Support"
+      ]
+    },
+    "K0903": {
+      "text": "Knowledge of service desk principles and practices",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K0904": {
+      "text": "Knowledge of machine learning principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0911": {
+      "text": "Knowledge of remote access tools and techniques",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K0914": {
+      "text": "Knowledge of binary analysis tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0915": {
+      "text": "Knowledge of network architecture principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0916": {
+      "text": "Knowledge of malware analysis principles and practices",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "K0917": {
+      "text": "Knowledge of Personally Identifiable Information (PII) data security standards and best practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0918": {
+      "text": "Knowledge of Payment Card Industry (PCI) data security standards and best practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0919": {
+      "text": "Knowledge of Personal Health Information (PHI) data security standards and best practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0923": {
+      "text": "Knowledge of operating system structures and internals",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K0924": {
+      "text": "Knowledge of network analysis tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K0925": {
+      "text": "Knowledge of wireless communication tools and techniques",
+      "roles": [
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0926": {
+      "text": "Knowledge of signal jamming tools and techniques",
+      "roles": [
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "K0928": {
+      "text": "Knowledge of systems engineering principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0934": {
+      "text": "Knowledge of data classification policies and procedures",
+      "roles": [
+        "Incident Response",
+        "Network Operations",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0935": {
+      "text": "Knowledge of incident, event, and problem management policies and procedures",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0936": {
+      "text": "Knowledge of network hardware threats and vulnerabilities",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K0937": {
+      "text": "Knowledge of countermeasure design principles and practices",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0938": {
+      "text": "Knowledge of network mapping principles and practices",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0939": {
+      "text": "Knowledge of packet-level analysis tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0940": {
+      "text": "Knowledge of subnet tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0942": {
+      "text": "Knowledge of cryptology principles and practices",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0946": {
+      "text": "Knowledge of incident reporting policies and procedures",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "K0947": {
+      "text": "Knowledge of computer engineering principles and practices",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation"
+      ]
+    },
+    "K0948": {
+      "text": "Knowledge of embedded systems and software",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0950": {
+      "text": "Knowledge of Intrusion Detection System (IDS) tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0951": {
+      "text": "Knowledge of Intrusion Prevention System (IPS) tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0952": {
+      "text": "Knowledge of information theory principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0953": {
+      "text": "Knowledge of data mining tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0955": {
+      "text": "Knowledge of penetration testing principles and practices",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0956": {
+      "text": "Knowledge of penetration testing tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0958": {
+      "text": "Knowledge of system integration principles and practices",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K0962": {
+      "text": "Knowledge of targeting laws and regulations",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0963": {
+      "text": "Knowledge of exploitation laws and regulations",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K0969": {
+      "text": "Knowledge of cyber-attack tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K0983": {
+      "text": "Knowledge of computer networking principles and practices",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K0991": {
+      "text": "Knowledge of database administration principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K0992": {
+      "text": "Knowledge of database maintenance principles and practices",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1014": {
+      "text": "Knowledge of network security principles and practices",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "K1032": {
+      "text": "Knowledge of satellite-based communication systems and software",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K1049": {
+      "text": "Knowledge of routing protocols",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "K1069": {
+      "text": "Knowledge of virtual machine tools and technologies",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K1072": {
+      "text": "Knowledge of automated security control testing tools and techniques",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K1077": {
+      "text": "Knowledge of data security controls",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K1079": {
+      "text": "Knowledge of web application security risks",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "K1084": {
+      "text": "Knowledge of data privacy controls",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "K1089": {
+      "text": "Knowledge of protocol analyzer tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K1090": {
+      "text": "Knowledge of software, hardware, and peripheral equipment repair tools and techniques",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K1094": {
+      "text": "Knowledge of hexadecimal data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1096": {
+      "text": "Knowledge of data analysis tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1097": {
+      "text": "Knowledge of data mapping tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1099": {
+      "text": "Knowledge of code analysis tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1100": {
+      "text": "Knowledge of analytical tools and techniques",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "K1101": {
+      "text": "Knowledge of analytics",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1108": {
+      "text": "Knowledge of traceroute tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations"
+      ]
+    },
+    "K1112": {
+      "text": "Knowledge of asset management policies and procedures",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K1127": {
+      "text": "Knowledge of customer experience principles and practices",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K1131": {
+      "text": "Knowledge of cyber defense monitoring tools",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K1132": {
+      "text": "Knowledge of cyber defense system analysis tools",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K1144": {
+      "text": "Knowledge of data correlation tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K1146": {
+      "text": "Knowledge of data gathering tools and techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1157": {
+      "text": "Knowledge of enterprise-wide version control systems",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1168": {
+      "text": "Knowledge of intrusion set tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K1176": {
+      "text": "Knowledge of network topologies",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K1181": {
+      "text": "Knowledge of organizational cybersecurity incident response plans",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K1188": {
+      "text": "Knowledge of organizational policies and procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K1191": {
+      "text": "Knowledge of organizational security posture",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "K1193": {
+      "text": "Knowledge of packet analysis tools and techniques",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "K1219": {
+      "text": "Knowledge of statistical processes",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1226": {
+      "text": "Knowledge of systems administration standard operating policies and procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "K1233": {
+      "text": "Knowledge of UNIX scripts",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "K1238": {
+      "text": "Knowledge of Windows scripts",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0015": {
+      "text": "Skill in conducting test events",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0028": {
+      "text": "Skill in developing data dictionaries",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0029": {
+      "text": "Skill in developing data models",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0035": {
+      "text": "Skill in establishing a routing schema",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0045": {
+      "text": "Skill in optimizing database performance",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0048": {
+      "text": "Skill in systems integration testing",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0077": {
+      "text": "Skill in securing network communications",
+      "roles": [
+        "Incident Response",
+        "Network Operations"
+      ]
+    },
+    "S0080": {
+      "text": "Skill in performing damage assessments",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0109": {
+      "text": "Skill in identifying hidden patterns or relationships",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0111": {
+      "text": "Skill in interfacing with customers",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0114": {
+      "text": "Skill in performing sensitivity analysis",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0118": {
+      "text": "Skill in developing machine understandable semantic ontologies",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0156": {
+      "text": "Skill in performing packet-level analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0172": {
+      "text": "Skill in applying secure coding techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0399": {
+      "text": "Skill in creating complex data structures",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0400": {
+      "text": "Skill in creating programming languages",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0401": {
+      "text": "Skill in collecting data",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0402": {
+      "text": "Skill in verifying data",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0403": {
+      "text": "Skill in validating data",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0407": {
+      "text": "Skill in developing standard operating procedures (SOPs)",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "S0408": {
+      "text": "Skill in maintaining standard operating procedures (SOPs)",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "S0409": {
+      "text": "Skill in deriving evaluative conclusions from data",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0421": {
+      "text": "Skill in operating network equipment",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0424": {
+      "text": "Skill in executing command line tools",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0425": {
+      "text": "Skill in operating network systems",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0430": {
+      "text": "Skill in collaborating with others",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0438": {
+      "text": "Skill in functioning effectively in a dynamic, fast-paced environment",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0448": {
+      "text": "Skill in creating automated security control systems",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0449": {
+      "text": "Skill in maintaining automated security control systems",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0451": {
+      "text": "Skill in deploying continuous monitoring technologies",
+      "roles": [
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "S0472": {
+      "text": "Skill in developing virtual machines",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0473": {
+      "text": "Skill in maintaining virtual machines",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0478": {
+      "text": "Skill in providing customer support",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "S0483": {
+      "text": "Skill in identifying software communications vulnerabilities",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "S0487": {
+      "text": "Skill in operating IT systems",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "S0488": {
+      "text": "Skill in maintaining IT systems",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "S0490": {
+      "text": "Skill in recreating network topologies",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0509": {
+      "text": "Skill in evaluating security products",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "S0543": {
+      "text": "Skill in scanning for vulnerabilities",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0544": {
+      "text": "Skill in recognizing vulnerabilities",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "S0547": {
+      "text": "Skill in identifying malware",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0548": {
+      "text": "Skill in capturing malware",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0549": {
+      "text": "Skill in containing malware",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0550": {
+      "text": "Skill in reporting malware",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0558": {
+      "text": "Skill in developing algorithms",
+      "roles": [
+        "Data Analysis",
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0559": {
+      "text": "Skill in performing data structure analysis",
+      "roles": [
+        "Data Analysis",
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0561": {
+      "text": "Skill in configuring software",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0562": {
+      "text": "Skill in creating mathematical models",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0563": {
+      "text": "Skill in creating statistical models",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0566": {
+      "text": "Skill in developing signatures",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0567": {
+      "text": "Skill in deploying signatures",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0568": {
+      "text": "Skill in designing data analysis structures",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0572": {
+      "text": "Skill in detecting host- and network-based intrusions",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "S0573": {
+      "text": "Skill in developing testing scenarios",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0574": {
+      "text": "Skill in developing security system controls",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0575": {
+      "text": "Skill in developing network infrastructure contingency and recovery plans",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0576": {
+      "text": "Skill in testing network infrastructure contingency and recovery plans",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0577": {
+      "text": "Skill in troubleshooting computer networks",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0578": {
+      "text": "Skill in evaluating security designs",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0579": {
+      "text": "Skill in preparing reports",
+      "roles": [
+        "Data Analysis",
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0582": {
+      "text": "Skill in troubleshooting system performance",
+      "roles": [
+        "Network Operations",
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "S0583": {
+      "text": "Skill in implementing established network security practices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0584": {
+      "text": "Skill in configuring network devices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0585": {
+      "text": "Skill in installing network devices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0586": {
+      "text": "Skill in administering databases",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0587": {
+      "text": "Skill in maintaining directory services",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0589": {
+      "text": "Skill in preserving digital evidence integrity",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0593": {
+      "text": "Skill in handling incidents",
+      "roles": [
+        "Defensive Cybersecurity",
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "S0594": {
+      "text": "Skill in repairing hardware",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "S0595": {
+      "text": "Skill in repairing system peripherals",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "S0597": {
+      "text": "Skill in writing code in a currently supported programming language",
+      "roles": [
+        "Data Analysis",
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0598": {
+      "text": "Skill in creating test plans",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0600": {
+      "text": "Skill in collecting relevant data from a variety of sources",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0606": {
+      "text": "Skill in manipulating operating system components",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0607": {
+      "text": "Skill in collecting digital evidence",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0608": {
+      "text": "Skill in processing digital evidence",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0609": {
+      "text": "Skill in transporting digital evidence",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0610": {
+      "text": "Skill in communicating effectively",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0613": {
+      "text": "Skill in configuring software-based computer protection tools",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0614": {
+      "text": "Skill in categorizing types of vulnerabilities",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "S0615": {
+      "text": "Skill in protecting a network against malware",
+      "roles": [
+        "Incident Response",
+        "Network Operations"
+      ]
+    },
+    "S0618": {
+      "text": "Skill in configuring network protection components",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0621": {
+      "text": "Skill in performing binary analysis",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0622": {
+      "text": "Skill in implementing one-way hash functions",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0626": {
+      "text": "Skill in identifying common encoding techniques",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0627": {
+      "text": "Skill in reading signatures",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0630": {
+      "text": "Skill in conducting Test Readiness Reviews (TRR)",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0631": {
+      "text": "Skill in performing data preprocessing",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0632": {
+      "text": "Skill in designing Test and Evaluation Strategies (TES)",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0634": {
+      "text": "Skill in identifying Test and Evaluation Strategies (TES) infrastructure requirements",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0635": {
+      "text": "Skill in managing test assets",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0636": {
+      "text": "Skill in performing format conversions",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0639": {
+      "text": "Skill in providing test and evaluation resource estimates",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0640": {
+      "text": "Skill in performing regression analysis",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0644": {
+      "text": "Skill in performing transformation analytics",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0646": {
+      "text": "Skill in applying descriptive statistics",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0648": {
+      "text": "Skill in detecting anomalies",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0649": {
+      "text": "Skill in removing outliers",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0650": {
+      "text": "Skill in writing scripts",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0651": {
+      "text": "Skill in performing malware analysis",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "S0661": {
+      "text": "Skill in troubleshooting client-level problems",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "S0662": {
+      "text": "Skill in managing servers",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0663": {
+      "text": "Skill in managing workstations",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0667": {
+      "text": "Skill in assessing security controls",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0671": {
+      "text": "Skill in implementing network infrastructure contingency and recovery plans",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0672": {
+      "text": "Skill in troubleshooting failed system components",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0674": {
+      "text": "Skill in installing system and component upgrades",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0675": {
+      "text": "Skill in optimizing system performance",
+      "roles": [
+        "Network Operations",
+        "System Administration"
+      ]
+    },
+    "S0677": {
+      "text": "Skill in recovering failed systems",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0678": {
+      "text": "Skill in administering operating systems",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0679": {
+      "text": "Skill in configuring network workstations and peripherals",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "S0680": {
+      "text": "Skill in validating network workstations and peripherals",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "S0681": {
+      "text": "Skill in performing design modeling",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0682": {
+      "text": "Skill in applying subnet techniques",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0685": {
+      "text": "Skill in configuring computer protection components",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0687": {
+      "text": "Skill in performing administrative planning activities",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "S0688": {
+      "text": "Skill in performing network data analysis",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "S0700": {
+      "text": "Skill in mining data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0701": {
+      "text": "Skill in performing data mining analysis",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0709": {
+      "text": "Skill in developing analytics",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0710": {
+      "text": "Skill in evaluating metadata",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0711": {
+      "text": "Skill in interpreting metadata",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0712": {
+      "text": "Skill in evaluating data source quality",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0722": {
+      "text": "Skill in interpreting traceroute results",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations"
+      ]
+    },
+    "S0728": {
+      "text": "Skill in preparing briefings",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0729": {
+      "text": "Skill in preparing plans",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0735": {
+      "text": "Skill in programming",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0741": {
+      "text": "Skill in administering servers",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0755": {
+      "text": "Skill in reconstructing a network",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Network Operations"
+      ]
+    },
+    "S0762": {
+      "text": "Skill in integrating organization objectives",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "S0791": {
+      "text": "Skill in presenting to an audience",
+      "roles": [
+        "Data Analysis",
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0805": {
+      "text": "Skill in designing incident responses",
+      "roles": [
+        "Incident Response",
+        "Technical Support"
+      ]
+    },
+    "S0806": {
+      "text": "Skill in performing incident responses",
+      "roles": [
+        "Incident Response",
+        "Technical Support"
+      ]
+    },
+    "S0807": {
+      "text": "Skill in solving problems",
+      "roles": [
+        "Data Analysis",
+        "Technical Support"
+      ]
+    },
+    "S0808": {
+      "text": "Skill in assessing an organization's data assets",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0809": {
+      "text": "Skill in utilizing cyber defense service provider information",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0815": {
+      "text": "Skill in troubleshooting network equipment",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "S0819": {
+      "text": "Skill in caching data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0820": {
+      "text": "Skill in cataloging data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0821": {
+      "text": "Skill in collaborating with internal and external stakeholders",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "S0828": {
+      "text": "Skill in compiling data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0835": {
+      "text": "Skill in distributing data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0838": {
+      "text": "Skill in identifying anomalous activities",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0839": {
+      "text": "Skill in identifying exploited system weaknesses",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0840": {
+      "text": "Skill in identifying misuse activities",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0842": {
+      "text": "Skill in interpreting test results",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0844": {
+      "text": "Skill in managing account access rights",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "S0846": {
+      "text": "Skill in monitoring system activity",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0852": {
+      "text": "Skill in performing cyber defense trend analysis",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "S0854": {
+      "text": "Skill in performing data analysis",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Technical Support"
+      ]
+    },
+    "S0857": {
+      "text": "Skill in performing dynamic analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0859": {
+      "text": "Skill in performing event correlation",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0863": {
+      "text": "Skill in performing incident analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0866": {
+      "text": "Skill in performing log file analysis",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "S0867": {
+      "text": "Skill in performing malicious activity analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0869": {
+      "text": "Skill in performing metadata analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0872": {
+      "text": "Skill in performing network data flow analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0874": {
+      "text": "Skill in performing network traffic analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0875": {
+      "text": "Skill in performing network traffic packet analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0877": {
+      "text": "Skill in performing quantitative analysis",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "S0885": {
+      "text": "Skill in performing system activity analysis",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "S0889": {
+      "text": "Skill in performing test result analysis",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "S0892": {
+      "text": "Skill in performing trend analysis",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Technical Support"
+      ]
+    },
+    "S0897": {
+      "text": "Skill in retrieving data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T0020": {
+      "text": "Develop content for cyber defense tools",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T0068": {
+      "text": "Develop data standards, policies, and procedures",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T0080": {
+      "text": "Develop test plans to address specifications and requirements",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T0081": {
+      "text": "Diagnose network connectivity problems",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T0126": {
+      "text": "Install or replace network hubs, routers, and switches",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T0129": {
+      "text": "Integrate new systems into existing network architecture",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T0153": {
+      "text": "Monitor network capacity and performance",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T0164": {
+      "text": "Perform cyber defense trend analysis and reporting",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "T0237": {
+      "text": "Troubleshoot system hardware and software",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T0262": {
+      "text": "Employ approved defense-in-depth principles and practices (e.g., defense-in-multiple places, layered defenses, security robustness)",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T0274": {
+      "text": "Create auditable evidence of security measures",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T0292": {
+      "text": "Recommend computing environment vulnerability corrections",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T0299": {
+      "text": "Identify network mapping and operating system (OS) fingerprinting activities",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T0349": {
+      "text": "Collect metrics and trending data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T0383": {
+      "text": "Program custom algorithms",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T0431": {
+      "text": "Check system hardware availability, functionality, integrity, and efficiency",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T0460": {
+      "text": "Develop and implement data mining and data warehousing programs",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T0510": {
+      "text": "Coordinate incident response functions",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T0512": {
+      "text": "Perform interoperability testing on systems exchanging electronic information with other systems",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T0513": {
+      "text": "Perform operational testing",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T0531": {
+      "text": "Troubleshoot hardware/software interface and interoperability problems",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1020": {
+      "text": "Determine the operational and safety impacts of cybersecurity lapses",
+      "roles": [
+        "Data Analysis",
+        "Defensive Cybersecurity",
+        "Incident Response",
+        "Network Operations",
+        "System Administration",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "T1021": {
+      "text": "Review cyber defense service provider reporting structure",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1024": {
+      "text": "Implement organizational security policies and procedures",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1049": {
+      "text": "Determine appropriate level of test rigor for a given system",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1050": {
+      "text": "Improve network security practices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T1063": {
+      "text": "Determine data requirements",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1064": {
+      "text": "Determine data specifications",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1065": {
+      "text": "Determine data capacity requirements",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1066": {
+      "text": "Plan for anticipated changes in data capacity requirements",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1084": {
+      "text": "Identify anomalous network activity",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "T1085": {
+      "text": "Identify potential threats to network resources",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "T1092": {
+      "text": "Conduct functional and connectivity testing",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1100": {
+      "text": "Configure network hubs, routers, and switches",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T1101": {
+      "text": "Optimize network hubs, routers, and switches",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T1109": {
+      "text": "Resolve cyber defense incidents",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1110": {
+      "text": "Coordinate technical support to enterprise-wide cybersecurity defense technicians",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1112": {
+      "text": "Validate network alerts",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1118": {
+      "text": "Identify vulnerabilities",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1119": {
+      "text": "Recommend vulnerability remediation strategies",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "T1130": {
+      "text": "Develop group policies and access control lists",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1136": {
+      "text": "Determine level of assurance of developed capabilities",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1138": {
+      "text": "Create system testing and validation procedures and documentation",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1140": {
+      "text": "Develop systems administration standard operating procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1141": {
+      "text": "Document systems administration standard operating procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1143": {
+      "text": "Develop network backup and recovery procedures",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T1144": {
+      "text": "Implement network backup and recovery procedures",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T1176": {
+      "text": "Determine if cybersecurity-enabled products reduce identified risk to acceptable levels",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1177": {
+      "text": "Determine if security control technologies reduce identified risk to acceptable levels",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1208": {
+      "text": "Implement new system design procedures",
+      "roles": [
+        "Network Operations",
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1209": {
+      "text": "Implement new system test procedures",
+      "roles": [
+        "Network Operations",
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1210": {
+      "text": "Implement new system quality standards",
+      "roles": [
+        "Network Operations",
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1214": {
+      "text": "Install network infrastructure device operating system software",
+      "roles": [
+        "Network Operations",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "T1215": {
+      "text": "Maintain network infrastructure device operating system software",
+      "roles": [
+        "Network Operations",
+        "System Testing and Evaluation",
+        "Technical Support"
+      ]
+    },
+    "T1228": {
+      "text": "Maintain baseline system security",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1241": {
+      "text": "Document cybersecurity incidents",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1242": {
+      "text": "Escalate incidents that may cause ongoing and immediate impact to the environment",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1248": {
+      "text": "Patch network vulnerabilities",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T1250": {
+      "text": "Perform cyber defense incident triage",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1251": {
+      "text": "Recommend incident remediation strategies",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1252": {
+      "text": "Determine the scope, urgency, and impact of cyber defense incidents",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1254": {
+      "text": "Determine the effectiveness of an observed attack",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1255": {
+      "text": "Perform cybersecurity testing of developed applications and systems",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1256": {
+      "text": "Perform forensically sound image collection",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1257": {
+      "text": "Recommend mitigation and remediation strategies for enterprise systems",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1260": {
+      "text": "Perform real-time cyber defense incident handling",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1266": {
+      "text": "Recommend risk mitigation strategies",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1275": {
+      "text": "Determine the effectiveness of data redundancy and system recovery procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1276": {
+      "text": "Develop data redundancy and system recovery procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1277": {
+      "text": "Execute data redundancy and system recovery procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1278": {
+      "text": "Recommend system modifications",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1290": {
+      "text": "Communicate daily network event and activity reports",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1297": {
+      "text": "Recommend new database technologies and architectures",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1299": {
+      "text": "Determine causes of network alerts",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "T1313": {
+      "text": "Test network infrastructure, including software and hardware devices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T1314": {
+      "text": "Maintain network infrastructure, including software and hardware devices",
+      "roles": [
+        "Network Operations"
+      ]
+    },
+    "T1315": {
+      "text": "Track cyber defense incidents from initial detection through final resolution",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1316": {
+      "text": "Document cyber defense incidents from initial detection through final resolution",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1332": {
+      "text": "Produce incident findings reports",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1333": {
+      "text": "Communicate incident findings to appropriate constituencies",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1334": {
+      "text": "Produce cybersecurity instructional materials",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "T1346": {
+      "text": "Determine if system requirements are adequately demonstrated in data samples",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1347": {
+      "text": "Detect cybersecurity attacks and intrusions",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1348": {
+      "text": "Distinguish between benign and potentially malicious cybersecurity attacks and intrusions",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1349": {
+      "text": "Communicate cybersecurity attacks and intrusions alerts",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1350": {
+      "text": "Perform continuous monitoring of system activity",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1351": {
+      "text": "Determine impact of malicious activity on systems and information",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1370": {
+      "text": "Collect intrusion artifacts",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1371": {
+      "text": "Mitigate potential cyber defense incidents",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1372": {
+      "text": "Advise law enforcement personnel as technical expert",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1384": {
+      "text": "Establish intrusion set procedures",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1386": {
+      "text": "Analyze network traffic anomalies",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1387": {
+      "text": "Validate intrusion detection system alerts",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1388": {
+      "text": "Isolate malware",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1389": {
+      "text": "Remove malware",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1390": {
+      "text": "Identify network device applications and operating systems",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1391": {
+      "text": "Reconstruct malicious attacks",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1400": {
+      "text": "Design and develop secure applications",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1405": {
+      "text": "Identify emerging incident trends",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1406": {
+      "text": "Construct cyber defense network tool signatures",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1407": {
+      "text": "Correlate threat assessment data",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1411": {
+      "text": "Develop technical training curriculum and resources",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1412": {
+      "text": "Deliver technical training to customers",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1427": {
+      "text": "Maintain incident tracking and solution databases",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1428": {
+      "text": "Notify designated managers, cyber incident responders, and cybersecurity service provider team members of suspected cybersecurity incidents",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1429": {
+      "text": "Prepare trend analysis reports",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1440": {
+      "text": "Assess the validity of source data",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1445": {
+      "text": "Conduct hypothesis testing",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1458": {
+      "text": "Develop data gathering processes",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1484": {
+      "text": "Establish testing specifications and requirements",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1485": {
+      "text": "Prepare after action reviews (AARs)",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1489": {
+      "text": "Correlate incident data",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1491": {
+      "text": "Design data management systems",
+      "roles": [
+        "Data Analysis"
+      ]
+    },
+    "T1500": {
+      "text": "Install systems and servers",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1501": {
+      "text": "Update systems and servers",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1502": {
+      "text": "Troubleshoot systems and servers",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1506": {
+      "text": "Analyze software and hardware testing results",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1512": {
+      "text": "Perform periodic system maintenance",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1527": {
+      "text": "Define baseline system security requirements",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1530": {
+      "text": "Develop local network usage policies and procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1531": {
+      "text": "Determine compliance with local network usage policies and procedures",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1538": {
+      "text": "Resolve customer-reported system incidents and events",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1539": {
+      "text": "Analyze organizational cybersecurity posture trends",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1540": {
+      "text": "Develop organizational cybersecurity posture trend reports",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1541": {
+      "text": "Develop system security posture trend reports",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1548": {
+      "text": "Determine adequacy of access controls",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1554": {
+      "text": "Recommend enhancements to software and hardware solutions",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1566": {
+      "text": "Install system hardware, software, and peripheral equipment",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1567": {
+      "text": "Configure system hardware, software, and peripheral equipment",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1569": {
+      "text": "Administer system and network user accounts",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "T1570": {
+      "text": "Establish system and network rights processes and procedures",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "T1571": {
+      "text": "Establish systems and equipment access protocols",
+      "roles": [
+        "System Administration",
+        "Technical Support"
+      ]
+    },
+    "T1572": {
+      "text": "Inventory technology resources",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1578": {
+      "text": "Monitor system and server configurations",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1579": {
+      "text": "Maintain system and server configurations",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1580": {
+      "text": "Monitor client-level computer system performance",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1581": {
+      "text": "Create client-level computer system performance reports",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1582": {
+      "text": "Maintain currency of cyber defense threat conditions",
+      "roles": [
+        "Defensive Cybersecurity",
+        "Incident Response"
+      ]
+    },
+    "T1583": {
+      "text": "Determine effectiveness of system implementation and testing processes",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1587": {
+      "text": "Perform cybersecurity testing on systems in development",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1588": {
+      "text": "Diagnose faulty system and server hardware",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1589": {
+      "text": "Repair faulty system and server hardware",
+      "roles": [
+        "System Administration"
+      ]
+    },
+    "T1603": {
+      "text": "Recommend threat and vulnerability risk mitigation strategies",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1606": {
+      "text": "Prepare impact reports",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1610": {
+      "text": "Determine if hardware and software complies with defined specifications and requirements",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1611": {
+      "text": "Record test data",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1612": {
+      "text": "Manage test data",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    },
+    "T1615": {
+      "text": "Advise stakeholders on vulnerability compliance",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1616": {
+      "text": "Resolve computer security incidents",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1617": {
+      "text": "Prepare cyber defense reports",
+      "roles": [
+        "Incident Response"
+      ]
+    },
+    "T1618": {
+      "text": "Advise stakeholders on disaster recovery, contingency, and continuity of operations plans",
+      "roles": [
+        "Defensive Cybersecurity"
+      ]
+    },
+    "T1626": {
+      "text": "Determine impact of new systems and system interfaces on current and target environments",
+      "roles": [
+        "Technical Support"
+      ]
+    },
+    "T1829": {
+      "text": "Evaluate locally developed tools",
+      "roles": [
+        "System Testing and Evaluation"
+      ]
+    }
+  }
 }

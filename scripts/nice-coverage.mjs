@@ -95,6 +95,19 @@ const pct = ((validClaimed.length / catalog.count) * 100).toFixed(1);
 console.log(`Product distinct in-catalog codes: ${validClaimed.length} / ${catalog.count} (${pct}%)`);
 console.log(`Total code occurrences claimed:     ${claims.length}\n`);
 
+// Tasks per work role. Release set: the campaigns of v2.0.0 (Campaigns 1, 2, 3 and 6).
+const RELEASE = ['nats', 'nats-eu', 'ham-sdr', 'frontline'];
+const tasksOf = (campaigns) => new Set(claims.filter((c) => c.code.startsWith('T') && campaigns.includes(c.campaign)).map((c) => c.code));
+const columns = [['Release', tasksOf(RELEASE)], ...RELEASE.map((name) => [name, tasksOf([name])])];
+console.log('\nTasks per work role');
+console.log(`${'Role'.padEnd(32)}${'Tasks'.padStart(6)}${columns.map(([name]) => name.padStart(11)).join('')}`);
+for (const role of Object.keys(catalog.roles)) {
+  const roleTasks = catalog.codes.filter((code) => code.startsWith('T') && catalog.components[code].roles.includes(role));
+  console.log(`${role.padEnd(32)}${String(roleTasks.length).padStart(6)}${columns.map(([, set]) => String(roleTasks.filter((t) => set.has(t)).length).padStart(11)).join('')}`);
+  if (process.argv.includes('--missing')) for (const t of roleTasks.filter((code) => !columns[0][1].has(code))) console.log(`    missing ${t} ${catalog.components[t].text}`);
+}
+console.log('');
+
 if (offCatalog.length > 0) {
   console.error(`OFF-CATALOG CODES (${offCatalog.length}) — not in scripts/nice-catalog.json:`);
   for (const { code, file, line } of offCatalog) {

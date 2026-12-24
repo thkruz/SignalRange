@@ -16,7 +16,12 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = process.cwd();
 const campaignsDir = join(repoRoot, 'src', 'campaigns');
-const catalog = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'nice-catalog.json'), 'utf8')) as { count: number; codes: string[] };
+const catalog = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'nice-catalog.json'), 'utf8')) as {
+  count: number;
+  roles: Record<string, number>;
+  codes: string[];
+  components: Record<string, { text: string; roles: string[] }>;
+};
 const validCodes = new Set(catalog.codes);
 
 function walkTs(dir: string): string[] {
@@ -64,6 +69,13 @@ describe('NICE coverage', () => {
     const { tasks } = JSON.parse(readFileSync(join(repoRoot, 'src', 'presentation', 'nice-task-descriptions.json'), 'utf8')) as { tasks: Record<string, string> };
     const missing = [...new Set(claims.filter((claim) => claim.code.startsWith('T')).map((claim) => claim.code))].filter((code) => !tasks[code]?.trim());
     expect(missing).toEqual([]);
+  });
+
+  it('maps every catalog code to its work roles', () => {
+    expect(Object.keys(catalog.components)).toEqual(catalog.codes);
+    for (const [role, total] of Object.entries(catalog.roles)) {
+      expect(Object.values(catalog.components).filter((c) => c.text && c.roles.includes(role)).length, role).toBe(total);
+    }
   });
 
   it('finds NICE annotations across campaigns', () => {

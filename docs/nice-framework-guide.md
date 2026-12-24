@@ -173,7 +173,7 @@ Per-scenario summary (AI-parseable):
 | S0807 | Skill in solving problems |
 | T1144 | Implement network backup and recovery procedures |
 | T1334 | Produce cybersecurity instructional materials |
-| T1411 | Deliver technical training to customers |
+| T1411 | Develop technical training curriculum and resources |
 | T1606 | Prepare impact reports |
 
 ---
@@ -371,7 +371,7 @@ Per-scenario summary (AI-parseable):
 | S0807 | Skill in solving problems |
 | T1144 | Implement network backup and recovery procedures |
 | T1334 | Produce cybersecurity instructional materials |
-| T1411 | Deliver technical training to customers |
+| T1411 | Develop technical training curriculum and resources |
 | T1606 | Prepare impact reports |
 
 ---

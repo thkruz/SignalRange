@@ -1,6 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1600, height: 900 } });
@@ -44,6 +43,8 @@ test('a developer moves, wires and saves a station', async ({ page }) => {
   // The dev server writes the file; here the request is only caught, so the repo file is never touched
   let sent = '';
   await page.route('**/__site3d/layout/vt-01', async (route) => {
+    // The read on opening goes to the server as it would
+    if (route.request().method() === 'GET') return route.fallback();
     sent = route.request().postData() ?? '';
     await route.fulfill({ json: { file: 'src/site3d/layout/vt-01.json' } });
   });
@@ -204,19 +205,23 @@ test('a developer moves, wires and saves a station', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-/**
- * The dev server's own save handler, writing into a folder of the test instead of the repository. It reads the layout
- * without the validator: its loader (tsx) does not work inside Playwright's own.
- */
-async function saveServer(folder: string): Promise<{ url: string; close: () => void }> {
-  const { layoutSave } = await import('../../scripts/site3d-layout-save.mjs');
-  const { layoutText } = await import('../../src/site3d/layout/layout-text');
-  const reader = (value: Parameters<typeof layoutText>[0]) => ({ station: value.station, text: layoutText(value) });
-  const handle = layoutSave({ root: process.cwd(), folder, reader });
-  const server = createServer((request, response) => handle(request, response, () => response.writeHead(404).end()));
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+let trial: ChildProcess | undefined;
+test.afterEach(() => {
+  trial?.kill();
+  trial = undefined;
+});
 
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
+/** The built copy on its own port, started so that it saves into the given folder instead of the repository */
+async function trialServer(repo: string): Promise<string> {
+  trial = spawn(process.execPath, ['scripts/e2e/serve-dist.mjs', '--port', '0', '--save-layouts', repo], { stdio: ['ignore', 'pipe', 'inherit'] });
+
+  return new Promise((resolve, reject) => {
+    trial?.once('exit', (code) => reject(new Error(`the trial server ended with ${code}`)));
+    trial?.stdout?.on('data', (chunk) => {
+      const url = /http:\/\/127\.0\.0\.1:\d+/u.exec(String(chunk))?.[0];
+      if (url) resolve(url);
+    });
+  });
 }
 
 test('a developer adds, replaces, deletes and types places', async ({ page }) => {
@@ -226,18 +231,19 @@ test('a developer adds, replaces, deletes and types places', async ({ page }) =>
   await page.addInitScript(() => {
     (window as unknown as { DEVELOPER_MODE: boolean }).DEVELOPER_MODE = true;
   });
-  const folder = test.info().outputPath('layout');
-  mkdirSync(folder, { recursive: true });
-  const copy = `${folder}/vt-01.json`;
+  test.skip(!process.env.E2E_STATIC, 'needs the built copy');
+  const repo = test.info().outputPath('repo');
+  mkdirSync(`${repo}/src/site3d/layout`, { recursive: true });
+  const copy = `${repo}/src/site3d/layout/vt-01.json`;
   writeFileSync(copy, FILE);
-  const server = await saveServer(folder);
-  await page.route('**/__site3d/layout/vt-01', async (route) => {
-    const answer = await fetch(`${server.url}/__site3d/layout/vt-01`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: route.request().postData() ?? '' });
-    await route.fulfill({ status: answer.status, contentType: 'application/json', body: await answer.text() });
+  const url = await trialServer(repo);
+  const posts: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/__site3d/')) posts.push(r.url());
   });
 
   // From the developer menu: no page load, so the console switch is still set
-  await page.goto('/');
+  await page.goto(`${url}/`);
   const rooms = await page.request.head('/cctv/vermont/indoor/rooms.json');
   const hasGpu = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }));
   test.skip(!hasGpu || !(rooms.headers()['content-type'] ?? '').includes('json'), 'no hardware 3D or no indoor models here');
@@ -355,23 +361,60 @@ test('a developer adds, replaces, deletes and types places', async ({ page }) =>
   await button('Show doors').click();
   expect(new Set(await doors())).toEqual(new Set([true]));
 
-  // Save writes the copy; after a reload nothing of the work is left over as a draft
+  // A write that fails says why and keeps the work
   const kept = await text(page);
-  const downloading = page.waitForEvent('download');
+  expect(kept).not.toBe(FILE);
+  mkdirSync(`${copy}.tmp`);
   await button('Save').click();
-  await downloading;
+  await expect(status).toContainText('the file could not be written');
+  expect(await text(page)).toBe(kept);
+  expect(readFileSync(copy, 'utf8')).toBe(FILE);
+  expect(await page.evaluate(() => window.localStorage.getItem('sr-level-editor:vt-01'))).not.toBeNull();
+  await shot('a6-save-failed');
+
+  // With the cause gone, two presses at once write once
+  rmSync(`${copy}.tmp`, { recursive: true, force: true });
+  posts.length = 0;
+  await button('Save').evaluate((b: HTMLButtonElement) => {
+    b.click();
+    b.click();
+  });
   await expect(status).toContainText('written to src/site3d/layout/vt-01.json');
+  expect(posts).toHaveLength(1);
   expect(readFileSync(copy, 'utf8')).toBe(kept);
   expect(await page.evaluate(() => window.localStorage.getItem('sr-level-editor:vt-01'))).toBeNull();
+
+  // After a reload the built copy shows the saved file, and nothing is left over as a draft
   await page.reload();
-  await page.evaluate(() => {
-    (window as unknown as { DEVELOPER_MODE: boolean }).DEVELOPER_MODE = true;
-  });
   await expect(editor).toHaveAttribute('data-ready', 'true', { timeout: 120000 });
-  // This build holds the file it was made from; a dev server would now hold the saved one
-  expect(await text(page)).toBe(FILE);
+  expect(await text(page)).toBe(kept);
+  expect(await rackOf('blank-1u.1')).toBe('rack-2');
   await expect(status).not.toContainText('changed since your last visit');
+  await goTo('racks');
+  await zoom(page, 500);
+  await shot('a7-after-reload');
+
+  // Open a file: refused ones change nothing, a good one is one step that Undo takes back
+  const open = async (name: string, content: string) => {
+    const chooser = page.waitForEvent('filechooser');
+    await button('Open file').click();
+    await (await chooser).setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(content) });
+  };
+  for (const [name, content, why] of [
+    ['broken.json', '{"version":1,', 'damaged'],
+    ['newer.json', FILE.replace('"version": 1', '"version": 2'), 'newer than this editor'],
+    ['gw-01.json', readFileSync('src/site3d/layout/gw-01.json', 'utf8'), 'layout of GW-01'],
+  ]) {
+    await open(name, content);
+    await expect(status).toContainText(why);
+    expect(await text(page)).toBe(kept);
+  }
+  await open('vt-01.json', FILE);
+  await expect(status).toContainText('Opened vt-01.json');
+  expect(await text(page)).toBe(FILE);
+  await button('Undo').click();
+  await expect.poll(() => text(page)).toBe(kept);
+
   expect(readFileSync('src/site3d/layout/vt-01.json', 'utf8')).toBe(FILE);
-  server.close();
   expect(errors).toEqual([]);
 });

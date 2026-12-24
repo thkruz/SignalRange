@@ -21,12 +21,10 @@ import { signalHunterSandboxData } from '@app/campaigns/signal-hunter/sandbox';
 import { signalHunterScenario1Data } from '@app/campaigns/signal-hunter/scenario1';
 import { OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { type GeolocationMeasurement, GeolocationService, greatCircleKm } from '@app/services/geolocation-service';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import '../helpers/all-campaigns';
 
 // These tests run the real simulation and can pass the 5 s default on a busy machine.
-vi.setConfig({ testTimeout: 30_000 });
-
 const scenario = signalHunterScenario1Data;
 const settings = scenario.settings;
 const objectives = scenario.objectives ?? [];
@@ -337,5 +335,5 @@ describe('signal-hunter scenario 1: accuracy targets are achievable', () => {
 
     // Median collection at the stretch count closes inside the stretch threshold
     expect(errors[Math.floor(trials / 2)]).toBeLessThan(maxErrorKm);
-  }, 30_000);
+  });
 });

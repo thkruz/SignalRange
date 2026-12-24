@@ -25,7 +25,7 @@ const finding = (code: string, ref: string, more: Partial<StationProblem> = {}):
 describe('the order of the findings after an edit', () => {
   const free = vt01.cables.filter((c) => c.to === IN || c.from === OUT).reduce((l, c) => removeCable(l, c.id), vt01);
 
-  it('puts the level at the edited input first, and what follows from it after', { timeout: 30000 }, () => {
+  it('puts the level at the edited input first, and what follows from it after', () => {
     const plugged = addCable(free, catalog, OUT, IN);
     if (!plugged.ok) {
       throw new Error('not plugged');

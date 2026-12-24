@@ -35,6 +35,15 @@ export default defineConfig({
      * CI runners (2-4 cores) are unaffected. (keeptrack-space 0a878970)
      */
     maxWorkers: Math.min(12, Math.max(1, os.availableParallelism() - 1)),
+    /*
+     * 60 s for one test and for one hook, instead of 5 s and 10 s. Several tests compute for seconds on a quiet
+     * machine (whole-station checks, rendered radio blocks). With a browser suite or another push beside them they
+     * take several times as long, and the pre-push run failed on tests with nothing wrong (#457). The limit is there
+     * to end a test that hangs. It is no speed check: a test about speed measures and asserts it itself. A test that
+     * needs longer than this sets its own limit.
+     */
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     globals: true,
     environment: 'jsdom',
     include: ['**/test/**/*.(spec|test).ts?(x)', '**/test/**/*.(spec|test).js?(x)'],

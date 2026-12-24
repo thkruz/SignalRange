@@ -123,7 +123,7 @@ function chain(scenario: ScenarioData, stationId: string, noradId: number) {
   return { sat, frontEnd, receiver, fly, watch };
 }
 
-describe('C1 RF-module lessons (phase 19.6)', { timeout: 30_000 }, () => {
+describe('C1 RF-module lessons (phase 19.6)', () => {
   beforeEach(() => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
   });
@@ -208,7 +208,7 @@ describe('C1 RF-module lessons (phase 19.6)', { timeout: 30_000 }, () => {
   });
 });
 
-describe('C1 BUC thermal stories (phase 19.6)', { timeout: 30_000 }, () => {
+describe('C1 BUC thermal stories (phase 19.6)', () => {
   /** The scenario's VT-01/ME-02 front end with its staged buc-overtemp fault applied as HardwareFaultManager trips it */
   function bucChain(scenario: ScenarioData, stationId: string) {
     EventBus.destroy();

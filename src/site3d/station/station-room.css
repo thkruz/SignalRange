@@ -592,6 +592,11 @@ html[data-input='touch'] .stand-up-button {
   background: #ffffff3d;
 }
 
+/* Two short lines leave the places more of the bar */
+.station-room-clock time {
+  display: block;
+}
+
 /* A small window, or a large zoom of the browser */
 @media (width <= 1100px) {
   .station-room-clock {
@@ -609,6 +614,49 @@ html[data-input='touch'] .stand-up-button {
 
   .station-room-hints {
     gap: 10px;
+  }
+
+  /* What does not fit scrolls, and says so */
+  .station-room {
+    --dock: 134px;
+  }
+
+  .station-room-bar,
+  .station-room-acts {
+    scrollbar-width: thin;
+    scrollbar-color: #c9cdca #0000;
+  }
+}
+
+@media (width <= 900px) {
+  .station-room-spot {
+    padding: 6px;
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+
+  .station-room-bar {
+    gap: 4px;
+  }
+
+  .station-room-spots {
+    gap: 4px;
+  }
+
+  .station-room-dock {
+    gap: 8px;
+    padding-inline: 6px;
+  }
+
+  .station-room-paper {
+    width: 60px;
+    font-size: 13px;
+  }
+
+  .station-room-line,
+  .station-room-hints {
+    gap: 6px;
+    font-size: 15px;
   }
 }
 
@@ -691,6 +739,9 @@ html[data-input='touch'] .stand-up-button {
 
 .station-room-aim-name {
   top: calc(50% + 18px);
+  width: max-content;
+  max-width: 90%;
+  white-space: normal;
 }
 
 .station-room-aim-name:empty {

@@ -13,7 +13,7 @@ const DOOR: Vec3 = [-3.96, 1.75, 1];
 /** Where a tag hangs when that is not where one looks from the spot */
 const HANGS_AT: Partial<Record<string, Vec3>> = {
   window: [-7.32, 1.75, 1.72],
-  racks: [1.6, 1.6, 0.6],
+  racks: [1.6, 1.75, 0.6],
   // Rack 2 stands behind rack 1 from most places, so its tag hangs higher
   'racks-2': [2.27, 1.8, 0.6],
   amplifiers: [2.62, 0.72, 0.5],

@@ -36,7 +36,7 @@ const onRepeater = (s: { vfoMHz: number; mode: string; offset: string; offsetKHz
 export const hamTechS04Data: ScenarioData = {
   id: 'ham-tech-s04',
   url: 'ham-sdr/scenarios/ham-tech-s04',
-  imageUrl: 'home-sdr/4/card.png',
+  imageUrl: 'home-sdr/cards/s04.webp',
   number: 4,
   title: 'I Can Hear Them',
   subtitle: 'Receiving a repeater is only half of using it',

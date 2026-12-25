@@ -106,7 +106,7 @@ const markAt = (hz: number, label: string) => receiverReads('sdr', (r) => at(r.t
 export const hamSdrO03Data: ScenarioData = {
   id: 'ham-sdr-o03',
   url: 'ham-sdr/scenarios/ham-sdr-o03',
-  imageUrl: 'home-sdr/4/card.png',
+  imageUrl: 'home-sdr/cards/o03.webp',
   number: 3,
   title: 'Real or Radio?',
   subtitle: 'Sort the marks on the screen into real signals and receiver-made ones',

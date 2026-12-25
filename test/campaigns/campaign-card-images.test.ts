@@ -25,10 +25,8 @@ const CAMPAIGNS: CampaignData[] = [
   rangeWatchCampaignData,
 ];
 
-/** Mission number to card folder where a mission shares a card. Campaign 3 has 8 cards for 17 missions. */
-const SHARED_HAM_CARDS: Record<number, number> = { 2: 1, 3: 4, 4: 1, 5: 4, 6: 5, 7: 5, 8: 2, 9: 3, 10: 4, 11: 6, 12: 7, 13: 8, 14: 8, 15: 8, 16: 8, 17: 8 };
 /** Campaigns whose card for mission N is <folder>/N/card.png */
-const NUMBERED: Record<string, string> = { nats: 'nats', 'nats-eu': 'nats-eu', 'ham-sdr': 'home-sdr', ccs: 'ccs', 'signal-hunter': 'signal-hunter' };
+const NUMBERED: Record<string, string> = { nats: 'nats', 'nats-eu': 'nats-eu', ccs: 'ccs', 'signal-hunter': 'signal-hunter' };
 
 /** CCS counts its cards from the sandbox, which is ccs/1 */
 const CARD_OFFSET: Record<string, number> = { ccs: 1 };
@@ -44,9 +42,12 @@ const cards = [...CAMPAIGNS.map((c) => ({ id: c.id, card: c.imageUrl })), ...CAM
 describe('campaign card images', () => {
   it('points every numbered mission at its own card', () => {
     const wrong = missions.flatMap(({ campaign, scenario }) => {
+      // Pictures of the mission's own bench, named after the mission: ham-tech-s01 has cards/s01.webp
+      if (campaign === 'ham-sdr' && scenario.imageUrl === `home-sdr/cards/${scenario.id.split('-').pop()}.webp`) return [];
+      if (campaign === 'ham-sdr') return [`${scenario.id}: ${scenario.imageUrl}`];
       const folder = NUMBERED[campaign];
       if (!folder) return [];
-      const number = campaign === 'ham-sdr' ? (SHARED_HAM_CARDS[scenario.number] ?? scenario.number) : scenario.number + (CARD_OFFSET[campaign] ?? 0);
+      const number = scenario.number + (CARD_OFFSET[campaign] ?? 0);
       const expected = `${folder}/${number}/card.png`;
 
       return scenario.imageUrl === expected ? [] : [`${scenario.id}: ${scenario.imageUrl} is not ${expected}`];

@@ -37,7 +37,7 @@ const onChannel = (s: { vfoMHz: number; mode: string; offset: string }): boolean
 export const hamTechS03Data: ScenarioData = {
   id: 'ham-tech-s03',
   url: 'ham-sdr/scenarios/ham-tech-s03',
-  imageUrl: 'home-sdr/3/card.png',
+  imageUrl: 'home-sdr/cards/s03.webp',
   number: 3,
   title: 'Your First Contact',
   subtitle: 'Check the station, listen first, then make a simple contact',

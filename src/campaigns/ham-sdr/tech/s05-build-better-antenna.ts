@@ -21,7 +21,7 @@ const SAME = ['vfoMHz', 'filterHz', 'rfGainDb', 'mode'];
 export const hamTechS05Data: ScenarioData = {
   id: 'ham-tech-s05',
   url: 'ham-sdr/scenarios/ham-tech-s05',
-  imageUrl: 'home-sdr/5/card.png',
+  imageUrl: 'home-sdr/cards/s05.webp',
   number: 5,
   title: 'Build the Better Antenna',
   subtitle: 'Cut, tune and orient a dipole, then measure the improvement',

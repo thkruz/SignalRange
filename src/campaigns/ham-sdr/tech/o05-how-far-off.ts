@@ -175,7 +175,7 @@ const corrected = (label: string) => radioSetting('sdr', (s) => Math.abs(s.ppm -
 export const hamSdrO05Data: ScenarioData = {
   id: 'ham-sdr-o05',
   url: 'ham-sdr/scenarios/ham-sdr-o05',
-  imageUrl: 'home-sdr/4/card.png',
+  imageUrl: 'home-sdr/cards/o05.webp',
   number: 5,
   title: 'How Far Off?',
   subtitle: "Measure your receiver's frequency error and correct it",

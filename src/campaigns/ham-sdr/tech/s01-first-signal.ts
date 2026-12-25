@@ -30,7 +30,7 @@ const NARROW = 'rx:sdr:filter-too-narrow';
 export const hamTechS01Data: ScenarioData = {
   id: 'ham-tech-s01',
   url: 'ham-sdr/scenarios/ham-tech-s01',
-  imageUrl: 'home-sdr/1/card.png',
+  imageUrl: 'home-sdr/cards/s01.webp',
   number: 1,
   title: 'The First Signal',
   subtitle: 'Trace a receive chain and hear your first signal',

@@ -18,7 +18,7 @@ import { S06_FAULT_ID, s06Station } from './s06-station';
 export const hamTechS06Data: ScenarioData = {
   id: 'ham-tech-s06',
   url: 'ham-sdr/scenarios/ham-tech-s06',
-  imageUrl: 'home-sdr/6/card.png',
+  imageUrl: 'home-sdr/cards/s06.webp',
   number: 6,
   title: 'Where Did the Watts Go?',
   subtitle: 'Split the path, test each section, then replace the part that failed',

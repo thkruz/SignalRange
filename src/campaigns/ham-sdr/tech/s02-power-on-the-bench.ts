@@ -25,7 +25,7 @@ const BOARD = 'board';
 export const hamTechS02Data: ScenarioData = {
   id: 'ham-tech-s02',
   url: 'ham-sdr/scenarios/ham-tech-s02',
-  imageUrl: 'home-sdr/2/card.png',
+  imageUrl: 'home-sdr/cards/s02.webp',
   number: 2,
   title: 'Power on the Bench',
   subtitle: 'Read a circuit and use a meter safely',

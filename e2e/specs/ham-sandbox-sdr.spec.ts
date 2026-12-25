@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { openProgram } from '../utils/bench3d-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /**
@@ -32,8 +33,7 @@ test('sandbox opens the newer SDR program on a ready bench', async ({ page }) =>
   await expect(page.getByTestId('ham-bench-dev-laptop')).toBeVisible();
   await shot('1-bench');
 
-  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
-  await page.getByTestId('ham-open-sdr').click();
+  await openProgram(page);
   const console = page.getByTestId('ham-sdr-console');
   await expect(console).toContainText('SignalBench');
   const spectrum = page.getByTestId('ham-spectrum-sdr-canvas');

@@ -3,6 +3,7 @@ import { hamSdrSandboxData } from '../../../../src/campaigns/ham-sdr/sandbox';
 import type { HamStationConfig } from '../../../../src/ham/ham-station-config';
 import { HamStationManager } from '../../../../src/ham/ham-station-manager';
 import { BenchHost } from '../../../../src/ham/ui/bench3d/bench-host';
+import { portPick } from '../../../../src/ham/ui/bench3d/bench-layout-3d';
 import { BenchView3d } from '../../../../src/ham/ui/bench3d/bench-view-3d';
 import { openPlace } from '../../../../src/ham/ui/bench3d/places';
 import type { PanelContext } from '../../../../src/ham/ui/station-panel';
@@ -55,6 +56,59 @@ describe('parts shelf under the 3D bench', () => {
     const added = h.m.devices().find((d) => d.kind === 'antenna')!.id;
     $(`ham-build-away-${added}`).click();
     expect(view.el.querySelector(`[data-testid="ham-build-away-${added}"]`)).toBeNull();
+    view.dispose();
+  });
+});
+
+describe('a cable tag by keyboard', () => {
+  it('"Change type or length" opens the list on that cable and leaves nothing held', async () => {
+    const { h, ctx } = setup();
+    const view = new BenchView3d(ctx, await openPlace('shack'));
+    document.body.append(view.el);
+    view.render();
+    const model = view['model_'];
+    const shelf = view.el.querySelector<HTMLDetailsElement>('[data-testid="ham-build"]')!;
+    expect(shelf.open).toBe(false);
+
+    model.run('jumper', 'tag');
+
+    expect(shelf.open).toBe(true);
+    const type = document.activeElement as HTMLSelectElement;
+    expect(type.dataset.testid).toBe('ham-bench-tag-type-jumper');
+    expect(model.openTagId).toBeNull();
+    type.value = 'lmr400';
+    type.dispatchEvent(new Event('change'));
+    expect(h.m.device('jumper')?.coax?.type).toBe('lmr400');
+    view.dispose();
+  });
+});
+
+describe('a laid cable with a loose end', () => {
+  it('offers the loose plug on the 3D bench, and picking it up and pressing a connector plugs it back', async () => {
+    const h = harness(structuredClone(hamSdrSandboxData.settings.hamStation) as HamStationConfig);
+    const ctx: PanelContext = { manager: h.m, act: (a) => h.m.act(a), feedback: () => undefined, journal: [] };
+    const view = new BenchView3d(ctx, await openPlace('shack'));
+    document.body.append(view.el);
+    view.render();
+    const model = view['model_'];
+    view.el.querySelector<HTMLButtonElement>('[data-testid="ham-bench-part-vertical"]')!.click();
+    const ant = h.m.devices().find((d) => d.kind === 'antenna' && d.id !== 'sdr-ant')!.id;
+    h.m.act({ type: 'disconnect', connectionId: 'sdr-adp-coax' });
+    const before = new Set(h.m.devices().map((d) => d.id));
+    model.clickConnector({ deviceId: ant, portId: 'in' });
+    model.clickConnector({ deviceId: 'sdr-adapter', portId: 'b' });
+    const coax = h.m.devices().find((d) => d.kind === 'coax' && !before.has(d.id))!.id;
+    const atAdapter = h.m.connectionAt('sdr-adapter', 'b')!;
+    const side = atAdapter.a.deviceId === coax ? atAdapter.a.portId : atAdapter.b.portId;
+    h.m.act({ type: 'disconnect', connectionId: atAdapter.id });
+    view.render();
+    expect(view['parts_']().map((p) => p.id)).toContain(portPick({ deviceId: coax, portId: side }));
+
+    model.clickConnector({ deviceId: coax, portId: side });
+    model.clickConnector({ deviceId: 'sdr-adapter', portId: 'b' });
+
+    expect(h.m.connectionAt('sdr-adapter', 'b')).toBeDefined();
+    expect(h.m.connectionAt(coax, side)).toBeDefined();
     view.dispose();
   });
 });

@@ -710,9 +710,8 @@ export class BenchModel {
     const m = this.ctx_.manager;
     const refs = [
       ...this.devices().flatMap((d) => m.ports(d.id).map((p) => ({ deviceId: d.id, portId: p.id }))),
-      ...this.cables()
-        .filter((c) => c.authored)
-        .flatMap((c) => c.ends.map((e) => e.plug)),
+      // Both plugs of an authored cable, and a laid cable's loose one (no mate): each can be picked up
+      ...this.cables().flatMap((c) => c.ends.filter((e) => c.authored || !e.mate).map((e) => e.plug)),
     ];
 
     return refs.flatMap((ref) => {
@@ -1259,6 +1258,15 @@ export class BenchModel {
 
         return;
       }
+      // A laid cable's loose plug is held as that cable's end, so plugging it in fits any adapter it needs
+      for (const v of this.cables()) {
+        const end = v.authored ? undefined : v.ends.find((e) => !e.mate && same(e.plug, ref));
+        if (end) {
+          this.pickUpEnd(v.coaxId, end.side);
+
+          return;
+        }
+      }
       this.held_ = { plug: { ...ref }, conn: null, coaxId: null, side: null };
       const msg = `Holding the ${this.connectorLabel(ref)}. Click the connector to plug it into${this.build ? ' (another device lays a coax)' : ''}, or Esc to put it down. Keyboard: Tab or arrows visit the connectors it fits, Enter plugs in.`;
       this.ctx_.feedback(msg, 'info', { sticky: true, log: false });
@@ -1566,7 +1574,7 @@ export class BenchModel {
     this.changed_();
     this.emit_({ type: 'focus', focus: { at: 'tag-length', coaxId } });
     const v = this.cable(coaxId);
-    if (v) this.announce(`Holding the cable tag: ${formatCoaxTag(v.type, v.lengthM)}. Arrow keys change the length, Tab to the coax type, Escape to put it down.`);
+    if (v) this.announce(`Holding the cable tag: ${formatCoaxTag(v.type, v.lengthM)}. Set its type and length in Parts and cables; Tab moves between them.`);
   }
 
   closeTag(): void {

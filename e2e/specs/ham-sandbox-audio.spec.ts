@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test-fixtures';
 import { audioTapState, installAudioTap, measureWorkletOutput } from '../utils/audio-tap';
+import { openProgram } from '../utils/bench3d-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
 
 /**
@@ -24,8 +25,7 @@ test('sandbox receiver plays the bulletin on the station and stops when the scen
   await page.goto('/campaigns/ham-sdr/scenarios/ham-sdr-sandbox');
   await waitForSimulationReady(page);
   await dismissDialogIfPresent(page);
-  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
-  await page.getByTestId('ham-open-sdr').click();
+  await openProgram(page);
   await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '146.55');
 
   // Autoplay rule: no receiver audio (worklet) exists before the gesture; the app's own sound context is not the receiver

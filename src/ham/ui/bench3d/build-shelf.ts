@@ -24,6 +24,13 @@ export class BuildShelf {
     this.render();
   }
 
+  /** "Change type or length" of a cable: the list opens with that cable's fields under the keyboard */
+  openCable(coaxId: string): void {
+    this.el.open = true;
+    this.render();
+    this.body_.querySelector<HTMLElement>(`[data-testid="ham-bench-tag-type-${coaxId}"]`)?.focus();
+  }
+
   render(): void {
     const build = this.model_.build;
     if (!build) return;

@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test-fixtures';
+import { partAction, press } from '../utils/bench3d-helpers';
 import { closeCloseup, goToPartFromSheet, openFrontlineScenario, openPart, plantInspect, servicesTakeSample, setPanelOpen } from '../utils/frontline-helpers';
 import { connectPorts, openStationTab, openTechScenario, reviewMissionBrief } from '../utils/ham-tech-helpers';
 
@@ -115,26 +116,28 @@ test('C3 exposes a dedicated, working SDR workspace', async ({ page, missionCont
   if (await focused.isVisible()) await focused.click();
   // Escape on the bench with nothing held opens the pause menu (review fix 10)
   const pauseMenu = page.locator('dialog#game-menu[open]');
+  // Wiring leaves the connection's panel open: that steps back first
+  if (await page.locator('.pv-panel').isVisible()) await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(pauseMenu).toBeVisible();
   await page.screenshot({ path: 'art-review/phase-44/slice-2b-shots/10-pause-menu.png' });
   await page.keyboard.press('Escape');
   await expect(pauseMenu).toHaveCount(0);
-  // Escape while holding equipment puts it down first; the next Escape pauses
-  // A click only selects; a double-click opens the close-up over the bench, and the bench does not move
-  const sdrBox = await page.getByTestId('ham-bench-dev-sdr').boundingBox();
-  await page.getByTestId('ham-bench-dev-sdr').dispatchEvent('dblclick');
-  await expect(page.getByTestId('ham-station-side')).toBeVisible();
-  expect(await page.getByTestId('ham-bench-dev-sdr').boundingBox()).toEqual(sdrBox);
+  // Escape while holding a plug puts it down first; the next Escape pauses
+  await partAction(page, 'ham-bench-conn-sdr-usb-laptop-usb1', 'Unplug');
+  const jumper = page.getByTestId('ham-port-sdr-usb');
+  await press(page, 'ham-port-sdr-usb');
+  await expect(jumper).toHaveAttribute('data-held', '');
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('ham-station-side')).toBeHidden();
+  await expect(jumper).not.toHaveAttribute('data-held', '');
   await expect(pauseMenu).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(pauseMenu).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(pauseMenu).toHaveCount(0);
-  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
-  await page.getByTestId('ham-open-sdr').click();
+  await press(page, 'ham-port-sdr-usb');
+  await press(page, 'ham-port-laptop-usb1');
+  await press(page, 'ham-bench-dev-laptop');
   await expect(page.getByRole('dialog', { name: 'Laptop', exact: true })).toBeVisible();
   const console = page.getByTestId('ham-sdr-console');
   await expect(console).toBeVisible();

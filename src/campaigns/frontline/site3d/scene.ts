@@ -296,7 +296,7 @@ export class SiteScene implements StageScene<SiteState> {
     c.aspect = this.size_[0] / this.size_[1];
     c.updateProjectionMatrix();
     this.outline_.follow(c);
-    this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * within;
+    this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * Math.max(within, this.world_.eyes());
     this.world_.setTime(seconds);
     this.composer_.render();
   }

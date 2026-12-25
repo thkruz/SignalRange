@@ -13,6 +13,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { follow, type Moves } from './camp-places';
 import { dress } from './dressing';
 import { forest } from './forest';
+import { type Hour, LOOKS } from './hour';
 import type { SiteMode3d } from './site3d-map';
 import { campPlan, FULL, groundMaterial, NOISE, postPlan, random, relief, type Sky, wander } from './terrain';
 
@@ -124,10 +125,10 @@ function lit(sky: Sky, within: boolean): Patch {
   return {
     key: `lit${within}`,
     apply: (s) => {
-      Object.assign(s.uniforms, { uDull: sky.dull, uGain: within ? { value: 1 } : sky.gain });
+      Object.assign(s.uniforms, { uDull: sky.dull, uGain: within ? { value: 1 } : sky.gain, uHour: within ? sky.inner : sky.tint });
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 _light,_dull; uniform float uDull,uGain; varying vec3 vBaked;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvBaked=mix(_light.rgb*_light.rgb,_dull.rgb*_dull.rgb,uDull)*${FULL.toFixed(1)}*uGain;`);
+        .replace('#include <common>', '#include <common>\nattribute vec4 _light,_dull; uniform float uDull,uGain; uniform vec3 uHour; varying vec3 vBaked;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvBaked=mix(_light.rgb*_light.rgb,_dull.rgb*_dull.rgb,uDull)*${FULL.toFixed(1)}*uGain*uHour;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBaked;').replace(
         '#include <lights_fragment_maps>',
         `#include <lights_fragment_maps>
@@ -183,21 +184,29 @@ const grayed: Patch = {
   },
 };
 
-function backdrop(map: THREE.Texture, spin: number, gray: { value: number }): THREE.Mesh {
+/** What the hour does to the sky picture */
+function air() {
+  return { uHorizon: { value: new THREE.Color(1, 1, 1) }, uZenith: { value: new THREE.Color(1, 1, 1) }, uGray: { value: 0 }, uStars: { value: 0 } };
+}
+
+function backdrop(map: THREE.Texture, spin: number, gray: { value: number }, hour: ReturnType<typeof air>): THREE.Mesh {
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(900, 48, 32),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: { map: { value: map }, spin: { value: spin }, gray },
+      uniforms: { map: { value: map }, spin: { value: spin }, gray, ...hour },
       vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-      fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float spin,gray; ${NOISE}
+      fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float spin,gray,uGray,uStars; uniform vec3 uHorizon,uZenith; ${NOISE}
         void main(){ vec3 n=normalize(d); float el=degrees(asin(clamp(n.y,-1.,1.)));
           vec2 uv=vec2((atan(n.z,n.x)-spin)/6.2831853+.5,(max(el,-13.9)+14.)/104.);
           vec3 c=pow(texture2D(map,uv).rgb,vec3(2.4))*6.;
           float cloud=.80+.30*fbm(n.xz/(n.y+.35)*2.2);
-          gl_FragColor=vec4(mix(c,vec3(.60,.64,.68)*cloud*(.80+.35*max(n.y,0.)),gray*step(0.,el)+gray*.9*step(el,0.)),1.); }`,
+          vec3 o=mix(c,vec3(.60,.64,.68)*cloud*(.80+.35*max(n.y,0.)),gray*step(0.,el)+gray*.9*step(el,0.));
+          o=mix(o,vec3(dot(o,vec3(.333))),uGray)*mix(uHorizon,uZenith,smoothstep(.05,.7,n.y));
+          vec2 at=vec2(atan(n.z,n.x),n.y)*260.; float star=step(.992,hash1(floor(at)))*smoothstep(.45,.1,length(fract(at)-.5))*hash1(floor(at)+7.);
+          gl_FragColor=vec4(o+vec3(.8,.85,1.)*star*uStars*(1.-gray)*smoothstep(.12,.3,n.y),1.); }`,
     })
   );
   sky.frustumCulled = false;
@@ -237,6 +246,10 @@ export interface World {
   net: THREE.Material | null;
   setTime(seconds: number): void;
   setWeather(weather: 'clear' | 'wet' | 'snow'): void;
+  /** The hour of the day; stays as set through changes of weather */
+  setHour(hour: Hour): void;
+  /** How far the eyes are open at least at this hour (0 outside by day, 1 in the tent) */
+  eyes(): number;
   /** Look around inside the tent and light what is in there with it (after a change of weather or light) */
   relight(renderer: THREE.WebGLRenderer): void;
   /** The light in the tent, as it falls on things there */
@@ -304,12 +317,20 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   const [az, el] = [rad(azDeg), rad(layout.sun.elevation)];
   const sunDir = toWorld(Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el));
   const spin = rad(azDeg - SKY_SUN_DEG);
-  const sky: Sky = { dull: { value: 0 }, gain: { value: 1 }, wet: { value: 0 }, snow: { value: 0 } };
+  const sky: Sky = {
+    dull: { value: 0 },
+    gain: { value: 1 },
+    tint: { value: new THREE.Color(1, 1, 1) },
+    inner: { value: new THREE.Color(1, 1, 1) },
+    wet: { value: 0 },
+    snow: { value: 0 },
+  };
+  const hourAir = air();
   const gray = { value: 0 };
   skyTex.wrapS = THREE.RepeatWrapping;
   skyTex.generateMipmaps = false;
   skyTex.minFilter = THREE.LinearFilter;
-  scene.add(backdrop(skyTex, spin, gray));
+  scene.add(backdrop(skyTex, spin, gray, hourAir));
   env.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(env).texture;
@@ -570,7 +591,8 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   });
 
   // --- Falling rain and snow, around the eye
-  const falling = fall(sky, wind, post ? null : layout.tent);
+  const shade = { value: new THREE.Color(1, 1, 1) };
+  const falling = fall(sky, wind, shade, post ? null : layout.tent);
   scene.add(falling);
   skipOcclusion.push(falling);
 
@@ -582,6 +604,50 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   // Always there (at zero density in clear weather), so that a change of weather needs no new shaders
   const fog = new THREE.FogExp2(new THREE.Color(0.56, 0.6, 0.64), 0);
   scene.fog = fog;
+
+  // One warm lamp in the yard: by the tent door, or over the table of the post. Always there (dark by day), for the same reason
+  const lamp = new THREE.PointLight(new THREE.Color(1, 0.62, 0.28), 0, 0, 2);
+  lamp.position.copy(post ? toWorld(2.4, 0.4, 1.9) : toWorld(-1.3, -0.8, 2.1));
+  scene.add(lamp);
+
+  // Weather and hour both act on the sun, the sky, the trees and the haze, so they are applied together
+  let weather: 'clear' | 'wet' | 'snow' = 'clear';
+  let look = LOOKS.day;
+  const apply = (): void => {
+    const dull = weather === 'clear' ? 0 : 1;
+    sky.wet.value = weather === 'wet' ? 1 : 0;
+    sky.snow.value = weather === 'snow' ? 1 : 0;
+    sky.dull.value = dull;
+    sky.gain.value = weather === 'clear' ? 1 : weather === 'snow' ? 0.8 : 0.55;
+    sky.tint.value.setRGB(...look.outdoors);
+    sky.inner.value.setRGB(...look.indoors);
+    gray.value = dull;
+    hourAir.uHorizon.value.setRGB(...look.horizon);
+    hourAir.uZenith.value.setRGB(...look.zenith);
+    hourAir.uGray.value = look.gray;
+    hourAir.uStars.value = look.stars;
+    sun.color
+      .copy(clearSun)
+      .multiply(new THREE.Color(...look.sun))
+      .multiplyScalar(1 - 0.88 * dull);
+    // Lowers the sun without turning it
+    const up = look.elevation === undefined ? el : rad(look.elevation);
+    sun.position
+      .copy(toWorld(Math.sin(az) * Math.cos(up), Math.cos(az) * Math.cos(up), Math.sin(up)))
+      .multiplyScalar(50)
+      .add(sun.target.position);
+    scene.environmentIntensity = (weather === 'clear' ? 1 : weather === 'snow' ? 1.25 : 0.95) * look.sky;
+    lamp.intensity = look.lamp;
+    falling.visible = dull > 0;
+    shade.value.setRGB(...look.trees).lerp(new THREE.Color(1, 1, 1), 0.12);
+    for (const m of buried) m.count = Math.ceil(m.instanceMatrix.count * (weather === 'snow' ? 0.16 : 1));
+    for (const m of trees) m.color.setRGB(...look.trees).multiplyScalar(weather === 'clear' ? 1 : weather === 'snow' ? 1.05 : 0.62);
+    fog.density = dull ? 0.016 : 0.004;
+    fog.color
+      .setRGB(0.56, 0.6, 0.64)
+      .lerp(new THREE.Color(0.62, 0.72, 0.86), 1 - dull)
+      .multiply(new THREE.Color(...look.horizon));
+  };
 
   return {
     scene,
@@ -595,21 +661,15 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     setTime(seconds) {
       wind.value = seconds;
     },
-    setWeather(weather) {
-      const dull = weather === 'clear' ? 0 : 1;
-      sky.wet.value = weather === 'wet' ? 1 : 0;
-      sky.snow.value = weather === 'snow' ? 1 : 0;
-      sky.dull.value = dull;
-      sky.gain.value = weather === 'clear' ? 1 : weather === 'snow' ? 0.8 : 0.55;
-      gray.value = dull;
-      sun.color.copy(clearSun).multiplyScalar(1 - 0.88 * dull);
-      scene.environmentIntensity = weather === 'clear' ? 1 : weather === 'snow' ? 1.25 : 0.95;
-      falling.visible = dull > 0;
-      for (const m of buried) m.count = Math.ceil(m.instanceMatrix.count * (weather === 'snow' ? 0.16 : 1));
-      for (const m of trees) m.color.setScalar(weather === 'clear' ? 1 : weather === 'snow' ? 1.05 : 0.62);
-      fog.density = dull ? 0.016 : 0.004;
-      fog.color.setRGB(0.56, 0.6, 0.64).lerp(new THREE.Color(0.62, 0.72, 0.86), 1 - dull);
+    setWeather(next) {
+      weather = next;
+      apply();
     },
+    setHour(hour) {
+      look = LOOKS[hour];
+      apply();
+    },
+    eyes: () => look.eyes,
     indoorLight: () => probe?.texture ?? null,
     relight(gl) {
       if (indoor.length === 0) {
@@ -650,7 +710,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
 }
 
 /** Rain streaks and snowflakes in a box that travels with the eye; none falls inside the tent */
-function fall(sky: Sky, time: { value: number }, tent: { half: number; length: number } | null): THREE.LineSegments {
+function fall(sky: Sky, time: { value: number }, shade: { value: THREE.Color }, tent: { half: number; length: number } | null): THREE.LineSegments {
   const count = 2600;
   const rnd = random(5);
   const pos = new Float32Array(count * 6);
@@ -668,7 +728,7 @@ function fall(sky: Sky, time: { value: number }, tent: { half: number; length: n
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time, uWet: sky.wet, uSnow: sky.snow },
+      uniforms: { time, shade, uWet: sky.wet, uSnow: sky.snow },
       vertexShader: `attribute float end; uniform float time,uSnow; varying float fade; varying vec3 w;
         void main(){ vec3 box=vec3(14.,7.,14.); float fast=mix(8.,1.1,uSnow);
           vec3 p=position*box; p.y-=time*fast*(.85+.3*fract(position.x*37.));
@@ -676,9 +736,9 @@ function fall(sky: Sky, time: { value: number }, tent: { half: number; length: n
           p=mod(p-cameraPosition,box)-box*.5+cameraPosition;
           p+=mix(vec3(.02,.24,0.),vec3(.012,.012,0.),uSnow)*end; w=p;
           vec4 v=viewMatrix*vec4(p,1.); fade=smoothstep(.5,1.6,-v.z)*(1.-smoothstep(4.5,7.,-v.z)); gl_Position=projectionMatrix*v; }`,
-      fragmentShader: `uniform float uSnow; varying float fade; varying vec3 w;
+      fragmentShader: `uniform float uSnow; uniform vec3 shade; varying float fade; varying vec3 w;
         void main(){ ${tent ? `if(abs(w.x)<${tent.half.toFixed(2)}&&w.z<.05&&w.z>-${tent.length.toFixed(2)}) discard;` : ''}
-          gl_FragColor=vec4(mix(vec3(.72,.76,.80),vec3(1.05),uSnow),fade*mix(.22,.85,uSnow)); }`,
+          gl_FragColor=vec4(mix(vec3(.72,.76,.80),vec3(1.05),uSnow)*shade,fade*mix(.22,.85,uSnow)); }`,
     })
   );
   lines.frustumCulled = false;

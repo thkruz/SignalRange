@@ -33,6 +33,9 @@ export interface Sky {
   dull: { value: number };
   /** Strength of the baked light */
   gain: { value: number };
+  /** What the hour leaves of that light, outdoors and in the tent */
+  tint: { value: THREE.Color };
+  inner: { value: THREE.Color };
   wet: { value: number };
   snow: { value: number };
 }
@@ -115,7 +118,11 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
     .map(([x, z, r]) => `diffuseColor.rgb*=1.-.55*smoothstep(${r.toFixed(2)},.05,length(vG-vec2(${x.toFixed(2)},${z.toFixed(2)}))+(fbm(vG*5.)-.47)*.5);`)
     .join(' ');
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uWet: sky.wet, uSnow: sky.snow, uDull: sky.dull, uGain: sky.gain }, Object.fromEntries(Object.entries(maps).map(([k, value]) => [k, { value }])));
+    Object.assign(
+      s.uniforms,
+      { uWet: sky.wet, uSnow: sky.snow, uDull: sky.dull, uGain: sky.gain, uHour: sky.tint },
+      Object.fromEntries(Object.entries(maps).map(([k, value]) => [k, { value }]))
+    );
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vG; varying float vH;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=vec2(position.x,-position.y); vH=position.z;');
@@ -123,7 +130,7 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec2 vG; uniform float uWet,uSnow; uniform sampler2D gravel,gravelNormal,dirt,dirtNormal,grass,grassNormal,light,dullLight; uniform float uDull,uGain; varying float vH; ${NOISE}
+        varying vec2 vG; uniform float uWet,uSnow; uniform sampler2D gravel,gravelNormal,dirt,dirtNormal,grass,grassNormal,light,dullLight; uniform float uDull,uGain; uniform vec3 uHour; varying float vH; ${NOISE}
         float wG,wD,wT,pool,white,worn,fines; mat2 turn=mat2(.809,.588,-.588,.809);
         vec3 two(sampler2D s,vec2 p,float size,float k){ return mix(texture2D(s,p/size).rgb,texture2D(s,turn*p/(size*1.37)+.37).rgb,k); }
         float way(vec2 a,vec2 b){ vec2 d=b-a,p=vG-a; return length(p-d*clamp(dot(p,d)/dot(d,d),0.,1.)); }
@@ -182,7 +189,7 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
         '#include <lights_fragment_maps>',
         `#include <lights_fragment_maps>
         { vec2 su=vec2(vG.x,-vG.y)/${SPAN.toFixed(1)}+.5; float far=smoothstep(.42,.495,max(abs(su.x-.5),abs(su.y-.5)));
-          vec3 c0=texture2D(light,su).rgb,c1=texture2D(dullLight,su).rgb; vec3 got=mix(c0*c0,c1*c1,uDull)*${FULL.toFixed(1)}*uGain;
+          vec3 c0=texture2D(light,su).rgb,c1=texture2D(dullLight,su).rgb; vec3 got=mix(c0*c0,c1*c1,uDull)*${FULL.toFixed(1)}*uGain*uHour;
           float open=clamp(dot(got,vec3(.333))/max(dot(iblIrradiance,vec3(.333)),1e-3),0.,1.);
           iblIrradiance=mix(got,iblIrradiance,far); radiance*=mix(open,1.,far); }`
       );

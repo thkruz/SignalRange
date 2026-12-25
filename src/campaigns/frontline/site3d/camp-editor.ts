@@ -16,6 +16,7 @@ async function openCamp(canvas: HTMLCanvasElement): Promise<SceneStage> {
   renderer.setPixelRatio(1);
   // As it was built: the editor moves the things, and the layout may change at any time
   const world = await buildWorld('camp', built as unknown as SceneLayout, renderer);
+  world.setHour('day');
   world.setWeather('clear');
   world.relight(renderer);
   for (const { part } of campLayout.items) world.items.get(part)?.removeFromParent();

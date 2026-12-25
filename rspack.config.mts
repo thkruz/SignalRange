@@ -159,8 +159,8 @@ const config: rspack.Configuration = {
       'process.env.PUBLIC_SUPABASE_URL': JSON.stringify(process.env.PUBLIC_SUPABASE_URL),
       'process.env.PUBLIC_SUPABASE_ANON_KEY': JSON.stringify(process.env.PUBLIC_SUPABASE_ANON_KEY),
       'process.env.PUBLIC_USER_API_URL': JSON.stringify(process.env.PUBLIC_USER_API_URL || 'https://user.keeptrack.space'),
-      // Sharp ground pictures for GeoMap (src/components/geo-map/earth-tiles.ts). Empty: one built-in picture
-      'process.env.PUBLIC_EARTH_TILES_URL': JSON.stringify(process.env.PUBLIC_EARTH_TILES_URL || ''),
+      // Sharp ground pictures for GeoMap (src/components/geo-map/earth-tiles.ts). Set but empty: one built-in picture
+      'process.env.PUBLIC_EARTH_TILES_URL': JSON.stringify(process.env.PUBLIC_EARTH_TILES_URL ?? 'https://tiles.keeptrack.space/v1'),
       'process.env.PUBLIC_ASSETS_BASE_URL': JSON.stringify(process.env.PUBLIC_ASSETS_BASE_URL || ''),
       'process.env.PUBLIC_DEV_USER_IDS': JSON.stringify(process.env.PUBLIC_DEV_USER_IDS || ''),
       __KT_EMBED_LICENSE__: JSON.stringify(process.env.KT_EMBED_LICENSE || ''),

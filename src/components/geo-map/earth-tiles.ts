@@ -2,8 +2,8 @@
  * @file Earth tiles
  * @description Sharp ground for GeoMap: 512 px pictures of parts of the Earth, loaded only for the view on
  * screen. Address: `<base>/<layer>/<level>/<x>/<y>.jpg`. Level L has 2^(L+1) columns from longitude -180 going
- * east and 2^L rows from latitude +90 going south. The base address comes from PUBLIC_EARTH_TILES_URL at build
- * time; without it the map keeps its one built-in picture.
+ * east and 2^L rows from latitude +90 going south. The base address is PUBLIC_EARTH_TILES_URL at build time,
+ * by default KeepTrack's public tiles; when it is empty or does not answer, the map keeps its built-in picture.
  *
  * Pictures: NASA Earth Observatory, Blue Marble Next Generation (day) and Black Marble (night), public domain.
  */

@@ -192,7 +192,8 @@ async function bake(at: Station): Promise<void> {
     }
     for (const { view } of at.times) copyFileSync(need(join(at.art, 'surfaces', view.picture)), join(work, 'surfaces', view.picture));
 
-    const { width: size } = await sharp(find('surfaces/room-light.webp')).metadata();
+    // From memory: sharp keeps a file open that it opens itself, and Windows then does not let the new light replace it
+    const { width: size } = await sharp(readFileSync(find('surfaces/room-light.webp'))).metadata();
     const jobs = rooms.flatMap((room) => at.times.map(({ time, view }) => ({ room, time, view })));
     writeFileSync(join(work, 'scene.json'), JSON.stringify({ samples, size, keepsLampColor: at.keepsLampColor, jobs, parts }));
     say(`${rooms.join(' and ')}: ${jobs.length} pictures of ${size}, ${samples} samples, ${parts.length} parts`);

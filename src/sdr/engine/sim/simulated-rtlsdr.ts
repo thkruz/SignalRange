@@ -15,6 +15,7 @@ import { RADIO_NAMES } from '@app/ham/radio-names';
 import { RTLSDR_BLOG_V3 } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import type { IqFrame, StreamEvent } from '@rftk/dsp-types';
 import { ReceiverFrontend } from '@rftk/rx-frontend';
+import { FastRxFrontend } from './fast-frontend';
 import type { ProgrammeTracks } from './sim-programme';
 import type { ProgrammeBuilderClient } from './sim-programme-builder';
 import { SCENE_FULL_SCALE_DBM, SceneRenderer, type VirtualTransmitter } from './sim-scene';
@@ -127,9 +128,11 @@ export class SimulatedRtlsdrSource {
     this.gain_ = opts_.tunerGainDb ?? 'auto';
     this.now_ = opts_.now ?? (() => performance.now());
     this.ppm_ = opts_.ppmCorrection ?? 0;
+    // The reference computation (rftk's own loop) is kept for the equivalence test
+    const Frontend = opts_.exact === true ? ReceiverFrontend : FastRxFrontend;
     this.frontend_ =
       opts_.makeFrontend?.(this.rate_, this.centre_, this.gainDb_()) ??
-      new ReceiverFrontend({
+      new Frontend({
         profile: RTLSDR_BLOG_V3,
         sampleRateHz: this.rate_,
         centreHz: this.centre_,

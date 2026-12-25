@@ -1,12 +1,15 @@
 /**
- * The wideband receiver's fast path (fast-frontend.ts and the decimated composite in sim-scene.ts) against the long way
- * (rftk's own front end loop and every sample of every station): same spectrum, levels and signal-to-noise within 0.2 dB.
- * The noise is a different draw of the same noise, so powers are compared over bands and several blocks.
+ * The receivers' fast path (fast-frontend.ts and the decimated composite in sim-scene.ts) against the long way (rftk's own
+ * front end loop and every sample of every station): same spectrum, levels and signal-to-noise within 0.2 dB. The noise is
+ * a different draw of the same noise, so powers are compared over bands and several blocks, not byte by byte. The scene
+ * before the front end has no such draw and is compared after FM demodulation: the difference is 40 dB or more under the
+ * peak deviation over the whole composite, and 55 dB or more under it in the audio.
  */
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import { buildProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import type { VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
 import { SimulatedHackrfSource } from '@app/sdr/engine/sim/simulated-hackrf';
+import { SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
 import { describe, expect, it } from 'vitest';
 
 const RATE = 4_000_000;
@@ -105,4 +108,90 @@ describe('the wideband receiver computed the fast way', () => {
       expect(worstDb(fast, exact, 100_000)).toBeLessThan(0.2);
     }, 60_000);
   }
+});
+
+describe('the narrowband receiver computed the fast way', () => {
+  const rate = 2_000_000;
+  const source = (centreHz: number, exact: boolean, ambient: boolean): SimulatedRtlsdrSource =>
+    new SimulatedRtlsdrSource({ centerFrequencyHz: centreHz, sampleRateHz: rate, seed: 3, scene: SANDBOX_SCENE, tracks, ambient, exact, now: () => 0 });
+
+  /** Mean power in 100 kHz bands across the passband, and the share of bytes on the converter's rails. */
+  const measure = (centreHz: number, exact: boolean): { bands: number[]; rails: number } => {
+    const src = source(centreHz, exact, true);
+    const power = new Float64Array(N);
+    const re = new Float64Array(N);
+    const im = new Float64Array(N);
+    let rails = 0;
+    for (let b = 0; b < BLOCKS; b++) {
+      const bytes = src.renderBlock().data as Uint8Array;
+      rails += src.lastRailBytes / bytes.length / BLOCKS;
+      for (let at = 0; at + N <= bytes.length / 2; at += N) {
+        for (let i = 0; i < N; i++) {
+          const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
+          re[i] = (w * ((bytes[2 * (at + i)] as number) - 127.5)) / 128;
+          im[i] = (w * ((bytes[2 * (at + i) + 1] as number) - 127.5)) / 128;
+        }
+        fft(re, im);
+        for (let i = 0; i < N; i++) {
+          const k = (i + N / 2) % N;
+          power[k] = (power[k] as number) + (re[i] as number) ** 2 + (im[i] as number) ** 2;
+        }
+      }
+    }
+    const bands: number[] = [];
+    for (let lo = -900_000; lo < 900_000; lo += 100_000) {
+      let sum = 0;
+      for (let k = Math.round((lo / rate + 0.5) * N); k < Math.round(((lo + 100_000) / rate + 0.5) * N); k++) sum += power[k] as number;
+      bands.push(10 * Math.log10(sum));
+    }
+
+    return { bands, rails };
+  };
+
+  for (const mhz of [97.5, 100.1]) {
+    it(`matches the city scene's spectrum and clipping around ${mhz} MHz`, () => {
+      const fast = measure(mhz * 1e6, false);
+      const exact = measure(mhz * 1e6, true);
+      expect(Math.max(...fast.bands.map((v, i) => Math.abs(v - (exact.bands[i] as number))))).toBeLessThan(0.2);
+      expect(Math.abs(fast.rails - exact.rails)).toBeLessThan(0.01);
+    }, 60_000);
+  }
+
+  it('renders the same station: the demodulated signal matches', () => {
+    const [fast, exact] = [false, true].map((e) => source(97_500_000, e, false)) as [SimulatedRtlsdrSource, SimulatedRtlsdrSource];
+    const n = 131_072;
+    const a = new Float32Array(2 * n);
+    const b = new Float32Array(2 * n);
+    for (let block = 0; block < 4; block++) {
+      a.fill(0);
+      b.fill(0);
+      fast.scene.render(a, n, block * n, 97_500_000, rate);
+      exact.scene.render(b, n, block * n, 97_500_000, rate);
+      // What an FM receiver gets: the frequency, averaged over `w` samples, against the peak deviation. 8 samples keep the
+      // whole composite (pilot, stereo, RDS); 64 samples keep the audio
+      for (const [w, limitDb] of [
+        [8, -40],
+        [64, -55],
+      ] as const) {
+        let error = 0;
+        let count = 0;
+        for (let j = 0; j + w < n; j += w) {
+          const step = (z: Float32Array): number => {
+            const re = z[2 * j] as number;
+            const im = z[2 * j + 1] as number;
+            const re1 = z[2 * (j + w)] as number;
+            const im1 = z[2 * (j + w) + 1] as number;
+
+            return Math.atan2(im1 * re - re1 * im, re1 * re + im1 * im);
+          };
+          // The carrier turns more than once in `w` samples, so the difference is wrapped back into half a turn
+          const d = step(a) - step(b);
+          const hz = ((d - 2 * Math.PI * Math.round(d / (2 * Math.PI))) * rate) / (w * 2 * Math.PI);
+          error += hz * hz;
+          count++;
+        }
+        expect(20 * Math.log10(Math.sqrt(error / count) / 75_000)).toBeLessThan(limitDb);
+      }
+    }
+  }, 60_000);
 });

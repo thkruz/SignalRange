@@ -273,7 +273,7 @@ export class GameMenu {
             : screen === 'shortcuts'
               ? 'Keyboard shortcuts'
               : screen === 'whats-new'
-                ? 'What is new'
+                ? 'What’s new'
                 : screen === 'restart'
                   ? 'Restart mission?'
                   : 'Return to missions?';
@@ -288,7 +288,7 @@ export class GameMenu {
               ? `${renderNotes(this.notes_, __APP_VERSION__)}<div class="game-menu-actions"><button data-action="back" class="game-menu-primary" autofocus>Continue</button></div>`
               : screen === 'pause'
                 ? selectionMenu
-                  ? `<nav class="game-menu-actions" aria-label="Game menu"><button data-action="resume" class="game-menu-primary" autofocus>Continue browsing</button><button data-action="settings">Settings</button><button data-action="shortcuts">Keyboard shortcuts</button><button data-action="setup">Setup and controls tour</button>${GameMenu.menuNotes_().length ? '<button data-action="whats-new">What is new</button>' : ''}${CREDITS_LINK}${LEGAL_LINKS}<a class="game-menu-quit" href="https://signalrange.space/" rel="noreferrer" referrerpolicy="no-referrer">Quit game</a></nav>${versionLine()}`
+                  ? `<nav class="game-menu-actions" aria-label="Game menu"><button data-action="resume" class="game-menu-primary" autofocus>Continue browsing</button><button data-action="settings">Settings</button><button data-action="shortcuts">Keyboard shortcuts</button><button data-action="setup">Setup and controls tour</button>${GameMenu.menuNotes_().length ? '<button data-action="whats-new">What’s new</button>' : ''}${CREDITS_LINK}${LEGAL_LINKS}<a class="game-menu-quit" href="https://signalrange.space/" rel="noreferrer" referrerpolicy="no-referrer">Quit game</a></nav>${versionLine()}`
                   : `<p class="game-menu-mission">${selectionText(mission?.title ?? 'Mission')}</p><p class="game-menu-note">Simulation and dialogue paused.</p>
         <nav class="game-menu-actions" aria-label="Pause menu"><button data-action="resume" class="game-menu-primary" autofocus>Resume mission</button><button data-action="settings">Settings</button><button data-action="shortcuts">Keyboard shortcuts</button><button data-action="setup">Setup and controls tour</button><button data-action="restart">Restart mission</button><button data-action="return">Return to missions</button>${docsLink(mission?.settings?.docsUrl)}${this.reportHtml_(mission)}${CREDITS_LINK}${LEGAL_LINKS}</nav>${this.quickHtml_(mission !== null)}${versionLine()}`
                 : `<p class="game-menu-mission">${selectionText(mission?.title ?? 'Mission')}</p><p>${screen === 'restart' ? 'Start this mission from the beginning. This replaces its checkpoint and current run progress; completed mission status is preserved.' : 'Return to mission selection. Your last saved checkpoint will be available to continue.'}</p><p id="game-menu-save-note" class="game-menu-note"></p>
@@ -338,7 +338,7 @@ export class GameMenu {
     });
     if (screen === 'settings' || screen === 'setup') this.bindSettings_();
     if (screen === 'pause') this.bindQuick_();
-    this.dialog_!.querySelector<HTMLElement>('[autofocus], .game-menu-body button, input')?.focus();
+    this.dialog_!.querySelector<HTMLElement>('[autofocus], .game-menu-body button, input')?.focus({ preventScroll: this.screen_ === 'whats-new' });
   }
 
   /**

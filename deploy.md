@@ -20,7 +20,7 @@ This guide covers deploying SignalRange to Cloudflare Workers with R2 asset stor
 
 - `dev` is the working branch. Nothing deploys from it.
 - `main` is production. A push to `main` starts `.github/workflows/deploy-pipeline.yml`, which builds and deploys. Releases go from `dev` to `main` in one pull request; the steps are in [docs/release-runbook.md](docs/release-runbook.md).
-- `uat` is not used. Its build and deploy jobs were removed on 2026-10-05 (commit `6f59e90a`). The remote branch still exists with its last commit from 2025-12-21. To try a build before a release, run `pnpm run preview`.
+- `uat` is not used. Its build and deploy jobs were removed on 2026-10-05 (commit `6f59e90a`). The remote branch was deleted on 2026-12-24. To try a build before a release, run `pnpm run preview`.
 
 After a deploy, `node scripts/smoke-check.mjs <address> --commit <sha>` checks that the site runs that commit and that a mission starts.
 

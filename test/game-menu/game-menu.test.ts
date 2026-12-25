@@ -255,7 +255,7 @@ describe('game menus', () => {
 
     it('opens once after an update', () => {
       localStorage.setItem('__SR_LAST_VERSION__', '1.1.0');
-      expect(start('/')).toBe('What is new');
+      expect(start('/')).toBe('What’s new');
       expect(document.querySelector('#game-menu h2')?.textContent).toBe('Version 2.0.0');
       click('back');
       expect(document.querySelector<HTMLDialogElement>('#game-menu')!.open).toBe(false);
@@ -279,7 +279,7 @@ describe('game menus', () => {
       GameMenu.getInstance().openMenu();
       expect(document.querySelector('#game-menu-version')?.textContent).toBe('Version 2.0.0, build abc1234');
       click('whats-new');
-      expect(document.querySelector('#game-menu-title')?.textContent).toBe('What is new');
+      expect(document.querySelector('#game-menu-title')?.textContent).toBe('What’s new');
       click('back');
       expect(document.querySelector('#game-menu [data-action="whats-new"]')).not.toBeNull();
     });

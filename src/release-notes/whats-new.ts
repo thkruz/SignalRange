@@ -67,7 +67,7 @@ export function renderNotes(list: readonly ReleaseNotes[], current: string): str
     .map((n) => {
       const label = compareVersions(n.version, current) > 0 ? ' (draft, not released)' : '';
 
-      const picture = n.image ? `<img src="${selectionText(n.image.src)}" alt="${selectionText(n.image.alt)}" width="1120" height="504">` : '';
+      const picture = n.image ? `<img src="${selectionText(n.image.src)}" alt="${selectionText(n.image.alt)}" width="1120" height="336">` : '';
 
       return `<section class="game-whats-new">${picture}<h2>Version ${selectionText(n.version + label)}</h2><p>${selectionText(n.intro)}</p><dl>${n.items
         .map((item) => `<dt>${selectionText(item.title)}</dt><dd>${selectionText(item.text)}</dd>`)

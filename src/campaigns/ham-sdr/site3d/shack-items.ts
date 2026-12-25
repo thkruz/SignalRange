@@ -27,6 +27,7 @@ const RELIEFS = ['powder', 'brushed', 'cast', 'plastic', 'plated'].flatMap((n) =
 const FROM_STATION: ReadonlySet<string> = new Set(['laptop', 'office-chair']);
 /** Models whose lettering is a picture of its own */
 const PRINTED: ReadonlySet<string> = new Set([
+  'ham-mcx-dongle',
   'laptop',
   'sdr-attenuator',
   'sdr-dongle',

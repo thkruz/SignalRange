@@ -26,6 +26,7 @@ export const KIT: Readonly<Record<string, KitData>> = { ...sdr, ...ham };
 /** The part that goes in, to the part that takes it */
 const TAKES: Readonly<Record<string, string>> = {
   'sma-plug': 'sma-jack',
+  'mcx-plug': 'mcx-jack',
   'bnc-plug': 'bnc-jack',
   'n-plug': 'n-jack',
   'uhf-plug': 'uhf-jack',
@@ -46,6 +47,8 @@ const GOES_INTO: Readonly<Record<string, string>> = Object.fromEntries(Object.en
 const NAMES: Readonly<Record<string, string>> = {
   'sma-plug': 'SMA plug',
   'sma-jack': 'SMA jack',
+  'mcx-plug': 'MCX plug',
+  'mcx-jack': 'MCX jack',
   'bnc-plug': 'BNC plug',
   'bnc-jack': 'BNC jack',
   'n-plug': 'N plug',

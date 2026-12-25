@@ -71,6 +71,7 @@ export interface AntennaSet {
 interface KitPart {
   kind: HamDeviceKind;
   profileId?: string;
+  antennaKind?: string;
   /** Family and gender of each port the model has, when the model is only for those */
   fits?: Readonly<Record<string, string>>;
   model: string;
@@ -80,12 +81,14 @@ interface KitPart {
 
 const PARTS: readonly KitPart[] = [
   { kind: 'sdr', profileId: 'usb-sdr', fits: { ant: 'SMA jack' }, model: 'sdr-dongle', ports: { ant: 'RF IN', usb: 'USB' } },
-  // The smaller, older stick with an MCX antenna jack is the same model
-  { kind: 'sdr', profileId: 'usb-sdr', fits: { ant: 'MCX jack' }, model: 'sdr-dongle', ports: { ant: 'RF IN', usb: 'USB' } },
+  // The smaller, older stick
+  { kind: 'sdr', profileId: 'usb-sdr', fits: { ant: 'MCX jack' }, model: 'ham-mcx-dongle', ports: { ant: 'RF IN', usb: 'USB' } },
   { kind: 'sdr', profileId: 'wideband-sdr', model: 'sdr-transceiver', ports: { ant: 'ANTENNA', usb: 'USB', 'clk-in': 'CLKIN', 'clk-out': 'CLKOUT' } },
   { kind: 'attenuator', model: 'sdr-attenuator', ports: { a: 'In', b: 'Out' } },
   { kind: 'termination', model: 'sdr-terminator', ports: { in: 'In' } },
   { kind: 'adapter', fits: { a: 'SMA plug', b: 'BNC jack' }, model: 'sdr-sma-bnc', ports: { a: 'SMA', b: 'BNC' } },
+  { kind: 'adapter', fits: { a: 'MCX plug', b: 'SMA jack' }, model: 'ham-mcx-sma', ports: { a: 'MCX', b: 'SMA' } },
+  { kind: 'antenna', antennaKind: 'rubber-duck', fits: { in: 'BNC plug' }, model: 'ham-bnc-whip', ports: { in: 'BNC' } },
 ];
 
 /** The connector that goes on the end of a lead, by family and gender */
@@ -129,9 +132,9 @@ export interface KitModel {
 /** The real part for a bench object; null when there is none */
 export function kitModel(part: AntennaSet & { kind: HamDeviceKind; profileId?: string; antennaKind?: string; ports: readonly PortDef[] }): KitModel | null {
   const is = (p: PortDef, what: string): boolean => `${p.family} ${p.gender}` === what;
-  if (part.kind === 'antenna') {
+  if (part.kind === 'antenna' && part.antennaKind === 'adjustable-dipole') {
     const [feed] = part.ports;
-    if (part.antennaKind !== 'adjustable-dipole' || !feed) return null;
+    if (!feed) return null;
     if (is(feed, 'UHF jack')) return dipole(part, feed);
     if (!is(feed, 'SMA plug')) return null;
 
@@ -141,6 +144,7 @@ export function kitModel(part: AntennaSet & { kind: HamDeviceKind; profileId?: s
     (k) =>
       k.kind === part.kind &&
       (k.profileId === undefined || k.profileId === part.profileId) &&
+      k.antennaKind === (part.kind === 'antenna' ? part.antennaKind : undefined) &&
       Object.entries(k.fits ?? {}).every(([id, what]) => part.ports.some((p) => p.id === id && is(p, what)))
   );
   const data = known && KIT[known.model];

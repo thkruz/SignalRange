@@ -165,7 +165,9 @@ describe('the second dongle of the open bench', () => {
 
       return [part.at[0] + x * Math.cos(yaw) + z * Math.sin(yaw), part.at[1] + y, part.at[2] - x * Math.sin(yaw) + z * Math.cos(yaw)];
     };
-    expect(parts.find((p) => p.id === dongle)!.model.model).toBe('sdr-dongle');
+    const drawn = (id: string) => parts.find((p) => p.id === id)!.model;
+    expect([dongle, mcxSma, smaBnc, whip].map((id) => drawn(id).model)).toEqual(['ham-mcx-dongle', 'ham-mcx-sma', 'sdr-sma-bnc', 'ham-bnc-whip']);
+    expect(drawn(whip).rod).toBeUndefined();
     for (const [a, ap, b, bp] of chain) expect(Math.hypot(...jack(a, ap).map((v, i) => v - jack(b, bp)[i])), `${a}.${ap}`).toBeLessThan(0.001);
     view.dispose();
   });

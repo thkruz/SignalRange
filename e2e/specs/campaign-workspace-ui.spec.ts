@@ -26,14 +26,20 @@ test('C6 moves between equipment, laptop applications, radio and documents', asy
   await page.screenshot({ path: 'art-review/ui-cleanup/c6-laptop-immersive.png' });
   await page.keyboard.press('Escape');
   await servicesTakeSample(page, 'skylink', 'registration', 'pilot-report');
-  await page.locator('[data-field-source="pilot-report"]').click();
-  await expect(page.getByRole('dialog', { name: 'Field radio', exact: true })).toBeVisible();
+  // The field radio comes to hand with its key and has a surface of its own
+  await page.keyboard.press('r');
+  await page.locator('.radio-panel .radio-channels').click();
+  await expect(page.locator('.immersive-view [data-radio-device]')).toBeVisible();
   await page.screenshot({ path: 'art-review/ui-cleanup/c6-radio-immersive.png' });
   await page.keyboard.press('Escape');
-  await page.locator('[data-field-object="field-path"]').click();
+  await expect(page.locator('.immersive-view[open] [data-radio-device]')).toHaveCount(0);
+  // The documents are a paper out of the kit
+  await setPanelOpen(page, /Service paths/u, true);
   await expect(page.getByRole('dialog', { name: 'Field documents', exact: true })).toBeVisible();
+  await expect(page.locator('#site-path-panel svg')).toBeVisible();
   await page.screenshot({ path: 'art-review/ui-cleanup/c6-diagram-immersive.png' });
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Field documents', exact: true })).toHaveCount(0);
   await expect(page.locator('#site-stage')).toBeVisible();
 });
 
@@ -45,60 +51,42 @@ test('C6 notebook lets the operator cite observations and write a hypothesis', a
   const close = page.getByRole('button', { name: 'Close Checklist', exact: true });
   if (await close.isVisible()) await close.click();
 
-  const notebook = await setPanelOpen(page, /Notebook/u, true);
-  const book = page.getByRole('dialog', { name: 'Field notebook', exact: true });
+  await setPanelOpen(page, /Notebook/u, true);
+  const book = page.getByRole('dialog', { name: 'Notebook', exact: true });
   await expect(book).toBeVisible();
-  expect(await book.evaluate((el) => el.matches(':modal'))).toBe(true);
-  const bounds = await book.boundingBox();
-  expect(bounds).toEqual({ x: 0, y: 0, width: 1600, height: 1000 });
-  await page.evaluate(() => {
-    document.documentElement.style.zoom = '1.25';
-    window.dispatchEvent(new Event('resize'));
-  });
-  expect(await book.boundingBox()).toEqual({ x: 0, y: 0, width: 1600, height: 1000 });
-  await page.evaluate(() => {
-    document.documentElement.style.zoom = '';
-    window.dispatchEvent(new Event('resize'));
-  });
-  await page.keyboard.press('Tab');
+  await expect(book.locator('select')).toHaveCount(0);
+  const pick = (what: string) => book.locator(`[data-do="pick"][data-value="${what}"]`);
+  const options = book.locator('.fnp-options');
+  const cited = book.locator('[data-do="cite"][aria-pressed="true"]');
+  await book.locator('[data-do="cite"]').first().click();
+  await expect(cited).toHaveCount(1);
+  await expect(book).toContainText('Based on 1 entry.');
+  // Keyboard: the arrows walk the page's own controls
+  await page.keyboard.press('ArrowDown');
   expect(await book.evaluate((el) => el.contains(document.activeElement))).toBe(true);
-  await expect(notebook.locator('select')).toHaveCount(0);
-  await expect(notebook.getByRole('heading', { name: 'Observations & readings' })).toBeVisible();
-  const earlier = notebook.getByRole('button', { name: 'Earlier entries', exact: true });
-  if (await earlier.isEnabled()) await earlier.click();
-  await notebook.locator('[data-nb-cite]').first().check();
-  await notebook.locator('[data-nb-pick="cause"]').click();
-  await notebook.locator('[data-nb-cause]').first().check();
-  await expect(notebook.locator('[data-fnb="cites"]')).toContainText('Marked entries:');
-  const draft = await notebook.locator('[data-nb-pick="cause"]').textContent();
-  await notebook.locator('[data-nb-pick="cause"]').click();
+  await pick('cause').click();
+  await options.locator('button').first().click();
+  await pick('place').click();
+  await options.locator('button').first().click();
+  const draft = await pick('cause').textContent();
+  // Escape closes the open choice first, then puts the page away
+  await pick('sure').click();
   await page.keyboard.press('Escape');
+  await expect(options).toHaveCount(0);
   await expect(book).toBeVisible();
-  await expect(notebook.locator('[data-nb-picker]:visible')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(book).toHaveCount(0);
-  // Field HUD (phase 44): no tab bar; putting the notebook down returns to the site
   await expect(page.locator('#site-stage')).toBeVisible();
+  // The unfinished conclusion is still there when the page is taken up again
   await setPanelOpen(page, /Notebook/u, true);
-  await expect(notebook.locator('[data-nb-pick="cause"]')).toHaveText(draft!);
-  await expect(notebook.locator('[data-nb-cite]:checked')).toHaveCount(1);
-  await expect(notebook.locator('.fnb-line p').first()).toHaveCSS('color', 'rgb(33, 29, 24)');
-  await expect(notebook.locator('[data-nb-pick="cause"]')).toHaveCSS('color', 'rgb(16, 43, 89)');
-  await expect(notebook.locator('[data-nb-act="clear"]')).toHaveCSS('color', 'rgb(96, 23, 21)');
-  for (const key of ['scope', 'target', 'cause', 'confidence', 'requirements']) {
-    await notebook.locator(`[data-nb-pick="${key}"]`).click();
-    const sheet = notebook.locator(`[data-nb-picker="${key}"]`);
-    await expect(sheet).toBeVisible();
-    await expect(sheet.locator('.fnb-sheet-heading')).toHaveCSS('color', 'rgb(33, 29, 24)');
-    await page.screenshot({ path: `art-review/ui-cleanup/c6-notebook-${key}.png`, animations: 'disabled' });
-    await page.keyboard.press('Escape');
-  }
-  await page.screenshot({ path: 'art-review/ui-cleanup/c6-notebook.png', fullPage: true, animations: 'disabled' });
-  await notebook.locator('[data-nb-act="add"]').click();
-  await expect(notebook.locator('[data-fnb="last"]')).toContainText('Hypothesis saved');
-  await expect(notebook.locator('.fnb-k-hypothesis')).toContainText('cites #');
-  await expect(notebook.locator('[data-nb-cite]:checked')).toHaveCount(0);
-  await book.getByRole('button', { name: 'Put notebook down', exact: true }).click();
+  await expect(pick('cause')).toHaveText(draft!);
+  await expect(cited).toHaveCount(1);
+  await page.screenshot({ path: 'art-review/ui-cleanup/c6-notebook.png', animations: 'disabled' });
+  await book.getByRole('button', { name: 'Write it down' }).click();
+  await expect(book).toContainText(/Written down at/u);
+  await expect(book.locator('.fnp-row--mine')).toContainText('Based on 1 entry');
+  await expect(cited).toHaveCount(0);
+  await book.getByRole('button', { name: 'Put away' }).click();
   await expect(book).toHaveCount(0);
 });
 
@@ -148,7 +136,8 @@ test('C3 exposes a dedicated, working SDR workspace', async ({ page, missionCont
   await expect(spectrum).toHaveAttribute('aria-valuenow', '146.55');
   await spectrum.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(spectrum).toHaveAttribute('aria-valuetext', '146.5510 MHz');
+  // One step is the automatic one for FM on this band, 12.5 kHz
+  await expect(spectrum).toHaveAttribute('aria-valuetext', '146.5625 MHz');
   expect((await spectrum.boundingBox())!.width).toBeGreaterThan(400);
   await page.screenshot({ path: 'art-review/ui-cleanup/c3-sdr.png', fullPage: true });
   await page.getByTestId('ham-console-bench').click();
@@ -165,7 +154,10 @@ test('C6 exposes workspaces and previews power switches', async ({ page }) => {
   await expect(page.locator('#asset-tree-sidebar-container')).toBeHidden();
   await expect(page.locator('#hud-watch')).toBeVisible();
   await expect(page.locator('.site-tab [role="tablist"]')).toHaveCount(0);
-  await expect(page.locator('[data-field-kit="documents"]')).toBeVisible();
+  // The kit is on the Tab key
+  await page.keyboard.down('Tab');
+  await expect(page.locator('.fv-kit [data-does="documents"]')).toBeVisible();
+  await page.keyboard.up('Tab');
   await expect(page.locator('#site-stage')).toBeVisible();
   await setPanelOpen(page, /^\s*Power\b/u, true);
   await expect(page.locator('#site-stage')).toBeHidden();

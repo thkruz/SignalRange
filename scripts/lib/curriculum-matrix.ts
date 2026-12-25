@@ -99,7 +99,7 @@ export function render(missions: MissionRow[], roles: RoleRow[], catalog: Catalo
   const matrixMd = [
     HEADER,
     '# Curriculum alignment matrix',
-    'Campaigns 1, 2, 3 and 6. Sandboxes are not listed. Campaigns 4 and 5 are not part of this release.',
+    'Campaigns 1, 2, 3 and 6. Campaigns 4 and 5 and the sandboxes are under construction in this version, so they are not listed.',
     'NICE task codes and work roles come from the objectives of each mission. FCC Element 2 subelements come from the quiz questions of Campaign 3. Durations are the estimates the app shows.',
     ...numbers.map((n) => {
       const rows = missions.filter((m) => m.campaign === n);

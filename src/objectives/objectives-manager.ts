@@ -125,6 +125,12 @@ export class ObjectivesManager {
    */
   private readonly evidenceFacts_ = new Map<string, EvidenceFactRegistry>();
 
+  /**
+   * Force complete the current active objective and advance to next, for the developer menu. Absent in production.
+   * @returns true if an objective was completed, false if none available
+   */
+  declare forceCompleteCurrentObjective?: () => boolean;
+
   private constructor(objectives: Objective[], scenarioTimeLimit?: number) {
     this.eventBus_ = EventBus.getInstance();
     this.requiresChange_ = resolveRequiresChange(objectives);
@@ -183,8 +189,33 @@ export class ObjectivesManager {
     // Subscribe to update loop
     this.eventBus_.on(Events.UPDATE, this.boundUpdateHandler_);
 
-    // Developer/E2E hook (same pattern as window.advanceSimClock): dump the
-    // live per-condition evaluation of one objective. The checklist shows only
+    this.installDevHooks_();
+
+    // Subscribe to quiz events for timer control
+    this.eventBus_.on(Events.QUIZ_PASSED, this.boundQuizPassedHandler_);
+    this.eventBus_.on(Events.QUIZ_COMPLETED, this.boundQuizCompletedHandler_);
+    // Decisions pause and resume the timers the same way a quiz does
+    this.eventBus_.on(Events.DECISION_GRADED, this.boundDecisionGradedHandler_);
+    this.eventBus_.on(Events.DECISION_RESOLVED, this.boundDecisionResolvedHandler_);
+
+    // An open quiz or decision holds every countdown until it is answered or
+    // closed. No reset here: an intro dialog may already hold before this exists.
+    this.eventBus_.on(Events.QUIZ_SHOW, this.boundQuizHoldOn_);
+    this.eventBus_.on(Events.QUIZ_DISMISSED, this.boundQuizHoldOff_);
+    this.eventBus_.on(Events.QUIZ_COMPLETED, this.boundQuizHoldOff_);
+    this.eventBus_.on(Events.DECISION_SHOW, this.boundDecisionHoldOn_);
+    this.eventBus_.on(Events.DECISION_DISMISSED, this.boundDecisionHoldOff_);
+    this.eventBus_.on(Events.DECISION_RESOLVED, this.boundDecisionHoldOff_);
+
+    // Subscribe to asset selection events for ground-station-selected condition
+    this.eventBus_.on(Events.ASSET_SELECTED, this.boundAssetSelectedHandler_);
+  }
+
+  /** Test and developer hooks. In the production build this does nothing: `pnpm run bundle:hooks` checks it. */
+  private installDevHooks_(): void {
+    if (!__DEV_HOOKS__) return;
+    // window.debugObjective: dump the live per-condition evaluation of one
+    // objective. The checklist shows only
     // the latched result, so a spec that fails on "objective not complete"
     // cannot tell an unmet condition from an unobserved one from a stale
     // render - call window.debugObjective('<id>') to see all three.
@@ -225,24 +256,66 @@ export class ObjectivesManager {
       this.applyTimeSkip(deltaMs);
     };
 
-    // Subscribe to quiz events for timer control
-    this.eventBus_.on(Events.QUIZ_PASSED, this.boundQuizPassedHandler_);
-    this.eventBus_.on(Events.QUIZ_COMPLETED, this.boundQuizCompletedHandler_);
-    // Decisions pause and resume the timers the same way a quiz does
-    this.eventBus_.on(Events.DECISION_GRADED, this.boundDecisionGradedHandler_);
-    this.eventBus_.on(Events.DECISION_RESOLVED, this.boundDecisionResolvedHandler_);
+    this.forceCompleteCurrentObjective = () => {
+      // Find first active, non-completed, non-failed objective
+      const activeObjective = this.objectiveStates_.find((state) => state.isActive && !state.isCompleted && !state.isFailed);
 
-    // An open quiz or decision holds every countdown until it is answered or
-    // closed. No reset here: an intro dialog may already hold before this exists.
-    this.eventBus_.on(Events.QUIZ_SHOW, this.boundQuizHoldOn_);
-    this.eventBus_.on(Events.QUIZ_DISMISSED, this.boundQuizHoldOff_);
-    this.eventBus_.on(Events.QUIZ_COMPLETED, this.boundQuizHoldOff_);
-    this.eventBus_.on(Events.DECISION_SHOW, this.boundDecisionHoldOn_);
-    this.eventBus_.on(Events.DECISION_DISMISSED, this.boundDecisionHoldOff_);
-    this.eventBus_.on(Events.DECISION_RESOLVED, this.boundDecisionHoldOff_);
+      if (!activeObjective) {
+        return false;
+      }
 
-    // Subscribe to asset selection events for ground-station-selected condition
-    this.eventBus_.on(Events.ASSET_SELECTED, this.boundAssetSelectedHandler_);
+      // Mark all conditions as satisfied and maintenance complete
+      for (const condState of activeObjective.conditionStates) {
+        condState.isSatisfied = true;
+        condState.isMaintenanceComplete = true;
+        condState.satisfiedAt = SimClock.nowMs();
+        condState.observed = true; // a force-completed objective counts as observed
+        condState.changeArmed = true;
+      }
+
+      // Mark objective as complete
+      activeObjective.isCompleted = true;
+      activeObjective.completedAt = SimClock.nowMs();
+      activeObjective.isTimerRunning = false;
+
+      // Collapse the objective
+      this.collapsedObjectiveIds_.add(activeObjective.objective.id);
+
+      // Emit completion event
+      LocatePulse.getInstance().objectiveCompleted(activeObjective.objective);
+      this.eventBus_.emit(Events.OBJECTIVE_COMPLETED, {
+        objectiveId: activeObjective.objective.id,
+        objective: activeObjective.objective,
+        completedAt: activeObjective.completedAt,
+      });
+
+      // Activate dependent objectives
+      this.activateDependentObjectives_(activeObjective.objective.id);
+
+      // Handle freezing objectives - start scenario timer and resume simulated time
+      if (activeObjective.objective.freezesScenarioTimer) {
+        this.scenarioTimerRunning_ = true;
+        this.scenarioStartTime_ = missionNowMs();
+        if (OpsLogManager.isInitialized()) {
+          OpsLogManager.getInstance().resume();
+        }
+        this.eventBus_.emit(Events.SCENARIO_UNLOCKED);
+      }
+
+      // Check if all objectives are complete
+      if (this.areAllObjectivesCompleted()) {
+        this.stopAllTimers();
+        if (OpsLogManager.isInitialized()) {
+          OpsLogManager.getInstance().pause();
+        }
+        this.eventBus_.emit(Events.OBJECTIVES_ALL_COMPLETED, {
+          completedObjectives: this.objectiveStates_,
+          totalTime: this.getElapsedTime(),
+        });
+      }
+
+      return true;
+    };
   }
 
   /**
@@ -325,13 +398,15 @@ export class ObjectivesManager {
       CountdownHold.reset();
       ObjectivesManager.instance_.eventBus_.off(Events.ASSET_SELECTED, ObjectivesManager.instance_.boundAssetSelectedHandler_);
 
-      delete (window as unknown as { debugObjective?: unknown }).debugObjective;
-      const hooks = window as unknown as { advanceClock?: (deltaMs: number) => void };
-      if (OpsLogManager.isInitialized()) {
-        const opsLog = OpsLogManager.getInstance();
-        hooks.advanceClock = opsLog.advanceClock.bind(opsLog);
-      } else {
-        delete hooks.advanceClock;
+      if (__DEV_HOOKS__) {
+        delete (window as unknown as { debugObjective?: unknown }).debugObjective;
+        const hooks = window as unknown as { advanceClock?: (deltaMs: number) => void };
+        if (OpsLogManager.isInitialized()) {
+          const opsLog = OpsLogManager.getInstance();
+          hooks.advanceClock = opsLog.advanceClock.bind(opsLog);
+        } else {
+          delete hooks.advanceClock;
+        }
       }
 
       ObjectivesManager.instance_ = null;
@@ -461,72 +536,6 @@ export class ObjectivesManager {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins}:${secs.toString().padStart(2, '0')}`;
-  }
-
-  /**
-   * Force complete the current active objective and advance to next.
-   * Used by developer menu for testing/debugging.
-   * @returns true if an objective was completed, false if none available
-   */
-  forceCompleteCurrentObjective(): boolean {
-    // Find first active, non-completed, non-failed objective
-    const activeObjective = this.objectiveStates_.find((state) => state.isActive && !state.isCompleted && !state.isFailed);
-
-    if (!activeObjective) {
-      return false;
-    }
-
-    // Mark all conditions as satisfied and maintenance complete
-    for (const condState of activeObjective.conditionStates) {
-      condState.isSatisfied = true;
-      condState.isMaintenanceComplete = true;
-      condState.satisfiedAt = SimClock.nowMs();
-      condState.observed = true; // a force-completed objective counts as observed
-      condState.changeArmed = true;
-    }
-
-    // Mark objective as complete
-    activeObjective.isCompleted = true;
-    activeObjective.completedAt = SimClock.nowMs();
-    activeObjective.isTimerRunning = false;
-
-    // Collapse the objective
-    this.collapsedObjectiveIds_.add(activeObjective.objective.id);
-
-    // Emit completion event
-    LocatePulse.getInstance().objectiveCompleted(activeObjective.objective);
-    this.eventBus_.emit(Events.OBJECTIVE_COMPLETED, {
-      objectiveId: activeObjective.objective.id,
-      objective: activeObjective.objective,
-      completedAt: activeObjective.completedAt,
-    });
-
-    // Activate dependent objectives
-    this.activateDependentObjectives_(activeObjective.objective.id);
-
-    // Handle freezing objectives - start scenario timer and resume simulated time
-    if (activeObjective.objective.freezesScenarioTimer) {
-      this.scenarioTimerRunning_ = true;
-      this.scenarioStartTime_ = missionNowMs();
-      if (OpsLogManager.isInitialized()) {
-        OpsLogManager.getInstance().resume();
-      }
-      this.eventBus_.emit(Events.SCENARIO_UNLOCKED);
-    }
-
-    // Check if all objectives are complete
-    if (this.areAllObjectivesCompleted()) {
-      this.stopAllTimers();
-      if (OpsLogManager.isInitialized()) {
-        OpsLogManager.getInstance().pause();
-      }
-      this.eventBus_.emit(Events.OBJECTIVES_ALL_COMPLETED, {
-        completedObjectives: this.objectiveStates_,
-        totalTime: this.getElapsedTime(),
-      });
-    }
-
-    return true;
   }
 
   /**
@@ -2146,8 +2155,8 @@ export class ObjectivesManager {
    * @returns the objective ids marked complete, or null when refused / unknown id
    */
   devCompleteThrough(objectiveId: string): string[] | null {
-    if (!window.DEVELOPER_MODE) {
-      console.warn('[ObjectivesManager] devCompleteThrough requires DEVELOPER_MODE');
+    if (!__DEV_HOOKS__ || !window.DEVELOPER_MODE) {
+      console.warn('[ObjectivesManager] devCompleteThrough requires developer mode');
       return null;
     }
     const byId = new Map(this.objectiveStates_.map((state) => [state.objective.id, state]));

@@ -201,7 +201,7 @@ export class Router {
     };
     // Who is signed in is known only after the first route has run
     dev.onChange(() => {
-      if (!window.levelEditor) open();
+      if (!editor?.isEditorOpen()) open();
     });
     this.addRoute({
       pattern: /^\/level-editor(?:\/(?<site>[a-z0-9-]+))?\/?$/u,
@@ -218,6 +218,7 @@ export class Router {
 
   /** Dev server only: the harness brings its own campaign, so its route is run again when it is here */
   private addPerfHarness_(): void {
+    if (!__DEV_HOOKS__) return;
     void import('@app/campaigns/perf/perf-constellation').then(({ registerPerfHarness }) => {
       registerPerfHarness(CampaignManager.getInstance());
       this.heldPath_ = null;

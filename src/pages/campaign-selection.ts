@@ -1,6 +1,7 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { CampaignData } from '@app/campaigns/campaign-types';
 import { getReleaseStage, renderReleaseBadge, renderReleaseCardNotice } from '@app/campaigns/release-stage';
+import { devFlag, isDeveloperMode } from '@app/dev-menu/dev-flags';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { findContinueMission } from '@app/game-menu/continue-mission';
@@ -63,7 +64,7 @@ export class CampaignSelectionPage extends MenuPage {
               .filter((campaign) => !this.isLocked_(campaign)),
             (id) => selectionProgressCache.getCheckpoint(id),
             (id) => selectionProgressCache.getSavedCheckpoint(id),
-            Boolean(window.UNLOCK_ALL_SCENARIOS || window.DEVELOPER_MODE)
+            devFlag('UNLOCK_ALL_SCENARIOS') || isDeveloperMode()
           )
         : null;
       if (token !== this.progressLoadToken_) return;
@@ -96,7 +97,7 @@ export class CampaignSelectionPage extends MenuPage {
     const manager = CampaignManager.getInstance();
     return (
       !!campaign.isLocked ||
-      (!window.UNLOCK_ALL_SCENARIOS && manager.isCampaignLocked(campaign, manager.getCompletedCampaigns(this.completedScenarioIds_), this.completedScenarioIds_))
+      (!devFlag('UNLOCK_ALL_SCENARIOS') && manager.isCampaignLocked(campaign, manager.getCompletedCampaigns(this.completedScenarioIds_), this.completedScenarioIds_))
     );
   }
 

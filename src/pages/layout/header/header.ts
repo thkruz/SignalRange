@@ -1,4 +1,5 @@
 import { BaseElement } from '@app/components/base-element';
+import { devFlag, isDeveloperMode } from '@app/dev-menu/dev-flags';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
 import { qs } from '@app/engine/utils/query-selector';
 import { EngineeringModeService } from '@app/engineering-mode/engineering-mode-service';
@@ -309,7 +310,7 @@ export class Header extends BaseElement {
     }
 
     // Show if scenario is advanced OR if force flag is enabled
-    const isForced = window.FORCE_ENGINEERING_BUTTON === true;
+    const isForced = devFlag('FORCE_ENGINEERING_BUTTON');
     let isAdvancedScenario = false;
 
     try {
@@ -350,9 +351,7 @@ export class Header extends BaseElement {
 
   private updateDevMenuVisibility_(isDev: boolean): void {
     if (this.devMenuBtn) {
-      // Show if user is on whitelist OR if DEVELOPER_MODE is enabled
-      const shouldShow = isDev || window.DEVELOPER_MODE === true;
-      this.devMenuBtn.style.display = shouldShow ? 'flex' : 'none';
+      this.devMenuBtn.style.display = isDev || isDeveloperMode() ? 'flex' : 'none';
     }
   }
 

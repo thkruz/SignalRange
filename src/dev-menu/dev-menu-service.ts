@@ -1,10 +1,5 @@
 import { Auth } from '@app/user-account/auth';
-
-declare global {
-  interface Window {
-    DEVELOPER_MODE?: boolean;
-  }
-}
+import { isDeveloperMode } from './dev-flags';
 
 /**
  * Service that manages developer menu access based on user whitelist.
@@ -35,10 +30,10 @@ export class DevMenuService {
 
   /**
    * Returns true if the current user is a developer (on the whitelist)
-   * or if DEVELOPER_MODE is enabled.
+   * or if DEVELOPER_MODE is enabled (development builds only).
    */
   isDev(): boolean {
-    return this.isDev_ || window.DEVELOPER_MODE === true;
+    return this.isDev_ || isDeveloperMode();
   }
 
   /**

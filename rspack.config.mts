@@ -171,9 +171,12 @@ const config: rspack.Configuration = {
       __GIT_COMMIT_SHA__: JSON.stringify(getGitCommitSha()),
       __IS_PRIVATE__: JSON.stringify(IS_PRIVATE),
       __AUTHORING__: JSON.stringify(IS_AUTHORING),
+      __DEV_HOOKS__: JSON.stringify(process.env.NODE_ENV === 'development'),
     }),
     // No case-sensitive-paths equivalent in rspack; the Linux CI build is what
     // catches casing mistakes now.
+    // The private app imports its authoring tools and player replay behind a run-time check, which leaves them in the bundle
+    !IS_AUTHORING && new rspack.IgnorePlugin({ resourceRegExp: /^\.\/(?:authoring|player-replay)\/register$/u, contextRegExp: /[\\/]private[\\/]app$/u }),
     new rspack.CopyRspackPlugin({
       patterns: [
         // noErrorOnMissing on the next two patterns preserves webpack's

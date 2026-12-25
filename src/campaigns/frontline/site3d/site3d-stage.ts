@@ -27,14 +27,16 @@ export class Site3dStage extends SceneStage<SiteMode3d, SiteState, SiteScene> {
       Site3dStage.instance_ = stage;
       // For e2e: is the 3D site up, is the camera still with everything clickable, which object (hit) or target (seen) is in front
       // at a place on the picture, and the target of an overlay element (keyOf)
-      (window as unknown as { __site3d?: unknown }).__site3d = {
-        status: () => stage.status_,
-        walking: () => stage.isBusy(),
-        hit: (x: number, y: number) => stage.scene_?.hit(x, y) ?? null,
-        seen: (x: number, y: number) => stage.scene_?.seen(x, y) ?? null,
-        keyOf: targetKey,
-        lookedMs: () => stage.lookedMs_,
-      };
+      if (__DEV_HOOKS__) {
+        (window as unknown as { __site3d?: unknown }).__site3d = {
+          status: () => stage.status_,
+          walking: () => stage.isBusy(),
+          hit: (x: number, y: number) => stage.scene_?.hit(x, y) ?? null,
+          seen: (x: number, y: number) => stage.scene_?.seen(x, y) ?? null,
+          keyOf: targetKey,
+          lookedMs: () => stage.lookedMs_,
+        };
+      }
     }
 
     return Site3dStage.instance_;

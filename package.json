@@ -19,6 +19,7 @@
     "curriculum:matrix": "node scripts/curriculum-matrix.mjs",
     "perf:frames": "node scripts/perf-frame-time.mjs",
     "bundle:budget": "node scripts/bundle-budget.mjs",
+    "bundle:hooks": "node scripts/check-production-bundle.mjs",
     "lane:new": "node scripts/lanes/new-lane.mjs",
     "lane:sync": "node scripts/lanes/sync-lane.mjs",
     "lane:rm": "node scripts/lanes/remove-lane.mjs",

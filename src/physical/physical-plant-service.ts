@@ -341,7 +341,7 @@ export class PhysicalPlantService {
 
   /** window.__fieldStatus for e2e: layers, sample freshness, fired events, flags and the power forecast */
   private installFieldStatus_(): void {
-    if (typeof window === 'undefined') {
+    if (!__DEV_HOOKS__ || typeof window === 'undefined') {
       return;
     }
     (window as unknown as { __fieldStatus?: () => unknown }).__fieldStatus = () => {
@@ -370,7 +370,7 @@ export class PhysicalPlantService {
   }
 
   private static removeFieldStatus_(): void {
-    if (typeof window !== 'undefined') {
+    if (__DEV_HOOKS__ && typeof window !== 'undefined') {
       delete (window as unknown as { __fieldStatus?: unknown }).__fieldStatus;
     }
   }

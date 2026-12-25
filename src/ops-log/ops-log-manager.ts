@@ -63,14 +63,16 @@ export class OpsLogManager {
     // Developer/E2E hooks (see advanceClock JSDoc); same pattern as
     // window.debugSignalPath in RFFrontEndCore. The readers let a spec assert
     // that an operator time skip moved the scenario clock.
-    const devHooks = window as unknown as SimClockDevHooks;
+    if (__DEV_HOOKS__) {
+      const devHooks = window as unknown as SimClockDevHooks;
 
-    devHooks.advanceClock = this.advanceClock.bind(this);
-    devHooks.simClockMs = () => SimClock.nowMs();
-    devHooks.missionElapsedMs = () => SimClock.scenarioElapsedMs();
-    devHooks.missionSkippedMs = () => SimClock.skippedMs();
-    // Run time keeps counting while a brief or quiz holds scenario time (e2e test clock checks)
-    devHooks.simRunMs = () => SimClock.runMs();
+      devHooks.advanceClock = this.advanceClock.bind(this);
+      devHooks.simClockMs = () => SimClock.nowMs();
+      devHooks.missionElapsedMs = () => SimClock.scenarioElapsedMs();
+      devHooks.missionSkippedMs = () => SimClock.skippedMs();
+      // Run time keeps counting while a brief or quiz holds scenario time (e2e test clock checks)
+      devHooks.simRunMs = () => SimClock.runMs();
+    }
 
     // Emit initial time tick
     this.emitTimeTick_();
@@ -114,13 +116,15 @@ export class OpsLogManager {
   static destroy(): void {
     if (OpsLogManager.instance_) {
       OpsLogManager.instance_.eventBus_.off(Events.UPDATE, OpsLogManager.instance_.boundUpdateHandler_);
-      const devHooks = window as unknown as SimClockDevHooks;
+      if (__DEV_HOOKS__) {
+        const devHooks = window as unknown as SimClockDevHooks;
 
-      delete devHooks.advanceClock;
-      delete devHooks.simClockMs;
-      delete devHooks.missionElapsedMs;
-      delete devHooks.missionSkippedMs;
-      delete devHooks.simRunMs;
+        delete devHooks.advanceClock;
+        delete devHooks.simClockMs;
+        delete devHooks.missionElapsedMs;
+        delete devHooks.missionSkippedMs;
+        delete devHooks.simRunMs;
+      }
       OpsLogManager.instance_ = null;
     }
   }

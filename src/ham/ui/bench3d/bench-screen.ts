@@ -22,12 +22,55 @@ const TRACE = 230;
 const FALL = BAR + TRACE;
 const ROW = 8;
 const POINTS = 256;
+/** The program's own fonts (signalbench.css), with stand-ins until they are read */
+const NAME_FONT = '800 40px Archivo, sans-serif';
+const DIGIT_FONT = '700 56px "Barlow Condensed", sans-serif';
+
+/** The program's logo as a tile in the corner of the bar: a spectrum analyzer with a signal out of the top */
+function mark(g: CanvasRenderingContext2D): void {
+  g.fillStyle = '#ba160c';
+  g.fillRect(0, 0, BAR, BAR);
+  g.strokeStyle = '#ffffff';
+  g.fillStyle = '#ffffff';
+  g.lineWidth = 4;
+  g.beginPath();
+  for (const [x, y] of [
+    [22, 21],
+    [13, 21],
+    [13, 51],
+    [51, 51],
+    [51, 21],
+    [36, 21],
+  ])
+    g.lineTo(x, y);
+  g.stroke();
+  g.beginPath();
+  for (const [x, y] of [
+    [17, 44],
+    [23, 44],
+    [29, 18],
+    [35, 44],
+    [40, 44],
+  ])
+    g.lineTo(x, y);
+  g.stroke();
+  for (const y of [30, 40]) g.fillRect(43, y, 5, 5);
+}
 
 export class BenchScreen {
   readonly canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   shows: ScreenShows = 'off';
   private said_ = '';
   private seq_ = -1;
+
+  constructor() {
+    // Painted again once the fonts are there
+    void Promise.all([NAME_FONT, DIGIT_FONT].map((f) => document.fonts?.load(f)))
+      .then(() => {
+        this.said_ = '';
+      })
+      .catch(() => undefined);
+  }
 
   /** True when the picture changed */
   paint(manager: HamStationManager, parts: readonly BenchPartInput[]): boolean {
@@ -46,21 +89,22 @@ export class BenchScreen {
     this.said_ = said;
     this.seq_ = engine.spectrumSeq;
 
-    g.fillStyle = shows === 'off' ? '#000000' : '#0a1013';
+    g.fillStyle = shows === 'off' ? '#000000' : '#141414';
     // The waterfall keeps its earlier rows while the same frequency is being received
     g.fillRect(0, 0, W, shows === 'live' && !isNew ? FALL : H);
     if (shows === 'off') return true;
-    g.fillStyle = '#1c262b';
+    g.fillStyle = '#1f1f1f';
     g.fillRect(0, 0, W, BAR);
-    g.fillStyle = '#e6eaec';
-    g.font = '600 44px sans-serif';
+    mark(g);
+    g.fillStyle = '#ffffff';
+    g.font = NAME_FONT;
     g.textAlign = 'left';
-    g.fillText('SignalBench', 20, 44);
+    g.fillText('SIGNALBENCH', BAR + 18, 46);
     g.textAlign = 'right';
-    g.font = '700 52px monospace';
+    g.font = DIGIT_FONT;
     g.fillText(tuned, W - 20, 47);
     g.textAlign = 'center';
-    g.font = '600 60px sans-serif';
+    g.font = '600 56px Archivo, sans-serif';
     if (shows === 'no-receiver') g.fillText('No receiver connected', W / 2, H / 2 + 30);
     if (shows === 'idle') g.fillText('Receiver is not running', W / 2, H / 2 + 30);
     if (shows === 'live' && radio) this.trace_(g, SpectrumPanel.viewOf(radio));

@@ -84,7 +84,7 @@ describe('SignalBench receiver view', () => {
     expect(params.at(-1)?.filterHz).toBe(3000);
     expect(q('ham-sdr-sdr-audio-start')).not.toBeNull();
     expect(q('ham-sdr-sdr-audio-repeat')).not.toBeNull();
-    expect(document.querySelector('.sdr-earlier')?.textContent).toContain('Not what the receiver hears now');
+    expect(document.querySelector('[data-section="earlier"]')?.textContent).toContain('Not what the receiver hears now');
     tab.dispose();
   });
 

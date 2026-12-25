@@ -146,13 +146,13 @@ describe('SDR program with a real radio as the source', () => {
       running = true;
       receiver = { active: false, powerDbfs: -10 };
       refresh();
-      expect(q('ham-sdr-sdr-level').textContent).toContain('No samples yet');
+      expect(q('ham-sdr-sdr-level').textContent).toContain('Start audio to measure');
       tab.dispose();
     });
 
     it('hide the training aids while a real radio is the source and bring them back', () => {
       const { tab } = open();
-      const earlier = document.querySelector<HTMLElement>('.sdr-earlier')!;
+      const earlier = document.querySelector<HTMLElement>('[data-section="earlier"]')!;
       expect(earlier.style.display).toBe('');
       running = true;
       refresh();

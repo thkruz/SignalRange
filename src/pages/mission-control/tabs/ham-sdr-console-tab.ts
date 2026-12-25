@@ -12,8 +12,7 @@ import { ScenarioManager } from '@app/scenario-manager';
 import { stopSimulatedEngine } from '@app/sdr/engine/engine-client';
 import { SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import '@app/ham/ui/bench/bench.css';
-import './sdr-console-tab.css';
-import './ham-sdr-console-tab.css';
+import '@app/ham/ui/bench/signalbench.css';
 import { SIGNALBENCH_NAME } from '@app/sdr/app/signalbench';
 
 /**

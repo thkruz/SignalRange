@@ -12,6 +12,8 @@ FONTS
 Roboto and Roboto Condensed. Copyright 2011 The Roboto Project Authors.
 SIL Open Font License 1.1. License texts: fonts/LICENSE-roboto.txt and
 fonts/LICENSE-roboto-condensed.txt.
+Archivo and Barlow Condensed (the receiver program). SIL Open Font License 1.1.
+License text: fonts/LICENSE-archivo-barlow-condensed.txt.
 
 MUSIC
 Menu music: generated with Stable Audio 3 Medium. Powered by Stability AI.

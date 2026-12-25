@@ -679,6 +679,10 @@ export class SdrEngine implements MeasuredSource {
     if (this.dspReady_) {
       return this.dspReady_;
     }
+    // Browsers keep the parts the engine needs (hashing, audio worklets) from pages opened by a plain http address
+    if (globalThis.isSecureContext === false) {
+      return Promise.reject(new Error('This browser blocks the radio on this address. Open the game by https, or by localhost on the computer that runs it.'));
+    }
     const io = this.deps_.createIoWorker();
     const dsp = this.deps_.createDspWorker();
     this.io_ = io;

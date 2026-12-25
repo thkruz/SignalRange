@@ -17,7 +17,7 @@
  * ham-sdr-<dev>-audio-repeat, ham-sdr-<dev>-record, ham-sdr-<dev>-heard.
  */
 
-import { signalbenchAbout } from '@app/sdr/app/signalbench';
+import { SIGNALBENCH_NAME, signalbenchAbout } from '@app/sdr/app/signalbench';
 import { sdrEngine } from '@app/sdr/engine/engine-client';
 import { wideSpans } from '@app/sdr/engine/engine-math';
 import { DEFAULT_RECEIVE_GAINS } from '@app/sdr/engine/gains';
@@ -45,6 +45,7 @@ import type { PanelContext } from '../station-panel';
 import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-kit';
 import { sdrsOnLaptop } from './bench-model';
 import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from './sdr-app-tuning';
+import { createBandRibbon } from './sdr-band-ribbon';
 import { SdrDisplayControls } from './sdr-display-controls';
 import { LIVE_TRACE_POINTS, LIVE_TRACE_SPAN_HZ, powerToDbfs, setLiveReadoutSource } from './sdr-live-readout';
 
@@ -150,6 +151,8 @@ export class SdrApp {
   private stepHz_: number | null = null;
   /** Wheel and arrow steps go to the step grid first */
   private snap_ = false;
+  /** Parts of the side column that the user folded away */
+  private readonly folded_ = new Set<string>();
   private peakHold_ = false;
   /** Trace and waterfall settings, kept across rebuilds of the window */
   private display_: DisplaySettings = { ...DEFAULT_DISPLAY };
@@ -340,7 +343,11 @@ export class SdrApp {
     }
     this.el.replaceChildren();
     this.el.classList.remove('sdr-ready');
-    const title = h('div', { class: 'sdr-titlebar' }, h('span', { class: 'sdr-wordmark', 'data-testid': 'signalbench-about', text: signalbenchAbout() }));
+    const title = h(
+      'div',
+      { class: 'sdr-titlebar' },
+      h('span', { class: 'sdr-wordmark', 'data-testid': 'signalbench-about' }, h('b', { text: SIGNALBENCH_NAME }), signalbenchAbout().slice(SIGNALBENCH_NAME.length))
+    );
     // Device list, as SDR programs have: shown when more than one receiver is plugged in
     if (found.length > 1 && sdr) {
       const pick = h('select', { class: 'sdr-device-pick', id: 'ham-sdr-app-device', 'data-testid': 'ham-sdr-app-device', 'aria-label': 'Receiver device' }) as HTMLSelectElement;
@@ -428,6 +435,8 @@ export class SdrApp {
     });
     freq.append(h('span', { class: 'ham-sdr-unit', text: 'MHz' }));
     const receiving = (): boolean => sdrEngine().active;
+    const reach = (): { minHz: number; maxHz: number } =>
+      sdrEngine().active && sdrEngine().radioKind === 'rtlsdr' ? capabilitiesFor('rtlsdr').tuning : { minHz: RX_CENTRE_MIN_HZ, maxHz: RX_CENTRE_MAX_HZ };
     const typed = h('input', {
       type: 'text',
       inputmode: 'decimal',
@@ -443,9 +452,8 @@ export class SdrApp {
       'Tune',
       () => {
         // A running receiver takes what its tuner covers; with none running what is typed goes to the display
-        const rtl = sdrEngine().active && sdrEngine().radioKind === 'rtlsdr' ? capabilitiesFor('rtlsdr').tuning : null;
-        const realLimits = rtl ? { min: rtl.minHz / 1e6, max: rtl.maxHz / 1e6 } : { min: RX_CENTRE_MIN_HZ / 1e6, max: RX_CENTRE_MAX_HZ / 1e6 };
-        const limits = receiving() ? realLimits : undefined;
+        const { minHz, maxHz } = reach();
+        const limits = receiving() ? { min: minHz / 1e6, max: maxHz / 1e6 } : undefined;
         const entry = parseFrequencyEntry(typed.value, limits);
         if ('hz' in entry) {
           tuneTo(entry.hz);
@@ -632,6 +640,12 @@ export class SdrApp {
     const displayControls = new SdrDisplayControls(id, spectrum, this.display_);
     const traceBox = displayControls.build();
     const waterfallStrip = displayControls.buildQuick();
+    const ribbon = createBandRibbon(tid('ham-sdr', id, 'bands'), (to) => {
+      tuneTo(to.frequencyHz);
+      const mode = modeBtns.find((m) => m.mode === to.mode)?.mode;
+      if (mode) set({ mode });
+    });
+    this.syncs_.push((r) => ribbon.show({ frequencyHz: rxTunedHz(r), mode: r.mode }, reach()));
     this.syncs_.push((r) => {
       // The picture's source decides the filter shown, so it is chosen before anything below reads it
       this.spectrum_.measured = sdrEngine().active ? sdrEngine() : null;
@@ -914,18 +928,15 @@ export class SdrApp {
     // --- Layout
     const specHost = specHostEl;
     const chip = (label: string, val: HTMLElement): HTMLElement => h('div', { class: 'sdr-chip' }, h('span', { class: 'ham-sdr-tool-label', text: label }), val);
-    const section = (label: string, ...kids: HTMLElement[]): HTMLElement =>
-      h('section', { class: 'sdr-section', 'aria-label': label }, h('div', { class: 'sdr-section-header', text: label }), ...kids);
-    const earlier = h(
-      'section',
-      { class: 'sdr-section sdr-earlier', 'aria-label': 'Heard earlier' },
-      h('div', { class: 'sdr-section-header', text: 'HEARD EARLIER (RECORDED)' }),
+    const section = (key: string, label: string, ...kids: HTMLElement[]): HTMLElement => foldingSection(key, label, this.folded_, kids);
+    const earlier = section(
+      'earlier',
+      'Heard earlier',
       h('div', {
         class: 'sdr-earlier-note',
         text: this.opts_.history === 'recorded' ? 'Only readings you record appear here.' : 'Best copy so far of each transmission. Not what the receiver hears now.',
       }),
-      heard,
-      record
+      heard
     );
     const engine = sdrEngine();
     this.spectrum_.measured = null;
@@ -1068,7 +1079,7 @@ export class SdrApp {
       const audioOn = diag.audioOn;
       const sqlOpen = engine.squelchOpen;
       levelBar.style.width = `${levelDbfs !== null ? Math.max(2, Math.min(100, ((levelDbfs + 100) / 100) * 100)) : 2}%`;
-      levelText.textContent = levelDbfs !== null ? `${levelDbfs.toFixed(0)} dBFS` : 'No samples yet';
+      levelText.textContent = levelDbfs !== null ? `${levelDbfs.toFixed(0)} dBFS` : audioOn ? 'No samples yet' : 'Start audio to measure';
       const aboveText =
         above !== null ? `${above.toFixed(0)} dB above noise in ${formatFilter(filterNow)}` : estimated && levelDbfs !== null ? 'Measuring the noise floor' : 'No signal level yet';
       numbers.textContent = `${aboveText} | squelch ${sqlOpen ? 'open' : 'closed'} | volume ${r.volume}/10 | audio ${audioOn ? 'on' : 'off'}`;
@@ -1086,33 +1097,33 @@ export class SdrApp {
       repeat.disabled = true;
     });
     const sources = [engineControls?.el].filter((el) => el !== undefined);
-    const left = h(
+    // As in the SignalBench app: the spectrum has the width, and everything that is set stands in one column beside it
+    const reception = h(
+      'section',
+      { class: 'sdr-section', 'data-section': 'reception', 'aria-label': 'Reception now' },
+      h('div', { class: 'sdr-audio-row' }, audioLamp, startAudio, repeat),
+      audioNote,
+      h('div', { class: 'sdr-live-head' }, liveTag, audio),
+      numbers,
+      h('div', { class: 'ham-sdr-tool-label', text: captionLabel }),
+      caption,
+      describeRow,
+      record
+    );
+    const side = h(
       'div',
       { class: 'sdr-side' },
-      ...(sources.length > 0 ? [section('RADIO SOURCE', ...sources)] : []),
-      section('RECEIVE FILTER', bws),
-      section('DISPLAY', spans, pans, centreTuning, peakRow),
-      section('TRACE & WATERFALL', traceBox),
-      section('AUDIO / RF', sliders)
-    );
-    const right = h(
-      'div',
-      { class: 'sdr-rx' },
-      section(
-        'RECEPTION NOW',
-        h('div', { class: 'sdr-live-head' }, liveTag, audio),
-        numbers,
-        h('div', { class: 'ham-sdr-tool-label', text: captionLabel }),
-        caption,
-        h('div', { class: 'sdr-audio-row' }, audioLamp, startAudio, repeat),
-        audioNote,
-        describeRow
-      ),
-      earlier
+      reception,
+      section('audio', 'Sound and gain', sliders),
+      section('filter', 'Filter', bws),
+      section('display', 'Display', spans, pans, centreTuning, peakRow),
+      earlier,
+      section('trace', 'Trace and waterfall', traceBox),
+      ...(sources.length > 0 ? [section('source', 'Radio source', ...sources)] : [])
     );
     this.el.append(
       h('div', { class: 'sdr-topbar' }, freq, h('div', { class: 'ham-sdr-type-row' }, typed, enter), stepRow, modes, chip('Filter', filterVal), chip('Span', spanVal), level),
-      h('div', { class: 'sdr-work' }, left, h('div', { class: 'sdr-main' }, specHost, waterfallStrip), right)
+      h('div', { class: 'sdr-work' }, h('div', { class: 'sdr-main' }, specHost, waterfallStrip, ribbon.el), side)
     );
     this.spectrum_.mount(specHost, this.ctx_);
     this.spectrumMounted_ = true;
@@ -1122,6 +1133,23 @@ export class SdrApp {
 }
 
 const SDR_EMPTY_RECORDED = 'Nothing recorded yet.';
+
+/** A part of the side column that its heading folds away; `folded` keeps the choice when the program is built again */
+function foldingSection(key: string, label: string, folded: Set<string>, kids: HTMLElement[]): HTMLElement {
+  const toggle = h('button', { type: 'button', 'data-testid': `sdr-fold-${key}`, text: label });
+  const el = h('section', { class: 'sdr-section', 'data-section': key, 'aria-label': label }, h('div', { class: 'sdr-section-header' }, toggle), ...kids);
+  const show = (): void => {
+    el.classList.toggle('is-folded', folded.has(key));
+    toggle.setAttribute('aria-expanded', String(!folded.has(key)));
+  };
+  toggle.addEventListener('click', () => {
+    if (!folded.delete(key)) folded.add(key);
+    show();
+  });
+  show();
+
+  return el;
+}
 
 function placeName(place: number): string {
   if (place >= 1e6) return `${place / 1e6} MHz`;

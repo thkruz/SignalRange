@@ -35,7 +35,7 @@ export function buildExperimentScenario(def: ExperimentDefinition, params: Exper
   return {
     id: `${EXPERIMENT_SCENARIO_PREFIX}${def.id}`,
     url: `experiment/${def.code}`,
-    imageUrl: 'home-sdr/1/card.png',
+    imageUrl: 'home-sdr/cards/o02.webp',
     number: 0,
     title: def.title,
     subtitle: `Experiment ${def.code}`,

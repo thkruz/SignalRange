@@ -419,12 +419,13 @@ export const MODELS: Readonly<Record<string, ModelFacts>> = {
   ups: { ports: [ethernet, bonded] },
   workstation: { ports: [ethernet] },
   'wall-display': { ports: [ethernet] },
-  utility: { ports: [{ port: 'connection', basis: 'assumed', required: true }] },
+  'utility-meter-us': { ports: [{ port: 'connection', basis: 'assumed', required: true }] },
+  'utility-meter-eu': { ports: [{ port: 'connection', basis: 'assumed', required: true }] },
   generator: { ports: [{ port: 'connection', basis: 'assumed', required: true }] },
   fiber: { ports: [{ port: 'connection', basis: 'assumed', required: true }] },
   data: { ports: [{ port: 'connection', basis: 'assumed', multipleLinks: true }] },
   antenna: {},
-  lte: { ports: [{ port: 'connection', basis: 'assumed', multipleLinks: true }] },
+  'lte-antenna': { ports: [{ port: 'connection', basis: 'assumed', multipleLinks: true }] },
   cell: {},
   /** The shells of the two rooms: the panel, the bar and the outlets that cables are plugged into */
   room: {
@@ -497,6 +498,8 @@ const PERIPHERAL = 'spare computer or display port';
 
 /** Ports left open on purpose: model, port pattern, reason, and the units when not all. Everything else open is reported. */
 export const OPEN_ON_PURPOSE: readonly (readonly [string, string, string, (readonly string[])?])[] = [
+  ['gps-antenna', 'Antenna output', 'the cable in the layout goes to the antenna and names no connector of it'],
+  ['lte-antenna', 'Antenna connector', 'the cable in the layout goes to the antenna and names no connector of it'],
   ['rack-bond-bar', 'Stud U\\d+', 'spare tapped hole of the rack bonding bar'],
   ['acu', '.*\\((J1|J2|J4|J8|J9|J10|J13|J15)\\)', 'optional accessory connector of the antenna controller'],
   ['ats', 'Outlet \\d+', SPARE],

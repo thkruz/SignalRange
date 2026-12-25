@@ -38,7 +38,7 @@ describe('the Galway station, as designed', () => {
       .filter((ref) => {
         const [unit, port] = ref.slice(1).split(':');
 
-        return !GW01.models[unit]?.ports?.some((p) => new RegExp(`^(?:${p.port})$`, 'u').test(port));
+        return !GW01.models[gw01.outside[unit].model ?? unit]?.ports?.some((p) => new RegExp(`^(?:${p.port})$`, 'u').test(port));
       });
 
     expect(missing).toEqual([]);

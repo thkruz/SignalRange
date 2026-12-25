@@ -1,4 +1,4 @@
-import { Box3, CanvasTexture, Group, MathUtils, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { Box3, CanvasTexture, Group, MathUtils, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, type Ray, SRGBColorSpace, Vector3 } from 'three';
 import { isMesh } from '../scene/load-model';
 import { BEHAVIORS } from './behaviors';
 import type { Pen } from './draw';
@@ -108,9 +108,18 @@ export class RoomUnit extends Group {
   /** The size of the space it fills around a point of the room, when it has lamps and the point is on it */
   lampSizeAt(point: Vector3): number | undefined {
     if (this.leds_.size === 0) return undefined;
-    const box = this.bounds_.clone().applyMatrix4(this.matrixWorld).expandByScalar(0.01);
+    const box = this.space_();
 
     return box.containsPoint(point) ? box.getSize(new Vector3()).length() : undefined;
+  }
+
+  /** It has lamps and the ray goes through its space, whatever is in front */
+  isLampsUnder(ray: Ray): boolean {
+    return this.leds_.size > 0 && ray.intersectsBox(this.space_());
+  }
+
+  private space_(): Box3 {
+    return this.bounds_.clone().applyMatrix4(this.matrixWorld).expandByScalar(0.01);
   }
 
   /** Something about it moves or lights up */

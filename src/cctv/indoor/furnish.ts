@@ -1,3 +1,4 @@
+import { boxUp } from '@app/site3d/cables/blocker';
 import { areCablesRouted } from '@app/site3d/cables/cable-switch';
 import type { StationCables } from '@app/site3d/cables/station-cables';
 import { bender } from '@app/site3d/layout/shell-bend';
@@ -237,6 +238,10 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   for (const hand of hands) hand.traverse((o) => still.delete(o as Mesh));
   const joined = await joinMeshes([...still], (at) => (at.x < ROOM_DOOR.x ? 'operations' : 'equipment'), pace);
   for (const m of still) m.removeFromParent();
+  for (const m of joined) {
+    boxUp(m.geometry);
+    await pace.rest();
+  }
   const live = units.filter((u) => u.isLive);
   for (const u of units) if (!u.isLive) u.removeFromParent();
   const object = new Group();

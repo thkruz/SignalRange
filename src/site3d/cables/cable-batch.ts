@@ -17,6 +17,7 @@ export class Batch {
     const total = (count: (g: BufferGeometry) => number): number => Math.ceil(geometries.reduce((n, g) => n + count(g), 0) * SPARE) + 1024;
     this.mesh = new BatchedMesh(geometries.length + 32, total(vertices), total(indices), material);
     this.mesh.name = `cables ${material.name}`;
+    this.mesh.renderOrder = 1; // the batches one after the other, for a pass that draws all things with one material
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.sortObjects = false;
   }

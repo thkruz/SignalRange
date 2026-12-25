@@ -1,6 +1,6 @@
-import { BackSide, BoxGeometry, DoubleSide, FrontSide, Mesh, MeshBasicMaterial, Raycaster, TorusKnotGeometry, Vector3 } from 'three';
+import { BackSide, BoxGeometry, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, Raycaster, TorusKnotGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { isMet } from '../../src/site3d/cables/blocker';
+import { firstMet, isMet } from '../../src/site3d/cables/blocker';
 
 describe('what hides a cable', () => {
   it('answers as three does, for rays at turned, stretched and mirrored meshes', () => {
@@ -22,6 +22,8 @@ describe('what hides a cable', () => {
       })
     );
     const spread = (size: number): Vector3 => new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(size);
+    const all = new Group();
+    all.add(...meshes);
     let met = 0;
     for (let i = 0; i < 1500; i++) {
       const mesh = meshes[i % meshes.length];
@@ -29,6 +31,9 @@ describe('what hides a cable', () => {
       const ray = new Raycaster(from, spread(2).sub(from).normalize(), 0, random() * 9);
       const expected = ray.intersectObject(mesh, false).length > 0;
       expect(isMet(ray, mesh), `ray ${i}`).toBe(expected);
+      const first = ray.intersectObject(all, true)[0]?.distance;
+      if (first === undefined) expect(firstMet(ray, all), `ray ${i}`).toBeUndefined();
+      else expect(firstMet(ray, all), `ray ${i}`).toBeCloseTo(first, 6);
       met += expected ? 1 : 0;
     }
     expect(met).toBeGreaterThan(100);

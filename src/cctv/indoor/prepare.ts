@@ -110,6 +110,46 @@ export async function prepare(renderer: WebGLRenderer, object: Object3D, camera:
   }
 }
 
+/** Pictures between two programs that nobody waits for */
+const PICTURES_BETWEEN = 20;
+
+/**
+ * Builds the programs of the hidden things below `scene` while the game runs, one at a time. Firefox builds a program with
+ * the page standing still: four in one picture took 133 ms.
+ */
+export class LateBuild {
+  private readonly things_: Object3D[] = [];
+  private wait_ = 0;
+
+  constructor(
+    private readonly renderer_: WebGLRenderer,
+    private readonly scene_: Scene
+  ) {
+    const seen = new Set<Object3D>();
+    scene_.traverseVisible((o) => seen.add(o));
+    scene_.traverse((o) => {
+      if (!seen.has(o) && 'material' in o) this.things_.push(o);
+    });
+  }
+
+  /** Call it once for every picture. False when all is built. */
+  next(camera: Camera, target: WebGLRenderTarget): boolean {
+    if (this.wait_-- > 0) return true;
+    const count = (): number => this.renderer_.info.programs?.length ?? 0;
+    const before = count();
+    this.renderer_.setRenderTarget(target); // the shaders depend on where they draw to
+    while (this.things_.length > 0 && count() === before) {
+      const thing = this.things_.shift() as Object3D;
+      const alone = { traverseVisible: () => undefined, traverse: (visit: (o: Object3D) => void) => visit(thing) } as unknown as Object3D;
+      this.renderer_.compile(alone, camera, this.scene_);
+    }
+    this.renderer_.setRenderTarget(null);
+    this.wait_ = PICTURES_BETWEEN;
+
+    return this.things_.length > 0;
+  }
+}
+
 /** Materials of a pass that its settings never let it draw with */
 function unusedIn(pass: object): Set<unknown> {
   if (!(pass instanceof GTAOPass)) return new Set();

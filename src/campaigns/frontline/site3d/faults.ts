@@ -5,6 +5,7 @@
 
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import * as THREE from 'three';
+import type { Hour } from './hour';
 import { harmSpot } from './overlay';
 import { NEEDS, type SiteMode3d } from './site3d-map';
 import type { CableHarm, SiteState } from './site3d-state';
@@ -301,6 +302,7 @@ export class FaultView {
   private read_ = '';
   private display_: PowerDisplay | null = null;
   private weather_ = '';
+  private hour_: Hour | null = null;
   private readonly made_: THREE.Object3D[] = [];
   private readonly lamps_ = new Map<string, Array<{ m: THREE.MeshStandardMaterial; full: number }>>();
 
@@ -386,8 +388,11 @@ export class FaultView {
       const item = this.world_.items.get(id);
       if (item?.visible) add(netOn(item, this.world_.net));
     }
-    if (this.weather_ !== state.weather) {
+    const hour = state.hour ?? 'day';
+    if (this.weather_ !== state.weather || this.hour_ !== hour) {
       this.weather_ = state.weather;
+      this.hour_ = hour;
+      this.world_.setHour(hour);
       this.world_.setWeather(state.weather);
 
       return 'light';

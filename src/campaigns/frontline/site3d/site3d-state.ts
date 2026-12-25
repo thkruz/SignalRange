@@ -5,6 +5,8 @@
 
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import type { PlantWeather } from '@app/physical/physical-plant-types';
+import { SimClock } from '@app/simulation/sim-clock';
+import { type Hour, hourOfClock } from './hour';
 
 export interface CableHarm {
   cable: string;
@@ -15,6 +17,8 @@ export interface CableHarm {
 
 export interface SiteState {
   weather: PlantWeather;
+  /** The hour the watch read when the mission started; absent = day */
+  hour?: Hour;
   /** Plant ids that are not on this site */
   missing: string[];
   crust: string[];
@@ -56,6 +60,7 @@ export function siteStateOf(plant: PhysicalPlantManager): SiteState {
 
   return {
     weather: plant.getWeather(),
+    hour: hourOfClock(SimClock.nowMs() - SimClock.scenarioElapsedMs()),
     missing: FITTED.filter((id) => plant.getTargetTraits(id) === null),
     crust: CONNECTORS.filter((id) => (plant.getConnectorState(id)?.corrosion ?? 0) >= VISIBLE),
     drops: CONNECTORS.filter((id) => (plant.getConnectorState(id)?.moisture ?? 0) >= VISIBLE),

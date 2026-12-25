@@ -13,6 +13,7 @@ import {
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from 'three';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 /** How long the building of the rooms may keep the browser before the game gets a frame, ms */
 const SLICE_MS = 6;
@@ -41,7 +42,8 @@ const DEVICE_LIMIT_MS = 4000;
 
 /**
  * Until the graphics device has done all that it was given. The next question to it (a shader that is new, a large
- * picture) would wait for that as well, with the whole page standing still.
+ * picture) would wait for that as well, with the whole page standing still. Call it only after giving the device some
+ * work: Chromium takes a quarter of a second to report the end of nothing at all.
  */
 export async function deviceIsFree(renderer: WebGLRenderer): Promise<void> {
   // Firefox never told the end while the shaders of the rooms were waiting: each question took the whole limit
@@ -61,6 +63,9 @@ export async function loadPicture(url: string, isFlipped = false): Promise<Textu
 
   return Object.assign(new Texture(await loader.loadAsync(url)), { flipY: false, needsUpdate: true });
 }
+
+const isSent = (renderer: WebGLRenderer, picture: Texture): boolean =>
+  renderer.properties.has(picture) && (renderer.properties.get(picture) as { __version?: number }).__version === picture.version;
 
 /** Pictures that are sent before the device gets time to take them in */
 const PICTURES_AT_ONCE = 8;
@@ -98,10 +103,18 @@ export async function prepare(renderer: WebGLRenderer, object: Object3D, camera:
   );
   let sent = 0;
   for (const picture of pictures) {
-    if (picture.image) renderer.initTexture(picture);
+    if (!picture.image || isSent(renderer, picture)) continue;
+    renderer.initTexture(picture);
     if (++sent % PICTURES_AT_ONCE === 0) await deviceIsFree(renderer);
     await pace.rest();
   }
+}
+
+/** Materials of a pass that its settings never let it draw with */
+function unusedIn(pass: object): Set<unknown> {
+  if (!(pass instanceof GTAOPass)) return new Set();
+
+  return new Set([pass.depthRenderMaterial, ...(pass.output === GTAOPass.OUTPUT.Off ? [pass.copyMaterial, pass.blendMaterial] : [])]);
 }
 
 /** Builds the shaders of the steps that work on the finished picture, side by side. Drawing would ask for them one by one. */
@@ -109,7 +122,10 @@ export async function preparePasses(renderer: WebGLRenderer, passes: readonly ob
   const area = new PlaneGeometry(2, 2);
   area.deleteAttribute('normal'); // as three draws these steps; with normals it would be another shader
   const quads = new Group();
-  for (const pass of passes) for (const m of Object.values(pass).flat()) if (m instanceof ShaderMaterial) quads.add(new Mesh(area, m));
+  for (const pass of passes) {
+    const unused = unusedIn(pass);
+    for (const m of Object.values(pass).flat()) if (m instanceof ShaderMaterial && !unused.has(m)) quads.add(new Mesh(area, m));
+  }
   renderer.setRenderTarget(target);
   const isReady = renderer.compileAsync(quads, camera, new Scene());
   renderer.setRenderTarget(null);

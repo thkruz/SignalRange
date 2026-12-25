@@ -62,12 +62,15 @@ export const LOOKS: Record<Hour, Look> = {
   },
 };
 
-/** The hour a clock reads, for a time given as the simulation keeps it (the watch face in UTC fields) */
+/** Hours the camp's summer time is ahead of the mission clock, which is in UTC */
+const LOCAL_AHEAD_H = 2;
+
+/** The hour of the day at the camp for a time on the mission clock */
 export function hourOfClock(epochMs: number): Hour {
   const clock = new Date(epochMs);
-  const hours = clock.getUTCHours() + clock.getUTCMinutes() / 60;
+  const hours = (clock.getUTCHours() + clock.getUTCMinutes() / 60 + LOCAL_AHEAD_H) % 24;
   if (hours >= 5 && hours < 9) return 'morning';
   if (hours >= 9 && hours < 18) return 'day';
 
-  return hours >= 18 && hours < 21 ? 'evening' : 'night';
+  return hours >= 18 && hours < 22 ? 'evening' : 'night';
 }

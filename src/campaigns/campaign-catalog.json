@@ -10782,7 +10782,7 @@
       {
         "id": "frontline-scenario4",
         "url": "frontline/scenarios/frontline-scenario4",
-        "imageUrl": "frontline/cards/outside-rain.webp",
+        "imageUrl": "frontline/cards/outside-mast.webp",
         "number": 4,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -10852,7 +10852,7 @@
       {
         "id": "frontline-scenario5",
         "url": "frontline/scenarios/frontline-scenario5",
-        "imageUrl": "frontline/cards/inside-rain.webp",
+        "imageUrl": "frontline/cards/inside-day.webp",
         "number": 5,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11068,7 +11068,7 @@
       {
         "id": "frontline-scenario8",
         "url": "frontline/scenarios/frontline-scenario8",
-        "imageUrl": "frontline/cards/outside-snow.webp",
+        "imageUrl": "frontline/cards/outside-dish.webp",
         "number": 8,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11357,7 +11357,7 @@
       {
         "id": "frontline-scenario12",
         "url": "frontline/scenarios/frontline-scenario12",
-        "imageUrl": "frontline/cards/forward-eurosat-rain.webp",
+        "imageUrl": "frontline/cards/forward-eurosat-table.webp",
         "number": 12,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11640,7 +11640,7 @@
       {
         "id": "frontline-scenario16",
         "url": "frontline/scenarios/frontline-scenario16",
-        "imageUrl": "frontline/cards/forward-eurosat-snow.webp",
+        "imageUrl": "frontline/cards/forward-eurosat-tarp.webp",
         "number": 16,
         "isDisabled": false,
         "prerequisiteScenarioIds": [

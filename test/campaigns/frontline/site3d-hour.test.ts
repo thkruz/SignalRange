@@ -8,24 +8,27 @@ const clock = (time: string): number => Date.parse(`2027-06-20T${time}:00Z`);
 
 describe('hourOfClock', () => {
   it.each([
-    ['00:00', 'night'],
-    ['04:59', 'night'],
-    ['05:00', 'morning'],
-    ['08:59', 'morning'],
-    ['09:00', 'day'],
-    ['17:59', 'day'],
-    ['18:00', 'evening'],
-    ['20:59', 'evening'],
-    ['21:00', 'night'],
-  ])('reads %s as %s', (time, hour) => {
+    ['19:59', 'evening'],
+    ['20:00', 'night'],
+    ['02:59', 'night'],
+    ['03:00', 'morning'],
+    ['06:59', 'morning'],
+    ['07:00', 'day'],
+    ['15:59', 'day'],
+    ['16:00', 'evening'],
+  ])('reads %s UTC as %s', (time, hour) => {
     expect(hourOfClock(clock(time))).toBe(hour);
   });
 
-  it('reads every Frontline mission as day, from its own start clock', () => {
-    for (let n = 1; n <= 16; n++) {
-      const { scenarioStartDate, scenarioStartWallTime } = createFrontlineSettings(n);
-      expect(hourOfClock(Date.parse(`${scenarioStartDate}T${scenarioStartWallTime}Z`))).toBe('day');
-    }
+  it('gives every Frontline mission the hour that its picture shows', () => {
+    const hours = Array.from({ length: 16 }, (_, i) => {
+      const { scenarioStartDate, scenarioStartWallTime } = createFrontlineSettings(i + 1);
+      return hourOfClock(Date.parse(`${scenarioStartDate}T${scenarioStartWallTime}Z`));
+    });
+    expect(hours).toEqual([
+      ...['morning', 'morning', 'day', 'day', 'day', 'evening', 'night', 'day'],
+      ...['morning', 'evening', 'day', 'day', 'morning', 'evening', 'night', 'day'],
+    ]);
   });
 });
 
@@ -33,7 +36,7 @@ describe('the hour the site is given', () => {
   afterEach(() => SimClock.reset());
 
   it('is the start of the mission, and stays when the mission runs on into the night', () => {
-    SimClock.startScenario(clock('19:30'));
+    SimClock.startScenario(clock('17:30'));
     SimClock.skip(4 * 3_600_000);
     const plant = {
       getWeather: () => 'clear',

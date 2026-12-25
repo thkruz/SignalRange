@@ -5,16 +5,17 @@
     margin-left: -2rem;
 
     &.locked {
-      opacity: 0.5;
+      opacity: 0.6;
 
       strong {
-        background: gray;
+        background: #444;
       }
     }
 
     &.active {
       strong {
         background: orange;
+        color: #1f1f1f;
       }
     }
 

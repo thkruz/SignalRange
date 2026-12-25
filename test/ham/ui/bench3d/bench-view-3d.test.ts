@@ -171,3 +171,43 @@ describe('where parts stand', () => {
     next.dispose();
   });
 });
+
+describe('Escape with a plug in hand on the 3D bench', () => {
+  const press = (target: Element): KeyboardEvent => {
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    target.dispatchEvent(e);
+
+    return e;
+  };
+
+  it('puts the plug down before a docked window sees the key, and leaves the next press alone', async () => {
+    const seen: string[] = [];
+    // Registered before the bench, as a window opened earlier is
+    const windowKey = (): void => void seen.push('window');
+    document.addEventListener('keydown', windowKey);
+    const { view, model } = await bench();
+    view.el.getClientRects = () => [{}] as unknown as DOMRectList;
+    model.clickConnector({ deviceId: 'sdr', portId: 'usb' });
+    expect(model.held).not.toBeNull();
+
+    expect(press(document.body).defaultPrevented).toBe(true);
+    expect(model.held).toBeNull();
+    expect(seen).toEqual([]);
+
+    expect(press(document.body).defaultPrevented).toBe(false);
+    expect(seen).toEqual(['window']);
+    document.removeEventListener('keydown', windowKey);
+    view.dispose();
+  });
+
+  it('leaves the key to a control outside the bench', async () => {
+    const { view, model } = await bench();
+    view.el.getClientRects = () => [{}] as unknown as DOMRectList;
+    model.clickConnector({ deviceId: 'sdr', portId: 'usb' });
+    const outside = document.body.appendChild(document.createElement('button'));
+
+    expect(press(outside).defaultPrevented).toBe(false);
+    expect(model.held).not.toBeNull();
+    view.dispose();
+  });
+});

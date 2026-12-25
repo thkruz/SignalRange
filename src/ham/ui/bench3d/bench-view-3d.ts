@@ -323,6 +323,10 @@ export class BenchView3d {
     } else if (e.type === 'open') {
       if (e.id === SDR_PROGRAM) EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'sdr-console' });
       // The instruments open from their 2D close-up, which a mission with a 3D bench does not have yet
+    } else if (e.type === 'focus' && e.focus.at === 'tag-length') {
+      // The 3D bench has no tag to hold: its fields are in the list beside the picture
+      this.model_.closeTag();
+      this.shelf_?.openCable(e.focus.coaxId);
     } else if (e.type === 'focus' && e.focus.at === 'device') {
       this.view_?.focusOn(devPick(e.focus.id));
     }

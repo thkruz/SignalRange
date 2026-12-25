@@ -59,6 +59,29 @@ describe('parts shelf under the 3D bench', () => {
   });
 });
 
+describe('a cable tag by keyboard', () => {
+  it('"Change type or length" opens the list on that cable and leaves nothing held', async () => {
+    const { h, ctx } = setup();
+    const view = new BenchView3d(ctx, await openPlace('shack'));
+    document.body.append(view.el);
+    view.render();
+    const model = view['model_'];
+    const shelf = view.el.querySelector<HTMLDetailsElement>('[data-testid="ham-build"]')!;
+    expect(shelf.open).toBe(false);
+
+    model.run('jumper', 'tag');
+
+    expect(shelf.open).toBe(true);
+    const type = document.activeElement as HTMLSelectElement;
+    expect(type.dataset.testid).toBe('ham-bench-tag-type-jumper');
+    expect(model.openTagId).toBeNull();
+    type.value = 'lmr400';
+    type.dispatchEvent(new Event('change'));
+    expect(h.m.device('jumper')?.coax?.type).toBe('lmr400');
+    view.dispose();
+  });
+});
+
 describe('the sandbox on the 3D bench', () => {
   it('gives a place to every station device and every shelf part taken out', async () => {
     const h = harness(structuredClone(hamSdrSandboxData.settings.hamStation) as HamStationConfig);

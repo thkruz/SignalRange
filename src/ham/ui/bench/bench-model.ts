@@ -1566,7 +1566,7 @@ export class BenchModel {
     this.changed_();
     this.emit_({ type: 'focus', focus: { at: 'tag-length', coaxId } });
     const v = this.cable(coaxId);
-    if (v) this.announce(`Holding the cable tag: ${formatCoaxTag(v.type, v.lengthM)}. Arrow keys change the length, Tab to the coax type, Escape to put it down.`);
+    if (v) this.announce(`Holding the cable tag: ${formatCoaxTag(v.type, v.lengthM)}. Set its type and length in Parts and cables; Tab moves between them.`);
   }
 
   closeTag(): void {

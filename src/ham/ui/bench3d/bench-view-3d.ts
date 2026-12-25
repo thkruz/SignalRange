@@ -28,6 +28,7 @@ import { BenchScreen, SCREEN_EVERY_MS } from './bench-screen';
 import { Bench3dStage } from './bench-stage-3d';
 import { BuildShelf } from './build-shelf';
 import { DipoleControls } from './dipole-controls';
+import { InstrumentScreens } from './instrument-screens';
 import type { BenchPlace } from './places';
 import { ANTENNA_KIT, dipoleHead } from './sdr-parts';
 
@@ -134,6 +135,7 @@ export class BenchView3d {
   /** The spot the player went to */
   private spot_: string;
   private readonly screen_ = new BenchScreen();
+  private readonly instruments_ = new InstrumentScreens();
   private screenTimer_: ReturnType<typeof setInterval> | null = null;
 
   /** The antenna in the player's hands */
@@ -159,6 +161,7 @@ export class BenchView3d {
     this.lay_(this.space_.quick(input, this.state_.cables).lay);
     this.spot_ = place_.spot;
     this.screen_.paint(this.ctx_.manager, input.parts);
+    this.instruments_.paint(this.ctx_.manager, input.parts);
     this.live_ = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'data-testid': 'ham-bench-live' });
     this.el = h('div', { class: 'ham-bench ham-bench3d', id: 'ham-bench-scene', 'data-testid': 'ham-bench-scene', 'data-bench': '3d' });
     if (this.model_.build) {
@@ -180,7 +183,7 @@ export class BenchView3d {
 
   /** What the scene is made from; the stage loads with it */
   sceneState(): BenchView3dState {
-    return { ...this.state_, place: this.place_, scenery: this.space_.scenery(), screen: this.screen_, isMoving: this.isMoving_ };
+    return { ...this.state_, place: this.place_, scenery: this.space_.scenery(), screen: this.screen_, instruments: this.instruments_, isMoving: this.isMoving_ };
   }
 
   private get isMoving_(): boolean {
@@ -241,7 +244,8 @@ export class BenchView3d {
 
   private paintScreen_(): void {
     if (this.el.getClientRects().length === 0) return;
-    const isNew = this.screen_.paint(this.ctx_.manager, readBench(this.model_, this.ctx_.manager).parts);
+    const { parts } = readBench(this.model_, this.ctx_.manager);
+    const isNew = [this.screen_.paint(this.ctx_.manager, parts), this.instruments_.paint(this.ctx_.manager, parts)].includes(true);
     this.el.dataset.screen = this.screen_.shows;
     if (isNew) this.stage_.screenPainted();
     // The receive lamp follows the simulation, which starts and stops without a change on the bench

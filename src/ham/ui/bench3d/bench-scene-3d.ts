@@ -21,6 +21,7 @@ import { type BenchState, devPick, type PlacedMark, placePick, TAG_SIZE } from '
 import { OUTSIDE_LEAD } from './bench-models';
 import { drawCable, PartsLibrary } from './bench-parts-3d';
 import type { BenchScreen } from './bench-screen';
+import type { InstrumentScreens } from './instrument-screens';
 import type { BenchPlace, FurnishedRoom } from './places';
 import { ANTENNA_KIT, KIT_MODELS } from './sdr-parts';
 
@@ -29,6 +30,8 @@ export interface BenchView3dState extends BenchState {
   scenery: readonly PlacedItem[];
   /** What the laptop shows, painted by the view */
   screen: BenchScreen;
+  /** What the other screens on the bench show */
+  instruments?: InstrumentScreens;
   /** A part is being moved: what can be clicked is worked out when it stops */
   isMoving: boolean;
 }
@@ -58,6 +61,9 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   private readonly tags_ = new Map<AntennaPlace, THREE.SpriteMaterial>();
   private screen_: THREE.MeshStandardMaterial | null = null;
   private picture_: THREE.CanvasTexture | null = null;
+  /** By part id: the screens of the instruments, each with the version of its canvas that the card has */
+  private readonly faces_ = new Map<string, { material: THREE.MeshStandardMaterial; map: THREE.CanvasTexture; version: number }>();
+  private instruments_: InstrumentScreens | null = null;
   private size_: [number, number] = [4, 4];
   private quality_ = 1;
   private isRefit_ = false;
@@ -131,7 +137,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     return 'things';
   }
 
-  private placeParts_({ parts, screen }: BenchView3dState, pickables: PickablePart[]): void {
+  private placeParts_({ parts, screen, instruments }: BenchView3dState, pickables: PickablePart[]): void {
     const here = new Set(parts.map((p) => p.id));
     for (const [id, { group }] of this.parts_) {
       if (!here.has(id)) {
@@ -154,7 +160,10 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       known.group.position.set(...at);
       known.group.rotation.set(0, yaw * RAD, 0);
       if (model.model === 'laptop') this.showScreen_(known.group, screen);
-      else if (model.model && lit) this.library_.lamps(known.group, model.model, lit);
+      else {
+        if (model.model && lit) this.library_.lamps(known.group, model.model, lit);
+        if (instruments) this.showFace_(id, known.group, instruments);
+      }
       pickables.push({ id: devPick(id), name: label, object: known.group });
     }
   }
@@ -167,8 +176,37 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     });
   }
 
+  private showFace_(id: string, part: THREE.Group, instruments: InstrumentScreens): void {
+    this.instruments_ = instruments;
+    const screen = instruments.get(id);
+    if (!screen) return;
+    let face = this.faces_.get(id);
+    if (!face) {
+      const map = Object.assign(new THREE.CanvasTexture(screen.canvas), { colorSpace: THREE.SRGBColorSpace, flipY: false, anisotropy: 8 });
+      const material = new THREE.MeshStandardMaterial({ name: 'Screen', color: '#050607', roughness: 0.4, emissive: '#ffffff', emissiveMap: map });
+      face = { material, map, version: screen.version };
+      this.faces_.set(id, face);
+    }
+    // The scene outlives a view: the canvas is the one of the view that is open now
+    if (face.map.image !== screen.canvas) {
+      face.map.image = screen.canvas;
+      face.map.needsUpdate = true;
+    }
+    const { material } = face;
+    part.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.userData.surface === 'Screen') o.material = material;
+    });
+  }
+
+  /** A screen was painted again; only the canvases that changed go to the card */
   screenPainted(): void {
     if (this.picture_) this.picture_.needsUpdate = true;
+    for (const [id, face] of this.faces_) {
+      const version = this.instruments_?.get(id)?.version;
+      if (version === undefined || version === face.version) continue;
+      face.version = version;
+      face.map.needsUpdate = true;
+    }
   }
 
   private placeCables_({ cables, parts }: BenchState, pickables: PickablePart[]): void {
@@ -338,6 +376,11 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       m.dispose();
     }
     this.screen_?.dispose();
+    for (const { material, map } of this.faces_.values()) {
+      material.dispose();
+      map.dispose();
+    }
+    this.faces_.clear();
     this.room_.dispose();
     this.composer_.dispose();
     this.renderer_.dispose();

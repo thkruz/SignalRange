@@ -1,7 +1,7 @@
 /**
  * @file gw-01-facts - What the station check needs to know about Galway beside its layout
- * @description The units at the antenna have no model yet: their facts are what a unit
- * has to meet to be chosen, not read from a data sheet, so each is `assumed`. Levels, frequencies and gains of the chain
+ * @description The facts of the units at the antenna are what a unit has to meet
+ * to be chosen, not read from a data sheet, so each is `assumed`. They go by the model that the layout names. Levels, frequencies and gains of the chain
  * are the ones the simulation uses (`src/campaigns/nats-eu/ground-stations.ts`). For the station check only: the game does not read it.
  *
  * The hub unit runs from the UPS. On-UPS load with every two-supply unit drawing all of it from UPS A: GPS reference 40,
@@ -63,7 +63,7 @@ const supply: PortFacts = { port: 'Supply', basis: 'assumed', signalClass: 'powe
 
 const KU_MODELS: Readonly<Record<string, ModelFacts>> = {
   /** Makes up the loss of the cables to the room, so that the levels are those of a simulation without cable loss */
-  hub: {
+  'ku-hub': {
     kind: 'line-amplifier',
     ports: [
       coax('Transmit IF in', { direction: 'in', damageDbm: 10 }),
@@ -149,13 +149,13 @@ const KU_MODELS: Readonly<Record<string, ModelFacts>> = {
     kind: 'antenna-feed',
     ports: [guide('Waveguide input', KU_ALL, { ratingW: RATING_W }), { port: 'Heater', basis: 'assumed', signalClass: 'power', direction: 'in', required: true }],
   },
-  earth: { ports: [{ port: 'Ground bar', basis: 'assumed', signalClass: 'ground', multipleLinks: true }] },
+  'ground-rod': { ports: [{ port: 'Ground bar', basis: 'assumed', signalClass: 'ground', multipleLinks: true }] },
 };
 
 const plan = (kind: CableLink['kind'], ...ports: string[]): Record<string, CableLink['kind']> => Object.fromEntries(ports.map((p) => [p, kind]));
 
 const PLANNED: NonNullable<StationFacts['planned']> = {
-  hub: {
+  'ku-hub': {
     ...plan('tx', 'Transmit IF in', 'Transmit IF out'),
     ...plan('rx', 'LNB IF in', 'Receive IF out', 'Beacon IF out'),
     ...plan('ref', '10 MHz input'),

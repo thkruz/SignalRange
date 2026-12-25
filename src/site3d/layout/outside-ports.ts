@@ -2,6 +2,8 @@
  * Connectors of the units outside the rooms that have no model, by station, unit and label: `catalog/outside-ports.json`.
  * The facts are those of the station data (editor/station-plan/gw-01-facts.ts), where the units are what a product still has
  * to meet. Where that names no connector, the entry says only which kind of cable goes there.
+ * Every unit of the stations with labeled connectors names a model now, so the table is empty: an entry is for a new unit
+ * whose model is not made yet.
  */
 import table from '../catalog/outside-ports.json';
 import type { CableKind, PortRef, PortType, SiteLayout } from './site-layout';

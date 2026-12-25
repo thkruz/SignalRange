@@ -45,6 +45,8 @@ export const KINDS: Readonly<Record<string, Kind | null>> = {
   'High density connector': kind('multi-pin', 'socket'),
   'Multi-pin round connector': kind('multi-pin', 'socket'),
   'MS3102 circular connector, 9 contacts': kind('circular-9', 'socket'),
+  'Round cable plug, 3 pins': kind('circular-3', 'plug', { signals: ['mains-230'], direction: 'in' }),
+  'Circular connector, 4 pins': kind('circular-4', 'plug', { signals: ['dc'], direction: 'in' }),
   'Circular connector, 10 pins': kind('circular-10', 'plug'),
   'Circular connector, 23 pins': kind('circular-23', 'plug'),
   // The note names the connector under the cap
@@ -65,6 +67,7 @@ export const KINDS: Readonly<Record<string, Kind | null>> = {
   'CPR-229G waveguide flange': kind('cpr229', 'none', cBand),
   'CPR-229G waveguide flange, ten 7 mm holes': kind('cpr229', 'none', cBand),
   'Round waveguide flange, 12 holes': kind('round-flange', 'none', cBand),
+  'WR-75 waveguide flange': kind('wr75', 'none', { signals: ['rf-ku-band'] }),
   'IEC C14 mains inlet': kind('iec-c14', 'plug', { ...inlet, signals: ['mains-120', 'mains-230'] }),
   'C14 power inlet': kind('iec-c14', 'plug', { signals: ['mains-230'], direction: 'in' }),
   'C20 power inlet': kind('iec-c20', 'plug', { signals: ['mains-230'], direction: 'in' }),

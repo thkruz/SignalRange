@@ -84,6 +84,7 @@ const CONNECTORS: Partial<Record<ConnectorId, string>> = {
   f: 'F',
   cpr137: 'CPR-137',
   cpr229: 'CPR-229',
+  wr75: 'WR-75',
   'round-flange': 'round-waveguide-flange',
   'iec-c14': 'IEC C14',
   'iec-c13': 'IEC C13',
@@ -124,6 +125,7 @@ const SIGNALS: Partial<Record<SignalId, SignalClass>> = {
   ground: 'ground',
   'if-l-band': 'IF',
   'rf-c-band': 'RF',
+  'rf-ku-band': 'RF',
   gps: 'RF',
   'ref-10mhz': '10MHz',
   video: 'video',
@@ -135,7 +137,7 @@ const IEC_PLUG: Readonly<Record<string, string>> = { 'IEC C14': 'IEC C13', 'IEC 
 const GENDERS = { socket: 'female', plug: 'male', none: null } as const;
 
 const full = (pattern: string, text: string): boolean => new RegExp(`^(?:${pattern})$`, 'u').test(text);
-const isGuide = (c: ConnectorId | undefined): boolean => c === 'cpr137' || c === 'cpr229' || c === 'round-flange';
+const isGuide = (c: ConnectorId | undefined): boolean => c === 'cpr137' || c === 'cpr229' || c === 'wr75' || c === 'round-flange';
 
 /** `part:label`, `@outside:label`, `room:label`; a part without a label is wireless */
 export function endOf(ref: string): { unit: string; port: string } {

@@ -1,4 +1,4 @@
-/** The check knows the connectors at the antenna, which have no model: both stations pass, and mistakes are still found */
+/** The check knows the connectors at the antenna from the models of the units there: both stations pass, and mistakes are still found */
 import { describe, expect, it } from 'vitest';
 import catalogFile from '../../src/site3d/catalog/parts-catalog.json';
 import gw01File from '../../src/site3d/layout/gw-01.json';

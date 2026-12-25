@@ -25,6 +25,7 @@ import {
   BenchModel,
   type BenchSelection,
   type BenchTarget,
+  type HeldPlug,
   type Point,
   portKey,
   SDR_PROGRAM,
@@ -33,7 +34,7 @@ import {
 import { connectorName } from '../bench/bench-wiring';
 import type { HamActionResult, PanelContext } from '../station-panel';
 import { readBench } from './bench-input';
-import { BenchSpace, type BenchState, connPick, devPick, type PlacedCable, type PlacedJack, placePick, portPick } from './bench-layout-3d';
+import { BenchSpace, type BenchState, connPick, devPick, type PlacedCable, type PlacedJack, type PulledPlug, placePick, portPick } from './bench-layout-3d';
 import { type BenchView3dState, PLACE_NAMES } from './bench-scene-3d';
 import { BenchScreen, SCREEN_EVERY_MS } from './bench-screen';
 import { Bench3dStage } from './bench-stage-3d';
@@ -53,6 +54,8 @@ const DRAG_START = 6;
 const PULL_FREE = 0.04;
 /** A connector this close to one it fits goes in when let go, meters */
 const SNAP = 0.035;
+/** A plug in the hand is this far above the bench, meters */
+const IN_HAND = 0.06;
 const NUDGE = 0.01;
 const NUDGE_BIG_TIMES = 4;
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
@@ -63,16 +66,32 @@ const WHERE: Readonly<Record<AntennaPlace, string>> = { bench: 'On the bench', s
 const PLACES: readonly AntennaPlace[] = ['bench', 'sill', 'mast'];
 const STAND_PLACES: readonly AntennaPlace[] = ['bench', 'sill'];
 
-/** A loose cable end being dragged */
+/** A plug being dragged: a loose cable end, or the first end of a new cable */
 interface EndDrag {
   /** The pointer that holds it; no other ends or steers the drag */
   pointer: number;
-  coax: string;
-  side: 'a' | 'b';
+  /** The loose plug, or the connector a new cable comes from */
+  plug: PortRef;
+  /** The cable whose end it is; null for a new one */
+  coax: string | null;
+  side: 'a' | 'b' | null;
   down: readonly [number, number];
-  /** Where it lay */
-  from: Point | null;
   isOn: boolean;
+  /** Read once for each drag: nothing on the bench moves but the plug */
+  targets: ReadonlyMap<string, BenchTarget> | null;
+  jacks: readonly { ref: PortRef; at: Vec3 }[] | null;
+  aim: Aim | null;
+}
+
+/** The connector under a plug that is dragged */
+interface Aim {
+  key: string;
+  ref: PortRef;
+  /** The clickable thing there */
+  pick: string;
+  /** Why the plug does not go in; null when it does */
+  no: string | null;
+  offer: string;
 }
 
 interface Drag {
@@ -107,12 +126,18 @@ function swapOf(from: PlacedCable, to: PlacedCable): (t: number) => PlacedCable 
   return (t) => ({ ...to, runs: [{ points: between(p, q, t), ends: ends(t) }] });
 }
 
-/** Where a pointer at 0..1 of the picture meets a level plane; null when it does not */
-export function onPlane(pose: Pose, aspect: number, [u, v]: readonly [number, number], height: number): Point | null {
+/** The way from the camera through a point at 0..1 of the picture */
+function rayAt(pose: Pose, aspect: number, [u, v]: readonly [number, number]): Vec3 {
   const [cy, sy, cp, sp] = [Math.cos(pose.yaw), Math.sin(pose.yaw), Math.cos(pose.pitch), Math.sin(pose.pitch)];
   const k = Math.tan((pose.fov * Math.PI) / 360);
   const [x, y] = [(u * 2 - 1) * k * aspect, (1 - v * 2) * k];
-  const dir: Vec3 = [cy * x + sy * sp * y - sy * cp, cp * y + sp, -sy * x + cy * sp * y - cy * cp];
+
+  return [cy * x + sy * sp * y - sy * cp, cp * y + sp, -sy * x + cy * sp * y - cy * cp];
+}
+
+/** Where a pointer at 0..1 of the picture meets a level plane; null when it does not */
+export function onPlane(pose: Pose, aspect: number, at: readonly [number, number], height: number): Point | null {
+  const dir = rayAt(pose, aspect, at);
   if (dir[1] > -0.02) return null;
   const t = (height - pose.from[1]) / dir[1];
 
@@ -153,6 +178,9 @@ export class BenchView3d {
   /** The click after a drag is not a click */
   private skipClick_ = false;
   private end_: EndDrag | null = null;
+  private pulled_: PulledPlug | null = null;
+  /** What letting go here would do */
+  private aim3d_: HTMLElement | null = null;
   /** The part the arrow keys are moving, and where it stood before */
   private nudge_: { id: string; from: Point | null } | null = null;
   /** The spot the player went to */
@@ -364,7 +392,7 @@ export class BenchView3d {
   private draw_(): void {
     // The model tells about a change while it is still being made here
     if (!this.space_) return;
-    const input = readBench(this.model_, this.ctx_.manager, this.carry_ ? this.placesOf_(this.carry_) : []);
+    const input = readBench(this.model_, this.ctx_.manager, this.carry_ ? this.placesOf_(this.carry_) : [], this.pulled_);
     const { isMoving_: isMoving } = this;
     const sig = JSON.stringify([
       input.parts.map((p) => [p.id, p.label, p.isOn, p.antennaPlace, p.lit, p.elementsM, p.orientation, p.azDeg]),
@@ -375,6 +403,7 @@ export class BenchView3d {
       input.cables,
       input.links,
       isMoving,
+      this.pulled_,
     ]);
     if (sig !== this.sig_) {
       this.sig_ = sig;
@@ -383,7 +412,8 @@ export class BenchView3d {
       this.state_ = state;
       this.el.dataset.cables = 'quick';
       this.stage_.setState(this.sceneState());
-      this.lay_(lay);
+      // Only the plug in the hand moves, and its cable gets its full form when it is let go
+      if (!this.pulled_) this.lay_(lay);
     }
     if (!isMoving) this.view_?.refresh();
   }
@@ -429,7 +459,7 @@ export class BenchView3d {
   // ─── What can be clicked ───────────────────────────────────────────────
 
   private parts_(): PickablePart[] {
-    const { held } = this.model_;
+    const held = this.end_?.isOn ? this.holds_(this.end_) : this.model_.held;
     const targets = held ? this.model_.targets(held) : null;
     const devices = this.model_.things().flatMap((t) => (t.what === 'part' || t.what === 'cable' ? [this.device_(t.id)] : []));
     const jacks = this.state_.jacks.flatMap((j) => (j.pick.startsWith('conn:') ? [this.joint_(j)] : []));
@@ -437,7 +467,7 @@ export class BenchView3d {
     const ports = this.model_
       .connectors()
       .filter((c) => c.connectionId === null)
-      .map((c) => this.connector_(c.ref, targets));
+      .map((c) => this.connector_(c.ref, targets, held));
 
     const marks = this.state_.marks.map((m) => this.mark_(m.place));
 
@@ -733,8 +763,7 @@ export class BenchView3d {
     };
   }
 
-  private connector_(ref: PortRef, targets: ReadonlyMap<string, BenchTarget> | null): PickablePart {
-    const { held } = this.model_;
+  private connector_(ref: PortRef, targets: ReadonlyMap<string, BenchTarget> | null, held: HeldPlug | null): PickablePart {
     const isHeld = held !== null && held.plug.deviceId === ref.deviceId && held.plug.portId === ref.portId;
     const port = this.model_.portDef(ref);
     const label = isHeld ? 'Put it down' : held ? 'Plug in here' : 'Pick up';
@@ -829,16 +858,17 @@ export class BenchView3d {
     this.skipClick_ = false;
     this.endNudge_();
     const pick = (ev.target as Element).closest?.('.pv-part')?.getAttribute('data-sel') ?? '';
-    const id = pick.startsWith('dev:') ? pick.slice(4) : '';
-    const from = this.space_.where(id);
     this.end_ = null;
     if (ev.button !== 0 || this.look_ !== null || this.stage_.isWalking()) return;
-    const end = this.model_.held ? null : this.looseEnd_(pick);
-    if (end) {
-      this.end_ = { ...end, pointer: ev.pointerId, down: [ev.clientX, ev.clientY], from: this.model_.loose.get(`${end.coax}:${end.side}`) ?? null, isOn: false };
+    const end = this.model_.held || this.carry_ ? null : this.plugAt_(pick);
+    const partOnly = end && !end.coax && this.plugsWhole_(end.plug) ? end.plug.deviceId : null;
+    if (end && !partOnly) {
+      this.end_ = { ...end, pointer: ev.pointerId, down: [ev.clientX, ev.clientY], isOn: false, targets: null, jacks: null, aim: null };
 
       return;
     }
+    const id = partOnly ?? (pick.startsWith('dev:') ? pick.slice(4) : '');
+    const from = this.space_.where(id);
     if (!from) return;
     const height = this.space_.height + 0.01;
     const grab = this.pointAt_(ev, height);
@@ -856,56 +886,148 @@ export class BenchView3d {
       };
   };
 
-  /** The loose cable end a pick stands for */
-  private looseEnd_(pick: string): { coax: string; side: 'a' | 'b' } | null {
+  /** The loose cable end or the free connector a pick stands for */
+  private plugAt_(pick: string): Pick<EndDrag, 'plug' | 'coax' | 'side'> | null {
     for (const { coaxId, ends } of this.model_.cables()) {
       const end = ends.find((e) => !e.mate && portPick(e.plug) === pick);
-      if (end) return { coax: coaxId, side: end.side };
+      if (end) return { plug: end.plug, coax: coaxId, side: end.side };
     }
+    const plug = this.model_.connectors().find((c) => c.connectionId === null && portPick(c.ref) === pick)?.ref;
+    if (!plug) return null;
+    const isLead = this.model_.thing(plug.deviceId)?.kind === 'usb-cable';
 
-    return null;
+    return { plug, coax: isLead ? plug.deviceId : null, side: isLead ? (plug.portId === 'a' ? 'a' : 'b') : null };
+  }
+
+  /** The part itself goes into the other one, with no cable between them: a drag at its connector moves the part */
+  private plugsWhole_(ref: PortRef): boolean {
+    const held = this.model_.hold(ref);
+    if (!held || this.space_.hasLead(ref) || !this.space_.where(ref.deviceId)) return false;
+    const targets = [...this.model_.targets(held, true).values()];
+    const area = (id: string): number => {
+      const [w, , d] = this.state_.parts.find((p) => p.id === id)?.model.size ?? [0, 0, 0];
+
+      return w * d;
+    };
+
+    return !targets.some((t) => t.plan.ok) && targets.some((t) => t.mate && area(t.ref.deviceId) > area(ref.deviceId));
+  }
+
+  /** The plug that a drag holds, as the model sees it; null when it is gone */
+  private holds_({ coax, side, plug }: EndDrag): HeldPlug | null {
+    return coax && side && this.model_.cable(coax) ? this.model_.holdEnd(coax, side) : this.model_.hold(plug);
   }
 
   private moveEnd_(ev: PointerEvent, end: EndDrag): void {
     ev.stopPropagation();
     if (!end.isOn) {
       if (Math.hypot(ev.clientX - end.down[0], ev.clientY - end.down[1]) < DRAG_START) return;
+      const held = this.holds_(end);
+      if (!held) return;
       end.isOn = true;
+      end.targets = this.model_.targets(held);
       this.skipClick_ = true;
+      this.clearRefusal_();
       this.el.setPointerCapture(ev.pointerId);
-      this.el.classList.add('is-moving-part');
+      this.el.classList.add('is-moving-part', 'is-pulling');
+      // The connectors it fits are marked
+      this.view_?.refresh();
     }
-    const at = this.pointAt_(ev, this.space_.height + 0.01);
+    const at = this.inAir_(ev);
     if (!at) return;
-    this.model_.loose.set(`${end.coax}:${end.side}`, this.space_.clamp(at));
+    const aim = this.aimAt_(ev, end);
+    this.pulled_ = { plug: end.plug, at, into: aim && !aim.no ? aim.ref : null };
+    this.showAim_(ev, aim);
     this.draw_();
   }
 
-  /** Let go: into the connector under the pointer when it goes there, else it lies where it was left */
-  private dropEnd_(ev: PointerEvent, end: EndDrag): void {
-    this.el.classList.remove('is-moving-part');
-    const key = `${end.coax}:${end.side}`;
-    const left = this.model_.loose.get(key) ?? null;
-    if (end.from) this.model_.loose.set(key, end.from);
-    else this.model_.loose.delete(key);
-    const held = this.model_.holdEnd(end.coax, end.side);
-    if (!held) return;
-    const near = this.model_.connectors().flatMap(({ ref }) => {
-      const jack = portPick(ref) === portPick(held.plug) ? undefined : this.space_.jackOf(ref);
-      const at = jack && this.pointAt_(ev, jack.at[1]);
+  /** Where a plug in the hand is: under the pointer, a little above the bench, and never behind its back edge */
+  private inAir_(ev: PointerEvent): Vec3 | null {
+    const pose = this.stage_.pose();
+    if (!pose) return null;
+    const { from } = pose;
+    const box = this.el.getBoundingClientRect();
+    const dir = rayAt(pose, box.width / box.height, [(ev.clientX - box.x) / box.width, (ev.clientY - box.y) / box.height]);
+    const ways = [dir[1] < -0.02 ? (this.space_.height + IN_HAND - from[1]) / dir[1] : 0, dir[2] < -0.02 ? (this.space_.back - from[2]) / dir[2] : 0].filter((t) => t > 0);
+    if (ways.length === 0) return null;
+    const t = Math.min(...ways);
 
-      return jack && at ? [{ ref, away: Math.hypot(at.x - jack.at[0], at.y - jack.at[2]) }] : [];
+    return [from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t];
+  }
+
+  /** The connector under the pointer, and why the plug does not go in there */
+  private aimAt_(ev: PointerEvent, end: EndDrag): Aim | null {
+    end.jacks ??= this.model_.connectors().flatMap(({ ref }) => {
+      const jack = portPick(ref) === portPick(end.plug) ? undefined : this.space_.jackOf(ref);
+
+      return jack ? [{ ref, at: jack.at }] : [];
+    });
+    const near = end.jacks.flatMap(({ ref, at: [x, y, z] }) => {
+      const at = this.pointAt_(ev, y);
+
+      return at ? [{ ref, away: Math.hypot(at.x - x, at.y - z) }] : [];
     });
     const [best] = near.sort((a, b) => a.away - b.away);
-    const no = best && best.away < SNAP ? this.refusal_(held.plug, best.ref, held) : null;
-    if (best && best.away < SNAP && !no) {
-      this.model_.pickUpEnd(end.coax, end.side);
-      this.click_(best.ref);
-    } else {
-      this.model_.leaveLoose(held, left);
-      if (no) {
-        this.ctx_.feedback(no, 'warning');
-        this.model_.announce(no);
+    if (!best || best.away >= SNAP) return null;
+    const key = portKey(best.ref.deviceId, best.ref.portId);
+    if (end.aim?.key !== key) {
+      const held = this.holds_(end);
+      const target = end.targets?.get(key);
+      const connId = this.ctx_.manager.connectionAt(best.ref.deviceId, best.ref.portId)?.id;
+      const no = held ? this.refusal_(held.plug, best.ref, held) : null;
+      end.aim = { key, ref: best.ref, no, pick: connId ? connPick(connId) : portPick(best.ref), offer: (target && this.model_.offerText(target)) || 'Let go to plug it in.' };
+    }
+
+    return end.aim;
+  }
+
+  /** The connector under the pointer lights up, with the answer beside the pointer; nothing in the air */
+  private showAim_(ev: PointerEvent | null, aim: Aim | null): void {
+    for (const el of this.el.querySelectorAll('.pv-part[data-aim]')) el.removeAttribute('data-aim');
+    if (!ev || !aim) {
+      this.aim3d_?.remove();
+      this.aim3d_ = null;
+
+      return;
+    }
+    this.el.querySelector(`.pv-part[data-sel="${CSS.escape(aim.pick)}"]`)?.setAttribute('data-aim', aim.no ? 'no' : 'yes');
+    if (!this.aim3d_) this.el.append((this.aim3d_ = h('div', { class: 'ham-bench3d-aim', 'aria-hidden': 'true', 'data-testid': 'ham-bench-aim' })));
+    const box = this.el.getBoundingClientRect();
+    this.aim3d_.textContent = aim.no ?? aim.offer;
+    this.aim3d_.classList.toggle('is-no', aim.no !== null);
+    this.aim3d_.style.left = `clamp(9rem, ${ev.clientX - box.x}px, calc(100% - 9rem))`;
+    this.aim3d_.style.top = `${Math.max(90, ev.clientY - box.y)}px`;
+  }
+
+  /** The hand is empty again */
+  private letGo_(): void {
+    this.pulled_ = null;
+    this.showAim_(null, null);
+    this.el.classList.remove('is-moving-part', 'is-pulling');
+  }
+
+  /**
+   * Let go: into the connector under the pointer when it goes there, as a click there would. Else the end of a cable lies
+   * where it was left, and a new cable is gone.
+   */
+  private dropEnd_(ev: PointerEvent, end: EndDrag): void {
+    // The bench may have changed since the last move
+    end.aim = end.jacks = null;
+    const aim = this.aimAt_(ev, end);
+    this.letGo_();
+    const held = this.holds_(end);
+    if (held && aim && !aim.no) {
+      if (end.coax && end.side && held.coaxId) this.model_.pickUpEnd(end.coax, end.side);
+      else this.model_.clickConnector(end.plug);
+      this.usedAt_ = aim.pick;
+      this.click_(aim.ref);
+    } else if (held) {
+      const at = this.pointAt_(ev, this.space_.height + 0.01);
+      if (end.coax && end.side) this.model_.leaveLoose({ ...held, coaxId: end.coax, side: end.side }, at && this.space_.clamp(at));
+      if (aim?.no) {
+        this.usedAt_ = aim.pick;
+        this.ctx_.feedback(aim.no, 'warning');
+        this.model_.announce(aim.no);
       }
     }
     this.draw_();
@@ -965,12 +1087,7 @@ export class BenchView3d {
     this.end_ = null;
     this.drag_ = null;
     if (!end?.isOn && !d?.isOn) return;
-    this.el.classList.remove('is-moving-part');
-    if (end?.isOn) {
-      const key = `${end.coax}:${end.side}`;
-      if (end.from) this.model_.loose.set(key, end.from);
-      else this.model_.loose.delete(key);
-    }
+    this.letGo_();
     if (d?.isOn) {
       this.model_.unseat = null;
       if (d.pin) this.model_.pins.set(d.id, d.pin);
@@ -1088,6 +1205,13 @@ export class BenchView3d {
     if (ev.key !== 'Escape' || ev.defaultPrevented || !(this.busy || isAway) || document.querySelector('dialog[open], .pp-menu')) return;
     const at = ev.target instanceof Element ? ev.target : document.body;
     if ((at !== document.body && !this.el.contains(at)) || this.el.getClientRects().length === 0) return;
+    if (this.isMoving_) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.abortDrag_();
+
+      return;
+    }
     // A window over the bench closes itself with this press, before the view steps back
     const isWindowOpen = [...document.querySelectorAll('.draggable-box')].some((box) => box.getClientRects().length > 0);
     if (!this.carry_ && !this.model_.held && isWindowOpen) return;

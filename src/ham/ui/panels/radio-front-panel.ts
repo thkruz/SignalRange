@@ -90,7 +90,8 @@ export function frontReadout(m: HamStationManager, id: string) {
   return {
     on,
     keyed,
-    status: `${d.powered ? 'powered' : 'power off'} ${keyed ? 'TX' : 'RX'}`,
+    // As on a real display: nothing while it listens to a quiet channel
+    status: keyed ? 'TX' : live.some((x) => x.squelchOpen) ? 'BUSY' : '',
     digits: vfdDigits(r.vfoMHz),
     vfo: mem ? `M${mem.slot} ${mem.name}` : channel ? (r.activeDmrChannel !== null ? `CH${r.activeDmrChannel + 1}` : 'CH--') : 'VFO',
     mode: r.mode,
@@ -594,7 +595,8 @@ export class TransceiverFront {
         id: this.t_('mem-name'),
         'data-testid': this.t_('mem-name'),
         'aria-label': 'Memory channel name tag',
-        placeholder: 'name tag',
+        placeholder: 'Name',
+        spellcheck: 'false',
         maxlength: 12,
         autocomplete: 'off',
       });
@@ -862,7 +864,7 @@ export class TransceiverFront {
     get('sql').classList.toggle('is-open', shown.open);
     [...get('segs').children].forEach((seg, i) => seg.classList.toggle('is-lit', i < shown.lit));
     const memName = this.domCache_.get('memName') as HTMLInputElement | undefined;
-    if (memName && (force || !isFocused(memName)) && memName.value === '') memName.placeholder = this.memName_(this.memSlot_()) || 'name tag';
+    if (memName && (force || !isFocused(memName)) && memName.value === '') memName.placeholder = this.memName_(this.memSlot_()) || 'Name';
     const slot = this.domCache_.get('slot')?.querySelector('[role="slider"]');
     if (slot) slot.setAttribute('aria-valuetext', `Memory channel ${this.memSlot_()}, ${this.memName_(this.memSlot_()) || 'empty'}`);
     const micStatus = this.domCache_.get('micStatus');

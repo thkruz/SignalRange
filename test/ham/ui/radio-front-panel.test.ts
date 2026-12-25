@@ -124,6 +124,26 @@ describe('TransceiverFront', () => {
     tab.dispose();
   });
 
+  it('shows no state word while it listens to a quiet channel, and the name plate stays a labeled field', () => {
+    const { h, tab } = setup();
+    pickOnBench('mobile');
+    q('ham-radio-mobile-operate').click();
+    expect(h.m.energized('mobile')).toBe(true);
+    const status = (vfoMHz: number): string | null => {
+      h.m.act({ type: 'radio.set', deviceId: 'mobile', patch: { vfoMHz } });
+      h.advance(2);
+      EventBus.getInstance().emit(Events.HAM_STATION_UPDATED, { stateVersion: 100 + h.m.nowS, nowS: h.m.nowS });
+
+      return q('ham-radio-mobile-status').textContent;
+    };
+    expect(status(146.55)).toBe('BUSY');
+    expect(status(147.9)).toBe('');
+    const plate = q<HTMLInputElement>('ham-radio-mobile-mem-name');
+    expect(plate.getAttribute('aria-label')).toBe('Memory channel name tag');
+    expect(plate.readOnly || plate.disabled).toBe(false);
+    tab.dispose();
+  });
+
   it('shows TX rather than the -200 sentinel while keyed', () => {
     const { h, tab } = setup();
     pickOnBench('mobile');

@@ -330,3 +330,151 @@ describe('a part that plugs straight in', () => {
     view.dispose();
   });
 });
+
+describe('dragging from connector to connector', () => {
+  const build = (s: Parameters<Parameters<typeof bench>[0] & object>[0]): void => {
+    s.build = { parts: [], limits: { maxDevices: 8, minCoaxM: 0.5, maxCoaxM: 100 }, coaxTypes: ['rg58'], lengthPresetsM: [3] };
+  };
+  const coax = 'fixed:pulled';
+  type Set3 = Awaited<ReturnType<typeof bench>>;
+  /** Where a connector is in the picture, seen from straight above */
+  const px = ({ view }: Set3, deviceId: string, portId: string): [number, number] => {
+    const jack = view['space_'].jackOf({ deviceId, portId })!;
+    const { from, fov } = Bench3dStage.getInstance().pose()!;
+    const k = Math.tan((fov * Math.PI) / 360) * (from[1] - jack.at[1]);
+
+    return [((jack.at[0] - from[0]) / k + 1) * (PICTURE / 2), ((jack.at[2] - from[2]) / k + 1) * (PICTURE / 2)];
+  };
+  /** The jumper is off the adapter and the antenna, so both have a free jack */
+  const open = async (): Promise<Set3> => {
+    const all = await bench(build);
+    for (const c of all.m.connections().filter((x) => x.a.deviceId === 'sdr-coax' || x.b.deviceId === 'sdr-coax')) all.m.act({ type: 'disconnect', connectionId: c.id });
+    all.view.render();
+
+    return all;
+  };
+  const cableOf = ({ view }: Set3) => view.sceneState().cables.find((c) => c.id === coax);
+
+  it('shows a cable at the pointer, takes it into a connector it fits and lays it as two clicks do', async () => {
+    const clicks = await open();
+    clicks.view.clickPort('sdr-adapter', 'b');
+    clicks.view.clickPort('sdr-ant', 'in');
+    const wanted = clicks.m.connections().map((c) => [c.a.deviceId, c.b.deviceId]);
+    clicks.view.dispose();
+    HamStationManager.destroy();
+
+    const all = await open();
+    const { m, view, model, part } = all;
+    const undo = model.undoDepth;
+    const jack = part('port:sdr-adapter:b');
+    const target = part('port:sdr-ant:in');
+    const [x, y] = px(all, 'sdr-adapter', 'b');
+    const [tx, ty] = px(all, 'sdr-ant', 'in');
+    const lay = vi.spyOn(view as unknown as { lay_: () => void }, 'lay_');
+    send(jack, 'pointerdown', 7, x, y);
+    send(jack, 'pointermove', 7, x + 2, y + 2);
+    expect(cableOf(all)).toBeUndefined();
+    send(jack, 'pointermove', 7, 120, 900);
+    expect(cableOf(all)?.plugs).toHaveLength(2);
+    expect(target.dataset.aim).toBeUndefined();
+    send(jack, 'pointermove', 7, tx, ty);
+    expect(cableOf(all)?.plugs[1].at).toEqual(view['space_'].jackOf({ deviceId: 'sdr-ant', portId: 'in' })?.at);
+    expect(target.dataset.aim).toBe('yes');
+    expect(lay).not.toHaveBeenCalled();
+    send(view.el, 'pointerup', 7, tx, ty);
+
+    expect(cableOf(all)).toBeUndefined();
+    expect(target.dataset.aim).toBeUndefined();
+    expect(lay).toHaveBeenCalled();
+    expect(m.connections().map((c) => [c.a.deviceId, c.b.deviceId])).toEqual(wanted);
+    expect(model.undoDepth).toBe(undo + 1);
+    expect(model.held).toBeNull();
+    view.dispose();
+  });
+
+  it.each(['pointerup', 'pointercancel', 'Escape'])('leaves no trace when it ends in the air by %s', async (how) => {
+    const all = await open();
+    const { m, view, model, part } = all;
+    vi.spyOn(view.el, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    const said = vi.spyOn(model, 'announce');
+    const seen = (): string => JSON.stringify([m.connections(), m.devices(), [...model.pins], [...model.loose], model.undoDepth, model.held, view.sceneState().parts]);
+    const before = seen();
+    const jack = part('port:sdr-adapter:b');
+    const [x, y] = px(all, 'sdr-adapter', 'b');
+    send(jack, 'pointerdown', 7, x, y);
+    send(jack, 'pointermove', 7, 120, 900);
+    expect(cableOf(all)).toBeDefined();
+    if (how === 'Escape') document.body.dispatchEvent(new KeyboardEvent('keydown', { key: how, bubbles: true, cancelable: true }));
+    else send(view.el, how, 7, 120, 900);
+
+    expect(cableOf(all)).toBeUndefined();
+    expect(seen()).toBe(before);
+    expect(said).not.toHaveBeenCalled();
+    expect(view.busy).toBe(false);
+    view.dispose();
+  });
+
+  it('says why a connector does not take it, and lays nothing there', async () => {
+    const all = await open();
+    const { m, view, model, part } = all;
+    const jack = part('port:sdr-adapter:b');
+    const wrong = part('port:laptop:usb2');
+    const links = m.connections().length;
+    const said = vi.spyOn(model, 'announce');
+    const [x, y] = px(all, 'sdr-adapter', 'b');
+    const [tx, ty] = px(all, 'laptop', 'usb2');
+    send(jack, 'pointerdown', 7, x, y);
+    send(jack, 'pointermove', 7, tx, ty);
+    expect(wrong.dataset.aim).toBe('no');
+    expect(view.el.querySelector('.ham-bench3d-aim')?.textContent).toContain('does not fit');
+    send(view.el, 'pointerup', 7, tx, ty);
+
+    expect(m.connections()).toHaveLength(links);
+    expect(said).toHaveBeenLastCalledWith(expect.stringContaining('does not fit'));
+    expect(view.el.querySelector('.ham-bench3d-aim')).toBeNull();
+    view.dispose();
+  });
+
+  it('moves the part when its connector only goes straight into another part', async () => {
+    const { m, view, part, at } = await bench();
+    for (const c of m.connections().filter((x) => x.a.portId === 'usb' || x.b.portId === 'usb')) m.act({ type: 'disconnect', connectionId: c.id });
+    view.render();
+    const before = at('sdr');
+    send(part('port:sdr:usb'), 'pointerdown', 7, 500, 500);
+    send(view.el, 'pointermove', 7, 600, 600);
+
+    expect(at('sdr')).not.toEqual(before);
+    expect(view.sceneState().cables.some((c) => c.id === coax)).toBe(false);
+    view.dispose();
+  });
+
+  it('brings a loose cable end along in the air and leaves it where it is let go', async () => {
+    const all = await open();
+    const { view, model, part } = all;
+    const end = part('port:sdr-coax:a');
+    send(end, 'pointerdown', 7, 500, 500);
+    send(end, 'pointermove', 7, 420, 800);
+    const plug = view.sceneState().cables.find((c) => c.id === 'sdr-coax')?.plugs[0];
+    expect(plug?.at[1]).toBeGreaterThan(view['space_'].height + 0.03);
+    expect(cableOf(all)).toBeUndefined();
+    expect(model.loose.get('sdr-coax:a')).toBeUndefined();
+    send(view.el, 'pointerup', 7, 420, 800);
+
+    expect(model.loose.get('sdr-coax:a')).toBeDefined();
+    view.dispose();
+  });
+
+  it('puts every part back where it was after a part is selected and a plug is put down', async () => {
+    const all = await open();
+    const { view } = all;
+    const layout = (): string => JSON.stringify([view.sceneState().parts, view.sceneState().jacks]);
+    const before = layout();
+    view.select({ kind: 'device', id: 'laptop' });
+    expect(layout()).toBe(before);
+    view.clickPort('sdr-adapter', 'b');
+    expect(layout()).toBe(before);
+    view.clickPort('sdr-adapter', 'b');
+    expect(layout()).toBe(before);
+    view.dispose();
+  });
+});

@@ -39,10 +39,8 @@ export class ScenarioSelectionPage extends MenuPage {
   private static instance_: ScenarioSelectionPage;
   private readonly scenarioCheckpoints_: Map<string, boolean> = new Map();
   private experimentCodeField_: ExperimentCodeField | null = null;
-  /** Scenarios with completedAt set - used for prerequisite checks (ever completed) */
+  /** Scenarios with completedAt set: finished at least once, with any score. The badge, Play Again and the locks all follow it. */
   private completedScenarioIds_: string[] = [];
-  /** Scenarios with score > 0 - used for UI display (currently showing as completed) */
-  private currentlyCompletedScenarioIds_: string[] = [];
   /**
    * True while the progress and checkpoint probe is in flight: the cards'
    * action area shows a disabled loading button instead of a Start that
@@ -170,12 +168,10 @@ export class ScenarioSelectionPage extends MenuPage {
     if (token !== this.progressLoadToken_) return;
     this.scenarioCheckpoints_.clear();
     this.completedScenarioIds_ = [];
-    this.currentlyCompletedScenarioIds_ = [];
     if (!progressResponse) return;
     this.epilogue_ = this.currentCampaign_ ? campaignEpilogue(this.currentCampaign_, progressResponse.scenarios) : undefined;
     for (const progress of progressResponse.scenarios) {
       if (progress.completedAt) this.completedScenarioIds_.push(progress.scenarioId);
-      if (progress.score > 0) this.currentlyCompletedScenarioIds_.push(progress.scenarioId);
     }
     this.loadingScreen_.update('Checking saved missions...');
     const checkpoints = await Promise.all(
@@ -398,11 +394,7 @@ export class ScenarioSelectionPage extends MenuPage {
     const isLockStateKnown = this.hasProgressLoaded_ || !this.isProgressLoading_;
     const isLocked = window.UNLOCK_ALL_SCENARIOS || !isLockStateKnown ? false : isScenarioLocked(scenario, this.completedScenarioIds_);
     const isDisabledOrLocked = scenario.isDisabled || isLocked;
-    // hasEverCompleted = has completedAt (for badge display)
-    const hasEverCompleted = this.completedScenarioIds_.includes(scenario.id);
-    // isCurrentlyCompleted = has score > 0 (for button: "Play Again" vs "Start")
-    // After Play Again reset, score is 0 so this shows "Start" instead of "Play Again"
-    const isCurrentlyCompleted = this.currentlyCompletedScenarioIds_.includes(scenario.id);
+    const isCompleted = this.completedScenarioIds_.includes(scenario.id);
     const canViewEpilogue = this.epilogue_ && this.currentCampaign_ && campaignFinale(this.currentCampaign_)?.id === scenario.id;
 
     let availabilityStatus = '';
@@ -427,7 +419,7 @@ export class ScenarioSelectionPage extends MenuPage {
       // only: never CONTINUE (Phase 29 D16, nats-r4-s24-F2) and never RESTART
       // LEVEL, which implies an unfinished run (nats-r5-s24-F1). Both start
       // fresh. RESTART LEVEL is for a checkpoint on an uncompleted scenario.
-      if (hasEverCompleted || isCurrentlyCompleted) {
+      if (isCompleted) {
         actionButtons = `
           <div class="scenario-checkpoint-actions">
           <button type="button" class="btn-play-again" data-scenario-id="${scenario.id}" data-scenario-url="${scenario.url}">
@@ -461,7 +453,7 @@ export class ScenarioSelectionPage extends MenuPage {
     let progressBanner = '';
     if (this.isProgressLoading_ && !this.hasProgressLoaded_) {
       progressBanner = '';
-    } else if (hasEverCompleted && !isDisabledOrLocked) {
+    } else if (isCompleted && !isDisabledOrLocked) {
       progressBanner = `
         <div class="completed-banner">
           ${selectionStatusIcon('completed')}

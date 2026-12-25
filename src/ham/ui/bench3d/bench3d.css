@@ -6,6 +6,11 @@
 .ham-bench3d.is-moving-part, .ham-bench3d.is-moving-part * { cursor: grabbing; }
 .ham-bench3d .pv-part { stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .ham-bench3d .pv-part[data-fit='yes'] { fill: rgb(63 185 80 / 22%); stroke: #4fd766; }
+.ham-bench3d.is-pulling .pv-part[data-fit='no'] { stroke: #c9a19f; stroke-dasharray: 3 4; }
+.ham-bench3d .pv-part[data-aim='yes'] { fill: rgb(63 185 80 / 50%); stroke: #8dff9f; stroke-width: 4px; }
+.ham-bench3d .pv-part[data-aim='no'], .ham-bench3d.is-pulling .pv-part[data-aim='no'] { fill: rgb(186 22 12 / 45%); stroke: #ff6a5e; stroke-width: 4px; stroke-dasharray: none; }
+/* The first-time menu hint would cover what is being dragged */
+body:has(.ham-bench3d.is-moving-part) .pp-menu-hint { visibility: hidden; }
 .ham-bench3d .pv-part[data-held] { fill: rgb(255 216 102 / 24%); stroke: #ffd866; }
 .ham-bench3d .pv-part:focus-visible { stroke: #ffffff; stroke-width: 3px; }
 .ham-bench3d .pv-tag, .ham-bench3d .pv-panel { color: #f0f2f3; background: #20262a; border-color: #66727a; font-family: inherit; }
@@ -43,6 +48,23 @@ body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }
 .ham-bench3d-retry { align-self: center; flex: 0 0 auto; margin: 4px 8px; padding: 6px 12px; color: #f0f2f3; background: #20262a; border: 1px solid #66727a; border-radius: 3px; cursor: pointer; }
 
 /* A refusal, at the part it is about */
+/* What letting go here would do, above the pointer */
+.ham-bench3d-aim {
+  position: absolute;
+  z-index: 6;
+  translate: -50% calc(-100% - 28px);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 18rem;
+  padding: 0.4rem 0.7rem;
+  border-left: 4px solid #4fd766;
+  border-radius: 4px;
+  background: #16181b;
+  color: #f4f5f6;
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+.ham-bench3d-aim.is-no { border-left-color: #ba160c; }
 .ham-bench3d-refusal {
   position: absolute;
   z-index: 6;

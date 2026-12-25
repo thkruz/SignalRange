@@ -6,7 +6,7 @@ import type { HamStationManager } from '@app/ham/ham-station-manager';
 import type { AntennaPlace } from '@app/ham/ham-types';
 import { sdrEngine } from '@app/sdr/engine/engine-client';
 import type { BenchModel } from '../bench/bench-model';
-import type { BenchInput, CableEndInput } from './bench-layout-3d';
+import type { BenchInput, CableEndInput, PulledPlug } from './bench-layout-3d';
 import { litLamps } from './sdr-parts';
 
 /** The receiver the running simulation stands for */
@@ -15,7 +15,7 @@ const RECEIVES: Readonly<Record<string, string>> = { rtlsdr: 'usb-sdr', hackrf: 
 /** Leads that are a device of the station and drawn as cables */
 const LEADS: ReadonlySet<string> = new Set(['usb-cable']);
 
-export function readBench(model: BenchModel, manager: HamStationManager, places: readonly AntennaPlace[] = []): BenchInput {
+export function readBench(model: BenchModel, manager: HamStationManager, places: readonly AntennaPlace[] = [], pulled: PulledPlug | null = null): BenchInput {
   const all = model.things().filter((t) => t.what === 'part');
   // No engine to ask where there is no page
   const engine = typeof window === 'undefined' ? null : sdrEngine();
@@ -78,5 +78,6 @@ export function readBench(model: BenchModel, manager: HamStationManager, places:
     ],
     links: model.links().map(({ id, a, b }) => ({ id, a, b, seated: manager.connection(id)?.seated !== false })),
     places,
+    pulled,
   };
 }

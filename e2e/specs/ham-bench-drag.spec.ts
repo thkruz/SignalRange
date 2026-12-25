@@ -1,13 +1,15 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test-fixtures';
-import { benchReady, drag, pointOn, press, still } from '../utils/bench3d-helpers';
+import { openOpenBench, station } from '../utils/bench-build-helpers';
+import { benchReady, drag, partAction, pointOn, press, reach, still, takeOut } from '../utils/bench3d-helpers';
 import { openStationTab, openTechScenario, reviewMissionBrief } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
 
 /**
  * Campaign 3 wiring on the 3D bench: a plug is picked up and plugged in by click or Enter, Escape puts it down with the
  * docked checklist still open, dragging the SDR onto the laptop jack plugs it in, and a dragged part stays where it was
- * left. ham-tech-s01 starts with the SDR's USB lead unplugged.
+ * left. ham-tech-s01 starts with the SDR's USB lead unplugged. On the open bench a cable is laid by a drag from one free
+ * connector to another; BENCH_SHOTS=<dir> saves pictures of that drag.
  */
 test.use({ viewport: { width: 1366, height: 768 } });
 test.describe.configure({ timeout: 240000 });
@@ -116,4 +118,64 @@ test('something opening over the bench between the press and the drag does not l
   await page.mouse.up();
   await expect(scene).not.toHaveClass(/is-moving-part/u);
   await cover(false);
+});
+
+test('a drag from one free connector to another lays a cable, and one that ends in the air leaves nothing', async ({ page }) => {
+  await openOpenBench(page);
+  const shots = process.env.BENCH_SHOTS;
+  const shot = async (name: string): Promise<void> => {
+    if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
+  };
+  const ant = await takeOut(page, 'vertical');
+  await page.getByTestId('ham-build').locator('summary').click();
+  const jumper = await page.evaluate(
+    () =>
+      (globalThis as unknown as { __srExperimentProbe: { manager: () => { connectionAt: (d: string, p: string) => { id: string } } } }).__srExperimentProbe
+        .manager()
+        .connectionAt('sdr-adapter', 'b').id
+  );
+  await partAction(page, (await page.locator(`[data-conn="${jumper}"]`).getAttribute('data-testid')) ?? '', 'Unplug');
+  await reach(page, `ham-port-${ant}-in`);
+  await still(page);
+  const to = await pointOn(page, `ham-port-${ant}-in`);
+  const wrong = await pointOn(page, 'ham-port-laptop-usb2');
+  const from = await pointOn(page, 'ham-port-sdr-adapter-b');
+  const target = page.getByTestId(`ham-port-${ant}-in`);
+  const scene = page.getByTestId('ham-bench-scene');
+  expect(await target.boundingBox(), 'both connectors are in one picture').not.toBeNull();
+  const before = await station(page);
+  const places = await page.getByTestId('ham-bench-dev-laptop').boundingBox();
+
+  // Let go in the air: nothing is laid
+  const air = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 40 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(air.x, air.y, { steps: 10 });
+  await expect(scene).toHaveClass(/is-pulling/u);
+  await expect(page.locator('.pp-menu-hint')).toBeHidden();
+  await page.waitForTimeout(300);
+  await shot('1-preview');
+  await page.mouse.up();
+  await still(page);
+  expect(await station(page)).toEqual(before);
+
+  // The wrong connector says so, the right one takes the plug
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(wrong.x, wrong.y, { steps: 10 });
+  await expect(page.getByTestId('ham-bench-aim')).toContainText('does not fit');
+  await page.waitForTimeout(300);
+  await shot('2-does-not-fit');
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await expect(target).toHaveAttribute('data-aim', 'yes');
+  await page.waitForTimeout(300);
+  await shot('3-snap');
+  await page.mouse.up();
+  await expect(page.getByTestId('ham-bench-live')).toContainText('Cable laid');
+  await expect.poll(async () => (await station(page)).connections.filter((c) => c.includes(`${ant}.in`) || c.includes('sdr-adapter.b')).length).toBe(2);
+  await still(page);
+  await page.waitForTimeout(2500);
+  await shot('4-laid');
+  const after = await page.getByTestId('ham-bench-dev-laptop').boundingBox();
+  expect(Math.abs((after?.x ?? 0) - (places?.x ?? 0))).toBeLessThan(4);
 });

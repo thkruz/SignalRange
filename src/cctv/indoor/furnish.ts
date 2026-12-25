@@ -11,8 +11,10 @@ import {
   Group,
   HalfFloatType,
   HemisphereLight,
+  InstancedMesh,
   LinearMipmapLinearFilter,
   Mesh,
+  type MeshLambertMaterial,
   MeshStandardMaterial,
   type Object3D,
   OrthographicCamera,
@@ -24,6 +26,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { makeAlike } from '../scene/alike';
 import { isMesh, loadModel } from '../scene/load-model';
 import { useBounce } from './bounce-light';
 import { joinMeshes } from './join-meshes';
@@ -266,6 +269,27 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   return { object, hasBounce: !!bounce, live, clock, materials, overlays, cables };
 }
 
+/** The studio of three.js, drawn with one program where it would take three. It is used for one picture. */
+function plainStudio(): RoomEnvironment {
+  const studio = new RoomEnvironment();
+  for (const o of [...studio.children]) {
+    if (!isMesh(o)) continue;
+    const { emissive, emissiveIntensity } = o.material as MeshLambertMaterial;
+    const isLamp = emissiveIntensity > 1;
+    o.material = new MeshStandardMaterial({ color: isLamp ? '#000000' : '#ffffff', emissive, emissiveIntensity, side: DoubleSide });
+    if (!(o instanceof InstancedMesh)) continue;
+    studio.remove(o);
+    for (let i = 0; i < o.count; i++) {
+      const box = new Mesh(o.geometry, o.material);
+      o.getMatrixAt(i, box.matrix);
+      box.matrix.decompose(box.position, box.quaternion, box.scale);
+      studio.add(box);
+    }
+  }
+
+  return studio;
+}
+
 /** Units in the neighboring cabinets are seen only through a closed perforated door, so a box with pictures will do */
 function standIns(
   renderer: WebGLRenderer,
@@ -274,7 +298,7 @@ function standIns(
 ): { create(id: string, units: number, color?: string): Promise<Group>; finish(): void } {
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
-  const studio = new RoomEnvironment();
+  const studio = plainStudio();
   const reflections = pmrem.fromScene(studio, 0.04);
   scene.environment = reflections.texture;
   scene.environmentIntensity = 0.55;
@@ -306,6 +330,7 @@ function standIns(
     const height = Number(units) * U - 0.001;
     if (id === 'gpsdo') unit.setState({ hasTime: false });
     unit.tick(0);
+    makeAlike(unit);
     await prepare(renderer, unit, eye, scene, canvas, pace);
     scene.add(unit);
     const depth = Math.max(0.02, -new Box3().setFromObject(unit).min.z);

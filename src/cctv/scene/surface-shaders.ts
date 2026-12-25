@@ -1,4 +1,4 @@
-import { type MeshStandardMaterial, ShaderChunk, MeshStandardMaterial as Standard, type Texture, Vector2 } from 'three';
+import { type MeshStandardMaterial, ShaderChunk, MeshStandardMaterial as Standard, type Texture, Vector2, Vector4 } from 'three';
 import type { CctvSite } from '../cctv-sites';
 import { CLOUD_SHADE_GLSL, type PassingClouds } from './passing-clouds';
 
@@ -22,8 +22,12 @@ const NOISE = /* glsl */ `
     return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
   float fbm(vec2 p){ return .5*vnoise(p)+.25*vnoise(p*2.07+3.1)+.13*vnoise(p*4.3+7.7)+.07*vnoise(p*8.9+1.3); }`;
 
+const clouded = new WeakSet<MeshStandardMaterial>();
+
 /** Clouds that pass before the sun dim it, place by place. Call this last: it keeps what the material's shader already does. */
 export function addCloudShade(material: MeshStandardMaterial, clouds: PassingClouds): void {
+  if (clouded.has(material)) return;
+  clouded.add(material);
   const before = material.onBeforeCompile;
   const key = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : 'plain';
   const sunlight = 'getDirectionalLightInfo( directionalLight, directLight );';
@@ -37,10 +41,20 @@ export function addCloudShade(material: MeshStandardMaterial, clouds: PassingClo
   material.customProgramCacheKey = () => `${key}|clouds`;
 }
 
-/** Dirt, runs and tone changes on top of the tiled textures; `splash` is mud thrown up from the ground. Rain darkens it, ice coats it and snow lies on what faces up */
-export function addWeathering(material: MeshStandardMaterial, shared: SharedUniforms, { runs = 0.12, tone = 0.1, bump = 0, holdsSnow = false, splash = 0 } = {}): void {
+/**
+ * Dirt, runs and tone changes on top of the tiled textures; `splash` is mud thrown up from the ground. Rain darkens it,
+ * ice coats it and snow lies on what faces up. What differs between materials is in uniforms, so that they share one
+ * program; `isClean` leaves a material as it is and only lets it share.
+ */
+export function addWeathering(
+  material: MeshStandardMaterial,
+  shared: SharedUniforms,
+  { runs = 0.12, tone = 0.1, bump = 0, holdsSnow = false, splash = 0, isClean = false } = {}
+): void {
+  const weather = { value: new Vector4(runs, tone, bump, splash) };
+  const weatherOn = { value: new Vector2(isClean ? 0 : 1, holdsSnow ? 1 : 0) };
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { snow: shared.snow, wet: shared.wet, ice: shared.ice });
+    Object.assign(s.uniforms, { snow: shared.snow, wet: shared.wet, ice: shared.ice, weather, weatherOn });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj; varying vec3 vObjN;').replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -49,38 +63,41 @@ export function addWeathering(material: MeshStandardMaterial, shared: SharedUnif
           vObj=(instanceMatrix*vec4(position,1.)).xyz; vObjN=mat3(instanceMatrix)*normal;
         #endif`
     );
-    const bumps = `{ vec3 q=vObj*3.1; float a=fbm(q.xy+q.z); vec2 g=vec2(dFdx(a),dFdy(a)); normal=normalize(normal-vec3(g*${bump.toFixed(3)},0.)); }`;
+    const bumps = `if(weatherOn.x*weather.z>0.){ vec3 q=vObj*3.1; float a=fbm(q.xy+q.z); vec2 g=vec2(dFdx(a),dFdy(a)); normal=normalize(normal-vec3(g*weather.z,0.)); }`;
     const settle =
-      'float lay=snow*smoothstep(.55,.85,normalize(vObjN).y+(fbm(vObj.xz*2.3)-.5)*.35)*smoothstep(.33,.47,fbm(vObj.xz*.8+5.)+.14*fbm(vObj.xz*6.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),lay);';
+      'if(weatherOn.y>0.) lay=snow*smoothstep(.55,.85,normalize(vObjN).y+(fbm(vObj.xz*2.3)-.5)*.35)*smoothstep(.33,.47,fbm(vObj.xz*.8+5.)+.14*fbm(vObj.xz*6.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),lay);';
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-      varying vec3 vObj; varying vec3 vObjN; uniform float snow,wet,ice; ${NOISE}
+      varying vec3 vObj; varying vec3 vObjN; uniform float snow,wet,ice; uniform vec4 weather; uniform vec2 weatherOn; ${NOISE}
       float grime(){ vec3 n=abs(vObjN); vec2 p=n.x>n.z?vObj.zy:vObj.xy; if(n.y>.7) p=vObj.xz;
         float run=n.y>.7?.5:fbm(vec2(p.x*9.,p.y*.55));
-        return ${tone.toFixed(3)}*(fbm(p*1.3)-.48)*2. + ${runs.toFixed(3)}*smoothstep(.46,.78,run); }`
+        return weather.y*(fbm(p*1.3)-.48)*2. + weather.x*smoothstep(.46,.78,run); }`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float dirt=grime(); diffuseColor.rgb*=mix(vec3(1.),vec3(.78,.74,.66),clamp(dirt*2.2,-.25,1.));
-        ${splash ? `float mud=${splash.toFixed(2)}*smoothstep(.62,.0,vObj.y+.12+(fbm(vObj.xz*5.+vObj.y*3.)-.47)*.75); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.092,.068),mud); dirt+=mud*.5;` : ''}
-        float rime=ice*smoothstep(.62-.45*ice,.80-.35*ice,fbm(vObj.xy*2.1+vObj.z*1.7)+.25*fbm(vObj.zy*11.));
+        float dirt=0.,rime=0.,feather=0.,lay=0.;
+        if(weatherOn.x>0.){
+        dirt=grime(); diffuseColor.rgb*=mix(vec3(1.),vec3(.78,.74,.66),clamp(dirt*2.2,-.25,1.));
+        if(weather.w>0.){ float mud=weather.w*smoothstep(.62,.0,vObj.y+.12+(fbm(vObj.xz*5.+vObj.y*3.)-.47)*.75); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.092,.068),mud); dirt+=mud*.5; }
+        rime=ice*smoothstep(.62-.45*ice,.80-.35*ice,fbm(vObj.xy*2.1+vObj.z*1.7)+.25*fbm(vObj.zy*11.));
         // Clear glaze looks blue-gray, with white rime in feathers across it
-        float feather=smoothstep(.30,.72,.5*fbm(vec2(vObj.x*9.+vObj.z*6.,vObj.y*3.))+.5*fbm(vObj.xy*31.+vObj.z*23.));
+        feather=smoothstep(.30,.72,.5*fbm(vec2(vObj.x*9.+vObj.z*6.,vObj.y*3.))+.5*fbm(vObj.xy*31.+vObj.z*23.));
         vec3 iceColor=mix(vec3(.50,.60,.68),vec3(.95,.98,1.),feather);
         diffuseColor.rgb*=1.-.36*wet*roughness*(1.-metalness); diffuseColor.rgb=mix(diffuseColor.rgb,iceColor,rime*.72);
-        ${holdsSnow ? settle : ''}`
+        ${settle}
+        }`
       )
       .replace(
         '#include <roughnessmap_fragment>',
-        `#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+dirt*.9,.12,1.)*(1.-.5*wet); roughnessFactor=mix(roughnessFactor,mix(.12,.75,feather),rime*.9); ${holdsSnow ? 'roughnessFactor=mix(roughnessFactor,.9,lay);' : ''}`
+        `#include <roughnessmap_fragment>\nif(weatherOn.x>0.){ roughnessFactor=clamp(roughnessFactor+dirt*.9,.12,1.)*(1.-.5*wet); roughnessFactor=mix(roughnessFactor,mix(.12,.75,feather),rime*.9); roughnessFactor=mix(roughnessFactor,.9,lay); }`
       )
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nmetalnessFactor*=1.-rime*.8; ${holdsSnow ? 'metalnessFactor*=1.-lay;' : ''}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bump ? bumps : ''}`);
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nmetalnessFactor*=1.-rime*.8; metalnessFactor*=1.-lay;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bumps}`);
   };
-  material.customProgramCacheKey = () => `weathering${runs},${tone},${bump},${holdsSnow},${splash}`;
+  material.customProgramCacheKey = () => 'weathering';
 }
 
 /** Leaves that bend with the wind; only for instanced plants */

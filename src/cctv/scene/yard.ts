@@ -268,7 +268,7 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
     );
   }
   buriedBySnow.push(...addLitter(scene, site, plot, place, shared));
-  shadeAll(scene, passing);
+  shadeAll(scene, passing, shared);
   const lamps = addLamps(scene, site);
 
   let areLampsOn = false;
@@ -339,13 +339,17 @@ function addShelterRooms(scene: Scene, { shelter, rooms }: CctvSite, dress: (mat
 }
 
 /** Lets passing clouds dim every lit material below `root`. Call it once per object, after all other shader changes. */
-export function shadeAll(root: Object3D, passing: PassingClouds): void {
+export function shadeAll(root: Object3D, passing: PassingClouds, shared: SharedUniforms): void {
   const lit = new Set<MeshStandardMaterial>();
   root.traverse((o) => {
     if (!isMesh(o)) return;
     for (const m of [o.material].flat() as MeshStandardMaterial[]) if (m.isMeshStandardMaterial) lit.add(m);
   });
-  for (const m of lit) addCloudShade(m, passing);
+  for (const m of lit) {
+    // Those without weather go through the same program, which then leaves them alone
+    if (!m.transparent && !(m.alphaTest > 0) && !Object.hasOwn(m, 'customProgramCacheKey')) addWeathering(m, shared, { isClean: true });
+    addCloudShade(m, passing);
+  }
 }
 
 /** Soft dark patch that sits under a car, where neither sun nor sky gets in */

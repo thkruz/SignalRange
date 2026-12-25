@@ -36,6 +36,7 @@ import { roomsSiteOf, roomsToYard } from '../indoor/room-plan';
 import type { UnitState } from '../indoor/unit-behavior';
 import { standAtWindow, windowInPicture } from '../indoor/window-view';
 import { PART_CENTER, type PartLabel, type PartView } from '../training/part-views';
+import { makeAlike, visibleIn } from './alike';
 import { type AntennaJoint, AntennaRig } from './antenna-rig';
 import { Birds } from './birds';
 import { CAMERA_LOOK } from './camera-look';
@@ -51,6 +52,9 @@ const EXPOSURE = 0.95;
 const ADAPTS_S = 1.4;
 /** Shadows are redrawn only once a dish has turned this far, degrees */
 const SHADOW_STEP_DEG = 0.05;
+
+/** Pictures before the programs of hidden things are built */
+const FRAMES_TO_REST = 240;
 
 const WEAR: Readonly<Record<string, Parameters<typeof addWeathering>[2]>> = {
   Galvanized: { runs: 0.3, tone: 0.16, bump: 0.5 },
@@ -71,6 +75,7 @@ const WEAR: Readonly<Record<string, Parameters<typeof addWeathering>[2]>> = {
  */
 export class CctvScene {
   private readonly scene_ = new Scene();
+  private framesToRest_ = FRAMES_TO_REST;
   private readonly camera_ = new PerspectiveCamera(50, 16 / 9, 0.1, 2000);
   /** The camera's infrared lamp */
   private readonly lamp_ = new PointLight(0xffffff, 0, 0, 1);
@@ -218,7 +223,7 @@ export class CctvScene {
   /** Before the first picture of a visit, when the readings are set and the page can still wait */
   async getReady(): Promise<void> {
     if (!this.indoor_ || !this.windowPicture_) return;
-    await prepare(this.renderer_, this.scene_, this.windowCamera_, this.scene_, this.windowPicture_, this.pace_);
+    await prepare(this.renderer_, visibleIn(this.scene_), this.windowCamera_, this.scene_, this.windowPicture_, this.pace_);
     await this.indoor_.getReady(this.pace_);
     await deviceIsFree(this.renderer_);
     if (this.size_.x > 2) this.drawWindow_(this.indoor_, 0);
@@ -320,7 +325,7 @@ export class CctvScene {
     models.forEach((model, i) => {
       const dish = site.dishes[i];
       this.dress_(model, i === 0 ? { ...this.shared_, ice: this.dishIce_ } : this.shared_);
-      shadeAll(model, this.passing_);
+      shadeAll(model, this.passing_, this.shared_);
       model.position.set(dish.east, 0, -dish.north);
       this.scene_.add(model);
       // The dish under the radome is not in the game's model, so there is nothing to pose
@@ -346,10 +351,11 @@ export class CctvScene {
     // would be built a second time in the first frame, which holds up the whole game for seconds.
     this.setConditions(cctvConditions(site, Date.UTC(2026, 5, 21, 12), [], 0), 0);
     this.renderer_.setRenderTarget(this.composer_.readBuffer);
-    const isReady = this.renderer_.compileAsync(this.scene_, this.camera_);
+    for (const o of this.hidden_) o.visible = false;
+    makeAlike(this.scene_, { isYard: true });
+    const isReady = this.renderer_.compileAsync(visibleIn(this.scene_), this.camera_, this.scene_);
     this.renderer_.setRenderTarget(null);
     await isReady;
-    for (const o of this.hidden_) o.visible = false;
   }
 
   private dress_(model: Object3D, shared: SharedUniforms): void {
@@ -453,8 +459,16 @@ export class CctvScene {
     this.look_.uniforms.size.value.set(Math.min(width, 960), Math.min(height, 540));
   }
 
+  /** What is hidden or out of season gets its programs here, when the first pictures are long out and nobody waits */
+  private buildRest_(): void {
+    this.renderer_.setRenderTarget(this.composer_.readBuffer);
+    void this.renderer_.compileAsync(this.scene_, this.camera_);
+    this.renderer_.setRenderTarget(null);
+  }
+
   draw(dt: number): void {
     if (this.isDisposed_) return;
+    if (this.framesToRest_ > 0 && --this.framesToRest_ === 0) this.buildRest_();
     // Leaves always stir a little, and more in a wind
     this.shared_.wind.value += dt * (0.8 + this.windMps_ * 0.18);
     this.look_.uniforms.time.value = (this.look_.uniforms.time.value + dt) % 1000;

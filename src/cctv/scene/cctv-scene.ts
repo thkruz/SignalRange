@@ -60,6 +60,7 @@ const WEAR: Readonly<Record<string, Parameters<typeof addWeathering>[2]>> = {
   Galvanized: { runs: 0.3, tone: 0.16, bump: 0.5 },
   Aluminum: { runs: 0.12, tone: 0.1 },
   WhitePaint: { runs: 0.2, tone: 0.06 },
+  UnitPaint: { runs: 0.12, tone: 0.05 },
   Reflector: { runs: 0.03, tone: 0.03 },
   FeedWindow: { runs: 0, tone: 0 },
   MotorPaint: { runs: 0.15, tone: 0.06 },
@@ -321,17 +322,18 @@ export class CctvScene {
   }
 
   private async load_(site: CctvSite): Promise<void> {
-    const [yard, ...models] = await Promise.all([buildYard(this.scene_, this.renderer_, site, this.shared_, this.passing_), ...site.dishes.map(({ model }) => loadDish(model))]);
+    const [yard, ...models] = await Promise.all([buildYard(this.scene_, this.renderer_, site, this.shared_, this.passing_), ...site.dishes.map(loadDish)]);
     this.yard_ = yard;
-    models.forEach((model, i) => {
+    models.forEach(({ model, units }, i) => {
       const dish = site.dishes[i];
+      model.position.set(dish.east, 0, -dish.north);
+      // The dish under the radome is not in the game's model, so there is nothing to pose
+      const rig = model.getObjectByName('Azimuth') ? new AntennaRig(model) : null;
+      for (const { object, on } of units) rig?.addTo(on, object);
       this.dress_(model, i === 0 ? { ...this.shared_, ice: this.dishIce_ } : this.shared_);
       shadeAll(model, this.passing_, this.shared_);
-      model.position.set(dish.east, 0, -dish.north);
       this.scene_.add(model);
-      // The dish under the radome is not in the game's model, so there is nothing to pose
-      if (!model.getObjectByName('Azimuth')) return;
-      const rig = new AntennaRig(model);
+      if (!rig) return;
       rig.setPose(dish.azimuth, dish.elevation, dish.polarization);
       if (i !== 0) return;
       this.rig_ = rig;
@@ -344,7 +346,7 @@ export class CctvScene {
       if (this.hidden_.length === 0) return;
       this.cables_ = new HubCables(materials);
       this.cables_.setPolarization(dish.polarization);
-      rig.addToDish(this.cables_.object);
+      rig.addTo('Elevation', this.cables_.object);
       this.hidden_.push(this.cables_.object);
     });
     await yard.sky.getReady(this.pace_);

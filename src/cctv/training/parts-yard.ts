@@ -1,4 +1,4 @@
-import type { CctvSite } from '../cctv-sites';
+import type { CctvSite, Triple } from '../cctv-sites';
 import type { PartView } from './part-views';
 
 /** What every yard has, wherever it stands */
@@ -19,6 +19,18 @@ const TIMING = {
   name: 'GPS timing antenna',
   does: 'It receives GPS time. The station clock follows it, and every frequency you set follows the station clock.',
   check: 'A clear view of the sky and no snow or birds on top. Without GPS the clock runs on alone and slowly drifts.',
+} as const;
+const METER = {
+  id: 'meter',
+  name: 'Utility meter',
+  does: 'Power from the grid is counted here before it reaches the station. The meter reading tells how much energy the station used.',
+  check: 'An unbroken seal, a closed cover and a lit display. The meter belongs to the power company, so leave the seal alone.',
+} as const;
+const CELLULAR = {
+  id: 'cellular',
+  name: 'Cellular antenna',
+  does: 'It links the station to the mobile phone network. If the main data line fails, the control center can still reach the station this way.',
+  check: 'An upright antenna, a tight bracket, and a cable that hangs in a loop so that water drips off.',
 } as const;
 const TERMINAL = {
   id: 'offset-terminal',
@@ -74,7 +86,6 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
         { text: 'Equipment room', at: [29.38, 0.88, 16.51] },
       ],
     },
-    { ...TIMING, from: [-10.5, 4.2, -17.4], to: [-13.58, 4.2, -15.22], fov: 32, labels: [{ text: 'GPS antenna', at: [-13.63, 4.42, -15.21] }] },
     {
       ...TRANSFORMER,
       from: [-6.2, 2, -9.4],
@@ -83,17 +94,6 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
       labels: [
         { text: 'Transformer', at: [-9.0, 0.64, -13.41] },
         { text: 'Switch cabinet', at: [-7.93, 0.68, -13.41] },
-      ],
-    },
-    {
-      ...GENERATOR,
-      from: [-1.2, 2.2, -12.4],
-      to: [-4.6, 1.1, -16.6],
-      fov: 44,
-      labels: [
-        { text: 'Air inlet', at: [-5.69, 1.49, -15.84] },
-        { text: 'Exhaust', at: [-3.44, 2.41, -16.71] },
-        { text: 'Fuel tank in the base', at: [-4.72, 0.06, -15.92] },
       ],
     },
   ],
@@ -111,16 +111,6 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
       ],
     },
     {
-      ...TIMING,
-      from: [-2.0, 3.4, -12.0],
-      to: [-3.6, 2.9, -14.6],
-      fov: 34,
-      labels: [
-        { text: 'Choke ring antenna', at: [-3.99, 3.37, -14.45] },
-        { text: 'GPS antenna', at: [-3.08, 3.41, -14.55] },
-      ],
-    },
-    {
       ...TRANSFORMER,
       from: [-3.6, 2, -11.4],
       to: [-6.2, 0.9, -15.6],
@@ -128,17 +118,6 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
       labels: [
         { text: 'Switch cabinet', at: [-6.66, 0.69, -15.41] },
         { text: 'Transformer', at: [-5.53, 0.69, -15.41] },
-      ],
-    },
-    {
-      ...GENERATOR,
-      from: [-11.4, 2.2, 2.4],
-      to: [-15.2, 1.1, -1.6],
-      fov: 44,
-      labels: [
-        { text: 'Radiator air inlet', at: [-15.13, 1.31, 0.26] },
-        { text: 'Exhaust', at: [-15.15, 2.29, -2.82] },
-        { text: 'Fuel tank in the base', at: [-14.62, 0.45, -0.84] },
       ],
     },
   ],
@@ -161,7 +140,7 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
       labels: [
         { text: 'Horn', at: [13.97, 1.68, 13.3] },
         { text: 'Transmitter and receiver', at: [13.99, 1.57, 13.56] },
-        { text: 'Feed boom', at: [30.65, -0.12, 2.68] },
+        { text: 'Feed boom', at: [13.83, 1.3, 12.82] },
         { text: 'Offset dish', at: [13.5, 2.41, 11.66] },
       ],
     },
@@ -177,16 +156,6 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
       ],
     },
     {
-      ...TIMING,
-      from: [0.4, 3.5, -10.8],
-      to: [-1.4, 3.1, -13.2],
-      fov: 34,
-      labels: [
-        { text: 'Choke ring antenna', at: [-1.77, 3.59, -13.06] },
-        { text: 'GPS antenna', at: [-0.88, 3.61, -13.15] },
-      ],
-    },
-    {
       ...TRANSFORMER,
       from: [-16.4, 1.9, -0.4],
       to: [-18.6, 0.9, -4.4],
@@ -194,17 +163,6 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
       labels: [
         { text: 'Switch cabinet', at: [-18.44, 0.68, -3.55] },
         { text: 'Transformer', at: [-18.41, 0.65, -4.65] },
-      ],
-    },
-    {
-      ...GENERATOR,
-      from: [-13.6, 2.2, 5.6],
-      to: [-17.6, 1.1, 2.5],
-      fov: 44,
-      labels: [
-        { text: 'Radiator air inlet', at: [-17.59, 0.95, 4.35] },
-        { text: 'Exhaust', at: [-17.55, 2.25, 1.32] },
-        { text: 'Fuel tank in the base', at: [-17.02, 0.35, 3.49] },
       ],
     },
   ],
@@ -227,34 +185,82 @@ const YARDS: Readonly<Record<string, readonly PartView[]>> = {
       labels: [
         { text: 'Horn', at: [9.28, 1.43, 10.29] },
         { text: 'Transmitter and receiver', at: [9.22, 1.32, 10.52] },
-        { text: 'Feed boom', at: [15.31, -0.12, 7.93] },
+        { text: 'Feed boom', at: [9.28, 1.14, 9.82] },
         { text: 'Offset dish', at: [9.29, 2.38, 8.68] },
-      ],
-    },
-    {
-      ...TIMING,
-      from: [3.4, 3.2, -7.4],
-      to: [1.6, 2.7, -9.8],
-      fov: 34,
-      labels: [
-        { text: 'Choke ring antenna', at: [1.23, 3.17, -9.66] },
-        { text: 'GPS antenna', at: [2.12, 3.21, -9.75] },
-      ],
-    },
-    {
-      ...GENERATOR,
-      from: [-6.6, 2.2, 5.2],
-      to: [-10.3, 1.1, 1.4],
-      fov: 44,
-      labels: [
-        { text: 'Radiator air inlet', at: [-10.27, 1.09, 3.25] },
-        { text: 'Exhaust', at: [-10.27, 2.31, 0.24] },
-        { text: 'Fuel tank in the base', at: [-9.73, 0.46, 2.3] },
       ],
     },
   ],
 };
 
+/** Close-ups of units that stand differently at every site. Places are meters from the unit: x to its right, y up, z out of its front. */
+const UNIT_VIEWS: Readonly<Record<string, PartView>> = {
+  'gps-antenna': {
+    ...TIMING,
+    from: [-0.75, 0.55, 2.1],
+    to: [0.1, 0.02, 0.1],
+    fov: 34,
+    labels: [
+      { text: 'GPS antenna', at: [0, 0.26, 0.2] },
+      { text: 'Mount', at: [0, -0.1, 0.09] },
+    ],
+  },
+  'lte-antenna': {
+    ...CELLULAR,
+    from: [0.55, 0.3, 1.3],
+    to: [-0.05, 0.05, 0.05],
+    fov: 34,
+    labels: [
+      { text: 'Cellular antenna', at: [0, 0.22, 0.05] },
+      { text: 'Bracket', at: [0.02, -0.04, 0.02] },
+    ],
+  },
+  'utility-meter-us': {
+    ...METER,
+    from: [1.2, 1.75, 2.9],
+    to: [0.2, 1.1, 0.1],
+    fov: 46,
+    labels: [
+      { text: 'Meter', at: [-0.15, 1.64, 0.2] },
+      { text: 'Main switch', at: [0.16, 1.6, 0.13] },
+      { text: 'Supply from the power line', at: [-0.15, 2.05, 0.1] },
+      { text: 'Ground rod', at: [0.9, 0.3, 0.3] },
+    ],
+  },
+  'utility-meter-eu': {
+    ...METER,
+    from: [1.2, 1.7, 2.2],
+    to: [0.15, 0.8, 0.1],
+    fov: 42,
+    labels: [
+      { text: 'Meter', at: [0, 1.3, 0.22] },
+      { text: 'Supply cable', at: [-0.1, 0.4, 0.06] },
+      { text: 'Ground rod', at: [0.6, 0.3, 0.3] },
+    ],
+  },
+  generator: {
+    ...GENERATOR,
+    from: [-2.4, 2.0, 3.8],
+    to: [0, 0.7, 0],
+    fov: 40,
+    labels: [
+      { text: 'Control panel', at: [0.63, 1.06, 0.42] },
+      { text: 'Radiator', at: [-1.02, 0.9, 0.05] },
+      { text: 'Exhaust', at: [-0.73, 1.52, 0] },
+      { text: 'Fuel tank in the base', at: [0.1, 0.24, 0.5] },
+    ],
+  },
+};
+
+function unitParts({ units }: CctvSite): readonly PartView[] {
+  return units.flatMap(({ name, east, north, up = 0, turn = 0 }) => {
+    const view = UNIT_VIEWS[name];
+    if (!view) return [];
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+    const place = ([x, y, z]: Triple): Triple => [east + x * cos + z * sin, up + y, z * cos - x * sin - north];
+    return [{ ...view, from: place(view.from), to: place(view.to), labels: view.labels.map((label) => ({ ...label, at: place(label.at) })) }];
+  });
+}
+
 export function yardParts(site: CctvSite): readonly PartView[] {
-  return YARDS[site.assets] ?? [];
+  return [...(YARDS[site.assets] ?? []), ...unitParts(site)];
 }

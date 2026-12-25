@@ -52,11 +52,12 @@ export class AntennaRig {
     return out.multiplyMatrices(node.matrixWorld, unposed);
   }
 
-  /** Fixes something to the part that tips with the dish; it is built for the antenna at azimuth 0, elevation 0 */
-  addToDish(object: Object3D): void {
-    const unposed = this.unposed_.get(this.elevation_);
+  /** Fixes something to the part that turns, or to the part that also tips; it is built for the antenna at azimuth 0, elevation 0 */
+  addTo(joint: 'Azimuth' | 'Elevation', object: Object3D): void {
+    const node = joint === 'Azimuth' ? this.azimuth_ : this.elevation_;
+    const unposed = this.unposed_.get(node);
     if (unposed) object.applyMatrix4(unposed);
-    this.elevation_.add(object);
+    node.add(object);
   }
 
   setPose(azimuthDeg: number, elevationDeg: number, polarizationDeg: number): void {

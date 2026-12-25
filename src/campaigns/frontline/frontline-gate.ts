@@ -8,6 +8,7 @@
  */
 
 import { registerCampaignCard } from '@app/campaigns/campaign-loader';
+import { isDeveloperMode } from '@app/dev-menu/dev-flags';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -21,7 +22,7 @@ export function isLocalDevServer(): boolean {
 export const FRONTLINE_PUBLIC = true;
 
 export function isFrontlineAllowed(): boolean {
-  return FRONTLINE_PUBLIC || isLocalDevServer() || window.DEVELOPER_MODE === true || DevMenuService.getInstance().isDev();
+  return FRONTLINE_PUBLIC || isLocalDevServer() || isDeveloperMode() || DevMenuService.getInstance().isDev();
 }
 
 /** Register the campaign and its scenarios once, when the viewer is allowed to see them */

@@ -1,3 +1,4 @@
+import { isDeveloperMode } from '@app/dev-menu/dev-flags';
 import { ScenarioData } from '@app/ScenarioData';
 import { CampaignData, CampaignProgress } from './campaign-types';
 
@@ -87,7 +88,7 @@ export class CampaignManager {
   isCampaignLocked(campaign: CampaignData, completedCampaignIds: string[], completedScenarioIds: string[] = []): boolean {
     // Same escape hatch isScenarioLocked() honours - without it a developer
     // could open a scenario the campaign card still shows as locked.
-    if (window.DEVELOPER_MODE) {
+    if (isDeveloperMode()) {
       return false;
     }
 

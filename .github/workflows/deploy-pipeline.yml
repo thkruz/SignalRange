@@ -58,6 +58,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           KT_EMBED_LICENSE: ${{ secrets.KT_EMBED_LICENSE }}
 
+      # The build pipeline checks the open-source build; this one also holds the private modules.
+      - name: Check That Test Hooks Are Absent
+        run: node scripts/check-production-bundle.mjs
+
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -106,3 +110,76 @@ jobs:
           echo "**URL:** https://app.signalrange.space" >> $GITHUB_STEP_SUMMARY
           echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "**Deployed at:** $(date -u)" >> $GITHUB_STEP_SUMMARY
+
+  # Reads the live site only: the script lets no request but GET through.
+  smoke-production:
+    name: Smoke Check Production
+    needs: deploy-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://app.signalrange.space
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          submodules: false
+
+      - name: Setup Node Project
+        uses: ./.github/actions/setup-node-project
+
+      # A new version takes a moment to reach every edge. After three minutes the check runs anyway and says what is
+      # live.
+      - name: Wait for the New Version
+        run: |
+          for _ in $(seq 18); do
+            live="$(curl -fsS -H 'cache-control: no-cache' "$SITE/version.json" | jq -r .commit || true)"
+            echo "live: ${live:-unknown}"
+            if [ -n "$live" ] && [[ "$GITHUB_SHA" == "$live"* ]]; then exit 0; fi
+            sleep 10
+          done
+
+      # Uses the Chrome of the runner image, see scripts/installed-browser.mjs. `shell: bash` turns pipefail on: without
+      # it the exit code of the check is lost behind `tee`.
+      - name: Smoke Check
+        shell: bash
+        run: |
+          mkdir -p test-results/smoke
+          node scripts/smoke-check.mjs "$SITE" --commit "$GITHUB_SHA" --out test-results/smoke 2>&1 |
+            tee test-results/smoke/smoke.log
+
+      - name: Upload Log and Trace
+        id: trace
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-results/smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Smoke Check Summary
+        if: ${{ !cancelled() }}
+        env:
+          TRACE_URL: ${{ steps.trace.outputs.artifact-url }}
+        run: |
+          {
+            echo "## Smoke Check: ${{ job.status }}"
+            echo '```'
+            cat test-results/smoke/smoke.log || echo "The check did not start."
+            echo '```'
+            echo "[Log, and the trace when a check failed](${TRACE_URL:-$RUN_URL})"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The deploy job has already reported its deployment as good. The build job makes a deployment of its own for the
+      # same commit; the newest one is that of the deploy job.
+      - name: Mark the Deployment as Failed
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACE_URL: ${{ steps.trace.outputs.artifact-url }}
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/deployments?sha=$GITHUB_SHA&environment=production" --jq '.[0].id')"
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=failure \
+            -f log_url="${TRACE_URL:-$RUN_URL}" -f environment_url="$SITE" -f description="The smoke check of the live site did not pass"

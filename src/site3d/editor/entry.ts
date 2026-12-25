@@ -12,14 +12,19 @@ declare global {
   }
 }
 
+let editor: LevelEditor | undefined;
+
+export const isEditorOpen = (): boolean => editor !== undefined;
+
 export function showEditor(site: string): void {
   hideEditor();
-  const editor = new LevelEditor(site);
-  window.levelEditor = editor;
+  editor = new LevelEditor(site);
+  if (__DEV_HOOKS__) window.levelEditor = editor;
   void editor.open();
 }
 
 export function hideEditor(): void {
-  window.levelEditor?.close();
-  window.levelEditor = undefined;
+  editor?.close();
+  editor = undefined;
+  if (__DEV_HOOKS__) window.levelEditor = undefined;
 }

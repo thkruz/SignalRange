@@ -2,6 +2,7 @@ import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { CampaignData } from '@app/campaigns/campaign-types';
 import { getReleaseStage, renderReleaseCallout } from '@app/campaigns/release-stage';
 import { getNextPrerequisiteScenario, isScenarioLocked, SCENARIOS } from '@app/campaigns/scenario-list';
+import { devFlag } from '@app/dev-menu/dev-flags';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs, qsa } from '@app/engine/utils/query-selector';
@@ -24,12 +25,6 @@ import { selectionPhases } from './selection-phases';
 import { selectionStatusIcon } from './selection-status-icon';
 import './selection-browser.css';
 import './scenario-selection.css';
-
-declare global {
-  interface Window {
-    UNLOCK_ALL_SCENARIOS?: boolean;
-  }
-}
 
 /**
  * Scenario selection page implementation
@@ -233,7 +228,7 @@ export class ScenarioSelectionPage extends MenuPage {
   }
 
   private renderScenarioRow_(scenario: ScenarioData): string {
-    const locked = !window.UNLOCK_ALL_SCENARIOS && isScenarioLocked(scenario, this.completedScenarioIds_);
+    const locked = !devFlag('UNLOCK_ALL_SCENARIOS') && isScenarioLocked(scenario, this.completedScenarioIds_);
     const complete = this.completedScenarioIds_.includes(scenario.id);
     const checkpoint = this.scenarioCheckpoints_.get(scenario.id);
     const pending = this.isProgressLoading_ && !this.hasProgressLoaded_;
@@ -392,7 +387,7 @@ export class ScenarioSelectionPage extends MenuPage {
     // UNLOCK_ALL_SCENARIOS bypasses lock check for dev/testing
     // Before the first probe answers, the completed list is empty and every card would read Locked
     const isLockStateKnown = this.hasProgressLoaded_ || !this.isProgressLoading_;
-    const isLocked = window.UNLOCK_ALL_SCENARIOS || !isLockStateKnown ? false : isScenarioLocked(scenario, this.completedScenarioIds_);
+    const isLocked = devFlag('UNLOCK_ALL_SCENARIOS') || !isLockStateKnown ? false : isScenarioLocked(scenario, this.completedScenarioIds_);
     const isDisabledOrLocked = scenario.isDisabled || isLocked;
     const isCompleted = this.completedScenarioIds_.includes(scenario.id);
     const canViewEpilogue = this.epilogue_ && this.currentCampaign_ && campaignFinale(this.currentCampaign_)?.id === scenario.id;

@@ -1,3 +1,4 @@
+import { devFlag } from '@app/dev-menu/dev-flags';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { EventBus } from '@app/events/event-bus';
@@ -28,12 +29,6 @@ interface QueuedDialog {
   audioUrl: string;
   title: string;
   emotion?: Emotion;
-}
-
-declare global {
-  interface Window {
-    AUTO_CLOSE_DIALOGS?: boolean;
-  }
 }
 
 const dismissInputGuard = new DismissInputGuard();
@@ -176,7 +171,7 @@ export class DialogManager {
     });
 
     // Debug: auto-close dialogs for faster testing
-    if (window.AUTO_CLOSE_DIALOGS) {
+    if (devFlag('AUTO_CLOSE_DIALOGS')) {
       this.hide();
       return;
     }

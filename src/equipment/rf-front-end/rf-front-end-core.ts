@@ -211,7 +211,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     this.signalPathManager = new SignalPathManager(this);
 
     // Expose debug function on window for console access
-    (window as any).debugSignalPath = this.debugSignalPath.bind(this);
+    if (__DEV_HOOKS__) (window as any).debugSignalPath = this.printSignalPath_.bind(this);
 
     // Register event handlers
     this.followClock_();
@@ -630,9 +630,10 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   /**
    * Debug signal path - prints frequency, power, and noise at each stage
-   * Call from browser console: window.debugSignalPath()
+   * Call from the browser console of a development build: window.debugSignalPath()
    */
-  public debugSignalPath(): void {
+  private printSignalPath_(): void {
+    if (!__DEV_HOOKS__) return;
     console.log('%c=== Signal Path Debug ===', 'font-weight: bold; font-size: 14px;');
 
     const antennaSignals = this.antenna?.state.rxSignalsIn ?? [];

@@ -33,12 +33,6 @@ import type { Degrees } from 'ootk';
 import type { LinkBudgetConfig } from './link-budget/link-budget-manager';
 import { ScenarioData } from './ScenarioData';
 
-declare global {
-  interface Window {
-    DEVELOPER_MODE?: boolean;
-  }
-}
-
 export { getNextPrerequisiteScenario, getPrerequisiteScenarioNames, isScenarioLocked, SCENARIOS } from '@app/campaigns/scenario-list';
 
 // Free Play belongs to no campaign and is always here

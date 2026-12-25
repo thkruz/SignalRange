@@ -3,6 +3,7 @@
  * @description The list starts with menu cards from `campaign-catalog.json`. The full mission (settings, steps, dialog)
  * takes the place of its card when its campaign is loaded: see `campaign-loader.ts`.
  */
+import { isDeveloperMode } from '@app/dev-menu/dev-flags';
 import type { ScenarioData } from '@app/ScenarioData';
 
 export const SCENARIOS: ScenarioData[] = [];
@@ -28,7 +29,7 @@ export function isScenarioLocked(scenario: ScenarioData, completedScenarioIds: s
     return false;
   }
 
-  if (window.DEVELOPER_MODE) {
+  if (isDeveloperMode()) {
     return false;
   }
 

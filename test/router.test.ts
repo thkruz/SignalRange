@@ -332,6 +332,12 @@ describe('Router', () => {
       expect(notice()).not.toBe('');
     });
 
+    it('shows all campaigns, and not every mission there is, for a campaign that is not in this build', () => {
+      router.navigate('/campaigns/no-such-campaign');
+      expect(router.getCurrentPath()).toBe('/');
+      expect(notice()).toContain('no campaign at this address');
+    });
+
     it('drops the line with its button and on the next page', () => {
       router.navigate('/scenarios/1');
       document.querySelector<HTMLButtonElement>('#selection-notice button')!.click();

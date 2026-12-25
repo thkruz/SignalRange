@@ -14,7 +14,7 @@ vi.mock('../src/campaigns/campaign-manager', () => ({
       // campaign data is mocked away here, so this returns undefined and the
       // router takes its 'standard' fallback - which is the path worth
       // exercising anyway (a campaign that declares no variant).
-      getCampaign: vi.fn(() => undefined),
+      getCampaign: vi.fn(() => ({})),
       getCampaignForScenario: vi.fn(() => undefined),
     })),
   },

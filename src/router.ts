@@ -2,6 +2,7 @@ import { isCampaignLoaded, loadCampaign, registerCampaignCard } from '@app/campa
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { isLocalDevServer, watchFrontlineGate } from '@app/campaigns/frontline/frontline-gate';
 import { PILOTS_ID, watchPilotsGate } from '@app/campaigns/nats/pilots/pilots-gate';
+import { areSandboxesReleased } from '@app/campaigns/release-scope';
 import { SCENARIOS } from '@app/campaigns/scenario-list';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
 import { EventBus } from '@app/events/event-bus';
@@ -312,13 +313,17 @@ export class Router {
     } else if (path === '/mission-control') {
       // Mission Control - app-shell interface
       this.showPage('mission-control');
-    } else if (path === '/sandbox') {
+    } else if (path === '/sandbox' && areSandboxesReleased()) {
       // Sandbox - special case
       this.showPage('sandbox');
     } else if (path.match(/^\/campaigns\/([^/]+)$/)) {
       // /campaigns/:campaignId - show scenario selection for campaign
       const match = path.match(/^\/campaigns\/([^/]+)$/);
       const campaignId = match?.[1];
+      if (!CampaignManager.getInstance().getCampaign(campaignId ?? '')) {
+        this.showMissionList_(campaignId, 'There is no campaign at this address. Choose one from the list.');
+        return;
+      }
       this.showPage('campaign-scenarios', { campaignId });
     } else if (path.match(/^\/campaigns\/([^/]+)\/scenarios\/([^/]+)$/)) {
       // /campaigns/:campaignId/scenarios/:scenarioId - show simulation

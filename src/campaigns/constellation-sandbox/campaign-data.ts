@@ -13,7 +13,7 @@ export const rangeWatchCampaignData: CampaignData = {
   subtitle: 'Constellation Sandboxes',
   description:
     'Open-play scenarios with real satellite catalogs. Watch Starlink cross a GEO link, or survey the geostationary belt from a ground station. No objectives to fail and no timer.',
-  imageUrl: 'range-watch/range-watch.png',
+  imageUrl: 'range-watch/range-watch.webp',
   difficulty: 'intermediate',
   totalDuration: 'Unlimited',
   campaignType: 'Sandbox',

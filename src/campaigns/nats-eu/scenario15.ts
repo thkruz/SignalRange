@@ -93,7 +93,7 @@ galwayRotationDay.rfFrontEnds[0].buc = { ...galwayRotationDay.rfFrontEnds[0].buc
 export const natsEuScenario15Data: ScenarioData = {
   id: 'nats-eu-scenario15',
   url: 'nats-eu/scenarios/nats-eu-scenario15',
-  imageUrl: 'nats-eu/15/card.png',
+  imageUrl: 'nats-eu/15/card.webp',
   number: 15,
   isDisabled: false,
   difficulty: 'advanced',

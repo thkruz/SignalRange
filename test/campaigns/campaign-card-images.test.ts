@@ -48,7 +48,8 @@ describe('campaign card images', () => {
       const folder = NUMBERED[campaign];
       if (!folder) return [];
       const number = scenario.number + (CARD_OFFSET[campaign] ?? 0);
-      const expected = `${folder}/${number}/card.png`;
+      // Cards drawn from the 3D stations are webp
+      const expected = `${folder}/${number}/card.${campaign === 'nats-eu' ? 'webp' : 'png'}`;
 
       return scenario.imageUrl === expected ? [] : [`${scenario.id}: ${scenario.imageUrl} is not ${expected}`];
     });

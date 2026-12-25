@@ -4022,7 +4022,7 @@
     "title": "North Atlantic Teleport Services EU",
     "subtitle": "Commercial Ground Station Operations",
     "description": "This campaign follows the North Atlantic Teleport Services EU branch across two sites: GW-01 Galway, the company's Low Earth Orbit (LEO) downlink station on the Irish west coast, and SH-02 Shetland, the second dish that turns one station into a network. As a Campaign 1 graduate you'll run the MERIDIAN synthetic-aperture radar constellation's passes from both consoles: sweep the station before AOS, acquire and track a target that is gone in ten minutes, decode and command inside the window, safe the uplink at LOS and plan the next contact across both sites.<br><br>Through twenty-eight scenarios you'll develop essential skills in Ku-band link budgets, Doppler compensation, ephemeris management, command-link COMSEC, rain fade and reference holdover, all while supporting the operational needs of a commercial LEO constellation and its maritime customers.",
-    "imageUrl": "nats-eu/north-atlantic-teleport-services-eu.png",
+    "imageUrl": "nats-eu/north-atlantic-teleport-services-eu.webp",
     "difficulty": "intermediate",
     "totalDuration": "965-1000 min",
     "campaignType": "LEO Commercial Communications",
@@ -4063,7 +4063,7 @@
       {
         "id": "nats-eu-scenario1",
         "url": "nats-eu/scenarios/nats-eu-scenario1",
-        "imageUrl": "nats-eu/1/card.png",
+        "imageUrl": "nats-eu/1/card.webp",
         "number": 1,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -4198,7 +4198,7 @@
       {
         "id": "nats-eu-scenario2",
         "url": "nats-eu/scenarios/nats-eu-scenario2",
-        "imageUrl": "nats-eu/2/card.png",
+        "imageUrl": "nats-eu/2/card.webp",
         "number": 2,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -4342,7 +4342,7 @@
       {
         "id": "nats-eu-scenario3",
         "url": "nats-eu/scenarios/nats-eu-scenario3",
-        "imageUrl": "nats-eu/3/card.png",
+        "imageUrl": "nats-eu/3/card.webp",
         "number": 3,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -4478,7 +4478,7 @@
       {
         "id": "nats-eu-scenario4",
         "url": "nats-eu/scenarios/nats-eu-scenario4",
-        "imageUrl": "nats-eu/4/card.png",
+        "imageUrl": "nats-eu/4/card.webp",
         "number": 4,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -4622,7 +4622,7 @@
       {
         "id": "nats-eu-scenario5",
         "url": "nats-eu/scenarios/nats-eu-scenario5",
-        "imageUrl": "nats-eu/5/card.png",
+        "imageUrl": "nats-eu/5/card.webp",
         "number": 5,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -4773,7 +4773,7 @@
       {
         "id": "nats-eu-scenario6",
         "url": "nats-eu/scenarios/nats-eu-scenario6",
-        "imageUrl": "nats-eu/6/card.png",
+        "imageUrl": "nats-eu/6/card.webp",
         "number": 6,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -4922,7 +4922,7 @@
       {
         "id": "nats-eu-scenario7",
         "url": "nats-eu/scenarios/nats-eu-scenario7",
-        "imageUrl": "nats-eu/7/card.png",
+        "imageUrl": "nats-eu/7/card.webp",
         "number": 7,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -5065,7 +5065,7 @@
       {
         "id": "nats-eu-scenario8",
         "url": "nats-eu/scenarios/nats-eu-scenario8",
-        "imageUrl": "nats-eu/8/card.png",
+        "imageUrl": "nats-eu/8/card.webp",
         "number": 8,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -5247,7 +5247,7 @@
       {
         "id": "nats-eu-scenario9",
         "url": "nats-eu/scenarios/nats-eu-scenario9",
-        "imageUrl": "nats-eu/9/card.png",
+        "imageUrl": "nats-eu/9/card.webp",
         "number": 9,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -5411,7 +5411,7 @@
       {
         "id": "nats-eu-scenario10",
         "url": "nats-eu/scenarios/nats-eu-scenario10",
-        "imageUrl": "nats-eu/10/card.png",
+        "imageUrl": "nats-eu/10/card.webp",
         "number": 10,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -5549,7 +5549,7 @@
       {
         "id": "nats-eu-scenario11",
         "url": "nats-eu/scenarios/nats-eu-scenario11",
-        "imageUrl": "nats-eu/11/card.png",
+        "imageUrl": "nats-eu/11/card.webp",
         "number": 11,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -5687,7 +5687,7 @@
       {
         "id": "nats-eu-scenario12",
         "url": "nats-eu/scenarios/nats-eu-scenario12",
-        "imageUrl": "nats-eu/12/card.png",
+        "imageUrl": "nats-eu/12/card.webp",
         "number": 12,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -5862,7 +5862,7 @@
       {
         "id": "nats-eu-scenario13",
         "url": "nats-eu/scenarios/nats-eu-scenario13",
-        "imageUrl": "nats-eu/13/card.png",
+        "imageUrl": "nats-eu/13/card.webp",
         "number": 13,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -6021,7 +6021,7 @@
       {
         "id": "nats-eu-scenario14",
         "url": "nats-eu/scenarios/nats-eu-scenario14",
-        "imageUrl": "nats-eu/14/card.png",
+        "imageUrl": "nats-eu/14/card.webp",
         "number": 14,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -6179,7 +6179,7 @@
       {
         "id": "nats-eu-scenario15",
         "url": "nats-eu/scenarios/nats-eu-scenario15",
-        "imageUrl": "nats-eu/15/card.png",
+        "imageUrl": "nats-eu/15/card.webp",
         "number": 15,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -6345,7 +6345,7 @@
       {
         "id": "nats-eu-scenario16",
         "url": "nats-eu/scenarios/nats-eu-scenario16",
-        "imageUrl": "nats-eu/16/card.png",
+        "imageUrl": "nats-eu/16/card.webp",
         "number": 16,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -6531,7 +6531,7 @@
       {
         "id": "nats-eu-scenario17",
         "url": "nats-eu/scenarios/nats-eu-scenario17",
-        "imageUrl": "nats-eu/17/card.png",
+        "imageUrl": "nats-eu/17/card.webp",
         "number": 17,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -6690,7 +6690,7 @@
       {
         "id": "nats-eu-scenario18",
         "url": "nats-eu/scenarios/nats-eu-scenario18",
-        "imageUrl": "nats-eu/18/card.png",
+        "imageUrl": "nats-eu/18/card.webp",
         "number": 18,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -6847,7 +6847,7 @@
       {
         "id": "nats-eu-scenario19",
         "url": "nats-eu/scenarios/nats-eu-scenario19",
-        "imageUrl": "nats-eu/19/card.png",
+        "imageUrl": "nats-eu/19/card.webp",
         "number": 19,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -7003,7 +7003,7 @@
       {
         "id": "nats-eu-scenario20",
         "url": "nats-eu/scenarios/nats-eu-scenario20",
-        "imageUrl": "nats-eu/20/card.png",
+        "imageUrl": "nats-eu/20/card.webp",
         "number": 20,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -7170,7 +7170,7 @@
       {
         "id": "nats-eu-scenario21",
         "url": "nats-eu/scenarios/nats-eu-scenario21",
-        "imageUrl": "nats-eu/21/card.png",
+        "imageUrl": "nats-eu/21/card.webp",
         "number": 21,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -7327,7 +7327,7 @@
       {
         "id": "nats-eu-scenario22",
         "url": "nats-eu/scenarios/nats-eu-scenario22",
-        "imageUrl": "nats-eu/22/card.png",
+        "imageUrl": "nats-eu/22/card.webp",
         "number": 22,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -7481,7 +7481,7 @@
       {
         "id": "nats-eu-scenario23",
         "url": "nats-eu/scenarios/nats-eu-scenario23",
-        "imageUrl": "nats-eu/23/card.png",
+        "imageUrl": "nats-eu/23/card.webp",
         "number": 23,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -7641,7 +7641,7 @@
       {
         "id": "nats-eu-scenario24",
         "url": "nats-eu/scenarios/nats-eu-scenario24",
-        "imageUrl": "nats-eu/24/card.png",
+        "imageUrl": "nats-eu/24/card.webp",
         "number": 24,
         "isDisabled": false,
         "difficulty": "advanced",
@@ -7823,7 +7823,7 @@
       {
         "id": "nats-eu-scenario25",
         "url": "nats-eu/scenarios/nats-eu-scenario25",
-        "imageUrl": "nats-eu/25/card.png",
+        "imageUrl": "nats-eu/25/card.webp",
         "number": 25,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -7921,7 +7921,7 @@
       {
         "id": "nats-eu-scenario26",
         "url": "nats-eu/scenarios/nats-eu-scenario26",
-        "imageUrl": "nats-eu/26/card.png",
+        "imageUrl": "nats-eu/26/card.webp",
         "number": 26,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -8013,7 +8013,7 @@
       {
         "id": "nats-eu-scenario27",
         "url": "nats-eu/scenarios/nats-eu-scenario27",
-        "imageUrl": "nats-eu/27/card.png",
+        "imageUrl": "nats-eu/27/card.webp",
         "number": 27,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -8104,7 +8104,7 @@
       {
         "id": "nats-eu-scenario28",
         "url": "nats-eu/scenarios/nats-eu-scenario28",
-        "imageUrl": "nats-eu/28/card.png",
+        "imageUrl": "nats-eu/28/card.webp",
         "number": 28,
         "isDisabled": false,
         "difficulty": "intermediate",

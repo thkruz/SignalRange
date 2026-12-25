@@ -65,8 +65,9 @@ test('ham-tech-s12 finishes from replace-lead', async ({ page, missionControlPag
   // verify-repair
   await simAdvance(page, 5000);
   await setTxPower(page, 'mobile', 50);
-  await keyAndMeter(4, 'radio+', 'radio-');
-  await simAdvance(page, 8000);
+  // The key stays down long enough to pick the meter up on the bench while the radio transmits
+  await keyAndMeter(16, 'radio+', 'radio-');
+  await simAdvance(page, 18000);
   await step('Verify the Repair Under Load', 'verify-repair');
 
   // move-to-fallback

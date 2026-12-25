@@ -71,6 +71,43 @@ function vfdDigits(mhz: number): string {
   return `${m}.${String(k).padStart(3, '0')}.${String(r).padStart(2, '0')}`;
 }
 
+/** What the radio's front display says now: the close-up and the screen of the model both show this */
+export function frontReadout(m: HamStationManager, id: string) {
+  const r = m.radio(id);
+  const d = m.device(id);
+  if (!r || !d) return null;
+  const profile = profileOf(d);
+  const on = m.energized(id);
+  const keyed = m.keyed()?.deviceId === id;
+  const mem = r.activeMemory !== null ? r.memories.find((x) => x.slot === r.activeMemory) : undefined;
+  const channel = profile?.features.dmr && (d.radio?.codeplug.length ?? 0) > 0;
+  // While keyed the receiver hears nothing (the engine reports -200): show TX, not the sentinel
+  const live = keyed ? [] : m.liveReception(id).filter((x) => x.rssiDbm > HEARD_FLOOR_DBM);
+  // The meter reads power inside the receive filter (signal plus filter noise), not the emitter's total power
+  const level = (x: (typeof live)[number]): number => x.meterDbm ?? x.rssiDbm;
+  const best = live.reduce<(typeof live)[number] | null>((a, x) => (!a || level(x) > level(a) ? x : a), null);
+
+  return {
+    on,
+    keyed,
+    status: `${d.powered ? 'powered' : 'power off'} ${keyed ? 'TX' : 'RX'}`,
+    digits: vfdDigits(r.vfoMHz),
+    vfo: mem ? `M${mem.slot} ${mem.name}` : channel ? (r.activeDmrChannel !== null ? `CH${r.activeDmrChannel + 1}` : 'CH--') : 'VFO',
+    mode: r.mode,
+    filter: r.filterHz >= 1000 ? `${r.filterHz / 1000}k` : `${r.filterHz}`,
+    shift: r.offset === 'plus' ? `+${r.offsetKHz / 1000}` : r.offset === 'minus' ? `-${r.offsetKHz / 1000}` : '',
+    tone: r.rxToneHz !== null ? `TSQ ${r.rxToneHz}` : r.txToneHz !== null ? `T ${r.txToneHz}` : '',
+    rit: r.ritOn ? `RIT ${r.ritHz > 0 ? '+' : ''}${r.ritHz}` : '',
+    lock: r.keyLock ? 'LOCK' : '',
+    monitor: r.monitor ? 'MON' : '',
+    power: (profile?.txPowerStepsW.length ?? 0) > 0 ? `${r.txPowerW}W` : '',
+    smeter: best ? fmt(level(best), 1) : '-',
+    snr: best ? fmt(best.snrDb, 1) : '-',
+    open: live.some((x) => x.squelchOpen),
+    lit: best && on ? Math.round(Math.max(0, Math.min(1, (level(best) + 130) / 80)) * S_SEGMENTS) : 0,
+  };
+}
+
 export class TransceiverFront {
   readonly el: HTMLElement;
   readonly id: string;
@@ -794,59 +831,43 @@ export class TransceiverFront {
 
   sync(m: HamStationManager, force: boolean): void {
     const r = m.radio(this.id);
-    const d = m.device(this.id);
-    if (!r || !d) return;
+    const shown = frontReadout(m, this.id);
+    if (!r || !shown) return;
     for (const s of this.syncs_) s(r, force);
-    const on = m.energized(this.id);
-    const keyed = m.keyed()?.deviceId === this.id;
     const get = (k: string): HTMLElement => this.domCache_.get(k) as HTMLElement;
-    get('vfd').classList.toggle('is-off', !on);
-    get('lampPower').classList.toggle('is-lit', on);
-    get('lampTx').classList.toggle('is-lit', keyed);
-    get('status').textContent = `${d.powered ? 'powered' : 'power off'} ${keyed ? 'TX' : 'RX'}`;
-    get('status').classList.toggle('is-tx', keyed);
-    get('digits').textContent = vfdDigits(r.vfoMHz);
-    const mem = r.activeMemory !== null ? r.memories.find((x) => x.slot === r.activeMemory) : undefined;
-    get('vfo').textContent = mem
-      ? `M${mem.slot} ${mem.name}`
-      : this.profile_?.features.dmr && (d.radio?.codeplug.length ?? 0) > 0
-        ? r.activeDmrChannel !== null
-          ? `CH${r.activeDmrChannel + 1}`
-          : 'CH--'
-        : 'VFO';
-    get('mode').textContent = r.mode;
-    get('filter').textContent = r.filterHz >= 1000 ? `${r.filterHz / 1000}k` : `${r.filterHz}`;
-    get('shift').textContent = r.offset === 'plus' ? `+${r.offsetKHz / 1000}` : r.offset === 'minus' ? `-${r.offsetKHz / 1000}` : '';
-    get('tone').textContent = r.rxToneHz !== null ? `TSQ ${r.rxToneHz}` : r.txToneHz !== null ? `T ${r.txToneHz}` : '';
-    get('rit').textContent = r.ritOn ? `RIT ${r.ritHz > 0 ? '+' : ''}${r.ritHz}` : '';
-    get('lock').textContent = r.keyLock ? 'LOCK' : '';
-    get('mon').textContent = r.monitor ? 'MON' : '';
-    get('pwr').textContent = (this.profile_?.txPowerStepsW.length ?? 0) > 0 ? `${r.txPowerW}W` : '';
+    get('vfd').classList.toggle('is-off', !shown.on);
+    get('lampPower').classList.toggle('is-lit', shown.on);
+    get('lampTx').classList.toggle('is-lit', shown.keyed);
+    get('status').textContent = shown.status;
+    get('status').classList.toggle('is-tx', shown.keyed);
+    get('digits').textContent = shown.digits;
+    get('vfo').textContent = shown.vfo;
+    get('mode').textContent = shown.mode;
+    get('filter').textContent = shown.filter;
+    get('shift').textContent = shown.shift;
+    get('tone').textContent = shown.tone;
+    get('rit').textContent = shown.rit;
+    get('lock').textContent = shown.lock;
+    get('mon').textContent = shown.monitor;
+    get('pwr').textContent = shown.power;
     get('step').textContent = `STEP ${khz(STEPS_MHZ[this.stepIdx_])}`;
     // The dial's step follows the STEP key
     const dialKnob = this.knobs_.find((k) => k.el === get('dial'));
     dialKnob?.setStep(STEPS_MHZ[this.stepIdx_]);
     dialKnob?.show(r.vfoMHz);
-    // While keyed the receiver hears nothing (the engine reports -200): show TX, not the sentinel
-    const live = keyed ? [] : m.liveReception(this.id).filter((x) => x.rssiDbm > HEARD_FLOOR_DBM);
-    // The meter reads power inside the receive filter (signal plus filter noise), not the emitter's total power
-    const level = (x: (typeof live)[number]): number => x.meterDbm ?? x.rssiDbm;
-    const best = live.reduce<(typeof live)[number] | null>((a, x) => (!a || level(x) > level(a) ? x : a), null);
-    get('smeter').textContent = best ? fmt(level(best), 1) : '-';
-    get('snr').textContent = best ? fmt(best.snrDb, 1) : '-';
-    get('readout').hidden = keyed;
-    const open = live.some((x) => x.squelchOpen);
-    get('sql').textContent = keyed ? 'TX' : open ? 'SQL open' : 'SQL closed';
-    get('sql').classList.toggle('is-open', open);
-    const lit = best && on ? Math.round(Math.max(0, Math.min(1, (level(best) + 130) / 80)) * S_SEGMENTS) : 0;
-    [...get('segs').children].forEach((seg, i) => seg.classList.toggle('is-lit', i < lit));
+    get('smeter').textContent = shown.smeter;
+    get('snr').textContent = shown.snr;
+    get('readout').hidden = shown.keyed;
+    get('sql').textContent = shown.keyed ? 'TX' : shown.open ? 'SQL open' : 'SQL closed';
+    get('sql').classList.toggle('is-open', shown.open);
+    [...get('segs').children].forEach((seg, i) => seg.classList.toggle('is-lit', i < shown.lit));
     const memName = this.domCache_.get('memName') as HTMLInputElement | undefined;
     if (memName && (force || !isFocused(memName)) && memName.value === '') memName.placeholder = this.memName_(this.memSlot_()) || 'name tag';
     const slot = this.domCache_.get('slot')?.querySelector('[role="slider"]');
     if (slot) slot.setAttribute('aria-valuetext', `Memory channel ${this.memSlot_()}, ${this.memName_(this.memSlot_()) || 'empty'}`);
     const micStatus = this.domCache_.get('micStatus');
-    if (micStatus) micStatus.textContent = keyed ? 'ON AIR' : '';
-    this.domCache_.get('ptt')?.classList.toggle('is-keyed', keyed);
+    if (micStatus) micStatus.textContent = shown.keyed ? 'ON AIR' : '';
+    this.domCache_.get('ptt')?.classList.toggle('is-keyed', shown.keyed);
     transcriptList(m, get('rxlog'));
   }
 }

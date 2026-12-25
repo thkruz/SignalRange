@@ -64,6 +64,24 @@ const opts = (pairs: [string, string][], blank?: string): { value: string; label
   ...pairs.map(([value, label]) => ({ value, label })),
 ];
 
+type MeterLast = { ok: boolean; text: string; m?: HamMeasurement; beep: boolean; warning: string; mode?: MeterMode; socket?: RedSocket };
+
+/** What the display of each station's meter holds, for the screen of the model on the bench */
+const SHOWN = new WeakMap<HamStationManager, MeterLast>();
+
+const isStale = (manager: HamStationManager, l: MeterLast): boolean => {
+  const live = manager.meterState();
+
+  return Boolean(l.m && (!manager.isCurrent(l.m) || l.mode !== live.mode || l.socket !== live.redSocket));
+};
+
+/** The text on the meter's display, and whether it is from before the station changed */
+export function meterDisplay(manager: HamStationManager): { text: string; stale: boolean } {
+  const l = SHOWN.get(manager);
+
+  return { text: l ? l.text : '----', stale: Boolean(l && isStale(manager, l)) };
+}
+
 export class MeterPanel implements StationPanel {
   readonly id = 'meter';
   readonly title = 'Multimeter';
@@ -84,7 +102,7 @@ export class MeterPanel implements StationPanel {
   private beepEl_!: HTMLElement;
   private warnEl_!: HTMLElement;
   private socketHint_!: HTMLElement;
-  private last_: { ok: boolean; text: string; m?: HamMeasurement; beep: boolean; warning: string; mode?: MeterMode; socket?: RedSocket } | null = null;
+  private last_: MeterLast | null = null;
   private root_: HTMLElement | null = null;
   /** Mirror of the manager's meterState(), refreshed on every update() */
   private mode_: MeterMode = 'OFF';
@@ -283,8 +301,8 @@ export class MeterPanel implements StationPanel {
 
   private render_(): void {
     const l = this.last_;
-    const live = this.ctx_.manager.meterState();
-    const stale = Boolean(l?.m && (!this.ctx_.manager.isCurrent(l.m) || l.mode !== live.mode || l.socket !== live.redSocket));
+    if (l) SHOWN.set(this.ctx_.manager, l);
+    const stale = Boolean(l && isStale(this.ctx_.manager, l));
     setText(this.displayEl_, l ? l.text : '----');
     this.displayEl_.classList.toggle('is-refused', Boolean(l && !l.ok));
     this.displayEl_.classList.toggle('is-stale', stale);
@@ -313,6 +331,7 @@ export class MeterPanel implements StationPanel {
   }
 
   dispose(): void {
+    if (this.ctx_) SHOWN.delete(this.ctx_.manager);
     this.root_?.remove();
     this.root_ = null;
     this.modeBtns_.clear();

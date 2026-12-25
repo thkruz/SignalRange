@@ -25,7 +25,7 @@ body {
 
   /* International Orange Engineering - Primary Colors */
   --color-primary: var(--mc-accent-red, #ba160c) !important;
-  --color-text-accent: var(--mc-accent-red-text, #ff6b6a);
+  --color-text-accent: var(--mc-accent-red-text, #ff7c7b);
   --color-primary-light: var(--mc-accent-red-light, #e01a0e) !important;
   --color-primary-dark: var(--mc-accent-red-dark, #860f08) !important;
 

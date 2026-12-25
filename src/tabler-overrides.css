@@ -174,7 +174,7 @@ body {
   --mc-accent-red: #ba160c;
   --mc-accent-red-bright: #ff2827;
   /* The accent as small text: the bright red has too little contrast on the panels (#288) */
-  --mc-accent-red-text: #ff6b6a;
+  --mc-accent-red-text: #ff7c7b;
   --mc-accent-red-light: #e01a0e;
   --mc-accent-red-dark: #860f08;
   /* Comma-separated RGB triplets for rgba() tints/glows of the accent */

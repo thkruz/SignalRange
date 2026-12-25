@@ -194,7 +194,7 @@
   font-family: 'JetBrains Mono', 'Consolas', monospace;
   font-size: 1.125rem;
   font-weight: 700;
-  color: var(--mc-accent-red-text, #ff6b6a);
+  color: var(--mc-accent-red-text, #ff7c7b);
   text-shadow: 0 0 8px rgba(255, 40, 39, 0.4);
   letter-spacing: 0.5px;
 }

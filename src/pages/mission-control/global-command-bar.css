@@ -19,7 +19,7 @@
 #global-command-bar-container .mission-heading-row { grid-area: 1 / 1; display: flex; min-width: 0; align-items: center; height: 100%; }
 #global-command-bar-container .command-bar-left { width: 164px; min-width: 164px; padding: 0 18px; order: 0; height: auto; border: 0; background: none; text-align: left; justify-content: flex-start; }
 #global-command-bar-container .mission-station { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
-#global-command-bar-container .mission-station span { color: var(--mc-accent-red-text, #ff6b6a); }
+#global-command-bar-container .mission-station span { color: var(--mc-accent-red-text, #ff7c7b); }
 #global-command-bar-container .command-bar-center { flex: 1; min-width: 0; background: none; }
 #global-command-bar-container .aos-countdown { gap: 16px; padding: 0 18px 0 0; background: none; justify-content: space-between; }
 #global-command-bar-container #scenario-info { position: static; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: #f3f3f3; }

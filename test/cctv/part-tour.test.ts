@@ -31,6 +31,24 @@ describe('part views', () => {
       expect(view.near ?? 0.1, view.id).toBeLessThan(distance);
     }
   });
+
+  it.each(SITES)('%s shows its generator, meter and mast antennas, with every name on the unit it means', (_, site) => {
+    const views = partViewsFor(site);
+    for (const [id, name] of [
+      ['generator', 'generator'],
+      ['meter', site.assets === 'vermont/' || site.assets === 'maine/' ? 'utility-meter-us' : 'utility-meter-eu'],
+      ['timing', 'gps-antenna'],
+      ['cellular', 'lte-antenna'],
+    ]) {
+      const unit = site.units.find((u) => u.name === name);
+      const label = views.find((v) => v.id === id)?.labels[0];
+      if (!unit || !label) throw new Error(`${id} is missing`);
+      const [x, y, z] = label.at;
+      expect(Math.hypot(x - unit.east, z + unit.north), id).toBeLessThan(1.7);
+      expect(y - (unit.up ?? 0), id).toBeGreaterThan(-0.3);
+      expect(y - (unit.up ?? 0), id).toBeLessThan(3.4);
+    }
+  });
 });
 
 describe('placeLabels', () => {

@@ -1,7 +1,7 @@
 import type { AntennaConfig } from '@app/equipment/antenna/antenna-configs';
 import { siteOfStation } from '@app/site3d/sites';
 
-type Triple = readonly [number, number, number];
+export type Triple = readonly [number, number, number];
 
 /** One fixed camera in the yard. Positions are meters from the first dish: x east, y up, z south. */
 export interface CctvCamera {
@@ -26,6 +26,16 @@ export interface CctvDish {
   azimuth: number;
   elevation: number;
   polarization: number;
+  /** Radio equipment bolted to it, by model name in shared/units/ */
+  units?: readonly CctvDishUnit[];
+}
+
+/** A place on an antenna at azimuth 0, elevation 0: meters, x east, y up, z south. `turn` is radians, counterclockwise seen from above. */
+export interface CctvDishUnit {
+  name: string;
+  on: 'Azimuth' | 'Elevation';
+  at: Triple;
+  turn?: number;
 }
 
 /** A loose piece from the kit. `turn` is radians, counterclockwise seen from above; unturned pieces face south. */
@@ -114,6 +124,8 @@ export interface CctvSite {
   /** Yard lamps on their poles, which light the yard after dark */
   lamps: readonly { from: Triple; to: Triple }[];
   pieces: readonly CctvPiece[];
+  /** Equipment outdoors, by model name: light copies in shared/units/ of what the level editor offers */
+  units: readonly CctvPiece[];
   /** Pressed-down gravel where people park, and the way there from the gate as east, north */
   parking: { east: number; north: number; width: number; depth: number; way: readonly (readonly [number, number])[] };
   vehicles: readonly CctvVehicle[];
@@ -149,8 +161,25 @@ function poleLamp(east: number, north: number, aim: readonly [number, number]): 
 }
 
 /** Turned so that the window of the operations room looks at the antennas, with its cable entry at the end of the trench */
+/** The timing and the cellular antenna on the back plate at the `top` of a mast, 17 cm to either side of it */
+function onMast(at: { east: number; north: number; turn: number }, top: number, along = 0, out = 0): CctvPiece[] {
+  return [onBuilding('gps-antenna', at, along - 0.17, out + 0.048, top - 0.25), onBuilding('lte-antenna', at, along + 0.17, out + 0.048, top - 0.15)];
+}
+
+/** Radio units of the 4 m tracker: the hub unit on the rails of the left arm, the rest on the plate behind the dish */
+const UNITS_ON_DISH: readonly CctvDishUnit[] = [
+  { name: 'ku-hub', on: 'Azimuth', at: [-1.043, 3.15, 0], turn: -Math.PI / 2 },
+  { name: 'ku-sspa', on: 'Elevation', at: [-0.15, 3.99, 0.336] },
+  { name: 'ku-buc', on: 'Elevation', at: [0.15, 4.03, 0.3] },
+  { name: 'ku-reject', on: 'Elevation', at: [0.15, 3.85, 0.213] },
+  { name: 'ku-lnb', on: 'Elevation', at: [0.15, 3.85, 0.319], turn: -Math.PI / 2 },
+];
+
 const VERMONT_SHELTER = { east: -16.4, north: 12.1, turn: 0.7 };
 const MAINE_SHELTER = { east: -12, north: 14.2, turn: -0.12 };
+const GALWAY_HOUSE = { east: -10.5, north: 12.2, turn: 0 };
+const SHETLAND_CABIN = { east: -6.4, north: 7.6, turn: -0.12 };
+const GROUND = -0.12;
 
 const VERMONT: CctvSite = {
   assets: 'vermont/',
@@ -188,6 +217,12 @@ const VERMONT: CctvSite = {
     onBuilding('aircon', VERMONT_SHELTER, 1.55, 1.74),
     { name: 'transformer', east: -9.1, north: 13.6 },
     { name: 'cabinet', east: -7.9, north: 13.6 },
+  ],
+  units: [
+    { name: 'generator', east: -4.6, north: 16.6, up: GROUND, turn: 0.12 },
+    onBuilding('utility-meter-us', VERMONT_SHELTER, -1.1, 1.735, GROUND),
+    onBuilding('ground-rod', VERMONT_SHELTER, -0.2, 2.05, GROUND),
+    ...onMast(VERMONT_SHELTER, 4.5 + GROUND, 4.12, -0.6),
   ],
   parking: {
     east: 7.4,
@@ -277,6 +312,12 @@ const MAINE: CctvSite = {
     { name: 'transformer', east: -5.6, north: 15.6 },
     { name: 'cabinet', east: -6.8, north: 15.6 },
   ],
+  units: [
+    { name: 'generator', east: -15.2, north: 1.6, up: GROUND, turn: 1.57 },
+    onBuilding('utility-meter-us', MAINE_SHELTER, -1.1, 1.735, GROUND),
+    onBuilding('ground-rod', MAINE_SHELTER, -0.2, 2.05, GROUND),
+    ...onMast({ east: -3.6, north: 14.6, turn: 0 }, 3.2),
+  ],
   parking: {
     east: 13.6,
     north: 6.4,
@@ -364,6 +405,12 @@ const GALWAY: CctvSite = {
     { name: 'transformer', east: -18.6, north: 5.0, turn: Math.PI / 2 },
     { name: 'cabinet', east: -18.6, north: 3.8, turn: Math.PI / 2 },
   ],
+  units: [
+    { name: 'generator', east: -17.6, north: -2.5, up: GROUND, turn: 1.57 },
+    onBuilding('utility-meter-eu', GALWAY_HOUSE, 2.75, 3.1, GROUND),
+    onBuilding('ground-rod', GALWAY_HOUSE, 3.4, 3.4, GROUND),
+    ...onMast({ east: -1.4, north: 13.2, turn: 0 }, 3.4),
+  ],
   parking: {
     east: -13.8,
     north: 6,
@@ -400,7 +447,7 @@ const GALWAY: CctvSite = {
     [-19, 23.5],
   ],
   dishes: [
-    { model: 'shared/leonis-4m.glb', east: 0, north: 0, pad: 4.2, azimuth: 180, elevation: 45, polarization: 0 },
+    { model: 'shared/leonis-4m.glb', east: 0, north: 0, pad: 4.2, azimuth: 180, elevation: 45, polarization: 0, units: UNITS_ON_DISH },
     { model: 'galway/snowglobe-3m7.glb', east: 13, north: 11, pad: 6.4, azimuth: 0, elevation: 0, polarization: 0 },
     { model: 'galway/sidelobe-2m4.glb', east: 13.5, north: -11, pad: 2.4, azimuth: 167.6, elevation: 28.1, polarization: -8 },
   ],
@@ -446,6 +493,12 @@ const SHETLAND: CctvSite = {
   sea: 16,
   lamps: [poleLamp(5.5, 11.8, [2, 0]), poleLamp(-11, -10, [0, 0])],
   pieces: [onBuilding('aircon', { east: -6.4, north: 7.6, turn: -0.12 + Math.PI / 2 }, 0, 3.24), { name: 'cabinet', east: -10.6, north: 3.6, turn: Math.PI / 2 }],
+  units: [
+    { name: 'generator', east: -10.3, north: -1.4, up: GROUND, turn: 1.57 },
+    onBuilding('utility-meter-eu', SHETLAND_CABIN, -0.3, 1.65, GROUND),
+    onBuilding('ground-rod', SHETLAND_CABIN, 0.35, 1.95, GROUND),
+    ...onMast({ east: 1.6, north: 9.8, turn: 0 }, 3.0),
+  ],
   parking: {
     east: 7.7,
     north: 6.8,
@@ -479,7 +532,7 @@ const SHETLAND: CctvSite = {
     [-14.5, 12.5],
   ],
   dishes: [
-    { model: 'shared/leonis-4m.glb', east: 0, north: 0, pad: 4.2, azimuth: 180, elevation: 45, polarization: 0 },
+    { model: 'shared/leonis-4m.glb', east: 0, north: 0, pad: 4.2, azimuth: 180, elevation: 45, polarization: 0, units: UNITS_ON_DISH },
     { model: 'shetland/sidelobe-2m4.glb', east: 9.5, north: -8, pad: 2.4, azimuth: 184.6, elevation: 21.6, polarization: 3 },
   ],
   cameras: [

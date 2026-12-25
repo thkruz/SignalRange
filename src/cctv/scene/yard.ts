@@ -29,7 +29,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
-import type { CctvSite, CctvVehicle } from '../cctv-sites';
+import type { CctvDish, CctvDishUnit, CctvSite, CctvVehicle } from '../cctv-sites';
 import { isMesh, loadModel } from './load-model';
 import { buildOpsAnnex, type OpsAnnex } from './ops-annex';
 import type { PassingClouds } from './passing-clouds';
@@ -121,7 +121,23 @@ async function picture(path: string, isColor: boolean, repeat = true): Promise<T
   return t;
 }
 
-export const loadDish = (model: string): Promise<Object3D> => loadModel(`${ASSETS}${model}`);
+const loadUnit = (name: string): Promise<Object3D> => loadModel(`${ASSETS}shared/units/${name}.glb`);
+
+export interface Dish {
+  model: Object3D;
+  /** Units in place for the antenna at azimuth 0, elevation 0, and the joint each is bolted to */
+  units: { object: Object3D; on: CctvDishUnit['on'] }[];
+}
+
+export async function loadDish({ model, units = [] }: CctvDish): Promise<Dish> {
+  const [dish, ...objects] = await Promise.all([loadModel(`${ASSETS}${model}`), ...units.map(({ name }) => loadUnit(name))]);
+  objects.forEach((object, i) => {
+    const { at, turn = 0 } = units[i];
+    object.position.set(...at);
+    object.rotation.y = turn;
+  });
+  return { model: dish, units: objects.map((object, i) => ({ object, on: units[i].on })) };
+}
 
 export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: CctvSite, shared: SharedUniforms, passing: PassingClouds): Promise<Yard> {
   const { yard, assets } = site;
@@ -131,7 +147,7 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
     half: { x: (yard.east - yard.west) / 2, z: (yard.north - yard.south) / 2 },
   };
   const { mid, half } = plot;
-  const [clouds, landColor, landShape, shade, gravel, gravelNormal, dirt, dirtNormal, grass, grassNormal, kit, own, life] = await Promise.all([
+  const [clouds, landColor, landShape, shade, gravel, gravelNormal, dirt, dirtNormal, grass, grassNormal, kit, own, life, ...units] = await Promise.all([
     picture('shared/clouds', false),
     picture(`${assets}horizon_color`, true),
     picture(`${assets}horizon_shape`, false),
@@ -145,6 +161,7 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
     loadModel(`${ASSETS}shared/kit.glb`),
     loadModel(`${ASSETS}${assets}yard.glb`),
     loadModel(`${ASSETS}shared/yard_life.glb`),
+    ...[...new Set(site.units.map(({ name }) => name))].map(loadUnit),
   ]);
 
   const sky = new Sky(renderer, site, { clouds, landColor, landShape });
@@ -193,7 +210,7 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
 
   // Fixed pieces stay where the model puts them. KIT_ pieces are copied around.
   const parts = new Map<string, Object3D>();
-  for (const model of [kit, own, life]) {
+  for (const model of [kit, own, life, ...units]) {
     model.updateMatrixWorld(true);
     for (const o of [...model.children]) {
       if (o.name.startsWith('KIT_')) {
@@ -256,7 +273,7 @@ export async function buildYard(scene: Scene, renderer: WebGLRenderer, site: Cct
 
   const annex = addShelterRooms(scene, site, dress);
   if (site.fence !== 'own') addFence(site, plot, place);
-  for (const { name, east, north, up = 0.02, turn = 0 } of site.pieces) place(name, [spot(east, up, -north, turn)]);
+  for (const { name, east, north, up = 0.02, turn = 0 } of [...site.pieces, ...site.units]) place(name, [spot(east, up, -north, turn)]);
   addPowerLine(scene, site.powerLine, (spots) => place('pole', spots));
   sowPlants(site, plot, place);
   const cars = parkCars(scene, site, place, skipOcclusion);

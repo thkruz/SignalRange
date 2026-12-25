@@ -22,7 +22,7 @@ are on the long side. "Opens in" is the time from the address to the drawn scene
 | Page | Brave | Firefox 144 | WebKit 26 on Windows |
 |---|---|---|---|
 | Campaign list | Opens | Opens | Opens |
-| Mission lists of campaigns 1, 3 and 6 | Opens | Opens | Opens |
+| Mission lists of campaigns 1, 3 and 6 | Not in this run | Opens | Opens |
 | Campaign 1, mission 1 (3D rooms) | Opens in 16 s, smooth | Opens in 64 s (123 s at worst), then smooth for a minute | No 3D room: the player works at the computer |
 | Campaign 3, mission 1 (3D bench) | Not in this run | Opens in 8 s, smooth for a minute | Opens in 13 s, 27 ms per frame |
 | Campaign 6, mission 1 (3D camp) | Opens in 10 s, smooth for a minute | Opens in 18 s, smooth for a minute | The painted camp opens. The 3D camp was not tested |

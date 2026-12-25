@@ -66,7 +66,7 @@ export const scenario7Data: ScenarioData = {
   id: 'nats-scenario7',
   url: 'nats/scenarios/nats-scenario7',
   prerequisiteScenarioIds: ['nats-scenario6'],
-  imageUrl: 'nats/7/card.png',
+  imageUrl: 'nats/7/card.webp',
   number: 7,
   title: 'Uplink Validation',
   subtitle: 'Transmit Enable Sequence & Power Verification',

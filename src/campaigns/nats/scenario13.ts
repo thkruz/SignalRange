@@ -62,7 +62,7 @@ export const scenario13Data: ScenarioData = {
   id: 'nats-scenario13',
   prerequisiteScenarioIds: ['nats-scenario12'],
   url: 'nats/scenarios/nats-scenario13',
-  imageUrl: 'nats/13/card.png',
+  imageUrl: 'nats/13/card.webp',
   number: 13,
   title: 'Thermal Anomaly',
   subtitle: 'Reading the Trend',

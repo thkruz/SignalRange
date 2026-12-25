@@ -177,7 +177,7 @@ export const scenario18Data: ScenarioData = {
   id: 'nats-scenario18',
   prerequisiteScenarioIds: ['nats-scenario17'],
   url: 'nats/scenarios/nats-scenario18',
-  imageUrl: 'nats/18/card.png',
+  imageUrl: 'nats/18/card.webp',
   number: 18,
   title: 'Satellite Anomaly',
   subtitle: 'TIDEMARK-2 Station-Keeping Drift',

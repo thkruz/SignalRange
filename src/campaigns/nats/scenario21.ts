@@ -68,7 +68,7 @@ export const scenario21Data: ScenarioData = {
   id: 'nats-scenario21',
   prerequisiteScenarioIds: ['nats-scenario20'],
   url: 'nats/scenarios/nats-scenario21',
-  imageUrl: 'nats/21/card.png',
+  imageUrl: 'nats/21/card.webp',
   number: 21,
   title: 'Hostile RF',
   subtitle: 'Suspected Intentional Interference',

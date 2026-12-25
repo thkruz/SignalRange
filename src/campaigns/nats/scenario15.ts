@@ -67,7 +67,7 @@ export const scenario15Data: ScenarioData = {
   id: 'nats-scenario15',
   prerequisiteScenarioIds: ['nats-scenario14'],
   url: 'nats/scenarios/nats-scenario15',
-  imageUrl: 'nats/15/card.png',
+  imageUrl: 'nats/15/card.webp',
   number: 15,
   title: 'Frequency Coordination',
   subtitle: 'Inter-Operator Spectrum Etiquette',

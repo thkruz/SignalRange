@@ -64,7 +64,7 @@ export const scenario5Data: ScenarioData = {
   id: 'nats-scenario5',
   prerequisiteScenarioIds: ['nats-scenario4'],
   url: 'nats/scenarios/nats-scenario5',
-  imageUrl: 'nats/5/card.png',
+  imageUrl: 'nats/5/card.webp',
   number: 5,
   title: 'Interference Hunt',
   subtitle: 'Spectrum Analysis and Mitigation',

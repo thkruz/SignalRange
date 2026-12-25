@@ -4,7 +4,7 @@
     "title": "North Atlantic Teleport Services",
     "subtitle": "Commercial Ground Station Operations",
     "description": "Welcome to North Atlantic Teleport Services, a commercial satellite ground station facility in rural Vermont. In this campaign, you'll learn the fundamentals of satellite communications by conducting first light tests, tracking satellites, and establishing reliable RF links for GEO communication satellites serving the North Atlantic region.<br><br>Through a series of progressively challenging scenarios, you'll master ground station equipment operation, signal acquisition techniques, and RF link analysis while following the story of bringing multiple communication satellites into operational service.",
-    "imageUrl": "nats/north-atlantic-teleport-services.png",
+    "imageUrl": "nats/north-atlantic-teleport-services.webp",
     "difficulty": "beginner",
     "totalDuration": "600-765 min",
     "campaignType": "GEO Commercial Communications",
@@ -19,7 +19,7 @@
       {
         "id": "nats-sandbox",
         "url": "nats/sandbox",
-        "imageUrl": "nats/8/card.png",
+        "imageUrl": "nats/8/card.webp",
         "number": 0,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -44,7 +44,7 @@
       {
         "id": "nats-scenario1",
         "url": "nats/scenarios/nats-scenario1",
-        "imageUrl": "nats/1/card.png",
+        "imageUrl": "nats/1/card.webp",
         "number": 1,
         "title": "First Day",
         "subtitle": "TIDEMARK-1 Health Check",
@@ -209,7 +209,7 @@
         "prerequisiteScenarioIds": [
           "nats-scenario1"
         ],
-        "imageUrl": "nats/2/card.png",
+        "imageUrl": "nats/2/card.webp",
         "number": 2,
         "title": "Scheduled Maintenance",
         "subtitle": "Power Down and Recovery Procedures",
@@ -435,7 +435,7 @@
           "nats-scenario2"
         ],
         "url": "nats/scenarios/nats-scenario3",
-        "imageUrl": "nats/3/card.png",
+        "imageUrl": "nats/3/card.webp",
         "number": 3,
         "title": "Weather Emergency Handover",
         "subtitle": "Multi-Site Operations",
@@ -722,7 +722,7 @@
         "prerequisiteScenarioIds": [
           "nats-scenario3"
         ],
-        "imageUrl": "nats/4/card.png",
+        "imageUrl": "nats/4/card.webp",
         "number": 4,
         "title": "New Bird on the Block",
         "subtitle": "Satellite Switchover Operations",
@@ -907,7 +907,7 @@
           "nats-scenario4"
         ],
         "url": "nats/scenarios/nats-scenario5",
-        "imageUrl": "nats/5/card.png",
+        "imageUrl": "nats/5/card.webp",
         "number": 5,
         "title": "Interference Hunt",
         "subtitle": "Spectrum Analysis and Mitigation",
@@ -1062,7 +1062,7 @@
         "prerequisiteScenarioIds": [
           "nats-scenario5"
         ],
-        "imageUrl": "nats/6/card.png",
+        "imageUrl": "nats/6/card.webp",
         "number": 6,
         "title": "Old Faithful",
         "subtitle": "Step-Track Operations on Inclined Orbit",
@@ -1191,7 +1191,7 @@
         "prerequisiteScenarioIds": [
           "nats-scenario6"
         ],
-        "imageUrl": "nats/7/card.png",
+        "imageUrl": "nats/7/card.webp",
         "number": 7,
         "title": "Uplink Validation",
         "subtitle": "Transmit Enable Sequence & Power Verification",
@@ -1359,7 +1359,7 @@
           "nats-scenario7"
         ],
         "url": "nats/level-8/night-shift",
-        "imageUrl": "nats/8/card.png",
+        "imageUrl": "nats/8/card.webp",
         "number": 8,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -1575,7 +1575,7 @@
           "nats-level-8-night-shift"
         ],
         "url": "nats/scenarios/nats-scenario9",
-        "imageUrl": "nats/9/card.png",
+        "imageUrl": "nats/9/card.webp",
         "number": 9,
         "title": "Morning Rounds",
         "subtitle": "Multi-Satellite Health Check",
@@ -1747,7 +1747,7 @@
           "nats-scenario9"
         ],
         "url": "nats/scenarios/nats-scenario10",
-        "imageUrl": "nats/10/card.png",
+        "imageUrl": "nats/10/card.webp",
         "number": 10,
         "title": "Customer Pass",
         "subtitle": "High-Throughput Window on AURORA-7",
@@ -1906,7 +1906,7 @@
           "nats-scenario10"
         ],
         "url": "nats/scenarios/nats-scenario11",
-        "imageUrl": "nats/11/card.png",
+        "imageUrl": "nats/11/card.webp",
         "number": 11,
         "title": "Planned Maintenance | Hand Off",
         "subtitle": "Coordinated Traffic Transfer to Sister Teleport",
@@ -2065,7 +2065,7 @@
           "nats-scenario11"
         ],
         "url": "nats/scenarios/nats-scenario12",
-        "imageUrl": "nats/12/card.png",
+        "imageUrl": "nats/12/card.webp",
         "number": 12,
         "title": "Planned Maintenance | Return to Service",
         "subtitle": "Post-Maintenance Restoration",
@@ -2230,7 +2230,7 @@
           "nats-scenario12"
         ],
         "url": "nats/scenarios/nats-scenario13",
-        "imageUrl": "nats/13/card.png",
+        "imageUrl": "nats/13/card.webp",
         "number": 13,
         "title": "Thermal Anomaly",
         "subtitle": "Reading the Trend",
@@ -2375,7 +2375,7 @@
           "nats-scenario13"
         ],
         "url": "nats/scenarios/nats-scenario14",
-        "imageUrl": "nats/14/card.png",
+        "imageUrl": "nats/14/card.webp",
         "number": 14,
         "title": "Rain Fade",
         "subtitle": "Adapt Without Handover",
@@ -2540,7 +2540,7 @@
           "nats-scenario14"
         ],
         "url": "nats/scenarios/nats-scenario15",
-        "imageUrl": "nats/15/card.png",
+        "imageUrl": "nats/15/card.webp",
         "number": 15,
         "title": "Frequency Coordination",
         "subtitle": "Inter-Operator Spectrum Etiquette",
@@ -2696,7 +2696,7 @@
           "nats-scenario15"
         ],
         "url": "nats/scenarios/nats-scenario16",
-        "imageUrl": "nats/16/card.png",
+        "imageUrl": "nats/16/card.webp",
         "number": 16,
         "title": "Cascade Failure",
         "subtitle": "Multi-System Recovery Under Customer Pressure",
@@ -2859,7 +2859,7 @@
           "nats-scenario16"
         ],
         "url": "nats/scenarios/nats-scenario17",
-        "imageUrl": "nats/17/card.png",
+        "imageUrl": "nats/17/card.webp",
         "number": 17,
         "title": "Solar Event",
         "subtitle": "Sun Transit Outage",
@@ -3000,7 +3000,7 @@
           "nats-scenario17"
         ],
         "url": "nats/scenarios/nats-scenario18",
-        "imageUrl": "nats/18/card.png",
+        "imageUrl": "nats/18/card.webp",
         "number": 18,
         "title": "Satellite Anomaly",
         "subtitle": "TIDEMARK-2 Station-Keeping Drift",
@@ -3129,7 +3129,7 @@
           "nats-scenario18"
         ],
         "url": "nats/scenarios/nats-scenario19",
-        "imageUrl": "nats/19/card.png",
+        "imageUrl": "nats/19/card.webp",
         "number": 19,
         "title": "Train the New Hire",
         "subtitle": "Producing the Quick-Reference Card",
@@ -3291,7 +3291,7 @@
           "nats-scenario19"
         ],
         "url": "nats/scenarios/nats-scenario20",
-        "imageUrl": "nats/20/card.png",
+        "imageUrl": "nats/20/card.webp",
         "number": 20,
         "title": "Dual Outage",
         "subtitle": "Concurrent Site Loss - Prioritized Recovery",
@@ -3461,7 +3461,7 @@
           "nats-scenario20"
         ],
         "url": "nats/scenarios/nats-scenario21",
-        "imageUrl": "nats/21/card.png",
+        "imageUrl": "nats/21/card.webp",
         "number": 21,
         "title": "Hostile RF",
         "subtitle": "Suspected Intentional Interference",
@@ -3601,7 +3601,7 @@
           "nats-scenario21"
         ],
         "url": "nats/scenarios/nats-scenario22",
-        "imageUrl": "nats/22/card.png",
+        "imageUrl": "nats/22/card.webp",
         "number": 22,
         "title": "End-of-Life Planning",
         "subtitle": "AURORA-7 Sunset Recommendation",
@@ -3740,7 +3740,7 @@
           "nats-scenario22"
         ],
         "url": "nats/scenarios/nats-scenario23",
-        "imageUrl": "nats/23/card.png",
+        "imageUrl": "nats/23/card.webp",
         "number": 23,
         "title": "Emergency Bypass",
         "subtitle": "Manual Operations During Automation Failure",
@@ -3869,7 +3869,7 @@
           "nats-scenario23"
         ],
         "url": "nats/scenarios/nats-scenario24",
-        "imageUrl": "nats/24/card.png",
+        "imageUrl": "nats/24/card.webp",
         "number": 24,
         "title": "Constellation Crisis",
         "subtitle": "Campaign Capstone",
@@ -11822,12 +11822,12 @@
     "title": "Pilots (developers only)",
     "subtitle": "Not shown in menus",
     "description": "Missions that try something out.",
-    "imageUrl": "nats/1/card.png",
+    "imageUrl": "nats/1/card.webp",
     "scenarios": [
       {
         "id": "nats-pilot-wrong-port",
         "url": "nats-pilots/scenarios/nats-pilot-wrong-port",
-        "imageUrl": "nats/1/card.png",
+        "imageUrl": "nats/1/card.webp",
         "number": 1,
         "title": "No GPS Signal",
         "subtitle": "Fault Finding at the Rack",

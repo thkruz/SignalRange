@@ -63,7 +63,7 @@ export const scenario11Data: ScenarioData = {
   id: 'nats-scenario11',
   prerequisiteScenarioIds: ['nats-scenario10'],
   url: 'nats/scenarios/nats-scenario11',
-  imageUrl: 'nats/11/card.png',
+  imageUrl: 'nats/11/card.webp',
   number: 11,
   title: 'Planned Maintenance | Hand Off',
   subtitle: 'Coordinated Traffic Transfer to Sister Teleport',

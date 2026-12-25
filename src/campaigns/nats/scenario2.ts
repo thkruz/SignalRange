@@ -55,7 +55,7 @@ export const scenario2Data: ScenarioData = {
   id: 'nats-scenario2',
   url: 'nats/scenarios/nats-scenario2',
   prerequisiteScenarioIds: ['nats-scenario1'],
-  imageUrl: 'nats/2/card.png',
+  imageUrl: 'nats/2/card.webp',
   number: 2,
   title: 'Scheduled Maintenance',
   subtitle: 'Power Down and Recovery Procedures',

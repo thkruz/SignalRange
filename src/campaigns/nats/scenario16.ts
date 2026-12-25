@@ -66,7 +66,7 @@ export const scenario16Data: ScenarioData = {
   id: 'nats-scenario16',
   prerequisiteScenarioIds: ['nats-scenario15'],
   url: 'nats/scenarios/nats-scenario16',
-  imageUrl: 'nats/16/card.png',
+  imageUrl: 'nats/16/card.webp',
   number: 16,
   title: 'Cascade Failure',
   subtitle: 'Multi-System Recovery Under Customer Pressure',

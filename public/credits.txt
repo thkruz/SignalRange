@@ -27,8 +27,10 @@ Character voice lines are computer-generated speech, made with ElevenLabs.
 
 PICTURES
 Many pictures in SignalRange are computer-generated.
-Mission cards of the North Atlantic, 9th and 22nd Electronic Warfare Squadron
+Mission cards of the 9th and 22nd Electronic Warfare Squadron
 campaigns: Qwen Image 2.1. Some covers: Krea 2.
+Mission cards and cover of North Atlantic Teleport Services (Vermont and Maine):
+frames of the game's own 3D stations.
 Mission cards of Backyard Operator: frames of the game's own 3D bench and yard.
 Mission cards of Frontline Signals: frames of the game's own 3D site, and Qwen Image 2.1.
 Achievement patches: drawn for SignalRange.

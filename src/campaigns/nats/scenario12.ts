@@ -62,7 +62,7 @@ export const scenario12Data: ScenarioData = {
   id: 'nats-scenario12',
   prerequisiteScenarioIds: ['nats-scenario11'],
   url: 'nats/scenarios/nats-scenario12',
-  imageUrl: 'nats/12/card.png',
+  imageUrl: 'nats/12/card.webp',
   number: 12,
   title: 'Planned Maintenance | Return to Service',
   subtitle: 'Post-Maintenance Restoration',

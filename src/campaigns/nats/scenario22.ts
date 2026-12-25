@@ -57,7 +57,7 @@ export const scenario22Data: ScenarioData = {
   id: 'nats-scenario22',
   prerequisiteScenarioIds: ['nats-scenario21'],
   url: 'nats/scenarios/nats-scenario22',
-  imageUrl: 'nats/22/card.png',
+  imageUrl: 'nats/22/card.webp',
   number: 22,
   title: 'End-of-Life Planning',
   subtitle: 'AURORA-7 Sunset Recommendation',

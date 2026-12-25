@@ -60,7 +60,7 @@ export const scenario23Data: ScenarioData = {
   id: 'nats-scenario23',
   prerequisiteScenarioIds: ['nats-scenario22'],
   url: 'nats/scenarios/nats-scenario23',
-  imageUrl: 'nats/23/card.png',
+  imageUrl: 'nats/23/card.webp',
   number: 23,
   title: 'Emergency Bypass',
   subtitle: 'Manual Operations During Automation Failure',

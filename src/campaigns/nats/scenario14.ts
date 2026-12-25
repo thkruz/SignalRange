@@ -92,7 +92,7 @@ export const scenario14Data: ScenarioData = {
   id: 'nats-scenario14',
   prerequisiteScenarioIds: ['nats-scenario13'],
   url: 'nats/scenarios/nats-scenario14',
-  imageUrl: 'nats/14/card.png',
+  imageUrl: 'nats/14/card.webp',
   number: 14,
   title: 'Rain Fade',
   subtitle: 'Adapt Without Handover',

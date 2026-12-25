@@ -25,8 +25,11 @@ const CAMPAIGNS: CampaignData[] = [
   rangeWatchCampaignData,
 ];
 
-/** Campaigns whose card for mission N is <folder>/N/card.png */
+/** Campaigns whose card for mission N is <folder>/N/card */
 const NUMBERED: Record<string, string> = { nats: 'nats', 'nats-eu': 'nats-eu', ccs: 'ccs', 'signal-hunter': 'signal-hunter' };
+
+/** Campaigns whose cards are drawn from the 3D stations are webp */
+const WEBP = new Set(['nats']);
 
 /** CCS counts its cards from the sandbox, which is ccs/1 */
 const CARD_OFFSET: Record<string, number> = { ccs: 1 };
@@ -48,7 +51,7 @@ describe('campaign card images', () => {
       const folder = NUMBERED[campaign];
       if (!folder) return [];
       const number = scenario.number + (CARD_OFFSET[campaign] ?? 0);
-      const expected = `${folder}/${number}/card.png`;
+      const expected = `${folder}/${number}/card.${WEBP.has(campaign) ? 'webp' : 'png'}`;
 
       return scenario.imageUrl === expected ? [] : [`${scenario.id}: ${scenario.imageUrl} is not ${expected}`];
     });

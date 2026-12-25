@@ -50,7 +50,7 @@ import { tidemark1Satellite } from './satellites';
 export const scenario1Data: ScenarioData = {
   id: 'nats-scenario1',
   url: 'nats/scenarios/nats-scenario1',
-  imageUrl: 'nats/1/card.png',
+  imageUrl: 'nats/1/card.webp',
   number: 1,
   title: 'First Day',
   subtitle: 'TIDEMARK-1 Health Check',

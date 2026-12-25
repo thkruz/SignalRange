@@ -74,7 +74,7 @@ export const scenario24Data: ScenarioData = {
   id: 'nats-scenario24',
   prerequisiteScenarioIds: ['nats-scenario23'],
   url: 'nats/scenarios/nats-scenario24',
-  imageUrl: 'nats/24/card.png',
+  imageUrl: 'nats/24/card.webp',
   number: 24,
   title: 'Constellation Crisis',
   subtitle: 'Campaign Capstone',

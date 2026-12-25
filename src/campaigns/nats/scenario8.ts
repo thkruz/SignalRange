@@ -59,7 +59,7 @@ export const scenario8Data: ScenarioData = {
   id: 'nats-level-8-night-shift',
   prerequisiteScenarioIds: ['nats-scenario7'],
   url: 'nats/level-8/night-shift',
-  imageUrl: 'nats/8/card.png',
+  imageUrl: 'nats/8/card.webp',
   number: 8,
   isDisabled: false,
   difficulty: 'intermediate',

@@ -85,7 +85,7 @@ export const scenario20Data: ScenarioData = {
   id: 'nats-scenario20',
   prerequisiteScenarioIds: ['nats-scenario19'],
   url: 'nats/scenarios/nats-scenario20',
-  imageUrl: 'nats/20/card.png',
+  imageUrl: 'nats/20/card.webp',
   number: 20,
   title: 'Dual Outage',
   subtitle: 'Concurrent Site Loss - Prioritized Recovery',

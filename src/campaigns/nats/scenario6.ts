@@ -66,7 +66,7 @@ export const scenario6Data: ScenarioData = {
   id: 'nats-scenario6',
   url: 'nats/scenarios/nats-scenario6',
   prerequisiteScenarioIds: ['nats-scenario5'],
-  imageUrl: 'nats/6/card.png',
+  imageUrl: 'nats/6/card.webp',
   number: 6,
   title: 'Old Faithful',
   subtitle: 'Step-Track Operations on Inclined Orbit',

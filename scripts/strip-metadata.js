@@ -144,6 +144,84 @@ function cleanMp3(input) {
   return Buffer.from(input.subarray(start, end));
 }
 
+const OGG_CRC = Array.from({ length: 256 }, (_, n) => {
+  let r = n << 24;
+  for (let i = 0; i < 8; i++) r = (r << 1) ^ (r & 0x80000000 ? 0x04c11db7 : 0);
+  return r >>> 0;
+});
+
+function sealOggPage(page) {
+  page.writeUInt32LE(0, 22);
+  let crc = 0;
+  for (const byte of page) crc = ((crc << 8) ^ OGG_CRC[(crc >>> 24) ^ byte]) >>> 0;
+  page.writeUInt32LE(crc, 22);
+  return page;
+}
+
+function oggPages(input) {
+  const pages = [];
+  for (let at = 0; at < input.length; ) {
+    need(at + 27 <= input.length && input.toString('latin1', at, at + 4) === 'OggS', 'not an Ogg page');
+    const body = at + 27 + input[at + 26];
+    const laces = input.subarray(at + 27, body);
+    const end = body + laces.reduce((sum, n) => sum + n, 0);
+    need(end <= input.length, 'the last Ogg page is cut off');
+    pages.push({ bytes: Buffer.from(input.subarray(at, end)), laces, body: input.subarray(body, end) });
+    at = end;
+  }
+  return pages;
+}
+
+/** The comment packet is replaced by an empty one; the sound packets stay as they are */
+function cleanOgg(input) {
+  const pages = oggPages(input);
+  need(pages.length > 2, 'Ogg file without sound');
+  const [first] = pages;
+  need(pages.every(({ bytes }) => bytes.readUInt32LE(14) === first.bytes.readUInt32LE(14)), 'Ogg file with more than one stream');
+  const isOpus = first.body.toString('latin1', 0, 8) === 'OpusHead';
+  need(isOpus || first.body.toString('latin1', 1, 7) === 'vorbis', 'neither Vorbis nor Opus');
+  // After the first page: comments and, in Vorbis, the setup. Sound starts on a page of its own.
+  const headers = [];
+  let part = [];
+  let used = 1;
+  for (; headers.length < (isOpus ? 1 : 2); used++) {
+    need(used < pages.length, 'Ogg headers are cut off');
+    const { laces, body } = pages[used];
+    let at = 0;
+    for (const lace of laces) {
+      part.push(body.subarray(at, (at += lace)));
+      if (lace === 255) continue;
+      headers.push(Buffer.concat(part));
+      part = [];
+    }
+  }
+  need(headers.length === (isOpus ? 1 : 2) && part.length === 0, 'sound on a header page of the Ogg file');
+  headers[0] = Buffer.concat([Buffer.from(isOpus ? 'OpusTags' : '\x03vorbis', 'latin1'), Buffer.alloc(8), Buffer.from(isOpus ? [] : [1])]);
+
+  const laces = headers.flatMap(({ length }) => [...Array(Math.floor(length / 255)).fill(255), length % 255]);
+  const body = Buffer.concat(headers);
+  const out = [first.bytes];
+  for (let i = 0, at = 0; i < laces.length; i += 255) {
+    const some = laces.slice(i, i + 255);
+    const size = some.reduce((sum, n) => sum + n, 0);
+    const head = Buffer.alloc(27);
+    head.write('OggS', 0, 'latin1');
+    head[5] = i > 0 && laces[i - 1] === 255 ? 1 : 0;
+    // No packet ends on a page: position -1
+    if (some.every(n => n === 255)) head.fill(0xff, 6, 14);
+    first.bytes.copy(head, 14, 14, 18);
+    head[26] = some.length;
+    out.push(Buffer.concat([head, Buffer.from(some), body.subarray(at, at + size)]));
+    at += size;
+  }
+  out.push(...pages.slice(used).map(({ bytes }) => bytes));
+  out.forEach((page, n) => {
+    page.writeUInt32LE(n, 18);
+    sealOggPage(page);
+  });
+  return Buffer.concat(out);
+}
+
 function cleanGlb(input) {
   need(input.toString('latin1', 0, 4) === 'glTF', 'not a GLB file');
   const jsonLength = input.readUInt32LE(12);
@@ -189,6 +267,7 @@ const CLEANERS = {
   '.webp': cleanWebp,
   '.wav': input => cleanRiff(input, 'WAVE', WAV_KEEP),
   '.mp3': cleanMp3,
+  '.ogg': cleanOgg,
   '.glb': cleanGlb,
   '.hdr': cleanHdr,
 };

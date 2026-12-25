@@ -92,7 +92,40 @@ describe('metadata is removed before an upload', () => {
     expect(await pixels(bin.subarray(view.byteOffset, view.byteOffset + view.byteLength))).toEqual(await pixels(png));
   });
 
+  it('ogg: comments go, and setup and sound packets stay', () => {
+    const page = (n: number, flags: number, laces: number[], body: Buffer) => {
+      const head = Buffer.alloc(27);
+      head.write('OggS', 0, 'latin1');
+      head[5] = flags;
+      head.writeUInt32LE(77, 14);
+      head.writeUInt32LE(n, 18);
+      head[26] = laces.length;
+
+      return Buffer.concat([head, Buffer.from(laces), body]);
+    };
+    const id = Buffer.from('\x01vorbis-id', 'latin1');
+    // 300 bytes of comments and 40 of setup, on two pages
+    const comments = Buffer.alloc(300, `\x03vorbis ${SECRET} `, 'latin1');
+    const setup = Buffer.alloc(40, 5);
+    const sound = Buffer.alloc(100, 7);
+    const file = Buffer.concat([
+      page(0, 2, [id.length], id),
+      page(1, 0, [255], comments.subarray(0, 255)),
+      page(2, 1, [45, 40], Buffer.concat([comments.subarray(255), setup])),
+      page(3, 4, [100], sound),
+    ]);
+    const after = cleanAsset('a.ogg', file);
+    expect(after.includes(SECRET)).toBe(false);
+    const second = 28 + id.length;
+    expect([after[second + 26], after[second + 27], after[second + 28]]).toEqual([2, 16, 40]);
+    expect(after.subarray(second + 29 + 16, second + 29 + 56).equals(setup)).toBe(true);
+    expect(after.subarray(-100).equals(sound)).toBe(true);
+    // Page numbers run on without a gap
+    expect(after.readUInt32LE(after.length - 128 + 18)).toBe(2);
+    expect(cleanAsset('a.ogg', after).equals(after)).toBe(true);
+  });
+
   it('a type without a cleaner is refused, not passed on', () => {
-    expect(() => cleanAsset('a.ogg', Buffer.from('OggS'))).toThrow(/no metadata cleaner/u);
+    expect(() => cleanAsset('a.flac', Buffer.from('fLaC'))).toThrow(/no metadata cleaner/u);
   });
 });

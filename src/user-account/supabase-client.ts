@@ -195,4 +195,24 @@ const supabaseClient = (): SupabaseClient | null => {
   return null;
 };
 
-export const supabase = isSupabaseApprovedDomain ? supabaseClient() : (null as unknown as SupabaseClient);
+/** Answers as for a player who is not signed in, so that the game runs without accounts on any other address (a private copy, a home network) */
+const signedOutClient = (): SupabaseClient => {
+  const error = new Error('Accounts are not available at this address.');
+  const refused = async () => ({ data: { user: null, session: null }, error });
+  const auth = {
+    getSession: async () => ({ data: { session: null }, error: null }),
+    getUser: async () => ({ data: { user: null }, error: null }),
+    refreshSession: async () => ({ data: { session: null, user: null }, error: null }),
+    onAuthStateChange: () => ({ data: { subscription: { id: '', callback: () => undefined, unsubscribe: () => undefined } } }),
+    signOut: async () => ({ error: null }),
+    setSession: refused,
+    signUp: refused,
+    signInWithPassword: refused,
+    signInWithOAuth: refused,
+    updateUser: refused,
+  };
+
+  return { auth } as unknown as SupabaseClient;
+};
+
+export const supabase: SupabaseClient = supabaseClient() ?? signedOutClient();

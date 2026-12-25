@@ -57,3 +57,39 @@
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+
+/* A page of the docs with a Close button after it: Tab comes out of the page there */
+.draggable-html-box__page {
+  display: flex;
+  flex-direction: column;
+}
+
+.draggable-html-box__page > iframe {
+  flex: 0 1 auto;
+}
+
+.draggable-html-box__foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 8px;
+  background: var(--color-dark-border);
+}
+
+.draggable-html-box__foot-close {
+  min-height: 32px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-dark-background);
+  border: 1px solid #999;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.draggable-html-box__foot-close:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+}

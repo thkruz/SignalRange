@@ -245,6 +245,7 @@ body.in-rooms[data-room-seat='standing'] [id^='draggable-html-box-content-'] > i
 
 /* A gamepad cannot scroll inside the page of the brief, so the page is laid out long and its window scrolls */
 html[data-input='pad'] body.in-rooms[data-room-seat='standing'] #draggable-html-box-content-mission-brief > iframe {
+  flex: none;
   height: 2600px !important;
 }
 

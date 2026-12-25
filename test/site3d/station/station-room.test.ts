@@ -6,6 +6,7 @@ import { Events } from '@app/events/events';
 import { setFaults } from '@app/site3d/faults/fault-state';
 import { SITES } from '@app/site3d/sites';
 import { RoomDot } from '@app/site3d/station/room-dot';
+import { RoomInput } from '@app/site3d/station/room-input';
 import { RoomLog } from '@app/site3d/station/room-log';
 import { StationRoom } from '@app/site3d/station/station-room';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,6 +71,27 @@ describe('StationRoom', () => {
     expect(document.activeElement).toBe(room.el);
     press('ArrowUp');
     expect(room.el.dataset.spot).toBe('workstation');
+  });
+
+  it('tells the lamps of the unit whose button the keyboard is on', async () => {
+    const lampsOf = vi.fn((part: string) => `${part}. Lamps: power green`);
+    picture.enter.mockResolvedValue({ walk: new Walk(), lampsOf });
+    const asked: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (next: FrameRequestCallback) => asked.push(next));
+    const frame = (now: number): void => asked.splice(0).forEach((next) => next(now));
+    await room.standUp(true);
+    room.goTo('racks');
+    const name = room.el.querySelector('.station-room-aim-name')!;
+    const button = room.el.querySelector<HTMLElement>('[data-spot="gpsdo"]')!;
+    button.focus();
+    const device = vi.spyOn(RoomInput.prototype, 'device', 'get').mockReturnValue('keys');
+    frame(performance.now() + 1e4);
+    expect(name.textContent).toBe('gpsdo.A. Lamps: power green');
+    expect(button.getAttribute('aria-description') ?? button.ariaDescription).toBe('gpsdo.A. Lamps: power green');
+    room.el.querySelector<HTMLElement>('[data-spot="operations"]')!.focus();
+    frame(performance.now() + 2e4);
+    expect(name.textContent).toBe('');
+    device.mockRestore();
   });
 
   it('leaves the view alone on a walk once the player has turned it, but shows a place picked by name', async () => {

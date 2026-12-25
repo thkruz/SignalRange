@@ -14,6 +14,9 @@ const STATIC_COMMAND = `node -e "const fs=require('fs');if(process.env.E2E_REBUI
 
 const REALTIME_SPEC = /sdr-engine\.spec\.ts$/u;
 
+// `pnpm run test:engines`: Firefox and WebKit, which only a machine with these browsers of Playwright has (docs/browser-support.md)
+const ENGINES = process.env.SR_ENGINES === '1';
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -57,11 +60,13 @@ export default defineConfig({
   // passes alone, at 1 worker and as six copies of itself. So it is the teardown of the `chromium` project: Playwright runs a
   // teardown project after all its dependent's tests finish, even when some failed, and with one worker (serial). The
   // continuity check itself is not loosened.
-  projects: [
+  projects: ENGINES
+    ? (['firefox', 'webkit'] as const).map((browserName) => ({ name: browserName, testMatch: /engines\/.*\.spec\.ts$/u, use: { browserName } }))
+    : [
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: [/gallery\//u, REALTIME_SPEC],
+      testIgnore: [/gallery\//u, /engines\//u, REALTIME_SPEC],
       teardown: 'realtime',
     },
     // Real-time measurement specs: run alone, one page at a time, after the `chromium` project.

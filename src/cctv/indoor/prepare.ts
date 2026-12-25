@@ -1,3 +1,4 @@
+import { buildsShadersOneByOne } from '@app/graphics/load-limit';
 import {
   type Camera,
   Group,
@@ -43,6 +44,8 @@ const DEVICE_LIMIT_MS = 4000;
  * picture) would wait for that as well, with the whole page standing still.
  */
 export async function deviceIsFree(renderer: WebGLRenderer): Promise<void> {
+  // Firefox never told the end while the shaders of the rooms were waiting: each question took the whole limit
+  if (buildsShadersOneByOne()) return;
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (!mark) return;

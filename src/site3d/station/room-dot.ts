@@ -80,14 +80,15 @@ export class RoomDot {
     this.unit_ = undefined;
   }
 
-  /** The cursor is back: no light and no dot */
-  clear(scene: Pick<DotScene, 'tags' | 'read' | 'showCable'>): void {
+  /** The cursor is back: no light and no dot. `words` are those of the unit whose button has the focus. */
+  clear(scene: Pick<DotScene, 'tags' | 'read' | 'showCable'>, words = ''): void {
     this.aimed_ = null;
     this.askedFor_ = '';
     this.lightCables_(scene.read ? [scene.read] : [], scene.showCable);
     this.draw_('');
-    this.name_.textContent = '';
+    if (this.name_.textContent !== words) this.name_.textContent = words;
     this.el.classList.remove('is-on');
+    this.el.classList.toggle('is-told', words !== '');
     for (const { button } of scene.tags) button.classList.remove('is-lit');
   }
 
@@ -107,6 +108,7 @@ export class RoomDot {
     const name = cable !== undefined ? (cables.find(({ id }) => id === cable)?.name ?? '') : this.unit_ === undefined ? '' : (scene.lampsOf?.(this.unit_) ?? '');
     if (this.name_.textContent !== name) this.name_.textContent = name;
     this.el.classList.toggle('is-on', main !== null);
+    this.el.classList.remove('is-told');
   }
 
   private under_(scene: DotScene, nowMs: number): string | null {

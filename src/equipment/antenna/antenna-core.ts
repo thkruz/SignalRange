@@ -11,7 +11,6 @@ import { plantPowers } from '@app/physical/plant-bridge';
 import { SignalOrigin } from '@app/signal-origin';
 import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { geoSlantRangeKm } from '@app/simulation/geo-geometry';
-import { liveRainLossDb } from '@app/simulation/rain-loss';
 import { groundPath } from '@app/simulation/rf-geometry';
 import { RfSelector } from '@app/simulation/rf-narrowing';
 import { SimClock } from '@app/simulation/sim-clock';
@@ -50,7 +49,7 @@ import {
   thermalNoiseDbm,
   wirePattern,
 } from '@klgs/equipment';
-import { type PathArrival, type PathEnvironment, type PathSource, rainTiltDeg } from '@klgs/rf-environment';
+import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb, rainTiltDeg } from '@klgs/rf-environment';
 import { dbToPowerRatio, downconvertIfFrequencyHz, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
@@ -1011,12 +1010,12 @@ export abstract class AntennaCore extends BaseEquipment {
    * Rain attenuation (dB) along the current slant path at frequency `f_Hz`.
    *
    * Instantaneous scenario rain cell, from the site's path model: 0 at or
-   * below the horizon and below 1 GHz, the value at 5 degrees from there down
-   * to the horizon, refused above 55 GHz. The rain rate comes from the
-   * mission clock. Annual exceedance predictions use annualRainLossDb.
+   * below the horizon and below 1 GHz, refused above 55 GHz. The rain rate
+   * comes from the mission clock. Annual exceedance predictions use
+   * annualRainLossDb.
    */
   rainAttenuation_dB(f_Hz: number, elevation_deg: number = this.state.elevation, tilt_deg: number = this.feedRainTiltDeg_()): number {
-    return liveRainLossDb(this.environment_.config, f_Hz, elevation_deg, this.state.rainRate_mmh ?? 0, tilt_deg);
+    return rainLossDb(this.environment_.config, f_Hz, elevation_deg, this.state.rainRate_mmh ?? 0, tilt_deg);
   }
 
   /**

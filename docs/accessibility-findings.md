@@ -27,7 +27,7 @@ after each. In that test a small page takes the place of the docs site.
 | 9 | Minor | The red focus mark of the campaign and mission lists has contrast 2.28 against the gray of the selected row. | 1.4.11 (needs 3) | A white line outside the red one, as on the Start button of the opening. | Fixed |
 | 10 | Minor | Enter on a campaign or a mission only shows its details. Focus stays on the list, and the button that opens it is 5 stops (campaign) or 11 stops (mission) further. | none | Enter on the row that is already selected opens it, or focus moves to the button. | Fixed |
 | 11 | Minor | When the second conversation closes, focus goes to the watch at the top right, not to the place it had before or to the next step. | 2.4.3 | Put focus on the control that the next step needs, or on "Mission brief". | Fixed |
-| 12 | Moderate | The red readouts of GPS Timing, RX Analysis and TX Chain are `#ff6b6a` on `#3a3a3a`: contrast 4.09 (24 values, 20 px, weight 600). Found by the automated check on 2026-12-25; it was there before the fixes above. | 1.4.3 (needs 4.5) | The small red text is now `#ff7c7b`: contrast 4.56. | Fixed 2026-12-25, not yet checked again with axe |
+| 12 | Moderate | The red readouts of GPS Timing, RX Analysis and TX Chain are `#ff6b6a` on `#3a3a3a`: contrast 4.09 (24 values, 20 px, weight 600). Found by the automated check on 2026-12-25; it was there before the fixes above. | 1.4.3 (needs 4.5) | The small red text is now `#ff7c7b`: contrast 4.56. | Fixed 2026-12-25; the automated check passes |
 
 Severity: **serious** = a keyboard player can get lost or stuck for a time; **moderate** = hard to see or confusing, with a
 way around; **minor** = small extra effort or a matter of taste.

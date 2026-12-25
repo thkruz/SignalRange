@@ -129,4 +129,34 @@ describe('FmReceiverAudio', () => {
     const init = nodes[0].port.posted.find((m) => m.type === 'init');
     expect(init && init.type === 'init' && init.deviationHz.length).toBe(4800);
   });
+
+  it('reloads the worklet if module evaluation did not register the processor', async () => {
+    const ctx = fakeContext();
+    const opts = { context: ctx as unknown as AudioContext, workletUrl: 'bad.js', volumeSource: null };
+    vi.stubGlobal('AudioWorkletNode', class {
+      constructor() {
+        throw new Error('processor missing');
+      }
+    });
+    await expect(FmReceiverAudio.start(source, {}, opts)).rejects.toThrow('processor missing');
+    vi.stubGlobal('AudioWorkletNode', FakeNode);
+    await FmReceiverAudio.start(source, {}, { ...opts, workletUrl: 'fixed.js' });
+    expect(ctx.audioWorklet.addModule).toHaveBeenLastCalledWith('fixed.js');
+  });
+
+  it('allows a new start on a shared context after both module load attempts fail', async () => {
+    const ctx = fakeContext();
+    const opts = { context: ctx as unknown as AudioContext, workletUrl: 'w.js', volumeSource: null };
+    const failure = new Error('offline');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      ctx.audioWorklet.addModule.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure);
+      await expect(FmReceiverAudio.start(source, {}, opts)).rejects.toThrow('offline');
+      const rx = await FmReceiverAudio.start(source, {}, opts);
+      expect(rx.passageS).toBe(1);
+      expect(ctx.audioWorklet.addModule).toHaveBeenCalledTimes(3);
+    } finally {
+      log.mockRestore();
+    }
+  });
 });

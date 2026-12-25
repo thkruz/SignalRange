@@ -9,9 +9,11 @@ import { html } from '@app/engine/utils/development/formatter';
 import { getEl, showEl } from '@app/engine/utils/get-el';
 import { EventBus } from '@app/events/event-bus';
 import { Events, QuizShowData } from '@app/events/events';
+import { holdTab, releaseTab } from '@app/presentation/tab-guard';
 import { Character, CharacterAvatars, CharacterNames, Emotion } from './character-enum';
 import { renderCharacterPortrait, setPortraitEmotion } from './character-portrait';
 import { isFieldTalk } from './field-talk';
+import { leaveQuestion } from './focus-next-step';
 import { optionOrder, QuizAttempt } from './quiz-attempt';
 import './quiz-modal.css';
 import { RadioCall } from './radio-call';
@@ -372,6 +374,7 @@ export class QuizModal extends DraggableBox {
     }
 
     this.disableOptions_();
+    if (this.boxEl) holdTab(this.boxEl, null);
   }
 
   private correctFeedbackHtml_(): string {
@@ -416,6 +419,7 @@ export class QuizModal extends DraggableBox {
       this.overlayEl_.remove();
       this.overlayEl_ = null;
     }
+    if (this.boxEl) releaseTab(this.boxEl);
   }
 
   /**
@@ -454,6 +458,7 @@ export class QuizModal extends DraggableBox {
     // Hide overlay and close modal
     this.hideOverlay_();
     this.close();
+    leaveQuestion(this.boxEl);
   }
 
   private showIncorrectFeedback_(selectedIndex: number): void {

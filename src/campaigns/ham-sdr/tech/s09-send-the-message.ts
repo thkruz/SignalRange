@@ -19,7 +19,7 @@ import { s09Station } from './s09-station';
 export const hamTechS09Data: ScenarioData = {
   id: 'ham-tech-s09',
   url: 'ham-sdr/scenarios/ham-tech-s09',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s09.webp',
   number: 9,
   title: 'Send the Message',
   subtitle: 'Connect a laptop to a radio through an audio and PTT interface, decode a packet, and send a message that the far station acknowledges',

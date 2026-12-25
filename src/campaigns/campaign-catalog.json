@@ -8240,7 +8240,7 @@
       {
         "id": "ham-tech-s01",
         "url": "ham-sdr/scenarios/ham-tech-s01",
-        "imageUrl": "home-sdr/1/card.png",
+        "imageUrl": "home-sdr/cards/s01.webp",
         "number": 1,
         "title": "The First Signal",
         "subtitle": "Trace a receive chain and hear your first signal",
@@ -8314,7 +8314,7 @@
       {
         "id": "ham-sdr-o02",
         "url": "ham-sdr/scenarios/ham-sdr-o02",
-        "imageUrl": "home-sdr/1/card.png",
+        "imageUrl": "home-sdr/cards/o02.webp",
         "number": 2,
         "title": "Too Much of a Good Thing",
         "subtitle": "Find the gain that shows a weak station without overload",
@@ -8375,7 +8375,7 @@
       {
         "id": "ham-sdr-o03",
         "url": "ham-sdr/scenarios/ham-sdr-o03",
-        "imageUrl": "home-sdr/4/card.png",
+        "imageUrl": "home-sdr/cards/o03.webp",
         "number": 3,
         "title": "Real or Radio?",
         "subtitle": "Sort the marks on the screen into real signals and receiver-made ones",
@@ -8442,7 +8442,7 @@
       {
         "id": "ham-sdr-o04",
         "url": "ham-sdr/scenarios/ham-sdr-o04",
-        "imageUrl": "home-sdr/1/card.png",
+        "imageUrl": "home-sdr/cards/o04.webp",
         "number": 4,
         "title": "The Second Receiver",
         "subtitle": "Bring a wideband receiver into use and see what each one is good at",
@@ -8509,7 +8509,7 @@
       {
         "id": "ham-sdr-o05",
         "url": "ham-sdr/scenarios/ham-sdr-o05",
-        "imageUrl": "home-sdr/4/card.png",
+        "imageUrl": "home-sdr/cards/o05.webp",
         "number": 5,
         "title": "How Far Off?",
         "subtitle": "Measure your receiver's frequency error and correct it",
@@ -8574,7 +8574,7 @@
       {
         "id": "ham-sdr-o06",
         "url": "ham-sdr/scenarios/ham-sdr-o06",
-        "imageUrl": "home-sdr/5/card.png",
+        "imageUrl": "home-sdr/cards/o06.webp",
         "number": 6,
         "title": "Length, Direction, Place",
         "subtitle": "Get the most out of one dipole and say which change did it",
@@ -8640,7 +8640,7 @@
       {
         "id": "ham-tech-s05",
         "url": "ham-sdr/scenarios/ham-tech-s05",
-        "imageUrl": "home-sdr/5/card.png",
+        "imageUrl": "home-sdr/cards/s05.webp",
         "number": 7,
         "title": "Build the Better Antenna",
         "subtitle": "Cut, tune and orient a dipole, then measure the improvement",
@@ -8720,7 +8720,7 @@
       {
         "id": "ham-tech-s02",
         "url": "ham-sdr/scenarios/ham-tech-s02",
-        "imageUrl": "home-sdr/2/card.png",
+        "imageUrl": "home-sdr/cards/s02.webp",
         "number": 8,
         "title": "Power on the Bench",
         "subtitle": "Read a circuit and use a meter safely",
@@ -8798,7 +8798,7 @@
       {
         "id": "ham-tech-s03",
         "url": "ham-sdr/scenarios/ham-tech-s03",
-        "imageUrl": "home-sdr/3/card.png",
+        "imageUrl": "home-sdr/cards/s03.webp",
         "number": 9,
         "title": "Your First Contact",
         "subtitle": "Check the station, listen first, then make a simple contact",
@@ -8879,7 +8879,7 @@
       {
         "id": "ham-tech-s04",
         "url": "ham-sdr/scenarios/ham-tech-s04",
-        "imageUrl": "home-sdr/4/card.png",
+        "imageUrl": "home-sdr/cards/s04.webp",
         "number": 10,
         "title": "I Can Hear Them",
         "subtitle": "Receiving a repeater is only half of using it",
@@ -8955,7 +8955,7 @@
       {
         "id": "ham-tech-s06",
         "url": "ham-sdr/scenarios/ham-tech-s06",
-        "imageUrl": "home-sdr/6/card.png",
+        "imageUrl": "home-sdr/cards/s06.webp",
         "number": 11,
         "title": "Where Did the Watts Go?",
         "subtitle": "Split the path, test each section, then replace the part that failed",
@@ -9033,7 +9033,7 @@
       {
         "id": "ham-tech-s07",
         "url": "ham-sdr/scenarios/ham-tech-s07",
-        "imageUrl": "home-sdr/7/card.png",
+        "imageUrl": "home-sdr/cards/s07.webp",
         "number": 12,
         "title": "It Only Fails When I Transmit",
         "subtitle": "Measure the voltage under load, repair the lead and verify",
@@ -9107,7 +9107,7 @@
       {
         "id": "ham-tech-s08",
         "url": "ham-sdr/scenarios/ham-tech-s08",
-        "imageUrl": "home-sdr/8/card.png",
+        "imageUrl": "home-sdr/cards/s08.webp",
         "number": 13,
         "title": "Noise in the Shack",
         "subtitle": "Measure your own equipment before you blame the neighbors",
@@ -9194,7 +9194,7 @@
       {
         "id": "ham-tech-s09",
         "url": "ham-sdr/scenarios/ham-tech-s09",
-        "imageUrl": "home-sdr/8/card.png",
+        "imageUrl": "home-sdr/cards/s09.webp",
         "number": 14,
         "title": "Send the Message",
         "subtitle": "Connect a laptop to a radio through an audio and PTT interface, decode a packet, and send a message that the far station acknowledges",
@@ -9273,7 +9273,7 @@
       {
         "id": "ham-tech-s11",
         "url": "ham-sdr/scenarios/ham-tech-s11",
-        "imageUrl": "home-sdr/8/card.png",
+        "imageUrl": "home-sdr/cards/s11.webp",
         "number": 15,
         "title": "A Contact Through Space",
         "subtitle": "Prepare a duplexed satellite station, acquire the downlink while receiving only, follow the Doppler shift and complete a grid-square exchange",
@@ -9359,7 +9359,7 @@
       {
         "id": "ham-tech-s10",
         "url": "ham-sdr/scenarios/ham-tech-s10",
-        "imageUrl": "home-sdr/8/card.png",
+        "imageUrl": "home-sdr/cards/s10.webp",
         "number": 16,
         "title": "Beyond the Local Horizon",
         "subtitle": "Operate within the Technician ten-meter phone segment, choose mode and filter, read propagation evidence and make a short HF contact",
@@ -9437,7 +9437,7 @@
       {
         "id": "ham-tech-s12",
         "url": "ham-sdr/scenarios/ham-tech-s12",
-        "imageUrl": "home-sdr/8/card.png",
+        "imageUrl": "home-sdr/cards/s12.webp",
         "number": 17,
         "title": "Your Station, Your Call",
         "subtitle": "Plan, set up, repair and operate a portable station for a club net, then pack down and report",

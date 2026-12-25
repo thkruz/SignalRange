@@ -19,7 +19,7 @@ const FAULT_REPAIRED = `repair:${S07_FAULT_ID}`;
 export const hamTechS07Data: ScenarioData = {
   id: 'ham-tech-s07',
   url: 'ham-sdr/scenarios/ham-tech-s07',
-  imageUrl: 'home-sdr/7/card.png',
+  imageUrl: 'home-sdr/cards/s07.webp',
   number: 7,
   title: 'It Only Fails When I Transmit',
   subtitle: 'Measure the voltage under load, repair the lead and verify',

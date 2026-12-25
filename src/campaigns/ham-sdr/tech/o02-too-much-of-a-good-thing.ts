@@ -136,7 +136,7 @@ const onCollege = (r: Readonly<EngineReading>): boolean => Math.abs(r.tunedHz - 
 export const hamSdrO02Data: ScenarioData = {
   id: 'ham-sdr-o02',
   url: 'ham-sdr/scenarios/ham-sdr-o02',
-  imageUrl: 'home-sdr/1/card.png',
+  imageUrl: 'home-sdr/cards/o02.webp',
   number: 2,
   title: 'Too Much of a Good Thing',
   subtitle: 'Find the gain that shows a weak station without overload',

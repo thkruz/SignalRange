@@ -42,7 +42,7 @@ const FIFTY_W = (w: number): boolean => w >= 50;
 export const hamTechS12Data: ScenarioData = {
   id: 'ham-tech-s12',
   url: 'ham-sdr/scenarios/ham-tech-s12',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s12.webp',
   number: 12,
   title: 'Your Station, Your Call',
   subtitle: 'Plan, set up, repair and operate a portable station for a club net, then pack down and report',

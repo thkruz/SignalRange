@@ -29,7 +29,7 @@ import { S11_DOWNLINK_MHZ, S11_TONE_HZ, S11_UPLINK_MHZ, s11Station } from './s11
 export const hamTechS11Data: ScenarioData = {
   id: 'ham-tech-s11',
   url: 'ham-sdr/scenarios/ham-tech-s11',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s11.webp',
   number: 11,
   title: 'A Contact Through Space',
   subtitle: 'Prepare a duplexed satellite station, acquire the downlink while receiving only, follow the Doppler shift and complete a grid-square exchange',

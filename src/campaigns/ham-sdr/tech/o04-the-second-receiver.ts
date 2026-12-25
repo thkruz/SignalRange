@@ -173,7 +173,7 @@ const at = (tunedHz: number, hz: number): boolean => Math.abs(tunedHz - hz) <= 3
 export const hamSdrO04Data: ScenarioData = {
   id: 'ham-sdr-o04',
   url: 'ham-sdr/scenarios/ham-sdr-o04',
-  imageUrl: 'home-sdr/1/card.png',
+  imageUrl: 'home-sdr/cards/o04.webp',
   number: 4,
   title: 'The Second Receiver',
   subtitle: 'Bring a wideband receiver into use and see what each one is good at',

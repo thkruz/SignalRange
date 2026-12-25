@@ -154,7 +154,7 @@ const reads = (snrDb: number, label: string) => receiverReads('sdr', (r) => onBe
 export const hamSdrO06Data: ScenarioData = {
   id: 'ham-sdr-o06',
   url: 'ham-sdr/scenarios/ham-sdr-o06',
-  imageUrl: 'home-sdr/5/card.png',
+  imageUrl: 'home-sdr/cards/o06.webp',
   number: 6,
   title: 'Length, Direction, Place',
   subtitle: 'Get the most out of one dipole and say which change did it',

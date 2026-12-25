@@ -18,7 +18,7 @@ import { s10Station } from './s10-station';
 export const hamTechS10Data: ScenarioData = {
   id: 'ham-tech-s10',
   url: 'ham-sdr/scenarios/ham-tech-s10',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s10.webp',
   number: 10,
   title: 'Beyond the Local Horizon',
   subtitle: 'Operate within the Technician ten-meter phone segment, choose mode and filter, read propagation evidence and make a short HF contact',

@@ -22,7 +22,7 @@ const SPARE_INSTALLED = 'install:spare-supply';
 export const hamTechS08Data: ScenarioData = {
   id: 'ham-tech-s08',
   url: 'ham-sdr/scenarios/ham-tech-s08',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s08.webp',
   number: 8,
   title: 'Noise in the Shack',
   subtitle: 'Measure your own equipment before you blame the neighbors',

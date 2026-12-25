@@ -76,7 +76,7 @@ describe('HamStationManager satellite', () => {
 });
 
 describe('HamStationManager HF', () => {
-  function hfConfig(defaultCondition: 'open' | 'closed') {
+  function hfConfig(defaultCondition: 'open' | 'closed', txPowerW = 50) {
     const devices = [
       ...baseDevices(),
       {
@@ -86,7 +86,7 @@ describe('HamStationManager HF', () => {
         location: 'bench',
         profileId: 'loaner-hf',
         powered: true,
-        radio: { vfoMHz: 28.4, mode: 'USB' as const, txPowerW: 50 },
+        radio: { vfoMHz: 28.4, mode: 'USB' as const, txPowerW },
       },
       {
         id: 'hf-coax',
@@ -124,6 +124,17 @@ describe('HamStationManager HF', () => {
     closed.actOk({ type: 'ptt', deviceId: 'hf', intent: { kind: 'cq' }, holdS: 3 });
     closed.advance(10);
     expect(closed.m.getReception('dx').length).toBe(0);
+  });
+
+  it('a call that is too weak says why nobody answers', () => {
+    const say = (txPowerW: number) => {
+      const h = harness(hfConfig('open', txPowerW));
+      const message = h.actOk({ type: 'ptt', deviceId: 'hf', intent: { kind: 'cq' }, holdS: 3 }).message;
+      HamStationManager.destroy();
+      return message;
+    };
+    expect(say(0.05)).toContain('too weak at the other station');
+    expect(say(50)).not.toContain('too weak');
   });
 });
 

@@ -8,7 +8,7 @@ import { s10Station } from './s10-station';
  * C3 Technician Scenario 10 - "Beyond the Local Horizon" (ten-meter SSB, propagation, band edges)
  *
  * Fixtures (see s10-station.ts and the S10 mission brief):
- * - Technician phone segment 28.300 to 28.500 MHz, operating frequency 28.400 MHz USB, low power.
+ * - Technician phone segment 28.300 to 28.500 MHz, operating frequency 28.400 MHz USB, 5 W.
  * - The borrowed rig starts on 28.250 MHz LSB with a wide filter.
  * - K0LCL (local net) is on 28.380 MHz; W0OFF is on 28.420 MHz, 700 Hz high, and is only readable with RIT.
  * - W0SRC (Sam), the distant station, is on 28.400 MHz; the daytime path is open at scenario time.
@@ -80,7 +80,7 @@ export const hamTechS10Data: ScenarioData = {
         id: 'make-hf-contact',
         nice: ['K0645', 'K0925'],
         title: 'Make the HF Contact',
-        description: 'Listen on 28.400 MHz, then call CQ at low power. When W0SRC answers, give a signal report and identify with KF0SRT at the end.',
+        description: 'Listen on 28.400 MHz, then call CQ at 5 W. When W0SRC answers, give a signal report and identify with KF0SRT at the end.',
         points: 25,
         conditions: [hfContact({ identified: true }, 'Contact completed with W0SRC')],
       },

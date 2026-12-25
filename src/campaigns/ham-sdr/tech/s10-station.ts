@@ -2,7 +2,7 @@
  * @file s10-station - Station fixture for C3 Technician S10 "Beyond the Local Horizon"
  * @description The club's borrowed HF transceiver at Riley's, on a known-good ten-meter dipole.
  * Fixtures (match the S10 mission brief; all stations are simulation fixtures):
- * - Technician phone segment 28.300 to 28.500 MHz, operating frequency 28.400 MHz USB, low power
+ * - Technician phone segment 28.300 to 28.500 MHz, operating frequency 28.400 MHz USB, 5 W (1 W does not reach W0SRC over the noise)
  * - the rig starts on 28.250 MHz LSB with a wide filter, which is the wrong place for voice
  * - K0LCL is a local USB net on 28.380 MHz; W0OFF on 28.420 MHz sits 700 Hz high, so only RIT
  *   makes it intelligible while the transmit frequency stays on the dial (separate channels avoid collisions with the 28.400 MHz contact)
@@ -162,7 +162,7 @@ export const s10Station: HamStationConfig = {
     {
       id: 's10-exchange',
       title: 'Contact card',
-      body: 'Practice on the local net at 28.380 MHz and the offset station at 28.420 MHz. For the contact, listen first, then call CQ on 28.400 MHz USB at low power, answer W0SRC with your signal report, and identify with KF0SRT before you end.',
+      body: 'Practice on the local net at 28.380 MHz and the offset station at 28.420 MHz. For the contact, listen first, then call CQ on 28.400 MHz USB at 5 W, answer W0SRC with your signal report, and identify with KF0SRT before you end.',
     },
   ],
   hints: {
@@ -188,7 +188,7 @@ export const s10Station: HamStationConfig = {
     ],
     'make-hf-contact': [
       'The Contact card in the Reference cards has the frequency and the order of the call. Listen on 28.400 MHz before you transmit.',
-      'Set a low power. On the mic card pick CQ and press PTT, then listen for an answer.',
+      'Set the power to 5 W. On the mic card pick CQ and press PTT, then listen for an answer.',
       'When Sam answers, pick Reply with and choose the signal report. End with Identify, so that your call sign closes the contact.',
     ],
     'compare-modes': [

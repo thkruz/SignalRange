@@ -238,8 +238,6 @@ test('the bench keeps its parts, its place on the page and a clear view while it
   await click(page, 'ham-port-sdr-ant-in');
   await expect(page.getByTestId('ham-bench-conn-sdr-coax-b-sdr-ant-in')).toHaveCount(1);
   await dismissDialogIfPresent(page);
-  await page.keyboard.press('Escape');
-  await still(page);
   await click(page, 'ham-bench-dev-laptop');
   await expect(page.getByTestId('ham-sdr-console')).toBeVisible();
   await tuneRadio(page, 'sdr', 146.55);

@@ -43,7 +43,9 @@ const hasJumper = async (page: Page): Promise<boolean> => {
 /** The panel's Unplug on whatever sits in the adapter; an undone or laid cable gets a new connection id */
 async function unplugAtAdapter(page: Page): Promise<void> {
   const id = await page.evaluate(() => (globalThis as unknown as Probe).__srExperimentProbe.manager().connectionAt('sdr-adapter', 'b').id as string);
-  await partAction(page, `ham-bench-conn-${id}`, 'Unplug');
+  // The test id is a slug of the connection id, so find the part by the id itself
+  const testId = await page.locator(`[data-conn="${id}"]`).getAttribute('data-testid');
+  await partAction(page, testId ?? '', 'Unplug');
 }
 
 /** Unplug the jumper at the adapter and lay a new cable from an added vertical to the adapter */

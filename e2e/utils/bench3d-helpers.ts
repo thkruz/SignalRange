@@ -27,18 +27,23 @@ export async function benchReady(page: Page): Promise<void> {
 
 /** A part or connector, from a place in the room where it is in the picture */
 export async function reach(page: Page, testId: string): Promise<void> {
-  await still(page);
+  await benchReady(page);
   const part = page.getByTestId(testId);
-  for (const spot of ['', 'work', 'under-bench', 'wall-plate', 'wall-antenna', 'dipole', 'yagi', 'mast']) {
-    if (spot) {
-      const button = page.getByTestId(`ham-bench-spot-${spot}`);
-      if (!(await button.isVisible())) continue;
-      await button.click();
-      await still(page);
-    }
+  // A part that was just made gets its place in the picture a moment later
+  const appeared = await part.waitFor({ state: 'visible', timeout: 3000 }).then(
+    () => true,
+    () => false
+  );
+  if (appeared) return;
+  const spots = await page.locator('[data-testid^="ham-bench-spot-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid') ?? ''));
+  for (const spot of spots) {
+    const button = page.getByTestId(spot);
+    if (!(await button.isVisible())) continue;
+    await button.click();
+    await still(page);
     if (await part.isVisible()) return;
   }
-  throw new Error(`${testId} cannot be reached from any place at the bench`);
+  throw new Error(`${testId} cannot be reached from any place at the bench (${spots.join(', ')})`);
 }
 
 /** Use a part or a connector by keyboard: focus it, press Enter */

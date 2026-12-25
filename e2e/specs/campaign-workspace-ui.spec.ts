@@ -116,6 +116,8 @@ test('C3 exposes a dedicated, working SDR workspace', async ({ page, missionCont
   if (await focused.isVisible()) await focused.click();
   // Escape on the bench with nothing held opens the pause menu (review fix 10)
   const pauseMenu = page.locator('dialog#game-menu[open]');
+  // Wiring leaves the connection's panel open: that steps back first
+  if (await page.locator('.pv-panel').isVisible()) await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(pauseMenu).toBeVisible();
   await page.screenshot({ path: 'art-review/phase-44/slice-2b-shots/10-pause-menu.png' });

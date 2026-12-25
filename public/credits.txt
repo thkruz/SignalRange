@@ -31,15 +31,15 @@ Mission cards of the 9th and 22nd Electronic Warfare Squadron
 campaigns: Qwen Image 2.1. Some covers: Krea 2.
 Mission cards and cover of North Atlantic Teleport Services (Vermont and Maine):
 frames of the game's own 3D stations.
+Mission cards of NATS Europe: frames of the game's own 3D stations.
 Mission cards of Backyard Operator: frames of the game's own 3D bench and yard.
-Mission cards of Frontline Signals: frames of the game's own 3D site, and Qwen Image 2.1.
+Mission cards of Frontline Signals: frames of the game's own 3D site.
 Achievement patches: drawn for SignalRange.
 Portraits of Francis Martin: Google Gemini image models.
 Portraits of James Okafor and Marcus Chen: Z-Image-Turbo and Google Gemini image models.
 Portraits of Catherine Vega, Charlie Brooks, Dana Torres and Theodore Kruczek: Z-Image-Turbo.
 Portraits of Riley Brooks: Krea 2 and Qwen Image 2.1.
 Other portraits, logos and video clips: made for SignalRange.
-Flat site pictures of Frontline Signals: Krea 2 and Qwen Image 2.1.
 Workbench pictures: Qwen Image 2.1 and Z-Image.
 Sign-in and social network logos are trademarks of their owners.
 

@@ -33,7 +33,7 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
 export const natsEuScenario25Data: ScenarioData = {
   id: 'nats-eu-scenario25',
   url: 'nats-eu/scenarios/nats-eu-scenario25',
-  imageUrl: 'nats-eu/25/card.png',
+  imageUrl: 'nats-eu/25/card.webp',
   number: 25,
   isDisabled: false,
   difficulty: 'intermediate',

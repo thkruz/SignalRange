@@ -29,7 +29,7 @@ const CAMPAIGNS: CampaignData[] = [
 const NUMBERED: Record<string, string> = { nats: 'nats', 'nats-eu': 'nats-eu', ccs: 'ccs', 'signal-hunter': 'signal-hunter' };
 
 /** Campaigns whose cards are drawn from the 3D stations are webp */
-const WEBP = new Set(['nats']);
+const WEBP = new Set(['nats', 'nats-eu']);
 
 /** CCS counts its cards from the sandbox, which is ccs/1 */
 const CARD_OFFSET: Record<string, number> = { ccs: 1 };

@@ -1,7 +1,11 @@
 import '../helpers/all-campaigns';
 import type { GroundStation } from '@app/assets/ground-station/ground-station';
+import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { SCENARIOS } from '@app/scenario-manager';
 import { AlarmService } from '@app/services/alarm-service';
+import { SimClock } from '@app/simulation/sim-clock';
+import { SimulationManager } from '@app/simulation/simulation-manager';
+import { TimeSkipController } from '@app/simulation/time-skip-controller';
 import type { AppState } from '@app/sync/sync-manager';
 import { TelemetryManager } from '@app/telemetry/telemetry-manager';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -12,12 +16,14 @@ vi.setConfig({ testTimeout: 120_000 });
 const HALF_S = 15;
 type Mission = Awaited<ReturnType<typeof startMission>>;
 
-/** What the player reads each second: Es/N0 of every modem, telemetry frames, and the alarms in their order */
+/** What the player reads each second: the clock, the sky, Es/N0 of every modem, telemetry frames, and the alarms in their order */
 function play({ stations, run }: Mission): object[] {
   return Array.from({ length: HALF_S }, () => {
     run(1);
     return {
-      esN0: stations.map((station) => station.receivers.map((rx) => rx.state.modems.map((modem) => rx.getSignalsInBandwidth(modem).effectiveEsN0_dB?.toFixed(6)))),
+      clock: [SimClock.nowMs(), SimClock.scenarioElapsedMs()].map(Math.round),
+      sky: SimulationManager.getInstance().satellites.map((sat) => [sat.noradId, sat.az.toFixed(5), sat.el.toFixed(5)]),
+      esN0: stations.map((station) => station.receivers.map((rx) => rx.state.modems.map((modem) => rx.getSignalsInBandwidth(modem).effectiveEsN0_dB?.toFixed(5)))),
       frames: TelemetryManager.isInitialized() ? TelemetryManager.getInstance().frameCount : 0,
       alarms: AlarmService.getCheckpointState()?.map((alarm) => `${alarm.assetId} ${alarm.message}`),
     };
@@ -73,6 +79,29 @@ async function compare(id: string, { settings, start }: { settings?: object; sta
 
 const authored = (id: string) => SCENARIOS.find((scenario) => scenario.id === id)!.settings;
 
+const SKIP_S = 1200;
+
+/** Run a time skip to its end the way the page does, with one simulation step between its chunks */
+function runSkip(): void {
+  const skip = TimeSkipController.getInstance();
+  for (let i = 1; skip.isSkipping; i++) {
+    skip.step((skip.animationMs * i) / 60);
+    SimulationManager.getInstance().advance(1000 / 60);
+  }
+}
+
+/** The skip to the next pass, `SKIP_S` long */
+function skipToPass(): void {
+  const targetMs = SimClock.nowMs() + SKIP_S * 1000;
+  const [sat] = SimulationManager.getInstance().satellites;
+  const skip = TimeSkipController.getInstance();
+  expect(skip.getBlockedReason()).toBeNull();
+  expect(
+    skip.start({ satelliteName: sat.name, noradId: sat.noradId, aosMs: targetMs + 120_000, targetMs, deltaMs: SKIP_S * 1000, maxEl: 40 as never, willExpireCryptoKey: false })
+  ).toBe(true);
+  runSkip();
+}
+
 afterEach(() => {
   endMission();
   vi.unstubAllGlobals();
@@ -110,4 +139,54 @@ it('a stale ephemeris alarm that is active when the game is saved', async () => 
   const { save, secondHalf } = await compare('nats-eu-scenario24', { settings: { spaceEvents: [{ ...burn, maneuverAtS: 5 }] } });
   expect(save.managerStates?.alarms?.map((alarm) => alarm.message)).toContain('Ephemeris stale');
   for (const { alarms } of secondHalf) expect(alarms.filter((alarm) => alarm.endsWith('Ephemeris stale'))).toHaveLength(2);
+});
+
+it('a skip to the next pass, with events before, in and after it', async () => {
+  const [burn] = authored('nats-eu-scenario24').spaceEvents!;
+  const [front] = authored('nats-scenario24').weatherEvents!;
+  const groundStationId = authored('nats-eu-scenario24').groundStations[0].id;
+  const { save, end, secondHalf } = await compare('nats-eu-scenario24', {
+    settings: {
+      spaceEvents: [{ ...burn, maneuverAtS: 300 }],
+      weatherEvents: [{ ...front, groundStationId, startAfterObjectiveId: undefined, startTime: 900, duration: 1200 }],
+      hardwareFaultEvents: [
+        // The second starts between two steps: on a step, rounding of the clock moves it to the next one after a load
+        { id: 'over', groundStationId, target: 'gpsdo-gnss-loss', startTime: 200, duration: 300 },
+        { id: 'later', groundStationId, target: 'buc-overtemp', startTime: SKIP_S + 23.505, params: { startTemperatureC: 80, coolingFactor: 1.4 } },
+      ],
+    },
+    start: skipToPass,
+  });
+  const elapsedS =
+    (save.opsLogState!.currentTimestampMs - Date.parse(`${authored('nats-eu-scenario24').scenarioStartDate}T${authored('nats-eu-scenario24').scenarioStartWallTime}Z`)) / 1000;
+  expect(elapsedS).toBeGreaterThan(SKIP_S);
+  // Nothing that is over starts again, and what is still to come waits for its time
+  expect(save.managerStates?.hardwareFaults).toMatchObject({ tripped: ['over'], cleared: ['over'] });
+  expect(end.managerStates.hardwareFaults).toMatchObject({ tripped: ['over', 'later'], cleared: ['over'] });
+  expect(save.managerStates?.weather?.events[0].isActive).toBe(true);
+  expect(secondHalf[0].alarms.filter((alarm) => alarm.endsWith('Ephemeris stale')).length).toBeGreaterThan(0);
+});
+
+it('a skip through the wait of an objective', async () => {
+  let skippedS = 0;
+  const { save, end } = await compare('nats-scenario17', {
+    settings: {
+      hardwareFaultEvents: [
+        { id: 'over', groundStationId: 'VT-01', target: 'gpsdo-gnss-loss', startTime: 60, duration: 120 },
+        { id: 'later', groundStationId: 'VT-01', target: 'buc-overtemp', startTime: 120, params: { startTemperatureC: 80, coolingFactor: 1.4 } },
+      ],
+    },
+    start: () => {
+      ObjectivesManager.getInstance().activateObjective('stand-by-for-window');
+      const startMs = SimClock.nowMs();
+      expect(TimeSkipController.getInstance().startObjectiveSkip()).toBe(true);
+      runSkip();
+      skippedS = (SimClock.nowMs() - startMs) / 1000;
+    },
+  });
+  expect(skippedS).toBeGreaterThan(200);
+  // Used once: the resumed mission does not offer it again
+  expect(save.objectiveStates?.find((state) => state.objective.id === 'stand-by-for-window')?.timeSkipUsed).toBe(true);
+  expect(save.managerStates?.hardwareFaults).toMatchObject({ tripped: ['over', 'later'], cleared: ['over'] });
+  expect(end.managerStates.hardwareFaults).toEqual(save.managerStates?.hardwareFaults);
 });

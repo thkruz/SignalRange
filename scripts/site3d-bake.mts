@@ -13,8 +13,9 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Object3D, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
 import { reshapeShell } from '../src/cctv/indoor/reshape-shell';
+import { removeWhiteboard } from '../src/cctv/indoor/shell-without';
 import { type LightRecord, lightRecord, staleLight } from '../src/site3d/editor/light';
 import { bender } from '../src/site3d/layout/shell-bend';
 import type { PartsCatalog, SiteLayout, Vec3 } from '../src/site3d/layout/site-layout';
@@ -167,7 +168,7 @@ async function bake(at: Station): Promise<void> {
     const find = (file: string): string => need(folders.map((folder) => join(folder, file)).find((f) => existsSync(f)) ?? join(packed, file));
     for (const [path, file] of sources) {
       const shell = (['room', 'ops-room'] as const).find((name) => path === `models/${name}.glb`);
-      await unpack(io, file, join(work, path), shell ? bender(layout.shape, ROOM_ID[shell]) : null);
+      await unpack(io, file, join(work, path), shell ? bender(layout.shape, ROOM_ID[shell]) : null, shell === 'room');
     }
     const fresh = new Map<string, string>();
     const own = new Set(isFirst ? [] : (plan.shared?.own ?? []));
@@ -293,7 +294,7 @@ function glassMoved({ shape }: SiteLayout): Vec3 {
 }
 
 /** Writes a packed model with plain numbers, which Blender reads, bent to the walls of the layout */
-async function unpack(io: any, file: string, to: string, bend: ReturnType<typeof bender>): Promise<void> {
+async function unpack(io: any, file: string, to: string, bend: ReturnType<typeof bender>, isEquipmentRoom: boolean): Promise<void> {
   const doc = await io.read(file);
   const root = doc.getRoot();
   const seen = new Set();
@@ -313,6 +314,25 @@ async function unpack(io: any, file: string, to: string, bend: ReturnType<typeof
         }
       }
     }
+  }
+  // What the game leaves out of the shell casts no shadow either
+  if (isEquipmentRoom) {
+    let removed = 0;
+    for (const node of root.listNodes()) {
+      for (const p of node.getMesh()?.listPrimitives() ?? []) {
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new BufferAttribute(p.getAttribute('POSITION').getArray(), 3));
+        const index = p.getIndices();
+        geometry.setIndex(new BufferAttribute(Uint32Array.from(index.getArray()), 1));
+        const mesh = new Mesh(geometry, new MeshBasicMaterial({ name: p.getMaterial().getName() }));
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.fromArray(node.getWorldMatrix());
+        const cut = removeWhiteboard(mesh);
+        if (cut > 0) index.setArray(Uint32Array.from(mesh.geometry.index?.array ?? []));
+        removed += cut;
+      }
+    }
+    say(`whiteboard: ${removed} triangles left out`);
   }
   if (bend) {
     const shell = new Object3D();

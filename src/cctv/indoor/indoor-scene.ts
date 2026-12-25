@@ -109,6 +109,7 @@ export class IndoorScene {
   private sinceCapture_ = REFLECTIONS_EVERY_S;
   private isShadowOld_ = true;
   private lastRedraw_ = 0;
+  private lastSecond_ = -1;
 
   private constructor(
     private readonly renderer_: WebGLRenderer,
@@ -380,6 +381,11 @@ export class IndoorScene {
     stationClock.ms = clockMs;
     this.furnished_.clock.set(clockMs);
     for (const u of this.furnished_.live) if (states[u.key]) u.setState(states[u.key]);
+    // It shows seconds, and is drawn only while the player is in its room
+    if (Math.floor(clockMs / 1000) !== this.lastSecond_) {
+      this.lastSecond_ = Math.floor(clockMs / 1000);
+      this.furnished_.utcClock?.redraw();
+    }
     if (Math.floor(clockMs / 60_000) === this.lastRedraw_) return;
     this.lastRedraw_ = Math.floor(clockMs / 60_000);
     for (const u of this.furnished_.live) u.redraw();

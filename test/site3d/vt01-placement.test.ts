@@ -105,8 +105,8 @@ describe.runIf(existsSync(ART))('the layout against the rooms of the game', () =
     const renderer = { capabilities: { getMaxAnisotropy: () => 1 }, setRenderTarget: vi.fn(), render: vi.fn() };
     await furnish(renderer as never, '/cctv/vermont/indoor/', {} as never, { rest: async () => undefined } as never);
 
-    // The old cable models are replaced by the cable router; the A and B on paired units are print, not parts
-    const named = joined.filter((m) => m.name && !/-cables$|^Letter_[AB]$/u.test(m.name)).map((m) => ofMatrix(m.name, m.matrixWorld));
+    // The old cable models are replaced by the cable router; the A and B on paired units and the face of the clock are print, not parts
+    const named = joined.filter((m) => m.name && !/-cables$|^Letter_[AB]$|^Screen_utc$/u.test(m.name)).map((m) => ofMatrix(m.name, m.matrixWorld));
     // Units in closed cabinets are boxes without a name
     const boxes = joined.filter((m) => !m.name && m.geometry.type === 'BoxGeometry').map((m) => ofMatrix('box', m.matrixWorld));
 

@@ -463,7 +463,18 @@ const room = unit({
     ),
 });
 
+/** The red clock of the operations room, which says `UTC` under the time as its print did */
+const utcClockFace = unit({
+  defaults: {},
+  draw(c, w, h) {
+    fill(c, 25, 25, w - 50, 205, '#0a0606');
+    text(c, new Date(stationClock.ms).toISOString().slice(11, 19), w / 2, 175, 135, '#ff4b32', 'center', 700);
+    text(c, 'UTC', w / 2, h - 20, 34, INK, 'center', 700);
+  },
+});
+
 export const BEHAVIORS: Readonly<Record<string, UnitBehavior>> = {
+  'utc-clock': utcClockFace,
   'tx-modem': txModem,
   'rx-modem': rxModem,
   'link-encryptor': linkEncryptor,

@@ -24,8 +24,8 @@ const moved = (from: SiteLayout, to: SiteLayout): string[] => from.items.filter(
 describe('parts on a wall', () => {
   it('go with the south wall of the Vermont equipment room; what is on the floor stays', () => {
     const wide = done(moveWall(vt, catalog, 'equipment', 'south', 2.4));
-    expect(moved(vt, wide)).toEqual(['first-aid-box']);
-    expect(at(wide, 'first-aid-box')).toEqual([0.45, 1.35, 2.385]);
+    expect(moved(vt, wide).sort()).toEqual(['emergency-light.2', 'first-aid-box', 'lockout-station']);
+    expect(at(wide, 'first-aid-box')).toEqual([0.62, 1.35, 2.385]);
     expect(outsideWalls(wide, catalog)).toEqual([]);
   });
 

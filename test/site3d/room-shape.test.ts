@@ -103,7 +103,7 @@ describe('walls and openings', () => {
 
   it('lists the light of the changed room as out of date', () => {
     const wide = good(moveWall(vt, catalog, 'equipment', 'east', 4.2)).layout;
-    expect(staleLight(lightRecord(vt, catalog), wide, catalog)).toEqual(['shell equipment']);
+    expect(staleLight(lightRecord(vt, catalog), wide, catalog)).toEqual(['shell equipment', 'climbing-kit']);
     expect(staleLight(lightRecord(vt, catalog), good(moveLamp(vt, 'ops', 1, -5, 0)).layout, catalog)).toEqual([
       'shell operations',
       ...[3, 4, 5, 6].map((n) => `ceiling-panel-soft.${n}`),

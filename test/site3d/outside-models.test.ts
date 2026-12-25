@@ -1,4 +1,5 @@
 /** Every unit outside the rooms that names a model has it, with the connectors its cables go to, and a waveguide takes only its own flange */
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import catalogFile from '../../src/site3d/catalog/parts-catalog.json';
 import { canConnect, PORT_NAMES, type PortFacts } from '../../src/site3d/layout/connect';
@@ -28,6 +29,20 @@ describe('models of the units outside', () => {
 
     expect(units.length).toBeGreaterThanOrEqual(least);
     expect(missing).toEqual([]);
+  });
+});
+
+// The packed files are not in git: without them there is nothing to check
+const PACKED = 'public/cctv/vermont/indoor/rooms.json';
+
+describe.skipIf(!existsSync(PACKED))('the add list of the level editor', () => {
+  it('has every unit outside the rooms and the waveguide pieces', () => {
+    const { models } = JSON.parse(readFileSync(PACKED, 'utf8')) as { models: string[] };
+    const placed = [gw01, sh02, vt01].flatMap((file) => Object.values((file as unknown as SiteLayout).outside).flatMap((end) => end.model ?? []));
+    const pieces = Object.keys(catalog).filter((id) => id.startsWith('wr75-'));
+
+    expect(pieces).toHaveLength(4);
+    expect([...new Set([...placed, ...pieces])].filter((id) => !models.includes(id))).toEqual([]);
   });
 });
 

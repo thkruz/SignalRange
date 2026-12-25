@@ -40,10 +40,16 @@ const hasJumper = async (page: Page): Promise<boolean> => {
   return JUMPER_CONNS.every((x) => c.some((y) => y === x || y === x.split('~').reverse().join('~')));
 };
 
+/** The panel's Unplug on whatever sits in the adapter; an undone or laid cable gets a new connection id */
+async function unplugAtAdapter(page: Page): Promise<void> {
+  const id = await page.evaluate(() => (globalThis as unknown as Probe).__srExperimentProbe.manager().connectionAt('sdr-adapter', 'b').id as string);
+  await partAction(page, `ham-bench-conn-${id}`, 'Unplug');
+}
+
 /** Unplug the jumper at the adapter and lay a new cable from an added vertical to the adapter */
 async function layFromVertical(page: Page): Promise<{ ant: string; coax: string }> {
   const ant = await takeOut(page, 'vertical');
-  await partAction(page, 'ham-bench-conn-sdr-adp-coax', 'Unplug');
+  await unplugAtAdapter(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).toBeNull();
   const before = new Set(await coaxIds(page));
   await press(page, `ham-port-${ant}-in`);
@@ -159,8 +165,7 @@ test('a cable laid by keyboard, its type and length set in the list, its loose e
   await page.getByTestId('ham-build').locator('summary').click();
 
   // Unplug it at the adapter: nothing is heard; plug the loose end back and the bulletin is there again
-  const atAdapter = page.locator(`[data-testid^="ham-bench-conn-"][data-conn*="${coax}"][data-conn*="sdr-adapter"]`);
-  await partAction(page, (await atAdapter.getAttribute('data-testid')) ?? '', 'Unplug');
+  await unplugAtAdapter(page);
   await expect.poll(async () => (await station(page)).connections.some((c) => c.includes('sdr-adapter.b'))).toBe(false);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).toBeNull();
   expect((await station(page)).connections.some((c) => c.includes(`${ant}.in`))).toBe(true);

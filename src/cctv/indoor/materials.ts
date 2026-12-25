@@ -358,7 +358,7 @@ function patched(material: MeshStandardMaterial, uniforms: RoomUniforms, isWorn:
     const isMeasured = hasBounce(uniforms);
     s.fragmentShader = s.fragmentShader.replace(
       '#include <common>',
-      `#include <common>\n${NOISE}${windowGlsl()}${isMeasured ? `#define ROOM_BOUNCE\nuniform vec3 wear;\n${lookGlsl()}` : ''}`
+      `#include <common>\n${NOISE}${windowGlsl()}${isMeasured ? `#define ROOM_BOUNCE\nuniform vec3 wear;\n${lookGlsl()}` : 'uniform float worn;\n'}`
     );
     if (isMeasured) {
       s.uniforms.wear = { value: wearOf(material, isWorn) };
@@ -366,15 +366,18 @@ function patched(material: MeshStandardMaterial, uniforms: RoomUniforms, isWorn:
         .replace('#include <envmap_physical_pars_fragment>', MIRRORED)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${WEAR}`)
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${CALM}`);
-    } else if (isWorn) {
+    } else {
+      s.uniforms.worn = { value: isWorn ? 1 : 0 };
       s.fragmentShader = s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
+if (worn > 0.) {
 float wearBig = wearNoise(vPlace * 9.) * .65 + wearNoise(vPlace * 31.) * .35 - .5;
 float wearDark = 1. - smoothstep(.02, .16, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)));
 float wearDust = smoothstep(.75, 1., normalize(vFacing).y) * smoothstep(-.35, .4, wearBig) * .16 * (1. - .75 * wearDark);
 roughnessFactor = clamp(roughnessFactor * (1. + wearBig * (.5 - .35 * wearDark)) + wearDust, .04, 1.);
-diffuseColor.rgb = mix(diffuseColor.rgb * (1. + wearBig * .09), vec3(.42, .4, .37), wearDust);`
+diffuseColor.rgb = mix(diffuseColor.rgb * (1. + wearBig * .09), vec3(.42, .4, .37), wearDust);
+}`
       );
     }
     if (isMeasured && material.userData.isRelief) {
@@ -394,8 +397,11 @@ diffuseColor.rgb = mix(diffuseColor.rgb * (1. + wearBig * .09), vec3(.42, .4, .3
     }
     extra(s);
   };
-  material.customProgramCacheKey = () =>
-    `room ${key} ${isWorn} ${hasBounce(uniforms)}${material.userData.isRelief ? ' relief' : ''}${CLOTH[material.name] ? ' cloth' : ''}${STROKES[material.name] ? ' strokes' : ''}`;
+  material.customProgramCacheKey = () => {
+    if (!hasBounce(uniforms)) return `room ${key}`;
+
+    return `room ${key} measured${material.userData.isRelief ? ' relief' : ''}${CLOTH[material.name] ? ' cloth' : ''}${STROKES[material.name] ? ' strokes' : ''}`;
+  };
 }
 
 /** For things lit by lamps in the scene */
@@ -506,7 +512,7 @@ if (bounce > 0.) reflectedLight.indirectDiffuse *= reliefLight(nonPerturbedNorma
       );
       if (hasBounce(uniforms)) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${RELIEF_LIGHT}`);
     },
-    `baked ${isWorn} ${!!night} ${hasSunPatch}`
+    `baked ${!!night} ${hasSunPatch}`
   );
 
   return m;

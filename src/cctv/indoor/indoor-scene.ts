@@ -33,6 +33,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { makeAlike } from '../scene/alike';
 import { stationClock } from './draw';
 import { FilmPass } from './film';
 import { type Furnished, furnish } from './furnish';
@@ -164,7 +165,10 @@ export class IndoorScene {
       });
     }
     this.composer_.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.05, 0.3, 1.6));
-    this.composer_.addPass(this.look_?.film ?? new OutputPass());
+    const output = new OutputPass();
+    // The pass finds these out only when it draws, and would build its program then
+    output.material.defines = { SRGB_TRANSFER: '', NEUTRAL_TONE_MAPPING: '' };
+    this.composer_.addPass(this.look_?.film ?? output);
     this.walk.apply(this.camera);
   }
 
@@ -178,6 +182,7 @@ export class IndoorScene {
       u.tick(0);
       await pace.rest();
     }
+    makeAlike(rooms.scene_);
     await prepare(renderer, rooms.furnished_.object, rooms.camera, rooms.scene_, rooms.composer_.readBuffer, pace);
     await prepare(renderer, rooms.scene_, rooms.camera, rooms.scene_, rooms.composer_.readBuffer, pace);
     await rooms.warmUp_(pace);

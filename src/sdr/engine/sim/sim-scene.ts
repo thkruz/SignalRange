@@ -270,11 +270,11 @@ export function wobbleDb(t: TransmitterTells, timeS: number): number {
 }
 
 /**
- * From this sample rate up (the wideband receiver), an FM station's composite is computed about once a microsecond and
- * the frequency is a straight line between those points: the composite ends at 60 kHz, so that changes nothing a
- * receiver can measure (fast-frontend.test.ts). Below it, and with `exact`, every sample is computed.
+ * From this sample rate up (both receivers at their default rates), an FM station's composite is computed about once a
+ * microsecond and the frequency is a straight line between those points: the composite ends at 60 kHz, so that changes
+ * nothing a receiver can measure (fast-frontend.test.ts). Below it, and with `exact`, every sample is computed.
  */
-const FAST_MIN_RATE_HZ = 3_500_000;
+const FAST_MIN_RATE_HZ = 2_000_000;
 const COMPOSITE_RATE_HZ = 1_000_000;
 const LUT_BITS = 16;
 const LUT_SIZE = 1 << LUT_BITS;

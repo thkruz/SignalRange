@@ -223,7 +223,7 @@ describe('what the equipment shows', () => {
     const ifSignal = { power: -20 };
     const station = {
       antennas: [state({ azimuth: -206.8, elevation: 35, polarization: 0, isPowered: true, trackingMode: 'manual', beaconCN: 9.4, isBeaconLocked: true, targetSatelliteId: 7 })],
-      rfFrontEnds: [{ ...state({ hpa: { isHpaEnabled: true }, gpsdo: { isLocked: true }, agc: { isPowered: true } }), hpaModule: state({ isPowered: false }) }],
+      rfFrontEnds: [{ ...state({ hpa: { isHpaEnabled: true }, buc: {}, gpsdo: { isLocked: true }, agc: { isPowered: true } }), hpaModule: state({ isPowered: false }) }],
       transmitters: [state({ modems: [{ modem_number: 2, isPowered: true, isFaulted: false, ifSignal }] })],
       receivers: [
         { state: { modems: [{ isPowered: true }, { isPowered: false }] }, getSignalsInBandwidth: () => ({ hasCarrier: true, hasLock: true }) },
@@ -256,7 +256,7 @@ describe('what the equipment shows', () => {
   it('puts the Local switch and a trip of the amplifier on the redundancy controller', () => {
     const station = {
       antennas: [],
-      rfFrontEnds: [{ ...state({ hpa: {}, gpsdo: {}, agc: {} }), hpaModule: { state: {}, isLocal: true, isTripped: true } }],
+      rfFrontEnds: [{ ...state({ hpa: {}, buc: {}, gpsdo: {}, agc: {} }), hpaModule: { state: {}, isLocal: true, isTripped: true } }],
       transmitters: [],
       receivers: [],
     };

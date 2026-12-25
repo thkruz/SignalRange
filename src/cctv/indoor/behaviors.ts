@@ -416,9 +416,39 @@ const spectrumAnalyzer = unit({
   },
 });
 
+/** klgs raises its over-temperature alarm above this */
+const BUC_TOO_HOT_C = 70;
 const buc = unit({
   defaults: { isPowered: true, isMuted: false, isLoopback: false, isExtRefLocked: true, temperature: 47, loFrequency: 7000, gain: 23, outputPower: 16 },
-  lamps: (s) => (s.isPowered ? { status: !s.isExtRefLocked ? 'red' : s.temperature > 70 ? 'red blink' : 'green blink' } : {}),
+  lamps: (s) => (s.isPowered ? { status: !s.isExtRefLocked ? 'red' : s.temperature > BUC_TOO_HOT_C ? 'red blink' : 'green blink' } : {}),
+});
+const NO_OUTPUT_DBM = -60;
+/** The same upconverter as a rack unit, with a display */
+const rackBuc = unit({
+  defaults: { isPowered: true, isMuted: false, isExtRefLocked: true, temperature: 47, gain: 23, outputPower: 16 },
+  lamps: (s) =>
+    s.isPowered
+      ? {
+          power: 'green',
+          lock: s.isExtRefLocked ? 'green' : 'red',
+          mute: s.isMuted && 'amber',
+          alarm: (!s.isExtRefLocked || s.temperature > BUC_TOO_HOT_C) && 'red',
+        }
+      : {},
+  draw(c, w, h, s) {
+    if (!s.isPowered) return;
+    const out = s.isMuted ? 'OUTPUT MUTED' : `OUT ${s.outputPower > NO_OUTPUT_DBM ? s.outputPower.toFixed(1).padStart(5) : ' --.-'} dBm`;
+    const lines = [`${out.padEnd(15)}${s.temperature.toFixed(0).padStart(3)}°C`, `GAIN ${s.gain.toFixed(1).padStart(4)} dB  ${s.isExtRefLocked ? 'LOCKED' : 'NO REF'}`];
+    characters(c, w, h, 2, 20, lines, BLUE_LCD);
+  },
+});
+/** Used for tests of the station's own uplink; no mission switches it on */
+const loopTranslator = unit({
+  defaults: { isPowered: true, isLoopOn: false },
+  lamps: (s) => (s.isPowered ? { power: 'green', lock: 'green', on: s.isLoopOn && 'amber' } : {}),
+  draw(c, w, h, s) {
+    if (s.isPowered) characters(c, w, h, 2, 20, ['TEST LOOP', s.isLoopOn ? 'ON' : 'OFF'], BLUE_LCD);
+  },
 });
 const lnb = unit({
   defaults: { isPowered: true, isExtRefLocked: true, loFrequency: 5250, gain: 65, noiseTemperature: 43 },
@@ -444,6 +474,8 @@ export const BEHAVIORS: Readonly<Record<string, UnitBehavior>> = {
   acu,
   'spectrum-analyzer': spectrumAnalyzer,
   buc,
+  'rack-buc': rackBuc,
+  'loop-translator': loopTranslator,
   lnb,
   room,
   ...SUPPORT,

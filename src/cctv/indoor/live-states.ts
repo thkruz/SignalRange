@@ -32,7 +32,7 @@ export function liveStates({ antennas, rfFrontEnds, transmitters, receivers }: E
   }
   for (const [i, frontEnd] of rfFrontEnds.slice(0, 2).entries()) {
     const tag = 'AB'[i];
-    const { hpa, gpsdo, agc } = frontEnd.state;
+    const { hpa, buc, gpsdo, agc } = frontEnd.state;
     const { operatingState, warmupRemainingMs, isEnableRequested, isTripped, isLimiting } = frontEnd.hpaModule;
     states[`hpa.${tag}`] = {
       ...hpa,
@@ -45,6 +45,15 @@ export function liveStates({ antennas, rfFrontEnds, transmitters, receivers }: E
       isLimiting,
     };
     states[`hpa-power.${tag}`] = { isPowered: hpa.isPowered };
+    // Rounded as its display prints them, so that the face is drawn again only when a figure on it changes
+    states[`rack-buc.${tag}`] = {
+      isPowered: buc.isPowered,
+      isMuted: buc.isMuted,
+      isExtRefLocked: buc.isExtRefLocked,
+      temperature: Math.round(buc.temperature),
+      gain: Math.round(buc.gain * 10) / 10,
+      outputPower: Math.round(buc.outputPower * 10) / 10,
+    };
     states[`gpsdo.${tag}`] = { ...gpsdo };
     if (i === 0) states.agc = { ...agc };
   }
@@ -62,6 +71,7 @@ export function liveStates({ antennas, rfFrontEnds, transmitters, receivers }: E
     if (rfFrontEnds.length === 1) {
       states['hpa.B'] = { isKnown: false };
       states['hpa-power.B'] = { isPowered: false };
+      states['rack-buc.B'] = { isPowered: false };
     }
   }
   // Each amplifier blows out of the building, so the air intake is open while one of those the game knows has power

@@ -11,7 +11,7 @@ const station = {
   antennas: [state({ azimuth: 0, elevation: 0, polarization: 0, isPowered: true, trackingMode: 'manual', beaconCN: null, targetSatelliteId: null })],
   rfFrontEnds: [
     {
-      ...state({ hpa: { isPowered: true, isHpaEnabled: false, temperature: 45 }, gpsdo: { isPowered: true }, agc: {} }),
+      ...state({ hpa: { isPowered: true, isHpaEnabled: false, temperature: 45 }, buc: { isPowered: true }, gpsdo: { isPowered: true }, agc: {} }),
       hpaModule: { state: {}, isLocal: false, isTripped: false },
     },
   ],

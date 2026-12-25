@@ -798,6 +798,39 @@ describe('ElasticBuffer (audio worklet)', () => {
     expect(Math.max(...out.map(Math.abs))).toBe(0);
   });
 
+  /** Feeds blocks of `blockMs` on the beat, block k late by lateMs(k), and pulls until `seconds`. */
+  function feed(buf: ElasticBuffer, blockMs: number, seconds: number, lateMs: (k: number) => number): void {
+    const out = new Float32Array(QUANTUM);
+    let k = 0;
+    for (let f = 0; f < seconds * OUT; f += QUANTUM) {
+      while (k * blockMs + lateMs(k) <= (f / OUT) * 1000) {
+        buf.push(new Float32Array(Math.round((blockMs / 1000) * AUDIO_RATE_HZ)).fill(0.1), AUDIO_RATE_HZ, false, { arrivedAtMs: k * blockMs, blockMs, atMs: (f / OUT) * 1000 });
+        k++;
+      }
+      buf.pull(out, f);
+    }
+  }
+
+  it('keeps playing when a long block of the simulated USB radio comes most of a block late', () => {
+    const buf = new ElasticBuffer({ outputRateHz: OUT });
+    feed(buf, 65.536, 20, (k) => (k > 20 && k % 10 === 0 ? 55 : 0));
+    expect(buf.report(0)).toMatchObject({ underruns: 0, overruns: 0, state: 'playing' });
+  });
+
+  it('holds more after a gap, so the same delay is not heard again and again, and forgets it when the stream ends', () => {
+    const buf = new ElasticBuffer({ outputRateHz: OUT });
+    // Short blocks: every second or so, 150 ms of them arrive together
+    feed(buf, 16.384, 40, (k) => (k > 60 && k % 60 < 9 ? (9 - (k % 60)) * 16.384 : 0));
+    const s = buf.report(0);
+    expect(s.underruns).toBeGreaterThan(0);
+    expect(s.underruns).toBeLessThanOrEqual(4);
+    expect(s.targetMs).toBeGreaterThan(65);
+    expect(s.targetMs).toBeLessThanOrEqual(262);
+    buf.flush();
+    buf.pull(new Float32Array(QUANTUM), 0);
+    expect(buf.report(0).targetMs).toBe(65);
+  });
+
   it('trims back to the target, and counts it, when far too much arrives at once', () => {
     const buf = new ElasticBuffer({ outputRateHz: OUT, targetMs: 45, maxExtraMs: 150 });
     play(buf, 2, 0);

@@ -18,7 +18,18 @@ import type { CloseLook, PartAction, PickablePart } from '@app/site3d/interactio
 import { PlaceView } from '@app/site3d/interaction/place-view';
 import { unit } from '@app/site3d/layout/pose';
 import type { Spot, Vec3 } from '@app/site3d/layout/site-layout';
-import { type BenchAction, type BenchEvent, BenchModel, type BenchSelection, type BenchTarget, type Point, portKey, SDR_PROGRAM, type SeatLink } from '../bench/bench-model';
+import {
+  type BenchAction,
+  type BenchEvent,
+  type BenchFocus,
+  BenchModel,
+  type BenchSelection,
+  type BenchTarget,
+  type Point,
+  portKey,
+  SDR_PROGRAM,
+  type SeatLink,
+} from '../bench/bench-model';
 import { connectorName } from '../bench/bench-wiring';
 import type { HamActionResult, PanelContext } from '../station-panel';
 import { readBench } from './bench-input';
@@ -108,6 +119,18 @@ export function onPlane(pose: Pose, aspect: number, [u, v]: readonly [number, nu
   return { x: pose.from[0] + dir[0] * t, y: pose.from[2] + dir[2] * t };
 }
 
+/** Pointer events that go on after a press, wherever they happen on the page */
+const OUTSIDE = ['pointermove', 'pointerup', 'pointercancel'] as const;
+
+/** The part of the picture a key was pressed on, in the model's words; null off the parts */
+function focusOf(pick: string): BenchFocus | null {
+  const [kind, id, portId] = pick.split(':');
+  if (kind === 'dev') return { at: 'device', id };
+  if (kind === 'conn') return { at: 'connection', id: pick.slice(kind.length + 1) };
+
+  return kind === 'port' ? { at: 'connector', ref: { deviceId: id, portId } } : null;
+}
+
 export class BenchView3d {
   readonly el: HTMLElement;
   private readonly model_: BenchModel;
@@ -179,6 +202,8 @@ export class BenchView3d {
     window.addEventListener('keyup', this.onArrowUp_, true);
     window.addEventListener('blur', this.endNudge_);
     document.addEventListener('keydown', this.onEscape_, true);
+    document.addEventListener('keydown', this.onKey_);
+    for (const type of OUTSIDE) window.addEventListener(type, this.onOutside_, true);
   }
 
   /** What the scene is made from; the stage loads with it */
@@ -301,6 +326,8 @@ export class BenchView3d {
 
   dispose(): void {
     document.removeEventListener('keydown', this.onEscape_, true);
+    document.removeEventListener('keydown', this.onKey_);
+    for (const type of OUTSIDE) window.removeEventListener(type, this.onOutside_, true);
     if (this.refusalTimer_) clearTimeout(this.refusalTimer_);
     window.removeEventListener('keyup', this.onArrowUp_, true);
     window.removeEventListener('blur', this.endNudge_);
@@ -327,6 +354,8 @@ export class BenchView3d {
       // The 3D bench has no tag to hold: its fields are in the list beside the picture
       this.model_.closeTag();
       this.shelf_?.openCable(e.focus.coaxId);
+    } else if (e.type === 'focus' && e.focus.at === 'part') {
+      this.shelf_?.openParts();
     } else if (e.type === 'focus' && e.focus.at === 'device') {
       this.view_?.focusOn(devPick(e.focus.id));
     }
@@ -736,8 +765,20 @@ export class BenchView3d {
       return;
     }
     this.model_.clickConnector(ref);
+    if (!held) this.hintMate_();
     const made = held && !isSame ? this.ctx_.manager.connectionAt(ref.deviceId, ref.portId) : undefined;
     this.view_?.focusOn(made ? connPick(made.id) : portPick(ref));
+  }
+
+  /** A part whose only places are ones it plugs straight into: say which of the two to move */
+  private hintMate_(): void {
+    const { held } = this.model_;
+    if (!held) return;
+    const targets = [...this.model_.targets(held, true).values()];
+    const mate = targets.find((t) => t.mate);
+    if (!mate || !('reason' in mate.plan) || targets.some((t) => t.plan.ok && !t.home)) return;
+    this.ctx_.feedback(mate.plan.reason, 'info');
+    this.model_.announce(mate.plan.reason);
   }
 
   /** Why a plug does not go in, naming both connectors; null when it does */
@@ -901,6 +942,17 @@ export class BenchView3d {
     this.draw_();
   };
 
+  /**
+   * A press is not captured until it becomes a drag (a capture would take the click from the part), so a move or a
+   * release over something that opened above the bench never reaches the bench by itself
+   */
+  private readonly onOutside_ = (ev: PointerEvent): void => {
+    if (!(this.drag_ || this.end_) || this.el.contains(ev.target as Node)) return;
+    if (ev.type === 'pointermove') this.onMove_(ev);
+    else if (ev.type === 'pointerup') this.onUp_(ev);
+    else this.onCancel_(ev);
+  };
+
   /** The system took the pointer away: what was carried goes back, and nothing is recorded */
   private readonly onCancel_ = (ev: PointerEvent): void => {
     // Touch capture moving from the part to the bench is no loss
@@ -1013,12 +1065,32 @@ export class BenchView3d {
     this.draw_();
   };
 
-  /** Escape goes one step back: put the plug down, then leave the close look */
+  /** Delete, U, Ctrl+Z and A, as the action texts name them: the same results as the buttons */
+  private readonly onKey_ = (ev: KeyboardEvent): void => {
+    const isMod = ev.ctrlKey || ev.metaKey;
+    const name = ev.key.toLowerCase();
+    const isOurs = isMod ? name === 'z' && !ev.shiftKey : ['delete', 'backspace', 'u', 'a'].includes(name);
+    if (!isOurs || ev.altKey || ev.repeat || ev.defaultPrevented || this.drag_?.isOn || this.end_?.isOn) return;
+    if (this.el.getClientRects().length === 0 || document.querySelector('dialog[open], .pp-menu')) return;
+    const at = ev.target instanceof Element ? ev.target : document.body;
+    if ((at !== document.body && !this.el.contains(at)) || at.closest('input, select, textarea, [contenteditable="true"]')) return;
+    this.endNudge_();
+    const k = { key: ev.key, shiftKey: ev.shiftKey, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey };
+    const focus = focusOf(at.closest('.pv-part')?.getAttribute('data-sel') ?? '');
+    if (!((focus && !isMod && this.model_.handleKey(k, focus)) || this.model_.handleGlobalKey(k, focus !== null))) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+
+  /** Escape goes one step back: put the plug down, close a window over the bench, then leave the close look */
   private readonly onEscape_ = (ev: KeyboardEvent): void => {
     const isAway = this.spot_ !== this.place_.spot;
     if (ev.key !== 'Escape' || ev.defaultPrevented || !(this.busy || isAway) || document.querySelector('dialog[open], .pp-menu')) return;
     const at = ev.target instanceof Element ? ev.target : document.body;
     if ((at !== document.body && !this.el.contains(at)) || this.el.getClientRects().length === 0) return;
+    // A window over the bench closes itself with this press, before the view steps back
+    const isWindowOpen = [...document.querySelectorAll('.draggable-box')].some((box) => box.getClientRects().length > 0);
+    if (!this.carry_ && !this.model_.held && isWindowOpen) return;
     ev.preventDefault();
     ev.stopPropagation();
     if (this.carry_) this.carryOn_(null);

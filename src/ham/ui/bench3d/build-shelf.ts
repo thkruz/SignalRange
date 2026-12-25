@@ -21,6 +21,12 @@ export class BuildShelf {
     this.el.append(h('summary', { text: 'Parts and cables' }), this.body_);
     // Keys and pointers here are the list's own, not the picture's behind it
     for (const type of ['pointerdown', 'keydown', 'wheel'] as const) this.el.addEventListener(type, (e) => e.stopPropagation());
+    this.el.addEventListener('keydown', (e) => {
+      // Undo works from the list too; in a field it stays the field's own
+      if (e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.target as Element).closest('input, select')) return;
+      e.preventDefault();
+      this.model_.undo();
+    });
     this.render();
   }
 
@@ -29,6 +35,13 @@ export class BuildShelf {
     this.el.open = true;
     this.render();
     this.body_.querySelector<HTMLElement>(`[data-testid="ham-bench-tag-type-${coaxId}"]`)?.focus();
+  }
+
+  /** The key that opens the parts: the list opens with the first part that can be taken under the keyboard */
+  openParts(): void {
+    this.el.open = true;
+    this.render();
+    this.body_.querySelector<HTMLElement>('[data-testid^="ham-bench-part-"]:not(:disabled)')?.focus();
   }
 
   render(): void {

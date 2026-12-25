@@ -185,9 +185,8 @@ export function restoreManagerStates(states: ManagerStates | undefined): void {
     }
   });
   restore_('faultInjector', () => {
-    if (states.faultInjector && FaultInjector.isInitialized()) {
-      FaultInjector.getInstance().restoreCheckpointState(states.faultInjector);
-    }
+    // The injector is made by its first use, which is after this
+    if (states.faultInjector) FaultInjector.getInstance().restoreCheckpointState(states.faultInjector);
   });
   restore_('decisions', () => {
     // The manager is made by the first decision, which is after this

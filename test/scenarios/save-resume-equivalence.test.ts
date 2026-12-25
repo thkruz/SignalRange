@@ -1,5 +1,6 @@
 import '../helpers/all-campaigns';
 import type { GroundStation } from '@app/assets/ground-station/ground-station';
+import { FaultInjector } from '@app/faults/fault-injector';
 import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { SCENARIOS } from '@app/scenario-manager';
 import { AlarmService } from '@app/services/alarm-service';
@@ -189,4 +190,37 @@ it('a skip through the wait of an objective', async () => {
   expect(save.objectiveStates?.find((state) => state.objective.id === 'stand-by-for-window')?.timeSkipUsed).toBe(true);
   expect(save.managerStates?.hardwareFaults).toMatchObject({ tripped: ['over', 'later'], cleared: ['over'] });
   expect(end.managerStates.hardwareFaults).toEqual(save.managerStates?.hardwareFaults);
+});
+
+it('faults, weather and telemetry together: save, restore and save again gives the same manager states (issue 248)', async () => {
+  const id = 'ccs-scenario3';
+  const [front] = authored('nats-scenario24').weatherEvents!;
+  const groundStationId = authored(id).groundStations[0].id;
+  const settings = {
+    weatherEvents: [
+      { ...front, id: 'on', groundStationId, startAfterObjectiveId: undefined, startTime: 5 },
+      { ...front, id: 'to-come', groundStationId, startAfterObjectiveId: undefined, startTime: 3000 },
+    ],
+    hardwareFaultEvents: [
+      { id: 'over', groundStationId, target: 'gpsdo-gnss-loss', startTime: 2, duration: 5 },
+      { id: 'on', groundStationId, target: 'buc-overtemp', startTime: 8, params: { startTemperatureC: 80, coolingFactor: 1.4 } },
+      { id: 'to-come', groundStationId, target: 'gpsdo-gnss-loss', startTime: 3000 },
+    ],
+  };
+  const first = await startMission(id, { settings });
+  FaultInjector.getInstance().injectTemplate('KEY_EXPIRATION_WARNING', groundStationId);
+  Object.assign(first.stations[0].antennas[1].state, { azimuth: 166, elevation: 50, targetAzimuth: 166, targetElevation: 50 });
+  first.run(20);
+  const save = first.save();
+  const saved = save.managerStates!;
+  endMission();
+  FaultInjector.resetInstance();
+
+  expect(saved.hardwareFaults).toMatchObject({ tripped: ['over', 'on'], cleared: ['over'] });
+  expect(saved.faultInjector?.faults).toHaveLength(1);
+  expect(saved.weather?.events.map((event) => event.isActive)).toEqual([true, false]);
+  expect(saved.telemetry?.frameCount).toBeGreaterThan(0);
+
+  const resumed = await startMission(id, { settings, save });
+  expect(resumed.save().managerStates).toEqual(saved);
 });

@@ -8,15 +8,8 @@ import { join, relative, sep } from 'node:path';
 export const AUDIO_FILE = /\.(?:mp3|ogg|wav|m4a)$/iu;
 export const PICTURE_FILE = /\.(?:png|jpe?g|webp|svg|gif|avif)$/iu;
 
-/**
- * Cards a campaign names that nobody has drawn yet (they 404 on the asset host, 2026-12-24).
- * Range Watch is a sandbox campaign for v2.1.0.
- */
-export const KNOWN_MISSING_CARDS = [
-  'range-watch/range-watch.png',
-  'range-watch/geo-belt-survey/card.png',
-  'range-watch/starlink-interference/card.png',
-];
+/** Cards a campaign names that nobody has drawn yet. None at present. */
+export const KNOWN_MISSING_CARDS = [];
 
 export function listFiles(dir, skip = () => false) {
   if (!existsSync(dir)) return [];

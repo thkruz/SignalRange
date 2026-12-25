@@ -11734,7 +11734,7 @@
       {
         "id": "starlink-interference",
         "url": "range-watch/scenarios/starlink-interference",
-        "imageUrl": "range-watch/starlink-interference/card.png",
+        "imageUrl": "range-watch/starlink-interference/card.webp",
         "number": 0,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -11771,7 +11771,7 @@
       {
         "id": "geo-belt-survey",
         "url": "range-watch/scenarios/geo-belt-survey",
-        "imageUrl": "range-watch/geo-belt-survey/card.png",
+        "imageUrl": "range-watch/geo-belt-survey/card.webp",
         "number": 0,
         "isDisabled": false,
         "difficulty": "beginner",

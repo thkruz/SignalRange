@@ -60,7 +60,7 @@ export function instrumentFace(manager: HamStationManager, { id, kind }: Pick<Be
       if (!r?.on) return { as: 'off' };
       const words = (parts: string[]): string => parts.filter(Boolean).join('  ');
 
-      return { as: 'radio', digits: r.digits, top: words([r.vfo, r.mode, r.shift, r.tone]), bottom: words([r.keyed ? 'TX' : 'RX', r.power]), tx: r.keyed, bars: r.lit };
+      return { as: 'radio', digits: r.digits, top: words([r.vfo, r.mode, r.shift, r.tone]), bottom: words([r.status, r.power]), tx: r.keyed, bars: r.lit };
     }
     case 'power-supply': {
       const dc = manager.dcSystem(id);

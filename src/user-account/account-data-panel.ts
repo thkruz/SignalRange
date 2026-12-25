@@ -1,8 +1,8 @@
 /** @file account-data-panel - "Your data" on the Account page of the profile window */
 import { FEEDBACK_CONTACT_URL } from '@app/campaigns/release-stage';
 import { Logger } from '@app/logging/logger';
+import { missionRuntime } from '@app/mission-runtime';
 import { AccountDataNotReadyError, clearBrowserData, deleteAccountData, exportAccountData } from './account-data';
-import { ProgressSaveManager } from './progress-save-manager';
 import { supabase } from './supabase-client';
 
 export const DELETE_PHRASE = 'DELETE MY DATA';
@@ -74,14 +74,14 @@ export function bindAccountData(root: HTMLElement, account: () => string | null,
     setBusy(true);
     say('Deleting your data…');
     try {
-      // A mission that is still open would save itself again
-      await ProgressSaveManager.halt();
+      // A mission that is still open would save itself again. No mission code loaded means no mission is open.
+      await missionRuntime()?.ProgressSaveManager.halt();
       await deleteAccountData(supabase, userId);
       phrase.value = '';
       say('');
       onDeleted();
     } catch (error) {
-      ProgressSaveManager.resume();
+      missionRuntime()?.ProgressSaveManager.resume();
       Logger.error('Account data delete failed:', error);
       say(
         error instanceof AccountDataNotReadyError ? 'Deleting is not available yet. Nothing was deleted.' : 'Not everything could be deleted. Check your connection and try again.'

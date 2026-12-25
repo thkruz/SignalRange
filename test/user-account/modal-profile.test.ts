@@ -19,7 +19,10 @@ vi.mock('@app/user-account/account-data', () => ({
   deleteAccountData: mocks.deleteData,
   clearBrowserData: mocks.clearBrowser,
 }));
-vi.mock('@app/user-account/progress-save-manager', () => ({ ProgressSaveManager: { halt: mocks.halt, resume: mocks.resume } }));
+vi.mock('@app/mission-runtime', () => ({
+  missionRuntime: () => ({ ProgressSaveManager: { halt: mocks.halt, resume: mocks.resume } }),
+  loadMissionRuntime: vi.fn(),
+}));
 vi.mock('@app/user-account/supabase-client', () => ({ supabase: {} }));
 vi.mock('@app/logging/logger', () => ({ Logger: { error: vi.fn() } }));
 vi.mock('@app/engine/ui/draggable-modal', () => ({

@@ -132,7 +132,7 @@ describe('Header', () => {
     it('should render logo image', () => {
       const logo = document.querySelector('.header-logo-section img');
       expect(logo).not.toBeNull();
-      expect(logo?.getAttribute('src')).toBe('/images/logo.png');
+      expect(logo?.getAttribute('src')).toBe('/images/logo.svg');
     });
 
     it('should render title section', () => {

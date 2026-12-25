@@ -4,6 +4,8 @@
  * of shared shader values (wet, snow), so a change of weather never reloads anything.
  */
 
+import { loadPicture } from '@app/cctv/indoor/prepare';
+import { makeAlike } from '@app/cctv/scene/alike';
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import { getAssetUrl } from '@app/utils/asset-url';
 import * as THREE from 'three';
@@ -15,9 +17,12 @@ import { dress } from './dressing';
 import { forest } from './forest';
 import { type Hour, LOOKS } from './hour';
 import type { SiteMode3d } from './site3d-map';
-import { campPlan, FULL, groundMaterial, NOISE, postPlan, random, relief, type Sky, wander } from './terrain';
+import { asSurface, plainSurface, type Surface } from './surfaces';
+import { campPlan, groundMaterial, NOISE, postPlan, random, relief, type Sky, wander } from './terrain';
 
 const DIR = '/assets/campaigns/frontline/site3d';
+/** Side of the picture of the tent's inside that lights it, pixels. As env.hdr gives (width / 4): another size would need all shaders again. */
+const PROBE_SIZE = 128;
 /** Compass angle of the sun in the sky picture, against the camp's own heading */
 const SKY_SUN_DEG = 200 - 38;
 
@@ -43,146 +48,6 @@ export const toWorld = (x: number, y: number, z = 0): THREE.Vector3 => new THREE
 export const worldVec = ([x, y, z]: ArrayLike<number> & Iterable<number>): Vec3 => [x, z, -y];
 
 const rad = THREE.MathUtils.degToRad;
-
-type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
-type Patch = { key: string; apply: (s: Shader) => void };
-
-/** Dust, runs and splashed mud on top of the tiled textures */
-function dirt({ runs = 0.12, tone = 0.1, mud = 0, height = 0.55 }): Patch {
-  return {
-    key: `dirt${runs},${tone},${mud},${height}`,
-    apply: (s) => {
-      s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vObj; varying vec3 vObjN;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position; vObjN=normal;\n#ifdef USE_INSTANCING\nvObj.xz+=instanceMatrix[3].xz*3.7;\n#endif');
-      s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vObj; varying vec3 vObjN; ${NOISE}`)
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-          vec3 an=abs(vObjN); vec2 gp=an.x>an.z?vObj.zy:vObj.xy; if(an.y>.7) gp=vObj.xz;
-          float dirt=${tone.toFixed(3)}*(fbm(gp*1.7)-.48)*2.+${runs.toFixed(3)}*smoothstep(.46,.78,an.y>.7?.5:fbm(vec2(gp.x*11.,gp.y*.7)));
-          diffuseColor.rgb*=mix(vec3(1.),vec3(.74,.69,.60),clamp(dirt*2.2,-.25,1.));
-          float splash=${mud.toFixed(3)}*smoothstep(${height.toFixed(2)},.0,vObj.y+(fbm(gp*5.)-.5)*.5);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.135,.09),clamp(splash,0.,.85));`
-        )
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+dirt*.9+splash*.5,.12,1.);');
-    },
-  };
-}
-
-/** Canvas seen from inside: sun and sky glow through it, with the shadow of the net and frame on the far side */
-function glowing(sun: THREE.Vector3): Patch {
-  return {
-    key: 'glowing',
-    apply: (s) => {
-      s.vertexShader = s.vertexShader.replace(
-        '#include <shadowmap_vertex>',
-        `worldPosition.xyz+=vec3(${sun
-          .toArray()
-          .map((v) => (v * 0.03).toFixed(5))
-          .join(',')});\n#include <shadowmap_vertex>`
-      );
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
-        #if NUM_DIR_LIGHT_SHADOWS > 0
-        { DirectionalLightShadow q=directionalLightShadows[0];
-          float open=getShadow(directionalShadowMap[0],q.shadowMapSize,q.shadowIntensity,q.shadowBias,4.,vDirectionalShadowCoord[0]);
-          float facing=max(0.,dot(-normal,directionalLights[0].direction));
-          vec3 through=directionalLights[0].color*open*facing;
-          reflectedLight.directDiffuse+=through*diffuseColor.rgb*vec3(1.,.95,.78)*.62*RECIPROCAL_PI; }
-        #endif`
-      );
-    },
-  };
-}
-
-/** Rain darkens and glosses what is outside; snow settles on whatever faces up. A stretched sheet catches it evenly. */
-function weathered(sky: Sky, most: number, sheet = false): Patch {
-  const settled = sheet ? 'smoothstep(.12,.50,wn.y)' : 'smoothstep(.52,.80,wn.y+wave*.10)';
-
-  return {
-    key: `weathered${most}${sheet}`,
-    apply: (s) => {
-      Object.assign(s.uniforms, { uWet: sky.wet, uSnow: sky.snow });
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet,uSnow;').replace(
-        '#include <lights_physical_fragment>',
-        `{ vec3 wn=inverseTransformDirection(normal,viewMatrix); vec3 wp=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
-          float grain=fract(sin(dot(floor(wp.xz*260.),vec2(12.9898,78.233)))*43758.5);
-          float wave=sin(wp.x*21.+sin(wp.z*13.)*2.)*sin(wp.z*17.+sin(wp.x*9.)*2.);
-          diffuseColor.rgb*=1.-.30*uWet; roughnessFactor=mix(roughnessFactor,max(.10,roughnessFactor*.45),uWet*(.45+.55*max(wn.y,0.)));
-          float cover=uSnow*${most.toFixed(2)}*${settled};
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90)*(.94+.06*grain),cover); roughnessFactor=mix(roughnessFactor,.92,cover); metalnessFactor*=1.-cover; }
-        #include <lights_physical_fragment>`
-      );
-    },
-  };
-}
-
-/** Sky and bounced light worked out in advance (light.py), for a clear and an overcast day */
-function lit(sky: Sky, within: boolean): Patch {
-  return {
-    key: `lit${within}`,
-    apply: (s) => {
-      Object.assign(s.uniforms, { uDull: sky.dull, uGain: within ? { value: 1 } : sky.gain, uHour: within ? sky.inner : sky.tint });
-      s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 _light,_dull; uniform float uDull,uGain; uniform vec3 uHour; varying vec3 vBaked;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvBaked=mix(_light.rgb*_light.rgb,_dull.rgb*_dull.rgb,uDull)*${FULL.toFixed(1)}*uGain*uHour;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBaked;').replace(
-        '#include <lights_fragment_maps>',
-        `#include <lights_fragment_maps>
-        ${within ? '' : 'radiance*=clamp(dot(vBaked,vec3(.333))/max(dot(iblIrradiance,vec3(.333)),1e-3),.08,1.);'}
-        iblIrradiance=vBaked${within ? '*1.1+vec3(.085,.08,.07)' : ''};`
-      );
-    },
-  };
-}
-
-function patch(m: THREE.Material, patches: Patch[]): void {
-  m.onBeforeCompile = (s) => {
-    for (const p of patches) {
-      p.apply(s);
-    }
-  };
-  m.customProgramCacheKey = () => patches.map((p) => p.key).join('|');
-}
-
-/** Low parts of a wall see less of the sky */
-const shaded: Patch = {
-  key: 'shaded',
-  apply: (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <lights_fragment_maps>',
-      '#include <lights_fragment_maps>\n{ float up=mix(.42,.8,smoothstep(0.,1.6,vObj.y)); iblIrradiance*=up; radiance*=up*.6; }'
-    );
-  },
-};
-
-/** Mud carried in from the yard: from the door along the way to the table */
-const trodden: Patch = {
-  key: 'trodden',
-  apply: (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <roughnessmap_fragment>',
-      `#include <roughnessmap_fragment>
-      { vec2 d=vec2(-.9,-2.1),p=vObj.xz; float off=length(p-d*clamp(dot(p,d)/dot(d,d),0.,1.));
-        float sole=smoothstep(.95,.1,off+(fbm(p*2.3)-.47)*1.4)*smoothstep(.36,.62,fbm(p*6.1+4.)+.16*exp(p.y*.9));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.165,.12)*(.7+.6*vnoise(p*40.)),sole*.72); roughnessFactor=mix(roughnessFactor,.95,sole); }`
-    );
-  },
-};
-
-/** The scanned desert stones, in the gray of a gravel yard */
-const grayed: Patch = {
-  key: 'grayed',
-  apply: (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <map_fragment>',
-      '#include <map_fragment>\ndiffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.34,.42,.24))),diffuseColor.rgb,.28)*vec3(1.02,1.,.95);'
-    );
-  },
-};
 
 /** What the hour does to the sky picture */
 function air() {
@@ -284,9 +149,8 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   const post = mode === 'post';
   const scene = new THREE.Scene();
   const url = (file: string): string => getAssetUrl(`${DIR}/${file}`);
-  const images = new THREE.TextureLoader();
   const picture = async (file: string, color: boolean, repeat = true): Promise<THREE.Texture> => {
-    const t = await images.loadAsync(url(file));
+    const t = await loadPicture(url(file), true);
     t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -407,7 +271,6 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   ground.renderOrder = -5;
-  scene.add(ground);
 
   // --- The site itself. Parts marked "in" are lit by a probe inside the tent instead of the open sky.
   const skipOcclusion: THREE.Object3D[] = [];
@@ -418,11 +281,20 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   let net: THREE.Material | null = null;
   kit.scene.updateMatrixWorld(true);
 
+  /** For the same material inside the tent. A copy does not bring the shader changes along. */
+  const innerCopy = (m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial => {
+    const copy = m.clone();
+    if (copy.userData.done) plainSurface(copy, true, sky);
+
+    return copy;
+  };
   const finish = (m: THREE.MeshStandardMaterial, within: boolean, baked = false): void => {
     if (m.userData.done) {
       return;
     }
-    m.userData.done = true;
+    Object.assign(m.userData, { done: true, isWithin: within });
+    // The brass of the lamp came as glass: that costs a second picture of the whole site in every frame
+    if (m instanceof THREE.MeshPhysicalMaterial) m.transmission = 0;
     m.shadowSide = THREE.DoubleSide;
     for (const map of [m.map, m.normalMap, m.roughnessMap]) {
       if (map) {
@@ -430,19 +302,29 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
       }
     }
     const n = m.name;
-    const patches: Patch[] = [];
-    if (n === 'CanvasIn') patches.push(glowing(sunDir));
-    else if (n === 'Canvas' || n === 'CanvasLoose') patches.push(dirt({ runs: 0.18, tone: 0.16, mud: 0.7 }));
-    else if (/PanelWhite|DishTan/u.test(n)) patches.push(dirt({ runs: 0.09, tone: 0.05 }));
-    else if (n === 'Bastion') patches.push(dirt({ runs: 0.3, tone: 0.42, mud: 1.0, height: 0.7 }), shaded);
-    else if (/Board|RubberMat/u.test(n)) patches.push(dirt({ runs: 0, tone: 0.3 }), ...(within ? [trodden] : []));
-    else if (/OlivePlastic|Aluminum|TableTop|GreyPlastic|Charcoal|TanPaint/u.test(n)) patches.push(dirt({ runs: 0.05, tone: 0.13 }));
-    else if (/Galvanized/u.test(n)) patches.push(dirt({ runs: 0.25, tone: 0.14, mud: 0.6 }));
-    else if (/^(?:namaqualand|rock_moss)/u.test(n)) patches.push(grayed);
-    else if (/TruckPaint|TireMud/u.test(n)) patches.push(dirt({ runs: 0.3, tone: 0.3, mud: 1.3, height: 0.95 }));
-    if (baked) patches.push(lit(sky, within));
-    if (!within && !/CanvasIn|Vinyl|Labels|Led|Screen|LightTube/u.test(n)) patches.push(weathered(sky, 0.94, n === 'CanvasLoose' || n === 'Canvas'));
-    if (patches.length > 0) patch(m, patches);
+    let dirt: Surface['dirt'];
+    if (n === 'Canvas' || n === 'CanvasLoose') dirt = { runs: 0.18, tone: 0.16, mud: 0.7 };
+    else if (/PanelWhite|DishTan/u.test(n)) dirt = { runs: 0.09, tone: 0.05 };
+    else if (n === 'Bastion') dirt = { runs: 0.3, tone: 0.42, mud: 1.0, height: 0.7 };
+    else if (/Board|RubberMat/u.test(n)) dirt = { runs: 0, tone: 0.3 };
+    else if (/OlivePlastic|Aluminum|TableTop|GreyPlastic|Charcoal|TanPaint/u.test(n)) dirt = { runs: 0.05, tone: 0.13 };
+    else if (/Galvanized/u.test(n)) dirt = { runs: 0.25, tone: 0.14, mud: 0.6 };
+    else if (/TruckPaint|TireMud/u.test(n)) dirt = { runs: 0.3, tone: 0.3, mud: 1.3, height: 0.95 };
+    const isOutInWeather = !within && !/CanvasIn|Vinyl|Labels|Led|Screen|LightTube/u.test(n);
+    asSurface(
+      m,
+      {
+        dirt,
+        isShaded: n === 'Bastion',
+        isTrodden: within && /Board|RubberMat/u.test(n),
+        isGrayed: /^(?:namaqualand|rock_moss)/u.test(n),
+        isBaked: baked,
+        isWithin: within,
+        weather: isOutInWeather ? { most: 0.94, isSheet: n === 'CanvasLoose' || n === 'Canvas' } : undefined,
+        glow: n === 'CanvasIn' ? sunDir : undefined,
+      },
+      sky
+    );
     if (n === 'CanvasLoose') m.envMapIntensity = 0.65;
     if (n === 'Vinyl') Object.assign(m, { side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
     if (n === 'LaptopScreen') m.emissiveIntensity = post ? 0.75 : 0.3;
@@ -478,7 +360,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
       if (within) {
         let copy = inner.get(c.material);
         if (!copy) {
-          copy = c.material.clone();
+          copy = innerCopy(c.material);
           inner.set(c.material, copy);
         }
         c.material = copy;
@@ -513,28 +395,14 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     for (const c of part.children as Array<THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>) {
       let mat = c.material;
       if (within) {
-        mat = inner.get(c.material) ?? c.material.clone();
+        mat = inner.get(c.material) ?? innerCopy(c.material);
         inner.set(c.material, mat);
       }
       if (plant && !mat.userData.wind) {
         mat.userData.wind = true;
         mat.userData.done = true;
         Object.assign(mat, { transparent: false, depthWrite: true, alphaTest: 0.33, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
-        patch(mat, [
-          weathered(sky, 0.6),
-          {
-            key: 'wind',
-            apply: (s) => {
-              s.uniforms.wind = wind;
-              s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;').replace(
-                '#include <begin_vertex>',
-                `#include <begin_vertex>
-                float ph=instanceMatrix[3].x*.6+instanceMatrix[3].z*.4; float bend=position.y*position.y*1.2;
-                transformed.x+=bend*(sin(wind*1.7+ph)+.5*sin(wind*4.1+ph*3.)); transformed.z+=bend*.6*sin(wind*2.3+ph*1.7);`
-              );
-            },
-          },
-        ]);
+        asSurface(mat, { weather: { most: 0.6 }, wind }, sky);
       }
       finish(mat, within);
       for (const list of patches.values()) {
@@ -582,6 +450,9 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
 
   dress({ post, layout, plan, parts, keep, height: land.height, canvas, wall: post ? () => 9 : wall, place });
 
+  makeAlike(scene, { isYard: true });
+  scene.add(ground); // has a shader and pictures of its own
+
   // --- Forest
   const trees = forest(firs, post, sunDir, plan).map((mesh) => {
     skipOcclusion.push(mesh);
@@ -597,10 +468,10 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   skipOcclusion.push(falling);
 
   let probe: THREE.WebGLRenderTarget | undefined;
-  const indoor = [...inner.values()];
-  // The air in the tent is clear, whatever the weather
-  for (const m of indoor) m.fog = false;
-
+  const indoor = new Set<THREE.MeshStandardMaterial>();
+  scene.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material.userData?.isWithin) indoor.add(o.material);
+  });
   // Always there (at zero density in clear weather), so that a change of weather needs no new shaders
   const fog = new THREE.FogExp2(new THREE.Color(0.56, 0.6, 0.64), 0);
   scene.fog = fog;
@@ -672,7 +543,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     eyes: () => look.eyes,
     indoorLight: () => probe?.texture ?? null,
     relight(gl) {
-      if (indoor.length === 0) {
+      if (indoor.size === 0) {
         return;
       }
       const shown = falling.visible;
@@ -680,9 +551,8 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
       for (const m of indoor) m.envMapIntensity = 0;
       gl.shadowMap.needsUpdate = true;
       for (let bounce = 0; bounce < 2; bounce++) {
-        const next = pmrem.fromScene(scene, 0.02, 0.05, 1000, { position: toWorld(-0.5, 2.9, 1.35) });
+        const next = pmrem.fromScene(scene, 0.02, 0.05, 1000, { size: PROBE_SIZE, position: toWorld(-0.5, 2.9, 1.35) });
         for (const m of indoor) {
-          if (!m.envMap) m.needsUpdate = true;
           m.envMap = next.texture;
           m.envMapIntensity = 1.7;
         }

@@ -1,5 +1,5 @@
 import { type BakedLight, bakedMaterial, roomMaterial, roomUniforms } from '@app/cctv/indoor/materials';
-import { Pace, prepare } from '@app/cctv/indoor/prepare';
+import { LateBuild, Pace, prepare } from '@app/cctv/indoor/prepare';
 import { makeAlike, programKind, visibleIn } from '@app/cctv/scene/alike';
 import { addWeathering, type SharedUniforms } from '@app/cctv/scene/surface-shaders';
 import {
@@ -100,6 +100,35 @@ describe('materials that share a program', () => {
 });
 
 describe('getting pictures ready', () => {
+  it('builds the programs of hidden things one at a time, with pictures in between', () => {
+    const scene = new Scene();
+    const things = Array.from({ length: 4 }, () => Object.assign(new Mesh(box(), new MeshStandardMaterial()), { visible: false }));
+    scene.add(new Mesh(box(), new MeshStandardMaterial()), ...things);
+    const programs: unknown[] = [];
+    const compiled: unknown[] = [];
+    // The third thing uses the program of the second
+    const compile = vi.fn((o: { traverse(visit: (o: unknown) => void): void }) => {
+      o.traverse((thing) => {
+        compiled.push(thing);
+        if (thing !== things[2]) programs.push(thing);
+      });
+    });
+    const renderer = { info: { programs }, setRenderTarget: vi.fn(), compile } as unknown as WebGLRenderer;
+    const rest = new LateBuild(renderer, scene);
+    const counts: number[] = [];
+    let isMore = true;
+    while (isMore && counts.length < 1000) {
+      isMore = rest.next(new PerspectiveCamera(), null as unknown as WebGLRenderTarget);
+      counts.push(programs.length);
+    }
+    expect(compiled).toEqual(things);
+    expect(counts.at(-1)).toBe(3);
+    counts.forEach((n, i) => {
+      expect(n - (counts[i - 1] ?? 0)).toBeLessThanOrEqual(1);
+    });
+    expect(counts.length).toBeGreaterThan(30);
+  });
+
   it('leaves out what is hidden', () => {
     const [shown, hidden] = [new Mesh(), new Mesh()];
     hidden.visible = false;

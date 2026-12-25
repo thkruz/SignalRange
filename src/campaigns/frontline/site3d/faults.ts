@@ -9,6 +9,7 @@ import type { Hour } from './hour';
 import { harmSpot } from './overlay';
 import { NEEDS, type SiteMode3d } from './site3d-map';
 import type { CableHarm, SiteState } from './site3d-state';
+import { plainSurface } from './surfaces';
 import type { World } from './world';
 import { worldVec } from './world';
 
@@ -319,6 +320,7 @@ export class FaultView {
         const mesh = c as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
         if (/^Led|Screen$/u.test(mesh.material.name)) {
           mesh.material = mesh.material.clone();
+          plainSurface(mesh.material, mesh.material.userData.isWithin === true, world_.sky);
           if (mesh.material.name === 'PowerScreen') this.display_ = new PowerDisplay(mesh.material);
           list.push({ m: mesh.material, full: mesh.material.emissiveIntensity });
         }

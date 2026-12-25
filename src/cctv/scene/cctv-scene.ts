@@ -30,7 +30,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { type CctvConditions, cctvConditions } from '../cctv-conditions';
 import type { CctvCamera, CctvSite } from '../cctv-sites';
 import type { IndoorScene } from '../indoor/indoor-scene';
-import { deviceIsFree, Pace, prepare } from '../indoor/prepare';
+import { deviceIsFree, LateBuild, Pace, prepare } from '../indoor/prepare';
 import { roomLight } from '../indoor/room-light';
 import { roomsSiteOf, roomsToYard } from '../indoor/room-plan';
 import type { UnitState } from '../indoor/unit-behavior';
@@ -76,6 +76,7 @@ const WEAR: Readonly<Record<string, Parameters<typeof addWeathering>[2]>> = {
 export class CctvScene {
   private readonly scene_ = new Scene();
   private framesToRest_ = FRAMES_TO_REST;
+  private rest_: LateBuild | null = null;
   private readonly camera_ = new PerspectiveCamera(50, 16 / 9, 0.1, 2000);
   /** The camera's infrared lamp */
   private readonly lamp_ = new PointLight(0xffffff, 0, 0, 1);
@@ -461,14 +462,13 @@ export class CctvScene {
 
   /** What is hidden or out of season gets its programs here, when the first pictures are long out and nobody waits */
   private buildRest_(): void {
-    this.renderer_.setRenderTarget(this.composer_.readBuffer);
-    void this.renderer_.compileAsync(this.scene_, this.camera_);
-    this.renderer_.setRenderTarget(null);
+    if (this.framesToRest_ > 0 && --this.framesToRest_ === 0) this.rest_ = new LateBuild(this.renderer_, this.scene_);
+    if (this.rest_ && !this.rest_.next(this.camera_, this.composer_.readBuffer)) this.rest_ = null;
   }
 
   draw(dt: number): void {
     if (this.isDisposed_) return;
-    if (this.framesToRest_ > 0 && --this.framesToRest_ === 0) this.buildRest_();
+    this.buildRest_();
     // Leaves always stir a little, and more in a wind
     this.shared_.wind.value += dt * (0.8 + this.windMps_ * 0.18);
     this.look_.uniforms.time.value = (this.look_.uniforms.time.value + dt) % 1000;

@@ -3,6 +3,7 @@
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Site3dStage.
  */
 
+import { preparePasses } from '@app/cctv/indoor/prepare';
 import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import type { Studio } from '@app/site3d/held/board-picture';
 import type { Pose } from '@app/site3d/interaction/camera';
@@ -117,18 +118,18 @@ export class SiteScene implements StageScene<SiteState> {
     this.shading_.updateGtaoMaterial({ radius: 0.4, distanceExponent: 1.3, thickness: 1, scale: 1.15, samples: 16 });
     this.shading_.blendIntensity = 0.95;
     this.outline_ = new Outline(world_.scene, this.camera_, { item: (key) => world_.items.get(key), also: (key) => this.cordItems_(key), ignore: () => this.faults_.added });
+    const output = new OutputPass();
+    // The pass finds these out only when it draws, and would build its shader then
+    output.material.defines = { SRGB_TRANSFER: '', AGX_TONE_MAPPING: '' };
     for (const pass of [
       new RenderPass(world_.scene, this.camera_),
       this.shading_,
       new UnrealBloomPass(new THREE.Vector2(4, 4), 0.09, 0.5, 2.2),
       this.outline_.pass,
-      new OutputPass(),
+      output,
       this.lens_,
     ]) {
       this.composer_.addPass(pass);
-    }
-    for (const [name, item] of world_.items) {
-      this.outlines_.set(name, outlinePoints(item));
     }
     this.hanging_ = new HangingPlugs(world_.items, mode_ === 'camp' ? placedHangs(campMoves, HANGING.camp) : HANGING.post);
     this.faults_ = new FaultView(world_, mode_, (id, at) => this.hanging_.moved(id, at));
@@ -160,12 +161,7 @@ export class SiteScene implements StageScene<SiteState> {
     try {
       const world = await buildWorld(mode, layout as SceneLayout, renderer, mode === 'camp' ? campMoves : undefined);
       const scene = new SiteScene(renderer, world, mode);
-      // Shaders depend on where they draw to: build them for the off-screen pictures, in the background, before anything draws
-      renderer.setRenderTarget(scene.composer_.renderTarget1);
-      const compiled = renderer.compileAsync(world.scene, scene.camera_);
-      renderer.setRenderTarget(null);
-      await compiled;
-      scene.setState(state);
+      await scene.prepare_(state);
 
       return scene;
     } catch (error) {
@@ -173,6 +169,26 @@ export class SiteScene implements StageScene<SiteState> {
       renderer.forceContextLoss();
       throw error;
     }
+  }
+
+  /** Builds the shaders side by side, in the background, before anything draws and asks for them one by one */
+  private async prepare_(state: SiteState): Promise<void> {
+    const { passes, renderTarget1 } = this.composer_;
+    const things = (): Promise<unknown> => {
+      // They depend on where they draw to
+      this.renderer_.setRenderTarget(renderTarget1);
+      const done = this.renderer_.compileAsync(this.world_.scene, this.camera_);
+      this.renderer_.setRenderTarget(null);
+
+      return done;
+    };
+    const built = [things(), preparePasses(this.renderer_, passes.slice(0, -1), this.camera_, renderTarget1), preparePasses(this.renderer_, passes.slice(-1), this.camera_, null)];
+    // Meanwhile. It takes the things as they are with every plug in.
+    for (const [name, item] of this.world_.items) this.outlines_.set(name, outlinePoints(item));
+    this.applyState_(state);
+    await Promise.all([...built, things()]); // the state brings things of its own: snow, dirt, nets
+    this.world_.relight(this.renderer_);
+    this.renderer_.shadowMap.needsUpdate = true;
   }
 
   private light_(key: string, found: Pieces): THREE.Group {
@@ -229,10 +245,16 @@ export class SiteScene implements StageScene<SiteState> {
     return this.outlines_.get(part) ?? [];
   }
 
-  setState(state: SiteState): SceneChange {
+  private applyState_(state: SiteState): ReturnType<FaultView['apply']> {
     this.movePlugs_(state.out);
     const changed = this.faults_.apply(state);
     this.outline_.again();
+
+    return changed;
+  }
+
+  setState(state: SiteState): SceneChange {
+    const changed = this.applyState_(state);
     if (changed === 'none' || changed === 'display') {
       return changed === 'none' ? 'none' : 'picture';
     }

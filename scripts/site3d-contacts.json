@@ -4,7 +4,8 @@
     { "a": "rack-[34]", "b": "rack-.*door.*", "mm": 6, "why": "Hinges and latch of the closed door on its own rack" },
     { "a": "rack-2", "b": "hpa-slides.*", "mm": 4, "why": "Slide rails bolted to the uprights of the rack" },
     { "a": "hpa.*", "b": "(term-n|pad-hpa).*", "mm": 8, "why": "Connector screwed onto its socket" },
-    { "a": "plant-leafy", "b": "ops-room:Body/Void", "mm": 15, "why": "Stem rooted in the soil of its pot" }
+    { "a": "plant-leafy", "b": "ops-room:Body/Void", "mm": 15, "why": "Stem rooted in the soil of its pot" },
+    { "a": "world-clocks", "b": "ops-room:Wall_back/PanelBlack", "mm": 20, "why": "Hangs over the old wall clock of the shell, which cannot run" }
   ],
   "held": [
     { "name": "wall-display", "why": "Hangs on its wall mount" },
@@ -17,9 +18,12 @@
     { "name": "cable-rack", "why": "Hangs on the wall" },
     { "name": "coverage-map", "why": "Hangs on the wall" },
     { "name": "door-keypad", "why": "Fixed to the wall" },
-    { "name": "emergency-light\\..+", "why": "Fixed to the wall" },
+    { "name": "emergency-light.*", "why": "Fixed to the wall" },
     { "name": "fire-extinguisher", "why": "Hangs on its wall bracket" },
-    { "name": "world-clocks", "why": "Hangs on the wall" }
+    { "name": "world-clocks", "why": "Hangs on the wall" },
+    { "name": "key-cabinet", "why": "Hangs on the wall" },
+    { "name": "lockout-station", "why": "Hangs on the wall" },
+    { "name": "climbing-kit", "why": "Hangs on its wall hook" }
   ],
   "cables": [
     { "cable": ".*", "through": "brush-panel.*", "why": "Passes between the bristles" }

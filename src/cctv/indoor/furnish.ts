@@ -40,7 +40,7 @@ import { RoomUnit } from './room-unit';
 import { roundEdges } from './round-edges';
 import type { UnitState } from './unit-behavior';
 import { addUnitLetter } from './unit-letter';
-import { WallClock } from './wall-clock';
+import { handOf, WallClock } from './wall-clock';
 
 type Vector = [number, number, number];
 
@@ -157,7 +157,9 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
       if (!isMesh(o)) return;
       o.castShadow = o.receiveShadow = true;
       const m = o.material as MeshStandardMaterial;
-      if (m.transparent && !/glass/iu.test(m.name)) Object.assign(m, { transparent: false, alphaTest: 0.45, side: DoubleSide }); // leaves
+      if (m.transparent && !/glass/iu.test(m.name))
+        Object.assign(m, { transparent: false, alphaTest: 0.45, side: DoubleSide }); // leaves
+      else if (m.transparent) m.side = DoubleSide; // as all other glass here, or a pane would need a shader program of its own
       roomMaterial(m, uniforms);
     });
 
@@ -228,7 +230,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     stand(e, item);
     stage.add(e);
     e.traverse((o) => {
-      if (item.model === 'clock' && o.name.endsWith('_hand')) hands.push(o);
+      if (handOf(o.name)) hands.push(o);
     });
   }
 

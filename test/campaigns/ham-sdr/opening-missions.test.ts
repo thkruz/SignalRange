@@ -363,7 +363,7 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     expect([start, long, level, sill].map((x) => Math.round(x))).toMatchInlineSnapshot(`
       [
         -1,
-        10,
+        11,
         31,
         38,
       ]

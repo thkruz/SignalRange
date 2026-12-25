@@ -5,8 +5,10 @@ import type { HamStationConfig } from '../../../../src/ham/ham-station-config';
 import { HamStationManager } from '../../../../src/ham/ham-station-manager';
 import { BenchHost } from '../../../../src/ham/ui/bench3d/bench-host';
 import { portPick } from '../../../../src/ham/ui/bench3d/bench-layout-3d';
+import { modelsToLoad } from '../../../../src/ham/ui/bench3d/bench-scene-3d';
 import { BenchView3d } from '../../../../src/ham/ui/bench3d/bench-view-3d';
 import { openPlace } from '../../../../src/ham/ui/bench3d/places';
+import { ANTENNA_KIT } from '../../../../src/ham/ui/bench3d/sdr-parts';
 import type { PanelContext } from '../../../../src/ham/ui/station-panel';
 import { baseConfig, harness } from '../../manager/harness';
 import { BUILD } from '../../station/build-fixture';
@@ -115,6 +117,20 @@ describe('a laid cable with a loose end', () => {
 });
 
 describe('the sandbox on the 3D bench', () => {
+  it('loads the model of every shelf part before it is taken out', async () => {
+    const h = harness(structuredClone(hamSdrSandboxData.settings.hamStation) as HamStationConfig);
+    const ctx: PanelContext = { manager: h.m, act: (a) => h.m.act(a), feedback: () => undefined, journal: [] };
+    const view = new BenchView3d(ctx, await openPlace('shack'));
+    document.body.append(view.el);
+    view.render();
+    const loaded = new Set(modelsToLoad(view.sceneState()));
+    for (const part of h.m.config.build!.parts) view.el.querySelector<HTMLButtonElement>(`[data-testid="ham-bench-part-${part.partId}"]`)!.click();
+    const drawn = view.sceneState().parts.flatMap((p) => (p.model.model && !p.model.isOutside && !p.model.dipole && p.model.model !== ANTENNA_KIT ? [p.model.model] : []));
+    expect(drawn.length).toBeGreaterThan(5);
+    expect(drawn.filter((m) => !loaded.has(m))).toEqual([]);
+    view.dispose();
+  });
+
   it('gives a place to every station device and every shelf part taken out', async () => {
     const h = harness(structuredClone(hamSdrSandboxData.settings.hamStation) as HamStationConfig);
     const ctx: PanelContext = { manager: h.m, act: (a) => h.m.act(a), feedback: () => undefined, journal: [] };

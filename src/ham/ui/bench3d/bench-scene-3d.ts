@@ -40,6 +40,12 @@ const RAD = Math.PI / 180;
 /** Smallest radius of the clickable area of a connector, meters */
 const EASY = 0.011;
 
+/** The antenna is put together from models of its own; any part or plug of the kit may come later */
+export const modelsToLoad = (state: BenchView3dState): string[] => [
+  ...state.parts.flatMap((p) => p.model.model ?? []).filter((m) => m !== ANTENNA_KIT && m !== OUTSIDE_LEAD),
+  ...KIT_MODELS,
+];
+
 export class BenchScene3d implements StageScene<BenchView3dState> {
   readonly canvas: HTMLCanvasElement;
   private readonly scene_: THREE.Scene;
@@ -100,8 +106,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       const world = new THREE.Scene();
       const room = await state.place.furnish(world, renderer, leftOut(state.place.layout, state.scenery), state.place.layout);
       const library = new PartsLibrary();
-      // The antenna is put together from models of its own; any part or plug of the kit may come later
-      await library.load([...state.parts.flatMap((p) => p.model.model ?? []).filter((m) => m !== ANTENNA_KIT && m !== OUTSIDE_LEAD), ...KIT_MODELS], room.model);
+      await library.load(modelsToLoad(state), room.model);
       const scene = new BenchScene3d(renderer, library, room, world);
       scene.setState(state);
       renderer.setRenderTarget(scene.composer_.renderTarget1);

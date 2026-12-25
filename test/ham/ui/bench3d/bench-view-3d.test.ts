@@ -211,3 +211,122 @@ describe('Escape with a plug in hand on the 3D bench', () => {
     view.dispose();
   });
 });
+
+describe('something opens over the bench during a press', () => {
+  const cover = (): HTMLElement => document.body.appendChild(document.createElement('div'));
+
+  it('ends the press on a release over it, so a later move drags nothing', async () => {
+    const { view, part, at } = await bench();
+    const adapter = part('dev:sdr-adapter');
+    const before = at('sdr-adapter');
+    send(adapter, 'pointerdown', 7, 500, 500);
+    send(cover(), 'pointerup', 7, 500, 500);
+    send(adapter, 'pointermove', 7, 800, 500);
+
+    expect(at('sdr-adapter')).toEqual(before);
+    expect(view.el.classList.contains('is-moving-part')).toBe(false);
+  });
+
+  it('still drags the part when the moves and the release are over it', async () => {
+    const { view, part, at } = await bench();
+    const before = at('sdr-adapter');
+    send(part('dev:sdr-adapter'), 'pointerdown', 7, 500, 500);
+    const over = cover();
+    send(over, 'pointermove', 7, 800, 500);
+    expect(view.el.classList.contains('is-moving-part')).toBe(true);
+    send(over, 'pointerup', 7, 800, 500);
+
+    expect(view.el.classList.contains('is-moving-part')).toBe(false);
+    expect(at('sdr-adapter')).not.toEqual(before);
+  });
+});
+
+describe('keys of the 3D bench', () => {
+  const press = (el: Element, name: string, init: KeyboardEventInit = {}): boolean =>
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+  const shown = (view: BenchView3d): void => {
+    vi.spyOn(view.el, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+  };
+
+  it('U unplugs the part that has the keyboard', async () => {
+    const { m, view, model, part } = await bench();
+    shown(view);
+    const id = [...model.seats().keys()][0];
+    const joined = m.connections().length;
+    press(part(`dev:${id}`), 'u');
+    expect(m.connections().length).toBe(joined - 1);
+    view.dispose();
+  });
+
+  it('leaves the keys to a field, a dialog and a disposed bench', async () => {
+    const { m, view, model, part } = await bench();
+    shown(view);
+    const id = [...model.seats().keys()][0];
+    const joined = m.connections().length;
+    const field = view.el.appendChild(document.createElement('input'));
+    press(field, 'u');
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.open = true;
+    press(part(`dev:${id}`), 'u');
+    dialog.remove();
+    view.dispose();
+    press(part(`dev:${id}`), 'u');
+    expect(m.connections().length).toBe(joined);
+  });
+
+  it('Delete, A and Ctrl+Z do what the buttons do on a bench that can be built on', async () => {
+    const { view, model } = await bench();
+    shown(view);
+    const away = vi.spyOn(model, 'putAway');
+    const open = vi.spyOn(model, 'setShelfOpen');
+    const undo = vi.spyOn(model, 'undo').mockImplementation(() => undefined);
+    const el = document.createElement('div');
+    el.className = 'pv-part';
+    el.dataset.sel = 'dev:sdr-adapter';
+    view.el.append(el);
+    vi.spyOn(model, 'build', 'get').mockReturnValue({} as NonNullable<typeof model.build>);
+    away.mockReturnValue({ ok: true, message: '' });
+    open.mockImplementation(() => undefined);
+    press(el, 'Delete');
+    press(document.body, 'a');
+    press(el, 'z', { ctrlKey: true });
+
+    expect(away).toHaveBeenCalledWith('sdr-adapter');
+    expect(open).toHaveBeenCalledWith(true, true);
+    expect(undo).toHaveBeenCalledOnce();
+    view.dispose();
+  });
+});
+
+describe('Escape with a window over the bench', () => {
+  it('leaves the press to the window before the view steps back', async () => {
+    const { view } = await bench();
+    vi.spyOn(view.el, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    view['spot_'] = 'away';
+    const box = document.body.appendChild(document.createElement('div'));
+    box.className = 'draggable-box';
+    vi.spyOn(box, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    const first = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(first);
+    expect(first.defaultPrevented).toBe(false);
+    box.remove();
+    const second = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(second);
+
+    expect(second.defaultPrevented).toBe(true);
+    view.dispose();
+  });
+});
+
+describe('a part that plugs straight in', () => {
+  it('says which part to move when its connector is picked up', async () => {
+    const { m, view, model } = await bench();
+    for (const c of m.connections().filter((x) => x.a.portId === 'usb' || x.b.portId === 'usb')) m.act({ type: 'disconnect', connectionId: c.id });
+    model.sync();
+    const said = vi.spyOn(model, 'announce');
+    view['click_']({ deviceId: 'sdr', portId: 'usb' });
+
+    expect(said).toHaveBeenLastCalledWith('That plugs straight in. Drag the USB SDR receiver to the laptop.');
+    view.dispose();
+  });
+});

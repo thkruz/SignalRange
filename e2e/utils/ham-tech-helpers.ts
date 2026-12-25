@@ -110,7 +110,13 @@ async function putDownAll(page: Page): Promise<void> {
 
 // ---- The 3D bench: every action is in the menu of the part (right click), by its action id ----
 
-const is3d = async (page: Page): Promise<boolean> => (await page.locator('[data-testid="ham-bench-scene"][data-bench="3d"]').count()) > 0;
+/** Whether the bench is the 3D one, once its room has loaded: a control asked for straight away finds no bench yet */
+const is3d = async (page: Page): Promise<boolean> => {
+  const scene = page.locator('[data-testid="ham-bench-scene"][data-bench="3d"]');
+  if (await page.locator('.ham-bench-host').count()) await scene.waitFor({ state: 'attached', timeout: 30000 }).catch(() => undefined);
+
+  return (await scene.count()) > 0;
+};
 
 const still3d = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => (window as unknown as { __bench3d?: { walking(): boolean } }).__bench3d?.walking() === false, null, { timeout: 30000 });

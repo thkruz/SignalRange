@@ -80,6 +80,8 @@ interface KitPart {
 
 const PARTS: readonly KitPart[] = [
   { kind: 'sdr', profileId: 'usb-sdr', fits: { ant: 'SMA jack' }, model: 'sdr-dongle', ports: { ant: 'RF IN', usb: 'USB' } },
+  // The smaller, older stick with an MCX antenna jack is the same model
+  { kind: 'sdr', profileId: 'usb-sdr', fits: { ant: 'MCX jack' }, model: 'sdr-dongle', ports: { ant: 'RF IN', usb: 'USB' } },
   { kind: 'sdr', profileId: 'wideband-sdr', model: 'sdr-transceiver', ports: { ant: 'ANTENNA', usb: 'USB', 'clk-in': 'CLKIN', 'clk-out': 'CLKOUT' } },
   { kind: 'attenuator', model: 'sdr-attenuator', ports: { a: 'In', b: 'Out' } },
   { kind: 'termination', model: 'sdr-terminator', ports: { in: 'In' } },

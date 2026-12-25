@@ -559,13 +559,13 @@ describe('ScenarioSelectionPage', () => {
       expect(card?.classList.contains('disabled')).toBe(true);
     });
 
-    it('should show coming soon banner for disabled scenarios', () => {
+    it('should show under construction banner for disabled scenarios', () => {
       const page = ScenarioSelectionPage.getInstance();
       page.setCampaign('nats');
 
-      const banner = document.querySelector('.coming-soon-banner');
+      const banner = document.querySelector('.under-construction-banner');
       expect(banner).not.toBeNull();
-      expect(banner?.textContent).toContain('Coming soon');
+      expect(banner?.textContent).toContain('Under construction');
     });
   });
 

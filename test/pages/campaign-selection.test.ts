@@ -325,10 +325,10 @@ describe('CampaignSelectionPage', () => {
       expect(disabledCard).not.toBeNull();
     });
 
-    it('should render coming soon banner for disabled campaigns', () => {
-      const banner = document.querySelector('.coming-soon-banner');
+    it('should render under construction banner for disabled campaigns', () => {
+      const banner = document.querySelector('.under-construction-banner');
       expect(banner).not.toBeNull();
-      expect(banner?.textContent).toContain('Coming Soon');
+      expect(banner?.textContent).toContain('Under construction');
     });
   });
 

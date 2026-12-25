@@ -338,6 +338,23 @@ describe('Router', () => {
       expect(notice()).toContain('no campaign at this address');
     });
 
+    it('opens nothing under construction from a direct link, and says so', () => {
+      vi.mocked(CampaignManager.getInstance).mockReturnValue({
+        getCampaignForScenario: () => undefined,
+        getCampaign: (id: string) => ({ isDisabled: id === 'later' }),
+      } as unknown as CampaignManager);
+      for (const path of ['/campaigns/later', '/campaigns/later/scenarios/scenario1']) {
+        router.navigate(path);
+        expect(router.getCurrentPath()).toBe('/');
+        expect(notice()).toContain('under construction');
+      }
+      vi.stubGlobal('__DEV_HOOKS__', false);
+      router.navigate('/sandbox');
+      vi.stubGlobal('__DEV_HOOKS__', true);
+      expect(router.getCurrentPath()).toBe('/');
+      expect(notice()).toContain('Free play is under construction');
+    });
+
     it('drops the line with its button and on the next page', () => {
       router.navigate('/scenarios/1');
       document.querySelector<HTMLButtonElement>('#selection-notice button')!.click();

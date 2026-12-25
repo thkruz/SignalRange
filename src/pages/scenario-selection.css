@@ -2,7 +2,7 @@
 .scenario-selection-page .equipment-item { color: var(--mc-menu-muted); font-size: 12px; }
 .scenario-selection-page .scenario-equipment { border-top: 1px solid var(--mc-menu-line); padding-top: 18px; margin-top: 24px; }
 .scenario-selection-page .scenario-equipment-title { color: var(--mc-text-primary); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
-.scenario-selection-page .selection-detail .coming-soon-banner { color: var(--mc-text-primary); font-size: 13px; line-height: 1.6; }
+.scenario-selection-page .selection-detail .under-construction-banner { color: var(--mc-text-primary); font-size: 13px; line-height: 1.6; }
 .scenario-selection-page .selection-detail .completed-banner:not(.selection-status-icon),
 .scenario-selection-page .selection-detail .checkpoint-banner:not(.selection-status-icon) { display: flex; align-items: center; gap: 10px; color: var(--mc-text-primary); font-size: 12px; }
 .scenario-selection-page .campaign-complete-banner { color: #65e394; }

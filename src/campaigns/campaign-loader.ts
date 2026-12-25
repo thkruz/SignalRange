@@ -6,7 +6,7 @@
 import catalog from './campaign-catalog.json';
 import { CampaignManager } from './campaign-manager';
 import type { CampaignData } from './campaign-types';
-import { isCampaignReleased, releasedMissions } from './release-scope';
+import { withReleaseScope } from './release-scope';
 import { isScenarioLoaded, putScenario, SCENARIOS } from './scenario-list';
 
 const LOADERS: Record<string, () => Promise<CampaignData>> = {
@@ -24,14 +24,13 @@ export const CAMPAIGN_IDS = Object.keys(LOADERS);
 
 const cards = catalog as unknown as CampaignData[];
 
-/** List a campaign in the menus, without its code. A second call changes nothing, and neither does one for a campaign of a later release. */
+/** List a campaign in the menus, without its code. A second call changes nothing. */
 export function registerCampaignCard(id: string, isDev = false): void {
-  if (!isCampaignReleased(id)) return;
   const manager = CampaignManager.getInstance();
   if (!manager.getCampaign(id)) {
     const card = cards.find((c) => c.id === id);
     if (!card) return;
-    const campaign = { ...card, scenarios: releasedMissions(card) };
+    const campaign = withReleaseScope(card);
     if (isDev) manager.registerDevCampaign(campaign);
     else manager.registerCampaign(campaign);
   }
@@ -42,7 +41,7 @@ export function registerCampaignCard(id: string, isDev = false): void {
 export function installCampaign(full: CampaignData): void {
   const campaign = CampaignManager.getInstance().getCampaign(full.id);
   if (!campaign) return;
-  const missions = releasedMissions(full);
+  const missions = withReleaseScope(full).scenarios;
   campaign.scenarios.splice(0, campaign.scenarios.length, ...missions);
   missions.forEach(putScenario);
 }

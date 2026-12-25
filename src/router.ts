@@ -313,7 +313,10 @@ export class Router {
     } else if (path === '/mission-control') {
       // Mission Control - app-shell interface
       this.showPage('mission-control');
-    } else if (path === '/sandbox' && areSandboxesReleased()) {
+    } else if (path === '/sandbox' && !areSandboxesReleased()) {
+      this.showMissionList_(undefined, 'Free play is under construction. Choose a campaign from the list.');
+      return;
+    } else if (path === '/sandbox') {
       // Sandbox - special case
       this.showPage('sandbox');
     } else if (path.match(/^\/campaigns\/([^/]+)$/)) {
@@ -324,6 +327,10 @@ export class Router {
         this.showMissionList_(campaignId, 'There is no campaign at this address. Choose one from the list.');
         return;
       }
+      if (CampaignManager.getInstance().getCampaign(campaignId ?? '')?.isDisabled) {
+        this.showMissionList_(undefined, 'This campaign is under construction. Choose another from the list.');
+        return;
+      }
       this.showPage('campaign-scenarios', { campaignId });
     } else if (path.match(/^\/campaigns\/([^/]+)\/scenarios\/([^/]+)$/)) {
       // /campaigns/:campaignId/scenarios/:scenarioId - show simulation
@@ -332,6 +339,11 @@ export class Router {
       const scenarioId = match?.[2];
       if (!SCENARIOS.some((s) => s.id === scenarioId)) {
         this.showMissionList_(campaignId, 'There is no mission at this address. Choose one from the list.');
+        return;
+      }
+      const isCampaignDisabled = CampaignManager.getInstance().getCampaign(campaignId ?? '')?.isDisabled;
+      if (isCampaignDisabled || SCENARIOS.find((s) => s.id === scenarioId)?.isDisabled) {
+        this.showMissionList_(isCampaignDisabled ? undefined : campaignId, 'This mission is under construction. Choose another from the list.');
         return;
       }
       this.showPage('scenario', { campaignId, scenarioId });

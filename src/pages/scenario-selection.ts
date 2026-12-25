@@ -1,5 +1,6 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { CampaignData } from '@app/campaigns/campaign-types';
+import { UNDER_CONSTRUCTION } from '@app/campaigns/release-scope';
 import { getReleaseStage, renderReleaseCallout } from '@app/campaigns/release-stage';
 import { getNextPrerequisiteScenario, isScenarioLocked, SCENARIOS } from '@app/campaigns/scenario-list';
 import { devFlag } from '@app/dev-menu/dev-flags';
@@ -233,7 +234,7 @@ export class ScenarioSelectionPage extends MenuPage {
     const checkpoint = this.scenarioCheckpoints_.get(scenario.id);
     const pending = this.isProgressLoading_ && !this.hasProgressLoaded_;
     const status = scenario.isDisabled
-      ? 'Coming soon'
+      ? UNDER_CONSTRUCTION
       : pending
         ? 'Checking progress'
         : locked
@@ -258,7 +259,7 @@ export class ScenarioSelectionPage extends MenuPage {
       <span class="selection-item-number">${scenario.number === 0 ? '—' : String(scenario.number).padStart(2, '0')}</span>
       <span><span class="selection-item-title">${selectionText(scenario.title)}</span>
       <span class="selection-item-subtitle">${selectionText(scenario.duration)} &middot; ${selectionText(scenario.difficulty)}</span>
-      ${icon ? '' : `<span class="selection-item-status ${scenario.isDisabled ? 'coming-soon-banner' : ''}">${status}</span>`}</span>${icon}
+      ${icon ? '' : `<span class="selection-item-status ${scenario.isDisabled ? 'under-construction-banner' : ''}">${status}</span>`}</span>${icon}
     </button>`;
   }
 
@@ -394,7 +395,7 @@ export class ScenarioSelectionPage extends MenuPage {
 
     let availabilityStatus = '';
     if (scenario.isDisabled) {
-      availabilityStatus = '<span class="coming-soon-banner">Coming soon</span>';
+      availabilityStatus = '<span class="under-construction-banner">Under construction</span>';
     } else if (isLocked) {
       const nextPrereqScenario = getNextPrerequisiteScenario(scenario, this.completedScenarioIds_);
       availabilityStatus = `<div class="selection-unlock-status">${selectionStatusIcon('locked')}<span class="locked-requirement">Complete ${nextPrereqScenario ? `<strong>${selectionText(nextPrereqScenario.title)}</strong>` : 'the previous mission'} to unlock.</span></div>`;
@@ -484,7 +485,7 @@ export class ScenarioSelectionPage extends MenuPage {
         </div>
         <div class="selection-actions">
           <div class="selection-action-status" role="status">${progressBanner || (this.isProgressLoading_ ? 'Checking saved progress...' : availabilityStatus || 'Ready when you are')}</div>
-          ${actionButtons || `<button type="button" class="selection-primary" disabled>${scenario.isDisabled ? 'Coming soon' : 'Mission locked'}</button>`}
+          ${actionButtons || `<button type="button" class="selection-primary" disabled>${scenario.isDisabled ? UNDER_CONSTRUCTION : 'Mission locked'}</button>`}
         </div>
       </article>
     `;

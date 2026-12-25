@@ -25,7 +25,10 @@ export function campaignMissions(campaign: CampaignData): ScenarioData[] {
  * no Steam IDs, fabricated server IDs, or device-only unlock flags. Clearing progress resets awards.
  */
 export function achievementCatalog(campaigns: CampaignData[]): AchievementDefinition[] {
-  const missions = new Set(campaigns.flatMap(campaignMissions).map((mission) => mission.id));
+  // A mission completed before it went under construction still counts, so nobody loses a service award
+  const missions = new Set(
+    campaigns.flatMap((campaign) => campaign.scenarios.filter((mission) => mission.number > 0 && mission.missionType !== 'Sandbox')).map((mission) => mission.id)
+  );
   const catalog: AchievementDefinition[] = [
     ...[
       [1, 'First shift'],

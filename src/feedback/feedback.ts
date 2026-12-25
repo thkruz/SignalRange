@@ -1,5 +1,6 @@
 import { FEEDBACK_CONTACT_URL } from '@app/campaigns/release-stage';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
+import { generateUuid } from '@app/engine/utils/uuid';
 import { setMenuPause } from '@app/game-menu/menu-pause';
 import { Auth } from '@app/user-account/auth';
 import { captureFeedbackScreen, captureFeedbackState } from './feedback-capture';
@@ -412,7 +413,7 @@ export class Feedback implements FeedbackEntry {
       if (view.editable) {
         // Nothing was stored. Unlock for edits and use a fresh id for the corrected report.
         draft.locked = false;
-        draft.id = crypto.randomUUID().toLowerCase();
+        draft.id = generateUuid();
         if (error instanceof FeedbackSubmitError && error.reasons.includes('unknown-scenario')) draft.snapshot.scenarioId = null;
       }
       this.view_ = { kind: 'error', error: view };

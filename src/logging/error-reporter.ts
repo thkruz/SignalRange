@@ -1,4 +1,6 @@
 /** @file error-reporter - sends uncaught errors and rejected promises to the client-errors function, without personal data */
+
+import { generateUuid } from '@app/engine/utils/uuid';
 import { missionRuntime } from '@app/mission-runtime';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '@app/user-account/supabase-client';
 import { describeThrown, ERROR_LIMITS, type ErrorBatch, type ErrorReport, EXTERNAL_FILE, fingerprint } from './error-report-rules';
@@ -51,7 +53,7 @@ function missionOf(): Pick<ErrorReport, 'campaign' | 'scenarioId'> {
 }
 
 export class ErrorReporter {
-  private readonly session_ = crypto.randomUUID();
+  private readonly session_ = generateUuid();
   private readonly seen_ = new Set<string>();
   private queue_: ErrorReport[] = [];
   private timer_: ReturnType<typeof setTimeout> | null = null;

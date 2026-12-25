@@ -1,3 +1,4 @@
+import { generateUuid } from '@app/engine/utils/uuid';
 import type { FeedbackSnapshot } from './feedback-capture';
 import { type FeedbackCategory, type FeedbackTier, rebuildSnapshot, sanitizeText, type TextRejection, TIER_LIMITS } from './feedback-rules';
 import { type FeedbackRequest, FeedbackSubmitError } from './feedback-service';
@@ -22,7 +23,7 @@ export const CATEGORY_LABELS: Record<FeedbackCategory, { label: string; hint: st
   other: { label: 'Other', hint: 'Anything else' },
 };
 
-export function createDraft(snapshot: FeedbackSnapshot, newId: () => string = () => crypto.randomUUID()): FeedbackDraft {
+export function createDraft(snapshot: FeedbackSnapshot, newId: () => string = generateUuid): FeedbackDraft {
   return { id: newId().toLowerCase(), category: 'bug', message: '', includeScreenshot: false, screenshot: null, snapshot, locked: false };
 }
 

@@ -17,6 +17,24 @@ describe('the layout of the radio shack', () => {
     expect(shackLayout.items.filter((i) => !(i.model in shackCatalog)).map((i) => i.model)).toEqual([]);
   });
 
+  it('keeps the bench, and the arms of an antenna that reach from it to the wall, clear of the furniture', () => {
+    const [, top, depth] = shackCatalog['shack-bench'].size;
+    const front = -0.93 + depth / 2;
+    const arms = top + 0.106 + 0.0255;
+    const sill = 1.04 + 0.106 + 0.0255;
+    const at = (part: string) => {
+      const item = shackLayout.items.find((i) => i.part === part);
+      expect(item?.prop, part).toBe(true);
+      const [, height] = shackCatalog[item?.model ?? ''].size;
+
+      return { y: item?.at[1] ?? 0, z: item?.at[2] ?? 0, height };
+    };
+    expect(at('armchair').z - 0.5).toBeGreaterThan(front);
+    const rack = at('cable-rack');
+    expect(rack.y + rack.height).toBeLessThan(arms);
+    expect(at('barometer').y).toBeGreaterThan(sill + 0.1);
+  });
+
   it('puts the starting kit on the bench top', () => {
     const bench = shackLayout.items.find((i) => i.part === 'bench');
     const [w, top, d] = shackCatalog['shack-bench'].size;

@@ -28,5 +28,9 @@
   "chair-2": {"model":"chair-2","title":"Second chair","size":[0.59,0.86,0.56],"ports":[]},
   "cot": {"model":"cot","title":"Cot","size":[0.68,0.6,1.9],"ports":[]},
   "map-board": {"model":"map-board","title":"Map board","size":[1.24,1.83,0.43],"ports":[]},
-  "cases": {"model":"cases","title":"Cases","size":[5.63,0.71,1.78],"ports":[]}
+  "cases": {"model":"cases","title":"Cases","size":[5.63,0.71,1.78],"ports":[]},
+  "folding-bed": {"model":"folding-bed","title":"Folding bed","size":[1.916,0.44525,0.712],"ports":[]},
+  "sleeping-bag": {"model":"sleeping-bag","title":"Sleeping bag","size":[0.54002,0.29517,0.3925],"ports":[]},
+  "hand-lamp": {"model":"hand-lamp","title":"Hand lamp","size":[0.13923,0.20461,0.1941],"ports":[]},
+  "binoculars": {"model":"binoculars","title":"Binoculars","size":[0.23389,0.1456,0.16158],"ports":[]}
 }

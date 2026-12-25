@@ -13,6 +13,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { follow, type Moves } from './camp-places';
+import { openCampProps } from './camp-props';
 import { dress } from './dressing';
 import { forest } from './forest';
 import { type Hour, LOOKS } from './hour';
@@ -160,6 +161,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     return t;
   };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const opening = post ? new Map<string, THREE.Object3D>() : openCampProps();
   const [skyTex, env, light, dullLight, gravel, gravelNormal, dirtMap, dirtNormal, grass, grassNormal, kit, loose, ...firs] = await Promise.all([
     picture('sky.webp', false, false),
     new HDRLoader().loadAsync(url('env.hdr')),
@@ -371,6 +373,25 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
       if (/Vinyl|Net|Labels/u.test(c.material.name)) skipOcclusion.push(c);
     }
     items.set(o.name, group);
+    scene.add(group);
+  }
+
+  for (const [name, prop] of await opening) {
+    const group = new THREE.Group();
+    Object.assign(group, { name, userData: { within: true } });
+    prop.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      bake(o);
+      const mesh = new THREE.Mesh(o.geometry, o.material as THREE.MeshStandardMaterial);
+      if (!mesh.material.userData.done) {
+        mesh.material.userData.done = true;
+        plainSurface(mesh.material, true, sky);
+      }
+      mesh.castShadow = mesh.receiveShadow = true;
+      if (mesh.material.transparent) skipOcclusion.push(mesh);
+      group.add(mesh);
+    });
+    items.set(name, group);
     scene.add(group);
   }
 

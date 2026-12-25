@@ -3,6 +3,7 @@ import type { SceneSite, SceneStage } from '@app/site3d/editor/scenes/scene-site
 import { AgXToneMapping, type BufferGeometry, Group, Mesh, PCFShadowMap, PerspectiveCamera, WebGLRenderer } from 'three';
 import built from './camp.json';
 import { campCatalog, campLayout, campOrigins, movesOf } from './camp-places';
+import { propPlace } from './camp-props';
 import { buildWorld, moveGeometry, type SceneLayout } from './world';
 
 const CABLES = ['skylink-cable', 'skylink-cable-inside', 'vsat-ifl', 'vsat-ifl-inside', 'generator-lead', 'generator-lead-inside', 'skylink-power', 'table-wiring'];
@@ -31,9 +32,10 @@ async function openCamp(canvas: HTMLCanvasElement): Promise<SceneStage> {
     make: (part) => {
       const item = world.items.get(part);
       if (!item) return Promise.reject(new Error(`the camp has no ${part}`));
-      const [x, y, z] = campOrigins[part];
       const inner = item.clone(true);
-      inner.position.set(-x, -y, -z);
+      const built = campOrigins[part];
+      if (built) inner.position.set(-built[0], -built[1], -built[2]);
+      else inner.applyMatrix4(propPlace(part).invert());
 
       return Promise.resolve(new Group().add(inner));
     },

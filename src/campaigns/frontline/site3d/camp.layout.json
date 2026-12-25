@@ -34,7 +34,11 @@
     {"part":"chair-2","model":"chair-2","room":"camp","at":[-1.775,0.11,-1.03],"rot":[0,0,0]},
     {"part":"cot","model":"cot","room":"camp","at":[2.45,0.11,-4.35],"rot":[0,0,0]},
     {"part":"map-board","model":"map-board","room":"camp","at":[-1.05,0.11,-6.985],"rot":[0,0,0]},
-    {"part":"cases","model":"cases","room":"camp","at":[0.06,0.11,-1.48],"rot":[0,0,0]}
+    {"part":"cases","model":"cases","room":"camp","at":[0.06,0.11,-1.48],"rot":[0,0,0]},
+    {"part":"second-bed","model":"folding-bed","room":"camp","at":[1.02,0.11,-6.88],"rot":[0,2,0],"prop":true},
+    {"part":"sleeping-bag","model":"sleeping-bag","room":"camp","on":"second-bed","at":[-0.58,0.412,0],"rot":[0,8,0],"prop":true},
+    {"part":"hand-lamp","model":"hand-lamp","room":"camp","at":[1.72,0.11,-6.3],"rot":[0,-25,0],"prop":true},
+    {"part":"binoculars","model":"binoculars","room":"camp","at":[2.6,0.525,-1.9],"rot":[0,-70,0],"prop":true}
   ],
   "cables": [],
   "routes": [],

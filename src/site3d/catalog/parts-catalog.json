@@ -740,6 +740,7 @@
   ]},
   "apple": {"model":"apple","title":"Apple","size":[0.09749,0.08531,0.096],"ports":[]},
   "bananas": {"model":"bananas","title":"Bananas","size":[0.13369,0.17888,0.22308],"ports":[]},
+  "barometer": {"model":"barometer","title":"Barometer","size":[0.2,0.2,0.047],"ports":[]},
   "binder": {"model":"binder","title":"Binder","size":[0.17062,0.02525,0.19996],"ports":[]},
   "blank-road-sign": {"model":"blank-road-sign","title":"Blank road sign","size":[0.6,2.17,0.111],"ports":[]},
   "bollard": {"model":"bollard","title":"Bollard","size":[0.156,1,0.156],"ports":[]},
@@ -749,6 +750,7 @@
   "bucket": {"model":"bucket","title":"Bucket","size":[0.308,0.221,0.294],"ports":[]},
   "cabinet": {"model":"cabinet","title":"Cabinet","size":[2.44007,0.68036,0.52124],"ports":[]},
   "cable-drum": {"model":"cable-drum","title":"Cable drum","size":[0.685,1,1],"ports":[]},
+  "cable-rack": {"model":"cable-rack","title":"Cable rack","size":[0.894,0.37289,0.07178],"ports":[]},
   "cardboard-box-closed": {"model":"cardboard-box-closed","title":"Cardboard box closed","size":[0.401,0.3,0.3],"ports":[]},
   "cardboard-box-open": {"model":"cardboard-box-open","title":"Cardboard box open","size":[0.64677,0.42296,0.46432],"ports":[]},
   "cardboard-box-worn": {"model":"cardboard-box-worn","title":"Cardboard box worn","size":[0.40105,0.29918,0.3],"ports":[]},
@@ -801,5 +803,6 @@
   "weather-mast": {"model":"weather-mast","title":"Weather mast","size":[1.526,6.25712,0.42823],"ports":[]},
   "wheeled-bin": {"model":"wheeled-bin","title":"Wheeled bin","size":[0.575,1.063,0.713],"ports":[]},
   "whiteboard": {"model":"whiteboard","title":"Whiteboard","size":[1.2,0.9,0.069],"ports":[]},
-  "windsock": {"model":"windsock","title":"Windsock","size":[2.627,6,0.458],"ports":[]}
+  "windsock": {"model":"windsock","title":"Windsock","size":[2.627,6,0.458],"ports":[]},
+  "wood-armchair": {"model":"wood-armchair","title":"Wood armchair","size":[0.68945,0.94323,0.77273],"ports":[]}
 }

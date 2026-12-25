@@ -609,10 +609,10 @@ export async function isForwardSite(page: Page): Promise<boolean> {
   return (await page.locator('#site-stage [data-hotspot^="site-fwd-"]').count()) > 0;
 }
 
-/** Tent controls: the header control (since 04ad5e27) or the older Site strip */
-const LOCATION_TEXT = '#tent-location-text, #site-location-text';
-const VIEW_TOGGLE = '#tent-toggle, #site-view-toggle';
-const TRIPS = '#tent-trips, #site-trips';
+/** Tent controls in the header */
+const LOCATION_TEXT = '#tent-location-text';
+const VIEW_TOGGLE = '#tent-toggle';
+const TRIPS = '#tent-trips';
 
 async function currentView(page: Page): Promise<'inside' | 'outside'> {
   const text = (await page.locator(LOCATION_TEXT).first().innerText()).trim().toLowerCase();

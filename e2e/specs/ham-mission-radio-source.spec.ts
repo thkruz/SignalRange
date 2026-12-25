@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test-fixtures';
+import { openProgram } from '../utils/bench3d-helpers';
 import { connectPorts, openStationTab, openTechScenario, reviewMissionBrief, setVolume } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
 
@@ -64,7 +65,6 @@ test('the sandbox offers no real radio, with WebUSB present', async ({ page }) =
   await page.goto('/campaigns/ham-sdr/scenarios/ham-sdr-sandbox');
   await waitForSimulationReady(page);
   await dismissDialogIfPresent(page);
-  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
-  await page.getByTestId('ham-open-sdr').click();
+  await openProgram(page);
   await expectSimulatedOnly(page);
 });

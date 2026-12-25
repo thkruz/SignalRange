@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
+import { openProgram } from '../utils/bench3d-helpers';
 
 const SHOTS = process.env.SDR_DISPLAY_SHOTS ?? '';
 
@@ -7,8 +8,7 @@ test('the SDR program trace and waterfall controls work in the Campaign 3 open b
   test.setTimeout(180000);
   await openOpenBench(page);
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
-  await page.getByTestId('ham-bench-dev-laptop').dblclick();
-  await page.getByRole('button', { name: 'Open SignalBench' }).click();
+  await openProgram(page);
 
   const canvas = page.locator('canvas[data-testid="ham-spectrum-sdr-canvas"]');
   await expect(canvas).toBeVisible();

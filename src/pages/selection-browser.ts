@@ -72,6 +72,8 @@ function revealSelectionDetail(detail: HTMLElement, outgoing?: HTMLImageElement)
   }
 }
 
+const OPEN_BUTTONS = ['.selection-primary', '.btn-continue', '.btn-start', '.btn-play-again'].map((name) => `.selection-detail ${name}:not(:disabled)`).join(', ');
+
 /** Shared interaction for the two mission-library screens. */
 export function selectionKeyboard(event: KeyboardEvent): void {
   const target = event.target as HTMLElement;
@@ -79,6 +81,15 @@ export function selectionKeyboard(event: KeyboardEvent): void {
   if (target.matches('.selection-phase-toggle') && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
     event.preventDefault();
     if ((target.getAttribute('aria-expanded') === 'true') !== (event.key === 'ArrowRight')) target.click();
+    return;
+  }
+  if (event.key === 'Enter') {
+    if (event.repeat || target.getAttribute('aria-pressed') !== 'true') return;
+    // The row is chosen already: Enter opens it, as the first button of its details does
+    const open = target.closest('.selection-page')?.querySelector<HTMLButtonElement>(OPEN_BUTTONS);
+    if (!open) return;
+    event.preventDefault();
+    open.click();
     return;
   }
   const list = target.closest('.selection-list');

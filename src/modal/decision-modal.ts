@@ -15,10 +15,12 @@ import { html } from '@app/engine/utils/development/formatter';
 import { getEl, showEl } from '@app/engine/utils/get-el';
 import { EventBus } from '@app/events/event-bus';
 import { DecisionAnsweredData, DecisionDismissedData, DecisionEvidenceStatus, DecisionGradedData, DecisionResolvedData, DecisionShowData, Events } from '@app/events/events';
+import { holdTab, releaseTab } from '@app/presentation/tab-guard';
 import { Character, CharacterNames, Emotion } from './character-enum';
 import { renderCharacterPortrait, setPortraitEmotion } from './character-portrait';
 import { DecisionManager } from './decision-manager';
 import './decision-modal.css';
+import { leaveQuestion } from './focus-next-step';
 import { optionLetter } from './quiz-modal';
 import './quiz-modal.css';
 
@@ -371,6 +373,7 @@ export class DecisionModal extends DraggableBox {
       this.renderPenalty_(data.pointsDeducted);
     }
     this.disableOptions_();
+    if (this.boxEl) holdTab(this.boxEl, null);
   }
 
   /** Feedback grows the box downward from its centred top; pull it back inside the viewport */
@@ -442,6 +445,7 @@ export class DecisionModal extends DraggableBox {
     EventBus.getInstance().emit(Events.DECISION_RESOLVED, resolved);
     this.current_ = null;
     this.close();
+    leaveQuestion(this.boxEl);
   }
 
   private setAvatar_(emotion: Emotion): void {
@@ -477,5 +481,6 @@ export class DecisionModal extends DraggableBox {
   private hideOverlay_(): void {
     this.overlayEl_?.remove();
     this.overlayEl_ = null;
+    if (this.boxEl) releaseTab(this.boxEl);
   }
 }

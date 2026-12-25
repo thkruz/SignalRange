@@ -1,5 +1,6 @@
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
+import { holdTab } from '@app/presentation/tab-guard';
 import './modal-manager.css';
 
 export class ModalManager {
@@ -73,7 +74,7 @@ export class ModalManager {
     this.activeTitle = title;
 
     // focus for accessibility
-    overlay.focus();
+    holdTab(overlay as unknown as HTMLElement);
   }
 
   updateContent(htmlContent: string): void {

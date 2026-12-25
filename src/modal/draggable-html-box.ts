@@ -10,6 +10,10 @@ import { Sfx } from '@app/sound/sfx-enum';
 import SoundManager from '@app/sound/sound-manager';
 import './draggable-html-box.css';
 
+/** The brief is a page of this site. A key pressed in it stays there, so the page tells the game about Escape. */
+const DOCS_ORIGIN = 'https://docs.signalrange.space';
+const ESCAPE_MESSAGE = 'signalrange:escape';
+
 export class DraggableHtmlBox extends DraggableBox {
   /** Live boxes, so Escape can close the topmost one */
   private static readonly instances_ = new Set<DraggableHtmlBox>();
@@ -22,7 +26,7 @@ export class DraggableHtmlBox extends DraggableBox {
   /**
    * Escape closes the topmost open popup (brief, checklist, working document).
    * Keys pressed inside the brief's cross-origin iframe never reach this
-   * page, so the player clicks the title bar first (nats-s06-F5). A key another
+   * page (nats-s06-F5); handlePageMessage_ takes Escape from there. A key another
    * owner already handled (a decision above this box, a confirm dialog) is left
    * alone, so one press closes one thing.
    */
@@ -52,6 +56,17 @@ export class DraggableHtmlBox extends DraggableBox {
     }
   }
 
+  /** Escape pressed in the page of an open box counts as pressed on its frame, so the usual order of Escape holds */
+  private static handlePageMessage_({ origin, source, data }: MessageEvent): void {
+    if (origin !== DOCS_ORIGIN || (data as { type?: unknown } | null)?.type !== ESCAPE_MESSAGE) return;
+    for (const box of DraggableHtmlBox.instances_) {
+      const frame = box.boxEl?.querySelector('iframe');
+      if (!box.isOpen || !frame?.isConnected || !source || frame.contentWindow !== source) continue;
+      frame.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      return;
+    }
+  }
+
   private readonly htmlId_: string;
   /** What had the focus when the mission brief opened; it gets the focus back on close */
   private opener_: HTMLElement | null = null;
@@ -62,14 +77,20 @@ export class DraggableHtmlBox extends DraggableBox {
       parentId,
       hasSiteDockButton: id === 'checklist',
       boxContentHtml: html`
-      <div id="draggable-html-box-content-${id}" style="width:100%;height:100%;">
-        ${url ? `<iframe src="${url}" title="${title}" style="width:600px;height:600px;max-height:calc(70vh - 5px);border:none;"></iframe>` : ''}
+      <div id="draggable-html-box-content-${id}" ${url ? 'class="draggable-html-box__page" ' : ''}style="width:100%;height:100%;">
+        ${
+          url
+            ? `<iframe src="${url}" title="${title}" style="width:600px;height:600px;max-height:calc(70vh - 49px);border:none;"></iframe>
+        <div class="draggable-html-box__foot"><button type="button" class="draggable-html-box__foot-close">Close</button></div>`
+            : ''
+        }
       </div>
     `.trim(),
     });
 
     this.htmlId_ = id;
     this.popupDom = getEl(`draggable-html-box-content-${id}`);
+    this.popupDom.querySelector('.draggable-html-box__foot-close')?.addEventListener('click', () => this.close());
 
     // Register this box as opened for objective tracking
     ObjectivesManager.registerOpenedBox(id);
@@ -77,6 +98,7 @@ export class DraggableHtmlBox extends DraggableBox {
     DraggableHtmlBox.instances_.add(this);
     if (!DraggableHtmlBox.isEscapeBound_) {
       document.addEventListener('keydown', DraggableHtmlBox.handleEscape_);
+      window.addEventListener('message', DraggableHtmlBox.handlePageMessage_);
       DraggableHtmlBox.isEscapeBound_ = true;
     }
 

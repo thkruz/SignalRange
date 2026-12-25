@@ -39,3 +39,35 @@ describe('selection browser', () => {
     expect(select).toHaveBeenCalledOnce();
   });
 });
+
+describe('Enter in the lists', () => {
+  const enter = (id: string, repeat = false): boolean =>
+    !document.getElementById(id)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }));
+  const setUp = (buttons: string): ReturnType<typeof vi.fn> => {
+    document.body.innerHTML = `<div class="selection-page"><div class="selection-list"><button id="a" class="selection-item" aria-pressed="true"></button>
+      <button id="b" class="selection-item" aria-pressed="false"></button></div><section class="selection-detail">${buttons}</section></div>`;
+    const opened = vi.fn();
+    document.querySelector('.selection-page')!.addEventListener('keydown', (event) => selectionKeyboard(event as KeyboardEvent));
+    document.querySelector('.selection-detail')!.addEventListener('click', (event) => opened((event.target as HTMLElement).className));
+    return opened;
+  };
+
+  it.each(['selection-primary', 'btn-start', 'btn-continue', 'btn-play-again'])('opens the chosen row with %s', (name) => {
+    const opened = setUp(`<button class="${name}"></button><button class="btn-start-fresh"></button>`);
+    expect(enter('a')).toBe(true);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(name);
+  });
+
+  it('only chooses a row that is not chosen, and does not repeat', () => {
+    const opened = setUp('<button class="btn-start"></button>');
+    expect(enter('b')).toBe(false);
+    expect(enter('a', true)).toBe(false);
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('does not open a locked one', () => {
+    const opened = setUp('<button class="selection-primary" disabled></button>');
+    expect(enter('a')).toBe(false);
+    expect(opened).not.toHaveBeenCalled();
+  });
+});

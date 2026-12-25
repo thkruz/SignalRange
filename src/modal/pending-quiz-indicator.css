@@ -94,9 +94,9 @@
   transform: scale(0.98);
 }
 
-.pending-quiz-indicator__open-btn:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 53, 53, 0.4);
+.pending-quiz-indicator__open-btn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
 }
 /* A pending Knowledge Check or decision also marks the Checklist entry in the sidebar */
 body[data-quiz-pending='true'] .checklist-icon {

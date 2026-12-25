@@ -39,7 +39,7 @@ describe('the camp from its layout file', () => {
     });
     expect({ outside: STANDS.outside, inside: STANDS.inside }).toEqual(before.stands);
     expect(sha(placedHangs(campMoves, hanging.camp))).toBe(before.hangsSha256);
-    expect(Object.keys(campOrigins).sort()).toEqual(campLayout.items.map((i) => i.part).sort());
+    expect(Object.keys(campOrigins).sort()).toEqual(campLayout.items.flatMap((i) => (i.prop ? [] : [i.part])).sort());
     for (const { model } of campLayout.items) expect(campCatalog[model]).toBeDefined();
   });
 

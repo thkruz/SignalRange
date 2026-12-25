@@ -41,6 +41,7 @@ import { roundEdges } from './round-edges';
 import { removeWhiteboard } from './shell-without';
 import type { UnitState } from './unit-behavior';
 import { addUnitLetter } from './unit-letter';
+import { makeUtcClock } from './utc-clock';
 import { handOf, WallClock } from './wall-clock';
 
 type Vector = [number, number, number];
@@ -80,6 +81,8 @@ export interface Furnished {
   /** Equipment with lamps, screens or switches */
   live: RoomUnit[];
   clock: WallClock;
+  /** The red clock of the operations room, one of `live` */
+  utcClock?: RoomUnit;
   materials: Materials;
   /** Flat things that contact shading would draw as solid cards */
   overlays: Object3D[];
@@ -222,6 +225,12 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     stage.add(e);
   }
   pictures.finish();
+  let utcClock: RoomUnit | undefined;
+  if (places.shells.some((s) => s.model === 'ops-room')) {
+    utcClock = makeUtcClock(materials, bender(site.rooms, 'operations') ?? undefined);
+    stage.add(utcClock);
+    units.push(utcClock);
+  }
   const hands: Object3D[] = [];
   for (const item of places.items) {
     if (!item.isProp) {
@@ -260,7 +269,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     if (o.userData.isOverlay) overlays.push(o);
   });
 
-  if (!isRouted) return { object, hasBounce: !!bounce, live, clock, materials, overlays };
+  if (!isRouted) return { object, hasBounce: !!bounce, live, clock, utcClock, materials, overlays };
   const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
   const choices = await site.choices();
   await pace.rest();
@@ -270,7 +279,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   object.add(cables.meshes.group);
   await pace.rest();
 
-  return { object, hasBounce: !!bounce, live, clock, materials, overlays, cables };
+  return { object, hasBounce: !!bounce, live, clock, utcClock, materials, overlays, cables };
 }
 
 /** The studio of three.js, drawn with one program where it would take three. It is used for one picture. */

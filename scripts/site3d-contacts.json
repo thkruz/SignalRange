@@ -12,7 +12,14 @@
     { "name": "wall-calendar", "why": "Hangs on the wall" },
     { "name": "wall-heater", "why": "Fixed to the wall" },
     { "name": "fishing-floats", "why": "Hang on two nails in the wall" },
-    { "name": "first-aid-box", "why": "Hangs on the wall" }
+    { "name": "first-aid-box", "why": "Hangs on the wall" },
+    { "name": "barometer", "why": "Hangs on the wall" },
+    { "name": "cable-rack", "why": "Hangs on the wall" },
+    { "name": "coverage-map", "why": "Hangs on the wall" },
+    { "name": "door-keypad", "why": "Fixed to the wall" },
+    { "name": "emergency-light\\..+", "why": "Fixed to the wall" },
+    { "name": "fire-extinguisher", "why": "Hangs on its wall bracket" },
+    { "name": "world-clocks", "why": "Hangs on the wall" }
   ],
   "cables": [
     { "cable": ".*", "through": "brush-panel.*", "why": "Passes between the bristles" }

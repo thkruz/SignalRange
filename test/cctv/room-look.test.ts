@@ -1,7 +1,7 @@
 import { develop } from '@app/cctv/indoor/film';
 import { roundEdges } from '@app/cctv/indoor/round-edges';
 import { SteadyPass } from '@app/cctv/indoor/steady-pass';
-import { BoxGeometry, type BufferGeometry, CylinderGeometry, PerspectiveCamera, Texture, Vector3 } from 'three';
+import { Box3, BoxGeometry, type BufferAttribute, type BufferGeometry, CylinderGeometry, PerspectiveCamera, Texture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 /** Edges, by place, that do not belong to exactly two triangles: gaps through which one sees */
@@ -42,6 +42,17 @@ describe('rounder models', () => {
   it('leaves a box with sharp edges alone', () => {
     const box = new BoxGeometry(1, 1, 1);
     expect(roundEdges(box)).toBe(box);
+  });
+
+  it('keeps a board flat whose corners share their light with the bevel', () => {
+    const board = new BoxGeometry(1, 0.4, 0.02);
+    const [p, n] = [board.getAttribute('position'), board.getAttribute('normal')];
+    for (let i = 0; i < p.count; i++) {
+      const out = new Vector3(Math.sign(p.getX(i)), Math.sign(p.getY(i)), Math.sign(p.getZ(i))).multiplyScalar(0.3).add(new Vector3().fromBufferAttribute(n, i));
+      n.setXYZ(i, ...out.normalize().toArray());
+    }
+    const depth = (g: BufferGeometry): number => new Box3().setFromBufferAttribute(g.getAttribute('position') as BufferAttribute).getSize(new Vector3()).z;
+    expect(depth(roundEdges(board))).toBeCloseTo(0.02, 4);
   });
 });
 

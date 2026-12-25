@@ -8,6 +8,11 @@ import { BufferAttribute, BufferGeometry } from 'three';
 /** Edges that stand for a curve: how far the surface turns along them, and how long they are at least, meters */
 const TURNS = { least: Math.cos((9 * Math.PI) / 180), most: Math.cos((100 * Math.PI) / 180) } as const;
 const SHORTEST = 0.0006;
+/**
+ * The most a middle moves out, meters. Past that it is a large flat face whose corners share their light with a narrow
+ * bevel, such as a board or a table top: it would swell like a pillow and hide what is mounted on it.
+ */
+const MOST_OUT = 0.003;
 /** Corners closer than this are the same place */
 const SAME = 2e5;
 
@@ -51,6 +56,7 @@ export function roundEdges(geometry: BufferGeometry): BufferGeometry {
     if (first * last <= 0) return;
     const [x, y, z] = [-(first * nx + last * mx) / 4, -(first * ny + last * my) / 4, -(first * nz + last * mz) / 4];
     const far = x * x + y * y + z * z;
+    if (far > MOST_OUT ** 2) return;
     const key = edge(a, b);
     if (far > (middles.get(key)?.far ?? 0)) middles.set(key, { x, y, z, far });
   };

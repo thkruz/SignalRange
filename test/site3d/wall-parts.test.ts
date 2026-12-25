@@ -37,7 +37,7 @@ describe('parts on a wall', () => {
 
   it('leave a mug on its fridge and the kettle on its counter when another wall moves', () => {
     const shared = done(moveWall(gw, catalog, 'ops', 'east', -2.5));
-    expect(moved(gw, shared)).toContain('fishing-floats');
+    expect(moved(gw, shared)).toContain('door-keypad');
     expect(moved(gw, shared)).not.toContain('mug');
   });
 

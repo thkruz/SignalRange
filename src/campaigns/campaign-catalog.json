@@ -10521,7 +10521,7 @@
       {
         "id": "frontline-sandbox-forward",
         "url": "frontline/sandbox-forward",
-        "imageUrl": "frontline/physical/site-forward.webp",
+        "imageUrl": "frontline/cards/forward-sandbox.webp",
         "number": 0,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -10541,7 +10541,7 @@
       {
         "id": "frontline-sandbox-forward-eurosat",
         "url": "frontline/sandbox-forward-eurosat",
-        "imageUrl": "frontline/physical/site-forward-eurosat-scene.webp",
+        "imageUrl": "frontline/cards/forward-sandbox-eurosat.webp",
         "number": 0,
         "isDisabled": false,
         "difficulty": "intermediate",
@@ -11283,7 +11283,7 @@
       {
         "id": "frontline-scenario11",
         "url": "frontline/scenarios/frontline-scenario11",
-        "imageUrl": "frontline/physical/site-forward-eurosat-scene.webp",
+        "imageUrl": "frontline/cards/forward-eurosat-day.webp",
         "number": 11,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11357,7 +11357,7 @@
       {
         "id": "frontline-scenario12",
         "url": "frontline/scenarios/frontline-scenario12",
-        "imageUrl": "frontline/physical/card-forward-eurosat-scene-rain.webp",
+        "imageUrl": "frontline/cards/forward-eurosat-rain.webp",
         "number": 12,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11428,7 +11428,7 @@
       {
         "id": "frontline-scenario13",
         "url": "frontline/scenarios/frontline-scenario13",
-        "imageUrl": "frontline/physical/card-forward-eurosat-scene-morning.webp",
+        "imageUrl": "frontline/cards/forward-eurosat-morning.webp",
         "number": 13,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11499,7 +11499,7 @@
       {
         "id": "frontline-scenario14",
         "url": "frontline/scenarios/frontline-scenario14",
-        "imageUrl": "frontline/physical/card-forward-eurosat-scene-evening.webp",
+        "imageUrl": "frontline/cards/forward-eurosat-evening.webp",
         "number": 14,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11570,7 +11570,7 @@
       {
         "id": "frontline-scenario15",
         "url": "frontline/scenarios/frontline-scenario15",
-        "imageUrl": "frontline/physical/card-forward-eurosat-scene-night.webp",
+        "imageUrl": "frontline/cards/forward-eurosat-night.webp",
         "number": 15,
         "isDisabled": false,
         "prerequisiteScenarioIds": [
@@ -11640,7 +11640,7 @@
       {
         "id": "frontline-scenario16",
         "url": "frontline/scenarios/frontline-scenario16",
-        "imageUrl": "frontline/physical/card-forward-eurosat-scene-snow.webp",
+        "imageUrl": "frontline/cards/forward-eurosat-snow.webp",
         "number": 16,
         "isDisabled": false,
         "prerequisiteScenarioIds": [

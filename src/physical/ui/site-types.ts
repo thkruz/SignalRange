@@ -1,8 +1,7 @@
 /**
  * @file site-types - Shapes for the site view and the part close-ups
- * @description All coordinates are image-relative, 0..1 from the top-left of
- * the painted image, so the SVG overlays scale with the picture. The data that
- * uses these types lives in campaigns/frontline/site-hotspots.ts.
+ * @description Coordinates are 0..1 from the top-left of the picture. The 3D view computes them; the data
+ * that uses these types lives in campaigns/frontline/site-hotspots.ts.
  */
 
 import type { KitAction } from '@app/campaigns/frontline/site3d/kit-things';
@@ -48,20 +47,6 @@ export interface SiteHotspot {
   requires?: string[];
   /** Belongs to the tent (door, flap): never shown on a forward site */
   tentOnly?: boolean;
-  /** The close-up art is not painted yet: the hotspot shows (pip and label) but opens nothing */
-  pendingArt?: boolean;
-  /** Silhouette matte (white object on transparent webp) for the hover glow; bbox is image-relative [x, y, w, h]. Absent: a soft fallback glow on the shapes */
-  mask?: { file: string; bbox: [number, number, number, number] };
-}
-
-/** A transparent webp laid over a site scene, shown while every `requires` plant id exists on the site (inventory-driven) */
-export interface SceneLayer {
-  id: string;
-  /** Path under /assets */
-  file: string;
-  /** Image-relative [x, y, w, h] */
-  bbox: [number, number, number, number];
-  requires: string[];
 }
 
 /** A part drawn as a selectable region in a close-up (snow, power cycle, swap, measure supply) */
@@ -97,27 +82,22 @@ export interface CloseupCable {
   points: Array<[number, number]>;
 }
 
-/** When a painted fault layer is physically present (the paint is the evidence, found or not) */
+/** When a fault is physically present (what is seen is the evidence, found or not) */
 export type LayerPresence =
   | { type: 'connector'; target: string; fault: 'corrosion' | 'moisture'; min: number }
   | { type: 'cable'; targets: string[]; kinds: Array<'nick' | 'pinch' | 'crush' | 'water'> }
   | { type: 'part-fault'; target: string; fault: 'snow' | 'net' }
   | { type: 'unlit'; target: string };
 
-/** A transparent webp laid over a close-up; `bbox` is image-relative [x, y, w, h] of the cropped layer */
-export interface CloseupLayer {
+/** A fault that shows on a close-up */
+export interface CloseupFault {
   id: string;
   closeup: CloseupId;
-  /** Path under /assets */
-  file: string;
-  /** Shown only on this close-up painting (forward modem layers: the EuroSat router case) */
-  onlyOn?: string;
-  /** Variant stacked on the snow base (snow-on-dish and net layers) */
-  snowFile?: string;
-  bbox: [number, number, number, number];
+  /** Only with the EuroSat modem fitted */
+  onlyOn?: 'eurosat';
   present: LayerPresence;
-  /** Evidence drawn once the matching fact is revealed; `text` is keyed by damage kind for cables */
-  callout?: { fact: string; at: [number, number]; text: string | Record<string, string> };
+  /** Evidence shown once the matching fact is revealed; `text` is keyed by damage kind for cables */
+  callout?: { fact: string; text: string | Record<string, string> };
 }
 
 export interface CloseupLedAnchor {
@@ -130,15 +110,15 @@ export interface CloseupLedAnchor {
 export interface CloseupDef {
   id: CloseupId;
   title: string;
-  /** Path under /assets */
-  image: string;
-  /** Image width / height */
+  /** Width / height of the frame until the 3D view sets its own */
   aspect: number;
   regions: CloseupRegion[];
   probes: CloseupProbe[];
   cables: CloseupCable[];
   /** Where each part's painted LED area sits (0..1 of the painting): the part's status lenses are laid over it. A part with no anchor keeps its lenses on the side plate */
   leds?: CloseupLedAnchor[];
-  /** Forward-site art: camp weather paintings and fault layers never apply */
+  /** A thing of the forward site: the camp fault rules never apply */
   forward?: boolean;
+  /** The forward close-up with the EuroSat modem fitted */
+  eurosat?: boolean;
 }

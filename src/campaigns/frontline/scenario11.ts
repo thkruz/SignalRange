@@ -257,7 +257,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = withPlaces(
   withNextLines({
     id: 'frontline-scenario11',
     url: 'frontline/scenarios/frontline-scenario11',
-    imageUrl: 'frontline/physical/site-forward-eurosat-scene.webp',
+    imageUrl: 'frontline/cards/forward-eurosat-day.webp',
     number: 11,
     isDisabled: false,
     prerequisiteScenarioIds: ['frontline-scenario10'],

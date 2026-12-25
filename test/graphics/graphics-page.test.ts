@@ -31,6 +31,8 @@ describe('the check before a mission', () => {
   it('is for the campaigns whose stations are 3D, not for sandboxes', () => {
     expect(['nats', 'nats-eu', 'ham-sdr', 'frontline', 'ccs', 'signal-hunter'].filter((id) => needs3d(id, false))).toHaveLength(4);
     expect(needs3d('nats', true)).toBe(false);
+    // The sandboxes of Campaign 6 have no other picture of the site
+    expect(needs3d('frontline', true)).toBe(true);
   });
 
   it('remembers that the player goes on slowly', () => {

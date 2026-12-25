@@ -4,7 +4,7 @@
  * scene. Pure: it needs a camera pose and the outline points of the objects.
  */
 
-import type { ActiveLayer } from '@app/physical/ui/closeup-evidence';
+import type { ActiveFault } from '@app/physical/ui/closeup-evidence';
 import type { CloseupDef, CloseupId, CloseupRegion, SiteHotspot } from '@app/physical/ui/site-types';
 import { alongPath, distance, inFrame, lookPose, type Pose, standPose, viewProjection } from '@app/site3d/interaction/camera';
 import { middle, type OutlinePoints, type Placed, type PlacementView, placeParts } from '@app/site3d/interaction/placement';
@@ -184,7 +184,7 @@ export function placeSpots(spots: SiteHotspot[], view: OverlayView, _home?: Pose
     const at = placed.get(keys[i] ?? '');
     const [x, y] = at?.anchor ?? [0.5, 0.985];
 
-    return { ...spot, mask: undefined, shapes: at ? [at.shape] : [], anchor: [clamp(x), clamp(y)] };
+    return { ...spot, shapes: at ? [at.shape] : [], anchor: [clamp(x), clamp(y)] };
   });
 }
 
@@ -236,7 +236,7 @@ export function placeCloseup(def: CloseupDef, view: OverlayView, selected: strin
 }
 
 /** Where a visible fault is on screen, for its callout; null when it is out of the picture */
-export function placeFault(active: ActiveLayer, view: OverlayView, harm: CableHarm[]): Point2 | null {
+export function placeFault(active: ActiveFault, view: OverlayView, harm: CableHarm[]): Point2 | null {
   const matrix = viewProjection(view.pose, view.aspect);
   const found = harm.find((h) => h.cable === active.target);
   const points = pointsOf(view.mode, active.target, view.parts);

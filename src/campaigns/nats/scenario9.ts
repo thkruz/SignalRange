@@ -55,7 +55,7 @@ export const scenario9Data: ScenarioData = {
   id: 'nats-scenario9',
   prerequisiteScenarioIds: ['nats-level-8-night-shift'],
   url: 'nats/scenarios/nats-scenario9',
-  imageUrl: 'nats/9/card.png',
+  imageUrl: 'nats/9/card.webp',
   number: 9,
   title: 'Morning Rounds',
   subtitle: 'Multi-Satellite Health Check',

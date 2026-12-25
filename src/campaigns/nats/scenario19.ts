@@ -49,7 +49,7 @@ export const scenario19Data: ScenarioData = {
   id: 'nats-scenario19',
   prerequisiteScenarioIds: ['nats-scenario18'],
   url: 'nats/scenarios/nats-scenario19',
-  imageUrl: 'nats/19/card.png',
+  imageUrl: 'nats/19/card.webp',
   number: 19,
   title: 'Train the New Hire',
   subtitle: 'Producing the Quick-Reference Card',

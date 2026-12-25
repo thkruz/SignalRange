@@ -12,7 +12,7 @@ import { tidemark1Satellite } from '../satellites';
 export const wrongPortPilotData: ScenarioData = {
   id: 'nats-pilot-wrong-port',
   url: 'nats-pilots/scenarios/nats-pilot-wrong-port',
-  imageUrl: 'nats/1/card.png',
+  imageUrl: 'nats/1/card.webp',
   number: 1,
   title: 'No GPS Signal',
   subtitle: 'Fault Finding at the Rack',
@@ -172,7 +172,7 @@ export const natsPilotsData: CampaignData = {
   title: 'Pilots (developers only)',
   subtitle: 'Not shown in menus',
   description: 'Missions that try something out.',
-  imageUrl: 'nats/1/card.png',
+  imageUrl: 'nats/1/card.webp',
   scenarios: [wrongPortPilotData],
   difficulty: 'beginner',
   totalDuration: 'n/a',

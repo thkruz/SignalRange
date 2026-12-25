@@ -52,7 +52,7 @@ export const scenario4Data: ScenarioData = {
   id: 'nats-scenario4',
   url: 'nats/scenarios/nats-scenario4',
   prerequisiteScenarioIds: ['nats-scenario3'],
-  imageUrl: 'nats/4/card.png',
+  imageUrl: 'nats/4/card.webp',
   number: 4,
   title: 'New Bird on the Block',
   subtitle: 'Satellite Switchover Operations',

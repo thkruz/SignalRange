@@ -66,7 +66,7 @@ export const scenario3Data: ScenarioData = {
   id: 'nats-scenario3',
   prerequisiteScenarioIds: ['nats-scenario2'],
   url: 'nats/scenarios/nats-scenario3',
-  imageUrl: 'nats/3/card.png',
+  imageUrl: 'nats/3/card.webp',
   number: 3,
   title: 'Weather Emergency Handover',
   subtitle: 'Multi-Site Operations',

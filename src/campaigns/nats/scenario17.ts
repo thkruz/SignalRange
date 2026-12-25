@@ -86,7 +86,7 @@ export const scenario17Data: ScenarioData = {
   id: 'nats-scenario17',
   prerequisiteScenarioIds: ['nats-scenario16'],
   url: 'nats/scenarios/nats-scenario17',
-  imageUrl: 'nats/17/card.png',
+  imageUrl: 'nats/17/card.webp',
   number: 17,
   title: 'Solar Event',
   subtitle: 'Sun Transit Outage',

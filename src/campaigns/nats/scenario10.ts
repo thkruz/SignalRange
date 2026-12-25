@@ -61,7 +61,7 @@ export const scenario10Data: ScenarioData = {
   id: 'nats-scenario10',
   prerequisiteScenarioIds: ['nats-scenario9'],
   url: 'nats/scenarios/nats-scenario10',
-  imageUrl: 'nats/10/card.png',
+  imageUrl: 'nats/10/card.webp',
   number: 10,
   title: 'Customer Pass',
   subtitle: 'High-Throughput Window on AURORA-7',

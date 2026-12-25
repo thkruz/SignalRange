@@ -13,7 +13,7 @@ import { aurora7Satellite, tidemark1Satellite, tidemark2Satellite } from './sate
 export const sandboxData: ScenarioData = {
   id: 'nats-sandbox',
   url: 'nats/sandbox',
-  imageUrl: 'nats/8/card.png',
+  imageUrl: 'nats/8/card.webp',
   number: 0,
   isDisabled: false,
   difficulty: 'intermediate',

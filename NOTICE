@@ -1,8 +1,6 @@
 SignalRange
 Copyright (c) 2025-2026 Theodore Kruczek
 
-DRAFT: the owner has not approved this wording yet.
-
 1. Open source part
    Everything in this repository is under the GNU Affero General Public License, version 3.0
    (see LICENSE.md), except the items in sections 2 and 3. This includes the simulation, the user

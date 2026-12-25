@@ -23,7 +23,7 @@ are on the long side. "Opens in" is the time from the address to the drawn scene
 |---|---|---|---|
 | Campaign list | Opens | Opens | Opens |
 | Mission lists of campaigns 1, 3 and 6 | Not in this run | Opens | Opens |
-| Campaign 1, mission 1 (3D rooms) | Opens in 16 s, smooth | Opens in 64 s (123 s at worst), then smooth for a minute | No 3D room: the player works at the computer |
+| Campaign 1, mission 1 (3D rooms) | Opens in 16 s, smooth | Opens in 64 s (123 s at worst), then smooth for a minute | Opens in 80 to 95 s on a busy computer, 31 ms per frame |
 | Campaign 3, mission 1 (3D bench) | Not in this run | Opens in 8 s, smooth for a minute | Opens in 13 s, 27 ms per frame |
 | Campaign 6, mission 1 (3D camp) | Opens in 10 s, smooth for a minute | Opens in 18 s, smooth for a minute | The painted camp opens. The 3D camp was not tested |
 
@@ -35,7 +35,7 @@ are on the long side. "Opens in" is the time from the address to the drawn scene
   of campaigns 1 and 2 take much longer to load than in Chrome, and the page stands still for a part of that time.
   `src/graphics/load-limit.ts` gives the scenes three times the usual time there. After that the mission goes on
   without the 3D room.
-- **WebKit on Windows does not finish the rooms of campaign 1.** It has no `AudioContext` either, so radio sound was not
+- **WebKit on Windows is slow to load the rooms of campaign 1.** It also gets three times the usual loading time. It has no `AudioContext`, so radio sound was not
   tested. Safari on a Mac has both a different graphics path and `AudioContext`.
 
 ## Run it again
@@ -47,5 +47,5 @@ pnpm run test:engines
 ```
 
 `SR_ENGINES_SECONDS=60` makes each mission go on for a minute (20 seconds without it). The run prints one line with the
-loading and frame times of each mission. It needs the campaign 6 art files (kept outside git). It is not a part of the normal end-to-end run. WebKit on Windows fails the 3D
-rooms; use a Mac for a real answer about Safari.
+loading and frame times of each mission. It needs the campaign 6 art files (kept outside git). It is not a part of the normal end-to-end run. WebKit on Windows is
+not Safari; use a Mac for a real answer.

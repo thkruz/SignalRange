@@ -10,10 +10,12 @@ describe('the time a 3D scene may load', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each([
-    ['is longer where shaders are built one by one', ['WEBGL_lose_context'], 180_000],
-    ['is the usual time where they are built side by side', ['KHR_parallel_shader_compile'], 60_000],
-    ['is the usual time without WebGL', null, 60_000],
-  ] as const)('%s', async (_, names, limit) => {
+    ['is longer where shaders are built one by one', '', ['WEBGL_lose_context'], 180_000],
+    ['is longer in WebKit', 'Apple Computer, Inc.', ['KHR_parallel_shader_compile'], 180_000],
+    ['is the usual time in Chromium', 'Google Inc.', ['KHR_parallel_shader_compile'], 60_000],
+    ['is the usual time without WebGL', 'Google Inc.', null, 60_000],
+  ] as const)('%s', async (_, vendor, names, limit) => {
+    vi.spyOn(navigator, 'vendor', 'get').mockReturnValue(vendor);
     withExtensions(names);
     const { loadLimitMs } = await import('@app/graphics/load-limit');
     expect(loadLimitMs(60_000)).toBe(limit);

@@ -11,5 +11,8 @@ export function buildsShadersOneByOne(): boolean {
   return isOneByOne;
 }
 
+/** WebKit does build shaders side by side, but on a busy computer the first room still took 80 s. */
+const isWebKit = (): boolean => navigator.vendor.startsWith('Apple');
+
 /** How long a 3D scene may load before the game goes on without it */
-export const loadLimitMs = (usual: number): number => (buildsShadersOneByOne() ? usual * 3 : usual);
+export const loadLimitMs = (usual: number): number => (buildsShadersOneByOne() || isWebKit() ? usual * 3 : usual);

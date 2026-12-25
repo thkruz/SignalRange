@@ -284,6 +284,7 @@ describe('StationRoom', () => {
   });
 
   it('gives up after a minute also when the first picture never gets ready', async () => {
+    const vendor = vi.spyOn(navigator, 'vendor', 'get').mockReturnValue('Google Inc.'); // jsdom says Apple, and WebKit gets longer
     vi.useFakeTimers();
     const ready = vi.spyOn(picture, 'getReady').mockReturnValueOnce(new Promise(() => undefined));
     const standing = room.standUp();
@@ -292,6 +293,7 @@ describe('StationRoom', () => {
     expect(room.seat).toBe('seated');
     expect(document.querySelector('.station-room-notice')?.textContent).toContain('loading took too long');
     ready.mockRestore();
+    vendor.mockRestore();
     vi.useRealTimers();
   });
 

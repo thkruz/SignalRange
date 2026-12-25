@@ -205,6 +205,9 @@ export interface QuizShowData extends QuizExtras {
   character?: Character;
   /** If true, options will not be randomized (use for "All of the above" questions) */
   preserveOptionOrder?: boolean;
+  /** Answers given and points lost before this showing (absent on a first showing) */
+  priorAttempts?: number;
+  priorPointsDeducted?: number;
 }
 
 export interface QuizAnsweredData {

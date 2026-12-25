@@ -67,6 +67,8 @@ export class DecisionManager {
   private readonly decisions_ = new Map<string, DecisionState>();
   /** Resolved decisions carried over from a checkpoint; a live decision with the same key wins */
   private readonly restoredRecords_ = new Map<string, DecisionRecord>();
+  /** Wrong answers from a save on a decision that was still open */
+  private readonly restoredOpen_ = new Map<string, { attempts: number; pointsDeducted: number }>();
   private pendingKey_: string | null = null;
   private readonly dispatcher_ = new ConsequenceDispatcher();
 
@@ -109,16 +111,20 @@ export class DecisionManager {
   register(objectiveId: string, conditionIndex: number, registration: DecisionRegistration): void {
     const key = DecisionManager.keyFor_(objectiveId, conditionIndex);
     if (this.decisions_.has(key)) return;
+    const settled = this.restoredRecords_.get(key);
+    const before = settled ?? this.restoredOpen_.get(key);
 
     this.decisions_.set(key, {
       ...registration,
       objectiveId,
       conditionIndex,
-      attempts: 0,
-      totalPointsDeducted: 0,
-      isResolved: false,
-      resolution: null,
+      attempts: before?.attempts ?? 0,
+      totalPointsDeducted: before?.pointsDeducted ?? 0,
+      isResolved: settled !== undefined,
+      resolution: settled?.resolution ?? null,
     });
+    // Graded before the save: asking again would charge it and fire its consequence twice
+    if (settled) return;
     this.pendingKey_ = key;
     EventBus.getInstance().emit(Events.DECISION_PENDING, { objectiveId, conditionIndex });
   }
@@ -170,11 +176,17 @@ export class DecisionManager {
   }
 
   getAttempts(objectiveId: string, conditionIndex: number): number {
-    return this.decisions_.get(DecisionManager.keyFor_(objectiveId, conditionIndex))?.attempts ?? 0;
+    const key = DecisionManager.keyFor_(objectiveId, conditionIndex);
+    return this.decisions_.get(key)?.attempts ?? this.restored_(key)?.attempts ?? 0;
   }
 
   getPointsDeducted(objectiveId: string, conditionIndex: number): number {
-    return this.decisions_.get(DecisionManager.keyFor_(objectiveId, conditionIndex))?.totalPointsDeducted ?? 0;
+    const key = DecisionManager.keyFor_(objectiveId, conditionIndex);
+    return this.decisions_.get(key)?.totalPointsDeducted ?? this.restored_(key)?.pointsDeducted ?? 0;
+  }
+
+  private restored_(key: string): { attempts: number; pointsDeducted: number } | undefined {
+    return this.restoredRecords_.get(key) ?? this.restoredOpen_.get(key);
   }
 
   /** Every resolved decision, for the completion summary */
@@ -197,20 +209,38 @@ export class DecisionManager {
     return records;
   }
 
-  /** Resolved decisions for a checkpoint (live ones, plus any carried over from an earlier restore). */
+  /** The decisions for a checkpoint (live ones, plus any carried over from an earlier restore). */
   getCheckpointState(): DecisionsSnapshot {
-    return { records: this.getRecords().map((r) => ({ ...r, resolution: { ...r.resolution, missingEvidence: [...r.resolution.missingEvidence] } })) };
+    const open = new Map(this.restoredOpen_);
+    for (const [key, state] of this.decisions_) {
+      open.delete(key);
+      if (!state.resolution && state.attempts > 0) open.set(key, { attempts: state.attempts, pointsDeducted: state.totalPointsDeducted });
+    }
+    const records = this.getRecords().map((r) => ({ ...r, resolution: { ...r.resolution, missingEvidence: [...r.resolution.missingEvidence] } }));
+    if (open.size === 0) return { records };
+
+    return {
+      records,
+      open: [...open].map(([key, answers]) => {
+        const at = key.lastIndexOf(':');
+
+        return { objectiveId: key.slice(0, at), conditionIndex: Number(key.slice(at + 1)), ...answers };
+      }),
+    };
   }
 
   /**
-   * Restore the decisions made before the checkpoint so the completion summary keeps them.
-   * They are records only: a restored-complete objective never re-registers its decision.
+   * Restore the decisions made before the checkpoint, so the completion summary and the score keep them.
+   * A decision that registers again afterwards goes on from here.
    */
   restoreCheckpointState(snapshot: DecisionsSnapshot | undefined): void {
     if (!snapshot) {
       return;
     }
-    this.restoredRecords_.clear();
+    this.reset();
+    for (const { objectiveId, conditionIndex, attempts, pointsDeducted } of snapshot.open ?? []) {
+      this.restoredOpen_.set(DecisionManager.keyFor_(objectiveId, conditionIndex), { attempts, pointsDeducted });
+    }
     for (const r of snapshot.records ?? []) {
       if (r && typeof r.objectiveId === 'string' && Number.isFinite(r.conditionIndex) && r.resolution) {
         this.restoredRecords_.set(DecisionManager.keyFor_(r.objectiveId, r.conditionIndex), r);
@@ -220,6 +250,7 @@ export class DecisionManager {
 
   reset(): void {
     this.restoredRecords_.clear();
+    this.restoredOpen_.clear();
     this.decisions_.clear();
     this.pendingKey_ = null;
     this.dispatcher_.releaseAll();

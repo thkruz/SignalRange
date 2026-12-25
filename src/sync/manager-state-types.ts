@@ -119,7 +119,16 @@ export type DecisionRecordSnapshot = {
   resolution: { optionIndex: number; label: string; correct: boolean; evidenced: boolean; missingEvidence: string[] };
 };
 
-export type DecisionsSnapshot = { records: DecisionRecordSnapshot[] };
+export type DecisionsSnapshot = {
+  records: DecisionRecordSnapshot[];
+  /** Decisions answered wrong and not settled yet (absent in older saves) */
+  open?: Array<{ objectiveId: string; conditionIndex: number; attempts: number; pointsDeducted: number }>;
+};
+
+export type QuizProgressSnapshot = { objectiveId: string; conditionIndex: number; attempts: number; pointsDeducted: number; isComplete: boolean };
+
+/** The hints the player took; the penalty follows from them */
+export type HintProgressSnapshot = { objectiveId: string; conditionIndex: number };
 
 /** Operator-facing manager state that a checkpoint must carry (v1). */
 export interface ManagerStates {
@@ -161,6 +170,10 @@ export interface ManagerStates {
   linkBudget?: LinkBudgetSnapshot;
   faultInjector?: FaultInjectorSnapshot;
   decisions?: DecisionsSnapshot;
+  /** Quizzes with at least one answer (absent in older saves) */
+  quizzes?: QuizProgressSnapshot[];
+  /** Absent in older saves */
+  hints?: HintProgressSnapshot[];
 }
 
 let collector_: (() => ManagerStates | undefined) | null = null;

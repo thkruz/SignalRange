@@ -294,6 +294,39 @@ describe('the clock on the wall', () => {
     const tip = new Vector3(0.9, 0, 0).applyMatrix4(hand.matrixWorld);
     expect(tip.y).toBeCloseTo(0.9, 2);
   });
+
+  it.each([
+    ['in winter, five hours behind and none ahead', Date.UTC(2026, 1, 2, 14, 30), [14.5, 9.5, 14.5]],
+    ['in summer, four hours behind and one ahead', Date.UTC(2026, 6, 2, 14, 30), [14.5, 10.5, 15.5]],
+    ['between the two changes in March, when only Vermont has moved', Date.UTC(2026, 2, 16, 14, 30), [14.5, 10.5, 14.5]],
+  ])('shows UTC, Vermont and Galway %s', (_, now, hours) => {
+    const room = new Group();
+    const board = new Group();
+    // On a wall facing west, with every hand at twelve as in the model
+    board.rotation.y = -Math.PI / 2;
+    const hands = ['hour', 'minute'].flatMap((kind) =>
+      [1, 2, 3].map((n) => {
+        const hand = new Mesh(new PlaneGeometry(0.02, 1).translate(0, 0.4, 0));
+        hand.name = `${kind}-${n}`;
+        board.add(hand);
+
+        return hand;
+      })
+    );
+    board.updateMatrixWorld(true);
+    const clock = new WallClock();
+    for (const hand of hands) clock.add(hand, room);
+    clock.set(now);
+    room.updateMatrixWorld(true);
+    // Clockwise from twelve as seen from the west: the right of the face is the south, which is +z
+    const shown = hands.map((hand) => {
+      const tip = new Vector3(0, 0.9, 0).applyMatrix4(hand.matrixWorld);
+
+      return ((Math.atan2(tip.z, tip.y) / (2 * Math.PI) + 1) % 1) * 12;
+    });
+    hours.forEach((h, i) => expect(shown[i]).toBeCloseTo(h % 12, 3));
+    for (const at of shown.slice(3)) expect(at).toBeCloseTo(6, 3);
+  });
 });
 
 describe('what the screens show', () => {

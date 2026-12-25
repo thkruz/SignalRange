@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { hamSdrSandboxData } from '../../../../src/campaigns/ham-sdr/sandbox';
+import { OPEN_BENCH_BUILD } from '../../../../src/experiments/open-bench-antennas';
 import type { HamStationConfig } from '../../../../src/ham/ham-station-config';
 import { HamStationManager } from '../../../../src/ham/ham-station-manager';
 import { BenchHost } from '../../../../src/ham/ui/bench3d/bench-host';
@@ -128,6 +129,44 @@ describe('the sandbox on the 3D bench', () => {
       .map((d) => d.id);
     expect(wanted.length).toBeGreaterThan(2);
     expect(wanted.filter((id) => !placed.includes(id))).toEqual([]);
+    view.dispose();
+  });
+});
+
+describe('the second dongle of the open bench', () => {
+  it('is the real dongle, with its adapter chain and the laptop port touching it', async () => {
+    const config = structuredClone(hamSdrSandboxData.settings.hamStation) as HamStationConfig;
+    const h = harness({ ...config, build: OPEN_BENCH_BUILD });
+    const ctx: PanelContext = { manager: h.m, act: (a) => h.m.act(a), feedback: () => undefined, journal: [] };
+    const view = new BenchView3d(ctx, await openPlace('shack'));
+    document.body.append(view.el);
+    view.render();
+    const take = (partId: string): string => {
+      const before = new Set(h.m.devices().map((d) => d.id));
+      view.el.querySelector<HTMLButtonElement>(`[data-testid="ham-bench-part-${partId}"]`)!.click();
+
+      return h.m.devices().find((d) => !before.has(d.id))!.id;
+    };
+    const [dongle, mcxSma, smaBnc, whip] = ['dongle-mcx', 'mcx-sma', 'sma-bnc', 'whip'].map(take);
+    const chain = [
+      [dongle, 'ant', mcxSma, 'a'],
+      [mcxSma, 'b', smaBnc, 'a'],
+      [smaBnc, 'b', whip, 'in'],
+      [dongle, 'usb', 'laptop', 'usb2'],
+    ];
+    for (const [a, ap, b, bp] of chain) expect(h.m.act({ type: 'connect', a: { deviceId: a, portId: ap }, b: { deviceId: b, portId: bp } }).ok).toBe(true);
+    view.render();
+
+    const parts = view.sceneState().parts;
+    const jack = (id: string, portId: string): number[] => {
+      const part = parts.find((p) => p.id === id)!;
+      const [x, y, z] = part.model.ports.get(portId)!.at;
+      const yaw = (part.yaw * Math.PI) / 180;
+
+      return [part.at[0] + x * Math.cos(yaw) + z * Math.sin(yaw), part.at[1] + y, part.at[2] - x * Math.sin(yaw) + z * Math.cos(yaw)];
+    };
+    expect(parts.find((p) => p.id === dongle)!.model.model).toBe('sdr-dongle');
+    for (const [a, ap, b, bp] of chain) expect(Math.hypot(...jack(a, ap).map((v, i) => v - jack(b, bp)[i])), `${a}.${ap}`).toBeLessThan(0.001);
     view.dispose();
   });
 });

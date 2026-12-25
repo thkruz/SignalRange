@@ -35,4 +35,4 @@ one Chromium browser on a fast machine, and a slowed fast processor is not the s
 
 - Find out why the operations room stutters, then measure again.
 - Run the script on a laptop with integrated graphics.
-- Try Firefox by hand (the script needs a Chromium browser).
+- Firefox and WebKit: see [browser-support.md](browser-support.md) (this script needs a Chromium browser).

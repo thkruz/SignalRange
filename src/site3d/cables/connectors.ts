@@ -24,6 +24,8 @@ const PLUGS: Readonly<Partial<Record<ConnectorId, PlugSpec>>> = {
   dsub50: plug('dsub50', 42, 1),
   hssi: plug('hssi', 40, 1),
   'header-40': plug('header-40', 14, 1),
+  'circular-3': plug('circular-3', 38, 1),
+  'circular-4': plug('circular-4', 38, 1),
   'circular-6': plug('circular-6', 40, 1),
   'circular-9': plug('circular-9', 40, 1),
   'circular-10': plug('circular-10', 40, 1),
@@ -61,6 +63,8 @@ const PLUGS: Readonly<Partial<Record<ConnectorId, PlugSpec>>> = {
   'digital-bus': plug('digital-bus', 30, 1),
   pcie: plug('pcie', 14, 1),
   cpr229: plug('cpr229', 9, 0.2),
+  // A cover flange is a plate of 5.2 mm
+  wr75: plug('wr75', 5.2, 0.2),
   'round-flange': plug('round-flange', 8, 0.2),
   'iec-c13': plug('iec-c13', 30, -8),
   'iec-c19': plug('iec-c19', 34, -8),

@@ -295,6 +295,8 @@ export type ConnectorId =
   | 'digital-bus'
   | 'multi-pin'
   /** Round connectors by the number of their contacts */
+  | 'circular-3'
+  | 'circular-4'
   | 'circular-6'
   | 'circular-9'
   | 'circular-10'

@@ -24,7 +24,7 @@ interface Assembly {
   readonly note?: string;
 }
 
-const PORT_NAMES: Record<ConnectorId, string> = {
+export const PORT_NAMES: Record<ConnectorId, string> = {
   rj45: 'RJ-45',
   rj11: 'RJ-11',
   dsub9: '9-pin D-sub',
@@ -76,6 +76,8 @@ const PORT_NAMES: Record<ConnectorId, string> = {
   pcie: 'PCI Express',
   'digital-bus': 'digital bus connector',
   'multi-pin': 'multi-pin connector',
+  'circular-3': '3-pin round connector',
+  'circular-4': '4-pin round connector',
   'circular-6': '6-pin round connector',
   'circular-9': '9-pin round connector',
   'circular-10': '10-pin round connector',
@@ -165,6 +167,9 @@ const ASSEMBLIES: readonly Assembly[] = [
   cable('dsub37', 'dsub25', ['parallel-io']),
   cable('hssi', 'hssi', ['hssi']),
   cable('circular-23', 'circular-10', ['switch-control']),
+  cable('circular-4', 'circular-4', ['dc']),
+  cable('circular-3', 'circular-3', ['mains-230']),
+  cable('multi-pin', 'circular-10', ['switch-control', 'alarm-contacts']),
   cable('gpib', 'gpib', ['gpib']),
   cable('digital-bus', 'digital-bus', ['digital-iq']),
   ...pairs(['sma', 'bnc', 'n', 'f'], ['if-l-band', 'ref-10mhz', '1pps', 'gps', 'cellular', 'asi', 'trigger', 'analog', 'noise-source']),

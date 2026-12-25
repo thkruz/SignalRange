@@ -140,7 +140,7 @@
     {"label":"AC power inlet","at":[-0.18736,-0.00156,-0.308],"out":[0,0,-1],"connector":"iec-c14","gender":"plug","signals":["mains-120","mains-230"],"direction":"in"}
   ]},
   "ground-rod": {"model":"ground-rod","title":"Ground rod and bar","size":[0.431,0.692,0.224],"ports":[
-    {"label":"Ground bar","at":[0.078,0.44,0.04835],"out":[0,0,1],"connector":"bus-bar","gender":"none","signals":["ground"]}
+    {"label":"Ground bar","at":[0.078,0.44,0.04835],"out":[0,0,1],"connector":"bus-bar","gender":"none","signals":["ground"],"capacity":6}
   ]},
   "headset": {"model":"headset","title":"Headset","size":[0.19,0.21,0.07],"ports":[
     {"label":"Cable","at":[0.096,-0.11,-0.027],"out":[1,0,0],"connector":"usb-a","gender":"plug","signals":["usb"]}
@@ -210,25 +210,36 @@
   "keyboard": {"model":"keyboard","title":"Keyboard","size":[0.442,0.127,0.0244],"ports":[
     {"label":"Cable","at":[-0.06,0.0835,0.01],"out":[0,1,0],"connector":"usb-a","gender":"plug","signals":["usb"]}
   ]},
+  "ku-buc": {"model":"ku-buc","title":"Ku-band block upconverter","size":[0.0951,0.0583,0.1284],"ports":[
+    {"label":"RF output","at":[0,0.006,-0.1284],"out":[0,0,-1],"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"out"},
+    {"label":"Monitor and control","at":[-0.0285,-0.0015,0.01],"out":[0,0,1],"connector":"circular-10","gender":"plug","signals":["switch-control","alarm-contacts"],"direction":"out"},
+    {"label":"IF input","at":[0,-0.0015,0.003],"out":[0,0,1],"connector":"n","gender":"socket","signals":["if-l-band","ref-10mhz"],"direction":"in","ohms":50},
+    {"label":"Supply","at":[0.0285,-0.0015,0.01],"out":[0,0,1],"connector":"circular-4","gender":"plug","signals":["dc"],"direction":"in"},
+    {"label":"Ground stud","at":[0,-0.02,0.003],"out":[0,0,1],"connector":"ground-stud","gender":"none","signals":["ground"]}
+  ]},
   "ku-feed": {"model":"ku-feed","title":"Feed horn","size":[0.14,0.14,0.22],"ports":[
-    {"label":"Heater","at":[0.045,-0.05336,-0.062],"out":[0,0,-1],"connector":"multi-pin","gender":"plug","signals":["mains-230"],"direction":"in"},
-    {"label":"Waveguide input","at":[0,0,-0.112],"out":[0,0,-1],"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"in"}
+    {"label":"Heater","at":[0.045,-0.05336,-0.062],"out":[0,0,-1],"connector":"circular-3","gender":"plug","signals":["mains-230"],"direction":"in"},
+    {"label":"Waveguide input","at":[0,0,-0.112],"out":[0,0,-1],"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"both"}
   ]},
   "ku-hub": {"model":"ku-hub","title":"Antenna hub unit","size":[0.462,0.372,0.186],"ports":[
     {"label":"Transmit IF in","at":[-0.166,-0.172,-0.054],"out":[0,-1,0],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"in","ohms":50},
-    {"label":"Transmit IF out","at":[-0.108,-0.172,-0.054],"out":[0,-1,0],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"out","ohms":50},
-    {"label":"LNB IF in","at":[-0.05,-0.172,-0.054],"out":[0,-1,0],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"in","ohms":50},
+    {"label":"Transmit IF out","at":[-0.108,-0.172,-0.054],"out":[0,-1,0],"connector":"n","gender":"socket","signals":["if-l-band","ref-10mhz"],"direction":"out","ohms":50},
+    {"label":"LNB IF in","at":[-0.05,-0.172,-0.054],"out":[0,-1,0],"connector":"n","gender":"socket","signals":["if-l-band","ref-10mhz"],"direction":"in","ohms":50},
     {"label":"Receive IF out","at":[0.008,-0.172,-0.054],"out":[0,-1,0],"connector":"n","gender":"socket","signals":["if-l-band"],"direction":"out","ohms":50},
     {"label":"Beacon IF out","at":[0.062,-0.172,-0.054],"out":[0,-1,0],"connector":"f","gender":"socket","signals":["if-l-band"],"direction":"out","ohms":75},
     {"label":"10 MHz input","at":[0.11,-0.172,-0.054],"out":[0,-1,0],"connector":"bnc","gender":"socket","signals":["ref-10mhz"],"direction":"in","ohms":50},
     {"label":"Ground stud","at":[0.158,-0.172,-0.054],"out":[0,-1,0],"connector":"ground-stud","gender":"none","signals":["ground"]},
     {"label":"Mains input","at":[-0.152,-0.172,-0.112],"out":[0,-1,0],"connector":"iec-c14","gender":"plug","signals":["mains-120","mains-230"],"direction":"in"},
     {"label":"Ethernet","at":[-0.088,-0.172,-0.112],"out":[0,-1,0],"connector":"rj45","gender":"socket","signals":["ethernet"]},
-    {"label":"24 V out 1","at":[-0.039,-0.175,-0.112],"out":[0,-1,0],"connector":"multi-pin","gender":"socket","signals":["dc"],"direction":"out"},
-    {"label":"24 V out 2","at":[0.009,-0.175,-0.112],"out":[0,-1,0],"connector":"multi-pin","gender":"socket","signals":["dc"],"direction":"out"},
-    {"label":"Heater supply","at":[0.058,-0.175,-0.112],"out":[0,-1,0],"connector":"multi-pin","gender":"socket","signals":["mains-230"],"direction":"out"},
+    {"label":"24 V out 1","at":[-0.039,-0.175,-0.112],"out":[0,-1,0],"connector":"circular-4","gender":"socket","signals":["dc"],"direction":"out"},
+    {"label":"24 V out 2","at":[0.009,-0.175,-0.112],"out":[0,-1,0],"connector":"circular-4","gender":"socket","signals":["dc"],"direction":"out"},
+    {"label":"Heater supply","at":[0.058,-0.175,-0.112],"out":[0,-1,0],"connector":"circular-3","gender":"socket","signals":["mains-230"],"direction":"out"},
     {"label":"Control 1","at":[0.107,-0.175,-0.112],"out":[0,-1,0],"connector":"multi-pin","gender":"socket","signals":["switch-control","alarm-contacts"]},
     {"label":"Control 2","at":[0.154,-0.175,-0.112],"out":[0,-1,0],"connector":"multi-pin","gender":"socket","signals":["switch-control","alarm-contacts"]}
+  ]},
+  "ku-lnb": {"model":"ku-lnb","title":"Ku-band low noise block","size":[0.149,0.06,0.04],"ports":[
+    {"label":"Waveguide input","at":[-0.064,0,0],"out":[-1,0,0],"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"in"},
+    {"label":"IF output","at":[0.0684,0,-0.003],"out":[1,0,0],"connector":"n","gender":"socket","signals":["if-l-band","ref-10mhz"],"direction":"out","ohms":50}
   ]},
   "ku-omt": {"model":"ku-omt","title":"Orthomode transducer","size":[0.049,0.0635,0.065],"ports":[
     {"label":"Common port","at":[0,0,0.0325],"out":[0,0,1],"connector":"wr75","gender":"none","signals":["rf-ku-band"]},
@@ -238,6 +249,13 @@
   "ku-reject": {"model":"ku-reject","title":"Transmit reject filter","size":[0.0381,0.0381,0.08255],"ports":[
     {"label":"Antenna side","at":[0,0,0.04128],"out":[0,0,1],"connector":"wr75","gender":"none","signals":["rf-ku-band"]},
     {"label":"LNB side","at":[0,0,-0.04128],"out":[0,0,-1],"connector":"wr75","gender":"none","signals":["rf-ku-band"]}
+  ]},
+  "ku-sspa": {"model":"ku-sspa","title":"Ku-band power amplifier","size":[0.0914,0.156,0.1646],"ports":[
+    {"label":"RF input","at":[-0.0175,0.0362,-0.0095],"out":[0,0,1],"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"in"},
+    {"label":"Monitor and control","at":[0.0226,0.0466,-0.0055],"out":[0,0,1],"connector":"circular-10","gender":"plug","signals":["switch-control","alarm-contacts"],"direction":"out"},
+    {"label":"Supply","at":[0.0226,0.0182,-0.0055],"out":[0,0,1],"connector":"circular-4","gender":"plug","signals":["dc"],"direction":"in"},
+    {"label":"Ground stud","at":[-0.0175,0.01,-0.0125],"out":[0,0,1],"connector":"ground-stud","gender":"none","signals":["ground"]},
+    {"label":"RF output","at":[-0.0023,0.0301,-0.1539],"out":[0,0,-1],"connector":"wr75","gender":"none","signals":["rf-ku-band"],"direction":"out"}
   ]},
   "lacing-rod": {"model":"lacing-rod","title":"Lacing rod","size":[0.53,0.018,0.02],"solids":[[[-263,-9,-670],[-252,9,-656]],[[251,-9,-670],[263,9,-656]],[[-247,-5,-667],[246,5,-657]]],"ports":[]},
   "laptop": {"model":"laptop","title":"Laptop","size":[0.3177,0.232,0.3],"solids":[[[-160,0,-230],[160,19,0]],[[-161,3,-107],[-160,10,-99]],[[-161,10,-106],[-160,11,-101]],[[-159,22,-236],[159,40,-225]],[[-159,40,-246],[159,70,-230]],[[-152,40,-230],[-151,40,-230]],[[151,40,-230],[152,40,-230]],[[-159,70,-250],[159,101,-240]],[[-67,70,-240],[157,70,-240]],[[-159,82,-260],[159,132,-250]],[[-159,112,-270],[159,163,-260]],[[-159,142,-280],[159,192,-270]],[[-159,174,-290],[159,216,-280]],[[-159,203,-293],[159,215,-290]]],"ports":[

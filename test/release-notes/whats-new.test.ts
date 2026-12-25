@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { compareVersions, LAST_VERSION_KEY, markVersionSeen, RELEASE_NOTES, type ReleaseNotes, renderNotes, unseenNotes } from '../../src/release-notes/whats-new';
 
@@ -37,6 +37,13 @@ describe('what is new', () => {
     expect(versions('1.1.1')).toEqual([]);
     expect(renderNotes([note('2.0.0')], '1.1.0')).toContain('2.0.0 (draft, not released)');
     expect(renderNotes([note('2.0.0')], '2.0.0')).toContain('&lt;b&gt;B&lt;/b&gt;');
+  });
+
+  it('shows the picture of a version, and the file is there', () => {
+    const { image } = RELEASE_NOTES[0];
+    expect(renderNotes(RELEASE_NOTES, '2.0.0')).toContain(`<img src="${image?.src}" alt="`);
+    expect(existsSync(`public${image?.src}`)).toBe(true);
+    expect(renderNotes([note('2.0.0')], '2.0.0')).not.toContain('<img');
   });
 
   it('is newest first, and the version in package.json is not a draft', () => {

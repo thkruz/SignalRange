@@ -9,6 +9,8 @@ export interface ReleaseNotes {
   version: string;
   /** The owner has not approved the text yet. A test stops a release with it. */
   draft?: boolean;
+  /** Shown above the text. The file is part of the app (`public/images/whats-new`). */
+  image?: { src: string; alt: string };
   intro: string;
   items: { title: string; text: string }[];
 }
@@ -65,7 +67,9 @@ export function renderNotes(list: readonly ReleaseNotes[], current: string): str
     .map((n) => {
       const label = compareVersions(n.version, current) > 0 ? ' (draft, not released)' : '';
 
-      return `<section class="game-whats-new"><h2>Version ${selectionText(n.version + label)}</h2><p>${selectionText(n.intro)}</p><dl>${n.items
+      const picture = n.image ? `<img src="${selectionText(n.image.src)}" alt="${selectionText(n.image.alt)}" width="1120" height="504">` : '';
+
+      return `<section class="game-whats-new">${picture}<h2>Version ${selectionText(n.version + label)}</h2><p>${selectionText(n.intro)}</p><dl>${n.items
         .map((item) => `<dt>${selectionText(item.title)}</dt><dd>${selectionText(item.text)}</dd>`)
         .join('')}</dl></section>`;
     })

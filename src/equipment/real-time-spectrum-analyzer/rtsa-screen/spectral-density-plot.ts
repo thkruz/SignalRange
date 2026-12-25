@@ -73,17 +73,24 @@ export class SpectralDensityPlot extends RTSAScreen {
   private range: number;
 
   // Colors
-  private readonly noiseColor: string = '#fff647ff';
+  private readonly noiseColor: string = '#dceaff';
   signalColorCache: Map<string, string> = new Map();
 
   // Trace colors based on mode
   private readonly traceColors = {
-    clearwrite: '#fff647ff', // Yellow (live data)
-    maxhold: '#ff0000', // Red
-    minhold: '#0000ff', // Blue
-    average: '#ff00ff', // Magenta
-    hold: '#4eb136ff', // Yellow (maintains color from before hold)
+    clearwrite: '#dceaff', // Pale blue (live data)
+    maxhold: '#ffc83c', // Amber
+    minhold: '#3fa7ff', // Blue
+    average: '#ff6bd6', // Pink
+    hold: '#4eb136', // Green
   };
+
+  /** Screen colors, the same family as the software radio's */
+  private static readonly BACKGROUND_ = '#0b0f14';
+  private static readonly GRID_ = '#1f2832';
+  private static readonly LABEL_ = '#c9d1d9';
+  /** Soft body under the live trace */
+  private static readonly TRACE_FILL_ = 'rgba(60, 130, 255, 0.22)';
 
   // Frequency label caching, per frequency window
   private readonly frequencyLabelCache: Map<string, FrequencyAxisLabels> = new Map();
@@ -160,7 +167,7 @@ export class SpectralDensityPlot extends RTSAScreen {
   private getTraceColor(mode: TraceMode): string {
     // Color-vision-safe: the red maximum and the green hold are the pair that is lost
     const safe: Partial<Record<string, string>> = document.documentElement.classList.contains('color-safe')
-      ? { maxhold: '#e8601c', minhold: '#4d9de0', average: '#ffffff', hold: '#1fc7b0' }
+      ? { maxhold: '#e8601c', minhold: '#4d9de0', average: '#f0e442', hold: '#1fc7b0' }
       : {};
 
     return safe[mode] ?? (this.traceColors[mode] || this.traceColors.clearwrite);
@@ -340,6 +347,8 @@ export class SpectralDensityPlot extends RTSAScreen {
   private get isLayoutStale_(): boolean {
     return (
       !this.cachedGridImageData ||
+      this.cachedGridImageData.width !== this.canvas.width ||
+      this.cachedGridImageData.height !== this.canvas.height ||
       this.cachedMinFreq !== this.minFreq ||
       this.cachedMaxFreq !== this.maxFreq ||
       this.cachedMinAmplitude !== this.specA.state.minAmplitude ||
@@ -387,6 +396,7 @@ export class SpectralDensityPlot extends RTSAScreen {
     const isDualScreenMode = this.canvas.id.endsWith('-spectral');
     this.range = this.specA.state.maxAmplitude - this.specA.state.minAmplitude;
     this.ctx.setTransform(this.dpr_, 0, 0, this.dpr_, 0, 0);
+    this.useLabelFont_();
 
     if (isLayoutStale) {
       this.cachedGridImageData = this.generateGridImageData(isDualScreenMode);
@@ -416,6 +426,9 @@ export class SpectralDensityPlot extends RTSAScreen {
         continue;
       }
 
+      if (trace.mode === 'clearwrite') {
+        this.fillTrace_(this.ctx, traceIndex);
+      }
       const color = this.getTraceColor(trace.mode);
       this.drawTrace_(this.ctx, traceIndex, color);
     }
@@ -432,6 +445,52 @@ export class SpectralDensityPlot extends RTSAScreen {
     this.updateTopMarkers();
 
     this.isTraceDirty_ = false;
+  }
+
+  /** Width of each label seen, px: measuring makes the browser style the page again */
+  private readonly labelWidths_ = new Map<string, number>();
+
+  private labelWidth_(ctx: CanvasRenderingContext2D, text: string): number {
+    let width = this.labelWidths_.get(text);
+    if (width === undefined) {
+      // The readouts at a marker keep changing
+      if (this.labelWidths_.size > 500) this.labelWidths_.clear();
+      width = ctx.measureText(text).width;
+      this.labelWidths_.set(text, width);
+    }
+
+    return width;
+  }
+
+  /**
+   * The label font, set only when the context lost it: setting it makes the browser style the whole page first, about
+   * 9 ms on the station page
+   */
+  private useLabelFont_(): void {
+    if (this.ctx.font !== SpectralDensityPlot.LABEL_FONT) {
+      this.ctx.font = SpectralDensityPlot.LABEL_FONT;
+    }
+  }
+
+  /** The canvas shows something else (the waterfall in single-screen mode): draw it all again */
+  invalidate(): void {
+    this.isTraceDirty_ = true;
+    this.isSizeStale_ = true;
+  }
+
+  /** The soft body between a trace and the bottom line */
+  private fillTrace_(ctx: CanvasRenderingContext2D, traceIndex: number): void {
+    const data = this.traceData[traceIndex];
+    const height = this.traceHeight_;
+    ctx.fillStyle = SpectralDensityPlot.TRACE_FILL_;
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = 0; x < this.width; x++) {
+      const y = Math.max(0, Math.min(1, (data[x] - this.specA.state.minAmplitude) / this.range)) || 0;
+      ctx.lineTo(this.xOf_(x), height * (1 - y));
+    }
+    ctx.lineTo(this.plotWidth_, height);
+    ctx.fill();
   }
 
   /**
@@ -517,7 +576,8 @@ export class SpectralDensityPlot extends RTSAScreen {
       // Sort by signal strength; the pick plus the top 9 others
       peaks.sort((a, b) => b.signal - a.signal);
       const topPeaks = peaks.slice(0, pick ? 9 : 10);
-      if (pick) {
+      // A trace this plot has not drawn yet has no level to mark
+      if (pick && Number.isFinite(selectedTraceData[pick.bin])) {
         topPeaks.unshift({ x: pick.bin, signal: selectedTraceData[pick.bin] });
       }
 
@@ -675,9 +735,8 @@ export class SpectralDensityPlot extends RTSAScreen {
 
   private drawFrequencyLabels(ctx: CanvasRenderingContext2D, _isDualScreenMode: boolean): void {
     ctx.save();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = SpectralDensityPlot.LABEL_;
     ctx.textBaseline = 'bottom';
-    ctx.font = SpectralDensityPlot.LABEL_FONT;
 
     const numLabels = SpectralDensityPlot.NUM_FREQ_DIVISIONS;
     const inset = 4;
@@ -690,7 +749,7 @@ export class SpectralDensityPlot extends RTSAScreen {
     const ticks: { x: number; text: string; align: CanvasTextAlign; left: number; right: number }[] = [];
     for (let i = 0; i <= numLabels; i++) {
       const text = labels[i];
-      const width = ctx.measureText(text).width;
+      const width = this.labelWidth_(ctx, text);
       let align: CanvasTextAlign = 'center';
       let textX = (i / numLabels) * this.plotWidth_;
       let left = textX - width / 2;
@@ -739,7 +798,6 @@ export class SpectralDensityPlot extends RTSAScreen {
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';
-    ctx.font = SpectralDensityPlot.LABEL_FONT;
 
     const numLabels = isDualScreenMode ? 5 : 10;
     // Boxes start at the left edge (phase 32 D12): no trace sliver beside them
@@ -763,7 +821,7 @@ export class SpectralDensityPlot extends RTSAScreen {
     }
     this.drawBoxedLabel_(ctx, 'dBm', pad + 34, inset, 'top');
     const { unit } = this.frequencyAxis_();
-    this.drawBoxedLabel_(ctx, unit, this.plotWidth_ - pad - ctx.measureText(unit).width, this.traceHeight_ - pad - 2, 'bottom');
+    this.drawBoxedLabel_(ctx, unit, this.plotWidth_ - pad - this.labelWidth_(ctx, unit), this.traceHeight_ - pad - 2, 'bottom');
     ctx.restore();
   }
 
@@ -771,7 +829,7 @@ export class SpectralDensityPlot extends RTSAScreen {
   private drawBoxedLabel_(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, baseline: CanvasTextBaseline): void {
     const pad = SpectralDensityPlot.LABEL_BOX_PAD_PX;
     const height = SpectralDensityPlot.LABEL_FONT_PX;
-    const width = ctx.measureText(text).width;
+    const width = this.labelWidth_(ctx, text);
     let top = y - height / 2;
     if (baseline === 'top') {
       top = y;
@@ -779,10 +837,10 @@ export class SpectralDensityPlot extends RTSAScreen {
       top = y - height;
     }
     ctx.globalAlpha = SpectralDensityPlot.LABEL_BOX_ALPHA;
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = SpectralDensityPlot.BACKGROUND_;
     ctx.fillRect(x - pad, top - pad, width + 2 * pad, height + 2 * pad);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = SpectralDensityPlot.LABEL_;
     ctx.textBaseline = baseline;
     ctx.fillText(text, x, y);
   }
@@ -811,13 +869,12 @@ export class SpectralDensityPlot extends RTSAScreen {
    */
 
   private clearCanvas(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = SpectralDensityPlot.BACKGROUND_;
     ctx.fillRect(0, 0, this.plotWidth_, this.plotHeight_);
   }
 
   private drawGridOverlay(ctx: CanvasRenderingContext2D, isDualScreenMode: boolean): void {
-    ctx.globalAlpha = 0.1;
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = SpectralDensityPlot.GRID_;
 
     // Vertical lines (10 divisions, both edges)
     for (let i = 0; i <= 10; i++) {
@@ -831,8 +888,6 @@ export class SpectralDensityPlot extends RTSAScreen {
       const y = Math.min(this.traceHeight_ - 1, (i / numLines) * this.traceHeight_);
       ctx.fillRect(0, y, this.plotWidth_, 1);
     }
-
-    ctx.globalAlpha = 1.0;
   }
 
   drawNoise(ctx: CanvasRenderingContext2D): void {
@@ -930,11 +985,10 @@ export class SpectralDensityPlot extends RTSAScreen {
 
       // Frequency and level, kept inside the plot
       ctx.save();
-      ctx.font = SpectralDensityPlot.LABEL_FONT;
       ctx.textAlign = 'left';
       const freqHz = this.minFreq + ((markerIndex + 0.5) * (this.maxFreq - this.minFreq)) / this.width;
       const lines = [`${SpectralDensityPlot.formatMarkerMHz(freqHz)} MHz`, `${levelDbm.toFixed(1)} dBm`];
-      const textWidth = Math.max(...lines.map((line) => ctx.measureText(line).width));
+      const textWidth = Math.max(...lines.map((line) => this.labelWidth_(ctx, line)));
       const textX = Math.min(Math.max(4, x - textWidth / 2), this.plotWidth_ - textWidth - 4);
       // One boxed line is LABEL_FONT_PX + 2 pads tall; the boxes stack without
       // overlapping and the lower one ends above the diamond (y - 10 .. y)

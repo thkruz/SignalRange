@@ -307,6 +307,8 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
     this.updateScreenState();
   }
 
+  private shownMode_: RealTimeSpectrumAnalyzerState['screenMode'] | null = null;
+
   /**
    * Update canvas visibility based on screen mode
    */
@@ -314,6 +316,12 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
     const singleCanvas = this.domCache['canvas'] as HTMLCanvasElement;
     const spectralCanvas = this.domCache['canvasSpectral'] as HTMLCanvasElement;
     const waterfallCanvas = this.domCache['canvasWaterfall'] as HTMLCanvasElement;
+    // The state calls here with every trace: only a new mode means a canvas now shows something else
+    if (this.shownMode_ !== this.state.screenMode) {
+      this.shownMode_ = this.state.screenMode;
+      this.spectralDensity?.invalidate();
+      this.waterfall?.invalidate();
+    }
 
     if (this.state.screenMode === 'both') {
       // Hide single canvas, show both canvases

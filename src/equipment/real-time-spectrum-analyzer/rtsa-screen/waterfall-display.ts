@@ -1,5 +1,6 @@
 import { RealTimeSpectrumAnalyzer, RealTimeSpectrumAnalyzerState } from '@app/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectrumDataProcessor } from '@app/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
+import { WATERFALL_BLANK, WaterfallRaster, waterfallLut } from '@app/ham/ui/sdr/waterfall-raster';
 import { Rng } from '@app/simulation/rng';
 import { Hertz } from '@app/types';
 import { RTSAScreen } from './rtsa-screen';
@@ -7,97 +8,81 @@ import { RTSAScreen } from './rtsa-screen';
 /** Seeded draws for this module (see simulation/rng.ts). */
 const random = (): number => Rng.stream('display:waterfall').next();
 
+/** Bends the color map down so the noise floor stays dark blue and a signal stands out */
+const FLOOR_BIAS = 1.6;
+
+/** The receiver's color map with the floor held down, packed for the raster */
+const LUT: Uint32Array = (() => {
+  const base = waterfallLut();
+
+  return base.map((_, i) => base[Math.round((i / 255) ** FLOOR_BIAS * 255)]);
+})();
+
+/**
+ * The analyzer's waterfall. A sweep writes one row of pixels into a ring (WaterfallRaster, shared with the software
+ * radio) and the picture is two copies of that ring, so its cost does not grow with the height of the picture. The levels
+ * are kept in dBm, so a new Min Amp or Max Amp colors the old rows again.
+ */
 export class WaterfallDisplay extends RTSAScreen {
   private running: boolean = false;
-  private lastDrawTime: number = 0;
+  private lastRowTime_: number = 0;
+  /** A row or a new size is waiting to be drawn */
+  private isDirty_: boolean = true;
+  private isSizeStale_: boolean = true;
+  private resizeObserver_: ResizeObserver | null = null;
 
   // Data processor reference (shared data source)
   private readonly dataProcessor: SpectrumDataProcessor;
 
-  // Waterfall buffer: each row is a Float32Array of amplitudes
-  private buffer: Float32Array[] = [];
-  private readonly bufferSize: number;
+  private readonly raster_: WaterfallRaster;
+  /** Level of every cell, dBm, one row after another; the newest is `head_` and age goes up from there */
+  private readonly levels_: Float32Array;
+  private readonly rowCount_: number;
+  private head_: number = 0;
+  /** Rows shown: one for each CSS pixel, so none is skipped or doubled */
+  private rowsShown_: number;
 
-  // ImageData for efficient pixel manipulation
-  private imageData: ImageData;
-  private pixels: Uint8ClampedArray;
-
-  // Antenna reference
   minFreq: Hertz = 0 as Hertz;
   maxFreq: Hertz = 0 as Hertz;
 
-  // Color cache for performance
-  private readonly colorCache: Map<number, [number, number, number]> = new Map();
-  private readonly COLOR_CACHE_STEPS = 2048;
+  /** The amplitude window the stored rows are colored for */
   cacheMaxDb: number = 0;
   cacheMinDb: number = 0;
-  cacheGain: number = 0;
-
-  private readonly boundResize_ = (): void => {
-    this.resize();
-  };
 
   constructor(canvas: HTMLCanvasElement, specA: RealTimeSpectrumAnalyzer, dataProcessor: SpectrumDataProcessor, width: number, height: number) {
     super(canvas, specA, width, height);
 
-    // Store reference to shared data processor
     this.dataProcessor = dataProcessor;
-
-    this.bufferSize = this.height;
-    this.buffer = Array.from({ length: this.bufferSize }, () => {
-      const row = new Float32Array(this.width);
-      row.fill(this.specA.state.minAmplitude);
-      return row;
-    });
-
-    // Initialize ImageData
-    this.imageData = this.ctx.createImageData(this.width, this.height);
-    this.pixels = this.imageData.data;
-
-    // Set all alpha values to 255 (opaque)
-    for (let i = 3; i < this.pixels.length; i += 4) {
-      this.pixels[i] = 255;
-    }
-
-    // Pre-compute color lookup table
-    this.initializeColorCache();
+    this.rowCount_ = height;
+    this.rowsShown_ = height;
+    this.raster_ = new WaterfallRaster(width, height);
+    this.raster_.setLut(LUT);
+    this.levels_ = new Float32Array(width * height).fill(WaterfallDisplay.NO_DATA_DB);
+    this.cacheMinDb = specA.state.minAmplitude;
+    this.cacheMaxDb = specA.state.maxAmplitude;
 
     this.observeResize();
-    this.resize();
 
     setTimeout(() => {
       this.running = true;
     }, random() * 1000);
   }
 
+  /** Size the bitmap to the element again whenever its box changes. Idempotent. */
   observeResize(): void {
-    window.addEventListener('resize', this.boundResize_);
+    this.isSizeStale_ = true;
+    if (this.resizeObserver_ || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    this.resizeObserver_ = new ResizeObserver(() => {
+      this.isSizeStale_ = true;
+    });
+    this.resizeObserver_.observe(this.canvas);
   }
 
   dispose(): void {
-    window.removeEventListener('resize', this.boundResize_);
-  }
-
-  private initializeColorCache(): void {
-    this.colorCache.clear();
-    const minDb = this.specA.state.minAmplitude;
-    const maxDb = this.specA.state.maxAmplitude;
-
-    for (let i = 0; i < this.COLOR_CACHE_STEPS; i++) {
-      const amplitude = minDb + (i / (this.COLOR_CACHE_STEPS - 1)) * (maxDb - minDb);
-      this.colorCache.set(i, WaterfallDisplay.amplitudeToColorRGB(amplitude, this.specA.state));
-    }
-  }
-
-  private initializeBuffer(): void {
-    // Create buffer with exact height rows
-    this.buffer = [];
-    for (let i = 0; i < this.height; i++) {
-      const row = new Float32Array(this.width);
-      // Initialize with noise floor instead of min decibels so it shows something
-      row.fill(this.specA.state.noiseFloorNoGain);
-      this.buffer.push(row);
-    }
+    this.resizeObserver_?.disconnect();
+    this.resizeObserver_ = null;
   }
 
   /**
@@ -116,223 +101,109 @@ export class WaterfallDisplay extends RTSAScreen {
     }
   }
 
-  /** Blank every row: no data paints the bottom of the colour scale */
+  /** Forget every row: the screen goes dark until the next sweep */
   public clear(): void {
-    for (const row of this.buffer) {
-      row.fill(WaterfallDisplay.NO_DATA_DB);
+    this.levels_.fill(WaterfallDisplay.NO_DATA_DB);
+    this.raster_.clear();
+    this.isDirty_ = true;
+  }
+
+  /** Below any amplitude window: no sweep has written this row */
+  static readonly NO_DATA_DB = -1000;
+
+  /** Levels of the row `age` sweeps old (0 is the newest), dBm */
+  public rowLevels(age: number): Float32Array {
+    const row = (this.head_ + age) % this.rowCount_;
+
+    return this.levels_.subarray(row * this.width, (row + 1) * this.width);
+  }
+
+  public update(): void {
+    if (this.specA.state.isPaused || !this.running) {
+      return;
+    }
+    const { minAmplitude, maxAmplitude } = this.specA.state;
+    if (this.cacheMaxDb !== maxAmplitude || this.cacheMinDb !== minAmplitude) {
+      this.cacheMaxDb = maxAmplitude;
+      this.cacheMinDb = minAmplitude;
+      this.recolor_();
+    }
+
+    // One row per trace: the acquisition time for the RBW, capped (see traceIntervalMs). A row is taken unseen too.
+    const now = Date.now();
+    if (now - this.lastRowTime_ > this.specA.traceIntervalMs) {
+      this.lastRowTime_ = now;
+      this.head_ = (this.head_ + this.rowCount_ - 1) % this.rowCount_;
+      const row = this.rowLevels(0);
+      row.set(this.dataProcessor.combinedData.subarray(0, this.width));
+      this.raster_.push(row, minAmplitude, maxAmplitude);
+      this.isDirty_ = true;
     }
   }
 
-  /** Below any amplitude window, so an empty row renders as the darkest colour */
-  static readonly NO_DATA_DB = -1000;
-
-  public update(): void {
-    if (!this.specA.state.isPaused && this.running) {
-      if (
-        this.cacheMaxDb !== this.specA.state.maxAmplitude ||
-        this.cacheMinDb !== this.specA.state.minAmplitude ||
-        this.cacheGain !== this.specA.rfFrontEnd_.lnbModule.getTotalGain()
-      ) {
-        this.initializeColorCache();
-        // TODO: This causes old data to have the wrong colors - low priority but it causes a graphical glitch
-        this.cacheMaxDb = this.specA.state.maxAmplitude;
-        this.cacheMinDb = this.specA.state.minAmplitude;
-        this.cacheGain = this.specA.rfFrontEnd_.lnbModule.getTotalGain();
-      }
-
-      const now = Date.now();
-      // One row per trace: the acquisition time for the RBW, capped (see traceIntervalMs)
-      if (now - this.lastDrawTime > this.specA.traceIntervalMs) {
-        // Get the combined data (noise + signals) from the data processor
-        const row = new Float32Array(this.width);
-        row.set(this.dataProcessor.combinedData);
-
-        // Scroll buffer DOWN: remove oldest (bottom), add newest (top)
-        this.buffer.pop(); // Remove oldest from bottom
-        this.buffer.unshift(row); // Add newest to top
-      }
+  /** Color the stored rows for the amplitude window in use */
+  private recolor_(): void {
+    const taken = this.raster_.rows;
+    this.raster_.clear();
+    for (let age = taken - 1; age >= 0; age--) {
+      this.raster_.push(this.rowLevels(age), this.cacheMinDb, this.cacheMaxDb);
     }
+    this.isDirty_ = true;
   }
 
   public draw(): void {
-    if (!this.specA.state.isPaused && this.running) {
-      const now = Date.now();
-      if (now - this.lastDrawTime > this.specA.traceIntervalMs) {
-        // Unseen, the rows still come at their own pace; only the picture waits
-        if (!this.isSeen) {
-          this.lastDrawTime = now;
-          return;
-        }
-        // The single-mode canvas is shared with the spectral plot, which
-        // sizes the bitmap to its element; the waterfall paints its own grid
-        if (this.canvas.width !== this.width || this.canvas.height !== this.height) {
-          this.canvas.width = this.width;
-          this.canvas.height = this.height;
-        }
-        // Draw the entire waterfall using ImageData
-        this.renderWaterfallToImageData(Math.floor((this.height * 3) / 4), this.height);
-        this.ctx.putImageData(this.imageData, 0, 0);
-
-        this.lastDrawTime = now;
-
-        // Schedule update of each quarter in sequence for smoother updates
-        const quarters = [
-          [0, Math.floor(this.height / 4)],
-          [Math.floor(this.height / 4), Math.floor(this.height / 2)],
-          [Math.floor(this.height / 2), Math.floor((this.height * 3) / 4)],
-        ];
-
-        const renderQuarter = (index: number) => {
-          if (index < quarters.length) {
-            const [start, end] = quarters[index];
-            this.renderWaterfallToImageData(start, end);
-            requestAnimationFrame(() => renderQuarter(index + 1));
-          }
-        };
-
-        requestAnimationFrame(() => renderQuarter(0));
-      }
+    if (this.specA.state.isPaused || !this.running || !this.isSeen) {
+      return;
     }
+    if (this.isSizeStale_) {
+      this.syncCanvasSize_();
+    }
+    if (!this.isDirty_) {
+      return;
+    }
+    const { width, height } = this.canvas;
+    // The spectral plot scales the context of the canvas both share
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.globalAlpha = 1;
+    this.ctx.fillStyle = WATERFALL_BLANK;
+    this.ctx.fillRect(0, 0, width, height);
+    this.raster_.draw(this.ctx, 0, 0, width, height, this.rowsShown_);
+    this.isDirty_ = false;
   }
 
-  private renderWaterfallToImageData(start: number = 0, end: number = this.height): void {
-    const minDb = this.specA.state.minAmplitude;
-    const maxDb = this.specA.state.maxAmplitude;
-    const range = maxDb - minDb;
-
-    // Clamp start and end to valid range
-    start = Math.max(0, Math.min(start, this.height));
-    end = Math.max(start, Math.min(end, this.height));
-
-    // Make sure we're rendering exactly height rows
-    const rowsToRender = Math.min(this.buffer.length, this.height);
-
-    for (let y = start; y < end && y < rowsToRender; y++) {
-      const rowData = this.buffer[y];
-      const rowOffset = y * this.width * 4; // 4 bytes per pixel (RGBA)
-
-      for (let x = 0; x < this.width; x++) {
-        // Map amplitude to color cache index
-        const norm = Math.max(0, Math.min(1, (rowData[x] - minDb) / range));
-        const cacheIndex = Math.floor(norm * (this.COLOR_CACHE_STEPS - 1));
-        const color = this.colorCache.get(cacheIndex) || [0, 0, 0];
-
-        const pixelOffset = rowOffset + x * 4;
-        this.pixels[pixelOffset] = color[0];
-        this.pixels[pixelOffset + 1] = color[1];
-        this.pixels[pixelOffset + 2] = color[2];
-        // Alpha channel is already set to 255 in constructor/resize
-      }
-    }
+  /** The canvas shows something else (the spectral plot in single-screen mode): draw it all again */
+  invalidate(): void {
+    this.isDirty_ = true;
+    this.isSizeStale_ = true;
   }
 
-  /**
-   * Note: Data generation (noise and signals) is now handled by SpectrumDataProcessor
-   * This eliminates duplicate code and ensures consistency between spectral density and waterfall displays
-   */
+  /** Match the bitmap to the element's CSS box x devicePixelRatio */
+  private syncCanvasSize_(): void {
+    const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    const cssWidth = this.canvas.clientWidth || this.width;
+    const cssHeight = this.canvas.clientHeight || this.height;
+    const bitmapWidth = Math.max(1, Math.round(cssWidth * dpr));
+    const bitmapHeight = Math.max(1, Math.round(cssHeight * dpr));
+    if (this.canvas.width !== bitmapWidth || this.canvas.height !== bitmapHeight) {
+      this.canvas.width = bitmapWidth;
+      this.canvas.height = bitmapHeight;
+    }
+    this.rowsShown_ = Math.max(1, Math.min(this.rowCount_, Math.round(cssHeight)));
+    this.isSizeStale_ = false;
+    this.isDirty_ = true;
+  }
 
-  // Return RGB tuple instead of string for better performance
+  /** Color of a level in the amplitude window of `state`, as the waterfall paints it */
   static amplitudeToColorRGB(amplitude: number, state: RealTimeSpectrumAnalyzerState): [number, number, number] {
-    const minDb = state.minAmplitude;
-    const maxDb = state.maxAmplitude;
+    const { minAmplitude, maxAmplitude } = state;
+    const norm = maxAmplitude > minAmplitude ? (amplitude - minAmplitude) / (maxAmplitude - minAmplitude) : 0;
+    const packed = LUT[Math.max(0, Math.min(255, Math.floor(norm * 255)))];
 
-    let norm = (amplitude - minDb) / (maxDb - minDb);
-    norm = Math.max(0, Math.min(1, norm));
-    // Bias towards darker blue to make signals stand out from noise
-    norm **= 2.5;
-
-    // Realistic spectrum analyzer gradient: dark blue -> light blue -> yellow -> orange -> red -> dark red
-    if (norm < 0.2) {
-      // Very Dark Blue to Light Blue
-      const t = norm / 0.2;
-      return [0, Math.floor(100 * t), Math.floor(30 + 225 * t)];
-    } else if (norm < 0.4) {
-      // Light Blue to Yellow
-      const t = (norm - 0.2) / 0.2;
-      return [Math.floor(255 * t), Math.floor(100 + 155 * t), Math.floor(255 * (1 - t))];
-    } else if (norm < 0.6) {
-      // Yellow to Orange
-      const t = (norm - 0.4) / 0.2;
-      return [255, Math.floor(255 - 127 * t), 0];
-    } else if (norm < 0.8) {
-      // Orange to Red
-      const t = (norm - 0.6) / 0.2;
-      return [255, Math.floor(128 * (1 - t)), 0];
-    } else {
-      // Red to Very Dark Red
-      const t = (norm - 0.8) / 0.2;
-      return [Math.floor(255 - 135 * t), 0, 0];
-    }
+    return [packed & 255, (packed >>> 8) & 255, (packed >>> 16) & 255];
   }
 
-  protected override resize(): boolean {
-    if (!this.canvas.parentElement) return false;
-
-    const newWidth = Math.max(this.canvas.parentElement.offsetWidth - 6, 10);
-    const newHeight = Math.max(newWidth, 10); // Square aspect ratio
-
-    if (newWidth !== this.width || newHeight !== this.height) {
-      this.canvas.width = this.width;
-      this.canvas.height = this.height;
-    }
-
-    const oldWidth = this.width;
-    const oldHeight = this.height;
-    const oldBuffer = this.buffer;
-
-    // Recreate ImageData with new dimensions
-    this.imageData = this.ctx.createImageData(this.width, this.height);
-    this.pixels = this.imageData.data;
-
-    // Set all alpha values to 255 (opaque)
-    for (let i = 3; i < this.pixels.length; i += 4) {
-      this.pixels[i] = 255;
-    }
-
-    // Note: Data arrays are managed by SpectrumDataProcessor, not here
-
-    // Handle buffer resize intelligently
-    if (oldWidth !== this.width || oldHeight !== this.height) {
-      this.buffer = [];
-
-      // Copy and resize existing rows
-      for (let y = 0; y < this.height; y++) {
-        const newRow = new Float32Array(this.width);
-
-        if (y < oldBuffer.length && oldBuffer[y]) {
-          const oldRow = oldBuffer[y];
-
-          // If width changed, interpolate or sample the old data
-          if (oldWidth === this.width) {
-            // Same width, just copy
-            newRow.set(oldRow);
-          } else {
-            // Width changed, resample the data
-            for (let x = 0; x < this.width; x++) {
-              const oldX = (x / this.width) * oldWidth;
-              const oldXFloor = Math.floor(oldX);
-              const oldXCeil = Math.min(oldXFloor + 1, oldWidth - 1);
-              const t = oldX - oldXFloor;
-
-              // Linear interpolation between adjacent pixels
-              newRow[x] = oldRow[oldXFloor] * (1 - t) + oldRow[oldXCeil] * t;
-            }
-          }
-        } else {
-          // New row beyond old buffer, fill with noise floor
-          newRow.fill(this.specA.state.noiseFloorNoGain);
-        }
-
-        this.buffer.push(newRow);
-      }
-    } else {
-      // Dimensions unchanged, keep buffer as-is
-      this.initializeBuffer();
-    }
-
-    // Reinitialize color cache in case state changed
-    this.initializeColorCache();
-
-    return true;
+  /** The element sets the size (see syncCanvasSize_) */
+  protected override resize(): void {
+    this.isSizeStale_ = true;
   }
 }

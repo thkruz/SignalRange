@@ -30,6 +30,8 @@ export class IQConstellationAdapter {
   private animationFrameId_: number | null = null;
   private seenAtMs_ = Number.NEGATIVE_INFINITY;
   private wasSeen_ = true;
+  private background_: HTMLCanvasElement | null = null;
+  private isNoPowerFontSet_ = false;
   private readonly width_ = 200;
   private readonly height_ = 200;
 
@@ -125,12 +127,8 @@ export class IQConstellationAdapter {
     const centerY = h / 2;
     const scale = 0.35 * Math.min(w, h);
 
-    // Clear canvas
-    ctx.fillStyle = '#1a1a1a';
-    ctx.fillRect(0, 0, w, h);
-
-    // Draw grid
-    this.drawGrid_(ctx, centerX, centerY, scale);
+    this.background_ ??= this.drawBackground_(centerX, centerY, scale);
+    ctx.drawImage(this.background_, 0, 0);
 
     // Get current modem state
     const activeModem = this.receiver_.state.modems[this.receiver_.state.activeModem - 1];
@@ -239,6 +237,22 @@ export class IQConstellationAdapter {
     this.lockIndicator_.className = `iq-status-lock font-monospace ${lockClass}`;
   }
 
+  /**
+   * The empty plot, drawn once. Setting a font on a canvas makes the browser style the whole page first: for each
+   * picture that took more than half of the time the station page had.
+   */
+  private drawBackground_(cx: number, cy: number, scale: number): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = this.width_;
+    canvas.height = this.height_;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#1a1a1a';
+    ctx.fillRect(0, 0, this.width_, this.height_);
+    this.drawGrid_(ctx, cx, cy, scale);
+
+    return canvas;
+  }
+
   private drawGrid_(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number): void {
     ctx.strokeStyle = '#333';
     ctx.lineWidth = 1;
@@ -280,7 +294,11 @@ export class IQConstellationAdapter {
 
   private drawNoPower_(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
     ctx.fillStyle = '#444';
-    ctx.font = '12px JetBrains Mono, monospace';
+    // Nothing else sets a font on this canvas, so it stays (see drawBackground_)
+    if (!this.isNoPowerFontSet_) {
+      ctx.font = '12px JetBrains Mono, monospace';
+      this.isNoPowerFontSet_ = true;
+    }
     ctx.textAlign = 'center';
     ctx.fillText('MODEM OFF', cx, cy);
     ctx.textAlign = 'left';

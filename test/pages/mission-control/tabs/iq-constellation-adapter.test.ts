@@ -12,7 +12,7 @@ describe('IQConstellationAdapter', () => {
   let containerEl: HTMLElement;
   let adapter: IQConstellationAdapter;
   let mockEventBus: { on: Mock; off: Mock; emit: Mock };
-  let mockCanvas: HTMLCanvasElement;
+  let mockCanvas: HTMLCanvasElement | undefined;
   let mockContext: CanvasRenderingContext2D;
 
   const mockModemState = {
@@ -56,15 +56,19 @@ describe('IQConstellationAdapter', () => {
       stroke: vi.fn(),
       fill: vi.fn(),
       setLineDash: vi.fn(),
+      drawImage: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
 
     // Mock createElement to return canvas with mock context
+    mockCanvas = undefined;
     const originalCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
       if (tagName === 'canvas') {
-        mockCanvas = originalCreateElement('canvas');
-        mockCanvas.getContext = vi.fn().mockReturnValue(mockContext);
-        return mockCanvas;
+        const canvas = originalCreateElement('canvas');
+        canvas.getContext = vi.fn().mockReturnValue(mockContext);
+        // The first one is on the page; the background is drawn on a second one
+        mockCanvas ??= canvas;
+        return canvas;
       }
       return originalCreateElement(tagName);
     });

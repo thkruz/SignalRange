@@ -49,22 +49,19 @@ describe('WaterfallDisplay', () => {
         const state = createMockState(-100, -40);
         const color = WaterfallDisplay.amplitudeToColorRGB(-100, state);
 
-        // At norm = 0, we get very dark blue: [0, 0, 30]
+        // At norm = 0, we get very dark blue: [0, 0, 12]
         // The new gradient starts darker to make signals stand out from noise
         expect(color[0]).toBe(0);
         expect(color[1]).toBe(0);
-        expect(color[2]).toBe(30);
+        expect(color[2]).toBe(12);
       });
 
       it('should return dark red color at maximum amplitude', () => {
         const state = createMockState(-100, -40);
         const color = WaterfallDisplay.amplitudeToColorRGB(-40, state);
 
-        // At norm = 1, the gradient ends at dark red: [120, 0, 0]
-        // This is calculated as: 255 - 135 * 1 = 120
-        expect(color[0]).toBe(120);
-        expect(color[1]).toBe(0);
-        expect(color[2]).toBe(0);
+        // At norm = 1, the gradient ends near white: [255, 235, 235]
+        expect(color).toEqual([255, 235, 235]);
       });
 
       it('should clamp values below minimum to dark blue', () => {
@@ -74,34 +71,31 @@ describe('WaterfallDisplay', () => {
         // Should be clamped to norm = 0 (very dark blue)
         expect(color[0]).toBe(0);
         expect(color[1]).toBe(0);
-        expect(color[2]).toBe(30);
+        expect(color[2]).toBe(12);
       });
 
-      it('should clamp values above maximum to dark red', () => {
+      it('should clamp values above maximum to near white', () => {
         const state = createMockState(-100, -40);
         const color = WaterfallDisplay.amplitudeToColorRGB(0, state);
 
-        // Should be clamped to norm = 1 (dark red)
-        expect(color[0]).toBe(120);
-        expect(color[1]).toBe(0);
-        expect(color[2]).toBe(0);
+        // Should be clamped to norm = 1 (near white)
+        expect(color).toEqual([255, 235, 235]);
       });
     });
 
     describe('Color gradient transitions', () => {
       const state = createMockState(-100, -40);
 
-      // Note: The algorithm applies norm ** 2.5 biasing to compress lower values,
+      // Note: The algorithm applies the floor biasing to compress lower values,
       // making signals stand out from noise. Tests use flexible assertions.
 
       it('should remain in blue range for lower amplitudes', () => {
-        // At lower amplitudes (due to norm ** 2.5 biasing), colors stay blue
+        // At lower amplitudes (due to the floor biasing), colors stay blue
         const color = WaterfallDisplay.amplitudeToColorRGB(-94, state);
 
         // Should be in the blue range (biasing keeps it dark)
-        expect(color[0]).toBe(0);
-        expect(color[2]).toBeGreaterThan(0);
-        expect(color[2]).toBeLessThanOrEqual(255);
+        expect(color[2]).toBeGreaterThan(color[0] + color[1]);
+        expect(color[2]).toBeLessThan(80);
       });
 
       it('should have increasing green component in mid-range', () => {
@@ -135,8 +129,8 @@ describe('WaterfallDisplay', () => {
         const color = WaterfallDisplay.amplitudeToColorRGB(-46, state);
 
         // Should have red with decreasing green (orange to red range)
-        expect(color[0]).toBe(255);
-        expect(color[2]).toBe(0);
+        expect(color[0]).toBeGreaterThan(230);
+        expect(color[1] + color[2]).toBeLessThan(color[0] / 2);
       });
     });
 
@@ -190,15 +184,13 @@ describe('WaterfallDisplay', () => {
         const colorMin = WaterfallDisplay.amplitudeToColorRGB(0, state);
         const colorMax = WaterfallDisplay.amplitudeToColorRGB(60, state);
 
-        // Min should be very dark blue [0, 0, 30]
+        // Min should be very dark blue [0, 0, 12]
         expect(colorMin[0]).toBe(0);
         expect(colorMin[1]).toBe(0);
-        expect(colorMin[2]).toBe(30);
+        expect(colorMin[2]).toBe(12);
 
-        // Max should be dark red [120, 0, 0]
-        expect(colorMax[0]).toBe(120);
-        expect(colorMax[1]).toBe(0);
-        expect(colorMax[2]).toBe(0);
+        // Max should be near white [255, 235, 235]
+        expect(colorMax).toEqual([255, 235, 235]);
       });
 
       it('should work correctly with wide amplitude range', () => {
@@ -206,15 +198,13 @@ describe('WaterfallDisplay', () => {
         const colorMin = WaterfallDisplay.amplitudeToColorRGB(-140, state);
         const colorMax = WaterfallDisplay.amplitudeToColorRGB(0, state);
 
-        // Min should be very dark blue [0, 0, 30]
+        // Min should be very dark blue [0, 0, 12]
         expect(colorMin[0]).toBe(0);
         expect(colorMin[1]).toBe(0);
-        expect(colorMin[2]).toBe(30);
+        expect(colorMin[2]).toBe(12);
 
-        // Max should be dark red [120, 0, 0]
-        expect(colorMax[0]).toBe(120);
-        expect(colorMax[1]).toBe(0);
-        expect(colorMax[2]).toBe(0);
+        // Max should be near white [255, 235, 235]
+        expect(colorMax).toEqual([255, 235, 235]);
       });
 
       it('should work correctly with narrow amplitude range', () => {
@@ -222,15 +212,13 @@ describe('WaterfallDisplay', () => {
         const colorMin = WaterfallDisplay.amplitudeToColorRGB(-50, state);
         const colorMax = WaterfallDisplay.amplitudeToColorRGB(-40, state);
 
-        // Min should be very dark blue [0, 0, 30]
+        // Min should be very dark blue [0, 0, 12]
         expect(colorMin[0]).toBe(0);
         expect(colorMin[1]).toBe(0);
-        expect(colorMin[2]).toBe(30);
+        expect(colorMin[2]).toBe(12);
 
-        // Max should be dark red [120, 0, 0]
-        expect(colorMax[0]).toBe(120);
-        expect(colorMax[1]).toBe(0);
-        expect(colorMax[2]).toBe(0);
+        // Max should be near white [255, 235, 235]
+        expect(colorMax).toEqual([255, 235, 235]);
       });
     });
 

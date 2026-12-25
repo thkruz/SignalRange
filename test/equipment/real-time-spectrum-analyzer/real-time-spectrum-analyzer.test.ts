@@ -108,6 +108,7 @@ vi.mock('@app/engine/ui/draggable-box', () => ({
 vi.mock('@app/equipment/real-time-spectrum-analyzer/rtsa-screen/spectral-density-plot', () => ({
   SpectralDensityPlot: class MockSpectralDensityPlot {
     canvas = { id: 'mock-spectral-canvas' };
+    invalidate = vi.fn();
     setFrequencyRange() {}
     draw() {}
     resetMaxHold() {}
@@ -120,6 +121,7 @@ vi.mock('@app/equipment/real-time-spectrum-analyzer/rtsa-screen/spectral-density
 vi.mock('@app/equipment/real-time-spectrum-analyzer/rtsa-screen/waterfall-display', () => ({
   WaterfallDisplay: class MockWaterfallDisplay {
     canvas = { id: 'mock-waterfall-canvas' };
+    invalidate = vi.fn();
     setFrequencyRange() {}
     draw() {}
     resetMaxHold() {}
@@ -222,6 +224,20 @@ describe('RealTimeSpectrumAnalyzer', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     vi.clearAllMocks();
+  });
+
+  it('draws the shared canvas again on a new screen mode, not on every state change', () => {
+    specA = new RealTimeSpectrumAnalyzer('test-root', mockRfFrontEnd);
+    const { spectralDensity } = specA as unknown as { spectralDensity: { invalidate: ReturnType<typeof vi.fn> } };
+    specA.updateScreenVisibility();
+    spectralDensity.invalidate.mockClear();
+    specA.updateScreenVisibility();
+    expect(spectralDensity.invalidate).not.toHaveBeenCalled();
+
+    specA.state.screenMode = specA.state.screenMode === 'waterfall' ? 'spectralDensity' : 'waterfall';
+    specA.updateScreenVisibility();
+    specA.updateScreenVisibility();
+    expect(spectralDensity.invalidate).toHaveBeenCalledTimes(1);
   });
 
   describe('Construction', () => {

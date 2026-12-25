@@ -157,7 +157,9 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
       if (!isMesh(o)) return;
       o.castShadow = o.receiveShadow = true;
       const m = o.material as MeshStandardMaterial;
-      if (m.transparent && !/glass/iu.test(m.name)) Object.assign(m, { transparent: false, alphaTest: 0.45, side: DoubleSide }); // leaves
+      if (m.transparent && !/glass/iu.test(m.name))
+        Object.assign(m, { transparent: false, alphaTest: 0.45, side: DoubleSide }); // leaves
+      else if (m.transparent) m.side = DoubleSide; // as all other glass here, or a pane would need a shader program of its own
       roomMaterial(m, uniforms);
     });
 

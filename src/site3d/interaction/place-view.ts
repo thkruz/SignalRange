@@ -111,7 +111,15 @@ export class PlaceView {
 
   /** Something changed in the simulation: read the parts again. Actions do this by themselves. */
   refresh(): void {
+    const looked = this.here_.look;
+    const wasThere = looked !== null && this.parts_.has(looked);
     this.read_();
+    // What was looked at is gone (unplugged, put away): no close look is left to step back from
+    if (wasThere && !this.parts_.has(looked)) {
+      this.here_ = { spot: this.here_.spot, look: null };
+      this.stand_(false);
+      this.options_.onMove?.(this.here());
+    }
     // What is looked at has another size or place now
     if (this.here_.look !== null && this.closeupKey_() !== this.stoodFor_) this.stand_(false);
     this.placeOverlay_();

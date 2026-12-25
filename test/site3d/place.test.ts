@@ -132,6 +132,21 @@ describe('a small place', () => {
     expect(part('override').classList.contains('is-hidden')).toBe(true);
     expect(part('station-clock')).toBeNull();
   });
+
+  it('leaves the close look when what was looked at is gone', () => {
+    const place = examplePlace(sim);
+    let isGone = false;
+    const moves: (string | null)[] = [];
+    view.dispose();
+    host.replaceChildren();
+    view = new PlaceView(host, stage, { ...place, parts: () => place.parts().filter((p) => !isGone || p.id !== 'override') }, { onMove: ({ look }) => moves.push(look) });
+    view.lookAt('override');
+    isGone = true;
+    view.refresh();
+    expect(view.here().look).toBeNull();
+    expect(moves).toEqual(['override', null]);
+    expect(panel().hidden).toBe(true);
+  });
 });
 
 describe('what a click and the menu offer', () => {

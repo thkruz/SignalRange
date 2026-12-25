@@ -1212,8 +1212,8 @@ export class BenchView3d {
 
       return;
     }
-    // A window over the bench closes itself with this press, before the view steps back
-    const isWindowOpen = [...document.querySelectorAll('.draggable-box')].some((box) => box.getClientRects().length > 0);
+    // A window over the bench closes itself with this press, before the view steps back. A docked checklist covers nothing.
+    const isWindowOpen = [...document.querySelectorAll('.draggable-box:not(.is-docked-left)')].some((box) => box.getClientRects().length > 0);
     if (!this.carry_ && !this.model_.held && isWindowOpen) return;
     ev.preventDefault();
     ev.stopPropagation();

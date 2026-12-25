@@ -316,6 +316,21 @@ describe('Escape with a window over the bench', () => {
     expect(second.defaultPrevented).toBe(true);
     view.dispose();
   });
+
+  it('steps back at once when the open window is docked beside the bench', async () => {
+    const { view } = await bench();
+    vi.spyOn(view.el, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    view['spot_'] = 'away';
+    const box = document.body.appendChild(document.createElement('div'));
+    box.className = 'draggable-box is-docked-left';
+    vi.spyOn(box, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    const press = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(press);
+    box.remove();
+
+    expect(press.defaultPrevented).toBe(true);
+    view.dispose();
+  });
 });
 
 describe('a part that plugs straight in', () => {

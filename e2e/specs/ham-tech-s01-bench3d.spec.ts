@@ -160,7 +160,7 @@ test('ham-tech-s01 is played to the end on the 3D bench', async ({ page, mission
   await expect(page.getByTestId('ham-port-sdr-usb')).toHaveAttribute('data-held', '');
   await click(page, 'ham-port-laptop-usb1');
   // The quiz prompt makes Riley's note taller, which moves the bench down
-  await expect(page.getByRole('button', { name: 'Open Quiz' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Take the quiz' })).toBeVisible();
   await picture('04-plugged-in');
   // The loose end of the cable lies on the bench; put it back
   await click(page, 'ham-port-sdr-coax-b');

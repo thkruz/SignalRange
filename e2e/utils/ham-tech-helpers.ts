@@ -469,8 +469,21 @@ async function tagOnBench(page: Page, part: string, job: string): Promise<void> 
   const btn = page.getByRole('button', { name: `${part}: ${job}`, exact: true });
   const shown = async (): Promise<boolean> => (await btn.count()) > 0 && (await btn.first().isVisible());
   if (!(await shown())) {
+    // A close look at one part leaves the others out of the picture: list them from the bench
+    if (await is3d(page)) await clear3d(page);
     const owners = await page.locator('[data-testid^="ham-bench-dev-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-dev') ?? ''));
     for (const dev of owners) if ((await benchSelect(page, dev)) && (await shown())) break;
+  }
+  if (!(await shown()) && (await is3d(page))) {
+    // A click on the laptop opens its program, so its jobs stand in its menu
+    await clear3d(page);
+    const shape = await shape3d(page, 'ham-bench-dev-laptop');
+    await shape?.dispatchEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    await page.getByRole('menuitem', { name: 'More' }).click();
+    const name = `${part}: ${job}`;
+    await page.getByRole('menuitem', { name }).or(page.getByRole('menuitemradio', { name })).click();
+
+    return;
   }
   if (!(await shown())) throw new Error(`tagOnBench: no bench device offers the job "${job}" for ${part}`);
   await btn.first().click();

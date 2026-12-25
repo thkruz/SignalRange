@@ -38,6 +38,7 @@ import { RoomFiles } from './room-files';
 import { ROOM_DOOR, SITE } from './room-plan';
 import { RoomUnit } from './room-unit';
 import { roundEdges } from './round-edges';
+import { removeWhiteboard } from './shell-without';
 import type { UnitState } from './unit-behavior';
 import { addUnitLetter } from './unit-letter';
 import { handOf, WallClock } from './wall-clock';
@@ -146,6 +147,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   const create = async (id: string): Promise<RoomUnit> => {
     const [m, own] = await Promise.all([model(id), wardrobe(id)]);
     const copy = m.clone(true);
+    if (id === 'room') removeWhiteboard(copy);
     const bend = bender(site.rooms, id === 'room' ? 'equipment' : id === 'ops-room' ? 'operations' : '');
     if (bend) reshapeShell(copy, bend);
 

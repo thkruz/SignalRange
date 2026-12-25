@@ -256,7 +256,7 @@
   outline-offset: 2px;
 }
 
-.frp .frp-tick:has(input:checked) > span {
+.frp .frp-tick > input:checked + span {
   font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', 'Noteworthy', 'Comic Sans MS', cursive;
   color: var(--frp-pencil);
 }

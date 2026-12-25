@@ -135,29 +135,25 @@ export class FilterAdapter {
     // Check difficulty - hide on advanced
     const difficulty = ScenarioManager.getInstance().data.difficulty;
     if (difficulty === 'advanced') {
-      statusRow.classList.add('d-none');
+      if (!statusRow.classList.contains('d-none')) statusRow.classList.add('d-none');
       return;
     }
-    statusRow.classList.remove('d-none');
+    if (statusRow.classList.contains('d-none')) statusRow.classList.remove('d-none');
 
     // Get signal info from receiver
     if (!this.receiver_) {
-      statusEl.textContent = '--';
-      statusEl.className = 'status-badge status-badge-none';
+      FilterAdapter.badge_(statusEl, '--', 'status-badge status-badge-none');
       return;
     }
 
     const signalInfo = this.receiver_.getSignalsInBandwidth();
 
     if (!signalInfo.hasCarrier) {
-      statusEl.textContent = '--';
-      statusEl.className = 'status-badge status-badge-none';
+      FilterAdapter.badge_(statusEl, '--', 'status-badge status-badge-none');
     } else if (signalInfo.isBandwidthClipped) {
-      statusEl.textContent = 'Clipped';
-      statusEl.className = 'status-badge status-badge-degraded';
+      FilterAdapter.badge_(statusEl, 'Clipped', 'status-badge status-badge-degraded');
     } else {
-      statusEl.textContent = 'Nominal';
-      statusEl.className = 'status-badge status-badge-good';
+      FilterAdapter.badge_(statusEl, 'Nominal', 'status-badge status-badge-good');
     }
   }
 
@@ -175,5 +171,11 @@ export class FilterAdapter {
     }
 
     this.boundHandlers.clear();
+  }
+
+  /** Called every frame: writing the same words again would still style the page */
+  private static badge_(el: HTMLElement, text: string, className: string): void {
+    if (el.textContent !== text) el.textContent = text;
+    if (el.className !== className) el.className = className;
   }
 }

@@ -2,8 +2,11 @@
  * The question and the papers while the player stands in the rooms. room-input.ts works out the band under the unit:
  * --room-band (its height), --room-band-bottom and --room-panel-bottom. The !important beats the places their own
  * windows write on them.
+ *
+ * StationRoom writes in-rooms and data-room-seat on the body. Do not ask with body:has(.station-room...) here: the
+ * browser then styles the whole page again after every change of any text (6 ms each on a console page).
  */
-body:has(.station-room[data-seat='standing']) #quiz-modal {
+body.in-rooms[data-room-seat='standing'] #quiz-modal {
   display: flex;
   flex-direction: column;
   top: auto !important;
@@ -21,32 +24,32 @@ body:has(.station-room[data-seat='standing']) #quiz-modal {
 }
 
 /* moved-windows.ts: the player moves a window by its title, and --moved-x and --moved-y are how far */
-body:has(.station-room[data-seat='standing']) :is(#quiz-modal:not(.is-folded), #draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) > .draggable-box__title-bar {
+body.in-rooms[data-room-seat='standing'] :is(#quiz-modal:not(.is-folded), #draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) > .draggable-box__title-bar {
   cursor: move;
   touch-action: none;
   user-select: none;
 }
 
 /* Answered: only Continue is left, and the room behind it is dark */
-body:has(.station-room[data-seat='standing']):has(.quiz-modal-overlay) #quiz-modal {
+body.in-rooms[data-room-seat='standing']:has(.quiz-modal-overlay) #quiz-modal {
   height: auto !important;
   min-height: var(--room-band, 40%) !important;
   max-height: calc(var(--mc-viewport-height, 100vh) - var(--room-band-bottom, 124px) - 12px) !important;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded {
+body.in-rooms[data-room-seat='standing'] #quiz-modal.is-folded {
   height: 46px !important;
   min-height: 0 !important;
   bottom: 126px !important;
   transform: translateX(-50%);
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded .draggable-box__content,
-body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded .draggable-box__title {
+body.in-rooms[data-room-seat='standing'] #quiz-modal.is-folded .draggable-box__content,
+body.in-rooms[data-room-seat='standing'] #quiz-modal.is-folded .draggable-box__title {
   display: none;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__title-bar {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .draggable-box__title-bar {
   display: flex;
   flex: none;
   gap: 8px;
@@ -56,7 +59,7 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__title-
   padding: 0 4px 0 12px;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__title {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .draggable-box__title {
   flex: 1;
   font-size: 18px;
 }
@@ -65,7 +68,7 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__title 
   display: none;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-fold:not([hidden]) {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-fold:not([hidden]) {
   display: block;
   order: 1;
   min-width: 72px;
@@ -80,12 +83,12 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-fold:not([hidden
   white-space: nowrap;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal.is-folded .quiz-fold {
+body.in-rooms[data-room-seat='standing'] #quiz-modal.is-folded .quiz-fold {
   flex: 1;
   text-align: left;
 }
 
-body:has(.station-room[data-seat='standing']) :is(#quiz-modal, [id^='draggable-html-box-']) .draggable-box__close-btn {
+body.in-rooms[data-room-seat='standing'] :is(#quiz-modal, [id^='draggable-html-box-']) .draggable-box__close-btn {
   position: static;
   order: 2;
   min-width: 72px;
@@ -93,7 +96,7 @@ body:has(.station-room[data-seat='standing']) :is(#quiz-modal, [id^='draggable-h
   font-size: 17px;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__content {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .draggable-box__content {
   flex: 1;
   height: auto !important;
   min-height: 0 !important;
@@ -102,7 +105,7 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .draggable-box__conten
 }
 
 /* The question on the left, its answers on the right */
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-modal-content {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-modal-content {
   display: grid;
   grid-template-columns: 2fr 3fr;
   grid-auto-rows: min-content;
@@ -110,23 +113,23 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-modal-content {
   padding: 10px 14px;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-modal-content > * {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-modal-content > * {
   grid-column: 1;
   margin: 0;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-header {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-header {
   display: none;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-question {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-question {
   padding: 4px 0;
   background: none;
   font-size: 19px;
   line-height: 1.35;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-options {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-options {
   display: grid;
   grid-row: 1 / span 6;
   grid-column: 2;
@@ -136,7 +139,7 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-options {
   align-content: start;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-option-btn {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-option-btn {
   gap: 10px;
   min-height: 48px;
   padding: 6px 12px;
@@ -144,40 +147,40 @@ body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-option-btn {
   line-height: 1.25;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-option-single {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-option-single {
   grid-column: 1 / -1;
 }
 
 /* The box has one height, so the answer to an answer needs no space kept for it */
-body:has(.station-room[data-seat='standing']) #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice) {
+body.in-rooms[data-room-seat='standing'] #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice) {
   min-height: 0 !important;
   font-size: 18px;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice):empty {
+body.in-rooms[data-room-seat='standing'] #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice):empty {
   display: none !important;
 }
 
-body:has(.station-room[data-seat='standing']) #quiz-modal .quiz-continue-btn {
+body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-continue-btn {
   min-height: 44px;
   font-size: 18px;
 }
 
 /* A question that was closed waits here, clear of the papers, the watch and the unit */
-body:has(.station-room[data-seat='standing']) .pending-quiz-indicator {
+body.in-rooms[data-room-seat='standing'] .pending-quiz-indicator {
   top: 76px;
   right: 130px;
   left: auto;
   transform: none;
 }
 
-body:has(.station-room[data-seat='standing']) .pending-quiz-indicator button {
+body.in-rooms[data-room-seat='standing'] .pending-quiz-indicator button {
   min-height: 44px;
   font-size: 17px;
 }
 
 /* The papers: a column on the left of a room, clear of the watch, the buttons and the question */
-body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) {
+body.in-rooms[data-room-seat='standing'] :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) {
   flex-direction: column;
   top: auto !important;
   bottom: var(--room-panel-bottom, 132px) !important;
@@ -193,32 +196,32 @@ body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-br
   transform: translate(var(--moved-x, 0px), var(--moved-y, 0px)) !important;
 }
 
-body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history):not([style*='display: none']) {
+body.in-rooms[data-room-seat='standing'] :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history):not([style*='display: none']) {
   display: flex !important;
 }
 
-body:has(.station-room[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history).is-front {
+body.in-rooms[data-room-seat='standing'] :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history).is-front {
   z-index: 9001 !important;
 }
 
-body:has(.station-room[data-seat='standing']) #draggable-html-box-mission-brief {
+body.in-rooms[data-room-seat='standing'] #draggable-html-box-mission-brief {
   height: 760px !important;
 }
 
 /* At a unit they lie under it, where a question lies */
-body:has(.station-room.is-close[data-seat='standing']) :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) {
+body.in-rooms.is-room-close[data-room-seat='standing'] :is(#draggable-html-box-mission-brief, #draggable-html-box-checklist, #draggable-html-box-dialog-history) {
   left: 50% !important;
   width: min(1240px, calc(100% - 24px)) !important;
   max-height: calc(var(--room-band, 40%) + var(--room-band-bottom, 124px) - var(--room-panel-bottom, 132px)) !important;
   transform: translate(calc(-50% + var(--moved-x, 0px)), var(--moved-y, 0px)) !important;
 }
 
-body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .draggable-box__title-bar {
+body.in-rooms[data-room-seat='standing'] [id^='draggable-html-box-'] > .draggable-box__title-bar {
   flex: none;
   height: 46px;
 }
 
-body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .draggable-box__content {
+body.in-rooms[data-room-seat='standing'] [id^='draggable-html-box-'] > .draggable-box__content {
   flex: 1;
   width: auto !important;
   height: auto !important;
@@ -227,13 +230,13 @@ body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-'] > .dra
   overflow-y: auto;
 }
 
-body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-content-'] {
+body.in-rooms[data-room-seat='standing'] [id^='draggable-html-box-content-'] {
   max-height: none !important;
   overflow: visible !important;
   font-size: 17px;
 }
 
-body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-content-'] > iframe {
+body.in-rooms[data-room-seat='standing'] [id^='draggable-html-box-content-'] > iframe {
   display: block;
   width: 100% !important;
   height: 100% !important;
@@ -241,17 +244,17 @@ body:has(.station-room[data-seat='standing']) [id^='draggable-html-box-content-'
 }
 
 /* A gamepad cannot scroll inside the page of the brief, so the page is laid out long and its window scrolls */
-html[data-input='pad'] body:has(.station-room[data-seat='standing']) #draggable-html-box-content-mission-brief > iframe {
+html[data-input='pad'] body.in-rooms[data-room-seat='standing'] #draggable-html-box-content-mission-brief > iframe {
   height: 2600px !important;
 }
 
 /* Where the player is, with any device: white on dark, red on the light papers */
-html:is([data-input='pad'], [data-input='keys']) body:has(.station-room) :is(#quiz-modal, [id^='draggable-html-box-'], dialog, .dialog-overlay) :is(button, select, input, a, [tabindex]):focus {
+html:is([data-input='pad'], [data-input='keys']) body.in-rooms :is(#quiz-modal, [id^='draggable-html-box-'], dialog, .dialog-overlay) :is(button, select, input, a, [tabindex]):focus {
   outline: 3px solid #fff;
   outline-offset: -3px;
   box-shadow: 0 0 0 3px #ba160c;
 }
 
-html:is([data-input='pad'], [data-input='keys']) body:has(.station-room[data-seat='standing']) :is(#quiz-modal, [id^='draggable-html-box-']):focus {
+html:is([data-input='pad'], [data-input='keys']) body.in-rooms[data-room-seat='standing'] :is(#quiz-modal, [id^='draggable-html-box-']):focus {
   outline: 3px solid #fff;
 }

@@ -156,7 +156,10 @@ export class ContinuousRotaryKnob {
   updateDisplay(): void {
     const displayAngle = this.angle % 360;
     qs('.knob-body', this.dom).style.transform = `rotate(${displayAngle}deg)`;
-    qs('.knob-value', this.dom).textContent = this.valueOverride ?? this.formatRotations();
+    const text = this.valueOverride ?? this.formatRotations();
+    const label = qs('.knob-value', this.dom);
+    // Called every frame: writing the same words again would still style the page
+    if (label.textContent !== text) label.textContent = text;
     this.speakValue_();
   }
 

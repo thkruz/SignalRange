@@ -474,6 +474,8 @@ export class StationRoom {
     this.notice_?.remove();
     this.standButton.remove();
     this.el.remove();
+    document.body.classList.remove('in-rooms', 'is-room-close');
+    delete document.body.dataset.roomSeat;
   }
 
   /** A sheet over the computer, or over the room in words, until the player puts it away */
@@ -516,10 +518,19 @@ export class StationRoom {
     else RoomLog.leave();
   }
 
+  /** room-windows.css reads these on the body; a :has() rule there would cost a page style on every text change */
+  private markPage_(): void {
+    const { classList, dataset } = document.body;
+    classList.add('in-rooms');
+    classList.toggle('is-room-close', this.el.classList.contains('is-close'));
+    dataset.roomSeat = this.el.dataset.seat;
+  }
+
   private show_(): void {
     const isUp = this.seat_ === 'standing' || this.seat_ === 'sitting';
     this.el.dataset.seat = this.isHeld_ && this.seat_ === 'standing' ? 'arriving' : this.seat_;
     this.el.inert = !isUp || this.isHeld_;
+    this.markPage_();
     this.hud_.setActive(isUp && !this.isHeld_);
     this.look_.sync();
     this.showStandButton_();
@@ -882,6 +893,7 @@ export class StationRoom {
     const isClose = !!spot && CLOSE_SPOTS.includes(spot.id);
     this.backButton_.hidden = !isClose;
     this.el.classList.toggle('is-close', isClose);
+    if (!this.isDisposed_) this.markPage_();
     const part = spot?.part;
     const lines = part ? unitReadout(part, reading.rooms?.()[part], reading.clockMs) : [];
     const words = [...lines, (part && this.rooms_?.lampsOf?.(part)) || ''].filter(Boolean).join('\n');

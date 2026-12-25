@@ -362,7 +362,7 @@
   background: var(--held-ink);
   transform: none;
 }
-.held-board .fhf .fhf-tick:has(input:checked) > span {
+.held-board .fhf .fhf-tick > input:checked + span {
   font: inherit;
   font-weight: 600;
   color: var(--held-ink);

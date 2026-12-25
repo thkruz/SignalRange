@@ -166,7 +166,10 @@ export class RotaryKnob {
 
   updateDisplay(): void {
     qs('.knob-body', this.dom).style.transform = `rotate(${this.angle}deg)`;
-    qs('.knob-value', this.dom).textContent = this.valueOverride ?? this.value.toFixed(1);
+    const text = this.valueOverride ?? this.value.toFixed(1);
+    const label = qs('.knob-value', this.dom);
+    // Called every frame: writing the same words again would still style the page
+    if (label.textContent !== text) label.textContent = text;
     setAttributeIfChanged(this.dom, 'aria-valuenow', String(this.value));
     setAttributeIfChanged(this.dom, 'aria-valuetext', this.spokenValue_);
   }

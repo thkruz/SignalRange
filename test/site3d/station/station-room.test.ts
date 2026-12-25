@@ -58,6 +58,14 @@ describe('StationRoom', () => {
     expect(computer.inert).toBeFalsy();
   });
 
+  it('tells the page on its body where the player is, and takes that back when it goes', async () => {
+    const { body } = document;
+    await room.standUp(true);
+    expect(body.matches(".in-rooms[data-room-seat='standing']")).toBe(true);
+    room.dispose();
+    expect(body.matches('.in-rooms, .is-room-close, [data-room-seat]')).toBe(false);
+  });
+
   it('is not standing, and takes no keys, while the loading screen holds the keyboard', async () => {
     room.hold();
     await room.standUp(true);

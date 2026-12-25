@@ -23,6 +23,8 @@ import { InterferenceManager } from '@app/interference/interference-manager';
 import { LinkBudgetManager } from '@app/link-budget/link-budget-manager';
 import { Logger } from '@app/logging/logger';
 import { DecisionManager } from '@app/modal/decision-manager';
+import { HintManager } from '@app/modal/hint-manager';
+import { QuizManager } from '@app/modal/quiz-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SecurityConsoleCore } from '@app/security-console/security-console-core';
@@ -79,6 +81,8 @@ export function collectManagerStates(): ManagerStates {
   states.linkBudget = section_('linkBudget', () => (LinkBudgetManager.isInitialized() ? LinkBudgetManager.getInstance().getCheckpointState() : undefined));
   states.faultInjector = section_('faultInjector', () => (FaultInjector.isInitialized() ? FaultInjector.getInstance().getCheckpointState() : undefined));
   states.decisions = section_('decisions', () => (DecisionManager.hasInstance() ? DecisionManager.getInstance().getCheckpointState() : undefined));
+  states.quizzes = section_('quizzes', () => (QuizManager.hasInstance() ? QuizManager.getInstance().getCheckpointState() : undefined));
+  states.hints = section_('hints', () => (HintManager.hasInstance() ? HintManager.getInstance().getCheckpointState() : undefined));
 
   return states;
 }
@@ -181,14 +185,18 @@ export function restoreManagerStates(states: ManagerStates | undefined): void {
     }
   });
   restore_('faultInjector', () => {
-    if (states.faultInjector && FaultInjector.isInitialized()) {
-      FaultInjector.getInstance().restoreCheckpointState(states.faultInjector);
-    }
+    // The injector is made by its first use, which is after this
+    if (states.faultInjector) FaultInjector.getInstance().restoreCheckpointState(states.faultInjector);
   });
   restore_('decisions', () => {
-    if (states.decisions && DecisionManager.hasInstance()) {
-      DecisionManager.getInstance().restoreCheckpointState(states.decisions);
-    }
+    // The manager is made by the first decision, which is after this
+    if (states.decisions) DecisionManager.getInstance().restoreCheckpointState(states.decisions);
+  });
+  restore_('quizzes', () => {
+    if (states.quizzes) QuizManager.getInstance().restoreCheckpointState(states.quizzes);
+  });
+  restore_('hints', () => {
+    if (states.hints) HintManager.getInstance().restoreCheckpointState(states.hints);
   });
 }
 

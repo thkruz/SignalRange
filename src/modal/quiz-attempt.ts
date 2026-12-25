@@ -21,21 +21,24 @@ export function optionOrder(quiz: Pick<QuizShowData, 'options' | 'preserveOption
 }
 
 /**
- * One showing of a question: counts the attempts and the points lost, and reports them. The quiz box and the radio call
+ * One showing of a question: counts the attempts and the points lost, from where the last showing stopped, and reports them. The quiz box and the radio call
  * both answer through this, so a question scores the same whichever way it is shown.
  */
 export class QuizAttempt {
-  private attempts_ = 0;
-  private points_ = 0;
+  private attempts_: number;
+  private points_: number;
   private isPassed_ = false;
 
-  constructor(readonly quiz: QuizShowData) {}
+  constructor(readonly quiz: QuizShowData) {
+    this.attempts_ = quiz.priorAttempts ?? 0;
+    this.points_ = quiz.priorPointsDeducted ?? 0;
+  }
 
   get isPassed(): boolean {
     return this.isPassed_;
   }
 
-  /** Points lost so far in this showing */
+  /** Points lost on this question so far */
   get points(): number {
     return this.points_;
   }

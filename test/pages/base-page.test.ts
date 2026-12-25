@@ -536,11 +536,12 @@ describe('BasePage', () => {
         groundStation1Id: 'GS-001',
         groundStation2Id: 'GS-002',
         satelliteNoradId: 12345,
+        overlap: { lowHz: 5_942e6, highHz: 5_948.5e6 },
       });
 
       expect(mockShowFailure).toHaveBeenCalledWith({
         title: 'Mission Failed',
-        message: expect.stringContaining('GS-001'),
+        message: expect.stringMatching(/GS-001.*between 5942\.0 and 5948\.5 MHz/u),
         isScenarioTimeout: false,
       });
     });

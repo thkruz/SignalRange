@@ -13,6 +13,7 @@ import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import type { Milliseconds } from 'ootk';
+import { findCarrierOverlap, type UplinkCarrier, uplinkCarriers } from './uplink-carriers';
 
 /** Tolerance in degrees for determining if antenna is pointing at satellite */
 const POINTING_TOLERANCE_DEG = 2;
@@ -374,7 +375,8 @@ export class TrafficControlManager {
   }
 
   /**
-   * Check for dual transmission violation (multiple ground stations transmitting to same satellite)
+   * Check for dual transmission violation: two ground stations whose carriers overlap in frequency at the same satellite,
+   * on the same polarization. Separate frequencies or opposite polarizations are normal shared use.
    * Emits DUAL_TRANSMISSION_VIOLATION event if detected (only once per violation)
    */
   private checkDualTransmission_(): void {
@@ -389,24 +391,27 @@ export class TrafficControlManager {
       if (!satellite) continue;
 
       // Find all ground stations transmitting to this satellite
-      const transmittingStations: string[] = [];
+      const transmitting: { id: string; carriers: UplinkCarrier[] }[] = [];
 
       for (const gs of sim.groundStations) {
         // A LEO sits at a different az/el from each site
         const view = satellite instanceof OrbitalSatellite ? satellite.geometryFor(observerFromLocation(gs.state.location)) : satellite;
         if (this.isTransmittingToSatellite_(gs, view.az, view.el)) {
-          transmittingStations.push(gs.state.id);
+          transmitting.push({ id: gs.state.id, carriers: uplinkCarriers(gs) });
         }
       }
 
-      // If more than one station is transmitting, emit violation
-      if (transmittingStations.length > 1) {
+      const pairs = transmitting.flatMap((second, i) => transmitting.slice(0, i).map((first) => ({ first, second })));
+      for (const { first, second } of pairs) {
+        const overlap = findCarrierOverlap(first.carriers, second.carriers);
+        if (!overlap) continue;
         this.dualTransmissionViolationEmitted_ = true;
 
         EventBus.getInstance().emit(Events.DUAL_TRANSMISSION_VIOLATION, {
           satelliteNoradId: satId,
-          groundStation1Id: transmittingStations[0],
-          groundStation2Id: transmittingStations[1],
+          groundStation1Id: first.id,
+          groundStation2Id: second.id,
+          overlap,
           detectedAt: SimClock.nowMs(),
         });
 

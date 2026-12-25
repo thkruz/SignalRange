@@ -280,7 +280,7 @@ export abstract class BasePage extends MenuPage {
     eventBus.on(Events.DUAL_TRANSMISSION_VIOLATION, (data: DualTransmissionViolationData) => {
       ObjectiveFailedModal.getInstance().showFailure({
         title: 'Mission Failed',
-        message: `CRITICAL ERROR: Dual transmission detected! Ground stations ${data.groundStation1Id} and ${data.groundStation2Id} are both transmitting to satellite ${data.satelliteNoradId}. This causes satellite interference and mission failure.`,
+        message: `CRITICAL ERROR: Dual transmission detected! Ground stations ${data.groundStation1Id} and ${data.groundStation2Id} are both transmitting to satellite ${data.satelliteNoradId} between ${(data.overlap.lowHz / 1e6).toFixed(1)} and ${(data.overlap.highHz / 1e6).toFixed(1)} MHz on the same polarization. The two signals interfere with each other.`,
         isScenarioTimeout: false,
       });
     });

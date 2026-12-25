@@ -432,6 +432,8 @@ export interface DualTransmissionViolationData {
   satelliteNoradId: number;
   groundStation1Id: string;
   groundStation2Id: string;
+  /** The band where the two uplinks lie on each other, Hz */
+  overlap: { lowHz: number; highHz: number };
   detectedAt: number;
 }
 

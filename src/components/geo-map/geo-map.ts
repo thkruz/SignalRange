@@ -25,6 +25,7 @@ import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import type { ErrorEllipse } from '@app/services/geolocation-service';
 import { type GroundPoint, interpolateGroundPoint, type LonLat, nightPolygon, splitAtAntimeridian, subsolarPoint, visibilityCircle } from '@app/services/ground-track-math';
+import { EarthTiles, type EarthView } from './earth-tiles';
 import './geo-map.css';
 
 export interface GeoMarker {
@@ -128,8 +129,10 @@ const KM_PER_DEG_LAT = 111.32;
 const EARTH_BASEMAP_URL = '/images/earthmap4k.jpg';
 /** City-lights companion to the day basemap, clipped to the night polygon */
 const EARTH_NIGHT_BASEMAP_URL = '/images/earthmap-night4k.jpg';
-/** Tightest zoom (deg/px) - ~a third of a degree across a 600px canvas */
-const MIN_DEG_PER_PX = 0.0005;
+/** Tightest zoom (deg/px), about 220 m: closer than this the pictures of the ground have no more detail to show */
+const MIN_DEG_PER_PX = 0.002;
+/** Sharpest drawing, in canvas pixels for each map unit */
+const MAX_PX_PER_UNIT = 3;
 /** Scroll-wheel zoom factor per notch */
 const ZOOM_STEP = 1.2;
 
@@ -145,6 +148,8 @@ export class GeoMap {
   private readonly boundPointerUp_: (e: PointerEvent) => void;
 
   private readonly nightImage_: HTMLImageElement;
+  private readonly dayTiles_: EarthTiles;
+  private readonly nightTiles_: EarthTiles;
 
   private dom_: HTMLElement | null = null;
   private canvas_: HTMLCanvasElement | null = null;
@@ -155,6 +160,8 @@ export class GeoMap {
   private readonly view_: Viewport;
   private dragLast_: { x: number; y: number } | null = null;
   private drawScheduled_ = false;
+  /** Canvas pixels for each map unit */
+  private pxPerUnit_ = 1;
   /** Overlay ink for the current frame; re-resolved from CSS in draw() */
   private ink_: GeoMapInk = DEFAULT_INK;
 
@@ -194,6 +201,10 @@ export class GeoMap {
       this.draw();
     };
     this.nightImage_.src = EARTH_NIGHT_BASEMAP_URL;
+
+    const tilesUrl = process.env.PUBLIC_EARTH_TILES_URL || '';
+    this.dayTiles_ = new EarthTiles(tilesUrl, 'day', () => this.scheduleDraw_());
+    this.nightTiles_ = new EarthTiles(tilesUrl, 'night', () => this.scheduleDraw_());
   }
 
   get outerHtml(): string {
@@ -218,6 +229,8 @@ export class GeoMap {
   }
 
   dispose(): void {
+    this.dayTiles_.dispose();
+    this.nightTiles_.dispose();
     if (this.canvas_) {
       this.canvas_.removeEventListener('wheel', this.boundWheel_);
       this.canvas_.removeEventListener('pointerdown', this.boundPointerDown_);
@@ -280,9 +293,12 @@ export class GeoMap {
       markerTruth: readInk('--mc-geo-marker-truth', DEFAULT_INK.markerTruth),
     };
 
+    this.matchScreen_();
     ctx.clearRect(0, 0, this.width_, this.height_);
 
-    if (this.drawBasemap_(ctx, this.earthImage_, this.earthLoaded_)) {
+    const hasPicture = this.drawBasemap_(ctx, this.earthImage_, this.earthLoaded_);
+    const hasTiles = this.dayTiles_.draw(ctx, this.viewEdges_(), this.width_, this.pxPerUnit_);
+    if (hasPicture || hasTiles) {
       this.drawTerminator_(ctx);
       // Slight veil so overlay lines, labels, and markers stay legible over
       // the imagery without washing the map out.
@@ -299,6 +315,31 @@ export class GeoMap {
     this.drawLops_(ctx, accentBright);
     this.drawFix_(ctx, accentBright, accentRgb);
     this.drawMarkers_(ctx);
+  }
+
+  /**
+   * Give the canvas as many pixels as it takes on the screen. Without this the browser stretches a small picture,
+   * and the ground, the lines and the text are all blurred. Drawing stays in map units.
+   */
+  private matchScreen_(): void {
+    const { canvas_: canvas, ctx_: ctx } = this;
+    if (!canvas || !ctx) {
+      return;
+    }
+    const shownWidth = canvas.clientWidth || this.width_;
+    this.pxPerUnit_ = Math.min(MAX_PX_PER_UNIT, Math.max(1, (shownWidth * (window.devicePixelRatio || 1)) / this.width_));
+    const pxWidth = Math.round(this.width_ * this.pxPerUnit_);
+    if (canvas.width !== pxWidth) {
+      canvas.width = pxWidth;
+      canvas.height = Math.round(this.height_ * this.pxPerUnit_);
+    }
+    ctx.setTransform(this.pxPerUnit_, 0, 0, this.pxPerUnit_, 0, 0);
+  }
+
+  private viewEdges_(): EarthView {
+    const topLeft = this.unproject_(0, 0);
+    const bottomRight = this.unproject_(this.width_, this.height_);
+    return { west: topLeft.lon, east: bottomRight.lon, north: topLeft.lat, south: bottomRight.lat };
   }
 
   // ── Projection ──────────────────────────────────────────────────────────
@@ -454,7 +495,9 @@ export class GeoMap {
     ctx.closePath();
     ctx.clip();
 
-    if (!this.drawBasemap_(ctx, this.nightImage_, this.nightLoaded_)) {
+    const hasPicture = this.drawBasemap_(ctx, this.nightImage_, this.nightLoaded_);
+    const hasTiles = this.nightTiles_.draw(ctx, this.viewEdges_(), this.width_, this.pxPerUnit_);
+    if (!hasPicture && !hasTiles) {
       ctx.fillStyle = 'rgba(2, 6, 14, 0.55)';
       ctx.fillRect(0, 0, this.width_, this.height_);
     } else {

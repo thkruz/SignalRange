@@ -53,7 +53,8 @@ Day map: NASA Earth Observatory, Blue Marble: Next Generation with Topography an
 Reto Stöckli (NASA/GSFC).
 Night map: NASA Earth Observatory image by Robert Simmon, using Suomi NPP VIIRS data provided
 courtesy of Chris Elvidge (NOAA National Geophysical Data Center).
-Both are resized and tone-adjusted. NASA does not endorse SignalRange.
+Sharp maps: the same NASA Earth Observatory collections, Blue Marble: Next Generation and Black Marble, cut into tiles.
+All are resized and tone-adjusted. NASA does not endorse SignalRange.
 
 QUIZ QUESTIONS
 Amateur radio Technician questions: NCVEC question pool, 2026-2030.

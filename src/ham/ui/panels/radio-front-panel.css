@@ -323,7 +323,7 @@
 .trx-pad-lines { font-size: 0.95rem; }
 .trx-pad-lines .badge { font-family: system-ui, sans-serif; }
 
-/* ---- forms: a handheld is held upright with the mic and cards on the desk beside it; a mobile rig is a compact desk box ---- */
+/* ---- forms: a handheld lies beside its mic, call card and notepad; a mobile rig is a compact desk box ---- */
 .trx-room[data-form='handheld'] { flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: center; gap: clamp(14px, 2vw, 32px); }
 .trx-room[data-form='handheld'] .trx-stage { width: auto; flex: 0 1 auto; min-width: 0; }
 .trx-room[data-form='handheld'] .trx-desk { width: auto; flex: 0 1 auto; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 14px; max-width: 460px; }
@@ -342,9 +342,7 @@
   border-radius: 34px;
 }
 .trx-body[data-form='handheld'] .trx-vfd { min-height: 100px; padding: 6px 16px 8px; }
-.trx-body[data-form='handheld'] .trx-keys { align-content: start; }
 .trx-body[data-form='handheld'] .trx-knobs { grid-template-columns: repeat(4, auto); justify-content: center; gap: 8px 12px; }
-.trx-body[data-form='handheld'] .trx-keys { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'modes pad' 'fn pad'; }
 .trx-body[data-form='handheld'] .trx-sub { padding: 6px 12px 4px; gap: 6px 14px; }
 .trx-body[data-form='handheld'] .trx-knob-main { --trx-k: 150px; }
 .trx-body[data-form='handheld'] .trx-digits { font-size: clamp(2.2rem, 4vw, 3.2rem); }

@@ -161,7 +161,7 @@ describe('SceneStage picture quality', () => {
     // Outside a still place moves at half rate, which is no reason to give anything up
     run(400, 16);
     expect(made.setQuality).toHaveBeenCalledTimes(1);
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 40; i++) {
       stage.goTo(pose, true);
       run(1, 50);
     }

@@ -6,8 +6,10 @@ const QUICK_MS = 18;
 export const MISSES_60_MS = 20;
 /** One long wait is a file that loads or another program, not the drawing */
 const LONGEST_MS = 50;
-/** How much one picture counts in the average */
-const WEIGHT = 0.02;
+/** The average looks back about this long */
+const AVERAGE_MS = 830;
+/** A picture weighs by its time, so that slow computers are helped soon too, but one long wait does not weigh much more than a usual picture */
+const WEIGHS_MOST_MS = 34;
 /** Quick for this long: try the better picture again */
 const RECOVERS_MS = 10_000;
 /** This computer needed less before, so give it longer to prove that it does not now */
@@ -99,7 +101,7 @@ export class AutoQuality {
     if (this.sync()) return true;
     if (this.setting_ !== 'auto') return false;
     const ms = Math.min(paceMs, LONGEST_MS);
-    this.slowness_ += (ms - this.slowness_) * WEIGHT;
+    this.slowness_ += (ms - this.slowness_) * (1 - Math.exp(-Math.min(ms, WEIGHS_MOST_MS) / AVERAGE_MS));
     if (this.step_ < this.last_ && this.slowness_ >= this.slowMs_[this.step_]) {
       remember(this.place_, this.step_ + 1);
       this.isUnproven_ = false;

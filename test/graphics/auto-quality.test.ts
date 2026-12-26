@@ -23,6 +23,12 @@ describe('AutoQuality', () => {
     expect(quality.step).toBe(2);
   });
 
+  it('needs no longer on a computer that draws only four pictures a second', () => {
+    const quality = make();
+    run(quality, 250, 4);
+    expect(quality.step).toBe(1);
+  });
+
   it('is not put off by a few long waits', () => {
     const quality = make();
     for (let i = 0; i < 6; i++) {

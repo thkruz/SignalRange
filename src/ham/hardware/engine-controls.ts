@@ -18,6 +18,7 @@ import { RTL_GAIN_STEPS_DB } from '@app/sdr/engine/radio-kinds';
 import { RADIO_NAMES } from '../radio-names';
 import type { SdrAudioPort } from '../ui/sdr/sdr-audio-port';
 import { button, h } from '../ui/ui-kit';
+import { FallingBehind } from './falling-behind';
 
 /** The engine as SignalBench's sound source: the Start audio and Stop audio button drives the engine's own output. */
 export class EngineAudioPort implements SdrAudioPort {
@@ -376,6 +377,7 @@ export function buildEngineControls(
   let lastDetail = '';
   let lastSaid = '';
   const row = (name: string, value: string): string => `${name}\u0001${value}`;
+  const behind = new FallingBehind();
   const sync = (): void => {
     const d = engine.diagnostics();
     const idle = d.state === 'idle' || d.state === 'error';
@@ -390,7 +392,7 @@ export function buildEngineControls(
     scene.hidden = idle || o.mission === true;
     const wideRunning = d.state === 'running' && engine.source === 'hackrf';
     gainsBox.hidden = !wideRunning;
-    slow.hidden = !(d.state === 'running' && engine.simulated && d.simCost?.slow === true);
+    slow.hidden = !(behind.read(d) && engine.simulated);
     for (const [ctl, key, unit] of [
       [lnaCtl, 'lnaDb', 'LNA gain'],
       [vgaCtl, 'vgaDb', 'VGA gain'],

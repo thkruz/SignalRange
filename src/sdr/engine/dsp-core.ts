@@ -479,8 +479,9 @@ export class DspCore {
         if (this.vfo_?.muted) {
           this.flushAudio_();
         } else {
-          this.out_.audio(msg, [copy.buffer]);
+          // Counted first: the worker gives the samples away, and the array is empty afterwards
           this.audioSamplesSent_ += copy.length;
+          this.out_.audio(msg, [copy.buffer]);
           this.audioBreak_ = false;
           this.audioFlowing_ = true;
         }

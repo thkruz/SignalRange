@@ -2,6 +2,7 @@
 // the engine's own DSP (committed rftk WebAssembly build and DspCore) at the frequency and level the front end predicts.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { MessageChannel } from 'node:worker_threads';
 import { openBenchAntennas } from '@app/experiments/open-bench-antennas';
 import { HamStationManager } from '@app/ham/ham-station-manager';
 import { antennaLevels } from '@app/ham/station-antenna-levels';
@@ -13,7 +14,7 @@ import { tellsFor, type VirtualTransmitter, wobbleDb } from '@app/sdr/engine/sim
 import { SIM_RADIO_LABEL, SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
 import { RTLSDR_V3_GAIN_STEPS_DB } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import { WasmBackend } from '@rftk/dsp-wasm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * The sandbox stores isotropic levels and the bench's antenna term is added per station. These tests are about the radio, so
@@ -156,6 +157,40 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
     expect(got).toEqual([0n]);
     await src.stop();
     expect(src.stats.samplesOut).toBe(4096n);
+  });
+
+  it('lets the worker hear its answers between two blocks when it catches up', async () => {
+    let t = 0;
+    const src = new SimulatedRtlsdrSource({
+      centerFrequencyHz: 97.5e6,
+      sampleRateHz: FS,
+      tunerGainDb: 19.7,
+      transferBytes: 2 * 4096,
+      seed: SEED,
+      scene: PORT_SCENE,
+      tracks,
+      now: () => t,
+    });
+    const order: string[] = [];
+    const wire = new MessageChannel();
+    wire.port2.on('message', () => order.push('answer'));
+    await src.start({
+      pressure: 'ok',
+      push: (f) => {
+        order.push('block');
+        wire.port1.postMessage(0);
+        // After the first block the clock is four blocks on: a burst to catch up
+        if (f.startSample === 0n) t = 3.5 * (4096 / FS) * 1000;
+
+        return { accepted: f.count, droppedSamples: 0n };
+      },
+    });
+    await vi.waitFor(() => expect(order.filter((x) => x === 'answer').length).toBe(4));
+    await src.stop();
+    wire.port1.close();
+    expect(order.filter((x) => x === 'block').length).toBe(4);
+    expect(order.join(' ')).not.toMatch(/block block block/u);
+    expect(src.stats.samplesLost).toBe(0n);
   });
 
   it('gives identical bytes for the same seed, tuning and gain sequence', async () => {

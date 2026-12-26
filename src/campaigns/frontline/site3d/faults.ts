@@ -3,6 +3,7 @@
  * @description Crust and water on connectors, cut or crushed cable, snow and a snagged net on the dishes, dark lights.
  */
 
+import { indexEach } from '@app/graphics/index-each';
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import * as THREE from 'three';
 import type { Hour } from './hour';
@@ -177,7 +178,7 @@ function netOn(item: THREE.Object3D, material: THREE.Material | null): THREE.Mes
 /** Small lumps scattered over a ball around a connector */
 function specks(at: Vec3, count: number, spread: number, size: number, material: THREE.Material, seed: number): THREE.InstancedMesh {
   const rnd = random(seed);
-  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, count);
+  const mesh = new THREE.InstancedMesh(indexEach(new THREE.IcosahedronGeometry(1, 1)), material, count);
   const m = new THREE.Matrix4();
   for (let i = 0; i < count; i++) {
     const d = new THREE.Vector3(rnd() - 0.5, rnd() - 0.35, rnd() - 0.5).normalize().multiplyScalar(spread * (0.75 + 0.35 * rnd()));

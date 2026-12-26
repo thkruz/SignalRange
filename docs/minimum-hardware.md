@@ -18,19 +18,24 @@ graphics card was not slowed. The arrow keys were pressed for 20 seconds in each
 The operations room is the problem: 1 frame in 20 took 0.3 s or more. The cause was not examined. The first
 scene of the run also pays for the first download, so its load time is not comparable with the others.
 
-## A machine below the minimum (2026-12-26)
+## A 2013 laptop (2026-12-26)
 
-A 2013 laptop (2 cores and 4 threads, 8 GB, Intel HD 4000), with macOS 15 through an unofficial patch. The graphics
-worked only in a test WebKit 18.0 and in Chromium 151 with OpenGL. Safari 18.6 and Chromium 159 showed no 3D there.
+2 cores and 4 threads, 8 GB, Intel HD 4000, with macOS 15 through an unofficial patch. The graphics worked only in a
+test WebKit 18.0 and in Chromium 151 with OpenGL. Safari 18.6 and Chromium 159 showed no 3D there.
 
-| C3 mission 1 | Test WebKit 18.0 |
+These numbers are from C3 mission 1 before two faults were fixed. They do not show what this laptop can do.
+
+| Before the fixes | Result |
 |---|---|
 | Start to a bench that can be used | 36 to 95 s with one window, 208 s with a second 3D window in use |
 | Frame time while the view turns | median 1.7 s, p95 2.0 to 3.1 s |
-| Simulated receiver | 272 ms of work for each 65.5 ms of signal (Chromium 151), sound breaks up |
+| Simulated receiver | sound breaks up |
 
-It loads, but it cannot be played. Quarter resolution did not cure the stalls. The receiver has room on slower
-computers: limited to 2 of the efficiency cores of the i9-13900K, it needs 20 ms for the same 65.5 ms.
+- The grass was drawn without an index. With one, a draw of it went from 1,228 to 112 ms on this laptop.
+- The test build wrapped its code in `eval`. In the test WebKit, that made the simulated receiver 12 times slower
+  (181 ms for a block, 15 ms without it). The release build never had this.
+
+Measure the laptop again with both fixes before you decide whether it is below the minimum.
 
 ## Draft specification
 

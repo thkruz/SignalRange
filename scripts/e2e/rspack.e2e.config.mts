@@ -35,8 +35,9 @@ const stampBuildFlags = {
 const config = {
   ...base,
   output: { ...(base as any).output, path: path.resolve(root, DIST) },
-  // Cheapest map that still gives readable stacks.
-  devtool: 'eval-cheap-module-source-map',
+  // Not an eval map: it wraps every module in eval, and Safari then runs the receiver's workers 12 times slower than the
+  // release does (#496). Trial copies and speed measurements use this build.
+  devtool: 'cheap-module-source-map',
   devServer: undefined,
   plugins: [...((base as any).plugins ?? []), stampBuildFlags],
 };

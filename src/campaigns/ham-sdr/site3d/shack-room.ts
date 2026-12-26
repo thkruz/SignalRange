@@ -4,6 +4,7 @@
  * can be moved are not in it; `shack-items` loads those. Coordinates are those of shack.layout.json.
  */
 
+import { indexEach } from '@app/graphics/index-each';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -356,7 +357,7 @@ function grass(light: THREE.Texture, intensity: number): THREE.Object3D {
       }`,
     fragmentShader: 'varying vec3 tone; void main(){ gl_FragColor=vec4(tone,1.); }',
   });
-  const tufts = new THREE.InstancedMesh(geometry, material, TUFTS);
+  const tufts = new THREE.InstancedMesh(indexEach(geometry), material, TUFTS);
   const m = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);

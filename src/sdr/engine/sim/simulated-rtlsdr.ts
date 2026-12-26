@@ -293,7 +293,8 @@ export class SimulatedRtlsdrSource {
         made = due - 4;
         this.opts_.onStall?.(skipped);
       }
-      while (made < due && this.running_) {
+      // One block at a time: between two of them the worker hears that the last ones were taken
+      if (made < due && this.running_) {
         const frame = this.renderBlock();
         made++;
         if (this.buildMs_ > 0) {

@@ -80,7 +80,8 @@ function rig(vfo: VfoSettings | null): Rig {
     audio: (m) => {
       messages.push(m);
       if (m.type === 'audio') {
-        audio.push(m.samples);
+        // Given away, as the worker does: the sender's array is empty afterwards
+        audio.push(structuredClone(m.samples, { transfer: [m.samples.buffer] }));
       }
     },
     ack: (seq) => acks.push(seq),
@@ -172,6 +173,7 @@ describe('receive path: 8-bit samples to audio', () => {
     expect(r.audio.length).toBe(40);
     expect(r.acks.length).toBe(40);
     const all = r.joined();
+    expect(r.core.channelStatus().audioSamplesSent).toBe(all.length);
     // 131072 samples at 8 MS/s are 819.2 audio samples at 50 kHz
     expect(Math.abs(all.length - (40 * SAMPLES * AUDIO_RATE_HZ) / FS)).toBeLessThan(64);
     // Skip the filters' start-up

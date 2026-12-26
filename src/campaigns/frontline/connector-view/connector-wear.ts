@@ -2,6 +2,7 @@
  * @file connector-wear - Raised crust and water beads, scattered over a body where it corrodes and where water stays
  */
 
+import { indexEach } from '@app/graphics/index-each';
 import * as THREE from 'three';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 
@@ -50,7 +51,7 @@ export function crustOn(surface: THREE.BufferGeometry, amount: number, size: num
   const random = seeded(seed);
   const sampler = samplerOf(surface, 'prone', random);
   const count = Math.round(500 + 4200 * amount ** 1.4);
-  const mesh = new THREE.InstancedMesh(lump(random), material, count);
+  const mesh = new THREE.InstancedMesh(indexEach(lump(random)), material, count);
   const [at, normal] = [new THREE.Vector3(), new THREE.Vector3()];
   const patches = Array.from({ length: Math.round(14 + 30 * amount) }, () => {
     sampler.sample(at, normal);

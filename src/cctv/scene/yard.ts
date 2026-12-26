@@ -1,3 +1,4 @@
+import { indexEach } from '@app/graphics/index-each';
 import {
   BoxGeometry,
   Color,
@@ -418,7 +419,7 @@ function addLitter(scene: Scene, { leaves, dishes, parking }: CctvSite, { mid, h
     }
   };
   const strew = (geometry: BoxGeometry | DodecahedronGeometry, material: Standard, count: number, make: () => { at: Matrix4; color: Color }): InstancedMesh => {
-    const mesh = new InstancedMesh(geometry, material, count);
+    const mesh = new InstancedMesh(indexEach(geometry), material, count);
     for (let i = 0; i < count; i++) {
       const { at, color } = make();
       mesh.setMatrixAt(i, at);

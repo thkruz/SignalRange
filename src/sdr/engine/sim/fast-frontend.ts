@@ -130,6 +130,8 @@ export class FastRxFrontend extends ReceiverFrontend {
   constructor(config: FrontendConfig) {
     super(config);
     this.segmentKey_ = fmix32(config.seed ^ 0x6e6f6973);
+    // Made now, before the stream's clock starts: it takes 0.3 to 0.5 s on a slow computer
+    gaussians();
   }
 
   override process(input: IqInput, folded?: IqInput): Uint8Array {

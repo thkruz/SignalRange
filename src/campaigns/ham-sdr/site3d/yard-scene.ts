@@ -3,6 +3,7 @@
  * @description Nothing here is baked. One sun with shadows lights the lawn, the furniture and the equipment alike.
  */
 
+import { indexEach } from '@app/graphics/index-each';
 import type { FurnishedRoom } from '@app/ham/ui/bench3d/places';
 import type { SiteLayout, Vec3 } from '@app/site3d/layout/site-layout';
 import * as THREE from 'three';
@@ -141,7 +142,7 @@ function blades(): THREE.InstancedMesh {
   material.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
   };
-  const mesh = new THREE.InstancedMesh(geometry, material, TUFTS);
+  const mesh = new THREE.InstancedMesh(indexEach(geometry), material, TUFTS);
   const m = new THREE.Matrix4();
   const up = new THREE.Vector3(0, 1, 0);
   const turn = new THREE.Quaternion();

@@ -88,7 +88,12 @@ A fourth measurement on the Surface (build `8f6ba293`, on Automatic, after a min
 
 Small text on the wall screens could not be read from across the room, because the lowest level makes the picture 60 % as
 wide. Rooms now go down to 30 pictures per second first, and make the picture smaller only if that is not enough.
-**That last change is not measured on the Surface yet.**
+
+The Surface still went down to the small picture. Its recording showed why: it kept its 30 pictures per second at the full
+size, but each picture waited about 100 ms in the graphics card's queue, and the game took that for a card that is too
+slow. The small picture waited just as long. At 30 pictures per second the game now judges by the pace alone. Without a
+limit, the Surface draws 46 to 48 pictures per second at the full size and 50 to 54 at the small one.
+**This last change is not checked on the Surface yet.**
 
 ## Draft specification
 
@@ -98,12 +103,12 @@ wide. Rooms now go down to 30 pictures per second first, and make the picture sm
 | Memory | 8 GB |
 | Graphics | WebGL 2 with hardware acceleration |
 | Screen | 1366 x 768 |
-| Browser | a current Chrome, Edge, Brave or Firefox |
+| Browser | a current Chrome, Edge, Brave or Firefox. Safari is not tested |
 
 The processor, memory, graphics and browser rows are assumptions. This run measured none of them: it used
 one Chromium browser on a fast machine, and a slowed fast processor is not the same as a slow one.
 
 ## Before this stops being a draft
 
-- Measure the operations and equipment rooms on the Surface with the 30 pictures per second level at full size.
+- Check on the Surface that the operations and equipment rooms stay at the full size at 30 pictures per second.
 - Firefox and WebKit: see [browser-support.md](browser-support.md) (this script needs a Chromium browser).

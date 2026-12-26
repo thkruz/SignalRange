@@ -55,7 +55,7 @@ version loads with a different one under the same name, because a rollback does 
 ## 7. Tag and release notes
 
 - [ ] `git tag -a v2.0.0 -m "v2.0.0" <merge commit>`, then `git push origin v2.0.0`.
-- [ ] `gh release create v2.0.0 --title "SignalRange 2.0.0" --notes-file <notes file>`. Start from the section in `CHANGELOG.md`. Notes: new campaigns and 3D rooms, changes to saved games, known limits, minimum hardware.
+- [ ] `gh release create v2.0.0 --title "SignalRange 2.0.0" --notes-file <notes file>`. Start from the section in `CHANGELOG.md`. Notes: new campaigns and 3D rooms, changes to saved games, known limits (one of them: Safari is not tested), minimum hardware.
 
 ### Backfill old tags
 

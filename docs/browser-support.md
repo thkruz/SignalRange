@@ -9,7 +9,7 @@ What a player needs, and what was tested. `public/browser-check.js` shows a noti
 |---|---|---|
 | Chrome, Edge, Brave | 120 | All end-to-end tests run in Chromium |
 | Firefox | 121 | See the table below |
-| Safari | 17.2 | Not tested. WebKit on Windows (below) is not Safari: it draws and plays sound in another way |
+| Safari | 17.2 | Not tested, and 2.0.0 is released that way (decided 2026-12-26: no Mac that Apple still supports is available). WebKit on Windows (below) is not Safari: it draws and plays sound in another way |
 
 The versions come from the features that the game uses without a fallback: `:has(a)`, CSS nesting without `&`, `dialog`,
 `structuredClone` and `toSorted`. JavaScript that is too new for a browser also ends in the notice.

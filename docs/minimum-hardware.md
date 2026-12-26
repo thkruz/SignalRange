@@ -115,7 +115,9 @@ turning on Automatic gave 52 pictures per second in both rooms. The camp gave 46
 thirds and 53 at half size.
 
 That build drew some keys and lamps black from a distance. Build `f39c2fe4` corrects this and has smooth edges again at the
-smallest size. **It is not checked on the Surface yet.**
+smallest size. The Surface confirmed both: the keys and lamps of Rack 1 kept their colors, and thin ropes in the camp look
+more continuous. On Automatic it drew 52 pictures per second in the rooms, still or turning, and 44 while walking, without
+one long frame. At the middle size the camp drew 46 pictures per second without edge smoothing and 35 with it.
 
 ## Draft specification
 

@@ -3,6 +3,7 @@
  */
 
 import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
+import { buildsShadersOneByOne } from '@app/graphics/load-limit';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -16,10 +17,29 @@ import { RoomPicking } from '../../../site3d/interaction/room-picking';
 import type { SceneChange, StageScene } from '../../../site3d/interaction/stage';
 import { openShackItems, type ShackItems, type ShackModels, shackModels } from './shack-items';
 import { shackPlace } from './shack-place';
-import { openShackRoom, type ShackRoom, shackAir } from './shack-room';
+import { openShackRoom, SHACK_ASSETS, type ShackRoom, shackAir } from './shack-room';
 
 const WINDOW_LIGHT = 2.6;
 const MOST_PIXELS = 3_700_000;
+
+/**
+ * What the metal in the shack reflects, saved by `scripts/shack-reflections.mjs`. Taking it anew draws the whole room with
+ * shaders of its own: under a second where they are built side by side, 13 to 37 s on an old Mac. Only there it is worth
+ * the 1.5 MB. Null: take it anew.
+ */
+export async function savedReflections(): Promise<THREE.DataTexture | null> {
+  if (!buildsShadersOneByOne()) return null;
+  try {
+    const { HDRLoader } = await import('three/addons/loaders/HDRLoader.js');
+    const saved = await new HDRLoader().loadAsync(`${SHACK_ASSETS}reflections-r${THREE.REVISION}.hdr`);
+
+    return Object.assign(saved, { mapping: THREE.CubeUVReflectionMapping, colorSpace: THREE.LinearSRGBColorSpace, flipY: false });
+  } catch (error) {
+    console.warn('The shack takes its reflections anew:', error);
+
+    return null;
+  }
+}
 
 /** The room and what stands in it, lit, in a scene of the caller's */
 export interface FurnishedShack {
@@ -28,7 +48,7 @@ export interface FurnishedShack {
   /** Not for contact shading or picking */
   readonly overlays: readonly THREE.Object3D[];
   /** Call once, before the first picture */
-  takeReflections(renderer: THREE.WebGLRenderer): void;
+  takeReflections(renderer: THREE.WebGLRenderer, saved?: THREE.Texture | null): void;
   dispose(): void;
 }
 
@@ -37,19 +57,28 @@ export async function furnishShack(scene: THREE.Scene, open: ShackModels, anisot
   scene.fog = shackAir();
   scene.add(room.group, items.group);
   const shade = addWindowLight(scene);
-  let reflections: THREE.WebGLRenderTarget | null = null;
+  let reflections: THREE.WebGLRenderTarget | THREE.Texture | null = null;
 
   return {
     room,
     items,
     overlays: [...room.overlays, shade],
-    takeReflections: (renderer) => {
+    takeReflections: (renderer, saved) => {
+      if (saved) {
+        reflections = saved;
+        scene.environment = saved;
+        renderer.shadowMap.needsUpdate = true;
+
+        return;
+      }
       const pmrem = new THREE.PMREMGenerator(renderer);
       renderer.shadowMap.needsUpdate = true;
       items.group.visible = false;
-      reflections = pmrem.fromScene(scene, 0.01, 0.05, 150, { position: new THREE.Vector3(0.1, 1.15, -0.5) });
+      const taken = pmrem.fromScene(scene, 0.01, 0.05, 150, { position: new THREE.Vector3(0.1, 1.15, -0.5) });
       items.group.visible = true;
-      scene.environment = reflections.texture;
+      reflections = taken;
+      scene.environment = taken.texture;
+      if (__DEV_HOOKS__) (window as unknown as { __saveReflections?: (r: THREE.WebGLRenderer, t: THREE.WebGLRenderTarget) => void }).__saveReflections?.(renderer, taken);
       renderer.shadowMap.needsUpdate = true;
       pmrem.dispose();
     },

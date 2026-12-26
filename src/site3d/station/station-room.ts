@@ -16,7 +16,7 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { prefersReducedMotion } from '@app/game-menu/display-preferences';
 import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
-import { loadLimitMs } from '@app/graphics/load-limit';
+import { type LoadWatch, watchLoad } from '@app/graphics/load-limit';
 import { tellPictureLost } from '@app/graphics/lost-picture';
 import { Logger } from '@app/logging/logger';
 import { type MissionItem, missionItemBridge } from '@app/pages/mission-control/tabs/field-kit';
@@ -129,6 +129,7 @@ export class StationRoom {
   private rooms_: IndoorScene | null = null;
   /** Loading under way or done. A player who gives up and tries again waits for the same one. */
   private loading_: Promise<void> | null = null;
+  private watch_: LoadWatch | null = null;
   private ready_: Promise<void> | undefined;
   private cancelTimer_ = 0;
   private tags_: { tag: Tag; button: HTMLButtonElement }[] = [];
@@ -599,6 +600,7 @@ export class StationRoom {
       scene.dispose();
       return;
     }
+    this.watch_?.step('rooms');
     this.scene_ = scene;
     scene.setContactShading(this.quality_.hasContactShading);
     const rooms = await scene.enter();
@@ -607,11 +609,13 @@ export class StationRoom {
 
   /** What comes too late finds another canvas and is thrown away */
   private async inTime_(step: Promise<void> | undefined): Promise<void> {
-    let timer = 0;
+    this.watch_?.stop();
+    let watch: LoadWatch | null = null;
     const limit = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => reject(new Error('loading took too long')), loadLimitMs(LOAD_LIMIT_MS));
+      watch = watchLoad(LOAD_LIMIT_MS, () => reject(new Error('loading took too long')));
+      this.watch_ = watch;
     });
-    await Promise.race([step, limit]).finally(() => clearTimeout(timer));
+    await Promise.race([step, limit]).finally(() => watch?.stop());
   }
 
   /** Free everything. A canvas whose graphics are gone never draws again, so the next visit gets a new one. */

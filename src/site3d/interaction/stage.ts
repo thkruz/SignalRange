@@ -4,7 +4,7 @@
  * something changed, and looks at what can be clicked once the camera is still.
  */
 
-import { loadLimitMs } from '@app/graphics/load-limit';
+import { type LoadWatch, watchLoad } from '@app/graphics/load-limit';
 import { tellPictureLost } from '@app/graphics/lost-picture';
 import { type Pose, turned, viewProjection, walk } from './camera';
 import type { Area } from './pick-areas';
@@ -46,21 +46,23 @@ export interface StageScene<State> {
 
 /** Which scenes a stage can show, by site */
 export interface StageSites<Site extends string, State, Scene extends StageScene<State>> {
-  /** Null when this machine has no real 3D hardware */
-  open(site: Site, state: State): Promise<Scene | null>;
+  /** Null when this machine has no real 3D hardware. Call `step` whenever the loading gets further. */
+  open(site: Site, state: State, step: (phase: string) => void): Promise<Scene | null>;
   /** The points to walk through between two places, such as a door */
   route?(site: Site, from: Vec3, to: Vec3): Vec3[];
   /** False where the air moves (grass, weather): drawn all the time, at half rate. Everywhere by default. */
   isIndoors?(site: Site, at: Vec3): boolean;
 }
 
-/** Give up on loading after this long */
+/** Give up on a scene that gets no further for this long */
 const LOAD_LIMIT_MS = 45_000;
 /** Free the graphics memory this long after the last view closed */
 const IDLE_MS = 60_000;
 const DRAG_YAW = 0.62;
 const DRAG_PITCH = 0.28;
 const SLOW_FRAME_MS = 42;
+/** What one very slow frame counts for: a single hitch, or a page that was away, says little about the machine */
+const MOST_AT_ONCE = 5;
 /** After a drag the picture has to be still this long before the outlines are taken again */
 const STILL_MS = 100;
 /** How far up and down a head turns, radians; `turned` has the same limit */
@@ -106,6 +108,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   private slow_ = 0;
   private retire_: ReturnType<typeof setTimeout> | undefined;
   private attempt_ = 0;
+  private watch_: LoadWatch | null = null;
   private hasError_ = false;
   /** Bring a lost picture back; for a view that cannot, the notice about it leaves this out */
   restoreLost: (() => void) | null = null;
@@ -147,13 +150,14 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     if (!SceneStage.supported() || (this.site_ === site && (this.status_ === 'loading' || this.status_ === 'ready'))) {
       return;
     }
+    // The scene before this one was to go a while after its last view closed. That would take this one with it.
+    clearTimeout(this.retire_);
     this.drop_();
     this.site_ = site;
     this.status_ = 'loading';
     this.hasError_ = false;
     const attempt = ++this.attempt_;
     let over = false;
-    let limit: ReturnType<typeof setTimeout> | undefined;
     const finish = (scene: Scene | null, isError = false): void => {
       if (over || this.attempt_ !== attempt || this.site_ !== site) {
         scene?.dispose();
@@ -161,7 +165,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
         return;
       }
       over = true;
-      clearTimeout(limit);
+      this.watch_?.stop();
       this.hasError_ = isError;
       this.scene_ = scene;
       if (this.isSoft_) scene?.softenOutline?.(true);
@@ -173,9 +177,14 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       // Whoever asked has gone: free the scene as a last detach does
       if (scene && this.clients_.length === 0) this.retireLater_();
     };
-    limit = setTimeout(() => finish(null, true), loadLimitMs(LOAD_LIMIT_MS));
+    this.watch_?.stop();
+    const watch = watchLoad(LOAD_LIMIT_MS, (phase) => {
+      console.warn(`3D stopped loading at: ${phase}`);
+      finish(null, true);
+    });
+    this.watch_ = watch;
     this.sites_
-      .open(site, state)
+      .open(site, state, watch.step)
       .then((scene) => finish(scene))
       .catch((error: unknown) => {
         console.warn('3D is not available:', error);
@@ -547,9 +556,9 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     this.watchSpeed_(step);
   }
 
-  /** Two seconds of slow frames in a row: draw fewer pixels */
+  /** Two seconds of slow frames in a row, or a few very slow ones: draw fewer pixels */
   private watchSpeed_(step: number): void {
-    this.slow_ = step > SLOW_FRAME_MS && step < 1000 ? this.slow_ + 1 : Math.max(0, this.slow_ - 2);
+    this.slow_ = step > SLOW_FRAME_MS ? this.slow_ + Math.min(MOST_AT_ONCE, Math.ceil(step / 200)) : Math.max(0, this.slow_ - 2);
     if (this.slow_ > 30) {
       this.slow_ = 0;
       if (this.scene_?.coarser?.()) this.dirty_ = true;

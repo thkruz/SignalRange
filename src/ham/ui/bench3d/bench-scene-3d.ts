@@ -3,6 +3,7 @@
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Bench3dStage.
  */
 
+import { deviceIsFree } from '@app/cctv/indoor/prepare';
 import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
 import type { AntennaPlace } from '@app/ham/ham-types';
 import type { Pose } from '@app/site3d/interaction/camera';
@@ -93,7 +94,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   }
 
   /** Null without real 3D hardware, unless the player chose slow 3D (the bench then shows a status) */
-  static async create(state: BenchView3dState): Promise<BenchScene3d | null> {
+  static async create(state: BenchView3dState, step: (phase: string) => void = () => undefined): Promise<BenchScene3d | null> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
     if (!isUsable(context)) return null;
@@ -104,15 +105,22 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     renderer.toneMapping = THREE.NeutralToneMapping;
     try {
       const world = new THREE.Scene();
-      const room = await state.place.furnish(world, renderer, leftOut(state.place.layout, state.scenery), state.place.layout);
+      const { place } = state;
+      const models = modelsToLoad(state);
+      const room = await place.furnish(world, renderer, leftOut(place.layout, state.scenery), place.layout, { step, soon: models });
+      step('parts');
       const library = new PartsLibrary();
-      await library.load(modelsToLoad(state), room.model);
+      await library.load(models, room.model);
+      step('shaders');
       const scene = new BenchScene3d(renderer, library, room, world);
       scene.setState(state);
       renderer.setRenderTarget(scene.composer_.renderTarget1);
       const compiled = renderer.compileAsync(scene.scene_, scene.camera_);
       renderer.setRenderTarget(null);
       await compiled;
+      step('first picture');
+      scene.drawAll_();
+      await deviceIsFree(renderer);
 
       return scene;
     } catch (error) {
@@ -120,6 +128,20 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
       renderer.forceContextLoss();
       throw error;
     }
+  }
+
+  /**
+   * Draw everything once while the player still reads that the bench is being set up. Where shaders are built one by one,
+   * the first picture takes ten seconds.
+   */
+  private drawAll_(): void {
+    const culled: THREE.Object3D[] = [];
+    this.scene_.traverse((o) => {
+      if (o.frustumCulled) culled.push(o);
+      o.frustumCulled = false;
+    });
+    this.composer_.render();
+    for (const o of culled) o.frustumCulled = true;
   }
 
   setState(state: BenchView3dState): SceneChange {

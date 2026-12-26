@@ -147,7 +147,7 @@ export class SiteScene implements StageScene<SiteState> {
   }
 
   /** Null without real 3D hardware, unless the player chose slow 3D (the painted site is used instead) */
-  static async create(mode: SiteMode3d, layout: unknown, state: SiteState): Promise<SiteScene | null> {
+  static async create(mode: SiteMode3d, layout: unknown, state: SiteState, step: (phase: string) => void = () => undefined): Promise<SiteScene | null> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
     if (!isUsable(context)) {
@@ -160,6 +160,7 @@ export class SiteScene implements StageScene<SiteState> {
     renderer.toneMapping = THREE.AgXToneMapping;
     try {
       const world = await buildWorld(mode, layout as SceneLayout, renderer, mode === 'camp' ? campMoves : undefined);
+      step('shaders');
       const scene = new SiteScene(renderer, world, mode);
       await scene.prepare_(state);
 

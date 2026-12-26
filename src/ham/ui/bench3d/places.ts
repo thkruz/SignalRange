@@ -41,7 +41,14 @@ export interface BenchPlace {
   /** The points the camera passes between two places */
   route(from: Vec3, to: Vec3): Vec3[];
   /** Build the room, with everything in `layout` that stands in it except the items in `skip` */
-  furnish(scene: Scene, renderer: WebGLRenderer, skip: ReadonlySet<string>, layout: SiteLayout): Promise<FurnishedRoom>;
+  furnish(scene: Scene, renderer: WebGLRenderer, skip: ReadonlySet<string>, layout: SiteLayout, loading: RoomLoading): Promise<FurnishedRoom>;
+}
+
+export interface RoomLoading {
+  /** The loading got further */
+  step(phase: string): void;
+  /** Models the caller asks for as soon as the room stands: they load beside it */
+  soon: readonly string[];
 }
 
 export interface FurnishedRoom {
@@ -110,18 +117,28 @@ const PLACES = {
         { spot: MAST_TOP.id, name: 'Mast top' },
       ],
       route: shackRoute,
-      furnish: async (scene, renderer, skip) => {
-        const [{ furnishShack, shadeContacts }, { shackModels }] = await Promise.all([
+      furnish: async (scene, renderer, skip, _layout, { step, soon }) => {
+        const [{ furnishShack, savedReflections, shadeContacts }, { shackModels }] = await Promise.all([
           import('@app/campaigns/ham-sdr/site3d/shack-scene'),
           import('@app/campaigns/ham-sdr/site3d/shack-items'),
         ]);
         const anisotropy = renderer.capabilities.getMaxAnisotropy();
-        const open = await shackModels(anisotropy);
+        const saved = savedReflections();
+        const models = await shackModels(anisotropy);
+        step('room');
+        const open: typeof models = (name) => models(name).finally(() => step(name));
+        for (const name of soon) open(name).catch(() => undefined); // whoever uses it hears of the failure
         const shack = await furnishShack(scene, open, anisotropy, skip);
-        shack.takeReflections(renderer);
+        step('reflections');
+        shack.takeReflections(renderer, await saved);
 
         return {
-          model: (name) => open(name).catch(() => null),
+          model: (name) =>
+            open(name).catch((error: unknown) => {
+              console.warn(`No model ${name}, a plain shape stands in:`, error);
+
+              return null;
+            }),
           overlays: shack.overlays,
           contactShading: (camera) => shadeContacts(scene, camera, shack.overlays),
           dispose: () => shack.dispose(),

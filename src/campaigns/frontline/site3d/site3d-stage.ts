@@ -20,7 +20,7 @@ export class Site3dStage extends SceneStage<SiteMode3d, SiteState, SiteScene> {
   static getInstance(): Site3dStage {
     if (!Site3dStage.instance_) {
       const stage = new Site3dStage({
-        open: async (mode, state) => (await import('./scene')).SiteScene.create(mode, mode === 'post' ? postLayout : camp, state),
+        open: async (mode, state, step) => (await import('./scene')).SiteScene.create(mode, mode === 'post' ? postLayout : camp, state, step),
         route: (mode, from, to) => (mode === 'camp' ? doorWalk(from, to) : []),
         isIndoors: (mode, at) => mode === 'camp' && indoors(at),
       });

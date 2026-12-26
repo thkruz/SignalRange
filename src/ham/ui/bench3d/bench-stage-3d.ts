@@ -12,10 +12,10 @@ export class Bench3dStage extends SceneStage<string, BenchView3dState, BenchScen
     if (!Bench3dStage.instance_) {
       let route: BenchView3dState['place']['route'] | null = null;
       const stage = new Bench3dStage({
-        open: async (_site, state) => {
+        open: async (_site, state, step) => {
           route = state.place.route;
 
-          return (await import('./bench-scene-3d')).BenchScene3d.create(state);
+          return (await import('./bench-scene-3d')).BenchScene3d.create(state, step);
         },
         route: (_site, from, to) => route?.(from, to) ?? [],
         isIndoors: () => true,

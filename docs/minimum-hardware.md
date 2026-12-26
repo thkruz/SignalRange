@@ -101,8 +101,12 @@ So Automatic now goes for 60 pictures per second first and looks second. There i
 pictures per second it turns off contact shading, then the glow and the finest edges (in the camp also the grass
 that is far away). Only when the pace is a good deal worse does it make the picture smaller. Built-in graphics start
 without these effects and get them back after proving a steady 60. High keeps every effect at any pace.
-**These levels are not checked on the Surface yet.** Its earlier numbers without glow suggest 57 in the operations room and
-46 to 48 in the equipment room, where turning effects off gained nothing.
+On the Surface (build `61d4fb34`) Automatic settled at four fifths of the size. Turning the camera gave 53 pictures per
+second in the operations room and 36 in the equipment room, where the version before gave 24.5. The camp gave 16 at the full
+size without the extra effects and 40 to 43 at half size: most of its time goes with the number of pixels.
+
+After that, the rooms and yards got fewer triangles, and the window view is drawn only where it can be seen (build
+`fb914a16`). **This is not checked on the Surface yet.**
 
 ## Draft specification
 
@@ -119,5 +123,5 @@ one Chromium browser on a fast machine, and a slowed fast processor is not the s
 
 ## Before this stops being a draft
 
-- Check on the Surface what the new levels of Automatic give in the rooms and in the camp, and what else costs time there.
+- Check on the Surface what fewer triangles give in the rooms, and what costs the time per pixel in the camp.
 - Firefox and WebKit: see [browser-support.md](browser-support.md) (this script needs a Chromium browser).

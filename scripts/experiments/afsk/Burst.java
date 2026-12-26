@@ -16,7 +16,7 @@ final class Burst {
         baud=((profile[0]&255)<<8) | (profile[1]&255);
         // Cover longer echoes at high symbol rates. Keep only the best path's
         // older symbols for each state to bound the size of the trellis.
-        memory=baud>2400?12:7;
+        memory=baud>=2400?12:7;
         mark=profile[2]&255;
         space=profile[3]&255;
         if(baud<1200 || baud>6000 || mark==0 || space<=mark || space*baud>18000)

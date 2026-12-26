@@ -7,7 +7,15 @@ export interface PointingFix {
 }
 
 /** Build a single continuous-phase diagnostic burst at 48 kHz with no repeated data symbols. */
-export function makeBurst(fixes: readonly PointingFix[]) {
+export function makeBurst(fixes: readonly PointingFix[], baud = 1200, mark = 6, space = 11) {
+  // Frequencies in sixths of a turn per symbol preserve the six-state phase model.
+  if (
+    !Number.isInteger(baud) || baud < 1200 || baud > 6000 ||
+    !Number.isInteger(mark) || !Number.isInteger(space) ||
+    mark < 1 || space <= mark || space * baud > 18000
+  ) {
+    throw new RangeError('Invalid FSK profile');
+  }
   if (fixes.length !== 40) throw new RangeError('Expected 40 pointing fixes');
   const training = Array.from({ length: 40 }, (_, i) => ((Math.imul(i + 71, 0x9e3779b1) >>> 9) ^ Math.imul(i * i, 73)) & 255);
   const stream = [...training];
@@ -26,11 +34,13 @@ export function makeBurst(fixes: readonly PointingFix[]) {
     payload.push(...packet);
   }
   stream.push(0x55, 0x55);
-  const wave = new Float32Array(stream.length * 320);
+  const wave = new Float32Array(Math.ceil(stream.length * 8 * 48000 / baud));
   let angle = 0;
+  const tone = (index: number) => stream[index >> 3] & (128 >> index % 8) ? mark : space;
   for (let i = 0; i < wave.length; i++) {
-    const bit = Math.floor(i / 40);
-    angle += (Math.PI * 2 * (stream[bit >> 3] & (128 >> bit % 8) ? 1200 : 2200)) / 48000;
+    const bit = Math.floor(i * baud / 48000);
+    const first = Math.min(baud, (bit + 1) * 48000 - i * baud);
+    angle += (Math.PI / 3) * (first * tone(bit) + (baud - first) * tone(bit + 1)) / 48000;
     wave[i] = Math.sin(angle);
   }
   const rx = new FmReceiverCore(prepareFmModulation(wave, 48000, 48000), { cn0DbHz: 90 }, { seed: 12 });
@@ -40,6 +50,8 @@ export function makeBurst(fixes: readonly PointingFix[]) {
   if (!Number.isFinite(peak) || peak === 0) throw Error('Invalid FM waveform');
 
   return {
+    // Local decoder configuration. Only the training bytes go on air.
+    receiverProfile: new Uint8Array([baud >> 8, baud & 255, mark, space, ...training]),
     training: new Uint8Array(training),
     expected: new Uint8Array(payload),
     pcm: Int16Array.from(output, (v, i) =>

@@ -2,23 +2,35 @@ package labs.android.linktest;
 
 import java.util.Arrays;
 
-// 1200/2200 Hz continuous-phase FSK at 1200 symbols/s. A mark advances
-// one full turn per symbol, a space advances 11/6 turns. Six phase states
+// Continuous phase FSK with frequencies in sixths of a turn per symbol. Six phase states
 // and the preceding six symbols describe the channel's recent input.
 final class Burst {
-    static final int S=8, MEMORY=7, MASK=(1<<(MEMORY-1))-1, STATES=6*(MASK+1);
+    static final int S=8, HISTORY=6, MASK=(1<<HISTORY)-1, STATES=6*(MASK+1);
+    final int memory;
     static final int FRAME=104, SYNC=0xd3917a4c;
     static final double PI=Math.PI;
     static int bit(byte[] data,int i) { return (data[i/8]>>(7-i%8))&1; }
-    static int advance(int phase,int b) { return (phase+5+b)%6; }
+    final int baud,mark,space;
+    Burst(byte[] profile) {
+        if(profile.length!=44) throw new IllegalArgumentException("Expected profile and 40-byte leader");
+        baud=((profile[0]&255)<<8) | (profile[1]&255);
+        // Cover longer echoes at high symbol rates. Keep only the best path's
+        // older symbols for each state to bound the size of the trellis.
+        memory=baud>2400?12:7;
+        mark=profile[2]&255;
+        space=profile[3]&255;
+        if(baud<1200 || baud>6000 || mark==0 || space<=mark || space*baud>18000)
+            throw new IllegalArgumentException("Invalid FSK profile");
+    }
+    int advance(int phase,int b) { return (phase+(b==1?mark:space))%6; }
 
     // Locate the known leader using normalized quadrature correlation.
-    static int locate(double[] x,byte[] leader) {
+    int locate(double[] x,byte[] leader) {
         int len=leader.length*8*S;
         double[] a=new double[len], b=new double[len];
         double phase=0;
         for(int i=0;i<len;i++){
-            phase+=2*PI*(bit(leader,i/S)==1?1200:2200)/9600;
+            phase+=PI*(bit(leader,i/S)==1?mark:space)/(3*S);
             a[i]=Math.sin(phase);
             b[i]=Math.cos(phase);
         }
@@ -36,29 +48,29 @@ final class Burst {
         return best>4?peak:-1;
     }
     // For each output sample regress against the in-phase and quadrature
-    // components of the seven adjacent tones. Fit only the known leader.
-    static double[] features(int phase,int bits) {
-        double[] f=new double[4*MEMORY];
-        for(int i=0;i<MEMORY;i++){
-            int b=(bits>>(MEMORY-1-i))&1;
+    // components of the adjacent tones. Fit only the known leader.
+    double[] features(int phase,int bits) {
+        double[] f=new double[4*memory];
+        for(int i=0;i<memory;i++){
+            int b=(bits>>(memory-1-i))&1;
             f[i*4+b*2]=Math.cos(phase*PI/3);
             f[i*4+b*2+1]=Math.sin(phase*PI/3);
             phase=advance(phase,b);
         }
         return f;
     }
-    static double[][] templates(double[] x,int start,byte[] leader){
-        int n=4*MEMORY;
+    double[][] templates(double[] x,int start,byte[] leader){
+        int n=4*memory;
         double[][] gram=new double[n][n+S];
         int phase=0;
-        for(int i=0;i+MEMORY<=leader.length*8;i++){
+        for(int i=0;i+memory<=leader.length*8;i++){
             int bits=0;
-            for(int j=0;j<MEMORY;j++) bits=bits*2+bit(leader,i+j);
+            for(int j=0;j<memory;j++) bits=bits*2+bit(leader,i+j);
             if(i>=24){
                 double[] f=features(phase,bits);
                 for(int j=0;j<n;j++){
                     for(int k=0;k<n;k++) gram[j][k]+=f[j]*f[k];
-                    for(int k=0;k<S;k++) gram[j][n+k]+=f[j]*x[start+(i+4)*S+k];
+                    for(int k=0;k<S;k++) gram[j][n+k]+=f[j]*x[start+(i+memory-3)*S+k];
                 }
             }
             phase=advance(phase,bit(leader,i));
@@ -72,20 +84,20 @@ final class Burst {
                 for(int k=i;k<n+S;k++) gram[j][k]-=m*gram[i][k];
             }
         }
-        double[][] t=new double[STATES*2][S];
+        double[][] t=new double[6<<memory][S];
         for(int j=0;j<t.length;j++){
-            double[] f=features(j>>MEMORY,j&((1<<MEMORY)-1));
+            double[] f=features(j>>memory,j&((1<<memory)-1));
             for(int k=0;k<n;k++) for(int s=0;s<S;s++) t[j][s]+=f[k]*gram[k][n+s];
         }
         return t;
     }
-    static int next(int branch){
-        return advance(branch>>MEMORY,(branch>>(MEMORY-1))&1)*(MASK+1)+(branch&MASK);
+    int next(int branch,int width){
+        return (advance(branch>>width,(branch>>(width-1))&1)<<(width-1)) | (branch&((1<<(width-1))-1));
     }
 
     // Reacquire symbol timing, carrier phase, and gain from each frame marker.
     // Only the 32-bit marker is known. Payload and CRC never enter path scoring.
-    static byte[] packet(double[] x,int pos,double[][] t,int[] timing){
+    byte[] packet(double[] x,int pos,double[][] t,int[] timing){
         double best=-1,scale=1;
         int offset=0;
         for(int delta=timing[0]-8;delta<=timing[0]+8;delta++){
@@ -94,14 +106,14 @@ final class Burst {
             for(int initial=0;initial<6;initial++){
                 int phase=initial;
                 double dot=0,pp=0,xx=0;
-                for(int i=0;i<=32-MEMORY;i++){
-                    int bits=(SYNC>>>(32-MEMORY-i))&127;
-                    double[] pred=t[phase*128+bits];
+                for(int i=0;i<=32-memory;i++){
+                    int bits=(SYNC>>>(32-memory-i))&((1<<memory)-1);
+                    double[] pred=t[(phase<<memory)+bits];
                     for(int s=0;s<S;s++){
-                        double y=x[base+(i+4)*S+s];
+                        double y=x[base+(i+memory-3)*S+s];
                         dot+=pred[s]*y; pp+=pred[s]*pred[s]; xx+=y*y;
                     }
-                    phase=advance(phase,bits>>6);
+                    phase=advance(phase,bits>>(memory-1));
                 }
                 double score=dot/Math.sqrt(1+pp*xx);
                 if(score>best){ best=score; scale=dot/(1+pp); offset=delta; }
@@ -112,24 +124,40 @@ final class Burst {
         int len=FRAME+3;
         int[][] back=new int[len][STATES];
         double[] costs=new double[STATES], tmp=new double[STATES];
-        for(int i=MEMORY-1;i<len;i++){
+        // Seed from the known sync prefix at every possible starting phase.
+        int[] paths=new int[STATES], survivors=new int[STATES];
+        Arrays.fill(costs,Double.POSITIVE_INFINITY);
+        int prefix=SYNC>>>(33-memory);
+        for(int initial=0;initial<6;initial++){
+            int phase=initial;
+            for(int j=0;j<memory-1-HISTORY;j++) phase=advance(phase,(SYNC>>>(31-j))&1);
+            int state=(phase<<HISTORY)|(prefix&MASK);
+            paths[state]=(initial<<(memory-1))|prefix;
+            costs[state]=0;
+        }
+        for(int i=memory-1;i<len;i++){
             int at=pos+offset+(i-2)*S;
             Arrays.fill(tmp,Double.POSITIVE_INFINITY);
             for(int state=0;state<STATES;state++){
                 if(!Double.isFinite(costs[state])) continue;
                 for(int b=0;b<2;b++){
                     if(i<32 && b!=((SYNC>>>(31-i))&1)) continue;
-                    int branch=2*state+b;
+                    int branch=2*paths[state]+b;
                     double[] pred=t[branch];
                     double cost=costs[state];
                     for(int j=0;j<S;j++){
                         double e=x[at+j]-scale*pred[j];
                         cost+=e*e;
                     }
-                    int dest=next(branch);
-                    if(cost<tmp[dest]){ tmp[dest]=cost; back[i][dest]=state; }
+                    int dest=next(2*state+b,HISTORY+1);
+                    if(cost<tmp[dest]){
+                        tmp[dest]=cost;
+                        back[i][dest]=state;
+                        survivors[dest]=next(branch,memory);
+                    }
                 }
             }
+            int[] old=paths; paths=survivors; survivors=old;
             double[] swap=tmp;tmp=costs;costs=swap;
         }
         int state=0;
@@ -152,8 +180,18 @@ final class Burst {
     }
 
     static String decode(short[] samples,byte[] pilot,byte[] reference){
-        double[] x=new double[samples.length/5];
-        for(int i=0;i<x.length;i++) for(int j=0;j<5;j++) x[i]+=samples[i*5+j]/5.0;
+        return new Burst(pilot).receive(samples, Arrays.copyOfRange(pilot,4,pilot.length), reference);
+    }
+
+    String receive(short[] samples,byte[] pilot,byte[] reference){
+        // Average fractional sample intervals onto an eight-sample symbol grid.
+        double step=48000.0/(baud*S);
+        double[] x=new double[(int)(samples.length/step)];
+        for(int i=0;i<x.length;i++){
+            double lo=i*step, hi=(i+1)*step;
+            for(int j=(int)lo;j<hi && j<samples.length;j++)
+                x[i]+=samples[j]*(Math.min(hi,j+1)-Math.max(lo,j))/step;
+        }
         int start=locate(x,pilot);
         if(start<0) return "no leader";
         double[][] t=templates(x,start,pilot);

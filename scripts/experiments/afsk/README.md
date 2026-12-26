@@ -7,3 +7,11 @@ The TypeScript transmitter emits one 320-symbol training sequence followed by 40
 The Java receiver runs on the listening device. It estimates the combined FM, speaker, room and microphone response from the training signal. Six carrier phases and six previous bits define the states of a Viterbi sequence detector. It estimates timing and gain from the known marker before scoring paths for each packet. Only after the decisions does it check CRC and compare the nine bytes with the expected values. A missing frame counts as a loss separately from bit errors. The receiver is an offline measurement tool that processes one short recording in memory.
 
 Run the audio test suite for transmitter checks. The lab Android pair harness builds the receiver and tests silence, mismatch, erasure, digital loopback and simulated reflections before physical playback. No microphone access or playback is added to the game.
+
+## Higher rates
+
+Pass `makeBurst(fixes, baud, mark, space)` to select the symbol rate and tone indices. Each index represents one sixth of a turn per symbol. For example, `makeBurst(fixes, 3000, 3, 6)` sends 1500 and 3000 Hz at 3000 baud. The burst lasts 1.509 seconds (1273 useful bits/s). The default remains the 1200-baud reference. Both endpoints must agree on the profile. Supply `receiverProfile` as the second argument of `Burst.decode`. Its first four bytes contain the big-endian baud rate and the two indices, followed by the original 40 training bytes. Only the training sequence is transmitted before the frames.
+
+The transmitter integrates phase across fractional symbol boundaries. The decoder averages fractional sample intervals onto an eight-sample grid. Above 2400 baud it fits 12 symbols of channel response instead of seven. Each of the 384 states keeps its best path's five older symbols so that reflections over a longer interval can inform decisions without expanding the number of states. This is a reduced-state approximation. It trades some accuracy for bounded computation on the Nexus 5X.
+
+A clean digital loopback alone says little about a real acoustic link. Check the noisy reflection control and both directions over the air with several payload batches before adopting a profile. Frequencies, the room and the two audio paths affect the outcome. The upper input limit of 6000 baud comes from the eight-sample grid.

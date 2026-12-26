@@ -79,7 +79,16 @@ Both causes were found on a faster computer and changed:
 - Five live screens of 1600 x 900 went to the graphics card in one picture, as sRGB textures, which is slow in Chromium on
   Windows. That picture took up to 144 ms there. They now go as plain colors, and the slowest picture took 54 ms.
 
-**Neither change is measured on the Surface yet.**
+A fourth measurement on the Surface (build `8f6ba293`, on Automatic, after a minute of turning) confirmed both:
+
+| Place | Pictures shown per second | p95 | Longest gap |
+|---|---|---|---|
+| C6 outside in the camp | 29 to 30 | 49 to 50 ms | 83 ms |
+| C1 operations room | 30 to 31 | 41 ms | 114 ms |
+
+Small text on the wall screens could not be read from across the room, because the lowest level makes the picture 60 % as
+wide. Rooms now go down to 30 pictures per second first, and make the picture smaller only if that is not enough.
+**That last change is not measured on the Surface yet.**
 
 ## Draft specification
 
@@ -96,5 +105,5 @@ one Chromium browser on a fast machine, and a slowed fast processor is not the s
 
 ## Before this stops being a draft
 
-- Measure the operations room and the camp on the Surface again after the two changes above.
+- Measure the operations and equipment rooms on the Surface with the 30 pictures per second level at full size.
 - Firefox and WebKit: see [browser-support.md](browser-support.md) (this script needs a Chromium browser).

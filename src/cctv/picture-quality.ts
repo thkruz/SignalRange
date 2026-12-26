@@ -2,10 +2,14 @@ import { AutoQuality } from '@app/graphics/auto-quality';
 import { acceptsSlowGraphics, hasBuiltInGraphics } from '@app/graphics/graphics-check';
 import type { CctvSite } from './cctv-sites';
 
-/** Steps a slow computer takes down: contact shading off, then a smaller picture. Only a processor that draws also draws seldom. */
+/**
+ * Steps a slow computer takes down: contact shading off, then half as many pictures, and a smaller picture last, because
+ * that is what makes small text on screens and labels unreadable. Only a processor that draws also draws seldom.
+ */
 const STEPS = [
   { hasContactShading: true, scale: 1.5, fps: 60 },
   { hasContactShading: false, scale: 1, fps: 60 },
+  { hasContactShading: false, scale: 1, fps: 30 },
   { hasContactShading: false, scale: 0.6, fps: 30 },
   { hasContactShading: false, scale: 0.6, fps: 8 },
 ] as const;

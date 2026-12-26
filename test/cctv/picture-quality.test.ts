@@ -22,11 +22,24 @@ describe('PictureQuality', () => {
     expect(quality.fps).toBe(30);
   });
 
+  it('draws less often before it makes the picture smaller, so text on screens stays sharp', () => {
+    localStorage.setItem('__SR_3D_STEP__', '{"rooms":1}');
+    const quality = new PictureQuality();
+    const full = quality.fit(1440, 831);
+    expect(quality.fps).toBe(60);
+    while (quality.fps === 60) quality.watch(70);
+    expect(quality.fps).toBe(30);
+    expect(quality.fit(1440, 831)).toEqual(full);
+    run(quality, 70, 10);
+    expect(quality.fps).toBe(30);
+    expect(quality.fit(1440, 831).width).toBeLessThan(full.width);
+  });
+
   it('gets its quality back when the computer is quick again', () => {
     const quality = new PictureQuality();
     run(quality, 70, 10);
     expect(quality.isBest).toBe(false);
-    run(quality, 16.7, 45);
+    run(quality, 16.7, 75);
     expect(quality.isBest).toBe(true);
   });
 

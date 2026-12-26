@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test-fixtures';
 import { audioTapState, installAudioTap, measureWorkletOutput } from '../utils/audio-tap';
 import { openProgram } from '../utils/bench3d-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { nextPaint } from '../utils/test-clock';
 
 /**
  * Riley's Backyard (ham-sdr-sandbox) with no radio plugged in: the SDR program receives from the simulated RTL-SDR Blog
@@ -36,7 +37,7 @@ async function channelDbfs(page: Page): Promise<number> {
 async function shot(page: Page, name: string): Promise<void> {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
-  await page.waitForTimeout(1500);
+  await nextPaint(page);
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 

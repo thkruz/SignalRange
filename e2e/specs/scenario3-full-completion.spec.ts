@@ -1,7 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
-import { simAdvance, useTestClock } from '../utils/test-clock';
+import {
+  answerQuizByText,
+  closeOpsLog,
+  dismissDialogIfPresent,
+  waitForAntennaMovement,
+  waitForObjectiveCompleted,
+  waitForQuizToAppear,
+  waitForSimulationReady,
+} from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 3 objectives - Weather Emergency Handover: Multi-Site Operations.
@@ -440,7 +448,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   }
 
   // Wait for state to propagate
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 }
 
 /**
@@ -455,7 +463,7 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
   await modeButton.click();
 
   // Wait for mode change to stage position changes
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   // For maintenance and stow modes, the position is staged but needs Apply to move
   if (trackingMode === 'maintenance' || trackingMode === 'stow') {
@@ -463,7 +471,7 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
     // Wait for Apply button to be enabled (indicates pending changes)
     await expect(applyBtn).toBeEnabled({ timeout: 3000 });
     await applyBtn.click();
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 }
 
@@ -478,7 +486,7 @@ async function selectSatelliteAndMove(page: import('@playwright/test').Page): Pr
 
   // Select TIDEMARK-1 (NORAD ID 61525)
   await satelliteSelect.selectOption({ value: '61525' });
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Click Move to Target button
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
@@ -486,53 +494,7 @@ async function selectSatelliteAndMove(page: import('@playwright/test').Page): Pr
   await moveBtn.click();
 
   // Wait for move command to be issued
-  await page.waitForTimeout(300);
-}
-
-/**
- * Wait for antenna movement to complete by monitoring position changes.
- * The 9 m pedestal moves at 0.5 deg/s (phase 19.4), so a large move takes minutes.
- */
-async function waitForAntennaMovement(page: import('@playwright/test').Page, timeout = 90000): Promise<void> {
-  const startTime = Date.now();
-  let lastPosition = '';
-  let stableCount = 0;
-
-  // Wait a moment for tracking mode change to take effect
-  await page.waitForTimeout(500);
-
-  while (Date.now() - startTime < timeout) {
-    await simAdvance(page, 1000);
-
-    // Get current elevation from the fine-adjust control display
-    let elDisplay = page.locator('.fine-adjust-control', { hasText: 'Elevation' }).locator('.fine-adjust-value-active');
-
-    // Fallback: try finding by ID pattern (contains "el-fine")
-    if ((await elDisplay.count()) === 0) {
-      elDisplay = page.locator('[id*="el-fine"][id$="-value"]');
-    }
-
-    try {
-      const currentPosition = await elDisplay.first().textContent({ timeout: 2000 });
-
-      if (currentPosition === lastPosition && currentPosition !== '') {
-        stableCount++;
-        // Position stable for 3 consecutive checks = movement complete
-        if (stableCount >= 3) {
-          return;
-        }
-      } else {
-        stableCount = 0;
-        lastPosition = currentPosition || '';
-      }
-    } catch {
-      // Display not found, log and retry
-      await page.waitForTimeout(500);
-    }
-  }
-
-  // If we get here, antenna movement timed out but continue anyway
-  console.warn('Antenna movement may not have completed within timeout');
+  await simAdvance(page, 300);
 }
 
 /**
@@ -548,21 +510,21 @@ async function configureLnb(page: import('@playwright/test').Page, config: { loF
     await powerSwitch.click();
   }
   await expect(powerSwitch).toBeChecked();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 
   // Set LO frequency using input field
   const loInput = page.locator('#lnb-lo-frequency');
   await expect(loInput).toBeVisible();
   await loInput.fill(config.loFrequency.toString());
   await loInput.press('Tab'); // Trigger change event
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set gain using input field
   const gainInput = page.locator('#lnb-gain');
   await expect(gainInput).toBeVisible();
   await gainInput.fill(config.gain.toString());
   await gainInput.press('Tab'); // Trigger change event
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Click Apply button
   const applyBtn = page.locator('#lnb-apply-btn');
@@ -590,7 +552,7 @@ async function configureSpectrumAnalyzer(
   await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
   await centerFreqInput.fill(config.centerFrequency.toString());
   await centerFreqInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Configure span (in kHz)
   const spanInput = page.locator('#sa-span');
@@ -598,7 +560,7 @@ async function configureSpectrumAnalyzer(
   // Convert kHz to MHz for the input (span is in kHz, input expects kHz)
   await spanInput.fill(config.span.toString());
   await spanInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Configure min amplitude if specified
   if (config.minAmplitude !== undefined) {
@@ -606,7 +568,7 @@ async function configureSpectrumAnalyzer(
     if ((await minAmpInput.count()) > 0 && (await minAmpInput.isVisible())) {
       await minAmpInput.fill(config.minAmplitude.toString());
       await minAmpInput.press('Tab');
-      await page.waitForTimeout(100);
+      await simAdvance(page, 100);
     }
   }
 
@@ -616,7 +578,7 @@ async function configureSpectrumAnalyzer(
     if ((await maxAmpInput.count()) > 0 && (await maxAmpInput.isVisible())) {
       await maxAmpInput.fill(config.maxAmplitude.toString());
       await maxAmpInput.press('Tab');
-      await page.waitForTimeout(100);
+      await simAdvance(page, 100);
     }
   }
 
@@ -627,7 +589,7 @@ async function configureSpectrumAnalyzer(
     await rbwSelect.selectOption('auto');
   }
 
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -640,7 +602,7 @@ async function configureRxModem(page: import('@playwright/test').Page, config: {
     await expect(freqInput).toBeVisible({ timeout: 5000 });
     await freqInput.fill(config.frequency.toString());
     await freqInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure bandwidth (in MHz) if specified
@@ -649,7 +611,7 @@ async function configureRxModem(page: import('@playwright/test').Page, config: {
     await expect(bwInput).toBeVisible();
     await bwInput.fill(config.bandwidth.toString());
     await bwInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure modulation if specified
@@ -657,7 +619,7 @@ async function configureRxModem(page: import('@playwright/test').Page, config: {
     const modSelect = page.locator('#modulation-select');
     await expect(modSelect).toBeVisible();
     await modSelect.selectOption({ label: config.modulation });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure FEC if specified
@@ -665,14 +627,14 @@ async function configureRxModem(page: import('@playwright/test').Page, config: {
     const fecSelect = page.locator('#fec-select');
     await expect(fecSelect).toBeVisible();
     await fecSelect.selectOption({ label: config.fec });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Click Apply button if present
   const applyBtn = page.locator('#apply-btn');
   if ((await applyBtn.count()) > 0 && (await applyBtn.first().isVisible())) {
     await applyBtn.first().click();
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
   }
 }
 
@@ -699,9 +661,11 @@ async function configureTxModem(
       await expect(powerSwitch).toBeChecked();
       // The modem boots for 4 s (Transmitter.handlePowerToggle) and locks the
       // transmit switch out until it is up
-      await expect(page.locator('#tx-transmit-switch')).toBeEnabled({ timeout: 15000 });
+      const transmit = page.locator('#tx-transmit-switch');
+      await advanceUntil(page, () => transmit.isEnabled(), { maxMs: 15000, message: 'modem finishes power-up' });
+      await expect(transmit).toBeEnabled();
     }
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 
   // Configure frequency (in MHz) if specified
@@ -710,7 +674,7 @@ async function configureTxModem(
     await expect(freqInput).toBeVisible({ timeout: 5000 });
     await freqInput.fill(config.frequency.toString());
     await freqInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure bandwidth (in MHz) if specified
@@ -719,7 +683,7 @@ async function configureTxModem(
     await expect(bwInput).toBeVisible();
     await bwInput.fill(config.bandwidth.toString());
     await bwInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure power (in dBm) if specified
@@ -728,7 +692,7 @@ async function configureTxModem(
     await expect(powerInput).toBeVisible();
     await powerInput.fill(config.power.toString());
     await powerInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure modulation if specified
@@ -736,7 +700,7 @@ async function configureTxModem(
     const modSelect = page.locator('#tx-modulation-select');
     await expect(modSelect).toBeVisible();
     await modSelect.selectOption({ label: config.modulation });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure FEC if specified
@@ -744,14 +708,14 @@ async function configureTxModem(
     const fecSelect = page.locator('#tx-fec-select');
     await expect(fecSelect).toBeVisible();
     await fecSelect.selectOption({ label: config.fec });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Click Apply button to apply all configuration changes
   const applyBtn = page.locator('#tx-apply-btn');
   if ((await applyBtn.count()) > 0 && (await applyBtn.isVisible())) {
     await applyBtn.click();
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
   }
 
   // Enable transmission if specified
@@ -767,7 +731,7 @@ async function configureTxModem(
       await powerSwitch.click();
       await expect(powerSwitch).toBeChecked();
     }
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
 
     // Step 2: Enable transmission on the modem
     const txSwitch = page.locator('#tx-transmit-switch');
@@ -776,7 +740,7 @@ async function configureTxModem(
       await txSwitch.click();
       await expect(txSwitch).toBeChecked();
     }
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 
   // Wait for objective conditions to be evaluated
@@ -808,16 +772,18 @@ async function executeTrafficHandover(page: import('@playwright/test').Page, tar
   const handoverSelect = page.locator('#sat-handover-target');
   await expect(handoverSelect).toBeVisible({ timeout: 5000 });
   await handoverSelect.selectOption({ value: targetStation });
-  await page.waitForTimeout(300);
+  await expect(handoverSelect).toHaveValue(targetStation);
 
-  // Click execute handover button
+  // Readiness is checked on UPDATE and the dashboard refreshes once per simulated second.
   const executeBtn = page.locator('#sat-execute-handover');
   await expect(executeBtn).toBeVisible({ timeout: 5000 });
+  await advanceUntil(page, () => executeBtn.isEnabled(), { maxMs: 10000, message: 'source and target ready for handover' });
   await expect(executeBtn).toBeEnabled({ timeout: 10000 });
   await executeBtn.click();
 
-  // Wait for handover to complete
-  await simAdvance(page, 2000);
+  const owner = page.locator('#sat-traffic-owner');
+  await advanceUntil(page, async () => (await owner.textContent())?.trim() === targetStation, { maxMs: 10000, message: 'traffic ownership transferred' });
+  await expect(owner).toHaveText(targetStation);
 }
 
 /**
@@ -859,7 +825,10 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       }
       // Wait for antenna to reach position if needed
       if (objective.waitForAntennaPosition) {
-        await waitForAntennaMovement(page);
+        // The Maine dish starts at zenith. At 0.5 degrees per second, reaching
+        // 35.4 degrees takes over 109 seconds within the three-minute objective.
+        await waitForAntennaMovement(page, 180000);
+        await waitForObjectiveCompleted(page, objective.id);
       }
       break;
 
@@ -921,7 +890,6 @@ test.describe('Scenario 3 Full Completion', () => {
     // Create a new context and page that will be shared across all tests
     context = await browser.newContext();
     page = await context.newPage();
-    await useTestClock(page);
 
     // Set up test mode: auto-close dialogs and clear storage
     await page.addInitScript(() => {
@@ -1194,7 +1162,7 @@ test.describe('Scenario 3 Full Completion', () => {
   });
 
   test('Objective: Stow Vermont Antenna', async () => {
-    // Antenna movement can take up to 90 seconds
+    // Allow for the full travel back to zenith.
     test.setTimeout(120000);
     const objective = SCENARIO_3_OBJECTIVES.find((o) => o.id === 'stow-vermont-antenna')!;
     await executeObjective(page, missionControlPage, objective);
@@ -1215,26 +1183,17 @@ test.describe('Scenario 3 Full Completion', () => {
     await logInput.press('Enter');
     await expect(page.locator('#ops-log-entries')).toContainText(logText.slice(0, 20), { timeout: 5000 });
     // Mission Complete closes the log itself when this entry finishes the scenario
-    await page
-      .locator('#ops-log-modal-close')
-      .click({ timeout: 3000 })
-      .catch(() => {});
-    await page.waitForTimeout(300);
+    await closeOpsLog(page);
+    await simAdvance(page, 300);
 
     // This objective has TWO quiz conditions but they may appear in different order.
     // The second quiz (Purpose) appears first in the UI with letter prefixes.
     const purposeQuiz = SCENARIO_3_OBJECTIVES.find((o) => o.id === 'document-handover-event-quiz1')!;
     await executeObjective(page, missionControlPage, purposeQuiz);
 
-    // The first quiz (What to Log) appears second in the UI without letter prefixes.
-    // Check if there's another quiz to answer
-    try {
-      const whatToLogQuiz = SCENARIO_3_OBJECTIVES.find((o) => o.id === 'document-handover-event-quiz2')!;
-      await executeObjective(page, missionControlPage, whatToLogQuiz);
-    } catch {
-      // Quiz may have already been answered or doesn't appear
-      console.log('Second quiz (What to Log) may have been auto-satisfied');
-    }
+    // Both status checks are required by the objective's AND condition.
+    const whatToLogQuiz = SCENARIO_3_OBJECTIVES.find((o) => o.id === 'document-handover-event-quiz2')!;
+    await executeObjective(page, missionControlPage, whatToLogQuiz);
   });
 
   // ============================================================
@@ -1244,6 +1203,7 @@ test.describe('Scenario 3 Full Completion', () => {
   test('Mission Complete: Verify Level Complete Modal', async () => {
     // Verify Level Complete modal appears
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     // Verify "Mission Complete!" text is shown

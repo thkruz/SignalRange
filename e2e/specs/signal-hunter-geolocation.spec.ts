@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { installCampaignClock, simAdvance } from '../utils/test-clock';
 
 /**
  * Campaign 5 (Signal Hunter) - geolocation console mechanics.
@@ -39,7 +40,7 @@ async function captureUntil(page: Page, target: number): Promise<number> {
     }
     // Wait for this capture to resolve (message updates to a terminal state)
     for (let poll = 0; poll < 30; poll++) {
-      await page.waitForTimeout(500);
+      await simAdvance(page, 500);
       const msg = (
         (await page
           .locator('#geo-capture-msg')
@@ -66,6 +67,7 @@ test.describe('Signal Hunter geolocation console', () => {
     });
 
     const missionControl = new MissionControlPage(page);
+    await installCampaignClock(page);
     await page.goto(`/campaigns/${CAMPAIGN_ID}/scenarios/${SCENARIO_ID}`);
     await waitForSimulationReady(page);
     await dismissDialogIfPresent(page);
@@ -98,7 +100,7 @@ test.describe('Signal Hunter geolocation console', () => {
 
     // 6. Compute the fix - the summary shows a coordinate and error ellipse
     await page.locator('#geo-compute-btn').click();
-    await page.waitForTimeout(1000);
+    await simAdvance(page, 1000);
     const summary = ((await page.locator('#geo-fix-summary').textContent()) ?? '').trim();
     expect(summary).toMatch(/-?\d+\.\d+°,\s*-?\d+\.\d+°/);
   });

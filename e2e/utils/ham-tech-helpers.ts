@@ -4,6 +4,7 @@ import { expect, Locator, Page } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { isMinimalHud, openLogbookMission, putDownHeld, waitForObjectiveComplete } from './ham-sdr-helpers';
 import { dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from './simulation-helpers';
+import { advanceUntil, simAdvance } from './test-clock';
 
 /**
  * Shared helpers for the Campaign 3 Technician (ham-tech-sNN) full-completion specs.
@@ -55,7 +56,7 @@ const NOTEBOOK_PAGES: { prefix: string; kit: 'logbook' | 'cards'; page: string }
 async function isShown(page: Page, testId: string): Promise<boolean> {
   const l = page.getByTestId(testId).first();
 
-  return (await l.count()) > 0 && (await l.isVisible());
+  return l.isVisible();
 }
 
 /** Instrument panels the close-up offers to pick up (bench/instrument-face.ts), by test id prefix */
@@ -322,9 +323,13 @@ const press = async (page: Page, testId: string, hints: string[] = []): Promise<
 /** SDR receivers have no front panel: their controls are the SDR program on the laptop */
 async function ensureBench(page: Page): Promise<void> {
   // Put down the logbook or the laptop; a bench close-up stays open (it is the bench, leaned over)
-  for (const kind of ['paper', 'computer', 'laptop', 'transceiver', 'instrument']) {
-    const leave = page.locator(`.immersive-${kind}[open] .immersive-leave`);
-    if (await leave.isVisible()) await leave.click();
+  const kinds = ['paper', 'computer', 'laptop', 'transceiver', 'instrument'];
+  const open = page.locator(kinds.map((kind) => `.immersive-${kind}[open] .immersive-leave:visible`).join(', '));
+  if (await open.count()) {
+    for (const kind of kinds) {
+      const leave = page.locator(`.immersive-${kind}[open] .immersive-leave`);
+      if (await leave.isVisible()) await leave.click();
+    }
   }
   if (await isShown(page, 'ham-station-tab')) return;
   const tab = page.locator('[data-tab-id="ham-station"]');
@@ -430,13 +435,15 @@ export async function quizAnswer(page: Page): Promise<{ item: QuizItem; answer: 
   const question = norm((await page.locator('#quiz-question').textContent()) ?? '');
   const item = items().find((i) => norm(i.stem) === question);
   if (!item) throw new Error(`No quiz item for question: ${question}`);
-  // Case counts ("mHz" and "MHz" can stand side by side), and no option may match as a part of another
+  // Case counts ("mHz" and "MHz" can stand side by side), and no option may match as a part of another ("3525 kHz" in "0.003525 kHz")
   const text = item.options[item.correctIndex]
     .trim()
     .replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+    // Playwright cannot read a pattern with a quote mark in it
+    .replace(/['"]/gu, '.')
     .replace(/\s+/gu, '\\s+');
 
-  return { item, answer: new RegExp(`${text}\\s*$`, 'u') };
+  return { item, answer: new RegExp(`(?<![\\d.])${text}\\s*$`, 'u') };
 }
 
 /** Answer the next pending status-check quiz with the correct option from c3-quiz-items.json. Returns the localId. */
@@ -450,6 +457,7 @@ export async function answerTechQuiz(page: Page): Promise<string> {
   const next = page.locator('#quiz-continue-btn');
   await expect(next).toBeVisible({ timeout: 5000 });
   await next.click();
+  await simAdvance(page, 100);
   await dismissDialogIfPresent(page);
 
   return item.localId;
@@ -632,6 +640,7 @@ export { waitForObjectiveComplete };
 export async function expectMissionComplete(page: Page): Promise<void> {
   await putDownAll(page);
   const modal = page.locator('#level-complete-modal');
+  await advanceUntil(page, () => modal.isVisible(), { maxMs: 45000, realMs: 15000, message: 'Mission Complete modal' });
   await expect(modal).toBeVisible({ timeout: 45000 });
   await expect(modal.locator('.complete-modal__title')).toContainText('Mission Complete');
 }

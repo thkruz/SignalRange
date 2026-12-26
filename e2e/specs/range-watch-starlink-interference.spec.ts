@@ -1,7 +1,10 @@
 import { existsSync } from 'node:fs';
 import { expect, test } from '../fixtures/test-fixtures';
-import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
+import { objectiveItem, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, nextPaint, simAdvance } from '../utils/test-clock';
+
+test.use({ testClock: true });
 
 // The embed licence is domain-locked: 127.0.0.1 is not licensed, localhost is.
 const BASE = process.env.SR_E2E_BASE ?? `http://127.0.0.1:${process.env.SR_DEV_PORT || '3000'}`;
@@ -16,7 +19,16 @@ type W = {
   __arrayControl?: ArrayHook;
   __rangeWatch?: { linkDrops(): Array<{ atMs: number; servingNorad: number }> };
   signalRange: {
-    simulationManager: { groundStations: Array<{ antennas: Array<{ geoArcZone: { contains(az: number, el: number): boolean } | null; lock(n: number): unknown }> }> };
+    simulationManager: {
+      groundStations: Array<{
+        antennas: Array<{
+          geoArcZone: { contains(az: number, el: number): boolean } | null;
+          lock(n: number): unknown;
+          panelGeometry: { scanAngleDeg(az: number, el: number): number };
+          scanLossDbAt(angle: number): number;
+        }>;
+      }>;
+    };
   };
   advanceClock(ms: number): void;
   simClockMs(): number;
@@ -47,17 +59,13 @@ test.describe('Range Watch: Starlink Interference (phased array terminal)', () =
     const model = () => page.evaluate(() => (window as unknown as W).__arrayControl?.model ?? null);
     const advance = async (ms: number): Promise<void> => {
       await page.evaluate((d) => (window as unknown as W).advanceClock(d), ms);
-      await page.waitForTimeout(1200);
+      await simAdvance(page, 1200);
     };
 
-    const done = (title: string): Promise<boolean> =>
-      waitForObjectiveComplete(missionControlPage, title, 1500).then(
-        () => true,
-        () => false
-      );
+    const done = (title: string): Promise<boolean> => objectiveItem(missionControlPage, title).evaluateAll((rows) => rows.some((row) => row.classList.contains('completed')));
 
     // (a) two handovers in AUTO
-    await expect.poll(async () => (await model())?.target?.norad ?? null, { timeout: 30000 }).not.toBeNull();
+    await advanceUntil(page, async () => (await model())?.target?.norad != null, { maxMs: 30000, message: 'AUTO target selected' });
     for (let i = 0; i < 60; i++) {
       if (await done('Watch Two Handovers')) break;
       await advance(30_000);
@@ -69,20 +77,31 @@ test.describe('Range Watch: Starlink Interference (phased array terminal)', () =
       page.evaluate((excl) => {
         const hook = (window as unknown as W).__arrayControl!;
         const m = hook.model!;
-        const zone = (window as unknown as W).signalRange.simulationManager.groundStations[0].antennas[0].geoArcZone;
-        // With the zone off nothing reports inExclusion, so ask the arc itself
-        const cand = m.visible.filter((s) => s.inScan && (excl ? !!zone?.contains(s.az, s.el) : !s.inExclusion) && s.norad !== m.target?.norad);
-        const withPos = cand.map((s) => ({ norad: s.norad, pos: hook.dotClientPos(s.norad) })).filter((c) => c.pos);
-
-        return withPos.length ? { norad: withPos[0].norad, x: withPos[0].pos!.x, y: withPos[0].pos!.y } : null;
+        const ant = (window as unknown as W).signalRange.simulationManager.groundStations[0].antennas[0];
+        for (const s of m.visible) {
+          if (!s.inScan || s.norad === m.target?.norad) continue;
+          // With the zone off nothing reports inExclusion, so ask the arc itself.
+          if (excl ? !ant.geoArcZone?.contains(s.az, s.el) : s.inExclusion) continue;
+          const pos = hook.dotClientPos(s.norad);
+          if (!pos) continue;
+          if (!excl) {
+            // The checklist occludes part of the sky. Click a reachable dot that actually meets the objective.
+            if (ant.scanLossDbAt(ant.panelGeometry.scanAngleDeg(s.az, s.el)) <= 1) continue;
+            if (!document.elementFromPoint(pos.x, pos.y)?.matches('.sky-plot-canvas')) continue;
+          }
+          return { norad: s.norad, ...pos };
+        }
+        return null;
       }, wantExclusion);
 
     for (let i = 0; i < 40; i++) {
       await tab.locator('[id$="mode-manual"]').click();
+      // The sky plot hit-tests the most recent paint, not the new model.
+      await nextPaint(page);
       const pick = await pickLow(false);
 
       if (pick) await page.mouse.click(pick.x, pick.y);
-      await page.waitForTimeout(1500);
+      await simAdvance(page, 1500);
       if (await done('Lock a Starlink by Hand')) break;
       await advance(60_000);
     }
@@ -92,13 +111,14 @@ test.describe('Range Watch: Starlink Interference (phased array terminal)', () =
     const geo = tab.locator('[id$="geo-switch"]');
 
     await geo.evaluate((el: HTMLInputElement) => el.click()); // the checklist overlay covers the switch
+    await advanceUntil(page, async () => (await model())?.geoArc.enabled === false, { message: 'GEO zone disabled' });
     for (let i = 0; i < 60; i++) {
       const pick = await pickLow(true);
 
       if (pick) {
         // The arc dots sit under the checklist overlay, so lock through the terminal; the dot click path is covered above
         await page.evaluate((n) => (window as unknown as W).signalRange.simulationManager.groundStations[0].antennas[0].lock(n), pick.norad);
-        await page.waitForTimeout(1500);
+        await simAdvance(page, 1500);
         if ((await model())?.geoArc.beamInGeoArc) break;
       }
       await advance(60_000);
@@ -137,7 +157,9 @@ test.describe('Range Watch: Starlink Interference (phased array terminal)', () =
     expect(await file(1, drop!.atMs - 60_000, drop!.atMs + 2000)).toContain('not');
     expect(await file(drop!.servingNorad, drop!.atMs - 60_000, drop!.atMs + 2000)).toContain('Report accepted');
     // The last objective ends the mission: the completion dialog replaces the checklist
-    await expect(page.getByRole('dialog', { name: 'Mission complete' })).toBeVisible({ timeout: 45000 });
+    const complete = page.getByRole('dialog', { name: 'Mission complete' });
+    await advanceUntil(page, () => complete.isVisible(), { maxMs: 45000, message: 'Mission complete after the outage report' });
+    await expect(complete).toBeVisible();
   });
   test('handover prediction looks ahead, moves toward now and only lists Starlinks', async ({ page, missionControlPage }) => {
     test.setTimeout(180000);
@@ -152,7 +174,7 @@ test.describe('Range Watch: Starlink Interference (phased array terminal)', () =
     const read = (): Promise<Pred | null> => page.evaluate(() => ((window as unknown as { __arrayControl?: { model: unknown } }).__arrayControl?.model as Pred | null) ?? null);
 
     // Wait for the first worker look-ahead to land
-    await expect.poll(async () => ((await read())?.handovers.length ?? 0) > 0, { timeout: 60000 }).toBe(true);
+    await advanceUntil(page, async () => ((await read())?.handovers.length ?? 0) > 0, { maxMs: 60000, message: 'handovers predicted' });
     const before = (await read())!;
     const first = before.handovers[0];
 
@@ -160,9 +182,12 @@ test.describe('Range Watch: Starlink Interference (phased array terminal)', () =
     expect(before.predictedUntilMs).toBeGreaterThan(before.simMs + 300_000);
 
     await page.evaluate(() => (window as unknown as W).advanceClock(60_000));
-    await page.waitForTimeout(1500);
+    await simAdvance(page, 1500);
     // A fresh prediction after the jump, not the old one
-    await expect.poll(async () => (await read())?.predictedUntilMs ?? 0, { timeout: 30000 }).toBeGreaterThan(before.predictedUntilMs + 30_000);
+    await advanceUntil(page, async () => ((await read())?.predictedUntilMs ?? 0) > before.predictedUntilMs + 30_000, {
+      maxMs: 30000,
+      message: 'prediction horizon follows the minute jump',
+    });
     const after = (await read())!;
     const nowMs = after.simMs;
     const same = after.handovers.find((h) => h.atMs === first.atMs || (h.toNorad === first.toNorad && Math.abs(h.atMs - first.atMs) <= 30_000));
@@ -270,17 +295,16 @@ test.describe('Range Watch: Starlink Interference (phased array terminal)', () =
     for (let minute = 0; minute <= 6; minute += 3) {
       if (minute > 0) {
         await page.evaluate((d) => (window as unknown as W).advanceClock(d), 180_000);
-        await page.waitForTimeout(1500);
+        await simAdvance(page, 1500);
       }
-      await expect
-        .poll(
-          async () => {
-            const m = await read();
-            return m !== null && m.target !== null && m.predictedUntilMs >= m.simMs + SPAN - 20_000;
-          },
-          { timeout: 60000 }
-        )
-        .toBe(true);
+      await advanceUntil(
+        page,
+        async () => {
+          const m = await read();
+          return m !== null && m.target !== null && m.predictedUntilMs >= m.simMs + SPAN - 20_000;
+        },
+        { maxMs: 60000, message: 'serving a target with at least 580 s of predicted coverage' }
+      );
       const m = (await read())!;
 
       results.push({ atMin: minute, strip: stripGapMs(m) / SPAN, truth: (await bruteGapMs()) / SPAN });

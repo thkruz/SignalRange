@@ -13,6 +13,7 @@ import {
   setSwitch,
 } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 14 "Atlantic Low" - full completion (phase 16).
@@ -102,9 +103,9 @@ test.describe('nats-eu Scenario 14 Full Completion', () => {
 
   test('[galway-cold-chain] confirms the reference and puts the transmit chain cold', async () => {
     await missionControl.selectTab('gps-timing');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(1500);
+    await simAdvance(page, 1500);
     await setSwitch(page, '#buc-mute', true);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'GW-01 Cold Chain');
@@ -132,9 +133,9 @@ test.describe('nats-eu Scenario 14 Full Completion', () => {
   test('[shetland-weather-sweep] sweeps SH-02 and tunes it for SAR-2', async () => {
     await missionControl.selectGroundStation('SH-02');
     await missionControl.selectTab('gps-timing');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await setRxModemFrequency(page, missionControl, 1370);
     await fillAndChange(page, '#sa-center-freq', '1370');
     await fillAndChange(page, '#sa-span', '2');
@@ -249,11 +250,13 @@ test.describe('nats-eu Scenario 14 Full Completion', () => {
     // The FINAL objective is asserted through the Mission Complete modal, not
     // the checklist: the checklist stops repainting when the completion flow
     // takes over, so its last row never shows the completed class.
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

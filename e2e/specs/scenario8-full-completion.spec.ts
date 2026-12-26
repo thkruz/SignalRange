@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 8 - "Night Shift": solo troubleshooting of an intermittent AURORA-7 link.
@@ -221,7 +222,7 @@ async function setSwitch(page: Page, switchId: string, desiredState: boolean): P
   } else {
     await expect(switchEl).not.toBeChecked();
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function powerCycleLnb(page: Page): Promise<void> {
@@ -231,11 +232,11 @@ async function powerCycleLnb(page: Page): Promise<void> {
     await powerSwitch.click();
     await expect(powerSwitch).not.toBeChecked();
   }
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
   await powerSwitch.click();
   await expect(powerSwitch).toBeChecked();
   // Thermal stabilization plus reference re-acquire
-  await page.waitForTimeout(5000);
+  await simAdvance(page, 5000);
 }
 
 async function setTrackingMode(page: Page, trackingMode: string): Promise<void> {
@@ -247,13 +248,13 @@ async function setTrackingMode(page: Page, trackingMode: string): Promise<void> 
       await stepTrackToggle.click();
     }
     await expect(stepTrackToggle).toBeChecked();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
     return;
   }
   const modeButton = page.locator(`.btn-tracking[data-mode="${trackingMode}"]`);
   await expect(modeButton).toBeVisible({ timeout: 5000 });
   await modeButton.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function configureSpectrumAnalyzer(page: Page, config: NonNullable<Scenario8Step['specaConfig']>): Promise<void> {
@@ -268,16 +269,16 @@ async function configureSpectrumAnalyzer(page: Page, config: NonNullable<Scenari
     await expect(input).toBeVisible({ timeout: 5000 });
     await input.fill(value.toString());
     await input.press('Tab');
-    await page.waitForTimeout(150);
+    await simAdvance(page, 150);
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function selectTxModem(page: Page, modemNumber: number): Promise<void> {
   const btn = page.locator(`button.modem-btn[data-modem="${modemNumber}"]`).locator('visible=true').first();
   await expect(btn).toBeVisible({ timeout: 5000 });
   await btn.click();
-  await page.waitForTimeout(400);
+  await simAdvance(page, 400);
 }
 
 async function powerOffModem1(page: Page): Promise<void> {
@@ -287,8 +288,9 @@ async function powerOffModem1(page: Page): Promise<void> {
   if (await powerSwitch.isChecked()) {
     await powerSwitch.click();
   }
+  await advanceUntil(page, async () => !(await powerSwitch.isChecked()), { maxMs: 10000, message: 'modem 1 powers down' });
   await expect(powerSwitch).not.toBeChecked();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function configureModem2(page: Page): Promise<void> {
@@ -303,15 +305,15 @@ async function configureModem2(page: Page): Promise<void> {
     await expect(input).toBeVisible({ timeout: 5000 });
     await input.fill(value);
     await input.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
   await page.locator('#tx-modulation-select').selectOption({ label: 'QPSK' });
   await page.locator('#tx-fec-select').selectOption({ label: '3/4' });
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
   const applyBtn = page.locator('#tx-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 async function transmitModem2(page: Page): Promise<void> {
@@ -319,14 +321,16 @@ async function transmitModem2(page: Page): Promise<void> {
   const txSwitch = page.locator('#tx-transmit-switch');
   await expect(txSwitch).toBeVisible({ timeout: 5000 });
   if (!(await txSwitch.isChecked())) {
+    await advanceUntil(page, () => txSwitch.isEnabled(), { maxMs: 15000, message: 'modem 2 can transmit' });
     await txSwitch.click();
   }
+  await advanceUntil(page, () => txSwitch.isChecked(), { maxMs: 10000, message: 'modem 2 transmitting' });
   await expect(txSwitch).toBeChecked();
   const applyBtn = page.locator('#tx-apply-btn');
   if ((await applyBtn.count()) > 0 && (await applyBtn.isVisible())) {
     await applyBtn.click();
   }
-  await page.waitForTimeout(1000);
+  await simAdvance(page, 1000);
 }
 
 async function configureBucGain(page: Page, gain: number): Promise<void> {
@@ -334,11 +338,11 @@ async function configureBucGain(page: Page, gain: number): Promise<void> {
   await expect(gainInput).toBeVisible({ timeout: 5000 });
   await gainInput.fill(gain.toString());
   await gainInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
   const applyBtn = page.locator('#buc-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(400);
+  await simAdvance(page, 400);
 }
 
 async function executeStep(page: Page, missionControlPage: MissionControlPage, step: Scenario8Step): Promise<void> {
@@ -353,7 +357,7 @@ async function executeStep(page: Page, missionControlPage: MissionControlPage, s
     case 'click-tab':
       await missionControlPage.selectTab(step.tabId!);
       // Observation-gated conditions latch only after the dwell on the tab
-      await page.waitForTimeout(step.dwellMs ?? 3000);
+      await simAdvance(page, step.dwellMs ?? 3000);
       break;
     case 'lnb-power-cycle':
       await powerCycleLnb(page);
@@ -436,14 +440,15 @@ test.describe('Scenario 8 Full Completion', () => {
       // Stay on the step's tab until its objective ticks: leaving early drops
       // the tab-active hold or activates the next objective off its tab.
       if (step.waitForComplete) {
-        await page.waitForFunction(
-          (id) => {
-            const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean; error?: string } }).debugObjective;
-            const d = typeof hook === 'function' ? hook(id) : undefined;
-            return d?.error !== undefined || d?.isCompleted === true;
-          },
-          step.id,
-          { timeout: step.completeTimeoutMs ?? 60000, polling: 500 }
+        await advanceUntil(
+          page,
+          () =>
+            page.evaluate((id) => {
+              const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean; error?: string } }).debugObjective;
+              const d = typeof hook === 'function' ? hook(id) : undefined;
+              return d?.error !== undefined || d?.isCompleted === true;
+            }, step.id),
+          { maxMs: step.completeTimeoutMs ?? 60000, stepMs: 500, message: step.id }
         );
         const state = await page.evaluate((id) => {
           const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean; error?: string } }).debugObjective;
@@ -457,6 +462,7 @@ test.describe('Scenario 8 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

@@ -275,13 +275,9 @@ export class GroundStation {
   update(): void {
     Object.assign(this.state.equipment, this.equipmentStates_());
 
-    // Emit ground station state changed
-    if (JSON.stringify(this.state) !== this.lastStateString) {
-      // Changes every update due to random noise and current
-
-      // this.emit(Events.GROUND_STATION_STATE_CHANGED, this.state);
-      this.lastStateString = JSON.stringify(this.state);
-    }
+    // This is a diagnostic snapshot. The event was retired because RF noise
+    // changes every tick. Serializing the full station twice served no listener.
+    this.lastStateString = JSON.stringify(this.state);
   }
 
   private equipmentStates_(): GroundStationEquipmentState {

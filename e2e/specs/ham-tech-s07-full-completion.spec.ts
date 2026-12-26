@@ -44,7 +44,7 @@ test('ham-tech-s07 completes all objectives', async ({ page, missionControlPage:
     // Probes first, then the key: the reading has to fall inside the transmission, and the 3D bench draws slowly
     await meterReadDcv(page, red, black);
     await pttTransmit(page, 'mobile', { kind: 'test' }, 8);
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
     await meterReadDcv(page, red, black);
     await simAdvance(page, 9000);
   };

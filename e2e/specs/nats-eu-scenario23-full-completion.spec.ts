@@ -20,7 +20,8 @@ import {
   setTxModemFrequency,
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
-import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerDecision, dismissDialogIfPresent, expectSimText, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 23 "Dark Passes" - full completion (Gray Zone 7/8).
@@ -113,7 +114,11 @@ test.describe('nats-eu Scenario 23 Full Completion', () => {
 
   test('[stage-the-hop-set] reads the TRANSEC card and leaves the key in the store', async () => {
     await missionControl.selectTab('security-console');
-    await expect(page.locator('#sec-transec-key-badge')).toHaveText('NOT LOADED', { timeout: 10000 });
+    await advanceUntil(page, async () => ((await page.locator('#sec-transec-key-badge').textContent()) ?? '').includes('NOT LOADED'), {
+      maxMs: 10000,
+      message: '#sec-transec-key-badge shows NOT LOADED',
+    });
+    await expectSimText(page.locator('#sec-transec-key-badge'), 'NOT LOADED', 10000);
     await answerSystemQuiz(page, 'A hop set is spent the moment it is used on the air');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Stage the Hop Set');
@@ -122,8 +127,9 @@ test.describe('nats-eu Scenario 23 Full Completion', () => {
   test('[read-the-surge] the delta-T walks and the element set goes stale at 21:14', async () => {
     await advanceMissionClockToUtc(page, '2027-04-24T21:14:30Z');
     await missionControl.selectTab('gps-timing');
-    await expect.poll(readOffsetUs, { timeout: 30000 }).toBeGreaterThan(20);
-    await page.waitForTimeout(3000);
+    await advanceUntil(page, async () => (await readOffsetUs()) > 20, { maxMs: 30000, message: 'readOffsetUs' });
+    expect(await readOffsetUs()).toBeGreaterThan(20);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('pass-schedule');
     await expect(page.locator('#ephemeris-panel')).toContainText('EPHEMERIS STALE', { timeout: 15000 });
     await answerSystemQuiz(page, 'A GNSS spoof (delta-T walking, constellation healthy) and a stale element set');
@@ -133,9 +139,9 @@ test.describe('nats-eu Scenario 23 Full Completion', () => {
 
   test('[triage] reads both panels and puts the ephemeris first', async () => {
     await missionControl.selectTab('gps-timing');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('pass-schedule');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'Ephemeris first - without it there is no pass to point at', ['Delta-T read on GPS Timing', 'Pass Schedule read (SAR-2 EPHEMERIS STALE)']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Triage');
@@ -152,7 +158,7 @@ test.describe('nats-eu Scenario 23 Full Completion', () => {
   test('[go-to-holdover] takes the GNSS switch down', async () => {
     await missionControl.selectTab('gps-timing');
     await setSwitch(page, '#gpsdo-gnss-switch', false);
-    await expect(page.locator('#gpsdo-holdover-badge').first()).toHaveText('ACTIVE', { timeout: 10000 });
+    await expectSimText(page.locator('#gpsdo-holdover-badge').first(), 'ACTIVE', 10000);
     await answerSystemQuiz(page, 'Because the walk costs timestamps, not the pass');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Stop Trusting GNSS', 60000);
@@ -177,7 +183,7 @@ test.describe('nats-eu Scenario 23 Full Completion', () => {
     await setTxModemOnAir(page, missionControl);
     await setSwitch(page, '#buc-mute', false);
     await enableHpa(page, missionControl);
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Chain Up in Order');
   });
@@ -193,10 +199,10 @@ test.describe('nats-eu Scenario 23 Full Completion', () => {
     // The jammer keys 10 s after this objective opens (anchored, phase 19.0a)
     await advanceMissionClockBy(page, 15);
     await sendCommandAndExpectNak(page, missionControl, 'PLD-SAFE', 'Uplink denied - carrier jammed');
-    await page.waitForTimeout(3000); // TT&C console on screen so the read latches
+    await simAdvance(page, 3000); // TT&C console on screen so the read latches
     await missionControl.selectTab('gps-timing');
-    await expect(page.locator('#gpsdo-holdover-badge').first()).toHaveText('ACTIVE');
-    await page.waitForTimeout(3000);
+    await expectSimText(page.locator('#gpsdo-holdover-badge').first(), 'ACTIVE');
+    await simAdvance(page, 3000);
     await answerDecision(page, 'Uplink denial on the fixed carrier - the jammer is back', ['TT&C console read', 'Reference read on GPS Timing (holdover)']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call the Denial');
@@ -205,9 +211,17 @@ test.describe('nats-eu Scenario 23 Full Completion', () => {
   test('[go-to-hopping] loads HOP-SAR2-05, switches the waveform, and gets sync', async () => {
     await missionControl.selectTab('security-console');
     await domClick(page, '#sec-transec-load-key');
-    await expect(page.locator('#sec-transec-key-badge')).toHaveText('LOADED', { timeout: 10000 });
+    await advanceUntil(page, async () => ((await page.locator('#sec-transec-key-badge').textContent()) ?? '').includes('LOADED'), {
+      maxMs: 10000,
+      message: '#sec-transec-key-badge shows LOADED',
+    });
+    await expectSimText(page.locator('#sec-transec-key-badge'), 'LOADED', 10000);
     await page.locator('#sec-transec-mode').selectOption({ value: 'hopping' });
-    await expect(page.locator('#sec-transec-sync-badge')).toHaveText('SYNC LOCKED', { timeout: 10000 });
+    await advanceUntil(page, async () => ((await page.locator('#sec-transec-sync-badge').textContent()) ?? '').includes('SYNC LOCKED'), {
+      maxMs: 10000,
+      message: '#sec-transec-sync-badge shows SYNC LOCKED',
+    });
+    await expectSimText(page.locator('#sec-transec-sync-badge'), 'SYNC LOCKED', 10000);
     await answerSystemQuiz(page, 'That the fixed carrier on 14035 is known and will be denied again');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Go to Hopping');
@@ -227,6 +241,7 @@ test.describe('nats-eu Scenario 23 Full Completion', () => {
     await setSwitch(page, '#buc-mute', true);
     await setSwitch(page, '#tx-transmit-switch', false);
     await answerSystemQuiz(page, 'Three inputs lost at once and one command up');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 

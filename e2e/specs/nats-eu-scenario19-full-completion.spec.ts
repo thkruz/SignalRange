@@ -19,7 +19,8 @@ import {
   setTxModemFrequency,
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
-import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerDecision, dismissDialogIfPresent, expectSimText, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 19 "Frequency Agility" - full completion (Gray Zone 3/8).
@@ -92,9 +93,9 @@ test.describe('nats-eu Scenario 19 Full Completion', () => {
 
   test('[reference-check] observes the GPSDO and the BUC reference', async () => {
     await missionControl.selectTab('gps-timing');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Reference Check');
   });
@@ -109,7 +110,7 @@ test.describe('nats-eu Scenario 19 Full Completion', () => {
 
   test('[key-check] reads the command key on the TX chain', async () => {
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Key Check');
   });
@@ -141,7 +142,7 @@ test.describe('nats-eu Scenario 19 Full Completion', () => {
     await setTxModemOnAir(page, missionControl);
     await setSwitch(page, '#buc-mute', false);
     await enableHpa(page, missionControl);
-    await page.waitForTimeout(3000); // TX Chain on screen so the HPA read latches
+    await simAdvance(page, 3000); // TX Chain on screen so the HPA read latches
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Chain Up in Order');
   });
@@ -161,9 +162,9 @@ test.describe('nats-eu Scenario 19 Full Completion', () => {
 
     // Evidence: the command key on TX Chain, the TT&C console itself.
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('commanding');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
 
     // Graded on the uplink-jammed fact with the crypto intact.
     await answerDecision(page, 'Uplink denial - key the hop set at both ends', ['Command key read on TX Chain', 'TT&C console read']);
@@ -174,9 +175,17 @@ test.describe('nats-eu Scenario 19 Full Completion', () => {
   test('[go-to-hopping] loads the hop-set key, switches the waveform, and gets sync', async () => {
     await missionControl.selectTab('security-console');
     await domClick(page, '#sec-transec-load-key');
-    await expect(page.locator('#sec-transec-key-badge')).toHaveText('LOADED', { timeout: 10000 });
+    await advanceUntil(page, async () => ((await page.locator('#sec-transec-key-badge').textContent()) ?? '').includes('LOADED'), {
+      maxMs: 10000,
+      message: '#sec-transec-key-badge shows LOADED',
+    });
+    await expectSimText(page.locator('#sec-transec-key-badge'), 'LOADED', 10000);
     await page.locator('#sec-transec-mode').selectOption({ value: 'hopping' });
-    await expect(page.locator('#sec-transec-sync-badge')).toHaveText('SYNC LOCKED', { timeout: 10000 });
+    await advanceUntil(page, async () => ((await page.locator('#sec-transec-sync-badge').textContent()) ?? '').includes('SYNC LOCKED'), {
+      maxMs: 10000,
+      message: '#sec-transec-sync-badge shows SYNC LOCKED',
+    });
+    await expectSimText(page.locator('#sec-transec-sync-badge'), 'SYNC LOCKED', 10000);
     await answerSystemQuiz(page, 'The hop set is the shared secret');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Go to Hopping');
@@ -211,7 +220,7 @@ test.describe('nats-eu Scenario 19 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-04-16T13:42:40Z');
     await missionControl.selectTab('rx-analysis');
     await advanceMissionClockToUtc(page, '2027-04-16T13:45:00Z');
-    await page.waitForTimeout(4000);
+    await simAdvance(page, 4000);
     await answerSystemQuiz(page, 'A jammer reaches what it can reach');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Decode SAR-1 Untouched', 60000);
@@ -220,6 +229,7 @@ test.describe('nats-eu Scenario 19 Full Completion', () => {
   test('[close-and-debrief] writes the debrief line and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'A hop set used on the air is a hop set observed');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 

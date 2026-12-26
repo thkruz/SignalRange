@@ -17,7 +17,8 @@ import {
   setSwitch,
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
-import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { dismissDialogIfPresent, expectSimText, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 8 "Night Passes" - full completion (phase 16).
@@ -136,7 +137,7 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
     await missionControl.selectTab('commanding');
     await expect(page.locator('#cmd-begin-rotation')).toBeVisible({ timeout: 10000 });
     await domClick(page, '#cmd-begin-rotation');
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
     await domClick(page, '#cmd-complete-rotation');
     await expect(page.locator('#cmd-key-badge')).toHaveText(/Valid/i, { timeout: 5000 });
     await dismissDialogIfPresent(page);
@@ -161,7 +162,7 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
   test('[gw-reference-and-chain] observes the GPSDO and BUC reference', async () => {
     for (const tab of ['gps-timing', 'tx-chain']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'GW-01 Reference and BUC Lock');
@@ -178,7 +179,7 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
   test('[prove-the-night-link] locks and commits the link with margin', async () => {
     await missionControl.selectTab('rx-analysis');
     await advanceMissionClockToUtc(page, '2027-03-16T00:34:00Z');
-    await page.waitForTimeout(2500); // receiver-signal-locked latches on RX analysis
+    await simAdvance(page, 2500); // receiver-signal-locked latches on RX analysis
     await commitLinkWithMargin(page, missionControl, 10.5);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Prove the Night Link', 60000);
@@ -189,7 +190,7 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
     await setTxModemOnAir(page, missionControl);
     await setSwitch(page, '#buc-mute', false);
     await enableHpa(page, missionControl);
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Chain Up for Commanding');
   });
@@ -203,7 +204,7 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
   test('[secure-the-chain] brings the chain down in order', async () => {
     // The two minutes start at LOS, the 5 deg mask crossing 00:38:49 (horizon 00:39:58). Land between the two so the setting-below row latches on the landing sample
     await advanceMissionClockToUtc(page, '2027-03-16T00:39:15Z');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await disableHpa(page, missionControl);
     await setSwitch(page, '#buc-mute', true);
     await setSwitch(page, '#tx-transmit-switch', false);
@@ -225,7 +226,7 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
     await missionControl.selectGroundStation('SH-02');
     for (const tab of ['tx-chain', 'rx-analysis']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await setRxModemFrequency(page, missionControl, 1370);
     await dismissDialogIfPresent(page);
@@ -235,7 +236,9 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
   test('[holdover-diagnosis] reads the Shetland reference in holdover', async () => {
     await missionControl.selectTab('gps-timing');
     // Both stations' GPS Timing panels stay mounted; only SH-02 is in holdover.
-    await expect(page.locator('#gpsdo-holdover-badge').filter({ hasText: /^ACTIVE$/u })).toHaveCount(1, { timeout: 15000 });
+    const active = page.locator('#gpsdo-holdover-badge').filter({ hasText: /^ACTIVE$/u });
+    await advanceUntil(page, async () => (await active.count()) === 1, { maxMs: 15000, message: 'one station on holdover' });
+    await expect(active).toHaveCount(1);
     await answerSystemQuiz(page, 'A GNSS outage: the switch');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Read the Shetland Reference');
@@ -262,7 +265,9 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
     // 19.0a). advanceClock burns the 4 min countdown, so jump only past that.
     await advanceMissionClockToUtc(page, '2027-03-16T02:58:00Z');
     await missionControl.selectTab('gps-timing');
-    await expect(page.locator('#gpsdo-holdover-badge').filter({ hasText: /^ACTIVE$/u })).toHaveCount(0, { timeout: 15000 });
+    const active = page.locator('#gpsdo-holdover-badge').filter({ hasText: /^ACTIVE$/u });
+    await advanceUntil(page, async () => (await active.count()) === 0, { maxMs: 15000, message: 'GNSS holdover cleared' });
+    await expect(active).toHaveCount(0);
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'reference held on the oscillator');
     await dismissDialogIfPresent(page);
@@ -275,7 +280,7 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
     await closeWorkingDocumentIfOpen(page);
     await missionControl.selectGroundStation('GW-01');
     await missionControl.selectTab('rx-analysis');
-    await expect(page.locator('#rx-payload-dec-key-status').first()).toHaveText(/Mismatch/i, { timeout: 15000 });
+    await expectSimText(page.locator('#rx-payload-dec-key-status').first(), /Mismatch/iu, 15000);
     await answerSystemQuiz(page, 'Rotterdam rolled the fleet traffic key');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Read the Traffic Key', 60000);
@@ -284,11 +289,11 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
   test('[re-key-before-aos] loads the new traffic key', async () => {
     await missionControl.selectTab('tx-chain');
     await domClick(page, '#tx-payload-rekey-btn');
-    await expect(page.locator('#tx-payload-enc-key-status').first()).toHaveText(/Valid/i, { timeout: 5000 });
+    await expectSimText(page.locator('#tx-payload-enc-key-status').first(), /Valid/iu, 5000);
     // Past the 2 s observation dwell before leaving the tab
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Re-key the Payload Crypto', 60000);
   });
@@ -313,11 +318,13 @@ test.describe('nats-eu Scenario 8 Full Completion', () => {
   test('[hand-over-the-shift] closes the handover and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'The contact plan, the COMSEC state of both keys');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
     await expect(levelCompleteModal.locator('.complete-modal__title')).toContainText('Mission Complete');
 

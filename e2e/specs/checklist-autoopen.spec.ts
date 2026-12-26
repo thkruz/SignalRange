@@ -2,6 +2,8 @@ import { expect, test } from '../fixtures/test-fixtures';
 import { openFrontlineScenario } from '../utils/frontline-helpers';
 import { waitForSimulationReady } from '../utils/simulation-helpers';
 
+test.use({ testClock: true });
+
 // The checklist opens docked beside Site on load only where the field console is in use (C6 with the field HUD off, 1600 px or wider; under the field HUD the checklist lives on the clipboard).
 // Every other campaign keeps click-to-open, whatever the viewport.
 test.describe('checklist auto-open on wide viewports', () => {

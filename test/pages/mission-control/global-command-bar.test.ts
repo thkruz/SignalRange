@@ -528,6 +528,27 @@ describe('GlobalCommandBar', () => {
   });
 
   describe('timer updates', () => {
+    it('refreshes manual campaign timers on simulation sync and releases the handler on dispose', () => {
+      commandBar.dispose();
+      containerEl.replaceChildren();
+      vi.stubEnv('NODE_ENV', 'development');
+      window.__SR_MANUAL_CLOCK__ = true;
+      const interval = vi.spyOn(window, 'setInterval');
+      try {
+        commandBar = new GlobalCommandBar('test-container');
+        expect(interval).not.toHaveBeenCalled();
+        const refresh = mockEventBus.on.mock.calls.find(([event]) => event === Events.SYNC)?.[1];
+        expect(refresh).toBeTypeOf('function');
+        refresh();
+        commandBar.dispose();
+        expect(mockEventBus.off).toHaveBeenCalledWith(Events.SYNC, refresh);
+      } finally {
+        interval.mockRestore();
+        delete window.__SR_MANUAL_CLOCK__;
+        vi.unstubAllEnvs();
+      }
+    });
+
     it('should start timer update interval', () => {
       // Timer should be set
       expect(vi.getTimerCount()).toBeGreaterThan(0);

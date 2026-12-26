@@ -21,7 +21,8 @@ import {
   setTxModemFrequency,
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
-import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerDecision, dismissDialogIfPresent, expectSimText, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 24 "North Atlantic Storm" - full completion (campaign capstone).
@@ -69,7 +70,7 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
     if (!(await powerSwitch.isChecked())) {
       await powerSwitch.evaluate((el) => (el as HTMLElement).click());
       await expect(powerSwitch).toBeChecked();
-      await page.waitForTimeout(300);
+      await simAdvance(page, 300);
     }
 
     const enableSwitch = page.locator(`#${prefix}-enabled`);
@@ -77,7 +78,7 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
     if (!(await enableSwitch.isChecked())) {
       await enableSwitch.evaluate((el) => (el as HTMLElement).click());
       await expect(enableSwitch).toBeChecked();
-      await page.waitForTimeout(200);
+      await simAdvance(page, 200);
     }
 
     for (const [suffix, value] of [
@@ -89,15 +90,15 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
       await expect(input).toBeVisible();
       await input.fill(value.toString());
       await input.press('Tab');
-      await page.waitForTimeout(100);
+      await simAdvance(page, 100);
     }
 
     const applyBtn = page.locator('#notch-apply-btn');
     if (await applyBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
       await applyBtn.evaluate((el) => (el as HTMLElement).click());
-      await page.waitForTimeout(300);
+      await simAdvance(page, 300);
     }
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
   }
 
   async function enableFeedHeater(): Promise<void> {
@@ -173,9 +174,9 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
   test('[shetland-baseline] reads the Shetland reference and retunes it for SAR-2', async () => {
     await missionControl.selectGroundStation('SH-02');
     await missionControl.selectTab('gps-timing');
-    await expect(page.locator('#gpsdo-lock-badge')).toHaveText('LOCKED', { timeout: 15000 });
+    await expectSimText(page.locator('#gpsdo-lock-badge'), 'LOCKED', 15000);
     expect(Math.abs(await readOffsetUs())).toBeLessThan(0.5);
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await setRxModemFrequency(page, missionControl, 1370);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Shetland Baseline');
@@ -195,7 +196,7 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
     await missionControl.selectTab('rx-analysis');
     await configureNotchFilter({ centerFrequency: 1410, bandwidth: 2, depth: 30, notchIndex: 0 });
     await advanceMissionClockToUtc(page, '2027-04-27T03:23:30Z');
-    await page.waitForTimeout(4000);
+    await simAdvance(page, 4000);
     await answerSystemQuiz(page, 'Nothing in the handling: notch it, keep the collect');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Notch the Carrier', 60000);
@@ -213,9 +214,10 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-04-27T03:29:40Z');
     await missionControl.selectGroundStation('SH-02');
     await missionControl.selectTab('gps-timing');
-    await expect.poll(readOffsetUs, { timeout: 30000 }).toBeGreaterThan(20);
+    await advanceUntil(page, async () => (await readOffsetUs()) > 20, { maxMs: 30000, message: 'readOffsetUs' });
+    expect(await readOffsetUs()).toBeGreaterThan(20);
     await expect(page.locator('#gpsdo-gnss-badge')).toHaveText(/\d+ SATS/);
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerSystemQuiz(page, 'A GNSS spoof, local to Shetland');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Shetland: Spot the Walk');
@@ -224,7 +226,7 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
   test('[shetland-holdover] takes the Shetland GNSS switch down', async () => {
     await missionControl.selectTab('gps-timing');
     await setSwitch(page, '#gpsdo-gnss-switch', false);
-    await expect(page.locator('#gpsdo-holdover-badge').first()).toHaveText('ACTIVE', { timeout: 10000 });
+    await expectSimText(page.locator('#gpsdo-holdover-badge').first(), 'ACTIVE', 10000);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Shetland: Stop Trusting GNSS', 60000);
   });
@@ -240,7 +242,7 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
   test('[decode-the-collect] locks SAR-2 at Shetland and logs the first half hour', async () => {
     await advanceMissionClockToUtc(page, '2027-04-27T03:34:30Z');
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(4000);
+    await simAdvance(page, 4000);
     await answerSystemQuiz(page, '03:01-03:16 rain band GW-01');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
@@ -279,7 +281,7 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
     await setTxModemOnAir(page, missionControl);
     await setSwitch(page, '#buc-mute', false);
     await enableHpa(page, missionControl);
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await sendCommandAndExpectAck(page, missionControl, 'HK-DUMP');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Chain Up and Command');
@@ -289,10 +291,10 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
     // The jammer keys the moment this objective opens (anchored, phase 19.0a; pre-audit 4)
     await advanceMissionClockBy(page, 15);
     await sendCommandAndExpectNak(page, missionControl, 'PLD-SAFE', 'Uplink denied - carrier jammed');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('tx-chain');
-    await expect(page.locator('#tx-payload-enc-key-status').first()).toHaveText(/Valid/i);
-    await page.waitForTimeout(3000);
+    await expectSimText(page.locator('#tx-payload-enc-key-status').first(), /Valid/iu);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'Uplink denial on the fixed carrier - key HOP-SAR3-01', ['TT&C console read', 'Command key read on TX Chain']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call the Denial');
@@ -301,9 +303,17 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
   test('[hop-and-deliver] loads HOP-SAR3-01, hops, and puts PLD-SAFE through', async () => {
     await missionControl.selectTab('security-console');
     await domClick(page, '#sec-transec-load-key');
-    await expect(page.locator('#sec-transec-key-badge')).toHaveText('LOADED', { timeout: 10000 });
+    await advanceUntil(page, async () => ((await page.locator('#sec-transec-key-badge').textContent()) ?? '').includes('LOADED'), {
+      maxMs: 10000,
+      message: '#sec-transec-key-badge shows LOADED',
+    });
+    await expectSimText(page.locator('#sec-transec-key-badge'), 'LOADED', 10000);
     await page.locator('#sec-transec-mode').selectOption({ value: 'hopping' });
-    await expect(page.locator('#sec-transec-sync-badge')).toHaveText('SYNC LOCKED', { timeout: 10000 });
+    await advanceUntil(page, async () => ((await page.locator('#sec-transec-sync-badge').textContent()) ?? '').includes('SYNC LOCKED'), {
+      maxMs: 10000,
+      message: '#sec-transec-sync-badge shows SYNC LOCKED',
+    });
+    await expectSimText(page.locator('#sec-transec-sync-badge'), 'SYNC LOCKED', 10000);
     await sendCommandAndExpectAck(page, missionControl, 'PLD-SAFE');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Hop and Deliver');
@@ -327,6 +337,7 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
     await answerPendingQuizFrom(page, answers);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { START_STATE } from './scripts/e2e/start-state.mjs';
 
 // SR_DEV_PORT lets a second worktree run its own dev server and specs beside the main tree's :3000.
 const BASE_URL = `http://127.0.0.1:${process.env.SR_DEV_PORT || '3000'}`;
@@ -45,14 +46,7 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
-    // Missions begin at the computer, not on foot in the 3D rooms, and a test machine without a graphics card is not asked about it. A spec about the rooms sets this back to { cookies: [], origins: [] }.
-    storageState: {
-      cookies: [
-        { name: 'sr-start', value: 'seated' },
-        { name: 'sr-graphics', value: 'software' },
-      ].map((cookie) => ({ ...cookie, domain: '127.0.0.1', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' as const })),
-      origins: [],
-    },
+    storageState: START_STATE,
   },
   // 2026-12-19: sdr-engine.spec.ts measures real-time continuity (audio underruns, level reads) and reports "loss" when the
   // machine is saturated. Measured: each simulated-radio page uses about 0.75 core, and at page start the branch builds

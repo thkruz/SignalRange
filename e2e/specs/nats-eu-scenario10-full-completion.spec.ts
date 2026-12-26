@@ -20,6 +20,7 @@ import {
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 10 "Priority Tasking" - full completion (phase 16).
@@ -97,7 +98,7 @@ test.describe('nats-eu Scenario 10 Full Completion', () => {
   test('[reference-check] observes the GPSDO and the BUC reference', async () => {
     for (const tab of ['gps-timing', 'tx-chain']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Reference Check');
@@ -119,7 +120,7 @@ test.describe('nats-eu Scenario 10 Full Completion', () => {
 
   test('[restore-the-buc-gain] puts the BUC back to 23 dB and reads the chain arithmetic', async () => {
     await setBucGain(page, missionControl, 23);
-    await page.waitForTimeout(2500); // buc-not-saturated latches on TX chain
+    await simAdvance(page, 2500); // buc-not-saturated latches on TX chain
     await answerSystemQuiz(page, 'The EIRP of a 9 dB back-off');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Restore the BUC Gain');
@@ -130,7 +131,7 @@ test.describe('nats-eu Scenario 10 Full Completion', () => {
     // The HPA output is still disabled at this step, so OVERDRIVE reads "--" (Phase 30 D5);
     // the objective's HPA Linear row is what proves the 4 dB point is linear
     await expect(page.locator('#hpa-overdrive-status')).toHaveText('--');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await answerSystemQuiz(page, 'Intermodulation products spill');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Raise Uplink EIRP Without Overdriving');
@@ -153,7 +154,7 @@ test.describe('nats-eu Scenario 10 Full Completion', () => {
   test('[acquire-low] program-tracks SAR-1 and sees the beacon at the horizon', async () => {
     await advanceMissionClockToUtc(page, '2027-03-18T15:34:30Z');
     await programTrack(page, missionControl, '61701');
-    await page.waitForTimeout(2000);
+    await simAdvance(page, 2000);
 
     // Early in the pass the beacon clears -130 dBm at RX IF; observe it on
     // RX Analysis so signal-detected latches
@@ -168,7 +169,7 @@ test.describe('nats-eu Scenario 10 Full Completion', () => {
     // noise-amplification invariant and fails the mission
     await setTxModemOnAir(page, missionControl);
     await enableHpa(page, missionControl);
-    await page.waitForTimeout(2500); // hpa-output-power-set is observed on TX chain
+    await simAdvance(page, 2500); // hpa-output-power-set is observed on TX chain
 
     await sendCommandAndExpectAck(page, missionControl, 'SAR-TASK-URGENT');
     await dismissDialogIfPresent(page);
@@ -184,8 +185,8 @@ test.describe('nats-eu Scenario 10 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-03-18T15:38:45Z');
     await dismissDialogIfPresent(page);
 
-    // The 30 s maintain window ticks on real time
-    await page.waitForTimeout(32000);
+    // Run all fixed ticks for the 30 s maintain window
+    await simAdvance(page, 32000);
 
     // Max elevation is 15:39:31Z. Commit with the live C/N at least 7.3 dB
     // (4.2 dB threshold + 3 dB required margin, plus a little headroom).
@@ -226,11 +227,13 @@ test.describe('nats-eu Scenario 10 Full Completion', () => {
 
     // FINAL objective: assert through the Mission Complete modal, since the
     // checklist stops repainting once the completion flow takes over
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

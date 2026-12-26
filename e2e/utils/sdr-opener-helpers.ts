@@ -3,6 +3,7 @@ import { expect } from '../fixtures/test-fixtures';
 import type { MissionControlPage } from '../pages/mission-control.page';
 import { answerTechQuizzes, tuneRadio, waitForObjectiveComplete } from './ham-tech-helpers';
 import { dismissDialogIfPresent } from './simulation-helpers';
+import { advanceInRealTime } from './test-clock';
 
 /** What a player does on the 3D bench of the opening missions, all by keyboard on the parts */
 export class SdrBench {
@@ -35,7 +36,7 @@ export class SdrBench {
   async visit(mhz: number, receiver = 'sdr'): Promise<void> {
     await this.program();
     await tuneRadio(this.page_, receiver, mhz);
-    await this.page_.waitForTimeout(2500);
+    await advanceInRealTime(this.page_, 2500);
   }
 
   async span(hz: number, receiver = 'sdr'): Promise<void> {

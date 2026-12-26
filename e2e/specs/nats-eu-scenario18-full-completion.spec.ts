@@ -3,6 +3,7 @@ import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, parkAntenna, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 18 "Dirty Spectrum" - full completion (Gray Zone 2/8).
@@ -37,7 +38,7 @@ async function configureNotchFilter(page: Page, config: { centerFrequency: numbe
   if (!(await powerSwitch.isChecked())) {
     await powerSwitch.evaluate((el) => (el as HTMLElement).click());
     await expect(powerSwitch).toBeChecked();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
 
   const enableSwitch = page.locator(`#${prefix}-enabled`);
@@ -45,7 +46,7 @@ async function configureNotchFilter(page: Page, config: { centerFrequency: numbe
   if (!(await enableSwitch.isChecked())) {
     await enableSwitch.evaluate((el) => (el as HTMLElement).click());
     await expect(enableSwitch).toBeChecked();
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 
   for (const [suffix, value] of [
@@ -57,15 +58,15 @@ async function configureNotchFilter(page: Page, config: { centerFrequency: numbe
     await expect(input).toBeVisible();
     await input.fill(value.toString());
     await input.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   const applyBtn = page.locator('#notch-apply-btn');
   if (await applyBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
     await applyBtn.evaluate((el) => (el as HTMLElement).click());
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 test.describe('nats-eu Scenario 18 Full Completion', () => {
@@ -158,7 +159,7 @@ test.describe('nats-eu Scenario 18 Full Completion', () => {
     await missionControl.selectTab('rx-analysis');
     await fillAndChange(page, '#sa-center-freq', '1374');
     await fillAndChange(page, '#sa-span', '2');
-    await page.waitForTimeout(3000); // RX Analysis stays on screen so the carrier read latches
+    await simAdvance(page, 3000); // RX Analysis stays on screen so the carrier read latches
     // The 90 s hold on the framed analyzer runs from here; step through it so each tick counts toward the hold.
     for (const t of ['10:24:00', '10:24:20', '10:24:40', '10:25:00', '10:25:10']) {
       await advanceMissionClockToUtc(page, `2027-04-14T${t}Z`);
@@ -173,7 +174,7 @@ test.describe('nats-eu Scenario 18 Full Completion', () => {
     // carrier present; the decision itself is graded on the envelope.
     await advanceMissionClockToUtc(page, '2027-04-14T10:25:05Z');
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'Deliberate interference - notch it, keep the pass', ['Carrier read on RX Analysis', 'RX key status read on RX Analysis']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call It');
@@ -240,6 +241,7 @@ test.describe('nats-eu Scenario 18 Full Completion', () => {
   test('[close-and-debrief] writes the debrief line and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'The export is live');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 

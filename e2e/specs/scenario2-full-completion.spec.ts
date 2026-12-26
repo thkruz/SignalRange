@@ -3,7 +3,7 @@ import { MissionControlPage } from '../pages/mission-control.page';
 import { waitUntilHpaReady } from '../utils/hpa-warmup';
 import { expectRow, pressControl, readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
-import { advanceUntil, simAdvance } from '../utils/test-clock';
+import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 2 objectives - Scheduled Maintenance: Power Down and Recovery Procedures.
@@ -318,7 +318,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   }
 
   // Wait for state to propagate
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 }
 
 /**
@@ -333,7 +333,7 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
   await modeButton.click();
 
   // Wait for mode change to stage position changes
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   // For maintenance and stow modes, the position is staged but needs Apply to move
   if (trackingMode === 'maintenance' || trackingMode === 'stow') {
@@ -342,7 +342,7 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
     await expect(applyBtn).toBeEnabled({ timeout: 3000 });
     await applyBtn.click();
     // console.log(`Clicked Apply button after setting tracking mode to ${trackingMode}`);
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 }
 
@@ -357,7 +357,7 @@ async function selectSatelliteAndMove(page: import('@playwright/test').Page): Pr
 
   // Select TIDEMARK-1 (NORAD ID 61525)
   await satelliteSelect.selectOption({ value: '61525' });
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Click Move to Target button
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
@@ -365,7 +365,7 @@ async function selectSatelliteAndMove(page: import('@playwright/test').Page): Pr
   await moveBtn.click();
 
   // Wait for move command to be issued
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -373,27 +373,22 @@ async function selectSatelliteAndMove(page: import('@playwright/test').Page): Pr
  * elevation display, so a burst of sim time cannot mistake a stale readout for a stopped dish.
  * The 9 m pedestal moves at 0.5 deg/s (phase 19.4), so a large move takes minutes of sim time.
  */
-async function waitForAntennaMovement(page: import('@playwright/test').Page, timeout = 60000): Promise<void> {
+async function waitForAntennaMovement(page: import('@playwright/test').Page, timeout = 240000): Promise<void> {
   // Let the move command reach the antenna before looking at its slew flag
   await simAdvance(page, 1000);
-  try {
-    await advanceUntil(
-      page,
-      () =>
-        page.evaluate(() => {
-          const sim = (
-            window as unknown as {
-              signalRange?: { simulationManager?: { groundStations?: Array<{ antennas?: Array<{ state?: { slewing?: boolean } }> }> } };
-            }
-          ).signalRange?.simulationManager;
-          return sim?.groundStations?.[0]?.antennas?.[0]?.state?.slewing === false;
-        }),
-      { maxMs: timeout, stepMs: 1000, message: 'antenna stopped slewing' }
-    );
-  } catch {
-    // If we get here, antenna movement timed out but continue anyway
-    console.warn('Antenna movement may not have completed within timeout');
-  }
+  await advanceUntil(
+    page,
+    () =>
+      page.evaluate(() => {
+        const sim = (
+          window as unknown as {
+            signalRange?: { simulationManager?: { groundStations?: Array<{ antennas?: Array<{ state?: { slewing?: boolean } }> }> } };
+          }
+        ).signalRange?.simulationManager;
+        return sim?.groundStations?.[0]?.antennas?.[0]?.state?.slewing === false;
+      }),
+    { maxMs: timeout, stepMs: 1000, message: 'antenna stopped slewing' }
+  );
 }
 
 /**
@@ -409,21 +404,21 @@ async function configureLnb(page: import('@playwright/test').Page, config: { loF
     await powerSwitch.click();
   }
   await expect(powerSwitch).toBeChecked();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 
   // Set LO frequency using input field
   const loInput = page.locator('#lnb-lo-frequency');
   await expect(loInput).toBeVisible();
   await loInput.fill(config.loFrequency.toString());
   await loInput.press('Tab'); // Trigger change event
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set gain using input field
   const gainInput = page.locator('#lnb-gain');
   await expect(gainInput).toBeVisible();
   await gainInput.fill(config.gain.toString());
   await gainInput.press('Tab'); // Trigger change event
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Click Apply button
   const applyBtn = page.locator('#lnb-apply-btn');
@@ -503,7 +498,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'auto':
       // Auto-satisfied objectives complete when conditions are met
       // The objective system evaluates on UPDATE ticks, brief wait is sufficient
-      await page.waitForTimeout(500);
+      await simAdvance(page, 500);
       break;
   }
 
@@ -692,6 +687,7 @@ test.describe('Scenario 2 Full Completion', () => {
     await skip.waitFor({ state: 'visible', timeout: 15000 });
     await expect(skip).toContainText('09:50');
     await skip.click();
+    await playSkip(page);
     // The skip lands on the crew window's end, 09:50 on the station clock
     await expect(page.locator('#utc-clock')).toContainText('09:50', { timeout: 5000 });
     await executeObjective(page, missionControlPage, objective);
@@ -817,6 +813,7 @@ test.describe('Scenario 2 Full Completion', () => {
   test('Mission Complete: Verify Level Complete Modal', async () => {
     // Verify Level Complete modal appears
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     // Verify "Mission Complete!" text is shown

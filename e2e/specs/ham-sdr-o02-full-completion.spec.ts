@@ -10,6 +10,7 @@ import {
   waitForObjectiveComplete,
 } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
+import { advanceInRealTime } from '../utils/test-clock';
 
 test.use({ testClock: true, viewport: { width: 1600, height: 900 } });
 
@@ -71,7 +72,7 @@ test('ham-sdr-o02 is played to the end', async ({ page, missionControlPage: mc }
   await step('Look for the College Station', 3);
 
   await gain(50);
-  await page.waitForTimeout(1500);
+  await advanceInRealTime(page, 1500);
   await shot('03-top-gain');
   await submitWorksheet(page, 'o02-floor', { floor: 'The noise floor jumped, the overload warning showed, and the station was still not clear' });
   await step('Turn It All the Way Up', 3);
@@ -82,7 +83,7 @@ test('ham-sdr-o02 is played to the end', async ({ page, missionControlPage: mc }
   await step('Try the Other Antenna', 2);
 
   await gain(28);
-  await page.waitForTimeout(1500);
+  await advanceInRealTime(page, 1500);
   await shot('04-good-gain');
   await submitWorksheet(page, 'o02-gain', { rule: 'Enough to see the station clearly above the noise, and less than what overloads the receiver' });
   await answerTechQuizzes(page, 4);

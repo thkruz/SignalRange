@@ -2,7 +2,7 @@ import { expect, Page } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { domClick } from './ham-sdr-helpers';
 import { waitForQuizToAppear } from './simulation-helpers';
-import { simAdvance } from './test-clock';
+import { advanceUntil, simAdvance } from './test-clock';
 
 /**
  * Shared console drivers for the nats-eu qualified-tier full-completion specs
@@ -42,6 +42,7 @@ export async function answerSystemQuiz(page: Page, answerText: string): Promise<
   const feedbackContinue = page.locator('#quiz-continue-btn');
   await expect(feedbackContinue).toBeVisible({ timeout: 5000 });
   await feedbackContinue.click();
+  await simAdvance(page, 100);
 }
 
 /**
@@ -63,6 +64,7 @@ export async function answerPendingQuizFrom(page: Page, answers: Array<{ questio
   const feedbackContinue = page.locator('#quiz-continue-btn');
   await expect(feedbackContinue).toBeVisible({ timeout: 5000 });
   await feedbackContinue.click();
+  await simAdvance(page, 100);
 
   return match!.questionHint;
 }
@@ -86,8 +88,32 @@ export async function closeWorkingDocumentIfOpen(page: Page): Promise<void> {
 export async function fillAndChange(page: Page, selector: string, value: string): Promise<void> {
   const input = page.locator(selector);
   await expect(input).toBeVisible({ timeout: 10000 });
+  if (selector !== '#sa-center-freq' && selector !== '#sa-span') {
+    await input.fill(value);
+    await input.dispatchEvent('change');
+    return;
+  }
+
+  // The tab creates empty inputs first. Wait for the instrument to populate
+  // them and sample its initial setting before making the operator change.
+  await expect(input).toHaveValue(/\d/u);
+  await simAdvance(page, 500);
   await input.fill(value);
-  await input.dispatchEvent('change');
+  await input.press('Tab');
+  await simAdvance(page, 100);
+  await expect(input).toHaveValue(value);
+
+  // The UI can retain typed text even when the selected analyzer has not
+  // accepted it. Check the same Hz reading the objective observes.
+  const field = selector === '#sa-center-freq' ? 'centerFrequency' : 'span';
+  const reading = await page.evaluate((key: 'centerFrequency' | 'span') => {
+    type Station = { state: { id: string }; spectrumAnalyzers: Array<{ state: { centerFrequency: number; span: number } }> };
+    const { groundStations } = (window as unknown as { signalRange: { simulationManager: { groundStations: Station[] } } }).signalRange.simulationManager;
+    const stationId = document.querySelector<HTMLElement>('[data-asset-type="ground-station"].active')?.dataset.assetId;
+    const station = groundStations.find((gs) => gs.state.id === stationId);
+    return { stationId, hz: station?.spectrumAnalyzers[0]?.state[key] };
+  }, field);
+  expect(reading.hz, `${reading.stationId} analyzer ${field} after committing ${value} MHz`).toBe(Number(value) * 1e6);
 }
 
 /**
@@ -102,7 +128,7 @@ export async function programTrack(page: Page, missionControl: MissionControlPag
   await expect(modeButton).toBeVisible({ timeout: 10000 });
   if (!(await modeButton.evaluate((el) => el.classList.contains('active')))) {
     await domClick(page, '.btn-tracking[data-mode="program-track"]');
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
 
   const satelliteSelect = page.locator('select[id$="satellite-select"]');
@@ -110,7 +136,8 @@ export async function programTrack(page: Page, missionControl: MissionControlPag
   await satelliteSelect.selectOption({ value: noradId });
 
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
-  if (await moveBtn.isEnabled({ timeout: 1000 }).catch(() => false)) {
+  await simAdvance(page, 100);
+  if (await moveBtn.isEnabled()) {
     await domClick(page, 'button[id$="move-to-target-btn"]');
   }
 }
@@ -154,12 +181,11 @@ export async function commitLinkWithMargin(page: Page, missionControl: MissionCo
   await missionControl.selectTab('link-budget');
   await expect(page.locator('#lb-commit')).toBeVisible({ timeout: 10000 });
 
-  const deadline = Date.now() + timeoutMs;
   let live = NaN;
-  while (Date.now() < deadline) {
+  for (let elapsed = 0; elapsed <= timeoutMs; elapsed += 1000) {
     live = await readLiveCnr(page);
     if (Number.isFinite(live) && live >= minLiveCnrDb) break;
-    await simAdvance(page, 1000);
+    if (elapsed < timeoutMs) await simAdvance(page, Math.min(1000, timeoutMs - elapsed));
   }
   expect(live, `live C/N ${live} dB never reached ${minLiveCnrDb} dB`).toBeGreaterThanOrEqual(minLiveCnrDb);
 
@@ -175,9 +201,9 @@ export async function setRxModemFrequency(page: Page, missionControl: MissionCon
   await expect(freqInput).toBeVisible({ timeout: 10000 });
   await freqInput.fill(String(mhz));
   await freqInput.press('Tab');
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
   await domClick(page, '#apply-btn');
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 /** Stage an HPA back-off (dB) on the TX Chain tab and apply it. */
@@ -195,8 +221,10 @@ export async function setSwitch(page: Page, selector: string, wanted: boolean): 
   if ((await el.isChecked()) !== wanted) {
     // A switch can be locked out for a while (the TX modem disables Transmit
     // while it boots after power-on); a DOM click on a disabled input is a no-op
-    await expect(el).toBeEnabled({ timeout: 15000 });
+    await advanceUntil(page, () => el.isEnabled(), { maxMs: 15000, message: selector + ' enabled' });
+    await expect(el).toBeEnabled();
     await domClick(page, selector);
+    await simAdvance(page, 100);
   }
   if (wanted) {
     await expect(el).toBeChecked();
@@ -209,7 +237,7 @@ export async function setSwitch(page: Page, selector: string, wanted: boolean): 
 export async function setTxModemOnAir(page: Page, missionControl: MissionControlPage): Promise<void> {
   await missionControl.selectTab('tx-chain');
   await setSwitch(page, '#tx-power-switch', true);
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
   await setSwitch(page, '#tx-transmit-switch', true);
 }
 
@@ -234,11 +262,14 @@ export async function enableDopplerComp(page: Page, missionControl: MissionContr
 /** Transmit a canned command and wait for its ACK row in the command log. */
 export async function sendCommandAndExpectAck(page: Page, missionControl: MissionControlPage, commandId: string): Promise<void> {
   await missionControl.selectTab('commanding');
+  await advanceUntil(page, async () => (await page.locator('#cmd-window-badge').textContent())?.trim() === 'OPEN', { maxMs: 10000, message: 'command window opens' });
   await expect(page.locator('#cmd-window-badge')).toHaveText('OPEN', { timeout: 10000 });
   await domClick(page, `#cmd-send-panel button[data-command-id="${commandId}"]`);
 
   const row = page.locator('#cmd-log-body tr', { hasText: commandId }).first();
+  await advanceUntil(page, () => row.isVisible(), { maxMs: 5000, message: commandId });
   await expect(row).toBeVisible({ timeout: 5000 });
+  await advanceUntil(page, async () => (await row.textContent())?.includes('ACK received') === true, { maxMs: 10000, message: commandId + ' ACK' });
   await expect(row).toContainText('ACK received');
 }
 
@@ -249,11 +280,14 @@ export async function sendCommandAndExpectAck(page: Page, missionControl: Missio
  */
 export async function sendCommandAndExpectNak(page: Page, missionControl: MissionControlPage, commandId: string, reasonLabel: string): Promise<void> {
   await missionControl.selectTab('commanding');
+  await advanceUntil(page, async () => (await page.locator('#cmd-window-badge').textContent())?.trim() === 'OPEN', { maxMs: 10000, message: 'command window opens' });
   await expect(page.locator('#cmd-window-badge')).toHaveText('OPEN', { timeout: 10000 });
   await domClick(page, `#cmd-send-panel button[data-command-id="${commandId}"]`);
 
   const row = page.locator('#cmd-log-body tr', { hasText: commandId }).first();
+  await advanceUntil(page, () => row.isVisible(), { maxMs: 5000, message: commandId });
   await expect(row).toBeVisible({ timeout: 5000 });
+  await advanceUntil(page, async () => (await row.textContent())?.includes(reasonLabel) === true, { maxMs: 10000, message: commandId + ' NAK' });
   await expect(row).toContainText(reasonLabel);
 }
 
@@ -269,6 +303,10 @@ export async function setTxModemFrequency(page: Page, missionControl: MissionCon
   await missionControl.selectTab('tx-chain');
   await fillAndChange(page, '#tx-frequency-input', String(mhz));
   await domClick(page, '#tx-apply-btn');
+  await advanceUntil(page, async () => (await page.locator('#tx-frequency-current').textContent())?.includes(mhz.toFixed(1) + ' MHz') === true, {
+    maxMs: 5000,
+    message: 'TX retuned',
+  });
   await expect(page.locator('#tx-frequency-current')).toContainText(`${mhz.toFixed(1)} MHz`, { timeout: 5000 });
 }
 
@@ -311,27 +349,33 @@ export async function parkAntenna(page: Page, missionControl: MissionControlPage
   if (azCoarse !== 0) await jogAxis(page, 'az-fine', azCoarse > 0 ? 10 : -10, Math.abs(azCoarse));
   if (azFine !== 0) await jogAxis(page, 'az-fine', azFine > 0 ? 1 : -1, Math.abs(azFine));
   if (elDelta !== 0) await jogAxis(page, 'el-fine', elDelta > 0 ? 1 : -1, Math.abs(elDelta));
-  await domClick(page, '[id$="apply-changes-btn"]');
+  await applyPointing(page);
+}
+
+/** Jog buttons stage angles immediately. The ACU enables Apply on UPDATE. */
+export async function applyPointing(page: Page): Promise<void> {
+  const selector = '[id$="apply-changes-btn"]';
+  const apply = page.locator(selector);
+  await advanceUntil(page, () => apply.isEnabled(), { maxMs: 3000, stepMs: 50, message: 'ACU enables Apply for the staged position' });
+  await expect(apply).toBeEnabled();
+  await domClick(page, selector);
+  await advanceUntil(page, () => apply.isDisabled(), { maxMs: 3000, stepMs: 50, message: 'ACU consumed staged position' });
 }
 
 /** Press Load Updated Ephemeris for a space event once its row reads STALE. */
 export async function loadEphemeris(page: Page, missionControl: MissionControlPage, eventId: string, timeoutMs = 60000): Promise<void> {
   await missionControl.selectTab('pass-schedule');
   const selector = `#ephemeris-panel [data-ephemeris-event="${eventId}"]`;
+  await advanceUntil(page, () => page.locator(selector).isVisible(), { maxMs: timeoutMs, message: 'stale ephemeris ' + eventId });
   await expect(page.locator(selector)).toBeVisible({ timeout: timeoutMs });
 
-  // The panel rebuilds its innerHTML on the update tick, so a button resolved
-  // in one round trip and clicked in the next can be detached by the time the
-  // click fires and never reach the delegated handler. Resolve and click in
-  // one page task, and retry if a re-render swallowed it.
-  const updated = page.locator('#ephemeris-panel .ephemeris-badge-updated');
-  for (let attempt = 0; attempt < 5; attempt++) {
-    await page.evaluate((sel) => (document.querySelector(sel) as HTMLElement | null)?.click(), selector);
-    const ok = await updated
-      .waitFor({ state: 'visible', timeout: 3000 })
-      .then(() => true)
-      .catch(() => false);
-    if (ok) return;
-  }
-  await expect(updated).toBeVisible({ timeout: 10000 });
+  // Use an actionable click on the live button and require this event's own badge.
+  await page.evaluate((query) => {
+    const button = document.querySelector<HTMLButtonElement>(query);
+    if (!button || button.disabled || !button.getClientRects().length) throw new Error('Missing live ephemeris control ' + query);
+    button.click();
+  }, selector);
+  const updated = page.locator(`#ephemeris-panel [data-updated-event="${eventId}"] .ephemeris-badge-updated`);
+  await advanceUntil(page, () => updated.isVisible(), { maxMs: 15000, message: eventId + ' ephemeris updated' });
+  await expect(updated).toBeVisible();
 }

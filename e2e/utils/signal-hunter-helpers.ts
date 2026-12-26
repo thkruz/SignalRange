@@ -1,7 +1,7 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { waitForQuizToAppear } from './simulation-helpers';
-import { advanceUntil } from './test-clock';
+import { advanceUntil, simAdvance } from './test-clock';
 
 /**
  * Shared helpers for the Campaign 5 (Signal Hunter) full-completion specs.
@@ -127,7 +127,7 @@ export async function advanceMissionClockMs(page: Page, deltaMs: number, settleM
   }
   await page.waitForFunction(() => typeof (window as any).advanceClock === 'function');
   await page.evaluate((ms) => (window as any).advanceClock(ms), deltaMs);
-  await page.waitForTimeout(settleMs);
+  await simAdvance(page, settleMs);
 }
 
 /**
@@ -348,7 +348,7 @@ export async function answerPendingStatusChecks(page: Page, answers: StatusCheck
     await expect(feedbackContinue).toBeVisible({ timeout: 5000 });
     await feedbackContinue.click();
 
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
     await closeWorkingDocumentIfOpen(page);
   }
   return seen;
@@ -378,5 +378,10 @@ export async function waitForObjectiveComplete(missionControl: MissionControlPag
   if (!(await missionControl.objectivesChecklist.isVisible().catch(() => false))) {
     await missionControl.openChecklist();
   }
-  await expect(objectiveItem(missionControl, title)).toHaveClass(/completed/, { timeout });
+  const row = objectiveItem(missionControl, title);
+  await advanceUntil(missionControl.objectivesChecklist.page(), () => row.evaluateAll((els) => els.some((el) => el.classList.contains('completed'))), {
+    maxMs: timeout,
+    message: title,
+  });
+  await expect(row).toHaveClass(/completed/u, { timeout });
 }

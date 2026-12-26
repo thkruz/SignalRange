@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { goTo } from '../utils/room-helpers';
-import { answerQuizByText, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, waitForQuizToAppear } from '../utils/simulation-helpers';
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1600, height: 900 } });
 

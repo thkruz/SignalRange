@@ -18,6 +18,7 @@ import {
   workloadsStart,
   workloadsWaitForRun,
 } from '../utils/frontline-helpers';
+import { simAdvance } from '../utils/test-clock';
 
 /**
  * Frontline S15 "Suspected Interference", played through the UI.
@@ -45,7 +46,7 @@ test.describe('Frontline S15 full completion', () => {
         for (let i = 0; i < 4 && !(await readFieldStatus(page)).firedEvents.includes('s15-eurosat-onset'); i++) {
           await advanceClock(page, 5000); // the onset is timed from objective activation, which can lag the scenario start
         }
-        await page.waitForTimeout(1500); // let the live loop stamp the onset result, as it does for a player
+        await simAdvance(page, 1500); // let the live loop stamp the onset result, as it does for a player
         await servicesTakeSample(page, EUS, 'registration', 'terminal-app');
         await servicesTakeSample(page, EUS, 'application', 'endpoint-report');
         await servicesTakeSample(page, EUS, 'local', 'local-probe');

@@ -8,6 +8,7 @@ export { PhysicalPlantService } from '@app/physical/physical-plant-service';
 export { ScenarioManager } from '@app/scenario-manager';
 export { ensureTleSets } from '@app/simulation/satellite-registry';
 export { SimulationManager } from '@app/simulation/simulation-manager';
+export { TimeSkipController } from '@app/simulation/time-skip-controller';
 export { clearPersistedStore, syncManager } from '@app/sync/storage';
 export { loadTleSet } from '@app/tle-sets/tle-set-loader';
 export { ProgressSaveManager } from '@app/user-account/progress-save-manager';

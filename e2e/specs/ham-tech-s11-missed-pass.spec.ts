@@ -18,7 +18,7 @@ import {
   waitForObjectiveComplete,
 } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
-import { advanceUntil, simAdvance } from '../utils/test-clock';
+import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 test.use({ testClock: true });
 
@@ -85,10 +85,12 @@ test('ham-tech-s11 missed first pass is recoverable with the time skip', async (
   await putDownHeld(page);
   await page.locator(WATCH).click();
   const wait = page.locator(`${WATCH_WAIT}:not([disabled])`).first();
+  await advanceUntil(page, () => wait.isVisible(), { maxMs: 20000, message: 'wristwatch offers the next pass' });
   await expect(wait).toBeVisible({ timeout: 20000 });
   await wait.click();
   await expect(page.locator(SKIP_CONFIRM)).toBeVisible({ timeout: 10000 });
   await page.locator(SKIP_CONFIRM).click();
+  await playSkip(page);
   await expect(page.locator(SKIP_OVERLAY)).toBeHidden({ timeout: 60000 });
   await dismissDialogIfPresent(page);
 

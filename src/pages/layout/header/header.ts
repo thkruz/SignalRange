@@ -59,7 +59,7 @@ export class Header extends BaseElement {
     <header class="header small">
       <div class="header-toolbar">
         <div class="header-logo-section">
-          <img src="/images/logo.png" alt="SignalRange Logo" width="30" height="30" />
+          <img src="/images/logo.svg" alt="SignalRange Logo" width="30" height="30" />
         </div>
         <div class="header-title-section">
           <div class="header-main-title">SignalRange</div>

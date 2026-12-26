@@ -3,6 +3,7 @@ import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, assignContact, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 9 "Morning Constellation" - full completion (phase 16).
@@ -20,7 +21,7 @@ import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulat
  * The specs jump with advanceMissionClockToUtc (sim + mission clock together)
  * to each pass segment and observe on RX Analysis, where the lock and C/N
  * conditions latch. Pre-pass objectives carry 1.5-4 min timers that run on
- * real time; each step below completes well inside its window.
+ * simulation time. Each step below completes inside its window.
  *
  * Objective flow (18):
  *  1. review-mission-brief        2. galway-dashboard-sweep    3. galway-reference-check
@@ -88,7 +89,7 @@ test.describe('nats-eu Scenario 9 Full Completion', () => {
 
   test('[galway-receive-chain] reads the LNB and retunes the modem and analyzer for SAR-1', async () => {
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(2500); // LNB LO / thermal state latch on RX analysis
+    await simAdvance(page, 2500); // LNB LO / thermal state latch on RX analysis
     await setRxModemFrequency(page, missionControl, 1414);
     await fillAndChange(page, '#sa-center-freq', '1389');
     await fillAndChange(page, '#sa-span', '2');
@@ -98,7 +99,7 @@ test.describe('nats-eu Scenario 9 Full Completion', () => {
 
   test('[galway-transmit-chain] confirms the chain is cold the right way', async () => {
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await answerSystemQuiz(page, 'Modem off air, HPA output disabled, BUC muted');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'GW-01 Transmit Chain');
@@ -141,7 +142,7 @@ test.describe('nats-eu Scenario 9 Full Completion', () => {
 
   test('[shetland-receive-chain] reads the Shetland LNB and predicts the 73 degree peak', async () => {
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await answerSystemQuiz(page, 'About 17 dB');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'SH-02 Receive Chain');
@@ -219,11 +220,13 @@ test.describe('nats-eu Scenario 9 Full Completion', () => {
     // The FINAL objective is asserted through the Mission Complete modal, not
     // the checklist: the checklist stops repainting when the completion flow
     // takes over, so its last row never shows the completed class.
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

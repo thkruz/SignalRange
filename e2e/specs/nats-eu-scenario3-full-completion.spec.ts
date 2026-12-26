@@ -13,6 +13,7 @@ import {
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 3 "Two-Way Street" - full completion (phase 16).
@@ -78,7 +79,7 @@ test.describe('nats-eu Scenario 3 Full Completion', () => {
     await missionControl.selectGroundStation('GW-01');
     for (const tab of ['gps-timing', 'tx-chain']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Reference and BUC Lock');
@@ -183,11 +184,13 @@ test.describe('nats-eu Scenario 3 Full Completion', () => {
   test('[log-the-window] logs the window and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'ACK received; chain secured HPA-BUC-carrier');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
     await expect(levelCompleteModal.locator('.complete-modal__title')).toContainText('Mission Complete');
   });

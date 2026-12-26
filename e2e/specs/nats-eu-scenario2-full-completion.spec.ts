@@ -3,6 +3,7 @@ import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, closeWorkingDocumentIfOpen, commitLinkWithMargin, computeLinkBudget, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 2 "Proving the Link" - full completion (phase 16).
@@ -77,7 +78,7 @@ test.describe('nats-eu Scenario 2 Full Completion', () => {
   test('[reference-and-lnb] observes the GPSDO and LNB', async () => {
     for (const tab of ['gps-timing', 'rx-analysis']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Reference and LNB Check');
@@ -133,7 +134,7 @@ test.describe('nats-eu Scenario 2 Full Completion', () => {
   test('[commit-the-link] commits the link at culmination with margin', async () => {
     await missionControl.selectTab('rx-analysis');
     await advanceMissionClockToUtc(page, '2027-03-15T14:06:20Z');
-    await page.waitForTimeout(2500); // receiver-signal-locked latches on RX analysis
+    await simAdvance(page, 2500); // receiver-signal-locked latches on RX analysis
     await commitLinkWithMargin(page, missionControl, 9.5);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Measure and Commit the Link', 60000);
@@ -166,11 +167,13 @@ test.describe('nats-eu Scenario 2 Full Completion', () => {
   test('[sign-the-test-card] signs the card and completes without the optional regression', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'proves the station performs as designed');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete and the optional regression stayed open', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
     await expect(levelCompleteModal.locator('.complete-modal__title')).toContainText('Mission Complete');
 

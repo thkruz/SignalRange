@@ -4,6 +4,7 @@ import { advanceMissionClockBy } from '../utils/ccs-helpers';
 import { advanceMissionClockToUtc, domClick, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, parkAntenna, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 17 "Unusual Activity" - full completion (Gray Zone 1/8).
@@ -143,7 +144,7 @@ test.describe('nats-eu Scenario 17 Full Completion', () => {
     await missionControl.selectTab('rx-analysis');
     await fillAndChange(page, '#sa-center-freq', '1410');
     await fillAndChange(page, '#sa-span', '2');
-    await page.waitForTimeout(3000); // RX Analysis stays on screen so the carrier read latches
+    await simAdvance(page, 3000); // RX Analysis stays on screen so the carrier read latches
     await answerSystemQuiz(page, 'It is not on the bird');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Characterise the Carrier', 60000);
@@ -152,7 +153,7 @@ test.describe('nats-eu Scenario 17 Full Completion', () => {
   test('[call-the-carrier] reads the carrier and the key, then calls it as interference', async () => {
     // Both evidence latches read on RX Analysis: the carrier and the RX key status.
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
 
     // Graded on live facts: the scripted carrier is radiating, no fault is
     // injected, the key reads Valid. The helper refuses to click until both
@@ -206,6 +207,7 @@ test.describe('nats-eu Scenario 17 Full Completion', () => {
   test('[close-the-shift] writes the debrief line and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'A decommissioned account stayed active for three months');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 

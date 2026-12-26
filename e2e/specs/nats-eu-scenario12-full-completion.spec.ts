@@ -20,6 +20,7 @@ import {
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 12 "LEOP: Commissioning" - full completion (phase 16).
@@ -104,7 +105,7 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
   test('[reference-check] observes the GPSDO and the BUC reference', async () => {
     for (const tab of ['gps-timing', 'tx-chain']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Reference Check');
@@ -126,7 +127,7 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
   test('[crypto-both-ways] records both key states on the card', async () => {
     for (const tab of ['tx-chain', 'rx-analysis']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await answerSystemQuiz(page, 'The command key for PLD-ON and the pattern going up');
     await dismissDialogIfPresent(page);
@@ -160,7 +161,7 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
   test('[acquire-sar3] program-tracks SAR-3 and sees the 1315 MHz beacon with the chain cold', async () => {
     await advanceMissionClockToUtc(page, '2027-03-24T10:05:30Z');
     await programTrack(page, missionControl, '61703');
-    await page.waitForTimeout(2000);
+    await simAdvance(page, 2000);
 
     // Early in the pass, with the command window already open
     await advanceMissionClockToUtc(page, '2027-03-24T10:07:00Z');
@@ -184,7 +185,7 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
 
   test('[enable-the-hpa] enables the HPA and confirms it is linear', async () => {
     await enableHpa(page, missionControl);
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Enable the HPA');
   });
@@ -207,9 +208,9 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
     // Evidence first: the HPA state on TX Chain, the RX key status on RX Analysis.
     // Each requiresObservation latch needs the tab on screen for the dwell.
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
 
     // Decisions are graded on state, so the helper refuses to click until both
     // evidence items show latched in the modal.
@@ -224,7 +225,7 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
     // the RX AGC drops and the 1340 MHz pattern reads ~3 dB instead of ~11.
     await disableHpa(page, missionControl);
     await expect(page.locator('#hpa-enable')).not.toBeChecked();
-    await page.waitForTimeout(3000); // TX Chain stays on screen so the condition latches
+    await simAdvance(page, 3000); // TX Chain stays on screen so the condition latches
     await answerSystemQuiz(page, "SAR-3's transponder returns");
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Secure the Uplink for the Decode');
@@ -239,7 +240,7 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
     await missionControl.selectTab('rx-analysis');
     await advanceMissionClockToUtc(page, '2027-03-24T10:10:15Z');
     await dismissDialogIfPresent(page);
-    await page.waitForTimeout(4000);
+    await simAdvance(page, 4000);
 
     // Commit with the live C/N at least 8.5 dB (4.2 dB threshold + 4 dB margin,
     // plus a little headroom)
@@ -275,11 +276,13 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
 
     // FINAL objective: assert through the Mission Complete modal, since the
     // checklist stops repainting once the completion flow takes over
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

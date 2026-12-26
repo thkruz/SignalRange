@@ -18,7 +18,8 @@ import {
   setTxModemFrequency,
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
-import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerDecision, dismissDialogIfPresent, expectSimText, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 21 "Knocking on the Door" - full completion (Gray Zone 5/8).
@@ -92,10 +93,10 @@ test.describe('nats-eu Scenario 21 Full Completion', () => {
 
   test('[key-baseline] reads both keys Valid', async () => {
     await missionControl.selectTab('tx-chain');
-    await expect(page.locator('#tx-payload-enc-key-status').first()).toHaveText(/Valid/i, { timeout: 10000 });
-    await page.waitForTimeout(3000);
+    await expectSimText(page.locator('#tx-payload-enc-key-status').first(), /Valid/iu, 10000);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Key Baseline');
   });
@@ -145,7 +146,7 @@ test.describe('nats-eu Scenario 21 Full Completion', () => {
     await setTxModemOnAir(page, missionControl);
     await setSwitch(page, '#buc-mute', false);
     await enableHpa(page, missionControl);
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Chain Up in Order');
   });
@@ -169,12 +170,12 @@ test.describe('nats-eu Scenario 21 Full Completion', () => {
 
   test('[call-the-knock] reads the key, flags the unit log, and calls a replay against an intact key', async () => {
     await missionControl.selectTab('tx-chain');
-    await expect(page.locator('#tx-payload-enc-key-status').first()).toHaveText(/Valid/i);
-    await page.waitForTimeout(3000);
+    await expectSimText(page.locator('#tx-payload-enc-key-status').first(), /Valid/iu);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('security-console');
     await expect(page.locator('#sec-audit-body')).toContainText('KG-01 unit log', { timeout: 15000 });
     await domClick(page, 'button[data-event-id="evt-kg-replay-log"]');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'A replay on an intact key', ['Command key read on TX Chain', 'KG-01 unit log flagged on the Security console']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call the Knock');
@@ -213,7 +214,7 @@ test.describe('nats-eu Scenario 21 Full Completion', () => {
     await missionControl.selectTab('security-console');
     // Still in the log: the earlier call did not destroy it.
     await expect(page.locator('#sec-audit-body')).toContainText('KG-01 unit log');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'Retain both under seal: the retired key', ['KG-01 unit log re-read on the Security console']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Retain or Zeroize');
@@ -229,6 +230,7 @@ test.describe('nats-eu Scenario 21 Full Completion', () => {
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
     await answerPendingQuizFrom(page, answers);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 

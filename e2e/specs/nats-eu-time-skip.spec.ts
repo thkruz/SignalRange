@@ -1,8 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { domClick, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
-import { answerSystemQuiz, expectDashboardAlarm, fillAndChange, setRxModemFrequency } from '../utils/nats-eu-helpers';
+import { answerSystemQuiz, applyPointing, expectDashboardAlarm, fillAndChange, setRxModemFrequency } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 /**
  * Operator time skip (settings.timeSkip) on nats-eu Scenario 7.
@@ -43,7 +44,7 @@ const SKIP_OVERLAY = '#time-skip-overlay';
 async function advanceClock(page: Page, minutes: number): Promise<void> {
   await page.waitForFunction(() => typeof (window as any).advanceClock === 'function');
   await page.evaluate((ms) => (window as any).advanceClock(ms), minutes * 60_000);
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
 }
 
 /** Scenario-clock time in ms, via the OpsLogManager dev hook. */
@@ -108,6 +109,7 @@ test.describe('nats-eu time skip', () => {
     await waitForQuizToAppear(page);
     await page.locator('.quiz-option-btn', { hasText: 'Pass predictions and pointing' }).click();
     await page.locator('#quiz-continue-btn').click();
+    await simAdvance(page, 1000);
     await dismissDialogIfPresent(page);
 
     // The dashboard sweep that follows the brief is a timed objective, and a
@@ -144,7 +146,7 @@ test.describe('nats-eu time skip', () => {
     await missionControl.selectTab('acu-control');
     await jogAxis(page, 'az-fine', -10, 18);
     await jogAxis(page, 'el-fine', 1, 2);
-    await domClick(page, '[id$="apply-changes-btn"]');
+    await applyPointing(page);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Pre-position for AOS', 60000);
 
@@ -174,6 +176,7 @@ test.describe('nats-eu time skip', () => {
     // The overlay is the operator's evidence that time is being consumed, not
     // that the app has hung.
     await expect(page.locator(SKIP_OVERLAY)).toBeVisible({ timeout: 5000 });
+    await playSkip(page);
     await expect(page.locator(SKIP_OVERLAY)).toBeHidden({ timeout: 20000 });
 
     const afterSimMs = await simClockMs(page);
@@ -190,6 +193,7 @@ test.describe('nats-eu time skip', () => {
   });
 
   test('protects the contact now in view instead of skipping over it', async () => {
+    await advanceUntil(page, () => page.locator(SKIP_BUTTON).isDisabled(), { maxMs: 15000, stepMs: 250, message: 'contact in view disables the next skip' });
     await expect(page.locator(SKIP_BUTTON)).toBeDisabled({ timeout: 15000 });
     await expect(page.locator(SKIP_BUTTON)).toHaveAttribute('title', /is in view/u, { timeout: 15000 });
   });

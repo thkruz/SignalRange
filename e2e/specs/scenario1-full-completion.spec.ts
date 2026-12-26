@@ -4,6 +4,7 @@ import { MissionControlPage } from '../pages/mission-control.page';
 import { ScenarioSelectionPage } from '../pages/scenario-selection.page';
 import { readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { answerQuizByText, dismissDialogIfPresent, finishReading, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, installCampaignClock } from '../utils/test-clock';
 
 /**
  * Scenario 1 objectives - expanded tutorial with interactive conditions and quizzes.
@@ -202,6 +203,7 @@ base.describe.serial('Scenario 1 Full Completion', () => {
     // Create a shared browser context and page
     context = await browser.newContext();
     page = await context.newPage();
+    await installCampaignClock(page);
 
     // Set up test mode flags
     await page.addInitScript(() => {
@@ -258,6 +260,7 @@ base.describe.serial('Scenario 1 Full Completion', () => {
   base('verifies mission complete', async () => {
     // Verify Level Complete modal appears
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     // Verify "Mission Complete!" text is shown

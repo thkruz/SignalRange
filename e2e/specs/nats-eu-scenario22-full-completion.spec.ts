@@ -3,6 +3,7 @@ import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, domClick, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, parkAntenna, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 22 "Connecting the Dots" - full completion (Gray Zone 6/8).
@@ -151,7 +152,7 @@ test.describe('nats-eu Scenario 22 Full Completion', () => {
   test('[decode-sar1] locks SAR-1 and answers why the pass is flown', async () => {
     await advanceMissionClockToUtc(page, '2027-04-22T14:33:30Z');
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(4000);
+    await simAdvance(page, 4000);
     await answerSystemQuiz(page, 'Because the report is about a station that is still operating');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Operations Continue', 60000);
@@ -160,7 +161,7 @@ test.describe('nats-eu Scenario 22 Full Completion', () => {
   test('[attribute-the-actor] re-reads the chain and calls one actor with the KG-01 line present', async () => {
     await missionControl.selectTab('security-console');
     await expect(page.locator('#sec-audit-body')).toContainText('KG-01 unit log (sealed 21 Apr)');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'One actor, one method', ['Campaign record open', 'Audit Log Signed Off']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Attribute the Pattern');
@@ -204,6 +205,7 @@ test.describe('nats-eu Scenario 22 Full Completion', () => {
   test('[close-and-debrief] writes the debrief line and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'Five records closed on their own days were one incident');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 

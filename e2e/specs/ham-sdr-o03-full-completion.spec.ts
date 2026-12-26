@@ -10,6 +10,7 @@ import {
   waitForObjectiveComplete,
 } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
+import { advanceInRealTime } from '../utils/test-clock';
 
 test.use({ testClock: true, viewport: { width: 1600, height: 900 } });
 
@@ -59,7 +60,7 @@ test('ham-sdr-o03 is played to the end', async ({ page, missionControlPage: mc }
   /** Stay on a frequency long enough for the receiver to read it */
   const visit = async (mhz: number): Promise<void> => {
     await tune(mhz);
-    await page.waitForTimeout(2500);
+    await advanceInRealTime(page, 2500);
   };
 
   await reviewMissionBrief(page, mc);

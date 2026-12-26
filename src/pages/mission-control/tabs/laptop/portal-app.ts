@@ -2,6 +2,7 @@ import { badgeText, formatClock } from '@app/pages/mission-control/tabs/field-se
 import type { ServiceModel } from '@app/physical/service-model';
 import type { LayerStatus, ServiceLayer, ServiceSample } from '@app/physical/service-types';
 import { escapeHtml } from '@app/physical/ui/plant-ui-helpers';
+import { playerDelay } from '@app/testing/manual-clock';
 import './laptop-apps.css';
 
 /**
@@ -176,7 +177,7 @@ export class PortalApp {
       this.loading_ = false;
       this.open(serviceId, page);
       this.afterRun?.();
-    }, 700);
+    }, playerDelay(700));
   }
 
   private readonly onClick_ = (e: Event): void => {

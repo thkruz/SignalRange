@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { activate, closeCloseup, goInside, goToPartFromSheet, isShown, plantInspect, setPanelOpen } from './frontline-helpers';
+import { simAdvance } from './test-clock';
 
 /**
  * Extra UI drivers for the forward site (S9+) that the camp helpers do not cover:
@@ -72,7 +73,7 @@ export async function recordsReadNotices(page: Page): Promise<number> {
   while ((await btn.count()) > 0 && n < 10) {
     await activate(page, btn.first(), 'notice Mark read');
     n++;
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
   await setPanelOpen(page, /Records and notices/u, false);
 

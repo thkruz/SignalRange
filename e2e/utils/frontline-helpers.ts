@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { simAdvance } from './test-clock';
+import { advanceUntil, installCampaignClock, nextPaint, simAdvance, waitForClock } from './test-clock';
 
 /**
  * UI drivers for Campaign 6 "Frontline Signals" (campaign id `frontline`).
@@ -189,7 +189,7 @@ export async function readObjective(page: Page, objectiveId: string): Promise<Ob
 /** Jump the sim clock through the e2e dev hook (timers burn as if the player waited) */
 export async function advanceClock(page: Page, ms: number): Promise<void> {
   await page.evaluate((d) => (window as unknown as { advanceClock: (n: number) => void }).advanceClock(d), ms);
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 // ---------------------------------------------------------------------------
@@ -273,6 +273,7 @@ export async function isShown(el: Locator): Promise<boolean> {
  * then select the camp station and open the Site tab.
  */
 export async function openFrontlineScenario(page: Page, n: number): Promise<void> {
+  await installCampaignClock(page);
   await page.addInitScript(() => {
     const w = window as unknown as { AUTO_CLOSE_DIALOGS: boolean; UNLOCK_ALL_SCENARIOS: boolean };
     w.AUTO_CLOSE_DIALOGS = true;
@@ -302,13 +303,19 @@ export async function openFrontlineScenario(page: Page, n: number): Promise<void
   const card = page.locator(`.scenario-card[data-scenario-id="${id}"]`);
   const img = card.locator('.scenario-image img:not(.selection-art-outgoing)');
   await expect(img).toBeVisible();
-  await expect.poll(async () => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), { message: `${id} card art loads` }).toBe(true);
+  // Decode the selected card itself. A loaded placeholder must still fail the URL check below.
+  const loaded = await img.evaluate(async (i: HTMLImageElement) => {
+    await i.decode();
+    return i.complete && i.naturalWidth > 0;
+  });
+  expect(loaded, `${id} card art loads`).toBe(true);
   const src = (await img.getAttribute('src')) ?? '';
   const now = await img.evaluate((i: HTMLImageElement) => i.currentSrc);
   expect(`${src} ${now}`, `${id} card shows its own art, not the placeholder`).not.toContain('placeholder');
   await card.locator('.btn-start').click();
   await page.waitForURL(new RegExp(`/campaigns/frontline/scenarios/${id}$`, 'u'), { timeout: 30000 });
   await startFromPrologue(page);
+  await waitForClock(page);
   await page.waitForFunction(
     () =>
       typeof (window as unknown as { __fieldStatus?: unknown }).__fieldStatus === 'function' &&
@@ -322,6 +329,7 @@ export async function openFrontlineScenario(page: Page, n: number): Promise<void
   const station = page.locator('a[data-asset-type="ground-station"]').first();
   if (await isShown(station)) await station.click();
   await openSiteTab(page);
+  await simAdvance(page, 500);
 }
 
 /** The full view comes when the 3D scene is ready. Without 3D graphics the painted site with its kit tray stays, and nothing is waited for. */
@@ -352,8 +360,9 @@ export async function startFromPrologue(page: Page, timeoutMs = 30000): Promise<
     if (await hooks()) {
       return;
     }
-    await page.waitForTimeout(250);
+    await nextPaint(page);
   }
+  throw new Error('No prologue Start button or field status hook');
 }
 
 /**
@@ -383,7 +392,7 @@ export async function dismissDialogs(page: Page): Promise<string[]> {
     await page.mouse.down();
     await simAdvance(page, 1800);
     await page.mouse.up();
-    await page.waitForTimeout(400);
+    await simAdvance(page, 400);
   }
 
   return seen;
@@ -717,7 +726,7 @@ export async function openPart(page: Page, partId: string): Promise<Locator> {
   }
   await goToView(page, loc.view);
   await revealSiteStage(page);
-  await page.waitForTimeout(400); // let the layout settle after the modal closed / panels collapsed, or the click lands on stale coordinates
+  await nextPaint(page);
   const spot = page.locator(`#site-stage [data-hotspot="${loc.hotspot}"]`);
   const hit = spot.locator('.pp-hit, .pp-hit-path').first();
   await activate(page, (await hit.count()) > 0 ? hit : spot, `hotspot ${loc.hotspot}`);
@@ -906,7 +915,8 @@ async function laptopTakeSample(page: Page, serviceId: string, layer: ServiceLay
       await page.locator(`[${screenAttr}="speed-test"]`).click();
       const start = page.locator(skylink ? '#speed-start' : '#eurosat-speed-start');
       await start.click();
-      await expect(start).toBeEnabled({ timeout: 60000 });
+      await advanceUntil(page, () => start.isEnabled(), { maxMs: 60000, message: `${serviceId} speed test finishes` });
+      await expect(start).toBeEnabled();
     } else {
       await page.locator(`[${screenAttr}="${skylink ? 'home' : 'status'}"]`).click();
     }
@@ -994,16 +1004,14 @@ export async function workloadsWaitForRun(page: Page, runId: string, timeoutMs =
     await hold.click();
   }
   let status = 'running';
-  await expect
-    .poll(
-      async () => {
-        status = (await readFieldStatus(page)).workloads.find((w) => w.id === runId)?.status ?? 'missing';
-
-        return status;
-      },
-      { timeout: timeoutMs, message: `run ${runId} finishes` }
-    )
-    .not.toMatch(/^(running|queued|pending|held)$/u);
+  await advanceUntil(
+    page,
+    async () => {
+      status = (await readFieldStatus(page)).workloads.find((w) => w.id === runId)?.status ?? 'missing';
+      return !/^(running|queued|pending|held|missing)$/u.test(status);
+    },
+    { maxMs: timeoutMs, stepMs: 1000, message: 'workload ' + runId + ' finishes' }
+  );
   await setPanelOpen(page, /Workloads|MissionRunner/u, false);
 
   return status;
@@ -1045,18 +1053,16 @@ export async function recordsSubmit(page: Page, formId: string, input: Record<st
       }
       const boxes = d.locator(`input[data-hf-key="${key}"][data-hf-cite]`);
       if (typeof f.cites === 'number') {
-        // "Cite everything": the panel redraws its entry list on the site tab's 1 s tick, so a run that finished a moment ago
-        // can be in the notebook before its boxes exist. Wait until the newest notebook entry has a box (the numbers in the
-        // box labels count every notebook entry). A notebook ending in an entry the list never offers (a filed hypothesis)
-        // falls through after a few ticks.
-        const evidenceCount = (await readFieldStatus(page)).evidenceCount;
-        await expect
-          .poll(async () => boxes.evaluateAll((els) => Math.max(0, ...els.map((e) => Number(/#(\d+)/u.exec(e.parentElement?.textContent ?? '')?.[1] ?? 0)))), {
-            timeout: 3500,
-            message: `form ${formId} lists the newest of ${evidenceCount} notebook entries`,
-          })
-          .toBeGreaterThanOrEqual(evidenceCount)
-          .catch(() => undefined);
+        // A field only lists eligible entries. Wait for the form to have
+        // processed the notebook, even when the last entry is ineligible.
+        const { evidenceCount } = await readFieldStatus(page);
+        const body = d.locator('[data-fhf="body"]');
+        await advanceUntil(page, async () => (await body.getAttribute('data-notebook-size')) === String(evidenceCount), {
+          maxMs: 3500,
+          stepMs: 250,
+          message: 'form ' + formId + ' reflects the notebook',
+        });
+        await expect(body).toHaveAttribute('data-notebook-size', String(evidenceCount));
       }
       // The newest entry can arrive after the first look: open "Show older" again so its older entries have boxes
       const olderLate = d.locator(`details.fhf-older[data-hf-older="${key}"]`);
@@ -1077,7 +1083,7 @@ export async function recordsSubmit(page: Page, formId: string, input: Record<st
           // The panel redraws on its own tick and can swallow a click: press again until it sticks
           for (let attempt = 0; attempt < 3 && !(await box.isChecked()); attempt++) {
             await activate(page, box, `form ${formId} cite ${id}`, 'Space');
-            await page.waitForTimeout(150);
+            await simAdvance(page, 150);
           }
           await expect(box).toBeChecked();
         }
@@ -1091,7 +1097,7 @@ export async function recordsSubmit(page: Page, formId: string, input: Record<st
       // The panel redraws on its own tick and can swallow the click: press again until the field holds a value
       for (let attempt = 0; attempt < 3; attempt++) {
         await activate(page, d.locator(`button[data-hf-fill="${key}"]`), `form ${formId} fill ${key}`);
-        await page.waitForTimeout(200);
+        await simAdvance(page, 200);
         const filled = await d
           .locator(`[data-hf-field="${key}"]`)
           .first()
@@ -1128,7 +1134,7 @@ export async function recordsSubmit(page: Page, formId: string, input: Record<st
     .catch(() => undefined);
   const checkText = (await d.innerText()).replace(/\s+/gu, ' ');
   if (!/Everything checks out/u.test(checkText)) {
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
     const bad = await d
       .locator('[data-hf-note]')
       .evaluateAll((ns) => ns.map((n) => `${n.getAttribute('data-hf-note')}: ${(n.textContent ?? '').trim()}`).filter((t) => !/: OK/u.test(t)));
@@ -1165,7 +1171,7 @@ export async function recordsSubmit(page: Page, formId: string, input: Record<st
 export async function answerStatusCheck(page: Page, answerText: string, timeoutMs = 15000): Promise<void> {
   if (await isFieldView(page)) return answerRadioCall(page, answerText, timeoutMs);
   const quiz = page.locator('#quiz-modal');
-  const deadline = Date.now() + timeoutMs;
+  let elapsed = 0;
   while (!(await isShown(quiz))) {
     const openBtn = page.locator('.pending-quiz-indicator.show .pending-quiz-indicator__open-btn');
     const qBtn = page.locator('.objectives-checklist .objective-item.active .condition-quiz-btn');
@@ -1173,7 +1179,8 @@ export async function answerStatusCheck(page: Page, answerText: string, timeoutM
       await openBtn.click();
     } else if (await isShown(qBtn)) {
       await qBtn.first().click();
-    } else if (Date.now() > deadline) {
+    }
+    if (!(await isShown(quiz)) && elapsed >= timeoutMs) {
       const ui = await page.evaluate(() => ({
         indicator: !!document.querySelector('.pending-quiz-indicator'),
         checklistSection: (document.querySelector('#mission-icons-section') as HTMLElement | null)?.style.display ?? 'missing',
@@ -1188,7 +1195,10 @@ export async function answerStatusCheck(page: Page, answerText: string, timeoutM
       }
       throw new Error(msg);
     }
-    await page.waitForTimeout(250);
+    if (!(await isShown(quiz))) {
+      await simAdvance(page, 250);
+      elapsed += 250;
+    }
   }
   const option = quiz.locator('.quiz-option-btn', { hasText: answerText });
   await expect(option, `quiz offers "${answerText.slice(0, 60)}"`).toBeVisible();
@@ -1196,6 +1206,7 @@ export async function answerStatusCheck(page: Page, answerText: string, timeoutM
   const cont = page.locator('#quiz-continue-btn');
   await expect(cont).toBeVisible();
   await cont.click();
+  await simAdvance(page, 100);
   await dismissDialogs(page);
 }
 
@@ -1204,10 +1215,14 @@ async function answerRadioCall(page: Page, answerText: string, timeoutMs: number
   await closeCloseup(page);
   await putDownHeld(page);
   const notice = page.locator('.radio-notice');
-  await expect(async () => {
-    await dismissDialogs(page);
-    await expect(notice).toBeVisible({ timeout: 1000 });
-  }, 'somebody calls by radio').toPass({ timeout: Math.max(timeoutMs, 60000) });
+  await advanceUntil(
+    page,
+    async () => {
+      await dismissDialogs(page);
+      return isShown(notice);
+    },
+    { maxMs: Math.max(timeoutMs, 60000), message: 'somebody calls by radio' }
+  );
   await page.keyboard.press('f');
   const reply = page.locator('.radio-reply', { hasText: answerText });
   await expect(reply, `the call offers "${answerText.slice(0, 60)}"`).toBeVisible();
@@ -1222,6 +1237,7 @@ export async function answerDecision(page: Page, optionText: string): Promise<vo
   const modal = page.locator('#decision-modal');
   if (!(await isShown(modal))) {
     const openBtn = page.locator('.pending-quiz-indicator.show .pending-quiz-indicator__open-btn');
+    await advanceUntil(page, () => isShown(openBtn), { maxMs: 15000, message: 'pending decision' });
     await expect(openBtn, 'a pending decision can be opened').toBeVisible();
     await openBtn.click();
   }
@@ -1240,16 +1256,15 @@ export async function answerDecision(page: Page, optionText: string): Promise<vo
  * the rest of the scenario still exercises its helpers.
  */
 export async function waitForObjective(page: Page, objectiveId: string, timeoutMs = 20000): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
   let last: ObjectiveDebug | null = null;
-  while (Date.now() < deadline) {
+  for (let elapsed = 0; elapsed <= timeoutMs; elapsed += 250) {
     last = await readObjective(page, objectiveId);
     if (last.isCompleted) {
       await dismissDialogs(page);
 
       return true;
     }
-    await page.waitForTimeout(300);
+    if (elapsed < timeoutMs) await simAdvance(page, Math.min(250, timeoutMs - elapsed));
   }
   const open = (last?.conditions ?? []).map((c, i) => (c.isSatisfied ? null : `#${i} ${c.type}`)).filter(Boolean);
   const msg = `${objectiveId} not complete after ${timeoutMs / 1000}s (active=${last?.isActive}); unmet: ${open.join(', ') || '(none)'}${last?.error ? `; ${last.error}` : ''}`;
@@ -1264,7 +1279,7 @@ export async function waitForObjective(page: Page, objectiveId: string, timeoutM
 /** The scenario ends on the Mission Complete modal */
 export async function expectMissionComplete(page: Page, timeoutMs = 30000): Promise<void> {
   const modal = page.locator('.complete-modal');
-  await expect.poll(async () => isShown(modal), { timeout: timeoutMs, message: 'Mission Complete modal shows' }).toBe(true);
+  await advanceUntil(page, () => isShown(modal), { maxMs: timeoutMs, message: 'Mission Complete modal shows' });
 }
 
 // ---------------------------------------------------------------------------

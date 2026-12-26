@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { installAudioTap } from '../utils/audio-tap';
 import { benchReady, pointOn, still } from '../utils/bench3d-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { nextPaint } from '../utils/test-clock';
 
 /**
  * Riley's Backyard: clicking the laptop on the 3D bench opens the SDR program, before the receiver runs and again after
@@ -30,7 +31,7 @@ test('clicking the laptop on the bench opens the SDR program', async ({ page }) 
   const shot = async (name: string) => {
     if (!SHOTS) return;
     mkdirSync(SHOTS, { recursive: true });
-    await page.waitForTimeout(800);
+    await nextPaint(page);
     await page.screenshot({ path: `${SHOTS}/${name}.png` });
   };
   await page.goto('/campaigns/ham-sdr/scenarios/ham-sdr-sandbox');

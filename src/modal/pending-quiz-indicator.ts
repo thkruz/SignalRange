@@ -1,3 +1,4 @@
+import { manualClockEnabled } from '@app/testing/manual-clock';
 /**
  * @file Pending Quiz Indicator - Floating notification when a quiz needs to be completed
  * @description Shows when a quiz has been dismissed but not completed, allowing user to reopen it
@@ -250,7 +251,7 @@ export class PendingQuizIndicator {
   private show_(): void {
     if (!this.indicatorElement_ || this.suppressed_) return;
 
-    requestAnimationFrame(() => {
+    const reveal = () => {
       if (this.indicatorElement_) {
         this.rehome_();
         this.placeBelowHeader_();
@@ -258,7 +259,9 @@ export class PendingQuizIndicator {
         // Second cue on the Checklist sidebar entry, so the gate is visible from every tab (c6-s03-F1)
         document.body.dataset.quizPending = 'true';
       }
-    });
+    };
+    if (manualClockEnabled()) reveal();
+    else requestAnimationFrame(reveal);
   }
 
   /**

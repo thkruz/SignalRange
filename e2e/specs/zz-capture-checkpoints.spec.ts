@@ -33,6 +33,7 @@ import {
   waitForObjectiveComplete,
 } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
+import { simAdvance } from '../utils/test-clock';
 
 /**
  * Checkpoint capture. Skipped unless SR_CAPTURE=1:
@@ -57,7 +58,7 @@ test.describe('@capture checkpoints', () => {
     for (let i = 0; i < 4 && !(await readFieldStatus(page)).firedEvents.includes('s15-eurosat-onset'); i++) {
       await advanceClock(page, 5000);
     }
-    await page.waitForTimeout(1500);
+    await simAdvance(page, 1500);
     await servicesTakeSample(page, EUS, 'registration', 'terminal-app');
     await servicesTakeSample(page, EUS, 'application', 'endpoint-report');
     await servicesTakeSample(page, EUS, 'local', 'local-probe');
@@ -122,7 +123,7 @@ test.describe('@capture checkpoints', () => {
 
     await reviewMissionBrief(page, mc);
     await openStationTab(page, mc);
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await submitWorksheet(page, 's12-site', {
       site: 'Open ground, well away from power lines and trees',
       route: 'Along the edge, covered where people walk, away from the guy lines',
@@ -140,34 +141,34 @@ test.describe('@capture checkpoints', () => {
     await inspectItem(page, 'feed');
     await connectPorts(page, { device: 'mobile', port: 'ant' }, { device: 'dummy', port: 'in' });
     await pttTransmit(page, 'mobile', { kind: 'test' }, 3);
-    await page.waitForTimeout(5000);
+    await simAdvance(page, 5000);
     await disconnectConnection(page, 'mobile.ant~dummy.in');
     await tuneRadio(page, 'mobile', 146.58);
     await setOffset(page, 'mobile', 'simplex');
     await setTxTone(page, 'mobile', null);
     await connectPorts(page, { device: 'mobile', port: 'ant' }, { device: 'feed', port: 'a' });
-    await page.waitForTimeout(6000);
+    await simAdvance(page, 6000);
     await step('Assemble and Test the Equipment', 'assemble-and-test');
 
     await tuneRadio(page, 'mobile', 146.94);
     await setOffset(page, 'mobile', 'minus');
     await setOffsetKHz(page, 'mobile', 600);
     await setTxTone(page, 'mobile', 100);
-    await page.waitForTimeout(40000);
+    await simAdvance(page, 40000);
     await pttTransmit(page, 'mobile', { kind: 'net-checkin' }, 3);
-    await page.waitForTimeout(30000);
+    await simAdvance(page, 30000);
     await step('Check into the Club Net', 'check-into-net');
 
     await meterReadDcv(page, 'radio+', 'radio-');
     await setTxPower(page, 'mobile', 50);
     await pttTransmit(page, 'mobile', { kind: 'test' }, 3);
-    await page.waitForTimeout(6000);
+    await simAdvance(page, 6000);
     await setTxPower(page, 'mobile', 5);
     await pttTransmit(page, 'mobile', { kind: 'test' }, 6);
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
     await meterReadDcv(page, 'psu+', 'psu-');
     await meterReadDcv(page, 'radio+', 'radio-');
-    await page.waitForTimeout(8000);
+    await simAdvance(page, 8000);
     await step('Diagnose the Station Fault', 'diagnose-fault');
 
     await captureCheckpoint(page, checkpointName('ham-tech-s12', 'replace-lead'));

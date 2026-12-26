@@ -123,6 +123,29 @@ describe('ArrayControlPage', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('samples on explicit sync instead of a wall timer during a scripted campaign', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    window.__SR_MANUAL_CLOCK__ = true;
+    const { page, fns } = makePage();
+    try {
+      page.activate();
+      fns.getReadModel.mockClear();
+      fns.getReadModel.mockReturnValue(model({ beamwidthDeg: 5.5 }));
+      vi.advanceTimersByTime(3000);
+      expect(fns.getReadModel).not.toHaveBeenCalled();
+      EventBus.getInstance().emit(Events.SYNC);
+      expect(fns.getReadModel).toHaveBeenCalledTimes(1);
+      expect(q('beamwidth').textContent).toBe('5.50 deg');
+      page.deactivate();
+      EventBus.getInstance().emit(Events.SYNC);
+      expect(fns.getReadModel).toHaveBeenCalledTimes(1);
+    } finally {
+      page.dispose();
+      delete window.__SR_MANUAL_CLOCK__;
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('mode buttons call the core', () => {
     const { page, fns } = makePage();
 

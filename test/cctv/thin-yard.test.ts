@@ -16,13 +16,15 @@ it('thins what stands in the yard many times, and leaves single things and light
   const one = new InstancedMesh(heavy, solid, 1);
   const stones = new InstancedMesh(small, solid, 40);
   const grass = new InstancedMesh(small, leaves, 300);
-  thinYard(new Group().add(posts, morePosts, one, stones, grass));
+  const meadow = new InstancedMesh(small, leaves, 3000);
+  thinYard(new Group().add(posts, morePosts, one, stones, grass, meadow));
   expect(triangles(posts.geometry)).toBeLessThan(triangles(heavy) * 0.5);
   expect(triangles(posts.geometry)).toBeGreaterThan(100);
   expect(morePosts.geometry).toBe(posts.geometry);
   expect(one.geometry).toBe(heavy);
   expect(stones.geometry).toBe(small);
   expect(triangles(grass.geometry)).toBeLessThan(triangles(small) * 0.4);
+  expect(triangles(meadow.geometry)).toBeLessThan(triangles(grass.geometry));
 });
 
 it('keeps the thickness of a thin post', () => {

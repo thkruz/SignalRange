@@ -431,8 +431,19 @@ export type AudioMessage =
       blockMs: number;
       /** True when these samples do not follow the previous ones (retune, loss, mode change): fade, do not click. */
       afterBreak: boolean;
+      /** Number of the radio block, and when the DSP worker began it and sent this, ms since the epoch */
+      seq: number;
+      startedAtMs: number;
+      sentAtMs: number;
     }
   | { type: 'flush' };
+
+/** The last blocks before the audio ran dry or was trimmed. `atMs` is on the sound card's clock, the others on the workers'. */
+export interface AudioIncident {
+  kind: 'dry' | 'trim';
+  holdMs: number;
+  blocks: { seq: number; arrivedAtMs: number; startedAtMs: number; sentAtMs: number; atMs: number; occupancyMs: number }[];
+}
 
 /** Page to audio worklet. */
 export type AudioControl = { type: 'port'; port: MessagePort } | { type: 'volume'; gain: number } | { type: 'target'; targetMs: number } | { type: 'reset-stats' };
@@ -468,6 +479,8 @@ export interface AudioStats {
    */
   sourceGapMaxMs: number;
   arrivalGapMaxMs: number;
+  /** The latest eight */
+  incidents: AudioIncident[];
   /**
    * Latest latency probe: a block that arrived at `arrivedAtMs` started playing at context frame `playedAtFrame`.
    * Null until one has played.

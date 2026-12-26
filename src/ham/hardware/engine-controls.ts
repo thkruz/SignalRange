@@ -530,6 +530,7 @@ export function buildEngineControls(
     el.dataset.audioPpm = a ? a.correctionPpm.toFixed(1) : '';
     el.dataset.audioSourceGapMs = a ? a.sourceGapMaxMs.toFixed(1) : '';
     el.dataset.audioArrivalGapMs = a ? a.arrivalGapMaxMs.toFixed(1) : '';
+    el.dataset.audioIncidents = JSON.stringify(a?.incidents ?? []);
     el.dataset.audioDropped = String(a?.droppedSamples ?? 0);
     el.dataset.hostLatencyMs = d.latency ? d.latency.hostMs.toFixed(1) : '';
     el.dataset.channelDbfs = d.dsp && Number.isFinite(d.dsp.receiver.powerDbfs) ? d.dsp.receiver.powerDbfs.toFixed(1) : '';

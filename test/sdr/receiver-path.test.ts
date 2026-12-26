@@ -827,10 +827,44 @@ describe('ElasticBuffer (audio worklet)', () => {
     expect(s.underruns).toBeGreaterThan(0);
     expect(s.underruns).toBeLessThanOrEqual(4);
     expect(s.targetMs).toBeGreaterThan(65);
-    expect(s.targetMs).toBeLessThanOrEqual(262);
+    expect(s.targetMs).toBeLessThanOrEqual(400);
     buf.flush();
     buf.pull(new Float32Array(QUANTUM), 0);
     expect(buf.report(0).targetMs).toBe(65);
+  });
+
+  it('learns from one long wait how much to hold, so the same wait is not heard twice', () => {
+    for (const blockMs of [65.536, 131.072]) {
+      const buf = new ElasticBuffer({ outputRateHz: OUT });
+      const lateMs = blockMs === 65.536 ? 265 : 230;
+      // Each time the late block and those behind it come together
+      feed(buf, blockMs, 60, (k) => (k > 30 && k % 100 < 5 ? Math.max(0, lateMs - (k % 100) * blockMs) : 0));
+      const s = buf.report(0);
+      expect(s.underruns).toBe(1);
+      expect(s.overruns).toBe(0);
+      expect(s.targetMs).toBeGreaterThan(330);
+      expect(s.targetMs).toBeLessThanOrEqual(400);
+    }
+  });
+
+  it('keeps the blocks around a gap, with the late one last', () => {
+    const buf = new ElasticBuffer({ outputRateHz: OUT });
+    feed(buf, 65.536, 20, (k) => (k >= 100 && k < 104 ? 265 - (k - 100) * 65.536 : 0));
+    const { incidents } = buf.report(0);
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0].kind).toBe('dry');
+    const [before, late] = incidents[0].blocks.slice(-2);
+    expect(late.atMs - before.atMs).toBeGreaterThan(300);
+  });
+
+  it('gives the added delay back after minutes without a long wait', () => {
+    const buf = new ElasticBuffer({ outputRateHz: OUT });
+    feed(buf, 65.536, 20, (k) => (k >= 100 && k < 104 ? 265 - (k - 100) * 65.536 : 0));
+    const learned = buf.holdMs;
+    feed(buf, 65.536, 100, () => 0);
+    expect(buf.holdMs).toBe(learned);
+    feed(buf, 65.536, 300, () => 0);
+    expect(buf.holdMs).toBeLessThan(learned - 50);
   });
 
   it('trims back to the target, and counts it, when far too much arrives at once', () => {

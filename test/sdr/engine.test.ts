@@ -446,6 +446,7 @@ const audioStats = (over: Partial<AudioStats> = {}): AudioStats => ({
   breaksFaded: 0,
   sourceGapMaxMs: 0,
   arrivalGapMaxMs: 0,
+  incidents: [],
   probe: null,
   frame: 96_000,
   ...over,

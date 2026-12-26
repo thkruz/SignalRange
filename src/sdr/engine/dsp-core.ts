@@ -434,6 +434,7 @@ export class DspCore {
   }
 
   onBlock(m: Extract<BlockMessage, { type: 'block' }>): void {
+    const startedAtMs = this.out_.epochMs();
     const t0 = this.out_.now();
     const start = BigInt(m.startSample);
     const samples = m.bytes >> 1;
@@ -475,6 +476,9 @@ export class DspCore {
           arrivedAtMs: m.arrivedAtMs,
           blockMs: (samples / this.sampleRateHz_) * 1000,
           afterBreak: this.audioBreak_,
+          seq: m.seq,
+          startedAtMs,
+          sentAtMs: this.out_.epochMs(),
         };
         if (this.vfo_?.muted) {
           this.flushAudio_();

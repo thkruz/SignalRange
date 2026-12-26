@@ -1,6 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { SPACECRAFT_ALIASES } from './build/spacecraft-aliases.mts';
 
 const PRIVATE_STUB_ID = '\0private-stub';
 
@@ -95,24 +96,26 @@ export default defineConfig({
     // rather than moved to its modern `server.deps.inline` spelling.
   },
   resolve: {
-    alias: {
-      '@app': path.resolve(__dirname, './src'),
-      '@rftk/dsp-types': path.resolve(__dirname, './lib/rftk/packages/dsp-types/src/index.ts'),
-      '@rftk/dsp-kernels': path.resolve(__dirname, './lib/rftk/packages/dsp/src/kernels.ts'),
-      '@rftk/iq-rtlsdr': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts'),
-      '@rftk/iq-hackrf': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
+    alias: [
+      ...SPACECRAFT_ALIASES.map(([from, to]) => ({
+        find: new RegExp(`^${from.replaceAll('*', '(.+)')}$`, 'u'),
+        replacement: path.resolve(__dirname, to).replaceAll('\\', '/').replaceAll('*', '$1'),
+      })),
+      { find: '@app', replacement: path.resolve(__dirname, './src') },
+      { find: '@rftk/dsp-types', replacement: path.resolve(__dirname, './lib/rftk/packages/dsp-types/src/index.ts') },
+      { find: '@rftk/dsp-kernels', replacement: path.resolve(__dirname, './lib/rftk/packages/dsp/src/kernels.ts') },
+      { find: '@rftk/iq-rtlsdr', replacement: path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts') },
+      { find: '@rftk/iq-hackrf', replacement: path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts') },
       // klgs packages import rftk by its bare package name
-      rftk: path.resolve(__dirname, './lib/rftk/src/index.ts'),
-      '@klgs/equipment': path.resolve(__dirname, './lib/klgs/packages/equipment/src/index.ts'),
-      '@klgs/rf-environment': path.resolve(__dirname, './lib/klgs/packages/rf-environment/src/index.ts'),
-      '@rftk/dsp-wasm': path.resolve(__dirname, './lib/rftk/packages/dsp-wasm/src/index.ts'),
-      '@rftk/demod': path.resolve(__dirname, './lib/rftk/packages/demod/src/index.ts'),
-      '@rftk/signal-synth': path.resolve(__dirname, './lib/rftk/packages/signal-synth/src/index.ts'),
-      '@rftk/rx-frontend': path.resolve(__dirname, './lib/rftk/packages/rx-frontend/src/index.ts'),
-      '@rftk/network': path.resolve(__dirname, './lib/rftk/packages/network/src/index.ts'),
-      '@rftk': path.resolve(__dirname, './lib/rftk/src/index.ts'),
-      '@engine': path.resolve(__dirname, './src/engine'),
-      '@plugins-external': path.resolve(__dirname, './src/plugins-external'),
-    },
+      { find: 'rftk', replacement: path.resolve(__dirname, './lib/rftk/src/index.ts') },
+      { find: '@rftk/dsp-wasm', replacement: path.resolve(__dirname, './lib/rftk/packages/dsp-wasm/src/index.ts') },
+      { find: '@rftk/demod', replacement: path.resolve(__dirname, './lib/rftk/packages/demod/src/index.ts') },
+      { find: '@rftk/signal-synth', replacement: path.resolve(__dirname, './lib/rftk/packages/signal-synth/src/index.ts') },
+      { find: '@rftk/rx-frontend', replacement: path.resolve(__dirname, './lib/rftk/packages/rx-frontend/src/index.ts') },
+      { find: '@rftk/network', replacement: path.resolve(__dirname, './lib/rftk/packages/network/src/index.ts') },
+      { find: '@rftk', replacement: path.resolve(__dirname, './lib/rftk/src/index.ts') },
+      { find: '@engine', replacement: path.resolve(__dirname, './src/engine') },
+      { find: '@plugins-external', replacement: path.resolve(__dirname, './src/plugins-external') },
+    ],
   },
 });

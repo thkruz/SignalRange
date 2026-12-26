@@ -1,0 +1,167 @@
+// The spacecraft session and the libraries it runs: they need stricter settings than the game.
+{
+  "extends": "./tsconfig.performance.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": ".spacecraft.tsbuildinfo",
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@payload-session": [
+        "./src/payload-checkout/session/payload-session.ts"
+      ],
+      "@klsat/core": [
+        "./lib/klsat/typescript/core/src/index.ts"
+      ],
+      "@klsat/craft": [
+        "./lib/klsat/typescript/craft/src/index.ts"
+      ],
+      "@klsat/assets/*": [
+        "./lib/klsat/assets/*"
+      ],
+      "@klgs/host/*": [
+        "./lib/klgs/packages/host/src/*.browser.ts"
+      ],
+      "@klgs/server/*": [
+        "./lib/klgs/packages/server/src/*.ts"
+      ],
+      "@klgs/mission-klsat/protocol/*": [
+        "./lib/klgs/missions/klsat/protocol/*"
+      ],
+      "@klgs/mission-klsat/profiles/*": [
+        "./lib/klgs/missions/klsat/profiles/*"
+      ],
+      "@klgs/mission-klsat/*": [
+        "./lib/klgs/missions/klsat/src/*.ts"
+      ],
+      "@klgs/bundle-node": [
+        "./lib/klgs/packages/bundle-node/src/index.ts"
+      ],
+      "@klgs/bundle-node/*": [
+        "./lib/klgs/packages/bundle-node/src/*.ts"
+      ],
+      "@klgs/bundle-protocol": [
+        "./lib/klgs/packages/bundle-protocol/src/index.ts"
+      ],
+      "@klgs/bundle-protocol/*": [
+        "./lib/klgs/packages/bundle-protocol/src/*.ts"
+      ],
+      "@klgs/cop1": [
+        "./lib/klgs/packages/cop1/src/index.ts"
+      ],
+      "@klgs/cop1/*": [
+        "./lib/klgs/packages/cop1/src/*.ts"
+      ],
+      "@klgs/equipment": [
+        "./lib/klgs/packages/equipment/src/index.ts"
+      ],
+      "@klgs/equipment/*": [
+        "./lib/klgs/packages/equipment/src/*.ts"
+      ],
+      "@klgs/file-delivery": [
+        "./lib/klgs/packages/file-delivery/src/index.ts"
+      ],
+      "@klgs/file-delivery/*": [
+        "./lib/klgs/packages/file-delivery/src/*.ts"
+      ],
+      "@klgs/ground-network": [
+        "./lib/klgs/packages/ground-network/src/index.ts"
+      ],
+      "@klgs/ground-network/*": [
+        "./lib/klgs/packages/ground-network/src/*.ts"
+      ],
+      "@klgs/ground-tls": [
+        "./lib/klgs/packages/ground-tls/src/index.ts"
+      ],
+      "@klgs/ground-tls/*": [
+        "./lib/klgs/packages/ground-tls/src/*.ts"
+      ],
+      "@klgs/link-coding": [
+        "./lib/klgs/packages/link-coding/src/index.ts"
+      ],
+      "@klgs/link-coding/*": [
+        "./lib/klgs/packages/link-coding/src/*.ts"
+      ],
+      "@klgs/link-frames": [
+        "./lib/klgs/packages/link-frames/src/index.ts"
+      ],
+      "@klgs/link-frames/*": [
+        "./lib/klgs/packages/link-frames/src/*.ts"
+      ],
+      "@klgs/link-security": [
+        "./lib/klgs/packages/link-security/src/index.ts"
+      ],
+      "@klgs/link-security/*": [
+        "./lib/klgs/packages/link-security/src/*.ts"
+      ],
+      "@klgs/mission": [
+        "./lib/klgs/packages/mission/src/index.ts"
+      ],
+      "@klgs/mission/*": [
+        "./lib/klgs/packages/mission/src/*.ts"
+      ],
+      "@klgs/packet-capture": [
+        "./lib/klgs/packages/packet-capture/src/index.ts"
+      ],
+      "@klgs/packet-capture/*": [
+        "./lib/klgs/packages/packet-capture/src/*.ts"
+      ],
+      "@klgs/passes": [
+        "./lib/klgs/packages/passes/src/index.ts"
+      ],
+      "@klgs/passes/*": [
+        "./lib/klgs/packages/passes/src/*.ts"
+      ],
+      "@klgs/payload": [
+        "./lib/klgs/packages/payload/src/index.ts"
+      ],
+      "@klgs/payload/*": [
+        "./lib/klgs/packages/payload/src/*.ts"
+      ],
+      "@klgs/rf-environment": [
+        "./lib/klgs/packages/rf-environment/src/index.ts"
+      ],
+      "@klgs/rf-environment/*": [
+        "./lib/klgs/packages/rf-environment/src/*.ts"
+      ],
+      "@klgs/space-link": [
+        "./lib/klgs/packages/space-link/src/index.ts"
+      ],
+      "@klgs/space-link/*": [
+        "./lib/klgs/packages/space-link/src/*.ts"
+      ],
+      "@klgs/station": [
+        "./lib/klgs/packages/station/src/index.ts"
+      ],
+      "@klgs/station/*": [
+        "./lib/klgs/packages/station/src/*.ts"
+      ],
+      "@klgs/tracking-data": [
+        "./lib/klgs/packages/tracking-data/src/index.ts"
+      ],
+      "@klgs/tracking-data/*": [
+        "./lib/klgs/packages/tracking-data/src/*.ts"
+      ],
+      "rftk": [
+        "./lib/rftk/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/payload-checkout/session/**/*"
+  ]
+}

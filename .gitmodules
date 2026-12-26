@@ -7,3 +7,6 @@
 [submodule "lib/klgs"]
 	path = lib/klgs
 	url = https://github.com/thkruz/klgs.git
+[submodule "lib/klsat"]
+	path = lib/klsat
+	url = https://github.com/thkruz/klsat.git

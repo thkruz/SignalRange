@@ -38,7 +38,7 @@
     "nice-coverage": "node scripts/nice-coverage.mjs",
     "nice-catalog": "node scripts/gen-nice-catalog.mjs",
     "clean": "rm -rf dist",
-    "typecheck": "node scripts/check-keeptrack-embed.mjs && tsgo --noEmit -p tsconfig.json",
+    "typecheck": "node scripts/check-keeptrack-embed.mjs && tsgo --noEmit -p tsconfig.json && tsgo --noEmit -p tsconfig.spacecraft.json",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:test": "tsgo --noEmit -p tsconfig.test.json",
     "test": "vitest run",
@@ -97,6 +97,8 @@
     "wrangler": "^4.100.0"
   },
   "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/hashes": "2.5.1",
     "@supabase/supabase-js": "^2.81.1",
     "@tabler/core": "^1.4.0",
     "dotenv": "^17.2.3",

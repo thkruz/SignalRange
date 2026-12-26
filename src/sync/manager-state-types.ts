@@ -10,6 +10,7 @@
 
 import type { AggregatedAlarm } from '@app/events/events';
 import type { HamStationState } from '@app/ham/station/station-core';
+import type { PayloadCheckoutState } from '@app/payload-checkout/payload-checkout-manager';
 import type { EvidenceLogState } from '@app/physical/evidence-log';
 import type { FieldRecordsState } from '@app/physical/field-records';
 import type { PlantEnvironment, PlantState } from '@app/physical/physical-plant-types';
@@ -150,6 +151,8 @@ export interface ManagerStates {
   linkBudget?: LinkBudgetSnapshot;
   faultInjector?: FaultInjectorSnapshot;
   decisions?: DecisionsSnapshot;
+  /** Spacecraft, ground system and evidence of a camera checkout (about 210 KB) */
+  payloadCheckout?: PayloadCheckoutState;
 }
 
 let collector_: (() => ManagerStates | undefined) | null = null;

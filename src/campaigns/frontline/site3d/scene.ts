@@ -305,8 +305,8 @@ export class SiteScene implements StageScene<SiteState> {
   }
 
   /** Find out what is in front at every pixel of the picture drawn last */
-  look(standing: boolean): void {
-    this.picker_.look(this.renderer_, this.camera_, this.size_.width, this.size_.height, standing);
+  look(standing: boolean): Promise<void> {
+    return this.picker_.look(this.renderer_, this.camera_, this.size_.width, this.size_.height, standing);
   }
 
   /** Where each of these targets can be picked in the picture last looked at */

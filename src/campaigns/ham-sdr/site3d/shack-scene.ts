@@ -213,8 +213,8 @@ export class ShackScene implements StageScene<unknown> {
     this.composer_.render();
   }
 
-  look(standing: boolean): void {
-    this.picking_.look(this.renderer_, this.size_.width, this.size_.height, standing);
+  look(standing: boolean): Promise<void> {
+    return this.picking_.look(this.renderer_, this.size_.width, this.size_.height, standing);
   }
 
   areas(keys: readonly string[]): ReadonlyMap<string, Area> {

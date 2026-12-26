@@ -171,3 +171,89 @@ describe('SceneStage picture quality', () => {
     displayPreferences.set({ quality3d: 'auto' });
   });
 });
+
+describe('SceneStage finding what is in front', () => {
+  it('goes on drawing while the graphics card works on the answer, and drops an answer from before a turn', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => frames.splice(0));
+    const answers: Array<{ done: () => void; fail: () => void }> = [];
+    const look = vi.fn(() => new Promise<void>((done, fail) => answers.push({ done, fail })));
+    const made = Object.assign(scene(), { look, draw: vi.fn() });
+    const host = document.createElement('div');
+    vi.spyOn(host, 'clientWidth', 'get').mockReturnValue(1440);
+    vi.spyOn(host, 'clientHeight', 'get').mockReturnValue(831);
+    const stage = new SceneStage<string, null>({ open: async () => made, isIndoors: () => false });
+    stage.load('camp', null);
+    const moved = vi.fn();
+    stage.attach({ host, moved });
+    stage.goTo({ from: [0, 1, 0], to: [0, 1, -1], yaw: 0, pitch: 0, fov: 50 } as unknown as Pose, true);
+    await flush();
+    const run = (count: number): void => {
+      for (let i = 0; i < count; i++) {
+        vi.advanceTimersByTime(40);
+        for (const f of frames.splice(0)) f(performance.now());
+      }
+    };
+    const sight = (): unknown => stage.parts.sight?.();
+    run(5);
+    expect(look).toHaveBeenCalledTimes(1);
+    expect(made.draw.mock.calls.length).toBeGreaterThan(3);
+    expect(stage.isBusy()).toBe(true);
+    stage.drag(0.1, 0);
+    answers[0].done();
+    await flush();
+    expect(sight()).toBeNull();
+    run(5);
+    expect(look).toHaveBeenCalledTimes(2);
+    answers[1].fail();
+    await flush();
+    expect(stage.isBusy()).toBe(true);
+    run(30);
+    expect(look).toHaveBeenCalledTimes(3);
+    answers[2].done();
+    await flush();
+    expect(sight()).not.toBeNull();
+    expect(stage.isBusy()).toBe(false);
+  });
+
+  it('looks once, not twice, when the head turns away from the last look', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => frames.splice(0));
+    const answers: Array<() => void> = [];
+    const look = vi.fn(() => new Promise<void>((done) => answers.push(done)));
+    const made = Object.assign(scene(), { look, seen: () => null });
+    const host = document.createElement('div');
+    vi.spyOn(host, 'clientWidth', 'get').mockReturnValue(1440);
+    vi.spyOn(host, 'clientHeight', 'get').mockReturnValue(831);
+    const stage = new SceneStage<string, null>({ open: async () => made, isIndoors: () => false });
+    stage.load('camp', null);
+    stage.attach({ host, moved: () => undefined });
+    stage.useSteer(() => true);
+    stage.goTo({ from: [0, 1, 0], to: [0, 1, -1], yaw: 0, pitch: 0, fov: 50 } as unknown as Pose, true);
+    await flush();
+    const run = (count: number): void => {
+      for (let i = 0; i < count; i++) {
+        vi.advanceTimersByTime(20);
+        for (const f of frames.splice(0)) f(performance.now());
+        stage.aim();
+      }
+    };
+    run(20);
+    answers.shift()?.();
+    await flush();
+    run(20);
+    look.mockClear();
+    stage.look(1.5, 0);
+    run(3);
+    expect(look).toHaveBeenCalledTimes(1);
+    // Slow answer: the dot still has none, and asks again and again
+    run(1);
+    vi.advanceTimersByTime(20);
+    answers.shift()?.();
+    await flush();
+    for (const f of frames.splice(0)) f(performance.now());
+    expect(look).toHaveBeenCalledTimes(1);
+  });
+});

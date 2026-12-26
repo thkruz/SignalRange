@@ -1,7 +1,7 @@
 /**
  * @file picker - Finds what is in front at every pixel
  * @description Draws the scene once more after the camera stops, with a number instead of a color for each thing, and reads
- * that picture back. Things to see through are left out. Pointing at things then costs nothing: the browser finds the
+ * that picture back when the graphics card has finished it: to wait for the card would hold the page. Things to see through are left out. Pointing at things then costs nothing: the browser finds the
  * outline under the pointer.
  */
 
@@ -222,44 +222,43 @@ export class Picker<P extends Piece = Piece> {
     return twin;
   }
 
-  /** Look at the scene as the camera sees it now, `w` by `h` screen pixels; `standing` when it is no close look */
-  look(renderer: THREE.WebGLRenderer, camera: THREE.Camera, w: number, h: number, standing: boolean): void {
-    this.scale_ = Math.min(1, Math.sqrt(MOST / (w * h)));
-    const [pw, ph] = [Math.round(w * this.scale_), Math.round(h * this.scale_)];
-    if (this.size_[0] !== pw || this.size_[1] !== ph) {
-      this.size_ = [pw, ph];
-      this.target_.setSize(pw, ph);
-      this.picture_ = new Uint16Array(pw * ph);
-    }
-    this.areas_.clear();
+  /**
+   * Look at the scene as the camera sees it now, `w` by `h` screen pixels; `standing` when it is no close look. Until the
+   * promise is kept, `areas` and `seen` answer from the look before. One look at a time.
+   */
+  async look(renderer: THREE.WebGLRenderer, camera: THREE.Camera, w: number, h: number, standing: boolean): Promise<void> {
+    const scale = Math.min(1, Math.sqrt(MOST / (w * h)));
+    const [pw, ph] = [Math.round(w * scale), Math.round(h * scale)];
+    this.target_.setSize(pw, ph);
     this.follow_(standing);
     const color = renderer.getClearColor(new THREE.Color());
     const alpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
-    this.draw_(renderer, camera, this.picture_);
+    const all = this.draw_(renderer, camera);
     const larger = [...this.layers_.values()].flatMap(({ layer, meshes }) => (layer.larger ? meshes.filter((m) => m.visible) : []));
-    this.bare_ = null;
+    let few: Promise<Uint8Array> | null = null;
     if (larger.length > 0) {
       for (const mesh of larger) mesh.visible = false;
-      this.bare_ = new Uint16Array(pw * ph);
-      this.draw_(renderer, camera, this.bare_);
+      few = this.draw_(renderer, camera);
       for (const mesh of larger) mesh.visible = true;
     }
     renderer.setRenderTarget(null);
     renderer.setClearColor(color, alpha);
+    const [picture, bare] = await Promise.all([all, few]);
+    this.size_ = [pw, ph];
+    this.scale_ = scale;
+    this.picture_ = numbersIn(picture, pw, ph);
+    this.bare_ = bare && numbersIn(bare, pw, ph);
+    this.areas_.clear();
   }
 
-  private draw_(renderer: THREE.WebGLRenderer, camera: THREE.Camera, into: Uint16Array): void {
-    const [pw, ph] = this.size_;
+  private draw_(renderer: THREE.WebGLRenderer, camera: THREE.Camera): Promise<Uint8Array> {
+    const { width, height } = this.target_;
     renderer.setRenderTarget(this.target_);
     renderer.clear();
     renderer.render(this.scene_, camera);
-    const raw = new Uint8Array(pw * ph * 4);
-    renderer.readRenderTargetPixels(this.target_, 0, 0, pw, ph, raw);
-    // The graphics card counts rows from the bottom
-    for (let y = 0; y < ph; y++) {
-      for (let x = 0, from = (ph - 1 - y) * pw * 4, to = y * pw; x < pw; x++, from += 4, to++) into[to] = raw[from] | (raw[from + 1] << 8);
-    }
+
+    return renderer.readRenderTargetPixelsAsync(this.target_, 0, 0, width, height, new Uint8Array(width * height * 4)) as Promise<Uint8Array>;
   }
 
   /** The clickable area of each of these targets that is seen, as they are when they are the only ones to pick from */
@@ -293,6 +292,16 @@ export class Picker<P extends Piece = Piece> {
     this.target_.dispose();
     for (const m of this.materials_.values()) m.dispose();
   }
+}
+
+function numbersIn(raw: Uint8Array, w: number, h: number): Uint16Array<ArrayBuffer> {
+  const into = new Uint16Array(w * h);
+  // The graphics card counts rows from the bottom
+  for (let y = 0; y < h; y++) {
+    for (let x = 0, from = (h - 1 - y) * w * 4, to = y * w; x < w; x++, from += 4, to++) into[to] = raw[from] | (raw[from + 1] << 8);
+  }
+
+  return into;
 }
 
 /** The shape of an instanced mesh with room for a number for each copy */

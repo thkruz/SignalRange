@@ -53,9 +53,19 @@ density, on mains power. One recording of 8 seconds in each place, **before** th
 
 C1 opened in about 20 s, C3 in about 4 s, C6 in under 1 s and the camp within 4 s.
 
-Changed since then: built-in graphics begin with fewer pixels, the game remembers the level that worked, the speed
-rule also looks at how long the graphics card needs, and there is a "3D quality" setting. Measure again on this
-computer, after the camp has been open for a minute, on Automatic and on Low.
+Measured again the same day with a lower start for built-in graphics, a remembered level and a "3D quality" setting
+(build `045183e8`). The camera turned all the time, after a minute in each place.
+
+| Place | 3D quality | Frames per second | p95 frame | Pictures shown per second |
+|---|---|---|---|---|
+| C1 operations room | Automatic / Low | 53.5 / 55.3 | 27 / 26 ms | 37.5 / 37.5 |
+| C1 equipment room | Automatic / Low | 52.0 / 55.6 | 42 / 31 ms | 32.6 / 28.9 |
+| C6 outside in the camp | Automatic / Low | 20.5 / 17.0 | 268 / 321 ms | 22.4 / 17.9 |
+
+Automatic had gone down to the lowest level in both rooms, which is limited to 30 pictures per second.
+
+The camp stopped for 192 to 310 ms each time the game asked the graphics card what is under the pointer. It no longer
+waits for that answer. **Not measured on this computer yet.**
 
 ## Draft specification
 
@@ -73,5 +83,5 @@ one Chromium browser on a fast machine, and a slowed fast processor is not the s
 ## Before this stops being a draft
 
 - Find out why the operations room stutters, then measure again.
-- Measure the Surface again with the 3D quality changes.
+- Measure the camp on the Surface again, now that it does not wait for the graphics card.
 - Firefox and WebKit: see [browser-support.md](browser-support.md) (this script needs a Chromium browser).

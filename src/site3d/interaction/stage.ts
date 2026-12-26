@@ -60,8 +60,8 @@ export interface StageScene<State> {
   resize(width: number, height: number): void;
   /** `within` goes from 0 to 1 while the eye gets used to being indoors */
   draw(pose: Pose, within: number, seconds: number): void;
-  /** Find out what is in front at every pixel of the picture drawn last; `standing` when it is no close look */
-  look(standing: boolean): void;
+  /** Find out what is in front at every pixel of the picture drawn last; `standing` when it is no close look. `areas` and `seen` tell it once the promise is kept. */
+  look(standing: boolean): void | Promise<void>;
   areas(keys: readonly string[]): ReadonlyMap<string, Area>;
   pointsOf(part: string): readonly Vec3[];
   highlight(keys: readonly string[]): void;
@@ -95,6 +95,8 @@ const STILL_MS = 100;
 const NECK = 1.45;
 /** While the head turns far, look again at what is in front this often */
 const GLANCE_MS = 220;
+/** The graphics card gave no answer: ask again after this long */
+const LOOK_AGAIN_MS = 1000;
 /** Thin and small things under the dot count from this many pixels away */
 const NEAR_DOT = [6, 12];
 
@@ -118,6 +120,10 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   /** From where, and how wide, the picture was that `seen` answers about */
   private glanced_: { pose: Pose; aspect: number; at: number } | null = null;
   private isGlance_ = false;
+  /** A look at the scene that the graphics card still works on */
+  private looking_: object | null = null;
+  /** Changes when the camera moves, so that a look from before is not taken for one from here */
+  private turn_ = 0;
   /** Where the player looked when another view went in front */
   private readonly left_ = new WeakMap<StageClient, readonly [number, number]>();
   /** What the player sees from here; null while the camera moves */
@@ -309,6 +315,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   /** The camera moved: nothing is known about what can be clicked until it is still for `wait` */
   private blink_(wait = 0): void {
     this.sight_ = null;
+    this.turn_++;
     this.lookAt_ = performance.now() + wait;
   }
 
@@ -350,7 +357,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
 
   /** The camera moves, or what can be clicked is not known yet */
   isBusy(): boolean {
-    return this.isWalking() || (this.status_ === 'ready' && this.lookAt_ !== null && this.onView_());
+    return this.isWalking() || (this.status_ === 'ready' && (this.lookAt_ !== null || this.looking_ !== null) && this.onView_());
   }
 
   isWalking(): boolean {
@@ -515,21 +522,47 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   /** Once the camera is still: find what is in front at every pixel, and place the overlay on it */
   private look_(scene: Scene, front: StageClient, now: number): void {
     const pose = this.pose();
-    if (this.flight_ || this.lookAt_ === null || now < this.lookAt_ || !pose) {
+    if (this.flight_ || this.looking_ || !pose) {
       return;
     }
-    this.lookAt_ = null;
-    const start = performance.now();
-    scene.look(!pose.pivot);
-    this.sight_ = { pose, areas: (keys) => scene.areas(keys) };
-    this.glance_(front, pose, now);
-    front.moved();
-    this.lookedMs_ = performance.now() - start;
-  }
-
-  private glance_(front: StageClient, pose: Pose, now: number): void {
-    this.glanced_ = { pose, aspect: front.host.clientWidth / Math.max(1, front.host.clientHeight), at: now };
+    const isStill = this.lookAt_ !== null && now >= this.lookAt_;
+    if (!isStill && !this.isGlance_) {
+      return;
+    }
+    if (isStill) this.lookAt_ = null;
     this.isGlance_ = false;
+    const aspect = front.host.clientWidth / Math.max(1, front.host.clientHeight);
+    const turn = this.turn_;
+    const mine = {};
+    const done = (): void => {
+      if (this.looking_ !== mine) {
+        return;
+      }
+      this.looking_ = null;
+      this.glanced_ = { pose, aspect, at: performance.now() };
+      // Asked for while this look was on its way
+      this.isGlance_ = false;
+      this.lookedMs_ = performance.now() - now;
+      if (isStill && turn === this.turn_) {
+        this.sight_ = { pose, areas: (keys) => scene.areas(keys) };
+        this.front_()?.moved();
+      }
+    };
+    this.looking_ = mine;
+    const wait = scene.look(!pose.pivot);
+    if (!wait) {
+      done();
+
+      return;
+    }
+    wait.then(done).catch((error: unknown) => {
+      if (this.looking_ !== mine) {
+        return;
+      }
+      console.warn('Could not find out what is in front', error);
+      this.looking_ = null;
+      this.lookAt_ = performance.now() + LOOK_AGAIN_MS;
+    });
   }
 
   private start_(): void {
@@ -588,11 +621,6 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     this.didDraw_ = true;
     if (flight) front.moved();
     this.look_(scene, front, performance.now());
-    const pose = this.pose();
-    if (this.isGlance_ && !flight && pose) {
-      scene.look(!pose.pivot);
-      this.glance_(front, pose, performance.now());
-    }
   }
 
   private drop_(): void {
@@ -603,6 +631,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     this.pose_ = null;
     this.sight_ = null;
     this.glanced_ = null;
+    this.looking_ = null;
     this.flight_ = null;
     scene?.dispose();
   }

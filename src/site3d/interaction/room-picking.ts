@@ -106,8 +106,8 @@ export class RoomPicking {
   }
 
   /** Find out what is in front at every pixel; once the camera is still */
-  look(renderer: THREE.WebGLRenderer, width: number, height: number, standing: boolean): void {
-    this.picker_.look(renderer, this.camera_, width, height, standing);
+  look(renderer: THREE.WebGLRenderer, width: number, height: number, standing: boolean): Promise<void> {
+    return this.picker_.look(renderer, this.camera_, width, height, standing);
   }
 
   areas(keys: readonly string[]): ReadonlyMap<string, Area> {

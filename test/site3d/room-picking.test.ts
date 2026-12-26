@@ -15,7 +15,11 @@ function painter(): THREE.WebGLRenderer {
     setClearColor: () => undefined,
     setRenderTarget: () => undefined,
     clear: () => undefined,
-    readRenderTargetPixels: (_t: unknown, _x: number, _y: number, _w: number, _h: number, raw: Uint8Array) => raw.set(picture),
+    readRenderTargetPixelsAsync: async (_t: unknown, _x: number, _y: number, _w: number, _h: number, raw: Uint8Array) => {
+      raw.set(picture);
+
+      return raw;
+    },
     render: (scene: THREE.Scene, camera: THREE.Camera) => {
       picture = new Uint8Array(W * H * 4);
       const paint = (m: THREE.Matrix4, [r, g]: number[]): void => {
@@ -51,7 +55,7 @@ const cube = new THREE.BoxGeometry(0.5, 0.5, 0.5);
 const at = (x: number, y: number): THREE.Matrix4 => new THREE.Matrix4().makeTranslation(x, y, 0);
 
 describe('picking in a room', () => {
-  it('tells 300 parts apart, as copies of one mesh, as objects, and as hit areas over a merged mesh', () => {
+  it('tells 300 parts apart, as copies of one mesh, as objects, and as hit areas over a merged mesh', async () => {
     const scene = new THREE.Scene();
     const parts: PickablePart[] = [];
     const place = (i: number): [number, number] => [1 + (i % 38), 1 + Math.floor(i / 38)];
@@ -79,7 +83,7 @@ describe('picking in a room', () => {
     }
     scene.updateMatrixWorld();
     const picking = new RoomPicking(scene, camera, parts);
-    picking.look(painter(), W, H, true);
+    await picking.look(painter(), W, H, true);
     const areas = picking.areas(parts.map((p) => p.id));
     expect(areas.size).toBe(300);
     for (const [i, { id }] of parts.entries()) {

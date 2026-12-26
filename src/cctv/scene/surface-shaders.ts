@@ -1,3 +1,4 @@
+import { noiseGlsl, noisePicture } from '@app/graphics/noise-picture';
 import { type MeshStandardMaterial, ShaderChunk, MeshStandardMaterial as Standard, type Texture, Vector2, Vector4 } from 'three';
 import type { CctvSite } from '../cctv-sites';
 import { CLOUD_SHADE_GLSL, type PassingClouds } from './passing-clouds';
@@ -16,11 +17,7 @@ export interface SharedUniforms {
 const SHADE = 72;
 const num = (n: number): string => n.toFixed(2);
 
-const NOISE = /* glsl */ `
-  float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-  float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-  float fbm(vec2 p){ return .5*vnoise(p)+.25*vnoise(p*2.07+3.1)+.13*vnoise(p*4.3+7.7)+.07*vnoise(p*8.9+1.3); }`;
+const NOISE = noiseGlsl('yard');
 
 const clouded = new WeakSet<MeshStandardMaterial>();
 
@@ -54,7 +51,7 @@ export function addWeathering(
   const weather = { value: new Vector4(runs, tone, bump, splash) };
   const weatherOn = { value: new Vector2(isClean ? 0 : 1, holdsSnow ? 1 : 0) };
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { snow: shared.snow, wet: shared.wet, ice: shared.ice, weather, weatherOn });
+    Object.assign(s.uniforms, { snow: shared.snow, wet: shared.wet, ice: shared.ice, weather, weatherOn, noiseCells: { value: noisePicture() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj; varying vec3 vObjN;').replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -142,7 +139,7 @@ export function groundMaterial(t: GroundTextures, { yard, ground, parking, vehic
   const m = new Standard({ roughness: 0.96, transparent: true, normalMap: t.gravelNormal, normalScale: new Vector2(1.1, 1.1) });
   m.onBeforeCompile = (s) => {
     for (const [name, value] of Object.entries(t)) s.uniforms[name] = { value };
-    Object.assign(s.uniforms, { snow: shared.snow, wet: shared.wet, time: shared.wind });
+    Object.assign(s.uniforms, { snow: shared.snow, wet: shared.wet, time: shared.wind, noiseCells: { value: noisePicture() } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vG;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvG=vec2(position.x+${num(mid.x)},-position.y+${num(mid.z)});`);
@@ -204,7 +201,7 @@ export function groundMaterial(t: GroundTextures, { yard, ground, parking, vehic
         vec3 nn=mix(mix(ng,nd,clamp(wD*.7+wT*.7,0.,1.)),ns,wG); nn.xy*=normalScale*(1.-.8*wS);
         // The ground is not a table top: low swells and ruts that lean in low sun
         float h0=fbm(vG*.31+13.)*1.5+fbm(vG*1.1+5.)*.35-.10*clamp(wT,0.,1.); nn.xy-=clamp(vec2(dFdx(h0),-dFdy(h0))/max(vec2(1e-4),vec2(length(dFdx(vG)),length(dFdy(vG)))),-1.,1.)*.32;
-        vec2 cell=fract(vG*3.)-.5; float beat=fract(time*.9+h21(floor(vG*3.))*7.); float ring=length(cell)-beat*.5;
+        vec2 cell=fract(vG*3.)-.5; float beat=fract(time*.9+vnoise(floor(vG*3.))*7.); float ring=length(cell)-beat*.5;
         vec2 drop=cell/max(length(cell),.02)*sin(ring*60.)*smoothstep(.06,0.,abs(ring))*(1.-beat)*.10*step(.6,wet);
         nn=mix(nn,vec3(drop,1.),wP);
         normal=normalize(tbn*nn);`

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 const white = (): { value: THREE.Color } => ({ value: new THREE.Color(1, 1, 1) });
-const sky: Sky = { dull: { value: 0 }, gain: { value: 1 }, tint: white(), inner: white(), wet: { value: 0 }, snow: { value: 0 } };
+const sky: Sky = { dull: { value: 0 }, gain: { value: 1 }, tint: white(), inner: white(), wet: { value: 0 }, snow: { value: 0 }, bare: { value: 0 } };
 const picture = (): THREE.Texture => new THREE.DataTexture(new Uint8Array(4), 1, 1);
 const compiled = (m: THREE.Material): { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string } => {
   const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;

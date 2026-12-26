@@ -38,9 +38,9 @@ const QUALITY: readonly (StageQuality & { slowMs: number })[] = [
   { scale: 1, hasContactShading: true, isPlain: false, slowMs: MISSES_60_MS },
   { scale: 1, hasContactShading: false, isPlain: false, slowMs: MISSES_60_MS },
   { scale: 1, hasContactShading: false, isPlain: true, slowMs: 24 },
-  { scale: 0.8, hasContactShading: false, isPlain: true, slowMs: 28 },
-  { scale: 0.64, hasContactShading: false, isPlain: true, slowMs: 33 },
-  { scale: 0.512, hasContactShading: false, isPlain: true, slowMs: 0 },
+  { scale: 0.8, hasContactShading: false, isPlain: true, isBare: true, slowMs: 28 },
+  { scale: 0.64, hasContactShading: false, isPlain: true, isBare: true, slowMs: 33 },
+  { scale: 0.512, hasContactShading: false, isPlain: true, isBare: true, slowMs: 0 },
 ];
 /** More real pixels than this are too many to begin with on built-in graphics */
 const BUILT_IN_PIXELS = 2_200_000;

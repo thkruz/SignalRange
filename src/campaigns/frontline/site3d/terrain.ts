@@ -3,6 +3,7 @@
  * @description The same plan drives the shader, the relief and the scatter, so stones gather where the ground is loose.
  */
 
+import { noiseGlsl, noisePicture } from '@app/graphics/noise-picture';
 import * as THREE from 'three';
 import type { SceneLayout } from './world';
 
@@ -22,11 +23,7 @@ export function random(seed: number): () => number {
   };
 }
 
-export const NOISE = /* glsl */ `
-  float hash1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-  float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(hash1(i),hash1(i+vec2(1,0)),f.x),mix(hash1(i+vec2(0,1)),hash1(i+vec2(1,1)),f.x),f.y); }
-  float fbm(vec2 p){ return .5*vnoise(p)+.25*vnoise(p*2.07+3.1)+.13*vnoise(p*4.3+7.7)+.07*vnoise(p*8.9+1.3); }`;
+export const NOISE = noiseGlsl('camp');
 
 export interface Sky {
   /** 0: clear day. 1: overcast day (which of the two baked lights is used) */
@@ -38,6 +35,8 @@ export interface Sky {
   inner: { value: THREE.Color };
   wet: { value: number };
   snow: { value: number };
+  /** 1: the ground from one layer of each picture, for a slow graphics card */
+  bare: { value: number };
 }
 
 /** Where gravel, mud, grass and wheel tracks are, in three.js x and z: the same shapes in the shader and for stones and plants */
@@ -120,7 +119,7 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
   m.onBeforeCompile = (s) => {
     Object.assign(
       s.uniforms,
-      { uWet: sky.wet, uSnow: sky.snow, uDull: sky.dull, uGain: sky.gain, uHour: sky.tint },
+      { uWet: sky.wet, uSnow: sky.snow, uDull: sky.dull, uGain: sky.gain, uHour: sky.tint, uBare: sky.bare, noiseCells: { value: noisePicture() } },
       Object.fromEntries(Object.entries(maps).map(([k, value]) => [k, { value }]))
     );
     s.vertexShader = s.vertexShader
@@ -130,9 +129,9 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec2 vG; uniform float uWet,uSnow; uniform sampler2D gravel,gravelNormal,dirt,dirtNormal,grass,grassNormal,light,dullLight; uniform float uDull,uGain; uniform vec3 uHour; varying float vH; ${NOISE}
+        varying vec2 vG; uniform float uWet,uSnow,uBare; uniform sampler2D gravel,gravelNormal,dirt,dirtNormal,grass,grassNormal,light,dullLight; uniform float uDull,uGain; uniform vec3 uHour; varying float vH; ${NOISE}
         float wG,wD,wT,pool,white,worn,fines; mat2 turn=mat2(.809,.588,-.588,.809);
-        vec3 two(sampler2D s,vec2 p,float size,float k){ return mix(texture2D(s,p/size).rgb,texture2D(s,turn*p/(size*1.37)+.37).rgb,k); }
+        vec3 two(sampler2D s,vec2 p,float size,float k){ if(uBare>.5) return texture2D(s,p/size).rgb; return mix(texture2D(s,p/size).rgb,texture2D(s,turn*p/(size*1.37)+.37).rgb,k); }
         float way(vec2 a,vec2 b){ vec2 d=b-a,p=vG-a; return length(p-d*clamp(dot(p,d)/dot(d,d),0.,1.)); }
         void weights(){
           ${plan.glsl}
@@ -180,7 +179,7 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
       )
       .replace(
         '#include <normal_fragment_maps>',
-        `vec3 ng=two(gravelNormal,vG,1.9,k)*2.-1.; vec3 nd=two(dirtNormal,vG,2.7,k)*2.-1.; vec3 ns=two(grassNormal,vG,2.3,k)*2.-1.;
+        `vec3 ng=two(gravelNormal,vG,1.9,k)*2.-1.,nd=ng,ns=ng; if(uBare<.5){ nd=two(dirtNormal,vG,2.7,k)*2.-1.; ns=two(grassNormal,vG,2.3,k)*2.-1.; }
         vec3 nn=mix(mix(ng,nd,clamp(wD*.8+wT*.7,0.,1.)),ns,wG); nn.xy*=normalScale*(1.-pool)*(1.-.65*white);
         nn.xy+=white*(.22+.5*smoothstep(.25,.85,wT))*vec2(vnoise(vG*7.)-.5,vnoise(vG*7.+40.)-.5);
         normal=normalize(tbn*nn);`

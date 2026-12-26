@@ -18,6 +18,8 @@ it('turns the glow off and on, and makes the buffers anew only when their edges 
   drawPlain(composer, true);
   expect([glow.enabled, other.enabled, renderTarget1.samples, renderTarget2.samples]).toEqual([false, true, 2, 2]);
   expect(freed).toHaveBeenCalledTimes(2);
+  drawPlain(composer, true, true);
+  expect([renderTarget1.samples, renderTarget2.samples]).toEqual([0, 0]);
   drawPlain(composer, false);
   expect([glow.enabled, renderTarget1.samples]).toEqual([true, 4]);
 });

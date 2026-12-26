@@ -6,6 +6,7 @@
 
 import { loadPicture } from '@app/cctv/indoor/prepare';
 import { makeAlike } from '@app/cctv/scene/alike';
+import { noisePicture } from '@app/graphics/noise-picture';
 import { ThinOut } from '@app/graphics/thin-out';
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import { getAssetUrl } from '@app/utils/asset-url';
@@ -63,9 +64,10 @@ function backdrop(map: THREE.Texture, spin: number, gray: { value: number }, hou
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: { map: { value: map }, spin: { value: spin }, gray, ...hour },
+      uniforms: { map: { value: map }, spin: { value: spin }, gray, noiseCells: { value: noisePicture() }, ...hour },
       vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
       fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float spin,gray,uGray,uStars; uniform vec3 uHorizon,uZenith; ${NOISE}
+        float hash1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
         void main(){ vec3 n=normalize(d); float el=degrees(asin(clamp(n.y,-1.,1.)));
           vec2 uv=vec2((atan(n.z,n.x)-spin)/6.2831853+.5,(max(el,-13.9)+14.)/104.);
           vec3 c=pow(texture2D(map,uv).rgb,vec3(2.4))*6.;
@@ -190,6 +192,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   const sky: Sky = {
     dull: { value: 0 },
     gain: { value: 1 },
+    bare: { value: 0 },
     tint: { value: new THREE.Color(1, 1, 1) },
     inner: { value: new THREE.Color(1, 1, 1) },
     wet: { value: 0 },

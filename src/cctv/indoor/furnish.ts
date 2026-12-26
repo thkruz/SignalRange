@@ -22,6 +22,7 @@ import {
   PMREMGenerator,
   Scene,
   type Texture,
+  Vector3,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -30,6 +31,7 @@ import { makeAlike } from '../scene/alike';
 import { isMesh, loadModel } from '../scene/load-model';
 import { useBounce } from './bounce-light';
 import { joinMeshes } from './join-meshes';
+import { LiveParts } from './live-parts';
 import { type BakedUniforms, bakedMaterial, createMaterials, type Materials, ownPaint, roomMaterial } from './materials';
 import { type Place, placesOf, stand } from './places';
 import { type Pace, prepare } from './prepare';
@@ -80,6 +82,8 @@ export interface Furnished {
   hasBounce?: boolean;
   /** Equipment with lamps, screens or switches */
   live: RoomUnit[];
+  /** Draws the lamps, keys and switches of `live` */
+  parts?: LiveParts;
   clock: WallClock;
   /** The red clock of the operations room, one of `live` */
   utcClock?: RoomUnit;
@@ -252,7 +256,8 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   });
   for (const m of units.flatMap((u) => u.moving)) still.delete(m);
   for (const hand of hands) hand.traverse((o) => still.delete(o as Mesh));
-  const joined = await joinMeshes([...still], (at) => (at.x < ROOM_DOOR.x ? 'operations' : 'equipment'), pace);
+  const roomOf = (at: Vector3): string => (at.x < ROOM_DOOR.x ? 'operations' : 'equipment');
+  const joined = await joinMeshes([...still], roomOf, pace);
   for (const m of still) m.removeFromParent();
   for (const m of joined) {
     boxUp(m.geometry);
@@ -261,7 +266,11 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   const live = units.filter((u) => u.isLive);
   for (const u of units) if (!u.isLive) u.removeFromParent();
   const object = new Group();
-  object.add(...joined, ...live);
+  const parts = new LiveParts(
+    live.flatMap((u) => u.moving),
+    roomOf
+  );
+  object.add(...joined, ...live, parts.group);
   const clock = new WallClock();
   for (const hand of hands) clock.add(hand, object);
   const overlays: Object3D[] = [];
@@ -269,7 +278,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
     if (o.userData.isOverlay) overlays.push(o);
   });
 
-  if (!isRouted) return { object, hasBounce: !!bounce, live, clock, utcClock, materials, overlays };
+  if (!isRouted) return { object, hasBounce: !!bounce, live, parts, clock, utcClock, materials, overlays };
   const { StationCables: Cables } = await import('@app/site3d/cables/station-cables');
   const choices = await site.choices();
   await pace.rest();
@@ -279,7 +288,7 @@ export async function furnish(renderer: WebGLRenderer, base: string, uniforms: B
   object.add(cables.meshes.group);
   await pace.rest();
 
-  return { object, hasBounce: !!bounce, live, clock, utcClock, materials, overlays, cables };
+  return { object, hasBounce: !!bounce, live, parts, clock, utcClock, materials, overlays, cables };
 }
 
 /** The studio of three.js, drawn with one program where it would take three. It is used for one picture. */

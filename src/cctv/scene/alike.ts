@@ -144,6 +144,10 @@ export function visibleIn(root: Object3D): Object3D {
     children: [],
     // The lights are found in the whole scene
     traverseVisible: () => undefined,
-    traverse: (visit: (o: Object3D) => void) => root.traverseVisible(visit),
+    traverse: (visit: (o: Object3D) => void) =>
+      root.traverseVisible((o) => {
+        if ((o as Mesh).material && [(o as Mesh).material].flat().every((m) => !m.visible)) return;
+        visit(o);
+      }),
   } as unknown as Object3D;
 }

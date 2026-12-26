@@ -51,6 +51,10 @@ const CAMERA = {
       gl_FragColor=vec4(c,1.); }`,
 };
 
+/** The contrast and the darker corners of `CAMERA`, for a picture without its pass */
+const GRADE = `if(uGrade>.5){ vec3 c=gl_FragColor.rgb; vec2 d=vUv-.5;
+  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,.94); c=mix(c,c*c*(3.-2.*c),.36); gl_FragColor.rgb=c*(1.-.46*dot(d,d)); }`;
+
 /** Exposure */
 const OUTSIDE = 1.5;
 const INSIDE = 3.9;
@@ -94,6 +98,7 @@ export class SiteScene implements StageScene<SiteState> {
   private readonly shading_: ContactShading;
   private readonly outline_: Outline;
   private readonly lens_ = new ShaderPass(CAMERA);
+  private readonly grade_ = { value: 0 };
   private readonly outlines_ = new Map<string, Vec3[]>();
   private readonly faults_: FaultView;
   private readonly picker_: Picker<SitePiece>;
@@ -122,6 +127,8 @@ export class SiteScene implements StageScene<SiteState> {
     const output = new OutputPass();
     // The pass finds these out only when it draws, and would build its shader then
     output.material.defines = { SRGB_TRANSFER: '', AGX_TONE_MAPPING: '' };
+    output.uniforms.uGrade = this.grade_;
+    output.material.fragmentShader = output.material.fragmentShader.replace('varying vec2 vUv;', 'varying vec2 vUv; uniform float uGrade;').replace(/\}\s*$/u, `${GRADE} }`);
     for (const pass of [
       new RenderPass(world_.scene, this.camera_),
       this.shading_,
@@ -184,7 +191,8 @@ export class SiteScene implements StageScene<SiteState> {
 
       return done;
     };
-    const built = [things(), preparePasses(this.renderer_, passes.slice(0, -1), this.camera_, renderTarget1), preparePasses(this.renderer_, passes.slice(-1), this.camera_, null)];
+    // Without the lens the pass before it is the one that draws to the screen
+    const built = [things(), preparePasses(this.renderer_, passes.slice(0, -1), this.camera_, renderTarget1), preparePasses(this.renderer_, passes.slice(-2), this.camera_, null)];
     // Meanwhile. It takes the things as they are with every plug in.
     for (const [name, item] of this.world_.items) this.outlines_.set(name, outlinePoints(item));
     this.applyState_(state);
@@ -277,10 +285,12 @@ export class SiteScene implements StageScene<SiteState> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading, isPlain }: StageQuality): void {
+  setQuality({ scale, hasContactShading, isPlain, isBare = false }: StageQuality): void {
     this.size_.rescale(scale);
     this.shading_.enabled = hasContactShading;
-    drawPlain(this.composer_, isPlain);
+    drawPlain(this.composer_, isPlain, isBare);
+    this.lens_.enabled = !isBare;
+    this.grade_.value = this.world_.sky.bare.value = Number(isBare);
     this.world_.setReach(isPlain ? 0.4 : 1);
   }
 

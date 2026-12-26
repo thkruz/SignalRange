@@ -172,7 +172,7 @@ describe('SceneStage picture quality', () => {
     displayPreferences.set({ quality3d: 'low' });
     made.draw.mockClear();
     run(3, 16);
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 0.512, hasContactShading: false, isPlain: true }));
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 0.512, hasContactShading: false, isPlain: true, isBare: true }));
     expect(made.draw).toHaveBeenCalled();
     displayPreferences.set({ quality3d: 'auto' });
   });

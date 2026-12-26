@@ -4,6 +4,7 @@
  * surface would be one program more to build while the player waits.
  */
 
+import { noisePicture } from '@app/graphics/noise-picture';
 import type { Color, Material, Vector3 } from 'three';
 import { Vector4 } from 'three';
 import { FULL, NOISE, type Sky } from './terrain';
@@ -119,7 +120,15 @@ const ONE: { value: number } = { value: 1 };
 /** Draws the material as this surface under this sky */
 export function asSurface(m: Material, surface: Surface, sky: Sky): void {
   const light: { uGain: { value: number }; uHour: { value: Color } } = surface.isWithin ? { uGain: ONE, uHour: sky.inner } : { uGain: sky.gain, uHour: sky.tint };
-  const uniforms = { ...surfaceNumbers(surface), ...light, uDull: sky.dull, uWet: sky.wet, uSnow: sky.snow, ...(surface.wind && { wind: surface.wind }) };
+  const uniforms = {
+    ...surfaceNumbers(surface),
+    ...light,
+    uDull: sky.dull,
+    uWet: sky.wet,
+    uSnow: sky.snow,
+    noiseCells: { value: noisePicture() },
+    ...(surface.wind && { wind: surface.wind }),
+  };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     change(s, surface);

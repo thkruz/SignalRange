@@ -75,7 +75,7 @@ export class LightShapes {
     const left = new Set<Object3D>();
     this.except_?.traverse((o) => left.add(o));
     this.root_.traverse((o) => {
-      if (left.has(o) || !(o instanceof Mesh) || Array.isArray(o.material)) return;
+      if (left.has(o) || !(o instanceof Mesh) || Array.isArray(o.material) || !o.material.visible) return;
       const whole = o.geometry as BufferGeometry;
       const count = whole.index?.count ?? 0;
       if (count < FEWEST * 3 || count % 3 !== 0 || !whole.getAttribute('normal')) return;

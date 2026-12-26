@@ -512,6 +512,7 @@ export class IndoorScene {
     steady?.shift();
     // The passes draw the same rooms several times, and nothing moves between them
     this.scene_.updateMatrixWorld();
+    this.furnished_.parts?.follow();
     this.scene_.matrixWorldAutoUpdate = false;
     this.composer_.render(dt);
     this.scene_.matrixWorldAutoUpdate = true;
@@ -599,6 +600,7 @@ export class IndoorScene {
       return taken;
     };
     const old = this.environments_;
+    this.furnished_.parts?.follow();
     const { equipment: equipmentAt, operations: operationsAt, behind: behindAt } = SITE.rooms.reflections;
     this.renderer_.shadowMap.needsUpdate = true;
     const equipment = take(equipmentAt);
@@ -625,6 +627,7 @@ export class IndoorScene {
         m.dispose();
       }
     });
+    this.furnished_.parts?.dispose();
     this.furnished_.cables?.meshes.dispose();
     for (const { light } of this.spots_) light.dispose();
     this.sun_.dispose();

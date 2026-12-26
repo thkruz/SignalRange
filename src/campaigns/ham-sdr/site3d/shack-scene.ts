@@ -197,10 +197,10 @@ export class ShackScene implements StageScene<unknown> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading, isPlain }: StageQuality): void {
+  setQuality({ scale, hasContactShading, isPlain, isBare }: StageQuality): void {
     this.size_.rescale(scale);
     this.contact_.enabled = hasContactShading;
-    drawPlain(this.composer_, isPlain);
+    drawPlain(this.composer_, isPlain, isBare);
   }
 
   draw(pose: Pose): void {

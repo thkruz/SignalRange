@@ -832,7 +832,8 @@ export class StationRoom {
     this.frame_ = requestAnimationFrame(this.tick_);
     const hold = now - this.lastFrameMs_;
     this.lastFrameMs_ = now;
-    if (this.didJustDraw_ && this.quality_.watch(hold)) this.scene_?.setContactShading(this.quality_.hasContactShading);
+    const card = this.scene_?.card.read(now);
+    if (this.didJustDraw_ && this.quality_.watch(hold, card)) this.scene_?.setContactShading(this.quality_.hasContactShading);
     this.didJustDraw_ = false;
     if (now - this.lastReadoutMs_ >= READOUT_MS) this.syncReadouts_();
     const wait = 1000 / this.quality_.fps;
@@ -841,6 +842,7 @@ export class StationRoom {
     this.lastDrawMs_ = now;
     this.didJustDraw_ = true;
     this.draw_(dt);
+    this.scene_?.card.drawn(now);
   };
 
   private fit_(): void {

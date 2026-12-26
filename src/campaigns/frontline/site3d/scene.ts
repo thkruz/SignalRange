@@ -5,13 +5,14 @@
 
 import { preparePasses } from '@app/cctv/indoor/prepare';
 import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
+import { PictureSize } from '@app/graphics/picture-size';
 import type { Studio } from '@app/site3d/held/board-picture';
 import type { Pose } from '@app/site3d/interaction/camera';
 import { Outline, outlinePoints } from '@app/site3d/interaction/outline';
 import type { Area } from '@app/site3d/interaction/pick-areas';
 import { type Layer, Picker } from '@app/site3d/interaction/picker';
 import type { Vec3 } from '@app/site3d/interaction/projection';
-import type { SceneChange, StageScene } from '@app/site3d/interaction/stage';
+import type { SceneChange, StageQuality, StageScene } from '@app/site3d/interaction/stage';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -100,9 +101,7 @@ export class SiteScene implements StageScene<SiteState> {
   private readonly pieces_ = new Map<string, Map<string, THREE.BufferGeometry>>();
   /** The cords in the shared wiring while every plug is in */
   private readonly cords_: CordPiece[];
-  private size_ = [0, 0];
-  private isRefit_ = false;
-  private quality_ = 1;
+  private readonly size_: PictureSize;
 
   private constructor(
     renderer: THREE.WebGLRenderer,
@@ -113,6 +112,7 @@ export class SiteScene implements StageScene<SiteState> {
     this.canvas = renderer.domElement;
     this.camera_.rotation.order = 'YXZ';
     this.composer_ = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    this.size_ = new PictureSize(this.renderer_, this.composer_);
     this.shading_ = new ContactShading(world_.scene, this.camera_, 4, 4);
     this.shading_.skip = world_.skipOcclusion;
     this.shading_.updateGtaoMaterial({ radius: 0.4, distanceExponent: 1.3, thickness: 1, scale: 1.15, samples: 16 });
@@ -273,50 +273,23 @@ export class SiteScene implements StageScene<SiteState> {
   }
 
   resize(width: number, height: number): void {
-    if (this.size_[0] !== width || this.size_[1] !== height) {
-      this.size_ = [width, height];
-      this.fit_();
-    }
+    this.size_.resize(width, height);
   }
 
-  /** Fewer pixels on a slow machine; false when it cannot go lower */
-  coarser(): boolean {
-    if (this.quality_ < 0.55) {
-      if (!this.shading_.enabled) {
-        return false;
-      }
-      this.shading_.enabled = false;
-    } else {
-      this.quality_ *= 0.8;
-      // Resizing empties the canvas, so it waits for the draw that fills it again
-      this.isRefit_ = true;
-    }
-
-    return true;
-  }
-
-  private fit_(): void {
-    const [w, h] = this.size_;
-    // At most about 1440p worth of pixels
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3_700_000 / (w * h))) * this.quality_;
-    this.renderer_.setPixelRatio(ratio);
-    this.renderer_.setSize(w, h, false);
-    this.composer_.setPixelRatio(ratio);
-    this.composer_.setSize(w, h);
-    this.lens_.uniforms.px.value.set(1 / (w * ratio), 1 / (h * ratio));
+  setQuality({ scale, hasContactShading }: StageQuality): void {
+    this.size_.rescale(scale);
+    this.shading_.enabled = hasContactShading;
   }
 
   /** Eyes adapt: darker outside, brighter in the tent. `within` is 0 (outside) to 1 (inside) */
   draw(pose: Pose, within: number, seconds: number): void {
-    if (this.isRefit_) {
-      this.isRefit_ = false;
-      this.fit_();
-    }
+    const { width, height } = this.size_;
+    if (this.size_.fit()) this.lens_.uniforms.px.value.set(1 / (width * this.size_.ratio), 1 / (height * this.size_.ratio));
     const c = this.camera_;
     c.position.set(...pose.from);
     c.rotation.set(pose.pitch, pose.yaw, 0);
     c.fov = pose.fov;
-    c.aspect = this.size_[0] / this.size_[1];
+    c.aspect = width / height;
     c.updateProjectionMatrix();
     this.outline_.follow(c);
     this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * Math.max(within, this.world_.eyes());
@@ -333,7 +306,7 @@ export class SiteScene implements StageScene<SiteState> {
 
   /** Find out what is in front at every pixel of the picture drawn last */
   look(standing: boolean): void {
-    this.picker_.look(this.renderer_, this.camera_, this.size_[0], this.size_[1], standing);
+    this.picker_.look(this.renderer_, this.camera_, this.size_.width, this.size_.height, standing);
   }
 
   /** Where each of these targets can be picked in the picture last looked at */

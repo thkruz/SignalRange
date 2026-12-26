@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const scene = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('@app/cctv/scene/cctv-scene', () => ({ CctvScene: scene }));
 vi.mock('@app/cctv/picture-quality', async (original) => ({ ...(await original<object>()), needHardware3d: () => undefined }));
-vi.mock('@app/game-menu/display-preferences', () => ({ prefersReducedMotion: () => true }));
+vi.mock('@app/game-menu/display-preferences', async (original) => ({ ...(await original<object>()), prefersReducedMotion: () => true }));
 
 const site = cctvSiteFor('VT-01', 0, ANTENNA_CONFIGS.C_BAND_9M_VORTEK)!;
 const reading = { azimuth: 153, elevation: 35, polarization: 0, isPowered: true, clockMs: 0, runMs: 0, events: [], windMps: 0, iceDb: 0 };
@@ -28,6 +28,7 @@ describe('StationRoom', () => {
     setConditions: vi.fn(),
     setPose: vi.fn(),
     draw: vi.fn(),
+    card: { read: () => 0, drawn: () => undefined },
     resize: vi.fn(),
     dispose: vi.fn(),
   };

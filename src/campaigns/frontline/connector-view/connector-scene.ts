@@ -190,8 +190,7 @@ export class ConnectorScene {
 
   resize(width: number, height: number): void {
     const ratio = Math.min(2, Math.max(1.25, window.devicePixelRatio || 1));
-    this.renderer_.setPixelRatio(ratio);
-    this.renderer_.setSize(width, height, false);
+    this.renderer_.setDrawingBufferSize(width, height, ratio);
     this.pass_.setSize(Math.round(width * ratio), Math.round(height * ratio));
     this.sum_.setSize(Math.round(width * ratio), Math.round(height * ratio));
     this.camera_.aspect = width / height;

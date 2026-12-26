@@ -4,6 +4,7 @@
 
 import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
 import { buildsShadersOneByOne } from '@app/graphics/load-limit';
+import { PictureSize } from '@app/graphics/picture-size';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -14,13 +15,12 @@ import type { Area } from '../../../site3d/interaction/pick-areas';
 import type { Place } from '../../../site3d/interaction/place';
 import type { Vec3 } from '../../../site3d/interaction/projection';
 import { RoomPicking } from '../../../site3d/interaction/room-picking';
-import type { SceneChange, StageScene } from '../../../site3d/interaction/stage';
+import type { SceneChange, StageQuality, StageScene } from '../../../site3d/interaction/stage';
 import { openShackItems, type ShackItems, type ShackModels, shackModels } from './shack-items';
 import { shackPlace } from './shack-place';
 import { openShackRoom, SHACK_ASSETS, type ShackRoom, shackAir } from './shack-room';
 
 const WINDOW_LIGHT = 2.6;
-const MOST_PIXELS = 3_700_000;
 
 /**
  * What the metal in the shack reflects, saved by `scripts/shack-reflections.mjs`. Taking it anew draws the whole room with
@@ -145,8 +145,7 @@ export class ShackScene implements StageScene<unknown> {
   private readonly composer_: EffectComposer;
   private readonly contact_: GTAOPass;
   private readonly picking_: RoomPicking;
-  private size_: readonly [number, number] = [1, 1];
-  private quality_ = 1;
+  private readonly size_: PictureSize;
 
   private constructor(
     private readonly renderer_: THREE.WebGLRenderer,
@@ -157,6 +156,7 @@ export class ShackScene implements StageScene<unknown> {
     this.items = shack_.items;
     this.place = shackPlace(new Map([...shack_.room.parts, ...shack_.items.parts]));
     this.composer_ = new EffectComposer(renderer_, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    this.size_ = new PictureSize(renderer_, this.composer_);
     this.composer_.addPass(new RenderPass(scene_, this.camera_));
     this.contact_ = shadeContacts(scene_, this.camera_, shack_.overlays);
     this.composer_.addPass(this.contact_);
@@ -193,40 +193,28 @@ export class ShackScene implements StageScene<unknown> {
   }
 
   resize(width: number, height: number): void {
-    this.size_ = [width, height];
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MOST_PIXELS / (width * height))) * this.quality_;
-    this.renderer_.setPixelRatio(ratio);
-    this.renderer_.setSize(width, height, false);
-    this.composer_.setPixelRatio(ratio);
-    this.composer_.setSize(width, height);
+    this.size_.resize(width, height);
   }
 
-  coarser(): boolean {
-    if (this.quality_ < 0.55) {
-      const could = this.contact_.enabled;
-      this.contact_.enabled = false;
-
-      return could;
-    }
-    this.quality_ *= 0.8;
-    this.resize(...this.size_);
-
-    return true;
+  setQuality({ scale, hasContactShading }: StageQuality): void {
+    this.size_.rescale(scale);
+    this.contact_.enabled = hasContactShading;
   }
 
   draw(pose: Pose): void {
+    this.size_.fit();
     const c = this.camera_;
     c.position.set(...pose.from);
     c.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
     c.fov = pose.fov;
-    c.aspect = this.size_[0] / this.size_[1];
+    c.aspect = this.size_.width / this.size_.height;
     c.updateProjectionMatrix();
     this.picking_.follow();
     this.composer_.render();
   }
 
   look(standing: boolean): void {
-    this.picking_.look(this.renderer_, ...this.size_, standing);
+    this.picking_.look(this.renderer_, this.size_.width, this.size_.height, standing);
   }
 
   areas(keys: readonly string[]): ReadonlyMap<string, Area> {

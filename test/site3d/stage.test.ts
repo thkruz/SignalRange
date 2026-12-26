@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { displayPreferences } from '../../src/game-menu/display-preferences';
+import type { Pose } from '../../src/site3d/interaction/camera';
 import { SceneStage, type StageScene } from '../../src/site3d/interaction/stage';
 
 const scene = (): StageScene<null> => ({
@@ -128,5 +130,44 @@ describe('SceneStage loading', () => {
     await flush();
     expect(stage.isReady('bench b')).toBe(true);
     expect(second.dispose).not.toHaveBeenCalled();
+  });
+});
+
+describe('SceneStage picture quality', () => {
+  it('asks less of a slow computer, and takes over the setting while nothing moves', async () => {
+    localStorage.clear();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => frames.splice(0));
+    const made = Object.assign(scene(), { setQuality: vi.fn(), draw: vi.fn() });
+    const host = document.createElement('div');
+    document.body.append(host);
+    vi.spyOn(host, 'clientWidth', 'get').mockReturnValue(1440);
+    vi.spyOn(host, 'clientHeight', 'get').mockReturnValue(831);
+    vi.spyOn(host, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 831));
+    Object.assign(host, { checkVisibility: () => true });
+    let isOutside = true;
+    const stage = new SceneStage<string, null>({ open: async () => made, isIndoors: () => !isOutside });
+    const pose = { from: [0, 1, 0], to: [0, 1, -1], yaw: 0, pitch: 0, fov: 50 } as unknown as Pose;
+    stage.load('camp', null);
+    stage.attach({ host, moved: () => undefined });
+    stage.goTo(pose, true);
+    await flush();
+    expect(made.setQuality).toHaveBeenLastCalledWith({ scale: 1, hasContactShading: true });
+    let now = 0;
+    const run = (count: number, ms: number): void => {
+      for (let i = 0; i < count; i++) for (const f of frames.splice(0)) f((now += ms));
+    };
+    run(40, 80);
+    expect(made.draw).toHaveBeenCalled();
+    expect(made.setQuality).toHaveBeenLastCalledWith({ scale: 0.64, hasContactShading: true });
+    isOutside = false;
+    run(200, 16);
+    displayPreferences.set({ quality3d: 'low' });
+    made.draw.mockClear();
+    run(3, 16);
+    expect(made.setQuality).toHaveBeenLastCalledWith({ scale: 0.512, hasContactShading: false });
+    expect(made.draw).toHaveBeenCalled();
+    displayPreferences.set({ quality3d: 'auto' });
   });
 });

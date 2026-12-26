@@ -1,4 +1,5 @@
-import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
+import { AutoQuality } from '@app/graphics/auto-quality';
+import { acceptsSlowGraphics, hasBuiltInGraphics } from '@app/graphics/graphics-check';
 import type { CctvSite } from './cctv-sites';
 
 /** Steps a slow computer takes down: contact shading off, then a smaller picture. Only a processor that draws also draws seldom. */
@@ -10,24 +11,21 @@ const STEPS = [
 ] as const;
 const DRAWN_BY_PROCESSOR = STEPS.length - 1;
 const SLOWEST = DRAWN_BY_PROCESSOR - 1;
-const SLOW_MS = 45;
-/** A screen of 30 Hz counts as quick too */
-const QUICK_MS = 36;
-/** One long wait is a file that loads or another program, not the drawing */
-const LONGEST_MS = 120;
-/** Quick for this long: try the better picture again */
-const RECOVERS_MS = 10_000;
-const LONGEST_RECOVERY_MS = 160_000;
 const MAX_PICTURE = { width: 1920, height: 1080 };
 
-/** Watches how fast a computer draws, and asks less of it when it is slow */
+/** How finely station rooms and yards are drawn on this computer */
 export class PictureQuality {
-  private slowness_ = 0;
-  private quickMs_ = 0;
-  private recoversMs_ = RECOVERS_MS;
+  /** Null where a processor draws: that stays at the last step, whatever the setting */
+  private readonly auto_: AutoQuality | null;
 
-  /** A processor that draws begins at the last step */
-  constructor(private step_: number = acceptsSlowGraphics() ? DRAWN_BY_PROCESSOR : 0) {}
+  constructor() {
+    // Contact shading is the costliest pass, so built-in graphics begin without
+    this.auto_ = acceptsSlowGraphics() ? null : new AutoQuality('rooms', SLOWEST, () => (hasBuiltInGraphics() ? 1 : 0));
+  }
+
+  private get step_(): number {
+    return this.auto_?.step ?? DRAWN_BY_PROCESSOR;
+  }
 
   get isBest(): boolean {
     return this.step_ === 0;
@@ -41,25 +39,9 @@ export class PictureQuality {
     return STEPS[this.step_].hasContactShading;
   }
 
-  /** `holdMs` is how long a drawn frame kept the browser. True when the quality has just changed. */
-  watch(holdMs: number): boolean {
-    if (this.step_ === DRAWN_BY_PROCESSOR) return false;
-    this.slowness_ += (Math.min(holdMs, LONGEST_MS) - this.slowness_) * 0.05;
-    if (this.slowness_ >= SLOW_MS) return this.step_ < SLOWEST && this.take_(this.step_ + 1);
-    this.quickMs_ = this.slowness_ < QUICK_MS ? this.quickMs_ + Math.min(holdMs, LONGEST_MS) : 0;
-    if (this.step_ === 0 || this.quickMs_ < this.recoversMs_) return false;
-    // Too much for this computer after all? Then the next try waits longer
-    this.recoversMs_ = Math.min(this.recoversMs_ * 2, LONGEST_RECOVERY_MS);
-
-    return this.take_(this.step_ - 1);
-  }
-
-  private take_(step: number): boolean {
-    this.step_ = step;
-    this.slowness_ = 0;
-    this.quickMs_ = 0;
-
-    return true;
+  /** See `AutoQuality.watch` */
+  watch(holdMs: number, cardMs = 0): boolean {
+    return this.auto_?.watch(holdMs, cardMs) ?? false;
   }
 
   /** Picture size in real pixels for a screen of this size on the page */

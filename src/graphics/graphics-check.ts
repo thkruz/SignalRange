@@ -27,6 +27,21 @@ export function checkGraphics(): Graphics {
   return probe() ? 'software' : 'none';
 }
 
+/** Graphics that are part of the processor share its memory and power. Browsers may hide the name: then this is false. */
+export const isBuiltIn = (renderer: string): boolean =>
+  /mali|adreno|powervr|videocore/iu.test(renderer) ||
+  (/intel/iu.test(renderer) && !/arc(?:\(tm\))?\s+(?:pro\s+)?[ab]\d/iu.test(renderer)) ||
+  /radeon(?:\(tm\))?\s+(?:graphics|vega\s+\d+|\d{3}m\b)/iu.test(renderer);
+
+let builtIn: boolean | undefined;
+
+/** Whether this browser draws with built-in graphics; asked once */
+export function hasBuiltInGraphics(): boolean {
+  builtIn ??= isBuiltIn(probe()?.renderer ?? '');
+
+  return builtIn;
+}
+
 export function acceptSlowGraphics(): void {
   // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store is missing in Firefox
   document.cookie = `${GRAPHICS_COOKIE}=software; path=/; max-age=31536000; SameSite=Lax`;

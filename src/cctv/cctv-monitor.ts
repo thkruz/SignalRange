@@ -317,7 +317,8 @@ export class CctvMonitor {
     this.frame_ = requestAnimationFrame(this.tick_);
     const hold = now - this.lastFrameMs_;
     this.lastFrameMs_ = now;
-    if (this.didJustDraw_) this.watchSpeed_(hold);
+    const card = this.scene_?.card.read(now);
+    if (this.didJustDraw_) this.watchSpeed_(hold, card);
     this.didJustDraw_ = false;
     if (!this.isOnScreen_()) return;
     if (!this.hasStarted_) this.connect_();
@@ -341,6 +342,7 @@ export class CctvMonitor {
     const { azimuth, elevation, polarization } = this.read_();
     this.scene_.setPose(azimuth, elevation, polarization);
     this.scene_.draw(dt);
+    this.scene_.card.drawn(now);
     const { view } = this.tour_;
     if (view) this.tour_.drawLabels(this.scene_.locate(view.labels));
   };
@@ -431,9 +433,9 @@ export class CctvMonitor {
     this.scene_?.resize(width, height);
   }
 
-  private watchSpeed_(holdMs: number): void {
+  private watchSpeed_(holdMs: number, cardMs?: number): void {
     // Loading the rooms holds the browser up once, which says nothing about how fast it draws
     if ((this.isGoingInside_ && !this.rooms_) || this.scene_?.isPreparing) return;
-    if (this.quality_.watch(holdMs)) this.scene_?.setContactShading(this.quality_.hasContactShading);
+    if (this.quality_.watch(holdMs, cardMs)) this.scene_?.setContactShading(this.quality_.hasContactShading);
   }
 }

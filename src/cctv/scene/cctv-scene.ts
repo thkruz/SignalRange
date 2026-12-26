@@ -1,3 +1,4 @@
+import { CardWatch } from '@app/graphics/card-watch';
 import { sharedTextures } from '@app/graphics/shared-textures';
 import {
   ACESFilmicToneMapping,
@@ -116,6 +117,8 @@ export class CctvScene {
   private indoor_: IndoorScene | null = null;
   private building_: Promise<IndoorScene> | null = null;
   private readonly pace_ = new Pace();
+  /** How long the graphics card needs for a picture */
+  readonly card: CardWatch;
   private isPreparing_ = false;
   private isInside_ = false;
   /** The view through the shelter's window, drawn by a camera in the yard that stands where the viewer stands */
@@ -137,6 +140,7 @@ export class CctvScene {
     renderer_.toneMapping = ACESFilmicToneMapping;
     renderer_.toneMappingExposure = EXPOSURE;
     renderer_.setPixelRatio(1);
+    this.card = new CardWatch(renderer_.getContext() as WebGL2RenderingContext);
     this.scene_.fog = this.fog_;
     this.scene_.add(this.lamp_, this.weather_.object, this.birds_.object);
 

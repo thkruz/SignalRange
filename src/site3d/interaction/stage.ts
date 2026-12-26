@@ -4,8 +4,12 @@
  * something changed, and looks at what can be clicked once the camera is still.
  */
 
+import { AutoQuality } from '@app/graphics/auto-quality';
+import { CardWatch } from '@app/graphics/card-watch';
+import { hasBuiltInGraphics } from '@app/graphics/graphics-check';
 import { type LoadWatch, watchLoad } from '@app/graphics/load-limit';
 import { tellPictureLost } from '@app/graphics/lost-picture';
+import { MOST_PIXELS } from '@app/graphics/picture-size';
 import { type Pose, turned, viewProjection, walk } from './camera';
 import type { Area } from './pick-areas';
 import type { OutlinePoints, Sight } from './placement';
@@ -24,6 +28,31 @@ export interface StageClient {
 /** What has to be done again: nothing, the picture, or also finding out what can be picked */
 export type SceneChange = 'none' | 'picture' | 'things';
 
+export interface StageQuality {
+  /** Part of the full number of pixels on each side */
+  scale: number;
+  hasContactShading: boolean;
+}
+
+/** From the best picture to the cheapest */
+const QUALITY: readonly StageQuality[] = [
+  { scale: 1, hasContactShading: true },
+  { scale: 0.8, hasContactShading: true },
+  { scale: 0.64, hasContactShading: true },
+  { scale: 0.512, hasContactShading: true },
+  { scale: 0.512, hasContactShading: false },
+];
+/** More real pixels than this are too many to begin with on built-in graphics */
+const BUILT_IN_PIXELS = 2_200_000;
+
+/** Where built-in graphics begin on this screen: about 1080p at most */
+function firstQuality(): number {
+  if (!hasBuiltInGraphics()) return 0;
+  const pixels = Math.min(MOST_PIXELS, window.innerWidth * window.innerHeight * Math.min(window.devicePixelRatio || 1, 2) ** 2);
+
+  return QUALITY.findIndex(({ scale }) => scale === 0.512 || pixels * scale ** 2 <= BUILT_IN_PIXELS);
+}
+
 /** A scene that can be shown on a stage */
 export interface StageScene<State> {
   readonly canvas: HTMLCanvasElement;
@@ -39,8 +68,8 @@ export interface StageScene<State> {
   softenOutline?(isSoft: boolean): void;
   /** Which of the targets asked for last was in front at a place (0..1) on the picture looked at last */
   seen?(x: number, y: number): string | null;
-  /** Fewer pixels on a slow machine; false when it cannot go lower */
-  coarser?(): boolean;
+  /** Fewer pixels and less shading on a slow computer, from the next drawing on */
+  setQuality?(quality: StageQuality): void;
   dispose(): void;
 }
 
@@ -60,9 +89,6 @@ const LOAD_LIMIT_MS = 45_000;
 const IDLE_MS = 60_000;
 const DRAG_YAW = 0.62;
 const DRAG_PITCH = 0.28;
-const SLOW_FRAME_MS = 42;
-/** What one very slow frame counts for: a single hitch, or a page that was away, says little about the machine */
-const MOST_AT_ONCE = 5;
 /** After a drag the picture has to be still this long before the outlines are taken again */
 const STILL_MS = 100;
 /** How far up and down a head turns, radians; `turned` has the same limit */
@@ -105,7 +131,9 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   private frame_ = 0;
   private lastDraw_ = 0;
   private lastFrame_ = 0;
-  private slow_ = 0;
+  private readonly quality_ = new AutoQuality('field', QUALITY.length - 1, firstQuality);
+  private card_: CardWatch | null = null;
+  private didDraw_ = false;
   private retire_: ReturnType<typeof setTimeout> | undefined;
   private attempt_ = 0;
   private watch_: LoadWatch | null = null;
@@ -169,6 +197,10 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       this.hasError_ = isError;
       this.scene_ = scene;
       if (this.isSoft_) scene?.softenOutline?.(true);
+      const gl = scene?.canvas.getContext('webgl2');
+      this.card_ = gl ? new CardWatch(gl) : null;
+      this.didDraw_ = false;
+      scene?.setQuality?.(QUALITY[this.quality_.step]);
       this.blink_();
       this.status_ = scene ? 'ready' : 'failed';
       scene?.canvas.addEventListener('webglcontextlost', () => this.lost_(scene));
@@ -522,6 +554,12 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     }
     const step = this.lastFrame_ ? now - this.lastFrame_ : 16;
     this.lastFrame_ = now;
+    const card = this.card_?.read(now);
+    if (this.didDraw_ ? this.quality_.watch(step, card) : this.quality_.sync()) {
+      scene.setQuality?.(QUALITY[this.quality_.step]);
+      this.dirty_ = true;
+    }
+    this.didDraw_ = false;
     const flight = this.flight_;
     if (flight) {
       const t = Math.min(1, Math.max(0, (now - flight.start) / 1000 / flight.seconds));
@@ -546,22 +584,14 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     this.lastDraw_ = now;
     scene.resize(front.host.clientWidth, front.host.clientHeight);
     scene.draw(this.pose() ?? this.pose_, this.within_, now / 1000);
+    this.card_?.drawn(now);
+    this.didDraw_ = true;
     if (flight) front.moved();
     this.look_(scene, front, performance.now());
     const pose = this.pose();
     if (this.isGlance_ && !flight && pose) {
       scene.look(!pose.pivot);
       this.glance_(front, pose, performance.now());
-    }
-    this.watchSpeed_(step);
-  }
-
-  /** Two seconds of slow frames in a row, or a few very slow ones: draw fewer pixels */
-  private watchSpeed_(step: number): void {
-    this.slow_ = step > SLOW_FRAME_MS ? this.slow_ + Math.min(MOST_AT_ONCE, Math.ceil(step / 200)) : Math.max(0, this.slow_ - 2);
-    if (this.slow_ > 30) {
-      this.slow_ = 0;
-      if (this.scene_?.coarser?.()) this.dirty_ = true;
     }
   }
 

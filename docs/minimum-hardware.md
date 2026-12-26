@@ -1,7 +1,7 @@
 # Minimum hardware (draft)
 
-**Draft, not a tested minimum.** No machine near this minimum has run the game. One machine far below it has:
-see the next section. Do not publish these values as a promise before a run on a machine of that class.
+**Draft, not a tested minimum.** No machine near this minimum has run the game. A 2013 laptop below it and a 2024
+Surface above it have: see their sections. Do not publish these values as a promise before a run on a machine of that class.
 
 ## Measured on 2026-12-24
 
@@ -37,6 +37,26 @@ These numbers are from C3 mission 1 before two faults were fixed. They do not sh
 
 Measure the laptop again with both fixes before you decide whether it is below the minimum.
 
+## A Surface Pro 10 (2026-12-26)
+
+Core Ultra 5 135U with built-in Intel Graphics, 16 GB, Windows 11, Chromium 159, a window of 1440 x 831 at double pixel
+density, on mains power. One recording of 8 seconds in each place, **before** the 3D quality changes below.
+
+| Place | Frames per second | p95 frame |
+|---|---|---|
+| C1 operations room | 36.5 | 129 ms |
+| C1 equipment room | 32.3 | 96 ms |
+| C1 receiver screen | 60 | 19 ms |
+| C3 bench, with the receiver and sound on | 60 | 25 ms |
+| C6 inside the tent | 60 | 20 ms |
+| C6 outside in the camp | 13.8 | 146 ms (longest 493 ms) |
+
+C1 opened in about 20 s, C3 in about 4 s, C6 in under 1 s and the camp within 4 s.
+
+Changed since then: built-in graphics begin with fewer pixels, the game remembers the level that worked, the speed
+rule also looks at how long the graphics card needs, and there is a "3D quality" setting. Measure again on this
+computer, after the camp has been open for a minute, on Automatic and on Low.
+
 ## Draft specification
 
 | | Minimum |
@@ -53,5 +73,5 @@ one Chromium browser on a fast machine, and a slowed fast processor is not the s
 ## Before this stops being a draft
 
 - Find out why the operations room stutters, then measure again.
-- Run the script on a laptop with integrated graphics.
+- Measure the Surface again with the 3D quality changes.
 - Firefox and WebKit: see [browser-support.md](browser-support.md) (this script needs a Chromium browser).

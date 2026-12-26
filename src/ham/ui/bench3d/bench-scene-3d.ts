@@ -5,13 +5,14 @@
 
 import { deviceIsFree } from '@app/cctv/indoor/prepare';
 import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
+import { PictureSize } from '@app/graphics/picture-size';
 import type { AntennaPlace } from '@app/ham/ham-types';
 import type { Pose } from '@app/site3d/interaction/camera';
 import type { Area } from '@app/site3d/interaction/pick-areas';
 import type { PickablePart } from '@app/site3d/interaction/place';
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import { RoomPicking } from '@app/site3d/interaction/room-picking';
-import type { SceneChange, StageScene } from '@app/site3d/interaction/stage';
+import type { SceneChange, StageQuality, StageScene } from '@app/site3d/interaction/stage';
 import type { PlacedItem, SiteLayout } from '@app/site3d/layout/site-layout';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -71,9 +72,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   /** By part id: the screens of the instruments, each with the version of its canvas that the card has */
   private readonly faces_ = new Map<string, { material: THREE.MeshStandardMaterial; map: THREE.CanvasTexture; version: number }>();
   private instruments_: InstrumentScreens | null = null;
-  private size_: [number, number] = [4, 4];
-  private quality_ = 1;
-  private isRefit_ = false;
+  private readonly size_: PictureSize;
 
   private constructor(
     private readonly renderer_: THREE.WebGLRenderer,
@@ -86,6 +85,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     this.camera_.rotation.order = 'YXZ';
     this.scene_.add(this.equipment_, this.marks_);
     this.composer_ = new EffectComposer(renderer_, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    this.size_ = new PictureSize(this.renderer_, this.composer_);
     this.shading_ = room_.contactShading(this.camera_);
     this.picking_ = new RoomPicking(this.scene_, this.camera_, [], [...room_.overlays]);
     const names = new RenderPass(this.names_, this.camera_);
@@ -331,52 +331,28 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   }
 
   resize(width: number, height: number): void {
-    if (this.size_[0] !== width || this.size_[1] !== height) {
-      this.size_ = [width, height];
-      this.fit_();
-    }
+    this.size_.resize(width, height);
   }
 
-  coarser(): boolean {
-    if (this.quality_ < 0.55) {
-      if (!this.shading_.enabled) return false;
-      this.shading_.enabled = false;
-    } else {
-      this.quality_ *= 0.8;
-      this.isRefit_ = true;
-    }
-
-    return true;
-  }
-
-  private fit_(): void {
-    const [w, h] = this.size_;
-    // At most about 1440p worth of pixels
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3_700_000 / (w * h))) * this.quality_;
-    this.renderer_.setPixelRatio(ratio);
-    this.renderer_.setSize(w, h, false);
-    this.composer_.setPixelRatio(ratio);
-    this.composer_.setSize(w, h);
+  setQuality({ scale, hasContactShading }: StageQuality): void {
+    this.size_.rescale(scale);
+    this.shading_.enabled = hasContactShading;
   }
 
   draw(pose: Pose): void {
-    // A new size empties the picture, so it waits for the drawing that fills it again
-    if (this.isRefit_) {
-      this.isRefit_ = false;
-      this.fit_();
-    }
+    this.size_.fit();
     const c = this.camera_;
     c.position.set(...pose.from);
     c.rotation.set(pose.pitch, pose.yaw, 0);
     c.fov = pose.fov;
-    c.aspect = this.size_[0] / this.size_[1];
+    c.aspect = this.size_.width / this.size_.height;
     c.updateProjectionMatrix();
     this.picking_.follow();
     this.composer_.render();
   }
 
   look(standing: boolean): void {
-    this.picking_.look(this.renderer_, this.size_[0], this.size_[1], standing);
+    this.picking_.look(this.renderer_, this.size_.width, this.size_.height, standing);
   }
 
   areas(keys: readonly string[]): ReadonlyMap<string, Area> {

@@ -110,8 +110,12 @@ After that, the rooms and yards got fewer triangles, and the window view is draw
 stayed at 53 and the camp at 41 to 42 (level 5).
 
 Build `307c22d0` draws the lamps and keys of the racks together (half the draw calls in the equipment room). From four
-fifths of the size on, the camp has no edge smoothing, no lens effect and a simpler ground. On the fast test machine that
-camp takes 35 to 52 % less graphics card time. **This is not checked on the Surface yet.**
+fifths of the size on, the camp has no edge smoothing, no lens effect and a simpler ground. On the Surface,
+turning on Automatic gave 52 pictures per second in both rooms. The camp gave 46 at four fifths of the size, 57 at two
+thirds and 53 at half size.
+
+That build drew some keys and lamps black from a distance. Build `f39c2fe4` corrects this and has smooth edges again at the
+smallest size. **It is not checked on the Surface yet.**
 
 ## Draft specification
 

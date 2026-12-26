@@ -24,6 +24,7 @@ import { BasePage } from '@app/pages/base-page';
 import { Body } from '@app/pages/layout/body/body';
 import { releaseScenarioReceiverAudio } from '@app/pages/mission-control/tabs/ham-sdr-console-tab';
 import { MissionLoadingScreen } from '@app/pages/mission-loading-screen';
+import { PayloadCheckoutManager } from '@app/payload-checkout/payload-checkout-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { PartCloseupModal } from '@app/physical/ui/part-closeup-modal';
 import { PlantTrainerBox } from '@app/physical/ui/plant-trainer-box';
@@ -468,6 +469,7 @@ export class MissionControlPage extends BasePage {
     TransecManager.destroy();
     GnssThreatManager.destroy();
     TelemetryManager.destroy();
+    PayloadCheckoutManager.destroy();
     QuizModal.destroy();
     DecisionModal.destroy();
     DecisionManager.destroy();

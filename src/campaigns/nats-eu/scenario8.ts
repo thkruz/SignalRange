@@ -645,7 +645,7 @@ export const natsEuScenario8Data: ScenarioData = {
           params: {
             character: Character.SYSTEM,
             question:
-              'The SH-02 GPS Timing panel shows the GPSDO locked, HOLDOVER active, the GNSS input switch up and zero satellites. What is happening, and what should you do about the 02:53 pass?',
+              'The SH-02 GPS Timing panel shows the GPSDO unlocked, HOLDOVER active, the GNSS input switch up and zero satellites. What is happening, and what should you do about the 02:53 pass?',
             options: [
               'A GNSS outage: the switch is up but nothing is received, and the oscillator holds well enough for a pass, so fly it on holdover',
               'A switch left off: someone isolated the GNSS input at the panel, so cycle the switch and wait for lock before AOS, then fly the pass',

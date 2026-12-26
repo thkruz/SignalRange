@@ -20,6 +20,7 @@ import { ensureTleSets } from '@app/simulation/satellite-registry';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { MenuMusic } from '@app/sound/menu-music';
 import { loadTleSet } from '@app/tle-sets/tle-set-loader';
+import { watchRiverWatchGate } from './campaigns/river-watch/river-watch-gate';
 import { ScenarioManager, type SimulationSettings } from './scenario-manager';
 
 /**
@@ -115,6 +116,12 @@ export class Router {
       }
     });
     campaignManager.registerCampaign(rangeWatchCampaignData);
+    // Developer-only until mission 1 is released; see river-watch-gate.ts
+    watchRiverWatchGate(() => {
+      if (window.location.pathname.startsWith('/campaigns/river-watch')) {
+        this.handleRoute();
+      }
+    });
     // Dev-only perf harness (Phase 3 P3-WP0): dev server builds only, never listed in menus
     if (process.env.NODE_ENV === 'development') {
       registerPerfHarness(campaignManager);

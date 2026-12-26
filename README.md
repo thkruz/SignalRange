@@ -64,7 +64,7 @@ Someone is jamming allied satellites. Find them using geolocation and advanced R
 # 1. Clone the repository
 git clone https://github.com/thkruz/SignalRange.git
 cd SignalRange
-git submodule update --init lib/rftk lib/klgs   # RF math and ground segment libraries (public, required)
+git submodule update --init lib/rftk lib/klgs lib/klsat   # RF math, ground segment and spacecraft libraries (public, required)
 
 # 2. Install dependencies
 pnpm install
@@ -89,6 +89,7 @@ pnpm run dev
 >
 > `lib/klgs` is required too: it is [klgs](https://github.com/thkruz/klgs), the AGPL ground segment
 > library. SignalRange uses its RF environment contracts, imported as `@klgs/rf-environment`.
+> `lib/klsat` is required as well: it is the AGPL spacecraft library, the craft that payload missions fly.
 
 The app will be available at `http://localhost:3000` (or the port shown in terminal).
 

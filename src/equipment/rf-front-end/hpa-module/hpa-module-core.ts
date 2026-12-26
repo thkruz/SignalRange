@@ -116,6 +116,10 @@ function alarmText(condition: HpaCondition): string | null {
       return `HPA over-temperature (${condition.temperatureC.toFixed(0)}°C)`;
     case 'hpa.no-buc-power':
       return 'HPA enabled without BUC power';
+    case 'hpa.output-limited':
+      return `HPA output held at its ${condition.limitDbm.toFixed(1)} dBm limit`;
+    case 'hpa.high-power-trip':
+      return `HPA high power trip (${condition.levelDbm.toFixed(1)} dBm)`;
     case 'hpa.amplifying-noise':
       return null;
   }

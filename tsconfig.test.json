@@ -12,6 +12,7 @@
     "vitest.setup.ts"
   ],
   "exclude": [
+    "src/payload-checkout/session/**",
     "node_modules",
     "dist"
   ]

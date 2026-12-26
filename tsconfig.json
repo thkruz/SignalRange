@@ -85,6 +85,8 @@
     "test/equipment/antenna-ui-headless.test.ts"
   ],
   "exclude": [
+    // Has its own settings: tsconfig.spacecraft.json
+    "src/payload-checkout/session/**",
     "node_modules",
     "dist",
     "**/*.spec.ts",

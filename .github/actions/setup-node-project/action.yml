@@ -11,10 +11,10 @@ runs:
   using: 'composite'
   steps:
     # Workflows check out with submodules: false because src/private (Pro) is private.
-    # rftk (lib/rftk) and klgs (lib/klgs) are public AGPL and part of the build, so fetch them explicitly.
+    # rftk (lib/rftk), klgs (lib/klgs) and klsat (lib/klsat) are public AGPL and part of the build, so fetch them explicitly.
     - name: Fetch public submodules
       shell: bash
-      run: git submodule update --init --depth 1 lib/rftk lib/klgs
+      run: git submodule update --init --depth 1 lib/rftk lib/klgs lib/klsat
 
     # pnpm must be on PATH before setup-node, otherwise `cache: pnpm` cannot
     # resolve the store directory. Version comes from `packageManager` in

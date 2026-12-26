@@ -239,7 +239,7 @@ UI and grading.
 - Change math in rftk (its own PR, validation suite and accuracy report), then bump the pointer here
   with `chore(rftk): :wrench: update rftk to <tag or sha>`. The bump commit names what changed
   numerically (from rftk's accuracy report and CHANGELOG) and is checked with `REFERENCE_STRICT=1 npx vitest run test/reference`.
-- Never commit a pointer to an unpushed rftk commit. CI fetches only `lib/rftk` and `lib/klgs`
+- Never commit a pointer to an unpushed rftk commit. CI fetches only `lib/rftk`, `lib/klgs` and `lib/klsat`
   (`.github/actions/setup-node-project`).
 
 ## Ground segment (`lib/klgs` submodule)
@@ -248,6 +248,14 @@ UI and grading.
 `@klgs/rf-environment` and `@klgs/equipment` (tsconfig, rspack and vitest aliases). The RF front end is simulated
 in `@klgs/equipment`; `src/equipment/rf-front-end` only adapts it. Change it in klgs (`npm run check` there),
 push, then bump the pointer here. Saved environments keep the schema name `rftk-rf-environment/1`.
+
+## Spacecraft (`lib/klsat` submodule)
+
+`lib/klsat` is the public AGPL spacecraft library. Payload missions run its craft and the klgs ground system
+together in the page, without a server. Only `src/payload-checkout/session/` imports them; it compiles under the
+libraries' strict settings (`tsconfig.spacecraft.json`, part of `pnpm typecheck`). The rest of the game uses
+`src/payload-checkout/payload-session-api.ts`, which loads the session on demand. Import aliases for both
+libraries are in `build/spacecraft-aliases.mts`. Change the craft in klsat, push, then bump the pointer here.
 
 ## Private Content (`src/private` submodule)
 

@@ -51,7 +51,7 @@ const run = (...paths: string[]): Result => select(root, paths);
 describe('select-tests', () => {
   it('every full-completion spec in the real repo belongs to a campaign', () => {
     const real = path.resolve(__dirname, '../..');
-    const all = ['nats', 'nats-eu', 'ham-sdr', 'ccs', 'signal-hunter', 'frontline'].flatMap((c) => (select(real, [`src/campaigns/${c}/x.ts`]) as Result).e2e);
+    const all = ['nats', 'nats-eu', 'ham-sdr', 'ccs', 'signal-hunter', 'frontline', 'river-watch'].flatMap((c) => (select(real, [`src/campaigns/${c}/x.ts`]) as Result).e2e);
     const onDisk = readdirSync(path.join(real, 'e2e/specs')).filter((n) => n.includes('full-completion'));
     expect(new Set(all).size).toBe(onDisk.length);
   });

@@ -24,6 +24,7 @@ import { TimePenaltyToast } from '@app/modal/time-penalty-toast';
 import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { OpsLogManager } from '@app/ops-log/ops-log-manager';
+import { PayloadCheckoutManager } from '@app/payload-checkout/payload-checkout-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { NavigationOptions, Router } from '@app/router';
 import { ScenarioManager } from '@app/scenario-manager';
@@ -147,6 +148,14 @@ export abstract class BasePage extends BaseElement {
         await this.restoreObjectiveStatesFromCheckpoint_();
       }
 
+      // The spacecraft session starts here: it needs the restored clock and state
+      if (PayloadCheckoutManager.isInitialized()) {
+        const checkout = PayloadCheckoutManager.getInstance();
+        await checkout.open();
+        // The player left while it loaded, and may have opened the mission again
+        if (checkout.isDestroyed) return;
+      }
+
       // Check if all objectives are already complete (e.g., from restored checkpoint)
       // This handles the case where user refreshes after completing but before clicking Continue
       // Skip this check if replaying - we want a fresh start
@@ -254,6 +263,9 @@ export abstract class BasePage extends BaseElement {
     }
     if (scenario.settings.telemetry) {
       TelemetryManager.getInstance();
+    }
+    if (scenario.settings.payloadCheckout) {
+      PayloadCheckoutManager.getInstance();
     }
   }
 

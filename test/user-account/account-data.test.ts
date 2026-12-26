@@ -149,6 +149,7 @@ describe('what is saved in the browser', () => {
     const files = execFileSync('git', ['grep', '-l', 'localStorage.setItem(', '--', 'src/*.ts'], { encoding: 'utf8' }).trim().split('\n');
     expect(files.sort()).toEqual([
       'src/game-menu/display-preferences.ts',
+      'src/graphics/auto-quality.ts',
       'src/ham/quiz/quiz-history.ts',
       'src/logging/error-reporter.ts',
       'src/onboarding/first-run.ts',

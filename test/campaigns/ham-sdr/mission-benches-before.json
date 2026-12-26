@@ -30,9 +30,12 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.3 0.76 -0.8 90",
@@ -92,10 +95,13 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
@@ -156,9 +162,12 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
@@ -219,9 +228,12 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
@@ -283,9 +295,12 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
@@ -346,10 +361,13 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
@@ -408,10 +426,13 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
@@ -470,10 +491,13 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
@@ -533,11 +557,14 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 ",
     "equipment-ant-analyzer ant-analyzer 0.76 0.76 -0.72 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
@@ -598,10 +625,13 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-practice-board practice-board 0.48 0.76 -0.76 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "board practice-board 0.48 0.76 -0.76 0"
    ],
@@ -656,10 +686,13 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-ht-fm ht-fm 0.47 0.76 -0.8 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "ht ht-fm 0.47 0.76 -0.8 0",
     "ht-ant ht-antenna 0.455 0.88207 -0.802 0"
@@ -715,11 +748,14 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-ht-fm ht-fm 0.47 0.76 -0.8 0 0 0 ",
     "equipment-ht-dmr ht-dmr 0.64 0.76 -0.8 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "ht ht-fm 0.47 0.76 -0.8 0",
     "ht-ant ht-antenna 0.455 0.88207 -0.802 0",
@@ -777,6 +813,9 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-mob-radio mob-radio 0.6 0.76 -0.83 0 0 0 ",
     "equipment-psu-clean psu-clean 0.3 0.36 -0.97 0 0 0 ",
@@ -784,7 +823,7 @@
     "equipment-dummy-load-100w dummy-load-100w 0.46 0.76 -0.84 0 180 0 ",
     "equipment-ham-uhf-barrel ham-uhf-barrel 0.33 0.76 -0.66 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "mobile mob-radio 0.6 0.76 -0.83 0",
     "psu psu-clean 0.3 0.36 -0.97 0",
@@ -849,12 +888,15 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-mob-radio mob-radio 0.6 0.76 -0.83 0 0 0 ",
     "equipment-psu-clean psu-clean 0.3 0.36 -0.97 0 0 0 ",
     "equipment-dummy-load-100w dummy-load-100w 0.46 0.76 -0.84 0 180 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "mobile mob-radio 0.6 0.76 -0.83 0",
     "psu psu-clean 0.3 0.36 -0.97 0",
@@ -916,6 +958,9 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-psu-charger psu-charger 0.415 0.76 -1 0 0 0 ",
     "equipment-yagi-df yagi-df -1.55 0.92 -0.1 0 -90 0 ",
@@ -924,7 +969,7 @@
     "equipment-mob-radio mob-radio 0.6 0.76 -0.83 0 0 0 ",
     "equipment-psu-clean psu-clean 0.3 0.36 -0.97 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "laptop-charger psu-charger 0.415 0.76 -1 0",
@@ -991,12 +1036,15 @@
     "binder binder -0.79 1.78 -1.17 0 8 0 ",
     "toolbox toolbox -0.35 0 -1 0 6 0 ",
     "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
     "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
     "equipment-mob-radio mob-radio 0.6 0.76 -0.83 0 0 0 ",
     "equipment-psu-clean psu-clean 0.3 0.36 -0.97 0 0 0 ",
     "equipment-packet-interface packet-interface 0.25 0.76 -0.98 0 0 0 "
    ],
-   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box",
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
    "parts": [
     "laptop laptop -0.05 0.76 -0.73 0",
     "mobile mob-radio 0.6 0.76 -0.83 0",
@@ -1103,7 +1151,7 @@
     "hf-battery battery 0.56 0.74 -0.98 0 -90 0 ",
     "equipment-wire-dipole wire-dipole 0.4 3.5 -5.6 0 0 0 ",
     "wire-post-1 yard-post -3.15 0 -5.6 0 0 0 ",
-    "wire-post-2 yard-post 3.9499999999999997 0 -5.6 0 0 0 "
+    "wire-post-2 yard-post 3.95 0 -5.6 0 0 0 "
    ],
    "seen": "bench laptop chair toolbox picnic-table shed bucket pallet wall-1 wall-2 wall-3 wall-4 wall-5 wall-6 wall-7 gate wall-8 wall-9 wall-10 wall-11 hf-battery wire-post-1 wire-post-2",
    "parts": [

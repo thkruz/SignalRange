@@ -35,6 +35,43 @@ describe('PictureQuality', () => {
     expect(quality.fit(1440, 831).width).toBeLessThan(full.width);
   });
 
+  it('keeps the sharp picture where the pace holds, however long the card lets a picture wait', () => {
+    // As recorded on a tablet with built-in graphics: 30 pictures a second, each finished after some 100 ms
+    const drawn = (quality: PictureQuality, seconds: number, cardMs: number): void => {
+      for (let ms = 0; ms < seconds * 1000; ms += 33.4) {
+        if (quality.fps < 60) quality.rest(16.7);
+        quality.watch(16.7, cardMs);
+      }
+    };
+    localStorage.setItem('__SR_3D_STEP__', '{"rooms":2}');
+    const quality = new PictureQuality();
+    const full = quality.fit(1440, 831);
+    drawn(quality, 50, 100);
+    expect(quality.fit(1440, 831)).toEqual(full);
+    // And it comes back from the small picture, which waits just as long
+    localStorage.setItem('__SR_3D_STEP__', '{"rooms":3}');
+    const small = new PictureQuality();
+    expect(small.fit(1440, 831).width).toBeLessThan(full.width);
+    drawn(small, 65, 100);
+    expect(small.fit(1440, 831)).toEqual(full);
+  });
+
+  it('makes the picture smaller where even 17 pictures a second are too many', () => {
+    localStorage.setItem('__SR_3D_STEP__', '{"rooms":2}');
+    const quality = new PictureQuality();
+    const full = quality.fit(1440, 831);
+    for (let i = 0; i < 200; i++) {
+      quality.rest(16.7);
+      quality.watch(33.4, 100);
+    }
+    expect(quality.fit(1440, 831)).toEqual(full);
+    for (let i = 0; i < 200; i++) {
+      quality.rest(16.7);
+      quality.watch(66.8, 100);
+    }
+    expect(quality.fit(1440, 831).width).toBeLessThan(full.width);
+  });
+
   it('gets its quality back when the computer is quick again', () => {
     const quality = new PictureQuality();
     run(quality, 70, 10);

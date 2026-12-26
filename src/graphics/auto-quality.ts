@@ -87,14 +87,14 @@ export class AutoQuality {
   /**
    * `holdMs` is how long a drawn frame kept the page, `cardMs` how long the graphics card took to finish a frame. A card
    * that keeps up is done within two frames. One that does not holds the page only now and then, so the page alone tells
-   * too little. True when the step has just changed.
+   * too little. `slowMs` is the limit for this step. True when the step has just changed.
    */
-  watch(holdMs: number, cardMs = 0): boolean {
+  watch(holdMs: number, cardMs = 0, slowMs = SLOW_MS): boolean {
     if (this.sync()) return true;
     if (this.setting_ !== 'auto') return false;
     const ms = Math.min(Math.max(holdMs, cardMs / 2), LONGEST_MS);
     this.slowness_ += (ms - this.slowness_) * 0.05;
-    if (this.slowness_ >= SLOW_MS) {
+    if (this.slowness_ >= slowMs) {
       if (this.step_ >= this.last_) return false;
       remember(this.place_, this.step_ + 1);
       this.isUnproven_ = false;

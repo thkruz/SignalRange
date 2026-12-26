@@ -4,12 +4,12 @@
  * something changed, and looks at what can be clicked once the camera is still.
  */
 
-import { AutoQuality } from '@app/graphics/auto-quality';
-import { CardWatch } from '@app/graphics/card-watch';
+import { AutoQuality, MISSES_60_MS } from '@app/graphics/auto-quality';
 import { hasBuiltInGraphics } from '@app/graphics/graphics-check';
 import { type LoadWatch, watchLoad } from '@app/graphics/load-limit';
 import { tellPictureLost } from '@app/graphics/lost-picture';
 import { MOST_PIXELS } from '@app/graphics/picture-size';
+import type { Effects } from '@app/graphics/plain-picture';
 import { type Pose, turned, viewProjection, walk } from './camera';
 import type { Area } from './pick-areas';
 import type { OutlinePoints, Sight } from './placement';
@@ -28,29 +28,29 @@ export interface StageClient {
 /** What has to be done again: nothing, the picture, or also finding out what can be picked */
 export type SceneChange = 'none' | 'picture' | 'things';
 
-export interface StageQuality {
+export interface StageQuality extends Effects {
   /** Part of the full number of pixels on each side */
   scale: number;
-  hasContactShading: boolean;
 }
 
-/** From the best picture to the cheapest */
-const QUALITY: readonly StageQuality[] = [
-  { scale: 1, hasContactShading: true },
-  { scale: 0.8, hasContactShading: true },
-  { scale: 0.64, hasContactShading: true },
-  { scale: 0.512, hasContactShading: true },
-  { scale: 0.512, hasContactShading: false },
+/** From the best picture to the cheapest: effects go first, sharpness only where the pace is a good deal worse */
+const QUALITY: readonly (StageQuality & { slowMs: number })[] = [
+  { scale: 1, hasContactShading: true, isPlain: false, slowMs: MISSES_60_MS },
+  { scale: 1, hasContactShading: false, isPlain: false, slowMs: MISSES_60_MS },
+  { scale: 1, hasContactShading: false, isPlain: true, slowMs: 24 },
+  { scale: 0.8, hasContactShading: false, isPlain: true, slowMs: 28 },
+  { scale: 0.64, hasContactShading: false, isPlain: true, slowMs: 33 },
+  { scale: 0.512, hasContactShading: false, isPlain: true, slowMs: 0 },
 ];
 /** More real pixels than this are too many to begin with on built-in graphics */
 const BUILT_IN_PIXELS = 2_200_000;
 
-/** Where built-in graphics begin on this screen: about 1080p at most */
+/** Where built-in graphics begin on this screen: without effects, and about 1080p at most */
 function firstQuality(): number {
   if (!hasBuiltInGraphics()) return 0;
   const pixels = Math.min(MOST_PIXELS, window.innerWidth * window.innerHeight * Math.min(window.devicePixelRatio || 1, 2) ** 2);
 
-  return QUALITY.findIndex(({ scale }) => scale === 0.512 || pixels * scale ** 2 <= BUILT_IN_PIXELS);
+  return QUALITY.findIndex(({ scale, isPlain }) => scale === 0.512 || (isPlain && pixels * scale ** 2 <= BUILT_IN_PIXELS));
 }
 
 /** A scene that can be shown on a stage */
@@ -137,9 +137,13 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   private frame_ = 0;
   private lastDraw_ = 0;
   private lastFrame_ = 0;
-  private readonly quality_ = new AutoQuality('field', QUALITY.length - 1, firstQuality);
-  private card_: CardWatch | null = null;
-  private didDraw_ = false;
+  private readonly quality_ = new AutoQuality(
+    'field',
+    QUALITY.slice(0, -1).map(({ slowMs }) => slowMs),
+    firstQuality
+  );
+  /** Pictures drawn one after another, without a frame between them */
+  private inRow_ = 0;
   private retire_: ReturnType<typeof setTimeout> | undefined;
   private attempt_ = 0;
   private watch_: LoadWatch | null = null;
@@ -203,9 +207,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       this.hasError_ = isError;
       this.scene_ = scene;
       if (this.isSoft_) scene?.softenOutline?.(true);
-      const gl = scene?.canvas.getContext('webgl2');
-      this.card_ = gl ? new CardWatch(gl) : null;
-      this.didDraw_ = false;
+      this.inRow_ = 0;
       scene?.setQuality?.(QUALITY[this.quality_.step]);
       this.blink_();
       this.status_ = scene ? 'ready' : 'failed';
@@ -587,13 +589,11 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     }
     const step = this.lastFrame_ ? now - this.lastFrame_ : 16;
     this.lastFrame_ = now;
-    const card = this.card_?.read(now);
-    if (this.didDraw_ ? this.quality_.watch(step, card) : this.quality_.sync()) {
+    // A place that moves at half rate says nothing about the pace this computer can keep
+    if (this.inRow_ > 1 ? this.quality_.watch(step) : this.quality_.sync()) {
       scene.setQuality?.(QUALITY[this.quality_.step]);
       this.dirty_ = true;
     }
-    if (!this.didDraw_) this.quality_.rest(step);
-    this.didDraw_ = false;
     const flight = this.flight_;
     if (flight) {
       const t = Math.min(1, Math.max(0, (now - flight.start) / 1000 / flight.seconds));
@@ -612,14 +612,15 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
     // Outside, grass and weather keep moving at half rate; indoors nothing does
     const alive = goal === 0 && now - this.lastDraw_ > 31;
     if (!flight && !this.dirty_ && !alive && !adapting && this.lookAt_ === null) {
+      this.inRow_ = 0;
+
       return;
     }
     this.dirty_ = false;
     this.lastDraw_ = now;
     scene.resize(front.host.clientWidth, front.host.clientHeight);
     scene.draw(this.pose() ?? this.pose_, this.within_, now / 1000);
-    this.card_?.drawn(now);
-    this.didDraw_ = true;
+    this.inRow_++;
     if (flight) front.moved();
     this.look_(scene, front, performance.now());
   }

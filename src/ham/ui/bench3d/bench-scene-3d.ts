@@ -1,3 +1,4 @@
+import { drawPlain } from '@app/graphics/plain-picture';
 /**
  * @file bench-scene-3d - Draws the 3D bench: the room, the equipment, the cables and the highlight outline
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Bench3dStage.
@@ -335,9 +336,10 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading }: StageQuality): void {
+  setQuality({ scale, hasContactShading, isPlain }: StageQuality): void {
     this.size_.rescale(scale);
     this.shading_.enabled = hasContactShading;
+    drawPlain(this.composer_, isPlain);
   }
 
   draw(pose: Pose): void {

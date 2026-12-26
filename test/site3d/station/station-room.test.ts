@@ -21,14 +21,13 @@ const reading = { azimuth: 153, elevation: 35, polarization: 0, isPowered: true,
 
 describe('StationRoom', () => {
   const picture = {
-    setContactShading: vi.fn(),
+    setEffects: vi.fn(),
     getReady: async () => undefined,
     enter: vi.fn(),
     setRooms: vi.fn(),
     setConditions: vi.fn(),
     setPose: vi.fn(),
     draw: vi.fn(),
-    card: { read: () => 0, drawn: () => undefined },
     resize: vi.fn(),
     dispose: vi.fn(),
   };

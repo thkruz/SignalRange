@@ -1,3 +1,4 @@
+import { drawPlain, type Effects } from '@app/graphics/plain-picture';
 import { firstMet } from '@app/site3d/cables/blocker';
 import { type CableName, cableName } from '@app/site3d/cables/cable-names';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
@@ -457,7 +458,8 @@ export class IndoorScene {
     this.furnished_.cables?.meshes.highlight(undefined);
   }
 
-  setContactShading(isOn: boolean): void {
+  setEffects({ hasContactShading: isOn, isPlain }: Effects): void {
+    drawPlain(this.composer_, isPlain);
     this.contact_.enabled = isOn;
     if (!this.look_) return;
     for (const pass of [this.look_.fine, this.look_.screen, this.look_.steady]) pass.enabled = isOn;

@@ -8,7 +8,7 @@ import type { IndoorScene } from './indoor/indoor-scene';
 import { roomsSiteOf, useRoomsOf } from './indoor/room-plan';
 import { SPOTS } from './indoor/spots';
 import type { UnitState } from './indoor/unit-behavior';
-import { hasRooms, needHardware3d, PictureQuality } from './picture-quality';
+import { hasRooms, needHardware3d, PictureQuality, shortestWait } from './picture-quality';
 import type { CctvScene } from './scene/cctv-scene';
 import { PartTour } from './training/part-tour';
 import { partViewsFor } from './training/part-views';
@@ -83,8 +83,6 @@ export class CctvMonitor {
   private liveSinceMs_ = Number.POSITIVE_INFINITY;
   private isDisposed_ = false;
   private lastDrawMs_ = 0;
-  private lastFrameMs_ = 0;
-  private didJustDraw_ = false;
   private readonly quality_ = new PictureQuality();
   private size_ = { width: 0, height: 0 };
   private lastReadoutMs_ = Number.NEGATIVE_INFINITY;
@@ -315,11 +313,6 @@ export class CctvMonitor {
       return;
     }
     this.frame_ = requestAnimationFrame(this.tick_);
-    const hold = now - this.lastFrameMs_;
-    this.lastFrameMs_ = now;
-    const card = this.scene_?.card.read(now);
-    if (this.didJustDraw_) this.watchSpeed_(hold, card);
-    this.didJustDraw_ = false;
     if (!this.isOnScreen_()) return;
     if (!this.hasStarted_) this.connect_();
     if (now - this.lastReadoutMs_ >= READOUT_MS) {
@@ -328,21 +321,21 @@ export class CctvMonitor {
     }
     const { fps, isBest } = this.quality_;
     const most = this.rooms_ ? fps : Math.min(fps, YARD_FPS);
-    const wait = 1000 / (this.immersive_.isOpen() ? most : Math.min(fps, SMALL_FPS));
+    const wanted = this.immersive_.isOpen() ? most : Math.min(fps, SMALL_FPS);
     // On a computer that can hardly draw the yard, the rooms wait until somebody wants them
     if (now - this.liveSinceMs_ >= ROOMS_AFTER_MS && isBest) {
       this.liveSinceMs_ = Number.POSITIVE_INFINITY;
       void this.scene_?.prepareRooms();
     }
-    if (!this.scene_ || now - this.lastDrawMs_ < wait - 4) return;
-    const dt = Math.min((now - this.lastDrawMs_) / 1000, 0.2);
+    const sinceMs = now - this.lastDrawMs_;
+    if (!this.scene_ || sinceMs < shortestWait(wanted)) return;
+    const dt = Math.min(sinceMs / 1000, 0.2);
     this.lastDrawMs_ = now;
-    this.didJustDraw_ = true;
+    this.watchSpeed_(sinceMs, wanted);
     this.fit_();
     const { azimuth, elevation, polarization } = this.read_();
     this.scene_.setPose(azimuth, elevation, polarization);
     this.scene_.draw(dt);
-    this.scene_.card.drawn(now);
     const { view } = this.tour_;
     if (view) this.tour_.drawLabels(this.scene_.locate(view.labels));
   };
@@ -390,7 +383,7 @@ export class CctvMonitor {
     this.size_ = { width: 0, height: 0 };
     scene.setCamera(this.site_.cameras[this.camera_]);
     if (this.tour_.view) scene.inspect(this.tour_.view, true);
-    scene.setContactShading(this.quality_.hasContactShading);
+    scene.setEffects(this.quality_);
     this.syncReadouts_();
     this.el.classList.add('is-live');
     this.insideButton_.hidden = !(await hasRooms(this.site_)) || this.scene_ !== scene;
@@ -433,9 +426,9 @@ export class CctvMonitor {
     this.scene_?.resize(width, height);
   }
 
-  private watchSpeed_(holdMs: number, cardMs?: number): void {
+  private watchSpeed_(sinceMs: number, fps: number): void {
     // Loading the rooms holds the browser up once, which says nothing about how fast it draws
     if ((this.isGoingInside_ && !this.rooms_) || this.scene_?.isPreparing) return;
-    if (this.quality_.watch(holdMs, cardMs)) this.scene_?.setContactShading(this.quality_.hasContactShading);
+    if (this.quality_.watch(sinceMs, fps)) this.scene_?.setEffects(this.quality_);
   }
 }

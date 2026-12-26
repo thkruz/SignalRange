@@ -131,14 +131,13 @@ describe('one set of controls for every device', () => {
     { id: 'b', name: 'Power cord 2', from: 'Strip B', to: 'GPSDO B' },
   ];
   const picture = {
-    setContactShading: vi.fn(),
+    setEffects: vi.fn(),
     getReady: async () => undefined,
     enter: vi.fn(),
     setRooms: vi.fn(),
     setConditions: vi.fn(),
     setPose: vi.fn(),
     draw: vi.fn(),
-    card: { read: () => 0, drawn: () => undefined },
     resize: vi.fn(),
     dispose: vi.fn(),
   };

@@ -1,3 +1,4 @@
+import { drawPlain } from '@app/graphics/plain-picture';
 /**
  * @file scene - Draws the 3D site: renderer, camera walks, contact shading, bloom and the highlight outline
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Site3dStage.
@@ -276,10 +277,11 @@ export class SiteScene implements StageScene<SiteState> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading }: StageQuality): void {
+  setQuality({ scale, hasContactShading, isPlain }: StageQuality): void {
     this.size_.rescale(scale);
     this.shading_.enabled = hasContactShading;
-    this.world_.setReach(scale < 0.7 ? 0.4 : 1);
+    drawPlain(this.composer_, isPlain);
+    this.world_.setReach(isPlain ? 0.4 : 1);
   }
 
   /** Eyes adapt: darker outside, brighter in the tent. `within` is 0 (outside) to 1 (inside) */

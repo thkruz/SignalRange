@@ -1,3 +1,4 @@
+import { drawPlain } from '@app/graphics/plain-picture';
 /**
  * @file shack-scene - Draws the radio shack: renderer, light for the loose things, contact shading and picking
  */
@@ -196,9 +197,10 @@ export class ShackScene implements StageScene<unknown> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading }: StageQuality): void {
+  setQuality({ scale, hasContactShading, isPlain }: StageQuality): void {
     this.size_.rescale(scale);
     this.contact_.enabled = hasContactShading;
+    drawPlain(this.composer_, isPlain);
   }
 
   draw(pose: Pose): void {

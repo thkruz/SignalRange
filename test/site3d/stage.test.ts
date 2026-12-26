@@ -153,20 +153,26 @@ describe('SceneStage picture quality', () => {
     stage.attach({ host, moved: () => undefined });
     stage.goTo(pose, true);
     await flush();
-    expect(made.setQuality).toHaveBeenLastCalledWith({ scale: 1, hasContactShading: true });
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 1, hasContactShading: true, isPlain: false }));
     let now = 0;
     const run = (count: number, ms: number): void => {
       for (let i = 0; i < count; i++) for (const f of frames.splice(0)) f((now += ms));
     };
-    run(40, 80);
+    // Outside a still place moves at half rate, which is no reason to give anything up
+    run(400, 16);
+    expect(made.setQuality).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 80; i++) {
+      stage.goTo(pose, true);
+      run(1, 50);
+    }
     expect(made.draw).toHaveBeenCalled();
-    expect(made.setQuality).toHaveBeenLastCalledWith({ scale: 0.64, hasContactShading: true });
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ hasContactShading: false, isPlain: true }));
     isOutside = false;
     run(200, 16);
     displayPreferences.set({ quality3d: 'low' });
     made.draw.mockClear();
     run(3, 16);
-    expect(made.setQuality).toHaveBeenLastCalledWith({ scale: 0.512, hasContactShading: false });
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 0.512, hasContactShading: false, isPlain: true }));
     expect(made.draw).toHaveBeenCalled();
     displayPreferences.set({ quality3d: 'auto' });
   });

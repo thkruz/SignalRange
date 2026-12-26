@@ -34,7 +34,7 @@ export class SceneRoom extends EditorRoom {
       redrawShadows: () => {
         renderer.shadowMap.needsUpdate = true;
       },
-      setContactShading: () => undefined,
+      setEffects: () => undefined,
       resize: (width, height) => {
         camera.aspect = width / height;
         camera.updateProjectionMatrix();

@@ -29,6 +29,7 @@ export class Site3dStage extends SceneStage<SiteMode3d, SiteState, SiteScene> {
       // at a place on the picture, and the target of an overlay element (keyOf)
       if (__DEV_HOOKS__) {
         (window as unknown as { __site3d?: unknown }).__site3d = {
+          stage: () => stage,
           status: () => stage.status_,
           walking: () => stage.isBusy(),
           hit: (x: number, y: number) => stage.scene_?.hit(x, y) ?? null,

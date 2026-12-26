@@ -1,18 +1,19 @@
 import { displayPreferences, type Quality3d } from '@app/game-menu/display-preferences';
 
-/** A drawn frame that holds the page this long is slow */
-const SLOW_MS = 45;
-/** A screen of 30 Hz counts as quick too */
-const QUICK_MS = 36;
+/** On average no longer than this between two pictures is the full 60 a second */
+const QUICK_MS = 18;
+/** Fewer than 50 pictures a second: the limit for everything that is only a matter of looks */
+export const MISSES_60_MS = 20;
 /** One long wait is a file that loads or another program, not the drawing */
-const LONGEST_MS = 120;
-/** The pause between two pictures counts up to this long. A still place draws nothing for minutes, which proves nothing. */
-const LONGEST_REST_MS = 50;
+const LONGEST_MS = 50;
+/** How much one picture counts in the average */
+const WEIGHT = 0.02;
 /** Quick for this long: try the better picture again */
 const RECOVERS_MS = 10_000;
 /** This computer needed less before, so give it longer to prove that it does not now */
 const RECOVERS_KNOWN_MS = 60_000;
-const LONGEST_RECOVERY_MS = 160_000;
+/** Every try that fails can be seen, so they soon become rare */
+const LONGEST_RECOVERY_MS = 640_000;
 /** Quick for this long after a step up: remember the better picture */
 const PROVEN_MS = 30_000;
 const KEY = '__SR_3D_STEP__';
@@ -41,24 +42,30 @@ function remember(place: string, step: number): void {
 }
 
 /**
- * Which of the steps from the best picture (0) to the cheapest (`last`) this computer can draw. It follows the setting
- * "3D quality"; on automatic it watches the drawing, goes down when that is slow, up when it is quick, and remembers.
+ * Which of the steps from the best picture (0) to the cheapest this computer can draw. It follows the setting
+ * "3D quality". Automatic is for 60 pictures a second first and looks second: it goes down when the pace is missed, up
+ * when it is kept, and remembers. Who prefers the looks chooses High.
  */
 export class AutoQuality {
   private setting_: Quality3d = displayPreferences.prefs.quality3d;
   private step_: number;
   private slowness_ = 0;
   private quickMs_ = 0;
-  private restMs_ = 0;
   private recoversMs_ = RECOVERS_MS;
   private isUnproven_ = false;
 
-  /** `start` is the step for a computer that has not been here before */
+  private readonly last_: number;
+
+  /**
+   * `slowMs_` has for every step but the last the time between two pictures that is too long for it, and `start_` gives the
+   * step for a computer that has not been here before
+   */
   constructor(
     private readonly place_: string,
-    private readonly last_: number,
+    private readonly slowMs_: readonly number[],
     private readonly start_: () => number
   ) {
+    this.last_ = slowMs_.length;
     this.step_ = this.first_();
   }
 
@@ -85,24 +92,21 @@ export class AutoQuality {
   }
 
   /**
-   * `holdMs` is how long a drawn frame kept the page, `cardMs` how long the graphics card took to finish a frame. A card
-   * that keeps up is done within two frames. One that does not holds the page only now and then, so the page alone tells
-   * too little. `slowMs` is the limit for this step. True when the step has just changed.
+   * `paceMs` is the time between two pictures while one is drawn after another. How long the graphics card takes to finish
+   * one tells nothing: some let pictures wait 100 ms and still keep the pace. True when the step has just changed.
    */
-  watch(holdMs: number, cardMs = 0, slowMs = SLOW_MS): boolean {
+  watch(paceMs: number): boolean {
     if (this.sync()) return true;
     if (this.setting_ !== 'auto') return false;
-    const ms = Math.min(Math.max(holdMs, cardMs / 2), LONGEST_MS);
-    this.slowness_ += (ms - this.slowness_) * 0.05;
-    if (this.slowness_ >= slowMs) {
-      if (this.step_ >= this.last_) return false;
+    const ms = Math.min(paceMs, LONGEST_MS);
+    this.slowness_ += (ms - this.slowness_) * WEIGHT;
+    if (this.step_ < this.last_ && this.slowness_ >= this.slowMs_[this.step_]) {
       remember(this.place_, this.step_ + 1);
       this.isUnproven_ = false;
 
       return this.take_(this.step_ + 1);
     }
-    this.quickMs_ = this.slowness_ < QUICK_MS ? this.quickMs_ + this.restMs_ + Math.min(holdMs, LONGEST_MS) : 0;
-    this.restMs_ = 0;
+    this.quickMs_ = this.slowness_ < QUICK_MS ? this.quickMs_ + ms : 0;
     if (this.isUnproven_ && this.quickMs_ >= PROVEN_MS) {
       this.isUnproven_ = false;
       remember(this.place_, this.step_);
@@ -113,11 +117,6 @@ export class AutoQuality {
     this.isUnproven_ = true;
 
     return this.take_(this.step_ - 1);
-  }
-
-  /** A frame without a picture. Where only every second frame draws, half of the time passes here. */
-  rest(ms: number): void {
-    this.restMs_ = Math.min(LONGEST_REST_MS, this.restMs_ + ms);
   }
 
   private take_(step: number): boolean {

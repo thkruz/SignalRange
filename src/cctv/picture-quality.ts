@@ -1,33 +1,43 @@
-import { AutoQuality } from '@app/graphics/auto-quality';
+import { AutoQuality, MISSES_60_MS } from '@app/graphics/auto-quality';
 import { acceptsSlowGraphics, hasBuiltInGraphics } from '@app/graphics/graphics-check';
 import type { CctvSite } from './cctv-sites';
 
 /**
- * Steps a slow computer takes down: contact shading off, then half as many pictures, and a smaller picture last, because
- * that is what makes small text on screens and labels unreadable. Only a processor that draws also draws seldom.
+ * Steps a slow computer takes down to keep 60 pictures a second. First goes what is only a matter of looks: contact
+ * shading, then the glow and the finest edges. The size goes last, because a smaller picture makes small text on screens
+ * and labels unreadable, and so only where the pace is a good deal worse (`slowMs`). Only a processor draws seldom.
  */
 const STEPS = [
-  { hasContactShading: true, scale: 1.5, fps: 60 },
-  { hasContactShading: false, scale: 1, fps: 60 },
-  { hasContactShading: false, scale: 1, fps: 30 },
-  { hasContactShading: false, scale: 0.6, fps: 30 },
-  { hasContactShading: false, scale: 0.6, fps: 8 },
+  { hasContactShading: true, isPlain: false, scale: 1.5, fps: 60, slowMs: MISSES_60_MS },
+  { hasContactShading: false, isPlain: false, scale: 1, fps: 60, slowMs: MISSES_60_MS },
+  { hasContactShading: false, isPlain: true, scale: 1, fps: 60, slowMs: 24 },
+  { hasContactShading: false, isPlain: true, scale: 0.8, fps: 60, slowMs: 40 },
+  { hasContactShading: false, isPlain: true, scale: 0.6, fps: 60, slowMs: 0 },
+  { hasContactShading: false, isPlain: true, scale: 0.6, fps: 8, slowMs: 0 },
 ] as const;
-/** Between two pictures at 30 a second. Text that can be read is worth a slower pace than usual, down to 17 pictures a second. */
-const SLOW_AT_30_MS = 60;
 const DRAWN_BY_PROCESSOR = STEPS.length - 1;
 const SLOWEST = DRAWN_BY_PROCESSOR - 1;
 const MAX_PICTURE = { width: 1920, height: 1080 };
+
+/** Until the next picture may be drawn. Not quite the full time, so that a screen of 75, 90 or 100 Hz draws at every frame. */
+export function shortestWait(fps: number): number {
+  return 1000 / fps - 7;
+}
 
 /** How finely station rooms and yards are drawn on this computer */
 export class PictureQuality {
   /** Null where a processor draws: that stays at the last step, whatever the setting */
   private readonly auto_: AutoQuality | null;
-  private restMs_ = 0;
 
   constructor() {
-    // Contact shading is the costliest pass, so built-in graphics begin without
-    this.auto_ = acceptsSlowGraphics() ? null : new AutoQuality('rooms', SLOWEST, () => (hasBuiltInGraphics() ? 1 : 0));
+    // Built-in graphics begin without effects and earn them
+    this.auto_ = acceptsSlowGraphics()
+      ? null
+      : new AutoQuality(
+          'rooms',
+          STEPS.slice(0, SLOWEST).map(({ slowMs }) => slowMs),
+          () => (hasBuiltInGraphics() ? 2 : 0)
+        );
   }
 
   private get step_(): number {
@@ -46,21 +56,14 @@ export class PictureQuality {
     return STEPS[this.step_].hasContactShading;
   }
 
-  /**
-   * See `AutoQuality.watch`. At 30 pictures a second only the pace counts. Built-in graphics then let pictures wait some
-   * 100 ms for their turn, small ones too, and still keep the pace: a smaller picture gains nothing (measured on a tablet).
-   */
-  watch(holdMs: number, cardMs = 0): boolean {
-    if (this.fps === 60) return this.auto_?.watch(holdMs, cardMs) ?? false;
-    const paceMs = holdMs + this.restMs_;
-    this.restMs_ = 0;
-
-    return this.auto_?.watch(paceMs, 0, SLOW_AT_30_MS) ?? false;
+  /** No glow and coarser edges */
+  get isPlain(): boolean {
+    return STEPS[this.step_].isPlain;
   }
 
-  /** A frame without a picture */
-  rest(ms: number): void {
-    if (this.fps < 60) this.restMs_ += ms;
+  /** `ms` since the last picture where `fps` a second are wanted. Views that draw less often are judged by their own pace. */
+  watch(ms: number, fps: number): boolean {
+    return this.auto_?.watch((ms * fps) / 60) ?? false;
   }
 
   /** Picture size in real pixels for a screen of this size on the page */

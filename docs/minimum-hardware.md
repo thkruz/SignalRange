@@ -93,7 +93,16 @@ The Surface still went down to the small picture. Its recording showed why: it k
 size, but each picture waited about 100 ms in the graphics card's queue, and the game took that for a card that is too
 slow. The small picture waited just as long. At 30 pictures per second the game now judges by the pace alone. Without a
 limit, the Surface draws 46 to 48 pictures per second at the full size and 50 to 54 at the small one.
-**This last change is not checked on the Surface yet.**
+The Surface
+then confirmed it (build `baa6f51b`): it kept the full size, and the text on the wall screens could be read at the new
+"Wall screen" place. It showed only 24.5 pictures per second, though. The limit of 30 cost more than it saved.
+
+So Automatic now goes for 60 pictures per second first and looks second. There is no limit of 30 any more. Below 50
+pictures per second it turns off contact shading, then the glow and the finest edges (in the camp also the grass
+that is far away). Only when the pace is a good deal worse does it make the picture smaller. Built-in graphics start
+without these effects and get them back after proving a steady 60. High keeps every effect at any pace.
+**These levels are not checked on the Surface yet.** Its earlier numbers without glow suggest 57 in the operations room and
+46 to 48 in the equipment room, where turning effects off gained nothing.
 
 ## Draft specification
 
@@ -110,5 +119,5 @@ one Chromium browser on a fast machine, and a slowed fast processor is not the s
 
 ## Before this stops being a draft
 
-- Check on the Surface that the operations and equipment rooms stay at the full size at 30 pictures per second.
+- Check on the Surface what the new levels of Automatic give in the rooms and in the camp, and what else costs time there.
 - Firefox and WebKit: see [browser-support.md](browser-support.md) (this script needs a Chromium browser).

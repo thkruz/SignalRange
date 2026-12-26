@@ -81,7 +81,7 @@ const CATCH_UP_MS = 50;
 const shellKind = ({ shape }: SiteLayout, room: string, shell: string): string => (shape && bender(shape, room) ? `${shell} ${JSON.stringify(shellOf(shape, room))}` : shell);
 
 /** What draws the rooms and what stands in them */
-export type RoomStage = Pick<IndoorScene, 'scene' | 'camera' | 'hangLamps' | 'redrawShadows' | 'setContactShading' | 'resize' | 'draw' | 'dispose'>;
+export type RoomStage = Pick<IndoorScene, 'scene' | 'camera' | 'hangLamps' | 'redrawShadows' | 'setEffects' | 'resize' | 'draw' | 'dispose'>;
 
 type Lights = Pick<Effects, 'dark' | 'noPicture'>;
 
@@ -354,7 +354,7 @@ export class EditorRoom {
   }
 
   setContactShading(isOn: boolean): void {
-    this.rooms_.setContactShading(isOn);
+    this.rooms_.setEffects({ hasContactShading: isOn, isPlain: false });
   }
 
   resize(width: number, height: number): void {

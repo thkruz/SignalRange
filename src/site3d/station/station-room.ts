@@ -8,7 +8,7 @@ import type { IndoorScene } from '@app/cctv/indoor/indoor-scene';
 import { roomsSiteOf, useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
 import { type Aim, Walk } from '@app/cctv/indoor/walk';
-import { needHardware3d, PictureQuality } from '@app/cctv/picture-quality';
+import { needHardware3d, PictureQuality, shortestWait } from '@app/cctv/picture-quality';
 import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
@@ -137,9 +137,7 @@ export class StationRoom {
   private size_ = { width: 0, height: 0 };
   private frame_ = 0;
   private lastDrawMs_ = 0;
-  private lastFrameMs_ = 0;
   private lastReadoutMs_ = 0;
-  private didJustDraw_ = false;
   private isDisposed_ = false;
   private standUpMs_ = 0;
   /** Which call of standUp is the newest: an older load that ends late changes nothing */
@@ -604,7 +602,7 @@ export class StationRoom {
     this.scene_ = scene;
     // For timing the steps of the picture on a test device, loading included
     if (__DEV_HOOKS__) Object.assign(window, { __stationRoom: this });
-    scene.setContactShading(this.quality_.hasContactShading);
+    scene.setEffects(this.quality_);
     const rooms = await scene.enter();
     if (this.scene_ === scene) this.rooms_ = rooms;
   }
@@ -832,20 +830,13 @@ export class StationRoom {
 
   private readonly tick_ = (now: number): void => {
     this.frame_ = requestAnimationFrame(this.tick_);
-    const hold = now - this.lastFrameMs_;
-    this.lastFrameMs_ = now;
-    const card = this.scene_?.card.read(now);
-    if (!this.didJustDraw_) this.quality_.rest(hold);
-    else if (this.quality_.watch(hold, card)) this.scene_?.setContactShading(this.quality_.hasContactShading);
-    this.didJustDraw_ = false;
     if (now - this.lastReadoutMs_ >= READOUT_MS) this.syncReadouts_();
-    const wait = 1000 / this.quality_.fps;
-    if (now - this.lastDrawMs_ < wait - 4) return;
-    const dt = Math.min(Math.max(0, now - this.lastDrawMs_) / 1000, 0.2);
+    const { fps } = this.quality_;
+    const sinceMs = now - this.lastDrawMs_;
+    if (sinceMs < shortestWait(fps)) return;
     this.lastDrawMs_ = now;
-    this.didJustDraw_ = true;
-    this.draw_(dt);
-    this.scene_?.card.drawn(now);
+    if (this.quality_.watch(sinceMs, fps)) this.scene_?.setEffects(this.quality_);
+    this.draw_(Math.min(Math.max(0, sinceMs) / 1000, 0.2));
   };
 
   private fit_(): void {

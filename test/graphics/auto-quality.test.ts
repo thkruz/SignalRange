@@ -2,9 +2,9 @@ import { displayPreferences } from '@app/game-menu/display-preferences';
 import { AutoQuality } from '@app/graphics/auto-quality';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-const make = (start = 0): AutoQuality => new AutoQuality('here', 2, () => start);
-const run = (quality: AutoQuality, holdMs: number, seconds: number, cardMs = 0): void => {
-  for (let ms = 0; ms < seconds * 1000; ms += holdMs) quality.watch(holdMs, cardMs);
+const make = (start = 0): AutoQuality => new AutoQuality('here', [20, 40], () => start);
+const run = (quality: AutoQuality, paceMs: number, seconds: number): void => {
+  for (let ms = 0; ms < seconds * 1000; ms += paceMs) quality.watch(paceMs);
 };
 
 beforeEach(() => {
@@ -13,25 +13,22 @@ beforeEach(() => {
 });
 
 describe('AutoQuality', () => {
+  it('gives up looks within seconds where 50 pictures a second are missed, but no more than the pace asks for', () => {
+    const quality = make();
+    run(quality, 21.3, 5);
+    expect(quality.step).toBe(1);
+    run(quality, 21.3, 60);
+    expect(quality.step).toBe(1);
+    run(quality, 45, 10);
+    expect(quality.step).toBe(2);
+  });
+
   it('is not put off by a few long waits', () => {
     const quality = make();
     for (let i = 0; i < 6; i++) {
       quality.watch(900);
       run(quality, 16.7, 0.4);
     }
-    expect(quality.step).toBe(0);
-  });
-
-  it('goes down when the graphics card falls behind though the page is held up little', () => {
-    // As measured in the Vermont room with an overloaded card: 34 ms between frames, 166 ms until a picture is finished
-    const quality = make();
-    run(quality, 34, 4, 166);
-    expect(quality.step).toBeGreaterThan(0);
-  });
-
-  it('leaves a card alone that keeps up', () => {
-    const quality = make();
-    run(quality, 20, 30, 69);
     expect(quality.step).toBe(0);
   });
 
@@ -49,25 +46,15 @@ describe('AutoQuality', () => {
     expect(make().step).toBe(1);
   });
 
-  it('counts the time between two pictures too, but not a long stretch without any', () => {
-    // 30 pictures a second on a 60 Hz screen: every second frame draws
-    const quality = make(2);
-    for (let ms = 0; ms < 11_000; ms += 33.4) {
-      quality.watch(16.7);
-      quality.rest(16.7);
-    }
+  it('does not take a middling pace for proof that better looks are possible', () => {
+    const quality = make(1);
+    run(quality, 19, 200);
     expect(quality.step).toBe(1);
-    const still = make(2);
-    for (let i = 0; i < 20; i++) {
-      still.watch(16.7);
-      for (let ms = 0; ms < 30_000; ms += 16.7) still.rest(16.7);
-    }
-    expect(still.step).toBe(2);
   });
 
   it('remembers each kind of place by itself, and starts anew when what it remembers makes no sense', () => {
     run(make(), 70, 30);
-    expect(new AutoQuality('there', 2, () => 1).step).toBe(1);
+    expect(new AutoQuality('there', [20, 40], () => 1).step).toBe(1);
     for (const text of ['{broken', 'null', '{"here":9}', '{"here":"1"}']) {
       localStorage.setItem('__SR_3D_STEP__', text);
       expect(make().step).toBe(0);

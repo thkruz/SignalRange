@@ -49,6 +49,22 @@ describe('AutoQuality', () => {
     expect(make().step).toBe(1);
   });
 
+  it('counts the time between two pictures too, but not a long stretch without any', () => {
+    // 30 pictures a second on a 60 Hz screen: every second frame draws
+    const quality = make(2);
+    for (let ms = 0; ms < 11_000; ms += 33.4) {
+      quality.watch(16.7);
+      quality.rest(16.7);
+    }
+    expect(quality.step).toBe(1);
+    const still = make(2);
+    for (let i = 0; i < 20; i++) {
+      still.watch(16.7);
+      for (let ms = 0; ms < 30_000; ms += 16.7) still.rest(16.7);
+    }
+    expect(still.step).toBe(2);
+  });
+
   it('remembers each kind of place by itself, and starts anew when what it remembers makes no sense', () => {
     run(make(), 70, 30);
     expect(new AutoQuality('there', 2, () => 1).step).toBe(1);

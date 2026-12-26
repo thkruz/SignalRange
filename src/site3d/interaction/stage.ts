@@ -592,6 +592,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       scene.setQuality?.(QUALITY[this.quality_.step]);
       this.dirty_ = true;
     }
+    if (!this.didDraw_) this.quality_.rest(step);
     this.didDraw_ = false;
     const flight = this.flight_;
     if (flight) {

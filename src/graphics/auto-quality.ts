@@ -6,6 +6,8 @@ const SLOW_MS = 45;
 const QUICK_MS = 36;
 /** One long wait is a file that loads or another program, not the drawing */
 const LONGEST_MS = 120;
+/** The pause between two pictures counts up to this long. A still place draws nothing for minutes, which proves nothing. */
+const LONGEST_REST_MS = 50;
 /** Quick for this long: try the better picture again */
 const RECOVERS_MS = 10_000;
 /** This computer needed less before, so give it longer to prove that it does not now */
@@ -47,6 +49,7 @@ export class AutoQuality {
   private step_: number;
   private slowness_ = 0;
   private quickMs_ = 0;
+  private restMs_ = 0;
   private recoversMs_ = RECOVERS_MS;
   private isUnproven_ = false;
 
@@ -98,7 +101,8 @@ export class AutoQuality {
 
       return this.take_(this.step_ + 1);
     }
-    this.quickMs_ = this.slowness_ < QUICK_MS ? this.quickMs_ + Math.min(holdMs, LONGEST_MS) : 0;
+    this.quickMs_ = this.slowness_ < QUICK_MS ? this.quickMs_ + this.restMs_ + Math.min(holdMs, LONGEST_MS) : 0;
+    this.restMs_ = 0;
     if (this.isUnproven_ && this.quickMs_ >= PROVEN_MS) {
       this.isUnproven_ = false;
       remember(this.place_, this.step_);
@@ -109,6 +113,11 @@ export class AutoQuality {
     this.isUnproven_ = true;
 
     return this.take_(this.step_ - 1);
+  }
+
+  /** A frame without a picture. Where only every second frame draws, half of the time passes here. */
+  rest(ms: number): void {
+    this.restMs_ = Math.min(LONGEST_REST_MS, this.restMs_ + ms);
   }
 
   private take_(step: number): boolean {

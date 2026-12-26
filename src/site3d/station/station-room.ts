@@ -602,11 +602,11 @@ export class StationRoom {
     }
     this.watch_?.step('rooms');
     this.scene_ = scene;
+    // For timing the steps of the picture on a test device, loading included
+    if (__DEV_HOOKS__) Object.assign(window, { __stationRoom: this });
     scene.setContactShading(this.quality_.hasContactShading);
     const rooms = await scene.enter();
     if (this.scene_ === scene) this.rooms_ = rooms;
-    // For timing the steps of the picture on a test device
-    if (__DEV_HOOKS__) Object.assign(window, { __stationRoom: this });
   }
 
   /** What comes too late finds another canvas and is thrown away */
@@ -835,7 +835,8 @@ export class StationRoom {
     const hold = now - this.lastFrameMs_;
     this.lastFrameMs_ = now;
     const card = this.scene_?.card.read(now);
-    if (this.didJustDraw_ && this.quality_.watch(hold, card)) this.scene_?.setContactShading(this.quality_.hasContactShading);
+    if (!this.didJustDraw_) this.quality_.rest(hold);
+    else if (this.quality_.watch(hold, card)) this.scene_?.setContactShading(this.quality_.hasContactShading);
     this.didJustDraw_ = false;
     if (now - this.lastReadoutMs_ >= READOUT_MS) this.syncReadouts_();
     const wait = 1000 / this.quality_.fps;

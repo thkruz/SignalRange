@@ -48,6 +48,11 @@ export class PictureQuality {
     return this.auto_?.watch(holdMs, cardMs) ?? false;
   }
 
+  /** See `AutoQuality.rest` */
+  rest(ms: number): void {
+    this.auto_?.rest(ms);
+  }
+
   /** Picture size in real pixels for a screen of this size on the page */
   fit(clientWidth: number, clientHeight: number): { width: number; height: number } {
     const scale = Math.min(window.devicePixelRatio || 1, STEPS[this.step_].scale);

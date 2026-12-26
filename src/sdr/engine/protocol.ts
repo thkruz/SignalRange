@@ -9,8 +9,9 @@
  *
  * Sample blocks move between workers by transferring their buffer (no copy, no shared memory, so the application needs
  * no cross-origin isolation). The DSP worker acknowledges every block; the I/O worker refuses new blocks while too many
- * are unacknowledged and counts what it refused. Audio goes worker to worklet over its own port, so a busy, hidden or
- * minimised page does not interrupt sound.
+ * are unacknowledged and counts what it refused. Audio goes worker to worklet over its own port, so in Chromium a busy
+ * page does not interrupt sound. WebKit passes these messages through the page's main thread all the same: a page that
+ * is busy for longer than the audio buffer holds is heard there. So keep the page's tasks short while the receiver runs.
  *
  * Receive only. Nothing here can make a radio transmit.
  */

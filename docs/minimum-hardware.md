@@ -106,7 +106,12 @@ second in the operations room and 36 in the equipment room, where the version be
 size without the extra effects and 40 to 43 at half size: most of its time goes with the number of pixels.
 
 After that, the rooms and yards got fewer triangles, and the window view is drawn only where it can be seen (build
-`fb914a16`). **This is not checked on the Surface yet.**
+`fb914a16`). On the Surface, turning in the equipment room on Automatic rose to 45 pictures per second. The operations room
+stayed at 53 and the camp at 41 to 42 (level 5).
+
+Build `307c22d0` draws the lamps and keys of the racks together (half the draw calls in the equipment room). From four
+fifths of the size on, the camp has no edge smoothing, no lens effect and a simpler ground. On the fast test machine that
+camp takes 35 to 52 % less graphics card time. **This is not checked on the Surface yet.**
 
 ## Draft specification
 

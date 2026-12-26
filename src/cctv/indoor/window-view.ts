@@ -1,5 +1,5 @@
 import { Matrix4, type PerspectiveCamera, Vector2, Vector3, Vector4 } from 'three';
-import { OPS_WINDOW, SHELTER_FLOOR } from './room-plan';
+import { OPS_ROOM, OPS_WINDOW, ROOM_DOOR, SHELTER_FLOOR } from './room-plan';
 
 /** The window in the coordinates of the rooms */
 export const GLASS = {
@@ -27,16 +27,10 @@ export interface Rectangle {
   height: number;
 }
 
-/** The part of the picture, in whole pixels from the bottom left, that the window can cover; null when it is out of view */
-export function windowInPicture(camera: PerspectiveCamera, width: number, height: number): Rectangle | null {
+/** The part of the picture, in whole pixels from the bottom left, that a flat opening can cover; null when it is out of view */
+function inPicture(opening: readonly Vector3[], camera: PerspectiveCamera, width: number, height: number): Rectangle | null {
   const toClip = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  const { left, right, low, high, z } = GLASS;
-  const corners = [
-    [left, low],
-    [right, low],
-    [right, high],
-    [left, high],
-  ].map(([x, y]) => new Vector4(x, y, z, 1).applyMatrix4(toClip));
+  const corners = opening.map(({ x, y, z }) => new Vector4(x, y, z, 1).applyMatrix4(toClip));
   // Cut off what lies behind the viewer before dividing by the distance
   const NEAR = 0.01;
   const seen: Vector2[] = [];
@@ -56,6 +50,26 @@ export function windowInPicture(camera: PerspectiveCamera, width: number, height
   if (x1 - x0 < 2 || y1 - y0 < 2) return null;
 
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** Room for the frame of the door, to all sides */
+const FRAME = 0.1;
+
+/** The part of the picture that shows the window. From the equipment room that is only what the way between the rooms leaves free. */
+export function windowInPicture(camera: PerspectiveCamera, width: number, height: number): Rectangle | null {
+  const { left, right, low, high, z } = GLASS;
+  const glass = [new Vector3(left, low, z), new Vector3(right, low, z), new Vector3(right, high, z), new Vector3(left, high, z)];
+  const seen = inPicture(glass, camera, width, height);
+  const door = ROOM_DOOR;
+  if (!seen || camera.matrixWorld.elements[12] <= door.x + FRAME) return seen;
+  const [from, to] = [door.z - door.width / 2 - FRAME, door.z + door.width / 2 + FRAME];
+  const top = OPS_ROOM.height;
+  const way = inPicture([new Vector3(door.x, 0, from), new Vector3(door.x, 0, to), new Vector3(door.x, top, to), new Vector3(door.x, top, from)], camera, width, height);
+  if (!way) return null;
+  const [x, y] = [Math.max(seen.x, way.x), Math.max(seen.y, way.y)];
+  const both = { x, y, width: Math.min(seen.x + seen.width, way.x + way.width) - x, height: Math.min(seen.y + seen.height, way.y + way.height) - y };
+
+  return both.width < 2 || both.height < 2 ? null : both;
 }
 
 /**

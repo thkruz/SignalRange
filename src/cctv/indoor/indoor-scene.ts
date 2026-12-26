@@ -1,3 +1,4 @@
+import { LightShapes } from '@app/graphics/light-shapes';
 import { drawPlain, type Effects } from '@app/graphics/plain-picture';
 import { firstMet } from '@app/site3d/cables/blocker';
 import { type CableName, cableName } from '@app/site3d/cables/cable-names';
@@ -103,6 +104,10 @@ export class IndoorScene {
   /** The full look, in rooms whose light is measured */
   private readonly look_: { fine: GTAOPass; screen: ScreenLight; steady: SteadyPass; film: FilmPass; gain: number[]; noise: ((beat: number) => void)[] } | null = null;
   private lookedFrom_ = new Vector3();
+  /** Everything but the cables, which the level editor lays anew */
+  private readonly shapes_: LightShapes;
+  private isPlain_ = false;
+  private isClose_ = false;
   private readonly pmrem_: PMREMGenerator;
   private environments_: { equipment: WebGLRenderTarget; operations: WebGLRenderTarget; behind: WebGLRenderTarget | null } | null = null;
   private light_: RoomLight = { daylight: [0, 0, 0], beam: [0, 0, 0], lamps: 1 };
@@ -117,6 +122,7 @@ export class IndoorScene {
     private readonly furnished_: Furnished,
     private readonly uniforms_: BakedUniforms
   ) {
+    this.shapes_ = new LightShapes(furnished_.object, undefined, furnished_.cables?.meshes.group);
     this.scene_.background = new Color('#1b1d20');
     this.scene_.environmentIntensity = 1.6;
     this.scene_.add(furnished_.object, this.pane.mesh, this.sky_);
@@ -458,8 +464,16 @@ export class IndoorScene {
     this.furnished_.cables?.meshes.highlight(undefined);
   }
 
+  /** Close to a unit, fewer triangles would show as corners on its keys and handles */
+  lookClose(isClose: boolean): void {
+    this.isClose_ = isClose;
+    this.shapes_.use(this.isPlain_ && !isClose);
+  }
+
   setEffects({ hasContactShading: isOn, isPlain }: Effects): void {
     drawPlain(this.composer_, isPlain);
+    this.isPlain_ = isPlain;
+    this.shapes_.use(isPlain && !this.isClose_);
     this.contact_.enabled = isOn;
     if (!this.look_) return;
     for (const pass of [this.look_.fine, this.look_.screen, this.look_.steady]) pass.enabled = isOn;
@@ -602,6 +616,7 @@ export class IndoorScene {
   }
 
   dispose(): void {
+    this.shapes_.dispose();
     this.scene_.traverse((o) => {
       const { geometry, material } = o as Partial<{ geometry: { dispose(): void }; material: Material | Material[] }>;
       geometry?.dispose();

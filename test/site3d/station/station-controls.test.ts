@@ -142,6 +142,7 @@ describe('one set of controls for every device', () => {
     dispose: vi.fn(),
   };
   const showCable = vi.fn();
+  const lookClose = vi.fn();
   let room: StationRoom;
   let input: RoomInput;
   let now = 0;
@@ -170,7 +171,7 @@ describe('one set of controls for every device', () => {
     vi.stubGlobal('requestAnimationFrame', () => 1);
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     document.body.innerHTML = '<div id="app"></div>';
-    picture.enter.mockResolvedValue({ walk: new Walk(), cableList: () => cables, showCable, leaveCable: vi.fn() });
+    picture.enter.mockResolvedValue({ walk: new Walk(), lookClose, cableList: () => cables, showCable, leaveCable: vi.fn() });
     scene.create.mockResolvedValue(picture);
     room = new StationRoom(document.querySelector('#app')!, site, () => reading);
     document.querySelector('#app')?.append(room.standButton);
@@ -200,8 +201,10 @@ describe('one set of controls for every device', () => {
     button('GPSDO A').focus();
     poll(A);
     expect(spot()).toBe('gpsdo');
+    expect(lookClose).toHaveBeenLastCalledWith(true);
     poll(B);
     expect(spot()).toBe('racks');
+    expect(lookClose).toHaveBeenLastCalledWith(false);
     poll(B);
     expect(spot()).toBe('operations');
     poll(B);

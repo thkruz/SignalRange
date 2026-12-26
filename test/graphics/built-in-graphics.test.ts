@@ -1,4 +1,4 @@
-import { isBuiltIn } from '@app/graphics/graphics-check';
+import { isBuiltIn, isNameHidden } from '@app/graphics/graphics-check';
 import { expect, it } from 'vitest';
 
 it.each([
@@ -17,4 +17,9 @@ it.each([
   ['', false],
 ])('%s', (renderer, expected) => {
   expect(isBuiltIn(renderer)).toBe(expected);
+  expect(isNameHidden(renderer)).toBe(renderer === '');
+});
+
+it.each(['Brave', 'WebKit WebGL', 'Generic Renderer'])('does not take "%s" for the name of a card', (renderer) => {
+  expect(isNameHidden(renderer)).toBe(true);
 });

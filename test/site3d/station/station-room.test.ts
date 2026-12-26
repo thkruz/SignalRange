@@ -41,7 +41,7 @@ describe('StationRoom', () => {
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     document.body.innerHTML = '<div id="app"><div class="app-shell-main"><input id="gain" value="3"></div></div>';
     computer = document.querySelector('.app-shell-main')!;
-    picture.enter.mockResolvedValue({ walk: new Walk() });
+    picture.enter.mockResolvedValue({ walk: new Walk(), lookClose: vi.fn() });
     scene.create.mockResolvedValue(picture);
     room = new StationRoom(document.querySelector('#app')!, site, () => reading);
     document.querySelector('#app')?.append(room.standButton);
@@ -83,7 +83,7 @@ describe('StationRoom', () => {
 
   it('tells the lamps of the unit whose button the keyboard is on', async () => {
     const lampsOf = vi.fn((part: string) => `${part}. Lamps: power green`);
-    picture.enter.mockResolvedValue({ walk: new Walk(), lampsOf });
+    picture.enter.mockResolvedValue({ walk: new Walk(), lookClose: vi.fn(), lampsOf });
     const asked: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (next: FrameRequestCallback) => asked.push(next));
     const frame = (now: number): void => asked.splice(0).forEach((next) => next(now));
@@ -104,7 +104,7 @@ describe('StationRoom', () => {
 
   it('leaves the view alone on a walk once the player has turned it, but shows a place picked by name', async () => {
     const walk = new Walk();
-    picture.enter.mockResolvedValue({ walk });
+    picture.enter.mockResolvedValue({ walk, lookClose: vi.fn() });
     await room.standUp(true);
     const arrive = (): void => {
       for (let i = 0; i < 400 && walk.isWalking; i++) walk.tick(1 / 60);
@@ -180,7 +180,7 @@ describe('StationRoom', () => {
   it('names the cable that is clicked, until the player looks away', async () => {
     const chooseCable = vi.fn().mockReturnValue({ name: 'Power cord', from: 'Power strip B, Outlet 1', to: 'Spectrum analyzer, AC power inlet' });
     const leaveCable = vi.fn();
-    picture.enter.mockResolvedValue({ walk: new Walk(), chooseCable, leaveCable });
+    picture.enter.mockResolvedValue({ walk: new Walk(), lookClose: vi.fn(), chooseCable, leaveCable });
     await room.standUp(true);
     const canvas = room.el.querySelector('canvas')!;
     const name = room.el.querySelector<HTMLElement>('.station-room-cable')!;
@@ -202,7 +202,7 @@ describe('StationRoom', () => {
     const cable = { name: 'Power cord', from: 'Power strip B, Outlet 1', to: 'Spectrum analyzer, AC power inlet' };
     const showCable = vi.fn();
     const leaveCable = vi.fn();
-    picture.enter.mockResolvedValue({ walk: new Walk(), cableList: () => [{ id: 'c1', ...cable }], showCable, leaveCable });
+    picture.enter.mockResolvedValue({ walk: new Walk(), lookClose: vi.fn(), cableList: () => [{ id: 'c1', ...cable }], showCable, leaveCable });
     await room.standUp(true);
     const list = room.el.querySelector<HTMLSelectElement>('.station-room-cables select')!;
     expect([...list.options].map((o) => o.text)).toEqual(['None', 'Power cord: Power strip B, Outlet 1 to Spectrum analyzer, AC power inlet']);
@@ -270,7 +270,7 @@ describe('StationRoom', () => {
     expect(room.seat).toBe('seated');
     expect(computer.inert).toBeFalsy();
     const second = room.standUp();
-    slow.resolve({ walk: new Walk() });
+    slow.resolve({ walk: new Walk(), lookClose: vi.fn() });
     await expect(first).resolves.toBe(false);
     await expect(second).resolves.toBe(true);
     expect(scene.create).toHaveBeenCalledOnce();
@@ -366,7 +366,7 @@ describe('StationRoom', () => {
   });
 
   describe('when the graphics are lost while the rooms load, and the player stands up again', () => {
-    const rooms = () => ({ walk: new Walk() });
+    const rooms = () => ({ walk: new Walk(), lookClose: vi.fn() });
     let first: PromiseWithResolvers<ReturnType<typeof rooms>>;
     let older: Promise<boolean>;
     const loseFirst = async (): Promise<void> => {

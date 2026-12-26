@@ -27,17 +27,23 @@ export function checkGraphics(): Graphics {
   return probe() ? 'software' : 'none';
 }
 
-/** Graphics that are part of the processor share its memory and power. Browsers may hide the name: then this is false. */
+/** Graphics that are part of the processor share its memory and power. Browsers may hide the name: see `isNameHidden`. */
 export const isBuiltIn = (renderer: string): boolean =>
   /mali|adreno|powervr|videocore/iu.test(renderer) ||
   (/intel/iu.test(renderer) && !/arc(?:\(tm\))?\s+(?:pro\s+)?[ab]\d/iu.test(renderer)) ||
   /radeon(?:\(tm\))?\s+(?:graphics|vega\s+\d+|\d{3}m\b)/iu.test(renderer);
 
+/** Brave gives only its own name, for one */
+export const isNameHidden = (renderer: string): boolean => !/nvidia|geforce|quadro|\bamd\b|\bati\b|radeon|intel|apple|mali|adreno|powervr|videocore/iu.test(renderer);
+
 let builtIn: boolean | undefined;
 
-/** Whether this browser draws with built-in graphics; asked once */
+/** Whether this browser draws with built-in graphics, or does not tell: a fast card loses only seconds by a light start. Asked once. */
 export function hasBuiltInGraphics(): boolean {
-  builtIn ??= isBuiltIn(probe()?.renderer ?? '');
+  if (builtIn === undefined) {
+    const drawn = probe();
+    builtIn = !!drawn && (isBuiltIn(drawn.renderer) || isNameHidden(drawn.renderer));
+  }
 
   return builtIn;
 }

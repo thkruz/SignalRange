@@ -8,15 +8,18 @@ const SHARES = { plant: [0.35, 0.2, 0.1], solid: [1, 0.35, 0.15] };
 /** Small shapes keep at least this many triangles */
 const FEWEST = 100;
 
-/** The same shape with fewer triangles. It shares the points with the first one, so it costs only an index. */
-export function thinned(shape: BufferGeometry, share: number): BufferGeometry {
+/**
+ * The same shape with fewer triangles. It shares the points with the first one, so it costs only an index. With `mostMoved`,
+ * in meters, it stops before a surface moves farther: thin things such as posts would vanish otherwise.
+ */
+export function thinned(shape: BufferGeometry, share: number, mostMoved?: number): BufferGeometry {
   const position = shape.getAttribute('position');
   const index = shape.getIndex();
   const count = Math.max(FEWEST, Math.round(((index ?? position).count / 3) * share)) * 3;
   if (!index || count >= index.count) return shape;
   const points = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) points.set([position.getX(i), position.getY(i), position.getZ(i)], i * 3);
-  const [less] = MeshoptSimplifier.simplify(Uint32Array.from(index.array), points, 3, count, 1);
+  const [less] = MeshoptSimplifier.simplify(Uint32Array.from(index.array), points, 3, count, mostMoved ?? 1, mostMoved ? ['ErrorAbsolute'] : []);
   const thin = new BufferGeometry();
   for (const [name, attribute] of Object.entries(shape.attributes)) thin.setAttribute(name, attribute);
   thin.setIndex(new BufferAttribute(position.count > 65535 ? less : Uint16Array.from(less), 1));

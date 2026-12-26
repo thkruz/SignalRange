@@ -1,5 +1,6 @@
 import { drawPlain, type Effects, smoothEdges } from '@app/graphics/plain-picture';
 import { sharedTextures } from '@app/graphics/shared-textures';
+import { ThinOut } from '@app/graphics/thin-out';
 import {
   ACESFilmicToneMapping,
   Euler,
@@ -46,6 +47,7 @@ import { HubCables } from './hub-cables';
 import { isMesh } from './load-model';
 import { PassingClouds } from './passing-clouds';
 import { addWeathering, type SharedUniforms } from './surface-shaders';
+import { thinYard } from './thin-yard';
 import { ASSETS, buildYard, loadDish, shadeAll, type Yard } from './yard';
 
 const EXPOSURE = 0.95;
@@ -353,12 +355,14 @@ export class CctvScene {
       this.hidden_.push(this.cables_.object);
     });
     await yard.sky.getReady(this.pace_);
+    await ThinOut.ready;
     // Shaders depend on the sky's reflections and on the target they draw to. Prepared without either, every one of them
     // would be built a second time in the first frame, which holds up the whole game for seconds.
     this.setConditions(cctvConditions(site, Date.UTC(2026, 5, 21, 12), [], 0), 0);
     this.renderer_.setRenderTarget(this.composer_.readBuffer);
     for (const o of this.hidden_) o.visible = false;
     makeAlike(this.scene_, { isYard: true });
+    thinYard(this.scene_);
     const isReady = this.renderer_.compileAsync(visibleIn(this.scene_), this.camera_, this.scene_);
     this.renderer_.setRenderTarget(null);
     await isReady;

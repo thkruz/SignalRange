@@ -407,6 +407,7 @@ export class StationRoom {
     if (!isClose) this.viewBefore_ = null;
     if (!isKept) this.look_.settle();
     walk.go(spot, this.isStill_, isKept ? 'keep' : before);
+    this.rooms_?.lookClose(isClose);
     this.syncSpot_();
   }
 

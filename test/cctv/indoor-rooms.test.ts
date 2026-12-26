@@ -105,6 +105,46 @@ describe('the view through the window', () => {
     expect(windowInPicture(eyeAt('workstation'), 1600, 900)).toBeNull();
   });
 
+  const standing = (x: number, z: number, yaw: number): PerspectiveCamera => {
+    const eye = new PerspectiveCamera(54, 16 / 9, 0.02, 60);
+    eye.position.set(x, 1.62, z);
+    eye.rotation.set(0, yaw, 0);
+    eye.updateMatrixWorld(true);
+
+    return eye;
+  };
+
+  it('leaves out nothing of the glass that shows through the way between the rooms', () => {
+    const { x: wall, z: middle, width } = ROOM_DOOR;
+    let shown = 0;
+    for (const x of [-3.7, -3, -1, 1, 3.5]) {
+      for (const z of [-1.2, -0.4, 0.4, 1, 1.4]) {
+        for (const yaw of [0.6, 1.1, Math.PI / 2, 2, 2.5]) {
+          const eye = standing(x, z, yaw);
+          const area = windowInPicture(eye, 1600, 900);
+          for (let i = 0; i <= 10; i++) {
+            const glass = new Vector3(GLASS.left + ((GLASS.right - GLASS.left) * i) / 10, 1.4, GLASS.z);
+            const atWall = z + ((glass.z - z) * (x - wall)) / (x - glass.x);
+            if (Math.abs(atWall - middle) > width / 2) continue;
+            const p = inPicture(eye, glass);
+            const isBehind = glass.clone().applyMatrix4(eye.matrixWorldInverse).z > 0;
+            if (isBehind || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue;
+            shown++;
+            const px = (p.x / 2 + 0.5) * 1600;
+            const py = (p.y / 2 + 0.5) * 900;
+            expect(area && px >= area.x && px <= area.x + area.width && py >= area.y && py <= area.y + area.height).toBe(true);
+          }
+        }
+      }
+    }
+    expect(shown).toBeGreaterThan(50);
+  });
+
+  it('is not drawn when the wall between the rooms hides it', () => {
+    expect(windowInPicture(standing(0, 1.5, Math.PI / 2 + 0.3), 1600, 900)).toBeNull();
+    expect(windowInPicture(standing(2, 1.5, Math.PI / 2), 1600, 900)).toBeNull();
+  });
+
   it('shows a point outside at the same place in the picture as the room would', () => {
     const eye = eyeAt('window');
     const yard = new PerspectiveCamera();

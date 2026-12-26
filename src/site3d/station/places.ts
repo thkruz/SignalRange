@@ -7,10 +7,14 @@
 import { HOME, SEAT } from '@app/cctv/indoor/spots';
 import { CLOSE_SPOTS } from './tags';
 
+/** In front of the station's wall screen, close enough to read it */
+export const WALL_SCREEN = 'wall-screen';
+
 /** The first one is the way back */
 const NEXT: Readonly<Record<string, readonly string[]>> = {
-  [HOME]: ['window', 'equipment'],
+  [HOME]: ['window', WALL_SCREEN, 'equipment'],
   window: [HOME],
+  [WALL_SCREEN]: [HOME],
   [SEAT]: [HOME],
   equipment: [HOME, 'racks', 'racks-2', 'bench'],
   racks: ['equipment', 'racks-2', 'racks-rear'],

@@ -31,6 +31,11 @@ describe.each(['vt-01', 'gw-01'] as const)('the arrow keys in %s', (site) => {
     expect(from('window', 'down')).toBe('operations');
   });
 
+  it('go to the wall screen when the player looks at it, and back', () => {
+    expect(from('operations', 'up', spotOf('wall-screen').look)).toBe('wall-screen');
+    expect(from('wall-screen', 'down')).toBe('operations');
+  });
+
   it('go to what the player looks at', () => {
     expect(from('operations', 'up')).toBe('workstation');
     expect(from('equipment', 'up', spotOf('racks').look)).toBe('racks');

@@ -60,6 +60,17 @@ function faceOf(id: string): Face | undefined {
     [at[0] - width / 2, bottom, z],
     [at[0] + width / 2, top, z],
   ];
+  if (id === 'wall-screen') {
+    // The name hangs over the middle of the screen, which is on the north wall or on the west one
+    const spot = SPOTS.find((s) => s.id === id);
+    const isWest = spot !== undefined && Math.abs(spot.look[0] - spot.eye[0]) > Math.abs(spot.look[2] - spot.eye[2]);
+    const [x, z] = isWest ? [0, 0.62] : [0.62, 0];
+
+    return [
+      [at[0] - x, at[1] - 0.78, at[2] - z],
+      [at[0] + x, at[1] - 0.08, at[2] + z],
+    ];
+  }
   if (id === 'racks') return around(0.58, 0.1, 1.94, FACE_Z);
   if (id === 'racks-2') return around(0.73, 0.1, 1.94, FACE_Z);
 

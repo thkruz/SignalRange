@@ -336,10 +336,10 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading, isPlain, isBare }: StageQuality): void {
+  setQuality({ scale, hasContactShading, isPlain, isRough }: StageQuality): void {
     this.size_.rescale(scale);
     this.shading_.enabled = hasContactShading;
-    drawPlain(this.composer_, isPlain, isBare);
+    drawPlain(this.composer_, isPlain, isRough);
   }
 
   draw(pose: Pose): void {

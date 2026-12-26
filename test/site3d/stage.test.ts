@@ -173,6 +173,8 @@ describe('SceneStage picture quality', () => {
     made.draw.mockClear();
     run(3, 16);
     expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 0.512, hasContactShading: false, isPlain: true, isBare: true }));
+    // The smallest picture keeps smooth edges: thin ropes break into dots there
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.not.objectContaining({ isRough: true }));
     expect(made.draw).toHaveBeenCalled();
     displayPreferences.set({ quality3d: 'auto' });
   });

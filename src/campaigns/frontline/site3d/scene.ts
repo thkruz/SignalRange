@@ -285,10 +285,10 @@ export class SiteScene implements StageScene<SiteState> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading, isPlain, isBare = false }: StageQuality): void {
+  setQuality({ scale, hasContactShading, isPlain, isBare = false, isRough }: StageQuality): void {
     this.size_.rescale(scale);
     this.shading_.enabled = hasContactShading;
-    drawPlain(this.composer_, isPlain, isBare);
+    drawPlain(this.composer_, isPlain, isRough);
     this.lens_.enabled = !isBare;
     this.grade_.value = this.world_.sky.bare.value = Number(isBare);
     this.world_.setReach(isPlain ? 0.4 : 1);

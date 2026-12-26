@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Mesh, type Object3D } from 'three';
+import { BatchedMesh, BufferAttribute, BufferGeometry, Mesh, type Object3D } from 'three';
 
 export interface ShapeToThin {
   id: number;
@@ -76,6 +76,8 @@ export class LightShapes {
     this.except_?.traverse((o) => left.add(o));
     this.root_.traverse((o) => {
       if (left.has(o) || !(o instanceof Mesh) || Array.isArray(o.material) || !o.material.visible) return;
+      // Its parts each have their own place in one index: a shorter index would draw pieces of the wrong parts
+      if (o instanceof BatchedMesh) return;
       const whole = o.geometry as BufferGeometry;
       const count = whole.index?.count ?? 0;
       if (count < FEWEST * 3 || count % 3 !== 0 || !whole.getAttribute('normal')) return;

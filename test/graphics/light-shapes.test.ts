@@ -1,5 +1,5 @@
 import { LightShapes, type ShapeToThin, type ThinIndex, type Thinner } from '@app/graphics/light-shapes';
-import { BoxGeometry, type BufferGeometry, Group, Mesh, SphereGeometry } from 'three';
+import { BatchedMesh, BoxGeometry, type BufferGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 
 class FakeWorker implements Thinner {
@@ -88,5 +88,14 @@ describe('LightShapes', () => {
     shapes.use(true);
     shapes.dispose();
     expect(worker.isStopped).toBe(true);
+  });
+
+  it('leaves parts that are drawn together alone', () => {
+    const ball = new SphereGeometry(0.1, 32, 32);
+    const together = new BatchedMesh(2, 5000, 21000, new MeshBasicMaterial());
+    together.addInstance(together.addGeometry(ball));
+    const worker = new FakeWorker();
+    new LightShapes(new Group().add(together), () => worker).use(true);
+    expect(worker.asked).toHaveLength(0);
   });
 });

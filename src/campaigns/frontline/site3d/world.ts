@@ -6,6 +6,7 @@
 
 import { loadPicture } from '@app/cctv/indoor/prepare';
 import { makeAlike } from '@app/cctv/scene/alike';
+import { ThinOut } from '@app/graphics/thin-out';
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import { getAssetUrl } from '@app/utils/asset-url';
 import * as THREE from 'three';
@@ -111,6 +112,9 @@ export interface World {
   layout: SceneLayout;
   net: THREE.Material | null;
   setTime(seconds: number): void;
+  /** Plants and stones far from this eye get fewer triangles; with a `reach` below 1 already closer by */
+  lookFrom(eye: THREE.Vector3): void;
+  setReach(reach: number): void;
   setWeather(weather: 'clear' | 'wet' | 'snow'): void;
   /** The hour of the day; stays as set through changes of weather */
   setHour(hour: Hour): void;
@@ -398,6 +402,8 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   // --- Copies: perimeter, stones, plants
   /** Small things, mostly hidden once it has snowed */
   const buried: THREE.InstancedMesh[] = [];
+  const plants = new ThinOut();
+  const patchwork: Array<{ mesh: THREE.InstancedMesh; kind: 'plant' | 'solid' }> = [];
   const place = (
     name: string,
     spots: THREE.Matrix4[],
@@ -436,6 +442,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
         mesh.castShadow = shadow;
         mesh.receiveShadow = true;
         if (plant) skipOcclusion.push(mesh);
+        patchwork.push({ mesh, kind: plant ? 'plant' : 'solid' });
         scene.add(mesh);
       }
     }
@@ -472,6 +479,8 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   dress({ post, layout, plan, parts, keep, height: land.height, canvas, wall: post ? () => 9 : wall, place });
 
   makeAlike(scene, { isYard: true });
+  await ThinOut.ready;
+  for (const { mesh, kind } of patchwork) plants.add(mesh, kind);
   scene.add(ground); // has a shader and pictures of its own
 
   // --- Forest
@@ -553,6 +562,10 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     setTime(seconds) {
       wind.value = seconds;
     },
+    lookFrom: (eye) => plants.look(eye),
+    setReach(reach) {
+      plants.reach = reach;
+    },
     setWeather(next) {
       weather = next;
       apply();
@@ -593,6 +606,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
         }
       });
       for (const t of [skyTex, env, light, dullLight, gravel, gravelNormal, dirtMap, dirtNormal, grass, grassNormal, ...firs]) t.dispose();
+      plants.dispose();
       sun.shadow.dispose();
       probe?.dispose();
       pmrem.dispose();

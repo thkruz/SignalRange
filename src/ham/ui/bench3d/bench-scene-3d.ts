@@ -6,6 +6,7 @@
 import { deviceIsFree } from '@app/cctv/indoor/prepare';
 import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
 import { PictureSize } from '@app/graphics/picture-size';
+import { ScreenTexture } from '@app/graphics/screen-texture';
 import type { AntennaPlace } from '@app/ham/ham-types';
 import type { Pose } from '@app/site3d/interaction/camera';
 import type { Area } from '@app/site3d/interaction/pick-areas';
@@ -196,7 +197,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   }
 
   private showScreen_(laptop: THREE.Group, screen: BenchScreen): void {
-    this.picture_ ??= Object.assign(new THREE.CanvasTexture(screen.canvas), { colorSpace: THREE.SRGBColorSpace, flipY: false });
+    this.picture_ ??= new ScreenTexture(screen.canvas);
     this.screen_ ??= new THREE.MeshStandardMaterial({ name: 'Screen', color: '#050607', roughness: 0.5, emissive: '#ffffff', emissiveMap: this.picture_ });
     laptop.traverse((o) => {
       if (o instanceof THREE.Mesh && o.userData.surface === 'Screen' && this.screen_) o.material = this.screen_;
@@ -209,7 +210,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     if (!screen) return;
     let face = this.faces_.get(id);
     if (!face) {
-      const map = Object.assign(new THREE.CanvasTexture(screen.canvas), { colorSpace: THREE.SRGBColorSpace, flipY: false, anisotropy: 8 });
+      const map = new ScreenTexture(screen.canvas, 8);
       const material = new THREE.MeshStandardMaterial({ name: 'Screen', color: '#050607', roughness: 0.4, emissive: '#ffffff', emissiveMap: map });
       face = { material, map, version: screen.version };
       this.faces_.set(id, face);

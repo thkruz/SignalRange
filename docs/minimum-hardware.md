@@ -65,7 +65,21 @@ Measured again the same day with a lower start for built-in graphics, a remember
 Automatic had gone down to the lowest level in both rooms, which is limited to 30 pictures per second.
 
 The camp stopped for 192 to 310 ms each time the game asked the graphics card what is under the pointer. It no longer
-waits for that answer. **Not measured on this computer yet.**
+waits for that answer. A third measurement (build `b430fd53`) showed no such stop, and what was left:
+
+| Place | Frames per second | p95 frame | Longest gap |
+|---|---|---|---|
+| C6 outside in the camp | 23 to 27 | 67 to 79 ms | 140 ms |
+| C1 operations room | 33 to 47 | 33 to 135 ms | 177 ms, always at one end of the sweep |
+
+Both causes were found on a faster computer and changed:
+
+- The camp drew 4.7 to 6 million triangles for each picture at the Low quality, nearly all of them grass. Plants and stones
+  now have fewer triangles the farther away they are: 1.3 to 2.3 million.
+- Five live screens of 1600 x 900 went to the graphics card in one picture, as sRGB textures, which is slow in Chromium on
+  Windows. That picture took up to 144 ms there. They now go as plain colors, and the slowest picture took 54 ms.
+
+**Neither change is measured on the Surface yet.**
 
 ## Draft specification
 
@@ -82,6 +96,5 @@ one Chromium browser on a fast machine, and a slowed fast processor is not the s
 
 ## Before this stops being a draft
 
-- Find out why the operations room stutters, then measure again.
-- Measure the camp on the Surface again, now that it does not wait for the graphics card.
+- Measure the operations room and the camp on the Surface again after the two changes above.
 - Firefox and WebKit: see [browser-support.md](browser-support.md) (this script needs a Chromium browser).

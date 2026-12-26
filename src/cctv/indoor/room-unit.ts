@@ -1,4 +1,5 @@
-import { Box3, CanvasTexture, Group, MathUtils, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, type Ray, SRGBColorSpace, Vector3 } from 'three';
+import { Box3, Group, MathUtils, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, type Ray, Vector3 } from 'three';
+import { ScreenTexture } from '../../graphics/screen-texture';
 import { isMesh } from '../scene/load-model';
 import { BEHAVIORS } from './behaviors';
 import type { Pen } from './draw';
@@ -35,7 +36,7 @@ interface Control {
 
 interface Screen {
   pen: Pen;
-  texture: CanvasTexture;
+  texture: ScreenTexture;
   width: number;
   height: number;
   scale: number;
@@ -156,7 +157,7 @@ export class RoomUnit extends Group {
     const drawn = Math.min(DRAWN_PX_PER_MM, DRAWN_MAX_PX / w);
     const real = Math.min(PX_PER_MM, MAX_SCREEN_PX / w);
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(w * real), height: Math.round(h * real) });
-    const texture = Object.assign(new CanvasTexture(canvas), { flipY: false, colorSpace: SRGBColorSpace, anisotropy: 8 });
+    const texture = new ScreenTexture(canvas, 8);
     const pen = canvas.getContext('2d');
     if (pen) this.screens_.set(owner.name.slice(7), { pen, texture, width: Math.round(w * drawn), height: Math.round(h * drawn), scale: real / drawn });
 

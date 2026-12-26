@@ -279,6 +279,7 @@ export class SiteScene implements StageScene<SiteState> {
   setQuality({ scale, hasContactShading }: StageQuality): void {
     this.size_.rescale(scale);
     this.shading_.enabled = hasContactShading;
+    this.world_.setReach(scale < 0.7 ? 0.4 : 1);
   }
 
   /** Eyes adapt: darker outside, brighter in the tent. `within` is 0 (outside) to 1 (inside) */
@@ -294,6 +295,7 @@ export class SiteScene implements StageScene<SiteState> {
     this.outline_.follow(c);
     this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * Math.max(within, this.world_.eyes());
     this.world_.setTime(seconds);
+    this.world_.lookFrom(c.position);
     this.composer_.render();
   }
 

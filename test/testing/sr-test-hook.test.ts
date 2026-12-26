@@ -11,6 +11,7 @@ vi.mock('@app/campaigns/campaign-manager', () => ({ CampaignManager: { getInstan
 
 import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { manualClockEnabled, playerDelay } from '@app/testing/manual-clock';
 import { burstAdvance, captureCheckpoint, installTestHook } from '@app/testing/sr-test-hook';
 import { ReplaySession } from '@app/user-account/replay-session';
 
@@ -33,6 +34,7 @@ describe('sr-test-hook', () => {
 
   afterEach(() => {
     process.env.NODE_ENV = nodeEnv;
+    delete window.__SR_MANUAL_CLOCK__;
     ReplaySession.end();
   });
 
@@ -66,9 +68,12 @@ describe('sr-test-hook', () => {
 
   it('is inert outside development builds', () => {
     process.env.NODE_ENV = 'production';
+    window.__SR_MANUAL_CLOCK__ = true;
     window.__SR_START_CHECKPOINT__ = { scenarioId: 'scn-1', state: state as never };
     installTestHook();
 
+    expect(manualClockEnabled()).toBe(false);
+    expect(playerDelay(700)).toBe(700);
     expect(window.__srTest).toBeUndefined();
     expect(ReplaySession.isActive()).toBe(false);
   });
@@ -79,13 +84,13 @@ describe('sr-test-hook', () => {
       SimClock.reset();
     });
 
-    function stubSim(): { advance: ReturnType<typeof vi.fn>; sync: ReturnType<typeof vi.fn> } {
+    function stubSim() {
       SimClock.reset();
       const sim = {
-        advance: vi.fn((frameMs: number) => {
-          const steps = SimClock.consumeFrame(frameMs);
-          for (let i = 0; i < steps; i++) SimClock.step();
-        }),
+        advance: vi.fn(SimulationManager.prototype.advance),
+        scheduler_: { canStep: vi.fn(() => true) },
+        update: vi.fn(),
+        dt: FIXED_STEP_MS,
         sync: vi.fn(),
       };
       vi.spyOn(SimulationManager, 'hasInstance').mockReturnValue(true);
@@ -97,6 +102,30 @@ describe('sr-test-hook', () => {
       process.env.NODE_ENV = 'development';
       installTestHook();
       expect(window.__srTest?.advance).toBe(burstAdvance);
+    });
+
+    it('keeps drawing without taking steps on a manually clocked page only', () => {
+      process.env.NODE_ENV = 'development';
+      const schedule = vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(1);
+      const frame = Object.assign(Object.create(SimulationManager.prototype), { lastFrameTime: 0, draw: vi.fn(), advance: vi.fn() });
+      expect(playerDelay(450)).toBe(450);
+      frame.gameLoop_();
+      expect(frame.advance).toHaveBeenCalledTimes(1);
+      window.__SR_MANUAL_CLOCK__ = true;
+      expect(playerDelay(450)).toBe(0);
+      frame.gameLoop_();
+      expect(frame.advance).toHaveBeenCalledTimes(1);
+      expect(frame.draw).toHaveBeenCalledTimes(2);
+      expect(schedule).toHaveBeenCalledTimes(2);
+    });
+
+    it('executes all 8400 updates in a 140 s observation even if scenario time is paused', async () => {
+      const sim = stubSim();
+      SimClock.pause('quiz');
+      await burstAdvance(140000);
+      expect(SimClock.runSteps()).toBe(8400);
+      expect(sim.update).toHaveBeenCalledTimes(8400);
+      expect(SimClock.scenarioElapsedMs()).toBe(0);
     });
 
     it('advances the requested sim time and reports it', async () => {
@@ -113,6 +142,17 @@ describe('sr-test-hook', () => {
       const advanced = await burstAdvance(1000);
       expect(advanced).toBeGreaterThanOrEqual(1000);
       expect(advanced).toBeLessThan(1000 + FIXED_STEP_MS * 2);
+    });
+
+    it('does not charge time skips or deferred worker steps to a hold', async () => {
+      const sim = stubSim();
+      sim.scheduler_.canStep.mockImplementationOnce(() => {
+        SimClock.advanceRun(60000);
+        return false;
+      });
+      expect(await burstAdvance(100)).toBeCloseTo(100);
+      expect(SimClock.runSteps()).toBe(6);
+      expect(SimClock.runMs()).toBeCloseTo(60100);
     });
 
     it('forces a DOM sync after advancing, and not when nothing advanced', async () => {

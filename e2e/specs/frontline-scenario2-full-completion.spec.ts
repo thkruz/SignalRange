@@ -22,6 +22,7 @@ import {
   workloadsWaitForRun,
 } from '../utils/frontline-helpers';
 import { powerApplyModes } from '../utils/frontline-power-helpers';
+import { simAdvance } from '../utils/test-clock';
 
 /**
  * Frontline S2 "Work Within the Power Budget", played through the UI.
@@ -87,7 +88,7 @@ test.describe('Frontline S2 full completion', () => {
 
     await test.step('[s2-select-configuration] counterexample: VSAT only misses the low-delay card; then SkyLink only', async () => {
       await powerApplyModes(page, { 'skylink-dish': 'standby' });
-      await page.waitForTimeout(500);
+      await simAdvance(page, 500);
       expect((await readObjective(page, 's2-select-configuration')).isCompleted, 'VSAT-only must not satisfy the configuration').toBe(false);
       await powerApplyModes(page, { 'skylink-dish': 'run', 'vsat-modem': 'standby' });
       await waitForObjective(page, 's2-select-configuration');

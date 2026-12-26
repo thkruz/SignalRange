@@ -49,6 +49,7 @@ export class PassScheduleTab extends BaseElement {
   private passes_: SatellitePass[] = [];
   private lastComputeMs_: number = 0;
   private lastEphemerisSyncMs_ = 0;
+  private ephemerisHtml_ = '';
 
   constructor(containerId: string) {
     super();
@@ -171,6 +172,7 @@ export class PassScheduleTab extends BaseElement {
     }
 
     if (!SpaceEventManager.isInitialized() || SpaceEventManager.getInstance().getEvents().length === 0) {
+      this.ephemerisHtml_ = '';
       panel.innerHTML = '';
 
       return;
@@ -219,7 +221,7 @@ export class PassScheduleTab extends BaseElement {
         const nominalDetail = this.isBackyard_ ? 'Elements current.' : `Element set current. ${epoch}`;
 
         return html`
-        <div class="ephemeris-row">
+        <div class="ephemeris-row" data-updated-event="${event.id}">
           <div>
             ${badge}
             <span class="ephemeris-name">${name}</span>
@@ -230,12 +232,17 @@ export class PassScheduleTab extends BaseElement {
       })
       .join('');
 
-    panel.innerHTML = html`
+    const content = html`
       <div class="card">
         <div class="card-header"><h3 class="card-title">${this.isBackyard_ ? 'Element Sets (TLEs)' : 'Ephemeris Status'}</h3></div>
         <div class="card-body p-0">${rows}</div>
       </div>
     `;
+    // A clock tick must not detach the button between pointerdown and click.
+    if (this.ephemerisHtml_ !== content || !panel.firstElementChild) {
+      panel.innerHTML = content;
+      this.ephemerisHtml_ = content;
+    }
   }
 
   private refreshSchedule_(nowMs: number): void {

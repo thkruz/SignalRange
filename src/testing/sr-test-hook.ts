@@ -1,9 +1,11 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { ScenarioManager } from '@app/scenario-manager';
-import { SimClock } from '@app/simulation/sim-clock';
+import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { TimeSkipController } from '@app/simulation/time-skip-controller';
 import type { AppState } from '@app/sync/storage';
 import { syncManager } from '@app/sync/storage';
+import { batchPaints, manualClockEnabled } from '@app/testing/manual-clock';
 import { ReplaySession } from '@app/user-account/replay-session';
 
 /** A saved game for one scenario, as written to e2e/fixtures/checkpoints/*.json */
@@ -28,6 +30,13 @@ export interface SpectrumTraceSummary {
 }
 
 export interface SrTestApi {
+  /** Time driven by actual physics updates, independent of explicit scenario skips. */
+  steppedMs(): number;
+  canAdvance(): boolean;
+  /** Play the animation of a skip already started by a player action. */
+  playSkip(): void;
+  /** Set only on scripted campaign pages. */
+  readonly manualClock: boolean;
   /** The current game as an AppState, built by the same collector the progress save uses */
   captureCheckpoint(): TestCheckpoint;
   /** Summary of the live trace of one ground station analyzer, or null when the station or analyzer is missing */
@@ -45,6 +54,7 @@ declare global {
     /** Set by an e2e init script before boot: the app serves it as an in-memory replay checkpoint */
     __SR_START_CHECKPOINT__?: { scenarioId: string; state: AppState; label?: string };
     __srTest?: SrTestApi;
+    __SR_MANUAL_CLOCK__?: boolean;
   }
 }
 
@@ -89,26 +99,31 @@ const BURST_WALL_CAP_MS = 30000;
 export async function burstAdvance(ms: number): Promise<number> {
   if (!(ms > 0) || !SimulationManager.hasInstance()) return 0;
   const sim = SimulationManager.getInstance();
-  const startRun = SimClock.runMs();
+  const startSteps = SimClock.runSteps();
+  // Work in whole ticks. A skip can change runMs without running any equipment updates.
+  const targetSteps = Math.ceil(ms / FIXED_STEP_MS - 1e-9);
   const startWall = performance.now();
-  let frames = 0;
-  for (;;) {
-    const left = ms - (SimClock.runMs() - startRun);
-    if (left <= 0) break;
-    if (SimClock.isPaused('hidden') || SimClock.isPaused('loading') || SimClock.isPaused('menu')) break;
-    if (performance.now() - startWall > BURST_WALL_CAP_MS) break;
-    // Size the frame to what is left (consumeFrame scales real ms by speed) so the target is passed by at most one fixed step
-    sim.advance(Math.min(BURST_FRAME_MS, left / SimClock.speed));
-    frames++;
-    if (frames % BURST_FRAMES_PER_YIELD === 0) {
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 0);
-      });
+  while (SimClock.runSteps() - startSteps < targetSteps) {
+    const stopped = () => SimClock.isPaused('hidden') || SimClock.isPaused('loading') || SimClock.isPaused('menu') || performance.now() - startWall > BURST_WALL_CAP_MS;
+    if (stopped()) break;
+    batchPaints(() => {
+      for (let frame = 0; frame < BURST_FRAMES_PER_YIELD; frame++) {
+        const before = SimClock.runSteps();
+        const left = targetSteps - (before - startSteps);
+        if (left <= 0 || stopped()) break;
+        sim.advance(Math.min(BURST_FRAME_MS, (left * FIXED_STEP_MS) / SimClock.speed), left);
+        if (before === SimClock.runSteps()) break;
+      }
+    });
+    if (SimClock.runSteps() - startSteps < targetSteps && !stopped()) {
+      // Let propagation worker messages and browser input through.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
   }
   // Adapters throttle DOM updates on UPDATE by wall time; SYNC forces them, so the page shows the end state
-  if (SimClock.runMs() > startRun) sim.sync();
-  return SimClock.runMs() - startRun;
+  const stepped = SimClock.runSteps() - startSteps;
+  if (stepped > 0) sim.sync();
+  return stepped * FIXED_STEP_MS;
 }
 
 /** Development builds only (the e2e builds); production bundles drop the hook, and it is inert even if reached. */
@@ -138,7 +153,24 @@ export function captureCheckpoint(): TestCheckpoint {
 export function installTestHook(): void {
   if (!isTestHookEnabled() || typeof window === 'undefined') return;
 
-  window.__srTest = { captureCheckpoint, spectrumTrace, advance: burstAdvance };
+  window.__srTest = {
+    captureCheckpoint,
+    spectrumTrace,
+    advance: burstAdvance,
+    steppedMs: () => SimClock.runSteps() * FIXED_STEP_MS,
+    canAdvance: () => SimulationManager.hasInstance() && !SimClock.isPaused('loading') && !SimClock.isPaused('menu') && !SimClock.isPaused('hidden'),
+    playSkip: () => {
+      if (!manualClockEnabled() || !TimeSkipController.isInitialized() || !TimeSkipController.getInstance().isSkipping) {
+        throw new Error('No operator time skip in progress');
+      }
+      const skip = TimeSkipController.getInstance();
+      // Use the same animation, easing, timers and progress events at a fixed frame rate.
+      for (let frame = 1; frame <= Math.ceil(skip.animationMs / FIXED_STEP_MS); frame++) {
+        if (!skip.step(frame * FIXED_STEP_MS)) break;
+      }
+    },
+    manualClock: manualClockEnabled(),
+  };
 
   const start = window.__SR_START_CHECKPOINT__;
   if (start?.scenarioId && start.state) {

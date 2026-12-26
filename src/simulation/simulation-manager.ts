@@ -19,6 +19,7 @@ import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SMALL_SCENARIO_THRESHOLD, TierScheduler } from '@app/simulation/tier-scheduler';
 import { TimeSkipController } from '@app/simulation/time-skip-controller';
+import { manualClockEnabled } from '@app/testing/manual-clock';
 import { RfSignal } from '@app/types';
 import { ProgressSaveManager } from '@app/user-account/progress-save-manager';
 import { UserDataService } from '@app/user-account/user-data-service';
@@ -186,7 +187,11 @@ export class SimulationManager {
     const frameMs = now - this.lastFrameTime;
     this.lastFrameTime = now;
 
-    this.advance(frameMs);
+    // Campaign E2E pages own the fixed-step clock. A paint or a slow locator must
+    // never spend an objective's countdown between two scripted actions.
+    if (!manualClockEnabled()) {
+      this.advance(frameMs);
+    }
     this.draw(frameMs as Milliseconds);
     this.animationFrameId_ = requestAnimationFrame(this.gameLoop_.bind(this));
   }
@@ -196,8 +201,10 @@ export class SimulationManager {
    * UPDATE carries exactly FIXED_STEP_MS, so the simulation is identical at
    * any frame rate. Public for headless harnesses, which drive it directly.
    */
-  advance(frameMs: number): void {
-    const steps = SimClock.consumeFrame(frameMs);
+  advance(frameMs: number, maxSteps = Number.POSITIVE_INFINITY): void {
+    // A manual caller retries the remaining interval after a worker hold. Deferred
+    // steps from that same interval must never carry it past its last tick.
+    const steps = Math.min(maxSteps, SimClock.consumeFrame(frameMs));
     for (let i = 0; i < steps; i++) {
       // Hold the sim a frame rather than compute grid points here when the propagation worker is behind
       if (!this.scheduler_.canStep()) {

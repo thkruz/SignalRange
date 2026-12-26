@@ -5,6 +5,9 @@ import { slewAntenna } from '../utils/ccs-helpers';
 import { EMBED_SKIP_REASON, embedAvailable } from '../utils/embed-licence';
 import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil } from '../utils/test-clock';
+
+test.use({ testClock: true });
 
 // The embed licence is domain-locked: 127.0.0.1 is not licensed, localhost is.
 const BASE = process.env.SR_E2E_BASE ?? `http://127.0.0.1:${process.env.SR_DEV_PORT || '3000'}`;
@@ -173,7 +176,7 @@ test.describe('Range Watch: GEO Belt Survey', () => {
       });
 
     // The demodulator takes a few seconds to acquire after the C/N is there
-    await expect.poll(async () => (await readLock()).lockState, { timeout: 30000 }).toBe('locked');
+    await advanceUntil(page, async () => (await readLock()).lockState === 'locked', { maxMs: 30000, message: 'Modem 1 locks on the GEO slot' });
     expect((await readLock()).cnRatio_dB).toBeGreaterThan(10);
   });
 });

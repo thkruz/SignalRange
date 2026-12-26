@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 21 - "Hostile RF": Suspected Intentional Interference.
@@ -162,15 +163,15 @@ async function configureSpeca(page: import('@playwright/test').Page, config: { c
   await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
   await centerFreqInput.fill(config.centerFrequencyMhz.toString());
   await centerFreqInput.press('Tab');
-  await page.waitForTimeout(150);
+  await simAdvance(page, 150);
 
   const spanInput = page.locator('#sa-span');
   if (await spanInput.isVisible({ timeout: 1000 }).catch(() => false)) {
     await spanInput.fill(config.spanMhz.toString());
     await spanInput.press('Tab');
-    await page.waitForTimeout(150);
+    await simAdvance(page, 150);
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function configureNotchFilter(
@@ -184,7 +185,7 @@ async function configureNotchFilter(
   if (!(await powerSwitch.isChecked())) {
     await powerSwitch.click();
     await expect(powerSwitch).toBeChecked();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
 
   const enableSwitch = page.locator(`#${prefix}-enabled`);
@@ -192,34 +193,34 @@ async function configureNotchFilter(
   if (!(await enableSwitch.isChecked())) {
     await enableSwitch.click();
     await expect(enableSwitch).toBeChecked();
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 
   const freqInput = page.locator(`#${prefix}-freq`);
   await expect(freqInput).toBeVisible();
   await freqInput.fill(config.centerFrequency.toString());
   await freqInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   const bwInput = page.locator(`#${prefix}-bw`);
   await expect(bwInput).toBeVisible();
   await bwInput.fill(config.bandwidth.toString());
   await bwInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   const depthInput = page.locator(`#${prefix}-depth`);
   await expect(depthInput).toBeVisible();
   await depthInput.fill(config.depth.toString());
   await depthInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Apply if there's an apply button
   const applyBtn = page.locator('#notch-apply-btn');
   if (await applyBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
     await applyBtn.click();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 async function executeObjective(page: import('@playwright/test').Page, missionControlPage: MissionControlPage, objective: Scenario21Objective): Promise<void> {
@@ -227,14 +228,16 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'quiz':
       if (objective.holdSeconds) {
         // The hold row must tick on the tab first; the quiz is not offered yet
-        await page.waitForTimeout(2000);
+        await simAdvance(page, 2000);
         await expect(page.locator('#quiz-modal, .quiz-box')).toBeHidden();
         // The indicator hides by opacity (no .show class), which Playwright still counts as visible
         await expect(page.locator('.pending-quiz-indicator.show')).toHaveCount(0);
-        // Watch one full on/off cycle in real time: advanceClock burns countdowns but
-        // credits no maintainDuration hold (only an objective skip does), so wait it out
+        // Drive the real hold through fixed steps. A clock jump would miss its evaluations.
         test.setTimeout((objective.holdSeconds + 90) * 1000);
-        await page.waitForTimeout(objective.holdSeconds * 1000);
+        await simAdvance(page, 140000);
+        await expect(page.locator('#quiz-modal, .quiz-box')).toBeHidden();
+        await expect(page.locator('.pending-quiz-indicator.show')).toHaveCount(0);
+        await simAdvance(page, objective.holdSeconds * 1000 - 140000);
       }
       await waitForQuizToAppear(page);
       await answerQuizByText(page, objective.correctAnswer!);
@@ -249,7 +252,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'configure-speca':
@@ -262,13 +265,14 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
 
     case 'auto':
       // Wait for the objective itself (observation dwells latch on the tab)
-      await page.waitForFunction(
-        (id) => {
-          const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
-          return typeof hook === 'function' && hook(id)?.isCompleted === true;
-        },
-        objective.id,
-        { timeout: Math.max(20, objective.autoWaitSeconds ?? 5) * 1000, polling: 500 }
+      await advanceUntil(
+        page,
+        () =>
+          page.evaluate((id) => {
+            const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
+            return typeof hook === 'function' && hook(id)?.isCompleted === true;
+          }, objective.id),
+        { maxMs: Math.max(20, objective.autoWaitSeconds ?? 5) * 1000, message: objective.id }
       );
       break;
   }
@@ -324,6 +328,7 @@ test.describe('Scenario 21 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

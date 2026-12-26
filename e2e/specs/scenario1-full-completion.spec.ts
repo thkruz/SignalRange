@@ -3,6 +3,7 @@ import { CampaignSelectionPage } from '../pages/campaign-selection.page';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { ScenarioSelectionPage } from '../pages/scenario-selection.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, installCampaignClock, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 1 objectives - expanded tutorial with interactive conditions and quizzes.
@@ -172,7 +173,7 @@ async function completeObjective(page: Page, missionControlPage: MissionControlP
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
   }
 
@@ -195,6 +196,7 @@ base.describe.serial('Scenario 1 Full Completion', () => {
     // Create a shared browser context and page
     context = await browser.newContext();
     page = await context.newPage();
+    await installCampaignClock(page);
 
     // Set up test mode flags
     await page.addInitScript(() => {
@@ -251,6 +253,7 @@ base.describe.serial('Scenario 1 Full Completion', () => {
   base('verifies mission complete', async () => {
     // Verify Level Complete modal appears
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     // Verify "Mission Complete!" text is shown

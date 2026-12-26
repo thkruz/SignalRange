@@ -4,6 +4,7 @@ import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, closeWorkingDocumentIfOpen, setRxModemFrequency } from '../utils/nats-eu-helpers';
 import { domClick } from '../utils/signal-hunter-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 26 "Baseline Check" (Drill 2/4, phase 18 G) - full
@@ -60,7 +61,7 @@ test.describe('nats-eu Scenario 26 Full Completion', () => {
     await missionControl.selectGroundStation('GW-01');
     await missionControl.selectTab('rx-analysis');
     await expect(page.locator('#frequency-input')).toHaveValue('1410', { timeout: 10000 });
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.selectTab('security-console');
     await expect(page.locator('#sec-audit-body')).toContainText('1414 -> 1410 MHz', { timeout: 10000 });
     await domClick(page, '#sec-mark-reviewed');
@@ -74,7 +75,7 @@ test.describe('nats-eu Scenario 26 Full Completion', () => {
   test('[call-the-drift] calls unauthorised drift with the modem read as evidence', async () => {
     await missionControl.selectTab('rx-analysis');
     await expect(page.locator('#frequency-input')).toHaveValue('1410');
-    await page.waitForTimeout(3500);
+    await simAdvance(page, 3500);
     await answerDecision(page, 'Drift, unauthorised', ['RX modem 1 reading 1410 MHz on the console']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call the Drift');
@@ -114,6 +115,7 @@ test.describe('nats-eu Scenario 26 Full Completion', () => {
     await answerSystemQuiz(page, '05:30 sweep: RX modem 1 found at 1410');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
     await expect(page.locator('#level-complete-modal')).toContainText(/Mission Complete|Scenario Complete/i);
   });

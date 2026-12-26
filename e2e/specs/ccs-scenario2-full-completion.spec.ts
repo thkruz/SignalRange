@@ -95,15 +95,14 @@ test.describe('ccs Scenario 2 Full Completion', () => {
     await slewAntenna(page, missionControl, 1, 85, 40);
 
     // 3 m pedestal slews at 3 deg/s: ~30 s to close 85 deg of azimuth
-    await expect
-      .poll(
-        async () => {
-          const pos = await readAntennaPosition(page, 1);
-          return Math.abs(pos.az - 175) <= 2 && Math.abs(pos.el - 50) <= 2;
-        },
-        { timeout: 90000, intervals: [1000] }
-      )
-      .toBe(true);
+    await advanceUntil(
+      page,
+      async () => {
+        const pos = await readAntennaPosition(page, 1);
+        return Math.abs(pos.az - 175) <= 2 && Math.abs(pos.el - 50) <= 2;
+      },
+      { maxMs: 90000, stepMs: 1000, message: 'antenna reaches target' }
+    );
 
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Coordinate the Apertures', 30000);
@@ -117,6 +116,10 @@ test.describe('ccs Scenario 2 Full Completion', () => {
     // Both jamming conditions require observation on the EA Assessment tab
     await missionControl.selectTab('ea-assessment');
     await missionControl.dismissDialogIfPresent();
+    await advanceUntil(page, async () => ((await page.locator('#ea-status-badge').textContent()) ?? '').includes('DENIED'), {
+      maxMs: 30000,
+      message: '#ea-status-badge shows DENIED',
+    });
     await expect(page.locator('#ea-status-badge')).toContainText('DENIED', { timeout: 30000 });
 
     await expectNoMissionFail(page);
@@ -140,6 +143,10 @@ test.describe('ccs Scenario 2 Full Completion', () => {
     await missionControl.dismissDialogIfPresent();
 
     // Still on the EA tab: the badge leaves DENIED once modem 1 stops radiating
+    await advanceUntil(page, async () => !((await page.locator('#ea-status-badge').textContent()) ?? '').includes('DENIED'), {
+      maxMs: 20000,
+      message: '#ea-status-badge clears DENIED',
+    });
     await expect(page.locator('#ea-status-badge')).not.toContainText('DENIED', { timeout: 20000 });
     await waitForObjectiveComplete(missionControl, 'Recognise the Lapse', 30000);
   });
@@ -155,6 +162,10 @@ test.describe('ccs Scenario 2 Full Completion', () => {
 
     await missionControl.selectTab('ea-assessment');
     await missionControl.dismissDialogIfPresent();
+    await advanceUntil(page, async () => ((await page.locator('#ea-status-badge').textContent()) ?? '').includes('DENIED'), {
+      maxMs: 30000,
+      message: '#ea-status-badge shows DENIED',
+    });
     await expect(page.locator('#ea-status-badge')).toContainText('DENIED', { timeout: 30000 });
 
     await expectNoMissionFail(page);
@@ -180,6 +191,10 @@ test.describe('ccs Scenario 2 Full Completion', () => {
     await advanceMissionClockToElapsed(page, JAM_B_TRIP_S);
     await missionControl.dismissDialogIfPresent();
 
+    await advanceUntil(page, async () => !((await page.locator('#ea-status-badge').textContent()) ?? '').includes('DENIED'), {
+      maxMs: 20000,
+      message: '#ea-status-badge clears DENIED',
+    });
     await expect(page.locator('#ea-status-badge')).not.toContainText('DENIED', { timeout: 20000 });
     await waitForObjectiveComplete(missionControl, 'Second Trip', 30000);
   });
@@ -203,6 +218,10 @@ test.describe('ccs Scenario 2 Full Completion', () => {
 
     await missionControl.selectTab('ea-assessment');
     await missionControl.dismissDialogIfPresent();
+    await advanceUntil(page, async () => ((await page.locator('#ea-status-badge').textContent()) ?? '').includes('DENIED'), {
+      maxMs: 30000,
+      message: '#ea-status-badge shows DENIED',
+    });
     await expect(page.locator('#ea-status-badge')).toContainText('DENIED', { timeout: 30000 });
     stamp('DENIED');
 
@@ -223,7 +242,7 @@ test.describe('ccs Scenario 2 Full Completion', () => {
     // which freezes the checklist, so wait on the modal rather than the row.
     const levelCompleteModal = page.locator('#level-complete-modal');
     // The 180 s hold runs on sim time: advance it, then assert the modal as before
-    await advanceUntil(page, () => levelCompleteModal.isVisible().catch(() => false), { maxMs: 230000, stepMs: 1000, message: 'Mission Complete modal' }).catch(() => undefined);
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 230000, stepMs: 1000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 230000 });
     await expect(levelCompleteModal.locator('.complete-modal__title')).toContainText('Mission Complete');
 

@@ -13,6 +13,7 @@ import { stationTagForAntennaState } from '@app/ops-log/station-tag';
 import { AlarmService } from '@app/services/alarm-service';
 import { SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { paintWhenReady } from '@app/testing/manual-clock';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
 import { WeatherManager } from '@app/weather/weather-manager';
 import { alarmLed, applyAlarmLed } from '../alarm-led';
@@ -551,7 +552,7 @@ export class ACUControlTab extends BaseElement {
     // never resolved while the tab was live) escapes the game loop and stops
     // the simulation - found by the S9 unattended pass, where Galway's pedestal
     // starts moving while the Shetland console is selected.
-    this.antennaStateHandler_ = () => {
+    const paintAntenna = () => {
       if (this.isDetached_()) return;
       if (this.polarPlot_) {
         this.polarPlot_.draw(antenna.state.azimuth, antenna.state.elevation);
@@ -559,6 +560,7 @@ export class ACUControlTab extends BaseElement {
       this.syncUiWithState_(antenna);
       this.syncAlarmReadouts_(antenna, false);
     };
+    this.antennaStateHandler_ = () => paintWhenReady(paintAntenna);
     EventBus.getInstance().on(Events.UPDATE, this.antennaStateHandler_);
 
     // Wire to draw events for continuous RF metrics updates

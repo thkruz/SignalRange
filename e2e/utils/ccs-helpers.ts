@@ -13,7 +13,7 @@ import { simAdvance } from './test-clock';
  * modem 2 = JAM-B), and the read-only EA Assessment tab for the denial effect.
  *
  * Timing rules:
- * - objective maintainDuration windows tick on REAL time and must be waited
+ * - objective maintainDuration windows tick on simulation time and must be waited
  *   out with the EA Assessment tab selected (requiresObservation conditions
  *   only count while their observationTab is active);
  * - hardwareFaultEvents fire on the MISSION clock (missionNowMs), which
@@ -43,6 +43,7 @@ export async function answerStatusCheck(page: Page, answerText: string): Promise
   const feedbackContinue = page.locator('#quiz-continue-btn');
   await expect(feedbackContinue).toBeVisible({ timeout: 5000 });
   await feedbackContinue.click();
+  await simAdvance(page, 100);
 }
 
 /**
@@ -90,7 +91,7 @@ export async function advanceMissionClockBy(page: Page, deltaS: number): Promise
  */
 export async function slewAntenna(page: Page, missionControl: MissionControlPage, antennaIndex: number, deltaAzDeg: number, deltaElDeg: number): Promise<void> {
   await missionControl.selectTab(`acu-control-${antennaIndex}`);
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 
   const stepClicks = async (axis: 'az' | 'el', deltaDeg: number): Promise<void> => {
     const control = `[id^="${axis}-fine-"][id$="-ant${antennaIndex}"]`;
@@ -101,7 +102,7 @@ export async function slewAntenna(page: Page, missionControl: MissionControlPage
       const n = Math.floor(remaining / step + 1e-9);
       for (let i = 0; i < n; i++) {
         await domClick(page, `${control} .btn-fine[data-delta="${sign}${step}"]`);
-        await page.waitForTimeout(60);
+        await simAdvance(page, 60);
       }
       remaining -= n * step;
     }
@@ -137,7 +138,7 @@ export async function setHpaEnabled(page: Page, missionControl: MissionControlPa
   } else {
     await expect(hpaEnable).not.toBeChecked({ timeout: 5000 });
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /** Select a jam string (TX modem) on the TX Chain tab. */
@@ -146,7 +147,7 @@ export async function selectTxModem(page: Page, missionControl: MissionControlPa
   const btn = page.locator(`.modem-btn[data-modem="${modemNumber}"]`);
   await expect(btn).toBeVisible({ timeout: 10000 });
   await domClick(page, `.modem-btn[data-modem="${modemNumber}"]`);
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -173,7 +174,7 @@ export async function keyUpString(page: Page, missionControl: MissionControlPage
   } else {
     await expect(txSwitch).not.toBeChecked({ timeout: 5000 });
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**

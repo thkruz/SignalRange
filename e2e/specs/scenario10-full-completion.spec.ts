@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 10 - "Customer Pass": High-Throughput Window on AURORA-7.
@@ -242,14 +243,14 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
       await stepTrackToggle.click();
     }
     await expect(stepTrackToggle).toBeChecked();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
     return;
   }
 
   const modeButton = page.locator(`.btn-tracking[data-mode="${trackingMode}"]`);
   await expect(modeButton).toBeVisible({ timeout: 5000 });
   await modeButton.click();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 
   // Some tracking modes require an explicit Apply click. Only click Apply if
   // the button surfaces as enabled.
@@ -257,7 +258,7 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
   if (await applyBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
     if (await applyBtn.isEnabled({ timeout: 500 }).catch(() => false)) {
       await applyBtn.click();
-      await page.waitForTimeout(300);
+      await simAdvance(page, 300);
     }
   }
 }
@@ -271,12 +272,12 @@ async function configureHpaBackoff(page: import('@playwright/test').Page, backof
   await expect(backoffInput).toBeVisible({ timeout: 5000 });
   await backoffInput.fill(backoff.toString());
   await backoffInput.press('Tab');
-  await page.waitForTimeout(150);
+  await simAdvance(page, 150);
 
   const applyBtn = page.locator('#hpa-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(400);
+  await simAdvance(page, 400);
 }
 
 /**
@@ -290,11 +291,8 @@ async function typeOpsLogEntry(page: import('@playwright/test').Page, text: stri
   await input.press('Enter');
   await expect(page.locator('#ops-log-entries')).toContainText(text.slice(0, 20), { timeout: 5000 });
   // Mission Complete closes the log itself when this entry finishes the scenario
-  await page
-    .locator('#ops-log-modal-close')
-    .click({ timeout: 3000 })
-    .catch(() => {});
-  await page.waitForTimeout(300);
+  await closeOpsLog(page);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -316,7 +314,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'set-tracking-mode':
@@ -328,7 +326,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       break;
 
     case 'auto':
-      await page.waitForTimeout((objective.autoWaitSeconds ?? 2) * 1000);
+      await simAdvance(page, (objective.autoWaitSeconds ?? 2) * 1000);
       break;
 
     case 'objective-skip': {
@@ -347,7 +345,8 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
         await expect(page.locator('#scenario-timer-hold')).toBeVisible();
       }
       await skip.click();
-      await page.waitForTimeout(6000);
+      await playSkip(page);
+      await simAdvance(page, 6000);
       if (objective.skipLandsAt) {
         const [hh, mm] = objective.skipLandsAt.split(':').map(Number);
         const target = hh * 60 + mm;
@@ -420,6 +419,7 @@ test.describe('Scenario 10 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

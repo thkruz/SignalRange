@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 5 objectives - Interference Hunt: Spectrum Analysis and Mitigation
@@ -216,14 +217,14 @@ async function configureSpectrumAnalyzer(
   await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
   await centerFreqInput.fill(config.centerFrequency.toString());
   await centerFreqInput.press('Tab');
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Set span
   const spanInput = page.locator('#sa-span');
   await expect(spanInput).toBeVisible();
   await spanInput.fill(config.span.toString());
   await spanInput.press('Tab');
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Set RBW
   const rbwSelect = page.locator('#sa-rbw');
@@ -233,24 +234,24 @@ async function configureSpectrumAnalyzer(
   } else {
     await rbwSelect.selectOption({ value: config.rbw.toString() });
   }
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Set min amplitude
   const minAmpInput = page.locator('#sa-min-amp');
   await expect(minAmpInput).toBeVisible();
   await minAmpInput.fill(config.minAmplitude.toString());
   await minAmpInput.press('Tab');
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Set max amplitude
   const maxAmpInput = page.locator('#sa-max-amp');
   await expect(maxAmpInput).toBeVisible();
   await maxAmpInput.fill(config.maxAmplitude.toString());
   await maxAmpInput.press('Tab');
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Wait for spectrum analyzer to update and objective to be evaluated
-  await page.waitForTimeout(1000);
+  await simAdvance(page, 1000);
 }
 
 /**
@@ -275,7 +276,7 @@ async function configureNotchFilter(
   if (!isPowered) {
     await powerSwitch.click();
     await expect(powerSwitch).toBeChecked();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
 
   // Enable the specific notch slot
@@ -285,7 +286,7 @@ async function configureNotchFilter(
   if (!isEnabled) {
     await enableSwitch.click();
     await expect(enableSwitch).toBeChecked();
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 
   // Set center frequency
@@ -293,21 +294,21 @@ async function configureNotchFilter(
   await expect(freqInput).toBeVisible();
   await freqInput.fill(config.centerFrequency.toString());
   await freqInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set bandwidth
   const bwInput = page.locator(`#${prefix}-bw`);
   await expect(bwInput).toBeVisible();
   await bwInput.fill(config.bandwidth.toString());
   await bwInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set depth
   const depthInput = page.locator(`#${prefix}-depth`);
   await expect(depthInput).toBeVisible();
   await depthInput.fill(config.depth.toString());
   await depthInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Click Apply button
   const applyBtn = page.locator('#notch-apply-btn');
@@ -315,7 +316,7 @@ async function configureNotchFilter(
   await applyBtn.click();
 
   // Wait for filter to be applied and objective to be evaluated
-  await page.waitForTimeout(1000);
+  await simAdvance(page, 1000);
 }
 
 /**
@@ -340,7 +341,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'configure-speca':
@@ -546,6 +547,7 @@ test.describe('Scenario 5 Full Completion', () => {
   test('Mission Complete: Verify Level Complete Modal', async () => {
     // Verify Level Complete modal appears
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     // Verify "Mission Complete!" text is shown

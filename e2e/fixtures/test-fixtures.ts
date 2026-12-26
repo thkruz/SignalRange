@@ -2,17 +2,14 @@ import { test as base } from '@playwright/test';
 import { CampaignSelectionPage } from '../pages/campaign-selection.page';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { ScenarioSelectionPage } from '../pages/scenario-selection.page';
-import { installTestClock, testClockWanted } from '../utils/test-clock';
+import { installCampaignClock } from '../utils/test-clock';
 
 /**
  * Custom fixtures for SignalRange e2e tests.
  * Provides page objects as test fixtures.
  */
 type SignalRangeFixtures = {
-  /**
-   * Run the page on Playwright's fake clock (e2e/utils/test-clock.ts). Opt in per file with
-   * `test.use({ testClock: true })`. E2E_TEST_CLOCK=0 forces it off, E2E_TEST_CLOCK=1 forces it on.
-   */
+  /** Opt into explicit simulation steps before the first navigation. */
   testClock: boolean;
   campaignSelectionPage: CampaignSelectionPage;
   scenarioSelectionPage: ScenarioSelectionPage;
@@ -27,21 +24,15 @@ export const test = base.extend<SignalRangeFixtures>({
 
   // Clear storage and set test mode flags before each test
   page: async ({ page, testClock }, use) => {
-    const clocked = testClockWanted(testClock);
-    if (clocked) {
-      await installTestClock(page);
-    }
+    if (testClock) await installCampaignClock(page);
     // Set up test mode: auto-close dialogs and clear storage
-    await page.addInitScript((fastUi: boolean) => {
-      // Auto-close dialogs for faster testing
+    await page.addInitScript(() => {
       (window as any).AUTO_CLOSE_DIALOGS = true;
-      // Show the pending quiz/decision indicator at once instead of after the 5 s player-pacing delay
-      // (not on the test clock, whose quiz helpers fast-forward past it)
-      (window as any).SR_E2E_FAST_UI = fastUi;
+      (window as any).SR_E2E_FAST_UI = true;
       // Clear storage
       localStorage.clear();
       sessionStorage.clear();
-    }, !clocked);
+    });
     await use(page);
   },
 

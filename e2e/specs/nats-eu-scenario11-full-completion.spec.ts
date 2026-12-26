@@ -3,6 +3,7 @@ import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, loadEphemeris, programTrack, setSpecaRbw } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 11 "LEOP: Launch Day" - full completion (phase 16).
@@ -80,7 +81,7 @@ test.describe('nats-eu Scenario 11 Full Completion', () => {
 
   test('[reference-check] observes the GPSDO and reads why Rotterdam wants it logged', async () => {
     await missionControl.selectTab('gps-timing');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await answerSystemQuiz(page, 'The Doppler curve is SOH evidence');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Reference Check');
@@ -90,7 +91,7 @@ test.describe('nats-eu Scenario 11 Full Completion', () => {
     // Picking SAR-3 as the program-track target copies its 11785 MHz beacon
     // into the ACU beacon field
     await programTrack(page, missionControl, '61703');
-    await page.waitForTimeout(1000);
+    await simAdvance(page, 1000);
     await answerSystemQuiz(page, 'reference disciplined, injection set loaded');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
@@ -108,7 +109,7 @@ test.describe('nats-eu Scenario 11 Full Completion', () => {
 
   test('[uplink-cold-check] confirms the chain is cold under the flight rule', async () => {
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await answerSystemQuiz(page, 'Modem off air, BUC muted, HPA output disabled');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Uplink Cold Check');
@@ -135,7 +136,7 @@ test.describe('nats-eu Scenario 11 Full Completion', () => {
     // Just before the 09:08:58Z AOS: re-point on the refined set
     await advanceMissionClockToUtc(page, '2027-03-22T09:08:30Z');
     await programTrack(page, missionControl, '61703');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
 
     // Rising leg: the beacon latches on RX Analysis
     await advanceMissionClockToUtc(page, '2027-03-22T09:10:30Z');
@@ -180,7 +181,7 @@ test.describe('nats-eu Scenario 11 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-03-22T09:17:55Z');
     await closeWorkingDocumentIfOpen(page);
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await answerSystemQuiz(page, 'The injection set is superseded');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
@@ -194,11 +195,13 @@ test.describe('nats-eu Scenario 11 Full Completion', () => {
 
     // FINAL objective: assert through the Mission Complete modal, since the
     // checklist stops repainting once the completion flow takes over
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

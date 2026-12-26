@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
+import { nextPaint } from '../utils/test-clock';
 
 const SHOTS = process.env.SDR_DISPLAY_SHOTS ?? '';
 
@@ -28,19 +29,19 @@ test('the SDR program trace and waterfall controls work in the Campaign 3 open b
   await expect(t('avg-count')).toBeEnabled();
   await t('avg-count').fill('16');
   await expect(t('avg-count')).toHaveValue('16');
-  await page.waitForTimeout(800);
+  await nextPaint(page);
   await shot('2-average');
   await t('trace-max').click();
   await expect(canvas).toHaveAttribute('data-trace-mode', 'max');
   await expect(t('avg-count')).toBeDisabled();
-  await page.waitForTimeout(1500);
+  await nextPaint(page);
   await t('trace-clear').click();
   await t('trace-min').click();
   await expect(canvas).toHaveAttribute('data-trace-mode', 'min');
-  await page.waitForTimeout(800);
+  await nextPaint(page);
   await t('trace-max').click();
   await page.getByTestId('ham-sdr-sdr-peak-hold').check();
-  await page.waitForTimeout(1500);
+  await nextPaint(page);
   await shot('3-max-hold-peak');
   await t('trace-live').click();
 
@@ -52,7 +53,7 @@ test('the SDR program trace and waterfall controls work in the Campaign 3 open b
   await t('ref-level').fill('-105');
   await t('range-db').fill('50');
   await expect(t('ref-level')).toHaveValue('-105');
-  await page.waitForTimeout(600);
+  await nextPaint(page);
   await shot('4-manual-scale');
 
   // Waterfall: contrast, speed, colour map, pause
@@ -60,10 +61,11 @@ test('the SDR program trace and waterfall controls work in the Campaign 3 open b
   await t('wf-speed').fill('300');
   await t('colour-map').selectOption('viridis');
   await expect(canvas).toHaveAttribute('data-colour-map', 'viridis');
-  await page.waitForTimeout(2500);
+  await nextPaint(page);
   await shot('5-viridis-fast');
   await t('display-pause').click();
   await expect(canvas).toHaveAttribute('data-display-paused', 'on');
+  // Real-time regression: a paused display must stay still while the receiver keeps streaming.
   await page.waitForTimeout(1300);
   const rows = await canvas.getAttribute('data-rows');
   await page.waitForTimeout(1200);

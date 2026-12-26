@@ -15,6 +15,7 @@ import { Events } from '@app/events/events';
 import type { AntennaPage, AntennaPageFactory } from '@app/pages/mission-control/antenna-page-registry';
 import { SelectionService } from '@app/services/selection-service';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { manualClockEnabled } from '@app/testing/manual-clock';
 import type { LockResult } from './beam-scheduler';
 import { PhasedArrayCore, type PhasedArrayReadModel } from './phased-array-core';
 
@@ -82,6 +83,7 @@ export class ArrayControlPage implements AntennaPage {
 
   private readonly boundUpdate_ = this.throttledSync_.bind(this);
   private readonly boundDraw_ = this.onDraw_.bind(this);
+  private readonly boundSync_ = this.afterAction_.bind(this);
   private readonly boundHandlers_: Array<{ el: Element; type: string; fn: EventListener }> = [];
 
   constructor(
@@ -144,7 +146,12 @@ export class ArrayControlPage implements AntennaPage {
         // Test hook for the Array Control e2e spec; dev builds only.
         (window as unknown as { __arrayControl?: ArrayControlPage }).__arrayControl = this;
       }
-      this.modelTimer_ = setInterval(() => this.readModel_(), MODEL_INTERVAL_MS);
+      // A campaign can step through a handover between two browser frames.
+      if (manualClockEnabled()) {
+        EventBus.getInstance().on(Events.SYNC, this.boundSync_);
+      } else {
+        this.modelTimer_ = setInterval(() => this.readModel_(), MODEL_INTERVAL_MS);
+      }
     }
     this.readModel_();
     this.syncDom_();
@@ -482,7 +489,7 @@ export class ArrayControlPage implements AntennaPage {
     this.afterAction_();
   }
 
-  /** Direct user actions skip the throttle: refresh the model and DOM at once. */
+  /** Direct user actions and explicit simulation syncs refresh the model and DOM at once. */
   private afterAction_(): void {
     this.readModel_();
     this.syncDom_();
@@ -533,6 +540,7 @@ export class ArrayControlPage implements AntennaPage {
     if (this.active_) {
       EventBus.getInstance().off(Events.UPDATE, this.boundUpdate_);
       EventBus.getInstance().off(Events.DRAW, this.boundDraw_);
+      EventBus.getInstance().off(Events.SYNC, this.boundSync_);
     }
     if (this.modelTimer_ !== null) {
       clearInterval(this.modelTimer_);

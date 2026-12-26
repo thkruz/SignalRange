@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
@@ -243,7 +243,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
     switchEl = page.locator(`[id$="${switchId}"]`);
   }
   await expect(switchEl.first()).toBeVisible({ timeout: 5000 });
-  await page.waitForTimeout(1200);
+  await simAdvance(page, 1200);
   const isChecked = await switchEl.first().isChecked();
   if (isChecked !== desiredState) {
     await switchEl.first().click();
@@ -253,7 +253,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   } else {
     await expect(switchEl.first()).not.toBeChecked();
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function configureBucGain(page: import('@playwright/test').Page, gain: number): Promise<void> {
@@ -261,24 +261,24 @@ async function configureBucGain(page: import('@playwright/test').Page, gain: num
   await expect(gainInput).toBeVisible({ timeout: 5000 });
   await gainInput.fill(gain.toString());
   await gainInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   const applyBtn = page.locator('#buc-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(400);
+  await simAdvance(page, 400);
 }
 
 async function repointProgramTrack(page: import('@playwright/test').Page, satelliteNoradId: string): Promise<void> {
   const modeButton = page.locator('.btn-tracking[data-mode="program-track"]');
   await expect(modeButton).toBeVisible({ timeout: 5000 });
   await modeButton.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   const satelliteSelect = page.locator('select[id$="satellite-select"]');
   await expect(satelliteSelect).toBeVisible({ timeout: 5000 });
   await satelliteSelect.selectOption({ value: satelliteNoradId });
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
   await expect(moveBtn).toBeEnabled({ timeout: 5000 });
@@ -314,7 +314,7 @@ async function setStepTrack(page: import('@playwright/test').Page): Promise<void
     await stepTrackToggle.click();
   }
   await expect(stepTrackToggle).toBeChecked();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function verifyWorkingDocument(page: import('@playwright/test').Page): Promise<void> {
@@ -334,7 +334,7 @@ async function verifyWorkingDocument(page: import('@playwright/test').Page): Pro
   const closeBtn = docBox.locator('.draggable-box__close-btn, [id$="-close"]').first();
   if (await closeBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
     await closeBtn.click();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
 }
 
@@ -349,11 +349,8 @@ async function typeOpsLogEntry(page: import('@playwright/test').Page, text: stri
   await input.press('Enter');
   await expect(page.locator('#ops-log-entries')).toContainText(text.slice(0, 20), { timeout: 5000 });
   // Mission Complete closes the log itself when this entry finishes the scenario
-  await page
-    .locator('#ops-log-modal-close')
-    .click({ timeout: 3000 })
-    .catch(() => {});
-  await page.waitForTimeout(300);
+  await closeOpsLog(page);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -416,7 +413,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'quiz':
       if (objective.holdSeconds) {
         // advanceClock moves the weather (the rain band ramps in) but credits no
-        // maintainDuration hold: the 60 s hold accrues in real time while ACU
+        // maintainDuration hold: the 60 s hold accrues on simulation ticks while ACU
         // Control is open, and waitForQuizToAppear waits for it
         await page.evaluate((ms) => (window as unknown as { advanceClock: (deltaMs: number) => void }).advanceClock(ms), objective.holdSeconds * 1000);
         await simAdvance(page, 1500);
@@ -533,6 +530,7 @@ test.describe('Scenario 24 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

@@ -4,6 +4,7 @@ import { expect, Locator, Page } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { isMinimalHud, openLogbookMission, putDownHeld, waitForObjectiveComplete } from './ham-sdr-helpers';
 import { dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from './simulation-helpers';
+import { advanceUntil, nextPaint, simAdvance } from './test-clock';
 
 /**
  * Shared helpers for the Campaign 3 Technician (ham-tech-sNN) full-completion specs.
@@ -48,7 +49,7 @@ const NOTEBOOK_PAGES: { prefix: string; kit: 'logbook' | 'cards'; page: string }
 async function isShown(page: Page, testId: string): Promise<boolean> {
   const l = page.getByTestId(testId).first();
 
-  return (await l.count()) > 0 && (await l.isVisible());
+  return l.isVisible();
 }
 
 /** Instrument panels the close-up offers to pick up (bench/instrument-face.ts), by test id prefix */
@@ -176,9 +177,13 @@ const press = async (page: Page, testId: string, hints: string[] = []): Promise<
 /** SDR receivers have no front panel: their controls are the SDR program on the laptop */
 async function ensureBench(page: Page): Promise<void> {
   // Put down the logbook or the laptop; a bench close-up stays open (it is the bench, leaned over)
-  for (const kind of ['paper', 'computer', 'laptop', 'transceiver', 'instrument']) {
-    const leave = page.locator(`.immersive-${kind}[open] .immersive-leave`);
-    if (await leave.isVisible()) await leave.click();
+  const kinds = ['paper', 'computer', 'laptop', 'transceiver', 'instrument'];
+  const open = page.locator(kinds.map((kind) => `.immersive-${kind}[open] .immersive-leave:visible`).join(', '));
+  if (await open.count()) {
+    for (const kind of kinds) {
+      const leave = page.locator(`.immersive-${kind}[open] .immersive-leave`);
+      if (await leave.isVisible()) await leave.click();
+    }
   }
   if (await isShown(page, 'ham-station-tab')) return;
   const tab = page.locator('[data-tab-id="ham-station"]');
@@ -280,6 +285,7 @@ export async function answerTechQuiz(page: Page): Promise<string> {
   const next = page.locator('#quiz-continue-btn');
   await expect(next).toBeVisible({ timeout: 5000 });
   await next.click();
+  await simAdvance(page, 100);
   await dismissDialogIfPresent(page);
 
   return item.localId;
@@ -342,7 +348,7 @@ export async function settleBench(page: Page): Promise<void> {
     });
     if (now !== '' && now === last) return;
     last = now;
-    await page.waitForTimeout(120);
+    await nextPaint(page);
   }
   throw new Error(`settleBench: the bench kept moving after 40 polls (last box ${last || 'none'})`);
 }
@@ -371,7 +377,7 @@ export async function pressablePortCentre(page: Page, p: { device: string; port:
       );
       if (hit) return at;
     }
-    await page.waitForTimeout(250);
+    await nextPaint(page);
   }
   throw new Error(`pressablePortCentre: ${p.device} ${p.port} stays covered or undrawn`);
 }
@@ -475,6 +481,7 @@ export { waitForObjectiveComplete };
 export async function expectMissionComplete(page: Page): Promise<void> {
   await putDownAll(page);
   const modal = page.locator('#level-complete-modal');
+  await advanceUntil(page, () => modal.isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
   await expect(modal).toBeVisible({ timeout: 45000 });
   await expect(modal.locator('.complete-modal__title')).toContainText('Mission Complete');
 }

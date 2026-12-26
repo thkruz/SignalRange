@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { waitForSimulationReady } from '../utils/simulation-helpers';
+import { installCampaignClock } from '../utils/test-clock';
 
 /**
  * Sandbox loadout (phase 17).
@@ -31,6 +32,7 @@ async function readAcuAntennaInfo(page: Page): Promise<string> {
 
 test.describe('Sandbox loadout', () => {
   test.beforeEach(async ({ page }) => {
+    await installCampaignClock(page);
     await page.goto('/');
     await page.evaluate(() => {
       localStorage.clear();
@@ -39,6 +41,7 @@ test.describe('Sandbox loadout', () => {
   });
 
   test('?antenna= swaps the station antenna for one launch', async ({ page }) => {
+    await installCampaignClock(page);
     await page.goto(`${SANDBOX}?antenna=KU_BAND_9M_LIMIT`);
     await waitForSimulationReady(page);
 
@@ -51,6 +54,7 @@ test.describe('Sandbox loadout', () => {
   });
 
   test('LOADOUT applies a choice, restarts the sandbox, and remembers it', async ({ page }) => {
+    await installCampaignClock(page);
     await page.goto(SANDBOX);
     await waitForSimulationReady(page);
 
@@ -72,6 +76,7 @@ test.describe('Sandbox loadout', () => {
     expect(stored).toContain('KU_BAND_3M_ANTESTAR');
 
     // A plain reload honours the stored loadout.
+    await installCampaignClock(page);
     await page.goto(SANDBOX);
     await waitForSimulationReady(page);
     expect(await readAcuAntennaInfo(page)).toContain('Ku-Band 3m');
@@ -84,6 +89,7 @@ test.describe('Sandbox loadout', () => {
   });
 
   test('scored scenarios have no loadout control', async ({ page }) => {
+    await installCampaignClock(page);
     await page.goto('/campaigns/nats/scenarios/nats-scenario1');
     await expect(page.locator('#app-shell-page')).toBeVisible({ timeout: 15000 });
 

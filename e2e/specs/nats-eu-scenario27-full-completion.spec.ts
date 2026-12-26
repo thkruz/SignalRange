@@ -4,6 +4,7 @@ import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, closeWorkingDocumentIfOpen } from '../utils/nats-eu-helpers';
 import { domClick } from '../utils/signal-hunter-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 27 "Removable Media" (Drill 3/4, phase 18 G) - full
@@ -68,7 +69,7 @@ test.describe('nats-eu Scenario 27 Full Completion', () => {
   test('[call-the-media] flags the media entry, then holds the image', async () => {
     await missionControl.selectTab('security-console');
     await domClick(page, 'button[data-event-id="evt-usb"]');
-    await page.waitForTimeout(3500);
+    await simAdvance(page, 3500);
     await answerDecision(page, 'No. Hold the staged image', ['USB mount flagged']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call It');
@@ -102,6 +103,7 @@ test.describe('nats-eu Scenario 27 Full Completion', () => {
     await answerSystemQuiz(page, '07:41 USB mounted, 07:44 image staged');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
     await expect(page.locator('#level-complete-modal')).toContainText(/Mission Complete|Scenario Complete/i);
   });

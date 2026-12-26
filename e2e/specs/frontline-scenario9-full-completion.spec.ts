@@ -18,6 +18,7 @@ import {
   workloadsStart,
   workloadsWaitForRun,
 } from '../utils/frontline-helpers';
+import { simAdvance } from '../utils/test-clock';
 
 /**
  * Frontline S9 "Commission the Forward Post", played through the UI.
@@ -70,7 +71,7 @@ test.describe('Frontline S9 full completion', () => {
 
     await test.step('[s09-check-freshness] Separate Current and Last-Known Readings', async () => {
       // The link interruption fires once this objective is active and invalidates every earlier reading
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       // Counterexample: calling the interrupted readings current is refused
       await recordsExpectRefused(page, 'freshness', { local: { value: 'current' }, registration: { value: 'current' }, remote: { value: 'current' } });
       await recordsSubmit(page, 'freshness', {

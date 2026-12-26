@@ -1,4 +1,7 @@
+import { Rng } from '@app/simulation/rng';
+import { batchPaints } from '@app/testing/manual-clock';
 import type { NotchConfig } from '@klgs/equipment';
+import { SpectrumTrace } from '@klgs/equipment';
 import { Mocked, vi } from 'vitest';
 import { RealTimeSpectrumAnalyzer, RealTimeSpectrumAnalyzerState } from '../../../src/equipment/real-time-spectrum-analyzer/real-time-spectrum-analyzer';
 import { SpectrumDataProcessor } from '../../../src/equipment/real-time-spectrum-analyzer/spectrum-data-processor';
@@ -40,6 +43,39 @@ describe('SpectrumDataProcessor', () => {
     } as any;
 
     processor = new SpectrumDataProcessor(mockSpecA as any, testWidth);
+  });
+
+  it('keeps every observed sweep and the shared noise stream identical across two analyzers', () => {
+    const seed = Rng.getSeed();
+    const spy = vi.spyOn(SpectrumTrace.prototype, 'sweep');
+    try {
+      vi.stubEnv('NODE_ENV', 'development');
+      const run = (manual: boolean) => {
+        vi.stubGlobal('__SR_MANUAL_CLOCK__', manual);
+        Rng.setSeed(42);
+        const other = new SpectrumDataProcessor(mockSpecA as unknown as RealTimeSpectrumAnalyzer, 47);
+        const observations: number[][] = [];
+        spy.mockClear();
+        batchPaints(() => {
+          for (let i = 0; i < 17; i++) {
+            processor.generateData();
+            other.generateData();
+            if (i % 6 === 0) observations.push([...processor.combinedData], [...other.noiseData], [...processor.signalData]);
+          }
+        });
+        observations.push([...processor.combinedData], [...other.combinedData], [Rng.stream('display:spectrum').next()]);
+        return observations;
+      };
+      const reference = run(false);
+      expect(spy).toHaveBeenCalledTimes(34);
+      expect(run(true)).toEqual(reference);
+      expect(spy).toHaveBeenCalledTimes(8);
+    } finally {
+      spy.mockRestore();
+      Rng.setSeed(seed);
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   describe('Initialization', () => {

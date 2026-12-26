@@ -16,6 +16,7 @@ import { AlarmService } from '@app/services/alarm-service';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SkipTarget, TimeSkipController } from '@app/simulation/time-skip-controller';
 import { SoundEvents } from '@app/sound/sound-events';
+import { manualClockEnabled } from '@app/testing/manual-clock';
 import { glyph, severityGlyph } from './glyphs';
 import { formatAstroClock, formatDtg, formatDuration, formatDurationCompact } from './time-skip-format';
 import { TimeSkipModal } from './time-skip-modal';
@@ -807,14 +808,22 @@ export class GlobalCommandBar {
     // SIMULATED_TIME_TICK handler: the scenario clock stops while a brief is
     // open, and the skip control has to keep reporting why it is unavailable
     // during exactly that window.
-    this.timerUpdateInterval_ = window.setInterval(() => {
-      this.updateTimerDisplays_();
-      this.refreshTimeSkipControl_();
-    }, 1000);
+    if (manualClockEnabled()) {
+      // A campaign burst may cover a whole pass between browser frames.
+      // Re-read the timer and skip offers on the same sync as the equipment.
+      EventBus.getInstance().on(Events.SYNC, this.refreshClockControls_);
+    } else {
+      this.timerUpdateInterval_ = window.setInterval(this.refreshClockControls_, 1000);
+    }
 
     // Initial update
     this.updateTimerDisplays_();
   }
+
+  private readonly refreshClockControls_ = (): void => {
+    this.updateTimerDisplays_();
+    this.refreshTimeSkipControl_();
+  };
 
   /**
    * Update the timer displays based on ObjectivesManager state
@@ -1034,6 +1043,7 @@ export class GlobalCommandBar {
     EventBus.getInstance().off(Events.ASSET_SELECTED, this.boundOnAssetSelected_);
     EventBus.getInstance().off(Events.SIMULATED_TIME_TICK, this.boundOnSimulatedTimeTick_);
     EventBus.getInstance().off(Events.TIME_SKIP_ENDED, this.boundOnTimeSkipEnded_);
+    EventBus.getInstance().off(Events.SYNC, this.refreshClockControls_);
     this.timeSkipOverlay_?.dispose();
     this.timeSkipOverlay_ = null;
     TimeSkipModal.destroy();

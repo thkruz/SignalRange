@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { setSwitch } from '../utils/nats-eu-helpers';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 22 - "End-of-Life Planning": AURORA-7 Sunset Recommendation.
@@ -191,37 +192,38 @@ async function repointProgramTrack(page: import('@playwright/test').Page, satell
   const modeButton = page.locator('.btn-tracking[data-mode="program-track"]');
   await expect(modeButton).toBeVisible({ timeout: 5000 });
   await modeButton.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   const satelliteSelect = page.locator('select[id$="satellite-select"]');
   await expect(satelliteSelect).toBeVisible({ timeout: 5000 });
   await satelliteSelect.selectOption({ value: satelliteNoradId });
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
   await expect(moveBtn).toBeEnabled({ timeout: 5000 });
   await moveBtn.click();
 
-  await page.waitForFunction(
-    () => {
-      const w = window as unknown as {
-        signalRange?: {
-          simulationManager?: {
-            groundStations?: Array<{
-              state?: { id?: string };
-              antennas?: Array<{ state?: { slewing?: boolean; isLocked?: boolean } }>;
-            }>;
+  await advanceUntil(
+    page,
+    () =>
+      page.evaluate(() => {
+        const w = window as unknown as {
+          signalRange?: {
+            simulationManager?: {
+              groundStations?: Array<{
+                state?: { id?: string };
+                antennas?: Array<{ state?: { slewing?: boolean; isLocked?: boolean } }>;
+              }>;
+            };
           };
         };
-      };
-      const gs = w.signalRange?.simulationManager?.groundStations?.find((g) => g.state?.id === 'VT-01');
-      const antennaState = gs?.antennas?.[0]?.state;
-      return antennaState ? antennaState.slewing === false && antennaState.isLocked === true : false;
-    },
-    undefined,
-    { timeout: 180000 }
+        const gs = w.signalRange?.simulationManager?.groundStations?.find((g) => g.state?.id === 'VT-01');
+        const antennaState = gs?.antennas?.[0]?.state;
+        return antennaState ? antennaState.slewing === false && antennaState.isLocked === true : false;
+      }),
+    { maxMs: 180000, stepMs: 500, message: 'equipment ready' }
   );
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
 }
 
 async function setStepTrack(page: import('@playwright/test').Page): Promise<void> {
@@ -231,7 +233,7 @@ async function setStepTrack(page: import('@playwright/test').Page): Promise<void
     await stepTrackToggle.click();
   }
   await expect(stepTrackToggle).toBeChecked();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function configureSpeca(page: import('@playwright/test').Page, centerFrequencyMhz: number): Promise<void> {
@@ -239,7 +241,7 @@ async function configureSpeca(page: import('@playwright/test').Page, centerFrequ
   await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
   await centerFreqInput.fill(centerFrequencyMhz.toString());
   await centerFreqInput.press('Tab');
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Narrow span for the weak CW beacon (input in MHz): it must be on screen
   // for 'AURORA-7 Beacon Captured' (Phase 27 B2)
@@ -247,7 +249,7 @@ async function configureSpeca(page: import('@playwright/test').Page, centerFrequ
   await expect(spanInput).toBeVisible({ timeout: 5000 });
   await spanInput.fill('0.002');
   await spanInput.press('Tab');
-  await page.waitForTimeout(4000);
+  await simAdvance(page, 4000);
 
   // The quiz asks for the level off the Peak readout: read it from the
   // screen first (about -69 dBm, ~6 dB under the -63 dBm reference;
@@ -255,17 +257,16 @@ async function configureSpeca(page: import('@playwright/test').Page, centerFrequ
   // Peak Search is one shot since Phase 33 D10 (the readout keeps the click
   // result), so re-click inside the poll until the trace has settled
   const readout = page.locator('#sa-peak-readout');
-  await expect
-    .poll(
-      async () => {
-        await page.locator('#sa-peak-search').click();
-        await page.waitForTimeout(300);
-        const match = /@\s*(-?\d+(?:\.\d+)?)\s*dBm/u.exec((await readout.textContent()) ?? '');
-        return match ? Number.parseFloat(match[1]) : Number.NaN;
-      },
-      { timeout: 15000 }
-    )
-    .toBeGreaterThan(-71);
+  await advanceUntil(
+    page,
+    async () => {
+      await page.locator('#sa-peak-search').click();
+      await simAdvance(page, 300);
+      const match = /@\s*(-?\d+(?:\.\d+)?)\s*dBm/u.exec((await readout.textContent()) ?? '');
+      return !!match && Number.parseFloat(match[1]) > -71;
+    },
+    { maxMs: 15000, message: 'peak above -71 dBm' }
+  );
   const peakDbm = Number.parseFloat(/@\s*(-?\d+(?:\.\d+)?)\s*dBm/u.exec((await readout.textContent()) ?? '')?.[1] ?? 'NaN');
   // The keyed option is "about -69 dBm, about 6 dB under": hold the screen to it
   expect(peakDbm).toBeLessThan(-67.5);
@@ -277,26 +278,27 @@ async function configureSpeca(page: import('@playwright/test').Page, centerFrequ
  */
 async function bringUplinkUp(page: import('@playwright/test').Page, missionControlPage: MissionControlPage): Promise<void> {
   await missionControlPage.selectTab('tx-chain');
-  await page.waitForTimeout(1200);
+  await simAdvance(page, 1200);
   await setSwitch(page, '#tx-power-switch', true);
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
   await setSwitch(page, '#tx-transmit-switch', true);
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
   await setSwitch(page, '#buc-mute', false);
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
   await setSwitch(page, '#hpa-enable', true);
-  await page.waitForTimeout(2000);
+  await simAdvance(page, 2000);
 }
 
 /** Wait until the objective reports complete, via the debugObjective dev hook. */
 async function waitForObjectiveDone(page: import('@playwright/test').Page, objectiveId: string, timeout: number): Promise<void> {
-  await page.waitForFunction(
-    (id) => {
-      const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
-      return typeof hook === 'function' && hook(id)?.isCompleted === true;
-    },
-    objectiveId,
-    { timeout, polling: 500 }
+  await advanceUntil(
+    page,
+    () =>
+      page.evaluate((id) => {
+        const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
+        return typeof hook === 'function' && hook(id)?.isCompleted === true;
+      }, objectiveId),
+    { maxMs: timeout, stepMs: 500, message: objectiveId }
   );
 }
 
@@ -311,11 +313,8 @@ async function typeOpsLogEntry(page: import('@playwright/test').Page, text: stri
   await input.press('Enter');
   await expect(page.locator('#ops-log-entries')).toContainText(text.slice(0, 20), { timeout: 5000 });
   // Mission Complete closes the log itself when this entry finishes the scenario
-  await page
-    .locator('#ops-log-modal-close')
-    .click({ timeout: 3000 })
-    .catch(() => {});
-  await page.waitForTimeout(300);
+  await closeOpsLog(page);
+  await simAdvance(page, 300);
 }
 
 async function verifyWorkingDocument(page: import('@playwright/test').Page): Promise<void> {
@@ -335,7 +334,7 @@ async function verifyWorkingDocument(page: import('@playwright/test').Page): Pro
   const closeBtn = docBox.locator('.draggable-box__close-btn, [id$="-close"]').first();
   if (await closeBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
     await closeBtn.click();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
 }
 
@@ -355,7 +354,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'repoint-program-track':
@@ -443,6 +442,7 @@ test.describe('Scenario 22 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

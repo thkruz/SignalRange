@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
-import { advanceUntil, simAdvance } from '../utils/test-clock';
+import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 17 - "Solar Event": Sun Transit Outage.
@@ -22,7 +22,7 @@ import { advanceUntil, simAdvance } from '../utils/test-clock';
  *  - 'wait-objective' steps wait for the objective itself (Phase 29 D10):
  *    Hold Through the Peak ticks at the transit midpoint (onset + 150 s), and
  *    Verify Self-Recovery needs the modem to have lost lock and locked again.
- *  - Total wall-clock is dominated by the transit timeline (~5 min).
+ *  - The clock steps through the transit timeline (~5 simulated minutes).
  */
 type ObjectiveType = 'quiz' | 'select-station' | 'click-tab' | 'auto' | 'wait-sky-noise' | 'wait-objective' | 'objective-skip';
 
@@ -276,6 +276,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // D1: waiting for the window costs no mission time
       await expect(page.locator('#scenario-timer-hold')).toBeVisible({ timeout: 10000 });
       await skip.click();
+      await playSkip(page);
       await waitForObjectiveComplete(page, objective.id, 30);
       break;
     }
@@ -360,6 +361,7 @@ test.describe('Scenario 17 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

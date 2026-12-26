@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 20 - "Dual Outage": Concurrent Site Loss, Prioritized Recovery.
@@ -212,7 +213,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   }
   await expect(switchEl.first()).toBeVisible({ timeout: 5000 });
   // Let the adapter's throttled DOM sync settle before reading
-  await page.waitForTimeout(1200);
+  await simAdvance(page, 1200);
   const isChecked = await switchEl.first().isChecked();
   if (isChecked !== desiredState) {
     await switchEl.first().click();
@@ -222,7 +223,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   } else {
     await expect(switchEl.first()).not.toBeChecked();
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function configureHpaBackoff(page: import('@playwright/test').Page, backoff: number): Promise<void> {
@@ -230,12 +231,12 @@ async function configureHpaBackoff(page: import('@playwright/test').Page, backof
   await expect(backoffInput).toBeVisible({ timeout: 5000 });
   await backoffInput.fill(backoff.toString());
   await backoffInput.press('Tab');
-  await page.waitForTimeout(150);
+  await simAdvance(page, 150);
 
   const applyBtn = page.locator('#hpa-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(400);
+  await simAdvance(page, 400);
 }
 
 /** Centre the analyzer and set its span; analyzer rows tick on the next frame (Phase 29 D7, no dwell). */
@@ -244,36 +245,37 @@ async function configureSpeca(page: import('@playwright/test').Page, centerFrequ
   await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
   await centerFreqInput.fill(centerFrequencyMhz.toString());
   await centerFreqInput.press('Tab');
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
   const spanInput = page.locator('#sa-span');
   await spanInput.fill(spanMhz.toString());
   await spanInput.press('Tab');
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
 }
 
 /** Wait for VT-01's feed ice to melt below the objective threshold. */
 async function waitForIceMelt(page: import('@playwright/test').Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const w = window as unknown as {
-        signalRange?: {
-          simulationManager?: {
-            groundStations?: Array<{
-              state?: { id?: string };
-              antennas?: Array<{ state?: { iceAccumulation_dB?: number } }>;
-            }>;
+  await advanceUntil(
+    page,
+    () =>
+      page.evaluate(() => {
+        const w = window as unknown as {
+          signalRange?: {
+            simulationManager?: {
+              groundStations?: Array<{
+                state?: { id?: string };
+                antennas?: Array<{ state?: { iceAccumulation_dB?: number } }>;
+              }>;
+            };
           };
         };
-      };
-      const gs = w.signalRange?.simulationManager?.groundStations?.find((g) => g.state?.id === 'VT-01');
-      const ice = gs?.antennas?.[0]?.state?.iceAccumulation_dB ?? 99;
-      return ice < 2;
-    },
-    undefined,
-    { timeout: 420000 }
+        const gs = w.signalRange?.simulationManager?.groundStations?.find((g) => g.state?.id === 'VT-01');
+        const ice = gs?.antennas?.[0]?.state?.iceAccumulation_dB ?? 99;
+        return ice < 2;
+      }),
+    { maxMs: 420000, stepMs: 500, message: 'equipment ready' }
   );
   // Give the objectives manager a beat to evaluate the custom condition
-  await page.waitForTimeout(2500);
+  await simAdvance(page, 2500);
 }
 
 async function executeObjective(page: import('@playwright/test').Page, missionControlPage: MissionControlPage, objective: Scenario20Objective): Promise<void> {
@@ -292,7 +294,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'toggle-switch':
@@ -313,18 +315,19 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // C/N reads ~10-11 dB (±1 dB jitter) at 1 dB of ice and 12-13 dB once the
       // heater clears the last of it, about a minute after the 2 dB mark, so the
       // hold may restart a few times first
-      await page.waitForFunction(
-        (id) => {
-          const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
-          return typeof hook === 'function' && hook(id)?.isCompleted === true;
-        },
-        objective.id,
-        { timeout: 180000, polling: 500 }
+      await advanceUntil(
+        page,
+        () =>
+          page.evaluate((id) => {
+            const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
+            return typeof hook === 'function' && hook(id)?.isCompleted === true;
+          }, objective.id),
+        { maxMs: 180000, stepMs: 500, message: objective.id }
       );
       break;
 
     case 'auto':
-      await page.waitForTimeout((objective.autoWaitSeconds ?? 5) * 1000);
+      await simAdvance(page, (objective.autoWaitSeconds ?? 5) * 1000);
       break;
   }
 
@@ -383,6 +386,7 @@ test.describe('Scenario 20 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

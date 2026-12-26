@@ -1,3 +1,4 @@
+import { manualClockEnabled } from '@app/testing/manual-clock';
 /**
  * @file TimeSkipController - Operator-driven fast-forward to the next contact
  * @description LEO scenarios spend most of their wall-clock time waiting for a
@@ -256,7 +257,9 @@ export class TimeSkipController {
       totalMs,
     });
 
-    this.animationFrameId_ = requestAnimationFrame(this.frame_.bind(this));
+    if (!manualClockEnabled()) {
+      this.animationFrameId_ = requestAnimationFrame(this.frame_.bind(this));
+    }
 
     return true;
   }
@@ -393,7 +396,9 @@ export class TimeSkipController {
       totalMs: deltaMs,
     });
 
-    this.animationFrameId_ = requestAnimationFrame(this.frame_.bind(this));
+    if (!manualClockEnabled()) {
+      this.animationFrameId_ = requestAnimationFrame(this.frame_.bind(this));
+    }
 
     return true;
   }

@@ -49,7 +49,7 @@ test('ham-tech-s12 finishes from replace-lead', async ({ page, missionControlPag
   };
   const keyAndMeter = async (holdS: number, red: string, black: string): Promise<void> => {
     await pttTransmit(page, 'mobile', { kind: 'test' }, holdS);
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
     await meterReadDcv(page, red, black);
   };
 

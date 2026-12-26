@@ -345,6 +345,24 @@ describe('DialogManager', () => {
       expect(overlay.classList.contains('dialog-revealed')).toBe(false);
     });
 
+    it('lets scripted players dismiss a revealed briefing without waiting for the voice or CSS animations', () => {
+      vi.stubEnv('NODE_ENV', 'development');
+      window.__SR_MANUAL_CLOCK__ = true;
+      try {
+        const overlay = show();
+        vi.advanceTimersByTime(0);
+        expect(overlay.classList.contains('dialog-revealed')).toBe(true);
+        expect(dialogManager.currentAudioUrl).toBe('/audio/test.mp3');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        vi.advanceTimersByTime(0);
+        expect(dialogManager.currentAudioUrl).toBeNull();
+        expect(overlay.isConnected).toBe(false);
+      } finally {
+        delete window.__SR_MANUAL_CLOCK__;
+        vi.unstubAllEnvs();
+      }
+    });
+
     it('closes on a click after the reveal delay and shows the hint first', () => {
       const overlay = show();
       vi.advanceTimersByTime(DialogManager.REVEAL_DELAY_MS);

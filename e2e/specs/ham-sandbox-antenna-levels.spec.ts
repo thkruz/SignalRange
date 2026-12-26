@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { installAudioTap } from '../utils/audio-tap';
 import { centre, mouseDrag } from '../utils/bench-build-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { nextPaint } from '../utils/test-clock';
 
 /**
  * Riley's Backyard (ham-sdr-sandbox): the bench's antenna, feed line and connections set the level of every station the SDR
@@ -58,7 +59,7 @@ test('changing the antenna feed at the bench changes the level of a station in t
   const shot = async (name: string) => {
     if (!SHOTS) return;
     mkdirSync(SHOTS, { recursive: true });
-    await page.waitForTimeout(800);
+    await nextPaint(page);
     await page.screenshot({ path: `${SHOTS}/${name}.png` });
   };
 

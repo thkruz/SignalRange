@@ -17,6 +17,7 @@ import {
   waitForObjectiveComplete,
 } from '../utils/signal-hunter-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil } from '../utils/test-clock';
 
 /**
  * Signal Hunter (Campaign 5) Scenario 1 "First Fix" - full completion.
@@ -209,12 +210,14 @@ test.describe('Signal Hunter Scenario 1 Full Completion', () => {
 
     // Last required objective: its checklist row never repaints once the
     // completion flow starts, so assert the Mission Complete modal instead.
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
     await expect(page.locator('#level-complete-modal .complete-modal__title')).toContainText('Mission Complete');
   });
 
   test('verifies mission complete with the optional refine-fix objective completed', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const totalScore = levelCompleteModal.locator('.total-value');

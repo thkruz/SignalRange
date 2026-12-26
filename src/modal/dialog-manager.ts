@@ -5,6 +5,7 @@ import { Events } from '@app/events/events';
 import { CountdownHold } from '@app/objectives/countdown-hold';
 import { SimClock } from '@app/simulation/sim-clock';
 import SoundManager from '@app/sound/sound-manager';
+import { playerDelay } from '@app/testing/manual-clock';
 import { Character, CharacterCompany, CharacterNames, CharacterTitles, Emotion } from './character-enum';
 import { renderCharacterPortrait } from './character-portrait';
 import { DialogHistoryManager } from './dialog-history-manager';
@@ -184,7 +185,7 @@ export class DialogManager {
       this.revealTimeoutId_ = null;
       this.isRevealed_ = true;
       overlay.classList.add('dialog-revealed');
-    }, DialogManager.REVEAL_DELAY_MS);
+    }, playerDelay(DialogManager.REVEAL_DELAY_MS));
     // Capture phase so a focused panel input can't swallow the key first
     document.addEventListener('keydown', this.boundKeydown_, true);
 
@@ -381,7 +382,7 @@ export class DialogManager {
 
       // Process next queued dialog
       this.processQueue_();
-    }, 300); // Match CSS transition duration
+    }, playerDelay(300));
   }
 
   private processQueue_(): void {
@@ -393,7 +394,7 @@ export class DialogManager {
     setTimeout(() => {
       this.isShowPending_ = false;
       this.show(next.text, next.character, next.audioUrl, next.title, next.emotion);
-    }, 50);
+    }, playerDelay(50));
   }
 
   clearQueue(): void {

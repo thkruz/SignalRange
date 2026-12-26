@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 7 objectives - Uplink Validation: Transmit Enable Sequence & Power Verification.
@@ -44,7 +45,7 @@ interface Scenario7Objective {
  */
 async function expectOnlyAgcAlarmLeft(page: import('@playwright/test').Page): Promise<void> {
   const messages = page.locator('#alarm-list .alarm-message');
-  await expect.poll(async () => (await messages.allTextContents()).join(' | '), { timeout: 15000 }).toContain('AGC on noise only');
+  await advanceUntil(page, async () => (await messages.allTextContents()).join(' | ').includes('AGC on noise only'), { maxMs: 15000, message: 'AGC on noise only' });
   const text = (await messages.allTextContents()).join(' | ');
   expect(text).not.toContain('BUC in loopback');
 }
@@ -62,7 +63,7 @@ async function expectLoopCarrierAt1532(page: import('@playwright/test').Page): P
 
     return match ? { mhz: Number.parseFloat(match[1]), dbm: Number.parseFloat(match[2]) } : { mhz: Number.NaN, dbm: Number.NaN };
   };
-  await expect.poll(async () => (await parse()).dbm, { timeout: 15000 }).toBeGreaterThan(-75);
+  await advanceUntil(page, async () => (await parse()).dbm > -75, { maxMs: 15000, message: 'loop carrier above -75 dBm' });
   const peak = await parse();
   expect(peak.mhz).toBeGreaterThan(1532 - 18);
   expect(peak.mhz).toBeLessThan(1532 + 18);
@@ -369,7 +370,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   }
 
   // Wait for state to propagate
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 }
 
 /**
@@ -383,7 +384,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     await expect(centerInput).toBeVisible({ timeout: 5000 });
     await centerInput.fill(config.centerFrequency.toString());
     await centerInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Span (in MHz)
@@ -392,7 +393,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     await expect(spanInput).toBeVisible({ timeout: 5000 });
     await spanInput.fill(config.span.toString());
     await spanInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Min amplitude (in dBm)
@@ -401,7 +402,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     if ((await minInput.count()) > 0 && (await minInput.isVisible())) {
       await minInput.fill(config.minAmplitude.toString());
       await minInput.press('Tab');
-      await page.waitForTimeout(100);
+      await simAdvance(page, 100);
     }
   }
 
@@ -411,7 +412,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     if ((await maxInput.count()) > 0 && (await maxInput.isVisible())) {
       await maxInput.fill(config.maxAmplitude.toString());
       await maxInput.press('Tab');
-      await page.waitForTimeout(100);
+      await simAdvance(page, 100);
     }
   }
 
@@ -424,7 +425,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     }
   }
 
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -437,7 +438,7 @@ async function configureTxModem(page: import('@playwright/test').Page, config: N
     await expect(freqInput).toBeVisible({ timeout: 5000 });
     await freqInput.fill(config.frequency.toString());
     await freqInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Bandwidth (in MHz)
@@ -446,7 +447,7 @@ async function configureTxModem(page: import('@playwright/test').Page, config: N
     await expect(bwInput).toBeVisible({ timeout: 5000 });
     await bwInput.fill(config.bandwidth.toString());
     await bwInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Power (in dBm)
@@ -455,7 +456,7 @@ async function configureTxModem(page: import('@playwright/test').Page, config: N
     await expect(powerInput).toBeVisible({ timeout: 5000 });
     await powerInput.fill(config.power.toString());
     await powerInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Modulation
@@ -463,7 +464,7 @@ async function configureTxModem(page: import('@playwright/test').Page, config: N
     const modSelect = page.locator('#tx-modulation-select');
     await expect(modSelect).toBeVisible({ timeout: 5000 });
     await modSelect.selectOption({ label: config.modulation });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // FEC
@@ -471,7 +472,7 @@ async function configureTxModem(page: import('@playwright/test').Page, config: N
     const fecSelect = page.locator('#tx-fec-select');
     await expect(fecSelect).toBeVisible({ timeout: 5000 });
     await fecSelect.selectOption({ label: config.fec });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Enable transmitting
@@ -482,14 +483,14 @@ async function configureTxModem(page: import('@playwright/test').Page, config: N
     if (isChecked !== config.transmitting) {
       await txSwitch.click();
     }
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 
   // Click Apply button
   const applyBtn = page.locator('#tx-apply-btn');
   if ((await applyBtn.count()) > 0 && (await applyBtn.isVisible())) {
     await applyBtn.click();
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
   }
 }
 
@@ -501,13 +502,13 @@ async function configureBucGain(page: import('@playwright/test').Page, gain: num
   await expect(gainInput).toBeVisible({ timeout: 5000 });
   await gainInput.fill(gain.toString());
   await gainInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Click Apply button
   const applyBtn = page.locator('#buc-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -519,13 +520,13 @@ async function configureHpaBackoff(page: import('@playwright/test').Page, backof
   await expect(backoffInput).toBeVisible({ timeout: 5000 });
   await backoffInput.fill(backoff.toString());
   await backoffInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Click Apply button
   const applyBtn = page.locator('#hpa-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -538,7 +539,7 @@ async function closeQuizModalIfPresent(page: import('@playwright/test').Page): P
       const closeBtn = quizModal.locator('.draggable-box__close-btn, [class*="close"], button:has-text("×")').first();
       if (await closeBtn.isVisible({ timeout: 500 }).catch(() => false)) {
         await closeBtn.click({ force: true });
-        await page.waitForTimeout(500);
+        await simAdvance(page, 500);
       }
     }
   } catch {
@@ -557,68 +558,15 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
 
   switch (objective.type) {
     case 'quiz': {
-      // Wait for quiz to appear and answer it
-      const pendingIndicatorBtn = page.locator('.pending-quiz-indicator__open-btn');
-      const quizModalDirect = page.locator('#quiz-modal, .quiz-box');
-
-      // Wait for the scenario engine to process any pending objective transitions
-      await page.waitForTimeout(2000);
-
-      // First check if quiz modal is already visible
-      let isQuizOpen = await quizModalDirect.isVisible().catch(() => false);
-
-      // Try multiple times to open the quiz
-      let attempts = 0;
-      while (!isQuizOpen && attempts < 15) {
-        attempts++;
-        try {
-          // Wait for pending indicator button to appear
-          await expect(pendingIndicatorBtn).toBeVisible({ timeout: 8000 });
-
-          // Try JavaScript click to open the quiz
-          await pendingIndicatorBtn.evaluate((btn) => (btn as HTMLButtonElement).click());
-          await page.waitForTimeout(500);
-
-          isQuizOpen = await quizModalDirect.isVisible().catch(() => false);
-
-          // If click didn't work, try using the exposed QuizManager directly
-          if (!isQuizOpen && attempts > 3) {
-            await page.evaluate(() => {
-              const qm = (window as unknown as { __quizManager__?: { reopenPendingQuiz: () => void } }).__quizManager__;
-              if (qm) {
-                qm.reopenPendingQuiz();
-              }
-            });
-            await page.waitForTimeout(500);
-            isQuizOpen = await quizModalDirect.isVisible().catch(() => false);
-          }
-        } catch {
-          // Indicator not visible yet, wait a bit for objective transition
-          await page.waitForTimeout(1000);
-        }
-      }
-
-      // If quiz still not visible, open checklist to debug
-      if (!isQuizOpen) {
-        // Click on Checklist in the sidebar to see objective state
-        const checklistItem = page.locator('text=Checklist').first();
-        if (await checklistItem.isVisible().catch(() => false)) {
-          await checklistItem.click();
-          await page.waitForTimeout(1000);
-          // Take a screenshot to see the checklist state
-          console.log('Quiz not opening - checklist should be visible in screenshot');
-        }
-      }
-
-      // Final check - quiz modal should be visible now
-      await expect(quizModalDirect).toBeVisible({ timeout: 10000 });
+      await waitForQuizToAppear(page);
+      await expect(page.locator('#quiz-modal, .quiz-box')).toBeVisible({ timeout: 10000 });
       if (objective.assertBeforeAnswer) {
         await objective.assertBeforeAnswer(page);
       }
       await answerQuizByText(page, objective.correctAnswer!);
 
       // Wait for scenario engine to process the quiz completion
-      await page.waitForTimeout(1000);
+      await simAdvance(page, 1000);
       break;
     }
 
@@ -631,7 +579,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'toggle-switch':
@@ -656,7 +604,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
 
     case 'auto':
       // Auto-satisfied objectives complete when conditions are met
-      await page.waitForTimeout(500);
+      await simAdvance(page, 500);
       break;
   }
 
@@ -934,6 +882,7 @@ test.describe('Scenario 7 Full Completion', () => {
   test('Mission Complete: Verify Level Complete Modal', async () => {
     // Verify Level Complete modal appears
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     // Verify "Mission Complete!" text is shown

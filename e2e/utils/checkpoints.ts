@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
+import { installCampaignClock } from './test-clock';
 
 /**
  * Mid-scenario starts for e2e specs.
@@ -75,6 +76,7 @@ export function loadCheckpoint(name: string): StoredCheckpoint {
  */
 export async function startAtCheckpoint(page: Page, name: string): Promise<StoredCheckpoint> {
   const cp = loadCheckpoint(name);
+  await installCampaignClock(page);
   await page.addInitScript(
     (start) => {
       (window as unknown as { __SR_START_CHECKPOINT__: unknown }).__SR_START_CHECKPOINT__ = start;

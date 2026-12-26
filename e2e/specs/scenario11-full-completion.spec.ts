@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 11 - "Planned Maintenance: Hand Off": Coordinated Traffic Transfer.
@@ -262,7 +263,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   await expect(switchEl).toBeVisible({ timeout: 5000 });
   // Let the adapter's throttled DOM sync settle before reading - the static
   // template can render a stale checked state right after the tab mounts.
-  await page.waitForTimeout(1200);
+  await simAdvance(page, 1200);
   const isChecked = await switchEl.isChecked();
   if (isChecked !== desiredState) {
     await switchEl.click();
@@ -272,7 +273,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
       await expect(switchEl).not.toBeChecked();
     }
   }
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 }
 
 /**
@@ -296,7 +297,7 @@ async function enableTxForHandover(page: import('@playwright/test').Page): Promi
     if (!isPowered) {
       await powerSwitch.click();
       await expect(powerSwitch).toBeChecked();
-      await page.waitForTimeout(200);
+      await simAdvance(page, 200);
     }
   }
 
@@ -308,7 +309,7 @@ async function enableTxForHandover(page: import('@playwright/test').Page): Promi
   }
 
   // Wait for the objective manager to evaluate all three conditions.
-  await page.waitForTimeout(2000);
+  await simAdvance(page, 2000);
 }
 
 /**
@@ -319,7 +320,7 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
   const modeButton = page.locator(`.btn-tracking[data-mode="${trackingMode}"]`);
   await expect(modeButton).toBeVisible({ timeout: 5000 });
   await modeButton.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   if (trackingMode === 'maintenance' || trackingMode === 'stow') {
     // Phase 29 D4 (nats-r3-s11-F2): MAINT/STOW only stage; the ACU card shows
@@ -331,8 +332,8 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
     const applyBtn = acuTab.locator('button[id$="apply-changes-btn"]');
     await expect(applyBtn).toBeEnabled({ timeout: 3000 });
     await applyBtn.click();
+    await simAdvance(page, 200);
     await expect(stagedBadge).toBeHidden({ timeout: 3000 });
-    await page.waitForTimeout(200);
   }
 }
 
@@ -342,23 +343,24 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
  * starts and desync the objective chain).
  */
 async function waitForAntennaMovement(page: import('@playwright/test').Page, timeout = 240000): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const sim = (
-        window as unknown as {
-          signalRange?: { simulationManager?: { groundStations?: Array<{ antennas?: Array<{ state?: { slewing?: boolean; elevation?: number } }> }> } };
-        }
-      ).signalRange?.simulationManager;
-      const antennaState = sim?.groundStations?.[0]?.antennas?.[0]?.state;
-      if (!antennaState) return false;
-      // Maintenance position is 5° elevation (±1° objective tolerance)
-      return antennaState.slewing === false && Math.abs((antennaState.elevation ?? 90) - 5) < 1.5;
-    },
-    undefined,
-    { timeout }
+  await advanceUntil(
+    page,
+    () =>
+      page.evaluate(() => {
+        const sim = (
+          window as unknown as {
+            signalRange?: { simulationManager?: { groundStations?: Array<{ antennas?: Array<{ state?: { slewing?: boolean; elevation?: number } }> }> } };
+          }
+        ).signalRange?.simulationManager;
+        const antennaState = sim?.groundStations?.[0]?.antennas?.[0]?.state;
+        if (!antennaState) return false;
+        // Maintenance position is 5° elevation (±1° objective tolerance)
+        return antennaState.slewing === false && Math.abs((antennaState.elevation ?? 90) - 5) < 1.5;
+      }),
+    { maxMs: timeout, stepMs: 500, message: 'equipment ready' }
   );
   // Give the objectives manager a beat to register the position
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
 }
 
 /**
@@ -368,7 +370,7 @@ async function selectSatellite(page: import('@playwright/test').Page, satelliteI
   const satTreeItem = page.locator(`[data-asset-id="${satelliteId}"]`);
   await expect(satTreeItem).toBeVisible({ timeout: 10000 });
   await satTreeItem.click();
-  await page.waitForTimeout(1000);
+  await simAdvance(page, 1000);
   await expect(satTreeItem).toHaveClass(/active/, { timeout: 5000 });
 }
 
@@ -379,14 +381,14 @@ async function executeTrafficHandover(page: import('@playwright/test').Page, tar
   const handoverSelect = page.locator('#sat-handover-target');
   await expect(handoverSelect).toBeVisible({ timeout: 5000 });
   await handoverSelect.selectOption({ value: targetStation });
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   const executeBtn = page.locator('#sat-execute-handover');
   await expect(executeBtn).toBeVisible({ timeout: 5000 });
   await expect(executeBtn).toBeEnabled({ timeout: 10000 });
   await executeBtn.click();
 
-  await page.waitForTimeout(2000);
+  await simAdvance(page, 2000);
 }
 
 /**
@@ -400,11 +402,8 @@ async function typeOpsLogEntry(page: import('@playwright/test').Page, text: stri
   await input.press('Enter');
   await expect(page.locator('#ops-log-entries')).toContainText(text.slice(0, 20), { timeout: 5000 });
   // Mission Complete closes the log itself when this entry finishes the scenario
-  await page
-    .locator('#ops-log-modal-close')
-    .click({ timeout: 3000 })
-    .catch(() => {});
-  await page.waitForTimeout(300);
+  await closeOpsLog(page);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -426,7 +425,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'toggle-switch':
@@ -453,7 +452,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       break;
 
     case 'auto':
-      await page.waitForTimeout(2000);
+      await simAdvance(page, 2000);
       break;
 
     case 'ops-log':
@@ -518,6 +517,7 @@ test.describe('Scenario 11 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

@@ -54,6 +54,7 @@ import { LocatePulse } from '@app/objectives/locate-pulse';
 import { BENCH_KIT, type FieldKitObject, type KitSheet, kitObjectFor, kitSheetsNav, missionItemBridge, offeredSheets } from '@app/pages/mission-control/tabs/field-kit';
 import { ImmersiveView } from '@app/presentation/immersive-view';
 import { minimalHudShown } from '@app/presentation/minimal-hud/minimal-hud-policy';
+import { paintWhenReady } from '@app/testing/manual-clock';
 import '@app/ham/ui/bench/bench.css';
 import './ham-station-tab.css';
 
@@ -186,7 +187,8 @@ export class HamStationTab {
     const parent = document.getElementById(containerId);
     if (!parent) throw new Error(`Parent element ${containerId} not found`);
     parent.replaceChildren(this.root_);
-    this.boundUpdate_ = this.refresh_.bind(this);
+    const paint = this.refresh_.bind(this);
+    this.boundUpdate_ = () => paintWhenReady(paint);
     EventBus.getInstance().on(Events.HAM_STATION_UPDATED, this.boundUpdate_);
     this.boundInspectKey_ = (e: KeyboardEvent) => this.onInspectKey_(e);
     document.addEventListener('keydown', this.boundInspectKey_);

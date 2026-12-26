@@ -323,5 +323,15 @@ export interface AppState {
 
 /** A station's state with each front end's device memory, so a restored chain picks up its pending locks and timers */
 function savedStation(gs: GroundStation): GroundStationState {
-  return { ...gs.state, equipment: { ...gs.state.equipment, rfFrontEnds: gs.rfFrontEnds.map((rf) => rf.saveState) } };
+  return {
+    ...gs.state,
+    equipment: {
+      // A sync can replace the live state objects between ticks. Reusing the
+      // station's previous aggregate here would undo a just-committed retune
+      // when LocalStorageProvider notifies this tab about its own save.
+      ...gs.state.equipment,
+      spectrumAnalyzers: gs.spectrumAnalyzers.map((sa) => sa.state),
+      rfFrontEnds: gs.rfFrontEnds.map((rf) => rf.saveState),
+    },
+  };
 }

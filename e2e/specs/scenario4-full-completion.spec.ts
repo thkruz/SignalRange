@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, dismissDialogIfPresent, waitForAntennaMovement, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 4 objectives - New Bird on the Block: Satellite Switchover Operations.
@@ -259,7 +260,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   }
 
   // Wait for state to propagate
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 }
 
 /**
@@ -273,14 +274,14 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
   await modeButton.click();
 
   // Wait for mode change to stage position changes
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   // For maintenance and stow modes, the position is staged but needs Apply to move
   if (trackingMode === 'maintenance' || trackingMode === 'stow') {
     const applyBtn = page.locator('button[id$="apply-changes-btn"]');
     await expect(applyBtn).toBeEnabled({ timeout: 3000 });
     await applyBtn.click();
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 }
 
@@ -295,7 +296,7 @@ async function selectTidemark2AndMove(page: import('@playwright/test').Page): Pr
 
   // Select TIDEMARK-2 (NORAD ID 61526)
   await satelliteSelect.selectOption({ value: '61526' });
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Click Move to Target button
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
@@ -303,58 +304,7 @@ async function selectTidemark2AndMove(page: import('@playwright/test').Page): Pr
   await moveBtn.click();
 
   // Wait for move command to be issued
-  await page.waitForTimeout(300);
-}
-
-/**
- * Wait for antenna movement to complete by monitoring position changes.
- * The 9 m pedestal moves at 0.5 deg/s (phase 19.4), so a large move takes minutes.
- */
-async function waitForAntennaMovement(page: import('@playwright/test').Page, timeout = 90000): Promise<void> {
-  const startTime = Date.now();
-  let lastPosition = '';
-  let stableCount = 0;
-
-  // Wait a moment for tracking mode change to take effect
-  await page.waitForTimeout(500);
-
-  while (Date.now() - startTime < timeout) {
-    await page.waitForTimeout(1000);
-
-    // Get current elevation from the fine-adjust control display
-    let elDisplay = page.locator('.fine-adjust-control', { hasText: 'Elevation' }).locator('.fine-adjust-value-active');
-
-    // Fallback: try finding by ID pattern
-    if ((await elDisplay.count()) === 0) {
-      elDisplay = page.locator('[id*="el-fine"][id$="-value"]');
-    }
-
-    // Azimuth too: TM-1 -> TM-2 is about 10 deg of azimuth and 3 deg of
-    // elevation (Phase 28 D4); wait for both axes to stop
-    const azDisplay = page.locator('.fine-adjust-control', { hasText: 'Azimuth' }).locator('.fine-adjust-value-active');
-
-    try {
-      const azText = (await azDisplay.count()) > 0 ? await azDisplay.first().textContent({ timeout: 2000 }) : '';
-      const currentPosition = `${azText}|${await elDisplay.first().textContent({ timeout: 2000 })}`;
-
-      if (currentPosition === lastPosition && currentPosition !== '') {
-        stableCount++;
-        // Position stable for 3 consecutive checks = movement complete
-        if (stableCount >= 3) {
-          return;
-        }
-      } else {
-        stableCount = 0;
-        lastPosition = currentPosition || '';
-      }
-    } catch {
-      // Display not found, retry
-      await page.waitForTimeout(500);
-    }
-  }
-
-  // If we get here, antenna movement timed out but continue anyway
-  console.warn('Antenna movement may not have completed within timeout');
+  await simAdvance(page, 300);
 }
 
 /**
@@ -371,7 +321,7 @@ async function configureSpectrumAnalyzer(
   await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
   await centerFreqInput.fill(config.centerFrequency.toString());
   await centerFreqInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Configure span - input expects MHz, config.span is in kHz
   // Convert kHz to MHz: 10 kHz = 0.01 MHz
@@ -380,21 +330,21 @@ async function configureSpectrumAnalyzer(
   const spanInMHz = config.span / 1000; // Convert kHz to MHz
   await spanInput.fill(spanInMHz.toString());
   await spanInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // RBW stays on Auto (about 30 Hz at a 10 kHz span). Amplitude window:
   const minAmpInput = page.locator('#sa-min-amp');
   await expect(minAmpInput).toBeVisible();
   await minAmpInput.fill(config.minAmplitude.toString());
   await minAmpInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
   const maxAmpInput = page.locator('#sa-max-amp');
   await expect(maxAmpInput).toBeVisible();
   await maxAmpInput.fill(config.maxAmplitude.toString());
   await maxAmpInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -408,7 +358,7 @@ async function configureRxModem(page: import('@playwright/test').Page, config: {
     await expect(freqInput).toBeVisible({ timeout: 5000 });
     await freqInput.fill(config.frequency.toString());
     await freqInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure bandwidth (in MHz) if specified
@@ -417,7 +367,7 @@ async function configureRxModem(page: import('@playwright/test').Page, config: {
     await expect(bwInput).toBeVisible();
     await bwInput.fill(config.bandwidth.toString());
     await bwInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure modulation if specified
@@ -425,7 +375,7 @@ async function configureRxModem(page: import('@playwright/test').Page, config: {
     const modSelect = page.locator('#modulation-select');
     await expect(modSelect).toBeVisible();
     await modSelect.selectOption({ label: config.modulation });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure FEC if specified
@@ -433,14 +383,14 @@ async function configureRxModem(page: import('@playwright/test').Page, config: {
     const fecSelect = page.locator('#fec-select');
     await expect(fecSelect).toBeVisible();
     await fecSelect.selectOption({ label: config.fec });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Click Apply button to commit changes
   const applyBtn = page.locator('#apply-btn');
   await expect(applyBtn).toBeVisible();
   await applyBtn.click();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 /**
@@ -465,7 +415,7 @@ async function configureTxModem(
     await expect(freqInput).toBeVisible({ timeout: 5000 });
     await freqInput.fill(config.frequency.toString());
     await freqInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure bandwidth (in MHz) if specified
@@ -474,7 +424,7 @@ async function configureTxModem(
     await expect(bwInput).toBeVisible();
     await bwInput.fill(config.bandwidth.toString());
     await bwInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure power (in dBm) if specified
@@ -483,7 +433,7 @@ async function configureTxModem(
     await expect(powerInput).toBeVisible();
     await powerInput.fill(config.power.toString());
     await powerInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure modulation if specified
@@ -491,7 +441,7 @@ async function configureTxModem(
     const modSelect = page.locator('#tx-modulation-select');
     await expect(modSelect).toBeVisible();
     await modSelect.selectOption({ label: config.modulation });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Configure FEC if specified
@@ -499,14 +449,14 @@ async function configureTxModem(
     const fecSelect = page.locator('#tx-fec-select');
     await expect(fecSelect).toBeVisible();
     await fecSelect.selectOption({ label: config.fec });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   // Click Apply button to commit changes
   const applyBtn = page.locator('#tx-apply-btn');
   await expect(applyBtn).toBeVisible();
   await applyBtn.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   // Enable transmission if specified
   if (config.transmitting === true) {
@@ -517,7 +467,7 @@ async function configureTxModem(
       await txSwitch.click();
       await expect(txSwitch).toBeChecked();
     }
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 }
 
@@ -533,7 +483,7 @@ async function enableTransmitPath(page: import('@playwright/test').Page): Promis
     await bucPowerSwitch.click();
     await expect(bucPowerSwitch).toBeChecked();
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   // Step 2: Unmute BUC (uncheck the mute switch)
   const bucMuteSwitch = page.locator('#buc-mute');
@@ -542,7 +492,7 @@ async function enableTransmitPath(page: import('@playwright/test').Page): Promis
     await bucMuteSwitch.click();
     await expect(bucMuteSwitch).not.toBeChecked();
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   // Step 3: Ensure HPA is powered on (requires BUC powered first)
   const hpaPowerSwitch = page.locator('#hpa-power');
@@ -551,7 +501,7 @@ async function enableTransmitPath(page: import('@playwright/test').Page): Promis
     await hpaPowerSwitch.click();
     await expect(hpaPowerSwitch).toBeChecked();
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   // Step 4: Enable HPA output (requires HPA powered first)
   // Note: Due to state mismatch (isHpaSwitchEnabled=true but isHpaEnabled=false in scenario4),
@@ -565,11 +515,11 @@ async function enableTransmitPath(page: import('@playwright/test').Page): Promis
       break; // Already enabled
     }
     await hpaEnableSwitch.click();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
   }
 
   await expect(hpaEnableSwitch).toBeChecked({ timeout: 5000 });
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -577,30 +527,15 @@ async function enableTransmitPath(page: import('@playwright/test').Page): Promis
  * Element IDs: #signal-status (badge showing lock state), #cn-effective-display (C/N ratio)
  */
 async function waitForRxLock(page: import('@playwright/test').Page, timeout = 30000): Promise<void> {
-  const startTime = Date.now();
-
-  while (Date.now() - startTime < timeout) {
-    try {
-      // Signal status badge: "Good" or "Degraded" only while the modem holds lock
-      // (phase 19.5; "No Lock", "Acquiring" and "Mismatch" are not lock)
-      const signalStatus = page.locator('#signal-status');
-      const statusText = (await signalStatus.textContent({ timeout: 1000 }))?.trim();
-
-      if (statusText === 'Good' || statusText === 'Degraded') {
-        // Also verify C/N is above threshold (10 dB)
-        const cnDisplay = page.locator('#cn-effective-display');
-        const cnText = await cnDisplay.textContent({ timeout: 1000 });
-        const cnMatch = cnText?.match(/([\d.]+)\s*dB/);
-        if (cnMatch && parseFloat(cnMatch[1]) >= 10) {
-          return;
-        }
-      }
-    } catch {
-      // Not locked yet, continue waiting
-    }
-    await page.waitForTimeout(1000);
-  }
-  // console.warn('RX lock may not have been achieved within timeout');
+  await advanceUntil(
+    page,
+    async () => {
+      const status = (await page.locator('#signal-status').textContent())?.trim();
+      const cn = Number.parseFloat((await page.locator('#cn-effective-display').textContent()) ?? '');
+      return (status === 'Good' || status === 'Degraded') && cn >= 10;
+    },
+    { maxMs: timeout, stepMs: 1000, message: 'modem locked with at least 10 dB C/N' }
+  );
 }
 
 /**
@@ -622,7 +557,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'toggle-switch':
@@ -642,7 +577,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       }
       if (objective.waitForAntennaPosition) {
         // TM-1 -> TM-2 is about 10 deg of azimuth since Phase 28 D4 (~20 s at 0.5 deg/s); the timeout keeps headroom
-        await waitForAntennaMovement(page, 200000);
+        await waitForAntennaMovement(page, 200000, true);
       }
       break;
 
@@ -664,7 +599,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       if (objective.id === 'verify-rx-lock') {
         await waitForRxLock(page);
       } else {
-        await page.waitForTimeout(2000);
+        await simAdvance(page, 2000);
       }
       break;
   }
@@ -798,7 +733,7 @@ test.describe('Scenario 4 Full Completion', () => {
 
       return match ? Number.parseFloat(match[2]) : Number.NaN;
     };
-    await expect.poll(peakDbm, { timeout: 15000 }).toBeGreaterThan(-60);
+    await advanceUntil(page, async () => (await peakDbm()) > -60, { maxMs: 15000, message: 'carrier peak above -60 dBm' });
     expect(await peakDbm()).toBeLessThan(-40);
     await executeObjective(page, missionControlPage, objective);
   });
@@ -881,6 +816,7 @@ test.describe('Scenario 4 Full Completion', () => {
   test('Mission Complete: Verify Level Complete Modal', async () => {
     // Verify Level Complete modal appears
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     // Verify "Mission Complete!" text is shown

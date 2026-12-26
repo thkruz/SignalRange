@@ -465,6 +465,8 @@ export class FieldHandoverPanel {
     this.patchSlot_(body, 'stale', stale);
     this.patchSlot_(body, 'filed', last);
     this.patchSlot_(body, 'fields', fields, true);
+    // Includes entries filtered out of this form's citation choices.
+    body.dataset.notebookSize = String(entries.length);
   }
 
   private typingInField_(): boolean {

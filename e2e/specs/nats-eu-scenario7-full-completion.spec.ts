@@ -1,8 +1,18 @@
 import { expect, Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, domClick, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
-import { answerSystemQuiz, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, loadEphemeris, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
+import {
+  answerSystemQuiz,
+  applyPointing,
+  closeWorkingDocumentIfOpen,
+  expectDashboardAlarm,
+  fillAndChange,
+  loadEphemeris,
+  programTrack,
+  setRxModemFrequency,
+} from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 7 "Moving Target" - full completion (phase 16).
@@ -125,7 +135,7 @@ test.describe('nats-eu Scenario 7 Full Completion', () => {
     // Stowed at az 180 / el 3; the rise is az 000 / el 5 (tolerance 3 deg).
     await jogAxis(page, 'az-fine', -10, 18);
     await jogAxis(page, 'el-fine', 1, 2);
-    await domClick(page, '[id$="apply-changes-btn"]');
+    await applyPointing(page);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Pre-position for AOS', 60000);
   });
@@ -141,7 +151,7 @@ test.describe('nats-eu Scenario 7 Full Completion', () => {
   test('[baseline-decode] decodes the baseline and reads the curve', async () => {
     await missionControl.selectTab('rx-analysis');
     await advanceMissionClockToUtc(page, '2027-03-15T14:05:40Z');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await advanceMissionClockToUtc(page, '2027-03-15T14:06:40Z');
     await answerSystemQuiz(page, 'Climbs steadily with elevation');
     await dismissDialogIfPresent(page);
@@ -169,10 +179,10 @@ test.describe('nats-eu Scenario 7 Full Completion', () => {
   test('[preposition-for-sar2] parks the tracker on the SAR-2 rise azimuth', async () => {
     await missionControl.selectTab('acu-control');
     await domClick(page, '.btn-tracking[data-mode="manual"]');
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
     await jogAxisTo(page, 'az-fine', 130);
     await jogAxisTo(page, 'el-fine', 5);
-    await domClick(page, '[id$="apply-changes-btn"]');
+    await applyPointing(page);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Pre-position for SAR-2', 60000);
   });
@@ -214,11 +224,13 @@ test.describe('nats-eu Scenario 7 Full Completion', () => {
   test('[report-to-rotterdam] files the report and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'That the post-burn set was loaded');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
     await expect(levelCompleteModal.locator('.complete-modal__title')).toContainText('Mission Complete');
 

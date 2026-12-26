@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, waitForAntennaMovement, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 9 - "Morning Rounds": Multi-Satellite Health Check.
@@ -318,13 +319,13 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
   const modeButton = page.locator(`.btn-tracking[data-mode="${trackingMode}"]`);
   await expect(modeButton).toBeVisible({ timeout: 5000 });
   await modeButton.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   if (trackingMode === 'maintenance' || trackingMode === 'stow') {
     const applyBtn = page.locator('button[id$="apply-changes-btn"]');
     await expect(applyBtn).toBeEnabled({ timeout: 3000 });
     await applyBtn.click();
-    await page.waitForTimeout(200);
+    await simAdvance(page, 200);
   }
 }
 
@@ -336,51 +337,12 @@ async function selectSatelliteAndMove(page: import('@playwright/test').Page, sat
   const satelliteSelect = page.locator('select[id$="satellite-select"]');
   await expect(satelliteSelect).toBeVisible({ timeout: 5000 });
   await satelliteSelect.selectOption({ value: satelliteNoradId });
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
   await expect(moveBtn).toBeEnabled({ timeout: 5000 });
   await moveBtn.click();
-  await page.waitForTimeout(300);
-}
-
-/**
- * Wait for antenna movement to complete by watching elevation stability.
- */
-async function waitForAntennaMovement(page: import('@playwright/test').Page, timeout = 90000): Promise<void> {
-  const startTime = Date.now();
-  let lastPosition = '';
-  let stableCount = 0;
-
-  await page.waitForTimeout(500);
-
-  while (Date.now() - startTime < timeout) {
-    await page.waitForTimeout(1000);
-
-    let elDisplay = page.locator('.fine-adjust-control', { hasText: 'Elevation' }).locator('.fine-adjust-value-active');
-
-    if ((await elDisplay.count()) === 0) {
-      elDisplay = page.locator('[id*="el-fine"][id$="-value"]');
-    }
-
-    try {
-      const currentPosition = await elDisplay.first().textContent({ timeout: 2000 });
-
-      if (currentPosition === lastPosition && currentPosition !== '') {
-        stableCount++;
-        if (stableCount >= 3) {
-          return;
-        }
-      } else {
-        stableCount = 0;
-        lastPosition = currentPosition || '';
-      }
-    } catch {
-      await page.waitForTimeout(500);
-    }
-  }
-
-  console.warn('Antenna movement may not have completed within timeout');
+  await simAdvance(page, 300);
 }
 
 /**
@@ -391,7 +353,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
   await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
   await centerFreqInput.fill(config.centerFrequency.toString());
   await centerFreqInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   if (config.span !== undefined) {
     const spanInput = page.locator('#sa-span');
@@ -399,10 +361,10 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     const spanInMHz = config.span / 1000; // kHz → MHz
     await spanInput.fill(spanInMHz.toString());
     await spanInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -416,11 +378,8 @@ async function typeOpsLogEntry(page: import('@playwright/test').Page, text: stri
   await input.press('Enter');
   await expect(page.locator('#ops-log-entries')).toContainText(text.slice(0, 20), { timeout: 5000 });
   // Mission Complete closes the log itself when this entry finishes the scenario
-  await page
-    .locator('#ops-log-modal-close')
-    .click({ timeout: 3000 })
-    .catch(() => {});
-  await page.waitForTimeout(300);
+  await closeOpsLog(page);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -442,7 +401,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(objective.dwellMs ?? 3000);
+      await simAdvance(page, objective.dwellMs ?? 3000);
       break;
 
     case 'ops-log':
@@ -462,7 +421,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'configure-speca':
       await configureSpectrumAnalyzer(page, objective.specaConfig!);
       if (objective.dwellMs) {
-        await page.waitForTimeout(objective.dwellMs);
+        await simAdvance(page, objective.dwellMs);
       }
       break;
 
@@ -472,12 +431,12 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       if ((await hpaEnableSwitch.isChecked()) !== objective.hpaEnabled) {
         await hpaEnableSwitch.click();
       }
-      await page.waitForTimeout(2000);
+      await simAdvance(page, 2000);
       break;
     }
 
     case 'auto':
-      await page.waitForTimeout(2000);
+      await simAdvance(page, 2000);
       break;
   }
 
@@ -538,14 +497,15 @@ test.describe('Scenario 9 Full Completion', () => {
       // objective's tab-active hold (or the next one activates off its tab).
       // Spec steps with no matching objective id return at once.
       if (objective.type === 'set-tracking-mode' || objective.type === 'configure-speca' || objective.type === 'hpa-output') {
-        await page.waitForFunction(
-          (id) => {
-            const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean; error?: string } }).debugObjective;
-            const d = typeof hook === 'function' ? hook(id) : undefined;
-            return d?.error !== undefined || d?.isCompleted === true;
-          },
-          objective.id,
-          { timeout: 60000, polling: 500 }
+        await advanceUntil(
+          page,
+          () =>
+            page.evaluate((id) => {
+              const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean; error?: string } }).debugObjective;
+              const d = typeof hook === 'function' ? hook(id) : undefined;
+              return d?.error !== undefined || d?.isCompleted === true;
+            }, objective.id),
+          { maxMs: 60000, stepMs: 500, message: objective.id }
         );
       }
     });
@@ -553,6 +513,7 @@ test.describe('Scenario 9 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

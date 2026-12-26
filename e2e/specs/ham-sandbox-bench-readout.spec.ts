@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { installAudioTap } from '../utils/audio-tap';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { nextPaint } from '../utils/test-clock';
 
 /**
  * Riley's Backyard: the bench's laptop shows the SDR program's trace and meter while the receiver runs, so a change at
@@ -44,7 +45,7 @@ test('the bench laptop shows the running SDR program, and clicking it opens the 
   const shot = async (name: string) => {
     if (!SHOTS) return;
     mkdirSync(SHOTS, { recursive: true });
-    await page.waitForTimeout(800);
+    await nextPaint(page);
     await page.screenshot({ path: `${SHOTS}/${name}.png` });
   };
   await page.goto('/campaigns/ham-sdr/scenarios/ham-sdr-sandbox');
@@ -64,7 +65,7 @@ test('the bench laptop shows the running SDR program, and clicking it opens the 
   await page.getByTestId('ham-sdr-sdr-freq-input').fill('99.1');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();
   await expect(page.getByTestId('ham-spectrum-sdr-canvas')).toHaveAttribute('aria-valuenow', '99.1');
-  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('ham-sdr-sdr-level')).toContainText(/-?\d+(?:\.\d+)?\s*dBFS/u, { timeout: 20000 });
 
   await openTab(page, 'ham-station');
   await backToBench(page);

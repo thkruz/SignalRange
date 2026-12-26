@@ -1,5 +1,8 @@
 import { expect, test } from '../fixtures/test-fixtures';
 import { waitForSimulationReady } from '../utils/simulation-helpers';
+import { simAdvance } from '../utils/test-clock';
+
+test.use({ testClock: true });
 
 test.describe('Equipment Interaction', () => {
   test.beforeEach(async ({ page, missionControlPage }) => {
@@ -55,7 +58,7 @@ test.describe('Equipment Interaction', () => {
       await gsItems.first().click({ force: true });
 
       // Wait for tabs to render after ground station selection
-      await page.waitForTimeout(2000);
+      await simAdvance(page, 2000);
 
       // Now tabs should be visible - wait for at least one tab
       const tabs = missionControlPage.getTabs();
@@ -76,7 +79,7 @@ test.describe('Equipment Interaction', () => {
       // First select a ground station to show tabs - use force to bypass any overlay
       const gsItems = missionControlPage.assetTreeSidebar.locator('[data-asset-type="ground-station"]');
       await gsItems.first().click({ force: true });
-      await page.waitForTimeout(1000);
+      await simAdvance(page, 1000);
 
       const tabs = missionControlPage.getTabs();
       const tabCount = await tabs.count();
@@ -91,7 +94,7 @@ test.describe('Equipment Interaction', () => {
       // First select a ground station to show tabs - use force to bypass any overlay
       const gsItems = missionControlPage.assetTreeSidebar.locator('[data-asset-type="ground-station"]');
       await gsItems.first().click({ force: true });
-      await page.waitForTimeout(1000);
+      await simAdvance(page, 1000);
 
       // Get all tabs
       const tabs = missionControlPage.getTabs();
@@ -103,7 +106,7 @@ test.describe('Equipment Interaction', () => {
 
         // Click it
         await secondTab.click();
-        await page.waitForTimeout(500);
+        await simAdvance(page, 500);
 
         // Verify it became active
         await expect(secondTab).toHaveClass(/active/);

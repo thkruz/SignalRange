@@ -15,8 +15,8 @@ test('the tag sets the cable length and type, and 60 m of RG-58 is weaker than 3
   await unplugJumperFromAdapter(page);
   const coax = await layCable(page, `ham-port-${ant}-in`, 'ham-port-sdr-adapter-b');
   await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
-  await page.waitForTimeout(1500);
-  const snr3m = (await receiverSnr(page)) as number;
+  const snr3m = await receiverSnr(page);
+  expect(snr3m).not.toBeNull();
 
   expect((await lengthOf(page, coax))?.lengthM).toBe(3);
   await page.getByTestId(`ham-bench-tag-${coax}`).click();
@@ -30,7 +30,7 @@ test('the tag sets the cable length and type, and 60 m of RG-58 is weaker than 3
   await page.keyboard.press('End');
   await expect.poll(async () => (await lengthOf(page, coax))?.lengthM).toBe(60);
   await expect(page.getByTestId(`ham-bench-tag-len-${coax}`)).toHaveAttribute('aria-valuetext', '60 m');
-  await expect.poll(() => receiverSnr(page), { timeout: 15000 }).toBeLessThan(snr3m - 3);
+  await expect.poll(() => receiverSnr(page), { timeout: 15000 }).toBeLessThan(snr3m! - 3);
 
   await page.getByTestId(`ham-bench-tag-type-${coax}-lmr400`).click();
   await expect.poll(async () => (await lengthOf(page, coax))?.type).toBe('lmr400');

@@ -1,5 +1,6 @@
-import { expect, Page, test } from '@playwright/test';
-import { advanceUntil, canBurst, hasTestClock, simAdvance } from './test-clock';
+import { expect, type Locator, Page } from '@playwright/test';
+import { MissionControlPage } from '../pages/mission-control.page';
+import { advanceUntil, simAdvance, waitForClock } from './test-clock';
 
 /**
  * Wait for the simulation to initialize and stabilize.
@@ -21,8 +22,54 @@ export async function waitForSimulationReady(page: Page): Promise<void> {
   const gsItems = page.locator('[data-asset-type="ground-station"], .ground-station-item, .asset-tree-item');
   await expect(gsItems.first().or(page.locator('html.mc-minimal-hud #app-shell-page')).first()).toBeVisible({ timeout: 15000 });
 
-  // Give the simulation time to start the game loop
+  await waitForClock(page);
+  // Exercise the initial equipment updates, including warm-up and adapter sync.
   await simAdvance(page, 2000);
+}
+
+/** Step through actual equipment updates until a panel shows the expected reading.
+ * The final Playwright assertion still checks the control and its exact text. */
+export async function expectSimText(control: Locator, expected: string | RegExp, maxMs = 10000): Promise<void> {
+  await advanceUntil(
+    control.page(),
+    async () => {
+      const value = (await control.textContent())?.trim() ?? '';
+      return typeof expected === 'string' ? value === expected : expected.test(value);
+    },
+    { maxMs, stepMs: 250, message: control.toString() + ' displays ' + String(expected) }
+  );
+  await expect(control).toHaveText(expected);
+}
+
+/** Sample the real ACU readout once per second. Require three unchanged samples after the first,
+ * including azimuth when tracking between two nearby slots. */
+export async function waitForAntennaMovement(page: Page, timeout = 90000, bothAxes = false): Promise<void> {
+  const axis = (name: string) => page.locator('[id^="' + name + '-fine"][id$="-value"]').first();
+  const elevation = axis('el');
+  const azimuth = axis('az');
+  await simAdvance(page, 500);
+  let last = '';
+  let stable = 0;
+  await advanceUntil(
+    page,
+    async () => {
+      const el = (await elevation.textContent())?.trim();
+      const az = bothAxes ? (await azimuth.textContent())?.trim() : '';
+      if (!el || (bothAxes && !az)) throw new Error('ACU position missing');
+      const position = az + '|' + el;
+      stable = position === last ? stable + 1 : 0;
+      last = position;
+      return stable >= 3;
+    },
+    { maxMs: timeout, stepMs: 1000, message: 'ACU position stable for three seconds' }
+  );
+}
+
+/** When a log entry completes the mission, the game closes this panel itself. */
+export async function closeOpsLog(page: Page): Promise<void> {
+  const close = page.locator('#ops-log-modal-close');
+  if (await close.isVisible()) await close.click();
+  await expect(close).toBeHidden();
 }
 
 /**
@@ -30,46 +77,36 @@ export async function waitForSimulationReady(page: Page): Promise<void> {
  * Useful for waiting on equipment state changes.
  */
 export async function waitForDomState(page: Page, selector: string, expectedText: string, timeout = 30000): Promise<void> {
-  await page.waitForFunction(
-    ({ sel, text }) => {
-      const element = document.querySelector(sel);
-      return element?.textContent?.includes(text) ?? false;
-    },
-    { sel: selector, text: expectedText },
-    { timeout }
-  );
+  await advanceUntil(page, () => page.evaluate(({ sel, text }) => document.querySelector(sel)?.textContent?.includes(text) ?? false, { sel: selector, text: expectedText }), {
+    maxMs: timeout,
+    message: selector + ' contains ' + expectedText,
+  });
 }
 
 /**
  * Wait for an objective to become active.
  */
 export async function waitForObjectiveActive(page: Page, objectiveId: string): Promise<void> {
-  await page.waitForFunction(
-    (id) => {
-      const objective = document.querySelector(`[data-objective-id="${id}"]`);
-      return objective?.classList.contains('active') ?? false;
-    },
-    objectiveId,
-    { timeout: 30000 }
-  );
+  const row = page.locator(`.objective-item[data-objective-id="${objectiveId}"].active`);
+  await advanceUntil(page, async () => (await row.count()) > 0, { maxMs: 30000, message: objectiveId + ' active' });
 }
 
 /**
  * Wait for an objective to be completed.
  */
 export async function waitForObjectiveCompleted(page: Page, objectiveId: string): Promise<void> {
-  await page.waitForFunction(
-    (id) => {
-      const objective = document.querySelector(`[data-objective-id="${id}"]`);
-      // The element must EXIST before its state means anything: without this
-      // guard a missing objective resolved as `undefined !== null` -> true,
-      // so a typo'd id or an unrendered checklist passed instantly.
-      if (!objective) return false;
-      return objective.classList.contains('completed') || objective.querySelector('.completed') !== null;
-    },
-    objectiveId,
-    { timeout: 30000 }
-  );
+  // The checklist is unmounted when closed. Inspect the whole row, then put the panel back.
+  const mc = new MissionControlPage(page);
+  const wasOpen = await mc.objectivesChecklist.isVisible();
+  if (!wasOpen) await mc.openChecklist();
+  const row = mc.objectivesChecklist.locator(`.objective-item[data-objective-id="${objectiveId}"]`);
+  await expect(row).toHaveCount(1);
+  await advanceUntil(page, () => row.evaluate((el) => el.classList.contains('completed')), {
+    maxMs: 30000,
+    message: objectiveId + ' completed',
+  });
+  await expect(row).toHaveClass(/completed/u);
+  if (!wasOpen) await mc.closeChecklist();
 }
 
 /**
@@ -116,7 +153,7 @@ export async function answerQuiz(page: Page, optionIndex: number): Promise<void>
   await continueButton.click();
 
   // Wait for quiz to close or show result
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 /**
@@ -133,124 +170,32 @@ export async function isVisible(page: Page, selector: string): Promise<boolean> 
 }
 
 /**
- * Press a quiz opener within a few seconds. A bare click() retries until the test timeout while the element is
- * re-rendered under it (the checklist rebuilds its rows) or moved by the indicator's re-homing, so on a loaded machine
- * one stuck click ran the whole test budget out before any wait could name its reason (nats-eu-25 stop 7). If the real
- * click cannot land in time, deliver the same click event straight to the element.
+ * Wait for the actual active control. The previous indicator remains visible to
+ * Playwright during its CSS fade, even though it no longer receives clicks.
+ * A real click must work. Dispatching an event to a hidden button masks bugs.
  */
-async function pressOpener(opener: import('@playwright/test').Locator): Promise<void> {
-  try {
-    await opener.click({ timeout: 4000 });
-  } catch {
-    await opener.dispatchEvent('click', undefined, { timeout: 4000 });
+async function openPending(page: Page, selector: string, timeout: number): Promise<void> {
+  const modal = page.locator(selector).first();
+  const active = page.locator('.pending-quiz-indicator.show .pending-quiz-indicator__open-btn:visible');
+  const toast = page.locator('.toast.show button:has-text("Open Quiz"):visible, .pending-quiz-toast.show button:has-text("Open Quiz"):visible');
+  const opener = active.or(toast).first();
+  await advanceUntil(page, async () => (await modal.isVisible()) || (await opener.isVisible()), {
+    maxMs: Math.max(timeout, 200000),
+    stepMs: 1000,
+    message: selector + ' or its active opener',
+  });
+  if (!(await modal.isVisible())) {
+    // Use the same real pointer action and actionability budget as other
+    // controls. A timeout must fail, never fall through to a synthetic click.
+    const started = performance.now();
+    await opener.click({ timeout: 15000 });
+    if (process.env.E2E_CLOCK_TRACE) console.log('Open Quiz click (wall ms)', Math.round(performance.now() - started));
   }
+  await expect(modal).toBeVisible({ timeout: 10000 });
 }
 
-/**
- * Wait for the quiz modal to appear.
- * If the quiz isn't auto-shown, clicks the pending quiz indicator to open it.
- */
 export async function waitForQuizToAppear(page: Page, timeout = 30000): Promise<void> {
-  const quizModal = page.locator('#quiz-modal, .quiz-box');
-
-  // Test clock: fast-forward until the quiz or one of its openers is on screen, then open it at once
-  // (the pending indicator shows after a 5 s page-time delay)
-  if (hasTestClock(page)) {
-    // The checklist quiz button is not a reliable opener (it can show before the quiz is ready), so wait
-    // for the modal itself or the pending indicator/toast; anything else falls through to the chain below
-    const openers = [
-      page.locator('.pending-quiz-indicator__open-btn'),
-      page.locator('.pending-quiz-toast button:has-text("Open Quiz"), .toast button:has-text("Open Quiz")').first(),
-    ];
-    const shown = async (l: import('@playwright/test').Locator): Promise<boolean> => l.isVisible().catch(() => false);
-    const ready = await advanceUntil(page, async () => (await shown(quizModal)) || (await Promise.all(openers.map(shown))).some(Boolean), {
-      maxMs: timeout,
-      stepMs: 1000,
-    }).then(
-      () => true,
-      () => false
-    );
-    if (ready) {
-      if (await shown(quizModal)) {
-        return;
-      }
-      for (const opener of openers) {
-        if (await shown(opener)) {
-          await pressOpener(opener);
-          await expect(quizModal).toBeVisible({ timeout: 5000 });
-          return;
-        }
-      }
-    }
-  }
-
-  // One wait for "quiz already open OR an opener on screen" (no failed probe of the modal first), then open if needed
-  const pendingIndicator = page.locator('.pending-quiz-indicator__open-btn');
-  // The generic "Open Quiz" button in the pending quiz toast (bottom left)
-  const openQuizBtn = page.locator('.pending-quiz-toast button:has-text("Open Quiz"), .toast button:has-text("Open Quiz")');
-  try {
-    await expect(quizModal.first().or(pendingIndicator).or(openQuizBtn.first()).first()).toBeVisible({ timeout: 8000 });
-    if (await quizModal.first().isVisible()) {
-      return;
-    }
-    const opener = (await pendingIndicator.isVisible()) ? pendingIndicator : openQuizBtn.first();
-    await pressOpener(opener);
-    await expect(quizModal).toBeVisible({ timeout: 5000 });
-    return;
-  } catch {
-    // No quiz or opener yet, try checklist
-  }
-
-  // Try clicking quiz button in checklist
-  const checklistQuizBtn = page.locator('.condition-quiz-btn, .quiz-btn, [data-quiz-btn]');
-  try {
-    await expect(checklistQuizBtn.first()).toBeVisible({ timeout: 5000 });
-    await pressOpener(checklistQuizBtn.first());
-    await expect(quizModal).toBeVisible({ timeout: 5000 });
-    return;
-  } catch {
-    // Still no quiz, wait for it with full timeout
-  }
-
-  // Final attempt: the quiz can register late (it waits on its prerequisite objective), and the hidden indicator is
-  // out of hit-testing until it shows, so wait for the Open Quiz button for the full timeout, then open the quiz
-  if (
-    !(await quizModal
-      .first()
-      .isVisible()
-      .catch(() => false))
-  ) {
-    // Give the wait room inside the test budget: the prerequisite objective can run for minutes of sim time
-    const lateMs = Math.max(timeout, 200000);
-    test.info().setTimeout(test.info().timeout + lateMs);
-    if (canBurst(page)) {
-      // The prerequisite runs on sim time: advance it instead of waiting in real time (the expect below still has to pass)
-      await advanceUntil(
-        page,
-        () =>
-          pendingIndicator
-            .or(quizModal.first())
-            .first()
-            .isVisible()
-            .catch(() => false),
-        {
-          maxMs: lateMs,
-          stepMs: 1000,
-          message: 'quiz or opener visible',
-        }
-      ).catch(() => undefined);
-    }
-    await expect(pendingIndicator.or(quizModal.first()).first()).toBeVisible({ timeout: lateMs });
-    if (
-      !(await quizModal
-        .first()
-        .isVisible()
-        .catch(() => false))
-    ) {
-      await pressOpener(pendingIndicator);
-    }
-  }
-  await expect(quizModal).toBeVisible({ timeout: 5000 });
+  await openPending(page, '#quiz-modal, .quiz-box', timeout);
 }
 
 /**
@@ -335,59 +280,14 @@ export async function answerQuizByText(page: Page, answerText: string): Promise<
   // The feedback's Continue button goes away once the answer is processed, and the modal must be fully gone
   // (it fades out) before the next click, or that click lands on the closing backdrop
   await expect(continueButton.first()).toBeHidden({ timeout: 5000 });
-  // A following quiz can reuse the modal at once, so a modal that stays up is not an error
-  await expect(quizModal.first())
-    .toBeHidden({ timeout: 2000 })
-    .catch(() => undefined);
+  await simAdvance(page, 100);
 }
 
-/**
- * Assert that the open decision modal shows every named evidence item as
- * latched. Decisions are graded on simulator state, so an e2e that answers
- * by label without first proving the evidence was in hand proves nothing -
- * the same rule as expectDashboardAlarm before a sweep quiz.
- */
-/**
- * Bring the pending decision modal on screen. Like a quiz, a decision is
- * registered silently and surfaces through the pending indicator after a
- * delay, so open it from there when it is not already visible.
- */
 export async function waitForDecisionToAppear(page: Page, timeout = 30000): Promise<void> {
-  const modal = page.locator('#decision-modal');
-  const pendingIndicator = page.locator('.pending-quiz-indicator__open-btn');
-  if (hasTestClock(page)) {
-    const shown = async (l: import('@playwright/test').Locator): Promise<boolean> => l.isVisible().catch(() => false);
-    await advanceUntil(page, async () => (await shown(modal)) || (await shown(pendingIndicator)), {
-      maxMs: timeout + 10000,
-      stepMs: 1000,
-      message: 'decision or pending indicator visible',
-    });
-    if (await shown(modal)) {
-      return;
-    }
-    await pendingIndicator.click();
-    await expect(modal).toBeVisible({ timeout: 10000 });
-    return;
-  }
-  try {
-    await expect(modal.or(pendingIndicator).first()).toBeVisible({ timeout: 8000 });
-    if (await modal.isVisible()) {
-      return;
-    }
-    await pendingIndicator.click();
-    await expect(modal).toBeVisible({ timeout: 10000 });
-    return;
-  } catch {
-    // not surfaced yet - wait longer below
-  }
-  // The hidden indicator is out of hit-testing until it shows, so a late decision needs a long wait, not a click-retry
-  const lateMs = Math.max(timeout, 200000);
-  test.info().setTimeout(test.info().timeout + lateMs);
-  await expect(pendingIndicator).toBeVisible({ timeout: lateMs });
-  await pendingIndicator.click();
-  await expect(modal).toBeVisible({ timeout: 10000 });
+  await openPending(page, '#decision-modal', timeout);
 }
 
+/** Verify the decision evidence in the UI before choosing. */
 export async function expectEvidenceLatched(page: Page, labels: string[]): Promise<void> {
   await waitForDecisionToAppear(page);
   const modal = page.locator('#decision-modal');
@@ -414,6 +314,7 @@ export async function answerDecision(page: Page, optionText: string, requiredEvi
   await expect(continueButton, `decision option "${optionText}" should grade correct`).toBeVisible({ timeout: 5000 });
   await continueButton.click();
   await expect(modal).toBeHidden({ timeout: 5000 });
+  await simAdvance(page, 100);
 }
 
 /**

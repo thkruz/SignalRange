@@ -22,8 +22,8 @@ test.use({ testClock: true });
 
 /**
  * Campaign 3 Technician S3 "Your First Contact" - full completion through the Station tab.
- * Mirrors test/campaigns/ham-tech/s03.solve.test.ts. Simulated time runs in real time here, so the
- * listening window and the remote station's reply delay are waited out.
+ * Mirrors test/campaigns/ham-tech/s03.solve.test.ts. The clock steps through
+ * the full listening window and the remote station's reply delay.
  */
 test('ham-tech-s03 completes all objectives', async ({ page, missionControlPage: mc }) => {
   test.setTimeout(300000);
@@ -60,7 +60,7 @@ test('ham-tech-s03 completes all objectives', async ({ page, missionControlPage:
   await submitWorksheet(page, 's03-exposure', { hold: 'Upright, with the antenna kept away from your head and body', power: 'A lower transmit power' });
   await step('Review the Antenna Clearance', 'review-antenna-clearance', 3);
 
-  // listen-before-calling (monitoring time accrues in real time)
+  // listen-before-calling (monitoring accrues on simulation ticks)
   await tuneRadio(page, 'ht', 146.55);
   await setTxPower(page, 'ht', 0.5);
   // the 146.550 conversation runs for 35 s from the first monitoring; clear listening starts after it

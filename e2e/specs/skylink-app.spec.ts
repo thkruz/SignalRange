@@ -2,12 +2,13 @@ import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test-fixtures';
 import { isFaviconUrl } from '../utils/frontline-helpers';
+import { installCampaignClock, simAdvance, waitForClock } from '../utils/test-clock';
 
 // Campaign 6 registers only on a local host name; localhost matches the other specs (the embed licence).
 const BASE = process.env.SR_E2E_BASE ?? `http://127.0.0.1:${process.env.SR_DEV_PORT || '3000'}`;
 // Exercise 10 (forward post, SkyLink only) drives most tests; the base sandbox has the same healthy service and gets its own describe below.
 const URL_PATH = '/campaigns/frontline/scenarios/frontline-scenario10';
-const SHOTS = 'art-review/phase-40/screens';
+const SHOTS = process.env.SKYLINK_SHOTS ?? 'art-review/phase-40/screens';
 const SCREENS = ['home', 'obstructions', 'statistics', 'speed-test', 'settings', 'advanced'] as const;
 
 type W = { advanceClock(ms: number): void };
@@ -21,8 +22,11 @@ async function shot(page: Page, name: string): Promise<void> {
 /** Skip the sim clock forward in steps so the plant and the app both tick between jumps */
 async function advance(page: Page, seconds: number, stepS = 30): Promise<void> {
   for (let done = 0; done < seconds; done += stepS) {
-    await page.evaluate((ms) => (window as unknown as W).advanceClock(ms), stepS * 1000);
-    await page.waitForTimeout(150);
+    // SkyLink samples the plant once per second on UPDATE. Run that last
+    // second in full so the dashboard has sampled the state after each jump.
+    const stepMs = Math.min(seconds - done, stepS) * 1000;
+    if (stepMs > 1000) await page.evaluate((ms) => (window as unknown as W).advanceClock(ms), stepMs - 1000);
+    await simAdvance(page, Math.min(stepMs, 1000));
   }
 }
 
@@ -39,9 +43,10 @@ async function dismissDialogs(page: Page): Promise<void> {
     if (!(await overlay.count())) {
       return;
     }
-    // Briefing dialogs advance on Space
+    // A visible briefing only accepts Space once the input guard has released.
+    await expect(overlay).toHaveClass(/dialog-revealed/u);
     await page.keyboard.press('Space');
-    await page.waitForTimeout(600);
+    await expect(overlay).toHaveCount(0);
   }
 }
 
@@ -91,6 +96,7 @@ async function inject(page: Page, kind: string, target?: string): Promise<void> 
     await page.locator('#pt-target').selectOption(target);
   }
   await page.locator('#pt-inject').evaluate((el) => (el as HTMLElement).click());
+  await expect(page.locator('#pt-inject-msg')).toContainText('Injected trainer-');
   await openTab(page, 'station-skylink-app');
 }
 
@@ -105,6 +111,7 @@ test.describe('SkyLink app at the Frontline field station (real browser)', () =>
     test.setTimeout(150000);
     mkdirSync(SHOTS, { recursive: true });
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await installCampaignClock(page);
     page.on('console', (m) => {
       // The browser asks for /favicon.ico on its own and the app ships none
       if (m.type() === 'error' && !isFaviconUrl(m.location().url)) {
@@ -123,6 +130,8 @@ test.describe('SkyLink app at the Frontline field station (real browser)', () =>
     const station = page.getByRole('heading', { name: 'Rautala Forward Post' }).first();
 
     await expect(page.locator('.mission-loading-screen')).toHaveCount(0, { timeout: 30000 });
+    await waitForClock(page);
+    await simAdvance(page, 2000);
     await dismissDialogs(page);
     // The C6 field HUD has no sidebar: the mission opens at the field station already selected
     if (await station.isVisible()) {
@@ -206,7 +215,7 @@ test.describe('SkyLink app at the Frontline field station (real browser)', () =>
 
   test('GNSS denied: Searching, location not valid, 0 satellites, reboot does not help', async () => {
     await resetPlant(page);
-    await inject(page, 'gnss-denied');
+    await inject(page, 'gnss-denied', 'skylink-dish');
     await advance(page, 120);
     await openScreen(page, 'home');
     await expect(page.locator('#home-hero')).toHaveText('Searching', { timeout: 30000 });
@@ -267,6 +276,7 @@ test.describe('SkyLink app in the Frontline sandbox (real browser)', () => {
     test.setTimeout(150000);
     mkdirSync(SHOTS, { recursive: true });
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await installCampaignClock(page);
     page.on('console', (m) => {
       // The browser asks for /favicon.ico on its own and the app ships none
       if (m.type() === 'error' && !isFaviconUrl(m.location().url)) {
@@ -287,6 +297,8 @@ test.describe('SkyLink app in the Frontline sandbox (real browser)', () => {
     const station = page.getByRole('heading', { name: 'Frontline Training Post' }).first();
 
     await expect(page.locator('.mission-loading-screen')).toHaveCount(0, { timeout: 30000 });
+    await waitForClock(page);
+    await simAdvance(page, 2000);
     await dismissDialogs(page);
     // The C6 field HUD has no sidebar: the mission opens at the field station already selected
     if (await station.isVisible()) {

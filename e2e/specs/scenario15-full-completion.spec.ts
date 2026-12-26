@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 15 - "Frequency Coordination": Inter-Operator Spectrum Etiquette.
@@ -243,7 +244,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     await expect(centerInput).toBeVisible({ timeout: 5000 });
     await centerInput.fill(config.centerFrequency.toString());
     await centerInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   if (config.span !== undefined) {
@@ -251,7 +252,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     await expect(spanInput).toBeVisible({ timeout: 5000 });
     await spanInput.fill(config.span.toString());
     await spanInput.press('Tab');
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
   if (config.minAmplitude !== undefined) {
@@ -259,7 +260,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     if ((await minInput.count()) > 0 && (await minInput.isVisible())) {
       await minInput.fill(config.minAmplitude.toString());
       await minInput.press('Tab');
-      await page.waitForTimeout(100);
+      await simAdvance(page, 100);
     }
   }
 
@@ -268,7 +269,7 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     if ((await maxInput.count()) > 0 && (await maxInput.isVisible())) {
       await maxInput.fill(config.maxAmplitude.toString());
       await maxInput.press('Tab');
-      await page.waitForTimeout(100);
+      await simAdvance(page, 100);
     }
   }
 
@@ -276,10 +277,10 @@ async function configureSpectrumAnalyzer(page: import('@playwright/test').Page, 
     const rbwSelect = page.locator('#sa-rbw');
     await expect(rbwSelect).toBeVisible({ timeout: 5000 });
     await rbwSelect.selectOption({ label: 'Auto' });
-    await page.waitForTimeout(100);
+    await simAdvance(page, 100);
   }
 
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -290,12 +291,12 @@ async function configureHpaBackoff(page: import('@playwright/test').Page, backof
   await expect(backoffInput).toBeVisible({ timeout: 5000 });
   await backoffInput.fill(backoff.toString());
   await backoffInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   const applyBtn = page.locator('#hpa-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -318,7 +319,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'configure-speca':
@@ -333,13 +334,14 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // verify-receiver-locked reads state that is already true, gated on a
       // 5 s observation dwell on the tab we are already on. Wait for the
       // objective itself.
-      await page.waitForFunction(
-        (id) => {
-          const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
-          return typeof hook === 'function' && hook(id)?.isCompleted === true;
-        },
-        objective.id,
-        { timeout: 20000, polling: 500 }
+      await advanceUntil(
+        page,
+        () =>
+          page.evaluate((id) => {
+            const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
+            return typeof hook === 'function' && hook(id)?.isCompleted === true;
+          }, objective.id),
+        { maxMs: 20000, stepMs: 500, message: objective.id }
       );
       break;
   }
@@ -397,6 +399,7 @@ test.describe('Scenario 15 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

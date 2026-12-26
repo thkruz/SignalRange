@@ -163,7 +163,7 @@ async function snapshot(page: Page, context: BrowserContext, cloud: object): Pro
 
 const home = (page: Page) => page.locator('.continue-label', { hasText: 'Resume mission' });
 
-/** Settle, then take a snapshot and fail if it differs from the baseline or if any write request left the page */
+/** Real-time guard against late debounced or asynchronous writes. Settle, then take a snapshot and fail if it differs from the baseline or if any write request left the page */
 async function expectIsolated(page: Page, context: BrowserContext, cloud: object, before: Snapshot, writes: string[], label: string): Promise<void> {
   await page.waitForTimeout(2500);
   const after = await snapshot(page, context, cloud);

@@ -4,6 +4,7 @@ import { advanceMissionClockToElapsed, answerStatusCheck, domClick, expectNoMiss
 import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { closeWorkingDocumentIfOpen, loadEphemeris } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * ccs Scenario 5 "Ranging Pass" - full completion (phase 18 E).
@@ -33,10 +34,15 @@ test.describe('ccs Scenario 5 Full Completion', () => {
 
   const sendTone = async (): Promise<void> => {
     await missionControl.selectTab('commanding');
+    await advanceUntil(page, async () => ((await page.locator('#cmd-window-badge').textContent()) ?? '').includes('OPEN'), {
+      maxMs: 10000,
+      message: '#cmd-window-badge shows OPEN',
+    });
     await expect(page.locator('#cmd-window-badge')).toHaveText('OPEN', { timeout: 10000 });
     const before = await readRangeCount();
     await domClick(page, '#cmd-range-tone');
-    await expect.poll(readRangeCount, { timeout: 5000 }).toBe(before + 1);
+    await advanceUntil(page, async () => (await readRangeCount()) === before + 1, { maxMs: 5000, message: 'readRangeCount' });
+    expect(await readRangeCount()).toBe(before + 1);
   };
 
   test.beforeAll(async ({ browser }) => {
@@ -75,10 +81,12 @@ test.describe('ccs Scenario 5 Full Completion', () => {
     await missionControl.selectGroundStation('SS-01');
     await missionControl.dismissDialogIfPresent();
     await missionControl.selectTab('telemetry');
+    await advanceUntil(page, async () => ((await page.locator('#tlm-link-badge').textContent()) ?? '').includes('LIVE'), { maxMs: 20000, message: '#tlm-link-badge shows LIVE' });
     await expect(page.locator('#tlm-link-badge')).toHaveText('LIVE', { timeout: 20000 });
-    await expect.poll(readFrames, { timeout: 30000 }).toBeGreaterThanOrEqual(10);
+    await advanceUntil(page, async () => (await readFrames()) >= 10, { maxMs: 30000, message: 'readFrames' });
+    expect(await readFrames()).toBeGreaterThanOrEqual(10);
     await expect(page.locator('#tlm-soh-badge')).toHaveText('NOMINAL');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Acquire Telemetry');
   });
@@ -147,6 +155,7 @@ test.describe('ccs Scenario 5 Full Completion', () => {
     await answerStatusCheck(page, '0205Z contact SANDSTORM (backup). Telemetry LIVE, SOH NOMINAL. Ranging arc');
     await missionControl.dismissDialogIfPresent();
     await closeWorkingDocumentIfOpen(page);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
     await expectNoMissionFail(page);
   });

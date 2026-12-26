@@ -1,6 +1,8 @@
 import { expect, test } from '../fixtures/test-fixtures';
 import { waitForSimulationReady } from '../utils/simulation-helpers';
 
+test.use({ testClock: true });
+
 test.describe('Objective Completion', () => {
   test.beforeEach(async ({ page, missionControlPage }) => {
     // Navigate to scenario 1 mission control

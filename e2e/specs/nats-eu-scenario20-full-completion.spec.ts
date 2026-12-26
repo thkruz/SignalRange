@@ -12,7 +12,8 @@ import {
   setRxModemFrequency,
   setSwitch,
 } from '../utils/nats-eu-helpers';
-import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerDecision, dismissDialogIfPresent, expectSimText, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 20 "False Time" - full completion (Gray Zone 4/8).
@@ -92,9 +93,9 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
 
   test('[timing-baseline] observes the GPSDO and reads a zero delta-T', async () => {
     await missionControl.selectTab('gps-timing');
-    await expect(page.locator('#gpsdo-lock-badge')).toHaveText('LOCKED', { timeout: 15000 });
+    await expectSimText(page.locator('#gpsdo-lock-badge'), 'LOCKED', 15000);
     expect(Math.abs(await readOffsetUs())).toBeLessThan(0.5);
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerSystemQuiz(page, '+0.0 us - the GNSS timing solution');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Timing Baseline');
@@ -119,7 +120,8 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
     // Cross the spoofStartS=480 threshold; 2 us/s puts the read past 20 us within seconds.
     await advanceMissionClockToUtc(page, '2027-04-19T05:08:30Z');
     await missionControl.selectTab('gps-timing');
-    await expect.poll(readOffsetUs, { timeout: 30000 }).toBeGreaterThan(20);
+    await advanceUntil(page, async () => (await readOffsetUs()) > 20, { maxMs: 30000, message: 'readOffsetUs' });
+    expect(await readOffsetUs()).toBeGreaterThan(20);
     await expect(page.locator('#gpsdo-gnss-badge')).toHaveText(/\d+ SATS/);
     await expect(page.locator('#gpsdo-satellite-count')).not.toHaveText('0');
     await answerSystemQuiz(page, 'A full satellite count and LOCKED');
@@ -132,7 +134,7 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
     await missionControl.selectTab('gps-timing');
     await expect(page.locator('#gpsdo-gnss-badge')).toHaveText(/\d+ SATS/, { timeout: 15000 });
     expect(Math.abs(await readOffsetUs())).toBeLessThan(0.5);
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerSystemQuiz(page, '+0.0 us - same sky, no walk');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Cross-Check Shetland');
@@ -141,8 +143,9 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
   test('[call-the-lie] reads the offset and the constellation on GW-01 and calls the spoof', async () => {
     await missionControl.selectGroundStation('GW-01');
     await missionControl.selectTab('gps-timing');
-    await expect.poll(readOffsetUs, { timeout: 15000 }).toBeGreaterThan(20);
-    await page.waitForTimeout(3000);
+    await advanceUntil(page, async () => (await readOffsetUs()) > 20, { maxMs: 15000, message: 'readOffsetUs' });
+    expect(await readOffsetUs()).toBeGreaterThan(20);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'GNSS spoof - the constellation is healthy and the time is walking', ['Offset read on GPS Timing', 'Constellation read on GPS Timing']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call the Lie');
@@ -151,17 +154,17 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
   test('[go-to-holdover] takes the GNSS switch down and the offset freezes', async () => {
     await missionControl.selectTab('gps-timing');
     await setSwitch(page, '#gpsdo-gnss-switch', false);
-    await expect(page.locator('#gpsdo-holdover-badge').first()).toHaveText('ACTIVE', { timeout: 10000 });
+    await expectSimText(page.locator('#gpsdo-holdover-badge').first(), 'ACTIVE', 10000);
 
     // Frozen: sample twice across several seconds of the spoofer still being up.
     const before = await readOffsetUs();
-    await page.waitForTimeout(5000);
+    await simAdvance(page, 5000);
     expect(Math.abs((await readOffsetUs()) - before)).toBeLessThan(0.5);
 
     await answerSystemQuiz(page, 'It froze the reference where the lie had walked it');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
-    // maintainDuration 20 ticks on real time
+    // Keep the required 20-second hold on simulation ticks.
     await waitForObjectiveComplete(missionControl, 'Stop Trusting GNSS', 60000);
   });
 
@@ -176,7 +179,7 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
   test('[decode-on-holdover] locks SAR-1 with the reference free-running', async () => {
     await advanceMissionClockToUtc(page, '2027-04-19T05:25:00Z');
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(4000);
+    await simAdvance(page, 4000);
     await answerSystemQuiz(page, 'The modem needs a stable 10 MHz, not a true one');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Decode on the Oscillator', 60000);
@@ -197,17 +200,18 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
     await missionControl.selectTab('gps-timing');
     const frozen = await readOffsetUs();
     await setSwitch(page, '#gpsdo-gnss-switch', true);
-    await expect(page.locator('#gpsdo-lock-badge')).toHaveText('LOCKED', { timeout: 15000 });
+    await expectSimText(page.locator('#gpsdo-lock-badge'), 'LOCKED', 15000);
 
     // Spoofer still up: the walk resumes from where it froze.
-    await expect.poll(readOffsetUs, { timeout: 20000 }).toBeGreaterThan(frozen + 2);
-    await page.waitForTimeout(2000);
+    await advanceUntil(page, async () => (await readOffsetUs()) > frozen + 2, { maxMs: 20000, message: 'readOffsetUs' });
+    expect(await readOffsetUs()).toBeGreaterThan(frozen + 2);
+    await simAdvance(page, 2000);
     await answerDecision(page, 'Still walking - the spoofer is up', ['GNSS re-selected', 'Offset read on GPS Timing']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Probe the Sky');
 
     await setSwitch(page, '#gpsdo-gnss-switch', false);
-    await expect(page.locator('#gpsdo-holdover-badge').first()).toHaveText('ACTIVE', { timeout: 10000 });
+    await expectSimText(page.locator('#gpsdo-holdover-badge').first(), 'ACTIVE', 10000);
   });
 
   test('[all-clear] second probe after the spoof ends: the offset holds still on GNSS, leave it up', async () => {
@@ -216,11 +220,11 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
     await missionControl.selectTab('gps-timing');
     const frozen = await readOffsetUs();
     await setSwitch(page, '#gpsdo-gnss-switch', true);
-    await expect(page.locator('#gpsdo-lock-badge')).toHaveText('LOCKED', { timeout: 15000 });
+    await expectSimText(page.locator('#gpsdo-lock-badge'), 'LOCKED', 15000);
     await expect(page.locator('#gpsdo-gnss-badge')).toHaveText(/\d+ SATS/, { timeout: 15000 });
 
     // Spoofer gone: still, with the receiver listening.
-    await page.waitForTimeout(5000);
+    await simAdvance(page, 5000);
     expect(Math.abs((await readOffsetUs()) - frozen)).toBeLessThan(0.5);
 
     await answerSystemQuiz(page, 'The delta-T stopped moving with GNSS re-selected');
@@ -240,7 +244,7 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
   test('[decode-sar2] locks SAR-2 on true time', async () => {
     await missionControl.selectTab('rx-analysis');
     await advanceMissionClockToUtc(page, '2027-04-19T05:47:00Z');
-    await page.waitForTimeout(4000);
+    await simAdvance(page, 4000);
     await answerSystemQuiz(page, 'Their timestamps are true again');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Decode SAR-2 on True Time', 60000);
@@ -249,6 +253,7 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
   test('[close-and-debrief] writes the debrief line and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'GNSS is an input, not the truth');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 

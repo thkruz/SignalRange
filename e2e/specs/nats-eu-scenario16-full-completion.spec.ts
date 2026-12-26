@@ -17,7 +17,8 @@ import {
   setTxModemFrequency,
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
-import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { dismissDialogIfPresent, expectSimText, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 16 "Cascade" - full completion (phase 16, Phase 2 capstone).
@@ -98,16 +99,16 @@ test.describe('nats-eu Scenario 16 Full Completion', () => {
 
   test('[galway-reference-check] reads the Galway reference before the window', async () => {
     await missionControl.selectTab('gps-timing');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'GW-01 Reference Check');
   });
 
   test('[galway-crypto-check] reads both keys', async () => {
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'GW-01 Crypto Check');
   });
@@ -192,7 +193,9 @@ test.describe('nats-eu Scenario 16 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-04-09T12:20:30Z');
     await missionControl.selectTab('gps-timing');
     // Both stations' GPS Timing panels stay mounted; only GW-01 is in holdover.
-    await expect(page.locator('#gpsdo-holdover-badge').filter({ hasText: /^ACTIVE$/u })).toHaveCount(1, { timeout: 15000 });
+    const active = page.locator('#gpsdo-holdover-badge').filter({ hasText: /^ACTIVE$/u });
+    await advanceUntil(page, async () => (await active.count()) === 1, { maxMs: 15000, message: 'one station on holdover' });
+    await expect(active).toHaveCount(1);
     await answerSystemQuiz(page, 'Yes. A GNSS outage with the switch up');
     await sendCommandAndExpectAck(page, missionControl, 'OBC-WDT-RESET');
     await dismissDialogIfPresent(page);
@@ -220,7 +223,9 @@ test.describe('nats-eu Scenario 16 Full Completion', () => {
     // The outage clears at 12:27:00 on the mission clock
     await advanceMissionClockToUtc(page, '2027-04-09T12:27:40Z');
     await missionControl.selectTab('gps-timing');
-    await expect(page.locator('#gpsdo-holdover-badge').filter({ hasText: /^ACTIVE$/u })).toHaveCount(0, { timeout: 15000 });
+    const active = page.locator('#gpsdo-holdover-badge').filter({ hasText: /^ACTIVE$/u });
+    await advanceUntil(page, async () => (await active.count()) === 0, { maxMs: 15000, message: 'GNSS holdover cleared' });
+    await expect(active).toHaveCount(0);
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'Shetland unattended on a muted BUC');
     await dismissDialogIfPresent(page);
@@ -230,7 +235,7 @@ test.describe('nats-eu Scenario 16 Full Completion', () => {
   test('[close-the-shetland-alarm] confirms the Shetland BUC normal and closes the alarm', async () => {
     await missionControl.selectGroundStation('SH-02');
     await missionControl.selectTab('tx-chain');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await answerSystemQuiz(page, 'The contact was receive-only and the BUC is transmit only');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Close the Shetland Alarm', 60000);
@@ -251,11 +256,13 @@ test.describe('nats-eu Scenario 16 Full Completion', () => {
     // The FINAL objective is asserted through the Mission Complete modal, not
     // the checklist: the checklist stops repainting when the completion flow
     // takes over, so its last row never shows the completed class.
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

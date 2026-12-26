@@ -4,6 +4,7 @@ import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerPendingQuizFrom, answerSystemQuiz, closeWorkingDocumentIfOpen } from '../utils/nats-eu-helpers';
 import { domClick } from '../utils/signal-hunter-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 25 "Site Orientation" (Drill 1/4, phase 18 G) - full
@@ -87,7 +88,7 @@ test.describe('nats-eu Scenario 25 Full Completion', () => {
 
   test('[stop 9] the antenna pattern, with RX Analysis open', async () => {
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
     await stop('Through a sidelobe', 'Stop 9 - The Pattern');
   });
 
@@ -95,6 +96,7 @@ test.describe('nats-eu Scenario 25 Full Completion', () => {
     await answerSystemQuiz(page, 'The contact schedule (when the dish will be pointed where)');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
     await expect(page.locator('#level-complete-modal')).toContainText(/Mission Complete|Scenario Complete/i);
   });

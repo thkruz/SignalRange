@@ -1,207 +1,119 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Test clock for browser specs (Phase 45 package B).
- *
- * With the clock on, the fixture installs Playwright's `page.clock` before the first navigation, so
- * Date, performance.now, setTimeout/setInterval and requestAnimationFrame in the page run on a fake
- * clock. Time still flows at the real rate between helper calls (clicks, animations and expect()
- * polling behave as before); `simAdvance` and `advanceUntil` fast-forward it. rAF frames arrive every
- * FRAME_MS of fake time; SimClock still runs its fixed 60 Hz steps inside each frame, and every UI timer
- * (dialog reveal, radio TX, laptop loading, 1 s polls) fires on the way.
- *
- * E2E_CLOCK_TRACE=1 logs how much page time each advanceUntil needed (for finding slow waits).
- *
- * With the clock off (default, or E2E_TEST_CLOCK=0) both helpers fall back to real waiting, so a spec
- * converted to them still runs unchanged without the clock.
- *
- * Without the clock, waits of a second or more run on the burst hook (window.__srTest.advance: fixed sim steps
- * in a tight loop, no draw, about 25 to 40x real time) followed by a short real settle, because adapters throttle
- * DOM sync on wall time and page timers are not advanced by the burst. SR_E2E_BURST=0 forces real waiting again
- * (baselines, bisecting a failure); a build without the hook falls back by itself.
- *
- * Not reached by the fake clock: Web Workers (the propagation worker). The sim requests grid points by
- * sim time and holds a step until they arrive, so a fast-forward can only run slower, never wrong.
+ * The campaign clock drives the same fixed steps as the render loop, including RF,
+ * objectives and sim timers. Paints and Playwright actionability checks are still
+ * native. Don't apply this to live audio, browser timing or display-rate tests.
  */
+const campaigns = new WeakSet<Page>();
+const EPSILON_MS = 1e-6;
 
-const clockPages_ = new WeakSet<Page>();
+type CampaignWindow = Window & {
+  __SR_MANUAL_CLOCK__?: boolean;
+  SR_E2E_FAST_UI?: boolean;
+  __srTest?: { advance(ms: number): Promise<number>; steppedMs(): number; canAdvance(): boolean; manualClock: boolean; playSkip(): void };
+};
 
-/** Fake-time chunk per runFor call, ms. Small enough that worker replies interleave with frames. */
-const DEFAULT_CHUNK_MS = 1000;
-
-/** Fake-time frame interval on the test clock, ms (see installTestClock). */
-const FRAME_MS = 200;
-
-/** Install the fake clock on a page that has not navigated yet. Called by the fixture. */
-export async function installTestClock(page: Page): Promise<void> {
-  await page.clock.install();
-  // Frames every FRAME_MS of fake time instead of 16 ms: each fake timer costs a real macrotask yield, so
-  // fewer, longer frames fast-forward much faster. SimClock still runs fixed 60 Hz steps (several per frame,
-  // under MAX_FRAME_MS = 250 so nothing is clamped away). Runs after the clock's own init script, so
-  // setTimeout here is the fake one.
-  await page.addInitScript((frameMs: number) => {
-    const handles = new Map<number, number>();
-    let next = 0;
-    window.requestAnimationFrame = (callback: FrameRequestCallback): number => {
-      const handle = ++next;
-      handles.set(
-        handle,
-        window.setTimeout(() => {
-          handles.delete(handle);
-          callback(performance.now());
-        }, frameMs)
-      );
-      return handle;
-    };
-    window.cancelAnimationFrame = (handle: number): void => {
-      window.clearTimeout(handles.get(handle));
-      handles.delete(handle);
-    };
-  }, FRAME_MS);
-  clockPages_.add(page);
+/** Call before navigation, including pages created manually in beforeAll. */
+export async function installCampaignClock(page: Page): Promise<void> {
+  if (campaigns.has(page)) return;
+  await page.addInitScript((manual) => {
+    const w = window as CampaignWindow;
+    w.SR_E2E_FAST_UI = true;
+    w.__SR_MANUAL_CLOCK__ = manual;
+    if (!manual) return;
+    // The quiz opener normally slides into position over 300 ms. Keep its
+    // real visibility, pointer handling and final position for actual clicks.
+    document.addEventListener(
+      'DOMContentLoaded',
+      () => {
+        const style = document.createElement('style');
+        style.textContent = '.pending-quiz-indicator, .pending-quiz-indicator__open-btn { transition: none !important; }';
+        document.head.appendChild(style);
+      },
+      { once: true }
+    );
+    // UI adapters throttle on Date.now(). Give them credit for stepped time too.
+    // Keep performance.now() real for worker deadlines and the burst watchdog.
+    const start = Date.now();
+    Date.now = () => start + Math.floor(w.__srTest?.steppedMs() ?? 0);
+  }, burstWanted());
+  campaigns.add(page);
 }
 
-/**
- * Whether a spec that opts in should get the clock: E2E_TEST_CLOCK=0 forces it off (real-time baseline
- * runs), E2E_TEST_CLOCK=1 forces it on even for specs that did not opt in.
- */
-export function testClockWanted(optIn: boolean): boolean {
-  const env = process.env.E2E_TEST_CLOCK;
-  return env === '1' || (optIn && env !== '0');
-}
-
-/** Opt-in for specs that build their own page (`browser.newContext().newPage()` in beforeAll). Call before goto. */
-export async function useTestClock(page: Page): Promise<void> {
-  if (testClockWanted(true) && !hasTestClock(page)) {
-    await installTestClock(page);
-  }
-}
-
-/** Whether this page runs on the test clock. */
-export function hasTestClock(page: Page): boolean {
-  return clockPages_.has(page);
-}
-
-/** Shortest wait that is worth a burst, ms. */
-const BURST_MIN_MS = 1000;
-
-/** Longest real time advanceUntil waits for a paused sim (loading, menu, hidden tab) to resume, ms. */
-const PAUSED_SIM_LIMIT_MS = 30000;
-
-/** Real time after a burst for wall-clock-throttled adapters and page timers to catch up, ms. */
-const BURST_SETTLE_MS = 250;
-
-/** Whether the burst path is allowed (SR_E2E_BURST=0 turns it off). */
+/** Explicit diagnostic baseline only. A missing test hook must fail a fast run. */
 export function burstWanted(): boolean {
   return process.env.SR_E2E_BURST !== '0';
 }
 
-/**
- * Run `ms` of sim time through window.__srTest.advance. Returns the sim ms advanced, or null when the page has
- * no hook (production-style build, page not loaded yet) or the page navigated away mid-call, so the caller can
- * fall back to a real wait. An exception thrown inside the sim step is NOT swallowed: it fails the test, the same
- * way it would freeze the game for a player.
- */
-async function burstSim(page: Page, ms: number): Promise<number | null> {
-  try {
-    return await page.evaluate(async (simMs: number) => {
-      const hook = (window as unknown as { __srTest?: { advance?: (n: number) => Promise<number> } }).__srTest;
-      return typeof hook?.advance === 'function' ? await hook.advance(simMs) : null;
-    }, ms);
-  } catch (error) {
-    if (error instanceof Error && /Execution context was destroyed|Target (page, context or browser|closed)/u.test(error.message)) {
-      return null;
-    }
-    throw error;
-  }
+export async function steppedMs(page: Page): Promise<number> {
+  return page.evaluate(() => (window as CampaignWindow).__srTest!.steppedMs());
 }
 
-/** Whether a no-clock wait of `ms` may use the burst: false on the test clock (which has its own fast-forward) or with SR_E2E_BURST=0. */
-export function canBurst(page: Page): boolean {
-  return burstWanted() && !hasTestClock(page);
+/** Boot involves real asynchronous work. Never substitute elapsed time for readiness. */
+export async function waitForClock(page: Page): Promise<void> {
+  if (!burstWanted()) return;
+  await page.waitForFunction(
+    (manual) => {
+      const hook = (window as CampaignWindow).__srTest;
+      if (!hook?.canAdvance || (manual && !hook.manualClock)) throw new Error('Campaign clock unavailable. Rebuild the development E2E bundle.');
+      return hook.canAdvance();
+    },
+    campaigns.has(page),
+    { timeout: 30000 }
+  );
 }
 
-/**
- * Let `ms` of page time pass: fast-forward on the test clock, a real wait without it. Use for waits that
- * exist only to let simulated time pass (a maintain window, a scripted outage, a radio hold). Leave short
- * UI settle waits as waitForTimeout.
- */
-export async function simAdvance(page: Page, ms: number, chunkMs = DEFAULT_CHUNK_MS): Promise<void> {
-  if (!hasTestClock(page)) {
-    if (ms >= BURST_MIN_MS && canBurst(page)) {
-      const advanced = await burstSim(page, ms);
-      if (advanced !== null) {
-        await page.waitForTimeout(BURST_SETTLE_MS);
-        // A sim that could not step (menu, hidden, wall cap) owes the rest in real time, however small
-        const owed = ms - advanced;
-        if (owed > 0) await page.waitForTimeout(owed);
-        return;
-      }
-    }
+/** Only after a player clicked Skip. Preserve every progress event and the final clock checks. */
+export async function playSkip(page: Page): Promise<void> {
+  if (burstWanted()) await page.evaluate(() => (window as CampaignWindow).__srTest!.playSkip());
+  await page.locator('#time-skip-overlay').waitFor({ state: 'hidden', timeout: 20000 });
+}
+
+/** A layout boundary for checks that depend on a paint, independent of simulated time. */
+export async function nextPaint(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+}
+
+async function advanceSlice(page: Page, ms: number): Promise<number> {
+  if (!burstWanted()) {
     await page.waitForTimeout(ms);
-    return;
+    return ms;
   }
+  const advanced = await page.evaluate(async (amount) => {
+    const hook = (window as CampaignWindow).__srTest;
+    if (!hook?.advance) throw new Error('Missing __srTest.advance: rebuild the development E2E bundle');
+    return hook.advance(amount);
+  }, ms);
+  if (!Number.isFinite(advanced) || advanced <= 0) {
+    throw new Error(`Simulation did not advance (${advanced} of ${ms} ms). Check scene readiness, visibility and menu state.`);
+  }
+  return advanced;
+}
+
+/** Consume the entire interval in real simulation steps. An engine wall cap is
+ * a yield, never permission to sleep away the rest of an observation window. */
+export async function simAdvance(page: Page, ms: number): Promise<void> {
+  if (!Number.isFinite(ms) || ms < 0) throw new RangeError(`Invalid simulation interval: ${ms}`);
   let left = ms;
-  while (left > 0) {
-    const chunk = Math.min(chunkMs, left);
-    await page.clock.runFor(chunk);
-    left -= chunk;
-  }
+  while (left > EPSILON_MS) left -= await advanceSlice(page, left);
 }
 
 export interface AdvanceUntilOptions {
-  /** Most page time to spend, ms (fake time on the clock, real time without it). */
   maxMs?: number;
-  /** Page time between checks, ms. */
   stepMs?: number;
-  /** Text for the timeout error. */
   message?: string;
 }
 
-/**
- * Advance page time until `check` resolves true; throws after `maxMs` of page time. `check` runs in Node,
- * so it can use locators (`() => row.evaluate(...)`) or page.evaluate. Replaces expect.poll /
- * waitForTimeout loops that wait for sim state.
- */
+/** Check now, between slices and at the last permitted tick. The Playwright test
+ * timeout remains an independent real-world watchdog. Do not swallow failures. */
 export async function advanceUntil(page: Page, check: () => Promise<boolean>, options: AdvanceUntilOptions = {}): Promise<void> {
-  const maxMs = options.maxMs ?? 60000;
-  const stepMs = options.stepMs ?? 500;
-  let spentMs = 0;
-  let pausedRealMs = 0;
-  for (;;) {
-    if (await check()) {
-      if (process.env.E2E_CLOCK_TRACE) {
-        console.log('advanceUntil', options.message ?? '', spentMs);
-      }
-      return;
-    }
-    if (spentMs >= maxMs) {
-      throw new Error(`advanceUntil: ${options.message ?? 'condition'} not met after ${maxMs} ms of page time`);
-    }
-    if (canBurst(page)) {
-      // Burst in slices of at least 1 s of sim, then let wall-throttled DOM sync catch up before the check.
-      // Budget counts the sim time the hook reports, so maxMs means the same as on the clock path.
-      const slice = Math.max(stepMs, BURST_MIN_MS);
-      const advanced = await burstSim(page, slice);
-      if (advanced !== null) {
-        await page.waitForTimeout(BURST_SETTLE_MS);
-        if (advanced > 0) {
-          spentMs += advanced;
-          pausedRealMs = 0;
-        } else {
-          // The sim did not step (loading, menu, hidden tab): no sim time passed, so no budget is spent. Wait in real time.
-          await page.waitForTimeout(stepMs);
-          pausedRealMs += stepMs + BURST_SETTLE_MS;
-          if (pausedRealMs > PAUSED_SIM_LIMIT_MS) {
-            throw new Error(
-              `advanceUntil: ${options.message ?? 'condition'} not met: the sim is paused (loading, menu or hidden tab) and did not resume within ${PAUSED_SIM_LIMIT_MS} ms of real time`
-            );
-          }
-        }
-        continue;
-      }
-    }
-    await simAdvance(page, stepMs, stepMs);
-    spentMs += stepMs;
+  const { maxMs = 60000, stepMs = 500, message = 'condition' } = options;
+  if (!Number.isFinite(maxMs) || !Number.isFinite(stepMs) || stepMs <= 0 || maxMs < 0) throw new RangeError('Invalid simulation polling interval');
+  let spent = 0;
+  while (!(await check())) {
+    if (maxMs - spent < EPSILON_MS) throw new Error(`advanceUntil: ${message} not met after ${Number(spent.toFixed(3))} ms of simulation time`);
+    spent += await advanceSlice(page, Math.min(stepMs, maxMs - spent));
   }
+  if (process.env.E2E_CLOCK_TRACE) console.log('advanceUntil', message, spent);
 }

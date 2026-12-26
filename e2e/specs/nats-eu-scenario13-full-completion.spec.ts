@@ -12,7 +12,7 @@ import {
   setRxModemFrequency,
 } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
-import { simAdvance } from '../utils/test-clock';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 13 "The Numbers Don't Lie" - full completion (phase 16).
@@ -27,8 +27,8 @@ import { simAdvance } from '../utils/test-clock';
  *   GW-01 MERIDIAN-SAR-1  AOS 13:30:01Z  max el 28.0 at 13:34:46Z  LOS 13:39:30Z
  *   SH-02 MERIDIAN-SAR-3  AOS 13:52:00Z  max el 31.9 at 13:56:46Z  LOS 14:01:35Z
  *
- * The keyhole hold counts real seconds of continuous receiver lock, so that
- * step waits ~2 min of wall time after the jump past culmination.
+ * After the jump past culmination the receiver must hold continuous lock
+ * through the full 100 seconds of fixed simulation steps.
  *
  * Objective flow (17):
  *  1. review-mission-brief         2. galway-pre-pass-sweep      3. tune-for-the-zenith-pass
@@ -120,7 +120,7 @@ test.describe('nats-eu Scenario 13 Full Completion', () => {
     await answerSystemQuiz(page, 'The azimuth keyhole');
     await dismissDialogIfPresent(page);
     // Past culmination: the pedestal swings ~180 deg of azimuth, drops lock,
-    // re-locks on the descending leg, and the 100 s hold runs on real time.
+    // re-locks on the descending leg, and the 100 s hold runs on simulation ticks.
     await advanceMissionClockToUtc(page, '2027-03-29T13:17:15Z');
     await missionControl.selectTab('rx-analysis');
     await waitForObjectiveComplete(missionControl, 'Ride Through the Keyhole', 200000);
@@ -221,11 +221,13 @@ test.describe('nats-eu Scenario 13 Full Completion', () => {
     // The FINAL objective is asserted through the Mission Complete modal, not
     // the checklist: the checklist stops repainting when the completion flow
     // takes over, so its last row never shows the completed class.
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

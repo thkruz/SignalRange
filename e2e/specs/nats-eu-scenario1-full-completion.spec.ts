@@ -1,8 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, domClick, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
-import { answerSystemQuiz, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
+import { answerSystemQuiz, applyPointing, closeWorkingDocumentIfOpen, expectDashboardAlarm, fillAndChange, programTrack, setRxModemFrequency } from '../utils/nats-eu-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 1 "First Light Over Galway" - full completion (phase 16).
@@ -13,7 +14,7 @@ import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulat
  *   MERIDIAN-SAR-1  AOS 14:03:10Z (5 deg mask)  max el 28.0 at 14:06:45Z  LOS 14:10:18Z
  *   MERIDIAN-SAR-2  AOS 14:18:42Z               max el 25.0 at 14:22:10Z  LOS 14:25:40Z
  *
- * Pre-pass objectives carry 1.5-4 min timers that run on real time, so each
+ * Pre-pass objectives carry 1.5-4 min timers that advance with the simulation, so each
  * pre-pass step below completes well inside its window. The specs jump with
  * advanceMissionClockToUtc (sim + mission clock together) to each pass
  * segment; the dev hook does not decrement objective timers.
@@ -134,7 +135,7 @@ test.describe('nats-eu Scenario 1 Full Completion', () => {
     // Stowed at az 180 / el 3; the rise is az 000 / el 5 (tolerance 3 deg).
     await jogAxis(page, 'az-fine', -10, 18);
     await jogAxis(page, 'el-fine', 1, 2);
-    await domClick(page, '[id$="apply-changes-btn"]');
+    await applyPointing(page);
     await dismissDialogIfPresent(page);
     // 180 deg at 10 deg/s is eighteen seconds of slew
     await waitForObjectiveComplete(missionControl, 'Pre-position for AOS', 60000);
@@ -195,11 +196,13 @@ test.describe('nats-eu Scenario 1 Full Completion', () => {
     await answerSystemQuiz(page, 'peak ~11 dB at 28 degrees');
     // Last objective: its completion pops the Mission Complete modal, which
     // freezes the checklist, so wait on the modal rather than the row.
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

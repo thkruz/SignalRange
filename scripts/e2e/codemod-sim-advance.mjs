@@ -7,11 +7,11 @@
  *
  * - `<recv>.waitForTimeout(N)` with a numeric literal N >= --min becomes `simAdvance(<recv>, N)`.
  *   Shorter waits are UI settle waits and stay as they are.
- * - Adds `simAdvance` (and with --enable `useTestClock`) to an import from the test-clock module.
+ * - Adds `simAdvance` (and with --enable `installCampaignClock`) to an import from the test-clock module.
  * - --enable, spec files only:
  *     imports `test` from fixtures/test-fixtures  -> `test.use({ testClock: true });` after the imports
- *     `<v> = await <ctx>.newPage();`              -> `await useTestClock(<v>);` on the next line
- *     otherwise                                   -> top-level `test.beforeEach(({ page }) => useTestClock(page))`
+ *     `<v> = await <ctx>.newPage();`              -> `await installCampaignClock(<v>);` on the next line
+ *     otherwise                                   -> top-level `test.beforeEach(({ page }) => installCampaignClock(page))`
  * Idempotent: a second run changes nothing.
  */
 import fs from 'node:fs';
@@ -72,17 +72,17 @@ for (const file of files) {
   if (n > 0) names.add('simAdvance');
 
   const isSpec = /\.spec\.ts$/u.test(file);
-  if (enable && isSpec && !/useTestClock\(|testClock: true/u.test(src)) {
+  if (enable && isSpec && !/installCampaignClock\(|testClock: true/u.test(src)) {
     if (/import \{[^}]*\btest\b[^}]*\} from '\.\.\/fixtures\/test-fixtures';/u.test(src)) {
       const at = afterImportsIndex(src);
       src = `${src.slice(0, at)}\ntest.use({ testClock: true });\n${src.slice(at)}`;
     } else if (/^(\s*)([\w$]+) = await [\w$.]+\.newPage\(\);$/mu.test(src)) {
-      src = src.replace(/^(\s*)([\w$]+) = await [\w$.]+\.newPage\(\);$/gmu, (all, indent, v) => `${all}\n${indent}await useTestClock(${v});`);
-      names.add('useTestClock');
+      src = src.replace(/^(\s*)([\w$]+) = await [\w$.]+\.newPage\(\);$/gmu, (all, indent, v) => `${all}\n${indent}await installCampaignClock(${v});`);
+      names.add('installCampaignClock');
     } else {
       const at = afterImportsIndex(src);
-      src = `${src.slice(0, at)}\ntest.beforeEach(async ({ page }) => {\n  await useTestClock(page);\n});\n${src.slice(at)}`;
-      names.add('useTestClock');
+      src = `${src.slice(0, at)}\ntest.beforeEach(async ({ page }) => {\n  await installCampaignClock(page);\n});\n${src.slice(at)}`;
+      names.add('installCampaignClock');
     }
   }
 

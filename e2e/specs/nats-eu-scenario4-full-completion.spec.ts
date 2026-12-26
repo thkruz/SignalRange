@@ -12,7 +12,8 @@ import {
   setSwitch,
   setTxModemOnAir,
 } from '../utils/nats-eu-helpers';
-import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { dismissDialogIfPresent, expectSimText, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * nats-eu Scenario 4 "Keys to the Bird" - full completion (phase 16).
@@ -80,7 +81,7 @@ test.describe('nats-eu Scenario 4 Full Completion', () => {
     await expect(page.locator('#cmd-begin-rotation')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('#cmd-key-badge')).toHaveText(/Pending Rotation/i);
     await domClick(page, '#cmd-begin-rotation');
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
     await domClick(page, '#cmd-complete-rotation');
     await expect(page.locator('#cmd-key-badge')).toHaveText(/Valid/i, { timeout: 5000 });
     await answerSystemQuiz(page, 'The far end must acknowledge');
@@ -92,7 +93,7 @@ test.describe('nats-eu Scenario 4 Full Completion', () => {
     await missionControl.selectGroundStation('GW-01');
     for (const tab of ['tx-chain', 'rx-analysis']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await answerSystemQuiz(page, 'The command key on the TT&C console');
     await dismissDialogIfPresent(page);
@@ -102,7 +103,7 @@ test.describe('nats-eu Scenario 4 Full Completion', () => {
   test('[reference-check] observes the GPSDO and the BUC reference lock', async () => {
     for (const tab of ['gps-timing', 'tx-chain']) {
       await missionControl.selectTab(tab);
-      await page.waitForTimeout(2500);
+      await simAdvance(page, 2500);
     }
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Reference and BUC Lock');
@@ -169,7 +170,7 @@ test.describe('nats-eu Scenario 4 Full Completion', () => {
     // The fault fires at 14:11:00 on the mission clock
     await advanceMissionClockToUtc(page, '2027-03-15T14:11:30Z');
     await missionControl.selectTab('rx-analysis');
-    await expect(page.locator('#rx-payload-dec-key-status')).toHaveText(/Mismatch/i, { timeout: 15000 });
+    await expectSimText(page.locator('#rx-payload-dec-key-status'), /Mismatch/iu, 15000);
     await answerSystemQuiz(page, 'Rotterdam rotated the traffic key');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Read the Traffic Key Alarm', 60000);
@@ -178,10 +179,10 @@ test.describe('nats-eu Scenario 4 Full Completion', () => {
   test('[re-key-traffic] loads the new traffic key and confirms both directions', async () => {
     await missionControl.selectTab('tx-chain');
     await domClick(page, '#tx-payload-rekey-btn');
-    await expect(page.locator('#tx-payload-enc-key-status')).toHaveText(/Valid/i, { timeout: 5000 });
-    await page.waitForTimeout(1500);
+    await expectSimText(page.locator('#tx-payload-enc-key-status'), /Valid/iu, 5000);
+    await simAdvance(page, 1500);
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await answerSystemQuiz(page, 'The traffic key is symmetric');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Re-key the Payload Crypto', 60000);
@@ -190,11 +191,13 @@ test.describe('nats-eu Scenario 4 Full Completion', () => {
   test('[log-the-rotation] closes the COMSEC log without the optional proof pass', async () => {
     await closeWorkingDocumentIfOpen(page);
     await answerSystemQuiz(page, 'Exposure builds up while a key');
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
   });
 
   test('verifies mission complete and the optional proof pass stayed open', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
     await expect(levelCompleteModal.locator('.complete-modal__title')).toContainText('Mission Complete');
 

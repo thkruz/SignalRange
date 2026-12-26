@@ -5,6 +5,7 @@ import { DialogHistoryManager } from '@app/modal/dialog-history-manager';
 import type { ServiceModel } from '@app/physical/service-model';
 import type { SampleProvenance, ServiceLayer, ServiceSample } from '@app/physical/service-types';
 import { escapeHtml } from '@app/physical/ui/plant-ui-helpers';
+import { playerDelay } from '@app/testing/manual-clock';
 import { callLog, type RadioChannel, type RadioQuestion, radioChannels, replyText } from './radio-calls';
 import { toPlainLine, toPlainParagraphs } from './radio-text';
 import './radio-app.css';
@@ -327,7 +328,7 @@ export class FieldRadio {
       this.busy_ = false;
       this.call(model);
       this.afterRun?.();
-    }, RADIO_TX_MS);
+    }, playerDelay(RADIO_TX_MS));
   }
 
   /** Press on the knob: a drag turns it one detent per DRAG_DETENT_PX */

@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { installCampaignClock } from '../utils/test-clock';
 
 /**
  * Chrome identity across all five campaigns.
@@ -130,6 +131,7 @@ test.describe('Campaign chrome identity', () => {
         sessionStorage.clear();
       });
 
+      await installCampaignClock(page);
       await page.goto(`/campaigns/${campaignId}/scenarios/${scenario}`);
       await waitForSimulationReady(page);
       await dismissDialogIfPresent(page);

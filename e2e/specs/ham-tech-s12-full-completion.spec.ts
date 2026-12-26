@@ -36,7 +36,7 @@ const disconnectMobile = (page: Page): Promise<void> => disconnectConnection(pag
 /** Key the mobile for `holdS` seconds and take a DC reading inside the hold */
 async function keyAndMeter(page: Page, holdS: number, red: string, black: string): Promise<void> {
   await pttTransmit(page, 'mobile', { kind: 'test' }, holdS);
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
   await meterReadDcv(page, red, black);
 }
 

@@ -42,7 +42,7 @@ test('ham-tech-s07 completes all objectives', async ({ page, missionControlPage:
   };
   const keyAndRead = async (red: string, black: string): Promise<void> => {
     await pttTransmit(page, 'mobile', { kind: 'test' }, 3);
-    await page.waitForTimeout(500);
+    await simAdvance(page, 500);
     await meterReadDcv(page, red, black);
     await simAdvance(page, 4000);
   };

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 23 - "Emergency Bypass": Manual Operations During Automation Failure.
@@ -166,7 +167,7 @@ async function setManualMode(page: import('@playwright/test').Page): Promise<voi
   const manualBtn = page.locator('.btn-tracking[data-mode="manual"]');
   await expect(manualBtn).toBeVisible({ timeout: 5000 });
   await manualBtn.click();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 /** Assert the ACU-fault UI gating. */
@@ -174,7 +175,7 @@ async function verifyAcuGating(page: import('@playwright/test').Page): Promise<v
   const programBtn = page.locator('.btn-tracking[data-mode="program-track"]');
   await expect(programBtn).toBeVisible({ timeout: 5000 });
   // Let the throttled sync apply the disabled state
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
   await expect(programBtn).toBeDisabled();
 
   const manualBtn = page.locator('.btn-tracking[data-mode="manual"]');
@@ -186,14 +187,14 @@ async function configureSpeca(page: import('@playwright/test').Page, centerFrequ
   await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
   await centerFreqInput.fill(centerFrequencyMhz.toString());
   await centerFreqInput.press('Tab');
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Narrow onto the CW beacon (input in MHz) so it stands clear of the floor
   const spanInput = page.locator('#sa-span');
   await expect(spanInput).toBeVisible({ timeout: 5000 });
   await spanInput.fill('0.01');
   await spanInput.press('Tab');
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 /**
@@ -207,11 +208,8 @@ async function typeOpsLogEntry(page: import('@playwright/test').Page, text: stri
   await input.press('Enter');
   await expect(page.locator('#ops-log-entries')).toContainText(text.slice(0, 20), { timeout: 5000 });
   // Mission Complete closes the log itself when this entry finishes the scenario
-  await page
-    .locator('#ops-log-modal-close')
-    .click({ timeout: 3000 })
-    .catch(() => {});
-  await page.waitForTimeout(300);
+  await closeOpsLog(page);
+  await simAdvance(page, 300);
 }
 
 async function executeObjective(page: import('@playwright/test').Page, missionControlPage: MissionControlPage, objective: Scenario23Objective): Promise<void> {
@@ -230,7 +228,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'set-manual-mode':
@@ -250,7 +248,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       break;
 
     case 'auto':
-      await page.waitForTimeout((objective.autoWaitSeconds ?? 5) * 1000);
+      await simAdvance(page, (objective.autoWaitSeconds ?? 5) * 1000);
       break;
   }
 
@@ -308,6 +306,7 @@ test.describe('Scenario 23 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

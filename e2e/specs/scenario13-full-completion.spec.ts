@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 13 - "Thermal Anomaly": Reading the Trend.
@@ -191,26 +192,25 @@ const SCENARIO_13_OBJECTIVES: Scenario13Objective[] = [
     quizTimeoutMs: 300000,
     waitDoneMs: 60000,
     checkScreen: async (page) => {
-      // The quiz opens on the sim value; the DOM readouts sync on wall time and round to 0.1, so poll them
+      // The quiz opens on the sim value; the DOM readouts sync periodically and round to 0.1, so poll them
       // (the objective condition is raw < 61, the display can still read "61.0" for a moment)
       // All three readouts are read in one evaluation, so they describe one moment
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => {
-              const read = (selector: string): number | null => {
-                const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((e) => e.offsetParent !== null);
-                const match = /[-+]?\d+(?:\.\d+)?/u.exec(el?.textContent ?? '');
-                return match ? Number.parseFloat(match[0]) : null;
-              };
-              const current = read('#buc-current-display');
-              const temperature = read('#buc-temperature-display');
-              const trend = read('#buc-temp-trend-display');
-              return current !== null && temperature !== null && trend !== null && current < 3.2 && temperature < 61 && trend < 0;
-            }),
-          { timeout: 15000, message: 'BUC current < 3.2, temperature < 61 and trend < 0 at the same moment' }
-        )
-        .toBe(true);
+      await advanceUntil(
+        page,
+        () =>
+          page.evaluate(() => {
+            const read = (selector: string): number | null => {
+              const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((e) => e.offsetParent !== null);
+              const match = /[-+]?\d+(?:\.\d+)?/u.exec(el?.textContent ?? '');
+              return match ? Number.parseFloat(match[0]) : null;
+            };
+            const current = read('#buc-current-display');
+            const temperature = read('#buc-temperature-display');
+            const trend = read('#buc-temp-trend-display');
+            return current !== null && temperature !== null && trend !== null && current < 3.2 && temperature < 61 && trend < 0;
+          }),
+        { maxMs: 15000, message: 'BUC current < 3.2, temperature < 61 and trend < 0 at the same moment' }
+      );
     },
   },
 
@@ -249,13 +249,14 @@ const SCENARIO_13_OBJECTIVES: Scenario13Objective[] = [
 
 /** Wait until the objective reports complete, via the debugObjective dev hook. */
 async function waitForObjectiveDone(page: import('@playwright/test').Page, objectiveId: string, timeout: number): Promise<void> {
-  await page.waitForFunction(
-    (id) => {
-      const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
-      return typeof hook === 'function' && hook(id)?.isCompleted === true;
-    },
-    objectiveId,
-    { timeout, polling: 500 }
+  await advanceUntil(
+    page,
+    () =>
+      page.evaluate((id) => {
+        const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
+        return typeof hook === 'function' && hook(id)?.isCompleted === true;
+      }, objectiveId),
+    { maxMs: timeout, stepMs: 500, message: objectiveId }
   );
 }
 
@@ -268,7 +269,7 @@ async function configureBucGain(page: import('@playwright/test').Page, gain: num
   await expect(gainInput).toBeVisible({ timeout: 5000 });
   await gainInput.fill(gain.toString());
   await gainInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   const applyBtn = page.locator('#buc-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
@@ -276,7 +277,7 @@ async function configureBucGain(page: import('@playwright/test').Page, gain: num
 
   // Let the simulator propagate the gain change through to HPA drive
   // (reduces overdrive, drops output power, allows HPA backoff to recover)
-  await page.waitForTimeout(2000);
+  await simAdvance(page, 2000);
 }
 
 /**
@@ -299,7 +300,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'configure-buc-gain':
@@ -374,6 +375,7 @@ test.describe('Scenario 13 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { waitForObjectiveComplete } from '../utils/signal-hunter-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil } from '../utils/test-clock';
 
 /**
  * Phase 47 N3: the analyzer trace must show a received carrier above the
@@ -70,7 +71,7 @@ test.describe('Analyzer trace shows the authored carrier', () => {
     await openAnalysis(page, 'signal-hunter', 'signal-hunter-scenario1', 'PA-22', 'Review the Incident Package');
 
     // Read the bin AT the service carrier (the duty-cycled jammer sits at 1354 MHz, so a peak anywhere would pass on it)
-    await expect.poll(() => readMarginAt(page, 'PA-22', 1365e6), { timeout: 30000 }).toBeGreaterThan(8);
+    await advanceUntil(page, async () => (await readMarginAt(page, 'PA-22', 1365e6)) > 8, { maxMs: 30000, stepMs: 1000, message: '1365e6 Hz carrier above the 8 dB margin' });
   });
 
   test('C5 scenario 1: the 1354 MHz interferer stands above the noise floor in its on window', async ({ page }) => {
@@ -79,13 +80,13 @@ test.describe('Analyzer trace shows the authored carrier', () => {
     await openAnalysis(page, 'signal-hunter', 'signal-hunter-scenario1', 'PA-22', 'Review the Incident Package');
 
     // 40 s on / 90 s off (130 s period): poll across a full period until an on window shows
-    await expect.poll(() => readMarginAt(page, 'PA-22', 1354e6), { timeout: 140000, intervals: [1000] }).toBeGreaterThan(8);
+    await advanceUntil(page, async () => (await readMarginAt(page, 'PA-22', 1354e6)) > 8, { maxMs: 140000, stepMs: 1000, message: '1354e6 Hz carrier above the 8 dB margin' });
   });
 
   test('C4 scenario 1: the COBALT-4 service downlink stands above the noise floor at 1450 MHz IF', async ({ page }) => {
     await openAnalysis(page, 'ccs', 'ccs-scenario1', 'SS-01');
 
     // TP-X1 downlink gain is authored for about 10 dB C/N on the 5 m JAM chain the analyzer reads
-    await expect.poll(() => readMarginAt(page, 'SS-01', 1450e6), { timeout: 30000 }).toBeGreaterThan(8);
+    await advanceUntil(page, async () => (await readMarginAt(page, 'SS-01', 1450e6)) > 8, { maxMs: 30000, stepMs: 1000, message: '1450e6 Hz carrier above the 8 dB margin' });
   });
 });

@@ -247,7 +247,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
   // Adapters sync DOM to sim state on a ~1 s throttle; the static template may
   // render a stale checked state right after the tab mounts. Let the first
   // sync settle before reading.
-  await page.waitForTimeout(1200);
+  await simAdvance(page, 1200);
   const isChecked = await switchEl.isChecked();
   if (isChecked !== desiredState) {
     await switchEl.click();
@@ -257,7 +257,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
       await expect(switchEl).not.toBeChecked();
     }
   }
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 async function configureHpaBackoff(page: import('@playwright/test').Page, backoff: number): Promise<void> {
@@ -265,12 +265,12 @@ async function configureHpaBackoff(page: import('@playwright/test').Page, backof
   await expect(backoffInput).toBeVisible({ timeout: 5000 });
   await backoffInput.fill(backoff.toString());
   await backoffInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   const applyBtn = page.locator('#hpa-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 async function powerCycleLnb(page: import('@playwright/test').Page): Promise<void> {
@@ -282,7 +282,7 @@ async function powerCycleLnb(page: import('@playwright/test').Page): Promise<voi
     await powerSwitch.click();
     await expect(powerSwitch).not.toBeChecked();
   }
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
 
   // Power ON
   await powerSwitch.click();
@@ -299,7 +299,7 @@ async function closeQuizModalIfPresent(page: import('@playwright/test').Page): P
       const closeBtn = quizModal.locator('.draggable-box__close-btn, [class*="close"], button:has-text("×")').first();
       if (await closeBtn.isVisible({ timeout: 500 }).catch(() => false)) {
         await closeBtn.click({ force: true });
-        await page.waitForTimeout(400);
+        await simAdvance(page, 400);
       }
     }
   } catch {
@@ -311,7 +311,7 @@ async function openPendingQuiz(page: import('@playwright/test').Page): Promise<v
   const pendingIndicatorBtn = page.locator('.pending-quiz-indicator__open-btn');
   const quizModalDirect = page.locator('#quiz-modal, .quiz-box');
 
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
 
   let isQuizOpen = await quizModalDirect.isVisible().catch(() => false);
   let attempts = 0;
@@ -320,7 +320,7 @@ async function openPendingQuiz(page: import('@playwright/test').Page): Promise<v
     try {
       await expect(pendingIndicatorBtn).toBeVisible({ timeout: 8000 });
       await pendingIndicatorBtn.evaluate((btn) => (btn as HTMLButtonElement).click());
-      await page.waitForTimeout(500);
+      await simAdvance(page, 500);
       isQuizOpen = await quizModalDirect.isVisible().catch(() => false);
 
       if (!isQuizOpen && attempts > 3) {
@@ -330,11 +330,11 @@ async function openPendingQuiz(page: import('@playwright/test').Page): Promise<v
             qm.reopenPendingQuiz();
           }
         });
-        await page.waitForTimeout(500);
+        await simAdvance(page, 500);
         isQuizOpen = await quizModalDirect.isVisible().catch(() => false);
       }
     } catch {
-      await page.waitForTimeout(1000);
+      await simAdvance(page, 1000);
     }
   }
 
@@ -350,7 +350,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'quiz':
       await openPendingQuiz(page);
       await answerQuizByText(page, objective.correctAnswer!);
-      await page.waitForTimeout(1000);
+      await simAdvance(page, 1000);
       break;
 
     case 'select-station':
@@ -459,6 +459,7 @@ test.describe('Scenario 16 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

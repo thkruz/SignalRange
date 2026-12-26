@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 import { test } from '../fixtures/test-fixtures';
 import {
   answerTechQuizzes,
@@ -20,10 +20,9 @@ import {
   waitForObjectiveComplete,
 } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
-import { advanceUntil, simAdvance } from '../utils/test-clock';
+import { advanceUntil, simAdvance, steppedMs } from '../utils/test-clock';
 
-// Off the test clock: the burst (window.__srTest.advance) is faster than page.clock for the long Doppler pass
-test.use({ testClock: false });
+test.use({ testClock: true });
 
 const num = (text: string | null): number => Number.parseFloat((text ?? '').replace(/[^0-9.+-]/gu, ''));
 
@@ -72,7 +71,7 @@ async function keyCorrected(page: Page, intent: Parameters<typeof pttTransmit>[2
 
 /** Keep tracking the downlink every few seconds for the given time */
 async function followFor(page: Page, seconds: number): Promise<void> {
-  // Counts page time, not wall time: under the test clock a wall-time loop would follow far longer
+  // Update the pointing and tuning every three simulated seconds.
   for (let followedMs = 0; followedMs < seconds * 1000; followedMs += 3000) {
     await trackDownlink(page);
     await simAdvance(page, 3000);
@@ -89,7 +88,7 @@ async function conditionMet(page: Page, id: string, index: number): Promise<bool
  * Campaign 3 Technician S11 "A Contact Through Space" - full completion through the Station tab.
  * Mirrors test/campaigns/ham-tech/s11.solve.test.ts, but the pass geometry is the real CUBEHOP-UV orbit:
  * the spec waits for the rise, reads azimuth, elevation and Doppler from the Satellite pass panel and
- * retunes by hand (no hardcoded shifts). Simulated time runs in real time.
+ * retunes by hand (no hardcoded shifts). Tracking and transmission follow the fixed-step simulation clock.
  */
 test('ham-tech-s11 completes all objectives', async ({ page, missionControlPage: mc }) => {
   test.setTimeout(1500000);
@@ -148,28 +147,20 @@ test('ham-tech-s11 completes all objectives', async ({ page, missionControlPage:
   // The satellite spins, so a short key-up is not always heard cleanly. Wait for a higher pass, as a player would.
   const minEl = 12;
   const rising = async (): Promise<number> => (await trackDownlink(page)).el;
-  await expect
-    .poll(
-      async () => {
-        await simAdvance(page, 3000);
-        return rising();
-      },
-      { timeout: 300000, intervals: [100] }
-    )
-    .toBeGreaterThanOrEqual(minEl);
+  await advanceUntil(page, async () => (await rising()) >= minEl, { maxMs: 300000, stepMs: 3000, message: 'pass reaches 12 degrees' });
   console.log(`high enough: ${JSON.stringify(await readPass(page))}`);
 
   // first-uplink: corrected CQ, then keep following the downlink to hear it come back (retry if the spin faded it)
   let firstKeyAt = 0;
   for (let attempt = 0; attempt < 4 && !(await conditionMet(page, 'first-uplink', 2)); attempt += 1) {
     await keyCorrected(page, { kind: 'cq' });
-    if (firstKeyAt === 0) firstKeyAt = await page.evaluate(() => Date.now());
+    if (firstKeyAt === 0) firstKeyAt = await steppedMs(page);
     await followFor(page, 12);
   }
   await step('Send a Modest Uplink', 'first-uplink');
 
   // follow-doppler: at least 90 s after the first accepted uplink the shift has changed; a second corrected key-up
-  await followFor(page, Math.max(0, 95000 - ((await page.evaluate(() => Date.now())) - firstKeyAt)) / 1000);
+  await followFor(page, Math.max(0, 95000 - ((await steppedMs(page)) - firstKeyAt)) / 1000);
   await keyCorrected(page, { kind: 'cq' });
   await followFor(page, 4);
   console.log(`second key: ${JSON.stringify(await readPass(page))}`);

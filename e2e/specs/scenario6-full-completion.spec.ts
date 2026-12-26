@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import {
+  answerQuizByText,
+  dismissDialogIfPresent,
+  waitForAntennaMovement,
+  waitForObjectiveCompleted,
+  waitForQuizToAppear,
+  waitForSimulationReady,
+} from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 6: "Old Faithful" - Step-Track Operations on Inclined Orbit
@@ -209,7 +217,7 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
       await stepTrackToggle.click();
     }
     await expect(stepTrackToggle).toBeChecked();
-    await page.waitForTimeout(300);
+    await simAdvance(page, 300);
     return;
   }
 
@@ -219,7 +227,7 @@ async function setTrackingMode(page: import('@playwright/test').Page, trackingMo
   await modeButton.click();
 
   // Wait for mode change to take effect
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 }
 
 /**
@@ -233,7 +241,7 @@ async function selectAurora7AndMove(page: import('@playwright/test').Page): Prom
 
   // Select AURORA-7 (NORAD ID 28899)
   await satelliteSelect.selectOption({ value: '28899' });
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Click Move to Target button
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
@@ -241,52 +249,7 @@ async function selectAurora7AndMove(page: import('@playwright/test').Page): Prom
   await moveBtn.click();
 
   // Wait for move command to be issued
-  await page.waitForTimeout(300);
-}
-
-/**
- * Wait for antenna movement to complete by monitoring position stability.
- */
-async function waitForAntennaMovement(page: import('@playwright/test').Page, timeout = 60000): Promise<void> {
-  const startTime = Date.now();
-  let lastPosition = '';
-  let stableCount = 0;
-
-  // Wait a moment for tracking mode change to take effect
-  await page.waitForTimeout(500);
-
-  while (Date.now() - startTime < timeout) {
-    await page.waitForTimeout(1000);
-
-    // Get current elevation from the fine-adjust control display
-    let elDisplay = page.locator('.fine-adjust-control', { hasText: 'Elevation' }).locator('.fine-adjust-value-active');
-
-    // Fallback: try finding by ID pattern
-    if ((await elDisplay.count()) === 0) {
-      elDisplay = page.locator('[id*="el-fine"][id$="-value"]');
-    }
-
-    try {
-      const currentPosition = await elDisplay.first().textContent({ timeout: 2000 });
-
-      if (currentPosition === lastPosition && currentPosition !== '') {
-        stableCount++;
-        // Position stable for 3 consecutive checks = movement complete
-        if (stableCount >= 3) {
-          return;
-        }
-      } else {
-        stableCount = 0;
-        lastPosition = currentPosition || '';
-      }
-    } catch {
-      // Display not found, retry
-      await page.waitForTimeout(500);
-    }
-  }
-
-  // If we get here, antenna movement timed out but continue anyway
-  console.warn('Antenna movement may not have completed within timeout');
+  await simAdvance(page, 300);
 }
 
 /**
@@ -294,34 +257,19 @@ async function waitForAntennaMovement(page: import('@playwright/test').Page, tim
  * The objective requires maintaining lock for 10 seconds.
  */
 async function waitForBeaconLock(page: import('@playwright/test').Page, timeout = 90000): Promise<void> {
-  const startTime = Date.now();
-
-  while (Date.now() - startTime < timeout) {
-    try {
-      // Wait briefly to let the step-track algorithm work
-      await page.waitForTimeout(2000);
-
-      // Check if beacon C/N is displayed and rising
-      const cnDisplay = page.locator('[id*="beacon-cn"], .beacon-cn-value');
-      if ((await cnDisplay.count()) > 0) {
-        const cnText = await cnDisplay.first().textContent({ timeout: 1000 });
-        const cn = parseFloat(cnText || '0');
-        // If C/N > 10 dB, beacon is likely locked
-        if (cn > 10) {
-          // Wait additional time for the 10-second maintain duration
-          await page.waitForTimeout(12000);
-          return;
-        }
-      }
-    } catch {
-      // Continue waiting
-    }
-
-    await page.waitForTimeout(1000);
-  }
-
-  // Continue even if timeout - the objective system will validate
-  console.warn('Beacon lock wait timed out, continuing...');
+  // The label also contains "beacon-cn". Read the numeric value and the actual lock light.
+  await advanceUntil(
+    page,
+    async () => {
+      const cn = Number.parseFloat((await page.locator('[id$="beacon-cn-value"]').first().textContent()) ?? '');
+      const status = (await page.locator('[id$="beacon-lock-status"]').first().textContent())?.trim();
+      // This objective requires beacon lock, with no minimum C/N. A real lock can be below 10 dB.
+      return Number.isFinite(cn) && status === 'LOCKED';
+    },
+    { maxMs: timeout, stepMs: 1000, message: 'beacon reads LOCKED with a numeric C/N' }
+  );
+  await simAdvance(page, 12000);
+  await waitForObjectiveCompleted(page, 'acquire-beacon-lock');
 }
 
 /**
@@ -341,35 +289,36 @@ async function configureSpectrumAnalyzer(
 ): Promise<void> {
   // Navigate to RX Analysis tab where spectrum analyzer is located
   await missionControlPage.selectTab('rx-analysis');
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
-  // Set center frequency (in MHz)
-  const centerFreqInput = page.locator('#sa-center-freq');
-  await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
-  await centerFreqInput.fill(config.centerFrequency.toString());
-  await centerFreqInput.press('Tab');
-  await page.waitForTimeout(100);
-
-  // Set span (in MHz)
+  // Change from the narrow beacon view to the downlink span before tuning.
   const spanInput = page.locator('#sa-span');
   await expect(spanInput).toBeVisible({ timeout: 5000 });
   await spanInput.fill(config.span.toString());
   await spanInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
+
+  const centerFreqInput = page.locator('#sa-center-freq');
+  await expect(centerFreqInput).toBeVisible({ timeout: 5000 });
+  await centerFreqInput.fill(config.centerFrequency.toString());
+  await centerFreqInput.dispatchEvent('change');
+  await centerFreqInput.press('Tab');
+  await simAdvance(page, 100);
+  await expect(centerFreqInput).toHaveValue(config.centerFrequency.toString());
 
   // Set max amplitude
   const maxAmpInput = page.locator('#sa-max-amp');
   await expect(maxAmpInput).toBeVisible({ timeout: 5000 });
   await maxAmpInput.fill(config.maxAmplitude.toString());
   await maxAmpInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set min amplitude
   const minAmpInput = page.locator('#sa-min-amp');
   await expect(minAmpInput).toBeVisible({ timeout: 5000 });
   await minAmpInput.fill(config.minAmplitude.toString());
   await minAmpInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set RBW to auto if needed (it's a select element)
   if (config.rbwAuto) {
@@ -379,7 +328,9 @@ async function configureSpectrumAnalyzer(
     }
   }
 
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
+  await expect(centerFreqInput).toHaveValue(config.centerFrequency.toString());
+  await expect(spanInput).toHaveValue(config.span.toString());
 }
 
 /**
@@ -400,33 +351,33 @@ async function configureRxModem(
   await expect(freqInput).toBeVisible({ timeout: 5000 });
   await freqInput.fill(config.frequency.toString());
   await freqInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set bandwidth (in MHz)
   const bwInput = page.locator('#bandwidth-input');
   await expect(bwInput).toBeVisible({ timeout: 5000 });
   await bwInput.fill(config.bandwidth.toString());
   await bwInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set modulation
   const modSelect = page.locator('#modulation-select');
   await expect(modSelect).toBeVisible({ timeout: 5000 });
   await modSelect.selectOption(config.modulation);
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Set FEC
   const fecSelect = page.locator('#fec-select');
   await expect(fecSelect).toBeVisible({ timeout: 5000 });
   await fecSelect.selectOption(config.fec);
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Click Apply button
   const applyBtn = page.locator('#apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
 
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 /**
@@ -435,39 +386,17 @@ async function configureRxModem(
  * Uses cn-effective-display element from receiver adapter.
  */
 async function waitForRxLock(page: import('@playwright/test').Page, timeout = 90000): Promise<void> {
-  const startTime = Date.now();
-  let lockedTime = 0;
-
-  while (Date.now() - startTime < timeout) {
-    await page.waitForTimeout(2000);
-
-    try {
-      // Check effective C/N display from receiver adapter
-      const cnDisplay = page.locator('#cn-effective-display');
-
-      // Check C/N value if visible
-      if ((await cnDisplay.count()) > 0) {
-        const cnText = await cnDisplay.first().textContent({ timeout: 1000 });
-        const cn = parseFloat(cnText?.replace(/[^\d.-]/g, '') || '0');
-
-        if (cn >= 8) {
-          lockedTime += 2000;
-          if (lockedTime >= 17000) {
-            // 15 seconds + buffer
-            return;
-          }
-        } else {
-          lockedTime = 0;
-        }
-      }
-    } catch {
-      // Continue waiting
-      lockedTime = 0;
-    }
-  }
-
-  // Continue even if timeout - the objective system will validate
-  console.warn('RX lock wait timed out, continuing...');
+  let heldMs = 0;
+  await advanceUntil(
+    page,
+    async () => {
+      const cn = Number.parseFloat((await page.locator('#cn-effective-display').textContent()) ?? '');
+      heldMs = cn >= 8 ? heldMs + 2000 : 0;
+      return heldMs >= 19000;
+    },
+    { maxMs: timeout, stepMs: 2000, message: 'continuous 18 s RX hold above 8 dB' }
+  );
+  await waitForObjectiveCompleted(page, 'verify-rx-lock');
 }
 
 /**
@@ -477,21 +406,21 @@ async function waitForRxLock(page: import('@playwright/test').Page, timeout = 90
 async function configureTxModem(page: import('@playwright/test').Page, missionControlPage: MissionControlPage, config: { frequency: number }): Promise<void> {
   // Navigate to TX Chain tab
   await missionControlPage.selectTab('tx-chain');
-  await page.waitForTimeout(300);
+  await simAdvance(page, 300);
 
   // Set TX frequency (in MHz)
   const freqInput = page.locator('#tx-frequency-input');
   await expect(freqInput).toBeVisible({ timeout: 5000 });
   await freqInput.fill(config.frequency.toString());
   await freqInput.press('Tab');
-  await page.waitForTimeout(100);
+  await simAdvance(page, 100);
 
   // Click Apply button
   const applyBtn = page.locator('#tx-apply-btn');
   await expect(applyBtn).toBeVisible({ timeout: 5000 });
   await applyBtn.click();
 
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 /**
@@ -506,7 +435,7 @@ async function enableTransmitPath(page: import('@playwright/test').Page): Promis
     await bucMuteSwitch.click();
   }
   await expect(bucMuteSwitch).not.toBeChecked();
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 
   // Enable HPA
   const hpaEnableSwitch = page.locator('#hpa-enable');
@@ -516,7 +445,7 @@ async function enableTransmitPath(page: import('@playwright/test').Page): Promis
     await hpaEnableSwitch.click();
   }
   await expect(hpaEnableSwitch).toBeChecked();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
 }
 
 /**
@@ -532,7 +461,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'set-tracking-mode': {
       // Ensure we're on the right ground station and tabs are available
       // Select ground station first if not already selected
-      await page.waitForTimeout(500);
+      await simAdvance(page, 500);
       await dismissDialogIfPresent(page);
 
       // Select Vermont Ground Station to make equipment tabs available
@@ -542,13 +471,13 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
         // The character dialog is a full-screen aria-modal overlay: wait for it to go, then a real pointer click
         await expect(page.locator('.dialog-overlay')).toHaveCount(0, { timeout: 15000 });
         await gsItem.first().click();
-        await page.waitForTimeout(500);
+        await simAdvance(page, 500);
         await dismissDialogIfPresent(page);
       }
 
       // Navigate to ACU Control tab first
       await missionControlPage.selectTab('acu-control');
-      await page.waitForTimeout(500);
+      await simAdvance(page, 500);
 
       await setTrackingMode(page, objective.trackingMode!);
 
@@ -702,11 +631,14 @@ test.describe('Scenario 6 Full Completion', () => {
   test('Objective: Configure Spectrum Analyzer for Downlink', async () => {
     const objective = SCENARIO_6_OBJECTIVES.find((o) => o.id === 'configure-speca-downlink')!;
     await executeObjective(page, missionControlPage, objective);
+    await waitForObjectiveCompleted(page, objective.id);
   });
 
   test('Objective: Configure RX Modem', async () => {
     const objective = SCENARIO_6_OBJECTIVES.find((o) => o.id === 'configure-rx-modem')!;
     await executeObjective(page, missionControlPage, objective);
+    await expect(page.locator('#frequency-input')).toHaveValue(/^1422(?:\.0+)?$/u);
+    await expect(page.locator('#bandwidth-input')).toHaveValue(/^24(?:\.0+)?$/u);
     // Phase 27: the "why no lock yet" quiz follows the configuration rows
     await waitForQuizToAppear(page);
     await answerQuizByText(page, 'Nobody is uplinking on that slot; the carrier it waits for is our own');
@@ -764,6 +696,7 @@ test.describe('Scenario 6 Full Completion', () => {
   test('Mission Complete: Verify Level Complete Modal', async () => {
     // Verify Level Complete modal appears
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     // Verify "Mission Complete!" text is shown

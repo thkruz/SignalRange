@@ -25,8 +25,8 @@ test.use({ testClock: true });
 
 /**
  * Campaign 3 Technician S4 "I Can Hear Them" - full completion through the Station tab.
- * Mirrors test/campaigns/ham-tech/s04.solve.test.ts. Simulated time runs in real time here, so the
- * repeater and remote-station replies are waited out after each transmission.
+ * Mirrors test/campaigns/ham-tech/s04.solve.test.ts. The clock steps through
+ * the repeater and remote-station replies after each transmission.
  */
 test('ham-tech-s04 completes all objectives', async ({ page, missionControlPage: mc }) => {
   test.setTimeout(360000);

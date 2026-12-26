@@ -97,6 +97,31 @@ describe('SyncManager', () => {
     expect(savedState.objectiveStates).toEqual([{ id: 'obj-1' }]);
   });
 
+  it('saves a retuned instrument between ticks without replaying the previous station snapshot', async () => {
+    const analyzer = { state: { centerFrequency: 1389e6 } };
+    const station = {
+      state: { equipment: { spectrumAnalyzers: [analyzer.state] } },
+      spectrumAnalyzers: [analyzer],
+      rfFrontEnds: [],
+      sync: vi.fn((s) => {
+        analyzer.state = { ...s.equipment.spectrumAnalyzers[0] };
+      }),
+    };
+    manager.setEquipment(equipment as any);
+    manager.setGroundStations([station as any]);
+    await manager.initialize();
+    const notify = (provider.subscribe.mock.calls[0] as unknown as [(state: AppState) => void])[0];
+    provider.write.mockImplementation(async (state) => notify(state));
+    await manager.saveToStorage();
+    analyzer.state.centerFrequency = 1397e6;
+    await manager.saveToStorage();
+    expect(analyzer.state.centerFrequency).toBe(1397e6);
+    expect(provider.write.mock.calls[1][0].groundStationStates[0].equipment.spectrumAnalyzers[0].centerFrequency).toBe(1397e6);
+    // An external snapshot still applies.
+    notify({ equipment: {}, groundStationStates: [{ equipment: { spectrumAnalyzers: [{ centerFrequency: 1414e6 }] } } as any] });
+    expect(analyzer.state.centerFrequency).toBe(1414e6);
+  });
+
   it('loads from storage and syncs equipment when data exists', async () => {
     const storedState: AppState = {
       equipment: {

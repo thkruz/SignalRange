@@ -3,6 +3,7 @@ import { IQSignalInfo, Receiver } from '@app/equipment/receiver/receiver';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { Rng } from '@app/simulation/rng';
+import { paintWhenReady } from '@app/testing/manual-clock';
 import { ModulationType } from '@app/types';
 import { constellationNoiseSigmaPerAxisFromDb, esN0DbFromCnDb } from '@rftk';
 
@@ -59,7 +60,10 @@ export class IQConstellationAdapter {
     this.startRendering_();
 
     // Subscribe to updates
-    this.updateHandler_ = () => this.render_();
+    const paint = () => {
+      if (this.updateHandler_) this.render_();
+    };
+    this.updateHandler_ = () => paintWhenReady(paint);
     EventBus.getInstance().on(Events.UPDATE, this.updateHandler_);
   }
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { installCampaignClock } from '../utils/test-clock';
 
 /**
  * Riley's Backyard: the paper tag on the jumper opens with a mouse click, not only with Enter. The tag group is the paper
@@ -14,6 +15,7 @@ test('a mouse click on the jumper tag opens its card, and a click on the bench p
     localStorage.clear();
     sessionStorage.clear();
   });
+  await installCampaignClock(page);
   await page.goto('/campaigns/ham-sdr/scenarios/ham-sdr-sandbox');
   await waitForSimulationReady(page);
   await dismissDialogIfPresent(page);

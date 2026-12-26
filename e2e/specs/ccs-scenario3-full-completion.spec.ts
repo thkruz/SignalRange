@@ -13,6 +13,7 @@ import {
 import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { closeWorkingDocumentIfOpen, sendCommandAndExpectAck, setTxModemFrequency } from '../utils/nats-eu-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * ccs Scenario 3 "First Shift" - full completion (phase 18 E).
@@ -78,7 +79,7 @@ test.describe('ccs Scenario 3 Full Completion', () => {
     await missionControl.selectTab('tx-chain');
     await expect(page.locator('#hpa-enable')).not.toBeChecked();
     await expect(page.locator('#tx-transmit-switch')).not.toBeChecked();
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Confirm the Jam Strings Are Cold');
   });
@@ -86,23 +87,24 @@ test.describe('ccs Scenario 3 Full Completion', () => {
   test('[point-the-monitor] slews the monitor aperture onto TALON-2', async () => {
     // Park az 90 / el 10; TALON-2 at az 166.0 / el 49.6. Stage +76 / +40 and APPLY.
     await slewAntenna(page, missionControl, 1, 76, 40);
-    await expect
-      .poll(
-        async () => {
-          const pos = await readAntennaPosition(page, 1);
-          return Math.abs(pos.az - 166) <= 2 && Math.abs(pos.el - 50) <= 2;
-        },
-        { timeout: 90000, intervals: [1000] }
-      )
-      .toBe(true);
+    await advanceUntil(
+      page,
+      async () => {
+        const pos = await readAntennaPosition(page, 1);
+        return Math.abs(pos.az - 166) <= 2 && Math.abs(pos.el - 50) <= 2;
+      },
+      { maxMs: 90000, stepMs: 1000, message: 'antenna reaches target' }
+    );
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Point the Monitor at TALON-2', 30000);
   });
 
   test('[acquire-telemetry] the stream goes LIVE and the frame counter climbs', async () => {
     await missionControl.selectTab('telemetry');
+    await advanceUntil(page, async () => ((await page.locator('#tlm-link-badge').textContent()) ?? '').includes('LIVE'), { maxMs: 20000, message: '#tlm-link-badge shows LIVE' });
     await expect(page.locator('#tlm-link-badge')).toHaveText('LIVE', { timeout: 20000 });
-    await expect.poll(readFrames, { timeout: 30000 }).toBeGreaterThanOrEqual(10);
+    await advanceUntil(page, async () => (await readFrames()) >= 10, { maxMs: 30000, message: 'readFrames' });
+    expect(await readFrames()).toBeGreaterThanOrEqual(10);
     await expect(page.locator('#tlm-soh-badge')).toHaveText('NOMINAL');
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Acquire Telemetry');
@@ -112,7 +114,7 @@ test.describe('ccs Scenario 3 Full Completion', () => {
     await missionControl.selectTab('telemetry');
     await expect(page.locator('tr[data-channel-id="bus-v"] .tlm-band')).toHaveText('NOMINAL');
     await expect(page.locator('tr[data-channel-id="batt-soc"] .tlm-band')).toHaveText('NOMINAL');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerStatusCheck(page, 'The array is carrying the load and topping the battery');
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Read the Power Subsystem');
@@ -121,7 +123,7 @@ test.describe('ccs Scenario 3 Full Completion', () => {
   test('[read-the-thermal] reads TCS in band', async () => {
     await missionControl.selectTab('telemetry');
     await expect(page.locator('tr[data-channel-id="batt-t"] .tlm-band')).toHaveText('NOMINAL');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerStatusCheck(page, 'The battery: its limits are tight');
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Read the Thermal Picture');
@@ -130,7 +132,7 @@ test.describe('ccs Scenario 3 Full Completion', () => {
   test('[read-attitude-and-comm] reads ADCS and COMM in band', async () => {
     await missionControl.selectTab('telemetry');
     await expect(page.locator('tr[data-channel-id="wheel-rpm"] .tlm-band')).toHaveText('NOMINAL');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerStatusCheck(page, 'Stored momentum: a wheel spins to hold the bird still');
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Read Attitude and Comms');
@@ -140,7 +142,7 @@ test.describe('ccs Scenario 3 Full Completion', () => {
     await missionControl.selectTab('telemetry');
     await expect(page.locator('#tlm-soh-badge')).toHaveText('NOMINAL');
     await expect(page.locator('#tlm-link-badge')).toHaveText('LIVE');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'Nominal - every channel inside yellow limits on fresh frames', ['State of health read on Telemetry']);
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Call the State of Health');
@@ -173,6 +175,7 @@ test.describe('ccs Scenario 3 Full Completion', () => {
     await answerStatusCheck(page, '0210Z contact SANDSTORM (backup)');
     await missionControl.dismissDialogIfPresent();
     await closeWorkingDocumentIfOpen(page);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
     await expectNoMissionFail(page);
   });

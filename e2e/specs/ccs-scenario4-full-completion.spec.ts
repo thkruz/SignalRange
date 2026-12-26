@@ -4,6 +4,7 @@ import { advanceMissionClockBy, advanceMissionClockToElapsed, answerStatusCheck,
 import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { closeWorkingDocumentIfOpen, sendCommandAndExpectAck } from '../utils/nats-eu-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * ccs Scenario 4 "State of Health" - full completion (phase 18 E).
@@ -72,10 +73,12 @@ test.describe('ccs Scenario 4 Full Completion', () => {
     await missionControl.selectGroundStation('SS-01');
     await missionControl.dismissDialogIfPresent();
     await missionControl.selectTab('telemetry');
+    await advanceUntil(page, async () => ((await page.locator('#tlm-link-badge').textContent()) ?? '').includes('LIVE'), { maxMs: 20000, message: '#tlm-link-badge shows LIVE' });
     await expect(page.locator('#tlm-link-badge')).toHaveText('LIVE', { timeout: 20000 });
-    await expect.poll(readFrames, { timeout: 30000 }).toBeGreaterThanOrEqual(10);
+    await advanceUntil(page, async () => (await readFrames()) >= 10, { maxMs: 30000, message: 'readFrames' });
+    expect(await readFrames()).toBeGreaterThanOrEqual(10);
     await expect(band('batt-t')).toHaveText('NOMINAL');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Acquire Telemetry');
   });
@@ -85,7 +88,7 @@ test.describe('ccs Scenario 4 Full Completion', () => {
     await advanceMissionClockBy(page, 25);
     await missionControl.selectTab('telemetry');
     await expect(band('wheel-rpm')).toHaveText('YELLOW', { timeout: 15000 });
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerStatusCheck(page, 'A transient: a momentum bump the wheel absorbed');
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Transient on Wheel 1');
@@ -97,7 +100,7 @@ test.describe('ccs Scenario 4 Full Completion', () => {
     await expect(band('batt-t')).toHaveText('YELLOW', { timeout: 15000 });
     await expect(band('htr-state')).toHaveText('YELLOW');
     await expect(band('wheel-rpm')).toHaveText('NOMINAL'); // the transient is gone
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerStatusCheck(page, 'A stuck heater: the eclipse-exit heater should have cycled off');
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Spot the Trend');
@@ -106,7 +109,7 @@ test.describe('ccs Scenario 4 Full Completion', () => {
   test('[call-state-of-health] calls DEGRADED with the channel named', async () => {
     await missionControl.selectTab('telemetry');
     await expect(page.locator('#tlm-soh-badge')).toHaveText('YELLOW');
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerDecision(page, 'Degraded - battery temperature in yellow and climbing', ['Battery temperature read on Telemetry']);
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Call the State of Health');
@@ -128,13 +131,13 @@ test.describe('ccs Scenario 4 Full Completion', () => {
 
   test('[verify-the-command] the heater reads OFF and the battery comes back inside limits', async () => {
     await missionControl.selectTab('telemetry');
-    await page.waitForTimeout(2500);
+    await simAdvance(page, 2500);
     await expect(band('htr-state')).toHaveText('NOMINAL', { timeout: 15000 });
     // The recovery ramp is 240 s of mission time: jump past it.
     await advanceMissionClockBy(page, 250);
     await missionControl.selectTab('telemetry');
     await expect(band('batt-t')).toHaveText('NOMINAL', { timeout: 20000 });
-    await page.waitForTimeout(3000);
+    await simAdvance(page, 3000);
     await answerStatusCheck(page, 'Both, in order: the heater state changing proves the command executed');
     await missionControl.dismissDialogIfPresent();
     await waitForObjectiveComplete(missionControl, 'Verify the Command');
@@ -151,6 +154,7 @@ test.describe('ccs Scenario 4 Full Completion', () => {
     await answerStatusCheck(page, '0205Z contact SANDSTORM (backup). Telemetry LIVE. T+4:00 wheel 1 transient');
     await missionControl.dismissDialogIfPresent();
     await closeWorkingDocumentIfOpen(page);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
     await expectNoMissionFail(page);
   });

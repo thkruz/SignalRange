@@ -21,6 +21,7 @@ import {
   waitForObjectiveComplete,
 } from '../utils/signal-hunter-helpers';
 import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
  * Signal Hunter (Campaign 5) Scenario 4 "Prove It" - full completion
@@ -198,7 +199,7 @@ test.describe('Signal Hunter Scenario 4 Full Completion', () => {
   test('[make-the-call] tasks the team with the hostile on the trace', async () => {
     await ensureOnWindowStart(ctx);
     await missionControl.selectTab('rx-analysis');
-    await page.waitForTimeout(3500);
+    await simAdvance(page, 3500);
     await answerDecision(page, 'Hostile, not Cannon', ['Hostile carrier on the trace']);
     await dismissDialogIfPresent(page);
     try {
@@ -220,12 +221,14 @@ test.describe('Signal Hunter Scenario 4 Full Completion', () => {
     );
     expect(new Set(seen).size).toBe(2);
     await dismissDialogIfPresent(page);
+    await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
     await expect(page.locator('#level-complete-modal')).toBeVisible({ timeout: 45000 });
     await expect(page.locator('#level-complete-modal .complete-modal__title')).toContainText('Mission Complete');
   });
 
   test('verifies mission complete', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
     const score = parseInt((await levelCompleteModal.locator('.total-value').textContent()) || '0', 10);
     expect(score).toBeGreaterThan(0);

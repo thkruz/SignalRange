@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 14 - "Rain Fade": Adapt Without Handover.
@@ -280,7 +281,7 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
 
   // Let the adapter's throttled DOM sync settle before reading - the static
   // template can render a stale checked state right after the tab mounts.
-  await page.waitForTimeout(1200);
+  await simAdvance(page, 1200);
   const isChecked = await switchEl.first().isChecked();
   if (isChecked !== targetState) {
     await switchEl.first().click();
@@ -292,18 +293,19 @@ async function toggleSwitch(page: import('@playwright/test').Page, switchId: str
     await expect(switchEl.first()).not.toBeChecked();
   }
 
-  await page.waitForTimeout(200);
+  await simAdvance(page, 200);
 }
 
 /** Wait until the objective reports complete, via the debugObjective dev hook. */
 async function waitForObjectiveDone(page: import('@playwright/test').Page, objectiveId: string, timeout: number): Promise<void> {
-  await page.waitForFunction(
-    (id) => {
-      const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
-      return typeof hook === 'function' && hook(id)?.isCompleted === true;
-    },
-    objectiveId,
-    { timeout, polling: 500 }
+  await advanceUntil(
+    page,
+    () =>
+      page.evaluate((id) => {
+        const hook = (window as unknown as { debugObjective?: (id: string) => { isCompleted?: boolean } }).debugObjective;
+        return typeof hook === 'function' && hook(id)?.isCompleted === true;
+      }, objectiveId),
+    { maxMs: timeout, stepMs: 500, message: objectiveId }
   );
 }
 
@@ -327,7 +329,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // Observation-gated conditions latch only after the default dwell on
       // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
       // reset the read and strand the objective.
-      await page.waitForTimeout(3000);
+      await simAdvance(page, 3000);
       break;
 
     case 'toggle-switch':
@@ -337,7 +339,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'auto':
       // Conditions are satisfied by ambient simulation state. Give the
       // engine a beat to confirm the objective transitioned to complete.
-      await page.waitForTimeout(2000);
+      await simAdvance(page, 2000);
       break;
 
     case 'objective-skip': {
@@ -347,6 +349,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       // D1: waiting the cell out costs no mission time - the HUD shows HOLD
       await expect(page.locator('#scenario-timer-hold')).toBeVisible({ timeout: 10000 });
       await skip.click({ timeout: 90000 });
+      await playSkip(page);
       break;
     }
   }
@@ -417,6 +420,7 @@ test.describe('Scenario 14 Full Completion', () => {
 
   test('Mission Complete: Verify Level Complete Modal', async () => {
     const levelCompleteModal = page.locator('#level-complete-modal');
+    await advanceUntil(page, () => levelCompleteModal.isVisible(), { maxMs: 30000, message: 'Mission Complete modal' });
     await expect(levelCompleteModal).toBeVisible({ timeout: 30000 });
 
     const modalTitle = levelCompleteModal.locator('.complete-modal__title');

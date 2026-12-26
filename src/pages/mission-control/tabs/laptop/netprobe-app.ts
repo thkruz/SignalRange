@@ -2,6 +2,7 @@ import { badgeText, formatClock, formatSampleValue } from '@app/pages/mission-co
 import type { ServiceModel } from '@app/physical/service-model';
 import type { SampleMetric, ServiceLayer, ServiceSample } from '@app/physical/service-types';
 import { escapeHtml } from '@app/physical/ui/plant-ui-helpers';
+import { playerDelay } from '@app/testing/manual-clock';
 import './laptop-apps.css';
 
 /**
@@ -272,6 +273,6 @@ export class NetProbeApp {
       this.busy_ = false;
       this.run(cmd.dataset.npCmd!, model);
       this.afterRun?.();
-    }, 450);
+    }, playerDelay(450));
   };
 }

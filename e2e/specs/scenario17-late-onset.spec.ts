@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 17 - late-player regression for the sun transit onset.
@@ -79,7 +80,7 @@ async function advanceMissionTo(page: Page, targetSeconds: number): Promise<numb
     return w.missionElapsedMs!();
   }, targetSeconds * 1000);
   // Let the weather manager and objectives tick over the jump
-  await page.waitForTimeout(3000);
+  await simAdvance(page, 3000);
   // Whole ms: the skip offset accumulates float error (720 s reads 719.9999...)
   return Math.round(elapsedMs) / 1000;
 }
@@ -87,7 +88,7 @@ async function advanceMissionTo(page: Page, targetSeconds: number): Promise<numb
 /** Spend `seconds` of an objective's countdown, as a slow player would (keep it under the timer). */
 async function dwell(page: Page, seconds: number): Promise<void> {
   await page.evaluate((ms) => (window as unknown as SimWindow).advanceClock!(ms), seconds * 1000);
-  await page.waitForTimeout(1500);
+  await simAdvance(page, 1500);
 }
 
 /** Walk the scenario clock to a mission-elapsed second in short steps, letting the sim tick between them. */
@@ -98,7 +99,7 @@ async function stepMissionTo(page: Page, targetSeconds: number, stepSeconds = 5)
     if (remaining <= 0.05) return;
     const step = Math.min(stepSeconds, remaining);
     await page.evaluate((ms) => (window as unknown as SimWindow).advanceClock!(ms), step * 1000);
-    await page.waitForTimeout(400);
+    await simAdvance(page, 400);
   }
 }
 
@@ -196,17 +197,18 @@ test.describe('Scenario 17 Late Onset Regression', () => {
     await answerQuiz(page, 'Predicted solar transit on TIDEMARK-1, with window and peak times. Possible 1-3 minute carrier loss near peak, self-recovering. SLA advance notice.');
 
     // The stand-by hold waits for the sheet's window-open; no transit before it
-    await expect.poll(async () => (await readObjective(page, 'stand-by-for-window'))?.isActive, { timeout: 15_000 }).toBe(true);
+    await advanceUntil(page, async () => (await readObjective(page, 'stand-by-for-window'))?.isActive === true, { maxMs: 15_000, message: 'stand-by-for-window isActive' });
     expect(await readObjective(page, 'observe-onset')).toEqual({ isActive: false, isCompleted: false });
     expect(await readSkyNoiseDb(page)).toBe(0);
     const skip = page.locator('#objective-skip-control');
     await expect(skip).toBeVisible({ timeout: 15_000 });
     await skip.click();
-    await expect.poll(async () => (await readObjective(page, 'observe-onset'))?.isActive, { timeout: 15_000, intervals: [250] }).toBe(true);
+    await playSkip(page);
+    await advanceUntil(page, async () => (await readObjective(page, 'observe-onset'))?.isActive === true, { maxMs: 15_000, message: 'observe-onset isActive' });
     onsetElapsedS = await page.evaluate(() => (window as unknown as SimWindow).missionElapsedMs!() / 1000);
 
     // Anchored start as the objective comes up, >2 dB ~55 s later: about a minute of run time
-    await expect.poll(() => readSkyNoiseDb(page), { timeout: 120_000, intervals: [1000] }).toBeGreaterThan(2);
+    await advanceUntil(page, async () => (await readSkyNoiseDb(page)) > 2, { maxMs: 120_000, stepMs: 1000, message: 'onset above 2 dB' });
 
     // Phase 27 B7: the onset quiz waits for the sky-noise row listed before it
     await answerQuiz(page, 'Confidence that this is the predicted transit, not a coincidental fault, because the alarm tracking the sheet is the diagnosis');
@@ -239,12 +241,12 @@ test.describe('Scenario 17 Late Onset Regression', () => {
 
     // Past the midpoint (onset + 150 s): the row ticks and the step completes
     await stepMissionTo(page, onsetElapsedS + 160);
-    await expect.poll(async () => (await readObjective(page, 'ride-through-peak'))?.isCompleted, { timeout: 15_000 }).toBe(true);
+    await advanceUntil(page, async () => (await readObjective(page, 'ride-through-peak'))?.isCompleted === true, { maxMs: 15_000, message: 'ride-through-peak isCompleted' });
     // The demod has dropped by the peak, and the relock row has latched it
     expect(await readLockLostSeen(page)).toBe(true);
 
     await answerQuiz(page, 'The downlink is buried in solar noise at our antenna only, the uplink is fine, and the demodulator relocks as the Sun moves off');
-    await expect.poll(async () => (await readObjective(page, 'verify-recovery'))?.isActive, { timeout: 15_000 }).toBe(true);
+    await advanceUntil(page, async () => (await readObjective(page, 'verify-recovery'))?.isActive === true, { maxMs: 15_000, message: 'verify-recovery isActive' });
   });
 
   test('Verify Self-Recovery completes only after the drop and the relock', async () => {
@@ -256,8 +258,8 @@ test.describe('Scenario 17 Late Onset Regression', () => {
     // Walk through the fall (relock about onset + 220 s, clear under 1 dB by
     // about onset + 296 s)
     await stepMissionTo(page, onsetElapsedS + 305);
-    await expect.poll(() => readSkyNoiseDb(page), { timeout: 15_000 }).toBeLessThan(1);
-    await expect.poll(async () => (await readObjective(page, 'verify-recovery'))?.isCompleted, { timeout: 30_000 }).toBe(true);
+    await advanceUntil(page, async () => (await readSkyNoiseDb(page)) < 1, { maxMs: 15_000, message: 'recovery below 1 dB' });
+    await advanceUntil(page, async () => (await readObjective(page, 'verify-recovery'))?.isCompleted === true, { maxMs: 30_000, message: 'verify-recovery isCompleted' });
     expect(await readLockLostSeen(page)).toBe(true);
   });
 });

@@ -20,7 +20,7 @@ const LIMIT: Readonly<Record<Direction, number>> = { up: 50 * DEG, left: 60 * DE
 const PER_METER = 3 * DEG;
 const FAR_M = 3;
 /** The wall screen hangs over a desk, so it is meant only when the player looks at the screen itself: about half its width */
-const ON_SCREEN = 8 * DEG;
+const ON_SCREEN = 9 * DEG;
 /** A corner this near is already passed */
 const PASSED_M = 0.4;
 

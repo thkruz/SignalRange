@@ -605,6 +605,8 @@ export class StationRoom {
     scene.setContactShading(this.quality_.hasContactShading);
     const rooms = await scene.enter();
     if (this.scene_ === scene) this.rooms_ = rooms;
+    // For timing the steps of the picture on a test device
+    if (__DEV_HOOKS__) Object.assign(window, { __stationRoom: this });
   }
 
   /** What comes too late finds another canvas and is thrown away */

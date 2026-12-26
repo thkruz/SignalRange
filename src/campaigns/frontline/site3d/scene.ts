@@ -4,7 +4,7 @@
  */
 
 import { preparePasses } from '@app/cctv/indoor/prepare';
-import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
+import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
 import type { Studio } from '@app/site3d/held/board-picture';
 import type { Pose } from '@app/site3d/interaction/camera';
 import { Outline, outlinePoints } from '@app/site3d/interaction/outline';
@@ -150,7 +150,7 @@ export class SiteScene implements StageScene<SiteState> {
   static async create(mode: SiteMode3d, layout: unknown, state: SiteState): Promise<SiteScene | null> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
-    if (!context) {
+    if (!isUsable(context)) {
       return null;
     }
     const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });

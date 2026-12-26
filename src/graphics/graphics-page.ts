@@ -12,7 +12,8 @@ export const needs3d = (campaignId: string | undefined, isSandbox: boolean): boo
 const WORDS: Record<Exclude<Graphics, 'hardware'>, { title: string; missing: string }> = {
   none: {
     title: 'This browser cannot show 3D',
-    missing: 'The stations of this campaign are 3D places. They need WebGL 2, and this browser does not offer it: it is switched off, blocked, or the browser is too old.',
+    missing:
+      'The stations of this campaign are 3D places. They need WebGL 2, and this browser does not offer it: it is switched off, blocked, the browser is too old, or the graphics driver does not work.',
   },
   software: {
     title: '3D will be slow on this computer',

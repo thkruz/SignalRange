@@ -4,7 +4,9 @@ import { GraphicsPage, needs3d } from '../../src/graphics/graphics-page';
 import { closePictureLost, tellPictureLost } from '../../src/graphics/lost-picture';
 import { SimClock } from '../../src/simulation/sim-clock';
 
-const gl = (renderer: string): unknown => ({ RENDERER: 1, getExtension: () => null, getParameter: () => renderer });
+const gl = (renderer: string): unknown => ({ RENDERER: 1, getExtension: () => null, getParameter: () => renderer, isContextLost: () => false });
+/** What Safari gave on a MacBook whose graphics driver did not work */
+const lost = { RENDERER: 1, getExtension: () => null, getParameter: () => null, isContextLost: () => true };
 const browser = (fast: unknown, any: unknown): void => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((_: string, attributes?: WebGLContextAttributes) =>
     attributes?.failIfMajorPerformanceCaveat ? fast : any) as never);
@@ -23,6 +25,7 @@ describe('the check before a mission', () => {
     ['software', null, gl('SwiftShader')],
     ['software', gl('llvmpipe (LLVM 15)'), gl('llvmpipe (LLVM 15)')],
     ['none', null, null],
+    ['none', lost, lost],
   ])('finds %s', (found, fast, any) => {
     browser(fast, any);
     expect(checkGraphics()).toBe(found);

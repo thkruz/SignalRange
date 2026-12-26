@@ -2,7 +2,7 @@
  * @file shack-scene - Draws the radio shack: renderer, light for the loose things, contact shading and picking
  */
 
-import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
+import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -98,7 +98,7 @@ export function shadeContacts(scene: THREE.Scene, camera: THREE.Camera, hidden: 
 export function shackRenderer(): THREE.WebGLRenderer | null {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
-  if (!context) return null;
+  if (!isUsable(context)) return null;
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;

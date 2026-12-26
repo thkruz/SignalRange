@@ -3,7 +3,7 @@
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Bench3dStage.
  */
 
-import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
+import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
 import type { AntennaPlace } from '@app/ham/ham-types';
 import type { Pose } from '@app/site3d/interaction/camera';
 import type { Area } from '@app/site3d/interaction/pick-areas';
@@ -96,7 +96,7 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
   static async create(state: BenchView3dState): Promise<BenchScene3d | null> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
-    if (!context) return null;
+    if (!isUsable(context)) return null;
     const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;

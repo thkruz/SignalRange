@@ -131,7 +131,7 @@ export class BenchHost implements BenchView {
   }
 
   private tellFailed_(title: string): void {
-    this.tell_(title, 'Check the connection, then try again. Your work is kept.');
+    this.tell_(title, 'Try again. If that does not help, check the connection and restart the browser. Your work is kept.');
   }
 
   /** In place of the bench: what is wrong, and a button that asks again */

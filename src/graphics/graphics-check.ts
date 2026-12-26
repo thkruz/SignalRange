@@ -6,10 +6,13 @@ export const GRAPHICS_COOKIE = 'sr-graphics';
 
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render|software/iu;
 
+/** Safari without a working graphics driver gives a picture that is lost from the start: it draws nothing and answers null to everything */
+export const isUsable = (gl: WebGL2RenderingContext | null): gl is WebGL2RenderingContext => !!gl && !gl.isContextLost();
+
 /** Every probe takes one of the few 3D pictures a page may have, so give it back at once */
 function probe(attributes?: WebGLContextAttributes): { renderer: string } | null {
   const gl = document.createElement('canvas').getContext('webgl2', attributes);
-  if (!gl) return null;
+  if (!isUsable(gl)) return null;
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const renderer = String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
   gl.getExtension('WEBGL_lose_context')?.loseContext();

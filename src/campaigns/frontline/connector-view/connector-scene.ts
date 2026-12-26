@@ -5,7 +5,7 @@
  * nothing. It has a WebGL context of its own (the site's is private to its stage), given back on dispose.
  */
 
-import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
+import { acceptsSlowGraphics, isUsable } from '@app/graphics/graphics-check';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { ConnectorCondition, ConnectorType } from './connector-condition';
@@ -145,7 +145,7 @@ export class ConnectorScene {
   static create(): ConnectorScene | null {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: !acceptsSlowGraphics() });
-    if (!context) {
+    if (!isUsable(context)) {
       return null;
     }
     const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false });

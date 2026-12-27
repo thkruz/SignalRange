@@ -70,6 +70,29 @@ function rig(faults: PlantFault[] = []) {
   return { plant, service, log, graph, advance: (s: number) => (t += s) };
 }
 
+it.each([
+  ['router:dc', 'reseat'],
+  ['aux:dc', 'reseat'],
+  [undefined, 'reseat'],
+  ['router:dc', 'plugIn'],
+  ['aux:dc', 'plugIn'],
+  [undefined, 'plugIn'],
+])('credits a visible gap only at the same plug (inspect %s, repair %s)', (target, repair) => {
+  const { plant, log, graph } = rig([{ id: 'gap', target: 'router:dc', kind: 'partial-seat' }]);
+  if (target) expect(plant.inspect(target).revealed ?? []).toEqual([]);
+  if (repair === 'plugIn') {
+    plant.unplug('router:dc');
+    plant.plugIn('router:dc');
+  } else {
+    plant.reseat('router:dc');
+  }
+  const score = scoreDiagnosis(log, plant, graph);
+  const supported = target === 'router:dc';
+  expect(score.supportedFixes).toBe(supported ? 1 : 0);
+  expect(score.unsupportedFixes).toBe(supported ? 0 : 1);
+  expect(score.usefulNegatives).toBe(0);
+});
+
 const dishFault: PlantFault = { id: 'f-dish', target: 'dish-plug', kind: 'partial-seat' };
 const powerFault: PlantFault = { id: 'f-dc', target: 'router:dc', kind: 'unseated' };
 

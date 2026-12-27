@@ -60,6 +60,7 @@ export function describeFieldDiagnosis(
     `Credited negative tests: ${summary.usefulNegatives} (a clean result that ruled a suspect out).`,
     `Lucky swaps: ${summary.unsupportedSpares} (a spare fixed it, but no earlier test pointed there).`,
     `Fixes with earlier evidence: ${summary.supportedFixes}. Fixes without it: ${summary.unsupportedFixes}.`,
+    ...(summary.unsupportedActions ?? []).map((action) => `${action}: no earlier test supported this fix.`),
     `Trips outside: ${summary.trips}.`,
   ];
   if (summary.wrongCauseActions > 0) {

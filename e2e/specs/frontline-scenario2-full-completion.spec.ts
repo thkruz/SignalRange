@@ -9,7 +9,6 @@ import {
   LATEST_SUPPORTED_RUN,
   openFrontlineScenario,
   plantInspect,
-  plantMeasure,
   plantVerb,
   readDebrief,
   readFieldStatus,
@@ -96,8 +95,6 @@ test.describe('Frontline S2 full completion', () => {
 
     await test.step('[s2-respond-to-outage] Respond to Supply Loss', async () => {
       await plantVerb(page, 'inspect', 'generator:out');
-      // A visual look leaves the voltage to the multimeter; the meter reading is what records the fault
-      await plantMeasure(page, 'multimeter', 'generator:out');
       await plantVerb(page, 'reseat', 'generator:out');
       await waitForObjective(page, 's2-respond-to-outage');
     });
@@ -146,6 +143,7 @@ test.describe('Frontline S2 full completion', () => {
     await test.step('[end] Mission Complete with the debrief penalty', async () => {
       await finish(page, problems);
       expect(await readDebrief(page)).toMatch(/Fixes without it: 1/u);
+      expect(await readDebrief(page)).toContain('Reseat, Generator output plug');
       expect(await readDebrief(page)).toMatch(/Penalty -\d+ points/u);
     });
   });

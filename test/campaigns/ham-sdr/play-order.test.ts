@@ -109,6 +109,25 @@ describe('campaign 3 play order', () => {
     expect(buildMissionDebrief([campaignData], 'ham-sdr', rows, row('s08'), null).epilogue).toBeDefined();
   });
 
+  it('names practice by picker title and keeps mission codes out of player text', () => {
+    const ending = campaignEpilogue(
+      campaignData,
+      NEW_ORDER.map((id) => row(id))
+    )!;
+    for (const text of [campaignData.description, ending.record!.note]) {
+      expect(text).toContain('Technician question pool');
+      for (const mission of hamTechScenarios.filter((s) => s.optionalPractice)) expect(text).toContain(mission.title);
+    }
+    for (const mission of hamTechScenarios.filter((s) => s.optionalPractice)) expect(ending.body).not.toContain(mission.title);
+    // Ignore identifiers such as quiz keys S04-Q1, but check the text inside cards, dialogs and worksheets too.
+    const codes: string[] = [];
+    JSON.stringify([campaignData, ending], (_, value) => {
+      if (typeof value === 'string' && /\b[SO]\d{2}\b(?!-)/u.test(value)) codes.push(value);
+      return value;
+    });
+    expect(codes).toEqual([]);
+  });
+
   it('counts each main ID once, keeps best scores and separates practice from completion', () => {
     const manager = CampaignManager.getInstance();
     if (!manager.getCampaign(campaignData.id)) manager.registerCampaign(campaignData);
@@ -121,7 +140,7 @@ describe('campaign 3 play order', () => {
     ]);
     expect(campaignFinale(campaignData)?.id).toBe('ham-tech-s03');
     expect(campaignEpilogue(campaignData, [rows[9]])).toBeUndefined();
-    expect(campaignEpilogue(campaignData, main)?.body).toContain('Technician question pool');
+
     expect(manager.getCampaignProgress('ham-sdr', [...ids.slice(0, 9), ids[0], rows[10].scenarioId])).toMatchObject({ isCompleted: false, completionPercentage: 90 });
     expect(manager.getCampaignProgress('ham-sdr', ids)).toMatchObject({ isCompleted: true, completionPercentage: 100, totalScenarios: 10 });
     expect(campaignScores(campaignData, main).practice.completed).toBe(0);

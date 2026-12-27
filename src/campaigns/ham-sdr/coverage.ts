@@ -1,2 +1,15 @@
-export const TECH_COVERAGE =
-  'The main campaign covers part of the Technician question pool. For the remaining topics, play optional station practice in repeater access (S04), feed lines (S06), power under load (S07), packets (S09), satellites (S11), HF (S10) and the portable club net (S12).';
+import type { CampaignData } from '../campaign-types';
+
+export function techCoverage(missions: CampaignData['scenarios']): string {
+  const title = (id: string) => missions.find((mission) => mission.id === id)?.title;
+  const topics = [
+    `repeater access (${title('ham-tech-s04')})`,
+    `feed lines (${title('ham-tech-s06')})`,
+    `power under load (${title('ham-tech-s07')})`,
+    `packets (${title('ham-tech-s09')})`,
+    `satellites (${title('ham-tech-s11')})`,
+    `HF (${title('ham-tech-s10')})`,
+    `the portable club net (${title('ham-tech-s12')})`,
+  ];
+  return `The main campaign covers part of the Technician question pool. For the remaining topics, play optional station practice in ${topics.slice(0, -1).join(', ')} and ${topics.at(-1)}.`;
+}

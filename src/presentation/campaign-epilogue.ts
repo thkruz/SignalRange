@@ -1,5 +1,5 @@
 import type { CampaignData } from '@app/campaigns/campaign-types';
-import { TECH_COVERAGE } from '@app/campaigns/ham-sdr/coverage';
+import { techCoverage } from '@app/campaigns/ham-sdr/coverage';
 import { campaignScores } from '@app/campaigns/mission-progress';
 import { achievementCatalog, campaignMissions, evaluateAchievements } from '@app/user-account/achievement-catalog';
 import type { ScenarioProgress } from '@app/user-account/types';
@@ -24,7 +24,8 @@ const ENDINGS: Record<string, { finale: number; title: string; message: string; 
   'ham-sdr': {
     finale: 10,
     title: 'Your First Contact',
-    message: `You started by listening at the bench. Now you have made your first contact. Keep your logbook handy for optional station practice. ${TECH_COVERAGE}`,
+    message:
+      'You started by listening at the bench. Now you have made your first contact. Keep your logbook handy. The optional station practice covers the rest of the Technician topics, from repeaters to satellites.',
     sender: 'Riley Brooks',
   },
   ccs: {
@@ -109,7 +110,10 @@ export function campaignEpilogue(campaign: CampaignData, results: ScenarioProgre
     ],
     record: {
       title: 'Service record',
-      note: 'Clean shifts have no recorded quiz, decision, or time penalties. Figures reflect your available results; replaying a mission can update its record.',
+      note:
+        campaign.id === 'ham-sdr'
+          ? techCoverage(campaign.scenarios)
+          : 'Clean shifts have no recorded quiz, decision, or time penalties. Figures reflect your available results; replaying a mission can update its record.',
       awards: record.awards.map((award) => ({ title: award.title, description: award.description })),
       taskCodes: record.tasks,
       totalTasks: record.totalTasks,

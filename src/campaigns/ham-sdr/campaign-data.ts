@@ -1,5 +1,5 @@
 import type { CampaignData } from '@app/campaigns/campaign-types';
-import { TECH_COVERAGE } from './coverage';
+import { techCoverage } from './coverage';
 import { hamSdrSandboxData } from './sandbox';
 import { hamTechScenarios } from './tech';
 
@@ -7,7 +7,7 @@ export const hamSdrCampaignData: CampaignData = {
   id: 'ham-sdr',
   title: 'Backyard Operator',
   subtitle: 'Amateur Radio Technician Practicals',
-  description: `Join Riley Brooks at the backyard station. Start with a receiver, copy a club net, build a dipole and track down interference. Your first supervised simplex contact finishes the ten main missions.<br><br>${TECH_COVERAGE}`,
+  description: `Join Riley Brooks at the backyard station. Start with a receiver, copy a club net, build a dipole and track down interference. Your first supervised simplex contact finishes the ten main missions.<br><br>${techCoverage(hamTechScenarios)}`,
   // Art lives under assets/campaigns/home-sdr/, which does not match the
   // 'ham-sdr' campaign id.
   imageUrl: 'home-sdr/home-sdr.png',

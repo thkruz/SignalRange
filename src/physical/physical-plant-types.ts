@@ -199,6 +199,7 @@ export interface PlantFault {
 export type PlantEventAction =
   | { kind: 'inject-fault'; fault: PlantFault }
   | { kind: 'clear-fault'; faultId: string }
+  | { kind: 'block-airflow'; riseC: number }
   | { kind: 'set-weather'; weather: Partial<PlantEnvironment> }
   | { kind: 'set-account'; patch: Partial<AccountState> & { id: string } }
   | { kind: 'set-provider'; patch: Partial<ProviderState> & { id: string } }
@@ -226,6 +227,8 @@ export interface PlantEventConfig {
 }
 
 export interface PlantConfig {
+  /** Forward post commissioning inspection, with one loose mast bond. */
+  siteInspection?: boolean;
   /** Station whose RF chain the plant degrades when a connector/cable has no stationId */
   stationId?: string;
   parts: PlantPartConfig[];
@@ -440,7 +443,11 @@ export interface AppWrongCauseRule {
 }
 
 /** JSON-safe checkpoint of the manager (times are absolute scenario seconds) */
+export type GroundPoint = 'generator' | 'mast' | 'entry';
+
 export interface PlantState {
+  inspection?: { checked: GroundPoint[]; fastened: boolean; skyClear: boolean };
+  dishHeat?: { riseC: number; read: boolean; clearedAtS?: number };
   /** App settings of the terminal and router (optional in older checkpoints) */
   terminalSettings?: TerminalSettings;
   /** Parts whose status lights were read (optional in older checkpoints) */

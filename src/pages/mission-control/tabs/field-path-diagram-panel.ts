@@ -200,6 +200,16 @@ export class FieldPathDiagramPanel {
           </header>
           <div class="fpd-body">
             <div data-fpd="svg"></div>
+            <section class="fpd-ground" data-fpd="ground" hidden>
+              <h3>Ground connections · Forward post</h3>
+              <p>Inspect each clamp on site. Stop the generator before fastening. Stop outside work if thunder is near.</p>
+              <div class="fpd-actions">
+                <span data-ground="generator">Generator frame</span>
+                <span data-ground="mast">Mast</span>
+                <span data-ground="entry">Cable entry</span>
+              </div>
+              <p data-fpd="ground-result" class="fpd-last" aria-live="polite"></p>
+            </section>
             <div class="fpd-actions">
               <span data-fpd="count" class="fpd-count"></span>
               <button type="button" class="fpd-btn fpd-btn-mark" data-pd-act="record">Mark selection</button>
@@ -209,6 +219,23 @@ export class FieldPathDiagramPanel {
           </div>
         </section>`;
       this.built_ = true;
+    }
+    const plant = this.deps_.plant();
+    const card = this.host_.querySelector<HTMLElement>('[data-fpd="ground"]')!;
+    card.hidden = !plant?.getConfig().siteInspection;
+    if (plant && !card.hidden) {
+      const labels = { generator: 'Generator frame', mast: 'Mast', entry: 'Cable entry' };
+      const points = ['generator', 'mast', 'entry'] as const;
+      const complete = points.every((point) => plant.groundReading(point) !== 'Unchecked');
+      for (const point of points) {
+        const item = card.querySelector<HTMLElement>('[data-ground="' + point + '"]')!;
+        const status = plant.groundReading(point);
+        const label = labels[point] + ' · ' + (complete || status === 'Unchecked' ? status : 'Inspected');
+        if (item.textContent !== label) item.textContent = label;
+      }
+      const note = card.querySelector<HTMLElement>('[data-fpd="ground-result"]')!;
+      const text = plant.groundComplete() ? 'All three bonds secure.' : 'Check the generator, SkyLink dish and power station.';
+      if (note.textContent !== text) note.textContent = text;
     }
     const shared = this.deps_.highlightShared?.() ?? true;
     const key = `${shared}|${[...this.selected_].sort().join(',')}|${[...this.marked_].sort().join(',')}`;

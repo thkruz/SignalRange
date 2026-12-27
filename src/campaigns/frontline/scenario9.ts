@@ -2,7 +2,18 @@ import { Character, Emotion } from '@app/modal/character-enum';
 import type { HandoverFormConfig } from '@app/physical/field-records';
 import { SKYLINK_SERVICE } from './camp-field-config';
 import { applyForwardField, FORWARD_ENDPOINT, FORWARD_FIRST_CARD, FORWARD_PROVIDER, FORWARD_SKYLINK_ACCOUNT, FORWARD_SKYLINK_UNIT } from './forward-field-config';
-import { diagramSelection, eventFired, forecastMeetsReserve, handoverCurrent, handoverValid, recordAccepted, samplesCurrent, serviceReserveVerified } from './frontline-conditions';
+import {
+  diagramSelection,
+  eventFired,
+  forecastMeetsReserve,
+  groundInspected,
+  handoverCurrent,
+  handoverValid,
+  recordAccepted,
+  samplesCurrent,
+  serviceReserveVerified,
+  skyChecked,
+} from './frontline-conditions';
 import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData, recordRunPower } from './scenario-support';
@@ -11,7 +22,7 @@ import { withPlaces } from './step-places';
 /**
  * C6 S9: first forward-site commissioning, in the fictional Rautala district.
  * SkyLink is the only available service; the shared sandbox kit must not imply an available EuroSat path.
- * No new hidden fault. Current-versus-cached evidence is the additional lesson.
+ * The generator bond needs fastening before site acceptance. Current-versus-cached evidence is the additional lesson.
  * Forward site mode (no trips, nobody spotted), SkyLink only, generator off, laptop and terminal on batteries.
  * The only plant event is s09-link-interruption (anchored to the freshness objective): it invalidates every earlier
  * reading, so the player must classify each one as current or last-known instead of reusing it. Readiness and the
@@ -66,6 +77,14 @@ const baselineForm: HandoverFormConfig = {
   title: 'Forward-site baseline',
   documentSection: 'Baseline',
   fields: [
+    { key: 'position', label: 'Dish position to keep', required: true, rule: pick({ pad: 'Open dish pad at the forward post', roof: 'Under the equipment shelter' }, ['pad']) },
+    {
+      key: 'sky',
+      label: 'Obstruction check at that position',
+      required: true,
+      requiresSkyCheck: true,
+      rule: pick({ clear: 'No blockage in the observed sky', blocked: 'Part of the observed sky is blocked', unknown: 'No observations yet' }, ['clear']),
+    },
     { key: 'local', label: 'Local network now', required: true, rule: { matchesCurrent: { serviceId: SKYLINK_SERVICE, layer: 'local' } } },
     { key: 'registration', label: 'Terminal link now', required: true, rule: { matchesCurrent: { serviceId: SKYLINK_SERVICE, layer: 'registration' } } },
     { key: 'account', label: 'Account authorization now', required: true, rule: { matchesCurrent: { serviceId: SKYLINK_SERVICE, layer: 'account' } } },
@@ -144,6 +163,7 @@ const shiftForm: HandoverFormConfig = {
 
 const scenarioSettings = createFrontlineSettings(9);
 if (scenarioSettings.physicalPlant) {
+  scenarioSettings.physicalPlant.siteInspection = true;
   applyForwardField(scenarioSettings.physicalPlant, [FORWARD_FIRST_CARD], [deliveryForm, baselineForm, freshnessForm, readinessForm, shiftForm], { highlightShared: false });
   recordRunPower(scenarioSettings.physicalPlant);
   scenarioSettings.physicalPlant.diagram = { ...scenarioSettings.physicalPlant.diagram, expect: { include: S9_LOCAL_PATH, exclude: S9_NOT_LOCAL } };
@@ -219,7 +239,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = withPlaces(
         prerequisiteObjectiveIds: ['s09-reconcile-post'],
         nice: ['K0689', 'K0792'],
         points: 15,
-        conditions: [diagramSelection({ include: S9_LOCAL_PATH, exclude: S9_NOT_LOCAL }, 'Local power and network dependencies marked on the diagram')],
+        conditions: [groundInspected(), diagramSelection({ include: S9_LOCAL_PATH, exclude: S9_NOT_LOCAL }, 'Local power and network dependencies marked on the diagram')],
       },
       {
         id: 's09-establish-baseline',
@@ -246,6 +266,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = withPlaces(
               partId: 'power-station',
             },
           },
+          skyChecked(),
           samplesCurrent(SKYLINK_SERVICE, ['power', 'local', 'registration', 'account', 'application'], 'Current readings taken for every layer'),
           forecastMeetsReserve({}, 'Battery forecast keeps the reserve'),
           handoverValid('baseline', 'Forward-site baseline recorded'),
@@ -327,12 +348,12 @@ export const frontlineScenario9Data: FrontlineScenarioData = withPlaces(
         's09-map-service': {
           character: Character.IRENA_MAZUR,
           audioUrl: '',
-          text: 'Include the shared dependencies in your assessment. I need to know which parts of the service rely on the same supply or local connection.',
+          text: 'Inspect the ground clamps at the generator, SkyLink mast and power station cable entry. Select each device and look at its clamp. Secure any loose connection before accepting the site. Then trace the shared supply and local network.',
         },
         's09-establish-baseline': {
           character: Character.ALEKSANDRA_WYSOCKA,
           audioUrl: '',
-          text: "I'll provide fresh application results when you're ready. Let's keep them with this site's record so we don't confuse them with the camp checks.",
+          text: 'Run the obstruction check in SkyLink at the open dish pad. Record the position and what the dish saw. Then ask me for fresh application results.',
         },
         's09-check-freshness': {
           character: Character.ALEKSANDRA_WYSOCKA,

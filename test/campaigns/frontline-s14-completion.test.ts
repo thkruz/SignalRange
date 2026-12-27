@@ -71,6 +71,9 @@ function acts(svc: PhysicalPlantService): Record<string, () => void> {
       );
     },
     's14-compare-services': () => {
+      svc.plant.readDishHeat();
+      svc.plant.clearDishAir();
+      tick(120);
       const skylink = run(svc, INTERACTIVE, SKYLINK_SERVICE);
       const eurosat = run(svc, INTERACTIVE, EUS);
       const transfer = run(svc, TRANSFER, EUS);
@@ -191,6 +194,35 @@ describe('M26 S14 completion', () => {
     // The exercise ends with the last objective: SkyLink service returns
     expect(svc.services?.getProvider(FORWARD_PROVIDER)?.status).toBe('normal');
     expect(S14_EVENT_RETURN).toBe('s14-skylink-returns');
+  });
+
+  it('throttles only SkyLink, survives a reboot and cools gradually after clearing airflow', () => {
+    const svc = bootScenario(data);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: 's14-confirm-restoration' });
+    const rate = () => svc.services?.linkProfile(SKYLINK_SERVICE)?.downMbps ?? 0;
+    const normal = rate();
+    const other = svc.services?.linkProfile(EUS)?.downMbps;
+    states.set('s14-compare-services', { isActive: true, isCompleted: false });
+    tick(2);
+    const p = svc.plant;
+    expect(p.skylinkStatus()).toBe('thermal-throttle');
+    expect(rate()).toBeLessThan(normal);
+    expect(svc.services?.linkProfile(EUS)?.downMbps).toBe(other);
+    p.startBoot('skylink-dish');
+    tick(180);
+    expect(p.skylinkStatus()).toBe('thermal-throttle');
+    expect(p.clearDishAir()).toBe(false);
+    p.readDishHeat();
+    expect(p.clearDishAir()).toBe(true);
+    const hot = p.dishTemperatureC();
+    tick(30);
+    expect(p.dishTemperatureC()).toBeLessThan(hot);
+    expect(p.skylinkStatus()).toBe('thermal-throttle');
+    const saved = p.getState();
+    p.restoreState(saved);
+    tick(90);
+    expect(p.dishRecovered()).toBe(true);
+    expect(rate()).toBe(normal);
   });
 
   it('never freezes the scenario clock', () => {

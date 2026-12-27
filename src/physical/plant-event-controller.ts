@@ -20,6 +20,7 @@ export interface PlantEventTarget {
   rebootPart?(partId: string): void;
   /** Arms or ends an authored external link impairment from scenario second `atS` */
   setLinkImpairment?(impairmentId: string, active: boolean, durationS: number, atS: number): void;
+  blockDishAir?(riseC: number): void;
   setWeather(weather: Partial<PlantEnvironment>): void;
   /** M15 policy and records actions; absent targets ignore the action */
   setAccount?(patch: Extract<PlantEventAction, { kind: 'set-account' }>['patch']): void;
@@ -139,6 +140,9 @@ export class PlantEventController {
           break;
         case 'link-impairment':
           this.target_.setLinkImpairment?.(action.impairmentId, action.active, action.durationS ?? 0, elapsedS);
+          break;
+        case 'block-airflow':
+          this.target_.blockDishAir?.(action.riseC);
           break;
         case 'set-weather':
           this.target_.setWeather(action.weather);

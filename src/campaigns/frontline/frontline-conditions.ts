@@ -81,6 +81,12 @@ export function powerRead(
   );
 }
 
+export const groundInspected = (): Condition => make('groundInspected', 'Three ground connections inspected and secure', () => hooks()?.plant.groundComplete() ?? false, false);
+export const skyChecked = (): Condition =>
+  make('skyChecked', 'SkyLink obstruction check finished with no blockage in the observed sky', () => hooks()?.plant.skyClear() ?? false, false);
+export const heatRead = (): Condition => make('heatRead', 'SkyLink temperature read during reduced service', () => hooks()?.plant.dishHeatState()?.read ?? false, false);
+export const heatCleared = (): Condition => make('heatCleared', 'Airflow restored and SkyLink below its heat limit', () => hooks()?.plant.dishRecovered() ?? false, true);
+
 export function modeIs(partId: string, mode: string, description = `${partId} is in ${mode} mode`): Condition {
   return make(`modeIs:${partId}:${mode}`, description, () => hooks()?.plant.getPartMode(partId) === mode, false);
 }

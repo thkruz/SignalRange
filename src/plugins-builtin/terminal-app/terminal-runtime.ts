@@ -126,6 +126,10 @@ export class TerminalRuntime implements TerminalActions {
     this.model.update();
   }
 
+  siteChecks(): PhysicalPlantManager | null {
+    return this.ownerPlant_;
+  }
+
   reboot(): VerbResult {
     const countBefore = this.model.view().data?.bootCount ?? 0;
     const startS = this.plant_.getTimeSeconds();

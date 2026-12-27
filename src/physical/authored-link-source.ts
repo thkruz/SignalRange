@@ -21,7 +21,8 @@ export const TRAFFIC_LAYERS = new Set(['power', 'local', 'registration', 'accoun
 
 /** The account times provider capacity factor, applied exactly once per sample by whichever source builds it */
 export function policyCapacityFactor(ctx: AuthoredLinkContext, path: ServicePathConfig): number {
-  return (ctx.account(path.accountId)?.capacityFactor ?? 1) * (ctx.provider(path.providerId)?.capacityFactor ?? 1);
+  const thermal = ctx.layers(path.id).some((l) => l.reason === 'thermal-throttle') ? 0.25 : 1;
+  return thermal * (ctx.account(path.accountId)?.capacityFactor ?? 1) * (ctx.provider(path.providerId)?.capacityFactor ?? 1);
 }
 
 export class AuthoredLinkSource implements LinkQualitySource {

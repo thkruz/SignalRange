@@ -786,6 +786,9 @@ export class ServiceModel {
       return down('moisture-flap');
     }
 
+    const thermal = this.plant_.placementStatus?.(id);
+    if (thermal === 'thermal-shutdown') return down(thermal);
+    if (thermal) return { layer: 'registration', status: 'degraded', reason: thermal, subjectId: id };
     return { layer: 'registration', status: 'up', reason: 'ok' };
   }
 

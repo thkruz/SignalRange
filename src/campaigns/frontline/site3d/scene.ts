@@ -24,6 +24,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { campMoves, placedHangs } from './camp-places';
 import { CONNECTIONS, CORD_ITEMS, type CordPiece, connectionPieces, cordPieces, cordsByPlug, cordsLeft, kitConnections, trianglesOf } from './connectors';
 import { FaultView } from './faults';
+import { GroundConnections } from './ground-connections';
 import HANGING from './hanging.json';
 import { HangingPlugs } from './hanging-plugs';
 import { doorSheet, indoors, markCorners } from './overlay';
@@ -146,6 +147,7 @@ export class SiteScene implements StageScene<SiteState> {
       if (corners.length > 0) this.pieces_.set(key, connectionPieces(connection, corners, world_.items));
     }
     this.cords_ = cordPieces((key) => markCorners(mode_, key), world_.items);
+    if (mode_ === 'post') this.ground_ = new GroundConnections(world_);
     this.picker_ = new Picker(world_.scene, world_.items, PICK_RULES, world_.skipOcclusion);
     this.picker_.setLayer('cords', cordLayer(this.cords_));
     for (const [key, found] of this.pieces_) this.picker_.setLayer(key, plugLayer(key, found));
@@ -255,9 +257,12 @@ export class SiteScene implements StageScene<SiteState> {
     return this.outlines_.get(part) ?? [];
   }
 
+  private readonly ground_?: GroundConnections;
+
   private applyState_(state: SiteState): ReturnType<FaultView['apply']> {
     this.movePlugs_(state.out);
     const changed = this.faults_.apply(state);
+    if (changed === 'picture' || changed === 'light') this.ground_?.show(state.groundFastened);
     this.outline_.again();
 
     return changed;

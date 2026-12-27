@@ -75,6 +75,7 @@ export type ClaimRule =
   | { evidence: EvidenceGroup[] };
 
 export interface HandoverFieldConfig {
+  requiresSkyCheck?: boolean;
   key: string;
   label: string;
   required: boolean;
@@ -267,6 +268,7 @@ export class FieldRecords implements RecordReader {
   }
 
   private checkField_(field: HandoverFieldConfig, input: HandoverFieldInput): FieldCheck {
+    if (field.requiresSkyCheck && !this.deps_.plant.skyClear()) return fail(field.key, 'In SkyLink, open Obstructions and finish a check at the dish pad before signing off.');
     const rule = field.rule;
     const blank = isBlank(input.value);
     const cites = this.resolveCites_(input.cites);

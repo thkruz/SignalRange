@@ -17,6 +17,7 @@ export interface CableHarm {
 
 export interface SiteState {
   weather: PlantWeather;
+  groundFastened?: boolean;
   /** The hour the watch read when the mission started; absent = day */
   hour?: Hour;
   /** Plant ids that are not on this site */
@@ -60,6 +61,7 @@ export function siteStateOf(plant: PhysicalPlantManager): SiteState {
 
   return {
     weather: plant.getWeather(),
+    groundFastened: plant.groundFastened?.(),
     hour: hourOfClock(SimClock.nowMs() - SimClock.scenarioElapsedMs()),
     missing: FITTED.filter((id) => plant.getTargetTraits(id) === null),
     crust: CONNECTORS.filter((id) => (plant.getConnectorState(id)?.corrosion ?? 0) >= VISIBLE),

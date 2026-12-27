@@ -242,6 +242,7 @@ export interface ServiceHistoryEntry {
 
 /** What the service model needs from the plant (the manager satisfies this structurally) */
 export interface PlantReader {
+  placementStatus?(id: string): 'thermal-shutdown' | 'thermal-throttle' | null;
   getTimeSeconds(): number;
   /** Supplied and not rebooting */
   isPartPowered(partId: string): boolean;

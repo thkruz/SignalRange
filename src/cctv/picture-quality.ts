@@ -1,20 +1,22 @@
 import { AutoQuality, MISSES_60_MS } from '@app/graphics/auto-quality';
 import { acceptsSlowGraphics, hasBuiltInGraphics } from '@app/graphics/graphics-check';
+import type { Effects } from '@app/graphics/plain-picture';
 import type { CctvSite } from './cctv-sites';
 
 /**
  * Steps a slow computer takes down to keep 60 pictures a second. First goes what is only a matter of looks: contact
- * shading, then the glow and the finest edges. The size goes last, because a smaller picture makes small text on screens
+ * shading, then the glow and the finest edges, then shine and reflections. The size goes last, because a smaller picture makes small text on screens
  * and labels unreadable, and so only where the pace is a good deal worse (`slowMs`). Only a processor draws seldom.
  */
 const STEPS = [
   { hasContactShading: true, isPlain: false, scale: 1.5, fps: 60, slowMs: MISSES_60_MS },
   { hasContactShading: false, isPlain: false, scale: 1, fps: 60, slowMs: MISSES_60_MS },
-  { hasContactShading: false, isPlain: true, scale: 1, fps: 60, slowMs: 24 },
-  { hasContactShading: false, isPlain: true, scale: 0.8, fps: 60, slowMs: 40 },
-  { hasContactShading: false, isPlain: true, scale: 0.6, fps: 60, slowMs: 0 },
-  { hasContactShading: false, isPlain: true, scale: 0.6, fps: 8, slowMs: 0 },
-] as const;
+  { hasContactShading: false, isPlain: true, scale: 1, fps: 60, slowMs: MISSES_60_MS },
+  { hasContactShading: false, isPlain: true, isSimple: true, scale: 1, fps: 60, slowMs: 24 },
+  { hasContactShading: false, isPlain: true, isSimple: true, scale: 0.8, fps: 60, slowMs: 40 },
+  { hasContactShading: false, isPlain: true, isSimple: true, scale: 0.6, fps: 60, slowMs: 0 },
+  { hasContactShading: false, isPlain: true, isSimple: true, scale: 0.6, fps: 8, slowMs: 0 },
+] satisfies readonly (Effects & { scale: number; fps: number; slowMs: number })[];
 const DRAWN_BY_PROCESSOR = STEPS.length - 1;
 const SLOWEST = DRAWN_BY_PROCESSOR - 1;
 const MAX_PICTURE = { width: 1920, height: 1080 };
@@ -59,6 +61,11 @@ export class PictureQuality {
   /** No glow and coarser edges */
   get isPlain(): boolean {
     return STEPS[this.step_].isPlain;
+  }
+
+  /** Light without shine and reflections */
+  get isSimple(): boolean {
+    return !!STEPS[this.step_].isSimple;
   }
 
   /** `ms` since the last picture where `fps` a second are wanted. Views that draw less often are judged by their own pace. */

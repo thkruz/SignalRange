@@ -1,3 +1,4 @@
+import { addSimpleLight, type SimpleLight } from '@app/graphics/simple-light';
 import {
   AdditiveBlending,
   CanvasTexture,
@@ -95,6 +96,8 @@ export interface RoomUniforms {
   daylight: IUniform<Vector3>;
   /** Office lights against their full brightness */
   lamps: IUniform<number>;
+  /** 1 for light without shine, reflections and shadows, for slow computers */
+  simple: SimpleLight;
 }
 /** What the walls and furniture with light pictures need on top */
 export interface BakedUniforms extends RoomUniforms, LookUniforms {
@@ -110,6 +113,7 @@ export const roomUniforms = (): BakedUniforms => ({
   daylight: { value: new Vector3(1, 1, 1) },
   lamps: { value: 1 },
   night: { value: 0 },
+  simple: { value: 0 },
   bakedDay: { value: new Vector3(...VERMONT_VIEW) },
   bakedNight: { value: new Vector3(...VERMONT_VIEW) },
   ...lookUniforms(),
@@ -346,6 +350,60 @@ const STROKES_LOOK = /* glsl */ `
   normal = normalize(normal - (strokes.x > .5 ? T : B) * slope * inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)) * faceDirection);
 }`;
 
+/** The sun through the window, without a look at its shadow */
+const SIMPLE_SUN = /* glsl */ `
+vec3 simpleSun(vec3 n) {
+#if NUM_DIR_LIGHTS > 0
+  vec3 way = transformNormalByInverseViewMatrix(directionalLights[0].direction, viewMatrix);
+  if (vPlace.x > ${num(OPS_ROOM.east)} || way.z < .02) return vec3(0.);
+  vec2 at = (vPlace + way * (${num(GLASS.z)} - vPlace.z) / way.z).xy;
+  vec2 past = max(vec2(${num(GLASS.left)}, ${num(GLASS.low)}) - at, at - vec2(${num(GLASS.right)}, ${num(GLASS.high)}));
+  return directionalLights[0].color * max(dot(n, way), 0.) * smoothstep(.02, -.02, max(past.x, past.y)) * RECIPROCAL_PI;
+#else
+  return vec3(0.);
+#endif
+}`;
+
+/** The lamps of the scene and what the room throws back, for things without a picture of their light */
+const SIMPLE_LAMPS = /* glsl */ `${SIMPLE_SUN}
+vec3 simpleLamps(vec3 n) {
+  vec3 seen = normalize((viewMatrix * vec4(n, 0.)).xyz), sum = vec3(0.);
+#ifdef ROOM_BOUNCE
+  vec3 at = bouncePlace(vPlace + n * .22);
+  vec4 s0 = bounceTexel(at, 0.), s1 = bounceTexel(at, 1.), s2 = bounceTexel(at, 2.);
+  sum = max(s0.xyz * .886227 + 1.023328 * (vec3(s0.w, s1.xy) * n.y + vec3(s1.zw, s2.x) * n.z + s2.yzw * n.x), vec3(0.));
+#elif NUM_HEMI_LIGHTS > 0
+  sum = getHemisphereLightIrradiance(hemisphereLights[0], seen) + vec3(${FILL}) * lamps;
+#endif
+#if NUM_SPOT_LIGHTS > 0
+  IncidentLight lamp;
+#pragma unroll_loop_start
+  for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+    getSpotLightInfo(spotLights[i], -vViewPosition, lamp);
+    sum += lamp.color * max(dot(seen, lamp.direction), 0.);
+  }
+#pragma unroll_loop_end
+#endif
+  sum *= RECIPROCAL_PI;
+#if NUM_RECT_AREA_LIGHTS > 0
+  RectAreaLight panel;
+  vec3 across, to;
+  float area, far;
+#pragma unroll_loop_start
+  for (int i = 0; i < NUM_RECT_AREA_LIGHTS; i++) {
+    panel = rectAreaLights[i];
+    across = cross(panel.halfWidth, panel.halfHeight);
+    to = panel.position + vViewPosition;
+    area = 4. * length(across);
+    far = dot(to, to);
+    sum += panel.color * area * max(dot(seen, to), 0.) * max(dot(normalize(across), to), 0.) / (far * (PI * far + area));
+  }
+#pragma unroll_loop_end
+#endif
+  return sum + daylight * windowShare(vPlace, n) + simpleSun(n);
+}`;
+const OUTWARD = 'normalize(vFacing) * (gl_FrontFacing ? 1. : -1.)';
+
 type Patch = (shader: WebGLProgramParametersWithUniforms) => void;
 
 /** Adds the light from the window, and wear, to a material. Objects in the rooms are drawn where they stand in the world. */
@@ -425,6 +483,7 @@ if (bounce > 0.) {
 reflectedLight.indirectDiffuse += daylight * windowShare(vPlace, outward) * material.diffuseContribution;
 ${contact('1.')}`
       );
+      addSimpleLight(s, uniforms.simple, { light: `simpleLamps(${OUTWARD})`, helpers: SIMPLE_LAMPS });
     },
     'live'
   );
@@ -483,13 +542,8 @@ export function bakedMaterial(material: MeshStandardMaterial, uniforms: BakedUni
         '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )',
         'reflectedLight.directDiffuse = vec3(0.);\n#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'
       );
-      if (night) s.fragmentShader = `uniform sampler2D nightLightMap; uniform float nightWhite;\n${s.fragmentShader}`;
-      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', sunOnly).replace(
-        '#include <lights_fragment_end>',
-        `#ifdef ROOM_BOUNCE
-radiance = screenMirror(radiance * bounceShare(vPlace + normalize(vFacing) * .22), material.roughness, normal - nonPerturbedNormal);
-#endif
-#include <lights_fragment_end>
+      const bakedGlsl = /* glsl */ `
+vec3 bakedLight() {
 vec3 baked = texture2D(lightMap, vLightMapUv).rgb;
 baked *= baked * lightMapIntensity * RECIPROCAL_PI;
 ${night ? 'vec3 dark = texture2D(nightLightMap, vLightMapUv).rgb;\nbaked = mix(baked, dark * dark * nightWhite, night);' : ''}
@@ -501,6 +555,16 @@ float day = share * dot(bakedView, vec3(.333)) / max(dot(baked, vec3(.333)), 1e-
 baked = baked * (1. - part) * lamps + daylight * share * part / max(day, 1e-4);
 // Light that has been round the room too often for the picture to have it: the shade under a desk is dim, not black
 baked += vec3(${FILL}) * lamps / (1. + dot(baked, vec3(3.5)));
+return baked;
+}`;
+      if (night) s.fragmentShader = `uniform sampler2D nightLightMap; uniform float nightWhite;\n${s.fragmentShader}`;
+      s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', sunOnly).replace(
+        '#include <lights_fragment_end>',
+        `#ifdef ROOM_BOUNCE
+radiance = screenMirror(radiance * bounceShare(vPlace + normalize(vFacing) * .22), material.roughness, normal - nonPerturbedNormal);
+#endif
+#include <lights_fragment_end>
+vec3 baked = bakedLight();
 reflectedLight.indirectDiffuse = baked * material.diffuseContribution;
 #ifndef ROOM_BOUNCE
 reflectedLight.indirectSpecular *= smoothstep(0., .45, dot(baked, vec3(.333)));
@@ -510,6 +574,7 @@ ${contact('.5')}
 if (bounce > 0.) reflectedLight.indirectDiffuse *= reliefLight(nonPerturbedNormal, normal, -vViewPosition);
 #endif`
       );
+      addSimpleLight(s, uniforms.simple, { light: `bakedLight() + simpleSun(${OUTWARD})`, helpers: `${SIMPLE_SUN}${bakedGlsl}` });
       if (hasBounce(uniforms)) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${RELIEF_LIGHT}`);
     },
     `baked ${!!night} ${hasSunPatch}`

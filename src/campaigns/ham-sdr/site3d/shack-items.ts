@@ -63,7 +63,7 @@ const PRINTED: ReadonlySet<string> = new Set([
 ]);
 
 /** The station rooms add the daylight of their own window; here a lamp of the scene does that */
-const NO_DAYLIGHT = { daylight: { value: new THREE.Vector3() }, lamps: { value: 1 } } satisfies RoomUniforms;
+const NO_DAYLIGHT = { daylight: { value: new THREE.Vector3() }, lamps: { value: 1 }, simple: { value: 0 } } satisfies RoomUniforms;
 
 export interface ShackItems {
   readonly group: THREE.Group;

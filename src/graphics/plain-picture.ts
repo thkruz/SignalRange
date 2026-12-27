@@ -11,6 +11,8 @@ export interface Effects {
   readonly isBare?: boolean;
   /** No smooth edges at all. The smallest picture keeps them: thin ropes break into dots there, and they cost little. */
   readonly isRough?: boolean;
+  /** Light without shine, reflections and shadows of lamps */
+  readonly isSimple?: boolean;
 }
 
 /** Edges as fine as they get, or coarser ones that cost less. A buffer is made anew at the next drawing. */

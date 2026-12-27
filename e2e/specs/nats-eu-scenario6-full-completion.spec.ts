@@ -160,7 +160,7 @@ test.describe('nats-eu Scenario 6 Full Completion', () => {
 
   test('[expire-the-relief-account] expires the lapsed relief account', async () => {
     await setAccountStatus(page, 'op-relief', 'expired');
-    await answerSystemQuiz(page, 'Expired records that authorisation lapsed');
+    await answerSystemQuiz(page, 'Expired records that authorization lapsed');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Expire the Relief Account');
   });

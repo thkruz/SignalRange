@@ -66,6 +66,33 @@ describe('continue mission', () => {
     expect(next?.checkpoint).toBeNull();
     expect(probe).not.toHaveBeenCalledWith('f');
   });
+  describe('follow-up exercises', () => {
+    const catalog = [{ id: 'one', scenarios: [{ id: 'a' }, { id: 'exercise', followUpFor: 'a', prerequisiteScenarioIds: ['a'] }, { id: 'b' }] }] as CampaignData[];
+
+    it('offers an unfinished exercise with a checkpoint', async () => {
+      const saved = { scenarioId: 'exercise', savedAt: '2026-11-07', state: {} } as Checkpoint;
+      const next = await findContinueMission(
+        progress,
+        catalog,
+        async (id) => id === 'exercise',
+        async () => saved
+      );
+      expect(next?.mission.id).toBe('exercise');
+      expect(next?.checkpoint).toBe(saved);
+    });
+
+    it('skips an unplayed exercise when suggesting the next mission', async () => {
+      const next = await findContinueMission(
+        progress,
+        catalog,
+        async () => false,
+        async () => null
+      );
+      expect(next?.mission.id).toBe('b');
+      expect(next?.checkpoint).toBeNull();
+    });
+  });
+
   it('does not resume a finished checkpoint or a disabled mission', async () => {
     const catalog = [
       {

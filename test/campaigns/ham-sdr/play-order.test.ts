@@ -117,6 +117,29 @@ describe('campaign 3 play order', () => {
     }
   });
 
+  it.each(['ham-tech-contact', 'ham-tech-audio'])('resumes %s when it has the newest unfinished checkpoint', async (exercise) => {
+    const saved = { savedAt: '2026-12-02', state: {} } as Checkpoint;
+    const older = { ...saved, savedAt: '2026-12-01' };
+    const next = await findContinueMission(
+      NEW_ORDER.slice(0, 13).map(row),
+      [campaignData],
+      async (id) => id === exercise || id === 'ham-tech-s09',
+      async (id) => (id === exercise ? saved : older)
+    );
+    expect(next?.mission.id).toBe(exercise);
+    expect(next?.checkpoint).toBe(saved);
+  });
+
+  it('resumes a follow-up even after all 17 missions are complete', async () => {
+    const next = await findContinueMission(
+      NEW_ORDER.map(row),
+      [campaignData],
+      async (id) => id === 'ham-tech-contact',
+      async () => ({ savedAt: '2026-12-02', state: {} }) as Checkpoint
+    );
+    expect(next?.mission.id).toBe('ham-tech-contact');
+  });
+
   it('offers the main sequence even when shortcuts are open', async () => {
     expect(openNow(['s01'])).toEqual(expect.arrayContaining(['s05', 's02']));
     expect(openNow(['s01', 's02'])).toEqual(expect.arrayContaining(['s03', 's08']));

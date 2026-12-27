@@ -5,6 +5,8 @@
 import { PINE_RIDGE_BULLETIN_RECORDING } from '@app/experiments/pine-ridge-bulletin-audio';
 import { fetchRecording } from '@app/ham/audio/station-receiver-audio';
 import { type DecodedClip, decodeAudioFile } from '../audio-decode';
+import { SCENE_AUDIO_RATE_HZ } from '../protocol';
+import type { SimRadioScene } from './sim-scene';
 
 let programme_: Promise<DecodedClip> | null = null;
 
@@ -19,4 +21,23 @@ export function loadSimProgramme(): Promise<DecodedClip> {
     });
 
   return programme_;
+}
+
+/** The recording starts with the opening call. Pad the tail or trim encoder padding to keep the next pass on time. */
+export async function loadSceneProgramme(scene?: SimRadioScene) {
+  const recording = scene?.nfmRecording;
+  if (!scene || !recording) return { scene, clip: await loadSimProgramme() };
+  try {
+    const response = await fetch(recording.url);
+    if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
+      const decoded = await decodeAudioFile(new File([await response.blob()], recording.url, { type: 'audio/mpeg' }));
+      const samples = new Float32Array(recording.periodS * decoded.audioRateHz);
+      samples.set(decoded.samples.subarray(0, samples.length));
+      const stations = scene.stations.map((tx) => (tx.kind === 'nfm' ? { ...tx, captionOnly: false } : tx));
+      return { scene: { ...scene, stations }, clip: { samples, audioRateHz: decoded.audioRateHz } };
+    }
+  } catch {
+    // Missing or undecodable optional recording. The transmitter still modulates its own caption noise.
+  }
+  return { scene, clip: { samples: new Float32Array(SCENE_AUDIO_RATE_HZ), audioRateHz: SCENE_AUDIO_RATE_HZ } };
 }

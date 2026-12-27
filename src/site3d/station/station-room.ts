@@ -8,13 +8,14 @@ import type { IndoorScene } from '@app/cctv/indoor/indoor-scene';
 import { roomsSiteOf, useRoomsOf } from '@app/cctv/indoor/room-plan';
 import { HOME, SEAT, SPOTS } from '@app/cctv/indoor/spots';
 import { type Aim, Walk } from '@app/cctv/indoor/walk';
-import { needHardware3d, PictureQuality, shortestWait } from '@app/cctv/picture-quality';
+import { needHardware3d, PictureQuality } from '@app/cctv/picture-quality';
 import type { CctvScene } from '@app/cctv/scene/cctv-scene';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { prefersReducedMotion } from '@app/game-menu/display-preferences';
+import { shortestWait } from '@app/graphics/frame-limit';
 import { acceptsSlowGraphics } from '@app/graphics/graphics-check';
 import { type LoadWatch, watchLoad } from '@app/graphics/load-limit';
 import { tellPictureLost } from '@app/graphics/lost-picture';
@@ -603,7 +604,7 @@ export class StationRoom {
     this.scene_ = scene;
     // For timing the steps of the picture on a test device, loading included
     if (__DEV_HOOKS__) Object.assign(window, { __stationRoom: this });
-    scene.setEffects(this.quality_);
+    scene.setEffects(this.quality_.settings);
     const rooms = await scene.enter();
     if (this.scene_ === scene) this.rooms_ = rooms;
   }
@@ -836,7 +837,7 @@ export class StationRoom {
     const sinceMs = now - this.lastDrawMs_;
     if (sinceMs < shortestWait(fps)) return;
     this.lastDrawMs_ = now;
-    if (this.quality_.watch(sinceMs, fps)) this.scene_?.setEffects(this.quality_);
+    if (this.quality_.watch(sinceMs, fps)) this.scene_?.setEffects(this.quality_.settings);
     this.draw_(Math.min(Math.max(0, sinceMs) / 1000, 0.2));
   };
 

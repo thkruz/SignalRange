@@ -7,7 +7,7 @@
  * - the battery pack is not seated at the start (fault `ht-battery`), so the radio is dead until
  *   the player inspects it and reseats the pack; the antenna is the supplied rubber duck
  * - Sam answers a call that he decodes, then trades name, location and report, then closes when
- *   the player identifies with KF0SRT
+ *   the player identifies with K0XQW
  * - two other operators are mid-conversation on 146.550 for the first 35 s after the player tunes there;
  *   a call over them is a collision and nobody answers
  * - the HT starts with its mic gain at 9: Sam's first report says the audio is distorted, and the
@@ -27,7 +27,7 @@ export const S03_CHAT_B = 's03-chat-b';
 const privilegesSheet: Worksheet = {
   id: 's03-privileges',
   title: 'Confirm your station privileges',
-  prompt: 'Your call sign, KF0SRT, is in the license database as a Technician. Answer from the privilege chart on your reference card.',
+  prompt: 'Your call sign, K0XQW, is in the license database as a Technician. Answer from the privilege chart on your reference card.',
   fields: [
     {
       id: 'band',
@@ -92,12 +92,12 @@ const conn = (id: string, a: [string, string], b: [string, string]): HamConnecti
   seated: true,
 });
 
-export const s03Station: HamStationConfig = {
+export const extendedStation: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
   bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 103,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: 'Shack', description: 'Desk with a handheld radio', position: { xKm: 0, yKm: 0, heightM: 6 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 6 },
@@ -208,7 +208,44 @@ export const s03Station: HamStationConfig = {
     {
       id: 's03-contact-card',
       title: 'Contact script',
-      body: 'Listen first. Call: "W0SRC, this is KF0SRT." Then exchange your name, your location and a signal report. Finish with: "W0SRC, this is KF0SRT, clear." Release the key between transmissions.',
+      body: 'Listen first. Call: "W0SRC, this is K0XQW." Then exchange your name, your location and a signal report. Finish with: "W0SRC, this is K0XQW, clear." Release the key between transmissions.',
+    },
+  ],
+};
+
+export const s03Station: HamStationConfig = {
+  ...extendedStation,
+  devices: extendedStation.devices.map((d) => (d.id === 'ht' ? { ...d, radio: { ...d.radio!, vfoMHz: S03_CHANNEL_MHZ, micGain: 5, txPowerW: 0.5 } } : d)),
+  worksheets: [
+    { ...privilegesSheet, fields: privilegesSheet.fields.slice(0, 2) },
+    { ...exposureSheet, fields: exposureSheet.fields.slice(0, 1) },
+    {
+      id: 's03-log',
+      title: 'Log the contact',
+      prompt: 'Which entry records the contact you just made?',
+      fields: [
+        {
+          id: 'entry',
+          label: 'Station, channel and exchange',
+          kind: 'choice',
+          options: ['W0SRC, 146.550 MHz FM simplex, signal report', 'W0SRC, 146.520 MHz FM simplex, signal report', 'W0PAT, 146.550 MHz FM simplex, signal report'],
+          answer: 'W0SRC, 146.550 MHz FM simplex, signal report',
+        },
+      ],
+      explanation: 'Log the station that answered, the working frequency and what you exchanged.',
+    },
+  ],
+  hints: {
+    ...extendedStation.hints,
+    'exchange-signal-report': ['Choose Reply and send Report once, then release the key and listen.'],
+    'log-contact': ['Open Log the contact in the Logbook. Match Sam’s call sign and the preset frequency.'],
+  },
+  cards: [
+    extendedStation.cards![0],
+    {
+      id: 's03-contact-card',
+      title: 'Contact script',
+      body: 'Wait for ten quiet seconds. Call “W0SRC, this is K0XQW.” Listen for Sam. Exchange a signal report. Close with “W0SRC, this is K0XQW, clear.” Release the key between turns and log the contact.',
     },
   ],
 };

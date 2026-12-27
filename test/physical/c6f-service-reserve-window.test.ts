@@ -52,7 +52,7 @@ describe('run-power rules (numeric fixtures)', () => {
     // A run shorter than the claimed window cannot stand in for it
     expect(runHeldReserve(record(), 100, 160, 120)).toBe(false);
   });
-  it('rejects a run that is not complete (aborted, invalidated or reloaded)', () => {
+  it('rejects a run that is not complete (aborted or invalidated)', () => {
     expect(runHeldReserve(record({ complete: false }), 100, 220, 120)).toBe(false);
   });
   it('fails a dip below the reserve even when charging recovers the battery by the end', () => {
@@ -190,6 +190,9 @@ describe('plant ledger and workload run (S2 fixture)', () => {
     restoreManagerStates(saved);
     tick(2);
     const kept = again.workloads?.getRuns().find((r) => r.id === run?.id);
+    expect(kept?.power).toEqual(run?.power);
+    expect(kept?.sampleIds).toEqual(run?.sampleIds);
+    expect(kept?.invalidatedBy).toBeUndefined();
     expect(kept?.power?.window.loadWh).toBeCloseTo(run?.power?.window.loadWh ?? -1, 6);
     const next = finish(again);
     expect(next?.id).not.toBe(run?.id);

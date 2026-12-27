@@ -246,6 +246,7 @@ export const scenario3Data: ScenarioData = {
           params: {
             question: 'Have you reviewed the mission brief and weather handover procedures?',
             options: ["Yes, I've read the brief. Starting the handover."],
+            reviewHint: 'Check the mission brief for the weather forecast and the handover procedure.',
             correctIndex: 0,
             explanation: 'The mission timer is running now. Snow is already falling, so work quickly but carefully.',
             pointPenalty: 0,
@@ -363,6 +364,7 @@ export const scenario3Data: ScenarioData = {
               'Efficiency → Customer Impact → Safety → Equipment Protection',
               'Equipment Protection → Safety → Customer Impact → Efficiency',
             ],
+            reviewHint: 'Compare the risks to people, service and equipment in the operating priorities.',
             correctIndex: 0,
             explanation:
               "Safety comes first, because protecting people from RF hazards and other dangers outranks everything else. Customer impact is next, because keeping service up is the job. Then comes equipment protection, to prevent damage, and last is efficiency, which means doing things the optimal way. The order tells you what to handle first when concerns compete. It doesn't mean the lower priorities get ignored.",
@@ -399,6 +401,7 @@ export const scenario3Data: ScenarioData = {
               'The drive motors would freeze solid and the antenna would stop tracking',
               'Snow would pile up on the dish reflector and block the whole signal path',
             ],
+            reviewHint: 'Check what the feed heater protects and how snow affects that surface.',
             correctIndex: 0,
             explanation:
               "Without the heater, ice would build up on the feed horn and waveguide several times faster. Ice weakens the carrier and, because it's wet and lossy, adds noise of its own, so C/N falls fast. It can also physically damage the feed assembly. Even with the heater on, this storm loads the feed faster than the heater melts it, so the heater slows the buildup and buys time but doesn't stop it.",
@@ -471,6 +474,7 @@ export const scenario3Data: ScenarioData = {
               'The LNB would raise its own gain automatically to make up for the fade',
               'The receiver would hold lock longer, because the AGC adds noise of its own',
             ],
+            reviewHint: 'Compare the changing input level with the AGC output level during the storm.',
             correctIndex: 0,
             explanation:
               "The AGC holds the level into the modem steady: it measures carrier plus noise and sets its gain to keep the output at -30 dBm. Without it, that level would sag a dB or two with the fade. What it can't do is change C/N, because it turns the noise up and down with the carrier, so the link fails at the same point either way. At VT-01 the gain moves from about -2.5 dB in clear sky to under +1 dB when the carrier loses lock, nowhere near its +10 dB maximum. Watch C/N, not the AGC.",
@@ -505,6 +509,7 @@ export const scenario3Data: ScenarioData = {
               'Customer data must be backed up - the transfer has to finish before the switch',
               'Maine operators are far away - they need time to physically reach the station',
             ],
+            reviewHint: 'Compare the time needed to prepare Maine with the time left before Vermont loses lock.',
             correctIndex: 0,
             explanation:
               "Weather degradation is continuous and progressive. As snow and ice load the feed, C/N keeps falling and nothing at the station gives it back, because the AGC holds the output level but turns the noise up with the carrier. Once C/N falls below about 3.7 dB, the lowest C/N the modem can hold lock at, the carrier drops. There's no graceful fade-out: you either have enough margin or you don't. That's why we start the handover well before the predicted failure point.",
@@ -541,6 +546,7 @@ export const scenario3Data: ScenarioData = {
               'The AGC introduces phase errors - as gain rises, the demodulator output gets corrupted',
               'Maine has a bigger antenna - with more gain, its link has margin Vermont lacks',
             ],
+            reviewHint: "Compare Vermont's C/N trend with the AGC output level.",
             correctIndex: 0,
             explanation:
               "The AGC levels the total power, carrier plus noise, so it can't improve C/N. As the feed loads with snow and ice, the carrier weakens and the wet feed adds noise of its own. C/N falls while the AGC output stays at -30 dBm and its gain barely moves (about -2.5 dB in clear sky, under +1 dB at loss of lock, against a +10 dB maximum). The modem acquires lock from about 4.7 dB C/N (Required 5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB Es/N0 offset) and holds it down to about 3.7 dB, and below that we lose lock. Maine is 150 miles away with clear weather, so its link is unaffected.",
@@ -602,6 +608,7 @@ export const scenario3Data: ScenarioData = {
               'Vermont is now under Maine control - customers are being served from ME-02',
               'Vermont traffic is automatically paused - customers wait until the handover',
             ],
+            reviewHint: 'Check the Vermont alarms and clock while you work at Maine.',
             correctIndex: 0,
             explanation:
               "Switching your view to Maine doesn't affect Vermont. VT-01 keeps serving customer traffic normally, because you're only changing which station's equipment panels you see and control. The two stations operate independently.",
@@ -680,6 +687,7 @@ export const scenario3Data: ScenarioData = {
               'Unlocked - no frequency reference, cannot proceed',
               'Warming up - need to wait for stabilization',
             ],
+            reviewHint: 'Read the reference and lock indicators on the GPSDO at Maine.',
             correctIndex: 0,
             explanation:
               'The GPSDO shows locked status, meaning it has GPS satellite lock and is providing a stable 10 MHz reference. All RF equipment in the rack depends on this reference for frequency accuracy.',
@@ -715,6 +723,7 @@ export const scenario3Data: ScenarioData = {
               'The GPS antenna is indoors in the equipment rack, so the snow never reaches it',
               'The GPSDO is in holdover, so it reads locked whatever the weather is doing',
             ],
+            reviewHint: 'Compare the GPS antenna with the part of the Vermont dish collecting snow.',
             correctIndex: 0,
             explanation:
               "Snow in the air costs well under 1 dB at both L-band (GPS, 1.575 GHz) and C-band (3.7-4.2 GHz), so neither band is blocked by the falling snow. Vermont's damage is snow and ice loading the dish feed: a wet, lossy layer right in front of the LNB that weakens the carrier and adds noise. The GPS antenna is a small sealed patch under a radome with no horn or waveguide to load, so the GPSDO stays GNSS-locked (not in holdover) while the satellite link fades.",
@@ -830,6 +839,7 @@ export const scenario3Data: ScenarioData = {
               'Because program-track mode sometimes locks onto the wrong satellite by mistake',
               'Because Maine uses a different antenna model than Vermont with its own offsets',
             ],
+            reviewHint: 'Compare the antenna pointing readout with the expected satellite position.',
             correctIndex: 0,
             explanation:
               "Each ground station has its own look angles to any given satellite, based on its latitude and longitude. Maine is about 150 miles from Vermont, so TIDEMARK-1 sits about 4 degrees further around in azimuth from there, which is many beamwidths. Program-track mode calculates this for each station automatically, but a common mistake for new operators is typing Vermont's angles in at Maine.",
@@ -952,6 +962,7 @@ export const scenario3Data: ScenarioData = {
               'The satellite expects one LO across all ground stations, so it enforces a match',
               'It is company policy for consistency, so every site gets the same LO',
             ],
+            reviewHint: 'Work out where the same RF signal would land at IF with two different oscillator settings.',
             correctIndex: 0,
             explanation:
               'With the same LO frequency (5,250 MHz), the TIDEMARK-1 beacon at 4,175.5 MHz RF produces the same 1,074.5 MHz IF at both sites. This means the spectrum analyzer, receiver modem, and all downstream equipment use identical frequency settings, simplifying handover and reducing configuration errors.',
@@ -1085,6 +1096,7 @@ export const scenario3Data: ScenarioData = {
               'The beacon calibrates the analyzer - amplitude scale, span, and center frequency',
               'Company policy requires a visual check - checklist item, sign-off, nothing technical',
             ],
+            reviewHint: 'Compare what the pointing calculation predicts with what the analyzer measures.',
             correctIndex: 0,
             explanation:
               "Seeing the beacon confirms more than just antenna pointing - it proves the entire receive path is functional: antenna feed is clear, LNB is downconverting correctly, cables are connected, and the spectrum analyzer is configured properly. Program-track could have the antenna pointed perfectly, but if the LNB was misconfigured or a cable was disconnected, you'd never see the signal.",
@@ -1180,6 +1192,7 @@ export const scenario3Data: ScenarioData = {
               'The two sites share one transponder - mismatched parameters would interfere',
               'Copying settings is faster - calculating new parameters would delay the handover',
             ],
+            reviewHint: 'Compare each receiver setting with the signal parameters in the handover brief.',
             correctIndex: 0,
             explanation:
               "TIDEMARK-1 is transmitting a single carrier with specific characteristics. Any ground station receiving that carrier must configure their modem to match those characteristics exactly - wrong frequency misses the signal, wrong bandwidth captures noise, wrong modulation/FEC produces garbage data. This isn't about coordination between ground stations; it's about matching what the satellite is actually transmitting.",
@@ -1256,6 +1269,7 @@ export const scenario3Data: ScenarioData = {
               '10 dB is the minimum for the modem to power on - we need it to keep the modem running',
               'C/N below 10 dB can damage the modem front end - we need margin to protect hardware',
             ],
+            reviewHint: 'Compare the current C/N with the threshold where the modem loses lock.',
             correctIndex: 0,
             explanation:
               "For this QPSK 3/4 carrier the modem shows a Required Es/N0 of 5.0 dB. With Es/N0 about 0.8 dB above Raw C/N, it acquires lock from about 4.7 dB C/N (Required 5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB Es/N0 offset) and holds it down to about 3.7 dB. Required Es/N0 is the DVB-S2 threshold plus 1 dB of modem implementation loss. Right at threshold the modem still decodes cleanly, but the next 1 dB fade drops it. At 10 dB of C/N there's nearly 6 dB of margin, so weather can take some of it before errors start.",
@@ -1434,6 +1448,7 @@ export const scenario3Data: ScenarioData = {
               'Customer connections are dropped - each one is re-established through Maine',
               "Vermont's antenna is slewed away from the satellite - pointing prevents a dual uplink",
             ],
+            reviewHint: 'Check the traffic owner and both transmit paths before and after the transfer.',
             correctIndex: 0,
             explanation:
               "The handover is break-before-make: Vermont's uplink (HPA off, BUC muted) drops and Maine's (BUC unmuted, HPA on) comes up in the same step. Two stations radiating the same carrier into one transponder would arrive on the downlink at about equal level and wreck each other's C/N. The transponder doesn't care which ground station is transmitting - it just relays what it receives, so the customers' modems see the same carrier at the same frequency and level.",
@@ -1494,6 +1509,7 @@ export const scenario3Data: ScenarioData = {
               'Traffic indicator shows both stations active, satellite acknowledged, no alarms, data flowing',
               'Traffic indicator shows VT-01 active, ME-02 C/N increased, no ME-02 alarms, data flowing',
             ],
+            reviewHint: 'Compare the traffic owner, transmitter states and alarms at both sites.',
             correctIndex: 0,
             explanation:
               "A successful handover shows Maine as the active traffic owner, Vermont's transmitter disabled (so there's no dual uplink), no error alarms at Maine, and data flowing without packet loss. Vermont's ICE ON FEED alarm doesn't count against it, because that's the weather you're moving away from. The customers shouldn't notice any interruption, since from their side nothing changed.",
@@ -1622,6 +1638,7 @@ export const scenario3Data: ScenarioData = {
               'Keeps the feed horn dry and prevents meltwater from running into the waveguide',
               'Reduces electrical interference from the storm and shields the LNB from lightning strikes',
             ],
+            reviewHint: 'Picture how much of the dish faces the wind at different elevations.',
             correctIndex: 0,
             explanation:
               "At 90° elevation the dish looks straight up, so the horizontal wind meets the reflector's rim, not its face. The load spreads evenly around the pedestal, which puts the overturning torque on the structure and the drives at its minimum. It does nothing for snow, though. A face-up reflector is the most bowl-like position there is (the ACU reads El 90°), so snow still collects, and that's why the feed heater stays on while the antenna is stowed. Left at its 30-40° operating elevation, the dish would take the gusts on its full face.",
@@ -1656,6 +1673,7 @@ export const scenario3Data: ScenarioData = {
           params: {
             question: 'What information should be logged for this weather handover event?',
             options: ['Time of degradation onset and handover completion', 'Affected satellite and services', 'Primary and backup station identifiers', 'All of the above'],
+            reviewHint: 'Check which times, station names and readings the next shift would need.',
             correctIndex: 3,
             explanation:
               'A complete log entry covers the timestamps for the degradation and the handover, the affected assets, the stations involved, the weather conditions and any anomalies you saw. Each of the other options is only part of that, so all of them belong in the entry. Later reviews and pattern analysis depend on it.',
@@ -1675,6 +1693,7 @@ export const scenario3Data: ScenarioData = {
               'Only necessary when something went wrong during the handover itself',
               'Optional for weather events since they are outside operator control',
             ],
+            reviewHint: 'Think about what a later shift could learn by comparing handover records.',
             correctIndex: 0,
             explanation:
               'Even routine events get documented, because over time the records reveal patterns: which sites the weather hits most, how long handovers take, and seasonal trends. Those patterns drive infrastructure improvements and better procedures.',
@@ -2116,7 +2135,7 @@ export const scenario3Data: ScenarioData = {
       'execute-handover': {
         text: `
         <p>
-          Traffic's on Maine now. Clean handover - zero packet loss. That's how it's supposed to work.
+          Traffic's on Maine now, and Vermont's transmitter is off. Clean handover. That's how it's supposed to work.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,
@@ -2192,7 +2211,7 @@ export const scenario3Data: ScenarioData = {
           I'll keep an eye on the link and coordinate with you when the storm clears so we can bring Vermont back online. Weather service says the worst should pass in a couple of hours.
         </p>
         <p>
-          Stay safe over there. And nice job on the handover - zero packet loss is exactly what we want to see.
+          Stay safe over there. And nice job on the handover. Maine has the traffic and Vermont's transmitter is off, exactly what we want to see.
         </p>
         `,
         character: Character.CATHERINE_VEGA,

@@ -155,14 +155,14 @@ const defectSheet: Worksheet = {
   },
 };
 
-const { hears: _hears, playerCallsign: _playerCallsign, clubOperator: _clubOperator, ...repeater } = makeClubRepeaterConfig(() => ({ snrDb: 0, decoded: false }), 'KF0SRT');
+const { hears: _hears, playerCallsign: _playerCallsign, clubOperator: _clubOperator, ...repeater } = makeClubRepeaterConfig(() => ({ snrDb: 0, decoded: false }), 'K0XQW');
 
 export const s12Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
   bench3d: 'yard',
   pauseOnQuiz: true,
   seed: 112,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: 'Portable site', description: 'Open ground with the mast, radio and battery on a folding table', position: { xKm: 0, yKm: 0, heightM: 6 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 6 },

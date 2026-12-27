@@ -80,7 +80,7 @@ export const hamTechS10Data: ScenarioData = {
         id: 'make-hf-contact',
         nice: ['K0645', 'K0925'],
         title: 'Make the HF Contact',
-        description: 'Listen on 28.400 MHz, then call CQ at 5 W. When W0SRC answers, give a signal report and identify with KF0SRT at the end.',
+        description: 'Listen on 28.400 MHz, then call CQ at 5 W. When W0SRC answers, give a signal report and identify with K0XQW at the end.',
         points: 25,
         conditions: [hfContact({ identified: true }, 'Contact completed with W0SRC')],
       },

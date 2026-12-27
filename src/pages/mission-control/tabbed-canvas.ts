@@ -138,7 +138,9 @@ export class TabbedCanvas extends BaseElement {
     if (this.resyncing_) {
       return;
     }
-    if (this.isGated_()) {
+    // A mission continued outside the tent selects its station by itself: nothing is on screen yet to walk away from
+    const isFirstView = this.selectedAssetId_ === null && data.type === 'ground-station';
+    if (this.isGated_() && !isFirstView) {
       this.confirmLeaveSite_(() => EventBus.getInstance().emit(Events.ASSET_SELECTED, data));
       this.resyncSidebar_();
 

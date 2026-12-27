@@ -14,7 +14,7 @@ import { type EngineDiagnostics, type SdrEngine, sdrEngine } from '@app/sdr/engi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { baseConfig, type Harness, harness } from './manager/harness';
 
-vi.mock('@app/sdr/engine/sim/sim-programme-loader', () => ({ loadSimProgramme: () => Promise.resolve(null) }));
+vi.mock('@app/sdr/engine/sim/sim-programme-loader', () => ({ loadSceneProgramme: (scene: unknown) => Promise.resolve({ scene, clip: null }) }));
 
 const config = (): HamStationConfig =>
   baseConfig({

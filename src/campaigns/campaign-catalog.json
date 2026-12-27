@@ -8204,10 +8204,10 @@
     "id": "ham-sdr",
     "title": "Backyard Operator",
     "subtitle": "Amateur Radio Technician Practicals",
-    "description": "Riley Brooks holds an amateur radio license and has offered to show you how a working station fits together, from the first receiver on a desk to a portable station you run on your own.<br><br>Receive a training transmission on a small SDR, then measure a powered circuit with a real meter. Make your first simplex contact, get into a repeater with the right offset and tone, and find out why a digital radio needs its codeplug. Cut a dipole to length and check it with an analyzer. Chase lost watts down a crushed feed line, a radio reset down a tired power lead, and noise down to a plug-in supply.<br><br>Then reach further: packet messages that wait for an acknowledgement, a ten-meter contact when the band opens, a grid exchange through a passing satellite, and a club net that loses its repeater halfway through.<br><br>Seventeen missions inside US Technician privileges, with practice questions from the public 2026-2030 Technician question pool. The simulator decides every result: a setting only counts when the station works.",
+    "description": "Join Riley Brooks at the backyard station. Start with a receiver, copy a club net, build a dipole and track down interference. Your first supervised simplex contact finishes the ten main missions.<br><br>The main campaign covers part of the Technician question pool. For the remaining topics, play optional station practice in repeater access (I Can Hear Them), feed lines (Where Did the Watts Go?), power under load (It Only Fails When I Transmit), packets (Send the Message), satellites (A Contact Through Space), HF (Beyond the Local Horizon) and the portable club net (Your Station, Your Call). For the extended exchange and privilege questions, choose Practice a Longer Contact. For microphone and feed line repairs, choose Check the Outgoing Audio.",
     "imageUrl": "home-sdr/home-sdr.png",
     "difficulty": "beginner",
-    "totalDuration": "445-560 min",
+    "totalDuration": "455-575 min",
     "campaignType": "Amateur Radio Operations",
     "headerIdentity": {
       "name": "BACKYARD",
@@ -8646,6 +8646,12 @@
               "K0925",
               "K0773"
             ]
+          },
+          {
+            "id": "listen-to-the-net",
+            "nice": [
+              "K0773"
+            ]
           }
         ]
       },
@@ -8808,16 +8814,96 @@
         ]
       },
       {
+        "id": "ham-tech-s08",
+        "url": "ham-sdr/scenarios/ham-tech-s08",
+        "imageUrl": "home-sdr/cards/s08.webp",
+        "number": 9,
+        "title": "Noise in the Shack",
+        "subtitle": "Measure your own equipment before you blame the neighbors",
+        "duration": "20-25 min",
+        "difficulty": "intermediate",
+        "missionType": "Station Session",
+        "description": "<p>The receive noise jumps whenever you sit down at the desk. Record the pattern, switch things off one at a time, find the direction the noise comes from, swap in a clean supply and interpret Riley’s two reports. This session is receive only.</p>",
+        "equipment": [
+          "USB SDR and laptop",
+          "Direction-finding Yagi",
+          "Switching supply and laptop charger",
+          "Spare supply",
+          "Mobile radio on a 13.8 V supply"
+        ],
+        "prerequisiteScenarioIds": [
+          "ham-tech-s02"
+        ],
+        "isDisabled": false,
+        "crew": [
+          "riley_brooks"
+        ],
+        "objectives": [
+          {
+            "id": "review-mission-brief",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "record-pattern",
+            "nice": [
+              "T1611"
+            ]
+          },
+          {
+            "id": "battery-baseline",
+            "nice": [
+              "T0237",
+              "T1506"
+            ]
+          },
+          {
+            "id": "isolate-source",
+            "nice": [
+              "T0237",
+              "S0672"
+            ]
+          },
+          {
+            "id": "locate-direction",
+            "nice": [
+              "K0925",
+              "S0842"
+            ]
+          },
+          {
+            "id": "substitute-supply",
+            "nice": [
+              "T1589"
+            ]
+          },
+          {
+            "id": "compare-audio",
+            "nice": [
+              "T0237",
+              "S0889"
+            ]
+          },
+          {
+            "id": "name-the-symptom",
+            "nice": [
+              "K0761"
+            ]
+          }
+        ]
+      },
+      {
         "id": "ham-tech-s03",
         "url": "ham-sdr/scenarios/ham-tech-s03",
         "imageUrl": "home-sdr/cards/s03.webp",
-        "number": 9,
+        "number": 10,
         "title": "Your First Contact",
-        "subtitle": "Check the station, listen first, then make a simple contact",
-        "duration": "25-35 min",
+        "subtitle": "Listen for a gap, exchange one report and log the contact",
+        "duration": "10-15 min",
         "difficulty": "beginner",
         "missionType": "Station Session",
-        "description": "<p>Your call sign is in the license database and Riley has handed you a 5 W handheld. Confirm your privileges, check the battery and antenna, listen to the channel and then work a fictional club operator on simplex.</p><p>The call signs in this session are fictional training stations. Completing the session earns an in-game badge, not a license.</p>",
+        "description": "<p>Riley supervises your first simulated contact. Your training license is Technician and your call sign is K0XQW. Check the handheld, listen on 146.550 MHz FM simplex and exchange one signal report with Sam. Identify, release the key and log the contact.</p><p>The call signs and license are for this simulation only.</p>",
         "equipment": [
           "5 W dual-band handheld",
           "Battery pack",
@@ -8828,6 +8914,7 @@
         "prerequisiteScenarioIds": [
           "ham-tech-s02"
         ],
+        "recommendedAfterId": "ham-tech-s08",
         "crew": [
           "riley_brooks"
         ],
@@ -8885,6 +8972,12 @@
             "nice": [
               "K0645"
             ]
+          },
+          {
+            "id": "log-contact",
+            "nice": [
+              "T1567"
+            ]
           }
         ]
       },
@@ -8892,7 +8985,7 @@
         "id": "ham-tech-s04",
         "url": "ham-sdr/scenarios/ham-tech-s04",
         "imageUrl": "home-sdr/cards/s04.webp",
-        "number": 10,
+        "number": 11,
         "title": "I Can Hear Them",
         "subtitle": "Receiving a repeater is only half of using it",
         "duration": "30-35 min",
@@ -8906,6 +8999,7 @@
           "Repeater directory and digital cards"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
           "ham-tech-s03"
         ],
@@ -8968,7 +9062,7 @@
         "id": "ham-tech-s06",
         "url": "ham-sdr/scenarios/ham-tech-s06",
         "imageUrl": "home-sdr/cards/s06.webp",
-        "number": 11,
+        "number": 12,
         "title": "Where Did the Watts Go?",
         "subtitle": "Split the path, test each section, then replace the part that failed",
         "duration": "30-40 min",
@@ -8987,6 +9081,7 @@
           "ham-tech-s04"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "crew": [
           "riley_brooks"
         ],
@@ -9046,7 +9141,7 @@
         "id": "ham-tech-s07",
         "url": "ham-sdr/scenarios/ham-tech-s07",
         "imageUrl": "home-sdr/cards/s07.webp",
-        "number": 12,
+        "number": 13,
         "title": "It Only Fails When I Transmit",
         "subtitle": "Measure the voltage under load, repair the lead and verify",
         "duration": "30-35 min",
@@ -9064,6 +9159,7 @@
           "ham-tech-s06"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "crew": [
           "riley_brooks"
         ],
@@ -9117,93 +9213,6 @@
         ]
       },
       {
-        "id": "ham-tech-s08",
-        "url": "ham-sdr/scenarios/ham-tech-s08",
-        "imageUrl": "home-sdr/cards/s08.webp",
-        "number": 13,
-        "title": "Noise in the Shack",
-        "subtitle": "Measure your own equipment before you blame the neighbors",
-        "duration": "30-35 min",
-        "difficulty": "intermediate",
-        "missionType": "Station Session",
-        "description": "<p>The receive noise jumps whenever you sit down at the desk. Record the pattern, switch things off one at a time, find the direction the noise comes from, swap in a clean supply and check the sound of your own transmitted audio.</p>",
-        "equipment": [
-          "USB SDR and laptop",
-          "Direction-finding Yagi",
-          "Switching supply and laptop charger",
-          "Spare supply",
-          "Mobile radio on a 13.8 V supply"
-        ],
-        "prerequisiteScenarioIds": [
-          "ham-tech-s07"
-        ],
-        "isDisabled": false,
-        "crew": [
-          "riley_brooks"
-        ],
-        "objectives": [
-          {
-            "id": "review-mission-brief",
-            "nice": [
-              "K0645"
-            ]
-          },
-          {
-            "id": "record-pattern",
-            "nice": [
-              "T1611"
-            ]
-          },
-          {
-            "id": "battery-baseline",
-            "nice": [
-              "T0237",
-              "T1506"
-            ]
-          },
-          {
-            "id": "isolate-source",
-            "nice": [
-              "T0237",
-              "S0672"
-            ]
-          },
-          {
-            "id": "locate-direction",
-            "nice": [
-              "K0925",
-              "S0842"
-            ]
-          },
-          {
-            "id": "substitute-supply",
-            "nice": [
-              "T1589"
-            ]
-          },
-          {
-            "id": "compare-audio",
-            "nice": [
-              "T0237",
-              "S0889"
-            ]
-          },
-          {
-            "id": "check-audio",
-            "nice": [
-              "T1589",
-              "T1092"
-            ]
-          },
-          {
-            "id": "name-the-symptom",
-            "nice": [
-              "K0761"
-            ]
-          }
-        ]
-      },
-      {
         "id": "ham-tech-s09",
         "url": "ham-sdr/scenarios/ham-tech-s09",
         "imageUrl": "home-sdr/cards/s09.webp",
@@ -9221,8 +9230,9 @@
           "Roof vertical antenna"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
-          "ham-tech-s08"
+          "ham-tech-s07"
         ],
         "crew": [
           "riley_brooks"
@@ -9301,6 +9311,7 @@
           "Pass card"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
           "ham-tech-s09"
         ],
@@ -9385,6 +9396,7 @@
           "Band and privilege card"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
           "ham-tech-s09"
         ],
@@ -9456,7 +9468,7 @@
         "duration": "45-55 min",
         "difficulty": "advanced",
         "missionType": "Station Session",
-        "description": "<p>The club net is practicing from a portable site. Plan the setup and the energy budget, build the station, check into the net, find and fix a power fault, handle the planned repeater outage and relay a message exactly. The decisions are yours.</p><p>The stations and the net are simulation fixtures. Ordinary FCC rules still apply.</p>",
+        "description": "<p>Return to the club net you copied on the receiver. In this optional finale you operate from a portable site. Plan the setup and the energy budget, build the station, check into the net, find and fix a power fault, handle the planned repeater outage and relay a message exactly. The decisions are yours.</p><p>The stations and the net are simulation fixtures. Ordinary FCC rules still apply.</p>",
         "equipment": [
           "Portable mast and antenna",
           "Dual-band FM mobile with fused DC lead",
@@ -9466,6 +9478,7 @@
           "Club net card"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
           "ham-tech-s10"
         ],
@@ -9553,6 +9566,138 @@
             "nice": [
               "T0431",
               "K0645"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ham-tech-contact",
+        "url": "ham-sdr/scenarios/ham-tech-contact",
+        "optionalPractice": true,
+        "followUpFor": "ham-tech-s03",
+        "prerequisiteScenarioIds": [
+          "ham-tech-s03"
+        ],
+        "imageUrl": "home-sdr/cards/s03.webp",
+        "number": 18,
+        "title": "Practice a Longer Contact",
+        "subtitle": "Check the station, listen first, then make a simple contact",
+        "duration": "25-35 min",
+        "difficulty": "beginner",
+        "missionType": "Station Session",
+        "description": "<p>Practice a longer exchange with Sam and correct distorted microphone audio. Riley has handed you a 5 W handheld. Confirm your privileges, check the battery and antenna, listen to the channel and then work a fictional club operator on simplex.</p><p>The call signs in this session are fictional training stations. Completing the session earns an in-game badge, not a license.</p>",
+        "equipment": [
+          "5 W dual-band handheld",
+          "Battery pack",
+          "Supplied rubber-duck antenna",
+          "Privilege and contact reference cards"
+        ],
+        "crew": [
+          "riley_brooks"
+        ],
+        "objectives": [
+          {
+            "id": "review-mission-brief",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "confirm-station-privileges",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "check-power-connection",
+            "nice": [
+              "T0431",
+              "T1589",
+              "S0595"
+            ]
+          },
+          {
+            "id": "review-antenna-clearance",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "listen-before-calling",
+            "nice": [
+              "T1567",
+              "K0645",
+              "K0925"
+            ]
+          },
+          {
+            "id": "make-first-call",
+            "nice": [
+              "K0645",
+              "K0925"
+            ]
+          },
+          {
+            "id": "exchange-signal-report",
+            "nice": [
+              "T1567",
+              "S0610"
+            ]
+          },
+          {
+            "id": "close-the-contact",
+            "nice": [
+              "K0645"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ham-tech-audio",
+        "url": "ham-sdr/scenarios/ham-tech-audio",
+        "imageUrl": "home-sdr/cards/s08.webp",
+        "number": 19,
+        "title": "Check the Outgoing Audio",
+        "subtitle": "Separate microphone overload from RF feedback",
+        "duration": "10 min",
+        "difficulty": "intermediate",
+        "missionType": "Station Session",
+        "description": "Use the mobile radio on the noise bench. Compare two test tones, fit the choke and check the repair with Riley.",
+        "equipment": [
+          "USB SDR and laptop",
+          "Direction-finding Yagi",
+          "Switching supply and laptop charger",
+          "Spare supply",
+          "Mobile radio on a 13.8 V supply"
+        ],
+        "prerequisiteScenarioIds": [
+          "ham-tech-s07"
+        ],
+        "isDisabled": false,
+        "optionalPractice": true,
+        "followUpFor": "ham-tech-s07",
+        "crew": [
+          "riley_brooks"
+        ],
+        "objectives": [
+          {
+            "id": "review-mission-brief",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "compare-audio",
+            "nice": [
+              "T0237",
+              "S0889"
+            ]
+          },
+          {
+            "id": "check-audio",
+            "nice": [
+              "T1589",
+              "T1092"
             ]
           }
         ]

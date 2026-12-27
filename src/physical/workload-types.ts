@@ -106,6 +106,7 @@ export interface WorkloadAssessment {
 export type StartResult = { ok: true; run: WorkloadRun } | { ok: false; reason: 'unknown-card' | 'unknown-service' | 'already-running' };
 
 export interface WorkloadRunnerState {
+  selectedRoute?: string;
   runs: WorkloadRun[];
   weights: Array<[string, number]>;
   cards: RequirementCard[];

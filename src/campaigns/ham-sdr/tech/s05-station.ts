@@ -77,7 +77,7 @@ export const s05Station: HamStationConfig = {
   bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 505,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: 'Bench and garden mast', description: 'Workbench with the receiver, analyzer and dipole kit', position: { xKm: 0, yKm: 0, heightM: 4 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 4 },

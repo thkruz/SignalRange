@@ -4,7 +4,7 @@ import { expect, Locator, Page } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { isMinimalHud, openLogbookMission, putDownHeld, waitForObjectiveComplete } from './ham-sdr-helpers';
 import { dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from './simulation-helpers';
-import { advanceUntil, simAdvance } from './test-clock';
+import { advanceInRealTime, advanceUntil, simAdvance } from './test-clock';
 
 /**
  * Shared helpers for the Campaign 3 Technician (ham-tech-sNN) full-completion specs.
@@ -411,7 +411,7 @@ export async function openStationTab(page: Page, missionControl: MissionControlP
 
     return;
   }
-  await missionControl.selectGroundStation('KF0SRT-HOME');
+  await missionControl.selectGroundStation('K0XQW-HOME');
   await missionControl.selectTab('ham-station');
   await expect(page.getByTestId('ham-station-tab')).toBeVisible({ timeout: 15000 });
 }
@@ -628,6 +628,20 @@ export const setBoardPower = async (page: Page, on: boolean, board = 'board') =>
 export const setBoardSwitch = async (page: Page, on: boolean, board = 'board') => (await reveal(page, `ham-board-${board}-sw1`, [board])).setChecked(on);
 export const inspectBoard = (page: Page, board = 'board') => press(page, `ham-board-${board}-inspect`, [board]);
 export const repairBoardFault = (page: Page, faultId: string, board = 'board') => press(page, `ham-board-${board}-repair-${faultId}`, [board]);
+
+// The SDR worker runs on wall time. Keep the laptop open until the checklist sees the reading.
+export async function waitForReceiverReading(page: Page, objective: string, index: number): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await advanceInRealTime(page, 500);
+        const state = (await debugObjective(page, objective)) as { conditions: { isSatisfied: boolean }[] };
+        return state.conditions[index].isSatisfied;
+      },
+      { timeout: 20000, message: `Waiting for ${objective} reading ${index + 1}` }
+    )
+    .toBe(true);
+}
 
 /** Diagnose a stuck objective via window.debugObjective */
 export async function debugObjective(page: Page, id: string): Promise<unknown> {

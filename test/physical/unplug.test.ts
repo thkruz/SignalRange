@@ -45,6 +45,24 @@ afterEach(() => {
   EventBus.destroy();
 });
 
+describe('meter at the plug', () => {
+  it.each(['generator:out', 'ps:in', 'ps:ac-out', 'strip:in', 'strip:router', 'strip:modem'])('reads mains at %s', (id) => {
+    expect(start().measure('multimeter', id).observation).toContain('230.0 V');
+  });
+
+  it('keeps the adapter output at 12 V', () => {
+    expect(start().measure('multimeter', 'router:dc').observation).toContain('12.0 V');
+  });
+
+  it('shows contact loss and an open circuit at the generator', () => {
+    const id = 'generator:out';
+    const plant = withFault('partial-seat', id);
+    expect(plant.measure('multimeter', id).observation).toContain('213.9 V and 0.0 V');
+    plant.unplug(id);
+    expect(plant.measure('multimeter', id).observation).toMatch(/^0\.0 V/u);
+  });
+});
+
 describe('unplug then plug in', () => {
   const cases: Array<[string, PlantFaultKind | null, string]> = [
     ['a healthy data plug', null, PLUG],

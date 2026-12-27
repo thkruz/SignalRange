@@ -129,3 +129,32 @@ for (const width of [390, 768, 1440]) {
     expect(await page.locator('.selection-phase-toggle').last().boundingBox()).toEqual(headerBefore);
   });
 }
+
+test('Backyard Operator separates optional practice from the ten main missions', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await page.goto('/campaigns/ham-sdr');
+  const main = page.getByRole('region', { name: 'Main campaign', exact: true });
+  const practice = page.getByRole('region', { name: 'Optional station practice', exact: true });
+  await expect(main.locator('.scenario-list-item')).toHaveCount(10);
+  await expect(main.locator('.scenario-list-item').last()).toContainText('Your First Contact');
+  await expect(page.locator('.campaign-progress:visible')).toContainText('Optional 0/7');
+  await page.screenshot({ path: test.info().outputPath('main.png') });
+  await main.locator('.scenario-list-item').last().click();
+  await expect(page.locator('#scenario-detail')).toContainText('Best after Noise in the Shack');
+  await expect(page.locator('#scenario-detail .selection-art-outgoing')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('contact.png') });
+  await practice.getByRole('button', { name: /Optional station practice/u }).click();
+  await expect(practice.locator('.scenario-list-item')).toHaveCount(7);
+  await practice.locator('.scenario-list-item').first().click();
+  await expect(page.locator('#scenario-detail .locked-requirement')).toContainText('Your First Contact');
+  await expect(page.locator('#scenario-detail .selection-art-outgoing')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('practice.png') });
+  const exercises = page.getByRole('region', { name: 'Follow-up exercises', exact: true });
+  await exercises.getByRole('button', { name: /Follow-up exercises/u }).click();
+  await expect(exercises.locator('.scenario-list-item')).toHaveCount(2);
+  await exercises.locator('.scenario-list-item').last().click();
+  await expect(page.locator('#scenario-detail')).toContainText('Check the Outgoing Audio');
+  await expect(page.locator('#scenario-detail .locked-requirement')).toContainText('It Only Fails When I Transmit');
+  await page.screenshot({ path: test.info().outputPath('exercises.png') });
+});

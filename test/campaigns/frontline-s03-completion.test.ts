@@ -141,6 +141,13 @@ afterEach(() => {
 });
 
 describe('M21 S3 completion', () => {
+  it('shows the healthy local route without taking a sample', () => {
+    const model = bootScenario(data).services!;
+    const before = model.samplesFor('skylink');
+    expect(model.laptopNetwork('skylink')).toMatchObject({ name: 'SkyLink', routerAnswers: true });
+    expect(model.samplesFor('skylink')).toEqual(before);
+  });
+
   it('has no placeholder gates and no objective passes before the player acts', () => {
     expect(data.mechanicTodos).toEqual([]);
     expect(JSON.stringify(data.objectives)).not.toContain('pending:');

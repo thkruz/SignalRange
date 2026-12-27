@@ -486,13 +486,12 @@ describe('Campaign 3: scenario registration', () => {
 
     const ids = Array.from({ length: 12 }, (_, i) => `ham-tech-s${String(i + 1).padStart(2, '0')}`);
     const [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12] = ids;
-    const playOrder = [s01, 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-sdr-o05', 'ham-sdr-o06', s05, s02, s03, s04, s06, s07, s08, s09, s11, s10, s12];
-    // Less than the mission before, so that saves of the older order keep what they had open (see play-order.test.ts)
-    const asks: Record<string, string> = { [s05]: s01, [s02]: s01, [s10]: s09 };
+    const playOrder = [s01, 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-sdr-o05', 'ham-sdr-o06', s05, s02, s08, s03, s04, s06, s07, s09, s11, s10, s12];
+    const asks: Record<string, string> = { [s05]: s01, [s02]: s01, [s03]: s02, [s10]: s09 };
     const campaignIds = hamSdrCampaignData.scenarios.map((s) => s.id);
     const flatIds = SCENARIOS.map((s) => s.id);
 
-    expect(campaignIds).toEqual(['ham-sdr-sandbox', ...playOrder]);
+    expect(campaignIds).toEqual(['ham-sdr-sandbox', ...playOrder, 'ham-tech-contact', 'ham-tech-audio']);
     for (const id of ids) {
       expect(flatIds).toContain(id);
     }

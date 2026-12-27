@@ -18,7 +18,7 @@ export interface AchievementProgress extends AchievementDefinition {
 }
 
 export function campaignMissions(campaign: CampaignData): ScenarioData[] {
-  return campaign.scenarios.filter((mission) => mission.number > 0 && mission.missionType !== 'Sandbox' && !mission.isDisabled);
+  return campaign.scenarios.filter((mission) => mission.number > 0 && mission.missionType !== 'Sandbox' && !mission.isDisabled && !mission.optionalPractice);
 }
 
 /** Adapted from WWI Pilot's catalog/eligibility separation. Saved results are the source of truth:
@@ -65,7 +65,7 @@ export function achievementCatalog(campaigns: CampaignData[]): AchievementDefini
       title: campaign.title,
       category: 'Campaigns',
       target: ids.size,
-      description: `Complete all ${ids.size} available missions in ${campaign.title}.`,
+      description: `Complete all ${ids.size} ${campaign.scenarios.some((s) => s.optionalPractice) ? 'main' : 'available'} missions in ${campaign.title}.`,
       qualifies: (result) => ids.has(result.scenarioId),
     });
     if (campaign.id !== 'nats' && campaign.id !== 'nats-eu') continue;

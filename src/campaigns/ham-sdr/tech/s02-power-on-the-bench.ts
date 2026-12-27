@@ -181,7 +181,10 @@ export const hamTechS02Data: ScenarioData = {
         Emotion.CONFIDENT
       ),
       'restore-indicator-circuit': riley('The branch is back, and the reading matches your calculation. Last job is sorting the circuit families on the diagram.', Emotion.HAPPY),
-      'compare-circuit-families': riley("The meter reading agrees with your calculation. Now you've got a way to check a power problem instead of guessing.", Emotion.HAPPY),
+      'compare-circuit-families': riley(
+        'The meter reading agrees with your calculation. Now take that method to the noisy desk. Change one thing at a time and see what the receiver tells you.',
+        Emotion.HAPPY
+      ),
     },
   },
 };

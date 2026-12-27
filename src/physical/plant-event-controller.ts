@@ -10,6 +10,7 @@
  */
 
 import { ObjectiveAnchors } from '@app/objectives/objective-anchor';
+import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import type { PlantEnvironment, PlantEventAction, PlantEventConfig, PlantFault } from './physical-plant-types';
 
 /** What the controller may change; the service wires it to the plant */
@@ -81,7 +82,7 @@ export class PlantEventController {
         if (event.requiresFired?.some((id) => !this.fired_.has(id))) {
           continue;
         }
-        this.fire_(event, elapsedS);
+        ObjectivesManager.runScriptedEvent(() => this.fire_(event, elapsedS));
         firedAny = true;
       }
     }

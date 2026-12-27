@@ -63,8 +63,12 @@ export const S16_NOTICE = 's16-skylink-maintenance-notice';
  */
 export const S16_SHIFT_END_S = 7200;
 export const S16_RESERVE_WH = 200;
-/** Start charge derived from the shift end: reserve + correct-arrangement drain to shift end + 10 min of both terminals + 3 Wh margin */
-export const S16_START_WH = reserveStartWh(S16_RESERVE_WH, DUAL_CORRECT_DRAIN_W, S16_SHIFT_END_S);
+/** Draw (W) of the arrangement the shift ends on: the EuroSat modem runs (55 W) and the SkyLink dish (50 W) is in standby */
+export const S16_FINAL_DRAIN_W = DUAL_CORRECT_DRAIN_W + 5;
+/** Time a player may leave both terminals running over the whole shift: at the start and again while EuroSat takes over */
+export const S16_PARK_DELAY_S = 1800;
+/** Start charge derived from the shift end: reserve + final-arrangement drain to shift end + 30 min of both terminals + 3 Wh margin */
+export const S16_START_WH = reserveStartWh(S16_RESERVE_WH, S16_FINAL_DRAIN_W, S16_SHIFT_END_S, S16_PARK_DELAY_S);
 export const S16_FINAL_WINDOW_S = 120;
 /** The outage starts this long after the external objective activates, so the first reading can be a clean one */
 export const S16_OUTAGE_OFFSET_S = 15;

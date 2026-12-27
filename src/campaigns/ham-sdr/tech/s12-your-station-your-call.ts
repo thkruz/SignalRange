@@ -50,7 +50,7 @@ export const hamTechS12Data: ScenarioData = {
   difficulty: 'advanced',
   missionType: 'Station Session',
   description:
-    '<p>The club net is practicing from a portable site. Plan the setup and the energy budget, build the station, check into the net, find and fix a power fault, handle the planned repeater outage and relay a message exactly. The decisions are yours.</p><p>The stations and the net are simulation fixtures. Ordinary FCC rules still apply.</p>',
+    '<p>Return to the club net you copied on the receiver. In this optional finale you operate from a portable site. Plan the setup and the energy budget, build the station, check into the net, find and fix a power fault, handle the planned repeater outage and relay a message exactly. The decisions are yours.</p><p>The stations and the net are simulation fixtures. Ordinary FCC rules still apply.</p>',
   equipment: ['Portable mast and antenna', 'Dual-band FM mobile with fused DC lead', '120 Wh battery', 'Multimeter and dummy load', 'Spare coax and DC lead', 'Club net card'],
   settings: techSettings(12, s12Station, { date: '2027-03-13', wallTime: '14:00:00' }),
   objectives: [
@@ -203,7 +203,10 @@ export const hamTechS12Data: ScenarioData = {
     ]),
   ],
   dialogClips: {
-    intro: riley("You've got the kit list and the net instructions. I'll be here if you need a hint, but the setup and the decisions are yours.", Emotion.NEUTRAL),
+    intro: riley(
+      'Remember the club net you copied on the receiver? This time you run the portable station. Check in and keep the message moving if the repeater goes quiet.',
+      Emotion.NEUTRAL
+    ),
     objectives: {
       'review-mission-brief': riley('Read the checklist once, then make your plan. Safety and the energy budget come before any radio work.'),
       'plan-portable-station': riley("That plan keeps people clear and leaves most of the battery. That's what a reserve is for."),
@@ -216,10 +219,7 @@ export const hamTechS12Data: ScenarioData = {
       'relay-exact-message': riley('The readback matched word for word. That is the whole point of a relay.', Emotion.HAPPY),
       'check-radiogram': riley('The check counts the text only. It tells the receiving station if a word went missing.'),
       'close-station': riley('Closed with your call sign. Now we can pack up.'),
-      'pack-down': riley(
-        'You built the station, found the fault and got the message through. Keep the readings with the kit so the next setup starts with what you learned.',
-        Emotion.HAPPY
-      ),
+      'pack-down': riley('That wraps up the portable net. You kept the club in touch when the repeater went quiet. Save your readings with the kit for next time.', Emotion.HAPPY),
     },
   },
 };

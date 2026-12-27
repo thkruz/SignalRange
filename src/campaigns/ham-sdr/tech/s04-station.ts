@@ -61,14 +61,14 @@ const conn = (id: string, a: [string, string], b: [string, string]): HamConnecti
 });
 const ch = (name: string, colorCode: number, timeSlot: 1 | 2, talkgroup: number) => ({ name, rxMHz: 442.1, txMHz: 447.1, colorCode, timeSlot, talkgroup });
 
-const { hears: _hears, playerCallsign: _playerCallsign, ...clubRepeater } = makeClubRepeaterConfig(() => ({ snrDb: 0, decoded: false }), 'KF0SRT');
+const { hears: _hears, playerCallsign: _playerCallsign, ...clubRepeater } = makeClubRepeaterConfig(() => ({ snrDb: 0, decoded: false }), 'K0XQW');
 
 export const s04Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
   bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 104,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: 'Shack', description: 'Desk with a handheld and a club loaner radio', position: { xKm: 0, yKm: 0, heightM: 8 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 8 },
@@ -107,7 +107,7 @@ export const s04Station: HamStationConfig = {
     slots: { 1: [8, 3100], 2: [9, 31337] },
     position: { xKm: 4, yKm: 4, heightM: 80 },
     erpDbm: 47,
-    remote: { id: 'dmr-user', callsign: 'KD0RLY', name: 'Riley', talkgroup: 31337, timeSlot: 2, replyDelayS: 2, lines: ['Copy you on Club Tech Net. Welcome to digital.'] },
+    remote: { id: 'dmr-user', callsign: 'KD2XQZ', name: 'Riley', talkgroup: 31337, timeSlot: 2, replyDelayS: 2, lines: ['Copy you on Club Tech Net. Welcome to digital.'] },
   },
   worksheets: [directorySheet, dmrSheet],
   hints: {

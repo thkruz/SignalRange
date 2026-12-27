@@ -876,6 +876,34 @@ async function radioTakeSample(page: Page, serviceId: string, layer: ServiceLaye
   return reading;
 }
 
+export async function checkLaptopNetwork(page: Page, commission = false): Promise<void> {
+  await closeCloseup(page);
+  await goInside(page);
+  await launchLaptopApp(page, /^NetProbe$/u);
+  await page.getByRole('button', { name: 'Network', exact: true }).click();
+  await expect(page.locator('.np-host[aria-pressed="true"]')).toHaveText('Network');
+  const network = page.locator('.np-network');
+  await expect(network).toContainText('Network name SkyLink');
+  if (commission) {
+    await page.screenshot({ path: test.info().outputPath('01-old-network.jpg'), quality: 75 });
+    await network.getByRole('button', { name: 'Join EuroSat' }).click();
+    await expect(network).toContainText('Network name EuroSat');
+    await page.screenshot({ path: test.info().outputPath('02-new-network.jpg'), quality: 75 });
+  }
+  await expect(network).toContainText('Router answers Yes');
+  await openSiteTab(page);
+  if (commission) {
+    await setPanelOpen(page, /Notebook/u, true);
+    const guide = notebookPage(page).locator('[data-network-guide]');
+    await guide.locator('summary').click();
+    await expect(guide.locator('li')).toHaveCount(7);
+    await expect(guide.locator('li').last()).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('03-network-guide.jpg'), quality: 75 });
+    await guide.locator('summary').click();
+    await openSiteTab(page);
+  }
+}
+
 /** Sit at the laptop and launch an app from its taskbar */
 export async function launchLaptopApp(page: Page, name: RegExp): Promise<void> {
   await setPanelOpen(page, /Laptop/u, true);

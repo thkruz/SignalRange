@@ -124,10 +124,9 @@ export class CampaignManager {
       };
     }
 
-    // Exclude sandbox scenarios from progress tracking
-    const countableScenarios = campaign.scenarios.filter((s) => s.missionType !== 'Sandbox');
-    const campaignScenarioIds = countableScenarios.map((s) => s.id);
-    const completedInCampaign = completedScenarioIds.filter((id) => campaignScenarioIds.includes(id));
+    const countableScenarios = campaign.scenarios.filter((s) => s.missionType !== 'Sandbox' && !s.optionalPractice);
+    const done = new Set(completedScenarioIds);
+    const completedInCampaign = countableScenarios.filter((s) => done.has(s.id)).map((s) => s.id);
 
     const totalScenarios = countableScenarios.length;
     const completionPercentage = totalScenarios > 0 ? Math.round((completedInCampaign.length / totalScenarios) * 100) : 0;

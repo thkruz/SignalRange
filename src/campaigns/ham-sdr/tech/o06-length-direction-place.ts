@@ -7,7 +7,7 @@
  * Chosen game values: the beacon's level, the pass limits, and what the bench and the sill cost (PLACE_LOSS_DB). No
  * text states a place loss as a measured or general figure. What length and polarization cost comes from the antenna model.
  */
-import { antennaAt, receiverReads, worksheetCorrect } from '@app/ham/ham-conditions';
+import { antennaAt, heardAll, receiverReads, squelchSetOn, worksheetCorrect } from '@app/ham/ham-conditions';
 import type { HamStationConfig, Worksheet } from '@app/ham/ham-station-config';
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
@@ -26,8 +26,35 @@ export const O06_LENGTH_SNR_DB = 5;
 export const O06_LEVEL_SNR_DB = 24;
 export const O06_SILL_SNR_DB = 34;
 
+const NET_MHZ = 146.94;
+const turns = [
+  [0, 'W0ZQP', 'This is Whiskey Zero Zulu Quebec Papa, net control for the Pine Ridge Club Net. Check-ins, please call now.'],
+  [10, 'K0VQX', 'Kilo Zero Victor Quebec X-ray, checking in. No traffic.'],
+  [16, 'W0ZQP', 'K0VQX, welcome. Next check-in, please.'],
+  [22, 'K0ZQJ', 'Kilo Zero Zulu Quebec Juliett, checking in with traffic.'],
+  [29, 'W0ZQP', 'K0ZQJ, go ahead with your traffic.'],
+  [35, 'K0ZQJ', 'For the antenna crew, meet at the west gate at noon. K0ZQJ.'],
+  [42, 'W0ZQP', 'Copied, west gate at noon. Any more check-ins?'],
+  [49, 'N0QXV', 'November Zero Quebec X-ray Victor, checking in. No traffic.'],
+  [56, 'W0ZQP', 'N0QXV, welcome. This closes the Pine Ridge Club Net. The repeater is free. W0ZQP.'],
+] as const;
+// Each turn has its own history entry. Leave one second between transmissions and nine before the next pass.
+const periodS = 72;
+const net: HamStationConfig['emitters'] = turns.map(([offsetS, callsign, text], i) => ({
+  id: `club-net-${i + 1}`,
+  label: `Club net, turn ${i + 1}`,
+  freqMHz: NET_MHZ,
+  mode: 'FM',
+  erpDbm: 4.4,
+  position: { xKm: 8, yKm: 0, heightM: 20 },
+  polarization: 'V',
+  schedule: { periodS, offsetS, onS: (turns[i + 1]?.[0] ?? periodS) - offsetS - (i === turns.length - 1 ? 9 : 1) },
+  payload: { kind: 'voice', callsign, text },
+}));
+
 export const O06_SCENE: SimRadioScene = {
   ambient: false,
+  nfmRecording: { url: '/sfx/ham-sdr/o06-net.mp3', periodS },
   stations: [
     {
       id: 'beacon',
@@ -37,6 +64,17 @@ export const O06_SCENE: SimRadioScene = {
       polarization: 'horizontal',
       kind: 'carrier',
       deviationHz: 0,
+      programmeOffsetS: 0,
+    },
+    {
+      id: 'club-output',
+      frequencyHz: NET_MHZ * 1e6,
+      levelDbm: -98,
+      bearing: { azDeg: 90, elDeg: 0 },
+      polarization: 'vertical',
+      kind: 'nfm',
+      captionOnly: true,
+      deviationHz: 5000,
       programmeOffsetS: 0,
     },
   ],
@@ -110,6 +148,42 @@ const resultSheet: Worksheet = {
   },
 };
 
+const calls = ['K0VQX', 'K0ZQJ', 'W0ZQP', 'N0QXV'];
+const message = 'Meet at the west gate at noon';
+const procedure = 'Net control calls on one station at a time so signals do not overlap';
+const netSheet: Worksheet = {
+  id: 'o06-net',
+  title: 'Who was on the net?',
+  prompt: 'Start with the opening call. Use the phonetic alphabet card and the numbered turns in Heard earlier.',
+  fields: [
+    { id: 'control', label: 'Who ran the net?', kind: 'choice', options: calls, answer: 'W0ZQP' },
+    { id: 'first', label: 'Who checked in first?', kind: 'choice', options: calls, answer: 'K0VQX' },
+    { id: 'third', label: 'Who checked in third?', kind: 'choice', options: calls, answer: 'N0QXV' },
+    {
+      id: 'message',
+      label: 'What was the message for the antenna crew?',
+      kind: 'choice',
+      options: ['Meet at the east gate at noon', message, 'Meet at the west gate at nine'],
+      answer: message,
+    },
+    {
+      id: 'turns',
+      label: 'Why does nobody talk at the same time?',
+      kind: 'choice',
+      options: ['The repeater saves overlapping calls and plays them in order', 'Squelch keeps other stations from transmitting', procedure],
+      answer: procedure,
+    },
+  ],
+  explanation: 'W0ZQP ran the net. K0VQX, K0ZQJ and N0QXV checked in. W0ZQP gave K0ZQJ a clear turn to pass the message.',
+  wrongFeedback: {
+    control: 'Listen for the call that opens and closes the net.',
+    first: 'Find the first reply after the opening call.',
+    third: 'Find the last reply before the net closes.',
+    message: 'Check both the gate and the time.',
+    turns: 'Listen for who gives K0ZQJ permission to speak.',
+  },
+};
+
 export const o06Station: HamStationConfig = {
   ...createReceiveStation({
     pauseOnQuiz: true,
@@ -117,17 +191,44 @@ export const o06Station: HamStationConfig = {
     bench3d: 'shack',
     bench,
     faults: [],
-    emitters: [],
-    worksheets: [lengthSheet, resultSheet],
+    emitters: net,
+    worksheets: [lengthSheet, resultSheet, netSheet],
     cards: [
       {
         id: 'o06-dipole',
         title: 'Three questions for an antenna',
         body: 'Is it the right length for the frequency? Does it point the same way, upright or level, as the antenna that sends? Is it in a good place? Change one thing at a time, and read the level after each change.',
       },
-      { id: 'o06-beacon', title: 'Club beacon', body: '144.290 MHz, a plain carrier from a level dipole. The beacon is on all evening.' },
+      { id: 'o06-beacon', title: 'Club beacon', body: '144.290 MHz, a plain carrier from a level dipole. The beacon is on all morning.' },
+      {
+        id: 'o06-schedule',
+        title: 'Club net schedule',
+        body: '15:00 UTC (10:00 a.m. CDT)\nW0CLB output · 146.940 MHz\nFM · 15 kHz filter · upright antenna\nRaise squelch just until the hiss stops between calls.\nThree check-ins, one message. Repeats every 72 seconds.\nAnyone may listen. You need an amateur license to check in on your own.',
+      },
+      {
+        id: 'o06-phonetics',
+        title: 'Phonetic alphabet',
+        body: 'Read down each column. Write the first letter of each word. Zero is the number 0.',
+        table: {
+          notes: [],
+          headers: ['A–G', 'H–N', 'O–U', 'V–Z'],
+          rows: [
+            ['A Alfa', 'H Hotel', 'O Oscar', 'V Victor'],
+            ['B Bravo', 'I India', 'P Papa', 'W Whiskey'],
+            ['C Charlie', 'J Juliett', 'Q Quebec', 'X X-ray'],
+            ['D Delta', 'K Kilo', 'R Romeo', 'Y Yankee'],
+            ['E Echo', 'L Lima', 'S Sierra', 'Z Zulu'],
+            ['F Foxtrot', 'M Mike', 'T Tango', ''],
+            ['G Golf', 'N November', 'U Uniform', ''],
+          ],
+        },
+      },
     ],
     hints: {
+      'listen-to-the-net': [
+        'Stand the dipole upright on the sill. Tune to 146.940 MHz, select FM and 15 kHz, then try squelch 2.',
+        'Read the numbered turns in Heard earlier. No traffic means the station has no message to pass. Fill in the net worksheet in the Logbook.',
+      ],
       'read-the-start': [
         'Click the laptop, type 144.290 in the frequency box and press Enter. There may be very little to see.',
         'The worksheet is in the Logbook. Divide 7150 by 144.29.',
@@ -221,6 +322,26 @@ export const hamSdrO06Data: ScenarioData = {
         points: 20,
         conditions: [locatedAt(worksheetCorrect('o06-result', 'Changes compared'), 'Logbook > Worksheets', 'kit:logbook'), openingQuiz('O06-Q10'), openingQuiz('O06-A2')],
       },
+      {
+        id: 'listen-to-the-net',
+        nice: ['K0773'],
+        title: 'Listen to the Net',
+        description:
+          'Tune the repeater on the club net schedule. Match its antenna, then set squelch and follow the live caption. Listen only. Catch missed turns on the next pass.',
+        points: 10,
+        conditions: [
+          locatedAt(squelchSetOn('sdr', NET_MHZ, 'Set squelch so the net comes through'), `laptop > ${SIGNALBENCH_OPEN_LABEL}`),
+          locatedAt(
+            heardAll(
+              'sdr',
+              net.map((turn) => turn.id),
+              'Copy all nine turns of the club net'
+            ),
+            `laptop > ${SIGNALBENCH_OPEN_LABEL} > Heard earlier`
+          ),
+          locatedAt(worksheetCorrect('o06-net', 'Identify net control, two stations, the message and how they take turns'), 'Logbook > Worksheets', 'kit:logbook'),
+        ],
+      },
     ]),
   ],
   dialogClips: {
@@ -231,7 +352,8 @@ export const hamSdrO06Data: ScenarioData = {
       'set-the-length': riley('There it is, just. It is still standing up, and the beacon antenna is lying down.', Emotion.CONFIDENT),
       'turn-it-level': riley('What a difference. Same dipole, same spot. Now find it a better place.', Emotion.EXCITED),
       'move-to-the-sill': riley('Best so far. Now write down which of the three you would do first next time.', Emotion.CONFIDENT),
-      'say-what-helped': riley('Length, direction, place. The first two you can work out. The third you have to try.', Emotion.HAPPY),
+      'say-what-helped': riley('The club net is on. Try the repeater with the dipole still level on the sill. Which way does the repeater antenna point?', Emotion.HAPPY),
+      'listen-to-the-net': riley('Level for the beacon, upright for the repeater. Same sill, same dipole. And you got the message.', Emotion.HAPPY),
     },
   },
 };

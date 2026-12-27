@@ -107,6 +107,7 @@ const LINES: Readonly<Record<string, NextLine>> = {
   'c6:skyChecked': () => 'open SkyLink > Obstructions on the laptop. Start the check at the open dish pad and skip to its result.',
   'c6:heatRead': () => 'open SkyLink on the laptop. On Home, read the temperature and record the warning.',
   'c6:heatCleared': () => 'look closely at the SkyLink dish. Clear its air vents, then skip ahead to let it cool.',
+  'c6:laptopConnected': () => 'on the laptop, open NetProbe and choose Network. Compare the network name with the new terminal before testing.',
   'c6:modeIs': ([part, mode], plant) => `${goOutFor(part)}look closely at the ${partName(plant, part)} and turn its mode selector to ${MODE_NAME[mode] ?? mode}.`,
   'c6:eventFired': ([event]) =>
     /notice/u.test(event)

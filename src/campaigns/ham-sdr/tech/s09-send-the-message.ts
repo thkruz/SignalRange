@@ -8,12 +8,12 @@ import { s09Station } from './s09-station';
  * C3 Technician Scenario 9 - "Send the Message" (packet through an audio and PTT interface)
  *
  * Fixtures (see s09-station.ts and the S9 mission brief):
- * - Dual-band FM mobile on 145.570 MHz, laptop, USB audio and PTT interface, KD0RLY training node.
+ * - Dual-band FM mobile on 145.570 MHz, laptop, USB audio and PTT interface, KD2XQZ training node.
  * - Baseline: the packet software listens to the laptop microphone, transmit level 9, output on the
  *   laptop speakers, notification sounds routed to the interface, identity N0CALL to APRS.
  * - Targets: input = interface; output = interface; transmit level 4 to 6 (3 to 7 decodes);
- *   notifications silenced; KF0SRT to KD0RLY via WIDE1-1.
- * - KD0RLY's node beacons a reference packet every 30 s so a decode can be checked first.
+ *   notifications silenced; K0XQW to KD2XQZ via WIDE1-1.
+ * - KD2XQZ's node beacons a reference packet every 30 s so a decode can be checked first.
  * - The node acknowledges only frames addressed to it from a real call sign.
  */
 export const hamTechS09Data: ScenarioData = {
@@ -67,17 +67,17 @@ export const hamTechS09Data: ScenarioData = {
         id: 'enter-identity',
         nice: ['T1567'],
         title: 'Enter Your Station Identity',
-        description: 'Enter your call sign KF0SRT, the destination KD0RLY and the path WIDE1-1 in the packet software.',
+        description: 'Enter your call sign K0XQW, the destination KD2XQZ and the path WIDE1-1 in the packet software.',
         points: 10,
-        conditions: [packetStationIs({ mycall: 'KF0SRT', destination: 'KD0RLY', path: ['WIDE1-1'] }, 'KF0SRT to KD0RLY via WIDE1-1')],
+        conditions: [packetStationIs({ mycall: 'K0XQW', destination: 'KD2XQZ', path: ['WIDE1-1'] }, 'K0XQW to KD2XQZ via WIDE1-1')],
       },
       {
         id: 'connect-and-send',
         nice: ['K0812'],
         title: 'Connect and Send',
-        description: 'Connect to KD0RLY and send the message from the exercise card. The window saying "sent" is not enough. Wait for the far station\'s acknowledgment.',
+        description: 'Connect to KD2XQZ and send the message from the exercise card. The window saying "sent" is not enough. Wait for the far station\'s acknowledgment.',
         points: 20,
-        conditions: [packetAcked({}, 'Message acknowledged by KD0RLY'), keyReleased('Key released'), quiz('S09-Q5'), quiz('S09-Q6'), quiz('S09-A2')],
+        conditions: [packetAcked({}, 'Message acknowledged by KD2XQZ'), keyReleased('Key released'), quiz('S09-Q5'), quiz('S09-Q6'), quiz('S09-A2')],
       },
       {
         id: 'recover-lost-frame',

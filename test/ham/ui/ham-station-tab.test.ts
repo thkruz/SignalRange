@@ -19,7 +19,7 @@ const pickOnBench = (kind: 'dev' | 'conn', id: string): void => {
 function setup(license: 'none' | 'technician' = 'technician') {
   document.body.innerHTML = '<div id="canvas-content"></div>';
   const cfg = baseConfig({
-    operator: { license, callsign: 'KF0SRT', name: 'Trainee' },
+    operator: { license, callsign: 'K0XQW', name: 'Trainee' },
     connections: baseConnections().map((c) => (c.id === 'sdr-feed' ? { ...c, seated: false } : c)),
     faults: [{ id: 'loose', target: 'sdr-feed', kind: 'loose-connector', inspectClue: 'Thread is showing at the antenna connector.', clearedBy: { action: 'seat' } }],
     devices: baseDevices(),

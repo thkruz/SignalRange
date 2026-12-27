@@ -7,7 +7,7 @@
  * - the long coax is crushed where it passes the window: high SWR on the antenna and with a load at the far end,
  *   and a center-to-shield DC reading of about 40 ohms with both ends disconnected
  * - a spare 15 m coax sits on the shelf; installing it clears the fault
- * - the remote station is Riley (KD0RLY), simplex on the test channel
+ * - the remote station is Riley (KD2XQZ), simplex on the test channel
  */
 
 import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet } from '@app/ham/ham-station-config';
@@ -43,7 +43,7 @@ export const s06Station: HamStationConfig = {
   outside3d: ['outdoor-ant'],
   pauseOnQuiz: true,
   seed: 606,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: 'Bench', description: 'Bench with the mobile radio, SWR meter and cable run', position: { xKm: 0, yKm: 0, heightM: 4 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 4 },
@@ -92,7 +92,7 @@ export const s06Station: HamStationConfig = {
     stations: [
       {
         id: 'riley',
-        callsign: 'KD0RLY',
+        callsign: 'KD2XQZ',
         name: 'Riley',
         location: 'across town',
         grid: 'EN34',

@@ -119,6 +119,30 @@ smallest size. The Surface confirmed both: the keys and lamps of Rack 1 kept the
 more continuous. On Automatic it drew 52 pictures per second in the rooms, still or turning, and 44 while walking, without
 one long frame. At the middle size the camp drew 46 pictures per second without edge smoothing and 35 with it.
 
+The version before the presets (build `a6e20fae`) drew light without shine or reflections at the lowest levels. On the Surface
+the camp then gave 26.5 pictures per second with every effect, 36.9 without contact shading, 47.4 at level 2 and 60 with the
+simple light. Turning outside on Automatic gave 59 on average, and never less than 57.
+
+## Graphics presets (2026-12-27)
+
+The settings now have Automatic (the default), Potato, Low, Medium, High and Ultra, and each setting alone. They replace the
+"3D quality" setting named in the measurements above: its Low is now Potato, and its High is still High. The table of
+presets is in `src/graphics/graphics-settings.ts`. On a screen of normal
+density, the smallest print on the equipment cannot be read on Potato. The line under the picture still reads out the lamps.
+
+Pictures per second on the Surface while turning (build `f1ac2dbe`, Edge 159, 1440 x 810):
+
+| Place | Potato | Low | Medium | High |
+|---|---|---|---|---|
+| Radio bench (not turning) | 60 | 60 | 60 | 60 |
+| Camp | 60 | 60 | 49 | 28 |
+| C1 operations room | 60 | 59 | 59 | 34 |
+| C1 equipment room | 60 | 60 | 42 | 19 |
+
+Standing still for a minute, Automatic gave 59.4 in the camp and 59.9 at the bench. Facing two racks in the equipment room it
+gave 54.9, with 51.2 as the lowest reading, and Low gave 57.2. A picture a tenth smaller gave 60 there while turning. So Automatic
+now takes that small step as soon as a room falls below about 54, and larger ones only where the pace is a good deal worse.
+
 ## Draft specification
 
 | | Minimum |

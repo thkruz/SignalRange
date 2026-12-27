@@ -1,4 +1,5 @@
-import { drawPlain, type Effects, smoothEdges } from '@app/graphics/plain-picture';
+import { type GraphicsSettings, PRESETS } from '@app/graphics/graphics-settings';
+import { drawWith, sizeShadows, smoothEdges } from '@app/graphics/plain-picture';
 import { sharedTextures } from '@app/graphics/shared-textures';
 import { ThinOut } from '@app/graphics/thin-out';
 import {
@@ -101,7 +102,7 @@ export class CctvScene {
   private gain_ = 1;
   private readonly look_ = new ShaderPass(CAMERA_LOOK);
   private readonly composer_: EffectComposer;
-  private effects_: Effects = { hasContactShading: true, isPlain: false };
+  private effects_: GraphicsSettings = PRESETS.high;
   private readonly contact_: GTAOPass;
   private yard_: Yard | null = null;
   private rig_: AntennaRig | null = null;
@@ -218,7 +219,7 @@ export class CctvScene {
     if (this.yard_?.setWindowView(true)) this.isShadowOld_ = true;
     this.windowPicture_ ??= new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
     this.indoor_.resize(this.size_.x, this.size_.y);
-    smoothEdges(this.windowPicture_, this.effects_.isPlain);
+    smoothEdges(this.windowPicture_, this.effects_.edges);
     this.indoor_.setEffects(this.effects_);
     this.windowPicture_.setSize(this.size_.x, this.size_.y);
     this.gain_ = this.isDark_ ? 1.3 : 1;
@@ -450,11 +451,12 @@ export class CctvScene {
   }
 
   /** Contact shading is the costliest pass, so a slow computer first goes without that */
-  setEffects(effects: Effects): void {
+  setEffects(effects: GraphicsSettings): void {
     this.effects_ = effects;
-    this.contact_.enabled = effects.hasContactShading;
-    drawPlain(this.composer_, effects.isPlain);
-    if (this.windowPicture_) smoothEdges(this.windowPicture_, effects.isPlain);
+    this.contact_.enabled = effects.contactShading;
+    drawWith(this.composer_, effects);
+    if (this.windowPicture_) smoothEdges(this.windowPicture_, effects.edges);
+    if (sizeShadows(this.renderer_, this.scene_, effects.shadows)) this.isShadowOld_ = true;
     this.indoor_?.setEffects(effects);
   }
 

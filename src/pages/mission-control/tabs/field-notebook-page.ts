@@ -99,6 +99,18 @@ export class FieldNotebookPage {
           <p>A hot dish slows down to protect itself. Check the air vents and nearby heat sources. A restart cannot remove a blockage. Restore airflow, let the dish cool and check service again.</p>
           <p>Cold batteries supply less usable energy. Allow a cold terminal time to warm up. A “Heating” message means snow melt is using power. Check the battery forecast.</p>
         </section>
+        <details class="fnp-group" data-network-guide hidden>
+          <summary>From the laptop outward</summary>
+          <ol>
+            <li>Laptop — Open NetProbe, then Network. Check that the laptop has an address.</li>
+            <li>Cable or Wi-Fi — Check the port and latch or match the network name to the intended terminal.</li>
+            <li>Router — Check for a reply from the router.</li>
+            <li>Terminal — Check power and registration in its app.</li>
+            <li>Sky — Check for obstructions in the dish’s view.</li>
+            <li>Provider — Look for a restriction or outage in the portal.</li>
+            <li>Service — Try an outside address, then a name. If only the name fails, check DNS. Test the actual task last.</li>
+          </ol>
+        </details>
         <div data-part="entries"></div>
       </div>
       <div class="fnp-conclusion" data-part="conclusion"></div>`;
@@ -211,7 +223,7 @@ export class FieldNotebookPage {
   private readonly onPageKey_ = (event: KeyboardEvent): void => {
     if (event.key === 'Tab') event.stopPropagation();
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const all = [...this.root_.querySelectorAll<HTMLElement>('button, input')];
+    const all = [...this.root_.querySelectorAll<HTMLElement>('button, input, details:not([hidden]) > summary')];
     const at = all.indexOf(document.activeElement as HTMLElement);
     event.preventDefault();
     event.stopPropagation();
@@ -324,6 +336,9 @@ export class FieldNotebookPage {
     const config = PhysicalPlantService.plantOrNull()?.getConfig();
     this.root_.querySelector<HTMLElement>('[data-field-note="storm"]')!.hidden = !config?.siteInspection;
     this.root_.querySelector<HTMLElement>('[data-field-note="temperature"]')!.hidden = !config?.events?.some((e) => e.actions.some((a) => a.kind === 'block-airflow'));
+    const guide = this.root_.querySelector<HTMLElement>('[data-network-guide]')!;
+    const showGuide = config?.service?.paths.some((path) => path.laptop) ?? false;
+    if (guide.hidden === showGuide) guide.hidden = !showGuide;
     this.put_('entries', this.entriesHtml_(log));
     this.put_('conclusion', this.conclusionHtml_());
   }

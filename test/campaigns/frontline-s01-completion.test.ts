@@ -163,12 +163,7 @@ describe('M20 S1 completion', () => {
     expect(again.plant.hasInspected('power-station')).toBe(true);
     expect(again.workloads?.getRuns().some((r) => r.status === 'supported')).toBe(true);
     expect(again.evidence?.entries('observation').length).toBeGreaterThan(0);
-    // A reload invalidates the earlier run, so the player repeats the application check first
-    expect(runId(again)).toBe('');
-    const rerun = again.workloads?.start('ola-check', 'skylink');
-    again.workloads?.waitForRun(rerun?.ok ? rerun.run.id : '');
-    again.services?.takeSample('skylink', 'application', 'endpoint-report');
-    expect(runId(again)).not.toBe('');
+    expect(runId(again)).toBe(saved.physicalPlant.workloads.runs[0].id);
     submitBaseline(again);
     expect(unmet(obj('s1-record-baseline') as never, again)).toEqual([]);
     submitHandover(again);

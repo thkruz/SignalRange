@@ -118,6 +118,7 @@ export abstract class BasePage extends MenuPage {
       WorkingDocumentManager.getInstance().initialize();
 
       this.startScenarioEngines_(scenario);
+      ObjectivesManager.getInstance().captureMissionStartValues();
 
       // Let SyncManager snapshot the managers into checkpoints (collector hook: no import cycle)
       setManagerStateCollector(collectManagerStates);

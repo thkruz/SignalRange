@@ -92,6 +92,26 @@ describe('M10 wiring', () => {
     expect(status.workloads[0].status).toBe('supported');
   });
 
+  it.each(['config', 'event'])('only a new %s change cancels a restored result', (reason) => {
+    const svc = boot(config());
+    svc.services?.bumpConfig('setup');
+    svc.services?.bumpEvent('initial');
+    svc.workloads?.start('chat', 'skylink');
+    tick(21);
+    const saved = JSON.parse(JSON.stringify(collectManagerStates()));
+    PhysicalPlantService.destroy();
+    const again = boot(config());
+    restoreManagerStates(saved);
+    tick(1);
+    const cond = C.workloadVerified({ card: 'chat', service: 'skylink' });
+    expect(run(cond)).toBe(true);
+    if (reason === 'config') again.services?.bumpConfig('new setup');
+    else again.services?.bumpEvent('storm');
+    tick(1);
+    expect(run(cond)).toBe(false);
+    expect(again.workloads?.getRuns()[0].invalidatedBy).toBe(reason);
+  });
+
   it('round-trips through the checkpoint: a running run comes back aborted', () => {
     const svc = boot(config());
     svc.workloads?.start('chat', 'skylink');

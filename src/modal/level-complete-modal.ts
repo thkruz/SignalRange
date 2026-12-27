@@ -190,7 +190,8 @@ export class LevelCompleteModal extends DraggableModal {
         <p id="debrief-save-status" role="status"></p>
         </div>
         <div class="complete-modal__actions">
-          ${this.options_.debrief?.nextMission && this.options_.isAuthenticated !== false ? '<button id="next-mission-btn" class="btn btn-primary">Next Mission</button>' : ''}
+          ${this.options_.debrief?.followUp && this.options_.isAuthenticated !== false ? `<button id="follow-up-btn" class="btn btn-outline-primary">Practice: ${selectionText(this.options_.debrief.followUp.title)}</button>` : ''}
+          ${this.options_.debrief?.nextMission && this.options_.isAuthenticated !== false ? `<button id="next-mission-btn" class="btn btn-primary">${this.options_.debrief.nextMission.optionalPractice ? 'Optional practice' : 'Next Mission'}</button>` : ''}
           <button id="play-again-btn" class="btn btn-secondary">Replay</button>
           <button id="continue-btn" class="btn ${this.options_.debrief?.epilogue ? 'btn-primary' : 'btn-secondary'}">${this.options_.debrief?.epilogue ? 'View Epilogue' : 'Mission Selection'}</button>
         </div>
@@ -240,7 +241,7 @@ export class LevelCompleteModal extends DraggableModal {
       <div><span title="Best of results recorded on this device and the available account result">Recorded best</span><strong>${debrief.bestScore.toLocaleString()}${debrief.personalBest && previous !== undefined ? ' · New best' : ''}</strong></div>
       ${delta === null ? '' : `<div><span>Change</span><strong>${delta > 0 ? '+' : ''}${delta.toLocaleString()}</strong></div>`}</div>
       ${awards ? `<h2>Awards this run</h2><ul class="debrief-awards">${awards}</ul><p class="debrief-note">Awards are added to your service record when this result is saved.</p>` : ''}
-      ${debrief.nextMission ? `<p class="debrief-next">${debrief.newlyUnlocked ? 'Next unlock' : 'Next mission'}: <strong>${selectionText(debrief.nextMission.title)}</strong></p>` : ''}
+      ${debrief.nextMission ? `<p class="debrief-next">${debrief.nextMission.optionalPractice ? 'Optional practice' : debrief.newlyUnlocked ? 'Next unlock' : 'Next mission'}: <strong>${selectionText(debrief.nextMission.title)}</strong></p>` : ''}
     </section>`;
   }
 
@@ -343,6 +344,7 @@ export class LevelCompleteModal extends DraggableModal {
   private initializeEventListeners_(): void {
     const continueBtn = this.boxEl?.querySelector('#continue-btn');
     continueBtn?.addEventListener('click', () => this.handleContinue_());
+    this.boxEl?.querySelector('#follow-up-btn')?.addEventListener('click', () => this.runAction_('followUp'));
     this.boxEl?.querySelector('#next-mission-btn')?.addEventListener('click', () => this.runAction_('next'));
 
     const playAgainBtn = this.boxEl?.querySelector('#play-again-btn');
@@ -360,7 +362,7 @@ export class LevelCompleteModal extends DraggableModal {
     await this.runAction_('replay');
   }
 
-  private async runAction_(action: 'selection' | 'next' | 'replay'): Promise<void> {
+  private async runAction_(action: 'selection' | 'followUp' | 'next' | 'replay'): Promise<void> {
     if (this.actionPending_) return;
     this.actionPending_ = true;
     const buttons = this.boxEl?.querySelectorAll<HTMLButtonElement>('.complete-modal__actions button');
@@ -391,6 +393,7 @@ export class LevelCompleteModal extends DraggableModal {
         return;
       }
       if (action === 'replay') Router.getInstance().navigate(`${path}/scenarios/${scenarioId}`, { forceReplay: true });
+      else if (action === 'followUp' && debrief?.followUp) Router.getInstance().navigate(`${path}/scenarios/${debrief.followUp.id}`);
       else if (action === 'next' && debrief?.nextMission) Router.getInstance().navigate(`${path}/scenarios/${debrief.nextMission.id}`);
       else Router.getInstance().navigate(path);
     } catch (error) {

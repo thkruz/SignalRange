@@ -46,6 +46,8 @@ export class PendingQuizIndicator {
   private openButton_: HTMLButtonElement | null = null;
   private pendingShowTimeout_: number | null = null;
   private pendingTimeoutKey_: string | null = null;
+  private headerMount_?: MutationObserver;
+  private headerSize_?: ResizeObserver;
   private suppressed_: boolean = false;
   /** Stops following held objects (ImmersiveView.onChange) */
   private readonly unfollowHeld_: () => void;
@@ -254,7 +256,7 @@ export class PendingQuizIndicator {
     const reveal = () => {
       if (this.indicatorElement_) {
         this.rehome_();
-        this.placeBelowHeader_();
+        this.watchHeader_();
         this.indicatorElement_.classList.add('show');
         // Second cue on the Checklist sidebar entry, so the gate is visible from every tab (c6-s03-F1)
         document.body.dataset.quizPending = 'true';
@@ -264,18 +266,45 @@ export class PendingQuizIndicator {
     else requestAnimationFrame(reveal);
   }
 
-  /**
-   * Sit under whatever header stack is on screen (the mission control command bar and the alarm bar inside it),
-   * measured rather than assumed: a fixed offset kept landing under the alarm bar (c6-s08-F1).
-   */
+  private static readonly headerSelector_ = '#global-command-bar-container, #alarm-bar, #tab-bar';
+
+  /** Reload can reveal the reminder before the station has mounted its tabs. */
+  private watchHeader_(): void {
+    this.stopWatchingHeader_();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.headerSize_ = new ResizeObserver(() => this.placeBelowHeader_());
+    }
+    const measure = () => {
+      this.headerSize_?.disconnect();
+      for (const el of document.querySelectorAll(PendingQuizIndicator.headerSelector_)) this.headerSize_?.observe(el);
+      this.placeBelowHeader_();
+    };
+    measure();
+    this.headerMount_ = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of [...record.addedNodes, ...record.removedNodes]) {
+          if (node instanceof Element && (node.matches(PendingQuizIndicator.headerSelector_) || node.querySelector(PendingQuizIndicator.headerSelector_))) {
+            measure();
+            return;
+          }
+        }
+      }
+    });
+    this.headerMount_.observe(document.body, { childList: true, subtree: true });
+  }
+
+  private stopWatchingHeader_(): void {
+    this.headerMount_?.disconnect();
+    this.headerSize_?.disconnect();
+  }
+
   private placeBelowHeader_(): void {
     if (!this.indicatorElement_) return;
     let bottom = 0;
-    for (const selector of ['#global-command-bar-container', '#alarm-bar']) {
-      const el = document.querySelector<HTMLElement>(selector);
-      if (el && el.offsetParent !== null) bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
+    for (const el of document.querySelectorAll(PendingQuizIndicator.headerSelector_)) {
+      bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
     }
-    if (bottom > 0) this.indicatorElement_.style.top = `${Math.ceil(bottom) + 8}px`;
+    this.indicatorElement_.style.top = bottom > 0 ? `${Math.ceil(bottom) + 8}px` : '';
   }
 
   /**
@@ -304,6 +333,7 @@ export class PendingQuizIndicator {
   }
 
   private hide_(): void {
+    this.stopWatchingHeader_();
     if (!this.indicatorElement_) return;
     this.indicatorElement_.classList.remove('show');
     delete document.body.dataset.quizPending;
@@ -324,6 +354,7 @@ export class PendingQuizIndicator {
   }
 
   dispose(): void {
+    this.stopWatchingHeader_();
     this.cancelPendingTimeout_();
 
     const eventBus = EventBus.getInstance();

@@ -143,7 +143,7 @@ describe('HamStationManager net', () => {
   const net = {
     freqMHz: 146.55,
     ncs: { id: 'ncs', callsign: 'W0SRC', name: 'Sam', position: { xKm: 2, yKm: 2, heightM: 10 }, erpDbm: 40 },
-    receiver: { id: 'rcv', callsign: 'KD0RLY', name: 'Riley', position: { xKm: 3, yKm: 1, heightM: 10 }, erpDbm: 40 },
+    receiver: { id: 'rcv', callsign: 'KD2XQZ', name: 'Riley', position: { xKm: 3, yKm: 1, heightM: 10 }, erpDbm: 40 },
     openingS: 10,
     outage: { startsAtS: 600, fallbackMHz: 146.52 },
     message: MSG,

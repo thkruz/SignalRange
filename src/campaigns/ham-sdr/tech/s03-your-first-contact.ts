@@ -14,13 +14,13 @@ import {
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { briefObjective, chain, quiz, riley, techSettings } from './s01-04-helpers';
-import { S03_CHANNEL_MHZ, S03_CHAT_A, S03_CHAT_B, s03Station } from './s03-station';
+import { extendedStation, S03_CHANNEL_MHZ, S03_CHAT_A, S03_CHAT_B, s03Station } from './s03-station';
 
 /**
  * C3 Technician Scenario 3 - "Your First Contact"
  *
  * Fixtures (see s03-station.ts and the S3 mission brief):
- * - 5 W dual-band handheld, supplied rubber-duck antenna, license technician (KF0SRT).
+ * - 5 W dual-band handheld, supplied rubber-duck antenna, license technician (K0XQW).
  * - The battery pack starts unseated (fault ht-battery); the radio boots on 146.520 MHz at 5 W.
  * - Contact channel 146.550 MHz FM simplex with W0SRC "Sam" (replies 3 s after a decoded call).
  * - Two operators (N0DLE, W0PAT) hold a scripted conversation on the channel for 35 s after the player tunes
@@ -34,20 +34,23 @@ import { S03_CHANNEL_MHZ, S03_CHAT_A, S03_CHAT_B, s03Station } from './s03-stati
 const CH = S03_CHANNEL_MHZ;
 const onChannel = (s: { vfoMHz: number; mode: string; offset: string }): boolean => Math.abs(s.vfoMHz - CH) < 0.002 && s.mode === 'FM' && s.offset === 'simplex';
 
-export const hamTechS03Data: ScenarioData = {
-  id: 'ham-tech-s03',
-  url: 'ham-sdr/scenarios/ham-tech-s03',
+export const contactPractice: ScenarioData = {
+  id: 'ham-tech-contact',
+  url: 'ham-sdr/scenarios/ham-tech-contact',
+  optionalPractice: true,
+  followUpFor: 'ham-tech-s03',
+  prerequisiteScenarioIds: ['ham-tech-s03'],
   imageUrl: 'home-sdr/cards/s03.webp',
-  number: 3,
-  title: 'Your First Contact',
+  number: 18,
+  title: 'Practice a Longer Contact',
   subtitle: 'Check the station, listen first, then make a simple contact',
   duration: '25-35 min',
   difficulty: 'beginner',
   missionType: 'Station Session',
   description:
-    '<p>Your call sign is in the license database and Riley has handed you a 5 W handheld. Confirm your privileges, check the battery and antenna, listen to the channel and then work a fictional club operator on simplex.</p><p>The call signs in this session are fictional training stations. Completing the session earns an in-game badge, not a license.</p>',
+    '<p>Practice a longer exchange with Sam and correct distorted microphone audio. Riley has handed you a 5 W handheld. Confirm your privileges, check the battery and antenna, listen to the channel and then work a fictional club operator on simplex.</p><p>The call signs in this session are fictional training stations. Completing the session earns an in-game badge, not a license.</p>',
   equipment: ['5 W dual-band handheld', 'Battery pack', 'Supplied rubber-duck antenna', 'Privilege and contact reference cards'],
-  settings: techSettings(3, s03Station),
+  settings: techSettings(3, extendedStation),
   objectives: [
     briefObjective('Open the mission brief. It shows the privilege chart and the contact script.'),
     ...chain('review-mission-brief', [
@@ -128,7 +131,7 @@ export const hamTechS03Data: ScenarioData = {
     ]),
   ],
   dialogClips: {
-    intro: riley("Your call sign's in the license database. Before your first call, we'll check the station and make sure the channel's free.", Emotion.HAPPY),
+    intro: riley('Let’s try a longer exchange with Sam. Check the privilege and exposure worksheets, then listen for his report on your microphone.', Emotion.HAPPY),
     objectives: {
       'review-mission-brief': riley(
         "Good. Before anything gets keyed, let's confirm what your license lets you do, because the radio will transmit wherever you tell it to.",
@@ -158,7 +161,81 @@ export const hamTechS03Data: ScenarioData = {
         'Name, location and a report, one transmission at a time. Your audio was too hot at first, and backing off the mic is what made it clean. Letting go of the key between them leaves room for Sam to answer.',
         Emotion.HAPPY
       ),
-      'close-the-contact': riley("They heard you clearly, and you left room for the reply. That's your first complete contact on this station.", Emotion.HAPPY),
+      'close-the-contact': riley('They heard you clearly, and you left room for the reply. That completes the longer exchange.', Emotion.HAPPY),
+    },
+  },
+};
+
+// Keep objective IDs for returning operators. The full exchange and all ten pool items remain in practice.
+export const hamTechS03Data: ScenarioData = {
+  id: 'ham-tech-s03',
+  url: 'ham-sdr/scenarios/ham-tech-s03',
+  imageUrl: contactPractice.imageUrl,
+  number: 3,
+  title: 'Your First Contact',
+  subtitle: 'Listen for a gap, exchange one report and log the contact',
+  // Design target pending a first-time player timing pass before release.
+  duration: '10-15 min',
+  difficulty: 'beginner',
+  missionType: 'Station Session',
+  description:
+    '<p>Riley supervises your first simulated contact. Your training license is Technician and your call sign is K0XQW. Check the handheld, listen on 146.550 MHz FM simplex and exchange one signal report with Sam. Identify, release the key and log the contact.</p><p>The call signs and license are for this simulation only.</p>',
+  equipment: contactPractice.equipment,
+  settings: techSettings(3, s03Station),
+  objectives: [
+    ...contactPractice.objectives.map((objective) => {
+      switch (objective.id) {
+        case 'confirm-station-privileges':
+          return {
+            ...objective,
+            description: 'Use the privilege card to confirm the channel and power choice in the Logbook.',
+            conditions: [worksheetCorrect('s03-privileges', 'Privileges and power confirmed')],
+          };
+        case 'review-antenna-clearance':
+          return {
+            ...objective,
+            description: 'Choose how to hold the antenna in the Logbook before keying.',
+            conditions: [worksheetCorrect('s03-exposure', 'Antenna clearance checked')],
+          };
+        case 'listen-before-calling':
+          return { ...objective, description: 'Check the 146.550 MHz FM simplex preset and low power. Listen to both operators, then wait for ten quiet seconds.' };
+        case 'exchange-signal-report':
+          return {
+            ...objective,
+            description: 'Choose Reply, send a signal report, release the key and listen for Sam.',
+            conditions: [contactItems('sam', ['report'], 'Signal report exchanged'), keyReleased('Key released')],
+          };
+        case 'close-the-contact':
+          return {
+            ...objective,
+            points: 15,
+            conditions: [contactComplete('sam', { items: ['report'], identified: true }, 'Identified at the end of the exchange'), keyReleased('Key released')],
+          };
+        default:
+          return objective;
+      }
+    }),
+    ...chain('close-the-contact', [
+      {
+        id: 'log-contact',
+        title: 'Log the Contact',
+        description: 'Record Sam’s call sign, the channel and your exchange in the Logbook.',
+        points: 10,
+        nice: ['T1567'],
+        conditions: [worksheetCorrect('s03-log', 'Contact logged')],
+      },
+    ]),
+  ],
+  dialogClips: {
+    intro: riley(
+      'You listened to the club net. Now I’ll supervise your first call. In this simulation you have a Technician license and your call sign is Kilo Zero X-ray Quebec Whiskey.',
+      Emotion.HAPPY
+    ),
+    objectives: {
+      'listen-before-calling': riley('Ten quiet seconds. Call Sam now, then let go of the key and listen.', Emotion.CONFIDENT),
+      'make-first-call': riley('Sam answered. Send him one signal report and give him time to reply.'),
+      'close-the-contact': riley('You signed off and released the key. Put the contact in your logbook.'),
+      'log-contact': riley('You started by copying the club net. Now you have a contact of your own in the log. Nicely done.', Emotion.HAPPY),
     },
   },
 };

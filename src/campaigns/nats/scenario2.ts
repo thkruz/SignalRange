@@ -125,6 +125,7 @@ export const scenario2Data: ScenarioData = {
           params: {
             question: 'Have you reviewed the mission brief and RF safety procedures?',
             options: ["Yes, I've read the mission brief and I'm ready to proceed."],
+            reviewHint: 'Review the shutdown procedure and safety precautions in the mission brief.',
             correctIndex: 0,
             explanation: 'The mission timer has started. Good luck!',
             pointPenalty: 0,
@@ -156,6 +157,7 @@ export const scenario2Data: ScenarioData = {
             question:
               "I need you to confirm you understand the RF safety briefing for today's maintenance work. Company policy requires verbal acknowledgment before we proceed. Lawyers and such...",
             options: ["I have received and understood the RF safety briefing for today's maintenance work."],
+            reviewHint: 'Read the RF safety briefing again before acknowledging it.',
             correctIndex: 0,
             explanation:
               'Acknowledging the briefing makes sure everyone understands the hazards and the procedure before the work begins. Our HPA is a 1 kW amplifier, and at the standard 10 dB back-off it puts out about 100 W, which is enough to cause serious RF burns.',
@@ -254,6 +256,7 @@ export const scenario2Data: ScenarioData = {
               'HPA is powered off completely and cooling down',
               'HPA shows a fault condition with a red alarm active',
             ],
+            reviewHint: 'Look at the output power and the output switch on the HPA panel.',
             correctIndex: 0,
             explanation:
               "The panel shows the HPA enabled and transmitting at 10 dB back-off, so there's live RF output. Standby, powered off and fault would each look different on the panel, and none of them matches. This output has to be shut down before the crew goes near the antenna.",
@@ -324,6 +327,7 @@ export const scenario2Data: ScenarioData = {
               'HPA Enable indicator shows ON - reduced RF output, amplifier still energized',
               'HPA Alarm indicator shows WARNING - output tripped, amplifier still energized',
             ],
+            reviewHint: 'Compare the HPA power indicator with its RF output reading after shutdown.',
             correctIndex: 0,
             explanation:
               "The Enable indicator shows OFF, so no RF is being transmitted, but the amplifier is still energized and its components are hot. That's why powering it off completely is the next step before anyone works near it. Power OFF would mean every indicator dark, and Enable ON would mean RF still going out.",
@@ -424,6 +428,7 @@ export const scenario2Data: ScenarioData = {
               'BUC power indicator is ON - outputting at low power',
               'BUC reference indicator is UNLOCKED - lost 10 MHz lock',
             ],
+            reviewHint: 'Check the power indicator and status message on the BUC panel.',
             correctIndex: 0,
             explanation:
               "The power indicator reads OFF, so the upconverter is completely de-energized and can't generate any RF. Muted, low-power and unlocked would all mean the BUC is still powered, and none of those is what we want.",
@@ -546,6 +551,7 @@ export const scenario2Data: ScenarioData = {
               'GPSDO and BUC only - the upconverter still energized but muted',
               'GPSDO and HPA only - the amplifier still warming up on standby',
             ],
+            reviewHint: 'Compare the power lights on the RF equipment with those on the timing and control equipment.',
             correctIndex: 0,
             explanation:
               'The GPSDO and control systems stay powered for timing and monitoring, but all the RF equipment (LNB, BUC and HPA) is de-energized, so the antenna is safe for the crew to approach. Each of the other options leaves one RF unit energized, and none of them should be.',
@@ -577,6 +583,7 @@ export const scenario2Data: ScenarioData = {
               'It moves the traffic to amplifier B until the crew is done',
               'It tells the antenna to stay at its maintenance position',
             ],
+            reviewHint: 'Check who can send commands to the antenna in each control mode.',
             correctIndex: 0,
             explanation: 'Off can be undone from any console. In Local the amplifier takes commands at the rack only, so nobody can start it while people are at the feed.',
             pointPenalty: 5,
@@ -693,6 +700,7 @@ export const scenario2Data: ScenarioData = {
               'High enough to keep satellite lock, low enough for feed access',
               'Low enough for crew access, and the FCC requires 5° for maintenance',
             ],
+            reviewHint: 'Compare ground clearance at the two elevations in the maintenance procedure.',
             correctIndex: 0,
             explanation:
               "At 5° elevation the crew can reach the feed assembly while the dish still clears anything near the ground, which is why it's this facility's standard maintenance position. Satellite lock doesn't matter with the RF chain switched off, and the FCC's 5° figure is a minimum for transmitting, which nobody is doing during maintenance.",
@@ -752,6 +760,7 @@ export const scenario2Data: ScenarioData = {
               'Check that the new gasket part number matches the original work order',
               'Request a second maintenance crew to inspect the finished repair work',
             ],
+            reviewHint: 'Check the return-to-service procedure for the checks that come before moving the antenna.',
             correctIndex: 0,
             explanation:
               'Restoring power puts RF back on the feed, so you confirm everyone is clear of the antenna and feed assembly first. Powering up right away to save time is how someone ends up in the RF zone, and the part number or a second crew can wait.',
@@ -922,6 +931,7 @@ export const scenario2Data: ScenarioData = {
               'LOCK shows LOCKED and noise temperature is back near 44 K',
               'The beacon appears on the analyzer, so the LNB panel can be ignored',
             ],
+            reviewHint: 'Check the LNB reference status after power-up and compare it with the brief.',
             correctIndex: 2,
             explanation:
               'LOCK confirms the LNB local oscillator is locked to the GPSDO 10 MHz reference, so the downconversion lands on frequency. Noise temperature back near its normal 44 K shows the LNB is amplifying cleanly. Both readouts are on the LNB card, and the gain should read 60 dB after your change, not the 65 dB factory default.',
@@ -1011,6 +1021,7 @@ export const scenario2Data: ScenarioData = {
               'RF (4,175.5 MHz) - IF (1,074.5 MHz) = LO (3,101 MHz)',
               'LO (5,250 MHz) + IF (1,074.5 MHz) = RF (6,324.5 MHz)',
             ],
+            reviewHint: 'Compare the LNB oscillator and beacon frequencies with the IF shown on the analyzer.',
             correctIndex: 0,
             explanation:
               'The LNB downconverts by mixing the incoming RF signal with its local oscillator, and the result is the IF. Here LO (5,250 MHz) minus RF (4,175.5 MHz) equals 1,074.5 MHz, exactly where the beacon sits, so the LO is set correctly and the receive path is working. The other options use the wrong operation or solve for the wrong value.',
@@ -1201,6 +1212,7 @@ export const scenario2Data: ScenarioData = {
               'Shutdown: LNB → Modem TX → BUC → HPA → Antenna. Restore: Antenna → HPA → BUC → Modem TX → LNB',
               'Shutdown: HPA → BUC → Modem TX → LNB → Antenna. Restore: HPA → BUC → Modem TX → LNB → Antenna',
             ],
+            reviewHint: 'Trace the shutdown and restart steps in the maintenance procedure in order.',
             correctIndex: 0,
             explanation:
               'You shut down in the order HPA, BUC, Modem TX, LNB, Antenna, and you restore in reverse: Antenna, LNB, Modem TX, BUC, HPA. The high-power equipment goes quiet first, so nobody is exposed to RF while you work down the chain. On the way back up, you verify the receive path and the beacon before any high power returns. Restoring in the shutdown order would energize the HPA before anything upstream was verified.',
@@ -1381,7 +1393,7 @@ export const scenario2Data: ScenarioData = {
       'navigate-rx-analysis-shutdown': {
         text: `
         <p>
-          This is the receive chain. LNB is at the top. Power it off.
+          This is the receive chain. Find the LNB below the spectrum analyzer and power it off.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

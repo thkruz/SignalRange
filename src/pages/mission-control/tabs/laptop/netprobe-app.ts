@@ -1,5 +1,5 @@
 import { badgeText, formatClock, formatSampleValue } from '@app/pages/mission-control/tabs/field-service-panel';
-import type { ServiceModel } from '@app/physical/service-model';
+import { routerAddress, type ServiceModel } from '@app/physical/service-model';
 import type { SampleMetric, ServiceLayer, ServiceSample } from '@app/physical/service-types';
 import { escapeHtml } from '@app/physical/ui/plant-ui-helpers';
 import { playerDelay } from '@app/testing/manual-clock';
@@ -46,11 +46,33 @@ interface LogBlock {
 /** Addresses printed in the console; cosmetic, one per service path */
 function addresses(serviceId: string, index: number): Record<'local' | 'registration', string> {
   return serviceId.includes('skylink') || index === 0
-    ? { local: '192.168.1.1', registration: `100.64.0.${index + 1}` }
-    : { local: `192.168.${100 + index}.1`, registration: `10.40.${index}.1` };
+    ? { local: routerAddress(0), registration: `100.64.0.${index + 1}` }
+    : { local: routerAddress(index), registration: `10.40.${index}.1` };
+}
+
+function networkPage(model: ServiceModel, id: string): string {
+  const net = model.laptopNetwork(id);
+  if (!net) return '';
+  const yes = (value: boolean) => (value ? 'Yes' : 'No');
+  const line = (label: string, value: string, help: string) => `<dt>${label} <b>${escapeHtml(value)}</b></dt><dd>${help}</dd>`;
+  const connection = net.cable ? (net.reason === 'ethernet-loose' ? 'Ethernet plug loose' : 'Wrong Ethernet port') : net.medium;
+  const join = net.wrongNetwork ? `<button type="button" class="np-cmd" data-join-network="${escapeHtml(id)}">Join ${escapeHtml(net.target)}</button>` : '';
+  return `<h3>Network · ${escapeHtml(net.target)} check</h3>
+    <dl>
+    ${line('Connection', connection, 'Check the cable port and latch or the wireless connection first.')}
+    ${line('Network name', net.cable ? 'Disconnected' : net.name, 'Match this name to the terminal you want to test.')}
+    ${line('Laptop address', net.address ?? 'None', 'The laptop needs its own address to exchange data.')}
+    ${line('Router address', net.router ?? 'None', 'The router forwards traffic beyond this network.')}
+    ${line('Router answers', yes(net.routerAnswers), 'A reply confirms the local path to the router.')}
+    ${line('Outside address answers', yes(net.outsideAnswers), 'This tests a destination beyond the router by number.')}
+    ${line('Name is found', yes(net.nameFound), 'The Domain Name System (DNS) translates a name into an address.')}
+    </dl>
+    ${net.wrongNetwork ? (net.canJoin ? join : 'Start the new terminal and wait for its network to appear.') : ''}
+    <p>These checks use the current network. A reply does not guarantee enough capacity for a task.</p>`;
 }
 
 export class NetProbeApp {
+  private showNetwork_ = false;
   private selected_: { serviceId: string; layer: 'local' | 'registration' } | null = null;
   private readonly log_: LogBlock[] = [];
   private busy_ = false;
@@ -75,26 +97,28 @@ export class NetProbeApp {
   sync(model: ServiceModel, nowS: number): void {
     const ids = model.getServiceIds();
     if (!this.selected_ || !ids.includes(this.selected_.serviceId)) this.selected_ = ids[0] ? { serviceId: ids[0], layer: 'registration' } : null;
-    const key = `${ids.join('|')}#${this.selected_?.serviceId}:${this.selected_?.layer}`;
+    const networkId = ids.find((id) => model.getPath(id)?.laptop);
+    if (!networkId) this.showNetwork_ = false;
+    const key = `${ids.join('|')}#${this.selected_?.serviceId}:${this.selected_?.layer}:${networkId}:${this.showNetwork_}`;
     if (key !== this.builtKey_) {
-      this.build_(model);
+      this.build_(model, networkId);
       this.builtKey_ = key;
     }
-    this.patch_(model, nowS);
+    this.patch_(model, nowS, networkId);
   }
 
   private hostAddress_(model: ServiceModel, serviceId: string, layer: 'local' | 'registration'): string {
     return addresses(serviceId, model.getServiceIds().indexOf(serviceId))[layer];
   }
 
-  private build_(model: ServiceModel): void {
+  private build_(model: ServiceModel, networkId?: string): void {
     const sel = this.selected_;
     const hosts = model
       .getServiceIds()
       .map((id) => {
         const label = escapeHtml(model.getPath(id)?.label ?? id);
         const row = (layer: 'local' | 'registration', name: string) => {
-          const on = sel?.serviceId === id && sel.layer === layer;
+          const on = !this.showNetwork_ && sel?.serviceId === id && sel.layer === layer;
           return `<li><button type="button" class="np-host" data-np-host="${escapeHtml(id)}" data-np-layer="${layer}" aria-pressed="${on}">
               <span class="np-host-dot" data-np="dot-${escapeHtml(id)}-${layer}"></span>
               <span class="np-host-name">${name}</span>
@@ -110,8 +134,9 @@ export class NetProbeApp {
     const target = sel ? `${escapeHtml(model.getPath(sel.serviceId)?.label ?? sel.serviceId)} · ${sel.layer === 'local' ? 'Local network' : 'Through the terminal'}` : '';
     this.host_.innerHTML = `
       <div class="np" data-laptop-surface="netprobe">
-        <aside class="np-hosts" aria-label="Hosts"><div class="np-pane-title">Hosts</div><ul>${hosts}</ul></aside>
+        <aside class="np-hosts" aria-label="Hosts"><div class="np-pane-title">Hosts</div>${networkId ? `<button type="button" class="np-host" data-network-page aria-pressed="${this.showNetwork_}">Network</button>` : ''}<ul>${hosts}</ul></aside>
         <section class="np-main" aria-label="Console">
+          <section class="np-console np-network" data-np="network" hidden></section>
           <div class="np-toolbar" role="toolbar" aria-label="Commands">
             <span class="np-target">${target}</span>
             <span class="np-cmds">${commands}</span>
@@ -126,7 +151,7 @@ export class NetProbeApp {
       </div>`;
   }
 
-  private patch_(model: ServiceModel, nowS: number): void {
+  private patch_(model: ServiceModel, nowS: number, networkId?: string): void {
     const samples = new Map<string, ServiceSample>();
     for (const id of model.getServiceIds()) for (const s of model.samplesFor(id)) samples.set(s.id, s);
 
@@ -143,6 +168,15 @@ export class NetProbeApp {
       }
     }
 
+    const network = this.host_.querySelector<HTMLElement>('[data-np="network"]');
+    if (network && this.showNetwork_ && networkId) {
+      network.hidden = false;
+      const html = networkPage(model, networkId);
+      if (network.dataset.sig !== html) {
+        network.innerHTML = html;
+        network.dataset.sig = html;
+      }
+    }
     const consoleEl = this.host_.querySelector<HTMLElement>('[data-np="console"]');
     if (consoleEl) {
       const html =
@@ -248,6 +282,7 @@ export class NetProbeApp {
   }
 
   selectHost(serviceId: string, layer: 'local' | 'registration'): void {
+    this.showNetwork_ = false;
     this.selected_ = { serviceId, layer };
   }
 
@@ -257,6 +292,19 @@ export class NetProbeApp {
 
   private readonly onClick_ = (e: Event): void => {
     const t = e.target as HTMLElement;
+    if (t.closest('[data-network-page]')) {
+      this.showNetwork_ = true;
+      this.afterRun?.();
+      this.host_.querySelector<HTMLElement>('[data-network-page]')?.focus();
+      return;
+    }
+    const join = t.closest<HTMLElement>('[data-join-network]');
+    if (join?.dataset.joinNetwork) {
+      this.modelForClick?.()?.joinNetwork(join.dataset.joinNetwork);
+      this.afterRun?.();
+      this.host_.querySelector<HTMLElement>('[data-network-page]')?.focus();
+      return;
+    }
     const host = t.closest<HTMLElement>('[data-np-host]');
     if (host) {
       this.selectHost(host.dataset.npHost!, host.dataset.npLayer as 'local' | 'registration');

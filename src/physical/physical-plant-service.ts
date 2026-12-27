@@ -419,7 +419,7 @@ export class PhysicalPlantService {
     this.workloads?.restoreState(state.workloads);
     this.records?.restoreState(state.records);
     this.restoreTerminalApps_(state.terminalApps);
-    this.lastSyncS_ = SimClock.scenarioElapsedMs() / 1000;
+    this.clockRestorePending_ = true;
   }
 
   /**
@@ -437,6 +437,11 @@ export class PhysicalPlantService {
   }
 
   private syncing_ = false;
+  /**
+   * The scenario clock jumps to the saved time only after the plant is restored. The next step starts counting there:
+   * the time before the save must not drain the battery, burn fuel or roll faults a second time.
+   */
+  private clockRestorePending_ = false;
 
   private sync_(): void {
     if (this.syncing_) {
@@ -453,6 +458,10 @@ export class PhysicalPlantService {
   /** Feed the plant the scenario seconds that passed since the last sync (ticks, verb skips and operator skips alike) */
   private stepToNow_(): void {
     const nowS = SimClock.scenarioElapsedMs() / 1000;
+    if (this.clockRestorePending_) {
+      this.clockRestorePending_ = false;
+      this.lastSyncS_ = nowS;
+    }
     const dt = nowS - this.lastSyncS_;
     this.lastSyncS_ = nowS;
     if (dt > FINE_STEP_S && (this.services?.hasIntervals() || this.plant.hasOpenLedger())) {

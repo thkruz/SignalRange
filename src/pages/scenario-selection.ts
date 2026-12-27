@@ -1,5 +1,6 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { CampaignData } from '@app/campaigns/campaign-types';
+import { campaignScores } from '@app/campaigns/mission-progress';
 import { UNDER_CONSTRUCTION } from '@app/campaigns/release-scope';
 import { getReleaseStage, renderReleaseCallout } from '@app/campaigns/release-stage';
 import { getNextPrerequisiteScenario, isScenarioLocked, SCENARIOS } from '@app/campaigns/scenario-list';
@@ -35,7 +36,8 @@ export class ScenarioSelectionPage extends MenuPage {
   private static instance_: ScenarioSelectionPage;
   private readonly scenarioCheckpoints_: Map<string, boolean> = new Map();
   private experimentCodeField_: ExperimentCodeField | null = null;
-  /** Scenarios with completedAt set: finished at least once, with any score. The badge, Play Again and the locks all follow it. */
+  private totals_?: ReturnType<typeof campaignScores>;
+  /** Scenarios with completedAt set, including replays with a reset score. */
   private completedScenarioIds_: string[] = [];
   /**
    * True while the progress and checkpoint probe is in flight: the cards'
@@ -164,6 +166,7 @@ export class ScenarioSelectionPage extends MenuPage {
     if (token !== this.progressLoadToken_) return;
     this.scenarioCheckpoints_.clear();
     this.completedScenarioIds_ = [];
+    this.totals_ = this.currentCampaign_?.scenarios.some((s) => s.optionalPractice) ? campaignScores(this.currentCampaign_, progressResponse?.scenarios ?? []) : undefined;
     if (!progressResponse) return;
     this.epilogue_ = this.currentCampaign_ ? campaignEpilogue(this.currentCampaign_, progressResponse.scenarios) : undefined;
     for (const progress of progressResponse.scenarios) {
@@ -192,6 +195,7 @@ export class ScenarioSelectionPage extends MenuPage {
       const suggested =
         scenarios.find(
           (scenario) =>
+            !scenario.followUpFor &&
             scenario.missionType !== 'Sandbox' &&
             !scenario.isDisabled &&
             !this.completedScenarioIds_.includes(scenario.id) &&
@@ -256,7 +260,7 @@ export class ScenarioSelectionPage extends MenuPage {
         : '';
     return html`<button type="button" class="selection-item scenario-list-item" data-selection-id="${scenario.id}" data-scenario-id="${scenario.id}"
       aria-pressed="${String(scenario.id === this.selectedScenarioId_)}" aria-controls="scenario-detail">
-      <span class="selection-item-number">${scenario.number === 0 ? '—' : String(scenario.number).padStart(2, '0')}</span>
+      <span class="selection-item-number">${scenario.followUpFor || scenario.number === 0 ? '—' : String(scenario.number).padStart(2, '0')}</span>
       <span><span class="selection-item-title">${selectionText(scenario.title)}</span>
       <span class="selection-item-subtitle">${selectionText(scenario.duration)} &middot; ${selectionText(scenario.difficulty)}</span>
       ${icon ? '' : `<span class="selection-item-status ${scenario.isDisabled ? 'under-construction-banner' : ''}">${status}</span>`}</span>${icon}
@@ -330,7 +334,11 @@ export class ScenarioSelectionPage extends MenuPage {
       const complete = progress.totalScenarios > 0 && progress.completedScenarios.length >= progress.totalScenarios;
       progressEl.textContent = `${progress.completedScenarios.length} of ${progress.totalScenarios} complete`;
       progressEl.classList.toggle('campaign-complete-banner', complete);
-      if (complete) progressEl.textContent = 'Campaign complete · Replay any mission';
+      if (this.totals_) {
+        const { main, practice } = this.totals_;
+        progressEl.textContent = `${complete ? 'Campaign complete' : 'Main'} ${main.completed}/${main.total} · ${main.score.toLocaleString()} pts`;
+        progressEl.append(document.createElement('br'), `Optional ${practice.completed}/${practice.total} · ${practice.score.toLocaleString()} pts`);
+      } else if (complete) progressEl.textContent = 'Campaign complete · Replay any mission';
     } else progressEl.textContent = '';
     qs<HTMLElement>('.login-warning', this.dom_).hidden = !this.isSignedOut_;
   }
@@ -446,6 +454,10 @@ export class ScenarioSelectionPage extends MenuPage {
       }
     }
 
+    const recommended =
+      scenario.recommendedAfterId && !this.completedScenarioIds_.includes(scenario.recommendedAfterId)
+        ? this.currentCampaign_?.scenarios.find((m) => m.id === scenario.recommendedAfterId)
+        : undefined;
     let progressBanner = '';
     if (this.isProgressLoading_ && !this.hasProgressLoaded_) {
       progressBanner = '';
@@ -469,11 +481,12 @@ export class ScenarioSelectionPage extends MenuPage {
       <article class="scenario-card ${isDisabledOrLocked ? 'disabled' : ''}" data-scenario-url="${scenario.url}" data-scenario-id="${scenario.id}" data-scenario="${selectionText(scenario.title)}" aria-labelledby="scenario-detail-title">
         <div class="selection-art scenario-image">
           <img style="object-position: ${selectionArtworkPosition(scenario.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + scenario.imageUrl)}" alt="${selectionText(scenario.title)}" data-fallback-src="/images/placeholder.png" />
-          <span class="selection-art-caption">${scenario.number === 0 ? 'Free play' : `Mission ${String(scenario.number).padStart(2, '0')}`}</span>
+          <span class="selection-art-caption">${scenario.followUpFor ? 'Follow-up exercise' : scenario.number === 0 ? 'Free play' : `Mission ${String(scenario.number).padStart(2, '0')}`}</span>
         </div>
         <div class="selection-briefing" tabindex="0" role="region" aria-label="Mission details">
-          <div class="selection-detail-label scenario-number">${scenario.number === 0 ? 'Sandbox' : `Scenario ${scenario.number}`}</div>
+          <div class="selection-detail-label scenario-number">${scenario.followUpFor ? 'Exercise' : scenario.number === 0 ? 'Sandbox' : `Scenario ${scenario.number}`}</div>
           <h2 id="scenario-detail-title" class="scenario-title">${selectionText(scenario.title)}</h2>
+          ${recommended ? `<div class="scenario-subtitle">Best after ${selectionText(recommended.title)}</div>` : ''}
           <div class="scenario-subtitle">${selectionText(scenario.subtitle)}</div>
           <div class="selection-meta scenario-badges"><span class="badge duration">${scenario.duration}</span><span class="badge difficulty-${scenario.difficulty}">${scenario.difficulty}</span></div>
           <div class="selection-description scenario-description">${scenario.description}</div>

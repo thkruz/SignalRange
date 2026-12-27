@@ -199,6 +199,7 @@ export interface EnergyPlan {
 }
 
 export interface HamStationConfig {
+  receiveOnly?: boolean;
   schema: typeof HAM_STATION_SCHEMA;
   pauseOnQuiz: boolean;
   seed: number;

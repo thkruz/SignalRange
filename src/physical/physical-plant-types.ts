@@ -112,6 +112,8 @@ export interface PlantConnectorConfig {
   stationId?: string;
   /** Part whose supply passes through this connector (a plug, socket or DC input on the power path) */
   feeds?: string;
+  /** Voltage at the plug before any downstream conversion. */
+  nominalV?: number;
   /** Threaded nut? Default: coax cable ends and cable-less feeds are threaded, `feeds` connectors are not */
   threaded?: boolean;
   /** Authored starting condition; non-default values become faults at construction */
@@ -409,6 +411,7 @@ export interface PlantLogEntry {
   costSeconds: number;
   downtimeSeconds: number;
   revealed: string[];
+  visibleGap?: boolean;
   cleared: string[];
   observation: string;
   /** A connector probed in a close-up that does not show its owning part (does not count as looking at that part) */

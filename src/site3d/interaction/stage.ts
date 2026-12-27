@@ -4,12 +4,13 @@
  * something changed, and looks at what can be clicked once the camera is still.
  */
 
-import { AutoQuality, MISSES_60_MS } from '@app/graphics/auto-quality';
+import { AutoQuality, type AutoStep, MISSES_60_MS } from '@app/graphics/auto-quality';
+import { frameLimit, inPace, shortestWait } from '@app/graphics/frame-limit';
 import { hasBuiltInGraphics } from '@app/graphics/graphics-check';
+import { type GraphicsSettings, PRESETS } from '@app/graphics/graphics-settings';
 import { type LoadWatch, watchLoad } from '@app/graphics/load-limit';
 import { tellPictureLost } from '@app/graphics/lost-picture';
-import { MOST_PIXELS } from '@app/graphics/picture-size';
-import type { Effects } from '@app/graphics/plain-picture';
+import { pixelRatio } from '@app/graphics/picture-size';
 import { type Pose, turned, viewProjection, walk } from './camera';
 import type { Area } from './pick-areas';
 import type { OutlinePoints, Sight } from './placement';
@@ -28,20 +29,21 @@ export interface StageClient {
 /** What has to be done again: nothing, the picture, or also finding out what can be picked */
 export type SceneChange = 'none' | 'picture' | 'things';
 
-export interface StageQuality extends Effects {
-  /** Part of the full number of pixels on each side */
-  scale: number;
-}
+const PLAIN: GraphicsSettings = { ...PRESETS.medium, density: 2 };
+const SIMPLE: GraphicsSettings = { ...PLAIN, fullLight: false, extras: false };
 
-/** From the best picture to the cheapest: effects go first, sharpness only where the pace is a good deal worse */
-export const QUALITY: readonly (StageQuality & { slowMs: number })[] = [
-  { scale: 1, hasContactShading: true, isPlain: false, slowMs: MISSES_60_MS },
-  { scale: 1, hasContactShading: false, isPlain: false, slowMs: MISSES_60_MS },
-  { scale: 1, hasContactShading: false, isPlain: true, slowMs: MISSES_60_MS },
-  { scale: 1, hasContactShading: false, isPlain: true, isBare: true, isSimple: true, slowMs: 24 },
-  { scale: 0.8, hasContactShading: false, isPlain: true, isBare: true, isSimple: true, isRough: true, slowMs: 28 },
-  { scale: 0.64, hasContactShading: false, isPlain: true, isBare: true, isSimple: true, isRough: true, slowMs: 33 },
-  { scale: 0.512, hasContactShading: false, isPlain: true, isBare: true, isSimple: true, slowMs: 0 },
+/**
+ * What Automatic chooses from, from the best picture to the cheapest: effects go first, sharpness only where the pace is a
+ * good deal worse. The smallest picture has smooth edges again: thin ropes break into dots there, and they cost little.
+ */
+export const QUALITY: readonly AutoStep[] = [
+  { settings: PRESETS.high, preset: 'high', slowMs: MISSES_60_MS },
+  { settings: { ...PRESETS.high, contactShading: false }, preset: 'medium', slowMs: MISSES_60_MS },
+  { settings: PLAIN, preset: 'medium', slowMs: MISSES_60_MS },
+  { settings: SIMPLE, preset: 'low', slowMs: 24 },
+  { settings: { ...SIMPLE, scale: 0.8, edges: 0 }, preset: 'potato', slowMs: 28 },
+  { settings: { ...SIMPLE, scale: 0.64, edges: 0 }, preset: 'potato', slowMs: 33 },
+  { settings: { ...SIMPLE, scale: 0.512 }, preset: 'potato', slowMs: 0 },
 ];
 /** More real pixels than this are too many to begin with on built-in graphics */
 const BUILT_IN_PIXELS = 2_200_000;
@@ -49,9 +51,11 @@ const BUILT_IN_PIXELS = 2_200_000;
 /** Where built-in graphics begin on this screen: without effects, in simple light, and about 1080p at most */
 export function firstQuality(): number {
   if (!hasBuiltInGraphics()) return 0;
-  const pixels = Math.min(MOST_PIXELS, window.innerWidth * window.innerHeight * Math.min(window.devicePixelRatio || 1, 2) ** 2);
+  const { innerWidth: width, innerHeight: height } = window;
+  const pixels = width * height * pixelRatio(width, height, 2) ** 2;
+  const fits = QUALITY.findIndex(({ settings: { scale, fullLight } }) => !fullLight && pixels * scale ** 2 <= BUILT_IN_PIXELS);
 
-  return QUALITY.findIndex(({ scale, isSimple }) => scale === 0.512 || (isSimple && pixels * scale ** 2 <= BUILT_IN_PIXELS));
+  return fits < 0 ? QUALITY.length - 1 : fits;
 }
 
 /** A scene that can be shown on a stage */
@@ -70,7 +74,7 @@ export interface StageScene<State> {
   /** Which of the targets asked for last was in front at a place (0..1) on the picture looked at last */
   seen?(x: number, y: number): string | null;
   /** Fewer pixels and less shading on a slow computer, from the next drawing on */
-  setQuality?(quality: StageQuality): void;
+  setQuality?(quality: GraphicsSettings): void;
   dispose(): void;
 }
 
@@ -138,11 +142,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
   private frame_ = 0;
   private lastDraw_ = 0;
   private lastFrame_ = 0;
-  private readonly quality_ = new AutoQuality(
-    'field',
-    QUALITY.slice(0, -1).map(({ slowMs }) => slowMs),
-    firstQuality
-  );
+  private readonly quality_ = new AutoQuality('field', QUALITY, firstQuality);
   /** Pictures drawn one after another, without a frame between them */
   private inRow_ = 0;
   private retire_: ReturnType<typeof setTimeout> | undefined;
@@ -209,7 +209,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       this.scene_ = scene;
       if (this.isSoft_) scene?.softenOutline?.(true);
       this.inRow_ = 0;
-      scene?.setQuality?.(QUALITY[this.quality_.step]);
+      scene?.setQuality?.(this.quality_.settings);
       this.blink_();
       this.status_ = scene ? 'ready' : 'failed';
       scene?.canvas.addEventListener('webglcontextlost', () => this.lost_(scene));
@@ -589,10 +589,11 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       return;
     }
     const step = this.lastFrame_ ? now - this.lastFrame_ : 16;
+    if (this.lastFrame_ && step < shortestWait(frameLimit())) return;
     this.lastFrame_ = now;
     // A place that moves at half rate says nothing about the pace this computer can keep
-    if (this.inRow_ > 1 ? this.quality_.watch(step) : this.quality_.sync()) {
-      scene.setQuality?.(QUALITY[this.quality_.step]);
+    if (this.inRow_ > 1 ? this.quality_.watch(inPace(step)) : this.quality_.sync()) {
+      scene.setQuality?.(this.quality_.settings);
       this.dirty_ = true;
     }
     const flight = this.flight_;

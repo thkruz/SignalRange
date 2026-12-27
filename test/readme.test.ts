@@ -13,7 +13,7 @@ it('README names every public campaign with its number of missions', () => {
       .map((cell) => cell.trim())
   );
   const campaigns = catalog
-    .map((c) => [c.title, String(c.scenarios.filter((s) => !s.id.includes('sandbox')).length)] as const)
+    .map((c) => [c.title, String(c.scenarios.filter((s) => !s.id.includes('sandbox') && !('followUpFor' in s)).length)] as const)
     .filter(([title]) => !/developers only|Range Watch/u.test(title));
   expect(cells).toEqual(campaigns);
 });

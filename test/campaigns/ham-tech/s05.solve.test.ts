@@ -5,7 +5,7 @@ import { type Harness, harness } from '../../ham/manager/harness';
 import { expectedQuizIds, failing, quizLocalIds } from './solve-utils-b';
 
 const data = hamTechS05Data;
-const A = 'KF0SRT';
+const A = 'K0XQW';
 let h: Harness;
 let m: HamStationManager;
 

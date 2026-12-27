@@ -1,15 +1,21 @@
 import { displayPreferences } from '@app/game-menu/display-preferences';
-import { AutoQuality } from '@app/graphics/auto-quality';
+import { AutoQuality, type AutoStep } from '@app/graphics/auto-quality';
+import { graphicsNow, PRESETS } from '@app/graphics/graphics-settings';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-const make = (start = 0): AutoQuality => new AutoQuality('here', [20, 40], () => start);
+const STEPS: AutoStep[] = [
+  { preset: 'high', settings: PRESETS.high, slowMs: 20 },
+  { preset: 'medium', settings: { ...PRESETS.medium, density: 1 }, slowMs: 40 },
+  { preset: 'low', settings: PRESETS.low, slowMs: 0 },
+];
+const make = (start = 0): AutoQuality => new AutoQuality('here', STEPS, () => start);
 const run = (quality: AutoQuality, paceMs: number, seconds: number): void => {
   for (let ms = 0; ms < seconds * 1000; ms += paceMs) quality.watch(paceMs);
 };
 
 beforeEach(() => {
   localStorage.clear();
-  displayPreferences.set({ quality3d: 'auto' });
+  displayPreferences.set({ graphics: 'auto' });
 });
 
 describe('AutoQuality', () => {
@@ -60,26 +66,39 @@ describe('AutoQuality', () => {
 
   it('remembers each kind of place by itself, and starts anew when what it remembers makes no sense', () => {
     run(make(), 70, 30);
-    expect(new AutoQuality('there', [20, 40], () => 1).step).toBe(1);
+    expect(new AutoQuality('there', STEPS, () => 1).step).toBe(1);
     for (const text of ['{broken', 'null', '{"here":9}', '{"here":"1"}']) {
       localStorage.setItem('__SR_3D_STEP__', text);
       expect(make().step).toBe(0);
     }
   });
 
-  it('follows the setting at once and does not touch what automatic remembers', () => {
+  it('never changes what the player chose, however slow, and does not touch what Automatic remembers', () => {
     const quality = make();
-    displayPreferences.set({ quality3d: 'low' });
-    expect(quality.sync()).toBe(true);
-    expect(quality.step).toBe(2);
-    run(quality, 16.7, 100);
-    expect(quality.step).toBe(2);
-    displayPreferences.set({ quality3d: 'high' });
+    for (const graphics of ['potato', 'ultra'] as const) {
+      displayPreferences.set({ graphics });
+      expect(quality.sync()).toBe(true);
+      expect(quality.sync()).toBe(false);
+      run(quality, 70, 30);
+      run(quality, 16.7, 100);
+      expect(quality.settings).toBe(PRESETS[graphics]);
+      expect(graphicsNow()).toEqual({ preset: graphics, settings: PRESETS[graphics] });
+    }
+    const customGraphics = { ...PRESETS.high, glow: false };
+    displayPreferences.set({ graphics: 'custom', customGraphics });
     expect(quality.watch(70)).toBe(true);
-    run(quality, 70, 30);
+    expect(quality.settings).toBe(customGraphics);
+    displayPreferences.set({ customGraphics: { ...customGraphics, edges: 0 } });
+    expect(quality.sync()).toBe(true);
+    expect(quality.settings.edges).toBe(0);
+    displayPreferences.set({ graphics: 'auto' });
+    expect(quality.sync()).toBe(true);
     expect(quality.step).toBe(0);
-    displayPreferences.set({ quality3d: 'auto' });
-    expect(quality.sync()).toBe(false);
-    expect(quality.step).toBe(0);
+  });
+
+  it('tells which preset Automatic is nearest to', () => {
+    const quality = make();
+    run(quality, 30, 10);
+    expect(graphicsNow()).toEqual({ preset: 'medium', settings: STEPS[1].settings });
   });
 });

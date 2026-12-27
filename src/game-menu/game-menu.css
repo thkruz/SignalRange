@@ -62,6 +62,10 @@
 .game-setting-toggle input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 20px; margin: 0; cursor: pointer; }
 .game-setting-select { display: flex; justify-content: space-between; gap: 16px; align-items: center; font-size: 14px; margin: 16px 0 10px; }
 .game-setting-select select { min-width: 0; max-width: 60%; }
+.game-settings-details { margin-top: 18px; }
+.game-settings-details summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 8px 0; }
+.game-settings-details summary:focus-visible { outline: 2px solid #eee; outline-offset: 3px; }
+.game-menu-note:empty { display: none; }
 .game-menu #setting-fullscreen { margin-top: 12px; }
 .game-menu #setting-fullscreen-status { display: block; margin-top: 8px; }
 .header-audio-menu .audio-settings-button { width: 100%; margin-top: 14px; padding: 8px 12px; border: 1px solid #666; background: #373737; color: #eee; }

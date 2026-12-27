@@ -52,6 +52,7 @@ vi.mock('../../src/objectives/objectives-manager', () => ({
   ObjectivesManager: {
     initialize: vi.fn(),
     getInstance: vi.fn(() => ({
+      captureMissionStartValues: vi.fn(),
       areAllObjectivesCompleted: vi.fn(() => false),
       getObjectiveStates: vi.fn(() => []),
       getElapsedTime: vi.fn(() => 0),
@@ -406,6 +407,7 @@ describe('BasePage', () => {
 
     it('should trigger completion flow if all objectives already completed', async () => {
       const mockObjManager = {
+        captureMissionStartValues: vi.fn(),
         areAllObjectivesCompleted: vi.fn(() => true),
         getObjectiveStates: vi.fn(() => [{ id: 'obj1', status: 'completed' }]),
         getElapsedTime: vi.fn(() => 120),
@@ -556,6 +558,7 @@ describe('BasePage', () => {
       const mockRestoreState = vi.fn();
       (ObjectivesManager.getInstance as Mock).mockReturnValue({
         restoreState: mockRestoreState,
+        captureMissionStartValues: vi.fn(),
         areAllObjectivesCompleted: vi.fn(() => false),
         getObjectiveStates: vi.fn(() => []),
         getElapsedTime: vi.fn(() => 0),
@@ -605,6 +608,7 @@ describe('BasePage', () => {
       const mockRestoreState = vi.fn();
       (ObjectivesManager.getInstance as Mock).mockReturnValue({
         restoreState: mockRestoreState,
+        captureMissionStartValues: vi.fn(),
         areAllObjectivesCompleted: vi.fn(() => false),
         getObjectiveStates: vi.fn(() => []),
         getElapsedTime: vi.fn(() => 0),
@@ -637,6 +641,7 @@ describe('BasePage', () => {
       const objectivesRestore = vi.fn(() => order.push('objectives'));
       (ObjectivesManager.getInstance as Mock).mockReturnValue({
         restoreState: objectivesRestore,
+        captureMissionStartValues: vi.fn(),
         areAllObjectivesCompleted: vi.fn(() => false),
         getObjectiveStates: vi.fn(() => []),
         getElapsedTime: vi.fn(() => 0),

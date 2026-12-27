@@ -118,6 +118,13 @@ afterEach(() => {
 });
 
 describe('M22 S5 completion', () => {
+  it('shows the healthy local route without taking a sample', () => {
+    const model = bootScenario(data).services!;
+    const before = model.samplesFor('skylink');
+    expect(model.laptopNetwork('skylink')).toMatchObject({ name: 'SkyLink', routerAnswers: true });
+    expect(model.samplesFor('skylink')).toEqual(before);
+  });
+
   it('has no placeholder gates and no objective passes before the player acts', () => {
     expect(data.mechanicTodos).toEqual([]);
     expect(JSON.stringify(data.objectives)).not.toContain('pending:');
@@ -214,10 +221,9 @@ describe('M22 S5 completion', () => {
     tick(3);
     expect(again.workloads?.running('skylink').map((r) => r.cardId)).toEqual([TRANSFER]);
     expect(again.workloads?.getPriority(TRANSFER)).toBe(1);
-    // Runs from before the reload no longer count, so the 'before' result must be retaken: restore the old weight, run, defer again
-    again.workloads?.setPriority(TRANSFER, 4);
-    expect(appRun(again)?.status).toBe('unsupported');
-    again.workloads?.setPriority(TRANSFER, 1);
+    const before = again.workloads?.getRun(lastRunId(again, 'unsupported'));
+    expect(before?.status).toBe('unsupported');
+    expect(before?.invalidatedBy).toBeUndefined();
     const done = driveObjectives(data, again, states, acts(again), { startAt: 's5-verify-service-change' });
     expect(done).toEqual(['s5-verify-service-change']);
   });

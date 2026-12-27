@@ -1,17 +1,20 @@
+import { type FrameLimit, type GraphicsChoice, type GraphicsSettings, isChoice, offered, PRESETS } from '@app/graphics/graphics-settings';
 import { type GameResolution, resolutionScale } from './display-viewport';
 import './color-safe.css';
 
 export type TextSize = 'standard' | 'large' | 'largest';
 /** How the mouse looks around in field missions: it turns the head by itself, or drags the picture */
 export type LookAround = 'free' | 'drag';
-/** How finely 3D places are drawn; `auto` follows the speed of the computer */
-export type Quality3d = 'auto' | 'high' | 'low';
 export const LOOK_SPEED = { min: 0.4, max: 2, step: 0.1 };
 export interface DisplayPrefs {
   textSize: TextSize;
   reducedMotion: boolean;
   resolution: GameResolution;
-  quality3d: Quality3d;
+  /** How finely 3D places are drawn */
+  graphics: GraphicsChoice;
+  /** The player's own values, used when `graphics` is `custom` */
+  customGraphics: GraphicsSettings;
+  frameLimit: FrameLimit;
   lookAround: LookAround;
   /** 1 is the normal speed of free look */
   lookSpeed: number;
@@ -26,7 +29,9 @@ export class DisplayPreferences {
     textSize: 'standard',
     reducedMotion: false,
     resolution: 'native',
-    quality3d: 'auto',
+    graphics: 'auto',
+    customGraphics: PRESETS.medium,
+    frameLimit: 'screen',
     lookAround: 'free',
     lookSpeed: 1,
     invertLook: false,
@@ -41,7 +46,12 @@ export class DisplayPreferences {
       this.prefs_.textSize = saved.textSize === 'large' || saved.textSize === 'largest' ? saved.textSize : 'standard';
       this.prefs_.reducedMotion = saved.reducedMotion === true;
       this.prefs_.resolution = saved.resolution === '1080p' || saved.resolution === '1440p' ? saved.resolution : 'native';
-      this.prefs_.quality3d = saved.quality3d === 'high' || saved.quality3d === 'low' ? saved.quality3d : 'auto';
+      // Until version 2 there were only Automatic, High and Low, and Low was the smallest picture
+      const old = saved.quality3d === 'low' ? 'potato' : saved.quality3d;
+      const graphics = saved.graphics ?? old;
+      this.prefs_.graphics = isChoice(graphics) ? graphics : 'auto';
+      this.prefs_.customGraphics = offered(saved.customGraphics);
+      this.prefs_.frameLimit = saved.frameLimit === 30 || saved.frameLimit === 60 ? saved.frameLimit : 'screen';
       this.prefs_.lookAround = saved.lookAround === 'drag' ? 'drag' : 'free';
       this.prefs_.lookSpeed = typeof saved.lookSpeed === 'number' && saved.lookSpeed >= LOOK_SPEED.min && saved.lookSpeed <= LOOK_SPEED.max ? saved.lookSpeed : 1;
       this.prefs_.invertLook = saved.invertLook === true;

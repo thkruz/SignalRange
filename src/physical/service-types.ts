@@ -108,6 +108,11 @@ export interface ServicePathConfig {
   terminalPartId: string;
   /** Router, laptop: local layer */
   localPartIds: string[];
+  /** Optional diagnostics for the field laptop. Wrong Wi-Fi starts on another service's router. */
+  laptop?:
+    | { medium: 'Wi-Fi' | 'Ethernet'; fault?: 'no-address' | 'dns' }
+    | { medium: 'Ethernet'; fault: 'ethernet-wrong-port' | 'ethernet-loose' }
+    | { medium: 'Wi-Fi'; fault: 'wrong-wifi'; previousService: string; joinedAfterObjective?: string };
   accountId: string;
   providerId: string;
   /** S12/S13 remote ends */
@@ -262,6 +267,7 @@ export interface PlantReader {
 }
 
 export interface ServiceModelState {
+  joinedNetwork?: string;
   accounts: AccountState[];
   providers: ProviderState[];
   endpoints: EndpointState[];

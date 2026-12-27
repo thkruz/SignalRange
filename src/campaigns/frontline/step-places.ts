@@ -17,6 +17,7 @@ const PAPERS: ReadonlyArray<readonly [RegExp, string, string | null]> = [
   [/^c6:groundInspected/u, 'Generator, SkyLink mast and power station', null],
   [/^c6:heatCleared/u, 'SkyLink dish', 'skylink-dish'],
   [/^c6:(?:skyChecked|heatRead)/u, 'laptop', 'laptop'],
+  [/^c6:laptopConnected/u, 'laptop', 'laptop'],
   [/^c6:workload(?:Verified|RunFinished)/u, 'laptop', 'laptop'],
 ];
 

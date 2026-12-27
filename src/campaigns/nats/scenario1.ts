@@ -97,6 +97,7 @@ export const scenario1Data: ScenarioData = {
           params: {
             question: 'Have you reviewed the mission brief and are you ready to begin?',
             options: ["Yes, I've read the mission brief and I'm ready to proceed."],
+            reviewHint: 'Check the mission brief for your first task at Vermont.',
             correctIndex: 0,
             explanation: 'The mission timer has started. Good luck!',
             pointPenalty: 0,
@@ -195,6 +196,7 @@ export const scenario1Data: ScenarioData = {
               'Holdover (yellow) - using backup oscillator',
               'Off - GPSDO is powered down',
             ],
+            reviewHint: 'Read the Lock light on the GPSDO and compare it with the status label.',
             correctIndex: 0,
             explanation:
               'The green "Locked" indicator means the GPSDO is receiving GPS timing signals and providing a stable 10 MHz reference to all equipment in the rack. Holdover would mean it had lost GPS and was running on its backup oscillator, so the reference would slowly drift.',
@@ -219,6 +221,7 @@ export const scenario1Data: ScenarioData = {
               'The time since the unit was switched on',
               'The right time, but about a minute behind',
             ],
+            reviewHint: 'Compare the time on GPSDO A with the clock in the command bar.',
             correctIndex: 0,
             explanation:
               'The unit and the console agree. The console only repeats what the equipment reports, so once in a while you check the equipment itself. A difference would mean one of the two is wrong.',
@@ -308,6 +311,7 @@ export const scenario1Data: ScenarioData = {
               '290K - far above spec (major receiver problem)',
               'No reading - the LNB is offline or unpowered',
             ],
+            reviewHint: 'Compare the LNB noise temperature with the limit in your brief.',
             correctIndex: 0,
             explanation:
               'The LNB noise temperature of 44 K is excellent, because a lower noise temperature means better receive sensitivity. Anything under 100K is acceptable for C-band, so 150K would already be a degraded LNB, and 290K would be a major problem.',
@@ -350,6 +354,7 @@ export const scenario1Data: ScenarioData = {
               'Both TX and RX IF active - monitoring both chains in dual mode',
               'No tap point selected - spectrum analyzer input is disconnected',
             ],
+            reviewHint: 'Follow the signal path and look at the choices on the Tap Points card.',
             correctIndex: 0,
             explanation:
               'The Tap Points card selects where in the signal chain the spectrum analyzer takes its input. RX IF is the receive path after the LNB downconverts from RF to IF, which makes it the standard monitoring point for receive operations. TX IF would show the transmit side instead, before upconversion.',
@@ -403,6 +408,7 @@ export const scenario1Data: ScenarioData = {
               'Multiple interference spikes - contaminated spectrum',
               'Flat line at 0 dBm - equipment malfunction',
             ],
+            reviewHint: 'Compare the trace at the center of the display with the noise floor on either side.',
             correctIndex: 0,
             explanation:
               "The beacon appears as a narrow spike rising above the noise floor. It's a CW (continuous wave) signal at intermediate frequency, so seeing it confirms the satellite is in view and the receive chain is working. A display showing only noise would mean no signal is reaching the analyzer.",
@@ -442,6 +448,7 @@ export const scenario1Data: ScenarioData = {
             // AUTO-TUNE or a retune before this quiz must not change the answer
             question: 'Your brief lists the analyzer beacon settings (also what the preset shows). What center frequency and span does it specify?',
             options: ['1074.5 MHz center, 0.002 MHz span', '1532 MHz center, 2 kHz span', '0.002 MHz center, 1074.5 MHz span', '1074.5 MHz center, 2 MHz span'],
+            reviewHint: 'Compare Center and Span in the beacon preset with the units in your brief.',
             correctIndex: 0,
             explanation:
               "The beacon settings are 1074.5 MHz, which is the beacon's IF frequency for TIDEMARK-1 after LNB downconversion, with a 2 kHz (0.002 MHz) span. AUTO-TUNE on the beacon settles on the same 2 kHz. A span that narrow, with RBW on Auto, shows the CW beacon as a clean spike far above the noise floor. The other options use the wrong frequency, swap the two values, or open the span out to 2 MHz.",
@@ -482,6 +489,7 @@ export const scenario1Data: ScenarioData = {
               '4-5 dB - At the lock threshold (acquires from about 4.7 dB); errors likely',
               '< 4 dB - Below demodulation threshold; no reliable lock',
             ],
+            reviewHint: 'Compare the measured C/N with the level the receiver needs to hold lock.',
             correctIndex: 0,
             explanation:
               "C/N at or above 8 dB is a healthy QPSK 3/4 link with adequate margin for reliable data reception. It's Normal in the brief table, and 5-8 dB is Warning. The lock itself is a separate threshold. The modem shows Required Es/N0 5.0 dB, and since Es/N0 is about 0.8 dB above Raw C/N, it acquires lock from about 4.7 dB C/N (5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB offset). It then holds lock down to about 3.7 dB. A healthy reading confirms the whole receive chain from antenna to modem is working.",
@@ -524,6 +532,7 @@ export const scenario1Data: ScenarioData = {
               'Points along a line - phase-only modulation issue',
               'An empty display - the modem has no signal lock',
             ],
+            reviewHint: 'Look at how tightly the dots group around the expected symbol positions.',
             correctIndex: 0,
             explanation:
               'The tight clusters at the four QPSK symbol points show clean demodulation and a good signal-to-noise ratio. Scattered points would mean noise, interference or phase problems, and an empty display would mean the modem has no lock.',
@@ -570,6 +579,7 @@ export const scenario1Data: ScenarioData = {
               'Frame sync locked, CRC errors present, Reed-Solomon active - data corrupted',
               'Frame sync locked, CRC valid, Viterbi decoder disabled - no error correction',
             ],
+            reviewHint: 'Check the error counters and frame status on the Payload Data Integrity card.',
             correctIndex: 0,
             explanation:
               'The Payload Data Integrity card confirms the data path is healthy. Frame sync is locked, so valid frames are arriving, the CRC checks pass, so nothing is corrupted, and the Reed-Solomon decoder is active and correcting any bit errors. Each wrong option has something failing or missing.',
@@ -637,6 +647,7 @@ export const scenario1Data: ScenarioData = {
           params: {
             question: 'What is the current state of the HPA (High Power Amplifier)?',
             options: ['Transmitting with 10 dB backoff', 'Powered on but not enabled (safe standby)', 'Transmitting at full power', 'Powered off completely'],
+            reviewHint: 'Look at the output power and the output switch on the HPA panel.',
             correctIndex: 0,
             explanation:
               "The HPA is powered on and transmitting with 10 dB backoff, which is 50 dBm (100 W), 10 dB under its 60 dBm (1 kW) compression point. That's a safe condition for routine operations, because it reduces stress on the amplifier and keeps intermodulation low while the signal still goes out.",
@@ -683,6 +694,7 @@ export const scenario1Data: ScenarioData = {
               'Source feed active, encryption disabled, buffer healthy - transmitting in clear',
               'Source feed active, encryption enabled, buffer overflowing - data loss occurring',
             ],
+            reviewHint: 'Compare the source status with the throughput on the TX Payload Data card.',
             correctIndex: 0,
             explanation:
               "The TX Payload Data card shows the transmit path is healthy. The source feed is active, so there's data to send, encryption is enabled with a valid key, and the buffer is within its normal range with no overflows or underruns. Each wrong option has one of those items failing.",
@@ -755,6 +767,7 @@ export const scenario1Data: ScenarioData = {
               'Manual - holding operator-commanded azimuth and elevation',
               'Stow - antenna parked in its protected survival position',
             ],
+            reviewHint: 'Check the tracking mode on ACU Control while the antenna follows the satellite.',
             correctIndex: 1,
             explanation:
               "Program-track mode follows the satellite's predicted orbital position, calculated from ephemeris data. It's used when the beacon isn't available, during initial acquisition, or when the satellite is GEO stationary and we don't want the ACU making constant adjustments. Step-track would be hunting around the beacon instead, which isn't what's happening here.",
@@ -797,6 +810,7 @@ export const scenario1Data: ScenarioData = {
               '90° - vertical, because this is the downlink path',
               '45° - the midpoint setting for circular polarization',
             ],
+            reviewHint: 'Compare the ACU polarization angle with the alignment specified for this link.',
             correctIndex: 0,
             explanation:
               "The feed is rotated to about +18.8° to match TIDEMARK-1's polarization as seen from VT-01. A GEO bird's linear polarization looks tilted from any site off its longitude, and TIDEMARK-1 at 53 W sits east of VT-01, so the skew is positive. Matching it maximizes signal strength and minimizes cross-pol interference, which is why the default 0° or 90° settings would be wrong here.",
@@ -869,6 +883,7 @@ export const scenario1Data: ScenarioData = {
               'Error alarm - GPSDO Holdover Mode is showing in the alarm list',
               'Critical alarm - Antenna Tracking Lost is showing in the alarm list',
             ],
+            reviewHint: 'Read the alarm list on the dashboard and check the severity of each entry.',
             correctIndex: 0,
             explanation:
               "The dashboard shows no warning or critical alarms. The one informational row, Signal(s) Detected, only says the receiver sees our carrier, so it isn't a fault. That confirms all equipment is operating within normal parameters, and it's the final confirmation of a healthy ground station.",
@@ -975,7 +990,7 @@ export const scenario1Data: ScenarioData = {
       'navigate-rx-analysis': {
         text: `
       <p>
-        RX Analysis is your receive chain. The LNB is at the top, the spectrum analyzer's in the middle, and the receiver modem's at the bottom. Signal flows from antenna to data.
+        RX Analysis is your receive chain. The spectrum analyzer's at the top, the LNB's below it, and the receiver modem's at the bottom. Signal flows from antenna to data.
       </p>
       <p>
         The LNB, the low noise block downconverter, sits at the antenna feed and converts C-band RF down to IF so the signal can travel through coax. First, verify it's powered and thermally stable.

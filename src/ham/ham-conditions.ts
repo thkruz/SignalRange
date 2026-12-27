@@ -80,6 +80,24 @@ export function heardNow(emitterId: string, minIntelligibility: number, opts: { 
   });
 }
 
+/** Require a live, readable signal with the noise gate set, even if earlier copies were taken with it off. */
+export function squelchSetOn(deviceId: string, frequencyMHz: number, description: string): Condition {
+  return make(`squelchSetOn:${deviceId}:${frequencyMHz}`, description, (m) => {
+    const radio = m.radio(deviceId);
+    return (
+      !!radio &&
+      Math.abs(Math.round(radio.vfoMHz * 1e6) - Math.round(frequencyMHz * 1e6)) <= 1000 &&
+      radio.mode === 'FM' &&
+      radio.squelch > 0 &&
+      m.liveReception(deviceId).some((r) => r.audible && r.squelchOpen && r.intelligibility >= 0.9)
+    );
+  });
+}
+
+export function heardAll(deviceId: string, emitterIds: string[], description: string): Condition {
+  return make(`heardAll:${deviceId}:${emitterIds.join(',')}`, description, (m) => emitterIds.every((id) => m.bestIntelligibility(id, { deviceId }) >= 0.9));
+}
+
 /** The emitter is visible above the noise at a receiver right now (waterfall evidence, independent of audio) */
 export function signalVisible(emitterId: string, deviceId: string, minSnrDb: number, description = `See ${emitterId} in the waterfall`): Condition {
   const blocking = ['off-frequency', 'mode-mismatch', 'no-antenna', 'usb-disconnected', 'no-power', 'receiver-stopped'];
@@ -537,6 +555,8 @@ export interface ContrastSpec {
   improvesBy?: 'higher' | 'lower';
   /** The newest reading of this quantity must be a `better` one (the fix is still in place) */
   endsOn?: boolean;
+  /** Require only the improved reading after the repair, keeping the original baseline. */
+  betterAfterEvent?: string;
   afterEvent?: string;
 }
 
@@ -547,7 +567,8 @@ export function measuredContrast(spec: ContrastSpec, description = `Compare two 
   return make(`measuredContrast:${JSON.stringify(spec)}`, description, (m) => {
     const all = m.measurements({ instrument: 'receiver', quantity: spec.quantity, afterEvent: spec.afterEvent });
     const dir = spec.improvesBy === 'lower' ? -1 : 1;
-    const goods = all.filter((x) => ctxMatches(x, spec.better));
+    const candidates = spec.betterAfterEvent ? m.measurements({ instrument: 'receiver', quantity: spec.quantity, afterEvent: spec.betterAfterEvent }) : all;
+    const goods = candidates.filter((x) => ctxMatches(x, spec.better));
     const bads = all.filter((x) => ctxMatches(x, spec.worse));
 
     if (spec.endsOn && (all.length === 0 || !ctxMatches(all[all.length - 1], spec.better))) return false;

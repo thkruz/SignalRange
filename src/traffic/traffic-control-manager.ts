@@ -1,3 +1,4 @@
+import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { SimClock } from '@app/simulation/sim-clock';
 /**
  * @file TrafficControlManager - Manages traffic ownership and handover between ground stations
@@ -248,7 +249,7 @@ export class TrafficControlManager {
 
     // Disable transmission on source station FIRST (HPA off, BUC mute, its
     // modems for this satellite stopped)
-    this.disableTransmission_(previousOwner, satelliteId);
+    ObjectivesManager.runScriptedEvent(() => this.disableTransmission_(previousOwner, satelliteId));
 
     // Update ownership state
     ownership.owningGroundStationId = newOwner;
@@ -258,7 +259,7 @@ export class TrafficControlManager {
     ownership.targetStationReady = false;
 
     // Enable transmission on target station (BUC unmute, HPA on)
-    this.enableTransmission_(newOwner);
+    ObjectivesManager.runScriptedEvent(() => this.enableTransmission_(newOwner));
 
     EventBus.getInstance().emit(Events.HANDOVER_COMPLETE, {
       satelliteId,

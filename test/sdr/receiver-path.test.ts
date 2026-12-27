@@ -220,9 +220,11 @@ describe('receive path: 8-bit samples to audio', () => {
   it('rebuilds the first conversion only when the tuning leaves its span', () => {
     const r = rig(nfm(STATION_HZ - 300_000));
     r.run(4);
+    expect(r.core.stats().receiver.measuredHz).toBe(STATION_HZ - 300_000);
     r.core.setVfo(nfm(STATION_HZ));
+    expect(r.core.stats().receiver.measuredHz).toBeNull();
     r.run(30);
-    expect(r.core.stats().receiver).toMatchObject({ recentres: 2, coarseHz: STATION_HZ });
+    expect(r.core.stats().receiver).toMatchObject({ recentres: 2, coarseHz: STATION_HZ, measuredHz: STATION_HZ });
     expect(sinad(r.joined().subarray(r.joined().length - AUDIO_RATE_HZ / 4), AUDIO_RATE_HZ, TONE_HZ)).toBeGreaterThanOrEqual(40);
   });
 

@@ -89,7 +89,7 @@ test('ham-tech-s04 completes all objectives', async ({ page, missionControlPage:
   await selectRadioTab(page, 'dmr-ht');
   for (const index of [0, 1, 2]) {
     await selectDmrChannel(page, 'dmr-ht', index);
-    await pttTransmit(page, 'dmr-ht', { kind: 'call', target: 'KD0RLY' }, 2);
+    await pttTransmit(page, 'dmr-ht', { kind: 'call', target: 'KD2XQZ' }, 2);
     await simAdvance(page, index === 2 ? 15000 : 5000);
   }
   // last objective: completing it pops Mission Complete, which hides the checklist row

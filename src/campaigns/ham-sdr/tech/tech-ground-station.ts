@@ -10,9 +10,9 @@ import { backyardQfhStation } from '../ground-stations';
  */
 export const techHomeStation = {
   ...backyardQfhStation,
-  id: 'KF0SRT-HOME',
-  name: 'Home Station (KF0SRT)',
+  id: 'K0XQW-HOME',
+  name: 'Home Station (K0XQW)',
 } as GroundStationConfig;
 
 /** Ground-station id every C3 Technician objective references */
-export const TECH_STATION_ID = 'KF0SRT-HOME';
+export const TECH_STATION_ID = 'K0XQW-HOME';

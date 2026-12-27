@@ -38,7 +38,7 @@ describe('HamStationManager DMR', () => {
     slots: { 1: [8, 3100], 2: [9, 31337] } as Record<1 | 2, number[]>,
     position: { xKm: 4, yKm: 4, heightM: 80 },
     erpDbm: 47,
-    remote: { id: 'dmr-u', callsign: 'KD0RLY', name: 'Riley', talkgroup: 31337, timeSlot: 2 as const, replyDelayS: 2, lines: ['Copy you on the talkgroup.'] },
+    remote: { id: 'dmr-u', callsign: 'KD2XQZ', name: 'Riley', talkgroup: 31337, timeSlot: 2 as const, replyDelayS: 2, lines: ['Copy you on the talkgroup.'] },
   };
   const ch = (name: string, colorCode: number, timeSlot: 1 | 2, talkgroup: number) => ({ name, rxMHz: 442.1, txMHz: 447.1, colorCode, timeSlot, talkgroup });
 
@@ -59,7 +59,7 @@ describe('HamStationManager DMR', () => {
     const h = harness(baseConfig({ devices, connections: [...baseConnections(), conn('d1', 'dmr-ht', 'ant', 'dmr-duck', 'in')], dmr }));
     const key = (index: number) => {
       h.actOk({ type: 'radio.dmrChannel', deviceId: 'dmr-ht', index });
-      h.actOk({ type: 'ptt', deviceId: 'dmr-ht', intent: { kind: 'call', target: 'KD0RLY' }, holdS: 2 });
+      h.actOk({ type: 'ptt', deviceId: 'dmr-ht', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 2 });
       h.advance(4);
     };
     key(0);
@@ -76,7 +76,7 @@ describe('HamStationManager DMR', () => {
 describe('HamStationManager simplex QSO', () => {
   const riley = {
     id: 'riley',
-    callsign: 'KD0RLY',
+    callsign: 'KD2XQZ',
     name: 'Riley',
     location: 'across town',
     grid: 'EN34',
@@ -92,7 +92,7 @@ describe('HamStationManager simplex QSO', () => {
     const cfg = baseConfig({ remoteStations: { stations: [riley] } });
     const h = harness(cfg);
     h.advance(12);
-    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD0RLY' }, holdS: 4 });
+    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 4 });
     h.advance(15);
     const c = h.m.contact('riley');
     expect(c).toBeTruthy();
@@ -107,7 +107,7 @@ describe('HamStationManager simplex QSO', () => {
     cfg.connections.push(conn('j1', 'mobile', 'ant', 'jumper', 'a'), conn('j2', 'jumper', 'b', 'dummy', 'in'));
     const h = harness(cfg);
     h.advance(12);
-    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD0RLY' }, holdS: 4 });
+    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 4 });
     h.advance(15);
     expect(h.m.contact('riley')).toBeFalsy();
     expect(C.evaluateWith(C.dummyLoadUsed({ radioId: 'mobile' }), h.m)).toBe(true);

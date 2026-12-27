@@ -98,7 +98,7 @@ export const s10Station: HamStationConfig = {
   bench3d: 'yard',
   pauseOnQuiz: true,
   seed: 110,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [
     { id: 'bench', label: "Riley's backyard", description: 'Borrowed HF transceiver on a folding table, under the ten-meter dipole', position: { xKm: 0, yKm: 0, heightM: 10 } },
   ],
@@ -162,7 +162,7 @@ export const s10Station: HamStationConfig = {
     {
       id: 's10-exchange',
       title: 'Contact card',
-      body: 'Practice on the local net at 28.380 MHz and the offset station at 28.420 MHz. For the contact, listen first, then call CQ on 28.400 MHz USB at 5 W, answer W0SRC with your signal report, and identify with KF0SRT before you end.',
+      body: 'Practice on the local net at 28.380 MHz and the offset station at 28.420 MHz. For the contact, listen first, then call CQ on 28.400 MHz USB at 5 W, answer W0SRC with your signal report, and identify with K0XQW before you end.',
     },
   ],
   hints: {

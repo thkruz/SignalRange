@@ -11,6 +11,15 @@ const cfg = () => hamTechS09Data.settings.hamStation!;
 const o = (id: string) => objective(hamTechS09Data, id);
 
 describe('S9 Send the Message solve path', () => {
+  it('resumes the original station addresses without editing the checkpoint', () => {
+    const h = harness(cfg());
+    const saved = h.m.getState();
+    saved.ops.packet!.station = { mycall: 'KF0SRT', destination: 'KD0RLY', path: ['WIDE1-1'] };
+    expect(h.m.restoreState(saved)).toBe(true);
+    expect(allTrue(o('enter-identity'), h.m)).toBe(true);
+    expect(saved.ops.packet!.station.mycall).toBe('KF0SRT');
+  });
+
   it('uses its ten quiz items exactly once', () => {
     const ids = quizLocalIds(hamTechS09Data).sort();
     expect(ids).toEqual(['S09-A1', 'S09-A2', 'S09-Q1', 'S09-Q2', 'S09-Q3', 'S09-Q4', 'S09-Q5', 'S09-Q6', 'S09-Q7', 'S09-Q8']);
@@ -50,7 +59,7 @@ describe('S9 Send the Message solve path', () => {
 
     // 4 identity: default identity is refused by the node
     expect(allTrue(o('enter-identity'), h.m)).toBe(false);
-    h.actOk({ type: 'packet.config', patch: { station: { mycall: 'KF0SRT', destination: 'KD0RLY', path: ['WIDE1-1'] } } });
+    h.actOk({ type: 'packet.config', patch: { station: { mycall: 'K0XQW', destination: 'KD2XQZ', path: ['WIDE1-1'] } } });
     expect(allTrue(o('enter-identity'), h.m)).toBe(true);
 
     // 5 connect and send; "sent" without an ack is not enough

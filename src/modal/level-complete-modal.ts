@@ -190,7 +190,7 @@ export class LevelCompleteModal extends DraggableModal {
         <p id="debrief-save-status" role="status"></p>
         </div>
         <div class="complete-modal__actions">
-          ${this.options_.debrief?.nextMission && this.options_.isAuthenticated !== false ? '<button id="next-mission-btn" class="btn btn-primary">Next Mission</button>' : ''}
+          ${this.options_.debrief?.nextMission && this.options_.isAuthenticated !== false ? `<button id="next-mission-btn" class="btn btn-primary">${this.options_.debrief.nextMission.optionalPractice ? 'Optional practice' : 'Next Mission'}</button>` : ''}
           <button id="play-again-btn" class="btn btn-secondary">Replay</button>
           <button id="continue-btn" class="btn ${this.options_.debrief?.epilogue ? 'btn-primary' : 'btn-secondary'}">${this.options_.debrief?.epilogue ? 'View Epilogue' : 'Mission Selection'}</button>
         </div>
@@ -240,7 +240,7 @@ export class LevelCompleteModal extends DraggableModal {
       <div><span title="Best of results recorded on this device and the available account result">Recorded best</span><strong>${debrief.bestScore.toLocaleString()}${debrief.personalBest && previous !== undefined ? ' · New best' : ''}</strong></div>
       ${delta === null ? '' : `<div><span>Change</span><strong>${delta > 0 ? '+' : ''}${delta.toLocaleString()}</strong></div>`}</div>
       ${awards ? `<h2>Awards this run</h2><ul class="debrief-awards">${awards}</ul><p class="debrief-note">Awards are added to your service record when this result is saved.</p>` : ''}
-      ${debrief.nextMission ? `<p class="debrief-next">${debrief.newlyUnlocked ? 'Next unlock' : 'Next mission'}: <strong>${selectionText(debrief.nextMission.title)}</strong></p>` : ''}
+      ${debrief.nextMission ? `<p class="debrief-next">${debrief.nextMission.optionalPractice ? 'Optional practice' : debrief.newlyUnlocked ? 'Next unlock' : 'Next mission'}: <strong>${selectionText(debrief.nextMission.title)}</strong></p>` : ''}
     </section>`;
   }
 

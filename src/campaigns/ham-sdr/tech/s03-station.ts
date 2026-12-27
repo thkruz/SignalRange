@@ -7,7 +7,7 @@
  * - the battery pack is not seated at the start (fault `ht-battery`), so the radio is dead until
  *   the player inspects it and reseats the pack; the antenna is the supplied rubber duck
  * - Sam answers a call that he decodes, then trades name, location and report, then closes when
- *   the player identifies with KF0SRT
+ *   the player identifies with K0XQW
  * - two other operators are mid-conversation on 146.550 for the first 35 s after the player tunes there;
  *   a call over them is a collision and nobody answers
  * - the HT starts with its mic gain at 9: Sam's first report says the audio is distorted, and the
@@ -27,7 +27,7 @@ export const S03_CHAT_B = 's03-chat-b';
 const privilegesSheet: Worksheet = {
   id: 's03-privileges',
   title: 'Confirm your station privileges',
-  prompt: 'Your call sign, KF0SRT, is in the license database as a Technician. Answer from the privilege chart on your reference card.',
+  prompt: 'Your call sign, K0XQW, is in the license database as a Technician. Answer from the privilege chart on your reference card.',
   fields: [
     {
       id: 'band',
@@ -97,7 +97,7 @@ export const s03Station: HamStationConfig = {
   bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 103,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: 'Shack', description: 'Desk with a handheld radio', position: { xKm: 0, yKm: 0, heightM: 6 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 6 },
@@ -208,7 +208,7 @@ export const s03Station: HamStationConfig = {
     {
       id: 's03-contact-card',
       title: 'Contact script',
-      body: 'Listen first. Call: "W0SRC, this is KF0SRT." Then exchange your name, your location and a signal report. Finish with: "W0SRC, this is KF0SRT, clear." Release the key between transmissions.',
+      body: 'Listen first. Call: "W0SRC, this is K0XQW." Then exchange your name, your location and a signal report. Finish with: "W0SRC, this is K0XQW, clear." Release the key between transmissions.',
     },
   ],
 };

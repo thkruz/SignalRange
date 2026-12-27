@@ -2,11 +2,11 @@
  * @file s09-station - Station fixture for C3 Technician S9 "Send the Message"
  * @description Riley's shack: dual-band FM mobile on a vertical, a USB audio/PTT interface and a
  * laptop running packet software. Fixtures (match the S9 mission brief):
- * - training channel 145.570 MHz FM (simulation fixture), remote station KD0RLY, path WIDE1-1
+ * - training channel 145.570 MHz FM (simulation fixture), remote station KD2XQZ, path WIDE1-1
  * - the packet software starts on the wrong sound input (laptop microphone), transmit level 9
  *   (over-driven), output on the laptop speakers, system sounds routed to the interface, and the
  *   default identity (N0CALL to APRS, no path)
- * - KD0RLY's node beacons a reference packet every 30 s, so a decode can be checked before the
+ * - KD2XQZ's node beacons a reference packet every 30 s, so a decode can be checked before the
  *   player transmits anything
  */
 
@@ -95,7 +95,7 @@ export const s09Station: HamStationConfig = {
   outside3d: ['mob-ant'],
   pauseOnQuiz: true,
   seed: 109,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: "Riley's shack", description: 'Radio, interface and laptop on the shack desk', position: { xKm: 0, yKm: 0, heightM: 10 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 10 },
@@ -127,20 +127,20 @@ export const s09Station: HamStationConfig = {
     radioId: 'mobile',
     node: {
       id: 'riley-node',
-      callsign: 'KD0RLY',
+      callsign: 'KD2XQZ',
       freqMHz: S09_CHANNEL_MHZ,
       position: { xKm: 6, yKm: 2, heightM: 15 },
       erpDbm: 40,
       replyDelayS: 1,
-      banner: 'KD0RLY training node',
-      beacon: { text: 'KD0RLY training node, reply with a connect request', periodS: 30 },
+      banner: 'KD2XQZ training node',
+      beacon: { text: 'KD2XQZ training node, reply with a connect request', periodS: 30 },
     },
     audio: { inputDevice: 'laptop-mic', outputDevice: 'laptop-speakers', rxLevel: 5, txLevel: 9, ptt: 'rts', systemSoundsToInterface: true },
     station: { mycall: 'N0CALL', destination: 'APRS', path: [] },
   },
   worksheets: [traceSheet, networksSheet],
   cards: [
-    { id: 's09-message-card', title: 'Exercise card', body: `Message to send: "${S09_MESSAGE}". Send it exactly as written, to KD0RLY on 145.570 MHz FM, path WIDE1-1.` },
+    { id: 's09-message-card', title: 'Exercise card', body: `Message to send: "${S09_MESSAGE}". Send it exactly as written, to KD2XQZ on 145.570 MHz FM, path WIDE1-1.` },
     {
       id: 's09-interface',
       title: 'Interface settings',

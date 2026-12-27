@@ -544,6 +544,11 @@ export class PacketStation {
     const c = clone(s);
     this.audio_ = c.audio;
     this.station_ = c.station;
+    // Accept the old exercise addresses on the working copy only. Keep custom entries and the saved packet log intact.
+    if (this.o_.node.id === 'riley-node' && this.o_.node.callsign === 'KD2XQZ') {
+      if (this.station_.mycall === 'KF0SRT') this.station_.mycall = 'K0XQW';
+      if (this.station_.destination === 'KD0RLY' || this.station_.destination === 'KD2RLY') this.station_.destination = this.o_.node.callsign;
+    }
     this.link_ = c.link;
     this.vs_ = c.vs;
     this.outstanding_ = c.outstanding;

@@ -150,10 +150,10 @@ describe('PacketPanel', () => {
     expect(q('ham-packet-mobile-link').textContent).toMatch(/connected/u);
     (q('ham-packet-mobile-send-text') as HTMLInputElement).value = 'HELLO';
     q('ham-packet-mobile-send').click();
-    expect(q('ham-packet-mobile-delivery').textContent).toMatch(/waiting for KD0RLY/u);
+    expect(q('ham-packet-mobile-delivery').textContent).toMatch(/waiting for KD2XQZ/u);
     h.advance(30);
     p.update(h.m);
-    expect(q('ham-packet-mobile-delivery').textContent).toMatch(/acknowledged by KD0RLY/u);
+    expect(q('ham-packet-mobile-delivery').textContent).toMatch(/acknowledged by KD2XQZ/u);
   });
 });
 

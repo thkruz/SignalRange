@@ -24,7 +24,7 @@ const testTx = (): void => {
   h.advance(12);
 };
 const callRiley = (): void => {
-  h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD0RLY' }, holdS: 4 });
+  h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 4 });
   h.advance(15);
 };
 const finishWithRiley = (): void => {
@@ -41,7 +41,24 @@ afterEach(() => {
   HamStationManager.destroy();
 });
 
-describe('S8 solve (KF0SRT)', () => {
+describe('S8 solve (K0XQW)', () => {
+  it('resumes an old checkpoint halfway through the two audio reports', () => {
+    h = harness(data.settings.hamStation!);
+    h.advance(3);
+    testTx();
+    const saved = JSON.parse(
+      JSON.stringify({ schemaVersion: 1, managerStates: { hamStation: h.m.getState() } })
+        .replaceAll('K0XQW', 'KF0SRT')
+        .replaceAll('KD2XQZ', 'KD0RLY')
+    );
+    HamStationManager.destroy();
+    h = harness(data.settings.hamStation!);
+    expect(h.m.restoreState(saved.managerStates.hamStation)).toBe(true);
+    h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 5, micGain: 9 } });
+    testTx();
+    expect(h.m.audioReports().map((r) => r.verdict)).toEqual(['feedback', 'overdrive']);
+  });
+
   it('uses exactly the ten S08 quiz items once each', () => {
     expect([...quizLocalIds(data)].sort()).toEqual([...expectedQuizIds('08')].sort());
   });

@@ -92,7 +92,7 @@ test('ham-tech-s06 completes all objectives', async ({ page, missionControlPage:
   await connectPorts(page, { device: 'spare-coax', port: 'b' }, { device: 'outdoor-ant', port: 'in' });
   await simAdvance(page, 3000);
   await keyAndReadSwr(page, 'mobile');
-  await pttTransmit(page, 'mobile', { kind: 'call', target: 'KD0RLY' }, 4);
+  await pttTransmit(page, 'mobile', { kind: 'call', target: 'KD2XQZ' }, 4);
   await simAdvance(page, 15000);
   await pttTransmit(page, 'mobile', { kind: 'reply', item: 'report' }, 3);
   await simAdvance(page, 12000);

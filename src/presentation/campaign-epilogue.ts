@@ -1,4 +1,6 @@
 import type { CampaignData } from '@app/campaigns/campaign-types';
+import { TECH_COVERAGE } from '@app/campaigns/ham-sdr/coverage';
+import { campaignScores } from '@app/campaigns/mission-progress';
 import { achievementCatalog, campaignMissions, evaluateAchievements } from '@app/user-account/achievement-catalog';
 import type { ScenarioProgress } from '@app/user-account/types';
 import { getAssetUrl } from '@app/utils/asset-url';
@@ -20,10 +22,9 @@ const ENDINGS: Record<string, { finale: number; title: string; message: string; 
     sender: 'Charlie Brooks · NATS Europe',
   },
   'ham-sdr': {
-    finale: 12,
-    title: 'Your Station, Your Call',
-    message:
-      'You started with a receiver tuned to the wrong channel. Today you ran a station on your own: you planned the power, found the fault, kept the net moving when the repeater went down and passed the message exactly as written. Keep the logbook, and bring it with you to the exam session. Seventy-three, operator.',
+    finale: 10,
+    title: 'Your First Contact',
+    message: `You started by listening at the bench. Now you have made your first contact. Keep your logbook handy for optional station practice. ${TECH_COVERAGE}`,
     sender: 'Riley Brooks',
   },
   ccs: {
@@ -83,7 +84,9 @@ export function campaignEpilogue(campaign: CampaignData, results: ScenarioProgre
   const missions = campaignMissions(campaign);
   const finale = campaignFinale(campaign);
   const finaleCompleted = finale && results.some((result) => result.scenarioId === finale.id && result.completedAt && Number.isFinite(Date.parse(result.completedAt)));
-  if (!record.complete && !finaleCompleted) return undefined;
+  const split = campaign.scenarios.some((s) => s.optionalPractice);
+  if (!record.complete && (split || !finaleCompleted)) return undefined;
+  const { main, practice } = campaignScores(campaign, results);
   return {
     label: record.complete ? 'Campaign complete · Epilogue' : 'Final watch · Epilogue',
     title: ending?.title ?? 'Watch Complete',
@@ -94,8 +97,15 @@ export function campaignEpilogue(campaign: CampaignData, results: ScenarioProgre
     attribution: ending?.sender,
     facts: [
       { label: 'Missions completed', value: `${record.missions} / ${missions.length}` },
-      { label: 'Required objectives', value: String(record.objectives) },
-      { label: 'Clean shifts', value: `${record.cleanShifts} / ${record.missions}` },
+      ...(split
+        ? [
+            { label: 'Main score', value: `${main.score.toLocaleString()} pts` },
+            { label: 'Optional practice', value: `${practice.completed} / ${practice.total} · ${practice.score.toLocaleString()} pts` },
+          ]
+        : [
+            { label: 'Required objectives', value: String(record.objectives) },
+            { label: 'Clean shifts', value: `${record.cleanShifts} / ${record.missions}` },
+          ]),
     ],
     record: {
       title: 'Service record',

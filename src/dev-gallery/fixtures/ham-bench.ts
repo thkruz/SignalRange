@@ -37,7 +37,7 @@ function devices(): HamDeviceConfig[] {
   ];
 }
 
-const PACKET_NODE = { id: 'riley-node', callsign: 'KD0RLY', freqMHz: 145.57, position: { xKm: 6, yKm: 2, heightM: 15 }, erpDbm: 40, replyDelayS: 1, banner: 'Riley node' };
+const PACKET_NODE = { id: 'riley-node', callsign: 'KD2XQZ', freqMHz: 145.57, position: { xKm: 6, yKm: 2, heightM: 15 }, erpDbm: 40, replyDelayS: 1, banner: 'Riley node' };
 
 /** `packet` adds an audio interface and a packet link from the mobile to a node, so the laptop's packet terminal exists */
 export function createGalleryBench(opts: { packet?: boolean } = {}): HamStationManager {
@@ -45,7 +45,7 @@ export function createGalleryBench(opts: { packet?: boolean } = {}): HamStationM
     schema: HAM_STATION_SCHEMA,
     pauseOnQuiz: false,
     seed: 7,
-    operator: { license: 'technician', callsign: 'KF0SRT', name: 'Trainee' },
+    operator: { license: 'technician', callsign: 'K0XQW', name: 'Trainee' },
     locations: [{ id: 'bench', label: 'Bench', description: 'Workbench', position: BENCH }],
     startLocation: 'bench',
     stationPosition: BENCH,
@@ -64,7 +64,7 @@ export function createGalleryBench(opts: { packet?: boolean } = {}): HamStationM
             radioId: 'mobile',
             node: PACKET_NODE,
             audio: { inputDevice: 'laptop-mic', outputDevice: 'interface', ptt: 'rts' },
-            station: { mycall: 'KF0SRT', destination: 'KD0RLY', path: ['WIDE1-1'] },
+            station: { mycall: 'K0XQW', destination: 'KD2XQZ', path: ['WIDE1-1'] },
           },
         }
       : {}),

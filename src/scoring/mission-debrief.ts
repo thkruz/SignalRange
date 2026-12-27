@@ -11,7 +11,7 @@ export interface MissionDebrief {
   bestScore: number;
   personalBest: boolean;
   achievements: AchievementProgress[];
-  nextMission?: Pick<ScenarioData, 'id' | 'title' | 'imageUrl'>;
+  nextMission?: Pick<ScenarioData, 'id' | 'title' | 'imageUrl' | 'optionalPractice'>;
   newlyUnlocked: boolean;
   epilogue?: SceneData;
 }
@@ -26,7 +26,8 @@ export function buildMissionDebrief(
   const prior = before.find((entry) => entry.scenarioId === result.scenarioId && entry.completedAt);
   const previousScore = record?.previous ?? prior?.score;
   const priorBest = Math.max(record?.best ?? -Infinity, prior?.score ?? -Infinity);
-  const after = [...before.filter((entry) => entry.scenarioId !== result.scenarioId), result];
+  const bestScore = Math.max(priorBest, result.score);
+  const after = [...before.filter((entry) => entry.scenarioId !== result.scenarioId), { ...result, score: bestScore }];
   const catalog = achievementCatalog(campaigns);
   const earnedBefore = new Set(
     evaluateAchievements(catalog, before)
@@ -36,19 +37,17 @@ export function buildMissionDebrief(
   const completedBefore = new Set(before.filter((entry) => entry.completedAt).map((entry) => entry.scenarioId));
   const completed = new Set([...completedBefore, result.scenarioId]);
   const campaign = campaigns.find((entry) => entry.id === campaignId);
-  const next = campaigns
-    .find((campaign) => campaign.id === campaignId)
-    ?.scenarios.find(
-      (mission) =>
-        !mission.isDisabled && mission.missionType !== 'Sandbox' && !completed.has(mission.id) && (mission.prerequisiteScenarioIds ?? []).every((id) => completed.has(id))
-    );
+  const next = campaign?.scenarios.find(
+    (m) => !m.isDisabled && m.missionType !== 'Sandbox' && !completed.has(m.id) && (m.prerequisiteScenarioIds ?? []).every((id) => completed.has(id))
+  );
+  const inPractice = campaign?.scenarios.some((s) => s.id === result.scenarioId && s.optionalPractice);
   return {
     previousScore,
-    bestScore: Math.max(priorBest, result.score),
+    bestScore,
     personalBest: result.score > priorBest,
     achievements: evaluateAchievements(catalog, after).filter((entry) => entry.unlockedAt && !earnedBefore.has(entry.id)),
-    nextMission: next && { id: next.id, title: next.title, imageUrl: next.imageUrl },
+    nextMission: next && { id: next.id, title: next.title, imageUrl: next.imageUrl, optionalPractice: next.optionalPractice },
     newlyUnlocked: Boolean(next?.prerequisiteScenarioIds?.some((id) => !completedBefore.has(id))),
-    epilogue: campaign && campaignEpilogue(campaign, after),
+    epilogue: campaign && !inPractice ? campaignEpilogue(campaign, after) : undefined,
   };
 }

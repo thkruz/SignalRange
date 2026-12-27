@@ -11,6 +11,7 @@ export function selectionPhases(campaignId: string | null, scenarios: ScenarioDa
   for (const scenario of scenarios) {
     let title = 'Phase 1';
     if (scenario.missionType === 'Sandbox' || scenario.number === 0) title = 'Free play';
+    else if (campaignId === 'ham-sdr') title = scenario.optionalPractice ? 'Optional station practice' : 'Main campaign';
     else if (campaignId === 'nats' || campaignId === 'nats-eu') {
       if (scenario.number <= 8) title = 'Phase 1 · Missions 01–08';
       else if (scenario.number <= 16) title = 'Phase 2 · Missions 09–16';

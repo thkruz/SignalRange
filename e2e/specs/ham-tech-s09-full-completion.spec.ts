@@ -73,7 +73,7 @@ test('ham-tech-s09 completes all objectives', async ({ page, missionControlPage:
   await step('Set the Transmit Audio', 'set-transmit-audio');
 
   // enter-identity
-  await savePacketStation(page, P, 'KF0SRT', 'KD0RLY', 'WIDE1-1');
+  await savePacketStation(page, P, 'K0XQW', 'KD2XQZ', 'WIDE1-1');
   await step('Enter Your Station Identity', 'enter-identity');
 
   // connect-and-send: wait for the link, send, wait for the ack

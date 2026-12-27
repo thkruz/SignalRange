@@ -411,7 +411,7 @@ export async function openStationTab(page: Page, missionControl: MissionControlP
 
     return;
   }
-  await missionControl.selectGroundStation('KF0SRT-HOME');
+  await missionControl.selectGroundStation('K0XQW-HOME');
   await missionControl.selectTab('ham-station');
   await expect(page.getByTestId('ham-station-tab')).toBeVisible({ timeout: 15000 });
 }

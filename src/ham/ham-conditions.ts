@@ -86,7 +86,7 @@ export function squelchSetOn(deviceId: string, frequencyMHz: number, description
     const radio = m.radio(deviceId);
     return (
       !!radio &&
-      radio.vfoMHz === frequencyMHz &&
+      Math.abs(Math.round(radio.vfoMHz * 1e6) - Math.round(frequencyMHz * 1e6)) <= 1000 &&
       radio.mode === 'FM' &&
       radio.squelch > 0 &&
       m.liveReception(deviceId).some((r) => r.audible && r.squelchOpen && r.intelligibility >= 0.9)

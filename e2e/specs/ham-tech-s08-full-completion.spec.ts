@@ -105,7 +105,7 @@ test('ham-tech-s08 completes all objectives', async ({ page, missionControlPage:
   // check-audio: back to 15 W and gain 5, call Riley (hum and squeal), choke the feed line, resend
   await setTxPower(page, 'mobile', 15);
   await setMicGain(page, 'mobile', 5);
-  await pttTransmit(page, 'mobile', { kind: 'call', target: 'KD0RLY' }, 4);
+  await pttTransmit(page, 'mobile', { kind: 'call', target: 'KD2XQZ' }, 4);
   await simAdvance(page, 15000);
   await inspectItem(page, 'feed');
   await installSpare(page, 'feed-choked', 'feed');

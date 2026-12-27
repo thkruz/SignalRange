@@ -2,7 +2,7 @@ import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamStationConfig } from 
 import { type HamAction, type HamManagerOptions, HamStationManager } from '../../../src/ham/ham-station-manager';
 import type { HamConnection } from '../../../src/ham/ham-types';
 
-export const CALL = 'KF0SRT';
+export const CALL = 'K0XQW';
 export const BENCH = { xKm: 0, yKm: 0, heightM: 10 };
 
 export const conn = (id: string, a: string, ap: string, b: string, bp: string, seated = true): HamConnection => ({
@@ -104,7 +104,7 @@ export function harness(config: HamStationConfig, opts: HamManagerOptions = {}):
   };
 }
 
-const NODE = { id: 'riley-node', callsign: 'KD0RLY', freqMHz: 145.57, position: { xKm: 6, yKm: 2, heightM: 15 }, erpDbm: 40, replyDelayS: 1, banner: 'Riley node' };
+const NODE = { id: 'riley-node', callsign: 'KD2XQZ', freqMHz: 145.57, position: { xKm: 6, yKm: 2, heightM: 15 }, erpDbm: 40, replyDelayS: 1, banner: 'Riley node' };
 
 /** Mobile on 145.570 packet to Riley's node; input device starts wrong (laptop mic) */
 export function packetConfig(): HamStationConfig {
@@ -117,7 +117,7 @@ export function packetConfig(): HamStationConfig {
       radioId: 'mobile',
       node: NODE,
       audio: { inputDevice: 'laptop-mic', outputDevice: 'interface', ptt: 'rts' },
-      station: { mycall: CALL, destination: 'KD0RLY', path: ['WIDE1-1'] },
+      station: { mycall: CALL, destination: 'KD2XQZ', path: ['WIDE1-1'] },
     },
   });
 }

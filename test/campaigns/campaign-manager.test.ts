@@ -499,7 +499,7 @@ describe('CampaignManager', () => {
       expect(progress.isCompleted).toBe(false);
     });
 
-    it('should handle scenario ID appearing in multiple completedScenarioIds', () => {
+    it('counts a completed scenario only once when save entries repeat', () => {
       const manager = CampaignManager.getInstance();
       const campaign = createMockCampaign('camp-1', [createMockScenario('scn-1')]);
       manager.registerCampaign(campaign);
@@ -508,8 +508,9 @@ describe('CampaignManager', () => {
       const progress = manager.getCampaignProgress('camp-1', ['scn-1', 'scn-1']);
 
       // Should count unique completions within campaign
-      expect(progress.completedScenarios).toEqual(['scn-1', 'scn-1']);
-      expect(progress.completionPercentage).toBe(200); // This is a limitation of the current implementation
+      expect(progress.completedScenarios).toEqual(['scn-1']);
+      expect(progress.completionPercentage).toBe(100);
+      expect(progress.isCompleted).toBe(true);
     });
   });
 });

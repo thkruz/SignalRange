@@ -108,7 +108,7 @@ export const hamTechS11Data: ScenarioData = {
         nice: ['K1032', 'K0645'],
         title: 'Exchange Grid Squares',
         description:
-          'Call CQ through the satellite. When W0GRD answers with a grid square, reply with your grid and identify with KF0SRT. Your own signal coming back is not the contact.',
+          'Call CQ through the satellite. When W0GRD answers with a grid square, reply with your grid and identify with K0XQW. Your own signal coming back is not the contact.',
         points: 15,
         conditions: [satContact({ items: ['grid'], identified: true }, 'Grid exchange with W0GRD completed')],
       },

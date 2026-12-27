@@ -4,6 +4,7 @@ import { startAtCheckpoint } from '../utils/checkpoints';
 import { waitUntilHpaReady } from '../utils/hpa-warmup';
 import { pressControl, readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
+import { simAdvance } from '../utils/test-clock';
 
 /** The restoration mission with the amplifier enabled early and the handover tried too soon */
 
@@ -36,7 +37,7 @@ test('an early enable is remembered, and a handover before the amplifier is read
   await sitDown(page);
 
   await setSwitch(page, 'buc-power', true);
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
   await setSwitch(page, 'hpa-power', true);
   await expect(page.locator('#hpa-warmup-text')).toHaveText(/^Warm-up: (5:00|4:\d\d) left$/u);
   await shoot('2-warming');
@@ -44,7 +45,7 @@ test('an early enable is remembered, and a handover before the amplifier is read
   await setSwitch(page, 'hpa-enable', true);
   await expect(page.locator('#hpa-warmup-text')).toContainText('Enable is remembered');
   await expect(page.locator('#hpa-enable')).toBeChecked();
-  await page.waitForTimeout(500);
+  await simAdvance(page, 500);
   await shoot('3-enable-remembered');
   // The converter is muted: taken back, or the amplifier would come up on noise
   await setSwitch(page, 'hpa-enable', false);
@@ -52,6 +53,7 @@ test('an early enable is remembered, and a handover before the amplifier is read
 
   await page.locator('[data-asset-id="sat-61525"]').first().click();
   await page.locator('#sat-handover-target').selectOption({ value: 'VT-01' });
+  await simAdvance(page, 300);
   await expect(page.locator('#sat-handover-reason')).toContainText('HPA is warming up');
   await expect(page.locator('#sat-handover-reason')).toContainText('TX modem is not transmitting');
   await expect(page.locator('#sat-execute-handover')).toBeDisabled();

@@ -117,7 +117,7 @@ test.describe('nats-eu Scenario 7 Full Completion', () => {
 
   test('[ephemeris-epoch-check] reads both element sets as current', async () => {
     await missionControl.selectTab('pass-schedule');
-    await answerSystemQuiz(page, 'A manoeuvre at once, or age');
+    await answerSystemQuiz(page, 'A maneuver at once, or age');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Check the Element Sets');
   });

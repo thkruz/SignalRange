@@ -88,7 +88,7 @@ test.describe('nats-eu Scenario 2 Full Completion', () => {
     await missionControl.selectTab('rx-analysis');
     await answerSystemQuiz(page, 'Sky and atmosphere at 28 degrees');
     await dismissDialogIfPresent(page);
-    await waitForObjectiveComplete(missionControl, 'Read the Survey Inputs Off the Rack');
+    await waitForObjectiveComplete(missionControl, 'Check the Survey Inputs');
   });
 
   test('[open-link-analysis] opens the worksheet', async () => {

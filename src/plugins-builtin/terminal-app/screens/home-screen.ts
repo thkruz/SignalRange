@@ -29,7 +29,7 @@ export const createHomeScreen: TerminalScreenFactory = (ctx): TerminalScreen => 
   };
 
   const readHeat = (): void => {
-    ctx.actions.siteChecks?.()?.readDishHeat();
+    ctx.actions?.siteChecks?.()?.readDishHeat();
     ctx.refresh();
   };
 
@@ -61,7 +61,7 @@ export const createHomeScreen: TerminalScreenFactory = (ctx): TerminalScreen => 
       if (!d) {
         return;
       }
-      const heat = ctx.actions.siteChecks?.()?.dishHeatState();
+      const heat = ctx.actions?.siteChecks?.()?.dishHeatState();
       const panel = q('heat');
       if (panel) panel.hidden = !heat || view.stale;
       if (heat && !view.stale) {

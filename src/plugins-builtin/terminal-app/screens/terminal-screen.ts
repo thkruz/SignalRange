@@ -14,7 +14,7 @@ import type { TerminalScreenId, TerminalSkin } from '../terminal-skin';
 export interface TerminalActions {
   siteChecks?(): Pick<
     import('@app/physical/physical-plant-manager').PhysicalPlantManager,
-    'dishHeatState' | 'readDishHeat' | 'skyClear' | 'recordSkyCheck' | 'spendTime' | 'getConfig'
+    'dishHeatState' | 'readDishHeat' | 'skyResult' | 'recordSkyCheck' | 'spendTime' | 'getConfig'
   > | null;
   reboot(): VerbResult;
   setSnowMelt(mode: SnowMeltMode): VerbResult;

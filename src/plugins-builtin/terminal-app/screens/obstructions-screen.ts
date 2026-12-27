@@ -87,7 +87,7 @@ export const createObstructionsScreen: TerminalScreenFactory = (ctx: TerminalScr
   };
 
   const site = () => {
-    const plant = ctx.actions.siteChecks?.();
+    const plant = ctx.actions?.siteChecks?.();
     return plant?.getConfig().siteInspection ? plant : null;
   };
   const finishSurvey = (): void => {
@@ -134,7 +134,9 @@ export const createObstructionsScreen: TerminalScreenFactory = (ctx: TerminalScr
     if (skip) skip.hidden = !plant || !running;
     if (plant && a.checkDone()) {
       plant.recordSkyCheck(sum);
-      if (plant.skyClear()) text += ' Open dish pad · No blockage in the observed sky. Record this result in the baseline.';
+      const result = plant.skyResult();
+      if (result)
+        text += ' Open dish pad · ' + (result === 'blocked' ? 'Part of the observed sky is blocked.' : 'No blockage in the observed sky.') + ' Record this result in the baseline.';
     }
     setText('check-text', text);
     q('stop')?.classList.toggle('d-none', !running);

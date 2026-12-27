@@ -446,7 +446,7 @@ export interface AppWrongCauseRule {
 export type GroundPoint = 'generator' | 'mast' | 'entry';
 
 export interface PlantState {
-  inspection?: { checked: GroundPoint[]; fastened: boolean; skyClear: boolean };
+  inspection?: { checked: GroundPoint[]; fastened: boolean; skyResult?: 'clear' | 'blocked' };
   dishHeat?: { riseC: number; read: boolean; clearedAtS?: number };
   /** App settings of the terminal and router (optional in older checkpoints) */
   terminalSettings?: TerminalSettings;

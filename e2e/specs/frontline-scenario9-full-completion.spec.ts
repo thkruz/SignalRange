@@ -79,7 +79,7 @@ test.describe('Frontline S9 full completion', () => {
       await page.locator('[data-screen="obstructions"]').click();
       await page.locator('#obs-check').click();
       await page.locator('#obs-finish').click();
-      await expect(page.locator('#obs-check-text')).toContainText('No blockage');
+      await expect(page.locator('#obs-check-text')).toContainText('Part of the observed sky is blocked');
       await page.screenshot({ path: test.info().outputPath('04-sky.jpg'), quality: 78 });
       await openSiteTab(page);
       await plantInspect(page, 'skylink-router');
@@ -91,7 +91,7 @@ test.describe('Frontline S9 full completion', () => {
       await servicesTakeSample(page, 'skylink', 'application', 'endpoint-report');
       await recordsSubmit(page, 'baseline', {
         position: { value: 'pad' },
-        sky: { value: 'clear' },
+        sky: { value: 'blocked' },
         local: { value: LATEST },
         registration: { value: LATEST },
         account: { value: LATEST },

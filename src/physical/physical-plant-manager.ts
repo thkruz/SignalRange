@@ -445,7 +445,7 @@ export class PhysicalPlantManager {
   }
 
   private resetSiteChecks_(): void {
-    this.inspection_ = this.config_.siteInspection ? { checked: [], fastened: false, skyClear: false } : undefined;
+    this.inspection_ = this.config_.siteInspection ? { checked: [], fastened: false } : undefined;
     this.dishHeat_ = undefined;
   }
 
@@ -474,11 +474,12 @@ export class PhysicalPlantManager {
   }
 
   recordSkyCheck(result: { coverage: number; obstructionFraction: number }): void {
-    if (this.inspection_) this.inspection_.skyClear = result.coverage > 0 && result.obstructionFraction === 0 && this.skylinkStatus() === 'online';
+    if (this.inspection_)
+      this.inspection_.skyResult = result.coverage > 0 && this.skylinkStatus() === 'online' ? (result.obstructionFraction > 0 ? 'blocked' : 'clear') : undefined;
   }
 
-  skyClear(): boolean {
-    return this.inspection_?.skyClear === true;
+  skyResult(): 'clear' | 'blocked' | undefined {
+    return this.inspection_?.skyResult;
   }
 
   blockDishAir(riseC: number): void {

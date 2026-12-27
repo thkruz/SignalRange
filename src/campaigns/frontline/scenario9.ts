@@ -83,7 +83,7 @@ const baselineForm: HandoverFormConfig = {
       label: 'Obstruction check at that position',
       required: true,
       requiresSkyCheck: true,
-      rule: pick({ clear: 'No blockage in the observed sky', blocked: 'Part of the observed sky is blocked', unknown: 'No observations yet' }, ['clear']),
+      rule: pick({ clear: 'No blockage in the observed sky', blocked: 'Part of the observed sky is blocked', unknown: 'No observations yet' }, ['clear', 'blocked']),
     },
     { key: 'local', label: 'Local network now', required: true, rule: { matchesCurrent: { serviceId: SKYLINK_SERVICE, layer: 'local' } } },
     { key: 'registration', label: 'Terminal link now', required: true, rule: { matchesCurrent: { serviceId: SKYLINK_SERVICE, layer: 'registration' } } },

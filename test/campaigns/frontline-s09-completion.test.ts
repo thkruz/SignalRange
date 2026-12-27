@@ -186,14 +186,15 @@ describe('M24 S9 completion', () => {
     expect(svc.plant.groundComplete()).toBe(true);
   });
 
-  it('requires a clear observed sky before accepting the baseline', () => {
+  it('requires the observed sky result before accepting the baseline', () => {
     const svc = bootScenario(data);
-    const check = () => svc.records?.validate('baseline', { position: { value: 'pad' }, sky: { value: 'clear' } }).fields.find((f) => f.key === 'sky')?.ok;
+    const check = (value = 'clear') => svc.records?.validate('baseline', { position: { value: 'pad' }, sky: { value } }).fields.find((f) => f.key === 'sky')?.ok;
     expect(check()).toBe(false);
     svc.plant.recordSkyCheck({ coverage: 0, obstructionFraction: 0 });
     expect(check()).toBe(false);
     svc.plant.recordSkyCheck({ coverage: 0.7, obstructionFraction: 0.1 });
     expect(check()).toBe(false);
+    expect(check('blocked')).toBe(true);
     svc.plant.recordSkyCheck({ coverage: 0.7, obstructionFraction: 0 });
     expect(check()).toBe(true);
   });

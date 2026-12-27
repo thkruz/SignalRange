@@ -172,6 +172,7 @@ export class PhysicalPlantService {
           rebootPart: (partId) => this.plant.startBoot(partId),
           setLinkImpairment: (id, active, durationS, atS) => this.services?.setImpairment(id, active, durationS, atS),
           clearFault: (faultId) => this.plant.clearFault(faultId),
+          blockDishAir: (riseC) => this.plant.blockDishAir(riseC),
           setWeather: (weather) => this.plant.setWeather(weather),
           log: (line) => {
             if (OpsLogManager.isInitialized()) {

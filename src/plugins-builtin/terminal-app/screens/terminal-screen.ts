@@ -12,6 +12,10 @@ import type { TerminalScreenId, TerminalSkin } from '../terminal-skin';
 
 /** What the app can do to the dish and router. Every call goes through the plant, costs sim time and is logged. */
 export interface TerminalActions {
+  siteChecks?(): Pick<
+    import('@app/physical/physical-plant-manager').PhysicalPlantManager,
+    'dishHeatState' | 'readDishHeat' | 'skyResult' | 'recordSkyCheck' | 'spendTime' | 'getConfig'
+  > | null;
   reboot(): VerbResult;
   setSnowMelt(mode: SnowMeltMode): VerbResult;
   setSleep(schedule: SleepSchedule | null): VerbResult;

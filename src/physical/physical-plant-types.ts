@@ -201,6 +201,7 @@ export interface PlantFault {
 export type PlantEventAction =
   | { kind: 'inject-fault'; fault: PlantFault }
   | { kind: 'clear-fault'; faultId: string }
+  | { kind: 'block-airflow'; riseC: number }
   | { kind: 'set-weather'; weather: Partial<PlantEnvironment> }
   | { kind: 'set-account'; patch: Partial<AccountState> & { id: string } }
   | { kind: 'set-provider'; patch: Partial<ProviderState> & { id: string } }
@@ -214,6 +215,8 @@ export type PlantEventAction =
 
 export type PlantEventConfig = ({ startAfterObjectiveId: string; startAfterRequestId?: never } | { startAfterRequestId: string; startAfterObjectiveId?: never }) & {
   id: string;
+  /** Skip this event if the first sight of its anchor is in a save already past it. */
+  skipIfPassed?: boolean;
   /** Seconds after the anchor, default 0 (fires on activation) */
   offsetS?: number;
   /** Event ids that must have fired first */
@@ -226,6 +229,8 @@ export type PlantEventConfig = ({ startAfterObjectiveId: string; startAfterReque
 };
 
 export interface PlantConfig {
+  /** Forward post commissioning inspection, with one loose generator bond. */
+  siteInspection?: boolean;
   /** Station whose RF chain the plant degrades when a connector/cable has no stationId */
   stationId?: string;
   parts: PlantPartConfig[];
@@ -441,7 +446,11 @@ export interface AppWrongCauseRule {
 }
 
 /** JSON-safe checkpoint of the manager (times are absolute scenario seconds) */
+export type GroundPoint = 'generator' | 'mast' | 'entry';
+
 export interface PlantState {
+  inspection?: { checked: GroundPoint[]; fastened: boolean; skyResult?: 'clear' | 'blocked' };
+  dishHeat?: { riseC: number; read: boolean; clearedAtS?: number };
   /** App settings of the terminal and router (optional in older checkpoints) */
   terminalSettings?: TerminalSettings;
   /** Parts whose status lights were read (optional in older checkpoints) */

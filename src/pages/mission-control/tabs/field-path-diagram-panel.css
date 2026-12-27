@@ -7,6 +7,10 @@
   color: var(--fpd-ink);
   font: 14px/1.4 Georgia, 'Times New Roman', serif;
 }
+.fpd .fpd-ground { border-block: 1px solid #8c968f; padding: 10px 0; margin: 10px 0; }
+.fpd .fpd-ground h3 { font: bold 19px Georgia, serif; margin: 0 0 4px; }
+.fpd .fpd-ground p { margin: 4px 0; }
+.fpd .fpd-ground .fpd-actions { flex-wrap: wrap; }
 .fpd .fpd-head { padding-bottom: 8px; border-bottom: 2px solid var(--fpd-ink); margin-bottom: 14px; }
 .fpd .fpd-kicker { margin: 0; font: 700 11px/1 'Courier New', monospace; letter-spacing: 0.2em; text-transform: uppercase; color: #4b565e; }
 .fpd .fpd-title { margin: 6px 0 2px; font: 700 26px/1.15 Georgia, serif; text-transform: uppercase; color: var(--fpd-ink); }

@@ -100,6 +100,8 @@ galwayMidday.transmitters![0].modems[0] = {
   ...galwayMidday.transmitters![0].modems[0],
   ifSignal: { ...galwayMidday.transmitters![0].modems[0].ifSignal, frequency: 1465e6 as IfFrequency },
 };
+// Muted until the command window: the chain-up step starts the carrier into the muted BUC
+galwayMidday.rfFrontEnds[0].buc = { ...galwayMidday.rfFrontEnds[0].buc, isMuted: true };
 
 /**
  * SH-02 after the morning's uplink check: TX modem 1 still on air into an

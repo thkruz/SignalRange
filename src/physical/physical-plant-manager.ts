@@ -24,6 +24,7 @@ import {
   type CableState,
   type ConnectorState,
   DEFAULT_PLANT_SPARES,
+  type GroundPoint,
   type PartModeConfig,
   type PartState,
   type PlantActionListener,
@@ -213,6 +214,8 @@ interface ActOutcome {
 }
 
 export class PhysicalPlantManager {
+  private inspection_: PlantState['inspection'];
+  private dishHeat_: PlantState['dishHeat'];
   private readonly config_: PlantConfig;
   private readonly deps_: PlantDeps;
   private readonly parts_ = new Map<string, PlantPartConfig>();
@@ -271,6 +274,7 @@ export class PhysicalPlantManager {
 
   constructor(config: PlantConfig, deps: PlantDeps) {
     this.config_ = config;
+    this.resetSiteChecks_();
     this.deps_ = deps;
     this.tripLimit_ = config.tripLimit ?? DEFAULT_TRIP_LIMIT;
     this.engineMap = { ...DEFAULT_ENGINE_MAP, ...config.engineMap };
@@ -359,6 +363,7 @@ export class PhysicalPlantManager {
     this.transmit_ = { intervals: [], baseS: 0, lastS: null };
     this.startS_ = this.deps_.now();
     this.firstCorrectS_ = null;
+    this.resetSiteChecks_();
     this.accS_ = 0;
     this.log_ = [];
     this.obsLast_ = new Map();
@@ -440,6 +445,80 @@ export class PhysicalPlantManager {
     return false;
   }
 
+  private resetSiteChecks_(): void {
+    this.inspection_ = this.config_.siteInspection ? { checked: [], fastened: false } : undefined;
+    this.dishHeat_ = undefined;
+  }
+
+  inspectGround(point: GroundPoint): void {
+    const check = this.inspection_;
+    if (check && !check.checked.includes(point)) check.checked.push(point);
+  }
+
+  groundReading(point: GroundPoint): string {
+    if (!this.inspection_?.checked.includes(point)) return 'Unchecked';
+    return point === 'generator' && !this.inspection_.fastened ? 'Loose' : 'Secure';
+  }
+
+  fastenGround(): boolean {
+    if (!this.inspection_ || this.groundReading('generator') !== 'Loose' || this.isRunning_('generator')) return false;
+    this.inspection_.fastened = true;
+    return true;
+  }
+
+  groundFastened(): boolean | undefined {
+    return this.inspection_?.fastened;
+  }
+
+  groundComplete(): boolean {
+    return this.inspection_?.fastened === true && this.inspection_.checked.length === 3;
+  }
+
+  recordSkyCheck(result: { coverage: number; obstructionFraction: number }): void {
+    if (this.inspection_)
+      this.inspection_.skyResult = result.coverage > 0 && this.skylinkStatus() === 'online' ? (result.obstructionFraction > 0 ? 'blocked' : 'clear') : undefined;
+  }
+
+  skyResult(): 'clear' | 'blocked' | undefined {
+    return this.inspection_?.skyResult;
+  }
+
+  blockDishAir(riseC: number): void {
+    this.dishHeat_ = { riseC, read: false };
+  }
+
+  /** Cooling follows the station clock, including time spent rebooting or away from the dish. */
+  dishTemperatureC(): number {
+    const heat = this.dishHeat_;
+    const elapsed = heat?.clearedAtS === undefined ? 0 : Math.max(0, this.getTimeSeconds() - heat.clearedAtS);
+    return this.deps_.env().ambientC + (heat?.riseC ?? 0) * Math.exp(-elapsed / 600);
+  }
+
+  dishHeatState() {
+    const heat = this.dishHeat_;
+    return heat ? { ...heat, temperature: this.dishTemperatureC(), hot: this.dishTemperatureC() >= THERMAL_HEATING_C } : null;
+  }
+
+  readDishHeat(): void {
+    if (this.dishHeat_ && this.skylinkStatus() === 'thermal-throttle') this.dishHeat_.read = true;
+  }
+
+  clearDishAir(): boolean {
+    if (!this.dishHeat_?.read || this.dishHeat_.clearedAtS !== undefined) return false;
+    this.dishHeat_.clearedAtS = this.getTimeSeconds();
+    return true;
+  }
+
+  dishRecovered(): boolean {
+    return this.dishHeat_?.clearedAtS !== undefined && this.dishTemperatureC() < THERMAL_HEATING_C;
+  }
+
+  placementStatus(partId: string): 'thermal-shutdown' | 'thermal-throttle' | null {
+    if (!this.dishHeat_ || partId !== this.terminalPart_()?.id) return null;
+    const temp = this.dishTemperatureC();
+    return temp >= THERMAL_SHUTDOWN_C ? 'thermal-shutdown' : temp >= THERMAL_HEATING_C ? 'thermal-throttle' : null;
+  }
+
   /** The SkyLink dish status; 'online' when there is no terminal or nothing is wrong */
   skylinkStatus(): SkylinkStatus {
     const terminal = this.config_.parts.find((p) => p.kind === 'terminal');
@@ -447,19 +526,19 @@ export class PhysicalPlantManager {
       return 'online';
     }
     const supply = this.solved_.get(terminal.id);
-    const env = this.deps_.env();
+    const temperature = this.dishTemperatureC();
 
     if (supply && !supply.ok) {
       return 'no-power';
     }
-    if (env.ambientC >= THERMAL_SHUTDOWN_C) {
+    if (temperature >= THERMAL_SHUTDOWN_C) {
       return 'thermal-shutdown';
     }
     if (this.isRebooting_(terminal.id)) {
       return 'booting';
     }
     // Hot ambient throttles the dish before it shuts down (was mislabelled 'heating', which is snow melt)
-    if (env.ambientC >= THERMAL_HEATING_C) {
+    if (temperature >= THERMAL_HEATING_C) {
       return 'thermal-throttle';
     }
     if (this.isSleeping()) {
@@ -1697,6 +1776,8 @@ export class PhysicalPlantManager {
   getState(): PlantState {
     return JSON.parse(
       JSON.stringify({
+        inspection: this.inspection_,
+        dishHeat: this.dishHeat_,
         terminalSettings: this.terminalSettings_,
         faults: this.faults_,
         unplugged: Object.fromEntries(this.unplugged_),
@@ -1732,6 +1813,9 @@ export class PhysicalPlantManager {
 
   restoreState(state: PlantState): void {
     const copy = JSON.parse(JSON.stringify(state)) as PlantState;
+    this.resetSiteChecks_();
+    if (this.config_.siteInspection && copy.inspection) this.inspection_ = copy.inspection;
+    this.dishHeat_ = copy.dishHeat;
     this.faults_ = copy.faults;
     this.unplugged_ = new Map(Object.entries(copy.unplugged ?? {}));
     this.sealed_ = new Set(copy.sealed);

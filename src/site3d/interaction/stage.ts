@@ -34,7 +34,7 @@ export interface StageQuality extends Effects {
 }
 
 /** From the best picture to the cheapest: effects go first, sharpness only where the pace is a good deal worse */
-const QUALITY: readonly (StageQuality & { slowMs: number })[] = [
+export const QUALITY: readonly (StageQuality & { slowMs: number })[] = [
   { scale: 1, hasContactShading: true, isPlain: false, slowMs: MISSES_60_MS },
   { scale: 1, hasContactShading: false, isPlain: false, slowMs: MISSES_60_MS },
   { scale: 1, hasContactShading: false, isPlain: true, slowMs: MISSES_60_MS },
@@ -46,12 +46,12 @@ const QUALITY: readonly (StageQuality & { slowMs: number })[] = [
 /** More real pixels than this are too many to begin with on built-in graphics */
 const BUILT_IN_PIXELS = 2_200_000;
 
-/** Where built-in graphics begin on this screen: without effects, and about 1080p at most */
-function firstQuality(): number {
+/** Where built-in graphics begin on this screen: without effects, in simple light, and about 1080p at most */
+export function firstQuality(): number {
   if (!hasBuiltInGraphics()) return 0;
   const pixels = Math.min(MOST_PIXELS, window.innerWidth * window.innerHeight * Math.min(window.devicePixelRatio || 1, 2) ** 2);
 
-  return QUALITY.findIndex(({ scale, isPlain }) => scale === 0.512 || (isPlain && pixels * scale ** 2 <= BUILT_IN_PIXELS));
+  return QUALITY.findIndex(({ scale, isSimple }) => scale === 0.512 || (isSimple && pixels * scale ** 2 <= BUILT_IN_PIXELS));
 }
 
 /** A scene that can be shown on a stage */

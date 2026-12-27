@@ -1,6 +1,6 @@
 import { LiveParts } from '@app/cctv/indoor/live-parts';
 import { ledMaterial } from '@app/cctv/indoor/materials';
-import { type BatchedMesh, BoxGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Vector3, Vector4 } from 'three';
+import { type BatchedMesh, BoxGeometry, BufferAttribute, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Vector3, Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 const shape = new BoxGeometry(0.1, 0.1, 0.1);
@@ -73,6 +73,18 @@ describe('lamps and keys drawn together', () => {
     const all = [glass, single, mirrored].flatMap(({ meshes }) => meshes);
     expect(batchesOf(new LiveParts(all, everywhere))).toHaveLength(0);
     expect(all.every((m) => (m.material as MeshStandardMaterial).visible)).toBe(true);
+  });
+
+  it('keeps shapes apart whose numbers are stored in different ways, as in the units of Galway', () => {
+    const plastic = new MeshStandardMaterial({ name: 'Plastic' });
+    const { meshes } = row(12, () => plastic);
+    const { count } = shape.getAttribute('normal');
+    const short = shape.clone().setAttribute('normal', new BufferAttribute(new Int8Array(count * 3), 3, true));
+    const wide = shape.clone().setAttribute('normal', new BufferAttribute(new Int16Array(count * 3), 3, true));
+    for (const mesh of meshes.slice(4, 8)) mesh.geometry = short;
+    for (const mesh of meshes.slice(8)) mesh.geometry = wide;
+    const kinds = batchesOf(new LiveParts(meshes, everywhere)).map((b) => b.geometry.getAttribute('normal').array.constructor);
+    expect(kinds).toEqual([Float32Array, Int8Array, Int16Array]);
   });
 
   it('keeps the rooms apart, so that the one out of view costs nothing', () => {

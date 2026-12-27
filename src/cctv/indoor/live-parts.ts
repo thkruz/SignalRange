@@ -30,6 +30,17 @@ function lampMaterial(): MeshStandardMaterial {
   return m;
 }
 
+/** Only shapes that store their numbers in the same way fit into one batch: the packed models do not all use the same */
+const formatOf = ({ attributes }: BufferGeometry): string =>
+  Object.keys(attributes)
+    .sort()
+    .map((name) => {
+      const { array, itemSize, normalized } = attributes[name];
+
+      return `${name}:${array.constructor.name}:${itemSize}:${normalized}`;
+    })
+    .join();
+
 interface Part {
   mesh: Mesh;
   /** Of a lamp: what its unit writes to */
@@ -116,7 +127,7 @@ export class LiveParts {
       const material = isLamp ? lamps : own;
       const { castShadow, receiveShadow, renderOrder, userData, geometry } = mesh;
       const room = roomOf(at.setFromMatrixPosition(mesh.matrixWorld));
-      const key = [material.uuid, room, castShadow, receiveShadow, renderOrder, userData.isOverlay === true, ...Object.keys(geometry.attributes).sort()].join();
+      const key = [material.uuid, room, castShadow, receiveShadow, renderOrder, userData.isOverlay === true, formatOf(geometry)].join();
       const kind = kinds.get(key) ?? { material, parts: [] };
       kind.parts.push({ mesh, lamp: isLamp ? own : null });
       kinds.set(key, kind);

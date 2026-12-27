@@ -838,7 +838,10 @@ export class TabbedCanvas extends BaseElement {
       }
       if (computer && ham) {
         // The bench laptop: the receiver program and the pass planner are its applications
-        const apps: LaptopApp[] = [{ id: 'sdr-console', label: SIGNALBENCH_NAME, icon: 'probe', open: () => this.requestTab_('sdr-console') }];
+        const setup = ham.pendingDriver;
+        const apps: LaptopApp[] = [
+          { id: 'sdr-console', label: setup ? 'USB devices' : SIGNALBENCH_NAME, icon: setup ? 'apps' : 'probe', open: () => this.requestTab_('sdr-console') },
+        ];
         if (this.dom_?.querySelector('[data-tab-id="pass-schedule"]'))
           apps.push({ id: 'pass-schedule', label: 'Observations', icon: 'dish', open: () => this.requestTab_('pass-schedule') });
         frame = (inner, leave) => {

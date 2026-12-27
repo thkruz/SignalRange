@@ -166,7 +166,7 @@ export const o04Station: HamStationConfig = {
         wrongFeedback: {
           ridge: 'Find the weather range on What is where.',
           trail: 'Which service shares its first channel with GMRS?',
-          club: 'Look for the output range in the 2 meter row.',
+          club: 'Check the repeater output note below the table.',
         },
       },
     ],
@@ -176,9 +176,13 @@ export const o04Station: HamStationConfig = {
         id: 'o04-scan',
         title: 'Finding activity',
         body: `Full span shows nearby voices as bright lines. A short call leaves a trail on the waterfall. For channels far apart, listen to one at a time.
-Start audio. Set squelch to 2 so quiet channels close. Use FM and the filters on What is where.
-Listen on 162.550 first. Leave this steady signal out of the scan.
-Tune 145.210 and press Store. Then tune 462.5625, change the filter and press Store. Use Next to check a saved channel. The view narrows to keep the center spike out of the signal. Scan cycles through them and holds while the squelch is open. Wait for both calls. If you hear only noise, raise squelch one step.`,
+Start audio. Raise squelch to 2. Use What is where to choose a mode and filter for each service. Find weather radio at the top of its range. Leave this steady signal out of the scan.
+Read Riley’s note. Tune each of the other two channels and press Store. Use Next to check the saved settings. Scan holds on each call until the channel goes quiet. If you hear only noise, raise squelch one step.`,
+      },
+      {
+        id: 'o04-riley-note',
+        title: 'Riley’s note',
+        body: 'The club repeater output is 145.210 MHz. The trail crew uses FRS channel 1 at 462.5625 MHz. Both calls are short. Give each station time to come back.',
       },
       {
         id: 'o04-tag-card',
@@ -320,11 +324,11 @@ export const hamSdrO04Data: ScenarioData = {
         nice: ['K0925'],
         points: 15,
         description:
-          'Open Reference cards. Read Finding activity and What is where. Start audio and set squelch to 2. Listen on 162.550 MHz. Store 145.210 and 462.5625 MHz with their filters, scan both and fill in the Listening log.',
+          'Use What is where and Riley’s note to find weather radio, the trail crew on FRS channel 1 and the club repeater. Listen to the weather first. Store and scan the other two channels, then fill in the Listening log.',
         conditions: [
-          locatedAt(heardChannel('wide', 162550000, 15000, 'Hear 162.550 MHz'), 'Laptop > SignalBench'),
-          locatedAt(heardChannel('wide', 145210000, 15000, 'Hear the saved 145.210 MHz channel'), 'Laptop > Channels'),
-          locatedAt(heardChannel('wide', 462562500, 12500, 'Hear the saved 462.5625 MHz channel'), 'Laptop > Channels'),
+          locatedAt(heardChannel('wide', 162550000, 15000, 'Hear weather radio'), 'Laptop > SignalBench'),
+          locatedAt(heardChannel('wide', 145210000, 15000, 'Hear the saved club repeater'), 'Laptop > Channels'),
+          locatedAt(heardChannel('wide', 462562500, 12500, 'Hear the trail crew on the saved FRS channel'), 'Laptop > Channels'),
           locatedAt(eventHappened('scan:wide', {}, 'Scan two saved channels'), 'Laptop > Channels'),
           locatedAt(worksheetCorrect('o04-log', 'Identify all three signals'), 'Logbook > Worksheets', 'kit:logbook'),
         ],

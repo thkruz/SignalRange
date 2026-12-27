@@ -578,6 +578,10 @@ export function bearingFound(
   });
 }
 
+export function driverInstalled(id: string, description: string): Condition {
+  return make(`driverInstalled:${id}`, description, (m) => m.config.driverRequired?.receiver === id && m.driverInstalled);
+}
+
 /** A recorded decision made with the given choice */
 export function decisionMade(id: string, choice: string, description = `Decide: ${id}`): Condition {
   return make(`decision:${id}:${choice}`, description, (m) => m.events(`decision:${id}`).some((e) => e.data?.choice === choice));

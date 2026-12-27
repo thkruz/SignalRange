@@ -1,4 +1,4 @@
-import { test } from '../fixtures/test-fixtures';
+import { expect, test } from '../fixtures/test-fixtures';
 import { answerTechQuizzes, expectMissionComplete, openStationTab, openTechScenario, reviewMissionBrief, submitWorksheet } from '../utils/ham-tech-helpers';
 import { SdrBench } from '../utils/sdr-opener-helpers';
 import { advanceInRealTime } from '../utils/test-clock';
@@ -50,6 +50,11 @@ test('ham-sdr-o04 is played to the end', async ({ page, missionControlPage: mc }
   await b.visit(462.5625, 'wide');
   await page.getByTestId('ham-sdr-wide-bw-12500').click();
   await page.getByTestId('ham-channel-store').click();
+  await page.getByTestId('ham-channel-clear').click();
+  await expect(page.getByTestId('ham-channel-confirm')).toBeVisible();
+  await page.getByTestId('ham-channel-cancel').click();
+  await expect(page.getByTestId('ham-channel-confirm')).toBeHidden();
+  await expect(page.getByTestId('ham-channel-scan')).toBeEnabled();
   await page.getByTestId('ham-channel-next').click();
 
   await page.getByTestId('ham-channel-scan').click();

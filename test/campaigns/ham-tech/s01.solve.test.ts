@@ -30,6 +30,25 @@ describe('S1 The First Signal solve', { timeout: 60_000 }, () => {
     expect([...ids].sort()).toEqual(['S01-A1', 'S01-A2', 'S01-Q1', 'S01-Q2', 'S01-Q3', 'S01-Q4', 'S01-Q5', 'S01-Q6', 'S01-Q7', 'S01-Q8']);
   });
 
+  it('keeps the installed receiver across log turnover and resumes a legacy save past the trace', () => {
+    const h = harness(config());
+    const recognized = () => practical(hamTechS01Data, 'install-receiver-driver').every((c) => evaluateWith(c, h.m));
+    h.actOk(USB);
+    const legacy = h.m.getState();
+    legacy.worksheets['s01-trace'] = { correct: true, attempts: 1 };
+    expect(h.m.restoreState(legacy)).toBe(true);
+    expect(recognized()).toBe(false); // New saves before installation must still require it.
+    delete legacy.driverInstalled;
+    h.actOk({ type: 'decision', id: 'usb-driver', choice: 'sdr' });
+    for (let i = 0; i < 405; i++) h.actOk({ type: 'decision', id: 'other', choice: 'x' });
+    expect(h.m.events('decision:usb-driver')).toHaveLength(0);
+    expect(h.m.restoreState(h.m.getState())).toBe(true);
+    expect(recognized()).toBe(true);
+    expect(h.m.restoreState(legacy)).toBe(true);
+    expect(recognized()).toBe(true);
+    expect(practical(hamTechS01Data, 'trace-receive-path').every((c) => evaluateWith(c, h.m))).toBe(true);
+  });
+
   it('solves every objective in order', () => {
     const h = onEngine();
     const m = h.m;

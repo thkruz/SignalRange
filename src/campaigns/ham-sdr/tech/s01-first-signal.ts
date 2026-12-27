@@ -1,4 +1,4 @@
-import { connectionSeated, decisionMade, eventHappened, faultCleared, heard, heardNow, radioSetting, signalVisible, worksheetCorrect } from '@app/ham/ham-conditions';
+import { connectionSeated, driverInstalled, eventHappened, faultCleared, heard, heardNow, radioSetting, signalVisible, worksheetCorrect } from '@app/ham/ham-conditions';
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SIGNALBENCH_NAME, SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
@@ -43,7 +43,7 @@ export const hamTechS01Data: ScenarioData = {
   settings: {
     ...techSettings(1, {
       ...s01Station,
-      driverRequired: 'sdr',
+      driverRequired: { receiver: 'sdr', legacyWorksheet: 's01-trace' },
       cards: [
         ...s01Station.cards,
         {
@@ -87,7 +87,7 @@ Linux: Check the USB device list and your account's device permissions.`,
         nice: ['T1567'],
         description: 'The laptop sees a USB device but has no driver for it. Open Reference cards beside the Logbook, then open the laptop and install the receiver driver.',
         points: 5,
-        conditions: [locatedAt(decisionMade('usb-driver', 'sdr', 'USB SDR receiver recognized'), 'Laptop > USB devices')],
+        conditions: [locatedAt(driverInstalled('sdr', 'USB SDR receiver recognized'), 'Laptop > USB devices')],
       },
       {
         id: 'inspect-antenna-plug',

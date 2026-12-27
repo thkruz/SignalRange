@@ -162,6 +162,7 @@ export interface Worksheet {
 }
 
 export interface ReferenceCard {
+  table?: { headers: string[]; rows: string[][]; notes: string[] };
   id: string;
   title: string;
   body: string;
@@ -221,7 +222,7 @@ export interface HamStationConfig {
   worksheets: Worksheet[];
   cards: ReferenceCard[];
   /** Laptop setup and scheduled traffic for receive-only lessons. */
-  driverRequired?: string;
+  driverRequired?: { receiver: string; legacyWorksheet: string };
   channelScan?: { receiver: string; periodS: number; intermittent: Record<string, { startS: number; endS: number; initiallyLive: boolean }> };
   /**
    * Optional hint text per objective id, shown by the Station tab's "Ask Riley" button.

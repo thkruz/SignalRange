@@ -148,8 +148,9 @@ test('ham-tech-s01 is played to the end with the keyboard only', async ({ page }
 
   await test.step('identify the receiver', async () => {
     await program();
-    await keys.pick(id('ham-usb-device'), 'Unknown USB device · no driver', 'the new receiver');
+    await keys.press(id('ham-usb-warning'), 'the new receiver');
     await keys.press(id('ham-install-driver'), 'install receiver driver');
+    await expect(id('ham-usb-warning')).toContainText('USB SDR receiver');
     await putDown();
     await done('install-receiver-driver');
   });

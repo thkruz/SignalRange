@@ -67,10 +67,18 @@ test('ham-sdr-o02 is played to the end', async ({ page, missionControlPage: mc }
   await openStationTab(page, mc);
   await shot('01-bench');
 
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.locator('[data-field-kit="cards"]').click();
   await expect(page.getByTestId('ham-card-us-listening-body')).toContainText('200 kHz');
+  const card = page.getByTestId('ham-card-us-listening-body');
+  await expect(card.getByRole('columnheader')).toHaveCount(4);
+  await expect(card.getByRole('row')).toHaveCount(7);
+  await expect(card).toBeInViewport({ ratio: 1 });
+  expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await shot('01-band-card');
   await leave();
+  if (original) await page.setViewportSize(original);
   await tune(89.1);
   await shot('02-weak-on-vertical');
   await submitWorksheet(page, 'o02-band', { filter: '200 kHz' });

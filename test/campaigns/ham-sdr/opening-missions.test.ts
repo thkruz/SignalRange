@@ -283,6 +283,44 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     expect(listen()).toBe(true);
   });
 
+  it('O4 keeps both calls on time across 30 minutes of scan hops, log turnover and a reload', () => {
+    const h = bench(hamSdrO04Data);
+    h.m.setReceiveEngine(() => ({
+      gainDb: null,
+      levelDbfs: -90,
+      noiseDbfs: -90,
+      fullScaleFraction: 0,
+      overloaded: false,
+      tunedHz: 145210000,
+      snrDb: 0,
+      demodulated: true,
+      squelchOpen: false,
+    }));
+    h.actOk({ type: 'connect', a: plug('usb', 'a'), b: plug('laptop', 'usb2') });
+    h.actOk({ type: 'connect', a: plug('wide', 'usb'), b: plug('usb', 'b') });
+    h.actOk({ type: 'hint', objectiveId: 'find-activity' });
+    h.m.tick(7);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { vfoMHz: 145.21, squelch: 2 } });
+    h.actOk({ type: 'radio.store', deviceId: 'wide', slot: 0, name: 'Club' });
+    h.m.tick(10);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { vfoMHz: 462.5625, filterHz: 12500 } });
+    h.actOk({ type: 'radio.store', deviceId: 'wide', slot: 1, name: 'Crew' });
+    h.actOk({ type: 'radio.scan', deviceId: 'wide', on: true });
+    for (let i = 1; i <= 900; i++) h.m.tick(10 + 2 * i);
+    expect(h.m.events('radio:recall:wide')).toHaveLength(0);
+    expect(h.m.events('hint:find-activity')).toHaveLength(1);
+    expect(h.m.radio('wide')?.scanSinceS).toBe(1810);
+    for (let i = 0; i < 405; i++) h.actOk({ type: 'decision', id: 'other', choice: 'x' });
+    expect(h.m.events('radio:store:wide')).toHaveLength(0);
+    expect(h.m.restoreState(h.m.getState())).toBe(true);
+    const live = () => [h.m.channelOnAir(O04_LOW_HZ), h.m.channelOnAir(462562500)];
+    expect(live()).toEqual([false, true]); // phase 11
+    h.m.tick(1817);
+    expect(live()).toEqual([true, false]); // phase 2
+    h.actOk({ type: 'radio.recall', deviceId: 'wide', slot: 1 });
+    expect(h.m.events('radio:recall:wide')).toHaveLength(1);
+  });
+
   it('O4 saves the narrow filter with the channel', () => {
     const h = bench(hamSdrO04Data);
     expect(h.met('find-activity')).toEqual([false, false, false, false, false]);

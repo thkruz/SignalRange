@@ -170,12 +170,17 @@ test('ham-tech-s01 is played to the end on the 3D bench', async ({ page, mission
   await step('Trace the Receive Path', 2);
   await page.getByTestId('ham-bench-dev-laptop').focus();
   await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ham-install-driver')).toBeDisabled();
+  await page.getByTestId('ham-usb-keyboard').click();
   await page.getByTestId('ham-install-driver').click();
   await expect(page.getByText(/already works/u)).toBeVisible();
-  await page.getByTestId('ham-usb-device').selectOption('sdr');
+  await page.getByTestId('ham-usb-warning').click();
   await page.screenshot({ path: test.info().outputPath('usb-driver.png') });
   await page.getByTestId('ham-install-driver').click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
   await expect(page.getByText('USB SDR receiver connected')).toBeVisible();
+  await expect(page.getByTestId('ham-usb-warning')).toContainText('USB SDR receiver');
+  await page.screenshot({ path: test.info().outputPath('usb-ready.png') });
   await step('Identify the Receiver');
 
   // Look at the antenna plug, pull the receiver out, tighten, and plug it in again, with the keyboard

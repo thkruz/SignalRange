@@ -219,7 +219,7 @@ async function fail(message: string): Promise<void> {
 }
 
 /** Antenna terms for the simulated stations, kept from before the source exists and for a restart. */
-let simTerms: Record<string, number> | null = null;
+let simTerms: { terms: Record<string, number>; programmeTimeS?: number } | null = null;
 
 /** The simulated receiver: virtual stations through the front-end model, on this computer's clock. */
 async function startSimulatedRadio(c: EngineConfig, { seed, scene, ppm }: NonNullable<EngineConfig['simulated']>): Promise<void> {
@@ -252,7 +252,7 @@ async function startSimulatedRadio(c: EngineConfig, { seed, scene, ppm }: NonNul
       : new SimulatedRtlsdrSource({ ...options, tunerGainDb: c.tunerGainDb ?? 'auto' });
   radio = source;
   if (simTerms) {
-    source.scene.setStationTerms(simTerms);
+    source.scene.setStationTerms(simTerms.terms, simTerms.programmeTimeS);
   }
   await source.start({
     get pressure() {
@@ -447,8 +447,8 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
           await radio.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
         }
       } else if (m.type === 'station-terms') {
-        simTerms = m.terms;
-        radio?.scene.setStationTerms(m.terms);
+        simTerms = m;
+        radio?.scene.setStationTerms(m.terms, m.programmeTimeS);
       } else if (m.type === 'sim-ppm') {
         if (config?.simulated) config.simulated = { ...config.simulated, ppm: m.ppm };
         radio?.setPpmCorrection(m.ppm);

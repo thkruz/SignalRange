@@ -128,6 +128,7 @@ export class DspCore {
   private audioFlowing_ = false;
   private readonly squelch_ = new SquelchGate();
   /** The frequency and mode the squelch gate was last decided for: a change of either closes the gate's hang. */
+  private measuredHz_: number | null = null;
   private tunedHz_ = Number.NaN;
   private tunedMode_: DemodMode | null = null;
   private squelchThresholdDbfs_: number | null = null;
@@ -192,6 +193,7 @@ export class DspCore {
       reason: this.channel_ ? '' : this.channelReason_,
       mode: this.receiver_?.mode ?? this.vfo_?.mode ?? null,
       bandwidthHz: this.receiver_?.bandwidthHz ?? 0,
+      measuredHz: this.measuredHz_,
       coarseHz: this.coarseHz_,
       recentres: this.recentres_,
       powerDbfs: this.receiver_ && this.channel_ ? this.receiver_.channelPowerDbfs : Number.NEGATIVE_INFINITY,
@@ -305,6 +307,7 @@ export class DspCore {
       // Tuned to another frequency (within the span or not) or another mode: the hang time of the last channel must not
       // let the new channel's noise through
       this.squelch_.reset();
+      this.measuredHz_ = null;
       this.tunedHz_ = this.vfo_.frequencyHz;
       this.tunedMode_ = mode;
     }
@@ -465,6 +468,7 @@ export class DspCore {
       const iq = this.channel_.takeDecimated();
       t2 = this.out_.now();
       const audio = this.receiver_.process(iq);
+      this.measuredHz_ = this.tunedHz_;
       this.applySquelch_(audio, (samples / this.sampleRateHz_) * 1000);
       t3 = this.out_.now();
       if (audio.length > 0) {

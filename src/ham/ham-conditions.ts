@@ -80,6 +80,24 @@ export function heardNow(emitterId: string, minIntelligibility: number, opts: { 
   });
 }
 
+/** Require a live, readable signal with the noise gate set, even if earlier copies were taken with it off. */
+export function squelchSetOn(deviceId: string, frequencyMHz: number, description: string): Condition {
+  return make(`squelchSetOn:${deviceId}:${frequencyMHz}`, description, (m) => {
+    const radio = m.radio(deviceId);
+    return (
+      !!radio &&
+      radio.vfoMHz === frequencyMHz &&
+      radio.mode === 'FM' &&
+      radio.squelch > 0 &&
+      m.liveReception(deviceId).some((r) => r.audible && r.squelchOpen && r.intelligibility >= 0.9)
+    );
+  });
+}
+
+export function heardAll(deviceId: string, emitterIds: string[], description: string): Condition {
+  return make(`heardAll:${deviceId}:${emitterIds.join(',')}`, description, (m) => emitterIds.every((id) => m.bestIntelligibility(id, { deviceId }) >= 0.9));
+}
+
 /** The emitter is visible above the noise at a receiver right now (waterfall evidence, independent of audio) */
 export function signalVisible(emitterId: string, deviceId: string, minSnrDb: number, description = `See ${emitterId} in the waterfall`): Condition {
   const blocking = ['off-frequency', 'mode-mismatch', 'no-antenna', 'usb-disconnected', 'no-power', 'receiver-stopped'];

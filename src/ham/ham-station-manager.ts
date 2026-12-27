@@ -22,7 +22,7 @@ import { analyzerCalibrate, analyzerRun, batteryRead, coaxTest, meterMode, meter
 import { type BestReception, measurementSeq, type ReceptionLogEntry, type StationEvent } from './station/station-log';
 import { boardSwitch, connect, disconnect, faultClue, faultLocated, fuseAction, go, inspect, install, move, type PortRef, power, repair, seat } from './station/station-physical';
 import { recordReceiver } from './station/station-record';
-import { evaluateReceivers, receiverInput } from './station/station-rx';
+import { evaluateReceivers, onAirCycle, receiverInput } from './station/station-rx';
 import { endTx, isPrepared, prepareTx, ptt, stepPower } from './station/station-tx';
 
 export type { ActionResult, HamStationState } from './station/station-core';
@@ -550,15 +550,24 @@ export class HamStationManager {
     return id && !this.driverInstalled && this.energized(id) ? id : undefined;
   }
 
-  /** The first store starts a shared clock so calls on different channels cannot mask one another. Keep the original comparison signals steady until then. */
+  /** Scanning starts on the first store. Scripted turns share the station clock with their captions. */
   channelOnAir(hz: number): boolean {
     const scan = this.config.channelScan;
     const cycle = scan?.intermittent[hz];
-    if (!scan || !cycle) return true;
-    const start = this.core_.state.channelStartS;
-    if (start === undefined) return cycle.initiallyLive;
-    const phase = (this.nowS - start) % scan.periodS;
-    return phase >= cycle.startS && phase < cycle.endS;
+    if (scan && cycle) {
+      const start = this.core_.state.channelStartS;
+      if (start === undefined) return cycle.initiallyLive;
+      return onAirCycle(this.nowS - start, scan.periodS, cycle.startS, cycle.endS - cycle.startS) !== null;
+    }
+    let scheduled = false;
+    for (const e of this.config.emitters) {
+      if (Math.round(e.freqMHz * 1e6) !== hz) continue;
+      if (!e.schedule) return true;
+      scheduled = true;
+      const { periodS, offsetS, onS } = e.schedule;
+      if (onAirCycle(this.nowS - (e.startS ?? 0), periodS, offsetS, onS) !== null) return true;
+    }
+    return !scheduled;
   }
 
   /** What the receive engine measures on this SDR now; null when it is stopped, unplugged or not this station's receiver */

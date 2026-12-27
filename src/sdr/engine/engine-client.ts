@@ -194,6 +194,7 @@ export class SdrEngine implements MeasuredSource {
   private simProgramme_: { samples: Float32Array; audioRateHz: number } | null = null;
   private simProgrammeSentTo_: WorkerLike | null = null;
   /** The bench's antenna model: a term for each simulated station. */
+  private programmeTimeS_?: number;
   private antenna_: { stationTermsDb: Record<string, number> } | null = null;
   private info_: SourceInfo | null = null;
   private dspVariant_: string | null = null;
@@ -414,14 +415,15 @@ export class SdrEngine implements MeasuredSource {
    * The bench's antenna model, from the game: `stationTermsDb` is the per-station gain table (dB by station id, added to each
    * simulated station), sent to the simulated radio and to the DSP worker when it changes, never per sample.
    */
-  setAntennaLevels(levels: { stationTermsDb: Record<string, number> }): void {
+  setAntennaLevels(levels: { stationTermsDb: Record<string, number> }, programmeTimeS?: number): void {
+    this.programmeTimeS_ = programmeTimeS;
     const next = { stationTermsDb: levels.stationTermsDb };
     if (JSON.stringify(next) === JSON.stringify(this.antenna_)) {
       return;
     }
     this.antenna_ = next;
     if (this.config_.simulated) {
-      this.send_({ type: 'station-terms', terms: next.stationTermsDb });
+      this.send_({ type: 'station-terms', terms: next.stationTermsDb, programmeTimeS });
     }
     this.sendScene_();
   }
@@ -668,7 +670,7 @@ export class SdrEngine implements MeasuredSource {
           this.simProgrammeSentTo_ = this.io_;
         }
         if (this.config_.simulated && this.antenna_) {
-          this.send_({ type: 'station-terms', terms: this.antenna_.stationTermsDb });
+          this.send_({ type: 'station-terms', terms: this.antenna_.stationTermsDb, programmeTimeS: this.programmeTimeS_ });
         }
         this.send_({ type: 'start', config: this.config_ });
       })

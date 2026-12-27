@@ -484,6 +484,50 @@ describe('the opening missions', { timeout: 120_000 }, () => {
       },
     });
     expect(h.ok('say-what-helped')).toBe(true);
+
+    set(right, 'horizontal', 'sill');
+    const listen = 'listen-to-the-net';
+    const radio = (squelch: number) => h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { mode: 'FM', filterHz: 15000, squelch } });
+    radio(2);
+    expect(h.met(listen)).toEqual([false, false, false]);
+    radio(0);
+    h.tune(146_940_000);
+    const passStart = Math.ceil(h.m.nowS / 72) * 72;
+    h.m.tick(passStart + 1);
+    expect(h.met(listen)).toEqual([false, false, false]);
+    radio(2);
+    h.advance(1);
+    const copy = () => h.m.liveReception('sdr')[0]?.intelligibility ?? 0;
+    expect(h.m.liveReception('sdr')).toHaveLength(1);
+    expect(copy()).toBeLessThan(0.9);
+    expect(h.met(listen)).toEqual([false, false, false]);
+    set(right, 'vertical', 'sill');
+    expect(h.read().squelchOpen).toBe(true);
+    expect(copy()).toBeGreaterThanOrEqual(0.98);
+    expect(h.met(listen)).toEqual([true, false, false]);
+    for (const end of [9, 15, 21, 28, 34, 41, 48, 55, 63]) {
+      h.m.tick(passStart + end - 1);
+      expect(copy()).toBeGreaterThanOrEqual(0.98);
+      expect(h.read().squelchOpen).toBe(true);
+      h.m.tick(passStart + end + 0.5);
+      expect(h.m.liveReception('sdr')).toHaveLength(0);
+      expect(h.read().squelchOpen).toBe(false);
+    }
+    h.m.tick(passStart + 71.9);
+    expect(h.read().squelchOpen).toBe(false);
+    h.m.tick(passStart + 73);
+    expect(h.met(listen)).toEqual([true, true, false]);
+    const values = {
+      control: 'W0ZQP',
+      first: 'K0VQX',
+      third: 'N0QXV',
+      message: 'Meet at the west gate at noon',
+      turns: 'Net control calls on one station at a time so signals do not overlap',
+    };
+    h.actOk({ type: 'worksheet.answer', id: 'o06-net', values: { ...values, control: 'K0VQX' } });
+    expect(h.ok(listen)).toBe(false);
+    h.actOk({ type: 'worksheet.answer', id: 'o06-net', values });
+    expect(h.ok(listen)).toBe(true);
   });
 
   it('keeps every mission a player already had open, from saved completed ids alone', () => {

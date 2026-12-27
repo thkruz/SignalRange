@@ -248,6 +248,32 @@ export function multiplexLoop(rateHz: number, seed: number): Float32Array {
   return out;
 }
 
+/**
+ * Nonverbal stand-in for a captioned NFM transmission. Seed a periodic 300–3000 Hz noise band,
+ * then vary the deviation at a syllable-like cadence. Built once per station, outside the IQ loop.
+ */
+export function captionModulation(rateHz: number, seed: number): Float32Array {
+  const n = 1 << 16;
+  const rand = seededRandom(seed);
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  for (let k = Math.ceil((300 * n) / rateHz); k <= Math.floor((3000 * n) / rateHz); k++) {
+    const [a, b] = gaussPair(rand);
+    re[k] = re[n - k] = a;
+    im[k] = b;
+    im[n - k] = -b;
+  }
+  inverseFft(re, im);
+  let peak = 0;
+  for (let i = 0; i < n; i++) {
+    const phase = (2 * Math.PI * i) / n;
+    re[i] *= 0.65 - 0.35 * Math.cos(6 * phase + Math.sin(phase));
+    peak = Math.max(peak, Math.abs(re[i]));
+  }
+
+  return Float32Array.from(re, (v) => v / peak);
+}
+
 /** Pre-emphasised, 15 kHz band-limited hiss at unit rms, `HISS_LOOP_LENGTH` samples at `rateHz` (a loop that joins seamlessly). */
 export function hissLoop(rateHz: number, seed: number): Float32Array {
   const n = HISS_LOOP_LENGTH;

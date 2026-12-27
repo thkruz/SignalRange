@@ -269,7 +269,7 @@ describe('M10 invalidation', () => {
 });
 
 describe('M10 checkpoint', () => {
-  it('restores a running run as aborted by reload and stops counting finished runs', () => {
+  it('restores a running run as aborted by reload and keeps finished runs', () => {
     const { runner, model, tick, plant, now } = rig();
     runner.start('chat', 'skylink');
     tick(30);
@@ -281,8 +281,19 @@ describe('M10 checkpoint', () => {
     void plant;
     const runs = fresh.getRuns();
     expect(runs.map((r) => r.status)).toEqual(['supported', 'aborted']);
-    expect(runs.every((r) => r.invalidatedBy === 'reload')).toBe(true);
+    expect(runs[0]).toEqual(state.runs[0]);
+    expect(runs[1].invalidatedBy).toBe('reload');
     expect(fresh.getPriority('bulk')).toBe(3);
-    expect(fresh.runs().some((r) => r.status === 'supported' && !r.invalidatedBy)).toBe(false);
+    expect(fresh.runs().some((r) => r.status === 'supported' && !r.invalidatedBy)).toBe(true);
+  });
+
+  it.each(['reload', 'config', 'event'])('preserves a prior %s reason across a checkpoint', (reason) => {
+    const { runner, tick } = rig();
+    runner.start('chat', 'skylink');
+    tick(30);
+    const state = runner.getState();
+    state.runs[0].invalidatedBy = reason;
+    runner.restoreState(state);
+    expect(runner.getRuns()[0].invalidatedBy).toBe(reason);
   });
 });

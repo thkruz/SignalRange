@@ -89,6 +89,25 @@ afterEach(() => {
 });
 
 describe('M11 workload panel', () => {
+  it('restores the route chosen before a run starts, even into an already built panel', () => {
+    const cfg = config();
+    const paths = cfg.service?.paths;
+    if (!paths) throw new Error('Missing paths');
+    paths.push({ ...paths[0], id: 'fiber', label: 'Fiber' });
+    const svc = boot(cfg);
+    const { host, p } = panel();
+    p.sync();
+    const route = host.querySelector<HTMLSelectElement>('select[data-wl-service]')!;
+    route.value = 'fiber';
+    route.dispatchEvent(new Event('change', { bubbles: true }));
+    const state = JSON.parse(JSON.stringify(svc.workloads?.getState()));
+    route.value = 'skylink';
+    route.dispatchEvent(new Event('change', { bubbles: true }));
+    svc.workloads?.restoreState(state);
+    p.sync();
+    expect(route.value).toBe('fiber');
+  });
+
   it('is hidden without workloads', () => {
     boot(config(false));
     const { host, p } = panel();

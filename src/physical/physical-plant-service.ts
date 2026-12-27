@@ -166,6 +166,7 @@ export class PhysicalPlantService {
               this.services?.setProvider({ id: provider.id, noticeIds: [...provider.noticeIds, noticeId] });
             }
           },
+          submittedAtS: (id) => ledger?.getRequest(id)?.submittedAtS,
           respondRequest: (requestId, status) => ledger?.respond(requestId, status),
           injectFault: (fault) => this.plant.injectFault(fault),
           rebootPart: (partId) => this.plant.startBoot(partId),
@@ -178,7 +179,13 @@ export class PhysicalPlantService {
             }
           },
           onFire: (eventId, atS, logLine, label) => {
-            if (this.services) {
+            // A referral acknowledgment changes no service and must not invalidate earlier measurements.
+            const event = config.events?.find((e) => e.id === eventId);
+            const referralOnly =
+              event?.startAfterRequestId &&
+              ledger?.getRequest(event.startAfterRequestId)?.referral &&
+              event.actions.every((action) => action.kind === 'respond-request' && action.requestId === event.startAfterRequestId);
+            if (this.services && !referralOnly) {
               this.services.bumpEvent(eventId, atS, logLine, label);
             } else {
               this.evidence?.recordEvent(eventId, logLine);

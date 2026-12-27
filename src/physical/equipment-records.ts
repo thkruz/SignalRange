@@ -54,7 +54,7 @@ export interface ProviderNotice {
   version: number;
   providerId: string;
   affects: { accountId?: string; endpointId?: string };
-  kind: 'ground-capacity' | 'remote-mobility' | 'maintenance';
+  kind: 'ground-capacity' | 'remote-mobility' | 'maintenance' | 'reply';
   issuedAtS: number;
   text: string;
   /** Stamp the notice with the scenario time it was delivered instead of `issuedAtS` */
@@ -117,6 +117,7 @@ export interface DeliveredNotice {
   id: string;
   version: number;
   deliveredAtS: number;
+  read?: boolean;
 }
 
 export interface EquipmentState {
@@ -337,6 +338,16 @@ export class EquipmentLedger {
     return out;
   }
 
+  markRead(key: string): void {
+    for (const notice of this.delivered_.values()) {
+      if (`${notice.id}@${notice.version}` === key) notice.read = true;
+    }
+  }
+
+  isRead(id: string): boolean {
+    return this.delivered_.get(id)?.read === true;
+  }
+
   /** Latest delivered version of a notice, or null */
   noticeVersion(noticeId: string): number | null {
     return this.delivered_.get(noticeId)?.version ?? null;
@@ -365,5 +376,14 @@ export class EquipmentLedger {
     this.requests_ = new Map((state.requests ?? []).filter((r) => known.has(r.id)).map((r) => [r.id, { ...r }]));
     this.decisions_ = new Map((state.decisions ?? []).filter(([id]) => known.has(id)));
     this.delivered_ = new Map((state.delivered ?? []).map((d) => [d.id, { ...d }]));
+    // Older saves can contain an approved referral from before its inbox reply existed.
+    for (const cfg of this.requestConfigs()) {
+      const request = this.requests_.get(cfg.id);
+      if (!request || !cfg.referral) continue;
+      request.referral = true;
+      if (request.status === 'approved' && cfg.replyNotice && !this.delivered_.has(cfg.replyNotice)) {
+        this.deliverNotice(cfg.replyNotice);
+      }
+    }
   }
 }

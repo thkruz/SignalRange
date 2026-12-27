@@ -11,8 +11,7 @@ import { withPlaces } from './step-places';
  * C6 S7: equipment acceptance at Kivilahti. A configuration discrepancy is not proof of compromise.
  * The replacement router's record differs from the unit in one field: the configuration version on the unit
  * (depot-v3) has no approval reference, while the record carries handover-v2. The player files the authored
- * correction request; the authorized contact's answer is the plant event s7-config-approved (anchored to the
- * assessment objective, so a slow player never misses it; the ledger holds the answer until the request is filed).
+ * correction request; the authorized contact's answer is the plant event s7-config-approved 20 seconds after filing.
  * Acceptance is refused while anything differs, and the fresh service check must start after the approval.
  * VO uses the C6 Eastern European casting direction. No audio has been generated.
  */
@@ -204,8 +203,8 @@ if (settings.physicalPlant) {
   settings.physicalPlant.events = [
     {
       id: APPROVAL_EVENT,
-      startAfterObjectiveId: 's07-assess-discrepancy',
-      offsetS: 45,
+      startAfterRequestId: REQUEST,
+      offsetS: 20,
       actions: [{ kind: 'respond-request', requestId: REQUEST, status: 'approved' }],
       logLine: 'The service contact answers the correction request.',
     },

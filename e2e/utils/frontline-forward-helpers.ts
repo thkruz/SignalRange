@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { activate, closeCloseup, goInside, goToPartFromSheet, isShown, plantInspect, setPanelOpen } from './frontline-helpers';
 import { simAdvance } from './test-clock';
 
@@ -68,6 +68,7 @@ export async function recordsReadNotices(page: Page): Promise<number> {
   await closeCloseup(page);
   await goInside(page);
   const d = await setPanelOpen(page, /Records and notices/u, true);
+  await simAdvance(page, 1500);
   let n = 0;
   const btn = d.locator('button[data-rp-act="read"]');
   while ((await btn.count()) > 0 && n < 10) {
@@ -78,6 +79,26 @@ export async function recordsReadNotices(page: Page): Promise<number> {
   await setPanelOpen(page, /Records and notices/u, false);
 
   return n;
+}
+
+/** Open the specific reply, without counting unrelated notices as acknowledgment. */
+export async function recordsOpenReply(page: Page, noticeId: string, expected: string): Promise<void> {
+  await closeCloseup(page);
+  await goInside(page);
+  const d = await setPanelOpen(page, /Records and notices/u, true);
+  await simAdvance(page, 1500); // Refresh the ledger after the clock skip, including the throttled site panel.
+  const row = d.locator(`[data-frp-notice="${noticeId}"]`);
+  const open = row.getByRole('button', { name: 'Open reply' });
+  await expect(open).toBeVisible();
+  await expect(row).not.toContainText(expected);
+  await open.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('01-inbox.jpg') });
+  await activate(page, open, 'open request reply');
+  await expect(row).toContainText(expected);
+  await simAdvance(page, 1500);
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('02-reply.jpg') });
+  await setPanelOpen(page, /Records and notices/u, false);
 }
 
 /** Records and notices: press the filing button of a request (correction request or referral). Returns the request row text. */

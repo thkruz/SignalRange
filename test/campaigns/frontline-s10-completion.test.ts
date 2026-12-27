@@ -101,7 +101,9 @@ function acts(svc: PhysicalPlantService): Record<string, () => void> {
         })
       );
       expect(svc.records?.equipment?.submitCorrection(S10_REQUEST)?.ok).toBe(true);
-      tick(2);
+      tick(20);
+      expect(incomplete(svc, 's10-file-request')).toContain('Reply opened in the Notice inbox');
+      svc.records?.equipment?.markRead('s10-request-reply@1');
     },
   };
 }

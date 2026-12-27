@@ -8,6 +8,8 @@ import {
   applyForwardEurosat,
   applyForwardField,
   DUAL_CORRECT_DRAIN_W,
+  FORWARD_EUROSAT_ACCOUNT,
+  FORWARD_EUROSAT_PROVIDER,
   FORWARD_EUROSAT_SERVICE,
   FORWARD_EUROSAT_UNIT,
   FORWARD_FIRST_CARD,
@@ -17,6 +19,7 @@ import {
 import {
   correctionApproved,
   correctionFiled,
+  correctionReplyRead,
   eventFired,
   forecastMeetsReserve,
   handoverValid,
@@ -54,6 +57,7 @@ export const S15_EVENT_ONSET = 's15-eurosat-onset';
 export const S15_EVENT_REPEAT_A = 's15-eurosat-repeat-a';
 export const S15_EVENT_REPEAT_B = 's15-eurosat-repeat-b';
 export const S15_EVENT_REPEAT_C = 's15-eurosat-repeat-c';
+export const S15_REPLY_NOTICE = 's15-request-reply';
 export const S15_EVENT_ACK = 's15-referral-acknowledged';
 export const S15_REFERRAL = 's15-investigation-referral';
 export const S15_IMPAIRMENT = 's15-eurosat-link-loss';
@@ -299,7 +303,30 @@ if (settings.physicalPlant) {
         record: { serial: 'EUS-2208', accountId: 'forward-eurosat', configVersion: 'depot-v2' },
       },
     ],
-    requests: [{ id: S15_REFERRAL, unitId: FORWARD_EUROSAT_UNIT, field: 'accountId', to: 'investigation-review', responseEventId: S15_EVENT_ACK, referral: true }],
+    notices: [
+      {
+        id: S15_REPLY_NOTICE,
+        version: 1,
+        providerId: FORWARD_EUROSAT_PROVIDER,
+        affects: { accountId: FORWARD_EUROSAT_ACCOUNT },
+        kind: 'reply',
+        issuedAtS: 0,
+        issuedOnDelivery: true,
+        text: 'Request received. The investigation team has accepted the EuroSat incident package. The source of the interruptions is still unknown. Keep the incident open in your handover.',
+      },
+    ],
+    requests: [
+      {
+        id: S15_REFERRAL,
+        unitId: FORWARD_EUROSAT_UNIT,
+        field: 'accountId',
+        to: 'investigation-review',
+        responseEventId: S15_EVENT_ACK,
+        referral: true,
+        replyNotice: S15_REPLY_NOTICE,
+        note: 'Request a separate investigation of the EuroSat incident.',
+      },
+    ],
   };
   plant.events = [
     drop(S15_EVENT_ONSET, 's15-record-anomaly', 15),
@@ -308,7 +335,8 @@ if (settings.physicalPlant) {
     drop(S15_EVENT_REPEAT_C, 's15-review-evidence', 150, [S15_EVENT_ONSET]),
     {
       id: S15_EVENT_ACK,
-      startAfterObjectiveId: 's15-submit-referral',
+      startAfterRequestId: S15_REFERRAL,
+      offsetS: 20,
       actions: [{ kind: 'respond-request', requestId: S15_REFERRAL, status: 'approved' }],
       logLine: 'The investigation team accepts the referral.',
     },
@@ -438,6 +466,7 @@ export const frontlineScenario15Data: FrontlineScenarioData = withPlaces(
           handoverValid('incident', 'Investigation handover filed'),
           correctionFiled(S15_REFERRAL, 'Referral sent for the separate investigation'),
           correctionApproved(S15_REFERRAL, 'Investigation team accepted the referral'),
+          correctionReplyRead(S15_REPLY_NOTICE),
         ],
       },
     ],

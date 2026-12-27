@@ -113,7 +113,8 @@ const LINES: Readonly<Record<string, NextLine>> = {
   'c6:negativeChecksKept': () => 'keep checking the other parts along the path. A check that finds nothing wrong also counts, and the Notebook keeps it.',
   'c6:diagramSelection': () => 'open Documents and turn to the Wiring diagram. Click each part you want to mark, then press Mark selection.',
   'c6:correctionFiled': ([rule]) =>
-    /referral/u.test(rule) ? `${EQUIPMENT_LOG}, then press Send referral.` : `${EQUIPMENT_LOG}, fill in the correction slip and press File correction slip.`,
+    /referral|alternative-equipment/u.test(rule) ? `${EQUIPMENT_LOG}, then press Send request.` : `${EQUIPMENT_LOG}, fill in the correction slip and press File correction slip.`,
+  'c6:correctionReplyRead': () => `${EQUIPMENT_LOG}, then select Open reply in the Notice inbox.`,
   'c6:correctionApproved': () => `the reply takes a little time. ${EQUIPMENT_LOG.replace('open', 'Open')}, and read it in the Notice inbox.`,
   'c6:recordAccepted': () => `${EQUIPMENT_LOG}, compare the record with the unit in front of you and press Initial here if they match.`,
   'c6:priorityDeferred': () => 'in MissionRunner on the laptop, set the Priority of each application.',

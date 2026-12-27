@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { pathDiagramRecord, recordsFileRequest, recordsReadNotices } from '../utils/frontline-forward-helpers';
+import { pathDiagramRecord, recordsFileRequest, recordsOpenReply, recordsReadNotices } from '../utils/frontline-forward-helpers';
 import {
   advanceClock,
   answerStatusCheck,
@@ -107,7 +107,8 @@ test.describe('Frontline S10 full completion', () => {
         gap: { value: 'fwd-feed' },
       });
       await recordsFileRequest(page, 's10-alternative-equipment');
-      await advanceClock(page, 2000);
+      await advanceClock(page, 20000);
+      await recordsOpenReply(page, 's10-request-reply', 'Your SkyLink terminal and its account stay as commissioned.');
       await waitForObjective(page, 's10-file-request');
     });
 

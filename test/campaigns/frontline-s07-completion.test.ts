@@ -167,10 +167,11 @@ describe('M23 S7 completion', () => {
     const svc = bootScenario(data);
     driveObjectives(data, svc, states, acts(svc), { stopAfter: 's07-assess-discrepancy' });
     tick(50);
-    expect(svc.events?.hasFired('s7-config-approved')).toBe(true);
+    expect(svc.events?.hasFired('s7-config-approved')).toBe(false);
     expect(incomplete(svc, 's07-request-correction')[0]).toContain('filed');
     const wrong = svc.records?.equipment?.submitCorrection(REQUEST, 'handover-v9');
     expect(wrong?.ok).toBe(true);
+    tick(20);
     // The record now carries a version that still differs from the unit
     expect(svc.records?.equipment?.accept(UNIT).ok).toBe(false);
     expect(incomplete(svc, 's07-verify-acceptance').length).toBeGreaterThan(0);
@@ -198,17 +199,15 @@ describe('M23 S7 completion', () => {
     tick(5);
     acts(svc)['s07-request-correction']();
     expect(svc.records?.equipment?.accept(UNIT).ok).toBe(true);
-    ok(
-      svc.records?.submit('acceptance', {
-        mismatch: { value: 'config-version' },
-        cause: { value: 'not-established' },
-        observations: { cites: observations(svc) },
-        verified: { value: earlier },
-      })
-    );
-    const missing = incomplete(svc, 's07-verify-acceptance');
-    expect(missing).toEqual(['Service checked after the approved correction']);
-    freshCheck(svc);
+    const stale = svc.records?.submit('acceptance', {
+      mismatch: { value: 'config-version' },
+      cause: { value: 'not-established' },
+      observations: { cites: observations(svc) },
+      verified: { value: earlier },
+    });
+    expect(stale?.ok).toBe(false);
+    expect(incomplete(svc, 's07-verify-acceptance')).toContain('Service checked after the approved correction');
+    acts(svc)['s07-verify-acceptance']();
     expect(incomplete(svc, 's07-verify-acceptance')).toEqual([]);
   });
 

@@ -27,6 +27,7 @@ export interface PlantEventTarget {
   setProvider?(patch: Extract<PlantEventAction, { kind: 'set-provider' }>['patch']): void;
   setEndpoint?(patch: Extract<PlantEventAction, { kind: 'set-endpoint' }>['patch']): void;
   deliverNotice?(noticeId: string, version?: number): void;
+  submittedAtS?(requestId: string): number | undefined;
   respondRequest?(requestId: string, status: 'approved' | 'rejected'): void;
   /** Optional ops-log line writer */
   log?(line: string): void;
@@ -69,7 +70,11 @@ export class PlantEventController {
         if (this.fired_.has(event.id)) {
           continue;
         }
-        if (elapsedS < this.anchors_.atS(event.offsetS ?? 0, event.startAfterObjectiveId)) {
+        const offset = event.offsetS ?? 0;
+        const due = event.startAfterRequestId
+          ? (this.target_.submittedAtS?.(event.startAfterRequestId) ?? Number.POSITIVE_INFINITY) + offset
+          : this.anchors_.atS(offset, event.startAfterObjectiveId);
+        if (elapsedS < due) {
           continue;
         }
         if (event.requiresFired?.some((id) => !this.fired_.has(id))) {

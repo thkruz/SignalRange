@@ -212,10 +212,8 @@ export type PlantEventAction =
   | { kind: 'link-impairment'; impairmentId: string; active: boolean; durationS?: number }
   | { kind: 'set-flag'; key: string; value: string | number | boolean };
 
-export interface PlantEventConfig {
+export type PlantEventConfig = ({ startAfterObjectiveId: string; startAfterRequestId?: never } | { startAfterRequestId: string; startAfterObjectiveId?: never }) & {
   id: string;
-  /** Objective that must be live (active or complete) before the event is due */
-  startAfterObjectiveId: string;
   /** Seconds after the anchor, default 0 (fires on activation) */
   offsetS?: number;
   /** Event ids that must have fired first */
@@ -225,7 +223,7 @@ export interface PlantEventConfig {
   logLine?: string;
   /** Short name shown on readings this event invalidates ("Invalidated: <label> at <time>"), default "site event" */
   invalidationLabel?: string;
-}
+};
 
 export interface PlantConfig {
   /** Station whose RF chain the plant degrades when a connector/cable has no stationId */

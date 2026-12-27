@@ -40,6 +40,7 @@ export interface RecordReader {
   /** Status and answer time of a correction request the player filed (null before it is filed) */
   /** Scenario time of the latest accepted filing of a handover form (null before one is accepted) */
   handoverFiledAtS?(formId: string): number | null;
+  noticeRead?(id: string): boolean;
   requestDecision?(requestId: string): { status: 'pending' | 'approved' | 'rejected'; decidedAtS?: number } | null;
 }
 

@@ -208,6 +208,11 @@ export function restoreLedgerAndDocument(states: ManagerStates | undefined): voi
   if (!states || typeof states !== 'object') {
     return;
   }
+  restore_('laptopNetwork', () => {
+    if (states.physicalPlant && SimulationManager.hasInstance()) {
+      PhysicalPlantService.servicesOrNull()?.restoreLaptopNetwork((id) => SimulationManager.getInstance().objectivesManager.getObjectiveState(id)?.isCompleted === true);
+    }
+  });
   restore_('eventLedger', () => EventTimeLedger.restoreState(states.eventLedger));
   restore_('workingDocument', () => {
     if (states.workingDocument && ScenarioManager.getInstance().settings.workingDocument) {

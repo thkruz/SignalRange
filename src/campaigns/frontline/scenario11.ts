@@ -229,7 +229,10 @@ if (scenarioSettings.physicalPlant) {
   );
   applyForwardEurosat(scenarioSettings.physicalPlant);
   const euro = scenarioSettings.physicalPlant.service?.paths.find((path) => path.id === FORWARD_EUROSAT_SERVICE);
-  if (euro) euro.laptop = { medium: 'Wi-Fi', fault: 'wrong-wifi', previousService: SKYLINK_SERVICE };
+  if (euro) {
+    euro.localPartIds.push(euro.terminalPartId);
+    euro.laptop = { medium: 'Wi-Fi', fault: 'wrong-wifi', previousService: SKYLINK_SERVICE, joinedAfterObjective: 's11-commission-terminal' };
+  }
   scenarioSettings.physicalPlant.equipment = {
     units: [
       {

@@ -759,7 +759,7 @@ export class ServiceModel {
     const outsideAnswers = routerAnswers && layers.every((l) => l.layer === 'local' || l.layer === 'application' || l.status === 'up' || l.status === 'degraded');
 
     return {
-      name: actual.label,
+      name: local?.reason === 'local-unpowered' || local?.reason === 'local-rebooting' || local?.reason === 'mode-standby' ? 'Not connected' : actual.label,
       target: path.label,
       medium: setup.medium,
       wrongNetwork,
@@ -779,6 +779,19 @@ export class ServiceModel {
     };
   }
 
+  /** Older saves predate joining Wi-Fi. Restore the association without invalidating readings. */
+  restoreLaptopNetwork(completed: (id: string) => boolean): void {
+    if (this.joinedNetwork_ !== undefined) return;
+    for (const path of this.paths_) {
+      const setup = path.laptop;
+      if (setup?.fault === 'wrong-wifi' && setup.joinedAfterObjective && completed(setup.joinedAfterObjective)) {
+        this.joinedNetwork_ = path.id;
+        this.cacheTimeS_ = Number.NaN;
+        return;
+      }
+    }
+  }
+
   joinNetwork(serviceId: string): boolean {
     if (!this.laptopNetwork(serviceId)?.canJoin) return false;
     this.joinedNetwork_ = serviceId;
@@ -788,13 +801,19 @@ export class ServiceModel {
   }
 
   private local_(path: ServicePathConfig): LayerReading {
+    if (path.laptop?.fault === 'wrong-wifi' && this.joinedNetwork_ !== path.id) {
+      return { layer: 'local', status: 'down', reason: 'wrong-wifi', subjectId: 'laptop' };
+    }
     for (const id of path.localPartIds) {
       const state = this.plant_.getPartState(id);
-      if (state?.rebooting) {
+      if (state?.rebooting || this.plant_.isStarting(id)) {
         return { layer: 'local', status: 'down', reason: 'local-rebooting', subjectId: id };
       }
       if (state && !state.powered) {
         return { layer: 'local', status: 'down', reason: 'local-unpowered', subjectId: id };
+      }
+      if (!this.plant_.modeServesTraffic(id)) {
+        return { layer: 'local', status: 'down', reason: 'mode-standby', subjectId: id };
       }
       if (this.plant_.isLinkDropped(id)) {
         return { layer: 'local', status: 'down', reason: 'local-link-dropped', subjectId: id };
@@ -802,7 +821,7 @@ export class ServiceModel {
     }
 
     const fault = path.laptop?.fault;
-    if (fault && !(fault === 'wrong-wifi' && this.joinedNetwork_ === path.id)) {
+    if (fault && fault !== 'wrong-wifi') {
       return { layer: 'local', status: 'down', reason: fault, subjectId: 'laptop' };
     }
     return { layer: 'local', status: 'up', reason: 'ok' };

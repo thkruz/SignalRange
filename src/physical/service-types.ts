@@ -112,7 +112,7 @@ export interface ServicePathConfig {
   laptop?:
     | { medium: 'Wi-Fi' | 'Ethernet'; fault?: 'no-address' | 'dns' }
     | { medium: 'Ethernet'; fault: 'ethernet-wrong-port' | 'ethernet-loose' }
-    | { medium: 'Wi-Fi'; fault: 'wrong-wifi'; previousService: string };
+    | { medium: 'Wi-Fi'; fault: 'wrong-wifi'; previousService: string; joinedAfterObjective?: string };
   accountId: string;
   providerId: string;
   /** S12/S13 remote ends */

@@ -1,10 +1,17 @@
+import { CampaignManager } from '@app/campaigns/campaign-manager';
 import type { CampaignData } from '@app/campaigns/campaign-types';
+import { hamSdrCampaignData as campaignData } from '@app/campaigns/ham-sdr/campaign-data';
 import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
+import { campaignScores } from '@app/campaigns/mission-progress';
 import { findContinueMission } from '@app/game-menu/continue-mission';
+import { selectionPhases } from '@app/pages/selection-phases';
+import { campaignEpilogue, campaignFinale } from '@app/presentation/campaign-epilogue';
+import { buildMissionDebrief } from '@app/scoring/mission-debrief';
 import type { Checkpoint, ScenarioProgress } from '@app/user-account/types';
 import { describe, expect, it } from 'vitest';
 
-const NEW_ORDER = ['s01', 'o02', 'o03', 'o04', 'o05', 'o06', 's05', 's02', 's03', 's04', 's06', 's07', 's08', 's09', 's11', 's10', 's12'];
+const PREVIOUS_ORDER = ['s01', 'o02', 'o03', 'o04', 'o05', 'o06', 's05', 's02', 's03', 's04', 's06', 's07', 's08', 's09', 's11', 's10', 's12'];
+const NEW_ORDER = ['s01', 'o02', 'o03', 'o04', 'o05', 'o06', 's05', 's02', 's08', 's03', 's04', 's06', 's07', 's09', 's11', 's10', 's12'];
 /** What each mission asked for before version 2: first S1 to S12 by number, later with O2 and O3 beside them */
 const OLD: Readonly<Record<string, string | null>> = {
   s01: null,
@@ -24,6 +31,13 @@ const OLD: Readonly<Record<string, string | null>> = {
 };
 
 const short = (id: string): string => id.slice(-3);
+const row = (name: string) =>
+  ({
+    scenarioId: hamTechScenarios.find((m) => short(m.id) === name)?.id,
+    score: 100,
+    completedAt: '2026-12-01T00:00:00Z',
+    completedObjectives: [],
+  }) as ScenarioProgress;
 const openNow = (done: readonly string[]): string[] =>
   hamTechScenarios.filter((s) => (s.prerequisiteScenarioIds ?? []).every((id) => done.includes(short(id)))).map((s) => short(s.id));
 const openBefore = (done: readonly string[]): string[] => Object.keys(OLD).filter((id) => OLD[id] === null || done.includes(OLD[id] ?? ''));
@@ -57,13 +71,89 @@ describe('campaign 3 play order', () => {
   });
 
   // Version 2 grew: first without O4 to O6, then with one more of them at a time
-  it.each([3, 4, 5])('keeps open what was open in version 2 with the opening missions up to O%i', (last) => {
-    const order = NEW_ORDER.filter((id) => !id.startsWith('o') || Number(id.slice(1)) <= last);
+  it.each([3, 4, 5, 6])('keeps open what was open in version 2 with the opening missions up to O%i', (last) => {
+    const order = PREVIOUS_ORDER.filter((id) => !id.startsWith('o') || Number(id.slice(1)) <= last);
     const asked: Readonly<Record<string, string>> = { s05: 's01', s02: 's01', s10: 's09' };
     for (let n = 0; n <= order.length; n++) {
       const done = order.slice(0, n);
       const before = order.filter((id, i) => i === 0 || done.includes(asked[id] ?? order[i - 1]));
       expect(openNow(done), done.join(' ')).toEqual(expect.arrayContaining(before));
+    }
+  });
+
+  it('offers the main sequence even when shortcuts are open', async () => {
+    expect(openNow(['s01'])).toEqual(expect.arrayContaining(['s05', 's02']));
+    expect(openNow(['s01', 's02'])).toEqual(expect.arrayContaining(['s03', 's08']));
+    for (let i = 0; i <= NEW_ORDER.length; i++) {
+      const rows = NEW_ORDER.slice(0, i).map(row);
+      const next = await findContinueMission(
+        rows,
+        [campaignData],
+        async () => false,
+        async () => null
+      );
+      expect(next?.mission.id).toBe(hamTechScenarios[i]?.id);
+    }
+  });
+
+  it('guides an earlier S03 finisher to S08 and completes the main path in either order', async () => {
+    const rows = [...NEW_ORDER.slice(0, 8), 's03'].map(row);
+    const next = await findContinueMission(
+      rows,
+      [campaignData],
+      async () => false,
+      async () => null
+    );
+    expect(next?.mission.id).toBe('ham-tech-s08');
+    expect(campaignEpilogue(campaignData, rows)).toBeUndefined();
+    expect(buildMissionDebrief([campaignData], 'ham-sdr', rows, row('s08'), null).epilogue).toBeDefined();
+  });
+
+  it('names practice by picker title and keeps mission codes out of player text', () => {
+    const ending = campaignEpilogue(
+      campaignData,
+      NEW_ORDER.map((id) => row(id))
+    )!;
+    for (const text of [campaignData.description, ending.record!.note]) {
+      expect(text).toContain('Technician question pool');
+      for (const mission of hamTechScenarios.filter((s) => s.optionalPractice)) expect(text).toContain(mission.title);
+    }
+    for (const mission of hamTechScenarios.filter((s) => s.optionalPractice)) expect(ending.body).not.toContain(mission.title);
+    // Ignore identifiers such as quiz keys S04-Q1, but check the text inside cards, dialogs and worksheets too.
+    const codes: string[] = [];
+    JSON.stringify([campaignData, ending], (_, value) => {
+      if (typeof value === 'string' && /\b[SO]\d{2}\b(?!-)/u.test(value)) codes.push(value);
+      return value;
+    });
+    expect(codes).toEqual([]);
+  });
+
+  it('counts each main ID once, keeps best scores and separates practice from completion', () => {
+    const manager = CampaignManager.getInstance();
+    if (!manager.getCampaign(campaignData.id)) manager.registerCampaign(campaignData);
+    const rows = NEW_ORDER.map((name) => row(name));
+    const main = rows.slice(0, 10);
+    const ids = main.map((r) => r.scenarioId);
+    expect(selectionPhases('ham-sdr', hamTechScenarios).map((p) => [p.title, p.scenarios.length])).toEqual([
+      ['Main campaign', 10],
+      ['Optional station practice', 7],
+    ]);
+    expect(campaignFinale(campaignData)?.id).toBe('ham-tech-s03');
+    expect(campaignEpilogue(campaignData, [rows[9]])).toBeUndefined();
+
+    expect(manager.getCampaignProgress('ham-sdr', [...ids.slice(0, 9), ids[0], rows[10].scenarioId])).toMatchObject({ isCompleted: false, completionPercentage: 90 });
+    expect(manager.getCampaignProgress('ham-sdr', ids)).toMatchObject({ isCompleted: true, completionPercentage: 100, totalScenarios: 10 });
+    expect(campaignScores(campaignData, main).practice.completed).toBe(0);
+    const replay = buildMissionDebrief([campaignData], 'ham-sdr', main, { ...main[9], score: 10 }, { previous: 100, best: 150, completedAt: '2026-11-01' });
+    expect(replay.epilogue?.facts).toContainEqual({ label: 'Main score', value: `${(1050).toLocaleString()} pts` });
+    expect(campaignScores(campaignData, [...rows, { ...rows[0], score: 10 }])).toEqual({
+      main: { completed: 10, total: 10, score: 1000 },
+      practice: { completed: 7, total: 7, score: 700 },
+    });
+    for (let i = 0; i < rows.length; i++) {
+      const debrief = buildMissionDebrief([campaignData], 'ham-sdr', rows.slice(0, i), rows[i], null);
+      expect(debrief.nextMission?.id).toBe(rows[i + 1]?.scenarioId);
+      expect(!!debrief.epilogue).toBe(i === 9);
     }
   });
 

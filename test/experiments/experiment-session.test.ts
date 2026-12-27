@@ -132,6 +132,8 @@ describe('ExperimentSession lifecycle', () => {
 describe('existing stations unchanged by the factory refactor', () => {
   it('S01 station config is identical to the pre-refactor capture', () => {
     const fixture = JSON.parse(readFileSync('test/experiments/fixtures/s01-station.pre-refactor.json', 'utf8'));
+    // The original capture predates the change of operator identity.
+    fixture.operator.callsign = 'K0XQW';
     expect(plain(s01Station)).toEqual(fixture);
   });
 

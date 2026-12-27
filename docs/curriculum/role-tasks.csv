@@ -104,10 +104,10 @@ Network Operations,T1215,no,Maintain network infrastructure device operating sys
 Network Operations,T1248,no,Patch network vulnerabilities,
 Network Operations,T1313,yes,"Test network infrastructure, including software and hardware devices",C1 M7; C1 M8
 Network Operations,T1314,yes,"Maintain network infrastructure, including software and hardware devices",C1 M13; C1 M16; C1 M24
-System Administration,T0431,yes,"Check system hardware availability, functionality, integrity, and efficiency",C1 M1; C1 M2; C1 M3; C1 M4; C1 M7; C1 M8; C1 M9; C1 M10; C1 M11; C1 M12; C1 M13; C1 M14; C1 M15; C1 M16; C1 M17; C1 M24; C2 M1; C2 M2; C2 M3; C2 M4; C2 M5; C2 M6; C2 M7; C2 M8; C2 M9; C2 M10; C2 M11; C2 M12; C2 M13; C2 M14; C2 M15; C2 M16; C2 M17; C2 M18; C2 M19; C2 M20; C2 M21; C2 M22; C2 M23; C2 M24; C2 M26; C3 M1; C3 M5; C3 M7; C3 M8; C3 M9; C3 M11; C3 M14; C3 M15; C3 M17; C6 M1; C6 M2; C6 M3; C6 M4; C6 M7; C6 M9; C6 M10; C6 M11; C6 M14; C6 M15; C6 M16
+System Administration,T0431,yes,"Check system hardware availability, functionality, integrity, and efficiency",C1 M1; C1 M2; C1 M3; C1 M4; C1 M7; C1 M8; C1 M9; C1 M10; C1 M11; C1 M12; C1 M13; C1 M14; C1 M15; C1 M16; C1 M17; C1 M24; C2 M1; C2 M2; C2 M3; C2 M4; C2 M5; C2 M6; C2 M7; C2 M8; C2 M9; C2 M10; C2 M11; C2 M12; C2 M13; C2 M14; C2 M15; C2 M16; C2 M17; C2 M18; C2 M19; C2 M20; C2 M21; C2 M22; C2 M23; C2 M24; C2 M26; C3 M1; C3 M5; C3 M7; C3 M8; C3 M10; C3 M12; C3 M14; C3 M15; C3 M17; C6 M1; C6 M2; C6 M3; C6 M4; C6 M7; C6 M9; C6 M10; C6 M11; C6 M14; C6 M15; C6 M16
 System Administration,T0531,yes,Troubleshoot hardware/software interface and interoperability problems,C3 M14; C6 M3; C6 M8; C6 M16
 System Administration,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
-System Administration,T1092,yes,Conduct functional and connectivity testing,C2 M12; C2 M15; C2 M19; C2 M21; C2 M23; C2 M24; C3 M10; C3 M11; C3 M12; C3 M13; C3 M14; C3 M15; C3 M17
+System Administration,T1092,yes,Conduct functional and connectivity testing,C2 M12; C2 M15; C2 M19; C2 M21; C2 M23; C2 M24; C3 M9; C3 M11; C3 M12; C3 M13; C3 M14; C3 M15; C3 M17
 System Administration,T1130,no,Develop group policies and access control lists,
 System Administration,T1140,no,Develop systems administration standard operating procedures,
 System Administration,T1141,no,Document systems administration standard operating procedures,
@@ -128,12 +128,12 @@ System Administration,T1570,no,Establish system and network rights processes and
 System Administration,T1571,no,Establish systems and equipment access protocols,
 System Administration,T1578,yes,Monitor system and server configurations,C2 M26; C6 M7
 System Administration,T1579,yes,Maintain system and server configurations,C2 M26; C6 M7
-System Administration,T1588,yes,Diagnose faulty system and server hardware,C1 M23; C2 M16; C3 M8; C3 M11; C3 M12; C3 M17
-System Administration,T1589,yes,Repair faulty system and server hardware,C3 M1; C3 M8; C3 M9; C3 M11; C3 M12; C3 M13; C3 M17; C6 M2; C6 M3; C6 M8; C6 M16
+System Administration,T1588,yes,Diagnose faulty system and server hardware,C1 M23; C2 M16; C3 M8; C3 M12; C3 M13; C3 M17
+System Administration,T1589,yes,Repair faulty system and server hardware,C3 M1; C3 M8; C3 M9; C3 M10; C3 M12; C3 M13; C3 M17; C6 M2; C6 M3; C6 M8; C6 M16
 System Testing and Evaluation,T0080,no,Develop test plans to address specifications and requirements,
 System Testing and Evaluation,T0274,yes,Create auditable evidence of security measures,C2 M25
 System Testing and Evaluation,T0512,no,Perform interoperability testing on systems exchanging electronic information with other systems,
-System Testing and Evaluation,T0513,yes,Perform operational testing,C2 M2; C2 M11; C2 M12; C3 M12; C3 M14; C3 M17
+System Testing and Evaluation,T0513,yes,Perform operational testing,C2 M2; C2 M11; C2 M12; C3 M13; C3 M14; C3 M17
 System Testing and Evaluation,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
 System Testing and Evaluation,T1049,no,Determine appropriate level of test rigor for a given system,
 System Testing and Evaluation,T1136,no,Determine level of assurance of developed capabilities,
@@ -146,13 +146,13 @@ System Testing and Evaluation,T1215,no,Maintain network infrastructure device op
 System Testing and Evaluation,T1255,no,Perform cybersecurity testing of developed applications and systems,
 System Testing and Evaluation,T1346,no,Determine if system requirements are adequately demonstrated in data samples,
 System Testing and Evaluation,T1484,no,Establish testing specifications and requirements,
-System Testing and Evaluation,T1506,yes,Analyze software and hardware testing results,C2 M2; C2 M12; C3 M7; C3 M13
+System Testing and Evaluation,T1506,yes,Analyze software and hardware testing results,C2 M2; C2 M12; C3 M7; C3 M9
 System Testing and Evaluation,T1587,no,Perform cybersecurity testing on systems in development,
 System Testing and Evaluation,T1610,no,Determine if hardware and software complies with defined specifications and requirements,
-System Testing and Evaluation,T1611,yes,Record test data,C2 M1; C2 M2; C2 M11; C2 M12; C3 M2; C3 M7; C3 M11; C3 M13
+System Testing and Evaluation,T1611,yes,Record test data,C2 M1; C2 M2; C2 M11; C2 M12; C3 M2; C3 M7; C3 M9; C3 M12
 System Testing and Evaluation,T1612,no,Manage test data,
 System Testing and Evaluation,T1829,no,Evaluate locally developed tools,
-Technical Support,T0237,yes,Troubleshoot system hardware and software,C1 M8; C1 M13; C1 M16; C1 M20; C1 M23; C1 M24; C2 M4; C2 M7; C2 M8; C2 M12; C2 M13; C3 M1; C3 M2; C3 M3; C3 M10; C3 M11; C3 M12; C3 M13; C3 M17
+Technical Support,T0237,yes,Troubleshoot system hardware and software,C1 M8; C1 M13; C1 M16; C1 M20; C1 M23; C1 M24; C2 M4; C2 M7; C2 M8; C2 M12; C2 M13; C3 M1; C3 M2; C3 M3; C3 M9; C3 M11; C3 M12; C3 M13; C3 M17
 Technical Support,T1020,no,Determine the operational and safety impacts of cybersecurity lapses,
 Technical Support,T1024,yes,Implement organizational security policies and procedures,C2 M26; C2 M27
 Technical Support,T1214,no,Install network infrastructure device operating system software,
@@ -165,8 +165,8 @@ Technical Support,T1427,no,Maintain incident tracking and solution databases,
 Technical Support,T1429,yes,Prepare trend analysis reports,C1 M22; C2 M13
 Technical Support,T1538,yes,Resolve customer-reported system incidents and events,C1 M16; C1 M20; C1 M24; C6 M3; C6 M5; C6 M12
 Technical Support,T1554,yes,Recommend enhancements to software and hardware solutions,C6 M10
-Technical Support,T1566,yes,"Install system hardware, software, and peripheral equipment",C3 M1; C3 M7; C3 M11; C3 M17
-Technical Support,T1567,yes,"Configure system hardware, software, and peripheral equipment",C1 M2; C1 M3; C1 M4; C1 M5; C1 M6; C1 M7; C1 M8; C1 M10; C1 M12; C1 M13; C1 M15; C1 M16; C1 M19; C1 M20; C1 M21; C1 M24; C2 M1; C2 M2; C2 M3; C2 M4; C2 M5; C2 M6; C2 M7; C2 M8; C2 M9; C2 M10; C2 M11; C2 M12; C2 M13; C2 M14; C2 M15; C2 M16; C2 M17; C2 M18; C2 M19; C2 M20; C2 M21; C2 M22; C2 M23; C2 M24; C2 M26; C3 M1; C3 M2; C3 M4; C3 M5; C3 M6; C3 M9; C3 M10; C3 M14; C3 M15; C3 M16; C3 M17; C6 M5
+Technical Support,T1566,yes,"Install system hardware, software, and peripheral equipment",C3 M1; C3 M7; C3 M12; C3 M17
+Technical Support,T1567,yes,"Configure system hardware, software, and peripheral equipment",C1 M2; C1 M3; C1 M4; C1 M5; C1 M6; C1 M7; C1 M8; C1 M10; C1 M12; C1 M13; C1 M15; C1 M16; C1 M19; C1 M20; C1 M21; C1 M24; C2 M1; C2 M2; C2 M3; C2 M4; C2 M5; C2 M6; C2 M7; C2 M8; C2 M9; C2 M10; C2 M11; C2 M12; C2 M13; C2 M14; C2 M15; C2 M16; C2 M17; C2 M18; C2 M19; C2 M20; C2 M21; C2 M22; C2 M23; C2 M24; C2 M26; C3 M1; C3 M2; C3 M4; C3 M5; C3 M6; C3 M10; C3 M11; C3 M14; C3 M15; C3 M16; C3 M17; C6 M5
 Technical Support,T1569,yes,Administer system and network user accounts,C2 M6; C2 M17; C2 M26; C2 M27; C2 M28
 Technical Support,T1570,no,Establish system and network rights processes and procedures,
 Technical Support,T1571,no,Establish systems and equipment access protocols,

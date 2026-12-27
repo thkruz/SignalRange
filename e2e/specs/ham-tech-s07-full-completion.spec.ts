@@ -83,7 +83,7 @@ test('ham-tech-s07 completes all objectives', async ({ page, missionControlPage:
   await disconnectConnection(page, 'mob-dummy');
   await connectPorts(page, { device: 'mobile', port: 'ant' }, { device: 'feed', port: 'a' });
   await simAdvance(page, 3000);
-  await pttTransmit(page, 'mobile', { kind: 'call', target: 'KD0RLY' }, 4);
+  await pttTransmit(page, 'mobile', { kind: 'call', target: 'KD2XQZ' }, 4);
   await simAdvance(page, 15000);
   await pttTransmit(page, 'mobile', { kind: 'reply', item: 'report' }, 3);
   await simAdvance(page, 12000);

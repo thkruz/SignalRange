@@ -71,7 +71,7 @@ describe('S4 I Can Hear Them solve', () => {
     for (const index of [0, 1, 2]) {
       act(h, { type: 'radio.dmrChannel', deviceId: 'dmr-ht', index });
       ok('explore-digital-memory');
-      act(h, { type: 'ptt', deviceId: 'dmr-ht', intent: { kind: 'call', target: 'KD0RLY' }, holdS: 2 });
+      act(h, { type: 'ptt', deviceId: 'dmr-ht', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 2 });
       h.advance(index === 2 ? 14 : 4);
     }
     expect(ok('explore-digital-memory')).toBe(true);
@@ -100,7 +100,7 @@ describe('S4 I Can Hear Them solve', () => {
     h.advance(3);
     act(h, { type: 'worksheet.answer', id: 's04-dmr', values: { cc: 1, slot: 2, tg: 31337 } });
     act(h, { type: 'radio.dmrChannel', deviceId: 'dmr-ht', index: 2 });
-    act(h, { type: 'ptt', deviceId: 'dmr-ht', intent: { kind: 'call', target: 'KD0RLY' }, holdS: 2 });
+    act(h, { type: 'ptt', deviceId: 'dmr-ht', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 2 });
     h.advance(14);
     expect(practical(hamTechS04Data, 'explore-digital-memory').every((c) => evaluateWith(c, h.m))).toBe(false);
   });

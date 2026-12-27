@@ -7,6 +7,10 @@ export interface ScenarioData {
   id: string;
   isDisabled?: boolean;
   prerequisiteScenarioIds?: string[];
+  /** Suggested preparation, independent of hard prerequisites. */
+  recommendedAfterId?: string;
+  /** Scored separately from the main campaign. */
+  optionalPractice?: boolean;
   url: string;
   imageUrl: string;
   number: number;

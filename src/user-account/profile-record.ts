@@ -1,4 +1,5 @@
 import type { CampaignData } from '@app/campaigns/campaign-types';
+import { campaignScores } from '@app/campaigns/mission-progress';
 import { selectionText as escapeText } from '@app/pages/selection-browser';
 import { getAssetUrl } from '@app/utils/asset-url';
 import { type AchievementProgress, campaignMissions } from './achievement-catalog';
@@ -44,10 +45,14 @@ export function renderServiceRecord(campaigns: CampaignData[], progress: Scenari
   const rows = campaigns.map((campaign) => {
     const missions = campaignMissions(campaign);
     const count = missions.filter((mission) => completed.has(mission.id)).length;
-    return `<li class="profile-campaign"><div><h3>${escapeText(campaign.title)}</h3><p>${count} of ${missions.length} missions completed</p></div>
+    const { main, practice } = campaignScores(campaign, progress.scenarios);
+    const scores = practice.total
+      ? ` · ${main.score.toLocaleString()} pts</p><p>Optional practice ${practice.completed} of ${practice.total} · ${practice.score.toLocaleString()} pts`
+      : '';
+    return `<li class="profile-campaign"><div><h3>${escapeText(campaign.title)}</h3><p>${count} of ${missions.length} missions completed${scores}</p></div>
       <progress max="${Math.max(missions.length, 1)}" value="${count}" aria-label="${escapeText(campaign.title)} completion"></progress></li>`;
   });
-  const missions = campaigns.flatMap(campaignMissions);
+  const missions = campaigns.flatMap((c) => c.scenarios.filter((s) => s.number > 0 && !s.isDisabled && s.missionType !== 'Sandbox'));
   const recent = [...progress.scenarios]
     .filter((result) => missions.some((mission) => mission.id === result.scenarioId) && Number.isFinite(Date.parse(result.lastPlayed)))
     .sort((a, b) => Date.parse(b.lastPlayed) - Date.parse(a.lastPlayed))

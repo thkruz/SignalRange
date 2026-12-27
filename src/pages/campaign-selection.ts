@@ -76,7 +76,7 @@ export class CampaignSelectionPage extends MenuPage {
         const total = next.mission.objectives?.length ?? 0;
         const saved = next.checkpoint ? new Date(next.checkpoint.savedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : null;
         const detail = saved ? `${completed} / ${total} objectives &middot; Saved ${selectionText(saved)}` : 'Next unlocked mission';
-        resume.innerHTML = `<span class="continue-label">${next.checkpoint ? 'Resume mission' : 'Continue campaign'}</span><span class="continue-copy"><strong>${selectionText(next.mission.title)}</strong><span>${selectionText(next.campaign.title)} &middot; ${detail}</span></span><span aria-hidden="true">&#8594;</span>`;
+        resume.innerHTML = `<span class="continue-label">${next.checkpoint ? 'Resume mission' : next.mission.optionalPractice ? 'Optional practice' : 'Continue campaign'}</span><span class="continue-copy"><strong>${selectionText(next.mission.title)}</strong><span>${selectionText(next.campaign.title)} &middot; ${detail}</span></span><span aria-hidden="true">&#8594;</span>`;
         resume.onclick = () =>
           Router.getInstance().navigate(`/campaigns/${next.campaign.id}/scenarios/${next.mission.id}`, next.checkpoint ? { continueFromCheckpoint: true } : undefined);
       }
@@ -148,6 +148,7 @@ export class CampaignSelectionPage extends MenuPage {
     const progress = manager.getCampaignProgress(campaign.id, this.completedScenarioIds_);
     const locked = this.isLocked_(campaign);
     const prerequisite = locked ? manager.getNextPrerequisiteScenarioForCampaign(campaign, this.completedScenarioIds_) : null;
+    const practice = campaign.scenarios.filter((s) => s.optionalPractice);
     const status = campaign.isDisabled
       ? campaign.disabledText || UNDER_CONSTRUCTION
       : locked
@@ -157,7 +158,9 @@ export class CampaignSelectionPage extends MenuPage {
         : progress.totalScenarios === 0
           ? 'Open play. Pick a sandbox.'
           : progress.isCompleted
-            ? 'Campaign complete. Revisit any mission.'
+            ? practice.length
+              ? `Campaign complete · Optional practice ${practice.filter((s) => this.completedScenarioIds_.includes(s.id)).length}/${practice.length}`
+              : 'Campaign complete. Revisit any mission.'
             : `${progress.completedScenarios.length} of ${progress.totalScenarios} missions completed`;
     // The alpha and beta notices are for a campaign that can be played
     const stage = campaign.isDisabled ? 'stable' : getReleaseStage(campaign);
@@ -170,8 +173,8 @@ export class CampaignSelectionPage extends MenuPage {
         <h2 class="campaign-title" id="campaign-detail-title">${selectionText(campaign.title)}</h2>
         <div class="campaign-subtitle">${selectionText(campaign.subtitle)}</div>
         <div class="selection-meta campaign-badges">${renderReleaseBadge(stage)}
-          <span class="badge duration">${campaign.totalDuration}</span><span class="badge difficulty-${campaign.difficulty}">${campaign.difficulty}</span>
-          <span class="campaign-info-item">${campaign.scenarios.filter((s) => s.missionType !== 'Sandbox').length || 'Free play'}${campaign.scenarios.some((s) => s.missionType !== 'Sandbox') ? ' missions' : ''}</span>
+          <span class="badge duration">${campaign.totalDuration}${practice.length ? ' including practice' : ''}</span><span class="badge difficulty-${campaign.difficulty}">${campaign.difficulty}</span>
+          <span class="campaign-info-item">${practice.length ? `${progress.totalScenarios} main · ${practice.length} optional` : progress.totalScenarios ? `${progress.totalScenarios} missions` : 'Free play'}</span>
         </div>
         <div class="selection-description campaign-description">${campaign.description}</div>
         ${renderReleaseCardNotice(stage)}

@@ -6,7 +6,7 @@
  * - at 8 A the worn lead drops 2.4 V, so the radio sees about 11.4 V while the supply terminals still read 13.8 V
  * - DC test points: psu+, psu-, lead-mid, radio+, radio-
  * - the radio starts into a dummy load; the outdoor antenna feed line waits unconnected at one end
- * - the remote station is Riley (KD0RLY), simplex on 146.550
+ * - the remote station is Riley (KD2XQZ), simplex on 146.550
  */
 
 import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet } from '@app/ham/ham-station-config';
@@ -73,7 +73,7 @@ export const s07Station: HamStationConfig = {
   outside3d: ['outdoor-ant'],
   pauseOnQuiz: true,
   seed: 707,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: 'Bench', description: 'Bench with the mobile radio and its power supply', position: { xKm: 0, yKm: 0, heightM: 4 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 4 },
@@ -103,7 +103,7 @@ export const s07Station: HamStationConfig = {
     stations: [
       {
         id: 'riley',
-        callsign: 'KD0RLY',
+        callsign: 'KD2XQZ',
         name: 'Riley',
         location: 'across town',
         grid: 'EN34',

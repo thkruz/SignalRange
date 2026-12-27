@@ -20,7 +20,7 @@ import { S03_CHANNEL_MHZ, S03_CHAT_A, S03_CHAT_B, s03Station } from './s03-stati
  * C3 Technician Scenario 3 - "Your First Contact"
  *
  * Fixtures (see s03-station.ts and the S3 mission brief):
- * - 5 W dual-band handheld, supplied rubber-duck antenna, license technician (KF0SRT).
+ * - 5 W dual-band handheld, supplied rubber-duck antenna, license technician (K0XQW).
  * - The battery pack starts unseated (fault ht-battery); the radio boots on 146.520 MHz at 5 W.
  * - Contact channel 146.550 MHz FM simplex with W0SRC "Sam" (replies 3 s after a decoded call).
  * - Two operators (N0DLE, W0PAT) hold a scripted conversation on the channel for 35 s after the player tunes

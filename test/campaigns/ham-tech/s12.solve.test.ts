@@ -32,7 +32,7 @@ afterEach(() => {
   HamStationManager.destroy();
 });
 
-describe('S12 solve (KF0SRT)', () => {
+describe('S12 solve (K0XQW)', () => {
   it('uses exactly the ten S12 quiz items once each', () => {
     expect([...quizLocalIds(data)].sort()).toEqual([...expectedQuizIds('12')].sort());
   });

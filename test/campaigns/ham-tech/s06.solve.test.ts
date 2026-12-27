@@ -21,7 +21,7 @@ afterEach(() => {
   HamStationManager.destroy();
 });
 
-describe('S6 solve (KF0SRT)', () => {
+describe('S6 solve (K0XQW)', () => {
   it('uses exactly the ten S06 quiz items once each', () => {
     expect([...quizLocalIds(data)].sort()).toEqual([...expectedQuizIds('06')].sort());
   });
@@ -91,7 +91,7 @@ describe('S6 solve (KF0SRT)', () => {
     expect(failing(data, 'repeat-tests', h.m)).toHaveLength(1);
 
     // two-way contact with Riley
-    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD0RLY' }, holdS: 4 });
+    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 4 });
     h.advance(15);
     h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'reply', item: 'report' }, holdS: 3 } as never);
     h.advance(12);

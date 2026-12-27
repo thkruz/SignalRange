@@ -505,6 +505,14 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     expect(h.read().squelchOpen).toBe(true);
     expect(copy()).toBeGreaterThanOrEqual(0.98);
     expect(h.met(listen)).toEqual([true, false, false]);
+    const shift = (vfoMHz: number) => h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { vfoMHz } });
+    shift(146.9405);
+    h.advance(1);
+    expect(h.met(listen)[0]).toBe(true);
+    shift(146.945);
+    h.advance(1);
+    expect(h.met(listen)[0]).toBe(false);
+    shift(146.94);
     for (const end of [9, 15, 21, 28, 34, 41, 48, 55, 63]) {
       h.m.tick(passStart + end - 1);
       expect(copy()).toBeGreaterThanOrEqual(0.98);

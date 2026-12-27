@@ -5,7 +5,7 @@
  * - the receiver sits on 146.550 MHz FM; the noise rise is read with the player's own `rx.record`
  * - a clean spare supply is on the shelf; installing it quiets the noise for good
  * - the mobile radio runs 15 W with its microphone gain at a clean 5. Its feed line has no ferrite choke (fault
- *   `rf-feedback-feed`, threshold 8 W): above 8 W, RF gets into the audio and Riley (KD0RLY) hears hum and a squeal
+ *   `rf-feedback-feed`, threshold 8 W): above 8 W, RF gets into the audio and Riley (KD2XQZ) hears hum and a squeal
  *   whatever the mic gain is. The remedy is the spare feed line with a choke (`install`). Separately, mic gain above 7
  *   overdrives the audio at ANY power and is cured by lowering the gain, so the two symptoms differ:
  *   feedback follows the power, overdrive follows the gain. Riley's voice-test reports tell them apart.
@@ -113,7 +113,7 @@ export const s08Station: HamStationConfig = {
   outside3d: ['outdoor-ant'],
   pauseOnQuiz: true,
   seed: 808,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'bench', label: 'Desk', description: 'Desk with the SDR, laptop and radio', position: { xKm: 0, yKm: 0, heightM: 4 } }],
   startLocation: 'bench',
   stationPosition: { xKm: 0, yKm: 0, heightM: 4 },
@@ -184,7 +184,7 @@ export const s08Station: HamStationConfig = {
     stations: [
       {
         id: 'riley',
-        callsign: 'KD0RLY',
+        callsign: 'KD2XQZ',
         name: 'Riley',
         location: 'across town',
         grid: 'EN34',

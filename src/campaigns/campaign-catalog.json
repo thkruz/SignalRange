@@ -8204,7 +8204,7 @@
     "id": "ham-sdr",
     "title": "Backyard Operator",
     "subtitle": "Amateur Radio Technician Practicals",
-    "description": "Riley Brooks holds an amateur radio license and has offered to show you how a working station fits together, from the first receiver on a desk to a portable station you run on your own.<br><br>Receive a training transmission on a small SDR, then measure a powered circuit with a real meter. Make your first simplex contact, get into a repeater with the right offset and tone, and find out why a digital radio needs its codeplug. Cut a dipole to length and check it with an analyzer. Chase lost watts down a crushed feed line, a radio reset down a tired power lead, and noise down to a plug-in supply.<br><br>Then reach further: packet messages that wait for an acknowledgement, a ten-meter contact when the band opens, a grid exchange through a passing satellite, and a club net that loses its repeater halfway through.<br><br>Seventeen missions inside US Technician privileges, with practice questions from the public 2026-2030 Technician question pool. The simulator decides every result: a setting only counts when the station works.",
+    "description": "Join Riley Brooks at the backyard station. Start with a receiver, copy a club net, build a dipole and track down interference. Your first supervised simplex contact finishes the ten main missions.<br><br>The main campaign covers part of the Technician question pool. For the remaining topics, play optional station practice in repeater access (I Can Hear Them), feed lines (Where Did the Watts Go?), power under load (It Only Fails When I Transmit), packets (Send the Message), satellites (A Contact Through Space), HF (Beyond the Local Horizon) and the portable club net (Your Station, Your Call).",
     "imageUrl": "home-sdr/home-sdr.png",
     "difficulty": "beginner",
     "totalDuration": "445-560 min",
@@ -8814,319 +8814,10 @@
         ]
       },
       {
-        "id": "ham-tech-s03",
-        "url": "ham-sdr/scenarios/ham-tech-s03",
-        "imageUrl": "home-sdr/cards/s03.webp",
-        "number": 9,
-        "title": "Your First Contact",
-        "subtitle": "Check the station, listen first, then make a simple contact",
-        "duration": "25-35 min",
-        "difficulty": "beginner",
-        "missionType": "Station Session",
-        "description": "<p>Your call sign is in the license database and Riley has handed you a 5 W handheld. Confirm your privileges, check the battery and antenna, listen to the channel and then work a fictional club operator on simplex.</p><p>The call signs in this session are fictional training stations. Completing the session earns an in-game badge, not a license.</p>",
-        "equipment": [
-          "5 W dual-band handheld",
-          "Battery pack",
-          "Supplied rubber-duck antenna",
-          "Privilege and contact reference cards"
-        ],
-        "isDisabled": false,
-        "prerequisiteScenarioIds": [
-          "ham-tech-s02"
-        ],
-        "crew": [
-          "riley_brooks"
-        ],
-        "objectives": [
-          {
-            "id": "review-mission-brief",
-            "nice": [
-              "K0645"
-            ]
-          },
-          {
-            "id": "confirm-station-privileges",
-            "nice": [
-              "K0645"
-            ]
-          },
-          {
-            "id": "check-power-connection",
-            "nice": [
-              "T0431",
-              "T1589",
-              "S0595"
-            ]
-          },
-          {
-            "id": "review-antenna-clearance",
-            "nice": [
-              "K0645"
-            ]
-          },
-          {
-            "id": "listen-before-calling",
-            "nice": [
-              "T1567",
-              "K0645",
-              "K0925"
-            ]
-          },
-          {
-            "id": "make-first-call",
-            "nice": [
-              "K0645",
-              "K0925"
-            ]
-          },
-          {
-            "id": "exchange-signal-report",
-            "nice": [
-              "T1567",
-              "S0610"
-            ]
-          },
-          {
-            "id": "close-the-contact",
-            "nice": [
-              "K0645"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "ham-tech-s04",
-        "url": "ham-sdr/scenarios/ham-tech-s04",
-        "imageUrl": "home-sdr/cards/s04.webp",
-        "number": 10,
-        "title": "I Can Hear Them",
-        "subtitle": "Receiving a repeater is only half of using it",
-        "duration": "30-35 min",
-        "difficulty": "beginner",
-        "missionType": "Station Session",
-        "description": "<p>The club repeater is loud and clear in your handheld, but it will not answer you. Read the repeater entry, work out which of your transmit settings is wrong, fix them, save the channel and make a contact. Then try a club loaner digital radio and learn why it fails in two different ways.</p><p>The stations in this session are fictional.</p>",
-        "equipment": [
-          "5 W dual-band handheld",
-          "Supplied rubber-duck antenna",
-          "Club loaner DMR handheld",
-          "Repeater directory and digital cards"
-        ],
-        "isDisabled": false,
-        "prerequisiteScenarioIds": [
-          "ham-tech-s03"
-        ],
-        "crew": [
-          "riley_brooks"
-        ],
-        "objectives": [
-          {
-            "id": "review-mission-brief",
-            "nice": [
-              "K0645"
-            ]
-          },
-          {
-            "id": "read-repeater-entry",
-            "nice": [
-              "K0925"
-            ]
-          },
-          {
-            "id": "check-transmit-frequency",
-            "nice": [
-              "T0237",
-              "T1567"
-            ]
-          },
-          {
-            "id": "correct-access-tone",
-            "nice": [
-              "T0237",
-              "T1567",
-              "T1092"
-            ]
-          },
-          {
-            "id": "save-and-recall-channel",
-            "nice": [
-              "T1567",
-              "T1092"
-            ]
-          },
-          {
-            "id": "complete-repeater-contact",
-            "nice": [
-              "K0645",
-              "K0925"
-            ]
-          },
-          {
-            "id": "explore-digital-memory",
-            "nice": [
-              "T0237",
-              "T1567",
-              "K0812"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "ham-tech-s06",
-        "url": "ham-sdr/scenarios/ham-tech-s06",
-        "imageUrl": "home-sdr/cards/s06.webp",
-        "number": 11,
-        "title": "Where Did the Watts Go?",
-        "subtitle": "Split the path, test each section, then replace the part that failed",
-        "duration": "30-40 min",
-        "difficulty": "intermediate",
-        "missionType": "Station Session",
-        "description": "<p>The station worked before someone moved a cable. Now the SWR is high and the signal is weak. Test the radio on its own, then test the long feed line, find the damage, replace the cable and prove the repair with the same two tests.</p>",
-        "equipment": [
-          "25 W mobile radio",
-          "Directional wattmeter and SWR meter",
-          "100 W dummy load",
-          "Outdoor vertical antenna",
-          "Long coax feed line and a spare",
-          "Multimeter"
-        ],
-        "prerequisiteScenarioIds": [
-          "ham-tech-s04"
-        ],
-        "isDisabled": false,
-        "crew": [
-          "riley_brooks"
-        ],
-        "objectives": [
-          {
-            "id": "review-mission-brief",
-            "nice": [
-              "K0645"
-            ]
-          },
-          {
-            "id": "fault-baseline",
-            "nice": [
-              "T0431",
-              "T1611"
-            ]
-          },
-          {
-            "id": "test-radio-locally",
-            "nice": [
-              "T0237",
-              "S0672"
-            ]
-          },
-          {
-            "id": "test-feed-line",
-            "nice": [
-              "T0237",
-              "K0761"
-            ]
-          },
-          {
-            "id": "inspect-route",
-            "nice": [
-              "T1588",
-              "S0672"
-            ]
-          },
-          {
-            "id": "replace-cable",
-            "nice": [
-              "T1589",
-              "T1566",
-              "S0594"
-            ]
-          },
-          {
-            "id": "repeat-tests",
-            "nice": [
-              "T1092",
-              "S0889"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "ham-tech-s07",
-        "url": "ham-sdr/scenarios/ham-tech-s07",
-        "imageUrl": "home-sdr/cards/s07.webp",
-        "number": 12,
-        "title": "It Only Fails When I Transmit",
-        "subtitle": "Measure the voltage under load, repair the lead and verify",
-        "duration": "30-35 min",
-        "difficulty": "intermediate",
-        "missionType": "Station Session",
-        "description": "<p>The radio display stays on until you transmit, then it restarts. Reproduce the reset safely into a dummy load, compare the voltage at the supply and at the radio, work out where it goes, repair the lead and prove the fix under load.</p>",
-        "equipment": [
-          "50 W mobile radio",
-          "13.8 V supply with fused lead",
-          "Multimeter",
-          "100 W dummy load",
-          "Outdoor vertical antenna"
-        ],
-        "prerequisiteScenarioIds": [
-          "ham-tech-s06"
-        ],
-        "isDisabled": false,
-        "crew": [
-          "riley_brooks"
-        ],
-        "objectives": [
-          {
-            "id": "review-mission-brief",
-            "nice": [
-              "K0645"
-            ]
-          },
-          {
-            "id": "reproduce-reset",
-            "nice": [
-              "T0237",
-              "K0761"
-            ]
-          },
-          {
-            "id": "compare-probe-points",
-            "nice": [
-              "T1588",
-              "S0842"
-            ]
-          },
-          {
-            "id": "explain-missing-voltage",
-            "nice": [
-              "S0672"
-            ]
-          },
-          {
-            "id": "repair-lead",
-            "nice": [
-              "T1589",
-              "S0594"
-            ]
-          },
-          {
-            "id": "verify-transmit-load",
-            "nice": [
-              "T1092",
-              "T0513"
-            ]
-          },
-          {
-            "id": "estimate-endurance",
-            "nice": [
-              "K0773"
-            ]
-          }
-        ]
-      },
-      {
         "id": "ham-tech-s08",
         "url": "ham-sdr/scenarios/ham-tech-s08",
         "imageUrl": "home-sdr/cards/s08.webp",
-        "number": 13,
+        "number": 9,
         "title": "Noise in the Shack",
         "subtitle": "Measure your own equipment before you blame the neighbors",
         "duration": "30-35 min",
@@ -9141,7 +8832,7 @@
           "Mobile radio on a 13.8 V supply"
         ],
         "prerequisiteScenarioIds": [
-          "ham-tech-s07"
+          "ham-tech-s02"
         ],
         "isDisabled": false,
         "crew": [
@@ -9210,6 +8901,319 @@
         ]
       },
       {
+        "id": "ham-tech-s03",
+        "url": "ham-sdr/scenarios/ham-tech-s03",
+        "imageUrl": "home-sdr/cards/s03.webp",
+        "number": 10,
+        "title": "Your First Contact",
+        "subtitle": "Check the station, listen first, then make a simple contact",
+        "duration": "25-35 min",
+        "difficulty": "beginner",
+        "missionType": "Station Session",
+        "description": "<p>Your call sign is in the license database and Riley has handed you a 5 W handheld. Confirm your privileges, check the battery and antenna, listen to the channel and then work a fictional club operator on simplex.</p><p>The call signs in this session are fictional training stations. Completing the session earns an in-game badge, not a license.</p>",
+        "equipment": [
+          "5 W dual-band handheld",
+          "Battery pack",
+          "Supplied rubber-duck antenna",
+          "Privilege and contact reference cards"
+        ],
+        "isDisabled": false,
+        "prerequisiteScenarioIds": [
+          "ham-tech-s02"
+        ],
+        "recommendedAfterId": "ham-tech-s08",
+        "crew": [
+          "riley_brooks"
+        ],
+        "objectives": [
+          {
+            "id": "review-mission-brief",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "confirm-station-privileges",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "check-power-connection",
+            "nice": [
+              "T0431",
+              "T1589",
+              "S0595"
+            ]
+          },
+          {
+            "id": "review-antenna-clearance",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "listen-before-calling",
+            "nice": [
+              "T1567",
+              "K0645",
+              "K0925"
+            ]
+          },
+          {
+            "id": "make-first-call",
+            "nice": [
+              "K0645",
+              "K0925"
+            ]
+          },
+          {
+            "id": "exchange-signal-report",
+            "nice": [
+              "T1567",
+              "S0610"
+            ]
+          },
+          {
+            "id": "close-the-contact",
+            "nice": [
+              "K0645"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ham-tech-s04",
+        "url": "ham-sdr/scenarios/ham-tech-s04",
+        "imageUrl": "home-sdr/cards/s04.webp",
+        "number": 11,
+        "title": "I Can Hear Them",
+        "subtitle": "Receiving a repeater is only half of using it",
+        "duration": "30-35 min",
+        "difficulty": "beginner",
+        "missionType": "Station Session",
+        "description": "<p>The club repeater is loud and clear in your handheld, but it will not answer you. Read the repeater entry, work out which of your transmit settings is wrong, fix them, save the channel and make a contact. Then try a club loaner digital radio and learn why it fails in two different ways.</p><p>The stations in this session are fictional.</p>",
+        "equipment": [
+          "5 W dual-band handheld",
+          "Supplied rubber-duck antenna",
+          "Club loaner DMR handheld",
+          "Repeater directory and digital cards"
+        ],
+        "isDisabled": false,
+        "optionalPractice": true,
+        "prerequisiteScenarioIds": [
+          "ham-tech-s03"
+        ],
+        "crew": [
+          "riley_brooks"
+        ],
+        "objectives": [
+          {
+            "id": "review-mission-brief",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "read-repeater-entry",
+            "nice": [
+              "K0925"
+            ]
+          },
+          {
+            "id": "check-transmit-frequency",
+            "nice": [
+              "T0237",
+              "T1567"
+            ]
+          },
+          {
+            "id": "correct-access-tone",
+            "nice": [
+              "T0237",
+              "T1567",
+              "T1092"
+            ]
+          },
+          {
+            "id": "save-and-recall-channel",
+            "nice": [
+              "T1567",
+              "T1092"
+            ]
+          },
+          {
+            "id": "complete-repeater-contact",
+            "nice": [
+              "K0645",
+              "K0925"
+            ]
+          },
+          {
+            "id": "explore-digital-memory",
+            "nice": [
+              "T0237",
+              "T1567",
+              "K0812"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ham-tech-s06",
+        "url": "ham-sdr/scenarios/ham-tech-s06",
+        "imageUrl": "home-sdr/cards/s06.webp",
+        "number": 12,
+        "title": "Where Did the Watts Go?",
+        "subtitle": "Split the path, test each section, then replace the part that failed",
+        "duration": "30-40 min",
+        "difficulty": "intermediate",
+        "missionType": "Station Session",
+        "description": "<p>The station worked before someone moved a cable. Now the SWR is high and the signal is weak. Test the radio on its own, then test the long feed line, find the damage, replace the cable and prove the repair with the same two tests.</p>",
+        "equipment": [
+          "25 W mobile radio",
+          "Directional wattmeter and SWR meter",
+          "100 W dummy load",
+          "Outdoor vertical antenna",
+          "Long coax feed line and a spare",
+          "Multimeter"
+        ],
+        "prerequisiteScenarioIds": [
+          "ham-tech-s04"
+        ],
+        "isDisabled": false,
+        "optionalPractice": true,
+        "crew": [
+          "riley_brooks"
+        ],
+        "objectives": [
+          {
+            "id": "review-mission-brief",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "fault-baseline",
+            "nice": [
+              "T0431",
+              "T1611"
+            ]
+          },
+          {
+            "id": "test-radio-locally",
+            "nice": [
+              "T0237",
+              "S0672"
+            ]
+          },
+          {
+            "id": "test-feed-line",
+            "nice": [
+              "T0237",
+              "K0761"
+            ]
+          },
+          {
+            "id": "inspect-route",
+            "nice": [
+              "T1588",
+              "S0672"
+            ]
+          },
+          {
+            "id": "replace-cable",
+            "nice": [
+              "T1589",
+              "T1566",
+              "S0594"
+            ]
+          },
+          {
+            "id": "repeat-tests",
+            "nice": [
+              "T1092",
+              "S0889"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ham-tech-s07",
+        "url": "ham-sdr/scenarios/ham-tech-s07",
+        "imageUrl": "home-sdr/cards/s07.webp",
+        "number": 13,
+        "title": "It Only Fails When I Transmit",
+        "subtitle": "Measure the voltage under load, repair the lead and verify",
+        "duration": "30-35 min",
+        "difficulty": "intermediate",
+        "missionType": "Station Session",
+        "description": "<p>The radio display stays on until you transmit, then it restarts. Reproduce the reset safely into a dummy load, compare the voltage at the supply and at the radio, work out where it goes, repair the lead and prove the fix under load.</p>",
+        "equipment": [
+          "50 W mobile radio",
+          "13.8 V supply with fused lead",
+          "Multimeter",
+          "100 W dummy load",
+          "Outdoor vertical antenna"
+        ],
+        "prerequisiteScenarioIds": [
+          "ham-tech-s06"
+        ],
+        "isDisabled": false,
+        "optionalPractice": true,
+        "crew": [
+          "riley_brooks"
+        ],
+        "objectives": [
+          {
+            "id": "review-mission-brief",
+            "nice": [
+              "K0645"
+            ]
+          },
+          {
+            "id": "reproduce-reset",
+            "nice": [
+              "T0237",
+              "K0761"
+            ]
+          },
+          {
+            "id": "compare-probe-points",
+            "nice": [
+              "T1588",
+              "S0842"
+            ]
+          },
+          {
+            "id": "explain-missing-voltage",
+            "nice": [
+              "S0672"
+            ]
+          },
+          {
+            "id": "repair-lead",
+            "nice": [
+              "T1589",
+              "S0594"
+            ]
+          },
+          {
+            "id": "verify-transmit-load",
+            "nice": [
+              "T1092",
+              "T0513"
+            ]
+          },
+          {
+            "id": "estimate-endurance",
+            "nice": [
+              "K0773"
+            ]
+          }
+        ]
+      },
+      {
         "id": "ham-tech-s09",
         "url": "ham-sdr/scenarios/ham-tech-s09",
         "imageUrl": "home-sdr/cards/s09.webp",
@@ -9227,8 +9231,9 @@
           "Roof vertical antenna"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
-          "ham-tech-s08"
+          "ham-tech-s07"
         ],
         "crew": [
           "riley_brooks"
@@ -9307,6 +9312,7 @@
           "Pass card"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
           "ham-tech-s09"
         ],
@@ -9391,6 +9397,7 @@
           "Band and privilege card"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
           "ham-tech-s09"
         ],
@@ -9472,6 +9479,7 @@
           "Club net card"
         ],
         "isDisabled": false,
+        "optionalPractice": true,
         "prerequisiteScenarioIds": [
           "ham-tech-s10"
         ],

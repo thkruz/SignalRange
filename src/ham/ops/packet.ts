@@ -544,6 +544,24 @@ export class PacketStation {
     const c = clone(s);
     this.audio_ = c.audio;
     this.station_ = c.station;
+    // Accept the old exercise addresses on the working copy only. Keep custom entries and the saved packet log intact.
+    if (this.o_.node.id === 'riley-node' && this.o_.node.callsign === 'KD2XQZ') {
+      const player = (call: string) => (call === 'KF0SRT' ? 'K0XQW' : call);
+      const node = (call: string) => (call === 'KD0RLY' || call === 'KD2RLY' ? this.o_.node.callsign : call);
+      this.station_.mycall = player(this.station_.mycall);
+      this.station_.destination = node(this.station_.destination);
+      if (c.outstanding) {
+        const { frame } = c.outstanding;
+        frame.src = player(frame.src);
+        frame.dst = node(frame.dst);
+      }
+      // The outbox holds replies travelling in the opposite direction.
+      for (const { payload } of c.outbox.items) {
+        if (!payload?.frame) continue;
+        payload.frame.src = node(payload.frame.src);
+        payload.frame.dst = player(payload.frame.dst);
+      }
+    }
     this.link_ = c.link;
     this.vs_ = c.vs;
     this.outstanding_ = c.outstanding;

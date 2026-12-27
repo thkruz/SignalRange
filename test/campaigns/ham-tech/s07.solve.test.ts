@@ -23,7 +23,7 @@ afterEach(() => {
   HamStationManager.destroy();
 });
 
-describe('S7 solve (KF0SRT)', () => {
+describe('S7 solve (K0XQW)', () => {
   it('uses exactly the ten S07 quiz items once each', () => {
     expect([...quizLocalIds(data)].sort()).toEqual([...expectedQuizIds('07')].sort());
   });
@@ -80,7 +80,7 @@ describe('S7 solve (KF0SRT)', () => {
     h.actOk({ type: 'disconnect', connectionId: 'mob-dummy' });
     h.actOk({ type: 'connect', a: { deviceId: 'mobile', portId: 'ant' }, b: { deviceId: 'feed', portId: 'a' } } as never);
     h.advance(3);
-    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD0RLY' }, holdS: 4 });
+    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 4 });
     h.advance(15);
     h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'reply', item: 'report' }, holdS: 3 } as never);
     h.advance(12);

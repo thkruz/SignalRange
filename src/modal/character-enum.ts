@@ -12,7 +12,7 @@ export enum Character {
   /** Satellite Operations Engineer from Halifax. Canadian with subtle Canadian-isms. */
   MARCUS_CHEN = 'marcus_chen',
   DANA_TORRES = 'dana_torres',
-  /** Charlie's teenage niece. Licensed ham (KD2RLY), SatNOGS contributor, teaches backyard satellite tracking with infectious enthusiasm. */
+  /** Charlie's teenage niece. Licensed ham (KD2XQZ), SatNOGS contributor, teaches backyard satellite tracking with infectious enthusiasm. */
   RILEY_BROOKS = 'riley_brooks',
   /** SH-02 Shetland operator; the player's cross-station peer in Campaign 2. Shetlander; practical, weather-obsessed, understated humor. */
   FIONA_MACLEOD = 'fiona_macleod',
@@ -96,7 +96,7 @@ export const CharacterTitles: Record<Character, string> = {
   [Character.JAMES_OKAFOR]: 'Fleet Captain',
   [Character.FRANCIS_MARTIN]: 'Board Member',
   [Character.MARCUS_CHEN]: 'Satellite Operations Engineer',
-  [Character.RILEY_BROOKS]: 'Amateur Radio Operator - KD2RLY',
+  [Character.RILEY_BROOKS]: 'Amateur Radio Operator - KD2XQZ',
   [Character.FIONA_MACLEOD]: 'Ground Station Operator',
   [Character.ANNEKE_VISSER]: 'Constellation Operations Engineer',
   [Character.ERIK_HALVORSEN]: 'Senior Maritime Analyst',

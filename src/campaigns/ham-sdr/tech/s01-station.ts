@@ -93,7 +93,7 @@ export function createReceiveStation(opts: ReceiveStationOptions): HamStationCon
     schema: HAM_STATION_SCHEMA,
     pauseOnQuiz: opts.pauseOnQuiz,
     seed: opts.seed,
-    operator: { license: 'none', callsign: 'KF0SRT', name: 'You' },
+    operator: { license: 'none', callsign: 'K0XQW', name: 'You' },
     locations: [{ id: 'bench', label: 'Bench', description: 'Workbench with the receiver and laptop', position: { xKm: 0, yKm: 0, heightM: 4 } }],
     startLocation: 'bench',
     stationPosition: { xKm: 0, yKm: 0, heightM: 4 },

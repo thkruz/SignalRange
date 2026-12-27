@@ -93,7 +93,7 @@ export const s11Station: HamStationConfig = {
   bench3d: 'yard',
   pauseOnQuiz: true,
   seed: 111,
-  operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
+  operator: { license: 'technician', callsign: 'K0XQW', name: 'You' },
   locations: [{ id: 'yard', label: "Riley's backyard", description: 'Satellite Yagi on a tripod, radios on a folding table', position: { xKm: 0, yKm: 0, heightM: 4 } }],
   startLocation: 'yard',
   stationPosition: { xKm: 0, yKm: 0, heightM: 4 },
@@ -162,7 +162,7 @@ export const s11Station: HamStationConfig = {
     {
       id: 's11-exchange',
       title: 'Exchange card',
-      body: 'Listen to the beacon first. Then send a short CQ with your call sign KF0SRT. When W0GRD answers with a grid square, reply and identify. Your own signal is a quick check, not the contact.',
+      body: 'Listen to the beacon first. Then send a short CQ with your call sign K0XQW. When W0GRD answers with a grid square, reply and identify. Your own signal is a quick check, not the contact.',
     },
   ],
   hints: {

@@ -397,6 +397,19 @@ describe('Receiver class', () => {
     });
   });
 
+  describe('the picture of a weak carrier', () => {
+    it.each([
+      ['blue-1.mp4', 'degraded-blue-1.mp4'],
+      // A carrier without a picture has no damaged one: this asked the server for "/videos/degraded-"
+      ['', ''],
+    ])('of "%s" is "%s"', (feed, expected) => {
+      receiver = new Receiver('test-root', []);
+      vi.spyOn(receiver, 'getVisibleSignals').mockReturnValue([createMockIfSignal({ feed, isDegraded: true })]);
+      receiver.syncDomWithState();
+      expect(receiver.state.availableSignals[0].feed).toBe(expected);
+    });
+  });
+
   describe('hasSignalForModem', () => {
     beforeEach(() => {
       receiver = new Receiver('test-root', []);

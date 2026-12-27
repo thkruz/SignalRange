@@ -963,7 +963,7 @@ export class Receiver extends BaseEquipment {
   syncDomWithState(): void {
     const visibleSignals = this.getVisibleSignals().map((s) => {
       // Return signal with degraded feed if applicable
-      if (s.isDegraded && !s.isImage) {
+      if (s.isDegraded && !s.isImage && s.feed) {
         return {
           ...s,
           feed: `degraded-${s.feed.replace(/^degraded-/, '')}`,

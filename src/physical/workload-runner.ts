@@ -57,6 +57,15 @@ export class WorkloadRunner implements WorkloadReader {
   private readonly recordPower_: boolean;
   private runs_: WorkloadRun[] = [];
   private seq_ = 0;
+  private selectedRoute_?: string;
+
+  get selectedRoute(): string | undefined {
+    return this.selectedRoute_;
+  }
+
+  selectRoute(serviceId: string): void {
+    if (this.service_.getPath(serviceId)) this.selectedRoute_ = serviceId;
+  }
 
   constructor(cfg: WorkloadConfig, service: ServiceModel, deps: WorkloadRunnerDeps) {
     for (const c of cfg.cards) {
@@ -413,12 +422,13 @@ export class WorkloadRunner implements WorkloadReader {
     return {
       runs: this.runs_.map((r) => ({ ...r, sampleIds: [...r.sampleIds], unmet: [...r.unmet], ...(r.power ? { power: { ...r.power, window: { ...r.power.window } } } : {}) })),
       weights: [...this.weights_],
+      selectedRoute: this.selectedRoute_,
       cards: this.cards(),
       seq: this.seq_,
     };
   }
 
-  /** A run in progress restores as aborted ('reload'); finished runs stop counting too (retake the check) */
+  /** Preserve completed measurements. Only unfinished checks lose their observation window. */
   restoreState(state: WorkloadRunnerState | undefined): void {
     if (!state) {
       return;
@@ -428,20 +438,16 @@ export class WorkloadRunner implements WorkloadReader {
     this.weights_.clear();
     for (const [id, w] of state.weights) this.weights_.set(id, w);
     this.seq_ = state.seq;
+    this.selectedRoute_ = undefined;
+    if (state.selectedRoute) this.selectRoute(state.selectedRoute);
     this.runs_ = state.runs.map((r) => {
       const run = { ...r, sampleIds: [...r.sampleIds], unmet: [...r.unmet], ...(r.power ? { power: { ...r.power, window: { ...r.power.window } } } : {}) };
-      if (this.cards_.get(run.cardId)?.standing && run.status === 'running') {
-        return run;
-      }
-      if (run.status === 'running') {
+      if (run.status === 'running' && !this.cards_.get(run.cardId)?.standing) {
         run.status = 'aborted';
         run.endS = this.deps_.now();
         this.closePower_(run, false);
+        run.invalidatedBy ??= 'reload';
       }
-      if (run.power) {
-        run.power = { ...run.power, complete: false };
-      }
-      run.invalidatedBy ??= 'reload';
 
       return run;
     });

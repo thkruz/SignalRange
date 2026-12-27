@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { startAtCheckpoint } from '../utils/checkpoints';
 import {
   advanceClock,
   answerStatusCheck,
@@ -10,6 +11,7 @@ import {
   readObjective,
   recordsExpectRefused,
   recordsSubmit,
+  setPanelOpen,
   waitForObjective,
   workloadsStart,
   workloadsWaitForRun,
@@ -63,6 +65,18 @@ test.describe('Frontline S6 full completion', () => {
         evidence: { cites: 99 },
       });
       await waitForObjective(page, 's06-assess-fiber');
+    });
+
+    await test.step('Resume with the signed fiber result and the same route', async () => {
+      const cp = await page.evaluate(() => {
+        const hook = (window as unknown as { __srTest: { captureCheckpoint(): Awaited<ReturnType<typeof startAtCheckpoint>> } }).__srTest;
+
+        return hook.captureCheckpoint();
+      });
+      await startAtCheckpoint(page, 'after fiber', { ...cp, activeObjectiveIds: ['s06-assess-radio'] });
+      const panel = await setPanelOpen(page, /Workloads|MissionRunner/u, true);
+      await expect(panel.locator('select[data-wl-service]')).toHaveValue('skylink-fiber');
+      expect((await readFieldStatus(page)).workloads.map((w) => w.id)).toContain(ids.pf);
     });
 
     await test.step('[s06-assess-radio] Assess the Prompt-Response Radio Case', async () => {

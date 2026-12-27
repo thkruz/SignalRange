@@ -2,7 +2,7 @@
  * M22 S6 completion: the same prompt-response task is run on the low-delay and GEO-like profiles, then
  * on the fiber and radio variants of the SkyLink path, and the queued-report task on both variants.
  * The radio prompt-response case is correctly unsuitable. The suitability report must match the four
- * recorded runs; a report claiming everything works fails. A checkpoint invalidates old runs.
+ * recorded runs; a report claiming everything works fails. A checkpoint preserves the signed fiber result.
  */
 
 import { frontlineScenario6Data } from '@app/campaigns/frontline/scenario6';
@@ -52,7 +52,9 @@ const MET = { depends: { value: 'satellite-and-local' }, finding: { value: 'requ
 const RADIO = { depends: { value: 'radio-and-satellite' } };
 
 function acts(svc: PhysicalPlantService): Record<string, () => void> {
-  const ids: Record<string, string> = {};
+  const ids: Record<string, string> = {
+    pf: svc.workloads?.getRuns().find((r) => r.cardId === PROMPT && r.serviceId === 'skylink-fiber')?.id ?? '',
+  };
   const record = (key: string, card: string, service: string, expected: string) => {
     const fin = run(svc, card, service);
     expect(fin?.status, key).toBe(expected);
@@ -183,7 +185,7 @@ describe('M22 S6 completion', () => {
     expect(incomplete(svc, 's06-report-suitability')).toEqual(['Suitability report matches the four recorded results']);
   });
 
-  it('retakes the runs after a checkpoint restore, because earlier runs no longer count', () => {
+  it('finishes from the fiber checkpoint without repeating the three completed runs', () => {
     const svc = bootScenario(data);
     driveObjectives(data, svc, states, acts(svc), { stopAfter: 's06-assess-fiber' });
     const saved = JSON.parse(JSON.stringify(collectManagerStates()));
@@ -191,10 +193,10 @@ describe('M22 S6 completion', () => {
     const again = bootScenario(data);
     restoreManagerStates(saved);
     tick(3);
-    expect(again.workloads?.getRuns().every((r) => r.invalidatedBy === 'reload')).toBe(true);
-    expect(incomplete(again, 's06-assess-fiber')[0]).toContain('Prompt-response task run over the fiber');
-    // Redo the objectives from the profile comparison on; the later ones still complete in order
-    const redo = driveObjectives(data, again, states, acts(again), { startAt: 's06-compare-profiles' });
-    expect(redo).toEqual(['s06-compare-profiles', 's06-assess-fiber', 's06-assess-radio', 's06-assess-tolerant', 's06-report-suitability']);
+    expect(again.workloads?.getRuns()).toEqual(saved.physicalPlant.workloads.runs);
+    expect(incomplete(again, 's06-assess-fiber')).toEqual([]);
+    const done = driveObjectives(data, again, states, acts(again), { startAt: 's06-assess-radio' });
+    expect(done).toEqual(['s06-assess-radio', 's06-assess-tolerant', 's06-report-suitability']);
+    expect(again.workloads?.getRuns()).toHaveLength(6);
   });
 });

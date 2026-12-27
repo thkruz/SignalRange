@@ -205,6 +205,21 @@ describe('M23 S8 completion', () => {
     expect(incomplete(svc, 's08-verify-outcome')).not.toContain('Fresh workload check after the repair passed with the battery reserve held through the same window');
   });
 
+  it('retains the battery readings for a completed assessment after a reload', () => {
+    const svc = bootScenario(data);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: 's08-repair-service' });
+    const id = verifyRun(svc);
+    const power = svc.workloads?.getRun(id)?.power;
+    expect(power?.complete).toBe(true);
+    const saved = JSON.parse(JSON.stringify(collectManagerStates()));
+    Service.destroy();
+    const again = bootScenario(data);
+    restoreManagerStates(saved);
+    tick(3);
+    expect(again.workloads?.getRun(id)?.power).toEqual(power);
+    expect(again.workloads?.getRun(id)?.invalidatedBy).toBeUndefined();
+  });
+
   it('restores a checkpoint taken mid-assessment', () => {
     const svc = bootScenario(data);
     driveObjectives(data, svc, states, acts(svc), { stopAfter: 's08-diagnose-fault' });

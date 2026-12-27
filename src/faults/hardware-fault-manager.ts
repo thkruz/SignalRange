@@ -30,6 +30,7 @@ import { CryptoModule } from '@app/equipment/crypto';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { ObjectiveAnchors } from '@app/objectives/objective-anchor';
+import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { OpsLogManager } from '@app/ops-log/ops-log-manager';
 import { ScenarioManager } from '@app/scenario-manager';
 import { missionNowMs } from '@app/simulation/mission-clock';
@@ -201,7 +202,7 @@ export class HardwareFaultManager {
     for (const event of this.events_) {
       const start = this.anchors_.atS(event.startTime, event.startAfterObjectiveId);
       if (!this.trippedIds_.has(event.id)) {
-        if (elapsed >= start && this.trip_(event)) {
+        if (elapsed >= start && ObjectivesManager.runScriptedEvent(() => this.trip_(event))) {
           this.trippedIds_.add(event.id);
           if (event.label && OpsLogManager.isInitialized()) {
             OpsLogManager.getInstance().log(event.label, 'alert', event.groundStationId);
@@ -211,7 +212,7 @@ export class HardwareFaultManager {
       }
 
       if (!this.clearedIds_.has(event.id) && elapsed >= this.endS_(event, start)) {
-        this.clear_(event);
+        ObjectivesManager.runScriptedEvent(() => this.clear_(event));
         this.clearedIds_.add(event.id);
       }
     }

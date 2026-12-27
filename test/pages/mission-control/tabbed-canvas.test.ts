@@ -967,6 +967,22 @@ describe('TabbedCanvas outside-the-tent guard', () => {
     expect(held.isOpen()).toBe(false);
   });
 
+  it('opens the station of a mission continued outside without asking', () => {
+    tabbedCanvas.destroy();
+    mockEventBus.on.mockClear();
+    const el = document.createElement('div');
+    el.id = 'tabbed-canvas-container';
+    document.body.replaceChildren(el);
+    tabbedCanvas = new TabbedCanvas('tabbed-canvas-container');
+    vi.spyOn(PhysicalPlantService, 'plantOrNull').mockReturnValue(plant as never);
+    outside = true;
+    const show = vi.spyOn(tabbedCanvas as unknown as { handleAssetSelected_: (type: string, id: string) => void }, 'handleAssetSelected_').mockImplementation(() => undefined);
+    mockEventBus.on.mock.calls.find((call: [string, Function]) => call[0] === Events.ASSET_SELECTED)?.[1]({ type: 'ground-station', id: 'GS-001' });
+    expect(confirmOpen).not.toHaveBeenCalled();
+    expect(plant.returnInside).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith('ground-station', 'GS-001');
+  });
+
   it('gates a sidebar asset switch while outside, then switches after Go inside', () => {
     vi.spyOn(PhysicalPlantService, 'plantOrNull').mockReturnValue(plant as never);
     const assetHandler = mockEventBus.on.mock.calls.find((call: [string, Function]) => call[0] === Events.ASSET_SELECTED)?.[1];

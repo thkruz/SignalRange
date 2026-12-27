@@ -58,7 +58,11 @@ export function dipoleTestStation(base: HamStationConfig): HamStationConfig {
   };
 }
 
-const TEST_STATIONS: Readonly<Record<string, (base: HamStationConfig) => HamStationConfig>> = { parts: partsTestStation, dipoles: dipoleTestStation };
+// A Map: with an object, an address with `toString` would find a method that every object has
+const TEST_STATIONS = new Map([
+  ['parts', partsTestStation],
+  ['dipoles', dipoleTestStation],
+]);
 
 /** The station to start: the mission's own, unless a test station was asked for */
-export const withTestStation = (config: HamStationConfig): HamStationConfig => TEST_STATIONS[asked ?? '']?.(config) ?? config;
+export const withTestStation = (config: HamStationConfig): HamStationConfig => TEST_STATIONS.get(asked ?? '')?.(config) ?? config;

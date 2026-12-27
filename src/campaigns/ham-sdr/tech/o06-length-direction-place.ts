@@ -28,30 +28,33 @@ export const O06_SILL_SNR_DB = 34;
 
 const NET_MHZ = 146.94;
 const turns = [
-  [0, 'W0SRC', 'Whiskey Zero Sierra Romeo Charlie, net control. Net open. One at a time.'],
-  [6, 'K0MAP', 'Kilo Zero Mike Alfa Papa, checking in. No traffic.'],
-  [10, 'W0CHK', 'Whiskey Zero Charlie Hotel Kilo, checking in with a message.'],
-  [14, 'W0SRC', 'W0CHK, go ahead with your message.'],
-  [17, 'W0CHK', 'For the antenna crew, meet at the west gate at noon. W0CHK.'],
-  [22, 'N0RCV', 'November Zero Romeo Charlie Victor, checking in. No traffic.'],
-  [26, 'W0SRC', 'Three check-ins. Thanks, everyone. W0SRC closing the club net.'],
+  [0, 'W0ZQP', 'This is Whiskey Zero Zulu Quebec Papa, net control for the Pine Ridge Club Net. Check-ins, please call now.'],
+  [10, 'K0VQX', 'Kilo Zero Victor Quebec X-ray, checking in. No traffic.'],
+  [16, 'W0ZQP', 'K0VQX, welcome. Next check-in, please.'],
+  [22, 'K0ZQJ', 'Kilo Zero Zulu Quebec Juliett, checking in with traffic.'],
+  [29, 'W0ZQP', 'K0ZQJ, go ahead with your traffic.'],
+  [35, 'K0ZQJ', 'For the antenna crew, meet at the west gate at noon. K0ZQJ.'],
+  [42, 'W0ZQP', 'Copied, west gate at noon. Any more check-ins?'],
+  [49, 'N0QXV', 'November Zero Quebec X-ray Victor, checking in. No traffic.'],
+  [56, 'W0ZQP', 'N0QXV, welcome. This closes the Pine Ridge Club Net. The repeater is free. W0ZQP.'],
 ] as const;
-// One repeater output. Give each turn its own identity so a late listener can collect missing lines on the next pass.
-const periodS = 30;
+// Each turn has its own history entry. Leave one second between transmissions and nine before the next pass.
+const periodS = 72;
 const net: HamStationConfig['emitters'] = turns.map(([offsetS, callsign, text], i) => ({
   id: `club-net-${i + 1}`,
   label: `Club net, turn ${i + 1}`,
   freqMHz: NET_MHZ,
   mode: 'FM',
-  erpDbm: 10.4,
+  erpDbm: 4.4,
   position: { xKm: 8, yKm: 0, heightM: 20 },
-  polarization: 'H',
-  schedule: { periodS, offsetS, onS: (turns[i + 1]?.[0] ?? periodS) - offsetS },
+  polarization: 'V',
+  schedule: { periodS, offsetS, onS: (turns[i + 1]?.[0] ?? periodS) - offsetS - (i === turns.length - 1 ? 9 : 1) },
   payload: { kind: 'voice', callsign, text },
 }));
 
 export const O06_SCENE: SimRadioScene = {
   ambient: false,
+  nfmRecording: { url: '/sfx/ham-sdr/o06-net.mp3', periodS },
   stations: [
     {
       id: 'beacon',
@@ -66,9 +69,9 @@ export const O06_SCENE: SimRadioScene = {
     {
       id: 'club-output',
       frequencyHz: NET_MHZ * 1e6,
-      levelDbm: -92,
+      levelDbm: -98,
       bearing: { azDeg: 90, elDeg: 0 },
-      polarization: 'horizontal',
+      polarization: 'vertical',
       kind: 'nfm',
       captionOnly: true,
       deviationHz: 5000,
@@ -145,7 +148,7 @@ const resultSheet: Worksheet = {
   },
 };
 
-const calls = ['K0MAP', 'W0CHK', 'W0SRC', 'N0RCV'];
+const calls = ['K0VQX', 'K0ZQJ', 'W0ZQP', 'N0QXV'];
 const message = 'Meet at the west gate at noon';
 const procedure = 'Net control calls on one station at a time so signals do not overlap';
 const netSheet: Worksheet = {
@@ -153,9 +156,9 @@ const netSheet: Worksheet = {
   title: 'Who was on the net?',
   prompt: 'Start with the opening call. Use the phonetic alphabet card and the numbered turns in Heard earlier.',
   fields: [
-    { id: 'control', label: 'Who ran the net?', kind: 'choice', options: calls, answer: 'W0SRC' },
-    { id: 'first', label: 'Who checked in first?', kind: 'choice', options: calls, answer: 'K0MAP' },
-    { id: 'third', label: 'Who checked in third?', kind: 'choice', options: calls, answer: 'N0RCV' },
+    { id: 'control', label: 'Who ran the net?', kind: 'choice', options: calls, answer: 'W0ZQP' },
+    { id: 'first', label: 'Who checked in first?', kind: 'choice', options: calls, answer: 'K0VQX' },
+    { id: 'third', label: 'Who checked in third?', kind: 'choice', options: calls, answer: 'N0QXV' },
     {
       id: 'message',
       label: 'What was the message for the antenna crew?',
@@ -171,13 +174,13 @@ const netSheet: Worksheet = {
       answer: procedure,
     },
   ],
-  explanation: 'W0SRC ran the net. K0MAP, W0CHK and N0RCV checked in. W0SRC gave W0CHK a clear turn to pass the message.',
+  explanation: 'W0ZQP ran the net. K0VQX, K0ZQJ and N0QXV checked in. W0ZQP gave K0ZQJ a clear turn to pass the message.',
   wrongFeedback: {
     control: 'Listen for the call that opens and closes the net.',
     first: 'Find the first reply after the opening call.',
     third: 'Find the last reply before the net closes.',
     message: 'Check both the gate and the time.',
-    turns: 'Listen for who gives W0CHK permission to speak.',
+    turns: 'Listen for who gives K0ZQJ permission to speak.',
   },
 };
 
@@ -196,21 +199,34 @@ export const o06Station: HamStationConfig = {
         title: 'Three questions for an antenna',
         body: 'Is it the right length for the frequency? Does it point the same way, upright or level, as the antenna that sends? Is it in a good place? Change one thing at a time, and read the level after each change.',
       },
-      { id: 'o06-beacon', title: 'Club beacon', body: '144.290 MHz, a plain carrier from a level dipole. The beacon is on all evening.' },
+      { id: 'o06-beacon', title: 'Club beacon', body: '144.290 MHz, a plain carrier from a level dipole. The beacon is on all morning.' },
       {
         id: 'o06-schedule',
         title: 'Club net schedule',
-        body: '15:00 UTC. Listen on the W0CLB repeater output, 146.940 MHz FM. Use a 15 kHz filter. Raise squelch just enough to quiet the hiss between signals. Follow the live caption. The practice net repeats every 30 seconds. Anyone may listen to this U.S. amateur net without a license. You need an amateur license to check in on your own.',
+        body: '15:00 UTC (10:00 a.m. CDT)\nW0CLB output · 146.940 MHz\nFM · 15 kHz filter · upright antenna\nRaise squelch just until the hiss stops between calls.\nThree check-ins, one message. Repeats every 72 seconds.\nAnyone may listen. You need an amateur license to check in on your own.',
       },
       {
         id: 'o06-phonetics',
         title: 'Phonetic alphabet',
-        body: 'Write the first letter of each word. Zero is the number 0. A Alfa, B Bravo, C Charlie, D Delta, E Echo, F Foxtrot, G Golf, H Hotel, I India, J Juliett, K Kilo, L Lima, M Mike, N November, O Oscar, P Papa, Q Quebec, R Romeo, S Sierra, T Tango, U Uniform, V Victor, W Whiskey, X X-ray, Y Yankee, Z Zulu.',
+        body: 'Read down each column. Write the first letter of each word. Zero is the number 0.',
+        table: {
+          notes: [],
+          headers: ['A–G', 'H–N', 'O–U', 'V–Z'],
+          rows: [
+            ['A Alfa', 'H Hotel', 'O Oscar', 'V Victor'],
+            ['B Bravo', 'I India', 'P Papa', 'W Whiskey'],
+            ['C Charlie', 'J Juliett', 'Q Quebec', 'X X-ray'],
+            ['D Delta', 'K Kilo', 'R Romeo', 'Y Yankee'],
+            ['E Echo', 'L Lima', 'S Sierra', 'Z Zulu'],
+            ['F Foxtrot', 'M Mike', 'T Tango', ''],
+            ['G Golf', 'N November', 'U Uniform', ''],
+          ],
+        },
       },
     ],
     hints: {
       'listen-to-the-net': [
-        'Keep the dipole on the sill. Tune to 146.940 MHz, select FM and 15 kHz, then try squelch 2.',
+        'Stand the dipole upright on the sill. Tune to 146.940 MHz, select FM and 15 kHz, then try squelch 2.',
         'Read the numbered turns in Heard earlier. No traffic means the station has no message to pass. Fill in the net worksheet in the Logbook.',
       ],
       'read-the-start': [
@@ -311,7 +327,7 @@ export const hamSdrO06Data: ScenarioData = {
         nice: ['K0773'],
         title: 'Listen to the Net',
         description:
-          'Use the club net schedule card to tune the repeater output. Set squelch. Scroll up to the live caption and follow the net from opening to close. Listen only. Do not check in.',
+          'Tune the repeater on the club net schedule. Match its antenna, then set squelch and follow the live caption. Listen only. Catch missed turns on the next pass.',
         points: 10,
         conditions: [
           locatedAt(squelchSetOn('sdr', NET_MHZ, 'Set squelch so the net comes through'), `laptop > ${SIGNALBENCH_OPEN_LABEL}`),
@@ -319,7 +335,7 @@ export const hamSdrO06Data: ScenarioData = {
             heardAll(
               'sdr',
               net.map((turn) => turn.id),
-              'Copy all seven turns of the club net'
+              'Copy all nine turns of the club net'
             ),
             `laptop > ${SIGNALBENCH_OPEN_LABEL} > Heard earlier`
           ),
@@ -336,8 +352,8 @@ export const hamSdrO06Data: ScenarioData = {
       'set-the-length': riley('There it is, just. It is still standing up, and the beacon antenna is lying down.', Emotion.CONFIDENT),
       'turn-it-level': riley('What a difference. Same dipole, same spot. Now find it a better place.', Emotion.EXCITED),
       'move-to-the-sill': riley('Best so far. Now write down which of the three you would do first next time.', Emotion.CONFIDENT),
-      'say-what-helped': riley('Leave the dipole there. The club net is on. Find the schedule card and see who checks in.', Emotion.HAPPY),
-      'listen-to-the-net': riley('You copied three stations and a message. That dipole earned its place on the sill.', Emotion.HAPPY),
+      'say-what-helped': riley('The club net is on. Try the repeater with the dipole still level on the sill. Which way does the repeater antenna point?', Emotion.HAPPY),
+      'listen-to-the-net': riley('Level for the beacon, upright for the repeater. Same sill, same dipole. And you got the message.', Emotion.HAPPY),
     },
   },
 };

@@ -38,6 +38,14 @@ export function fmDeviationOf(e: { bandwidthHz?: number; fmDeviationHz?: number 
   return FM_VOICE_REFERENCE.peakDeviationHz;
 }
 
+// Shared by scheduled captions and the virtual receiver carrier, including the scanner.
+export function onAirCycle(elapsedS: number, periodS: number, offsetS: number, onS: number): number | null {
+  const t = elapsedS - offsetS;
+  if (t < 0) return null;
+  const cycle = Math.floor(t / periodS);
+  return t - cycle * periodS < onS ? cycle : null;
+}
+
 /** Authored emitter on the air at nowS, or null */
 export function authoredEmission(e: AuthoredEmitter, nowS: number): OnAirEmission | null {
   const t = nowS - (e.startS ?? 0);
@@ -47,10 +55,8 @@ export function authoredEmission(e: AuthoredEmitter, nowS: number): OnAirEmissio
   let endS: number | null = null;
   if (e.schedule) {
     const { periodS, onS, offsetS } = e.schedule;
-    const u = t - offsetS;
-    if (u < 0) return null;
-    const cycle = Math.floor(u / periodS);
-    if (u - cycle * periodS >= onS) return null;
+    const cycle = onAirCycle(t, periodS, offsetS, onS);
+    if (cycle === null) return null;
     id = `${e.id}#${cycle}`;
     startS = (e.startS ?? 0) + offsetS + cycle * periodS;
     endS = startS + onS;

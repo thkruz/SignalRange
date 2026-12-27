@@ -1,13 +1,16 @@
 // Blind-trial tells 3 to 5: the processors differ by station and do not sit on the limit, the programme does not repeat
 // within ten minutes, and the music has phrases, level changes, talk breaks and (classical) silences. Measured from the
 // schedule and from rendered blocks.
+
+import * as audio from '@app/sdr/engine/audio-decode';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import { inverseFft } from '@app/sdr/engine/sim/sim-noise';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { PROGRAMME_FORMATS, stationProcessing } from '@app/sdr/engine/sim/sim-programme-formats';
+import { loadSceneProgramme } from '@app/sdr/engine/sim/sim-programme-loader';
 import { SCHEDULE_PARAMS, scheduleGains, unitHash } from '@app/sdr/engine/sim/sim-programme-schedule';
 import { SceneRenderer, tellsFor, type VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 const FS = 2_000_000;
 const SEED = 4242;
@@ -44,6 +47,46 @@ it('modulates caption-only FM even in silence and never plays the other stationâ
   const withBulletin = render(true, tracks);
   expect(modulated.some((sample, i) => sample !== renderCarrier[i])).toBe(true);
   expect(modulated.every((sample, i) => sample === withBulletin[i])).toBe(true);
+});
+
+it('uses caption noise until a recorded pass is available and pads it to the schedule', async () => {
+  const station = SANDBOX_SCENE.find((tx) => tx.kind === 'nfm') as VirtualTransmitter;
+  const scene = { stations: [{ ...station, captionOnly: true }], nfmRecording: { url: '/net.mp3', periodS: 72 } };
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(new Response('recording'));
+  const decode = vi.spyOn(audio, 'decodeAudioFile').mockResolvedValue({ ...clip(), label: 'net', durationS: 3, cut: false });
+  try {
+    expect((await loadSceneProgramme(scene)).scene).toBe(scene);
+    expect(decode).not.toHaveBeenCalled();
+    const recorded = await loadSceneProgramme(scene);
+    expect(request).toHaveBeenCalledWith('/net.mp3');
+    expect(recorded.scene?.stations[0]?.captionOnly).toBe(false);
+    expect(recorded.clip.samples.length).toBe(72 * 48000);
+    expect(recorded.clip.samples[1]).not.toBe(0);
+    expect(recorded.clip.samples.at(-1)).toBe(0);
+    expect(scene.stations[0]?.captionOnly).toBe(true);
+  } finally {
+    request.mockRestore();
+    decode.mockRestore();
+  }
+});
+
+it('joins a recorded FM pass at station time, even after missing the opening', () => {
+  const station = SANDBOX_SCENE.find((tx) => tx.kind === 'nfm') as VirtualTransmitter;
+  const render = (timeS: number) => {
+    const scene = new SceneRenderer([{ ...station, levelDbm: -40, programmeOffsetS: 0 }], tracks, SEED);
+    scene.setStationTerms({ [station.id]: 0 }, timeS);
+    const iq = new Float32Array(2 * N);
+    scene.render(iq, N, 5 * FS, station.frequencyHz, FS);
+    return iq;
+  };
+  // Three seconds of synthetic programme, then silence until the next pass.
+  const quiet = render(4);
+  const late = render(BULLETIN_PERIOD_S + 1);
+  expect(late.some((sample, i) => Math.abs(sample - (quiet[i] as number)) > 1e-5)).toBe(true);
+  expect(render(1).every((sample, i) => Math.abs(sample - (late[i] as number)) < 1e-5)).toBe(true);
 });
 
 const BROADCAST = SANDBOX_SCENE.filter((t) => t.programme);

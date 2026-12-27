@@ -23,7 +23,7 @@ import { wideSpans } from '@app/sdr/engine/engine-math';
 import { DEFAULT_RECEIVE_GAINS } from '@app/sdr/engine/gains';
 import { RX_CENTRE_MAX_HZ, RX_CENTRE_MIN_HZ } from '@app/sdr/engine/protocol';
 import { capabilitiesFor, nearestTunerGainDb } from '@app/sdr/engine/radio-kinds';
-import { loadSimProgramme } from '@app/sdr/engine/sim/sim-programme-loader';
+import { loadSceneProgramme } from '@app/sdr/engine/sim/sim-programme-loader';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
 import { SIM_HACKRF_LABEL } from '@app/sdr/engine/sim/simulated-hackrf';
 import { SIM_RADIO_LABEL } from '@app/sdr/engine/sim/simulated-rtlsdr';
@@ -212,8 +212,8 @@ export class SdrApp {
         : sim.scene
           ? { tunerGainDb: this.missionGainDb_() }
           : {};
-    loadSimProgramme()
-      .then((clip) => sdrEngine().startSimulated(sim.seed, clip, { centerFrequencyHz: tunedHz, ...gain }, view, gesture, sim.scene, model, r?.ppm ?? 0))
+    loadSceneProgramme(sim.scene)
+      .then(({ scene, clip }) => sdrEngine().startSimulated(sim.seed, clip, { centerFrequencyHz: tunedHz, ...gain }, view, gesture, scene, model, r?.ppm ?? 0))
       .catch((e: unknown) => this.ctx_.feedback(`The simulated radio could not start: ${e instanceof Error ? e.message : String(e)}`, 'warning'));
   }
 
@@ -1053,12 +1053,15 @@ export class SdrApp {
       setEngineReadingSource((receiverId) => {
         if (receiverId !== this.sdrId_ || engine.state !== 'running' || !engine.simulated) return null;
         const d = engine.diagnostics();
+        // Never attribute the last channel's signal to a new station while the worker catches up.
+        const hz = tunedHz();
+        if (d.dsp?.receiver.measuredHz !== hz) return null;
         const wideband = engine.source === 'hackrf';
         const gain = engine.config.tunerGainDb;
 
         return {
           ...readingFromChannel({
-            tunedHz: tunedHz(),
+            tunedHz: hz,
             gainDb: !wideband && typeof gain === 'number' ? gain : null,
             channel: d.dsp?.receiver ?? null,
             fullScaleFraction: d.fullScaleFraction,
@@ -1095,7 +1098,7 @@ export class SdrApp {
       const antenna = this.opts_.simulatedRadio?.antenna;
       if (antenna) {
         const lv = antennaLevels(this.ctx_.manager, id, antenna.stations);
-        engine.setAntennaLevels({ stationTermsDb: lv.stationTermsDb });
+        engine.setAntennaLevels({ stationTermsDb: lv.stationTermsDb }, this.opts_.simulatedRadio?.scene?.nfmRecording ? this.ctx_.manager.nowS : undefined);
       }
       // The radio follows the tuning, mode and filter whether or not the program is on screen: the spectrum panel makes this
       // call on every frame it paints, and it paints nothing while the learner is at the bench, so a tune made just before

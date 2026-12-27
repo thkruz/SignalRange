@@ -75,6 +75,8 @@ export const ANTENNA_RAMP_S = 0.05;
 
 /** What a mission puts on the air for the simulated radio. */
 export interface SimRadioScene {
+  /** Optional single pass for a scripted FM net. Until recorded, use caption noise. */
+  nfmRecording?: { url: string; periodS: number };
   stations: readonly VirtualTransmitter[];
   /**
    * False: a quiet site, where the receiver's own noise is the floor and nothing else is on the air. Default true, the city bench of
@@ -530,6 +532,7 @@ function turnAndAddQuads(
 /** Renders a list of virtual transmitters as complex baseband around a tuned centre. */
 export class SceneRenderer {
   private readonly stations_: StationState[];
+  private programmeAnchor_?: { stationS: number; streamS?: number };
   private termsSet_ = false;
   private readonly ambient_: boolean;
   private readonly background_: BackgroundPlan | null;
@@ -601,7 +604,9 @@ export class SceneRenderer {
    * Sets the antenna term of each station by id, dB (missing ids keep theirs). The first table snaps; a later change
    * ramps over ANTENNA_RAMP_S of stream time. Cheap: no recomputation per sample, and an unchanged value does nothing.
    */
-  setStationTerms(terms: Readonly<Record<string, number>>): void {
+  setStationTerms(terms: Readonly<Record<string, number>>, programmeTimeS?: number): void {
+    // A listener may start partway through a transmission. Rejoin the station clock on each carrier edge.
+    if (programmeTimeS !== undefined) this.programmeAnchor_ = { stationS: programmeTimeS };
     for (const st of this.stations_) {
       const t = terms[st.tx.id];
       if (t === undefined || !Number.isFinite(t) || t === st.targetDb) continue;
@@ -1271,6 +1276,7 @@ export class SceneRenderer {
    * here), tuned to `centreHz` at `rateHz`.
    */
   render(out: Float32Array, n: number, startSample: number, centreHz: number, rateHz: number): void {
+    if (this.programmeAnchor_) this.programmeAnchor_.streamS ??= startSample / rateHz;
     if (this.ambient_) {
       this.renderAmbient_(out, n, startSample, centreHz, rateHz);
     }
@@ -1435,7 +1441,9 @@ export class SceneRenderer {
     if (tx.kind === 'nfm') {
       const track = st.captionTrack ?? this.tracks_.nfm;
       const step = (this.tracks_.nfmRateHz / rateHz) * clock;
-      let p = (tx.programmeOffsetS * this.tracks_.nfmRateHz + startSample * step) % track.length;
+      const anchor = this.programmeAnchor_;
+      const offsetS = anchor && !st.captionTrack ? anchor.stationS - (anchor.streamS ?? 0) * clock : 0;
+      let p = ((tx.programmeOffsetS + offsetS) * this.tracks_.nfmRateHz + startSample * step) % track.length;
       for (let j = 0; j < n; j++) {
         phase += foCycles + devCycles * cubicAt(track, p);
         phase -= Math.floor(phase);

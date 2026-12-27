@@ -180,7 +180,7 @@ export type IoCommand =
    */
   /** Simulated radio only: the player's frequency correction, ppm */
   | { type: 'sim-ppm'; ppm: number }
-  | { type: 'station-terms'; terms: Record<string, number> }
+  | { type: 'station-terms'; terms: Record<string, number>; programmeTimeS?: number }
   /** Programme audio for the simulated radio's stations: mono samples at `audioRateHz`, sent before its `start`. */
   | { type: 'sim-programme'; samples: Float32Array; audioRateHz: number }
   /** A port to the simulated radio's programme builder worker (sim-programme-builder.ts), made by the page. */
@@ -377,6 +377,8 @@ export interface DspStats {
 }
 
 export interface ChannelStatus {
+  /** Frequency of the last processed block. The requested VFO may already have moved. */
+  measuredHz: number | null;
   /** True while the channel is producing audio. */
   active: boolean;
   /** Why it is not, in plain words; empty while active. */

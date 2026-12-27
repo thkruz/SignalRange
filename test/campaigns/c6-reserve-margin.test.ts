@@ -12,7 +12,7 @@ import { frontlineScenario9Data } from '@app/campaigns/frontline/scenario9';
 import { frontlineScenario11Data } from '@app/campaigns/frontline/scenario11';
 import { frontlineScenario14Data, S14_SHIFT_END_S } from '@app/campaigns/frontline/scenario14';
 import { frontlineScenario15Data, S15_PARK_DELAY_S, S15_SHIFT_END_S } from '@app/campaigns/frontline/scenario15';
-import { frontlineScenario16Data, S16_SHIFT_END_S } from '@app/campaigns/frontline/scenario16';
+import { frontlineScenario16Data, S16_PARK_DELAY_S, S16_SHIFT_END_S } from '@app/campaigns/frontline/scenario16';
 import { EventBus } from '@app/events/event-bus';
 import { PhysicalPlantService as Service } from '@app/physical/physical-plant-service';
 import { Rng } from '@app/simulation/rng';
@@ -63,7 +63,7 @@ describe.each(ROLLING)('$name reserve margin (rolling)', ({ data, allowanceS, co
 const SHIFT = [
   { name: 'S14', data: frontlineScenario14Data, shiftEndS: S14_SHIFT_END_S, parkDelayS: 600 },
   { name: 'S15', data: frontlineScenario15Data, shiftEndS: S15_SHIFT_END_S, parkDelayS: S15_PARK_DELAY_S },
-  { name: 'S16', data: frontlineScenario16Data, shiftEndS: S16_SHIFT_END_S, parkDelayS: 600 },
+  { name: 'S16', data: frontlineScenario16Data, shiftEndS: S16_SHIFT_END_S, parkDelayS: S16_PARK_DELAY_S },
 ];
 const WRONG = { 'vsat-modem': 'run' };
 
@@ -135,5 +135,16 @@ describe('S14 final arrangement (modem running, dish in standby)', () => {
       tick(at - Math.round(SimClock.scenarioElapsedMs() / 1000));
       expect(svc.plant.forecast({}).meetsReserve, `at ${at}s`).toBe(true);
     }
+  });
+});
+
+describe('S16 final arrangement', () => {
+  it('keeps the reserve on EuroSat after 30 minutes with both terminals running', () => {
+    const svc = bootScenario(frontlineScenario16Data);
+    tick(S16_PARK_DELAY_S);
+    svc.plant.setPartMode('skylink-dish', 'standby');
+    expect(svc.plant.forecast({}).meetsReserve).toBe(true);
+    tick(1800);
+    expect(svc.plant.forecast({}).meetsReserve).toBe(true);
   });
 });

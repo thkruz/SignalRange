@@ -143,6 +143,7 @@ export interface HamFeatureSet {
 export type OffsetDirection = 'simplex' | 'plus' | 'minus';
 
 export interface MemoryChannel {
+  filterHz?: number;
   slot: number;
   name: string;
   rxMHz: number;
@@ -167,6 +168,7 @@ export interface DmrChannel {
 export type AntennaPlace = 'bench' | 'sill' | 'mast';
 
 export interface RadioSettings {
+  scanSinceS?: number;
   vfoMHz: number;
   mode: HamMode;
   /** Demodulator (IF) filter bandwidth, Hz. Distinct from the SDR display span. */

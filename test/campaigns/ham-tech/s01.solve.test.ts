@@ -57,6 +57,12 @@ describe('S1 The First Signal solve', { timeout: 60_000 }, () => {
     h.advance(2);
     expect(ok('trace-receive-path')).toBe(true);
 
+    expect(ok('install-receiver-driver')).toBe(false);
+    h.actOk({ type: 'decision', id: 'usb-driver', choice: 'keyboard' });
+    expect(ok('install-receiver-driver')).toBe(false);
+    h.actOk({ type: 'decision', id: 'usb-driver', choice: 'sdr' });
+    expect(ok('install-receiver-driver')).toBe(true);
+
     // inspect and seat the plug (needs the receiver off)
     expect(none('inspect-antenna-plug')).toBe(true);
     h.actOk({ type: 'inspect', targetId: 'sdr-sma' });

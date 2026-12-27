@@ -314,7 +314,8 @@ export class SdrApp {
     // The program uses whichever receiver's USB is in this laptop; with two, the one picked in its device list
     const found = laptop?.powered ? sdrsOnLaptop(m, this.laptopId_) : [];
     const sdr = this.chosen_ && found.includes(this.chosen_) ? this.chosen_ : (found[0] ?? null);
-    const ready = sdr !== null && m.energized(sdr);
+    const needsDriver = sdr !== null && m.config.driverRequired === sdr && !m.events('decision:usb-driver').some((e) => e.data?.choice === sdr);
+    const ready = sdr !== null && m.energized(sdr) && !needsDriver;
     const key = `${this.laptopId_}|${laptop?.powered}|${found.join(',')}|${sdr}|${ready}`;
     if (key !== this.builtFor_) {
       this.builtFor_ = key;
@@ -327,12 +328,110 @@ export class SdrApp {
       // No receiver (laptop off, USB out, SDR unpowered): nothing reaches the speaker, so the playing audio goes quiet
       if (!ready && this.lastParams_) this.audio_.setParams({ ...this.lastParams_, signalPresent: false, squelchOpen: false, volume: 0 });
       this.build_(m, laptop?.powered ?? false, sdr, ready, found);
+      if (needsDriver && sdr) this.showDevices_(sdr);
     }
     if (this.sdrId_) {
       const r = m.radio(this.sdrId_);
       if (r) for (const s of this.syncs_) s(r, m);
       if (this.spectrumMounted_) this.spectrum_.update(m);
     }
+  }
+
+  private channels_(id: string): HTMLElement {
+    const ctx = this.ctx_;
+    const list = h('div', { class: 'sdr-channel-list' });
+    const status = h('span', { class: 'ham-sdr-tool-label', role: 'status' });
+    const store = button(
+      'ham-channel-store',
+      'Store',
+      () => {
+        const r = ctx.manager.radio(id);
+        if (!r) return;
+        const slot = r.memories.find((ch) => ch.rxMHz === r.vfoMHz)?.slot ?? r.memories.length;
+        ctx.act({ type: 'radio.store', deviceId: id, slot, name: `${r.vfoMHz} MHz` });
+      },
+      'ham-sdr-tool'
+    );
+    const next = button(
+      'ham-channel-next',
+      'Next',
+      () => {
+        const r = ctx.manager.radio(id);
+        if (!r?.memories.length) return;
+        const current = r.memories.findIndex((ch) => ch.slot === r.activeMemory);
+        ctx.act({ type: 'radio.recall', deviceId: id, slot: r.memories[(current + 1) % r.memories.length].slot });
+      },
+      'ham-sdr-tool'
+    );
+    const scan = button('ham-channel-scan', 'Scan', () => ctx.act({ type: 'radio.scan', deviceId: id, on: ctx.manager.radio(id)?.scanSinceS === undefined }), 'ham-sdr-tool');
+    const clear = button(
+      'ham-channel-clear',
+      'Clear',
+      () => ctx.act({ type: 'radio.set', deviceId: id, patch: { memories: [], activeMemory: null, scanSinceS: undefined } }),
+      'ham-sdr-tool'
+    );
+    let last = '';
+    this.syncs_.push((r, m) => {
+      const active = r.scanSinceS !== undefined;
+      next.disabled = clear.disabled = !r.memories.length;
+      scan.disabled = r.memories.length < 2 || !r.squelch;
+      const label = active ? 'Stop' : 'Scan';
+      if (scan.textContent !== label) {
+        scan.textContent = label;
+        scan.setAttribute('aria-label', label);
+      }
+      const message = active
+        ? m.receiveEngineReading(id)?.squelchOpen
+          ? 'Holding · squelch open'
+          : 'Scanning'
+        : scan.disabled
+          ? 'Store two channels and raise squelch.'
+          : 'Ready';
+      if (status.textContent !== message) status.textContent = message;
+      const rows = r.memories.map((ch) => `${ch.slot === r.activeMemory ? '▶ ' : ' '}${ch.name} · ${ch.mode} · ${formatFilter(ch.filterHz ?? r.filterHz)}`).join('\n');
+      if (rows !== last) {
+        list.textContent = rows;
+        last = rows;
+      }
+    });
+    return h('div', {}, h('div', { class: 'sdr-presets' }, store, next, scan, clear), list, status);
+  }
+
+  private showDevices_(id: string): void {
+    const status = h('p', { role: 'status', text: 'Select the device you just connected.' });
+    const picker = h(
+      'select',
+      { 'data-testid': 'ham-usb-device', 'aria-label': 'USB device', class: 'sdr-device-pick' },
+      h('option', { value: 'keyboard', text: 'Keyboard · working' }),
+      h('option', { value: id, text: 'Unknown USB device · no driver' }),
+      h('option', { value: 'camera', text: 'Camera · working' })
+    );
+    picker.addEventListener('change', () => {
+      status.textContent = picker.value === id ? 'USB device detected. A driver is needed to receive data.' : 'Select the device you just connected.';
+    });
+    const install = button(
+      'ham-install-driver',
+      'Install receiver driver',
+      () => {
+        if (picker.value !== id) {
+          status.textContent = 'That device already works. Changing its driver could stop it working. Find the new device with no driver.';
+          return;
+        }
+        this.ctx_.act({ type: 'decision', id: 'usb-driver', choice: id });
+        this.update(this.ctx_.manager);
+      },
+      'ham-sdr-tool'
+    );
+    this.el.lastElementChild?.replaceWith(
+      h(
+        'section',
+        { class: 'ham-sdr-empty sdr-device-setup' },
+        h('h2', { text: 'USB devices' }),
+        h('p', { text: "Use the driver tool from the maker's setup page." }),
+        h('div', { class: 'sdr-setup-actions' }, picker, install),
+        status
+      )
+    );
   }
 
   private build_(m: HamStationManager, laptopOn: boolean, sdr: string | null, ready: boolean, found: readonly string[] = []): void {
@@ -363,6 +462,7 @@ export class SdrApp {
       });
       title.append(h('label', { class: 'sdr-device-label', for: 'ham-sdr-app-device', text: 'Device' }), pick);
     }
+    if (ready && sdr && m.config.driverRequired === sdr) title.append(h('span', { role: 'status', text: 'USB SDR receiver connected' }));
     this.el.append(title);
     if (!laptopOn) {
       this.el.append(h('div', { class: 'ham-sdr-empty', 'data-testid': 'ham-sdr-app-nodevice', text: 'The laptop is off.' }));
@@ -978,6 +1078,7 @@ export class SdrApp {
             channel: d.dsp?.receiver ?? null,
             fullScaleFraction: d.fullScaleFraction,
           }),
+          audioOn: d.audioOn,
           radio: wideband ? ('hackrf' as const) : ('rtlsdr' as const),
           sampleRateHz: engine.config.sampleRateHz,
           ...(wideband ? { lnaDb: d.gains.lnaDb, vgaDb: d.gains.vgaDb } : {}),
@@ -1110,10 +1211,12 @@ export class SdrApp {
       describeRow,
       record
     );
+    const channels = m.config.channelScan?.receiver === id ? this.channels_(id) : null;
     const side = h(
       'div',
       { class: 'sdr-side' },
       reception,
+      ...(channels ? [section('channels', 'Channels', channels)] : []),
       section('audio', 'Sound and gain', sliders),
       section('filter', 'Filter', bws),
       section('display', 'Display', spans, pans, centreTuning, peakRow),

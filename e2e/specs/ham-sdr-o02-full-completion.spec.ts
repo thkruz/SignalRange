@@ -67,8 +67,14 @@ test('ham-sdr-o02 is played to the end', async ({ page, missionControlPage: mc }
   await openStationTab(page, mc);
   await shot('01-bench');
 
+  await page.locator('[data-field-kit="cards"]').click();
+  await expect(page.getByTestId('ham-card-us-listening-body')).toContainText('200 kHz');
+  await shot('01-band-card');
+  await leave();
   await tune(89.1);
   await shot('02-weak-on-vertical');
+  await submitWorksheet(page, 'o02-band', { filter: '200 kHz' });
+  await shot('02-band');
   await step('Look for the College Station', 3);
 
   await gain(50);

@@ -77,11 +77,12 @@ describe('where locator', () => {
     expect(page?.querySelector('dt')?.textContent).toBe('modem 2');
   });
 
-  it('C3 S1 carries the Logbook naming fix and the five findability locators', () => {
+  it('C3 S1 carries the Logbook naming fix and the six findability locators', () => {
     const rows = hamTechS01Data.objectives.flatMap((o) => o.conditions).filter((c) => c.where);
 
     expect(rows.map((c) => c.where)).toEqual([
       'Logbook > Worksheets, or click each part on the bench',
+      'Laptop > USB devices',
       'laptop > Open SignalBench',
       'SignalBench: volume, squelch, filter',
       'SignalBench > heard list',

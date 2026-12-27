@@ -48,6 +48,8 @@ test('a mission offers no real radio, with WebUSB present', async ({ page, missi
   await page.getByTestId('ham-bench-dev-laptop').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ham-sdr-console')).toBeVisible();
+  await page.getByTestId('ham-usb-device').selectOption('sdr');
+  await page.getByTestId('ham-install-driver').click();
   await setVolume(page, 'sdr', 5);
   await expectSimulatedOnly(page);
   // The mission's receiver is not a playground: no test signal, no extra stations

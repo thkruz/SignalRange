@@ -1,4 +1,4 @@
-import { connectionSeated, eventHappened, faultCleared, heard, heardNow, radioSetting, signalVisible, worksheetCorrect } from '@app/ham/ham-conditions';
+import { connectionSeated, decisionMade, eventHappened, faultCleared, heard, heardNow, radioSetting, signalVisible, worksheetCorrect } from '@app/ham/ham-conditions';
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SIGNALBENCH_NAME, SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
@@ -40,7 +40,31 @@ export const hamTechS01Data: ScenarioData = {
   description:
     '<p>Riley has put a USB receiver, a laptop and a short antenna cable on the bench. Follow the signal from the antenna to the laptop, fix what is loose, then tune in a fictional club training transmission and write down its message.</p><p>This session is receive-only. Nothing here lets you transmit.</p>',
   equipment: ['USB SDR receiver', 'Laptop', 'Short coax jumper and SMA adapter', 'Simple vertical antenna'],
-  settings: { ...techSettings(1, s01Station), hamSimulatedRadio: { seed: 101, scene: S01_SCENE } },
+  settings: {
+    ...techSettings(1, {
+      ...s01Station,
+      driverRequired: 'sdr',
+      cards: [
+        ...s01Station.cards,
+        {
+          id: 's01-usb',
+          title: 'If the computer does not see the receiver',
+          body: `1. Plug directly into another USB port. Skip the hub.
+2. Try a data cable. A charging cable can supply power without carrying data.
+3. Close other programs that may have the receiver open.
+4. Check the device list. A driver tells the computer how to talk to the receiver. Match the device before you install anything.
+Windows: Check Device Manager. Use the driver tool from the maker's setup page.
+macOS: Check USB in System Information. Approve the accessory if asked.
+Linux: Check the USB device list and your account's device permissions.`,
+        },
+      ],
+      hints: {
+        ...s01Station.hints,
+        'install-receiver-driver': ['Open the laptop. Compare the device list with what you just plugged in.', 'Choose the unknown USB device. The keyboard already works.'],
+      },
+    }),
+    hamSimulatedRadio: { seed: 101, scene: S01_SCENE },
+  },
   objectives: [
     briefObjective('Open the mission brief. It shows the bench layout and the training signal card.'),
     ...chain('review-mission-brief', [
@@ -56,6 +80,14 @@ export const hamTechS01Data: ScenarioData = {
           quiz('S01-Q1'),
           quiz('S01-Q2'),
         ],
+      },
+      {
+        id: 'install-receiver-driver',
+        title: 'Identify the Receiver',
+        nice: ['T1567'],
+        description: 'The laptop sees a USB device but has no driver for it. Open Reference cards beside the Logbook, then open the laptop and install the receiver driver.',
+        points: 5,
+        conditions: [locatedAt(decisionMade('usb-driver', 'sdr', 'USB SDR receiver recognized'), 'Laptop > USB devices')],
       },
       {
         id: 'inspect-antenna-plug',
@@ -132,10 +164,8 @@ export const hamTechS01Data: ScenarioData = {
     intro: riley("I've put the receiver and cables on the bench. Let's follow the signal from the antenna to the laptop before we turn anything on.", Emotion.HAPPY),
     objectives: {
       'review-mission-brief': riley("Good, you've seen the bench. Next, match each part to its job, because you can't fix a path you haven't traced.", Emotion.NEUTRAL),
-      'trace-receive-path': riley(
-        "That's the whole chain: antenna, cable, adapter, receiver, laptop. Now look closely at the plug on the receiver, because one connector here isn't quite finished.",
-        Emotion.CONFIDENT
-      ),
+      'trace-receive-path': riley('The receiver has power, but the laptop still needs a driver. Check the new device before you install one.', Emotion.CONFIDENT),
+      'install-receiver-driver': riley('Now the laptop knows the receiver by name. Look closely at the antenna plug. Is it tight?', Emotion.CONFIDENT),
       'inspect-antenna-plug': riley(
         "It's seated properly, and the receiver was off while you did it. Fun fact: a loose connector can cost more signal than a long cable run. Now go find the training signal.",
         Emotion.HAPPY

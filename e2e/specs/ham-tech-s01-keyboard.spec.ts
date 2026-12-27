@@ -146,6 +146,13 @@ test('ham-tech-s01 is played to the end with the keyboard only', async ({ page }
     await done('trace-receive-path');
   });
 
+  await test.step('identify the receiver', async () => {
+    await program();
+    await keys.pick(id('ham-usb-device'), 'Unknown USB device · no driver', 'the new receiver');
+    await keys.press(id('ham-install-driver'), 'install receiver driver');
+    await putDown();
+    await done('install-receiver-driver');
+  });
   await test.step('inspect the antenna plug', async () => {
     await use('ham-bench-conn-sdr-sma');
     await expect(page.locator('.pv-panel-state')).toContainText('finger-loose');

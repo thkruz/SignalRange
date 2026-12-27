@@ -221,3 +221,11 @@
   .ham-console .sdr-main { min-height: 360px; }
   .ham-console .sdr-side { overflow: visible; border-left: 0; }
 }
+
+.ham-console .sdr-channel-list { white-space: pre-line; font-variant-numeric: tabular-nums; line-height: 1.6; }
+
+.ham-console .sdr-device-setup { width: min(32rem, 95%); box-sizing: border-box; text-align: left; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); }
+.ham-console .sdr-device-setup h2 { color: var(--text); font-weight: 600; }
+.ham-console .sdr-setup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 16px; }
+.ham-console .sdr-setup-actions select { flex: 1; }
+.ham-console .sdr-device-setup [role='status'] { min-height: 3em; margin: 0; color: var(--warn); }

@@ -220,6 +220,9 @@ export interface HamStationConfig {
   energyPlan?: EnergyPlan;
   worksheets: Worksheet[];
   cards: ReferenceCard[];
+  /** Laptop setup and scheduled traffic for receive-only lessons. */
+  driverRequired?: string;
+  channelScan?: { receiver: string; periodS: number; intermittent: Record<string, { startS: number; endS: number; initiallyLive: boolean }> };
   /**
    * Optional hint text per objective id, shown by the Station tab's "Ask Riley" button.
    * An array gives staged hints (subsystem, measurement, interpretation): each request reveals the next.

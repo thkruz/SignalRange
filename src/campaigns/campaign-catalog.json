@@ -8274,6 +8274,12 @@
             ]
           },
           {
+            "id": "install-receiver-driver",
+            "nice": [
+              "T1567"
+            ]
+          },
+          {
             "id": "inspect-antenna-plug",
             "nice": [
               "T0431",
@@ -8502,6 +8508,12 @@
             "nice": [
               "K0925",
               "K0773"
+            ]
+          },
+          {
+            "id": "find-activity",
+            "nice": [
+              "K0925"
             ]
           }
         ]

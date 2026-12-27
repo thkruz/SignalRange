@@ -13,6 +13,7 @@ import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
+import { bandCard } from './listening-guide';
 import { openingBrief, openingQuiz } from './o02-03-helpers';
 import { briefObjective, chain, locatedAt, riley, techSettings } from './s01-04-helpers';
 import { createReceiveBench, createReceiveStation } from './s01-station';
@@ -109,8 +110,20 @@ export const o02Station: HamStationConfig = createReceiveStation({
   bench,
   faults: [],
   emitters: [],
-  worksheets: [floorSheet, gainSheet],
+  worksheets: [
+    {
+      id: 'o02-band',
+      title: 'Choose a filter',
+      prompt: 'Open Reference cards beside the Logbook. Read “What is where.”',
+      fields: [{ id: 'filter', label: 'Which filter fits a broadcast station at 89.1 MHz?', kind: 'choice', options: ['15 kHz', '200 kHz', '12.5 kHz'], answer: '200 kHz' }],
+      explanation: 'Broadcast FM carries a wider signal than a two-way voice radio.',
+      wrongFeedback: { filter: 'Find 89.1 in the FM broadcast row. A narrow voice filter cuts off much of the signal.' },
+    },
+    floorSheet,
+    gainSheet,
+  ],
   cards: [
+    bandCard,
     {
       id: 'o02-gain',
       title: 'Gain',
@@ -158,10 +171,11 @@ export const hamSdrO02Data: ScenarioData = {
         id: 'find-college-station',
         nice: ['K0925'],
         title: 'Look for the College Station',
-        description: 'Tune the receiver to 89.1 MHz. Look for the small station next to the strong one.',
+        description: 'Tune the receiver to 89.1 MHz. Look for the small station next to the strong one. Use the What is where card to answer Choose a filter.',
         points: 10,
         conditions: [
           locatedAt(receiverReads('sdr', onCollege, 'Receiver on 89.1 MHz'), `laptop > ${SIGNALBENCH_OPEN_LABEL}`),
+          locatedAt(worksheetCorrect('o02-band', 'Choose a filter using What is where'), 'Logbook > Worksheets', 'kit:logbook'),
           openingQuiz('O02-Q1'),
           openingQuiz('O02-Q2'),
           openingQuiz('O02-Q3'),

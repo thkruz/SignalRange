@@ -108,6 +108,39 @@ export function receiverReads(deviceId: string, predicate: (r: Readonly<EngineRe
   });
 }
 
+// Require a settled signal and the right settings together. The engine meter can still
+// carry the previous channel's reading immediately after a retune.
+export function heardChannel(deviceId: string, hz: number, filterHz: number, label: string): Condition {
+  const since = new WeakMap<HamStationManager, number>();
+  return make(`heardChannel:${deviceId}:${hz}`, label, (m) => {
+    const s = m.radio(deviceId);
+    const r = m.receiveEngineReading(deviceId);
+    if (
+      !s ||
+      !r ||
+      r.radio !== 'hackrf' ||
+      !r.demodulated ||
+      r.audioOn === false ||
+      !r.squelchOpen ||
+      r.overloaded ||
+      (r.snrDb ?? 0) < 8 ||
+      r.tunedHz !== hz ||
+      !m.channelOnAir(hz) ||
+      s.mode !== 'FM' ||
+      s.volume <= 0 ||
+      s.squelch <= 0 ||
+      s.filterHz !== filterHz ||
+      (m.config.channelScan?.intermittent[hz] && !s.memories.some((ch) => ch.slot === s.activeMemory && Math.round(ch.rxMHz * 1e6) === hz))
+    ) {
+      since.delete(m);
+      return false;
+    }
+    const start = since.get(m) ?? m.nowS;
+    since.set(m, start);
+    return m.nowS - start >= 0.6;
+  });
+}
+
 // ---- measuring ----
 
 export interface MeasuredSpec {

@@ -1,5 +1,6 @@
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
+import { shortestWait } from '@app/graphics/frame-limit';
 import { Logger } from '@app/logging/logger';
 import { ImmersiveView } from '@app/presentation/immersive-view';
 import { type CctvWeatherEvent, cctvConditions } from './cctv-conditions';
@@ -8,7 +9,7 @@ import type { IndoorScene } from './indoor/indoor-scene';
 import { roomsSiteOf, useRoomsOf } from './indoor/room-plan';
 import { SPOTS } from './indoor/spots';
 import type { UnitState } from './indoor/unit-behavior';
-import { hasRooms, needHardware3d, PictureQuality, shortestWait } from './picture-quality';
+import { hasRooms, needHardware3d, PictureQuality } from './picture-quality';
 import type { CctvScene } from './scene/cctv-scene';
 import { PartTour } from './training/part-tour';
 import { partViewsFor } from './training/part-views';
@@ -383,7 +384,7 @@ export class CctvMonitor {
     this.size_ = { width: 0, height: 0 };
     scene.setCamera(this.site_.cameras[this.camera_]);
     if (this.tour_.view) scene.inspect(this.tour_.view, true);
-    scene.setEffects(this.quality_);
+    scene.setEffects(this.quality_.settings);
     this.syncReadouts_();
     this.el.classList.add('is-live');
     this.insideButton_.hidden = !(await hasRooms(this.site_)) || this.scene_ !== scene;
@@ -429,6 +430,6 @@ export class CctvMonitor {
   private watchSpeed_(sinceMs: number, fps: number): void {
     // Loading the rooms holds the browser up once, which says nothing about how fast it draws
     if ((this.isGoingInside_ && !this.rooms_) || this.scene_?.isPreparing) return;
-    if (this.quality_.watch(sinceMs, fps)) this.scene_?.setEffects(this.quality_);
+    if (this.quality_.watch(sinceMs, fps)) this.scene_?.setEffects(this.quality_.settings);
   }
 }

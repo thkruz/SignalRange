@@ -1,4 +1,5 @@
-import { drawPlain } from '@app/graphics/plain-picture';
+import type { GraphicsSettings } from '@app/graphics/graphics-settings';
+import { drawWith, sizeShadows } from '@app/graphics/plain-picture';
 /**
  * @file bench-scene-3d - Draws the 3D bench: the room, the equipment, the cables and the highlight outline
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Bench3dStage.
@@ -14,7 +15,7 @@ import type { Area } from '@app/site3d/interaction/pick-areas';
 import type { PickablePart } from '@app/site3d/interaction/place';
 import type { Vec3 } from '@app/site3d/interaction/projection';
 import { RoomPicking } from '@app/site3d/interaction/room-picking';
-import type { SceneChange, StageQuality, StageScene } from '@app/site3d/interaction/stage';
+import type { SceneChange, StageScene } from '@app/site3d/interaction/stage';
 import type { PlacedItem, SiteLayout } from '@app/site3d/layout/site-layout';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -336,10 +337,11 @@ export class BenchScene3d implements StageScene<BenchView3dState> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading, isPlain, isRough }: StageQuality): void {
-    this.size_.rescale(scale);
-    this.shading_.enabled = hasContactShading;
-    drawPlain(this.composer_, isPlain, isRough);
+  setQuality(settings: GraphicsSettings): void {
+    this.size_.rescale(settings);
+    this.shading_.enabled = settings.contactShading;
+    drawWith(this.composer_, settings);
+    sizeShadows(this.renderer_, this.scene_, settings.shadows);
   }
 
   draw(pose: Pose): void {

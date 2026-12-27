@@ -312,6 +312,7 @@ export interface CleanSnapshot {
   route?: string;
   scenarioId?: string | null;
   viewport?: { width: number; height: number; pixelRatio: number };
+  graphics?: string;
   screen?: { dialogs: string[]; tabs: string[] };
   clock?: { runMs: number; scenarioMs: number; speed: number };
   gameState?: unknown;
@@ -462,6 +463,7 @@ export function rebuildSnapshot(raw: unknown, tier: FeedbackTier): SnapshotResul
   else if (typeof raw.scenarioId === 'string' && raw.scenarioId.length <= 128) snap.scenarioId = rb.str(raw.scenarioId);
   const viewport = numberGroup(raw.viewport, ['width', 'height', 'pixelRatio'] as const);
   if (viewport) snap.viewport = viewport;
+  if (typeof raw.graphics === 'string') snap.graphics = rb.str(raw.graphics, 300);
   const clock = numberGroup(raw.clock, ['runMs', 'scenarioMs', 'speed'] as const);
   if (clock) snap.clock = clock;
   if (isRecord(raw.screen)) snap.screen = { dialogs: stringList(rb, raw.screen.dialogs), tabs: stringList(rb, raw.screen.tabs) };

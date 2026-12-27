@@ -1,10 +1,10 @@
-import { PictureQuality, shortestWait } from '@app/cctv/picture-quality';
+import { PictureQuality } from '@app/cctv/picture-quality';
 import { displayPreferences } from '@app/game-menu/display-preferences';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
   localStorage.clear();
-  displayPreferences.set({ quality3d: 'auto' });
+  displayPreferences.set({ graphics: 'auto' });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -18,18 +18,18 @@ describe('PictureQuality', () => {
     const seen: string[] = [];
     for (let i = 0; i < 2000; i++) {
       quality.watch(50, 60);
-      const { hasContactShading, isPlain, isSimple, fps } = quality;
-      const at = `${hasContactShading ? 'shading' : '-'} ${isPlain ? '-' : 'glow'} ${isSimple ? '-' : 'shine'} ${quality.fit(1000, 500).width} ${fps}`;
+      const { contactShading, glow, fullLight } = quality.settings;
+      const at = `${contactShading ? 'shading' : '-'} ${glow ? 'glow' : '-'} ${fullLight ? 'shine' : '-'} ${quality.fit(1000, 500).width}`;
       if (seen.at(-1) !== at) seen.push(at);
     }
-    expect(seen).toEqual(['shading glow shine 1000 60', '- glow shine 1000 60', '- - shine 1000 60', '- - - 1000 60', '- - - 800 60', '- - - 600 60']);
+    expect(seen).toEqual(['shading glow shine 1000', '- glow shine 1000', '- - shine 1000', '- - - 1000', '- - - 800', '- - - 600']);
   });
 
   it('keeps the full size, for text on screens, where only effects cost 60 pictures a second', () => {
     // As recorded on a tablet with built-in graphics in the equipment room, where a smaller picture gained nothing
     const quality = new PictureQuality();
     run(quality, 21.6, 120);
-    expect(quality.isPlain).toBe(true);
+    expect(quality.settings.glow).toBe(false);
     expect(quality.fit(1440, 707).width).toBe(1440);
   });
 
@@ -65,20 +65,20 @@ describe('PictureQuality', () => {
 
   it('leaves a computer without a graphics card at its slow step, whatever the setting', () => {
     vi.spyOn(document, 'cookie', 'get').mockReturnValue('sr-graphics=software');
-    displayPreferences.set({ quality3d: 'high' });
+    displayPreferences.set({ graphics: 'high' });
     const quality = new PictureQuality();
     run(quality, 10, 60);
     expect(quality.fps).toBe(8);
   });
-});
 
-describe('shortestWait', () => {
-  it('gives at least 60 pictures a second on every common screen, and few more on the fast ones', () => {
-    for (const hz of [60, 75, 90, 100, 120, 144, 165, 240]) {
-      const frame = 1000 / hz;
-      const pace = 1000 / (Math.ceil(shortestWait(60) / frame) * frame);
-      expect(pace, `${hz} Hz`).toBeGreaterThanOrEqual(59.9);
-      expect(pace, `${hz} Hz`).toBeLessThanOrEqual(100.1);
-    }
+  it('draws Ultra on a dense screen in up to 4K, and Potato in half the size', () => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    displayPreferences.set({ graphics: 'ultra' });
+    expect(new PictureQuality().fit(1920, 1080)).toEqual({ width: 3840, height: 2160 });
+    displayPreferences.set({ graphics: 'high' });
+    expect(new PictureQuality().fit(1920, 1080)).toEqual({ width: 1920, height: 1080 });
+    displayPreferences.set({ graphics: 'potato' });
+    expect(new PictureQuality().fit(1920, 1080)).toEqual({ width: 960, height: 540 });
+    vi.unstubAllGlobals();
   });
 });

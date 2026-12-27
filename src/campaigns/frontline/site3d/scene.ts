@@ -1,4 +1,5 @@
-import { drawPlain } from '@app/graphics/plain-picture';
+import type { GraphicsSettings } from '@app/graphics/graphics-settings';
+import { drawWith, sizeShadows } from '@app/graphics/plain-picture';
 /**
  * @file scene - Draws the 3D site: renderer, camera walks, contact shading, bloom and the highlight outline
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Site3dStage.
@@ -13,7 +14,7 @@ import { Outline, outlinePoints } from '@app/site3d/interaction/outline';
 import type { Area } from '@app/site3d/interaction/pick-areas';
 import { type Layer, Picker } from '@app/site3d/interaction/picker';
 import type { Vec3 } from '@app/site3d/interaction/projection';
-import type { SceneChange, StageQuality, StageScene } from '@app/site3d/interaction/stage';
+import type { SceneChange, StageScene } from '@app/site3d/interaction/stage';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -285,14 +286,15 @@ export class SiteScene implements StageScene<SiteState> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading, isPlain, isBare = false, isRough, isSimple = false }: StageQuality): void {
-    this.size_.rescale(scale);
-    this.shading_.enabled = hasContactShading;
-    drawPlain(this.composer_, isPlain, isRough);
-    this.lens_.enabled = !isBare;
-    this.grade_.value = this.world_.sky.bare.value = Number(isBare);
-    this.world_.sky.simple.value = Number(isSimple);
-    this.world_.setReach(isPlain ? 0.4 : 1);
+  setQuality(settings: GraphicsSettings): void {
+    this.size_.rescale(settings);
+    this.shading_.enabled = settings.contactShading;
+    drawWith(this.composer_, settings);
+    this.lens_.enabled = settings.extras;
+    this.grade_.value = this.world_.sky.bare.value = Number(!settings.extras);
+    this.world_.sky.simple.value = Number(!settings.fullLight);
+    this.world_.setReach(settings.detail);
+    sizeShadows(this.renderer_, this.world_.scene, settings.shadows);
   }
 
   /** Eyes adapt: darker outside, brighter in the tent. `within` is 0 (outside) to 1 (inside) */

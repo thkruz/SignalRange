@@ -153,7 +153,7 @@ describe('SceneStage picture quality', () => {
     stage.attach({ host, moved: () => undefined });
     stage.goTo(pose, true);
     await flush();
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 1, hasContactShading: true, isPlain: false }));
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 1, contactShading: true, glow: true }));
     let now = 0;
     const run = (count: number, ms: number): void => {
       for (let i = 0; i < count; i++) for (const f of frames.splice(0)) f((now += ms));
@@ -166,17 +166,15 @@ describe('SceneStage picture quality', () => {
       run(1, 50);
     }
     expect(made.draw).toHaveBeenCalled();
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ hasContactShading: false, isPlain: true }));
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ contactShading: false, glow: false }));
     isOutside = false;
     run(200, 16);
-    displayPreferences.set({ quality3d: 'low' });
+    displayPreferences.set({ graphics: 'potato' });
     made.draw.mockClear();
     run(3, 16);
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 0.512, hasContactShading: false, isPlain: true, isBare: true }));
-    // The smallest picture keeps smooth edges: thin ropes break into dots there
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.not.objectContaining({ isRough: true }));
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 0.5, edges: 2, extras: false }));
     expect(made.draw).toHaveBeenCalled();
-    displayPreferences.set({ quality3d: 'auto' });
+    displayPreferences.set({ graphics: 'auto' });
   });
 });
 

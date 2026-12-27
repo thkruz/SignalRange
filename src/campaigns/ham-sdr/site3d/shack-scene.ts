@@ -1,4 +1,5 @@
-import { drawPlain } from '@app/graphics/plain-picture';
+import type { GraphicsSettings } from '@app/graphics/graphics-settings';
+import { drawWith, sizeShadows } from '@app/graphics/plain-picture';
 /**
  * @file shack-scene - Draws the radio shack: renderer, light for the loose things, contact shading and picking
  */
@@ -16,7 +17,7 @@ import type { Area } from '../../../site3d/interaction/pick-areas';
 import type { Place } from '../../../site3d/interaction/place';
 import type { Vec3 } from '../../../site3d/interaction/projection';
 import { RoomPicking } from '../../../site3d/interaction/room-picking';
-import type { SceneChange, StageQuality, StageScene } from '../../../site3d/interaction/stage';
+import type { SceneChange, StageScene } from '../../../site3d/interaction/stage';
 import { openShackItems, type ShackItems, type ShackModels, shackModels } from './shack-items';
 import { shackPlace } from './shack-place';
 import { openShackRoom, SHACK_ASSETS, type ShackRoom, shackAir } from './shack-room';
@@ -150,7 +151,7 @@ export class ShackScene implements StageScene<unknown> {
 
   private constructor(
     private readonly renderer_: THREE.WebGLRenderer,
-    scene_: THREE.Scene,
+    private readonly scene_: THREE.Scene,
     private readonly shack_: FurnishedShack
   ) {
     this.canvas = renderer_.domElement;
@@ -197,10 +198,11 @@ export class ShackScene implements StageScene<unknown> {
     this.size_.resize(width, height);
   }
 
-  setQuality({ scale, hasContactShading, isPlain, isRough }: StageQuality): void {
-    this.size_.rescale(scale);
-    this.contact_.enabled = hasContactShading;
-    drawPlain(this.composer_, isPlain, isRough);
+  setQuality(settings: GraphicsSettings): void {
+    this.size_.rescale(settings);
+    this.contact_.enabled = settings.contactShading;
+    drawWith(this.composer_, settings);
+    sizeShadows(this.renderer_, this.scene_, settings.shadows);
   }
 
   draw(pose: Pose): void {

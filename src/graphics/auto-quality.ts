@@ -1,4 +1,5 @@
-import { displayPreferences, type Quality3d } from '@app/game-menu/display-preferences';
+import { displayPreferences } from '@app/game-menu/display-preferences';
+import { type GraphicsSettings, PRESETS, type Preset, tellGraphics } from './graphics-settings';
 
 /** On average no longer than this between two pictures is the full 60 a second */
 const QUICK_MS = 18;
@@ -43,13 +44,23 @@ function remember(place: string, step: number): void {
   }
 }
 
+/** One of the levels Automatic chooses from */
+export interface AutoStep {
+  readonly settings: GraphicsSettings;
+  /** The preset that looks most like it */
+  readonly preset: Preset;
+  /** A time between two pictures that is too long for this step; unused in the last one */
+  readonly slowMs: number;
+}
+
 /**
- * Which of the steps from the best picture (0) to the cheapest this computer can draw. It follows the setting
- * "3D quality". Automatic is for 60 pictures a second first and looks second: it goes down when the pace is missed, up
- * when it is kept, and remembers. Who prefers the looks chooses High.
+ * What a 3D place is drawn with. A preset or the player's own values stay as they are. Automatic follows steps from the best
+ * picture (0) to the cheapest: it is for 60 pictures a second first and looks second, goes down when the pace is missed,
+ * up when it is kept, and remembers. Who prefers the looks chooses a preset.
  */
 export class AutoQuality {
-  private setting_: Quality3d = displayPreferences.prefs.quality3d;
+  private choice_ = displayPreferences.prefs.graphics;
+  private custom_ = displayPreferences.prefs.customGraphics;
   private step_: number;
   private slowness_ = 0;
   private quickMs_ = 0;
@@ -58,39 +69,46 @@ export class AutoQuality {
 
   private readonly last_: number;
 
-  /**
-   * `slowMs_` has for every step but the last the time between two pictures that is too long for it, and `start_` gives the
-   * step for a computer that has not been here before
-   */
+  /** `start_` gives the step for a computer that has not been here before */
   constructor(
     private readonly place_: string,
-    private readonly slowMs_: readonly number[],
+    private readonly steps_: readonly AutoStep[],
     private readonly start_: () => number
   ) {
-    this.last_ = slowMs_.length;
+    this.last_ = steps_.length - 1;
     this.step_ = this.first_();
   }
 
+  /** The step of Automatic */
   get step(): number {
     return this.step_;
   }
 
+  get settings(): GraphicsSettings {
+    if (this.choice_ === 'auto') return this.steps_[this.step_].settings;
+
+    return this.choice_ === 'custom' ? this.custom_ : PRESETS[this.choice_];
+  }
+
   private first_(): number {
-    if (this.setting_ === 'high') return 0;
-    if (this.setting_ === 'low') return this.last_;
     const known = recall(this.place_, this.last_);
     this.recoversMs_ = known ? RECOVERS_KNOWN_MS : RECOVERS_MS;
 
     return known ?? Math.min(this.last_, this.start_());
   }
 
-  /** Take over a changed setting. True when the step has just changed. */
+  /** Take over a changed setting. True when the picture has to change. */
   sync(): boolean {
-    const { quality3d } = displayPreferences.prefs;
-    if (quality3d === this.setting_) return false;
-    this.setting_ = quality3d;
+    const { graphics, customGraphics } = displayPreferences.prefs;
+    const isNew = graphics !== this.choice_ || (graphics === 'custom' && customGraphics !== this.custom_);
+    this.custom_ = customGraphics;
+    if (isNew) {
+      this.choice_ = graphics;
+      this.take_(this.first_());
+    }
+    tellGraphics({ settings: this.settings, preset: graphics === 'auto' || graphics === 'custom' ? this.steps_[this.step_].preset : graphics });
 
-    return this.take_(this.first_());
+    return isNew;
   }
 
   /**
@@ -99,10 +117,10 @@ export class AutoQuality {
    */
   watch(paceMs: number): boolean {
     if (this.sync()) return true;
-    if (this.setting_ !== 'auto') return false;
+    if (this.choice_ !== 'auto') return false;
     const ms = Math.min(paceMs, LONGEST_MS);
     this.slowness_ += (ms - this.slowness_) * (1 - Math.exp(-Math.min(ms, WEIGHS_MOST_MS) / AVERAGE_MS));
-    if (this.step_ < this.last_ && this.slowness_ >= this.slowMs_[this.step_]) {
+    if (this.step_ < this.last_ && this.slowness_ >= this.steps_[this.step_].slowMs) {
       remember(this.place_, this.step_ + 1);
       this.isUnproven_ = false;
 

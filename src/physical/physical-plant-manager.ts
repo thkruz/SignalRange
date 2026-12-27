@@ -204,6 +204,7 @@ interface ActOutcome {
   effective?: boolean;
   observation: string;
   revealed?: string[];
+  visibleGap?: boolean;
   cleared?: string[];
   /** Downtime on top of what a disruptive verb works out (a plug's time out of its socket) */
   downtimeSeconds?: number;
@@ -2017,6 +2018,7 @@ export class PhysicalPlantManager {
       costSeconds,
       downtimeSeconds,
       revealed,
+      ...(outcome.visibleGap && { visibleGap: true }),
       cleared,
       observation: outcome.observation,
     };
@@ -2135,6 +2137,7 @@ export class PhysicalPlantManager {
     const lines: string[] = [];
     const revealed: string[] = [];
     const facts: string[] = [];
+    let visibleGap = false;
     const now = this.deps_.now();
     const out = this.isPlugOut_(target);
 
@@ -2152,14 +2155,15 @@ export class PhysicalPlantManager {
       }
       lines.push(this.line_(target, verb, rt.fault.kind, this.faultVars_(rt.fault)));
       if (verb === 'inspect' && rt.fault.kind === 'partial-seat') {
-        // The eye sees a gap but cannot call it a fault: only a wiggle or a meter confirms it
+        // A visible gap justifies reseating without confirming an electrical fault.
+        visibleGap = true;
         continue;
       }
       revealed.push(rt.fault.id);
       this.pushFact_(facts, rt.fault, verb);
     }
     if (lines.length > 0) {
-      return { observation: lines.join(' '), revealed, facts };
+      return { observation: lines.join(' '), revealed, facts, visibleGap };
     }
 
     return { observation: this.line_(target, verb, out ? 'unplugged' : this.derivedState_(target, verb)) };
@@ -2199,7 +2203,7 @@ export class PhysicalPlantManager {
     if (this.unplugged_.has(target) && !this.faults_.some((rt) => rt.fault.target === target && rt.fault.kind === 'unseated' && this.exists_(rt))) {
       return { observation: this.line_(target, 'multimeter', 'unplugged') };
     }
-    const nominal = this.nominalV_(partId);
+    const nominal = this.connectors_.get(target)?.nominalV ?? this.nominalV_(partId);
     let volts = supply.ratio * nominal;
     if (
       type === 'connector' &&

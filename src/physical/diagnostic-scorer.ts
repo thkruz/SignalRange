@@ -21,6 +21,7 @@ export interface DiagnosticSummary {
   irrelevantTests: number;
   supportedFixes: number;
   unsupportedFixes: number;
+  unsupportedActions?: string[];
   /** Effective swaps without support: "lucky swaps" */
   unsupportedSpares: number;
   /** Terminal app (or plant) actions that matched a scenario `wrongCauseActions` rule (phase 40 D7) */
@@ -35,6 +36,7 @@ export interface DiagnosticSummary {
 
 /** Plant side of the summary */
 export interface DiagnosticPlant {
+  getLabel?(id: string): string;
   getReport(): { firstCorrectActionS: number | null; trips: number; spotted: boolean };
 }
 
@@ -62,7 +64,7 @@ export function assessTests(log: EvidenceLog, deps: DependencyGraph): TestAssess
     const candidates = deps.candidates(e.symptoms ?? []);
     for (const id of eliminated) candidates.delete(id);
     const relevant = candidates.has(e.subject);
-    const positive = e.positive === true;
+    const positive = e.positive === true || e.visibleGap === true;
     const removed: string[] = [];
     if (relevant && !positive) {
       eliminated.add(e.subject);
@@ -79,6 +81,7 @@ function supportIndex(entries: readonly EvidenceEntry[], upTo: number, fix: Evid
   const targets = new Set([fix.subject, ...(fix.clearedTargets ?? [])]);
   for (let i = 0; i < upTo; i++) {
     const e = entries[i];
+    if (fix.verb === 'reseat' && e.visibleGap && e.subject === fix.subject) return i;
     if (!isTest(e) || e.positive !== true) {
       continue;
     }
@@ -121,7 +124,7 @@ export function scoreDiagnosis(log: EvidenceLog, plant: DiagnosticPlant, deps: D
   const assessments = assessTests(log, deps);
   const entries = log.entries();
   let supportedFixes = 0;
-  let unsupportedFixes = 0;
+  const unsupportedActions: string[] = [];
   let unsupportedSpares = 0;
   let timeToCauseS: number | null = null;
   entries.forEach((e, i) => {
@@ -133,7 +136,8 @@ export function scoreDiagnosis(log: EvidenceLog, plant: DiagnosticPlant, deps: D
       supportedFixes += 1;
       timeToCauseS ??= entries[at].tS - log.getStartS();
     } else {
-      unsupportedFixes += 1;
+      const verb = e.verb ?? 'repair';
+      unsupportedActions.push(`${verb[0].toUpperCase()}${verb.slice(1)}, ${plant.getLabel?.(e.subject) ?? e.subject}`);
       if (e.verb === 'swap') unsupportedSpares += 1;
     }
   });
@@ -145,7 +149,8 @@ export function scoreDiagnosis(log: EvidenceLog, plant: DiagnosticPlant, deps: D
     usefulNegatives: assessments.filter((a) => a.relevant && a.outcome === 'negative').length,
     irrelevantTests: assessments.filter((a) => !a.relevant).length,
     supportedFixes,
-    unsupportedFixes,
+    unsupportedFixes: unsupportedActions.length,
+    unsupportedActions,
     unsupportedSpares,
     wrongCauseActions: wrong.length,
     wrongCauseRuleIds: wrong.map((w) => w.ruleId),

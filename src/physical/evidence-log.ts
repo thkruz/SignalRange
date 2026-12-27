@@ -39,6 +39,8 @@ export interface EvidenceEntry {
   effective?: boolean;
   /** Test verbs: the test revealed a fault or a fact */
   positive?: boolean;
+  /** Visual support for a reseat only. No electrical fault was confirmed. */
+  visibleGap?: boolean;
   /** Targets of the faults this entry revealed (including upstream power reveals) */
   revealedTargets?: string[];
   /** Targets of the faults this entry cleared */
@@ -372,6 +374,7 @@ export class EvidenceLog {
       faultKinds: this.faultKinds_(),
     };
     if (isTest) {
+      if (log.visibleGap) entry.visibleGap = true;
       entry.positive = log.revealed.length > 0 || facts.length > 0;
     }
     if (log.effective !== undefined) {

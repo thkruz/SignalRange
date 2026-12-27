@@ -33,13 +33,18 @@ vi.mock('@app/cctv/scene/load-model', async () => {
     },
   };
 });
-vi.mock('@app/cctv/indoor/materials', () => ({
-  createMaterials: async () => ({}),
-  roomMaterial: (m: unknown) => m,
-  bakedMaterial: vi.fn(),
-  printMaterial: vi.fn(),
-  ownPaint: () => ({}),
-}));
+vi.mock('@app/cctv/indoor/materials', async () => {
+  const { MeshStandardMaterial } = await import('three');
+
+  return {
+    createMaterials: async () => ({}),
+    roomMaterial: (m: unknown) => m,
+    bakedMaterial: vi.fn(),
+    printMaterial: vi.fn(),
+    ownPaint: () => ({}),
+    ledMaterial: () => new MeshStandardMaterial(),
+  };
+});
 // The cables have their own tests; here only the places of the parts count
 vi.mock('@app/site3d/cables/station-cables', async () => {
   const { Group } = await import('three');

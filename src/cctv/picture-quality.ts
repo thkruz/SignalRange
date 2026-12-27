@@ -59,11 +59,12 @@ export class PictureQuality {
   /** Picture size in real pixels for a screen of this size on the page */
   fit(clientWidth: number, clientHeight: number): { width: number; height: number } {
     const { density, scale: part } = this.settings;
-    const scale = Math.min(window.devicePixelRatio || 1, density * part);
+    const ratio = Math.min(window.devicePixelRatio || 1, density);
     const most = density > 2 ? { width: 3840, height: 2160 } : { width: 1920, height: 1080 };
-    const shrink = Math.min(1, most.width / (clientWidth * scale), most.height / (clientHeight * scale));
+    const shrink = Math.min(1, most.width / (clientWidth * ratio), most.height / (clientHeight * ratio));
+    const scale = ratio * shrink * part;
 
-    return { width: Math.max(2, Math.round(clientWidth * scale * shrink)), height: Math.max(2, Math.round(clientHeight * scale * shrink)) };
+    return { width: Math.max(2, Math.round(clientWidth * scale)), height: Math.max(2, Math.round(clientHeight * scale)) };
   }
 }
 

@@ -178,6 +178,42 @@ describe('SceneStage picture quality', () => {
   });
 });
 
+describe('SceneStage with a limit of 30 pictures a second', () => {
+  it('draws the first picture, also after it was out of view, and then keeps to the limit', async () => {
+    displayPreferences.set({ frameLimit: 30 });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => frames.splice(0));
+    const made = Object.assign(scene(), { draw: vi.fn() });
+    const host = document.createElement('div');
+    const width = vi.spyOn(host, 'clientWidth', 'get').mockReturnValue(1440);
+    vi.spyOn(host, 'clientHeight', 'get').mockReturnValue(831);
+    const stage = new SceneStage<string, null>({ open: async () => made, isIndoors: () => false });
+    const pose = { from: [0, 1, 0], to: [0, 1, -1], yaw: 0, pitch: 0, fov: 50 } as unknown as Pose;
+    stage.load('camp', null);
+    stage.attach({ host, moved: () => undefined });
+    stage.goTo(pose, true);
+    await flush();
+    let now = 1000;
+    const drawn = (count: number): number => {
+      made.draw.mockClear();
+      for (let i = 0; i < count; i++) {
+        stage.goTo(pose, true);
+        for (const f of frames.splice(0)) f((now += 1000 / 60));
+      }
+
+      return made.draw.mock.calls.length;
+    };
+    expect(drawn(1)).toBe(1);
+    expect(drawn(60)).toBe(30);
+    width.mockReturnValue(0);
+    expect(drawn(5)).toBe(0);
+    width.mockReturnValue(1440);
+    expect(drawn(1)).toBe(1);
+    displayPreferences.set({ frameLimit: 'screen' });
+  });
+});
+
 describe('SceneStage finding what is in front', () => {
   it('goes on drawing while the graphics card works on the answer, and drops an answer from before a turn', async () => {
     const frames: FrameRequestCallback[] = [];

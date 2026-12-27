@@ -1,5 +1,6 @@
 import { PictureQuality } from '@app/cctv/picture-quality';
 import { displayPreferences } from '@app/game-menu/display-preferences';
+import { PRESETS } from '@app/graphics/graphics-settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
@@ -79,6 +80,19 @@ describe('PictureQuality', () => {
     expect(new PictureQuality().fit(1920, 1080)).toEqual({ width: 1920, height: 1080 });
     displayPreferences.set({ graphics: 'potato' });
     expect(new PictureQuality().fit(1920, 1080)).toEqual({ width: 960, height: 540 });
+    vi.unstubAllGlobals();
+  });
+
+  it('makes the picture smaller by the share that the player chose, on every screen', () => {
+    const half = { ...PRESETS.high, scale: 0.5 };
+    displayPreferences.set({ graphics: 'custom', customGraphics: half });
+    for (const ratio of [1, 1.5, 3]) {
+      vi.stubGlobal('devicePixelRatio', ratio);
+      displayPreferences.set({ graphics: 'high' });
+      const full = new PictureQuality().fit(1280, 720).width;
+      displayPreferences.set({ graphics: 'custom' });
+      expect(new PictureQuality().fit(1280, 720).width, `${ratio}`).toBe(full / 2);
+    }
     vi.unstubAllGlobals();
   });
 });

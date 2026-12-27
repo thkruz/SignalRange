@@ -589,7 +589,7 @@ export class SceneStage<Site extends string, State, Scene extends StageScene<Sta
       return;
     }
     const step = this.lastFrame_ ? now - this.lastFrame_ : 16;
-    if (step < shortestWait(frameLimit())) return;
+    if (this.lastFrame_ && step < shortestWait(frameLimit())) return;
     this.lastFrame_ = now;
     // A place that moves at half rate says nothing about the pace this computer can keep
     if (this.inRow_ > 1 ? this.quality_.watch(inPace(step)) : this.quality_.sync()) {

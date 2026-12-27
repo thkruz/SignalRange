@@ -25,9 +25,16 @@ ${before}
 #include <emissivemap_fragment>
 // Everything reflects a little, so black things are not a hole in the picture
 vec3 outgoingLight = (diffuseColor.rgb * .97 + .03) * (${light});
-// Bare metal shows its surroundings, and most of those are darker than the lamps
-#ifndef USE_METALNESSMAP
-outgoingLight *= 1. - .5 * metalness;
+// Bare metal shows its surroundings: the bright ceiling or sky above, the dark floor below
+float simpleMetal = metalness;
+#ifdef USE_METALNESSMAP
+simpleMetal *= texture2D(metalnessMap, vMetalnessMapUv).b;
+#endif
+#ifdef FLAT_SHADED
+outgoingLight *= 1. - .5 * simpleMetal;
+#else
+float simpleUp = dot(reflect(-normalize(vViewPosition), normalize(vNormal) * (gl_FrontFacing ? 1. : -1.)), viewMatrix[1].xyz);
+outgoingLight *= mix(1., mix(.25, 1.15, smoothstep(-.35, .9, simpleUp)), simpleMetal);
 #endif
 outgoingLight += totalEmissiveRadiance;
 #include <opaque_fragment>

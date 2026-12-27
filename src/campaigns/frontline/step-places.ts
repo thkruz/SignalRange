@@ -14,6 +14,9 @@ const PAPERS: ReadonlyArray<readonly [RegExp, string, string | null]> = [
   [/^c6:handover/u, 'Clipboard > Handover form', 'kit:clipboard'],
   [/^c6:(?:recordAccepted|correction)/u, 'Clipboard > Equipment log', 'kit:clipboard'],
   [/^c6:diagramSelection/u, 'Documents > Wiring diagram', 'kit:documents'],
+  [/^c6:groundInspected/u, 'Generator, SkyLink mast and power station', null],
+  [/^c6:heatCleared/u, 'SkyLink dish', 'skylink-dish'],
+  [/^c6:(?:skyChecked|heatRead)/u, 'laptop', 'laptop'],
   [/^c6:laptopConnected/u, 'laptop', 'laptop'],
   [/^c6:workload(?:Verified|RunFinished)/u, 'laptop', 'laptop'],
 ];

@@ -40,6 +40,15 @@ import './faceplate.css';
 import './plant-ui.css';
 
 /** Observation first, then fixes; the disruptive ones are drawn last and styled secondary */
+const BONDS = {
+  generator: { point: 'generator', label: 'Generator ground clamp' },
+  'skylink-dish': { point: 'mast', label: 'Mast ground clamp' },
+  'power-station': { point: 'entry', label: 'Cable entry ground clamp' },
+} as const;
+function bondFor(target: string) {
+  return Object.values(BONDS).find((bond) => 'ground-' + bond.point === target);
+}
+
 const VERB_ORDER: UiVerb[] = [
   'inspect',
   'wiggle',
@@ -380,6 +389,25 @@ export class PartCloseupModal extends DraggableModal {
     if (!plant) {
       return;
     }
+    const ground = el.closest<HTMLElement>('[data-bond]')?.dataset.bond;
+    if (ground && plant.getConfig().siteInspection && this.selected_) {
+      if (ground === 'fasten' && this.selected_ === 'ground-generator') plant.fastenGround();
+      else if (Object.hasOwn(BONDS, this.selected_)) {
+        const bond = BONDS[this.selected_ as keyof typeof BONDS];
+        this.selected_ = this.selectedKey_ = 'ground-' + bond.point;
+        this.selectedLabel_ = bond.label;
+      }
+      this.render_();
+      return;
+    }
+    const air = el.closest<HTMLElement>('[data-dish-air]');
+    if (air && this.selected_ === 'skylink-dish') {
+      const heat = plant.dishHeatState();
+      if (air.dataset.dishAir === 'clear') plant.clearDishAir();
+      else if (heat?.clearedAtS !== undefined && heat.hot) plant.spendTime(Math.max(0, heat.clearedAtS + 120 - plant.getTimeSeconds()));
+      this.render_();
+      return;
+    }
     const lens = el.closest<HTMLElement>('[data-fp-led]');
     if (lens) {
       // FaceplateLights has already taken the look and patched the lens; the reading is on the plate
@@ -452,6 +480,8 @@ export class PartCloseupModal extends DraggableModal {
   /** Selecting is free: it never touches the clock */
   private select_(hit: SVGElement): void {
     const target = hit.dataset.target as string;
+    const bond = bondFor(target);
+    if (bond) PhysicalPlantService.plantOrNull()?.inspectGround(bond.point);
     this.selected_ = target;
     this.selectedKey_ = hit.dataset.sel ?? target;
     this.selectedLabel_ = (hit.dataset.label ?? '').split(': internet')[0];
@@ -582,7 +612,8 @@ export class PartCloseupModal extends DraggableModal {
     const view = this.view3d_(plant, this.def_);
     const chosen = this.selectedKey_ ? targetKey(this.selectedKey_, this.selected_ ?? undefined) : null;
     const passing = PASSING.filter((id) => plant.getTargetTraits(id) !== null).map((id) => ({ target: id, label: plant.getLabel(id) }));
-    const def = view ? placeCloseup(this.def_, view, chosen, passing) : null;
+    const focus = chosen && bondFor(chosen) ? { target: chosen, label: this.selectedLabel_ } : undefined;
+    const def = view ? placeCloseup(this.def_, view, chosen, passing, focus) : null;
     this.renderEvidence_(root, plant, def, view);
     if (def) {
       const at = (id: string): LedAnchor | undefined => def.leds?.find((l) => l.target === this.ledOwners_[id]);
@@ -758,10 +789,23 @@ export class PartCloseupModal extends DraggableModal {
   }
 
   private actionsHtml_(plant: PhysicalPlantManager, target: string): string {
+    const bond = bondFor(target);
+    if (bond) {
+      const reading = plant.groundReading(bond.point);
+      if (reading === 'Unchecked') return '<span class="pp-hint">Select the brass clamp on the rod to check the bond.</span>';
+      if (reading === 'Secure') return '<span class="pp-hint">Secure. The clamp sits square and the wire is held firmly.</span>';
+      const fix =
+        plant.isGeneratorRunning() || plant.isStarting('generator')
+          ? '<span class="pp-hint">Stop the generator before fastening.</span>'
+          : fpPush({ attrs: 'data-bond="fasten"', label: 'Fasten ground clamp', tone: 'port', wide: true, cls: 'pp-act' });
+      return '<span class="pp-hint">Loose. The clamp has slipped down the rod.</span>' + fix;
+    }
     const verbs = verbsFor(plant, target)
       .filter((verb) => this.allows_(verb))
       .sort((a, b) => VERB_ORDER.indexOf(a) - VERB_ORDER.indexOf(b));
     const observe: string[] = [];
+    if (plant.getConfig().siteInspection && Object.hasOwn(BONDS, target))
+      observe.push(fpPush({ attrs: 'data-bond="look"', label: 'Look at ground clamp', tone: 'port', wide: true, cls: 'pp-act' }));
     const modes = plant.getModeOptions(target);
     if (modes.length) {
       const current = plant.getPartMode(target);
@@ -777,6 +821,13 @@ export class PartCloseupModal extends DraggableModal {
       observe.push(fpPush({ attrs: 'data-open-laptop', label: 'Use laptop', tone: 'port', wide: true, cls: 'pp-act' }));
     }
     const fix: string[] = [];
+    const heat = target === 'skylink-dish' ? plant.dishHeatState() : null;
+    if (heat) {
+      if (!heat.read) observe.push('<span class="pp-hint">Packing material covers the vents. Record the temperature on SkyLink Home first.</span>');
+      else if (heat.clearedAtS === undefined) fix.push(fpPush({ attrs: 'data-dish-air="clear"', label: 'Clear packing from vents', tone: 'port', wide: true, cls: 'pp-act' }));
+      else if (heat.hot) observe.push(fpPush({ attrs: 'data-dish-air="wait"', label: 'Skip to cooling check', tone: 'meter', wide: true, cls: 'pp-act' }));
+      else observe.push('<span class="pp-hint">Vents clear. Temperature below the limit.</span>');
+    }
     const disrupt: string[] = [];
     const meters = this.meterTools_(plant, target).map((tool) =>
       fpPush({

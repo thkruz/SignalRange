@@ -905,7 +905,7 @@ export async function checkLaptopNetwork(page: Page, commission = false): Promis
 }
 
 /** Sit at the laptop and launch an app from its taskbar */
-async function launchLaptopApp(page: Page, name: RegExp): Promise<void> {
+export async function launchLaptopApp(page: Page, name: RegExp): Promise<void> {
   await setPanelOpen(page, /Laptop/u, true);
   const pins = page.getByRole('navigation', { name: 'Laptop applications' });
   await pins.getByRole('button', { name }).first().click();

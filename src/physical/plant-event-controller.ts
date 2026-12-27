@@ -21,6 +21,7 @@ export interface PlantEventTarget {
   rebootPart?(partId: string): void;
   /** Arms or ends an authored external link impairment from scenario second `atS` */
   setLinkImpairment?(impairmentId: string, active: boolean, durationS: number, atS: number): void;
+  blockDishAir?(riseC: number): void;
   setWeather(weather: Partial<PlantEnvironment>): void;
   /** M15 policy and records actions; absent targets ignore the action */
   setAccount?(patch: Extract<PlantEventAction, { kind: 'set-account' }>['patch']): void;
@@ -38,6 +39,7 @@ export type PlantFlagValue = string | number | boolean;
 
 export interface PlantEventState {
   fired: Array<[string, number]>;
+  skipped?: string[];
   anchors: Array<[string, number]>;
   flags: Record<string, PlantFlagValue>;
 }
@@ -46,6 +48,7 @@ export class PlantEventController {
   private readonly events_: PlantEventConfig[];
   private readonly target_: PlantEventTarget;
   private readonly anchors_: ObjectiveAnchors;
+  private readonly skipped_ = new Set<string>();
   private readonly fired_ = new Map<string, number>();
   private flags_: Record<string, PlantFlagValue> = {};
 
@@ -57,7 +60,7 @@ export class PlantEventController {
 
   /** Poll anchors and fire every due event, (requiresFired chains resolve within one call) */
   update(elapsedS: number): void {
-    if (this.fired_.size === this.events_.length) {
+    if (this.fired_.size + this.skipped_.size === this.events_.length) {
       return;
     }
     this.anchors_.poll(elapsedS);
@@ -66,7 +69,11 @@ export class PlantEventController {
     while (firedAny) {
       firedAny = false;
       for (const event of this.events_) {
-        if (this.fired_.has(event.id)) {
+        if (this.fired_.has(event.id) || this.skipped_.has(event.id)) {
+          continue;
+        }
+        if (event.skipIfPassed && this.anchors_.wasPassed(event.startAfterObjectiveId)) {
+          this.skipped_.add(event.id);
           continue;
         }
         if (elapsedS < this.anchors_.atS(event.offsetS ?? 0, event.startAfterObjectiveId)) {
@@ -103,7 +110,7 @@ export class PlantEventController {
   }
 
   getState(): PlantEventState {
-    return { fired: [...this.fired_], anchors: this.anchors_.getState(), flags: { ...this.flags_ } };
+    return { fired: [...this.fired_], ...(this.skipped_.size > 0 && { skipped: [...this.skipped_] }), anchors: this.anchors_.getState(), flags: { ...this.flags_ } };
   }
 
   /** Fired ids stay fired and never re-apply; anchors keep their original times */
@@ -112,6 +119,10 @@ export class PlantEventController {
       return;
     }
     this.fired_.clear();
+    this.skipped_.clear();
+    for (const event of this.events_) {
+      if (event.skipIfPassed && state.skipped?.includes(event.id)) this.skipped_.add(event.id);
+    }
     if (Array.isArray(state.fired)) {
       const known = new Set(this.events_.map((e) => e.id));
       for (const entry of state.fired) {
@@ -140,6 +151,9 @@ export class PlantEventController {
           break;
         case 'link-impairment':
           this.target_.setLinkImpairment?.(action.impairmentId, action.active, action.durationS ?? 0, elapsedS);
+          break;
+        case 'block-airflow':
+          this.target_.blockDishAir?.(action.riseC);
           break;
         case 'set-weather':
           this.target_.setWeather(action.weather);

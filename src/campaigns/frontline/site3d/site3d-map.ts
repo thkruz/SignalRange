@@ -33,6 +33,9 @@ export const TARGETS: Record<string, Anchor> = {
   'power-station': { parts: ['power-station'] },
   'power-strip': { parts: ['power-strip'] },
   generator: { parts: ['generator'] },
+  'ground-generator': { parts: ['ground-generator'] },
+  'ground-mast': { parts: ['ground-mast'] },
+  'ground-entry': { parts: ['ground-entry'] },
   'cable-entry': { parts: ['cable-entry', 'cable-entry-inside'] },
   door: { corners: DOOR },
   'router:dc': { box: 'router:dc' },
@@ -223,12 +226,12 @@ const POST_LOOKS: Looks = {
   laptop: { look: { at: 'laptop', dir: [-0.1, -0.88, 0.42], size: 0.46 } },
   'power-station': {
     look: { at: 'power-station', dir: [0.1, -0.86, 0.42], size: 0.56 },
-    focus: { 'ps:in': { at: 'ps:in', dir: [-0.5, -0.87, 0.32], size: 0.3 } },
+    focus: { 'ground-entry': { at: 'ground-entry', dir: [0.35, -0.9, 0.32], size: 0.18 }, 'ps:in': { at: 'ps:in', dir: [-0.5, -0.87, 0.32], size: 0.3 } },
   },
   'power-strip': { look: { at: 'power-strip', dir: [-0.06, -0.9, 0.3], size: 0.52 } },
   'skylink-dish': {
     look: { at: 'skylink-dish', dir: [-0.62, -0.72, 0.34], size: 0.95 },
-    focus: { 'skylink-cable:dish': { at: 'skylink-cable:dish', dir: [0.17, -0.95, -0.26], size: 0.2 } },
+    focus: { 'ground-mast': { at: 'ground-mast', dir: [0.35, -0.9, 0.32], size: 0.18 }, 'skylink-cable:dish': { at: 'skylink-cable:dish', dir: [0.17, -0.95, -0.26], size: 0.2 } },
   },
   'vsat-dish': { look: { at: 'vsat-dish', dir: [-0.42, -0.86, 0.2], size: 1.9, shift: [0, 0, -0.18] } },
   lnb: {
@@ -241,6 +244,7 @@ const POST_LOOKS: Looks = {
   generator: {
     look: { at: 'generator', dir: [0.7, -0.62, 0.42], size: 0.78 },
     focus: {
+      'ground-generator': { at: 'ground-generator', dir: [0.35, -0.9, 0.32], size: 0.18 },
       'generator:out': { at: 'generator:out', dir: [0.88, -0.42, 0.32], size: 0.34 },
       'generator:fuel': { at: 'generator:fuel', dir: [0.45, -0.6, 0.62], size: 0.36 },
     },

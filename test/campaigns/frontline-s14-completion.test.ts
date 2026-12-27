@@ -22,7 +22,12 @@ const objectives = vi.hoisted(() => ({ states: new Map<string, { isActive: boole
 
 vi.mock('@app/simulation/simulation-manager', () => ({
   SimulationManager: {
-    getInstance: () => ({ objectivesManager: { getObjectiveState: (id: string) => objectives.states.get(id) } }),
+    getInstance: () => ({
+      objectivesManager: {
+        getObjectiveState: (id: string) => objectives.states.get(id),
+        getObjectiveStates: () => data.objectives.map((objective) => ({ objective, ...objectives.states.get(objective.id) })),
+      },
+    }),
     hasInstance: () => true,
     destroy: () => undefined,
   },
@@ -71,6 +76,9 @@ function acts(svc: PhysicalPlantService): Record<string, () => void> {
       );
     },
     's14-compare-services': () => {
+      svc.plant.readDishHeat();
+      svc.plant.clearDishAir();
+      tick(120);
       const skylink = run(svc, INTERACTIVE, SKYLINK_SERVICE);
       const eurosat = run(svc, INTERACTIVE, EUS);
       const transfer = run(svc, TRANSFER, EUS);
@@ -193,6 +201,35 @@ describe('M26 S14 completion', () => {
     expect(S14_EVENT_RETURN).toBe('s14-skylink-returns');
   });
 
+  it('throttles only SkyLink, survives a reboot and cools gradually after clearing airflow', () => {
+    const svc = bootScenario(data);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: 's14-confirm-restoration' });
+    const rate = () => svc.services?.linkProfile(SKYLINK_SERVICE)?.downMbps ?? 0;
+    const normal = rate();
+    const other = svc.services?.linkProfile(EUS)?.downMbps;
+    states.set('s14-compare-services', { isActive: true, isCompleted: false });
+    tick(2);
+    const p = svc.plant;
+    expect(p.skylinkStatus()).toBe('thermal-throttle');
+    expect(rate()).toBeLessThan(normal);
+    expect(svc.services?.linkProfile(EUS)?.downMbps).toBe(other);
+    p.startBoot('skylink-dish');
+    tick(180);
+    expect(p.skylinkStatus()).toBe('thermal-throttle');
+    expect(p.clearDishAir()).toBe(false);
+    p.readDishHeat();
+    expect(p.clearDishAir()).toBe(true);
+    const hot = p.dishTemperatureC();
+    tick(30);
+    expect(p.dishTemperatureC()).toBeLessThan(hot);
+    expect(p.skylinkStatus()).toBe('thermal-throttle');
+    const saved = p.getState();
+    p.restoreState(saved);
+    tick(90);
+    expect(p.dishRecovered()).toBe(true);
+    expect(rate()).toBe(normal);
+  });
+
   it('never freezes the scenario clock', () => {
     expect(data.objectives.some((o) => o.freezesScenarioTimer)).toBe(false);
   });
@@ -280,6 +317,31 @@ describe('M26 S14 completion', () => {
     const iRun = interactive?.ok ? svc.workloads?.waitForRun(interactive.run.id) : undefined;
     expect(iRun?.status).not.toBe('supported');
     expect(S14_EVENT_EXERCISE).toBe('s14-readiness-exercise');
+  });
+
+  it.each([true, false])('loads a legacy save and finishes when past comparison = %s', (past) => {
+    const svc = bootScenario(data);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: past ? 's14-select-readiness' : 's14-confirm-restoration' });
+    if (!past) states.set('s14-compare-services', { isActive: true, isCompleted: false });
+    const saved = JSON.parse(JSON.stringify(collectManagerStates()));
+    const plant = saved.physicalPlant;
+    delete plant.dishHeat;
+    plant.events.fired = plant.events.fired.filter(([id]: [string]) => id !== 's14-blocked-air');
+    plant.events.anchors = plant.events.anchors.filter(([id]: [string]) => id !== 's14-compare-services');
+    Service.destroy();
+    const again = bootScenario(data);
+    restoreManagerStates(saved);
+    tick(5);
+    expect(again.plant.skylinkStatus()).toBe(past ? 'online' : 'thermal-throttle');
+    expect(again.events?.hasFired('s14-blocked-air')).toBe(!past);
+    const secondSave = JSON.parse(JSON.stringify(collectManagerStates()));
+    Service.destroy();
+    const resumed = bootScenario(data);
+    restoreManagerStates(secondSave);
+    tick(2);
+    expect(resumed.plant.skylinkStatus()).toBe(past ? 'online' : 'thermal-throttle');
+    const done = driveObjectives(data, resumed, states, acts(resumed), { startAt: past ? 's14-test-readiness' : 's14-compare-services' });
+    expect(done.at(-1)).toBe('s14-handover-dual-service');
   });
 
   it('restores a checkpoint taken after the readiness choice and finishes the exercise from it', () => {

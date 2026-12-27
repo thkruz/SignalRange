@@ -27,6 +27,8 @@ export interface ObstructionReader {
   /** True while the link carries service */
   serving(): boolean;
   blockage(): ObstructionBlockage;
+  /** Fixed surroundings of the dish, including the local tree line. */
+  siteBlocked?(az: number, el: number): boolean;
 }
 
 export type ObstructionCellState = 'unseen' | 'served' | 'blocked';
@@ -310,6 +312,8 @@ export class ObstructionAccumulator {
       return 'unseen';
     }
 
+    // A scene can finish loading after warm start. Apply its fixed mask to seen cells only.
+    if (this.reader_.siteBlocked?.(this.cellAz_(i % this.azCells_), this.cellEl_(Math.floor(i / this.azCells_)))) return 'blocked';
     return blocked / total >= BLOCKED_SHARE ? 'blocked' : 'served';
   }
 

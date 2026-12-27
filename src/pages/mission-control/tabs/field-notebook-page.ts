@@ -88,6 +88,17 @@ export class FieldNotebookPage {
     this.root_.setAttribute('aria-label', 'Notebook');
     this.root_.innerHTML = `<header class="fnp-head"><h2>Notebook</h2><button type="button" class="fnp-close" data-do="close"><kbd aria-hidden="true">Esc</kbd>Put away</button></header>
       <div class="fnp-entries">
+        <section class="fnp-group" data-field-note="storm" hidden>
+          <h3>Thunderstorm near the post</h3>
+          <p>Well before the storm, follow the site shutdown plan. If authorized, shut down equipment and disconnect its power, wired network and antenna leads at the designated indoor disconnects. Leave protective ground bonds in place.</p>
+          <p>At thunder, stop outside work immediately. Leave cables and plugs alone. Shelter in a substantial building or an enclosed hard-topped vehicle with the windows closed. A tent is unsafe.</p>
+          <p>Wait at least 30 minutes after the last thunder before returning. Restart the count if you hear thunder again.</p>
+        </section>
+        <section class="fnp-group" data-field-note="temperature" hidden>
+          <h3>Hot dish, cold start</h3>
+          <p>A hot dish slows down to protect itself. Check the air vents and nearby heat sources. A restart cannot remove a blockage. Restore airflow, let the dish cool and check service again.</p>
+          <p>Cold batteries supply less usable energy. Allow a cold terminal time to warm up. A “Heating” message means snow melt is using power. Check the battery forecast.</p>
+        </section>
         <details class="fnp-group" data-network-guide hidden>
           <summary>From the laptop outward</summary>
           <ol>
@@ -322,11 +333,11 @@ export class FieldNotebookPage {
   private paint_(): void {
     const log = this.book_.getLog();
     if (!this.isOpen_ || !log) return;
+    const config = PhysicalPlantService.plantOrNull()?.getConfig();
+    this.root_.querySelector<HTMLElement>('[data-field-note="storm"]')!.hidden = !config?.siteInspection;
+    this.root_.querySelector<HTMLElement>('[data-field-note="temperature"]')!.hidden = !config?.events?.some((e) => e.actions.some((a) => a.kind === 'block-airflow'));
     const guide = this.root_.querySelector<HTMLElement>('[data-network-guide]')!;
-    const showGuide =
-      PhysicalPlantService.plantOrNull()
-        ?.getConfig()
-        .service?.paths.some((path) => path.laptop) ?? false;
+    const showGuide = config?.service?.paths.some((path) => path.laptop) ?? false;
     if (guide.hidden === showGuide) guide.hidden = !showGuide;
     this.put_('entries', this.entriesHtml_(log));
     this.put_('conclusion', this.conclusionHtml_());

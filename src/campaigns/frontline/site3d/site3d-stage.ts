@@ -17,6 +17,11 @@ import './site3d.css';
 export class Site3dStage extends SceneStage<SiteMode3d, SiteState, SiteScene> {
   private static instance_: Site3dStage | null = null;
 
+  static skyBlocked(mode: SiteMode3d, az: number, el: number): boolean {
+    const stage = Site3dStage.instance_;
+    return stage?.isReady(mode) && stage.scene_ ? stage.scene_.skyBlocked(az, el) : false;
+  }
+
   static getInstance(): Site3dStage {
     if (!Site3dStage.instance_) {
       const stage = new Site3dStage({

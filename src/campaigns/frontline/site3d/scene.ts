@@ -25,10 +25,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { campMoves, placedHangs } from './camp-places';
 import { CONNECTIONS, CORD_ITEMS, type CordPiece, connectionPieces, cordPieces, cordsByPlug, cordsLeft, kitConnections, trianglesOf } from './connectors';
 import { FaultView } from './faults';
+import { GroundConnections } from './ground-connections';
 import HANGING from './hanging.json';
 import { HangingPlugs } from './hanging-plugs';
 import { doorSheet, indoors, markCorners } from './overlay';
 import { PICK_RULES, type SitePiece } from './pick-rules';
+import { siteSky } from './site-sky';
 import { cordKey, type SiteMode3d } from './site3d-map';
 import type { SiteState } from './site3d-state';
 import { buildWorld, type SceneLayout, type World } from './world';
@@ -147,6 +149,7 @@ export class SiteScene implements StageScene<SiteState> {
       if (corners.length > 0) this.pieces_.set(key, connectionPieces(connection, corners, world_.items));
     }
     this.cords_ = cordPieces((key) => markCorners(mode_, key), world_.items);
+    if (mode_ === 'post') this.ground_ = new GroundConnections(world_);
     this.picker_ = new Picker(world_.scene, world_.items, PICK_RULES, world_.skipOcclusion);
     this.picker_.setLayer('cords', cordLayer(this.cords_));
     for (const [key, found] of this.pieces_) this.picker_.setLayer(key, plugLayer(key, found));
@@ -256,9 +259,26 @@ export class SiteScene implements StageScene<SiteState> {
     return this.outlines_.get(part) ?? [];
   }
 
+  private skyBlocked_?: ReturnType<typeof siteSky>;
+
+  skyBlocked(az: number, el: number): boolean {
+    const { items, layout, forest } = this.world_;
+    const dish = items.get('skylink-dish');
+    if (!dish?.visible) return false;
+    if (!this.skyBlocked_) {
+      const center = new THREE.Box3().setFromObject(dish).getCenter(new THREE.Vector3());
+      this.skyBlocked_ = siteSky(center, layout.heading, [...forest, ...[...items.values()].filter((o) => o !== dish)]);
+    }
+    return this.skyBlocked_(az, el);
+  }
+
+  private readonly ground_?: GroundConnections;
+
   private applyState_(state: SiteState): ReturnType<FaultView['apply']> {
     this.movePlugs_(state.out);
     const changed = this.faults_.apply(state);
+    if (changed === 'picture' || changed === 'light') this.skyBlocked_ = undefined;
+    if (changed === 'picture' || changed === 'light') this.ground_?.show(state.groundFastened);
     this.outline_.again();
 
     return changed;

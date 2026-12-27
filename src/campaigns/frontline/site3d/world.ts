@@ -106,6 +106,7 @@ function bake(mesh: THREE.Mesh): void {
 
 export interface World {
   scene: THREE.Scene;
+  forest: THREE.InstancedMesh[];
   /** The equipment, by Blender object name */
   items: Map<string, THREE.Group>;
   /** Cutouts and see-through sheets: contact shading would treat them as solid cards */
@@ -488,7 +489,8 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
   scene.add(ground); // has a shader and pictures of its own
 
   // --- Forest
-  const trees = forest(firs, post, sunDir, plan).map((mesh) => {
+  const forestMeshes = forest(firs, post, sunDir, plan);
+  const trees = forestMeshes.map((mesh) => {
     skipOcclusion.push(mesh);
     scene.add(mesh);
 
@@ -556,6 +558,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
 
   return {
     scene,
+    forest: forestMeshes,
     items,
     skipOcclusion,
     sky,

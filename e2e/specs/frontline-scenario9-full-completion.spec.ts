@@ -1,19 +1,24 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { pathDiagramRecord, recordsAcceptUnit } from '../utils/frontline-forward-helpers';
 import {
   advanceClock,
   answerStatusCheck,
+  closeCloseup,
   collectPageProblems,
   expectMissionComplete,
   expectNoPageProblems,
   LATEST,
   LATEST_SUPPORTED_RUN,
+  launchLaptopApp,
   openFrontlineScenario,
+  openPart,
+  openSiteTab,
   plantInspect,
   readFieldStatus,
   recordsExpectRefused,
   recordsSubmit,
   servicesTakeSample,
+  setPanelOpen,
   waitForObjective,
   workloadsStart,
   workloadsWaitForRun,
@@ -47,11 +52,41 @@ test.describe('Frontline S9 full completion', () => {
     });
 
     await test.step('[s09-map-service] Trace the Local Dependencies', async () => {
+      await openSiteTab(page);
+      for (const [part, point, file] of [
+        ['skylink-dish', 'mast', '01-mast.jpg'],
+        ['power-station', 'entry', '02-entry.jpg'],
+        ['generator', 'generator', '03-generator.jpg'],
+      ]) {
+        const modal = await openPart(page, part);
+        await modal.locator('[data-bond="look"]').click();
+        await simAdvance(page, 1800);
+        await modal.locator('[data-target="ground-' + point + '"]').click();
+        await expect(modal.locator('#pcu-verbs')).toContainText(point === 'generator' ? 'Loose' : 'Secure');
+        await page.screenshot({ path: test.info().outputPath(file), quality: 78 });
+        if (point === 'generator') {
+          await modal.locator('[data-bond="fasten"]').click();
+          await expect(modal.locator('#pcu-verbs')).toContainText('Secure');
+          await simAdvance(page, 1800);
+          await page.screenshot({ path: test.info().outputPath('03-fastened.jpg'), quality: 85 });
+        }
+        await closeCloseup(page);
+      }
+      const sheet = await setPanelOpen(page, /Service paths/u, true);
+      await expect(sheet.locator('[data-ground="generator"]')).toContainText('Secure');
+      await openSiteTab(page);
       await pathDiagramRecord(page, ['skylink-dish', 'skylink-cable', 'skylink-router', 'laptop', 'power-strip', 'power-station']);
       await waitForObjective(page, 's09-map-service');
     });
 
     await test.step('[s09-establish-baseline] Establish a Forward-Site Baseline', async () => {
+      await launchLaptopApp(page, /SkyLink/iu);
+      await page.locator('[data-screen="obstructions"]').click();
+      await page.locator('#obs-check').click();
+      await page.locator('#obs-finish').click();
+      await expect(page.locator('#obs-check-text')).toContainText('Part of the observed sky is blocked');
+      await page.screenshot({ path: test.info().outputPath('04-sky.jpg'), quality: 78 });
+      await openSiteTab(page);
       await plantInspect(page, 'skylink-router');
       await plantInspect(page, 'power-station');
       await servicesTakeSample(page, 'skylink', 'power', 'device-indicator');
@@ -60,6 +95,8 @@ test.describe('Frontline S9 full completion', () => {
       await servicesTakeSample(page, 'skylink', 'account', 'provider-portal');
       await servicesTakeSample(page, 'skylink', 'application', 'endpoint-report');
       await recordsSubmit(page, 'baseline', {
+        position: { value: 'pad' },
+        sky: { value: 'blocked' },
         local: { value: LATEST },
         registration: { value: LATEST },
         account: { value: LATEST },

@@ -22,6 +22,8 @@ import {
   forecastMeetsReserve,
   handoverCurrent,
   handoverValid,
+  heatCleared,
+  heatRead,
   held,
   layerObserved,
   modeIs,
@@ -280,6 +282,13 @@ if (settings.physicalPlant) {
       logLine: 'Application results change while the local equipment is unchanged.',
     },
     {
+      id: 's14-blocked-air',
+      skipIfPassed: true,
+      startAfterObjectiveId: 's14-compare-services',
+      actions: [{ kind: 'block-airflow', riseC: 35 }],
+      logLine: 'SkyLink is passing less traffic. Check the terminal before comparing the two services.',
+    },
+    {
       id: S14_EVENT_EXERCISE,
       startAfterObjectiveId: 's14-test-readiness',
       actions: [{ kind: 'set-provider', patch: { id: FORWARD_PROVIDER, status: 'outage' } }],
@@ -347,6 +356,8 @@ export const frontlineScenario14Data: FrontlineScenarioData = withPlaces(
         nice: ['K0740', 'K0737', 'T0153'],
         points: 15,
         conditions: [
+          heatRead(),
+          heatCleared(),
           workloadVerified({ card: INTERACTIVE, service: SKYLINK_SERVICE }, 'Interactive task supported on SkyLink'),
           workloadRunFinished({ card: INTERACTIVE, services: [EUS], statuses: ['unsupported'] }, 'Interactive task tried on EuroSat and missing its limit'),
           workloadVerified({ card: TRANSFER, service: EUS }, 'Transfer task supported on EuroSat'),
@@ -451,7 +462,7 @@ export const frontlineScenario14Data: FrontlineScenarioData = withPlaces(
           character: Character.ALEKSANDRA_WYSOCKA,
           emotion: Emotion.NEUTRAL,
           audioUrl: '',
-          text: "<p>I can compare the same test on either connection. Tell me which result belongs to which service so we don't mistake one successful check for two.</p>",
+          text: '<p>SkyLink has slowed down again. Read the temperature on its Home screen and check the dish before we compare services. A restart cannot clear blocked airflow.</p>',
         },
         's14-select-readiness': {
           character: Character.IRENA_MAZUR,

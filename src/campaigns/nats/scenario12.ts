@@ -857,11 +857,15 @@ export const scenario12Data: ScenarioData = {
         {
           type: 'buc-unmuted',
           description: 'VT-01 BUC Unmuted by the Transfer',
+          // The transfer has already made this change. The player only checks it.
+          requiresChange: false,
           mustMaintain: true,
         },
         {
           type: 'hpa-enabled',
           description: 'VT-01 HPA Enabled by the Transfer',
+          // The transfer has already made this change. The player only checks it.
+          requiresChange: false,
           mustMaintain: true,
         },
         {

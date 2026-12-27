@@ -70,10 +70,22 @@ function rig(faults: PlantFault[] = []) {
   return { plant, service, log, graph, advance: (s: number) => (t += s) };
 }
 
-it.each(['router:dc', 'aux:dc', undefined])('credits a visible gap only at the reseated plug (inspect %s)', (target) => {
+it.each([
+  ['router:dc', 'reseat'],
+  ['aux:dc', 'reseat'],
+  [undefined, 'reseat'],
+  ['router:dc', 'plugIn'],
+  ['aux:dc', 'plugIn'],
+  [undefined, 'plugIn'],
+])('credits a visible gap only at the same plug (inspect %s, repair %s)', (target, repair) => {
   const { plant, log, graph } = rig([{ id: 'gap', target: 'router:dc', kind: 'partial-seat' }]);
   if (target) expect(plant.inspect(target).revealed ?? []).toEqual([]);
-  plant.reseat('router:dc');
+  if (repair === 'plugIn') {
+    plant.unplug('router:dc');
+    plant.plugIn('router:dc');
+  } else {
+    plant.reseat('router:dc');
+  }
   const score = scoreDiagnosis(log, plant, graph);
   const supported = target === 'router:dc';
   expect(score.supportedFixes).toBe(supported ? 1 : 0);

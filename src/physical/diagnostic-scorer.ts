@@ -81,7 +81,7 @@ function supportIndex(entries: readonly EvidenceEntry[], upTo: number, fix: Evid
   const targets = new Set([fix.subject, ...(fix.clearedTargets ?? [])]);
   for (let i = 0; i < upTo; i++) {
     const e = entries[i];
-    if (fix.verb === 'reseat' && e.visibleGap && e.subject === fix.subject) return i;
+    if ((fix.verb === 'reseat' || fix.verb === 'plugIn') && e.visibleGap && e.subject === fix.subject) return i;
     if (!isTest(e) || e.positive !== true) {
       continue;
     }
@@ -136,7 +136,7 @@ export function scoreDiagnosis(log: EvidenceLog, plant: DiagnosticPlant, deps: D
       supportedFixes += 1;
       timeToCauseS ??= entries[at].tS - log.getStartS();
     } else {
-      const verb = e.verb ?? 'repair';
+      const verb = e.verb === 'plugIn' ? 'plug in' : (e.verb ?? 'repair');
       unsupportedActions.push(`${verb[0].toUpperCase()}${verb.slice(1)}, ${plant.getLabel?.(e.subject) ?? e.subject}`);
       if (e.verb === 'swap') unsupportedSpares += 1;
     }

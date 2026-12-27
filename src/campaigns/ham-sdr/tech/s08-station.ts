@@ -12,6 +12,7 @@
  */
 
 import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet } from '@app/ham/ham-station-config';
+import { AUDIO_REPORTS } from '@app/ham/ops/audio-reports';
 
 export const S08_FAULT_ID = 'noisy-supply';
 export const S08_FEEDBACK_FAULT_ID = 'rf-feedback-feed';
@@ -93,7 +94,7 @@ const audioCauseSheet: Worksheet = {
 const symptomSheet: Worksheet = {
   id: 's08-symptoms',
   title: 'Symptoms and causes',
-  prompt: 'Match the symptom to the most likely cause. Your transmitted audio had hum and a squeal at high power, and receive was clean.',
+  prompt: 'Match the symptom to the most likely cause. The reported audio had hum and a squeal at high power, and receive was clean.',
   fields: [
     {
       id: 'audio',
@@ -107,7 +108,7 @@ const symptomSheet: Worksheet = {
   wrongFeedback: { audio: 'Only the transmit audio is bad, and only at high power, so look at what lets RF into the audio.' },
 };
 
-export const s08Station: HamStationConfig = {
+const audioStation: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
   bench3d: 'shack',
   outside3d: ['outdoor-ant'],
@@ -248,8 +249,28 @@ export const s08Station: HamStationConfig = {
     ],
     'name-the-symptom': [
       'Open the symptoms worksheet in the Logbook, under Worksheets.',
-      'You have seen each of these symptoms today. Your readings and Riley’s reports are in the Logbook at Station log.',
+      'Use your receiver readings and the two reports in the audio worksheet.',
       'Ask of each symptom what made it come and go: another device, the transmit power, or the microphone gain.',
     ],
   },
+};
+
+const { 'check-audio': checkAudio, 'compare-audio': compareAudio, ...receiveHints } = audioStation.hints!;
+export const s08Station: HamStationConfig = {
+  ...audioStation,
+  receiveOnly: true,
+  hints: { ...receiveHints, 'compare-audio': ['Open the reports in the Logbook.', 'Compare the power and gain beside each report. Which control changed the symptom?'] },
+  worksheets: [
+    reflectionSheet,
+    {
+      ...audioCauseSheet,
+      prompt: `Riley’s reports from two earlier tests. 15 W, gain 5: “${AUDIO_REPORTS.feedback}” 5 W, gain 9: “${AUDIO_REPORTS.overdrive}” Match the causes and remedy.`,
+    },
+    symptomSheet,
+  ],
+};
+export const audioPracticeStation: HamStationConfig = {
+  ...audioStation,
+  worksheets: [audioCauseSheet],
+  hints: { 'check-audio': checkAudio, 'compare-audio': compareAudio },
 };

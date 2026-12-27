@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { hamTechS08Data } from '../../../src/campaigns/ham-sdr/tech/s08-noise-in-the-shack';
+import { audioPractice, hamTechS08Data } from '../../../src/campaigns/ham-sdr/tech/s08-noise-in-the-shack';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
 import { type Harness, harness } from '../../ham/manager/harness';
 import { expectedQuizIds, failing, quizLocalIds } from './solve-utils-b';
@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe('S8 solve (K0XQW)', () => {
   it('resumes an old checkpoint halfway through the two audio reports', () => {
-    h = harness(data.settings.hamStation!);
+    h = harness(audioPractice.settings.hamStation!);
     h.advance(3);
     testTx();
     const saved = JSON.parse(
@@ -52,11 +52,25 @@ describe('S8 solve (K0XQW)', () => {
         .replaceAll('KD2XQZ', 'KD0RLY')
     );
     HamStationManager.destroy();
-    h = harness(data.settings.hamStation!);
+    h = harness(audioPractice.settings.hamStation!);
     expect(h.m.restoreState(saved.managerStates.hamStation)).toBe(true);
     h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 5, micGain: 9 } });
     testTx();
     expect(h.m.audioReports().map((r) => r.verdict)).toEqual(['feedback', 'overdrive']);
+  });
+
+  it('unkeys an old in-flight transmission on the main bench and keeps the original save intact', () => {
+    h = harness(audioPractice.settings.hamStation!);
+    h.advance(3);
+    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'test' }, holdS: 3 });
+    const saved = h.m.getState();
+    h = harness(data.settings.hamStation!);
+    expect(h.m.restoreState(saved)).toBe(true);
+    expect(saved.keyed).toBeTruthy();
+    expect(h.m.keyed()).toBeNull();
+    expect(h.m.getState().air.map((emission) => emission.id)).not.toContain(saved.keyed!.emission.id);
+    h.actOk({ type: 'worksheet.answer', id: 's08-audio-cause', values: AUDIO_CAUSE });
+    expect(failing(data, 'compare-audio', h.m)).toEqual([]);
   });
 
   it('uses exactly the ten S08 quiz items once each', () => {
@@ -109,31 +123,17 @@ describe('S8 solve (K0XQW)', () => {
     h.actOk({ type: 'inspect', targetId: 'suspect-supply' });
     expect(failing(data, 'substitute-supply', h.m)).not.toEqual([]);
     h.actOk({ type: 'install', spareId: 'spare-supply', replaces: 'suspect-supply' });
+    const originalGain = h.m.radio('sdr')!.rfGainDb;
+    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { rfGainDb: 5 } });
+    record();
+    expect(failing(data, 'substitute-supply', h.m)).toContain('Noise dropped at the same settings and heading');
+    h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { rfGainDb: originalGain } });
     record();
     expect(failing(data, 'substitute-supply', h.m)).toEqual([]);
 
-    // guided comparison of the two audio problems
-    expect(failing(data, 'compare-audio', h.m)).toHaveLength(3);
-    testTx();
-    expect(h.m.audioReports().map((r) => r.verdict)).toEqual(['feedback']);
-    expect(failing(data, 'compare-audio', h.m)).toHaveLength(2);
-    h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 5, micGain: 9 } });
-    testTx();
-    expect(h.m.audioReports().map((r) => r.verdict)).toEqual(['feedback', 'overdrive']);
-    expect(failing(data, 'compare-audio', h.m)).toHaveLength(1);
     h.actOk({ type: 'worksheet.answer', id: 's08-audio-cause', values: AUDIO_CAUSE });
     expect(failing(data, 'compare-audio', h.m)).toEqual([]);
-
-    // audio check: back to 15 W and gain 5, then the remedy the evidence supports
-    expect(failing(data, 'check-audio', h.m)).not.toEqual([]);
-    h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 15, micGain: 5 } });
-    callRiley();
-    expect(h.m.qsoNotes().some((n) => n.code === 'rf-feedback')).toBe(true);
-    h.actOk({ type: 'inspect', targetId: 'feed' });
-    h.actOk({ type: 'install', spareId: 'feed-choked', replaces: 'feed' });
-    finishWithRiley();
-    expect(failing(data, 'check-audio', h.m)).toEqual([]);
-
+    expect(h.m.audioReports()).toEqual([]);
     // symptoms
     h.actOk({ type: 'worksheet.answer', id: 's08-symptoms', values: { audio: 'RF getting back into the audio path' } });
     expect(failing(data, 'name-the-symptom', h.m)).toEqual([]);
@@ -170,46 +170,72 @@ describe('S8 negatives', () => {
     expect(failing(data, 'substitute-supply', h.m).length).toBeGreaterThanOrEqual(3);
   });
 
+  it('solves the separately scored audio exercise', () => {
+    h = harness(audioPractice.settings.hamStation!);
+    h.advance(3);
+    // guided comparison of the two audio problems
+    expect(failing(audioPractice, 'compare-audio', h.m)).toHaveLength(3);
+    testTx();
+    expect(h.m.audioReports().map((r) => r.verdict)).toEqual(['feedback']);
+    expect(failing(audioPractice, 'compare-audio', h.m)).toHaveLength(2);
+    h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 5, micGain: 9 } });
+    testTx();
+    expect(h.m.audioReports().map((r) => r.verdict)).toEqual(['feedback', 'overdrive']);
+    expect(failing(audioPractice, 'compare-audio', h.m)).toHaveLength(1);
+    h.actOk({ type: 'worksheet.answer', id: 's08-audio-cause', values: AUDIO_CAUSE });
+    expect(failing(audioPractice, 'compare-audio', h.m)).toEqual([]);
+
+    // audio check: back to 15 W and gain 5, then the remedy the evidence supports
+    expect(failing(audioPractice, 'check-audio', h.m)).not.toEqual([]);
+    h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 15, micGain: 5 } });
+    callRiley();
+    expect(h.m.qsoNotes().some((n) => n.code === 'rf-feedback')).toBe(true);
+    h.actOk({ type: 'inspect', targetId: 'feed' });
+    h.actOk({ type: 'install', spareId: 'feed-choked', replaces: 'feed' });
+    finishWithRiley();
+    expect(failing(audioPractice, 'check-audio', h.m)).toEqual([]);
+  });
+
   it('leaving the feed line unchoked does not clear the audio check', () => {
-    h = harness(data.settings.hamStation!);
+    h = harness(audioPractice.settings.hamStation!);
     h.advance(3);
     callRiley();
     finishWithRiley();
-    expect(failing(data, 'check-audio', h.m)).not.toEqual([]);
+    expect(failing(audioPractice, 'check-audio', h.m)).not.toEqual([]);
   });
 
   it('the wrong remedy (lower mic gain) does not clear RF feedback', () => {
-    h = harness(data.settings.hamStation!);
+    h = harness(audioPractice.settings.hamStation!);
     h.advance(3);
     callRiley();
     h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { micGain: 3 } });
     finishWithRiley();
     expect(h.m.qsoNotes().filter((n) => n.code === 'rf-feedback').length).toBeGreaterThan(1);
-    expect(failing(data, 'check-audio', h.m)).not.toEqual([]);
+    expect(failing(audioPractice, 'check-audio', h.m)).not.toEqual([]);
   });
 
   it('dropping the power hides the feedback but is not a fix', () => {
-    h = harness(data.settings.hamStation!);
+    h = harness(audioPractice.settings.hamStation!);
     h.advance(3);
     callRiley();
     h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 5 } });
     finishWithRiley();
-    expect(failing(data, 'check-audio', h.m)).not.toEqual([]);
+    expect(failing(audioPractice, 'check-audio', h.m)).not.toEqual([]);
   });
 
   it('mic overdrive reads as both at high power and as overdrive at low power', () => {
-    h = harness(data.settings.hamStation!);
+    h = harness(audioPractice.settings.hamStation!);
     h.advance(3);
     h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { micGain: 9 } });
     testTx();
     h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 5 } });
     testTx();
     expect(h.m.audioReports().map((r) => r.verdict)).toEqual(['both', 'overdrive']);
-    expect(failing(data, 'compare-audio', h.m)).toHaveLength(2);
+    expect(failing(audioPractice, 'compare-audio', h.m)).toHaveLength(2);
   });
 
   it('a clean low-power test with normal gain produces no problem report', () => {
-    h = harness(data.settings.hamStation!);
+    h = harness(audioPractice.settings.hamStation!);
     h.advance(3);
     h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { txPowerW: 5 } });
     testTx();
@@ -217,9 +243,9 @@ describe('S8 negatives', () => {
   });
 
   it('a wrong remedy answer on the worksheet does not pass the comparison', () => {
-    h = harness(data.settings.hamStation!);
+    h = harness(audioPractice.settings.hamStation!);
     h.advance(3);
     h.actOk({ type: 'worksheet.answer', id: 's08-audio-cause', values: { ...AUDIO_CAUSE, remedy: 'Turn the mic gain down further' } });
-    expect(failing(data, 'compare-audio', h.m).join(' ')).toContain('Symptoms matched');
+    expect(failing(audioPractice, 'compare-audio', h.m).join(' ')).toContain('Symptoms matched');
   });
 });

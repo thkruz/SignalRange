@@ -8,6 +8,7 @@ import {
   submitWorksheet,
   tuneRadio,
   waitForObjectiveComplete,
+  waitForReceiverReading,
 } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
 import { advanceInRealTime } from '../utils/test-clock';
@@ -66,7 +67,10 @@ test('ham-sdr-o03 is played to the end', async ({ page, missionControlPage: mc }
   await reviewMissionBrief(page, mc);
   await openStationTab(page, mc);
 
-  for (const mhz of [446.1, 446.4003, 445.5027]) await visit(mhz);
+  for (const [index, mhz] of [446.1, 446.4003, 445.5027].entries()) {
+    await tune(mhz);
+    await waitForReceiverReading(page, 'read-the-marks', index);
+  }
   await step('Read the Marks', 4);
 
   await unplug('ham-bench-conn-sdr-sma');
@@ -82,7 +86,8 @@ test('ham-sdr-o03 is played to the end', async ({ page, missionControlPage: mc }
 
   await unplug('ham-bench-conn-sdr-ant-term-in');
   await join('ham-port-sdr-ant', 'ham-port-sdr-adapter-a');
-  await visit(446.1);
+  await tune(446.1);
+  await waitForReceiverReading(page, 'refit-and-sort', 1);
   await submitWorksheet(page, 'o03-sort', { m445503: 'Made by the receiver', center: 'Made by the receiver', m446100: 'On the air', m446400: 'Made by the receiver' });
   await answerTechQuizzes(page, 2);
   await expectMissionComplete(page);

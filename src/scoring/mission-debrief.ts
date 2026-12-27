@@ -11,6 +11,7 @@ export interface MissionDebrief {
   bestScore: number;
   personalBest: boolean;
   achievements: AchievementProgress[];
+  followUp?: Pick<ScenarioData, 'id' | 'title'>;
   nextMission?: Pick<ScenarioData, 'id' | 'title' | 'imageUrl' | 'optionalPractice'>;
   newlyUnlocked: boolean;
   epilogue?: SceneData;
@@ -38,7 +39,7 @@ export function buildMissionDebrief(
   const completed = new Set([...completedBefore, result.scenarioId]);
   const campaign = campaigns.find((entry) => entry.id === campaignId);
   const next = campaign?.scenarios.find(
-    (m) => !m.isDisabled && m.missionType !== 'Sandbox' && !completed.has(m.id) && (m.prerequisiteScenarioIds ?? []).every((id) => completed.has(id))
+    (m) => !m.followUpFor && !m.isDisabled && m.missionType !== 'Sandbox' && !completed.has(m.id) && (m.prerequisiteScenarioIds ?? []).every((id) => completed.has(id))
   );
   const inPractice = campaign?.scenarios.some((s) => s.id === result.scenarioId && s.optionalPractice);
   return {
@@ -46,6 +47,7 @@ export function buildMissionDebrief(
     bestScore,
     personalBest: result.score > priorBest,
     achievements: evaluateAchievements(catalog, after).filter((entry) => entry.unlockedAt && !earnedBefore.has(entry.id)),
+    followUp: campaign?.scenarios.find((m) => m.followUpFor === result.scenarioId && !m.isDisabled),
     nextMission: next && { id: next.id, title: next.title, imageUrl: next.imageUrl, optionalPractice: next.optionalPractice },
     newlyUnlocked: Boolean(next?.prerequisiteScenarioIds?.some((id) => !completedBefore.has(id))),
     epilogue: campaign && !inPractice ? campaignEpilogue(campaign, after) : undefined,

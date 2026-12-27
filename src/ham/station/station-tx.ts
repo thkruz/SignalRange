@@ -34,6 +34,7 @@ export const RF_FEEDBACK_THRESHOLD_W = 5;
 
 /** Run every transmit check against the live path; a refusal is logged and changes nothing */
 export function prepareTx(core: StationCore, deviceId: string, intent: TxIntent): PreparedTx | ActionResult {
+  if (core.cfg.receiveOnly) return refuse('This session is receive only.', 'receive-only');
   const away = core.reachable(deviceId);
   if (away) return away;
   const d = core.inService(deviceId);

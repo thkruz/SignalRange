@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { hamTechS03Data } from '../../../src/campaigns/ham-sdr/tech/s03-your-first-contact';
+import { contactPractice, hamTechS03Data } from '../../../src/campaigns/ham-sdr/tech/s03-your-first-contact';
 import { evaluateWith } from '../../../src/ham/ham-conditions';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
 import { harness } from '../../ham/manager/harness';
@@ -7,7 +7,7 @@ import { practical, quizIds } from './solve-utils-a';
 
 afterEach(() => HamStationManager.destroy());
 
-const config = () => structuredClone(hamTechS03Data.settings.hamStation) as NonNullable<typeof hamTechS03Data.settings.hamStation>;
+const config = () => structuredClone(contactPractice.settings.hamStation) as NonNullable<typeof contactPractice.settings.hamStation>;
 type H = ReturnType<typeof harness>;
 const act = (h: H, a: Record<string, unknown>) => h.actOk(a as never);
 const tx = (h: H, intent: Record<string, unknown>) => {
@@ -22,8 +22,30 @@ const BATTERY = [
 ];
 
 describe('S3 Your First Contact solve', () => {
+  it('finishes on the preset with one report, identification, key release and a log entry', () => {
+    const h = harness(hamTechS03Data.settings.hamStation!);
+    const ok = (id: string) => practical(hamTechS03Data, id).every((c) => evaluateWith(c, h.m));
+    h.advance(3);
+    for (const a of BATTERY) act(h, a);
+    expect(ok('listen-before-calling')).toBe(false);
+    h.advance(50);
+    expect(ok('listen-before-calling')).toBe(true);
+    expect(ok('make-first-call')).toBe(false);
+    tx(h, { kind: 'call', target: 'W0SRC' });
+    expect(ok('make-first-call')).toBe(true);
+    expect(ok('exchange-signal-report')).toBe(false);
+    tx(h, { kind: 'reply', item: 'report' });
+    expect(ok('exchange-signal-report')).toBe(true);
+    expect(ok('close-the-contact')).toBe(false);
+    tx(h, { kind: 'identify' });
+    expect(ok('close-the-contact')).toBe(true);
+    expect(ok('log-contact')).toBe(false);
+    act(h, { type: 'worksheet.answer', id: 's03-log', values: { entry: 'W0SRC, 146.550 MHz FM simplex, signal report' } });
+    expect(ok('log-contact')).toBe(true);
+  });
+
   it('uses exactly its ten quiz items, each once', () => {
-    const ids = quizIds(hamTechS03Data);
+    const ids = quizIds(contactPractice);
     expect(ids).toHaveLength(10);
     expect(new Set(ids).size).toBe(10);
     expect([...ids].sort()).toEqual(['S03-A1', 'S03-A2', 'S03-Q1', 'S03-Q2', 'S03-Q3', 'S03-Q4', 'S03-Q5', 'S03-Q6', 'S03-Q7', 'S03-Q8']);
@@ -31,7 +53,7 @@ describe('S3 Your First Contact solve', () => {
 
   it('solves every objective in order', () => {
     const h = harness(config());
-    const ok = (id: string) => practical(hamTechS03Data, id).every((c) => evaluateWith(c, h.m));
+    const ok = (id: string) => practical(contactPractice, id).every((c) => evaluateWith(c, h.m));
     h.advance(3);
 
     expect(ok('confirm-station-privileges')).toBe(false);
@@ -98,11 +120,11 @@ describe('S3 Your First Contact solve', () => {
     expect(h.m.qsoNotes().some((n) => n.code === 'channel-busy')).toBe(true);
     expect(h.m.contacts()).toHaveLength(0);
     h.advance(60); // channel is clear for a long time afterwards
-    expect(practical(hamTechS03Data, 'make-first-call').every((c) => evaluateWith(c, h.m))).toBe(false);
+    expect(practical(contactPractice, 'make-first-call').every((c) => evaluateWith(c, h.m))).toBe(false);
     // a fresh call after the channel cleared and 10 s of clear listening works
     tx(h, { kind: 'call', target: 'W0SRC' });
     expect(h.m.contacts()).toHaveLength(1);
-    expect(practical(hamTechS03Data, 'make-first-call').every((c) => evaluateWith(c, h.m))).toBe(true);
+    expect(practical(contactPractice, 'make-first-call').every((c) => evaluateWith(c, h.m))).toBe(true);
   });
 
   it('negative: calling the instant the conversation ends skips the clear listening', () => {
@@ -111,7 +133,7 @@ describe('S3 Your First Contact solve', () => {
     act(h, READY);
     h.advance(37);
     tx(h, { kind: 'call', target: 'W0SRC' });
-    expect(practical(hamTechS03Data, 'make-first-call').every((c) => evaluateWith(c, h.m))).toBe(false);
+    expect(practical(contactPractice, 'make-first-call').every((c) => evaluateWith(c, h.m))).toBe(false);
   });
 
   it('negative: calling without listening does not satisfy the listening objective', () => {
@@ -120,7 +142,7 @@ describe('S3 Your First Contact solve', () => {
     act(h, READY);
     h.advance(2);
     tx(h, { kind: 'call', target: 'W0SRC' });
-    expect(practical(hamTechS03Data, 'make-first-call').every((c) => evaluateWith(c, h.m))).toBe(false);
+    expect(practical(contactPractice, 'make-first-call').every((c) => evaluateWith(c, h.m))).toBe(false);
   });
 
   it('negative: without the battery the radio cannot transmit', () => {
@@ -128,7 +150,7 @@ describe('S3 Your First Contact solve', () => {
     act(h, READY);
     h.advance(12);
     expect(h.m.act({ type: 'ptt', deviceId: 'ht', intent: { kind: 'call', target: 'W0SRC' }, holdS: 3 }).ok).toBe(false);
-    expect(practical(hamTechS03Data, 'listen-before-calling').every((c) => evaluateWith(c, h.m))).toBe(false);
+    expect(practical(contactPractice, 'listen-before-calling').every((c) => evaluateWith(c, h.m))).toBe(false);
   });
 
   it('negative: a contact without the closing identification is not complete', () => {
@@ -138,6 +160,6 @@ describe('S3 Your First Contact solve', () => {
     h.advance(12);
     tx(h, { kind: 'call', target: 'W0SRC' });
     tx(h, { kind: 'reply', item: 'name' });
-    expect(practical(hamTechS03Data, 'close-the-contact').every((c) => evaluateWith(c, h.m))).toBe(false);
+    expect(practical(contactPractice, 'close-the-contact').every((c) => evaluateWith(c, h.m))).toBe(false);
   });
 });

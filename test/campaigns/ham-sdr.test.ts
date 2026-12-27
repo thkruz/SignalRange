@@ -491,7 +491,7 @@ describe('Campaign 3: scenario registration', () => {
     const campaignIds = hamSdrCampaignData.scenarios.map((s) => s.id);
     const flatIds = SCENARIOS.map((s) => s.id);
 
-    expect(campaignIds).toEqual(['ham-sdr-sandbox', ...playOrder]);
+    expect(campaignIds).toEqual(['ham-sdr-sandbox', ...playOrder, 'ham-tech-contact', 'ham-tech-audio']);
     for (const id of ids) {
       expect(flatIds).toContain(id);
     }

@@ -148,7 +148,7 @@ export class CampaignSelectionPage extends MenuPage {
     const progress = manager.getCampaignProgress(campaign.id, this.completedScenarioIds_);
     const locked = this.isLocked_(campaign);
     const prerequisite = locked ? manager.getNextPrerequisiteScenarioForCampaign(campaign, this.completedScenarioIds_) : null;
-    const practice = campaign.scenarios.filter((s) => s.optionalPractice);
+    const practice = campaign.scenarios.filter((s) => s.optionalPractice && !s.followUpFor);
     const status = campaign.isDisabled
       ? campaign.disabledText || UNDER_CONSTRUCTION
       : locked

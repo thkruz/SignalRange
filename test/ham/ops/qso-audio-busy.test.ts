@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { s08Station } from '../../../src/campaigns/ham-sdr/tech/s08-station';
+import { audioPracticeStation } from '../../../src/campaigns/ham-sdr/tech/s08-station';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
 import { type BusyWindow, QsoMachine, type RemoteStationConfig } from '../../../src/ham/ops/qso-machine';
 import { harness } from '../manager/harness';
@@ -169,9 +169,9 @@ describe('audio reports: overdrive versus RF feedback', () => {
   });
 });
 
-describe('rf-feedback fault through the station (S8 fixture)', () => {
+describe('rf-feedback fault through the station (outgoing audio exercise)', () => {
   const run = (patch: Record<string, unknown>, setup?: (h: ReturnType<typeof harness>) => void) => {
-    const h = harness(structuredClone(s08Station));
+    const h = harness(structuredClone(audioPracticeStation));
     h.advance(3);
     setup?.(h);
     h.actOk({ type: 'radio.set', deviceId: 'mobile', patch } as never);

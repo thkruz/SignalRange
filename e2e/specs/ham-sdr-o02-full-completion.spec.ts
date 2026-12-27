@@ -8,6 +8,7 @@ import {
   submitWorksheet,
   tuneRadio,
   waitForObjectiveComplete,
+  waitForReceiverReading,
 } from '../utils/ham-tech-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
 import { advanceInRealTime } from '../utils/test-clock';
@@ -94,6 +95,7 @@ test('ham-sdr-o02 is played to the end', async ({ page, missionControlPage: mc }
   await unplug('ham-bench-conn-sdr-feed');
   await join('ham-port-sdr-coax-b', 'ham-port-sdr-dipole-in');
   await tune(89.1);
+  await waitForReceiverReading(page, 'move-to-dipole', 1);
   await step('Try the Other Antenna', 2);
 
   await gain(28);

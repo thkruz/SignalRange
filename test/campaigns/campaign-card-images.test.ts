@@ -37,12 +37,20 @@ const CARD_OFFSET: Record<string, number> = { ccs: 1 };
 const KNOWN_SAME_PICTURE = ['nats/1/card.png,nats/7/card.png'];
 
 // Sandboxes are mission 0 and may borrow a card (both NATS sandboxes show nats/8)
-const missions = CAMPAIGNS.flatMap((campaign) => campaign.scenarios.filter((s) => s.number > 0).map((scenario) => ({ campaign: campaign.id, scenario })));
+const missions = CAMPAIGNS.flatMap((campaign) => campaign.scenarios.filter((s) => s.number > 0 && !s.followUpFor).map((scenario) => ({ campaign: campaign.id, scenario })));
 // Campaign media is gitignored (synced from R2), so CI checkouts have none
 const hasCards = existsSync(join(CARDS_DIR, 'nats'));
 const cards = [...CAMPAIGNS.map((c) => ({ id: c.id, card: c.imageUrl })), ...CAMPAIGNS.flatMap((c) => c.scenarios.map((s) => ({ id: s.id, card: s.imageUrl })))];
 
 describe('campaign card images', () => {
+  it('uses the matching bench card for each unnumbered follow-up exercise', () => {
+    const exercises = hamSdrCampaignData.scenarios.filter((s) => s.followUpFor);
+    expect(exercises.map((s) => [s.id, s.imageUrl])).toEqual([
+      ['ham-tech-contact', 'home-sdr/cards/s03.webp'],
+      ['ham-tech-audio', 'home-sdr/cards/s08.webp'],
+    ]);
+  });
+
   it('points every numbered mission at its own card', () => {
     const wrong = missions.flatMap(({ campaign, scenario }) => {
       // Pictures of the mission's own bench, named after the mission: ham-tech-s01 has cards/s01.webp

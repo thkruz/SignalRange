@@ -9,6 +9,7 @@ import { campaignEpilogue, campaignFinale } from '@app/presentation/campaign-epi
 import { buildMissionDebrief } from '@app/scoring/mission-debrief';
 import type { Checkpoint, ScenarioProgress } from '@app/user-account/types';
 import { describe, expect, it } from 'vitest';
+import { harness } from '../../ham/manager/harness';
 
 const PREVIOUS_ORDER = ['s01', 'o02', 'o03', 'o04', 'o05', 'o06', 's05', 's02', 's03', 's04', 's06', 's07', 's08', 's09', 's11', 's10', 's12'];
 const NEW_ORDER = ['s01', 'o02', 'o03', 'o04', 'o05', 'o06', 's05', 's02', 's08', 's03', 's04', 's06', 's07', 's09', 's11', 's10', 's12'];
@@ -81,6 +82,41 @@ describe('campaign 3 play order', () => {
     }
   });
 
+  it('refuses actual transmit attempts in all nine sessions before the first contact', () => {
+    const beforeContact = hamTechScenarios.slice(
+      0,
+      hamTechScenarios.findIndex((s) => s.id === 'ham-tech-s03')
+    );
+    expect(beforeContact).toHaveLength(9);
+    for (const mission of beforeContact) {
+      const cfg = mission.settings.hamStation!;
+      const h = harness(cfg);
+      h.advance(2);
+      const before = h.m.getState().emSeq;
+      for (const device of cfg.devices) {
+        expect(h.actRefused({ type: 'ptt', deviceId: device.id, intent: { kind: 'test' } }).refusal, mission.id).toBe('receive-only');
+      }
+      expect(h.m.keyed()).toBeFalsy();
+      expect(h.m.getState().emSeq).toBe(before);
+    }
+  });
+
+  it('offers independent exercises without extending either completion track', () => {
+    const rows = NEW_ORDER.map(row);
+    for (const [parent, child] of [
+      ['s03', 'ham-tech-contact'],
+      ['s07', 'ham-tech-audio'],
+    ]) {
+      const parentRow = row(parent);
+      const debrief = buildMissionDebrief([campaignData], 'ham-sdr', rows.slice(0, NEW_ORDER.indexOf(parent)), parentRow, null);
+      expect(debrief.followUp?.id).toBe(child);
+      const exercise = campaignData.scenarios.find((mission) => mission.id === child)!;
+      expect(exercise.prerequisiteScenarioIds).toEqual([parentRow.scenarioId]);
+      expect(exercise.objectives.reduce((total, obj) => total + obj.points, 0)).toBe(100);
+      expect(campaignScores(campaignData, [...rows, { ...parentRow, scenarioId: child }])).toEqual(campaignScores(campaignData, rows));
+    }
+  });
+
   it('offers the main sequence even when shortcuts are open', async () => {
     expect(openNow(['s01'])).toEqual(expect.arrayContaining(['s05', 's02']));
     expect(openNow(['s01', 's02'])).toEqual(expect.arrayContaining(['s03', 's08']));
@@ -116,7 +152,7 @@ describe('campaign 3 play order', () => {
     )!;
     for (const text of [campaignData.description, ending.record!.note]) {
       expect(text).toContain('Technician question pool');
-      for (const mission of hamTechScenarios.filter((s) => s.optionalPractice)) expect(text).toContain(mission.title);
+      for (const mission of campaignData.scenarios.filter((s) => s.optionalPractice)) expect(text).toContain(mission.title);
     }
     for (const mission of hamTechScenarios.filter((s) => s.optionalPractice)) expect(ending.body).not.toContain(mission.title);
     // Ignore identifiers such as quiz keys S04-Q1, but check the text inside cards, dialogs and worksheets too.

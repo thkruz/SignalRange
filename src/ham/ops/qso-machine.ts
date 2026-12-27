@@ -5,6 +5,7 @@
  * Flow: call/CQ -> remote reply -> exchange items -> identify -> closed.
  */
 import type { HamContactRecord, HamMode, LocalPosition, OnAirEmission, TxIntent } from '../ham-types';
+import { AUDIO_REPORTS } from './audio-reports';
 import { clone, type HearsFn, Outbox, type OutboxState, sameCall, sameFreq } from './ops-common';
 
 export interface RemoteStationConfig {
@@ -329,13 +330,7 @@ export class QsoMachine {
     }
     const verdict = this.audioVerdict_(e);
     this.audioReports_.push({ tS: nowS, verdict, drive: e.audioDrive ?? 5, powerW: e.txPowerW ?? 0 });
-    const say: Record<AudioVerdict, string> = {
-      clean: 'Your audio is clean at this power and gain.',
-      overdrive: 'Your audio is distorted at all power levels. It follows the mic gain, not the power.',
-      feedback: 'Your voice is fine, but there is a hum and squeal on your carrier when you run this much power.',
-      both: 'Your audio is distorted, and there is also a hum and squeal on the carrier at this power.',
-    };
-    this.say_(st, nowS, `${this.callsign_(e)}, ${st.callsign} here. ${say[verdict]}`);
+    this.say_(st, nowS, `${this.callsign_(e)}, ${st.callsign} here. ${AUDIO_REPORTS[verdict]}`);
   }
 
   private handleExchange_(e: OnAirEmission, intent: TxIntent, candidates: RemoteStationConfig[], nowS: number): void {

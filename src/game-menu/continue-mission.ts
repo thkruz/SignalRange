@@ -25,7 +25,11 @@ export async function findContinueMission(
     .flatMap((campaign) =>
       campaign.scenarios
         .filter(
-          (mission) => !mission.isDisabled && mission.missionType !== 'Sandbox' && (ignorePrerequisites || (mission.prerequisiteScenarioIds ?? []).every((id) => completed.has(id)))
+          (mission) =>
+            !mission.followUpFor &&
+            !mission.isDisabled &&
+            mission.missionType !== 'Sandbox' &&
+            (ignorePrerequisites || (mission.prerequisiteScenarioIds ?? []).every((id) => completed.has(id)))
         )
         .map((mission) => ({ campaign, mission }))
     );

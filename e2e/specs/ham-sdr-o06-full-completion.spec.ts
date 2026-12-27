@@ -1,6 +1,8 @@
-import { test } from '../fixtures/test-fixtures';
-import { answerTechQuizzes, expectMissionComplete, openStationTab, openTechScenario, reviewMissionBrief, submitWorksheet } from '../utils/ham-tech-helpers';
+import { expect, test } from '../fixtures/test-fixtures';
+import { putDownHeld } from '../utils/ham-sdr-helpers';
+import { expectMissionComplete, openStationTab, openTechScenario, reveal, reviewMissionBrief, submitWorksheet } from '../utils/ham-tech-helpers';
 import { SdrBench } from '../utils/sdr-opener-helpers';
+import { simAdvance } from '../utils/test-clock';
 
 test.use({ testClock: true, viewport: { width: 1600, height: 900 } });
 
@@ -50,7 +52,34 @@ test('ham-sdr-o06 is played to the end', async ({ page, missionControlPage: mc }
     why: 'The beacon sends with a level antenna, and the two must match',
     home: 'Probably some gain, and you measure how much',
   });
+  await b.step('Say What Helped', 2);
+  await (await reveal(page, 'ham-card-o06-schedule-toggle')).click();
+  await expect(page.getByTestId('ham-card-o06-schedule-body')).toContainText('146.940 MHz FM');
+  await page.getByTestId('ham-card-o06-phonetics-toggle').click();
+  await page.screenshot({ path: test.info().outputPath('cards.png') });
+  await putDownHeld(page);
+  await b.program();
+  await page.getByTestId('ham-sdr-sdr-mode-FM').click();
+  await page.getByTestId('ham-sdr-sdr-bw-15000').click();
+  await page.getByTestId('ham-sdr-sdr-squelch').fill('2');
+  await b.visit(146.94);
+  await page.getByTestId('ham-sdr-sdr-audio-start').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('ham-sdr-sdr-caption')).toContainText(/net|checking|message|crew/iu);
+  await simAdvance(page, 31000);
+  const history = page.getByTestId('ham-sdr-sdr-heard');
+  await expect(history).toContainText('west gate at noon');
+  await page.screenshot({ path: test.info().outputPath('net.png') });
+  await expect(history.locator('[data-testid^="ham-rx-club-net-"]')).toHaveCount(7);
+  await history.getByTestId('ham-rx-club-net-5').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('message.png') });
   await b.leave();
-  await answerTechQuizzes(page, 2);
+  await submitWorksheet(page, 'o06-net', {
+    control: 'W0SRC',
+    first: 'K0MAP',
+    third: 'N0RCV',
+    message: 'Meet at the west gate at noon',
+    turns: 'Net control calls on one station at a time so signals do not overlap',
+  });
+  await b.leave();
   await expectMissionComplete(page);
 });

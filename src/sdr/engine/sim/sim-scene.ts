@@ -32,6 +32,7 @@ import { MultipathChannel, raysFor } from './sim-multipath';
 import {
   AMBIENT_LOOP_LENGTH,
   ambientNoiseLoop,
+  captionModulation,
   DIGITAL_SIDEBAND_LOOP_LENGTH,
   DIGITAL_SIDEBAND_MIN_RATE_HZ,
   digitalSidebandLoop,
@@ -101,6 +102,8 @@ export interface VirtualTransmitter {
   deviationHz: number;
   /** Where in the programme loop this station starts, seconds. */
   programmeOffsetS: number;
+  /** NFM with text pending recording. Modulate with voice-band noise instead of the default bulletin. */
+  captionOnly?: boolean;
   /**
    * The station carries a digital sideband look-alike: a flat noise-like pedestal 110 to 190 kHz either side of the
    * carrier, as stations with in-band digital sidebands show. A spectral look-alike only; it carries no data.
@@ -319,6 +322,7 @@ function linearAt(x: Float32Array, p: number): number {
 }
 
 interface StationState {
+  captionTrack: Float32Array | null;
   tx: VirtualTransmitter;
   tells: TransmitterTells;
   rdsLoop: Float32Array | null;
@@ -574,6 +578,7 @@ export class SceneRenderer {
     this.stations_ = transmitters.map((tx, i) => ({
       tx,
       tells: tellsFor(seed_, i),
+      captionTrack: tx.kind === 'nfm' && tx.captionOnly ? captionModulation(tracks_.nfmRateHz, seed_ + i) : null,
       sessionS: session === 0 ? 0 : unit(seed_, i + 1000, session) * SESSION_SPAN_S,
       channel: this.multipath_ && !isNarrow(tx.kind) ? new MultipathChannel(raysFor(seed_, i), 2_048_000) : null,
       rdsLoop: tx.rds ? buildRdsLoop(tx.rds.station, tx.rds.injection) : null,
@@ -1428,7 +1433,7 @@ export class SceneRenderer {
       return;
     }
     if (tx.kind === 'nfm') {
-      const track = this.tracks_.nfm;
+      const track = st.captionTrack ?? this.tracks_.nfm;
       const step = (this.tracks_.nfmRateHz / rateHz) * clock;
       let p = (tx.programmeOffsetS * this.tracks_.nfmRateHz + startSample * step) % track.length;
       for (let j = 0; j < n; j++) {

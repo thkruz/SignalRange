@@ -380,6 +380,32 @@ describe('the opening missions', { timeout: 120_000 }, () => {
       },
     });
     expect(h.ok('say-what-helped')).toBe(true);
+
+    set(right, 'horizontal', 'sill');
+    const listen = 'listen-to-the-net';
+    const radio = (squelch: number) => h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { mode: 'FM', filterHz: 15000, squelch } });
+    radio(2);
+    expect(h.met(listen)).toEqual([false, false, false]);
+    radio(0);
+    h.tune(146_940_000);
+    h.advance(6);
+    expect(h.met(listen)).toEqual([false, false, false]);
+    radio(2);
+    h.advance(1);
+    expect(h.met(listen)).toEqual([true, false, false]);
+    h.advance(31);
+    expect(h.met(listen)).toEqual([true, true, false]);
+    const values = {
+      control: 'W0SRC',
+      first: 'K0MAP',
+      third: 'N0RCV',
+      message: 'Meet at the west gate at noon',
+      turns: 'Net control calls on one station at a time so signals do not overlap',
+    };
+    h.actOk({ type: 'worksheet.answer', id: 'o06-net', values: { ...values, control: 'K0MAP' } });
+    expect(h.ok(listen)).toBe(false);
+    h.actOk({ type: 'worksheet.answer', id: 'o06-net', values });
+    expect(h.ok(listen)).toBe(true);
   });
 
   it('keeps every mission a player already had open, from saved completed ids alone', () => {

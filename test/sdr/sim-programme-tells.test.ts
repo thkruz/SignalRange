@@ -29,6 +29,23 @@ beforeAll(() => {
   tracks = buildProgrammeTracks(clip(), BULLETIN_PERIOD_S);
 }, 60_000);
 
+it('modulates caption-only FM even in silence and never plays the other station’s bulletin', () => {
+  const station = SANDBOX_SCENE.find((tx) => tx.kind === 'nfm') as VirtualTransmitter;
+  const render = (captionOnly: boolean, programme: ProgrammeTracks) => {
+    const scene = new SceneRenderer([{ ...station, levelDbm: -40, programmeOffsetS: 0, captionOnly }], programme, SEED);
+    const iq = new Float32Array(2 * N);
+    scene.render(iq, N, 0, station.frequencyHz, FS);
+
+    return iq;
+  };
+  const silence = { ...tracks, nfm: new Float32Array(tracks.nfm.length) };
+  const modulated = render(true, silence);
+  const renderCarrier = render(false, silence);
+  const withBulletin = render(true, tracks);
+  expect(modulated.some((sample, i) => sample !== renderCarrier[i])).toBe(true);
+  expect(modulated.every((sample, i) => sample === withBulletin[i])).toBe(true);
+});
+
 const BROADCAST = SANDBOX_SCENE.filter((t) => t.programme);
 
 /** Station rendered alone: instantaneous deviation as a fraction of the limit, and the averaged spectrum (dB, 4096 bins, carrier at DC). */

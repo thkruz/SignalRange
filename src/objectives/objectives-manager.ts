@@ -195,12 +195,6 @@ export class ObjectivesManager {
       };
     });
 
-    if (SimulationManager.hasInstance?.() !== false) {
-      this.visitSettings_((cs, value) => {
-        cs.missionStartValue = value;
-      });
-    }
-
     // Subscribe to update loop
     this.eventBus_.on(Events.UPDATE, this.boundUpdateHandler_);
 
@@ -1812,7 +1806,7 @@ export class ObjectivesManager {
 
       // Use the same snapshot as at mission start, including boolean switches.
       if (this.requiresChange_.get(conditionState.condition)) {
-        isNowSatisfied = ObjectivesManager.applyRequiresChange_(conditionState, isNowSatisfied, valueSnapshot(this.lastObserved_ ?? isNowSatisfied));
+        isNowSatisfied = ObjectivesManager.applyRequiresChange_(conditionState, isNowSatisfied, this.settingSnapshot_(conditionState.condition, isNowSatisfied));
       }
 
       // Observation gate: a flagged passive condition does not count from
@@ -1948,6 +1942,29 @@ export class ObjectivesManager {
     cs.passPhaseLatched = undefined;
   }
 
+  /** Called once after scenario engines start and before any checkpoint is restored. */
+  captureMissionStartValues(): void {
+    this.visitSettings_((cs, value) => {
+      cs.missionStartValue = value;
+    });
+  }
+
+  /** An unavailable engine is not the same as a switch that is off. */
+  private settingSnapshot_(condition: Condition, raw: boolean): string | undefined {
+    switch (condition.type) {
+      case 'gpsdo-reference-mode-set':
+        return GnssThreatManager.isInitialized() ? valueSnapshot(GnssThreatManager.getInstance().state.referenceMode) : undefined;
+      case 'transec-mode-set':
+        return TransecManager.isInitialized() ? valueSnapshot(TransecManager.getInstance().state.mode) : undefined;
+      case 'access-control-set':
+        return SecurityConsoleCore.isInitialized() && condition.params?.accountId
+          ? valueSnapshot(SecurityConsoleCore.getInstance().getAccountStatus(condition.params.accountId))
+          : undefined;
+      default:
+        return valueSnapshot(this.lastObserved_ ?? raw);
+    }
+  }
+
   /** Sample only setting checks. Never run quiz, dwell or completion logic here. */
   private visitSettings_(visit: (cs: ConditionState, value: string | undefined) => void): void {
     const previous = this.lastObserved_;
@@ -1957,7 +1974,7 @@ export class ObjectivesManager {
         if (!this.requiresChange_.get(cs.condition) || !isSetTypeCondition(cs.condition.type)) continue;
         this.lastObserved_ = undefined;
         const raw = this.evaluateCondition_(cs.condition, state);
-        visit(cs, valueSnapshot(this.lastObserved_ ?? raw));
+        visit(cs, this.settingSnapshot_(cs.condition, raw));
       }
     }
     this.lastObserved_ = previous;
@@ -1973,26 +1990,19 @@ export class ObjectivesManager {
       return apply();
     } finally {
       manager.visitSettings_((cs, value) => {
-        if (before.get(cs) !== value) cs.scriptedValue = value;
+        if (cs.changeArmed === undefined && before.get(cs) !== value) cs.scriptedValue = value;
       });
     }
   }
 
   /** Credit early work once, otherwise retain the activation baseline rule. */
   private static applyRequiresChange_(cs: ConditionState, raw: boolean, snapshot: string | undefined): boolean {
-    if (cs.scriptedValue !== undefined) {
-      if (cs.scriptedValue === snapshot) {
-        cs.changeArmed = false;
-        cs.changeBaseline = snapshot;
-        return false;
-      }
-      cs.scriptedValue = undefined;
-    }
     if (cs.changeArmed === true) {
       return raw;
     }
     if (cs.changeArmed === undefined) {
-      const enteredEarly = cs.missionStartValue !== undefined && snapshot !== undefined && snapshot !== cs.missionStartValue;
+      const enteredEarly = cs.missionStartValue !== undefined && snapshot !== undefined && snapshot !== cs.missionStartValue && snapshot !== cs.scriptedValue;
+      cs.scriptedValue = undefined;
       cs.changeArmed = !raw || enteredEarly;
       cs.changeBaseline = snapshot;
 

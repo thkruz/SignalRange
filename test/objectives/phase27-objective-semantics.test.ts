@@ -7,6 +7,7 @@
 import { vi } from 'vitest';
 import { EventBus } from '../../src/events/event-bus';
 import { Events } from '../../src/events/events';
+import { GnssThreatManager } from '../../src/gnss-threat/gnss-threat-manager';
 import { resolveRequiresChange } from '../../src/objectives/condition-semantics';
 import type { Condition, Objective } from '../../src/objectives/objective-types';
 import { TAB_HINT_DELAY_SECONDS } from '../../src/objectives/objective-types';
@@ -262,7 +263,7 @@ describe('Phase 27 objective semantics', () => {
     ] as const)('%s', (_, initial, cycle, scripted, expected) => {
       station.snr = 5;
       station.heaterEnabled = initial;
-      ObjectivesManager.initialize(delayedHeater());
+      ObjectivesManager.initialize(delayedHeater()).captureMissionStartValues();
       tick();
       if (cycle) {
         station.heaterEnabled = false;
@@ -281,14 +282,55 @@ describe('Phase 27 objective semantics', () => {
       expect(stateOf('heater').isCompleted).toBe(expected);
     });
 
+    it('keeps the ordinary rule when a script satisfies an already open row', () => {
+      ObjectivesManager.initialize([objective('heater', [heaterRow])]).captureMissionStartValues();
+      tick();
+      expect(stateOf('heater').conditionStates[0].changeArmed).toBe(true);
+      ObjectivesManager.runScriptedEvent(() => {
+        station.heaterEnabled = true;
+      });
+      tick();
+      expect(stateOf('heater').isCompleted).toBe(true);
+    });
+
+    it.each([true, false])('does not credit a return to GNSS in C2 M20 probe-the-sky (engine available at capture: %s)', (available) => {
+      const state = { referenceMode: 'gnss' };
+      const initialized = vi.spyOn(GnssThreatManager, 'isInitialized').mockReturnValue(false);
+      vi.spyOn(GnssThreatManager, 'getInstance').mockReturnValue({
+        state,
+        isReferenceModeSet: (mode: string) => state.referenceMode === mode,
+      } as unknown as GnssThreatManager);
+      station.snr = 5;
+      const manager = ObjectivesManager.initialize([
+        delayedHeater()[0],
+        objective('probe-the-sky', [{ type: 'gpsdo-reference-mode-set', description: 'GNSS re-selected', params: { referenceMode: 'gnss' }, mustMaintain: false }], {
+          prerequisiteObjectiveIds: ['first'],
+        }),
+      ]);
+      const row = stateOf('probe-the-sky').conditionStates[0];
+      expect(row.missionStartValue).toBeUndefined();
+      initialized.mockReturnValue(available);
+      manager.captureMissionStartValues();
+      expect(row.missionStartValue).toBe(available ? JSON.stringify('gnss') : undefined);
+      initialized.mockReturnValue(true);
+      state.referenceMode = 'holdover';
+      tick();
+      state.referenceMode = 'gnss';
+      station.snr = 10;
+      tick();
+      tick();
+      expect(stateOf('probe-the-sky').isActive).toBe(true);
+      expect(stateOf('probe-the-sky').isCompleted).toBe(false);
+    });
+
     it('restores credit for early work from a checkpoint', () => {
       station.snr = 5;
-      ObjectivesManager.initialize(delayedHeater());
+      ObjectivesManager.initialize(delayedHeater()).captureMissionStartValues();
       station.heaterEnabled = true;
       tick();
       const saved = JSON.stringify(ObjectivesManager.getInstance().getObjectiveStates());
       ObjectivesManager.destroy();
-      ObjectivesManager.initialize(delayedHeater());
+      ObjectivesManager.initialize(delayedHeater()).captureMissionStartValues();
       ObjectivesManager.getInstance().restoreState(JSON.parse(saved));
       station.snr = 10;
       tick();
@@ -300,7 +342,7 @@ describe('Phase 27 objective semantics', () => {
       ObjectivesManager.initialize([
         objective('frequency', [{ type: 'rx-modem-frequency-set', description: 'Frequency', mustMaintain: false, params: { frequency: 1458e6 } }]),
         objective('coding', [{ type: 'rx-modem-fec-set', description: 'Coding', mustMaintain: false, params: { fec: '3/4' } }], { prerequisiteObjectiveIds: ['frequency'] }),
-      ]);
+      ]).captureMissionStartValues();
       tick();
       expect(stateOf('coding').isActive).toBe(false);
       Object.assign(station.modem, { frequency: 1458, fec: '3/4' });

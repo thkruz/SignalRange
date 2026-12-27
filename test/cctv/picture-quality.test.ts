@@ -23,22 +23,35 @@ describe('PictureQuality', () => {
       const at = `${contactShading ? 'shading' : '-'} ${glow ? 'glow' : '-'} ${fullLight ? 'shine' : '-'} ${quality.fit(1000, 500).width}`;
       if (seen.at(-1) !== at) seen.push(at);
     }
-    expect(seen).toEqual(['shading glow shine 1000', '- glow shine 1000', '- - shine 1000', '- - - 1000', '- - - 800', '- - - 600']);
+    expect(seen).toEqual(['shading glow shine 1000', '- glow shine 1000', '- - shine 1000', '- - - 1000', '- - - 900', '- - - 800', '- - - 600']);
   });
 
-  it('keeps the full size, for text on screens, where only effects cost 60 pictures a second', () => {
-    // As recorded on a tablet with built-in graphics in the equipment room, where a smaller picture gained nothing
+  it('gives up a tenth of the size where simple light alone just misses 60, and no more', () => {
+    // As recorded on a tablet with built-in graphics facing two racks: 57 on average, 52 for some seconds, 60 at nine tenths
+    const quality = new PictureQuality();
+    run(quality, 21.6, 20);
+    run(quality, 17.5, 20);
+    run(quality, 19.2, 5);
+    for (let i = 0; i < 20; i++) {
+      run(quality, 16.7, 2);
+      run(quality, 19.2, 1);
+    }
+    expect(quality.fit(1440, 707).width).toBe(1296);
+  });
+
+  it('keeps small text on screens readable where a smaller picture gains nothing', () => {
     const quality = new PictureQuality();
     run(quality, 21.6, 120);
     expect(quality.settings.glow).toBe(false);
-    expect(quality.fit(1440, 707).width).toBe(1440);
+    expect(quality.fit(1440, 707).width).toBe(1296);
   });
 
   it('gets its quality back when the computer is quick again', () => {
     const quality = new PictureQuality();
     run(quality, 70, 10);
     expect(quality.isBest).toBe(false);
-    run(quality, 16.7, 400);
+    // From the smallest picture, each step up waits twice as long as the one before
+    run(quality, 16.7, 700);
     expect(quality.isBest).toBe(true);
   });
 

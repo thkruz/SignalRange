@@ -77,13 +77,20 @@ const LIGHT = `if(uSky.x>.5){
     iblIrradiance=uPlace.w>.5?vBaked*1.1+vec3(.085,.08,.07):vBaked; }
   if(uPlace.x>.5){ float up=mix(.42,.8,smoothstep(0.,1.6,vObj.y)); iblIrradiance*=up; radiance*=up*.6; }`;
 
-const GLOW = `#if NUM_DIR_LIGHT_SHADOWS > 0
-  { DirectionalLightShadow q=directionalLightShadows[0];
+/** The sun through cloth. Its shadow is always soft: where the sun grazes a tent wall, a hard one falls into stripes. */
+const THROUGH = `vec3 sunThrough(vec3 n){
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+    DirectionalLightShadow q=directionalLightShadows[0];
     float open=getShadow(directionalShadowMap[0],q.shadowMapSize,q.shadowIntensity,q.shadowBias,4.,vDirectionalShadowCoord[0]);
-    float facing=max(0.,dot(-normal,directionalLights[0].direction));
-    vec3 through=directionalLights[0].color*open*facing;
-    reflectedLight.directDiffuse+=through*diffuseColor.rgb*vec3(1.,.95,.78)*.62*RECIPROCAL_PI; }
-  #endif`;
+    return directionalLights[0].color*open*max(0.,dot(-n,directionalLights[0].direction))*vec3(1.,.95,.78)*.62*RECIPROCAL_PI;
+  #else
+    return vec3(0.);
+  #endif
+}`;
+
+const GLOW = 'reflectedLight.directDiffuse+=sunThrough(normal)*diffuseColor.rgb;';
+/** From where to look, as a multiple of the shadow's own offset, which grows with the pixels of the shadow picture */
+const PAST_CLOTH = 2.5;
 
 /** The same light as above, worked out the short way: baked or sky, sun, and the lamp in the tent */
 const SIMPLE = `${SIMPLE_SUN}
@@ -101,7 +108,6 @@ vec3 simpleLight(vec3 n){
   #pragma unroll_loop_end
   #endif
   return sum*RECIPROCAL_PI; }`;
-const SIMPLE_GLOW = '+simpleSun(-normal)*vec3(1.,.95,.78)*.62*RECIPROCAL_PI';
 /** Mud on the floor, rain and snow change the color; they expect these names */
 const SIMPLE_BEFORE = `float roughnessFactor=1.,metalnessFactor=0.;
   #ifdef FLAT_SHADED
@@ -134,12 +140,19 @@ function change(s: Shader, surface: Surface, simple: SimpleLight): void {
   f = after(f, 'lights_fragment_maps', LIGHT);
   if (surface.wind) s.vertexShader = after(s.vertexShader, 'common', 'uniform float wind;');
   if (surface.glow) {
-    const [x, y, z] = surface.glow.toArray().map((v) => (v * 0.03).toFixed(5));
-    s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `worldPosition.xyz+=vec3(${x},${y},${z});\n#include <shadowmap_vertex>`);
+    const [x, y, z] = surface.glow.toArray().map((v) => (v * PAST_CLOTH).toFixed(5));
+    s.vertexShader = s.vertexShader.replace(
+      '#include <shadowmap_vertex>',
+      `#if NUM_DIR_LIGHT_SHADOWS > 0
+      worldPosition.xyz+=vec3(${x},${y},${z})*directionalLightShadows[0].shadowNormalBias;
+      #endif
+      #include <shadowmap_vertex>`
+    );
+    f = after(f, 'shadowmap_pars_fragment', THROUGH);
     f = after(f, 'lights_fragment_end', GLOW);
   }
   s.fragmentShader = f;
-  addSimpleLight(s, simple, { helpers: SIMPLE, before: SIMPLE_BEFORE, light: `simpleLight(normal)${surface.glow ? SIMPLE_GLOW : ''}` });
+  addSimpleLight(s, simple, { helpers: SIMPLE, before: SIMPLE_BEFORE, light: `simpleLight(normal)${surface.glow ? '+sunThrough(normal)' : ''}` });
   s.fragmentShader = s.fragmentShader.replaceAll('#include <fog_fragment>', '{ vec3 clear=gl_FragColor.rgb;\n#include <fog_fragment>\nif(uPlace.w>.5) gl_FragColor.rgb=clear; }');
 }
 

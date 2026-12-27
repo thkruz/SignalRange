@@ -12,6 +12,7 @@ import { RoomFiles } from '@app/cctv/indoor/room-files';
 import { RoomUnit } from '@app/cctv/indoor/room-unit';
 import { WallClock } from '@app/cctv/indoor/wall-clock';
 import { isMesh, loadModel } from '@app/cctv/scene/load-model';
+import { PRESETS } from '@app/graphics/graphics-settings';
 import type { StationSite } from '@app/site3d/sites';
 import { getAssetUrl } from '@app/utils/asset-url';
 import {
@@ -354,7 +355,7 @@ export class EditorRoom {
   }
 
   setContactShading(isOn: boolean): void {
-    this.rooms_.setEffects({ hasContactShading: isOn, isPlain: false });
+    this.rooms_.setEffects({ ...PRESETS.high, contactShading: isOn });
   }
 
   resize(width: number, height: number): void {

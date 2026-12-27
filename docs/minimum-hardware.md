@@ -119,6 +119,17 @@ smallest size. The Surface confirmed both: the keys and lamps of Rack 1 kept the
 more continuous. On Automatic it drew 52 pictures per second in the rooms, still or turning, and 44 while walking, without
 one long frame. At the middle size the camp drew 46 pictures per second without edge smoothing and 35 with it.
 
+The version before the presets (build `a6e20fae`) drew light without shine or reflections at the lowest levels. On the Surface
+the camp then gave 26.5 pictures per second with every effect, 36.9 without contact shading, 47.4 at level 2 and 60 with the
+simple light. Turning outside on Automatic gave 59 on average, and never less than 57.
+
+## Graphics presets (2026-12-27)
+
+The settings now have Automatic (the default), Potato, Low, Medium, High and Ultra, and each setting alone. They replace the
+"3D quality" setting named in the measurements above: its Low is now Potato, and its High is still High. The table of
+presets is in `src/graphics/graphics-settings.ts`. **No slow computer has measured the presets yet.** On a screen of normal
+density, the smallest print on the equipment cannot be read on Potato. The line under the picture still reads out the lamps.
+
 ## Draft specification
 
 | | Minimum |

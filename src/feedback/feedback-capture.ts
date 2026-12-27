@@ -1,3 +1,4 @@
+import { describeGraphics } from '@app/game-menu/graphics-section';
 import { missionRuntime } from '@app/mission-runtime';
 import { SimClock } from '@app/simulation/sim-clock';
 import { type CaptureFailure, type CaptureStage, describeCaptureFailure, FeedbackCaptureError } from './feedback-capture-error';
@@ -10,6 +11,7 @@ export interface FeedbackSnapshot {
   route: string;
   scenarioId: string | null;
   viewport: { width: number; height: number; pixelRatio: number };
+  graphics: string;
   screen: { dialogs: string[]; tabs: string[] };
   clock: { runMs: number; scenarioMs: number; speed: number };
   gameState: unknown;
@@ -35,6 +37,7 @@ export function captureFeedbackState(): FeedbackSnapshot {
     route: location.pathname,
     scenarioId,
     viewport: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
+    graphics: describeGraphics(),
     screen: { dialogs: visible('dialog[open], [role="dialog"], .draggable-modal'), tabs: visible('[role="tab"][aria-selected="true"], .nav-link.active') },
     clock: { runMs: SimClock.runMs(), scenarioMs: SimClock.scenarioElapsedMs(), speed: SimClock.speed },
     gameState: JSON.parse(JSON.stringify(missionRuntime()?.syncManager.getCurrentState() ?? {})),

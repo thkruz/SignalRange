@@ -1,5 +1,6 @@
+import type { GraphicsSettings } from '@app/graphics/graphics-settings';
 import { LightShapes } from '@app/graphics/light-shapes';
-import { drawPlain, type Effects } from '@app/graphics/plain-picture';
+import { drawWith, drawWithout, sizeShadows } from '@app/graphics/plain-picture';
 import { firstMet } from '@app/site3d/cables/blocker';
 import { type CableName, cableName } from '@app/site3d/cables/cable-names';
 import catalogFile from '@app/site3d/catalog/parts-catalog.json';
@@ -141,12 +142,7 @@ export class IndoorScene {
     this.contact_.updateGtaoMaterial({ radius: 0.09, distanceExponent: 1.4, thickness: 0.5, scale: 1.1, samples: 16 });
     this.contact_.blendIntensity = 0.9;
     const drawContact = this.contact_.render.bind(this.contact_);
-    this.contact_.render = (...args: Parameters<GTAOPass['render']>): void => {
-      const shown = furnished_.overlays.filter((o) => o.visible);
-      for (const o of shown) o.visible = false;
-      drawContact(...args);
-      for (const o of shown) o.visible = true;
-    };
+    this.contact_.render = (...args: Parameters<GTAOPass['render']>): void => drawWithout(renderer_, furnished_.overlays, () => drawContact(...args));
     this.composer_.addPass(this.contact_);
     if (hasBounce) {
       // Measured before the picture, whose materials take it from the light of the room only
@@ -470,11 +466,13 @@ export class IndoorScene {
     this.shapes_.use(this.isPlain_ && !isClose);
   }
 
-  setEffects({ hasContactShading: isOn, isPlain, isSimple }: Effects): void {
-    this.uniforms_.simple.value = Number(!!isSimple);
-    drawPlain(this.composer_, isPlain);
-    this.isPlain_ = isPlain;
-    this.shapes_.use(isPlain && !this.isClose_);
+  setEffects(settings: GraphicsSettings): void {
+    const { contactShading: isOn, fullLight, detail, shadows } = settings;
+    this.uniforms_.simple.value = Number(!fullLight);
+    drawWith(this.composer_, settings);
+    if (sizeShadows(this.renderer_, this.scene_, shadows)) this.isShadowOld_ = true;
+    this.isPlain_ = detail < 1;
+    this.shapes_.use(this.isPlain_ && !this.isClose_);
     this.contact_.enabled = isOn;
     if (!this.look_) return;
     for (const pass of [this.look_.fine, this.look_.screen, this.look_.steady]) pass.enabled = isOn;

@@ -153,7 +153,7 @@ describe('SceneStage picture quality', () => {
     stage.attach({ host, moved: () => undefined });
     stage.goTo(pose, true);
     await flush();
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 1, hasContactShading: true, isPlain: false }));
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 1, contactShading: true, glow: true }));
     let now = 0;
     const run = (count: number, ms: number): void => {
       for (let i = 0; i < count; i++) for (const f of frames.splice(0)) f((now += ms));
@@ -166,17 +166,51 @@ describe('SceneStage picture quality', () => {
       run(1, 50);
     }
     expect(made.draw).toHaveBeenCalled();
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ hasContactShading: false, isPlain: true }));
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ contactShading: false, glow: false }));
     isOutside = false;
     run(200, 16);
-    displayPreferences.set({ quality3d: 'low' });
+    displayPreferences.set({ graphics: 'potato' });
     made.draw.mockClear();
     run(3, 16);
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 0.512, hasContactShading: false, isPlain: true, isBare: true }));
-    // The smallest picture keeps smooth edges: thin ropes break into dots there
-    expect(made.setQuality).toHaveBeenLastCalledWith(expect.not.objectContaining({ isRough: true }));
+    expect(made.setQuality).toHaveBeenLastCalledWith(expect.objectContaining({ scale: 0.5, edges: 2, extras: false }));
     expect(made.draw).toHaveBeenCalled();
-    displayPreferences.set({ quality3d: 'auto' });
+    displayPreferences.set({ graphics: 'auto' });
+  });
+});
+
+describe('SceneStage with a limit of 30 pictures a second', () => {
+  it('draws the first picture, also after it was out of view, and then keeps to the limit', async () => {
+    displayPreferences.set({ frameLimit: 30 });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => frames.splice(0));
+    const made = Object.assign(scene(), { draw: vi.fn() });
+    const host = document.createElement('div');
+    const width = vi.spyOn(host, 'clientWidth', 'get').mockReturnValue(1440);
+    vi.spyOn(host, 'clientHeight', 'get').mockReturnValue(831);
+    const stage = new SceneStage<string, null>({ open: async () => made, isIndoors: () => false });
+    const pose = { from: [0, 1, 0], to: [0, 1, -1], yaw: 0, pitch: 0, fov: 50 } as unknown as Pose;
+    stage.load('camp', null);
+    stage.attach({ host, moved: () => undefined });
+    stage.goTo(pose, true);
+    await flush();
+    let now = 1000;
+    const drawn = (count: number): number => {
+      made.draw.mockClear();
+      for (let i = 0; i < count; i++) {
+        stage.goTo(pose, true);
+        for (const f of frames.splice(0)) f((now += 1000 / 60));
+      }
+
+      return made.draw.mock.calls.length;
+    };
+    expect(drawn(1)).toBe(1);
+    expect(drawn(60)).toBe(30);
+    width.mockReturnValue(0);
+    expect(drawn(5)).toBe(0);
+    width.mockReturnValue(1440);
+    expect(drawn(1)).toBe(1);
+    displayPreferences.set({ frameLimit: 'screen' });
   });
 });
 

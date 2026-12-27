@@ -165,6 +165,7 @@ describe('EuroSat app behaviour', () => {
     const modem = ModemRuntime.forStation();
     const runner = Service.workloadsOrNull();
     const serviceId = modem?.model.serviceId() ?? '';
+    expect(svc.services?.joinNetwork(serviceId)).toBe(true);
     expect(runner).not.toBeNull();
     if (!runner || !modem) {
       return;

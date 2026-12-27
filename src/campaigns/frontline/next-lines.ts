@@ -103,6 +103,7 @@ const LINES: Readonly<Record<string, NextLine>> = {
   'c6:forecastMeetsReserve': forecast,
   'c6:forecastMeetsReserveInMode': ([part, mode], plant) =>
     `set the ${partName(plant, part)} to ${MODE_NAME[mode] ?? mode}, then open Documents and read the forecast on the Power plan.`,
+  'c6:laptopConnected': () => 'on the laptop, open NetProbe and choose Network. Compare the network name with the new terminal before testing.',
   'c6:modeIs': ([part, mode], plant) => `${goOutFor(part)}look closely at the ${partName(plant, part)} and turn its mode selector to ${MODE_NAME[mode] ?? mode}.`,
   'c6:eventFired': ([event]) =>
     /notice/u.test(event)

@@ -11,7 +11,7 @@ import { frontlineScenario11Data, S11_INTERACTIVE_CARD, S11_TRANSFER_CARD } from
 import { EventBus } from '@app/events/event-bus';
 import type { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { PhysicalPlantService as Service } from '@app/physical/physical-plant-service';
-import { collectManagerStates, restoreManagerStates } from '@app/scenarios/checkpoint-manager-states';
+import { collectManagerStates, restoreLedgerAndDocument, restoreManagerStates } from '@app/scenarios/checkpoint-manager-states';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -63,6 +63,7 @@ function acts(svc: PhysicalPlantService): Record<string, () => void> {
     's11-commission-terminal': () => {
       svc.plant.setPartMode('vsat-modem', 'run');
       tick(25);
+      svc.services?.joinNetwork(EUS);
       svc.services?.takeSample(EUS, 'registration', 'terminal-app');
       svc.services?.takeSample(EUS, 'account', 'provider-portal');
       ok(
@@ -129,6 +130,63 @@ afterEach(() => {
 });
 
 describe('M25 S11 completion', () => {
+  const offline = { name: 'Not connected', address: null, router: null, routerAnswers: false, outsideAnswers: false, nameFound: false };
+
+  it('loses the EuroSat network in standby and while the modem starts', () => {
+    const svc = bootScenario(data);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: 's11-commission-terminal' });
+    svc.plant.setPartMode('vsat-modem', 'standby');
+    tick(3);
+    expect(svc.services?.laptopNetwork(EUS)).toMatchObject(offline);
+    svc.plant.setPartMode('vsat-modem', 'run');
+    tick(3);
+    expect(svc.services?.laptopNetwork(EUS)).toMatchObject(offline);
+    tick(25);
+    expect(svc.services?.laptopNetwork(EUS)).toMatchObject({ name: 'EuroSat', routerAnswers: true });
+  });
+
+  it('loses the previous SkyLink network when its router has no power', () => {
+    const svc = bootScenario(data);
+    svc.plant.unplug('router:dc');
+    tick(3);
+    expect(svc.services?.laptopNetwork(EUS)).toMatchObject(offline);
+  });
+
+  it.each(['s11-receive-equipment', 's11-commission-terminal'])('recovers the network from an older save after %s', (step) => {
+    const svc = bootScenario(data);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: step });
+    const saved = JSON.parse(JSON.stringify(collectManagerStates()));
+    delete saved.physicalPlant.service.joinedNetwork;
+    Service.destroy();
+    const again = bootScenario(data);
+    restoreManagerStates(saved);
+    restoreLedgerAndDocument(saved);
+    tick(3);
+    expect(again.services?.laptopNetwork(EUS)?.name).toBe(step === 's11-commission-terminal' ? 'EuroSat' : 'SkyLink');
+    expect(again.services?.getEpochs().config).toBe(saved.physicalPlant.service.configEpoch);
+  });
+
+  it('keeps the laptop off EuroSat until the operator switches networks', () => {
+    const svc = bootScenario(data);
+    const model = svc.services!;
+    expect(model.laptopNetwork(EUS)?.name).toBe('SkyLink');
+    expect(model.layers(EUS).find((l) => l.layer === 'local')?.reason).toBe('wrong-wifi');
+    expect(model.joinNetwork(EUS)).toBe(false);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: 's11-receive-equipment' });
+    states.set('s11-commission-terminal', { isActive: true, isCompleted: false });
+    svc.plant.setPartMode('vsat-modem', 'run');
+    tick(25);
+    expect(model.peekSample(EUS, 'registration', 'local-probe', undefined, 'rttMs').value).toBe('unknown');
+    expect(model.peekSample(EUS, 'registration', 'terminal-app', undefined, 'downMbps').value).toBe('unknown');
+    expect(incomplete(svc, 's11-commission-terminal')).toContain('Laptop connected to EuroSat Wi-Fi');
+    const prior = model.takeSample(EUS, 'local', 'local-probe');
+    expect(model.joinNetwork(EUS)).toBe(true);
+    expect(model.freshness(prior)).toBe('invalidated');
+    expect(incomplete(svc, 's11-commission-terminal')).not.toContain('Laptop connected to EuroSat Wi-Fi');
+    expect(model.laptopNetwork(EUS)).toMatchObject({ name: 'EuroSat', routerAnswers: true });
+    expect(model.joinNetwork(EUS)).toBe(false);
+  });
+
   it('has no placeholder gates and nothing passes before the player acts', () => {
     expect(data.mechanicTodos).toEqual([]);
     expect(JSON.stringify(data.objectives)).not.toContain('pending:');
@@ -225,6 +283,7 @@ describe('M25 S11 completion', () => {
     expect(again.records?.equipment?.isAccepted(FORWARD_EUROSAT_UNIT)).toBe(true);
     again.services?.takeSample(EUS, 'registration', 'terminal-app');
     expect(again.services?.latest(EUS, 'registration')?.value).toBe('up');
+    expect(again.services?.laptopNetwork(EUS)?.name).toBe('EuroSat');
     expect(incomplete(again, 's11-commission-terminal')).toEqual([]);
   });
 });

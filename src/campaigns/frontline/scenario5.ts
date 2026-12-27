@@ -206,6 +206,8 @@ const recordForm: HandoverFormConfig = {
 
 if (settings.physicalPlant) {
   applyCampField(settings.physicalPlant, [OLA_APP_CARD, SYNC_TRANSFER_CARD], [comparisonForm, scopeForm, attributionForm, recordForm]);
+  const sky = settings.physicalPlant.service?.paths.find((path) => path.id === SKYLINK_SERVICE);
+  if (sky) sky.laptop = { medium: 'Wi-Fi' };
   settings.physicalPlant.causeOptions = CAUSE_OPTIONS;
   settings.physicalPlant.hypothesisSpecs = [{ causes: ['shared-capacity'], ...HYPOTHESIS_OPTS }];
   if (settings.physicalPlant.workloads) {

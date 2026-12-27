@@ -87,7 +87,21 @@ export class FieldNotebookPage {
     this.root_.setAttribute('aria-modal', 'false');
     this.root_.setAttribute('aria-label', 'Notebook');
     this.root_.innerHTML = `<header class="fnp-head"><h2>Notebook</h2><button type="button" class="fnp-close" data-do="close"><kbd aria-hidden="true">Esc</kbd>Put away</button></header>
-      <div class="fnp-entries" data-part="entries"></div>
+      <div class="fnp-entries">
+        <details class="fnp-group" data-network-guide hidden>
+          <summary>From the laptop outward</summary>
+          <ol>
+            <li>Laptop — Open NetProbe, then Network. Check that the laptop has an address.</li>
+            <li>Cable or Wi-Fi — Check the port and latch or match the network name to the intended terminal.</li>
+            <li>Router — Check for a reply from the router.</li>
+            <li>Terminal — Check power and registration in its app.</li>
+            <li>Sky — Check for obstructions in the dish’s view.</li>
+            <li>Provider — Look for a restriction or outage in the portal.</li>
+            <li>Service — Try an outside address, then a name. If only the name fails, check DNS. Test the actual task last.</li>
+          </ol>
+        </details>
+        <div data-part="entries"></div>
+      </div>
       <div class="fnp-conclusion" data-part="conclusion"></div>`;
     this.notice_.className = 'fnp-notice';
     this.notice_.setAttribute('role', 'status');
@@ -198,7 +212,7 @@ export class FieldNotebookPage {
   private readonly onPageKey_ = (event: KeyboardEvent): void => {
     if (event.key === 'Tab') event.stopPropagation();
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const all = [...this.root_.querySelectorAll<HTMLElement>('button, input')];
+    const all = [...this.root_.querySelectorAll<HTMLElement>('button, input, details:not([hidden]) > summary')];
     const at = all.indexOf(document.activeElement as HTMLElement);
     event.preventDefault();
     event.stopPropagation();
@@ -308,6 +322,12 @@ export class FieldNotebookPage {
   private paint_(): void {
     const log = this.book_.getLog();
     if (!this.isOpen_ || !log) return;
+    const guide = this.root_.querySelector<HTMLElement>('[data-network-guide]')!;
+    const showGuide =
+      PhysicalPlantService.plantOrNull()
+        ?.getConfig()
+        .service?.paths.some((path) => path.laptop) ?? false;
+    if (guide.hidden === showGuide) guide.hidden = !showGuide;
     this.put_('entries', this.entriesHtml_(log));
     this.put_('conclusion', this.conclusionHtml_());
   }

@@ -76,6 +76,14 @@
   font: 13.5px/1.6 'Cascadia Mono', Consolas, 'Courier New', monospace;
   color: #cfe0d6;
 }
+.np-host[data-network-page] { display: block; color: var(--np-accent); font-weight: 600; }
+.np-network:not([hidden]) ~ * { display: none; }
+.np-network { font: 15px/1.35 'Segoe UI', system-ui, sans-serif; }
+.np-network h3 { margin: 0; color: var(--np-accent); }
+.np-network dt { display: flex; justify-content: space-between; gap: 12px; color: #eef3f6; }
+.np-network dt b { color: var(--np-accent); }
+.np-network dd { margin: 0 0 8px; color: #b8cad6; }
+.np-network p { margin: 10px 0; }
 .np-banner { margin: 0 0 12px; color: var(--np-dim); }
 .np-block { padding: 6px 0 10px; border-bottom: 1px dashed #1f292f; }
 .np-echo { display: flex; gap: 8px; color: #e8f0f4; }

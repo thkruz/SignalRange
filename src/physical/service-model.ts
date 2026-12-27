@@ -83,11 +83,16 @@ export const FLAP_DOWN_S = 30;
 const HISTORY_CAP = 500;
 const SAMPLE_CAP = 300;
 
+export function routerAddress(index: number): string {
+  return '192.168.' + (index === 0 ? 1 : 100 + index) + '.1';
+}
+
 export interface ServiceModelDeps {
   now(): number;
 }
 
 export class ServiceModel {
+  private joinedNetwork_?: string;
   private readonly paths_: ServicePathConfig[];
   private readonly accounts_ = new Map<string, AccountState>();
   private readonly providers_ = new Map<string, ProviderState>();
@@ -420,6 +425,10 @@ export class ServiceModel {
     let usedMetric: SampleMetric = 'status';
     let windowS: number | undefined;
 
+    // The modem can report registration independently, but the laptop cannot measure the wrong link.
+    if ((via === 'local-probe' || via === 'terminal-app') && layer === 'registration' && metric !== 'status' && this.laptopNetwork(serviceId)?.wrongNetwork) {
+      return { tS, value, metric };
+    }
     if (this.getPath(serviceId) && READABLE[via].includes(layer)) {
       value = this.statusFor_(serviceId, layer, endpointId);
       if (metric !== 'status' && NUMERIC_READABLE[via] === layer) {
@@ -653,6 +662,7 @@ export class ServiceModel {
 
   getState(): ServiceModelState {
     return {
+      ...(this.joinedNetwork_ ? { joinedNetwork: this.joinedNetwork_ } : {}),
       accounts: [...this.accounts_.values()].map((a) => ({ ...a })),
       providers: [...this.providers_.values()].map((p) => ({ ...p, noticeIds: [...p.noticeIds] })),
       endpoints: [...this.endpoints_.values()].map((e) => ({ ...e })),
@@ -674,6 +684,7 @@ export class ServiceModel {
     if (!state) {
       return;
     }
+    this.joinedNetwork_ = state.joinedNetwork;
     this.accounts_.clear();
     for (const a of state.accounts) this.accounts_.set(a.id, { ...a });
     this.providers_.clear();
@@ -733,20 +744,86 @@ export class ServiceModel {
     return { layer: 'power', status: 'up', reason: 'ok' };
   }
 
+  laptopNetwork(serviceId: string) {
+    const path = this.getPath(serviceId);
+    const setup = path?.laptop;
+    if (!path || !setup) return null;
+    const wrongNetwork = setup.fault === 'wrong-wifi' && this.joinedNetwork_ !== serviceId;
+    const actual = wrongNetwork ? this.getPath(setup.previousService) : path;
+    if (!actual) return null;
+    const layers = this.layers(actual.id);
+    const local = layers.find((l) => l.layer === 'local');
+    const cable = local?.reason === 'ethernet-loose' || local?.reason === 'ethernet-wrong-port';
+    const routerAnswers = local?.status === 'up' || local?.reason === 'dns';
+    const router = routerAnswers ? routerAddress(this.paths_.indexOf(actual)) : null;
+    const outsideAnswers = routerAnswers && layers.every((l) => l.layer === 'local' || l.layer === 'application' || l.status === 'up' || l.status === 'degraded');
+
+    return {
+      name: local?.reason === 'local-unpowered' || local?.reason === 'local-rebooting' || local?.reason === 'mode-standby' ? 'Not connected' : actual.label,
+      target: path.label,
+      medium: setup.medium,
+      wrongNetwork,
+      canJoin:
+        wrongNetwork &&
+        !this.plant_.isStarting(path.terminalPartId) &&
+        !this.plant_.getPartState(path.terminalPartId)?.rebooting &&
+        this.plant_.modeServesTraffic(path.terminalPartId) &&
+        this.power_(path).status === 'up',
+      address: router?.replace(/\.1$/u, '.20') ?? null,
+      router,
+      routerAnswers,
+      outsideAnswers,
+      nameFound: outsideAnswers && local?.reason !== 'dns',
+      cable,
+      reason: local?.reason,
+    };
+  }
+
+  /** Older saves predate joining Wi-Fi. Restore the association without invalidating readings. */
+  restoreLaptopNetwork(completed: (id: string) => boolean): void {
+    if (this.joinedNetwork_ !== undefined) return;
+    for (const path of this.paths_) {
+      const setup = path.laptop;
+      if (setup?.fault === 'wrong-wifi' && setup.joinedAfterObjective && completed(setup.joinedAfterObjective)) {
+        this.joinedNetwork_ = path.id;
+        this.cacheTimeS_ = Number.NaN;
+        return;
+      }
+    }
+  }
+
+  joinNetwork(serviceId: string): boolean {
+    if (!this.laptopNetwork(serviceId)?.canJoin) return false;
+    this.joinedNetwork_ = serviceId;
+    this.bumpConfig('Laptop joined ' + this.getPath(serviceId)?.label);
+    this.update();
+    return true;
+  }
+
   private local_(path: ServicePathConfig): LayerReading {
+    if (path.laptop?.fault === 'wrong-wifi' && this.joinedNetwork_ !== path.id) {
+      return { layer: 'local', status: 'down', reason: 'wrong-wifi', subjectId: 'laptop' };
+    }
     for (const id of path.localPartIds) {
       const state = this.plant_.getPartState(id);
-      if (state?.rebooting) {
+      if (state?.rebooting || this.plant_.isStarting(id)) {
         return { layer: 'local', status: 'down', reason: 'local-rebooting', subjectId: id };
       }
       if (state && !state.powered) {
         return { layer: 'local', status: 'down', reason: 'local-unpowered', subjectId: id };
+      }
+      if (!this.plant_.modeServesTraffic(id)) {
+        return { layer: 'local', status: 'down', reason: 'mode-standby', subjectId: id };
       }
       if (this.plant_.isLinkDropped(id)) {
         return { layer: 'local', status: 'down', reason: 'local-link-dropped', subjectId: id };
       }
     }
 
+    const fault = path.laptop?.fault;
+    if (fault && fault !== 'wrong-wifi') {
+      return { layer: 'local', status: 'down', reason: fault, subjectId: 'laptop' };
+    }
     return { layer: 'local', status: 'up', reason: 'ok' };
   }
 

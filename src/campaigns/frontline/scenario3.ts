@@ -146,6 +146,8 @@ const diagnosisForm: HandoverFormConfig = {
 
 if (settings.physicalPlant) {
   applyCampField(settings.physicalPlant, [OLA_CHECK_CARD], [comparisonForm, checkPlanForm, diagnosisForm]);
+  const sky = settings.physicalPlant.service?.paths.find((path) => path.id === SKYLINK_SERVICE);
+  if (sky) sky.laptop = { medium: 'Wi-Fi' };
   settings.physicalPlant.incoming = [S1_BASELINE_LINK.spec];
   settings.physicalPlant.causeOptions = CAUSE_OPTIONS;
   settings.physicalPlant.hypothesisSpecs = [{ causes: CAUSE_IDS, ...HYPOTHESIS_OPTS }];

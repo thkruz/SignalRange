@@ -81,6 +81,10 @@ export function powerRead(
   );
 }
 
+export function laptopConnected(serviceId: string): Condition {
+  return make('laptopConnected:' + serviceId, 'Laptop connected to EuroSat Wi-Fi', () => hooks()?.service?.laptopNetwork(serviceId)?.wrongNetwork === false, false);
+}
+
 export function modeIs(partId: string, mode: string, description = `${partId} is in ${mode} mode`): Condition {
   return make(`modeIs:${partId}:${mode}`, description, () => hooks()?.plant.getPartMode(partId) === mode, false);
 }

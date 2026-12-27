@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   advanceClock,
   answerStatusCheck,
+  checkLaptopNetwork,
   collectPageProblems,
   expectMissionComplete,
   expectNoPageProblems,
@@ -33,6 +34,7 @@ test.describe('Frontline S5 full completion', () => {
 
     await test.step('[open] scenario selection and start', async () => {
       await openFrontlineScenario(page, 5);
+      await checkLaptopNetwork(page);
     });
 
     await test.step('[s5-compare-endpoints] Compare Terminal and Application', async () => {

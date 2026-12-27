@@ -18,6 +18,7 @@ import {
   forecastMeetsReserveInMode,
   handoverValid,
   held,
+  laptopConnected,
   layerObserved,
   modeIs,
   recordAccepted,
@@ -227,6 +228,11 @@ if (scenarioSettings.physicalPlant) {
     [deliveryForm, commissioningForm, measurementForm, suitabilityForm, capabilityForm]
   );
   applyForwardEurosat(scenarioSettings.physicalPlant);
+  const euro = scenarioSettings.physicalPlant.service?.paths.find((path) => path.id === FORWARD_EUROSAT_SERVICE);
+  if (euro) {
+    euro.localPartIds.push(euro.terminalPartId);
+    euro.laptop = { medium: 'Wi-Fi', fault: 'wrong-wifi', previousService: SKYLINK_SERVICE, joinedAfterObjective: 's11-commission-terminal' };
+  }
   scenarioSettings.physicalPlant.equipment = {
     units: [
       {
@@ -303,13 +309,15 @@ export const frontlineScenario11Data: FrontlineScenarioData = withPlaces(
       {
         id: 's11-commission-terminal',
         title: 'Commission the New Connection',
-        description: 'Use the approved setup procedure for the accepted EuroSat unit. Confirm readiness through its own commissioning checks before asking Ola to run a workload.',
+        description:
+          'Use the approved setup procedure for the accepted EuroSat unit. Check which network the laptop uses in NetProbe > Network. Confirm readiness through the terminal checks before asking Ola to run a workload.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s11-receive-equipment'],
         nice: ['K0773', 'T0431', 'T0129'],
         points: 15,
         conditions: [
           held(modeIs('vsat-modem', 'run', 'Terminal switched to run after acceptance')),
+          held(laptopConnected(FORWARD_EUROSAT_SERVICE)),
           layerObserved(FORWARD_EUROSAT_SERVICE, 'registration', { status: 'up' }, 'Registration observed up after startup'),
           held(forecastMeetsReserveInMode('vsat-modem', 'run', 'Battery forecast keeps the reserve with both terminals')),
           handoverValid('commissioning', 'Commissioning checks recorded without claiming service'),
@@ -407,7 +415,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = withPlaces(
           character: Character.TOMASZ_WRONA,
           emotion: Emotion.NEUTRAL,
           audioUrl: '',
-          text: "<p>The delivery record tells us which unit belongs here. It doesn't tell us whether the connection is ready. Keep the commissioning result with this unit so the next check refers to the same equipment.</p>",
+          text: "<p>The delivery record tells us which unit belongs here. It doesn't tell us whether the connection is ready. Before you measure, open Network in NetProbe. Does the laptop use the same terminal you just started? Keep the result with that unit.</p>",
         },
         's11-select-workload': {
           character: Character.IRENA_MAZUR,

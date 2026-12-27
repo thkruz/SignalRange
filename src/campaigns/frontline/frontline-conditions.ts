@@ -81,6 +81,10 @@ export function powerRead(
   );
 }
 
+export const groundInspected = (): Condition => make('groundInspected', 'Three ground connections inspected and secure', () => hooks()?.plant.groundComplete() ?? false, false);
+export const skyChecked = (): Condition => make('skyChecked', 'SkyLink obstruction check finished at the open dish pad', () => !!hooks()?.plant.skyResult(), false);
+export const heatRead = (): Condition => make('heatRead', 'SkyLink temperature read during reduced service', () => hooks()?.plant.dishHeatState()?.read ?? false, false);
+export const heatCleared = (): Condition => make('heatCleared', 'Airflow restored and SkyLink below its heat limit', () => hooks()?.plant.dishRecovered() ?? false, true);
 export function laptopConnected(serviceId: string): Condition {
   return make('laptopConnected:' + serviceId, 'Laptop connected to EuroSat Wi-Fi', () => hooks()?.service?.laptopNetwork(serviceId)?.wrongNetwork === false, false);
 }

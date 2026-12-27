@@ -192,10 +192,17 @@ export function placeSpots(spots: SiteHotspot[], view: OverlayView, _home?: Pose
  * A close-up with its parts and lights where they are on screen. Plugs and cables become regions like the rest: all of them
  * are the visible outline of the thing itself. `passing` are other things: they are regions where a cord of theirs is seen.
  */
-export function placeCloseup(def: CloseupDef, view: OverlayView, selected: string | null = null, passing: ReadonlyArray<{ target: string; label: string }> = []): CloseupDef {
+export function placeCloseup(
+  def: CloseupDef,
+  view: OverlayView,
+  selected: string | null = null,
+  passing: ReadonlyArray<{ target: string; label: string }> = [],
+  focus?: { target: string; label: string }
+): CloseupDef {
   const matrix = viewProjection(view.pose, view.aspect);
   const regions: Array<Omit<CloseupRegion, 'shape'>> = [
     ...def.regions,
+    ...(focus ? [{ id: focus.target, ...focus }] : []),
     ...def.cables.map(({ target, label }) => ({ id: target, target, label })),
     ...def.probes.map(({ id, target, label }) => ({ id, target, label: LABELS[id] ?? label })),
   ];

@@ -71,6 +71,10 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
 const shetlandNight: GroundStationConfig = structuredClone(shetlandGroundStation);
 shetlandNight.rfFrontEnds[0].buc = { ...shetlandNight.rfFrontEnds[0].buc, isMuted: true };
 
+/** GW-01 receive-only until the command window: BUC muted, as the chain-up step says. Deep clone, never spread. */
+const galwayNight: GroundStationConfig = structuredClone(galwayGroundStation);
+galwayNight.rfFrontEnds[0].buc = { ...galwayNight.rfFrontEnds[0].buc, isMuted: true };
+
 export const natsEuScenario8Data: ScenarioData = {
   id: 'nats-eu-scenario8',
   url: 'nats-eu/scenarios/nats-eu-scenario8',
@@ -93,7 +97,7 @@ export const natsEuScenario8Data: ScenarioData = {
   ],
   settings: {
     isSync: true,
-    groundStations: [galwayGroundStation, shetlandNight],
+    groundStations: [galwayNight, shetlandNight],
     satellites: [meridianSar1Satellite, meridianSar2Satellite],
     isExtraSatellitesVisible: true,
     scenarioStartDate: '2027-03-16',

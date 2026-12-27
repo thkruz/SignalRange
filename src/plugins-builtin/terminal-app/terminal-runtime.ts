@@ -4,6 +4,7 @@
  * rebuilds, D15), records dish-side data about once a second, and implements the app actions
  * through the plant verbs.
  */
+import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
@@ -58,7 +59,12 @@ export class TerminalRuntime implements TerminalActions {
     }
     const services = PhysicalPlantService.servicesOrNull();
     const serviceId = plant.getConfig().service?.paths.find((p) => p.terminalPartId === 'skylink-dish')?.id;
-    const obstruction = phasedArray ? new ObstructionAccumulator(plantObstructionReader(plant, phasedArray)) : null;
+    const obstruction = phasedArray
+      ? new ObstructionAccumulator({
+          ...plantObstructionReader(plant, phasedArray),
+          siteBlocked: (az, el) => Site3dStage.skyBlocked(plant.getSiteMode() === 'forward' ? 'post' : 'camp', az, el),
+        })
+      : null;
     const model = new TerminalAppModel({
       skin: SKYLINK_SKIN,
       plant: plantTerminalReader(plant),
@@ -124,6 +130,10 @@ export class TerminalRuntime implements TerminalActions {
     }
     this.lastRecordMs_ = now;
     this.model.update();
+  }
+
+  siteChecks(): PhysicalPlantManager | null {
+    return this.ownerPlant_;
   }
 
   reboot(): VerbResult {

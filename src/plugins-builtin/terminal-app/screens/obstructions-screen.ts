@@ -86,7 +86,19 @@ export const createObstructionsScreen: TerminalScreenFactory = (ctx: TerminalScr
     }
   };
 
+  const site = () => {
+    const plant = ctx.actions?.siteChecks?.();
+    return plant?.getConfig().siteInspection ? plant : null;
+  };
+  const finishSurvey = (): void => {
+    const elapsed = acc()?.checkElapsedS();
+    if (elapsed == null || elapsed >= CHECK_DURATION_S) return;
+    site()?.spendTime(CHECK_DURATION_S - elapsed);
+    ctx.model.update();
+    ctx.refresh();
+  };
   const onCheck = (): void => {
+    site()?.recordSkyCheck({ coverage: 0, obstructionFraction: 0 });
     acc()?.startCheck();
     ctx.evidence?.action('obstructions', APP_ACTION_VERBS.obstructionCheck, 'Started a check for obstructions in the SkyLink app.');
     ctx.refresh();
@@ -100,6 +112,7 @@ export const createObstructionsScreen: TerminalScreenFactory = (ctx: TerminalScr
     void ctx.confirm(tr('obstructions.reset.confirm'), tr('obstructions.reset.label')).then((ok) => {
       if (ok) {
         acc()?.reset();
+        site()?.recordSkyCheck({ coverage: 0, obstructionFraction: 0 });
         ctx.evidence?.action('obstructions', APP_ACTION_VERBS.obstructionReset, 'Reset the obstruction map in the SkyLink app.');
         ctx.refresh();
       }
@@ -115,6 +128,15 @@ export const createObstructionsScreen: TerminalScreenFactory = (ctx: TerminalScr
       text = tr('obstructions.check.running', { minutes: Math.round(CHECK_DURATION_S / 60), left: Math.max(1, Math.ceil((CHECK_DURATION_S - elapsed) / 60)) });
     } else if (elapsed !== null) {
       text = sum.coverage > 0 ? tr('obstructions.check.done', { blocked: pct(sum.obstructionFraction), seen: pct(sum.coverage) }) : tr('obstructions.check.doneNone');
+    }
+    const plant = site();
+    const skip = q('finish');
+    if (skip) skip.hidden = !plant || !running;
+    if (plant && a.checkDone()) {
+      plant.recordSkyCheck(sum);
+      const result = plant.skyResult();
+      if (result)
+        text += ' Open dish pad · ' + (result === 'blocked' ? 'Part of the observed sky is blocked.' : 'No blockage in the observed sky.') + ' Record this result in the baseline.';
     }
     setText('check-text', text);
     q('stop')?.classList.toggle('d-none', !running);
@@ -149,6 +171,7 @@ export const createObstructionsScreen: TerminalScreenFactory = (ctx: TerminalScr
                   <div class="mb-3" id="obs-check-text" aria-live="polite"></div>
                   <div class="d-flex gap-2 flex-wrap">
                     <button type="button" class="btn btn-primary" id="obs-check">${tr('obstructions.check.button')}</button>
+                    <button type="button" class="btn btn-primary" hidden id="obs-finish">Skip to result</button>
                     <button type="button" class="btn btn-outline-secondary d-none" id="obs-stop">${tr('obstructions.check.stop')}</button>
                     <button type="button" class="btn btn-outline-danger" id="obs-reset">${tr('obstructions.reset.button')}</button>
                   </div>
@@ -156,6 +179,7 @@ export const createObstructionsScreen: TerminalScreenFactory = (ctx: TerminalScr
               </div>
             </div>
           </div></div>`;
+      q('finish')?.addEventListener('click', finishSurvey);
       q('check')?.addEventListener('click', onCheck);
       q('stop')?.addEventListener('click', onStop);
       q('reset')?.addEventListener('click', onReset);
@@ -182,6 +206,7 @@ export const createObstructionsScreen: TerminalScreenFactory = (ctx: TerminalScr
       syncCheck(a);
     },
     dispose() {
+      q('finish')?.removeEventListener('click', finishSurvey);
       q('check')?.removeEventListener('click', onCheck);
       q('stop')?.removeEventListener('click', onStop);
       q('reset')?.removeEventListener('click', onReset);

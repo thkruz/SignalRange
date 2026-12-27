@@ -47,6 +47,11 @@ function takeAll(svc: PhysicalPlantService): void {
   svc.services?.takeSample('skylink', 'application', 'endpoint-report');
 }
 
+function ground(svc: PhysicalPlantService) {
+  for (const point of ['generator', 'mast', 'entry'] as const) svc.plant.inspectGround(point);
+  expect(svc.plant.fastenGround()).toBe(true);
+}
+
 function acts(svc: PhysicalPlantService): Record<string, () => void> {
   let runId = '';
   return {
@@ -55,14 +60,18 @@ function acts(svc: PhysicalPlantService): Record<string, () => void> {
       expect(svc.records?.equipment?.accept(FORWARD_SKYLINK_UNIT).ok).toBe(true);
     },
     's09-map-service': () => {
+      ground(svc);
       svc.evidence?.recordSelection(LOCAL_NODES, 'Local power and network chain');
     },
     's09-establish-baseline': () => {
       svc.plant.inspect('skylink-router');
       svc.plant.inspect('power-station');
+      svc.plant.recordSkyCheck({ coverage: 0.7, obstructionFraction: 0 });
       takeAll(svc);
       ok(
         svc.records?.submit('baseline', {
+          position: { value: 'pad' },
+          sky: { value: 'clear' },
           local: value(svc, 'local'),
           registration: value(svc, 'registration'),
           account: value(svc, 'account'),
@@ -145,8 +154,54 @@ describe('M24 S9 completion', () => {
     expect(done).toEqual(data.objectives.map((o) => o.id));
   });
 
+  it('requires inspection before tightening and checks all three bonds', () => {
+    const svc = bootScenario(data);
+    const p = svc.plant;
+    expect(p.fastenGround()).toBe(false);
+    p.inspectGround('mast');
+    expect(p.groundReading('mast')).toBe('Secure');
+    p.inspectGround('generator');
+    p.inspectGround('entry');
+    expect(p.groundReading('generator')).toBe('Loose');
+    states.set('s09-map-service', { isActive: true, isCompleted: false });
+    svc.evidence?.recordSelection(LOCAL_NODES, 'Right');
+    expect(incomplete(svc, 's09-map-service')).toEqual(['Three ground connections inspected and secure']);
+    expect(p.groundComplete()).toBe(false);
+    expect(p.fastenGround()).toBe(true);
+    expect(p.groundComplete()).toBe(true);
+    expect(p.fastenGround()).toBe(false);
+  });
+
+  it('opens a pre-inspection checkpoint and persists the new connections', () => {
+    const svc = bootScenario(data);
+    const saved = JSON.parse(JSON.stringify(collectManagerStates()));
+    delete saved.physicalPlant.inspection;
+    restoreManagerStates(saved);
+    expect(svc.plant.groundReading('generator')).toBe('Unchecked');
+    ground(svc);
+    const current = JSON.parse(JSON.stringify(collectManagerStates()));
+    restoreManagerStates(saved);
+    expect(svc.plant.groundComplete()).toBe(false);
+    restoreManagerStates(current);
+    expect(svc.plant.groundComplete()).toBe(true);
+  });
+
+  it('requires the observed sky result before accepting the baseline', () => {
+    const svc = bootScenario(data);
+    const check = (value = 'clear') => svc.records?.validate('baseline', { position: { value: 'pad' }, sky: { value } }).fields.find((f) => f.key === 'sky')?.ok;
+    expect(check()).toBe(false);
+    svc.plant.recordSkyCheck({ coverage: 0, obstructionFraction: 0 });
+    expect(check()).toBe(false);
+    svc.plant.recordSkyCheck({ coverage: 0.7, obstructionFraction: 0.1 });
+    expect(check()).toBe(false);
+    expect(check('blocked')).toBe(true);
+    svc.plant.recordSkyCheck({ coverage: 0.7, obstructionFraction: 0 });
+    expect(check()).toBe(true);
+  });
+
   it('rejects a dependency selection that adds a remote node or omits a local one', () => {
     const svc = bootScenario(data);
+    ground(svc);
     states.set('s09-map-service', { isActive: true, isCompleted: false });
     svc.evidence?.recordSelection([...LOCAL_NODES, 'account:forward-skylink'], 'Too wide');
     svc.evidence?.recordSelection(LOCAL_NODES.slice(1), 'Too narrow');

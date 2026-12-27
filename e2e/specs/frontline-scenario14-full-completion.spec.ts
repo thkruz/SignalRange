@@ -1,13 +1,17 @@
-import { type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { pathDiagramRecord, powerSetMode, readBatteryWh } from '../utils/frontline-forward-helpers';
 import {
   advanceClock,
   answerStatusCheck,
+  closeCloseup,
   collectPageProblems,
   expectMissionComplete,
   expectNoPageProblems,
   LATEST,
+  launchLaptopApp,
   openFrontlineScenario,
+  openPart,
+  openSiteTab,
   readFieldStatus,
   recordsExpectRefused,
   recordsSubmit,
@@ -62,6 +66,19 @@ test.describe('Frontline S14 full completion', () => {
     });
 
     await test.step('[s14-compare-services] Compare the two services', async () => {
+      await launchLaptopApp(page, /SkyLink/iu);
+      await page.locator('[data-screen="home"]').click();
+      await expect(page.locator('#home-temperature')).toContainText('Capacity reduced');
+      await expect(page.locator('#home-hero')).toContainText('Thermal throttling');
+      await expect(page.locator('#home-alerts')).toContainText('High dish temperature');
+      await page.screenshot({ path: test.info().outputPath('03-heat.jpg'), quality: 78 });
+      await page.locator('#home-read').click();
+      await openSiteTab(page);
+      const dish = await openPart(page, 'skylink-dish');
+      await dish.locator('[data-dish-air="clear"]').click();
+      await dish.locator('[data-dish-air="wait"]').click();
+      await expect(dish).toContainText('Vents clear');
+      await closeCloseup(page);
       const skylink = await runCard(page, INTERACTIVE, SKY);
       const eurosat = await runCard(page, INTERACTIVE, EUS);
       const transfer = await runCard(page, TRANSFER, EUS);

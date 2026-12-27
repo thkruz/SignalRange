@@ -63,6 +63,7 @@ function acts(svc: PhysicalPlantService): Record<string, () => void> {
     's11-commission-terminal': () => {
       svc.plant.setPartMode('vsat-modem', 'run');
       tick(25);
+      svc.services?.joinNetwork(EUS);
       svc.services?.takeSample(EUS, 'registration', 'terminal-app');
       svc.services?.takeSample(EUS, 'account', 'provider-portal');
       ok(
@@ -129,6 +130,27 @@ afterEach(() => {
 });
 
 describe('M25 S11 completion', () => {
+  it('keeps the laptop off EuroSat until the operator switches networks', () => {
+    const svc = bootScenario(data);
+    const model = svc.services!;
+    expect(model.laptopNetwork(EUS)?.name).toBe('SkyLink');
+    expect(model.layers(EUS).find((l) => l.layer === 'local')?.reason).toBe('wrong-wifi');
+    expect(model.joinNetwork(EUS)).toBe(false);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: 's11-receive-equipment' });
+    states.set('s11-commission-terminal', { isActive: true, isCompleted: false });
+    svc.plant.setPartMode('vsat-modem', 'run');
+    tick(25);
+    expect(model.peekSample(EUS, 'registration', 'local-probe', undefined, 'rttMs').value).toBe('unknown');
+    expect(model.peekSample(EUS, 'registration', 'terminal-app', undefined, 'downMbps').value).toBe('unknown');
+    expect(incomplete(svc, 's11-commission-terminal')).toContain('Laptop connected to EuroSat Wi-Fi');
+    const prior = model.takeSample(EUS, 'local', 'local-probe');
+    expect(model.joinNetwork(EUS)).toBe(true);
+    expect(model.freshness(prior)).toBe('invalidated');
+    expect(incomplete(svc, 's11-commission-terminal')).not.toContain('Laptop connected to EuroSat Wi-Fi');
+    expect(model.laptopNetwork(EUS)).toMatchObject({ name: 'EuroSat', routerAnswers: true });
+    expect(model.joinNetwork(EUS)).toBe(false);
+  });
+
   it('has no placeholder gates and nothing passes before the player acts', () => {
     expect(data.mechanicTodos).toEqual([]);
     expect(JSON.stringify(data.objectives)).not.toContain('pending:');
@@ -225,6 +247,7 @@ describe('M25 S11 completion', () => {
     expect(again.records?.equipment?.isAccepted(FORWARD_EUROSAT_UNIT)).toBe(true);
     again.services?.takeSample(EUS, 'registration', 'terminal-app');
     expect(again.services?.latest(EUS, 'registration')?.value).toBe('up');
+    expect(again.services?.laptopNetwork(EUS)?.name).toBe('EuroSat');
     expect(incomplete(again, 's11-commission-terminal')).toEqual([]);
   });
 });

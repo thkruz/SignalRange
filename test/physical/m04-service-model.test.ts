@@ -54,7 +54,7 @@ function plantConfig(): PlantConfig {
   };
 }
 
-function rig(link?: LinkQualitySource) {
+function rig(link?: LinkQualitySource, config = serviceCfg()) {
   let t = 100;
   const streams = new Map<string, RngStream>();
   const plant = new PhysicalPlantManager(plantConfig(), {
@@ -71,7 +71,7 @@ function rig(link?: LinkQualitySource) {
       return streams.get(name) as RngStream;
     },
   });
-  const model = new ServiceModel(serviceCfg(), plant, link, { now: () => t });
+  const model = new ServiceModel(config, plant, link, { now: () => t });
   const tick = (seconds: number): void => {
     for (let i = 0; i < seconds; i++) {
       t += 1;
@@ -84,6 +84,17 @@ function rig(link?: LinkQualitySource) {
 
   return { plant, model, tick, now: () => t, advance: (s: number) => (t += s) };
 }
+
+it.each(['ethernet-wrong-port', 'ethernet-loose', 'no-address', 'dns'] as const)('isolates %s from terminal registration', (fault) => {
+  const cfg = serviceCfg();
+  cfg.paths[0].laptop = { medium: 'Ethernet', fault };
+  const { model, plant, tick } = rig(undefined, cfg);
+  plant.setPartMode('skylink', 'active');
+  tick(30);
+  expect(reading(model, 'local')).toMatchObject({ status: 'down', reason: fault });
+  expect(reading(model, 'registration')?.status).toBe('up');
+  expect(model.laptopNetwork('skylink')).toMatchObject({ routerAnswers: fault === 'dns', outsideAnswers: fault === 'dns', nameFound: false });
+});
 
 const reading = (model: ServiceModel, layer: string) => model.layers('skylink').find((l) => l.layer === layer);
 

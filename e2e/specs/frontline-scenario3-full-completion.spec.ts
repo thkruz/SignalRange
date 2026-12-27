@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import {
   advanceClock,
   answerStatusCheck,
+  checkLaptopNetwork,
   collectPageProblems,
   expectMissionComplete,
   expectNoPageProblems,
@@ -36,6 +37,7 @@ test.describe('Frontline S3 full completion', () => {
   async function establishPattern(page: Page): Promise<void> {
     await test.step('[open] scenario selection and start', async () => {
       await openFrontlineScenario(page, 3);
+      await checkLaptopNetwork(page);
     });
     await test.step('[s3-establish-pattern] Establish the Interruption Pattern', async () => {
       for (let cycle = 0; cycle < 3; cycle++) {

@@ -3,6 +3,7 @@ import { powerSetMode, recordsAcceptUnit } from '../utils/frontline-forward-help
 import {
   advanceClock,
   answerStatusCheck,
+  checkLaptopNetwork,
   collectPageProblems,
   expectMissionComplete,
   expectNoPageProblems,
@@ -60,6 +61,7 @@ test.describe('Frontline S11 full completion', () => {
     await test.step('[s11-commission-terminal] Commission the New Connection', async () => {
       await powerSetMode(page, 'vsat-modem', 'run');
       await advanceClock(page, 25000);
+      await checkLaptopNetwork(page, true);
       await servicesTakeSample(page, EUS, 'registration', 'terminal-app');
       await servicesTakeSample(page, EUS, 'account', 'provider-portal');
       await recordsSubmit(page, 'commissioning', {

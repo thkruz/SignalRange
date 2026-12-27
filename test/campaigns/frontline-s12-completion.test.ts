@@ -141,6 +141,16 @@ afterEach(() => {
 });
 
 describe('M25 S12 completion', () => {
+  it.each(['workload-run', 'endpoint-report'] as const)('accepts the application reading from %s and explains both routes', (via) => {
+    const svc = bootScenario(data);
+    svc.services?.takeSample(EUS, 'local', 'local-probe');
+    svc.services?.takeSample(EUS, 'registration', 'terminal-app');
+    expect(incomplete(svc, 's12-review-path')).toContain('Baseline readings taken before the report');
+    svc.services?.takeSample(EUS, 'application', via);
+    expect(incomplete(svc, 's12-review-path')).not.toContain('Baseline readings taken before the report');
+    const step = data.objectives.find((o) => o.id === 's12-review-path')?.conditions.find((c) => c.description === 'Baseline readings taken before the report');
+    expect(step?.next).toMatch(/MissionRunner or .*CH2/u);
+  });
   it('has no placeholder gates and nothing passes before the player acts', () => {
     expect(data.mechanicTodos).toEqual([]);
     expect(JSON.stringify(data.objectives)).not.toContain('pending:');

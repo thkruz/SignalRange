@@ -12,9 +12,9 @@ import { withPlaces } from './step-places';
  * S4: normal terminal recovery, then one authored net obstruction.
  * The net MUST be introduced after the normal-recovery observation. It is not
  * seeded at load because that would merge the transient and persistent problem.
- * Event s4-recovery-start (anchored to the first objective) stages a normal 90 s terminal boot with
+ * Event s4-recovery-start (anchored to Observe Normal Recovery) stages a normal 90 s terminal boot with
  * no fault. Event s4-obstruction (anchored to s4-recognize-persistence, so it only fires once the
- * recovery was observed) injects the named net fault exactly once.
+ * recovery was observed and dialogs have closed) injects the named net fault exactly once.
  * Net inspection and removal are the plant's own verbs.
  */
 const settings = createFrontlineSettings(4);
@@ -74,13 +74,15 @@ if (settings.physicalPlant) {
   settings.physicalPlant.events = [
     {
       id: RECOVERY_EVENT,
-      startAfterObjectiveId: 's4-identify-recovery',
+      startAfterObjectiveId: 's4-observe-recovery',
+      skipIfPassed: true,
       actions: [{ kind: 'reboot-part', partId: 'skylink-dish' }],
       logLine: 'The terminal restarts after a brief power dip.',
     },
     {
       id: OBSTRUCTION_EVENT,
       startAfterObjectiveId: 's4-recognize-persistence',
+      quietSeconds: 10,
       actions: [{ kind: 'inject-fault', fault: { id: faultId, target: 'skylink-dish', kind: 'net' } }],
       logLine: 'The terminal loses its signal again and stays down.',
     },
@@ -108,8 +110,8 @@ export const frontlineScenario4Data: FrontlineScenarioData = withPlaces(
     objectives: [
       {
         id: 's4-identify-recovery',
-        title: 'Identify the Recovery State',
-        description: "Read the terminal's current state and expected recovery interval. Establish what normal progress should look like before judging it as a fault.",
+        title: 'Identify the Normal Start Time',
+        description: 'Inspect the SkyLink dish outside. Decide how long a normal start takes before the terminal can carry traffic.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: [],
         points: 10,
@@ -121,7 +123,7 @@ export const frontlineScenario4Data: FrontlineScenarioData = withPlaces(
             description: 'Normal start time identified',
             params: {
               character: Character.SYSTEM,
-              question: 'The terminal reads as starting up and the application is unavailable. About how long does a normal terminal start take before it can carry traffic?',
+              question: 'SkyLink is up. If it restarts, about how long will it normally take to carry traffic again?',
               options: [
                 'Under ten seconds, so anything longer is a fault.',
                 'About a minute and a half, so waiting is the right first step.',
@@ -157,21 +159,20 @@ export const frontlineScenario4Data: FrontlineScenarioData = withPlaces(
         conditions: [
           eventFired(OBSTRUCTION_EVENT, 'New symptoms appeared after the recovery'),
           sampleAfterEvent(SKYLINK_SERVICE, 'registration', 'down', OBSTRUCTION_EVENT, 'Registration read down after the recovery had finished'),
-          sampleAfterEvent(SKYLINK_SERVICE, 'application', 'down', OBSTRUCTION_EVENT, 'Application read down after the recovery had finished'),
+          sampleAfterEvent(SKYLINK_SERVICE, 'application', 'down', OBSTRUCTION_EVENT, 'Remote operator reported the application down on CH2', 'endpoint-report'),
           {
             type: 'status-check',
             description: 'Waiting ruled out as the explanation',
             params: {
               character: Character.SYSTEM,
-              question: 'The terminal finished its normal start, yet registration and the application are still down. What does that tell you?',
+              question: 'The terminal came back up. Now registration and the application are down again. What does that tell you?',
               options: [
                 'Waiting will not explain it, because the normal start is over.',
                 'The start time was wrong, so wait for another minute and a half to pass.',
                 'The router must be broken, because it is the only other part in the kit.',
               ],
               correctIndex: 0,
-              explanation:
-                "The start period has ended and the service hasn't returned, so another cause is at work. That's why you now inspect the site instead of waiting or restarting.",
+              explanation: "Service returned and then failed again, so another cause is at work. That's why you now inspect the site instead of waiting or restarting.",
             },
             mustMaintain: false,
           },
@@ -233,13 +234,13 @@ export const frontlineScenario4Data: FrontlineScenarioData = withPlaces(
       intro: {
         character: Character.MAREK_DOMANSKI,
         audioUrl: '',
-        text: "<p>This exercise starts with a normal recovery period. Find out what the terminal is doing before deciding that it needs intervention. Later, you'll have a separate service problem to assess.</p><p>Your task sheet is on the clipboard.</p>",
+        text: "<p>SkyLink is working. Check the dish and review its normal start time before the recovery exercise. Later, you'll have a separate service problem to assess.</p><p>Your task sheet is on the clipboard.</p>",
       },
       objectivesOnStart: {
         's4-identify-recovery': {
           character: Character.MAREK_DOMANSKI,
           audioUrl: '',
-          text: "<p>Read the terminal's recovery state and expected interval. An unavailable application during that interval doesn't by itself establish a hardware fault.</p>",
+          text: '<p>Inspect the dish while the link is up. How long would you allow for a normal start?</p>',
         },
         's4-observe-recovery': {
           character: Character.ALEKSANDRA_WYSOCKA,

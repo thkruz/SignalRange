@@ -216,6 +216,10 @@ export interface PlantEventConfig {
   id: string;
   /** Objective that must be live (active or complete) before the event is due */
   startAfterObjectiveId: string;
+  /** Skip this event if the first sight of its anchor is in a save already past it. */
+  skipIfPassed?: boolean;
+  /** Require an uninterrupted interval after a dialog before changing the equipment. */
+  quietSeconds?: number;
   /** Seconds after the anchor, default 0 (fires on activation) */
   offsetS?: number;
   /** Event ids that must have fired first */

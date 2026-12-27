@@ -807,17 +807,18 @@ export async function servicesTakeSample(
   serviceId: string,
   layer: ServiceLayer,
   via: SampleVia,
-  metric?: 'rttMs' | 'jitterMs' | 'downMbps' | 'upMbps' | 'lossPct'
+  metric?: 'rttMs' | 'jitterMs' | 'downMbps' | 'upMbps' | 'lossPct',
+  capture?: string
 ): Promise<string> {
   await closeCloseup(page);
   await goInside(page);
   if (via === 'pilot-report' || via === 'endpoint-report') {
-    return radioTakeSample(page, serviceId, layer, via);
+    return radioTakeSample(page, serviceId, layer, via, capture);
   }
   if (via === 'device-indicator') {
     await openPart(page, /skylink/u.test(serviceId) ? 'skylink-router' : 'vsat-modem');
   } else {
-    return laptopTakeSample(page, serviceId, layer, via, metric);
+    return laptopTakeSample(page, serviceId, layer, via, metric, capture);
   }
   // The light is read off the faceplate: look at the lens for this layer, then read its legend and stamp
   const lens = page.locator(`.immersive-view [data-fp-led][data-svc-service="${serviceId}"][data-svc-layer="${layer}"]`).first();
@@ -826,6 +827,7 @@ export async function servicesTakeSample(
   await lens.click();
   await expect.poll(() => readLastSampleId(page, serviceId), { message: `a new device-indicator sample for ${serviceId}/${layer}` }).not.toBe(before);
   const reading = ((await lens.getAttribute('data-led-value')) ?? '').trim();
+  if (capture) await page.screenshot({ path: test.info().outputPath(capture) });
   await openSiteTab(page);
 
   return reading;
@@ -836,7 +838,7 @@ export async function servicesTakeSample(
  * the party (the pilot for pilot reports, the remote operator for endpoint reports), step the question keys to
  * the service and layer, press PTT and read the answer off the call-log pad. Returns the logged reading.
  */
-async function radioTakeSample(page: Page, serviceId: string, layer: ServiceLayer, via: 'pilot-report' | 'endpoint-report'): Promise<string> {
+async function radioTakeSample(page: Page, serviceId: string, layer: ServiceLayer, via: 'pilot-report' | 'endpoint-report', capture?: string): Promise<string> {
   await openSiteTab(page);
   if (await isFieldView(page)) {
     await kitReady(page);
@@ -871,6 +873,7 @@ async function radioTakeSample(page: Page, serviceId: string, layer: ServiceLaye
   await expect.poll(() => readLastSampleId(page, serviceId), { message: `${via} reading of ${serviceId}/${layer}` }).not.toBe(before);
   const sampleId = await readLastSampleId(page, serviceId);
   const reading = (await radio.locator(`[data-radio-entry="${sampleId}"] [data-radio-reading]`).innerText()).trim();
+  if (capture) await page.screenshot({ path: test.info().outputPath(capture) });
   await openSiteTab(page);
 
   return reading;
@@ -916,7 +919,7 @@ async function launchLaptopApp(page: Page, name: RegExp): Promise<void> {
  * provider portal pages, and the terminal's own app (its status screen, or a speed test for link figures).
  * Returns the text the app showed for the reading.
  */
-async function laptopTakeSample(page: Page, serviceId: string, layer: ServiceLayer, via: SampleVia, metric?: string): Promise<string> {
+async function laptopTakeSample(page: Page, serviceId: string, layer: ServiceLayer, via: SampleVia, metric?: string, capture?: string): Promise<string> {
   const before = await readLastSampleId(page, serviceId);
   let shown = '';
   if (via === 'local-probe') {
@@ -965,6 +968,7 @@ async function laptopTakeSample(page: Page, serviceId: string, layer: ServiceLay
       message: `${via} reading of ${serviceId}/${layer}${metric ? `/${metric}` : ''}`,
     })
     .toBe(true);
+  if (capture) await page.screenshot({ path: test.info().outputPath(capture) });
   await openSiteTab(page);
 
   return shown.replace(/\s+/gu, ' ');

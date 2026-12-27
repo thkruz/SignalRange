@@ -264,7 +264,10 @@ export const frontlineScenario8Data: FrontlineScenarioData = withPlaces(
         nice: ['T0153', 'K0741'],
         points: 15,
         conditions: [
-          samplesCurrent(SKYLINK_SERVICE, ['registration', 'application'], 'Current service readings taken'),
+          {
+            ...samplesCurrent(SKYLINK_SERVICE, ['registration', 'application'], 'Current service readings taken'),
+            next: 'check SkyLink with Link status in NetProbe. For the application, finish a SkyLink run in MissionRunner or ask the remote operator on CH2.',
+          },
           handoverValid('plan', 'Current state and diagnostic plan recorded'),
         ],
       },

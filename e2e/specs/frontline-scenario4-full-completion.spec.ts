@@ -3,6 +3,7 @@ import {
   advanceClock,
   answerStatusCheck,
   collectPageProblems,
+  dismissDialogs,
   expectMissionComplete,
   expectNoPageProblems,
   LATEST_SUPPORTED_RUN,
@@ -34,22 +35,35 @@ test.describe('Frontline S4 full completion', () => {
     await test.step('[open] scenario selection and start', async () => {
       await openFrontlineScenario(page, 4);
     });
-    await test.step('[s4-identify-recovery] Identify the Recovery State', async () => {
+    await test.step('[s4-identify-recovery] Identify the Normal Start Time', async () => {
+      await advanceClock(page, 600_000);
+      expect((await readFieldStatus(page)).firedEvents).not.toContain('s4-recovery-start');
       await plantInspect(page, 'skylink-dish');
       await answerStatusCheck(page, 'About a minute and a half, so waiting is the right first step.');
       await waitForObjective(page, 's4-identify-recovery');
     });
     await test.step('[s4-observe-recovery] Observe Normal Recovery', async () => {
       await advanceClock(page, 20_000);
-      await servicesTakeSample(page, 'skylink', 'registration', 'local-probe');
+      await servicesTakeSample(page, 'skylink', 'registration', 'local-probe', undefined, '01-starting.jpg');
+      expect((await readObjective(page, 's4-observe-recovery')).isCompleted).toBe(false);
       await advanceClock(page, 100_000);
-      await servicesTakeSample(page, 'skylink', 'registration', 'local-probe');
+      await servicesTakeSample(page, 'skylink', 'registration', 'local-probe', undefined, '02-up.jpg');
       await waitForObjective(page, 's4-observe-recovery');
     });
     await test.step('[s4-recognize-persistence] Recognize the Persistent Problem', async () => {
-      await advanceClock(page, 5_000);
+      expect((await readFieldStatus(page)).firedEvents).not.toContain('s4-obstruction');
+      await expect
+        .poll(
+          async () => {
+            await dismissDialogs(page);
+            await advanceClock(page, 2000);
+            return (await readFieldStatus(page)).firedEvents;
+          },
+          { timeout: 20000 }
+        )
+        .toContain('s4-obstruction');
       await servicesTakeSample(page, 'skylink', 'registration', 'local-probe');
-      await servicesTakeSample(page, 'skylink', 'application', 'endpoint-report');
+      await servicesTakeSample(page, 'skylink', 'application', 'endpoint-report', undefined, '03-report.jpg');
       await answerStatusCheck(page, 'Waiting will not explain it, because the normal start is over.');
       await waitForObjective(page, 's4-recognize-persistence');
     });

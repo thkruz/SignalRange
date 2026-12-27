@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { advanceUntil } from './test-clock';
 
 /**
  * On foot in the station rooms. Every control used here is a button on the page, so it works with and without
@@ -68,20 +69,20 @@ export async function sitDown(page: Page, by: By = 'click'): Promise<void> {
 
 /** Waits until the rows of this type in a step have ticked */
 export async function expectRow(page: Page, objectiveId: string, type: string): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          ([id, wanted]) => {
-            const { state } = (window as unknown as { __srTest: { captureCheckpoint(): { state: unknown } } }).__srTest.captureCheckpoint();
-            const steps = (state as { objectiveStates: Array<{ objective: { id: string }; conditionStates: Array<{ isSatisfied: boolean; condition: { type: string } }> }> })
-              .objectiveStates;
+  // A unit read requires time at the rack, including under the manual campaign clock.
+  await advanceUntil(
+    page,
+    () =>
+      page.evaluate(
+        ([id, wanted]) => {
+          const { state } = (window as unknown as { __srTest: { captureCheckpoint(): { state: unknown } } }).__srTest.captureCheckpoint();
+          const steps = (state as { objectiveStates: Array<{ objective: { id: string }; conditionStates: Array<{ isSatisfied: boolean; condition: { type: string } }> }> })
+            .objectiveStates;
 
-            return steps.find((o) => o.objective.id === id)?.conditionStates.some((c) => c.condition.type === wanted && c.isSatisfied);
-          },
-          [objectiveId, type]
-        ),
-      { timeout: 30000 }
-    )
-    .toBe(true);
+          return steps.find((o) => o.objective.id === id)?.conditionStates.some((c) => c.condition.type === wanted && c.isSatisfied) ?? false;
+        },
+        [objectiveId, type]
+      ),
+    { maxMs: 30000, message: objectiveId + ' ' + type }
+  );
 }

@@ -147,7 +147,7 @@ test.describe('nats-eu Scenario 17 Full Completion', () => {
     await simAdvance(page, 3000); // RX Analysis stays on screen so the carrier read latches
     await answerSystemQuiz(page, 'It is not on the bird');
     await dismissDialogIfPresent(page);
-    await waitForObjectiveComplete(missionControl, 'Characterise the Carrier', 60000);
+    await waitForObjectiveComplete(missionControl, 'Characterize the Carrier', 60000);
   });
 
   test('[call-the-carrier] reads the carrier and the key, then calls it as interference', async () => {
@@ -158,7 +158,7 @@ test.describe('nats-eu Scenario 17 Full Completion', () => {
     // Graded on live facts: the scripted carrier is radiating, no fault is
     // injected, the key reads Valid. The helper refuses to click until both
     // evidence items show latched.
-    await answerDecision(page, 'External interference - characterise it and report it', ['Carrier read on RX Analysis', 'RX key status read on RX Analysis']);
+    await answerDecision(page, 'External interference - characterize it and report it', ['Carrier read on RX Analysis', 'RX key status read on RX Analysis']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call the Carrier');
   });

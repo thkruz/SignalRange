@@ -77,7 +77,7 @@ test.describe('nats-eu Scenario 26 Full Completion', () => {
     await missionControl.selectTab('rx-analysis');
     await expect(page.locator('#frequency-input')).toHaveValue('1410');
     await simAdvance(page, 3500);
-    await answerDecision(page, 'Drift, unauthorised', ['RX modem 1 reading 1410 MHz on the console']);
+    await answerDecision(page, 'Drift, unauthorized', ['RX modem 1 reading 1410 MHz on the console']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Call the Drift');
   });

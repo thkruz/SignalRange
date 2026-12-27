@@ -4,6 +4,7 @@ import { ExperimentSession } from '@app/experiments/experiment-session';
 import { HamStationManager } from '@app/ham/ham-station-manager';
 import { HamStationService } from '@app/ham/ham-station-service';
 import { SdrApp, type SdrAppOptions } from '@app/ham/ui/bench/sdr-app';
+import { usbDevices } from '@app/ham/ui/bench/usb-devices';
 import { experimentControls } from '@app/ham/ui/experiment-controls';
 import { NullSdrAudioPort, type SdrAudioPort } from '@app/ham/ui/sdr/sdr-audio-port';
 import { StationSdrAudioPort } from '@app/ham/ui/sdr/station-audio-port';
@@ -51,6 +52,8 @@ function simulatedRadioOption(): Pick<SdrAppOptions, 'simulatedRadio'> {
 export class HamSdrConsoleTab {
   readonly dom: HTMLElement;
   private readonly app_: SdrApp;
+  private readonly window_: HTMLElement;
+  private setup_: ReturnType<typeof usbDevices> | null = null;
   private readonly sources_: HTMLElement;
   private readonly feedback_: HTMLElement;
   private laptopId_ = '';
@@ -84,12 +87,8 @@ export class HamSdrConsoleTab {
       },
       { audioPort: this.createAudioPort_(), ...this.sessionOptions_(), ...simulatedRadioOption() }
     );
-    this.dom = h(
-      'div',
-      { class: 'sdr-console-tab ham-console', 'data-testid': 'ham-sdr-console' },
-      h('div', { class: 'ham-console-window' }, this.sources_, this.app_.el),
-      this.feedback_
-    );
+    this.window_ = h('div', { class: 'ham-console-window' }, this.sources_, this.app_.el);
+    this.dom = h('div', { class: 'sdr-console-tab ham-console', 'data-testid': 'ham-sdr-console' }, this.window_, this.feedback_);
     document.getElementById(containerId)?.replaceChildren(this.dom);
     EventBus.getInstance().on(Events.HAM_STATION_UPDATED, this.refresh_);
     this.refresh_();
@@ -103,6 +102,8 @@ export class HamSdrConsoleTab {
 
   deactivate(): void {
     this.active_ = false;
+    this.setup_?.dispose();
+    this.setup_ = null;
     this.dom.style.display = 'none';
   }
 
@@ -113,6 +114,7 @@ export class HamSdrConsoleTab {
       this.sessionPort_ = null;
     }
     EventBus.getInstance().off(Events.HAM_STATION_UPDATED, this.refresh_);
+    this.setup_?.dispose();
     this.app_.dispose();
     this.dom.remove();
   }
@@ -193,6 +195,16 @@ export class HamSdrConsoleTab {
   private readonly refresh_ = (): void => {
     // Hidden (the learner is at the bench) with receiver audio playing: keep the receiver state flowing to the audio
     if (!this.active_ && !this.sessionPort_) return;
+    // Keep the named receiver visible in the system window until the player leaves the laptop.
+    if (this.setup_) return;
+    const receiver = this.manager_.pendingDriver;
+    if (receiver) {
+      if (!this.active_) return;
+      this.setup_ = usbDevices(this.manager_, receiver, () => EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'ham-station' }));
+      this.dom.replaceChildren(this.setup_.element);
+      return;
+    }
+    if (this.window_.parentElement !== this.dom) this.dom.replaceChildren(this.window_, this.feedback_);
     const laptops = this.manager_.devices().filter((d) => d.kind === 'laptop' && !d.removed && !d.spare && d.location === this.manager_.location);
     if (!laptops.some((d) => d.id === this.laptopId_)) this.laptopId_ = laptops[0]?.id ?? '';
     const key = JSON.stringify(laptops.map((d) => [d.id, d.label]));

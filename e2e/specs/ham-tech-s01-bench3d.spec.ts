@@ -159,6 +159,7 @@ test('ham-tech-s01 is played to the end on the 3D bench', async ({ page, mission
   await picture('03-refused');
   await expect(page.getByTestId('ham-port-sdr-usb')).toHaveAttribute('data-held', '');
   await click(page, 'ham-port-laptop-usb1');
+  await simAdvance(page, 1000);
   // The quiz prompt makes Riley's note taller, which moves the bench down
   await expect(page.getByRole('button', { name: 'Take the quiz' })).toBeVisible();
   await picture('04-plugged-in');
@@ -167,6 +168,20 @@ test('ham-tech-s01 is played to the end on the 3D bench', async ({ page, mission
   await click(page, 'ham-port-sdr-ant-in');
   await expect(page.getByTestId('ham-bench-conn-sdr-coax-b-sdr-ant-in')).toHaveCount(1);
   await step('Trace the Receive Path', 2);
+  await page.getByTestId('ham-bench-dev-laptop').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ham-install-driver')).toBeDisabled();
+  await page.getByTestId('ham-usb-keyboard').click();
+  await page.getByTestId('ham-install-driver').click();
+  await expect(page.getByText(/already works/u)).toBeVisible();
+  await page.getByTestId('ham-usb-warning').click();
+  await page.screenshot({ path: test.info().outputPath('usb-driver.png') });
+  await page.getByTestId('ham-install-driver').click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByText('USB SDR receiver connected')).toBeVisible();
+  await expect(page.getByTestId('ham-usb-warning')).toContainText('USB SDR receiver');
+  await page.screenshot({ path: test.info().outputPath('usb-ready.png') });
+  await step('Identify the Receiver');
 
   // Look at the antenna plug, pull the receiver out, tighten, and plug it in again, with the keyboard
   await click(page, 'ham-bench-conn-sdr-sma');

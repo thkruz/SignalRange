@@ -221,3 +221,7 @@
   .ham-console .sdr-main { min-height: 360px; }
   .ham-console .sdr-side { overflow: visible; border-left: 0; }
 }
+
+.ham-console .sdr-channel-list { white-space: pre-line; font-variant-numeric: tabular-nums; line-height: 1.6; }
+
+.ham-console .sdr-presets[hidden] { display: none; }

@@ -64,6 +64,9 @@ export interface HamStationState {
   air: OnAirEmission[];
   latest: Record<string, ReceptionResult[]>;
   transcripts: Record<string, { text: string; intelligibility: number }>;
+  /** Station settings outlive the bounded evidence log. Absence denotes an older save or an unused feature. */
+  driverInstalled?: boolean;
+  channelStartS?: number;
   worksheets: Record<string, { attempts: number; correct: boolean; correctAtS?: number }>;
   log: StationLogState;
   ops: StationOpsState;
@@ -141,6 +144,7 @@ export class StationCore {
       latest: {},
       transcripts: {},
       worksheets: {},
+      driverInstalled: cfg.driverRequired ? false : undefined,
       log: emptyLog(),
       ops: {},
       resetCounts: {},

@@ -7,12 +7,14 @@
  * product). The gain steps of the wideband receiver are its nominal ones and have not been measured, so no text states a
  * gain in dB as a result.
  */
-import { connectionSeated, eventHappened, radioSetting, receiverReads, worksheetCorrect } from '@app/ham/ham-conditions';
+
+import { connectionSeated, eventHappened, heardChannel, radioSetting, receiverReads, worksheetCorrect } from '@app/ham/ham-conditions';
 import type { HamStationConfig, Worksheet } from '@app/ham/ham-station-config';
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SIGNALBENCH_NAME, SIGNALBENCH_OPEN_LABEL } from '@app/sdr/app/signalbench';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
+import { bandCard } from './listening-guide';
 import { openingBrief, openingQuiz } from './o02-03-helpers';
 import { briefObjective, chain, locatedAt, riley, techSettings } from './s01-04-helpers';
 import { createReceiveBench, createReceiveStation } from './s01-station';
@@ -42,7 +44,13 @@ const station = (id: string, frequencyHz: number, programmeOffsetS: number): Sim
 
 export const O04_SCENE: SimRadioScene = {
   ambient: false,
-  stations: [station('low', O04_LOW_HZ, 0), station('middle', O04_MIDDLE_HZ, 7), station('high', O04_HIGH_HZ, 14)],
+  stations: [
+    station('low', O04_LOW_HZ, 0),
+    station('middle', O04_MIDDLE_HZ, 7),
+    station('high', O04_HIGH_HZ, 14),
+    station('ridge-weather', 162_550_000, 21),
+    { ...station('trail-team', 462_562_500, 28), deviationHz: 2500, levelDbm: -75 },
+  ],
 };
 
 const radio = { vfoMHz: O04_MIDDLE_HZ / 1e6, mode: 'FM' as const, filterHz: 15000, squelch: 0, volume: 3 };
@@ -63,7 +71,7 @@ bench.devices.push(
 const tagSheet: Worksheet = {
   id: 'o04-tag',
   title: "Riley's tag",
-  prompt: 'Read the tag on the wideband receiver. It is in the Logbook, under Reference cards.',
+  prompt: 'Read the tag on the wideband receiver. It is in Reference cards beside the Logbook.',
   fields: [
     { id: 'limit', label: 'Strongest signal its antenna input can take, dBm', kind: 'number', answer: -5, tolerance: 0 },
     {
@@ -136,8 +144,46 @@ export const o04Station: HamStationConfig = {
     bench,
     faults: [],
     emitters: [],
-    worksheets: [tagSheet, compareSheet],
+    worksheets: [
+      tagSheet,
+      compareSheet,
+      {
+        id: 'o04-log',
+        title: 'Listening log',
+        prompt: 'Use What is where to identify the signals. A repeater relays other stations. The trail crew uses Family Radio Service (FRS) radios.',
+        fields: [
+          ['ridge', '162.550 MHz', 'Weather radio'],
+          ['trail', '462.5625 MHz', 'FRS channel 1'],
+          ['club', '145.210 MHz', '2 meter repeater output'],
+        ].map(([id, label, answer]) => ({
+          id,
+          label,
+          answer,
+          kind: 'choice' as const,
+          options: ['FRS channel 1', '2 meter repeater output', 'Weather radio'],
+        })),
+        explanation: 'Weather runs continuously. The other signals appear when someone talks. Scan skips quiet channels and holds on a voice.',
+        wrongFeedback: {
+          ridge: 'Find the weather range on What is where.',
+          trail: 'Which service shares its first channel with GMRS?',
+          club: 'Check the repeater output note below the table.',
+        },
+      },
+    ],
     cards: [
+      bandCard,
+      {
+        id: 'o04-scan',
+        title: 'Finding activity',
+        body: `Full span shows nearby voices as bright lines. A short call leaves a trail on the waterfall. For channels far apart, listen to one at a time.
+Start audio. Raise squelch to 2. Use What is where to choose a mode and filter for each service. Find weather radio at the top of its range. Leave this steady signal out of the scan.
+Read Riley’s note. Tune each of the other two channels and press Store. Use Next to check the saved settings. Scan holds on each call until the channel goes quiet. If you hear only noise, raise squelch one step.`,
+      },
+      {
+        id: 'o04-riley-note',
+        title: 'Riley’s note',
+        body: 'The club repeater output is 145.210 MHz. The trail crew uses FRS channel 1 at 462.5625 MHz. Both calls are short. Give each station time to come back.',
+      },
       {
         id: 'o04-tag-card',
         title: 'Tag on the wideband receiver',
@@ -155,17 +201,29 @@ export const o04Station: HamStationConfig = {
         'Put the large plug of the USB cable into the free USB port of the laptop.',
         'Put the small plug of the cable into the wideband receiver. It gets its power from the laptop.',
       ],
-      'read-the-tag': ['Open the Logbook. The tag is under Reference cards and the questions are under Worksheets.', 'From -5 dBm to 0 is 5 dB. Then add the 37.'],
+      'read-the-tag': ['Open Reference cards for the tag. The questions are in the Logbook under Worksheets.', 'From -5 dBm to 0 is 5 dB. Then add the 37.'],
       'move-the-antenna': [
         'Click the short plug between the USB SDR and the SMA adapter, and unplug it. Then plug the adapter into the antenna jack of the wideband receiver.',
         'In SignalBench, choose the wideband receiver in the list of receivers. Tune it to 146.550 MHz.',
         'Raise LNA to 32 or 40. Then raise VGA to about 30.',
+      ],
+      'find-activity': [
+        'Open Reference cards beside the Logbook. Read Finding activity. Use the wideband receiver and raise squelch to 2.',
+        'Use FM with 15 kHz at 162.550 and 145.210. Store 145.210 and 462.5625 (12.5 kHz), then Scan. Leave weather out of the list.',
       ],
       'look-around': ['In SignalBench, set the span of the wideband receiver to Full.', 'Stay on 146.550 MHz and count the marks. Then fill in the worksheet in the Logbook.'],
     },
   }),
   // The antenna lead moves between two live receivers, and neither one transmits: nothing here needs the power off
   seatRequiresPowerOff: false,
+  channelScan: {
+    receiver: 'wide',
+    periodS: 16,
+    intermittent: {
+      [O04_LOW_HZ]: { startS: 2, endS: 8, initiallyLive: true },
+      462562500: { startS: 9, endS: 15, initiallyLive: false },
+    },
+  },
 };
 
 const at = (tunedHz: number, hz: number): boolean => Math.abs(tunedHz - hz) <= 3_000;
@@ -260,6 +318,21 @@ export const hamSdrO04Data: ScenarioData = {
           openingQuiz('O04-A1'),
         ],
       },
+      {
+        id: 'find-activity',
+        title: 'Find Activity',
+        nice: ['K0925'],
+        points: 15,
+        description:
+          'Use What is where and Riley’s note to find weather radio, the trail crew on FRS channel 1 and the club repeater. Listen to the weather first. Store and scan the other two channels, then fill in the Listening log.',
+        conditions: [
+          locatedAt(heardChannel('wide', 162550000, 15000, 'Hear weather radio'), 'Laptop > SignalBench'),
+          locatedAt(heardChannel('wide', 145210000, 15000, 'Hear the saved club repeater'), 'Laptop > Channels'),
+          locatedAt(heardChannel('wide', 462562500, 12500, 'Hear the trail crew on the saved FRS channel'), 'Laptop > Channels'),
+          locatedAt(eventHappened('scan:wide', {}, 'Scan two saved channels'), 'Laptop > Channels'),
+          locatedAt(worksheetCorrect('o04-log', 'Identify all three signals'), 'Logbook > Worksheets', 'kit:logbook'),
+        ],
+      },
     ]),
   ],
   dialogClips: {
@@ -270,7 +343,8 @@ export const hamSdrO04Data: ScenarioData = {
       'power-the-second-receiver': riley('It is awake. Hands off the antenna until you have read my tag.', Emotion.CONCERNED),
       'read-the-tag': riley('Good. No transmitter goes near that input. An antenna is fine, so move it over.', Emotion.CONFIDENT),
       'move-the-antenna': riley('There it is. LNA first, then VGA. Now open the view as wide as it goes.', Emotion.EXCITED),
-      'look-around': riley('All three on one screen. Use the wide one to look around, and the little one to sit and listen.', Emotion.HAPPY),
+      'find-activity': riley('You caught both calls. Watch the waterfall for nearby signals. Scan a list when the channels are far apart.', Emotion.HAPPY),
+      'look-around': riley('All three on one screen. Now try finding a voice that comes and goes. Look in the cards beside the Logbook.', Emotion.HAPPY),
     },
   },
 };

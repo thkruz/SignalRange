@@ -171,7 +171,17 @@ export function storeMemory(settings: RadioSettings, slot: number, name: string,
     return refuse(settings, `Memory slot ${slot} does not exist on this radio.`);
   }
   const e = effectiveSettings(settings);
-  const channel: MemoryChannel = { slot, name, rxMHz: e.vfoMHz, offset: e.offset, offsetKHz: e.offsetKHz, txToneHz: e.txToneHz, rxToneHz: e.rxToneHz, mode: e.mode };
+  const channel: MemoryChannel = {
+    slot,
+    name,
+    ...(profile?.kind === 'sdr' ? { filterHz: e.filterHz } : {}),
+    rxMHz: e.vfoMHz,
+    offset: e.offset,
+    offsetKHz: e.offsetKHz,
+    txToneHz: e.txToneHz,
+    rxToneHz: e.rxToneHz,
+    mode: e.mode,
+  };
   const memories = [...settings.memories.filter((m) => m.slot !== slot), channel].sort((a, b) => a.slot - b.slot);
 
   return { ok: true, settings: { ...settings, memories } };
@@ -197,7 +207,7 @@ export function recallMemory(settings: RadioSettings, slot: number): SettingsRes
       txToneHz: m.txToneHz,
       rxToneHz: m.rxToneHz,
       mode: m.mode,
-      filterHz: defaultFilterHz(m.mode),
+      filterHz: m.filterHz ?? defaultFilterHz(m.mode),
       activeMemory: slot,
     },
   };

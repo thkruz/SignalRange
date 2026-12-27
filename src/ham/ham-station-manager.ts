@@ -41,6 +41,7 @@ export type HamAction =
   | { type: 'go'; location: HamLocationId }
   | { type: 'antenna.place'; deviceId: string; place: AntennaPlace }
   | { type: 'radio.set'; deviceId: string; patch: Partial<RadioSettings> }
+  | { type: 'radio.scan'; deviceId: string; on: boolean }
   | { type: 'radio.store'; deviceId: string; slot: number; name: string }
   | { type: 'radio.recall'; deviceId: string; slot: number }
   | { type: 'radio.vfo'; deviceId: string }
@@ -152,6 +153,14 @@ export class HamStationManager {
     this.refreshGeometry_();
     stepPower(this.core_, dt);
     this.armNetOutage_();
+    const scan = this.config.channelScan;
+    if (scan) {
+      const r = this.radio(scan.receiver);
+      if (r?.scanSinceS !== undefined && nowS - r.scanSinceS >= 1.8) {
+        const reading = this.receiveEngineReading(scan.receiver);
+        if (reading && !reading.squelchOpen) this.stepChannel_(scan.receiver, true);
+      }
+    }
     s.air.push(...this.core_.ops.tick(nowS));
     this.core_.reconcileFaults();
     evaluateReceivers(this.core_, dt, this.lastLogged_);
@@ -218,6 +227,8 @@ export class HamStationManager {
         return boardSwitch(c, a.deviceId, a.on);
       case 'go':
         return go(c, a.location);
+      case 'radio.scan':
+        return this.stepChannel_(a.deviceId, a.on);
       case 'radio.set':
       case 'radio.store':
       case 'radio.recall':
@@ -273,6 +284,7 @@ export class HamStationManager {
       case 'worksheet.answer':
         return this.answer_(a.id, a.values);
       case 'decision':
+        if (a.id === 'usb-driver' && a.choice === this.config.driverRequired?.receiver) c.state.driverInstalled = true;
         c.event(`decision:${a.id}`, { choice: a.choice });
         return done('Noted.');
       case 'hint':
@@ -305,7 +317,19 @@ export class HamStationManager {
     return done(texts[n - 1], { stage: n, of: stages.length, texts });
   }
 
-  private radio_(a: Extract<HamAction, { type: 'radio.set' | 'radio.store' | 'radio.recall' | 'radio.vfo' | 'radio.dmrChannel' }>): ActionResult {
+  private stepChannel_(deviceId: string, on: boolean): ActionResult {
+    const r = this.radio(deviceId);
+    if (this.config.channelScan?.receiver !== deviceId || !r || r.memories.length < 2 || r.squelch === 0) return refuse('Store two channels and set squelch above zero.', 'scan');
+    if (!on) return this.radio_({ type: 'radio.set', deviceId, patch: { scanSinceS: undefined } });
+    const index = r.memories.findIndex((ch) => ch.slot === r.activeMemory);
+    const next = r.memories[(index + 1) % r.memories.length];
+    const result = this.radio_({ type: 'radio.recall', deviceId, slot: next.slot }, true);
+    if (!result.ok) return result;
+    if (r.scanSinceS === undefined) this.core_.event(`scan:${deviceId}`);
+    return this.radio_({ type: 'radio.set', deviceId, patch: { scanSinceS: this.nowS } });
+  }
+
+  private radio_(a: Extract<HamAction, { type: 'radio.set' | 'radio.store' | 'radio.recall' | 'radio.vfo' | 'radio.dmrChannel' }>, scanHop = false): ActionResult {
     const c = this.core_;
     const away = c.reachable(a.deviceId);
     if (away) return away;
@@ -329,9 +353,21 @@ export class HamStationManager {
       if (!r.ok) return refuse(r.refusal ?? 'The radio refused that setting.', 'radio');
       next = r.settings;
     }
+    // At full span the center spike can hold squelch open even during a quiet interval.
+    // A narrow view lets the engine offset the tuner away from the selected channel.
+    if (a.type === 'radio.recall' && this.config.channelScan?.receiver === a.deviceId) {
+      next.spanHz = Math.min(next.spanHz, 500_000);
+      next.displayCenterHz = undefined;
+    }
+    if (next.scanSinceS !== undefined && (a.type !== 'radio.set' || a.patch.vfoMHz !== undefined || next.squelch === 0)) delete next.scanSinceS;
     d.radio = next;
     c.bump();
-    if (a.type === 'radio.store' || a.type === 'radio.recall') c.event(`radio:${a.type === 'radio.store' ? 'store' : 'recall'}:${a.deviceId}`, { slot: a.slot });
+    if (a.type === 'radio.store') {
+      if (a.deviceId === this.config.channelScan?.receiver) c.state.channelStartS ??= this.nowS;
+      c.event(`radio:store:${a.deviceId}`, { slot: a.slot });
+    } else if (a.type === 'radio.recall' && !scanHop) {
+      c.event(`radio:recall:${a.deviceId}`, { slot: a.slot });
+    }
 
     return done('Radio updated.', { settings: next });
   }
@@ -503,6 +539,26 @@ export class HamStationManager {
   /** Make the receive engine the SDR's receiver: SNR, squelch and overload come from its readings, and a stopped engine hears nothing */
   setReceiveEngine(source: EngineReadingSource | null): void {
     this.core_.receiveEngine = source;
+  }
+
+  get driverInstalled(): boolean {
+    return this.core_.state.driverInstalled === true;
+  }
+
+  get pendingDriver(): string | undefined {
+    const id = this.config.driverRequired?.receiver;
+    return id && !this.driverInstalled && this.energized(id) ? id : undefined;
+  }
+
+  /** The first store starts a shared clock so calls on different channels cannot mask one another. Keep the original comparison signals steady until then. */
+  channelOnAir(hz: number): boolean {
+    const scan = this.config.channelScan;
+    const cycle = scan?.intermittent[hz];
+    if (!scan || !cycle) return true;
+    const start = this.core_.state.channelStartS;
+    if (start === undefined) return cycle.initiallyLive;
+    const phase = (this.nowS - start) % scan.periodS;
+    return phase >= cycle.startS && phase < cycle.endS;
   }
 
   /** What the receive engine measures on this SDR now; null when it is stopped, unplugged or not this station's receiver */
@@ -776,6 +832,18 @@ export class HamStationManager {
   restoreState(s: HamStationState): boolean {
     if (!s || s.schema !== HAM_STATION_SCHEMA) return false;
     this.core_.restore(s);
+    // Migrate once. Saves predating USB setup may already be through the trace worksheet.
+    const state = this.core_.state;
+    const driver = this.config.driverRequired;
+    if (driver && state.driverInstalled === undefined) {
+      state.driverInstalled =
+        state.worksheets[driver.legacyWorksheet]?.correct === true || this.events('decision:usb-driver').some((event) => event.data?.choice === driver.receiver);
+    }
+    const scan = this.config.channelScan;
+    if (scan && state.channelStartS === undefined) {
+      const first = this.firstEvent(`radio:store:${scan.receiver}`);
+      if (first || this.radio(scan.receiver)?.memories.length) state.channelStartS = first?.tS ?? state.nowS;
+    }
     this.lastLogged_.clear();
     evaluateReceivers(this.core_, 0, this.lastLogged_);
     this.changed_();

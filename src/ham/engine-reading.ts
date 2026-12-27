@@ -28,6 +28,8 @@ export interface EngineReading {
   overloaded: boolean;
   /** The channel is being demodulated */
   demodulated: boolean;
+  /** Live speaker state when a browser audio device is present. */
+  audioOn?: boolean;
   squelchOpen: boolean;
 }
 

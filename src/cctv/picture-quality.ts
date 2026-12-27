@@ -6,17 +6,20 @@ import type { CctvSite } from './cctv-sites';
 
 const MEDIUM: GraphicsSettings = { ...PRESETS.medium, density: 1 };
 const LOW: GraphicsSettings = { ...MEDIUM, fullLight: false, extras: false };
+/** Fewer than 54 pictures a second. A tenth of the size can hardly be seen, so it goes sooner than an effect would. */
+const JUST_MISSES_60_MS = 18.5;
 
 /**
  * What Automatic chooses from to keep 60 pictures a second. First goes what is only a matter of looks: contact shading, then
  * the glow and the finest edges, then shine and reflections. The size goes last, because a smaller picture makes small text
- * on screens and labels unreadable, and so only where the pace is a good deal worse (`slowMs`).
+ * on screens and labels unreadable: a tenth as soon as 60 is missed at all, more only where the pace is a good deal worse (`slowMs`).
  */
 const STEPS: readonly AutoStep[] = [
   { settings: { ...PRESETS.high, density: 1.5 }, preset: 'high', slowMs: MISSES_60_MS },
   { settings: { ...PRESETS.high, density: 1, contactShading: false }, preset: 'medium', slowMs: MISSES_60_MS },
   { settings: MEDIUM, preset: 'medium', slowMs: MISSES_60_MS },
-  { settings: LOW, preset: 'low', slowMs: 24 },
+  { settings: LOW, preset: 'low', slowMs: JUST_MISSES_60_MS },
+  { settings: { ...LOW, scale: 0.9 }, preset: 'low', slowMs: 24 },
   { settings: { ...LOW, scale: 0.8 }, preset: 'potato', slowMs: 40 },
   { settings: { ...LOW, scale: 0.6 }, preset: 'potato', slowMs: 0 },
 ];

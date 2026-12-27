@@ -72,10 +72,10 @@ NICE task codes and work roles come from the objectives of each mission. FCC Ele
 
 | Mission | Title | Duration | Objectives | NICE tasks | Work roles | FCC Element 2 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | The First Signal | 20-25 min | Read the Mission Brief; Trace the Receive Path; Inspect the Antenna Plug; Find the Training Signal; Open the Audio Path; Compare the Filter Settings; Recover the Message | T0237, T0431, T1566, T1567, T1589 | System Administration, Technical Support | T2, T3, T4, T7, T8 |
+| 1 | The First Signal | 20-25 min | Read the Mission Brief; Trace the Receive Path; Identify the Receiver; Inspect the Antenna Plug; Find the Training Signal; Open the Audio Path; Compare the Filter Settings; Recover the Message | T0237, T0431, T1566, T1567, T1589 | System Administration, Technical Support | T2, T3, T4, T7, T8 |
 | 2 | Too Much of a Good Thing | 15-20 min | Read the Mission Brief; Look for the College Station; Turn It All the Way Up; Try the Other Antenna; Set the Gain That Works | T0237, T1567, T1611 | System Testing and Evaluation, Technical Support | T3, T5, T7 |
 | 3 | Real or Radio? | 15-20 min | Read the Mission Brief; Read the Marks; Take the Antenna Off; Check the Lines; Move the Receiver; Refit and Sort | T0237 | Technical Support | T2, T4, T5, T7 |
-| 4 | The Second Receiver | 15-20 min | Read the Mission Brief; One Station at a Time; Power the Second Receiver; Read the Tag; Move the Antenna; Look Around | T1567 | Technical Support | T3, T5, T6, T7, T9 |
+| 4 | The Second Receiver | 15-20 min | Read the Mission Brief; One Station at a Time; Power the Second Receiver; Read the Tag; Move the Antenna; Look Around; Find Activity | T1567 | Technical Support | T3, T5, T6, T7, T9 |
 | 5 | How Far Off? | 15-20 min | Read the Mission Brief; Find the Reference; Measure the Error; Correct It; Check It Higher Up; Pick a Reference | T0431, T1567 | System Administration, Technical Support | T1, T2, T3, T4, T5, T7 |
 | 6 | Length, Direction, Place | 15-20 min | Read the Mission Brief; Read the Start; Set the Length; Turn It Level; Move It to the Sill; Say What Helped; Listen to the Net | T1567 | Technical Support | T3, T9 |
 | 7 | Build the Better Antenna | 35-40 min | Read the Mission Brief; Calculate a Starting Length; Select the Installation Site; Assemble the Antenna; Find the Resonant Region; Match the Polarization; Check the Exposure Plan; Compare the Signal Reports | T0431, T1506, T1566, T1611 | System Administration, System Testing and Evaluation, Technical Support | T0, T3, T9 |

@@ -25,7 +25,7 @@ export function antennaLevels(manager: HamStationManager, receiverId: string, st
   const stationTermsDb: Record<string, number> = {};
   for (const g of stations) {
     const { path, ant } = receiverPath(manager, receiverId, g.frequencyHz / 1e6);
-    stationTermsDb[g.id] = stationAntennaTermDb(g, path, ant);
+    stationTermsDb[g.id] = manager.channelOnAir(g.frequencyHz) ? stationAntennaTermDb(g, path, ant) : -120;
   }
 
   return { stationTermsDb };

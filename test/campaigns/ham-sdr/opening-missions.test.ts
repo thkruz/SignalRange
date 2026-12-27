@@ -84,6 +84,8 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     h.advance(2);
     expect(h.ok('find-college-station')).toBe(false);
     h.tune(O02_WEAK_MHZ * 1e6);
+    expect(h.ok('find-college-station')).toBe(false);
+    h.actOk({ type: 'worksheet.answer', id: 'o02-band', values: { filter: '200 kHz' } });
     expect(h.ok('find-college-station')).toBe(true);
     expect(h.ok('turn-it-up')).toBe(false);
 
@@ -222,10 +224,112 @@ describe('the opening missions', { timeout: 120_000 }, () => {
       },
     });
     expect(h.ok('look-around')).toBe(true);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { squelch: 2 } });
+    h.tune(162550000, 'wide');
+    h.look('find-activity');
+    h.advance(1);
+    h.look('find-activity');
+    expect(h.met('find-activity')[0], JSON.stringify(h.read('wide'))).toBe(true);
     for (const hz of [O04_LOW_HZ, O04_HIGH_HZ]) {
       h.tune(hz, 'wide');
       expect(h.read('wide').snrDb ?? 0, String(hz)).toBeGreaterThan(18);
     }
+    h.tune(O04_LOW_HZ, 'wide');
+    h.actOk({ type: 'radio.store', deviceId: 'wide', slot: 0, name: 'Club' });
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { vfoMHz: 462.5625, filterHz: 12500 } });
+    h.actOk({ type: 'radio.store', deviceId: 'wide', slot: 1, name: 'Crew' });
+    expect(h.read('wide').squelchOpen).toBe(false);
+    h.actOk({ type: 'radio.scan', deviceId: 'wide', on: true });
+    for (let i = 0; i < 20; i++) {
+      h.advance(1);
+      h.look('find-activity');
+    }
+    h.actOk({ type: 'worksheet.answer', id: 'o04-log', values: { ridge: 'Weather radio', trail: 'FRS channel 1', club: '2 meter repeater output' } });
+    h.look('find-activity');
+    expect(h.done('find-activity')).toBe(true);
+    h.actOk({ type: 'radio.scan', deviceId: 'wide', on: false });
+    expect(h.m.radio('wide')?.scanSinceS).toBeUndefined();
+  });
+
+  it('O4 rejects silent audio and a different filter even with an open squelch', () => {
+    const h = bench(hamSdrO04Data);
+    let audioOn = false;
+    h.m.setReceiveEngine(() => ({
+      radio: 'hackrf',
+      gainDb: null,
+      levelDbfs: -40,
+      noiseDbfs: -60,
+      fullScaleFraction: 0,
+      overloaded: false,
+      tunedHz: 162550000,
+      snrDb: 20,
+      demodulated: true,
+      squelchOpen: true,
+      audioOn,
+    }));
+    h.actOk({ type: 'connect', a: plug('usb', 'a'), b: plug('laptop', 'usb2') });
+    h.actOk({ type: 'connect', a: plug('wide', 'usb'), b: plug('usb', 'b') });
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { vfoMHz: 162.55, squelch: 2, filterHz: 15000 } });
+    const listen = () => {
+      h.met('find-activity');
+      h.advance(1);
+      return h.met('find-activity')[0];
+    };
+    expect(listen()).toBe(false);
+    audioOn = true;
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { filterHz: 12500 } });
+    expect(listen()).toBe(false);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { filterHz: 15000 } });
+    expect(listen()).toBe(true);
+  });
+
+  it('O4 keeps both calls on time across 30 minutes of scan hops, log turnover and a reload', () => {
+    const h = bench(hamSdrO04Data);
+    h.m.setReceiveEngine(() => ({
+      gainDb: null,
+      levelDbfs: -90,
+      noiseDbfs: -90,
+      fullScaleFraction: 0,
+      overloaded: false,
+      tunedHz: 145210000,
+      snrDb: 0,
+      demodulated: true,
+      squelchOpen: false,
+    }));
+    h.actOk({ type: 'connect', a: plug('usb', 'a'), b: plug('laptop', 'usb2') });
+    h.actOk({ type: 'connect', a: plug('wide', 'usb'), b: plug('usb', 'b') });
+    h.actOk({ type: 'hint', objectiveId: 'find-activity' });
+    h.m.tick(7);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { vfoMHz: 145.21, squelch: 2 } });
+    h.actOk({ type: 'radio.store', deviceId: 'wide', slot: 0, name: 'Club' });
+    h.m.tick(10);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { vfoMHz: 462.5625, filterHz: 12500 } });
+    h.actOk({ type: 'radio.store', deviceId: 'wide', slot: 1, name: 'Crew' });
+    h.actOk({ type: 'radio.scan', deviceId: 'wide', on: true });
+    for (let i = 1; i <= 900; i++) h.m.tick(10 + 2 * i);
+    expect(h.m.events('radio:recall:wide')).toHaveLength(0);
+    expect(h.m.events('hint:find-activity')).toHaveLength(1);
+    expect(h.m.radio('wide')?.scanSinceS).toBe(1810);
+    for (let i = 0; i < 405; i++) h.actOk({ type: 'decision', id: 'other', choice: 'x' });
+    expect(h.m.events('radio:store:wide')).toHaveLength(0);
+    expect(h.m.restoreState(h.m.getState())).toBe(true);
+    const live = () => [h.m.channelOnAir(O04_LOW_HZ), h.m.channelOnAir(462562500)];
+    expect(live()).toEqual([false, true]); // phase 11
+    h.m.tick(1817);
+    expect(live()).toEqual([true, false]); // phase 2
+    h.actOk({ type: 'radio.recall', deviceId: 'wide', slot: 1 });
+    expect(h.m.events('radio:recall:wide')).toHaveLength(1);
+  });
+
+  it('O4 saves the narrow filter with the channel', () => {
+    const h = bench(hamSdrO04Data);
+    expect(h.met('find-activity')).toEqual([false, false, false, false, false]);
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { vfoMHz: 462.5625, filterHz: 12500 } });
+    h.actOk({ type: 'radio.store', deviceId: 'wide', slot: 0, name: 'One' });
+    h.actOk({ type: 'radio.set', deviceId: 'wide', patch: { vfoMHz: 145.21, filterHz: 15000 } });
+    h.actOk({ type: 'radio.recall', deviceId: 'wide', slot: 0 });
+    expect(h.m.radio('wide')?.filterHz).toBe(12500);
+    expect(h.m.radio('wide')?.spanHz).toBe(500000);
   });
 
   it('O4: the views hold as many stations as the worksheet says', () => {

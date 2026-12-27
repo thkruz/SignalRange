@@ -32,6 +32,18 @@ export class CardsPanel implements StationPanel {
         { class: 'hl-card-face', hidden: index > 0 && !single, 'data-testid': tid('ham-card', ref.id, 'body') },
         h('p', { style: 'white-space: pre-line', text: ref.body })
       );
+      if (ref.table) {
+        const { headers, rows, notes } = ref.table;
+        body.append(
+          h(
+            'table',
+            { 'aria-label': ref.title },
+            h('thead', {}, h('tr', {}, ...headers.map((text) => h('th', { scope: 'col', text })))),
+            h('tbody', {}, ...rows.map((cells) => h('tr', {}, ...cells.map((text) => h('td', { text })))))
+          ),
+          ...notes.map((text) => h('p', { text }))
+        );
+      }
       if (ref.imageUrl) body.append(h('img', { src: ref.imageUrl, alt: `Illustration for ${ref.title}`, class: 'hl-figure' }));
       const toggle = button(
         tid('ham-card', ref.id, 'toggle'),
@@ -52,6 +64,7 @@ export class CardsPanel implements StationPanel {
         toggle.setAttribute('aria-expanded', String(!body.hidden));
       }
       const cardEl = h('div', { class: `hl-card${index === 0 ? ' is-open' : ''}`, 'data-testid': tid('ham-card', ref.id) }, toggle, body);
+      if (ref.table) cardEl.classList.add('hl-table-card');
       deck.append(cardEl);
     }
     c.body.append(deck);

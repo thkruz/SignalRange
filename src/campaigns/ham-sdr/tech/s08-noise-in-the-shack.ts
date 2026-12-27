@@ -2,7 +2,7 @@ import { audioReported, bearingFound, contactComplete, eventHappened, faultClear
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { briefObjective, chain, quiz, riley, techSettings } from './s01-04-helpers';
-import { S08_FAULT_ID, S08_FEEDBACK_FAULT_ID, S08_SOURCE_BEARING_DEG, s08Station } from './s08-station';
+import { audioPracticeStation, S08_FAULT_ID, S08_FEEDBACK_FAULT_ID, S08_SOURCE_BEARING_DEG, s08Station } from './s08-station';
 
 /**
  * C3 Technician Scenario 8 - "Noise in the Shack" (isolating a noise source)
@@ -26,13 +26,13 @@ export const hamTechS08Data: ScenarioData = {
   number: 8,
   title: 'Noise in the Shack',
   subtitle: 'Measure your own equipment before you blame the neighbors',
-  duration: '30-35 min',
+  duration: '20-25 min',
   difficulty: 'intermediate',
   missionType: 'Station Session',
   description:
-    '<p>The receive noise jumps whenever you sit down at the desk. Record the pattern, switch things off one at a time, find the direction the noise comes from, swap in a clean supply and check the sound of your own transmitted audio.</p>',
+    '<p>The receive noise jumps whenever you sit down at the desk. Record the pattern, switch things off one at a time, find the direction the noise comes from, swap in a clean supply and interpret Riley’s two reports. This session is receive only.</p>',
   equipment: ['USB SDR and laptop', 'Direction-finding Yagi', 'Switching supply and laptop charger', 'Spare supply', 'Mobile radio on a 13.8 V supply'],
-  prerequisiteScenarioIds: ['ham-tech-s07'],
+  prerequisiteScenarioIds: ['ham-tech-s02'],
   isDisabled: false,
   settings: techSettings(8, s08Station),
   objectives: [
@@ -94,12 +94,16 @@ export const hamTechS08Data: ScenarioData = {
         id: 'substitute-supply',
         nice: ['T1589'],
         title: 'Substitute the Noisy Supply',
-        description: 'Swap in the spare supply, leave every receiver setting alone and record again. The noise should drop without any change to the gain.',
+        description: 'Record a noisy reading, swap in the spare supply and record again with the same settings and heading. The noise should drop without any change to the gain.',
         points: 15,
         conditions: [
           eventHappened(SPARE_INSTALLED, {}, 'Spare supply installed'),
           faultCleared(S08_FAULT_ID, 'Noisy supply replaced'),
           measured({ instrument: 'receiver', quantity: 'noise-rise', max: 3, afterEvent: SPARE_INSTALLED, current: false }, 'Noise stays near the floor with the spare'),
+          measuredContrast(
+            { quantity: 'noise-rise', better: {}, worse: { [SUSPECT]: true }, same: SAME, minDelta: 8, improvesBy: 'lower', betterAfterEvent: SPARE_INSTALLED },
+            'Noise dropped at the same settings and heading'
+          ),
           quiz('S08-Q5'),
           quiz('S08-Q6'),
           quiz('S08-A2'),
@@ -109,26 +113,9 @@ export const hamTechS08Data: ScenarioData = {
         id: 'compare-audio',
         nice: ['T0237', 'S0889'],
         title: 'Compare Two Audio Problems',
-        description:
-          'In a separate test, send the Test tone intent to Riley twice. First at 15 W with the mic gain at 5, then at 5 W with the mic gain turned up to 9. Read her two reports: one problem follows the power, the other follows the gain. Then answer the worksheet.',
-        points: 5,
-        conditions: [
-          audioReported('feedback', 'Riley hears hum and squeal at high power with normal gain'),
-          audioReported('overdrive', 'Riley hears distortion at low power with high gain'),
-          worksheetCorrect('s08-audio-cause', 'Symptoms matched to causes and remedy'),
-        ],
-      },
-      {
-        id: 'check-audio',
-        nice: ['T1589', 'T1092'],
-        title: 'Check the Outgoing Audio',
-        description:
-          'Set the radio back to 15 W with the mic gain at 5 and call Riley on 146.550. Apply the remedy the evidence supports, send again at the same power until she says the audio is clean, then finish with your call sign.',
-        points: 10,
-        conditions: [
-          faultCleared(S08_FEEDBACK_FAULT_ID, 'Feed line with a choke fitted'),
-          contactComplete('riley', { items: ['feedback-cleared'], identified: true }, 'Riley confirms clean audio at full power'),
-        ],
+        description: 'Read Riley’s two reports in the Logbook. Match each symptom to its cause and choose a remedy. Leave the transmitter off.',
+        points: 15,
+        conditions: [worksheetCorrect('s08-audio-cause', 'Symptoms matched to causes and remedy')],
       },
       {
         id: 'name-the-symptom',
@@ -150,11 +137,61 @@ export const hamTechS08Data: ScenarioData = {
       'locate-direction': riley('The strongest reading points straight at the shelf. The weaker peak is a reflection, so we trust the strong one.', Emotion.NEUTRAL),
       'substitute-supply': riley('Same settings and the noise is gone, so the fix worked without turning anything up.', Emotion.HAPPY),
       'compare-audio': riley(
-        'Two different reports. Turning the gain up broke it at any power, and the hum only came with the watts. The cause decides the cure.',
+        'In those earlier tests, distortion followed the microphone gain. The hum only came with high power. Now compare that with the noise you measured at the desk.',
         Emotion.NEUTRAL
       ),
+      'name-the-symptom': riley('You found the noisy supply without touching the transmit key. The receiver is quiet. Now we can listen for a gap and call Sam.', Emotion.HAPPY),
+    },
+  },
+};
+
+export const audioPractice: ScenarioData = {
+  ...hamTechS08Data,
+  id: 'ham-tech-audio',
+  url: 'ham-sdr/scenarios/ham-tech-audio',
+  title: 'Check the Outgoing Audio',
+  subtitle: 'Separate microphone overload from RF feedback',
+  description: 'Use the mobile radio on the noise bench. Compare two test tones, fit the choke and check the repair with Riley.',
+  duration: '10 min',
+  number: 19,
+  optionalPractice: true,
+  followUpFor: 'ham-tech-s07',
+  prerequisiteScenarioIds: ['ham-tech-s07'],
+  settings: techSettings(8, audioPracticeStation),
+  objectives: [
+    briefObjective('Read the outgoing audio exercise in the brief.'),
+    ...chain('review-mission-brief', [
+      {
+        id: 'compare-audio',
+        nice: ['T0237', 'S0889'],
+        title: 'Compare Two Audio Problems',
+        description:
+          'Send the Test tone intent to Riley twice. First at 15 W with the mic gain at 5, then at 5 W with the mic gain turned up to 9. Read her two reports: one problem follows the power, the other follows the gain. Then answer the worksheet.',
+        points: 40,
+        conditions: [
+          audioReported('feedback', 'Riley hears hum and squeal at high power with normal gain'),
+          audioReported('overdrive', 'Riley hears distortion at low power with high gain'),
+          worksheetCorrect('s08-audio-cause', 'Symptoms matched to causes and remedy'),
+        ],
+      },
+      {
+        id: 'check-audio',
+        nice: ['T1589', 'T1092'],
+        title: 'Check the Outgoing Audio',
+        description:
+          'Set the radio back to 15 W with the mic gain at 5 and call Riley on 146.550. Apply the remedy the evidence supports, send again at the same power until she says the audio is clean, then finish with your call sign.',
+        points: 60,
+        conditions: [
+          faultCleared(S08_FEEDBACK_FAULT_ID, 'Feed line with a choke fitted'),
+          contactComplete('riley', { items: ['feedback-cleared'], identified: true }, 'Riley confirms clean audio at full power'),
+        ],
+      },
+    ]),
+  ],
+  dialogClips: {
+    objectives: {
+      'compare-audio': riley('Now put the gain back at five. Call me at full power so we can check the feed line.'),
       'check-audio': riley('Clean at full power. The gain was never the problem, so the choke on the feed line was the right fix.', Emotion.HAPPY),
-      'name-the-symptom': riley("It was our power supply. I'm glad we measured it before I went next door with my theory.", Emotion.HAPPY),
     },
   },
 };

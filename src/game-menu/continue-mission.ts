@@ -55,10 +55,11 @@ export async function findContinueMission(
   const latest = saves.filter((save): save is ContinueMission => save !== null).sort((a, b) => timestamp(b.checkpoint?.savedAt) - timestamp(a.checkpoint?.savedAt))[0];
   if (latest) return latest;
 
+  // Follow-ups can resume from a save, but starting one is always the player's choice.
   const campaignLastPlayed = (campaign: CampaignData): number => Math.max(0, ...campaign.scenarios.map((mission) => timestamp(records.get(mission.id)?.lastPlayed)));
   const ordered = [...campaigns].sort((a, b) => campaignLastPlayed(b) - campaignLastPlayed(a));
   for (const campaign of ordered) {
-    const next = available.find((item) => item.campaign === campaign && !completed.has(item.mission.id) && !finishedCheckpoints.has(item.mission.id));
+    const next = available.find((item) => item.campaign === campaign && !item.mission.followUpFor && !completed.has(item.mission.id) && !finishedCheckpoints.has(item.mission.id));
     if (next) return { ...next, checkpoint: null };
   }
   return null;

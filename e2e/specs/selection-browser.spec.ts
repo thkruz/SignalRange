@@ -150,4 +150,11 @@ test('Backyard Operator separates optional practice from the ten main missions',
   await expect(page.locator('#scenario-detail .locked-requirement')).toContainText('Your First Contact');
   await expect(page.locator('#scenario-detail .selection-art-outgoing')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('practice.png') });
+  const exercises = page.getByRole('region', { name: 'Follow-up exercises', exact: true });
+  await exercises.getByRole('button', { name: /Follow-up exercises/u }).click();
+  await expect(exercises.locator('.scenario-list-item')).toHaveCount(2);
+  await exercises.locator('.scenario-list-item').last().click();
+  await expect(page.locator('#scenario-detail')).toContainText('Check the Outgoing Audio');
+  await expect(page.locator('#scenario-detail .locked-requirement')).toContainText('It Only Fails When I Transmit');
+  await page.screenshot({ path: test.info().outputPath('exercises.png') });
 });

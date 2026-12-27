@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import { test } from '../fixtures/test-fixtures';
 import {
   answerTechQuizzes,
@@ -87,6 +88,39 @@ test('ham-tech-s08 completes all objectives', async ({ page, missionControlPage:
   await record();
   await step('Substitute the Noisy Supply', 'substitute-supply', 3);
 
+  await selectRadioTab(page, 'mobile');
+  await expect(page.getByTestId('ham-ptt-mobile-transmit')).toHaveCount(0);
+  await submitWorksheet(page, 's08-audio-cause', {
+    'follows-gain': 'Microphone gain set too high',
+    'follows-power': 'RF getting back into the audio path',
+    remedy: 'Fit a ferrite choke on the feed line',
+  });
+  await step('Compare Two Audio Problems', 'compare-audio');
+
+  // name-the-symptom (last objective)
+  await submitWorksheet(page, 's08-symptoms', { audio: 'RF getting back into the audio path' });
+  await answerTechQuizzes(page, 2);
+  await expectMissionComplete(page);
+});
+
+test('ham-tech-audio completes all objectives', async ({ page, missionControlPage: mc }) => {
+  test.setTimeout(300000);
+  page.setDefaultTimeout(30000);
+  await openTechScenario(page, mc, 'ham-tech-audio');
+  const step = async (title: string, id: string, quizzes = 0): Promise<void> => {
+    if (quizzes > 0) await answerTechQuizzes(page, quizzes);
+    await dismissDialogIfPresent(page);
+    try {
+      await waitForObjectiveComplete(mc, title);
+    } catch (error) {
+      console.log(`${id}: ${JSON.stringify(await debugObjective(page, id))}`);
+      throw error;
+    }
+  };
+  await reviewMissionBrief(page, mc);
+  await openStationTab(page, mc);
+  await simAdvance(page, 3000);
+
   // compare-audio: two test transmissions, 15 W / gain 5 then 5 W / gain 9
   await selectRadioTab(page, 'mobile');
   await pttTransmit(page, 'mobile', { kind: 'test' }, 3);
@@ -113,10 +147,5 @@ test('ham-tech-s08 completes all objectives', async ({ page, missionControlPage:
   await simAdvance(page, 12000);
   await pttTransmit(page, 'mobile', { kind: 'identify' }, 3);
   await simAdvance(page, 12000);
-  await step('Check the Outgoing Audio', 'check-audio');
-
-  // name-the-symptom (last objective)
-  await submitWorksheet(page, 's08-symptoms', { audio: 'RF getting back into the audio path' });
-  await answerTechQuizzes(page, 2);
   await expectMissionComplete(page);
 });

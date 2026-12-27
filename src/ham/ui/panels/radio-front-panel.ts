@@ -131,7 +131,7 @@ export class TransceiverFront {
     this.profile_ = profileOf(dev) ?? null;
     this.label_ = dev?.label ?? id;
     const form = FORM_FOR_KIND[dev?.kind ?? ''] ?? 'desk';
-    const canTx = (this.profile_?.txRangesMHz.length ?? 0) > 0;
+    const canTx = !m.config.receiveOnly && (this.profile_?.txRangesMHz.length ?? 0) > 0;
     const body = h(
       'div',
       { class: 'trx-body', 'data-form': form, 'data-testid': `ham-trx-${id}`, role: 'group', 'aria-label': `${this.label_} front panel` },

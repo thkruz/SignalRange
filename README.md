@@ -23,6 +23,8 @@ SignalRange simulates a commercial satellite ground station environment where op
 | 5 | 22nd Electronic Warfare Squadron | 4 |
 | 6 | Frontline Signals | 16 |
 
+Backyard Operator has ten main missions and seven optional station missions. Two separately scored follow-up exercises let you practice a longer contact and diagnose outgoing audio.
+
 Campaigns 1 and 2 are complete. Campaigns 3 to 6 are alpha versions. There are also sandboxes without objectives. The
 [docs site](https://docs.signalrange.space) has the current list with a guide for each mission, and
 [CHANGELOG.md](CHANGELOG.md) says what changed in each version.

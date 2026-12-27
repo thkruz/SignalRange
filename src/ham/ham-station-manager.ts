@@ -841,6 +841,14 @@ export class HamStationManager {
   restoreState(s: HamStationState): boolean {
     if (!s || s.schema !== HAM_STATION_SCHEMA) return false;
     this.core_.restore(s);
+    // A legacy noise-bench checkpoint may have been saved while the operator was keyed.
+    if (this.config.receiveOnly) {
+      const restored = this.core_.state;
+      const activeId = restored.keyed?.emission.id;
+      restored.air = restored.air.filter((emission) => emission.id !== activeId);
+      restored.keyed = null;
+      restored.pktKey = null;
+    }
     // Migrate once. Saves predating USB setup may already be through the trace worksheet.
     const state = this.core_.state;
     const driver = this.config.driverRequired;

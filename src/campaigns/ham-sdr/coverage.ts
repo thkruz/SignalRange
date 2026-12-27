@@ -11,5 +11,5 @@ export function techCoverage(missions: CampaignData['scenarios']): string {
     `HF (${title('ham-tech-s10')})`,
     `the portable club net (${title('ham-tech-s12')})`,
   ];
-  return `The main campaign covers part of the Technician question pool. For the remaining topics, play optional station practice in ${topics.slice(0, -1).join(', ')} and ${topics.at(-1)}.`;
+  return `The main campaign covers part of the Technician question pool. For the remaining topics, play optional station practice in ${topics.slice(0, -1).join(', ')} and ${topics.at(-1)}. For the extended exchange and privilege questions, choose ${title('ham-tech-contact')}. For microphone and feed line repairs, choose ${title('ham-tech-audio')}.`;
 }

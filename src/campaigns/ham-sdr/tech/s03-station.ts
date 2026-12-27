@@ -92,7 +92,7 @@ const conn = (id: string, a: [string, string], b: [string, string]): HamConnecti
   seated: true,
 });
 
-export const s03Station: HamStationConfig = {
+export const extendedStation: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
   bench3d: 'shack',
   pauseOnQuiz: true,
@@ -209,6 +209,43 @@ export const s03Station: HamStationConfig = {
       id: 's03-contact-card',
       title: 'Contact script',
       body: 'Listen first. Call: "W0SRC, this is K0XQW." Then exchange your name, your location and a signal report. Finish with: "W0SRC, this is K0XQW, clear." Release the key between transmissions.',
+    },
+  ],
+};
+
+export const s03Station: HamStationConfig = {
+  ...extendedStation,
+  devices: extendedStation.devices.map((d) => (d.id === 'ht' ? { ...d, radio: { ...d.radio!, vfoMHz: S03_CHANNEL_MHZ, micGain: 5, txPowerW: 0.5 } } : d)),
+  worksheets: [
+    { ...privilegesSheet, fields: privilegesSheet.fields.slice(0, 2) },
+    { ...exposureSheet, fields: exposureSheet.fields.slice(0, 1) },
+    {
+      id: 's03-log',
+      title: 'Log the contact',
+      prompt: 'Which entry records the contact you just made?',
+      fields: [
+        {
+          id: 'entry',
+          label: 'Station, channel and exchange',
+          kind: 'choice',
+          options: ['W0SRC, 146.550 MHz FM simplex, signal report', 'W0SRC, 146.520 MHz FM simplex, signal report', 'W0PAT, 146.550 MHz FM simplex, signal report'],
+          answer: 'W0SRC, 146.550 MHz FM simplex, signal report',
+        },
+      ],
+      explanation: 'Log the station that answered, the working frequency and what you exchanged.',
+    },
+  ],
+  hints: {
+    ...extendedStation.hints,
+    'exchange-signal-report': ['Choose Reply and send Report once, then release the key and listen.'],
+    'log-contact': ['Open Log the contact in the Logbook. Match Sam’s call sign and the preset frequency.'],
+  },
+  cards: [
+    extendedStation.cards![0],
+    {
+      id: 's03-contact-card',
+      title: 'Contact script',
+      body: 'Wait for ten quiet seconds. Call “W0SRC, this is K0XQW.” Listen for Sam. Exchange a signal report. Close with “W0SRC, this is K0XQW, clear.” Release the key between turns and log the contact.',
     },
   ],
 };

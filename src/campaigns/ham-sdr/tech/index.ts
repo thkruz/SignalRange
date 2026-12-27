@@ -10,12 +10,12 @@ import { hamSdrO06Data } from './o06-length-direction-place';
 import { withRowPlaces } from './row-places';
 import { hamTechS01Data } from './s01-first-signal';
 import { hamTechS02Data } from './s02-power-on-the-bench';
-import { hamTechS03Data } from './s03-your-first-contact';
+import { contactPractice, hamTechS03Data } from './s03-your-first-contact';
 import { hamTechS04Data } from './s04-i-can-hear-them';
 import { hamTechS05Data } from './s05-build-better-antenna';
 import { hamTechS06Data } from './s06-where-did-the-watts-go';
 import { hamTechS07Data } from './s07-it-only-fails-on-transmit';
-import { hamTechS08Data } from './s08-noise-in-the-shack';
+import { audioPractice, hamTechS08Data } from './s08-noise-in-the-shack';
 import { hamTechS09Data } from './s09-send-the-message';
 import { hamTechS10Data } from './s10-beyond-the-local-horizon';
 import { hamTechS11Data } from './s11-a-contact-through-space';
@@ -35,9 +35,15 @@ const prerequisites: Record<string, string> = {
 export const hamTechScenarios: ScenarioData[] = [...main, ...practice].map((s, i, order) => ({
   ...s,
   objectives: withRowPlaces(s.objectives, s.settings.hamStation),
+  ...(i < main.length - 1 && s.settings.hamStation ? { settings: { ...s.settings, hamStation: { ...s.settings.hamStation, receiveOnly: true } } } : {}),
   number: i + 1,
   isDisabled: false,
   ...(i >= main.length ? { optionalPractice: true } : {}),
   prerequisiteScenarioIds: i === 0 ? [] : [prerequisites[s.id] ?? order[i - 1].id],
   ...(s.id === hamTechS03Data.id ? { recommendedAfterId: hamTechS08Data.id } : {}),
+}));
+
+export const hamFollowUps = [contactPractice, audioPractice].map((s) => ({
+  ...s,
+  objectives: withRowPlaces(s.objectives, s.settings.hamStation),
 }));

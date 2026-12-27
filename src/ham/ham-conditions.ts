@@ -555,6 +555,8 @@ export interface ContrastSpec {
   improvesBy?: 'higher' | 'lower';
   /** The newest reading of this quantity must be a `better` one (the fix is still in place) */
   endsOn?: boolean;
+  /** Require only the improved reading after the repair, keeping the original baseline. */
+  betterAfterEvent?: string;
   afterEvent?: string;
 }
 
@@ -565,7 +567,8 @@ export function measuredContrast(spec: ContrastSpec, description = `Compare two 
   return make(`measuredContrast:${JSON.stringify(spec)}`, description, (m) => {
     const all = m.measurements({ instrument: 'receiver', quantity: spec.quantity, afterEvent: spec.afterEvent });
     const dir = spec.improvesBy === 'lower' ? -1 : 1;
-    const goods = all.filter((x) => ctxMatches(x, spec.better));
+    const candidates = spec.betterAfterEvent ? m.measurements({ instrument: 'receiver', quantity: spec.quantity, afterEvent: spec.betterAfterEvent }) : all;
+    const goods = candidates.filter((x) => ctxMatches(x, spec.better));
     const bads = all.filter((x) => ctxMatches(x, spec.worse));
 
     if (spec.endsOn && (all.length === 0 || !ctxMatches(all[all.length - 1], spec.better))) return false;

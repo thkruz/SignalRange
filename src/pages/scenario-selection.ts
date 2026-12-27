@@ -195,6 +195,7 @@ export class ScenarioSelectionPage extends MenuPage {
       const suggested =
         scenarios.find(
           (scenario) =>
+            !scenario.followUpFor &&
             scenario.missionType !== 'Sandbox' &&
             !scenario.isDisabled &&
             !this.completedScenarioIds_.includes(scenario.id) &&
@@ -259,7 +260,7 @@ export class ScenarioSelectionPage extends MenuPage {
         : '';
     return html`<button type="button" class="selection-item scenario-list-item" data-selection-id="${scenario.id}" data-scenario-id="${scenario.id}"
       aria-pressed="${String(scenario.id === this.selectedScenarioId_)}" aria-controls="scenario-detail">
-      <span class="selection-item-number">${scenario.number === 0 ? '—' : String(scenario.number).padStart(2, '0')}</span>
+      <span class="selection-item-number">${scenario.followUpFor || scenario.number === 0 ? '—' : String(scenario.number).padStart(2, '0')}</span>
       <span><span class="selection-item-title">${selectionText(scenario.title)}</span>
       <span class="selection-item-subtitle">${selectionText(scenario.duration)} &middot; ${selectionText(scenario.difficulty)}</span>
       ${icon ? '' : `<span class="selection-item-status ${scenario.isDisabled ? 'under-construction-banner' : ''}">${status}</span>`}</span>${icon}
@@ -480,10 +481,10 @@ export class ScenarioSelectionPage extends MenuPage {
       <article class="scenario-card ${isDisabledOrLocked ? 'disabled' : ''}" data-scenario-url="${scenario.url}" data-scenario-id="${scenario.id}" data-scenario="${selectionText(scenario.title)}" aria-labelledby="scenario-detail-title">
         <div class="selection-art scenario-image">
           <img style="object-position: ${selectionArtworkPosition(scenario.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + scenario.imageUrl)}" alt="${selectionText(scenario.title)}" data-fallback-src="/images/placeholder.png" />
-          <span class="selection-art-caption">${scenario.number === 0 ? 'Free play' : `Mission ${String(scenario.number).padStart(2, '0')}`}</span>
+          <span class="selection-art-caption">${scenario.followUpFor ? 'Follow-up exercise' : scenario.number === 0 ? 'Free play' : `Mission ${String(scenario.number).padStart(2, '0')}`}</span>
         </div>
         <div class="selection-briefing" tabindex="0" role="region" aria-label="Mission details">
-          <div class="selection-detail-label scenario-number">${scenario.number === 0 ? 'Sandbox' : `Scenario ${scenario.number}`}</div>
+          <div class="selection-detail-label scenario-number">${scenario.followUpFor ? 'Exercise' : scenario.number === 0 ? 'Sandbox' : `Scenario ${scenario.number}`}</div>
           <h2 id="scenario-detail-title" class="scenario-title">${selectionText(scenario.title)}</h2>
           ${recommended ? `<div class="scenario-subtitle">Best after ${selectionText(recommended.title)}</div>` : ''}
           <div class="scenario-subtitle">${selectionText(scenario.subtitle)}</div>

@@ -46,6 +46,64 @@ test('ham-tech-s03 completes all objectives', async ({ page, missionControlPage:
   await submitWorksheet(page, 's03-privileges', {
     band: 'Yes, it is inside Technician privileges',
     power: 'The minimum needed to communicate',
+  });
+  await step('Confirm the Station Privileges', 'confirm-station-privileges');
+
+  // check-power-connection
+  await inspectItem(page, 'ht');
+  await inspectItem(page, 'ht-ant');
+  await repairFault(page, 'ht-battery');
+  await step('Check the Power Connection', 'check-power-connection');
+
+  // review-antenna-clearance
+  await submitWorksheet(page, 's03-exposure', { hold: 'Upright, with the antenna kept away from your head and body' });
+  await step('Review the Antenna Clearance', 'review-antenna-clearance');
+
+  // listen-before-calling (monitoring accrues on simulation ticks)
+  // the 146.550 conversation runs for 35 s from the first monitoring; clear listening starts after it
+  await simAdvance(page, 25000);
+  await simAdvance(page, 25000);
+  await step('Listen Before Calling', 'listen-before-calling');
+
+  // make-first-call
+  await pttTransmit(page, 'ht', { kind: 'call', target: 'W0SRC' }, 3);
+  await simAdvance(page, 10000);
+  await step('Make the First Call', 'make-first-call');
+
+  // exchange-signal-report
+  await pttTransmit(page, 'ht', { kind: 'reply', item: 'report' }, 3);
+  await simAdvance(page, 10000);
+  await step('Exchange a Signal Report', 'exchange-signal-report');
+
+  // close-the-contact
+  await pttTransmit(page, 'ht', { kind: 'identify' }, 3);
+  await simAdvance(page, 10000);
+  await step('Close the Contact', 'close-the-contact');
+  await submitWorksheet(page, 's03-log', { entry: 'W0SRC, 146.550 MHz FM simplex, signal report' });
+  await expectMissionComplete(page);
+});
+
+test('ham-tech-contact completes all objectives', async ({ page, missionControlPage: mc }) => {
+  test.setTimeout(300000);
+  await openTechScenario(page, mc, 'ham-tech-contact');
+  const step = async (title: string, id: string, quizzes = 0): Promise<void> => {
+    if (quizzes > 0) await answerTechQuizzes(page, quizzes);
+    await dismissDialogIfPresent(page);
+    try {
+      await waitForObjectiveComplete(mc, title);
+    } catch (error) {
+      console.log(`${id}: ${JSON.stringify(await debugObjective(page, id))}`);
+      throw error;
+    }
+  };
+
+  await reviewMissionBrief(page, mc);
+  await openStationTab(page, mc);
+
+  // confirm-station-privileges
+  await submitWorksheet(page, 's03-privileges', {
+    band: 'Yes, it is inside Technician privileges',
+    power: 'The minimum needed to communicate',
     ident: 'At the end of the contact and at least every 10 minutes during it',
   });
   await step('Confirm the Station Privileges', 'confirm-station-privileges', 2);

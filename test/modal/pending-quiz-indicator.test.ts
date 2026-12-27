@@ -89,6 +89,38 @@ describe('PendingQuizIndicator', () => {
     });
   });
 
+  it.each([
+    [1440, 810, 124],
+    [1280, 720, 154],
+  ])('clears station tabs mounted after reveal at %i x %i', async (width, height, bottom) => {
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal('innerHeight', height);
+    try {
+      const mount = (id: string, edge: number) => {
+        const bar = document.createElement('div');
+        bar.id = id;
+        bar.getBoundingClientRect = () => new DOMRect(0, 0, width, edge);
+        document.body.appendChild(bar);
+        return bar;
+      };
+      mount('global-command-bar-container', 60);
+      mount('alarm-bar', 90);
+      eventBus.emit(Events.QUIZ_DISMISSED, { objectiveId: 'obj-1', conditionIndex: 0 });
+      vi.runAllTimers();
+      const banner = document.querySelector<HTMLElement>('.pending-quiz-indicator')!;
+      expect(banner.style.top).toBe('98px');
+      const tabs = mount('tab-bar', bottom);
+      await Promise.resolve();
+      expect(banner.style.top).toBe(`${bottom + 8}px`);
+      indicator.suppress();
+      tabs.remove();
+      await Promise.resolve();
+      expect(banner.style.top).toBe(`${bottom + 8}px`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   describe('Initial delay flag', () => {
     const originalNodeEnv = process.env.NODE_ENV;
 

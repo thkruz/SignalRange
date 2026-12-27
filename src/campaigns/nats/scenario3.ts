@@ -2135,7 +2135,7 @@ export const scenario3Data: ScenarioData = {
       'execute-handover': {
         text: `
         <p>
-          Traffic's on Maine now. Clean handover - zero packet loss. That's how it's supposed to work.
+          Traffic's on Maine now, and Vermont's transmitter is off. Clean handover. That's how it's supposed to work.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,
@@ -2211,7 +2211,7 @@ export const scenario3Data: ScenarioData = {
           I'll keep an eye on the link and coordinate with you when the storm clears so we can bring Vermont back online. Weather service says the worst should pass in a couple of hours.
         </p>
         <p>
-          Stay safe over there. And nice job on the handover - zero packet loss is exactly what we want to see.
+          Stay safe over there. And nice job on the handover. Maine has the traffic and Vermont's transmitter is off, exactly what we want to see.
         </p>
         `,
         character: Character.CATHERINE_VEGA,

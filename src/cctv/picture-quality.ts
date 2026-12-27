@@ -32,13 +32,13 @@ export class PictureQuality {
   private readonly auto_: AutoQuality | null;
 
   constructor() {
-    // Built-in graphics begin without effects and earn them
+    // Built-in graphics begin without effects and in simple light, and earn the rest
     this.auto_ = acceptsSlowGraphics()
       ? null
       : new AutoQuality(
           'rooms',
           STEPS.slice(0, SLOWEST).map(({ slowMs }) => slowMs),
-          () => (hasBuiltInGraphics() ? 2 : 0)
+          () => (hasBuiltInGraphics() ? STEPS.findIndex(({ isSimple }) => isSimple) : 0)
         );
   }
 

@@ -22,7 +22,7 @@ export class Bench3dStage extends SceneStage<string, BenchView3dState, BenchScen
       });
       Bench3dStage.instance_ = stage;
       // For e2e: is the 3D bench up, and is the camera still with everything clickable
-      if (__DEV_HOOKS__) (window as unknown as { __bench3d?: unknown }).__bench3d = { status: () => stage.status_, walking: () => stage.isBusy() };
+      if (__DEV_HOOKS__) (window as unknown as { __bench3d?: unknown }).__bench3d = { status: () => stage.status_, walking: () => stage.isBusy(), stage: () => stage };
     }
 
     return Bench3dStage.instance_;
